@@ -76,7 +76,7 @@ local function summarize(ai, hits, partner)
   for player, hit in pairs(hits) do
     if hit.damage > 0 or hit.hpLoss > 0 then
       local harm, dying = Health.harm(ai, player, hit.damage, hit.hpLoss)
-      local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage) or 0
+      local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage, hit.card) or 0
       if ai:isFriend(player) or (partner and partner:isFriend(player)) then
         result.friends = result.friends + 1
         result.unsafe = result.unsafe or dying
@@ -95,12 +95,12 @@ local function summarize(ai, hits, partner)
   return result
 end
 
-local function addHit(hits, player, damage, hpLoss, source)
+local function addHit(hits, player, damage, hpLoss, source, card)
   local hit = hits[player] or { damage = 0, hpLoss = 0, attempts = 0 }
   hit.damage = hit.damage + damage
   hit.hpLoss = hit.hpLoss + (hpLoss or 0)
   if not hpLoss then hit.attempts = hit.attempts + 1 end
-  if damage > 0 and not hit.source then hit.source = source end
+  if damage > 0 and hit.damage == damage then hit.source, hit.card = source, card end
   hits[player] = hit
 end
 
@@ -118,7 +118,7 @@ local function spread(hits, chained, origin, amount, nature, options)
   local propagates = false
   for other in pairs(chained) do
     local damage = modifiedAmount(hits, other, amount, nature)
-    addHit(hits, other, damage, nil, options and options.source)
+    addHit(hits, other, damage, nil, options and options.source, options and options.card)
     if damage > 0 then chained[other] = nil end
     propagates = true
   end
@@ -127,23 +127,27 @@ end
 
 local function damageFollowups(ai, source, hits)
   local kuanggu = source and Cost.effectable(source, "qiao__skill_shu009_1")
-  local triggers = 0
+  local wangxi = source and Cost.effectable(source, "qiao__skill_wei017_2")
+  local triggers, sharedDraw = 0, 0
   for target, hit in pairs(hits) do
     if hit.damage > 0 then
       if Zouyu.hasPendingLoss(target) and hit.damage < target.hp + target.shield then
         hit.hpLoss = hit.hpLoss + 1
       end
       if kuanggu and source:distanceTo(target) <= 1 then triggers = triggers + 1 end
+      if wangxi and hit.damage < target.hp + target.shield then
+        sharedDraw = sharedDraw + Reactions.wangxiValue(ai, source, target)
+      end
     end
   end
-  if triggers == 0 then return 0 end
+  if not source or (triggers == 0 and sharedDraw == 0) then return 0 end
   local draw = Income.unknown(ai, source)
   local value = draw * triggers
   for amount = 1, math.min(source:getLostHp(), triggers) do
     value = math.max(value, Health.recovery(ai, source, amount) + draw * (triggers - amount))
   end
-  if ai:isFriend(source) then return value end
-  if ai:isEnemy(source) then return -value end
+  if ai:isFriend(source) then return value + sharedDraw end
+  if ai:isEnemy(source) then return -value - sharedDraw end
   return 0
 end
 
@@ -153,7 +157,7 @@ function M.assess(ai, target, amount, nature, options)
   options = options or Util.DummyTable
   local hits = {}
   local direct = modifiedAmount(hits, target, amount, nature, options)
-  addHit(hits, target, direct, nil, options.source)
+  addHit(hits, target, direct, nil, options.source, options.card)
   local propagates = false
   if not options.alreadyChained and target.chained and Fk:canChain(nature) then
     propagates = spread(hits, chainedPlayers(ai.room), target, direct, nature, options)
@@ -186,7 +190,7 @@ function M.group(ai, card, targets)
       or Cost.effectable(target, "qiao__skill_shu015_1"))
     if not vine and not immune then
       local direct = modifiedAmount(hits, target, amount, nature, options)
-      addHit(hits, target, direct, nil, source)
+      addHit(hits, target, direct, nil, source, card)
       if chained then spread(hits, chained, target, direct, nature, options) end
     end
   end
@@ -266,7 +270,7 @@ function M.acceptIncoming(ai, effect, cost)
   local outcome, source = M.incoming(ai, effect)
   if outcome.direct == 0 or M.worth(outcome) then return true, outcome end
   if outcome.unsafe or outcome.propagates then return false, outcome end
-  return Reactions.accept(ai, source, outcome.direct, cost, outcome.directHpLoss), outcome
+  return Reactions.accept(ai, source, outcome.direct, cost, outcome.directHpLoss, effect.card), outcome
 end
 
 return M

@@ -3,6 +3,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Qianxi = require "packages.qiao.pkg.qiao_mode.ai.qianxi"
 local AttackSkills = require "packages.qiao.pkg.qiao_mode.ai.attack_skills"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
@@ -41,7 +42,6 @@ local free = {
   ["#qiao__skill_shu004_2-invoke"] = true, -- 空城
   ["#qiao__skill_shu018b_1-invoke"] = true, -- 生息
   ["#qiao__skill_shu021_3-invoke"] = true, -- 存嗣的获得牌部分
-  ["#qiao__skill_wei001_1-invoke"] = true, -- 奸雄的摸牌部分
   ["#qiao__skill_wei007_2-invoke"] = true, -- 洛神
   ["#qiao__skill_wei007_2-repeat"] = true,
   ["#qiao__skill_wei014_1-invoke"] = true, -- 行殇
@@ -125,8 +125,12 @@ function M.invoke(ai, data)
     local suits, types = WuPhases.mouduanConditions(player)
     return (suits and types and not player:hasSkill("qiao__skill_wu003_3")) or Board.worthMoving(ai)
   end
-  if key == "#qiao__skill_wei017_2-invoke" or key == "#qiao__retinue_skill_fuxin_sishi-give-invoke" then
-    return ai:isFriend(M.promptTarget(ai, fields, key == "#qiao__skill_wei017_2-invoke" and 3 or 2))
+  if key == "#qiao__skill_wei001_1-invoke" then return Income.unknown(ai, player) > 0 end
+  if key == "#qiao__skill_wei017_2-invoke" then
+    return Reactions.wangxiValue(ai, player, M.promptTarget(ai, fields, 3)) > 0
+  end
+  if key == "#qiao__retinue_skill_fuxin_sishi-give-invoke" then
+    return ai:isFriend(M.promptTarget(ai, fields, 2))
   end
   local skill = type(name) == "string" and Fk.skills[name]
   local skeleton = skill and skill:getSkeleton()
@@ -524,7 +528,7 @@ function M.active(ai, data)
       local damage = parentData(ai, GameEvent.Damage)
       local card = damage and damage.card
       if not card then return "" end
-      budget = card:getEffectiveId() and Cost.value(ai, card:getEffectiveId()) - 1 or 2
+      budget = Reactions.damageCardValue(ai, ai.player, card) - 0.01
     elseif key == "#qiao__skill_qun023_2-invoke" then
       local source = M.promptTarget(ai, fields, 3)
       if not ai:isEnemy(source) then return "" end

@@ -3,6 +3,7 @@ local skillTest = __dofile("../../../tests/support/skill_test.lua")
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
@@ -2714,6 +2715,45 @@ function Testqiao_robot_ai:testChuliPrefersVisibleArmorAndDoesNotSelectAnAlly()
     lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(armor.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(allyCard.id), Card.PlayerHand)
+  end)
+end
+
+function Testqiao_robot_ai:testYijiAcceptsSingleSlashAndGivesBothCardsToBestAlly()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    player.ai.personality = "supportive"
+    room:setPlayerProperty(player, "hp", 4)
+    room:setPlayerProperty(player, "shield", 0)
+    room:handleAddLoseSkills(ally, "qiao__skill_shu003_1", nil, false, true)
+    local jink = give(room, player, "qiao__jink")
+    local function slash()
+      room:useCard { from = enemy, tos = { player }, card = Fk:cloneCard("qiao__slash"), extraUse = true }
+    end
+    slash()
+    lu.assertEquals(player.hp, 4)
+    lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+
+    room:obtainCard(player, jink, true)
+    room:handleAddLoseSkills(player, "qiao__skill_wei006_2", nil, false, true)
+    local before = ally:getHandcardNum()
+    lu.assertEquals(Reactions.benefit(player.ai, player, enemy, 1), 2 * Income.unknown(player.ai, ally))
+    slash()
+    lu.assertEquals(player.hp, 3)
+    lu.assertEquals(room:getCardArea(jink.id), Card.PlayerHand)
+    lu.assertEquals(ally:getHandcardNum(), before + 2)
+  end)
+end
+
+function Testqiao_robot_ai:testJianxiongValuesTheBetterOfTheDamageCardAndUnknownDraw()
+  scenario(function(room, player, enemy)
+    local ai = player.ai
+    room:handleAddLoseSkills(player, "qiao__skill_wei001_1", nil, false, true)
+    local physical = room:printCard("qiao__nullification")
+    room:moveCardTo(physical, Card.Processing, nil, fk.ReasonPut)
+    lu.assertEquals(Reactions.benefit(ai, player, enemy, 1, physical), Cost.gainValue(ai, player, physical))
+    room:moveCardTo(physical, Card.DiscardPile, nil, fk.ReasonPut)
+    lu.assertEquals(Reactions.benefit(ai, player, enemy, 1, physical), Income.unknown(ai, player))
+    lu.assertEquals(Reactions.benefit(ai, player, enemy, 1, Fk:cloneCard("qiao__slash")), Income.unknown(ai, player))
   end)
 end
 

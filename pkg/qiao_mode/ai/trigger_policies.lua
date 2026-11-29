@@ -220,7 +220,9 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_wei006_2-give" or key == "#qiao__skill_wei006_2-rest" then
     return function(target)
       if ai:isFriend(target) and not target:isHandAreaSealed() then
-        return target == ai.player and 20 or 1 / (target:getHandcardNum() + 1)
+        local value = Income.unknown(ai, target)
+        -- The common selection layer adds its support bonus after this score.
+        if value > 0 then return value - ai:supportScore(target, 0) + (target == ai.player and 0.001 or 0) end
       end
     end
   end
@@ -268,9 +270,10 @@ function M.targetScore(ai, key, use)
   end
   if allyDrawTargets[key] then
     return function(target)
-      local missing = key == "#qiao__skill_wei013_2-choose" and Reactions.jiemingMissing(target)
-        or target.maxHp - target:getHandcardNum()
-      if ai:isFriend(target) and missing > 0 then return missing end
+      if not ai:isFriend(target) then return end
+      local value = key == "#qiao__skill_wei013_2-choose" and Reactions.jiemingValue(ai, target)
+        or (target.maxHp - target:getHandcardNum()) * Income.unknown(ai, target)
+      if value > 0 then return value end
     end, key == "#qiao__skill_han015_3-target"
   end
   if allyMultiTargets[key] then
