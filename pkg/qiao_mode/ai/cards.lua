@@ -305,13 +305,6 @@ function M.respond(ai, pattern)
   end
 end
 
-local function fixedGroup(ai, card, safe, useful)
-  local targets = card:getAvailableTargets(ai.player, ai.handler.extra_data)
-  if table.every(targets, safe) and table.find(targets, useful) and ai:okButtonEnabled() then
-    return physicalReply(ai)
-  end
-end
-
 function M.groupOutcome(ai, card)
   local targets = card:getAvailableTargets(ai.player, ai.handler.extra_data)
   return Damage.group(ai, card, targets)
@@ -328,10 +321,12 @@ local function playSelected(ai, card)
   elseif enemyGroup[name] then
     if Damage.worth(M.groupOutcome(ai, card)) and ai:okButtonEnabled() then return physicalReply(ai) end
   elseif name == "qiao__god_salvation" then
-    local woundedFriend = function(target) return Health.canRecover(target) and ai:isFriend(target) end
-    return fixedGroup(ai, card, function(target)
-      return not Health.canRecover(target) or ai:isFriend(target)
-    end, woundedFriend)
+    local balance = 0
+    for _, target in ipairs(card:getAvailableTargets(ai.player, ai.handler.extra_data)) do
+      local recovery = Health.recovery(ai, target, 1)
+      balance = balance + (ai:isFriend(target) and recovery or -recovery)
+    end
+    if balance > 0 and ai:okButtonEnabled() then return physicalReply(ai) end
   elseif name == "qiao__restore_heartland" or name == "qiao__iron_chain" then
     return selectTargets(ai, function(target) return M.scoreTarget(ai, card, target) end, true)
   elseif name == "qiao__befriend_attacking" then
@@ -364,7 +359,7 @@ end
 
 function M.priority(ai, card)
   if selfBenefit[card.name] then
-    if card.name == "qiao__peach" and not Health.canRecover(ai.player) then return end
+    if card.name == "qiao__peach" and not Health.spendPeach(ai, card) then return end
     return selfBenefit[card.name]
   end
   if card.type == Card.TypeEquip and card.name:startsWith("qiao__") and emptySlot(ai.player, card) then

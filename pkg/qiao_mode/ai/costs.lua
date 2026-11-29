@@ -14,10 +14,7 @@ local adaptationPoints = {
   remove_target = 1, obtain_response_card = 1, ignore_times = 1,
 }
 
-function M.effectable(player, name)
-  local skill = Fk.skills[name]
-  return skill and player:hasSkill(name) and skill:isEffectable(player)
-end
+M.effectable = SkillEffects.effectable
 
 function M.zhaxiangTrade(player)
   return player.hp >= 3 and M.effectable(player, "qiao__skill_wu004_2")
@@ -41,9 +38,11 @@ local function jinkValue(ai, count)
   return Health.baseUnit(ai) * (count > 1 and 0.5 or 1)
 end
 
-local function baseValue(ai, card)
+local function baseValue(ai, card, owner)
   if card.trueName == "peach" then
-    if not BattleRoyal.inBattleRoyal(ai.room, ai.player) then return Health.recoveryUnit(ai) end
+    if not BattleRoyal.inBattleRoyal(ai.room, ai.player) then
+      return owner == ai.player and Health.peachValue(ai, card) or Health.recoveryUnit(ai)
+    end
     local slash, jink = Fk:cloneCard("qiao__slash"), Fk:cloneCard("qiao__jink")
     local attack = Health.damage(ai, slashValue(ai, slash, copies(ai, slash) + 1) / Health.pointsPerHp)
     local defense = jinkValue(ai, copies(ai, jink) + 1) + Personality.cardBonus(ai, jink)
@@ -105,7 +104,7 @@ function M.value(ai, id)
   local owner = ai.room:getCardOwner(id)
   local bonus = (not owner or owner == player) and Personality.cardBonus(ai, card) or 0
   if area == Card.PlayerEquip then return 6 + bonus end
-  local result = baseValue(ai, card)
+  local result = baseValue(ai, card, owner)
   if card.is_damage_card then result = Health.damage(ai, result / Health.pointsPerHp) end
   result = result + bonus
   if owner and owner ~= player then return result end

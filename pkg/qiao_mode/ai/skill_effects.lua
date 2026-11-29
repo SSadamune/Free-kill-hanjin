@@ -3,6 +3,50 @@ local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 
 local M = {}
 
+function M.effectable(player, name)
+  local skill = Fk.skills[name]
+  return skill and player:hasSkill(name) and skill:isEffectable(player)
+end
+
+-- Public reactions that can compensate the recipient for losing HP to damage.
+M.recoveryReactions = {
+  qiao__skill_wei001_1 = { value = 1, draws = true }, -- 奸雄
+  qiao__skill_wei002_1 = { value = 1 }, -- 狼顾
+  qiao__skill_wei003_1 = { value = 1 }, -- 刚烈
+  qiao__skill_wei006_2 = { value = 2, draws = true }, -- 遗计
+  qiao__skill_wei013_2 = { value = 2, draws = true }, -- 节命
+  qiao__skill_wei014_2 = { value = 1 }, -- 放逐
+  qiao__skill_wei017_2 = { value = 1, draws = true }, -- 忘隙
+  qiao__skill_wei020_2 = { value = 1.5, draws = true }, -- 智愚
+  qiao__skill_wei023_1 = { value = 1 }, -- 横江
+  qiao__skill_wei044_1 = { value = 1.5 }, -- 胆戾
+  qiao__skill_qun009_1 = { value = 1.5 }, -- 化形
+  qiao__skill_qun023_2 = { value = 1, needsHand = true }, -- 附敌
+  qiao__skill_han022_2 = { value = 1.5, oncePerTurn = true }, -- 安境
+  qiao__skill_shu024_2 = { value = 1 }, -- 恩怨
+}
+
+-- Use only public state. A limited effect stops contributing after it is spent.
+M.dyingProtection = {
+  qiao__skill_shu010_2 = function(player) -- 涅槃
+    return player:usedSkillTimes("qiao__skill_shu010_2", Player.HistoryGame) == 0 and 2.5 or 0
+  end,
+  qiao__skill_em_shu001_3 = function(player) -- 激诏
+    return player:getMark("qiao__skill_em_shu001_3-used") == 0 and 2.5 or 0
+  end,
+  qiao__skill_han023_2 = function(player) -- 心疾
+    return player.maxHp > 1 and 2 or 0
+  end,
+  qiao__skill_wu013_1 = function(player) -- 不屈
+    local suits = {}
+    for _, id in ipairs(player:getPile("创")) do
+      local suit = Fk:getCardById(id).suit
+      if suit ~= Card.NoSuit then table.insertIfNeed(suits, suit) end
+    end
+    return 2.5 * (4 - #suits) / 4
+  end,
+}
+
 local playStages = {
   qiao__skill_han007_1 = "draw", -- 敏思
   qiao__skill_wu001_1 = "draw", -- 制衡
