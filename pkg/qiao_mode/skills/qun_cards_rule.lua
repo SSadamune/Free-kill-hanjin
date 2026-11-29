@@ -8,6 +8,7 @@
 --   * 乱击花色记录：每回合结束无条件清理（不要求袁绍仍在场）。
 -- 所有后续效果都从 use.extra_data 定位原发动者并只结算一次。
 local Heg = require "packages.hegemony.util"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local LUANJI = "qiao__skill_qun004_1"
 local LUANJI_SUITS = "@[qiao_luanji_suits]"
@@ -36,6 +37,13 @@ end
 local function damagedBy(data, target)
   local num = (data.damageDealt or {})[target]
   return num ~= nil and num > 0
+end
+
+local function xiaoniTargets(data)
+  return table.filter(data.tos or {}, function(p)
+    return p:isAlive() and not p:isRemoved() and not damagedBy(data, p)
+      and #p:getCardIds("he") > 0
+  end)
 end
 
 -- 乱击：响应者实际打出【闪】后，由其选择是否摸一张。
@@ -68,15 +76,18 @@ skill:addEffect(fk.CardRespondFinished, {
 })
 
 -- 狂斧：弃置己方装备且造成伤害摸两张；弃置他方装备且未造成伤害弃两张手牌。
-skill:addEffect(fk.CardUseFinished, {
+Selection.addNamedTrigger(skill, fk.CardUseFinished, "狂斧：结算摸牌或弃牌", {
   mute = true,
   is_delay_effect = true,
   can_trigger = function(self, event, target, player, data)
-    if target == nil or target ~= player then return false end
+    if target == nil or target ~= player or not target:isAlive() or target:isRemoved() then return false end
     if data.card == nil or data.card.trueName ~= "slash" then return false end
     local mark = (data.extra_data or {})[KUANGFU_MARK]
-    return type(mark) == "table" and mark.user == target.id
-      and isCardSkill(data.card, KUANGFU)
+    if type(mark) ~= "table" or mark.user ~= target.id or not isCardSkill(data.card, KUANGFU) then
+      return false
+    end
+    if mark.self then return damageDealt(data) end
+    return not damageDealt(data) and not target:isKongcheng()
   end,
   on_trigger = function(self, event, target, player, data)
     local room = target.room
@@ -103,15 +114,15 @@ skill:addEffect(fk.CardUseFinished, {
 })
 
 -- 骁逆：从本次【杀】的原目标中选一名未因此受到伤害者弃两张牌。
-skill:addEffect(fk.CardUseFinished, {
+Selection.addNamedTrigger(skill, fk.CardUseFinished, "骁逆：弃置未受伤目标的牌", {
   mute = true,
   is_delay_effect = true,
   can_trigger = function(self, event, target, player, data)
-    if target == nil or target ~= player then return false end
+    if target == nil or target ~= player or not target:isAlive() or target:isRemoved() then return false end
     if data.card == nil or data.card.trueName ~= "slash" then return false end
     local mark = (data.extra_data or {})[XIAONI_MARK]
     return type(mark) == "table" and mark.user == target.id
-      and isCardSkill(data.card, XIAONI)
+      and isCardSkill(data.card, XIAONI) and #xiaoniTargets(data) > 0
   end,
   on_trigger = function(self, event, target, player, data)
     local room = target.room
@@ -120,10 +131,7 @@ skill:addEffect(fk.CardUseFinished, {
     data.extra_data[XIAONI_MARK] = nil
     local user = room:getPlayerById(mark.user)
     if user == nil or user.dead or user:isRemoved() then return end
-    local eligible = table.filter(data.tos or {}, function(p)
-      return p:isAlive() and not p:isRemoved() and not damagedBy(data, p)
-        and #p:getCardIds("he") > 0
-    end)
+    local eligible = xiaoniTargets(data)
     if #eligible == 0 then return end
     local to = eligible[1]
     if #eligible > 1 then
@@ -178,7 +186,7 @@ skill:addEffect(fk.TurnEnd, {
 })
 
 Fk:loadTranslationTable {
-  ["qiao__qun_cards_rule"] = "群势力用牌规则",
+  ["qiao__qun_cards_rule"] = "乱击：响应后摸牌",
   ["#qiao__qun_cards_rule_luanji_draw"] = "乱击：你可以摸一张牌",
 }
 

@@ -9,6 +9,7 @@ local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local LimitedUses = require "packages.qiao.pkg.qiao_mode.rules.limited_skill_uses"
 local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill { name = "qiao__bian_rules" }
 
@@ -68,7 +69,7 @@ skill:addEffect(fk.PreCardUse, {
   end,
 })
 
-skill:addEffect(fk.EventPhaseEnd, {
+Selection.addNamedTrigger(skill, fk.EventPhaseEnd, "除奸：结算伤害", {
   global = true,
   is_delay_effect = true,
   mute = true,
@@ -132,7 +133,7 @@ skill:addEffect("maxcards", {
   end,
 })
 
-skill:addEffect(fk.EventPhaseEnd, {
+Selection.addNamedTrigger(skill, fk.EventPhaseEnd, "约俭：摸一张牌", {
   global = true,
   is_delay_effect = true,
   mute = true,
@@ -191,7 +192,7 @@ local function usedLimitedSkills(target)
   return choices
 end
 
-skill:addEffect(fk.TurnEnd, {
+Selection.addNamedTrigger(skill, fk.TurnEnd, "凶算：复原限定技", {
   global = true,
   is_delay_effect = true,
   mute = true,

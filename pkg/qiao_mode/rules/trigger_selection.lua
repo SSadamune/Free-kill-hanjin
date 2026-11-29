@@ -6,6 +6,20 @@ local otherSelectionSources = {
   ["#qiao_adaptation_rule"] = true,
 }
 
+-- The engine initially gives every trigger in a skeleton the skeleton's label.
+-- Room rules can register distinct labels while keeping their native choice IDs.
+function M.addNamedTrigger(skeleton, event, label, spec)
+  skeleton:addEffect(event, spec)
+  Fk:addPostLoadFunc(function()
+    for index, effect in ipairs(skeleton.effect_spec_list) do
+      if effect[3] == spec then
+        Fk:loadTranslationTable { [skeleton.effects[index].name] = label }
+        return
+      end
+    end
+  end)
+end
+
 function M.confirm(room, player)
   local frame = room.qiaoTriggerSelection
   if frame and frame.player == player and room.current_cost_skill == frame.skill then
