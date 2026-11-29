@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
+import LunarLtk
 import LunarLtk.Pages.Popups
 
 ChooseGeneralBox {
   id: root
+
+  // The native buttons expect roomScene in their context. CustomDialog creates
+  // this box outside the room's QML context, so supply the current room here.
+  readonly property Item roomScene: Ltk.roomScene
 
   SelectionAscensionBadges {
     cards: root.generalCardList
