@@ -3,6 +3,7 @@ local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
@@ -159,6 +160,14 @@ function M.protects(ai, use, player)
 end
 
 function M.targetScore(ai, key, use)
+  if key == "#qiao__skill_wei010_1-draw" or key == "#qiao__skill_wei010_1-invoke" then
+    return function(target)
+      if ai:isFriend(target) then
+        local value = Income.unknown(ai, target)
+        if value > 0 then return value end
+      end
+    end
+  end
   if key == "#qiao__skill_han011_2-target" or key == "#qiao__skill_han011_2-invoke" then
     -- The death skill already restricts the candidates to its owner's faction.
     return function(target)
@@ -466,9 +475,16 @@ function M.choice(ai, choices, fields)
       return table.contains(choices, "qiao__skill_han019_1-heal2") and "qiao__skill_han019_1-heal2"
         or "qiao__skill_han019_1-heal1"
     end
+  elseif key == "#qiao__alliance_feast-choice" then
+    local recover = "alliance_feast_recover:::1"
+    if table.contains(choices, recover) and Health.recovery(ai, player, 1) >= Income.unknown(ai, player)
+      and Health.canRecover(player) then return recover end
+    return "alliance_feast_draw:::1"
   elseif key == "#qiao__skill_shu009_1-choice" then
     local recovery = "#qiao__skill_shu009_1-recover"
-    if table.contains(choices, recovery) and Health.recovery(ai, player, 1) > 0 then return recovery end
+    local healing, draw = Health.recovery(ai, player, 1), Income.unknown(ai, player)
+    if table.contains(choices, recovery) and healing > 0 and healing >= draw then return recovery end
+    if draw <= 0 then return "Cancel" end
     return "#qiao__skill_shu009_1-draw"
   elseif key == "#qiao__skill_shu016_1-choice" then
     local target = playerAt(ai, fields, 2)

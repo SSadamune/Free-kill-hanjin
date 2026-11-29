@@ -8,6 +8,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
 local M = {}
@@ -64,6 +65,11 @@ function M.scoreTarget(ai, card, target, use)
     local value = Removal.effectValue(ai, card, target)
     if value then return ai:isEnemy(target) and ai:hostileScore(target, value) or value end
   elseif enemyPhase[name] then
+    if name == "qiao__supply_shortage" then
+      local value = Income.blockDraw(ai, target)
+      if value > 0 then return ai:hostileScore(target, value) end
+      return
+    end
     return ai:hostileScore(target, target:getHandcardNum())
   elseif name == "qiao__restore_heartland" then
     if ai:isFriend(target) then return target == ai.player and 1 or 2 end
@@ -178,7 +184,7 @@ local function slashAdaptation(ai, card)
     elseif satisfied then
       if effect == "damage" then plan.damage = plan.damage + 1 end
       if effect == "thunder_damage" then plan.nature = fk.ThunderDamage end
-      if effect == "draw" and not player:isHandAreaSealed() then plan.gain = plan.gain + 3 end
+      if effect == "draw" then plan.gain = plan.gain + Income.unknown(ai, player) end
       if effect == "disresponsive" then plan.response = { disresponsive = true } end
       if effect == "ignore_times" then plan.free = true end
     end
@@ -371,7 +377,7 @@ function M.priority(ai, card)
       if table.find(player:getEquipments(Card.SubtypeTreasure), function(id)
         return WonderMap.matches(player:getVirtualEquip(id) or Fk:getCardById(id))
       end) then
-        local gain = 3 - WonderMap.equippedValue(player, hand)
+        local gain = 3 - WonderMap.equippedValue(ai, player, hand)
         if gain > 0 then return 85 + math.min(5, gain) end
       end
     end

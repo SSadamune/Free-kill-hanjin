@@ -7,6 +7,7 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 
@@ -18,6 +19,7 @@ local spear = "qiao__spear_skill"
 
 local function targetedReply(ai, card, cost, skill)
   local function score(target)
+    if card.trueName == "supply_shortage" and Income.blockDraw(ai, target) <= cost then return end
     if card.trueName == "dismantlement" and cost > 2 then
       local payoff = Removal.effectValue(ai, card, target)
       if not payoff or payoff < 5 or payoff <= cost + 0.5 then return end
@@ -51,7 +53,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       end)
       for _, id in ipairs(cards) do
         local cost = Cost.value(ai, id)
-        if name ~= BattleRoyal.SKILL and cost > budget then break end
+        if budget and name ~= BattleRoyal.SKILL and cost > budget then break end
         ai:selectCard(id, true)
         local card = ai.handler:getUsingCard()
         if card and card.trueName == result and (not useTarget or Cards.priority(ai, card))
@@ -213,7 +215,7 @@ function M.play(ai, stage, cuipoIndex)
   if stage == "setup" and Health.canRecover(ai.player) then
     return convert(ai, "peach", Health.recovery(ai, ai.player, 1), false, cuipoIndex)
   end
-  if stage == "delayed" then return convert(ai, "supply_shortage", 2, true, cuipoIndex) end
+  if stage == "delayed" then return convert(ai, "supply_shortage", nil, true, cuipoIndex) end
 end
 
 function M.slash(ai)

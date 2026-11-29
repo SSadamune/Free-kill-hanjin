@@ -1,6 +1,7 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
@@ -44,7 +45,7 @@ function M.invoke(ai)
   if player:isHandAreaSealed() then return false end
   local targets = Qianxi.candidates(ai.room, player)
   return table.find(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id) and 3 + discardValue(ai, id, targets) > 0
+    return not player:prohibitDiscard(id) and Income.unknown(ai, player) + discardValue(ai, id, targets) > 0
   end) ~= nil
 end
 

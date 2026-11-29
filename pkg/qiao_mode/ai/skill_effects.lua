@@ -8,6 +8,19 @@ function M.effectable(player, name)
   return skill and player:hasSkill(name) and skill:isEffectable(player)
 end
 
+M.incomeAffinity = {
+  qiao__skill_shu003_1 = 1, -- 咆哮
+  qiao__skill_qun004_1 = 1, -- 乱击
+  qiao__crossbow_skill = 1,
+  ["#crossbow_skill"] = 1,
+  qiao__skill_wu001_1 = 0.65, -- 制衡
+  qiao__luminous_pearl_skill = 0.65,
+  qiao__skill_wu008_2 = 0.65, -- 枭姬
+  qiao__skill_shu007_1 = 1, -- 集智
+  qiao__skill_han014_1 = 1, -- 摧破
+  qiao__skill_shu008_1 = 0.65, -- 烈勇
+}
+
 -- Public reactions that can compensate the recipient for losing HP to damage.
 M.recoveryReactions = {
   qiao__skill_wei001_1 = { value = 1, draws = true }, -- 奸雄

@@ -4,6 +4,7 @@ local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
 local Heg = require "packages.hegemony.util"
@@ -2195,6 +2196,107 @@ function Testqiao_robot_ai:testWonderMapIsReplacedByAnotherTreasureWhenHandIsLow
     lu.assertEquals(room:getCardArea(map.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(treasure.id), Card.PlayerEquip)
     lu.assertEquals(player:getHandcardNum(), 5)
+  end)
+end
+
+function Testqiao_robot_ai:testIncomeDependsOnRecipientPersonalitySkillsAndIndulgence()
+  scenario(function(room, player, enemy, ally)
+    local ai = player.ai
+    lu.assertEquals(Income.unknown(ai, player), 3)
+    ai.personality = "draw"
+    lu.assertEquals(Income.unknown(ai, player), 4)
+    lu.assertEquals(Income.unknown(ai, ally), 3)
+    ai.personality = "supportive"
+    lu.assertEquals(Income.unknown(ai, player), 3)
+    lu.assertEquals(Income.unknown(ai, ally), 4)
+    lu.assertEquals(Income.unknown(ai, enemy), 3)
+    room:handleAddLoseSkills(ally, "qiao__skill_shu003_1|qiao__skill_wu005_1", nil, false, true)
+    lu.assertEquals(Income.unknown(ai, ally), 5)
+    lu.assertEquals(Income.drawPhaseCount(ai, ally), 3)
+    room:moveCardTo(room:printCard("qiao__indulgence"), Card.PlayerJudge, ally, fk.ReasonPut)
+    lu.assertEquals(Income.unknown(ai, ally), 1.25)
+  end)
+end
+
+function Testqiao_robot_ai:testSupplyShortageAndDuanliangComparePreventedDrawWithCost()
+  scenario(function(room, player, enemy)
+    local alternative = slashArmorTargets(room, player, enemy)
+    local function action() return Request:new(player, "PlayCard"):getResult(player) end
+    local supply = give(room, player, "qiao__supply_shortage")
+    room:handleAddLoseSkills(alternative, "qiao__skill_shu003_1|qiao__skill_wu005_1", nil, false, true)
+    for _ = 1, 4 do give(room, enemy, "qiao__jink") end
+    lu.assertEquals(action().targets, { alternative.id })
+    local delay = room:printCard("qiao__indulgence")
+    room:moveCardTo(delay, Card.PlayerJudge, alternative, fk.ReasonPut)
+    lu.assertEquals(action().targets, { enemy.id })
+    room:throwCard(supply.id, "test", player, player)
+
+    room:handleAddLoseSkills(player, "qiao__skill_wei010_1", nil, false, true)
+    local material = give(room, player, "qiao__jink", 5, Card.Spade)
+    lu.assertEquals(action(), "")
+    room:throwCard(delay.id, "test", alternative, alternative)
+    local use = action()
+    lu.assertEquals(use.card.skill, "qiao__skill_wei010_1")
+    lu.assertEquals(use.card.subcards, { material.id })
+    lu.assertEquals(use.targets, { alternative.id })
+  end)
+end
+
+function Testqiao_robot_ai:testKuangguAndAllianceFeastCompareDrawWithRecovery()
+  scenario(function(room, player)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(player, "maxHp", 4)
+    room:setPlayerProperty(player, "hp", 3)
+    local function choose(skill, prompt, heal, draw)
+      return room:askToChoice(player, { choices = { heal, draw }, skill_name = skill, prompt = prompt })
+    end
+    local function kuanggu()
+      return choose("qiao__skill_shu009_1", "#qiao__skill_shu009_1-choice",
+        "#qiao__skill_shu009_1-recover", "#qiao__skill_shu009_1-draw")
+    end
+    local function feast()
+      return choose("alliance_feast_skill", "#qiao__alliance_feast-choice:::1",
+        "alliance_feast_recover:::1", "alliance_feast_draw:::1")
+    end
+    lu.assertEquals(kuanggu(), "#qiao__skill_shu009_1-recover")
+    lu.assertEquals(feast(), "alliance_feast_recover:::1")
+    player.ai.personality = "draw"
+    room:handleAddLoseSkills(player, "qiao__skill_shu003_1|qiao__skill_qun004_1|qiao__skill_wei006_2", nil, false, true)
+    lu.assertEquals(kuanggu(), "#qiao__skill_shu009_1-draw")
+    lu.assertEquals(feast(), "alliance_feast_draw:::1")
+  end)
+end
+
+function Testqiao_robot_ai:testLootEstimatesBothSidesWithoutReadingUnknownHandCards()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    room:setPlayerProperty(enemy, "hp", 1)
+    room:setPlayerProperty(enemy, "shield", 0)
+    local peach = give(room, enemy, "qiao__peach")
+    local hidden = give(room, enemy, "qiao__nullification")
+    local armor = room:printCard("qiao__eight_diagram")
+    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
+    local function pick(key, groups, visible)
+      return room:askToChooseCard(player, {
+        target = enemy, skill_name = "test", prompt = key,
+        flag = { card_data = groups, visible_data = visible },
+      })
+    end
+    local hands = { "$Hand", { peach.id, hidden.id } }
+    local gear = { "$Equip", { armor.id } }
+    for _, key in ipairs({
+      "#AskForChooseCard:" .. enemy.id .. "::snatch_skill",
+      "#qiao__chasing_near-choose-prey::" .. enemy.id,
+      "#qiao__skill_wei002_1-choose:" .. enemy.id,
+    }) do
+      lu.assertEquals(pick(key, { hands, gear }, { [tostring(hidden.id)] = false }), peach.id)
+      lu.assertEquals(pick(key, { hands, gear }, { [tostring(peach.id)] = false, [tostring(hidden.id)] = false }), armor.id)
+    end
+    local cheap = give(room, enemy, "qiao__lightning")
+    local choice = pick("#qiao__skill_wei002_1-choose:" .. enemy.id,
+      { { "$Hand", { cheap.id, hidden.id } } }, { [tostring(hidden.id)] = false })
+    lu.assertEquals(choice, hidden.id)
   end)
 end
 

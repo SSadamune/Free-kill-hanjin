@@ -4,6 +4,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local BronzeSparrow = require "packages.qiao.pkg.qiao_cards.skills.bronze_sparrow"
@@ -120,7 +121,7 @@ end
 
 local function bronzeBenefit(ai, use, entry)
   local card, effect = use.card, entry.effect
-  if effect == "draw" then return not ai.player:isHandAreaSealed() and 3 or 0 end
+  if effect == "draw" then return Income.unknown(ai, ai.player) end
   if effect == "obtain_response_card" then
     if not ai.player:isHandAreaSealed() and use.responseToEvent and use.toCard
       and ai.room:getCardArea(use.toCard) == Card.Processing then return 3 end

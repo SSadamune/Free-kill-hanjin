@@ -6,6 +6,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Heg = require "packages.hegemony.util"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
 local M = {}
 
@@ -73,6 +74,31 @@ local function baseValue(ai, card, owner)
   return 3
 end
 
+-- Value a known card for its recipient without looking at that character's
+-- undisclosed cards. Only the acting robot can count its own duplicates.
+function M.gainValue(ai, player, card)
+  if player:isHandAreaSealed() then return 0 end
+  if WonderMap.matches(card) then return WonderMap.acquisitionValue(ai, player) end
+  if card.type == Card.TypeEquip then return player:hasEmptyEquipSlot(card.sub_type) and 3.5 or 1 end
+  if card.trueName == "peach" then
+    if player == ai.player and not BattleRoyal.inBattleRoyal(ai.room, player) then return Health.peachValue(ai, card) end
+    if BattleRoyal.inBattleRoyal(ai.room, player) then return Health.baseUnit(ai) * 0.8 end
+    return math.max(Health.recoveryUnit(ai), Health.recovery(ai, player, 1))
+  end
+  if card.trueName == "jink" then
+    return jinkValue(ai, player == ai.player and copies(ai, card) + 1 or 1)
+  end
+  if card.trueName == "slash" then
+    return player == ai.player and slashValue(ai, card, copies(ai, card) + 1) or 4
+  end
+  if card.trueName == "nullification" then return 7 end
+  if card.name == "qiao__foresight" or card.name == "qiao__strengthen_state" then
+    return 2 * Income.unknown(ai, player)
+  end
+  if card.name == "qiao__lightning" or card.name == "qiao__lure_tiger" then return 1 end
+  return Income.unknown(ai, player)
+end
+
 local function adaptationBonus(ai, card)
   local player, room = ai.player, ai.room
   local bonus = 0
@@ -107,9 +133,9 @@ function M.value(ai, id)
   local equip = area == Card.PlayerEquip and owner and owner:getVirtualEquip(id)
   if WonderMap.matches(equip or card) then
     if area == Card.PlayerEquip and owner then
-      return WonderMap.equippedValue(owner) + bonus
+      return WonderMap.equippedValue(ai, owner) + bonus
     elseif not owner or owner == player then
-      return WonderMap.acquisitionValue(player) + bonus
+      return WonderMap.acquisitionValue(ai, player) + bonus
     end
   end
   if area == Card.PlayerEquip then return 6 + bonus end

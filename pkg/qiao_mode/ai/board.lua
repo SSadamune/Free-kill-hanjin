@@ -18,8 +18,8 @@ local function moveScore(ai, from, to, id)
   local area = ai.room:getCardArea(id)
   if area == Card.PlayerEquip and WonderMap.matches(card) then
     if not (ai:isEnemy(from) or ai:isFriend(from)) or not (ai:isEnemy(to) or ai:isFriend(to)) then return end
-    local loss = WonderMap.equippedValue(from)
-    local gain = WonderMap.placementValue(to)
+    local loss = WonderMap.equippedValue(ai, from)
+    local gain = WonderMap.placementValue(ai, to)
     return (ai:isEnemy(from) and loss or -loss) + (ai:isFriend(to) and gain or -gain)
   end
   if area == Card.PlayerJudge and ai:isFriend(from) and (not to or ai:isEnemy(to)) and M.harmfulDelay(card) then return 4 end

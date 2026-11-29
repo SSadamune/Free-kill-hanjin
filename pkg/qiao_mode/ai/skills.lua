@@ -56,7 +56,6 @@ local free = {
 
 -- Each slot is the index of the affected player in the prompt.
 local hostile = {
-  ["#qiao__skill_wei002_1-invoke"] = 2, -- 狼顾
   ["#qiao__skill_wei003_1-invoke"] = 2, -- 刚烈
   ["#qiao__wei023-invoke"] = 3, -- 横江
   ["#qiao__skill_wu020_2-invoke"] = 2, -- 破军
@@ -87,6 +86,12 @@ function M.invoke(ai, data)
   local fields = prompt:split(":")
   local key, player = fields[1], ai.player
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
+  if key == "#qiao__skill_wei002_1-invoke" then
+    local source = M.promptTarget(ai, fields, 2)
+    if not source then return false end
+    local _, value = Removal.pick(ai, source, source == player and "e" or "he", true)
+    return value ~= nil and value > 0
+  end
   local expansion = Expansion.invoke(ai, key, fields)
   if expansion ~= nil then return expansion end
   if key == "#qiao__skill_wu024_1-invoke" then
@@ -629,7 +634,8 @@ end
 function M.chosen(ai, data)
   local target, areas, prompt = table.unpack(data)
   if type(target) == "number" then target = ai.room:getPlayerById(target) end
-  local key = (prompt or ""):split(":")[1]
+  local fields = (prompt or ""):split(":")
+  local key = fields[1]
   if target then
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
     if pack then return pack end
@@ -667,13 +673,15 @@ function M.chosen(ai, data)
     return best
   end
   if not target then return end
+  local obtains = key == "#qiao__chasing_near-choose-prey" or key == "#qiao__skill_wei002_1-choose"
+    or key == "#qiao__skill_jin011_1-hand"
+    or (key == "#AskForChooseCard" and fields[4] == "snatch_skill")
+  if obtains then return Removal.loot(ai, target, areas) end
   if prompt == "#qiao__skill_wei018_1-card" and target == ai.player and type(areas) == "table" then
     local id = Removal.pick(ai, target, "j", false)
     if id and table.find(areas.card_data or {}, function(group) return table.contains(group[2], id) end) then return id end
   end
   if type(areas) ~= "string" then return end
-  local fields = (prompt or ""):split(":")
-  key = fields[1]
   if key == "#qiao_ice_damage_skill-discard" then
     return Removal.iceCard(ai, target)
   elseif key == "#qiao__skill_shu022_2-obtain" then
@@ -688,10 +696,7 @@ function M.chosen(ai, data)
   if key == "#qiao__skill_qun006_1-card" then return Removal.pick(ai, target, areas, true) end
   if key == "#qiao__skill_qun008_2-ask" then return Removal.pick(ai, target, "e", false) end
   if key == "#qiao__skill_qun001_2-card" then return Removal.pick(ai, target, areas, false, true) end
-  local obtains = key == "#qiao__chasing_near-choose-prey" or key == "#qiao__skill_wei002_1-choose"
-    or key == "#qiao__skill_jin011_1-hand"
-    or (key == "#AskForChooseCard" and fields[4] == "snatch_skill")
-  local removal = obtains or key == "#qiao__chasing_near-choose-discard"
+  local removal = key == "#qiao__chasing_near-choose-discard"
     or key == "#qiao__skill_jin011_1-equip"
     or key == "#qiao__skill_qun016_1-card" or key == "#qiao__skill_wei003_1-discard" or key == "#qiao__skill_shu012_1-discard"
     or key == "#qiao__skill_wei018_1-card" or key == "#qiao__skill_han009_1-discard"
@@ -699,7 +704,7 @@ function M.chosen(ai, data)
     or key == "#qiao_adaptation_discard_equip"
     or (key == "#AskForChooseCard" and fields[4] == "dismantlement_skill")
   if removal then
-    local id = Removal.pick(ai, target, areas, obtains)
+    local id = Removal.pick(ai, target, areas, false)
     if id then return id end
   end
   if not ai:isEnemy(target) then return end
@@ -725,7 +730,7 @@ function M.choice(ai, data)
       local index = table.findIndex(equipped, function(id)
         return WonderMap.matches(player:getVirtualEquip(id) or Fk:getCardById(id))
       end)
-      if index > 0 and WonderMap.equippedValue(player) < 3 then
+      if index > 0 and WonderMap.equippedValue(ai, player) < 3 then
         local pick = table.find(choices, function(choice) return choice:startsWith("#EquipmentChoice:" .. index .. ":") end)
         if pick then return { pick } end
       end

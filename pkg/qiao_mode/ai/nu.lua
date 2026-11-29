@@ -33,14 +33,14 @@ local function equipmentValue(ai, to, id)
       for _, old in ipairs(to:getEquipments(subtype)) do table.insertIfNeed(replaces, old) end
     end
   end
-  local value = WonderMap.matches(card) and WonderMap.placementValue(to)
+  local value = WonderMap.matches(card) and WonderMap.placementValue(ai, to)
     or 1 + Board.equipScore(card) + (kits.isDualMount(card) and 1.5 or 0)
   for _, old in ipairs(replaces) do
     local replaced = cardFor(ai, old)
-    value = value - (WonderMap.matches(replaced) and WonderMap.equippedValue(to) or 1 + Board.equipScore(replaced))
+    value = value - (WonderMap.matches(replaced) and WonderMap.equippedValue(ai, to) or 1 + Board.equipScore(replaced))
   end
   if to ~= player and ai.room:getCardArea(id) == Card.PlayerEquip and ai.room:getCardOwner(id) == player then
-    value = value - (WonderMap.matches(card) and WonderMap.equippedValue(player) or 2 + Board.equipScore(card))
+    value = value - (WonderMap.matches(card) and WonderMap.equippedValue(ai, player) or 2 + Board.equipScore(card))
   end
   return value
 end
@@ -51,7 +51,7 @@ local function pickEquipment(ai, owner, ids, temporary)
     local card = cardFor(ai, id)
     local value = equipmentValue(ai, ai.player, id)
     if WonderMap.matches(card) and owner and owner ~= ai.player then
-      local loss = WonderMap.equippedValue(owner)
+      local loss = WonderMap.equippedValue(ai, owner)
       value = value + (ai:isEnemy(owner) and loss or -loss)
     elseif ai:isEnemy(owner) then
       value = value + Board.equipScore(card) - (Cost.effectable(owner, "qiao__skill_wu008_2") and 2 or 0)

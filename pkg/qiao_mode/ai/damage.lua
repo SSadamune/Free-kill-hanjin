@@ -4,6 +4,7 @@ local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local WuProtection = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Zouyu = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
 local M = {}
 
@@ -136,9 +137,11 @@ local function damageFollowups(ai, source, hits)
     end
   end
   if triggers == 0 then return 0 end
-  local recoveries = Health.canRecover(source) and math.min(source:getLostHp(), triggers) or 0
-  local draws = not source:isHandAreaSealed() and triggers - recoveries or 0
-  local value = Health.recovery(ai, source, recoveries) + 3 * draws
+  local draw = Income.unknown(ai, source)
+  local value = draw * triggers
+  for amount = 1, math.min(source:getLostHp(), triggers) do
+    value = math.max(value, Health.recovery(ai, source, amount) + draw * (triggers - amount))
+  end
   if ai:isFriend(source) then return value end
   if ai:isEnemy(source) then return -value end
   return 0

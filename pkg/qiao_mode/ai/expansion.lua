@@ -323,7 +323,7 @@ function M.chooseEquip(ai, target, ids)
   local best, score
   for _, id in ipairs(ids) do
     local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-    local value = WonderMap.matches(card) and WonderMap.placementValue(ai.player)
+    local value = WonderMap.matches(card) and WonderMap.placementValue(ai, ai.player)
       or Board.equipScore(card) + (ai.player:hasEmptyEquipSlot(card.sub_type) and 1 or 0)
     if not score or value > score or (value == score and id < best) then best, score = id, value end
   end
