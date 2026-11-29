@@ -14,15 +14,20 @@ skill.qiaoImplemented = true
 -- TargetSpecified 承载响应数量修正；暗置时阵法仍不生效。
 skill.qiaoCanPrelight = false
 
+local function canAffect(owner, to, card, _, actor)
+  return to ~= nil and card ~= nil and card.trueName == "slash"
+    and owner:hasShownSkill(skill.name) and H.inSiegeRelation(actor, owner, to)
+end
+skill.qiaoTargetPreview = canAffect
+skill.qiaoTargetPreviewFromOthers = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
     if target == nil or data == nil or data.card == nil or data.to == nil then
       return false
     end
-    return player:hasShownSkill(skill.name)
-      and data.card.trueName == "slash"
-      and H.inSiegeRelation(target, player, data.to)
+    return canAffect(player, data.to, data.card, nil, target)
   end,
   on_use = function(self, event, target, player, data)
     local to = data.to

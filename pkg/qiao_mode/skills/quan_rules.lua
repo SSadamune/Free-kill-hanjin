@@ -9,6 +9,7 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill { name = "qiao__quan_rules" }
 
@@ -28,7 +29,7 @@ local function processingOwners(room)
 end
 
 -- 1. 鬻爵：本回合下次造成伤害后摸两张牌（每层独立消费一次，不随刘宏暗置/离场失效）。
-skill:addEffect(fk.Damage, {
+Selection.addNamedTrigger(skill, fk.Damage, "鬻爵：摸牌", {
   global = true,
   is_delay_effect = true,
   mute = true,
@@ -114,7 +115,7 @@ skill:addEffect(fk.TurnEnd, {
 })
 
 -- 3. 无当飞军：防止受伤角色本回合下一次回复体力；回合结束时仍有未触发实例则每份令其每区弃一。
-skill:addEffect(fk.PreHpRecover, {
+Selection.addNamedTrigger(skill, fk.PreHpRecover, "无当飞军：防止回复体力", {
   global = true,
   is_delay_effect = true,
   mute = true,
@@ -136,7 +137,7 @@ skill:addEffect(fk.PreHpRecover, {
   end,
 })
 
-skill:addEffect(fk.TurnEnd, {
+Selection.addNamedTrigger(skill, fk.TurnEnd, "无当飞军：按区域弃牌", {
   global = true,
   is_delay_effect = true,
   mute = true,

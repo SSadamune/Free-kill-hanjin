@@ -244,6 +244,10 @@ Room {
         return Array.from(JSON.parse(Lua.ev(`json.encode(ClientInstance:skillStates(${photo.playerid}))`) ?? "[]"));
       }
       readonly property Item targetTip: photo.children.find(child => child instanceof PhotoElements.TargetTip) ?? null
+      readonly property var targetTips: Array.from(photo.dataModel.targetTip ?? [])
+      readonly property bool hasTargetPreview: targetTips.some(tip => tip?.qiaoPreview)
+      readonly property real previewTextHeight: targetTips.reduce((height, tip) =>
+        Math.max(height, (tip?.type === "warning" ? 18 : 24) * String(tip?.content ?? "").length), 1)
 
       x: photo.markArea.x
       width: photo.markArea.width
@@ -281,8 +285,15 @@ Room {
       Binding {
         target: panel.targetTip
         property: "z"
-        when: panel.targetTip !== null && panel.visible
-        value: 1
+        when: panel.targetTip !== null && (panel.visible || panel.hasTargetPreview)
+        value: panel.hasTargetPreview ? 1000 : 1
+      }
+      Binding {
+        target: panel.targetTip
+        property: "scale"
+        when: panel.targetTip !== null && panel.hasTargetPreview
+        value: Math.min(1, Math.max(1, photo.width - 8) / Math.max(1, panel.targetTip?.width ?? 1),
+          Math.max(1, photo.height - 16) / panel.previewTextHeight)
       }
 
       onActivated: entry => {

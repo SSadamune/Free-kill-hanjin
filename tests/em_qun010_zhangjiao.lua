@@ -6,6 +6,9 @@ local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqUseCard = require "ltk.core.request_type.use_card"
 local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_lord_qun"
 local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+local H = require "packages.hegemony.util"
 
 local function inRoom(fn)
   local result
@@ -208,6 +211,52 @@ function Testqiao_em_qun010_zhangjiao:testWuxinRealPileChangesAndBigKingdomTies(
  end)
  lu.assertEquals(seen,{5,6},"增加和减至0各卜算，减少未归0不触发；并列大势力人数累计")
  lu.assertEquals(P.physicalCounts(room).qun,3)
+end
+
+function Testqiao_em_qun010_zhangjiao:testTianbingCountsForSkillsAndKingdomSizeButNotGujun()
+  local room, owner, other = FkTest.room, p(1), p(2)
+  installBanner(owner, 1, { "qun", "wei", "shu", "wu", "han", "jin", "wei", "shu" })
+  inRoom(function()
+    lu.assertEquals(H.getSameKingdomPlayersNum(room, owner), 2)
+    lu.assertTrue(H.isBigKingdomPlayer(owner))
+    lu.assertEquals(P.physicalCounts(room).qun, 1)
+    lu.assertEquals(#room:getPresentPlayers(), #room.players)
+    lu.assertTrue(H.compareKingdomWith(owner, other, true))
+    lu.assertEquals(Ascension.get_winner(nil, other), "")
+
+    local card = Fk:cloneCard("qiao__nullification")
+    A.setCardEntries(card, { { condition = "gujun", effect = "draw" } })
+    local trick = Fk:cloneCard("qiao__duel")
+    local response = { from = other, to = owner, card = trick }
+    local use = UseCardData:new {
+      from = owner, card = card, tos = {}, toCard = trick, responseToEvent = response, extra_data = {},
+    }
+    local before = owner:getHandcardNum()
+    room:useCard(use)
+    lu.assertTrue(response.isCancellOut)
+    lu.assertTrue(A.hasEffect(use, "draw"))
+    lu.assertEquals(owner:getHandcardNum(), before + 1)
+
+    other.kingdom = "qun"
+    lu.assertFalse(A.conditionSatisfied(room, owner, "gujun"))
+    room:setPlayerMark(other, MarkEnum.PlayerRemoved .. "-turn", 1)
+    lu.assertTrue(A.conditionSatisfied(room, owner, "gujun"))
+    lu.assertEquals(H.getSameKingdomPlayersNum(room, owner), 2)
+
+    local limit = Ascension.max_kingdom_players(room)
+    other.kingdom = "wei"
+    room:setPlayerMark(other, MarkEnum.PlayerRemoved .. "-turn", 0)
+    for i = 3, limit do p(i).kingdom = "qun" end
+    lu.assertEquals(H.getSameKingdomPlayersNum(room, owner), limit)
+    lu.assertFalse(Ascension.population_blocks(room, other, "qun"), "天兵不能造成实际超员")
+    p(limit + 1).kingdom = "qun"
+    lu.assertTrue(Ascension.population_blocks(room, other, "qun"))
+
+    for i = 3, limit + 1 do p(i).kingdom = "shu" end
+    room:handleAddLoseSkills(owner, "-" .. P.BANNER_SKILL, nil, false, true)
+    lu.assertEquals(H.getSameKingdomPlayersNum(room, owner), 1)
+    lu.assertFalse(H.isBigKingdomPlayer(owner))
+  end)
 end
 
 function Testqiao_em_qun010_zhangjiao:testPreHpLostSpendsOneTianbingToPreventWholeLoss()

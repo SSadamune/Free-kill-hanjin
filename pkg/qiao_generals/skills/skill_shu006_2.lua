@@ -9,6 +9,13 @@ skill.qiaoImplemented = true
 local MAIN = "#qiao__skill_shu006_2-main"
 local DEPUTY = "#qiao__skill_shu006_2-deputy"
 
+skill.qiaoTargetPreview = function(player, to, card)
+  if card.trueName ~= "slash" or to == player then return false end
+  if to.general == "anjiang" or to.deputyGeneral == "anjiang" then return true end
+  return to.general ~= "" and Tieqi.hasGeneral(to, false)
+    or to.deputyGeneral ~= "" and Tieqi.hasGeneral(to, true)
+end
+
 Fk:loadTranslationTable {
   ["qiao__skill_shu006_2"] = "铁骑",
   [":qiao__skill_shu006_2"] = "当你使用【杀】指定一个目标后，你可以令其一张武将牌本回合非锁定技失效，然后你判定，除非其展示手牌并弃置结果花色的所有牌，否则其不能响应此【杀】。",
@@ -58,13 +65,15 @@ skill:addEffect(fk.TargetSpecified, {
     for _, id in ipairs(to:getCardIds("h")) do
       if Fk:getCardById(id).suit == judge.card.suit then table.insert(matches, id) end
     end
-    if #matches == 0 then
+    if to:isKongcheng() then
       data:setDisresponsive(to)
       return
     end
+    -- 有手牌就照常询问。公开读条不能随暗手牌是否匹配而改变。
+    local required = math.max(1, #matches)
     local cards = room:askToDiscard(to, {
-      min_num = #matches,
-      max_num = #matches,
+      min_num = required,
+      max_num = required,
       include_equip = false,
       skill_name = skill.name,
       pattern = ".|.|" .. suit,
@@ -72,7 +81,7 @@ skill:addEffect(fk.TargetSpecified, {
       cancelable = true,
       skip = true,
     })
-    if not cards or #cards ~= #matches or not table.every(matches, function(id)
+    if #matches == 0 or not cards or #cards ~= #matches or not table.every(matches, function(id)
       return table.contains(cards, id) and table.contains(to:getCardIds("h"), id)
         and not to:prohibitDiscard(id)
     end) then

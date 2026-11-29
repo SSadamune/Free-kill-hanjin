@@ -1,20 +1,24 @@
 local skill = fk.CreateSkill { name = "qiao__skill_jin076_1" }
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local pile = "qiao_nu_jinu"
+local storePattern = ".|.|.|hand|.|basic,normal_trick"
 Markers.register(skill.name, pile)
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, p, data)
     return p == target and p:hasSkill(skill.name) and data.phase == Player.Finish and #p:getPile(pile) < 5
-      and table.find(p:getCardIds("h"), function(id)
-        local c = Fk:getCardById(id)
-        return c.type == Card.TypeBasic or c:isCommonTrick()
-      end)
+      and not p:isKongcheng()
   end,
   on_cost = function(self, event, target, p)
-    local ids = p.room:askToCards(p, { min_num = 1, max_num = 5 - #p:getPile(pile),
-      pattern = ".|.|.|hand|.|basic,normal_trick", skill_name = skill.name, cancelable = true, prompt = "#qiao_jinu-store" })
+    local capacity = 5 - #p:getPile(pile)
+    local ids = p.room:askToCards(p, { min_num = 1, max_num = capacity,
+      pattern = storePattern, skill_name = skill.name, cancelable = true, prompt = "#qiao_jinu-store" })
+    local hand = p:getCardIds("h")
+    local pattern = Exppattern:Parse(storePattern)
+    if #ids == 0 or #ids > capacity or not table.every(ids, function(id)
+      return table.removeOne(hand, id) and pattern:match(Fk:getCardById(id))
+    end) then return false end
     event:setCostData(self, { cards = ids })
-    return #ids > 0
+    return true
   end,
   on_use = function(self, event, target, p)
     local source = Markers.chooseForSkill(p, self, skill.name)

@@ -64,6 +64,32 @@ Testqiao_nu_generals = {
   tearDown = rooms.clearRoom,
 }
 local T = Testqiao_nu_generals
+
+function T:testDanyangTargetPreviewTracksInstancesAndIsPrivate()
+  run(function(room, owner, target, donor)
+    local name = "qiao__retinue_skill_danyang_qingjin"
+    local mark = "qiao_danyang_preview_unavailable"
+    local check = Fk.skills[name]:getSkeleton().qiaoTargetPreview
+    grant(owner, "danyang_qingjin")
+    grant(target, "danyang_qingjin")
+    lu.assertTrue(check(owner, target))
+
+    local before = owner:getHandcardNum()
+    room:useVirtualCard("qiao__slash", nil, owner, target, nil, true)
+    lu.assertEquals(owner:getHandcardNum(), before + 1)
+    local ownerMarks = cbor.decode(room:serialize(owner).players[owner.id].mark)
+    lu.assertEquals(ownerMarks[mark], { target.id })
+    lu.assertNil(cbor.decode(room:serialize(target).players[owner.id].mark)[mark])
+
+    R.grant(owner, {
+      general = "qiao_heg__retinue_danyang_qingjin", skill = name,
+      origin = "shared", shared_from = donor.id,
+    })
+    ownerMarks = cbor.decode(room:serialize(owner).players[owner.id].mark)
+    lu.assertEquals(ownerMarks[mark], 0)
+  end)
+end
+
 function T:testAllGeneralsAndCommandersRegistered()
   run(function(room)
     local commanders, kinds = 0, {}

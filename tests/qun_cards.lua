@@ -504,21 +504,36 @@ function Testqiao_qun_cards:testXiaoniMultiTargetDiscardsFromUndamagedTarget()
   lu.assertNotNil(reply)
   lu.assertEquals(reply.targets, { p2.id, p3.id })
   lu.assertEquals(p1:usedSkillTimes(XIAONI, Player.HistoryGame), 0)
+  local jingchu = "qiao__skill_han047_2"
+  grant(p1, jingchu)
   FkTest.setNextReplies(p2, { "" })
   FkTest.setNextReplies(p3, { FkTest.ReplyCard(Fk:getCardById(jink)) })
-  local askedCards = false
-  skill_test.withSkillRequests(room(), XIAONI, {
-    askToChooseCards = function(self, player, params, original)
-      if params.skill_name == XIAONI and params.target == p3 then
-        askedCards = true
-        return { c1, c2 }
+  local askedCards, askedOrder = false, false
+  skill_test.withSkillRequests(room(), "trigger", {
+    askToChoice = function(self, player, params, original)
+      if table.contains(params.choices, jingchu) and #params.choices > 1 then
+        askedOrder = true
+        local aftermath = table.find(params.choices, function(choice)
+          return Fk:translate(choice) == "骁逆：弃置未受伤目标的牌"
+        end)
+        lu.assertNotNil(aftermath, "同时能结算径出时应显示骁逆的实际效果")
+        return aftermath
       end
       return original(self, player, params)
     end,
   }, function()
-    inRoom(function() room():handleUseCardReply(p1, reply, nil) end)
+    skill_test.withSkillRequests(room(), XIAONI, {
+      askToChooseCards = function(_, _, params)
+        lu.assertIs(params.target, p3)
+        askedCards = true
+        return { c1, c2 }
+      end,
+    }, function()
+      inRoom(function() room():handleUseCardReply(p1, reply, nil) end)
+    end)
   end)
   lu.assertEquals(p1:usedSkillTimes(XIAONI, Player.HistoryGame), 1)
+  lu.assertTrue(askedOrder)
   lu.assertTrue(askedCards) -- 房间规则确实以 askToChooseCards 选未受伤目标的两张牌
   lu.assertEquals(p2.hp, p2.maxHp - 1)
   lu.assertEquals(p3.hp, p3.maxHp)

@@ -56,9 +56,11 @@ local function categoryPattern(card)
   return nil
 end
 
-local function canDiscardCategory(player, pattern)
-  return pattern ~= nil and table.find(player:getCardIds("he"), function(id)
-    return Exppattern:Parse(pattern):match(Fk:getCardById(id))
+local function canOfferDiscard(player, pattern)
+  if not player:isKongcheng() then return true end
+  local category = Exppattern:Parse(pattern)
+  return table.find(player:getCardIds("e"), function(id)
+    return category:match(Fk:getCardById(id))
       and not player:prohibitDiscard(id)
   end) ~= nil
 end
@@ -72,7 +74,7 @@ skill:addEffect(fk.TargetConfirming, {
     local card = use.card
     if card.trueName ~= "slash" and card.type ~= Card.TypeTrick then return false end
     if not data:isOnlyTarget(player) then return false end
-    return canDiscardCategory(player, categoryPattern(card))
+    return canOfferDiscard(player, categoryPattern(card))
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

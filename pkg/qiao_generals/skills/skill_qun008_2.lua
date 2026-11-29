@@ -13,24 +13,21 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local function discardableTarget(player, data)
-  local to = data.to
-  if to == nil or to == player or to.dead or to:isRemoved() then return nil end
-  if #to:getCardIds("he") == 0 then return nil end
-  return to
+local function canAffect(player, to, card)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to ~= player
+    and not to.dead and not to:isRemoved() and not to:isNude()
 end
+skill.qiaoTargetPreview = canAffect
 
 skill:addEffect(fk.TargetSpecified, {
   anim_type = "control",
   can_trigger = function(self, event, target, player, data)
-    if target ~= player or not player:hasSkill(skill.name) then return false end
-    if data.card == nil or data.card.trueName ~= "slash" then return false end
-    return discardableTarget(player, data) ~= nil
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local to = discardableTarget(player, data)
-    if to == nil then return false end
+    local to = data.to
+    if not canAffect(player, to, data.card) then return false end
     if not room:askToSkillInvoke(player, {
       skill_name = skill.name,
       prompt = "#qiao__skill_qun008_2-invoke",

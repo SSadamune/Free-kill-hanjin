@@ -13,6 +13,7 @@ M.guests = {} -- general name -> guest regular kingdoms
 M.key = "qiao_general_factions_v1"
 M.guest_key = "qiao_guest_generals_v1"
 M.settingKey = "qiao_guest_replacement"
+local enteredKey = "qiao_entered_guest_generals_v1"
 
 function M.replacementEnabled(room)
   return not room or type(room.getSettings) ~= "function" or room:getSettings(M.settingKey) ~= false
@@ -127,6 +128,7 @@ function M.store(room, factions)
   table.sort(guests)
   room:setTag(M.key, factions)
   room:setTag(M.guest_key, guests)
+  room:setTag(enteredKey, {})
   return factions
 end
 
@@ -173,6 +175,23 @@ end
 function M.isGuest(room, name)
   local entry = M.factionsOf(room, name)
   return entry ~= nil and entry.source == "guest"
+end
+
+--- 记录武将牌在本局按客籍进入场上的身份。交换、明暗置和角色势力变化不重记。
+--- 选将时传入实际选择的势力，变更武将时沿用候选牌自己的客籍解析。
+function M.recordEntry(room, name, kingdom)
+  if not M.replacementEnabled(room) then return end
+  local entry = M.factionsOf(room, name)
+  if entry == nil or entry.source ~= "guest"
+    or kingdom ~= nil and not table.contains(entry.kingdoms, kingdom) then return end
+  local entered = room:getTag(enteredKey) or {}
+  if entered[name] then return end
+  entered[name] = true
+  room:setTag(enteredKey, entered)
+end
+
+function M.enteredAsGuest(room, name)
+  return (room:getTag(enteredKey) or {})[name] == true
 end
 
 ---@param room Room

@@ -20,12 +20,16 @@ local function maxCards(room, target)
   return math.min(H.getSameKingdomPlayersNum(room, target), #target:getCardIds("he"))
 end
 
+local function canAffect(_, to, card, room)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to:isAlive() and not to:isRemoved()
+    and maxCards(room, to) > 0
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
     return target == player and not player.dead and player:hasSkill(skill.name)
-      and data ~= nil and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and data.to:isAlive() and not data.to:isRemoved()
-      and maxCards(player.room, data.to) > 0
+      and data ~= nil and canAffect(player, data.to, data.card, Fk:currentRoom())
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
