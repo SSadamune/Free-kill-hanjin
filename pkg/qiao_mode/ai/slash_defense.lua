@@ -12,9 +12,10 @@ function M.ignoresArmor(source, card, use)
     or table.find(SkillEffects.ignoreSlashArmor, function(name) return Cost.effectable(source, name) end) ~= nil)
 end
 
-function M.vineBlocks(source, card, target, use)
-  return card.trueName == "slash" and Vine.nullifiesCard(card) and Cost.effectable(target, Vine.name)
-    and not M.ignoresArmor(source, card, use)
+function M.armorBlocks(source, card, target, use)
+  if card.trueName ~= "slash" or M.ignoresArmor(source, card, use) then return false end
+  return (Vine.nullifiesCard(card) and Cost.effectable(target, Vine.name))
+    or (card.color == Card.Black and Cost.effectable(target, "#nioh_shield_skill"))
 end
 
 local function forcedOrMoreResponses(source, target, use, ignoredSkill)

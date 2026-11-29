@@ -1,5 +1,6 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 
 local M = {}
 
@@ -36,6 +37,44 @@ function M.judgeValue(ai, owner, card)
   if name == "lightning" and (ally or ai:isEnemy(owner)) and enemyRetrial(ai) then return 7.5 end
 end
 
+local function equipmentLoss(target, card)
+  local score = card.sub_type == Card.SubtypeArmor and 7
+    or card.sub_type == Card.SubtypeDefensiveRide and 5.5
+    or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
+  return score - (Cost.effectable(target, "qiao__skill_wu008_2") and 1.5 or 0)
+end
+
+function M.iceCard(ai, target, skipped)
+  local enemy = ai:isEnemy(target)
+  if not enemy and not ai:isFriend(target) then return end
+  local best, value
+  local function offer(id, loss)
+    local gain = enemy and loss or -loss
+    if not value or gain > value or (gain == value and id < best) then best, value = id, gain end
+  end
+  local hand = target:getHandcardNum() - (skipped == -1 and 1 or 0)
+  if hand > 0 then offer(-1, 3 + 1.5 / hand) end
+  for _, id in ipairs(target:getCardIds("e")) do
+    if id ~= skipped and not target:prohibitDiscard(id) then
+      local card = target:getVirtualEquip(id) or Fk:getCardById(id)
+      local loss = equipmentLoss(target, card)
+      if card.name == "qiao__peace_spell" then
+        if not target:isHandAreaSealed() then loss = loss - 6 end
+        if target.hp > 1 then loss = loss + Health.damage(ai, 1) end
+      end
+      offer(id, loss)
+    end
+  end
+  return best, value
+end
+
+function M.iceValue(ai, target)
+  local first, value = M.iceCard(ai, target)
+  if not first then return end
+  local _, nextValue = M.iceCard(ai, target, first)
+  return value + (nextValue or 0)
+end
+
 function M.pick(ai, target, areas, obtains, refundSpade)
   local friend, enemy = ai:isFriend(target), ai:isEnemy(target)
   if not friend and not enemy then return end
@@ -50,10 +89,7 @@ function M.pick(ai, target, areas, obtains, refundSpade)
     for _, id in ipairs(target:getCardIds("e")) do
       if obtains or not target:prohibitDiscard(id) then
         local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-        local score = card.sub_type == Card.SubtypeArmor and 7
-          or card.sub_type == Card.SubtypeDefensiveRide and 5.5
-          or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
-        if Cost.effectable(target, "qiao__skill_wu008_2") then score = score - 1.5 end
+        local score = equipmentLoss(target, card)
         if refundSpade and card.suit == Card.Spade then score = score - 3 end
         offer(id, score + (obtains and 2 or 0))
       end

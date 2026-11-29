@@ -3,7 +3,10 @@ local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Cuipo = require "packages.qiao.pkg.qiao_generals.util.cuipo"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
+local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
 local M = {}
@@ -19,12 +22,12 @@ local enemyGroup = {
 }
 local selfBenefit = { qiao__foresight = 100, qiao__strengthen_state = 100, qiao__peach = 95 }
 
-function M.damageOutcome(ai, card, target, use, source, bonus)
+function M.damageOutcome(ai, card, target, use, source, bonus, nature)
   if not ai:isEnemy(target) or Kongcheng.protectsFrom(target, card) then return end
   source = source or (use and use.from) or ai.player
-  if SlashDefense.vineBlocks(source, card, target, use) then return end
+  if SlashDefense.armorBlocks(source, card, target, use) then return end
   local amount = Damage.cardAmount(card, use, source) + Damage.targetBonus(ai.room, use, target) + (bonus or 0)
-  return Damage.assess(ai, target, amount, Damage.cardNature(card, use), {
+  return Damage.assess(ai, target, amount, nature or Damage.cardNature(card, use), {
     ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, use), source = source, card = card,
   })
 end
@@ -115,7 +118,7 @@ function M.bestCandidate(ai, candidates, score)
       best, bestScore = target, value
     end
   end
-  return best
+  return best, bestScore
 end
 
 function M.bestTarget(ai, score)
@@ -135,8 +138,8 @@ local function selectTargets(ai, score, extend)
   end
 end
 
-local function hurt(ai, card)
-  local score = function(target) return M.scoreTarget(ai, card, target) end
+local function hurt(ai, card, score)
+  score = score or function(target) return M.scoreTarget(ai, card, target) end
   local fixed = card:getFixedTargets(ai.player, ai.handler.extra_data)
   if fixed then
     if #fixed > 0 and table.every(fixed, function(p) return score(p) ~= nil end) then
@@ -146,6 +149,120 @@ local function hurt(ai, card)
   end
   local extraSlashTarget = card.trueName == "slash" and ai.player:getMark("qiao_wu012_tianyi_win-turn") > 0
   return selectTargets(ai, score, extraSlashTarget)
+end
+
+-- PreCardUse locks the times exemption with the card still in hand. Other
+-- entries check later, after the physical card has left hand for processing.
+local function slashAdaptation(ai, card)
+  local player, room = ai.player, ai.room
+  local plan = { damage = 0, gain = 0, extraTargets = {} }
+  local entries = Adaptation.effectiveEntries(card, nil, player)
+  if #entries == 0 then return plan end
+  local spent = #table.filter(Card:getIdList(card), function(id) return room:getCardArea(id) == Card.PlayerHand end)
+  local remaining = player:getHandcardNum() - spent
+  for _, entry in ipairs(entries) do
+    local condition, effect = entry.condition, entry.effect
+    local satisfied
+    if condition == "kongchao" and effect ~= "ignore_times" then
+      satisfied = remaining == 0
+    elseif condition == "fujia" and effect ~= "ignore_times" then
+      satisfied = table.every(room:getPresentPlayers(), function(p)
+        return p == player or remaining >= p:getHandcardNum()
+      end)
+    else
+      satisfied = Adaptation.conditionSatisfied(room, player, condition)
+    end
+    if effect == "add_target" and (satisfied or condition == "zhuzhan") then
+      table.insert(plan.extraTargets, { condition = entry.target_condition, support = not satisfied })
+    elseif satisfied then
+      if effect == "damage" then plan.damage = plan.damage + 1 end
+      if effect == "thunder_damage" then plan.nature = fk.ThunderDamage end
+      if effect == "draw" and not player:isHandAreaSealed() then plan.gain = plan.gain + 3 end
+      if effect == "disresponsive" then plan.response = { disresponsive = true } end
+      if effect == "ignore_times" then plan.free = true end
+    end
+  end
+  return plan
+end
+
+local function scoreSlash(ai, card, plan, target)
+  local nature = plan.nature or Damage.cardNature(card)
+  local result = M.damageOutcome(ai, card, target, nil, ai.player, plan.damage, nature)
+  if not result then return end
+  local value = Damage.worth(result) and Damage.value(result) or 0
+  if nature == fk.IceDamage then value = math.max(value, Removal.iceValue(ai, target) or 0) end
+  if value <= 0 then return end
+  local chance = SlashDefense.hitChance(ai.player, card, target, plan.response)
+  return ai:hostileScore(target, (value + 0.25 * math.max(0, 5 - target.hp)) * chance)
+end
+
+local function extraSlashValue(ai, card, plan, targets)
+  if #plan.extraTargets == 0 then return 0 end
+  local use = { from = ai.player, card = card, tos = table.simpleClone(targets), extra_data = ai.handler.extra_data }
+  local value = 0
+  for _, entry in ipairs(plan.extraTargets) do
+    local support = not entry.support or table.find(ai.room:getPresentPlayers(), function(player)
+      return player ~= ai.player and ai:isFriend(player) and not player:isKongcheng()
+        and not table.contains(use.tos, player)
+    end)
+    if support then
+      local extra, score = M.bestCandidate(ai, ExtraTargets.candidates(ai.room, use, {
+        target_condition = entry.condition,
+      }), function(target) return scoreSlash(ai, card, plan, target) end)
+      if extra then
+        table.insert(use.tos, extra)
+        value = value + score * (entry.support and 0.35 or 1)
+      end
+    end
+  end
+  return value
+end
+
+function M.slashPlayValue(ai, card, target)
+  local plan = slashAdaptation(ai, card)
+  local base = scoreSlash(ai, card, plan, target)
+  if base then return base + plan.gain + extraSlashValue(ai, card, plan, { target }) end
+end
+
+local function playBestSlash(ai, candidates)
+  local best, bestScore
+  local ordinary = table.find(candidates, function(candidate)
+    return candidate.card.trueName == "slash" and not candidate.slash.free
+      and table.find(candidate.card:getAvailableTargets(ai.player, ai.handler.extra_data), function(target)
+        return scoreSlash(ai, candidate.card, candidate.slash, target)
+      end)
+  end)
+  local allowance = ordinary and Slash.cardCapacity(ai, ordinary.card)
+  for _, candidate in ipairs(candidates) do
+    local card, plan = candidate.card, candidate.slash
+    if plan then
+      ai:selectCard(card.id, true)
+      local function score(target)
+        local base = scoreSlash(ai, card, plan, target)
+        if base then return base + extraSlashValue(ai, card, plan, { target }) end
+      end
+      local reply = not ai:getSelectedSkill() and hurt(ai, card, score)
+      if reply then
+        local selected = ai:getSelectedTargets()
+        local value = plan.gain + extraSlashValue(ai, card, plan, selected)
+        if plan.free and allowance and allowance < math.huge then value = value + Health.damage(ai, 0.5) end
+        for _, target in ipairs(selected) do value = value + scoreSlash(ai, card, plan, target) end
+        if not bestScore or value > bestScore then best, bestScore = reply, value end
+      end
+      ai:unSelectAllTargets()
+      ai:selectCard(card.id, false)
+    end
+  end
+  return best, bestScore
+end
+
+function M.bestPhysicalSlashValue(ai)
+  local candidates = table.map(ai:getEnabledCards("slash"), function(id)
+    local card = Fk:getCardById(id)
+    return { card = card, slash = slashAdaptation(ai, card) }
+  end)
+  local _, value = playBestSlash(ai, candidates)
+  return value
 end
 
 function M.playEnemySlash(ai)
@@ -290,7 +407,8 @@ function M.play(ai, stage, cuipoIndex)
     local card = Fk:getCardById(id)
     local value = M.priority(ai, card)
     if value and (not stage or stageOf(card) == stage) and (not cuipoIndex or M.matchesCuipo(ai, card, cuipoIndex)) then
-      table.insert(candidates, { card = card, value = value, keep = Cost.value(ai, id) })
+      local slash = ai.command == "PlayCard" and card.trueName == "slash" and slashAdaptation(ai, card) or nil
+      table.insert(candidates, { card = card, value = value, keep = Cost.value(ai, id), slash = slash })
     end
   end
   table.sort(candidates, function(a, b)
@@ -298,12 +416,21 @@ function M.play(ai, stage, cuipoIndex)
     if a.keep ~= b.keep then return a.keep > b.keep end
     return a.card.id < b.card.id
   end)
+  local rankedSlash = false
   for _, candidate in ipairs(candidates) do
     local card = candidate.card
-    ai:selectCard(card.id, true)
-    local reply = not ai:getSelectedSkill() and playSelected(ai, card)
-    if reply then return reply end
-    ai:selectCard(card.id, false)
+    if candidate.slash then
+      if not rankedSlash then
+        rankedSlash = true
+        local reply = playBestSlash(ai, candidates)
+        if reply then return reply end
+      end
+    else
+      ai:selectCard(card.id, true)
+      local reply = not ai:getSelectedSkill() and playSelected(ai, card)
+      if reply then return reply end
+      ai:selectCard(card.id, false)
+    end
   end
 end
 

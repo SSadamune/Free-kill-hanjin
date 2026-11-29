@@ -73,7 +73,7 @@ end
 
 local function driveTigerRisk(ai, source)
   local player, slash = ai.player, Fk:cloneCard("qiao__slash")
-  if Kongcheng.protectsFrom(player, slash) or SlashDefense.vineBlocks(source, slash, player) then return 0 end
+  if Kongcheng.protectsFrom(player, slash) or SlashDefense.armorBlocks(source, slash, player) then return 0 end
   local policy = CardTargets.explicit({ other_roles = true }, { names = { "qiao__slash" } })
   if not table.contains(CardTargets.effectCandidates(ai.room, source, slash, policy), player) then return 0 end
   local outcome = Damage.assess(ai, player, Damage.cardAmount(slash, nil, source), fk.NormalDamage,

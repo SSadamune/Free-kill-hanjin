@@ -320,7 +320,7 @@ end
 
 function M.axeBudget(ai, effect)
   local target, source, card = effect.to, effect.from, effect.card
-  if not ai:isEnemy(target) or SlashDefense.vineBlocks(source, card, target, effect) then return end
+  if not ai:isEnemy(target) or SlashDefense.armorBlocks(source, card, target, effect) then return end
   local amount = Damage.cardAmount(card, effect)
   local event = ai.room.logic:getCurrentEvent()
   local use = event and event:findParent(GameEvent.UseCard, true)

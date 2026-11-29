@@ -6,7 +6,6 @@ local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
-local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
@@ -170,6 +169,8 @@ end
 function M.fiveElements(ai)
   local skill = "qiao__five_elements_fan_skill"
   if not table.contains(ai:getEnabledSkills(), skill) then return end
+  local physical = Cards.bestPhysicalSlashValue(ai)
+  local best, bestValue
   ai:selectSkill(skill, true)
   for _, name in ipairs({ "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash" }) do
     ai.handler:updateInteraction(name)
@@ -177,28 +178,24 @@ function M.fiveElements(ai)
     table.sort(enabled)
     for _, id in ipairs(enabled) do
       ai:selectCard(id, true)
-      local card, original = ai.handler:getUsingCard(), Fk:getCardById(id)
+      local card = ai.handler:getUsingCard()
       if card then
-        local previous = original:getAvailableTargets(ai.player, ai.handler.extra_data)
-        local function outcome(slash, target)
-          return Cards.damageOutcome(ai, slash, target)
-        end
         local reply = Requests.targets(ai, function(target)
-          if not ai:isEnemy(target) then return end
-          local converted = outcome(card, target)
-          local old = table.contains(previous, target) and outcome(original, target)
-          if converted and Damage.worth(converted) and (not old or not Damage.worth(old)
-            or Damage.value(converted) >= Damage.value(old) + 2) then
-            return ai:hostileScore(target, Damage.value(converted) * SlashDefense.hitChance(ai.player, card, target))
-          end
+          local value = Cards.slashPlayValue(ai, card, target)
+          if value and (not physical or value >= physical + 2) then return value end
         end)
-        if reply ~= "" then return reply end
+        local target = ai:getSelectedTargets()[1]
+        if reply ~= "" and target then
+          local value = Cards.slashPlayValue(ai, card, target)
+          if not bestValue or value > bestValue then best, bestValue = reply, value end
+        end
       end
       ai:unSelectAllTargets()
       ai:selectCard(id, false)
     end
   end
   ai:unSelectAll()
+  return best
 end
 
 function M.play(ai, stage, cuipoIndex)

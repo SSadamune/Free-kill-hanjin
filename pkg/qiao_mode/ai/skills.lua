@@ -144,12 +144,17 @@ function M.invoke(ai, data)
     return player.hp == 1 and player:isWounded() and #hand == 1 and Cost.value(ai, hand[1]) <= 3
   end
   if key == "#qiao_ice_damage_skill-invoke" then
-    local target = M.promptTarget(ai, fields, 3)
     local damage = parentData(ai, GameEvent.Damage)
-    if not ai:isEnemy(target) or target.hp < 3 or #target:getCardIds("e") < 2
-      or not damage or damage.damage ~= 1 then return false end
-    local outcome = Damage.assess(ai, target, damage.damage, damage.damageType, { alreadyChained = damage.chain, source = damage.from })
-    return not (outcome.propagates and Damage.worth(outcome))
+    if not damage or damage.from ~= player or damage.chain or damage.damage <= 0 then return false end
+    local target = damage.to
+    local discard = Removal.iceValue(ai, target)
+    if not discard then return false end
+    local effect = damage.card and Damage.effect(ai, target)
+    local outcome = Damage.assess(ai, target, damage.damage, damage.damageType, {
+      source = player, card = damage.card,
+      ignoreTargetArmor = damage.card and SlashDefense.ignoresArmor(player, damage.card, effect),
+    })
+    return discard > Damage.value(outcome)
   end
   if key == "#qiao__skill_jin015_1-invoke" then
     return table.find(player:getCardIds("h"), function(id)
@@ -668,7 +673,9 @@ function M.chosen(ai, data)
   if type(areas) ~= "string" then return end
   local fields = (prompt or ""):split(":")
   key = fields[1]
-  if key == "#qiao__skill_shu022_2-obtain" then
+  if key == "#qiao_ice_damage_skill-discard" then
+    return Removal.iceCard(ai, target)
+  elseif key == "#qiao__skill_shu022_2-obtain" then
     local chosen = Removal.pick(ai, target, areas, true)
     if chosen then return chosen end
     if ai:isFriend(target) and not target:isKongcheng() then return -1 end
@@ -688,7 +695,7 @@ function M.chosen(ai, data)
     or key == "#qiao__skill_qun016_1-card" or key == "#qiao__skill_wei003_1-discard" or key == "#qiao__skill_shu012_1-discard"
     or key == "#qiao__skill_wei018_1-card" or key == "#qiao__skill_han009_1-discard"
     or key == "#qiao__skill_han009_1-counter" or key == "#qiao__skill_jin005_2-discard"
-    or key == "#qiao_ice_damage_skill-discard" or key == "#qiao_adaptation_discard_equip"
+    or key == "#qiao_adaptation_discard_equip"
     or (key == "#AskForChooseCard" and fields[4] == "dismantlement_skill")
   if removal then
     local id = Removal.pick(ai, target, areas, obtains)
