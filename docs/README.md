@@ -8,10 +8,9 @@
 - [《汉晋规则集》工作底稿](../rulebook/README.md)：已复制的外部基础条文及后续正式改编。
 - [外部参考资料与素材原稿登记](../assets/README.md)：外部规则副本、武将／技能原始数据、FAQ 及 UI 原稿的位置、来源与不回写边界。
 
-外部原件、素材及公开图鉴整理稿的来源见[资料登记](../assets/README.md)。采用条目、项目裁定及差异记录在 `docs/rules/` 与 `rulebook/`。
-
 ## 开发文档
 
+- [Windows 开发环境与发布](development/environment.md)：运行时和依赖安装、启动、测试及构建。
 - [开发指南](development/README.md)：文档分工、内容开发流程与复用约定。
 - [开发状态](development/status.md)：实装、自动化／人工验证及待办。
 - [实现导航](development/implementation/README.md)：引擎接口、代码位置与验收依据。
