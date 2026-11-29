@@ -60,17 +60,13 @@ skill:addEffect("active", {
         end
       end
     end
-    if not canRespond then
-      room:loseHp(target, 1, skill.name)
-      return
-    end
-
     local choice = room:askToChoice(target, {
-      choices = { ACCEPT, LOSE },
+      choices = canRespond and { ACCEPT, LOSE } or { LOSE },
+      all_choices = { ACCEPT, LOSE },
       skill_name = skill.name,
       prompt = "#qiao__skill_wu005_2-choice",
     })
-    if choice == ACCEPT then
+    if choice == ACCEPT and canRespond then
       -- 只展示手牌；随后由目标自己弃置手牌与装备区中该花色的所有牌。
       room:showCards(target:getCardIds(Player.Hand), target)
       room:throwCard(sameSuit, skill.name, target, target)

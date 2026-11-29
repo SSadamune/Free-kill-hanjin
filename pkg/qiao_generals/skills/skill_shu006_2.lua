@@ -58,13 +58,15 @@ skill:addEffect(fk.TargetSpecified, {
     for _, id in ipairs(to:getCardIds("h")) do
       if Fk:getCardById(id).suit == judge.card.suit then table.insert(matches, id) end
     end
-    if #matches == 0 then
+    if to:isKongcheng() then
       data:setDisresponsive(to)
       return
     end
+    -- 有手牌就照常询问。公开读条不能随暗手牌是否匹配而改变。
+    local required = math.max(1, #matches)
     local cards = room:askToDiscard(to, {
-      min_num = #matches,
-      max_num = #matches,
+      min_num = required,
+      max_num = required,
       include_equip = false,
       skill_name = skill.name,
       pattern = ".|.|" .. suit,
@@ -72,7 +74,7 @@ skill:addEffect(fk.TargetSpecified, {
       cancelable = true,
       skip = true,
     })
-    if not cards or #cards ~= #matches or not table.every(matches, function(id)
+    if #matches == 0 or not cards or #cards ~= #matches or not table.every(matches, function(id)
       return table.contains(cards, id) and table.contains(to:getCardIds("h"), id)
         and not to:prohibitDiscard(id)
     end) then

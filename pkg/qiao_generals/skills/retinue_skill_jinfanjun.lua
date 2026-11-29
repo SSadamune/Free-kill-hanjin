@@ -36,8 +36,8 @@ local function markFor(color)
   return color == Card.Red and RED_USED or BLACK_USED
 end
 
-local function discardableOfColor(player, color)
-  return table.filter(player:getCardIds("he"), function(id)
+local function discardableOfColor(player, color, area)
+  return table.filter(player:getCardIds(area or "he"), function(id)
     local card = Fk:getCardById(id)
     return card ~= nil and card.color == color and not player:prohibitDiscard(card)
   end)
@@ -65,7 +65,8 @@ local function availableColors(player, data, instance)
   local used = usedColors(player, instance)
   local available = {}
   for _, color in ipairs({ Card.Red, Card.Black }) do
-    if colors[color] and not used[color] and #discardableOfColor(player, color) > 0 then
+    if colors[color] and not used[color]
+      and (not player:isKongcheng() or #discardableOfColor(player, color, "e") > 0) then
       table.insert(available, color)
     end
   end
@@ -112,14 +113,14 @@ skill:addEffect(fk.AfterCardsMove, {
     local instance = R.currentForEvent(self, event)
     local colors = availableColors(player, data, instance)
     if #colors == 0 then return false end
-    local ids = {}
+    local ids, colorNames = {}, {}
     for _, color in ipairs(colors) do
       table.insertTable(ids, discardableOfColor(player, color))
+      table.insert(colorNames, color == Card.Red and "red" or "black")
     end
-    if #ids == 0 then return false end
     local cards = player.room:askToDiscard(player, {
       min_num = 1, max_num = 1, include_equip = true,
-      pattern = tostring(Exppattern { id = ids }),
+      pattern = ".|.|" .. table.concat(colorNames, ","),
       skill_name = skill.name,
       prompt = "#qiao__retinue_skill_jinfanjun-discard",
       cancelable = true,

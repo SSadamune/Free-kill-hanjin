@@ -37,14 +37,17 @@ skill:addEffect("active", active)
 skill:addAuxActiveSkill("#qiao_shi_pindi_select", selector)
 skill:addEffect(fk.Damaged, {
   can_trigger = function(self, event, target, p)
-    return target == p and p:hasSkill(skill.name) and table.find(p:getCardIds("he"), function(id) return cardOK(p, id) end)
+    return target == p and p:hasSkill(skill.name)
+      and (not p:isKongcheng() or table.find(p:getCardIds("e"), function(id) return cardOK(p, id) end))
       and table.find(p.room:getPresentPlayers(), function(to) return targetOK(p, to) end)
   end,
   on_cost = function(self, event, target, p)
     local ok, ret = p.room:askToUseActiveSkill(p, { skill_name = "#qiao_shi_pindi_select", cancelable = true,
       extra_data = { skillName = skill.name }, prompt = "#qiao_shi_pindi" })
-    if ok then event:setCostData(self, ret) end
-    return ok
+    if not ok or #ret.cards ~= 1 or #ret.targets ~= 1
+      or not cardOK(p, ret.cards[1]) or not targetOK(p, ret.targets[1]) then return false end
+    event:setCostData(self, ret)
+    return true
   end,
   on_use = function(self, event, target, p)
     local ret = event:getCostData(self)

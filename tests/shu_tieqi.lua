@@ -174,11 +174,19 @@ function Testqiao_shu_tieqi:testTieqiNoMatchingCardCannotRespond()
     room():moveCardTo(room():printCard("qiao__jink", Card.Heart, 6), Card.DrawPile)
   end)
   FkTest.setNextReplies(p1, { TIEQI })
-  FkTest.setNextReplies(p2, { FkTest.ReplyCard(Fk:getCardById(spadeJink)) })
+  FkTest.setNextReplies(p2, { "", FkTest.ReplyCard(Fk:getCardById(spadeJink)) })
+  local asked = 0
   skill_test.withSkillRequests(room(), TIEQI, {
     askToSkillInvoke = function() error("铁骑应直接询问武将牌位置") end,
     askToOptions = function(self, player, params, original)
       if params.skill_name == TIEQI then return { "#qiao__skill_shu006_2-main" } end
+      return original(self, player, params)
+    end,
+    askToDiscard = function(self, player, params, original)
+      asked = asked + 1
+      lu.assertIs(player, p2)
+      lu.assertTrue(params.cancelable)
+      lu.assertEquals(params.pattern, ".|.|heart")
       return original(self, player, params)
     end,
   }, function()
@@ -186,6 +194,7 @@ function Testqiao_shu_tieqi:testTieqiNoMatchingCardCannotRespond()
       room():useCard(UseCardData:new { from = p1, tos = { p2 }, card = Fk:getCardById(slash), extra_data = {} })
     end)
   end)
+  lu.assertEquals(asked, 1, "有暗手牌时必须询问，无论是否匹配花色")
   lu.assertEquals(p2.hp, p2.maxHp - 1) -- 无同花色手牌，不能支付，不能闪
 end
 
