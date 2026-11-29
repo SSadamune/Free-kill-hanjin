@@ -24,20 +24,3 @@ tags: [牌]
 ```
 蔡文姬-张角在被拥有〖英姿〗和〖英魂〗的孙权-孙策杀死时，发动〖断肠〗令孙权-孙策失去其副将的武将牌的所有技能，即孙权-孙策失去〖激昂〗、〖鹰扬〗和〖魂殇〗但依然拥有〖英姿〗和〖英魂〗。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [General](../../project-api/entity/General.md)
-- [GeneralTypes](../../project-api/types/GeneralTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

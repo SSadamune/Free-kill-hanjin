@@ -43,21 +43,3 @@ tags: [体力上限, 事件]
 至此改变体力上限流程结束。
 
 注：在需要的体力牌不够用的情况下，可以用身份牌遮住体力牌右侧的勾玉表示减相同数量的体力上限。另外，在露出一定数量的勾玉后，角色的体力也就与露出的勾玉数相同。值得注意的是，这段话中是用“露出勾玉”表达体力的变化。这种变化不是受到伤害，也不是失去体力，只是对体力值的一种调整。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [ChangeMaxHpEvent](../../project-api/event/ChangeMaxHpEvent.md)
-- [RecoverHpEvent](../../project-api/event/RecoverHpEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

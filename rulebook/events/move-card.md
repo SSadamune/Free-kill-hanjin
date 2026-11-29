@@ -195,20 +195,3 @@ A因一种操作而同时改变多张牌所在的区域，需要进行与移动�
 ```
 庞德（SP）对体力值不小于其的高顺发动〖决死〗，高顺弃置一张因受到〖禁酒〗的影响而牌名视为【杀】的【酒】，庞德不会执行对高顺使用无对应的实体牌的【决斗】的效果。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [MoveCardEvent](../../project-api/event/MoveCardEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

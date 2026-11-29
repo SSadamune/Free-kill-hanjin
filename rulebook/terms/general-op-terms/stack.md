@@ -12,21 +12,3 @@ tags: [操作, 武将牌]
 平置是处于叠置状态的角色改为处于平置状态的操作。已处于平置状态的角色不能再次执行平置。
 
 汉晋修订依据：外部[《规则向FAQ文件》的“叠置/平置”](../../../assets/docs/规则向FAQ文件.md#叠置平置)及用户于 2026-11-13 的确认。取消两次叠置相互抵消的设定；叠置与平置分别为定向操作。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Player](../../project-api/entity/Player.md)
-- [Room](../../project-api/entity/Room.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

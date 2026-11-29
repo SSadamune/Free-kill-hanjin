@@ -28,22 +28,3 @@ tags: [牌面描述]
 ```
 A对小乔-大乔使用【杀】，小乔-大乔在受到伤害时❷发动〖天香〗将此伤害转移给B，由于B受到的伤害的渠道即此【杀】，因此在B受到此伤害后，蔡文姬-贾诩能对B发动〖悲歌〗。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DamageEvent](../../project-api/event/DamageEvent.md)
-- [LoseHpEvent](../../project-api/event/LoseHpEvent.md)
-- [ReduceHpEvent](../../project-api/event/ReduceHpEvent.md)
-- [UseCardEvent](../../project-api/event/UseCardEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

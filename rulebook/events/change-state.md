@@ -147,20 +147,3 @@ if (this.room.eventStack.length === 0) {
 
 
 至此明置流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [ChangeStateEvent](../../project-api/event/ChangeStateEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

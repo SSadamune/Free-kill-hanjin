@@ -18,21 +18,3 @@ tags: [操作, 武将牌]
 ```
 
 ◆没有性别的角色不能判断其他角色与其性别是否相同。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Player](../../project-api/entity/Player.md)
-- [Room](../../project-api/entity/Room.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

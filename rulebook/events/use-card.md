@@ -294,20 +294,3 @@ b、此虚拟牌没有点数。
 ```
 装备【雌雄双股剑】的女性角色对手牌数为1的诸葛亮（标）使用【杀】，在此【杀】指定目标后发动〖雌雄双股剑〗，诸葛亮弃置最后一张手牌进行响应，在【杀】生效后会受到伤害。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-
-- [UseCardEvent](../../project-api/event/UseCardEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-（暂无）
-
-③ 编写指南：
-（暂无）
-
-<!-- kb:refs:end -->

@@ -32,21 +32,3 @@ tags: [牌面描述]
 ```
 装备区里有X张牌的身份为主公的孙尚香杀死忠臣执行奖惩一次性弃置所有的牌，在这些牌移至弃牌堆后❷至多能发动X次〖枭姬〗，此时不需要再弃置所有手牌。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Player](../../project-api/entity/Player.md)
-- [Room](../../project-api/entity/Room.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

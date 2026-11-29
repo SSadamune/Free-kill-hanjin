@@ -27,20 +27,3 @@ tags: [技能, 事件]
 
 
 至此技能使用流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [UseSkillEvent](../../project-api/event/UseSkillEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->
