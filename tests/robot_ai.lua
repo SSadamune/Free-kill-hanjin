@@ -658,6 +658,58 @@ function Testqiao_robot_ai:testIceDamageComparesActualDamageAndSequentialDiscard
   end)
 end
 
+function Testqiao_robot_ai:testBronzeSparrowSkipsSatisfiedOrWorthlessEntries()
+  scenario(function(room, player, enemy)
+    local alternative = slashArmorTargets(room, player, enemy, "qiao__nioh_shield")
+    room:setPlayerProperty(alternative, "kingdom", "unknown")
+    room:setPlayerProperty(enemy, "hp", 4)
+    room:moveCardTo(give(room, player, "qiao__bronze_sparrow"), Card.PlayerEquip, player, fk.ReasonPut)
+    local skill = "qiao__bronze_sparrow_skill"
+    local function slash(name, suit, entries)
+      local card = give(room, player, name, 7, suit)
+      Adaptation.setCardEntries(card, entries)
+      local use = UseCardData:new { from = player, tos = { enemy }, card = card }
+      room:useCard(use)
+      return Adaptation.getResult(use).entries
+    end
+    local blocked = slash("qiao__slash", Card.Spade, {
+      { condition = "canqu", effect = "damage" },
+      { condition = "canqu", effect = "add_target" },
+    })
+    lu.assertFalse(blocked[1].triggered)
+    lu.assertFalse(blocked[2].triggered)
+    lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryTurn), 0)
+
+    room:setPlayerProperty(player, "hp", 1)
+    local natural = slash("qiao__fire__slash", Card.Heart, { { condition = "canqu", effect = "damage" } })
+    lu.assertTrue(natural[1].triggered)
+    lu.assertNil(natural[1].ignored_by)
+    lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryTurn), 0)
+  end)
+end
+
+function Testqiao_robot_ai:testBronzeSparrowChoosesTheUnmetEntryWithTheHighestPositiveGain()
+  scenario(function(room, player, enemy)
+    slashArmorTargets(room, player, enemy)
+    room:setPlayerProperty(player, "hp", 3)
+    room:setPlayerProperty(enemy, "hp", 4)
+    room:moveCardTo(give(room, player, "qiao__bronze_sparrow"), Card.PlayerEquip, player, fk.ReasonPut)
+    local slash = give(room, player, "qiao__fire__slash")
+    Adaptation.setCardEntries(slash, {
+      { condition = "canqu", effect = "draw" },
+      { condition = "canqu", effect = "damage" },
+    })
+    local use = UseCardData:new { from = player, tos = { enemy }, card = slash }
+    room:useCard(use)
+    local entries = Adaptation.getResult(use).entries
+    lu.assertFalse(entries[1].triggered)
+    lu.assertTrue(entries[2].triggered)
+    lu.assertEquals(entries[2].ignored_by, "qiao__bronze_sparrow_skill")
+    lu.assertEquals(enemy.hp, 2)
+    lu.assertEquals(player:usedSkillTimes("qiao__bronze_sparrow_skill", Player.HistoryTurn), 1)
+  end)
+end
+
 function Testqiao_robot_ai:testSlashAvoidsZouyuOnlyBeforeItProvidesAResponse()
   scenario(function(room, player, enemy)
     local alternative = slashArmorTargets(room, player, enemy, "qiao__zouyu_fan")

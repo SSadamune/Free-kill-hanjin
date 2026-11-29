@@ -23,7 +23,7 @@ Fk:loadTranslationTable {
 
 --- 本次使用中【铜雀】可忽略的条目。“无视次数”在 PreCardUse 已经锁定，
 --- 此后的令牌无法追认，故不作为选项。
-local function ignorableEntries(use)
+function skill.ignorableEntries(use)
   return table.filter(A.getEntries(use.card, use), function(entry)
     return type(entry.effect) == "string" and entry.effect ~= ""
       and entry.effect ~= "ignore_times"
@@ -35,11 +35,11 @@ skill:addEffect(fk.AfterCardUseDeclared, {
     return target == player and player:hasSkill(skill.name)
       and player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
       and A.isAdaptationCard(data.card, data)
-      and #ignorableEntries(data) > 0
+      and #skill.ignorableEntries(data) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local entries = ignorableEntries(data)
+    local entries = skill.ignorableEntries(data)
     -- 仅用于按钮提示，实际条件仍按应变自己的时序判断。
     local natural = A.snapshot(room, data)
     local choices = {}

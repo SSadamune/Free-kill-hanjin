@@ -712,6 +712,10 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
+  if prompt == "#qiao__bronze_sparrow-choose" then
+    local pick = Adaptation.bronzeSparrow(ai, parentData(ai, GameEvent.UseCard), choices)
+    return pick and { pick } or {}
+  end
   local pick = ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
     or Expansion.choice(ai, choices, fields)
