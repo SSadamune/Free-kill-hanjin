@@ -6,15 +6,22 @@
 
 ## 项目规范索引
 
-本轮四份公共规则文档的第 1–17 项均已确认，待裁定 0 项。第 17 项已确定牌类判定通则，可据此逐张核对势力锦囊。完整清单见 [Issue #39](https://github.com/SSadamune/Free-kill-hanjin/issues/39)。
+公共规则审阅的第 1–17 项均已确认。各分包和逐将文档另行记录未决事项。[第 1–17 项裁定清单](https://github.com/SSadamune/Free-kill-hanjin/issues/39)
 
-- 四位君主技能审阅：[君孙权](generals/em-wu001-sunquan.md)、[君曹操](generals/em-wei001-caocao.md)、[君司马炎](generals/em-jin001-simayan.md)、[君刘协](generals/em-han001-liuxie.md)。以石激桑 JSON 为基准；“赐”由旗拥有者持有，变更分支每名角色整局限一次且消耗标记；诏书是特殊标记，始终不进入玩家区域。实现与验收见[开发状态](../development/status.md)。
+### 君主武将
 
-- [六势力阵包、势包审阅](zhen-shi-generals.md)：24 张普通武将与两张君主的来源、逐将结算及待明确边界。
-- [六势力权包审阅](quan-generals.md)：12 张普通武将与两种新增翼从（无当飞军、胡车儿）的逐将结算与已确认裁定；君曹操见上方四君主索引。
-- [六势力变包审阅](bian-generals.md)：12 张普通武将与一种新增翼从（飞熊军）的逐将结算与已确认裁定；君孙权见上方四君主索引。
-- [六势力矢包审阅](shi-generals.md)：12 张普通武将的逐将结算与已确认裁定；君刘协见上方四君主索引。
-- [六势力弩包审阅](nu-generals.md)：12 张普通武将与 9 条统领来源（7 种普通翼从）的逐将结算与已确认裁定；君司马炎见上方四君主索引。
+- 阵包[君刘备](generals/em-shu001-liubei.md) · 势包[君张角](generals/em-qun010-zhangjiao.md) · 变包[君孙权](generals/em-wu001-sunquan.md) · 权包[君曹操](generals/em-wei001-caocao.md) · 矢包[君刘协](generals/em-han001-liuxie.md) · 弩包[君司马炎](generals/em-jin001-simayan.md)
+- [升变与继位通则](second-lord.md) · [实现与验收](../development/implementation/second-lord.md#君主版与专属效果)
+
+### 分包审阅
+
+- [六势力阵包、势包](zhen-shi-generals.md)收录 24 张普通武将牌与两张君主武将牌的来源、逐将结算及待明确边界。
+- [六势力变包](bian-generals.md)收录 12 张普通武将牌与新增翼从飞熊军的逐将结算及裁定。
+- [六势力权包](quan-generals.md)收录 12 张普通武将牌与两种新增翼从无当飞军、胡车儿的逐将结算及裁定。
+- [六势力矢包](shi-generals.md)收录 12 张普通武将牌的逐将结算及裁定。
+- [六势力弩包](nu-generals.md)收录 12 张普通武将牌、9 条统领来源及 7 种关联翼从的逐将结算及裁定。
+
+### 通则与标准包
 
 - [通用约定](general-principles.md)：模式、归属、操作时机、消耗及升变共同约定。
 - [游戏人数、手气卡与国战标记](player-count-and-marks.md)：10 人转野、7 号位手气卡、4/6 人档位限制、国战标记消耗/补充与阴阳鱼上限 5（第 1–4 项均已确认）。
