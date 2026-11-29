@@ -255,6 +255,8 @@ function M.nullification(ai, target, effect)
   local budget = target.hp <= 1 and card.is_damage_card and 5 or 3
   local reply = Cards.respond(ai, "nullification") or convert(ai, "nullification", math.min(4, budget), false)
     or keshou(ai, "qiao__nullification", budget)
+  if reply and card.trueName == "supply_shortage"
+    and Income.blockDraw(ai, target) < (Reactions.responseCost(ai, reply) or 0) then return "" end
   if reply and card.is_damage_card and card.trueName ~= "duel" and card.trueName ~= "collateral"
     and target == ai.player and Damage.acceptIncoming(ai, effect, Reactions.responseCost(ai, reply)) then
     return ""

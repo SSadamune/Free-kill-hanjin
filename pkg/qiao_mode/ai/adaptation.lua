@@ -57,6 +57,7 @@ local function benefit(ai, use, entry, temporary)
     return ai:isEnemy(target) and (not temporary or use.from.ai:isEnemy(target))
   end
   local card, effect = use.card, entry.effect
+  if effect == "draw" and not temporary then return Income.unknown(ai, use.from) end
   local options = {
     partner = temporary and use.from.ai or nil,
     source = use.from,
@@ -123,9 +124,12 @@ local function bronzeBenefit(ai, use, entry)
   local card, effect = use.card, entry.effect
   if effect == "draw" then return Income.unknown(ai, ai.player) end
   if effect == "obtain_response_card" then
-    if not ai.player:isHandAreaSealed() and use.responseToEvent and use.toCard
-      and ai.room:getCardArea(use.toCard) == Card.Processing then return 3 end
-    return 0
+    if not use.responseToEvent or not use.toCard or ai.room:getCardArea(use.toCard) ~= Card.Processing then return 0 end
+    local value = 0
+    for _, id in ipairs(Card:getIdList(use.toCard)) do
+      value = value + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
+    end
+    return value
   end
   if effect == "add_target" or effect == "remove_target" then
     local targets = effect == "add_target" and ExtraTargets.candidates(ai.room, use, {

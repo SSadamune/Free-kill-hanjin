@@ -376,6 +376,7 @@ function Testqiao_robot_ai:testHumanSeatsWinCloseAttackAndSupportChoices()
     room:setPlayerProperty(enemy, "hp", otherEnemy.hp - 1)
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
 
+    room:setPlayerProperty(player, "phase", Player.NotActive)
     local chosen = room:askToChoosePlayers(player, {
       min_num = 1, max_num = 1, targets = { ally, otherAlly, otherEnemy, unknown },
       skill_name = "qiao__skill_han015_3", prompt = "#qiao__skill_han015_3-target", cancelable = true,
@@ -1803,7 +1804,7 @@ function Testqiao_robot_ai:testCardValueUsesActualAdaptationAndRelevantSkills()
     Adaptation.setCardEntries(low, { { condition = "kongchao", effect = "draw" } })
     local alone = Cost.value(ai, low.id)
     local high = give(room, player, "qiao__slash", 13)
-    lu.assertEquals(alone, 6)
+    lu.assertEquals(alone, 4 + math.min(3, Income.unknown(ai, player)))
     lu.assertEquals(Cost.value(ai, low.id), 2)
 
     local armor = give(room, player, "qiao__eight_diagram")
@@ -2203,6 +2204,7 @@ end
 function Testqiao_robot_ai:testIncomeDependsOnRecipientPersonalitySkillsAndIndulgence()
   scenario(function(room, player, enemy, ally)
     local ai = player.ai
+    room:setPlayerProperty(player, "phase", Player.NotActive)
     lu.assertEquals(Income.unknown(ai, player), 3)
     ai.personality = "draw"
     lu.assertEquals(Income.unknown(ai, player), 4)
@@ -2216,6 +2218,82 @@ function Testqiao_robot_ai:testIncomeDependsOnRecipientPersonalitySkillsAndIndul
     lu.assertEquals(Income.drawPhaseCount(ai, ally), 3)
     room:moveCardTo(room:printCard("qiao__indulgence"), Card.PlayerJudge, ally, fk.ReasonPut)
     lu.assertEquals(Income.unknown(ai, ally), 1.25)
+  end)
+end
+
+function Testqiao_robot_ai:testUnknownDrawValuesTheCurrentPlayWindowAndEarlierSeats()
+  scenario(function(room, player, enemy, ally)
+    local ai = player.ai
+    lu.assertEquals(Income.unknown(ai, player), 3.5)
+    lu.assertEquals(Income.unknown(ai, enemy), 3)
+    lu.assertTrue(Income.unknown(ai, enemy) > Income.unknown(ai, ally))
+    room:setPlayerProperty(player, "phase", Player.Draw)
+    lu.assertEquals(Income.unknown(ai, player), 3.5)
+    room:setPlayerProperty(player, "phase", Player.Discard)
+    lu.assertTrue(Income.unknown(ai, ally) > Income.unknown(ai, player))
+    room.current = ally
+    room:setPlayerProperty(ally, "phase", Player.Play)
+    lu.assertEquals(Income.unknown(ai, ally), 3.5)
+    lu.assertTrue(Income.unknown(ai, player) > Income.unknown(ai, enemy))
+  end)
+end
+
+function Testqiao_robot_ai:testQiaobianTradesSkipForTwoEligibleEnemyHands()
+  scenario(function(room, player, enemy, ally)
+    local second = slashArmorTargets(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_wei009_1", nil, false, true)
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      room:throwCard(other:getCardIds("h"), "test", other, other)
+      if other ~= enemy and other ~= ally and other ~= second then room:setPlayerProperty(other, "kingdom", "wei") end
+    end
+    local scrap = give(room, player, "qiao__jink")
+    local stolen = give(room, enemy, "qiao__jink")
+    local function attempt()
+      local change = { phase = Player.Draw }
+      room.logic:trigger(fk.EventPhaseChanging, player, change)
+      return change.skipped
+    end
+    lu.assertFalse(attempt() == true)
+    lu.assertEquals(room:getCardArea(scrap.id), Card.PlayerHand)
+    local another = give(room, second, "qiao__duel")
+    lu.assertTrue(attempt())
+    lu.assertEquals(room:getCardArea(scrap.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardOwner(stolen.id).id, player.id)
+    lu.assertEquals(room:getCardOwner(another.id).id, player.id)
+  end)
+end
+
+function Testqiao_robot_ai:testZhaoranChoosesBetweenEnemyEquipmentAndOwnDraw()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      room:throwCard(other:getCardIds("he"), "test", other, other)
+    end
+    local function decision()
+      return room:askToChoice(player, {
+        choices = { "qiao__skill_jin003_1-draw", "qiao__skill_jin003_1-discard" },
+        skill_name = "qiao__skill_jin003_1", prompt = "#qiao__skill_jin003_1-choice",
+      })
+    end
+    lu.assertEquals(decision(), "qiao__skill_jin003_1-draw")
+    local armor = give(room, enemy, "qiao__eight_diagram")
+    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
+    lu.assertEquals(decision(), "qiao__skill_jin003_1-discard")
+    room:handleAddLoseSkills(enemy, "qiao__skill_wu008_2", nil, false, true)
+    lu.assertEquals(decision(), "qiao__skill_jin003_1-draw")
+  end)
+end
+
+function Testqiao_robot_ai:testRestoreHeartlandComparesAnActualSlashWithDraw()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(enemy, "hp", 1)
+    room:setPlayerProperty(enemy, "shield", 0)
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    local heartland = give(room, player, "qiao__restore_heartland")
+    room:useCard { from = player, tos = { player }, card = heartland }
+    lu.assertTrue(enemy.dead)
   end)
 end
 
@@ -2715,6 +2793,25 @@ function Testqiao_robot_ai:testChuliPrefersVisibleArmorAndDoesNotSelectAnAlly()
     lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(armor.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(allyCard.id), Card.PlayerHand)
+  end)
+end
+
+function Testqiao_robot_ai:testDamageReactionsPriceDelayedCardIncomeWhenItCanResolve()
+  scenario(function(room, player, enemy)
+    local ai = player.ai
+    room:setPlayerProperty(player, "maxHp", 4)
+    room:setPlayerProperty(player, "hp", 3)
+    room:setPlayerProperty(player, "shield", 0)
+    room:handleAddLoseSkills(player, "qiao__skill_wei023_1", nil, false, true)
+    room.current = enemy
+    room:setPlayerProperty(enemy, "phase", Player.Discard)
+    lu.assertTrue(Reactions.benefit(ai, player, enemy, 1) >= Income.unknown(ai, player))
+    room:setPlayerProperty(enemy, "phase", Player.Finish)
+    lu.assertEquals(Reactions.benefit(ai, player, enemy, 1), 0)
+    room:handleAddLoseSkills(player, "qiao__skill_jin010_1", nil, false, true)
+    lu.assertEquals(Reactions.benefit(ai, player, enemy, 1), 0.5 * Income.unknown(ai, player))
+    room:setPlayerProperty(player, "shield", 1)
+    lu.assertEquals(Reactions.benefit(ai, player, enemy, 1), 0)
   end)
 end
 

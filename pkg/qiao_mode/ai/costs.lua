@@ -11,7 +11,7 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local M = {}
 
 local adaptationPoints = {
-  draw = 2, execute_both = 2,
+  execute_both = 2,
   discard_target_equip = 2, disresponsive = 1, add_target = 1,
   remove_target = 1, obtain_response_card = 1, ignore_times = 1,
 }
@@ -118,7 +118,7 @@ local function adaptationBonus(ai, card)
     if satisfied then
       local effect = entry.effect
       local points = (effect == "damage" or effect == "thunder_damage") and Health.damage(ai, 1 / 3)
-        or adaptationPoints[effect] or 0
+        or (effect == "draw" and Income.unknown(ai, player) or adaptationPoints[effect]) or 0
       bonus = bonus + points
     end
   end
@@ -185,7 +185,8 @@ end
 function M.discard(ai, count, budget, replacement)
   local player, room = ai.player, ai.room
   local function equipped(id) return room:getCardArea(id) == Card.PlayerEquip end
-  local active = M.effectable(player, "qiao__skill_wu008_2") and not player:isHandAreaSealed()
+  local equipmentDraw = Income.equipmentLossDraw(ai, player)
+  local active = equipmentDraw > 0
   local total = 0
   for _ = 1, count do
     local best, price
@@ -194,11 +195,10 @@ function M.discard(ai, count, budget, replacement)
       best, price = M.cheapest(ai, function(id) return not equipped(id) end)
       local gear, gearPrice = M.cheapest(ai, equipped)
       if gear then
-        local draw = room.current == player and 3 or 6
-        gearPrice = math.max(math.min(0, gearPrice), gearPrice - draw)
+        gearPrice = math.max(math.min(0, gearPrice), gearPrice - equipmentDraw)
         -- For a replacement effect such as Zhiheng, the fallback is the
         -- ordinary hand card it would replace or the value of a new draw.
-        local breakEven = price or (replacement and 3 or math.huge)
+        local breakEven = price or (replacement and Income.unknown(ai, player) or math.huge)
         local equipmentLimit = budget and budget + (replacement and 1 or 0)
         if gearPrice < breakEven and (not equipmentLimit or gearPrice <= equipmentLimit) then
           best, price, limit = gear, gearPrice, equipmentLimit

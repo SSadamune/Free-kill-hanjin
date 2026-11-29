@@ -1,6 +1,7 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
@@ -313,7 +314,7 @@ function M.choice(ai, name, choices, fields)
     local target = eventTarget(ai, name) or ai.room.current
     local id, value
     if target then id, value = bestQieting(ai, target, target:getCardIds("e")) end
-    return id and (value > 3 or player:isHandAreaSealed()) and "qiao_qieting_equip" or "draw1"
+    return id and (value > Income.unknown(ai, player)) and "qiao_qieting_equip" or "draw1"
   end
   if name == "qiao__skill_qun079_1" then
     local current = ai.room.current
@@ -338,7 +339,7 @@ function M.choice(ai, name, choices, fields)
     local diff = source and source:getHandcardNum() - player:getHandcardNum() or 0
     if player:isWounded() and (player.hp <= 0 or (player.hp == 1 and diff >= 3 and ai:isEnemy(source)))
       and table.contains(choices, "qiao__wei044_remove") then return "qiao__wei044_remove" end
-    if diff > 0 then return "qiao__wei044_draw" end
+    if diff > 0 and Income.unknown(ai, player) > 0 then return "qiao__wei044_draw" end
     return "Cancel"
   end
   if name == chuming then

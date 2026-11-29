@@ -135,6 +135,14 @@ function Robot:doOKButton()
 end
 
 function Robot:handleAskForUseCard(data)
+  if data[3] == "#qiao__skill_wu020_1-equip" then
+    local id = Cards.yichengEquip(self)
+    if id and table.contains(self:getEnabledCards(), id) then
+      self:selectCard(id, true)
+      if self:okButtonEnabled() then return { card = id, targets = {} } end
+    end
+    return ""
+  end
   if data[1] == "qiao__retinue_skill_niujin" or data[1] == "qiao__skill_jin016_2"
     or data[1] == "qiao__skill_shu023_1" then return Cards.play(self) end
   if data[1] == "qiao__skill_jin004_2" and data[3] == "#qiao__skill_jin004_2-use" then

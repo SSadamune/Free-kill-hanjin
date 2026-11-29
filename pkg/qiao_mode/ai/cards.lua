@@ -6,6 +6,7 @@ local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local FactionTricks = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
@@ -52,6 +53,17 @@ function M.isHarmful(card)
   return damage[name] or Removal.isCard(card) or enemyPhase[name] or enemyGroup[name] or name == "qiao__collateral"
 end
 
+function M.heartland(ai, extra)
+  local player = ai.player
+  local boosted = FactionTricks.useConfirmed(extra) and FactionTricks.isConfirmedKingdom(player, "shu")
+  local slash, bestValue, bestTarget = Fk:cloneCard("qiao__slash"), 0, nil
+  for _, target in ipairs(slash:getAvailableTargets(player)) do
+    local value = M.attackValue(ai, slash, target, nil, player, boosted and 1 or 0)
+    if value and value > bestValue then bestValue, bestTarget = value, target end
+  end
+  return bestValue, bestTarget, (boosted and 2 or 1) * Income.unknown(ai, player)
+end
+
 function M.scoreTarget(ai, card, target, use)
   local name = card.name
   if damage[name] or enemyGroup[name] then
@@ -72,7 +84,12 @@ function M.scoreTarget(ai, card, target, use)
     end
     return ai:hostileScore(target, target:getHandcardNum())
   elseif name == "qiao__restore_heartland" then
-    if ai:isFriend(target) then return target == ai.player and 1 or 2 end
+    if ai:isFriend(target) then
+      local boosted = FactionTricks.isConfirmedKingdom(ai.player, "shu")
+        and FactionTricks.isConfirmedKingdom(target, "shu")
+      local value = (boosted and 2 or 1) * Income.unknown(ai, target)
+      if value > 0 then return value end
+    end
   elseif name == "qiao__iron_chain" then
     if target.chained and ai:isFriend(target) then return 20 - target.hp end
   end
@@ -109,6 +126,20 @@ local function emptySlot(player, card)
       and player:hasEmptyEquipSlot(Card.SubtypeDefensiveRide)
   end
   return player:hasEmptyEquipSlot(card.sub_type)
+end
+
+function M.yichengEquip(ai)
+  local player = ai.player
+  local best, value
+  for _, id in ipairs(player:getHandlyIds()) do
+    local card = Fk:getCardById(id)
+    if card.type == Card.TypeEquip and player:canUse(card, { bypass_times = true })
+      and (emptySlot(player, card) or (card.sub_type == Card.SubtypeTreasure and M.priority(ai, card))) then
+      local score = Cost.gainValue(ai, player, card)
+      if not value or score > value or (score == value and id < best) then best, value = id, score end
+    end
+  end
+  return best
 end
 
 local function physicalReply(ai)
@@ -338,7 +369,9 @@ local function playSelected(ai, card)
     return selectTargets(ai, function(target) return M.scoreTarget(ai, card, target) end, true)
   elseif name == "qiao__befriend_attacking" then
     return selectTargets(ai, function(target)
-      if ai:isEnemy(target) then return 10 * ai:attitude(target) + 0.1 * target.hp end
+      if not ai:isEnemy(target) then return end
+      local value = 3 * Income.unknown(ai, ai.player) - Income.unknown(ai, target)
+      if value > 0 then return value end
     end)
   elseif name == "qiao__collateral" then
     -- Both the weapon holder and any victim must be enemies. Retry another
@@ -366,8 +399,11 @@ end
 
 function M.priority(ai, card)
   if selfBenefit[card.name] then
-    if card.name == "qiao__peach" and not Health.spendPeach(ai, card) then return end
-    return selfBenefit[card.name]
+    if card.name == "qiao__peach" then
+      return Health.spendPeach(ai, card) and selfBenefit[card.name] or nil
+    end
+    local value = Income.unknown(ai, ai.player)
+    if value > 0 then return selfBenefit[card.name] + value end
   end
   if card.type == Card.TypeEquip and card.name:startsWith("qiao__") then
     local player = ai.player

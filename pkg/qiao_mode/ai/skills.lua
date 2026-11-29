@@ -232,15 +232,40 @@ function M.active(ai, data)
     return chooseTargets(ai, function(target) return Command.damageTargetScore(ai, target) end)
   end
   if key == "#qiao__wei024_ask" then
-    if not ai.player:canSkip(Player.Draw) or not Cost.select(ai, 1, 1.5) then return "" end
+    local draw = Income.unknown(ai, ai.player)
+    if not ai.player:canSkip(Player.Draw) or not Cost.select(ai, 1, draw * 0.6) then return "" end
+    local gift = Fk:getCardById(ai:getSelectedCards()[1])
     return chooseTargets(ai, function(target)
-      if not target:isHandAreaSealed() then return ai:hostileScore(target, 2) end
+      if not target:isHandAreaSealed() then
+        return ai:hostileScore(target, 2 * draw - Cost.gainValue(ai, target, gift))
+      end
     end)
+  end
+  if key == "#command2-give" then
+    local source = M.promptTarget(ai, fields, 3)
+    if not source then return "" end
+    while not ai:okButtonEnabled() do
+      local chosen, price
+      for _, id in ipairs(ai:getEnabledCards()) do
+        local value = Command.transferPrice(ai, source, id)
+        if not price or value < price then chosen, price = id, value end
+      end
+      if not chosen then return "" end
+      ai:selectCard(chosen, true)
+    end
+    return Requests.reply(ai)
   end
   if skill == "#qiao__skill_wu009_1_choose" then return Play.yinghun(ai) end
   if key == "#qiao__skill_wei006_2-give" then
     if not Cost.select(ai, math.min(2, #ai:getEnabledCards())) then return "" end
     return chooseTargets(ai, Triggers.targetScore(ai, key))
+  end
+  if skill == "virtual_viewas" and key == "#qiao__restore_heartland-slash" then
+    local effect = Damage.effect(ai, ai.player)
+    local _, target = Cards.heartland(ai, effect and effect.extra_data)
+    if target then return { card = { skill = skill, subcards = {} }, targets = { target.id },
+      interaction_data = "qiao__slash" } end
+    return ""
   end
   if skill == "virtual_viewas" and key == "#qiao__skill_shu001_1-basic" then
     for _, name in ipairs({ "qiao__peach", "qiao__slash" }) do
@@ -377,10 +402,11 @@ function M.active(ai, data)
       return Adaptation.targetScore(ai, use.card, target, key, use)
     end)
   end
-  if key == "#qiao__skill_wei004_1-choose" or key == "#qiao__skill_wei004_1-invoke" then
+  if key == "#qiao__skill_wei004_1-choose" or key == "#qiao__skill_wei004_1-invoke"
+    or key == "#qiao__skill_wei009_1-gain" then
     return chooseTargets(ai, function(target)
       return Removal.handPressure(ai, target)
-    end, extra.num)
+    end, key == "#qiao__skill_wei009_1-gain" and 2 or extra.num)
   end
   if skill == "discard_skill" or skill == "choose_cards_skill" then
     if skill == "choose_cards_skill" and key == "#askForPindian" and extra.reason == "qiao__skill_wu012_1" then
@@ -483,6 +509,16 @@ function M.active(ai, data)
       budget = 2
     elseif key == "#qiao__retinue_skill_jinfanjun-discard" then
       budget = 3
+    elseif key == "#qiao__skill_wei009_1-discard-draw" then
+      local player = ai.player
+      local gains = {}
+      for _, target in ipairs(ai.room:getPresentPlayers()) do
+        local value = Removal.handPressure(ai, target)
+        if value and value > 0 then table.insert(gains, value) end
+      end
+      table.sort(gains, function(a, b) return a > b end)
+      budget = (gains[1] or 0) + (gains[2] or 0) - Income.drawPhaseCount(ai, player) * Income.unknown(ai, player)
+      if budget <= 0 then return "" end
     elseif key == "#qiao__skill_wei009_1-discard-judge" then
       local player = ai.player
       if not table.find(player:getCardIds("j"), function(id)
@@ -522,7 +558,7 @@ function M.active(ai, data)
       local before = Damage.assess(ai, damage.to, damage.damage, damage.damageType, options)
       local after = Damage.assess(ai, damage.to, damage.damage + 1, damage.damageType, options)
       if not Damage.worth(after) then return "" end
-      local draw = not damage.from:isHandAreaSealed() and 3 or 0
+      local draw = Income.unknown(ai, damage.from)
       budget = (Damage.value(after) - Damage.value(before) + draw) / 2
     elseif key == "#qiao__skill_wei001_1-discard" then
       local damage = parentData(ai, GameEvent.Damage)
@@ -535,7 +571,7 @@ function M.active(ai, data)
       local _, value = Cards.bestCandidate(ai, Fudi.damageCandidates(ai.player, source), function(to)
         return Damage.enemyValue(ai, to, 1, fk.NormalDamage, { source = ai.player })
       end)
-      local gift = source:isHandAreaSealed() and 0 or 3
+      local gift = Income.unknown(ai, source)
       if not value or value <= gift then return "" end
       budget = value - gift
     elseif key == "#fire_attack-discard" then
@@ -678,12 +714,17 @@ function M.chosen(ai, data)
   end
   if not target then return end
   local obtains = key == "#qiao__chasing_near-choose-prey" or key == "#qiao__skill_wei002_1-choose"
-    or key == "#qiao__skill_jin011_1-hand"
+    or key == "#qiao__skill_jin011_1-hand" or key == "#qiao__skill_wei004_1-take"
     or (key == "#AskForChooseCard" and fields[4] == "snatch_skill")
   if obtains then return Removal.loot(ai, target, areas) end
   if prompt == "#qiao__skill_wei018_1-card" and target == ai.player and type(areas) == "table" then
     local id = Removal.pick(ai, target, "j", false)
     if id and table.find(areas.card_data or {}, function(group) return table.contains(group[2], id) end) then return id end
+  end
+  if key == "#qiao__skill_jin003_1-discard-card"
+    or key == "#qiao__chasing_near-choose-discard"
+    or (key == "#AskForChooseCard" and fields[4] == "dismantlement_skill") then
+    return Removal.choose(ai, target, areas, false)
   end
   if type(areas) ~= "string" then return end
   if key == "#qiao_ice_damage_skill-discard" then
@@ -700,19 +741,17 @@ function M.chosen(ai, data)
   if key == "#qiao__skill_qun006_1-card" then return Removal.pick(ai, target, areas, true) end
   if key == "#qiao__skill_qun008_2-ask" then return Removal.pick(ai, target, "e", false) end
   if key == "#qiao__skill_qun001_2-card" then return Removal.pick(ai, target, areas, false, true) end
-  local removal = key == "#qiao__chasing_near-choose-discard"
-    or key == "#qiao__skill_jin011_1-equip"
+  local removal = key == "#qiao__skill_jin011_1-equip"
     or key == "#qiao__skill_qun016_1-card" or key == "#qiao__skill_wei003_1-discard" or key == "#qiao__skill_shu012_1-discard"
     or key == "#qiao__skill_wei018_1-card" or key == "#qiao__skill_han009_1-discard"
     or key == "#qiao__skill_han009_1-counter" or key == "#qiao__skill_jin005_2-discard"
     or key == "#qiao_adaptation_discard_equip"
-    or (key == "#AskForChooseCard" and fields[4] == "dismantlement_skill")
   if removal then
     local id = Removal.pick(ai, target, areas, false)
     if id then return id end
   end
   if not ai:isEnemy(target) then return end
-  if (removal or key == "#qiao__unexpectation-show" or key == "#qiao__skill_wei004_1-take"
+  if (removal or key == "#qiao__unexpectation-show"
       or key == "#qiao__retinue_skill_xiyuanjun-card")
     and areas:find("h", 1, true) and not target:isKongcheng() then
     return -1 -- The engine randomly chooses the hidden hand card.
@@ -753,13 +792,16 @@ function M.choice(ai, data)
     local to = use and #use.tos == 1 and use.tos[1]
     local _, value
     if to then _, value = Removal.pick(ai, to, "he", false) end
-    pick = value and value >= 5 and "#qiao__skill_han009_1-discard" or "#qiao__skill_han009_1-draw"
+    pick = value and value > Income.unknown(ai, ai.player) and "#qiao__skill_han009_1-discard" or "#qiao__skill_han009_1-draw"
   elseif skillName == "do_command" then
     pick = Command.choice(ai, choices)
   elseif skillName == "trigger" then
     pick = choices[1]
   elseif skillName == "qiao__restore_heartland_skill" then
-    pick = "restore_heartland_draw"
+    local effect = Damage.effect(ai, ai.player)
+    local slash, _, draw = Cards.heartland(ai, effect and effect.extra_data)
+    pick = table.contains(choices, "restore_heartland_slash") and slash > draw and "restore_heartland_slash"
+      or "restore_heartland_draw"
   elseif fields[1] == "#qiao__skill_han013_1-choice" then
     pick = AttackSkills.fenyueFailure(ai)
   elseif skillName == "qiao__retinue_skill_qingzhou_jingrui"

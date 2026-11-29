@@ -2,6 +2,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
@@ -444,7 +445,7 @@ function play.qiao__skill_wu028_2(ai)
       end
     end
     if draws >= 2.5 or (to.hp <= 1 and to:isKongcheng() and draws >= 1.75) then
-      return 3 * draws - 0.5 * to:getHandcardNum() - to.hp
+      return Income.unknown(ai, to) * draws - 0.5 * to:getHandcardNum() - to.hp
     end
   end)
 end

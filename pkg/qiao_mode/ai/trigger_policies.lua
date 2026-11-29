@@ -70,7 +70,10 @@ function M.invoke(ai, original, fields)
     return player.hp <= 0 and usableRescue(player) < 1 - player.hp
   end
   if key == "#qiao__skill_em_shu001_3-draw" then return true end
-  if key == "#qiao__skill_shu018b_2-invoke" then return ai:isFriend(playerAt(ai, fields, 3)) end
+  if key == "#qiao__skill_shu018b_2-invoke" then
+    local target = playerAt(ai, fields, 3)
+    return ai:isFriend(target) and Income.unknown(ai, target) > 0
+  end
   if key == "#qiao__skill_shu002_1-invoke" then
     return Cards.safeDamage(ai, Fk:cloneCard("qiao__drowning"), playerAt(ai, fields, 2))
   end
@@ -94,6 +97,22 @@ function M.invoke(ai, original, fields)
     return not table.find(player:getCardIds("h"), function(id)
       return not table.contains(used, id) and Fk:getCardById(id).suit == suit
     end)
+  end
+  if key == "#qiao__skill_jin003_1-invoke" then
+    local suits = {}
+    for _, id in ipairs(player:getCardIds("h")) do
+      local suit = Fk:getCardById(id).suit
+      suits[suit] = (suits[suit] or 0) + 1
+    end
+    return table.find(player:getCardIds("h"), function(id)
+      local card = Fk:getCardById(id)
+      return card.suit ~= Card.NoSuit and suits[card.suit] == 1 and player:canUse(card)
+        and (player.hp > 2 or player:getHandcardNum() <= 2)
+    end) ~= nil
+  end
+  if key == "#qiao__skill_wu020_1-invoke" then
+    local target = playerAt(ai, fields, 3)
+    return ai:isFriend(target) and Income.unknown(ai, target) > 0
   end
   if key == "#qiao__skill_wu014_1-invoke" then
     local draw = currentData(ai)
@@ -160,6 +179,12 @@ function M.protects(ai, use, player)
 end
 
 function M.targetScore(ai, key, use)
+  if key == "#qiao__skill_jin003_1-discard-target" then
+    return function(target)
+      local _, loss = Removal.pick(ai, target, "he", false)
+      if loss and loss > 0 then return ai:isEnemy(target) and ai:hostileScore(target, loss) or loss end
+    end
+  end
   if key == "#qiao__skill_wei010_1-draw" or key == "#qiao__skill_wei010_1-invoke" then
     return function(target)
       if ai:isFriend(target) then
@@ -171,7 +196,8 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_han011_2-target" or key == "#qiao__skill_han011_2-invoke" then
     -- The death skill already restricts the candidates to its owner's faction.
     return function(target)
-      if not target:isHandAreaSealed() then return 1 / (1 + target:getHandcardNum()) end
+      local value = 3 * Income.unknown(ai, target)
+      if value > 0 then return value end
     end
   end
   if key == "#qiao__skill_qun002_2-extra" then
@@ -229,9 +255,9 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_wei014_2-choose" or key == "#qiao__skill_wei014_2-invoke" then
     return function(target)
       if ai:isFriend(target) and target ~= ai.player and not target.faceup
-        and not target:isHandAreaSealed() then return 20 - target:getHandcardNum() end
+        and not target:isHandAreaSealed() then return 2 * Income.unknown(ai, target) end
       if target.faceup and #target:getCardIds("e") + target:getHandcardNum() <= 1 then
-        return ai:hostileScore(target, 8)
+        return ai:hostileScore(target, 8 - 2 * Income.unknown(ai, target))
       end
     end
   end
@@ -253,10 +279,12 @@ function M.targetScore(ai, key, use)
     end
   end
   if key == "#qiao__skill_wu013_2-target" or key == "#qiao__skill_wu013_2-invoke" then
-    local trade = Cost.zhaxiangTrade(ai.player)
+    local player = ai.player
     return function(target)
-      local hand = target:getHandcardNum()
-      if trade and ai:isFriend(target) and hand <= 1 then return 2 - hand end
+      if player.hp <= 1 or not ai:isFriend(target) then return end
+      local trade = Cost.zhaxiangTrade(player) and 3 * Income.unknown(ai, player) or 0
+      local value = 2 * Income.unknown(ai, target) + trade - Health.harm(ai, player, 0, 1)
+      if value > (player.hp <= 2 and 2 or 0) then return value end
     end
   end
   if key == "#qiao__retinue_skill_xiyuanjun-target" or key == "#qiao__retinue_skill_xiyuanjun-invoke" then
@@ -278,12 +306,18 @@ function M.targetScore(ai, key, use)
   end
   if allyMultiTargets[key] then
     return function(target)
-      if ai:isFriend(target) then return 20 - target:getHandcardNum() end
+      if ai:isFriend(target) then
+        local value = Income.unknown(ai, target)
+        if value > 0 then return value end
+      end
     end, true
   end
   if key == "#qiao__skill_shu016_1-target" or key == "#qiao__skill_shu016_1-invoke" then
     return function(target)
-      if ai:isFriend(target) then return 30 - target.hp end
+      if ai:isFriend(target) then
+        local value = math.max(Health.recovery(ai, target, 1), Income.unknown(ai, ai.player) + Income.unknown(ai, target))
+        if value > 0 then return value end
+      end
     end
   end
   if key == "#qiao__skill_qun010_1-target" then
@@ -415,10 +449,28 @@ end
 
 function M.choice(ai, choices, fields)
   local key, player = fields[1], ai.player
-  if key == "#qiao__skill_han011_2-choice" then
+  if key == "#qiao__skill_jin003_1-choice" then
+    local score = M.targetScore(ai, "#qiao__skill_jin003_1-discard-target")
+    local _, value = Cards.bestCandidate(ai, ai.room:getOtherPlayers(player, false), score)
+    if value and value > Income.unknown(ai, player) then return "qiao__skill_jin003_1-discard" end
+    return "qiao__skill_jin003_1-draw"
+  elseif key == "#qiao__skill_wu020_1-choice" then
+    if table.contains(choices, "qiao__skill_wu020_1-use") and Cards.yichengEquip(ai) then
+      return "qiao__skill_wu020_1-use"
+    end
+    return "qiao__skill_wu020_1-delay"
+  elseif key == "#qiao__skill_han011_2-choice" then
     local total = 0
     for _, id in ipairs(player:getCardIds("he")) do total = total + Cost.value(ai, id) end
-    return total > 9 and "qiao__skill_han011_2-cards" or "qiao__skill_han011_2-draw"
+    local target = playerAt(ai, fields, 3)
+    if not target then
+      local best = M.targetScore(ai, "#qiao__skill_han011_2-target")
+      target = Cards.bestCandidate(ai, ai.room:getOtherPlayers(player, false), function(other)
+        if ai:isFriend(other) then return best(other) end
+      end)
+    end
+    return total > (target and 3 * Income.unknown(ai, target) or 0)
+      and "qiao__skill_han011_2-cards" or "qiao__skill_han011_2-draw"
   elseif key == "#qiao__skill_jin011_1-branch" then
     local equipment = "qiao__skill_jin011_1-equip:" .. fields[2]
     local hand = "qiao__skill_jin011_1-hand:" .. fields[2]
@@ -493,7 +545,7 @@ function M.choice(ai, choices, fields)
     local target = playerAt(ai, fields, 2)
     if ai:isFriend(target) then
       local healing = Health.recovery(ai, target, 1)
-      local draw = (player:isHandAreaSealed() and 0 or 3) + (target:isHandAreaSealed() and 0 or 3)
+      local draw = Income.unknown(ai, player) + Income.unknown(ai, target)
       if healing > 0 and (healing > draw or (healing == draw and target.hp <= 2)) then
         return "#qiao__skill_shu016_1-recover"
       end
@@ -502,7 +554,7 @@ function M.choice(ai, choices, fields)
   elseif key == "#qiao__skill_shu014_2-choice" then
     local recover = table.find(choices, function(choice) return choice:startsWith("#qiao__skill_shu014_2-recover:") end)
     local owner = recover and playerAt(ai, recover:split(":"), 2)
-    if ai:isFriend(owner) and Health.recovery(ai, owner, 1) > (player:isHandAreaSealed() and 0 or 3) then return recover end
+    if ai:isFriend(owner) and Health.recovery(ai, owner, 1) > Income.unknown(ai, player) then return recover end
     return "#qiao__skill_shu014_2-draw"
   elseif key == "#qiao__skill_jin014_1-choice" then
     local hand = player:getCardIds("h")
@@ -510,7 +562,7 @@ function M.choice(ai, choices, fields)
       local cost = 0
       for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
       local healing = Health.recovery(ai, player, 1)
-      if healing > cost + (player:isHandAreaSealed() and 0 or 3) then return "qiao__skill_jin014_1-recover" end
+      if healing > cost + Income.unknown(ai, player) then return "qiao__skill_jin014_1-recover" end
     end
     return "qiao__skill_jin014_1-draw"
   end

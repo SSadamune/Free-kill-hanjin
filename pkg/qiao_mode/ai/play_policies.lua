@@ -4,6 +4,7 @@ local Minsi = require "packages.qiao.pkg.qiao_generals.util.minsi"
 local Heg = require "packages.hegemony.util"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local AttackSkills = require "packages.qiao.pkg.qiao_mode.ai.attack_skills"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
@@ -18,7 +19,7 @@ local function spareWeapon(ai, id)
 end
 
 function M.minsi(ai)
-  local budget = ai.personality == "draw" and 3.5 or 3
+  local budget = Income.unknown(ai, ai.player)
   local points = { [0] = { benefit = 0, cards = {} } }
   local enabled = ai:getEnabledCards()
   table.sort(enabled)
@@ -52,7 +53,9 @@ play.qiao__skill_han007_1 = M.minsi
 function play.qiao__skill_wu004_1(ai)
   -- Losing HP is worthwhile here because the real HpLost event also triggers
   -- Zhaxiang. Recheck the skill on this player, even for granted copies.
-  if Cost.zhaxiangTrade(ai.player) then return Request.reply(ai) end
+  if Cost.zhaxiangTrade(ai.player) and 3 * Income.unknown(ai, ai.player) > Health.harm(ai, ai.player, 0, 1) then
+    return Request.reply(ai)
+  end
 end
 
 function play.qiao__skill_wei012_1(ai)
@@ -61,7 +64,8 @@ function play.qiao__skill_wei012_1(ai)
   local combo = Cost.zhaxiangTrade(player)
   if not weapon and player.hp < 3 then return end
   ai.handler:updateInteraction((weapon and not combo) and "#qiao__skill_wei012_1-discard" or "#qiao__skill_wei012_1-hp")
-  local cost = weapon and not combo and Cost.value(ai, weapon) or Health.damage(ai, 1) - (combo and 9 or 0)
+  local cost = weapon and not combo and Cost.value(ai, weapon)
+    or Health.damage(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
   return Request.targets(ai, function(target)
     local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = player })
     if value and value > cost then return ai:hostileScore(target, value - cost) end
@@ -245,8 +249,9 @@ end
 
 function play.qiao__skill_jin006_1(ai)
   return Request.targets(ai, function(target)
-    if ai:isFriend(target) and not target:isHandAreaSealed() then
-      return target == ai.player and 20 or target:getHandcardNum()
+    if ai:isFriend(target) then
+      local draw = Income.unknown(ai, target)
+      if draw > 0 then return draw * 3 + math.min(0.4, target:getHandcardNum() * 0.1) end
     end
   end)
 end
@@ -367,7 +372,7 @@ function play.qiao__retinue_skill_lujiang_shangjia(ai, stage)
 end
 
 function play.qiao__skill_wu001_1(ai)
-  local budget = ai.personality == "draw" and 3 or 2
+  local budget = math.max(0, Income.unknown(ai, ai.player) - 1.5)
   for _ = 1, ai.player.maxHp do
     if not Cost.discard(ai, 1, budget, true) then break end
   end
@@ -381,7 +386,10 @@ function M.yinghun(ai)
   if count < 2 then return "" end
   ai.handler:updateInteraction("#qiao__skill_wu009_1-draw:::" .. count)
   local reply = Request.targets(ai, function(target)
-    if ai:isFriend(target) then return 20 - target:getHandcardNum() end
+    if ai:isFriend(target) then
+      local draw = Income.unknown(ai, target)
+      if draw > 0 then return count * draw - (target:getHandcardNum() >= target:getMaxCards() and draw or 1) end
+    end
   end)
   if reply ~= "" then return reply end
   ai.handler:updateInteraction("#qiao__skill_wu009_1-discard:::" .. count)

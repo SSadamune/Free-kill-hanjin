@@ -71,6 +71,24 @@ function M.wangxiValue(ai, player, other)
   return 0
 end
 
+local function hengjiangBenefit(ai, player, amount)
+  local current = ai.room.current
+  if not current or not current:isAlive() or current:isRemoved() or current.phase > Player.Discard
+    or not enemy(ai, player, current) then return 0 end
+  if current.phase < Player.Discard and not current:canSkip(Player.Discard) then return 0 end
+
+  local hand, limit = current:getHandcardNum(), current:getMaxCards()
+  local penalty = amount * math.max(1, #current:getCardIds("e"))
+  local extraDiscards = math.max(0, hand - math.max(0, limit - penalty)) - math.max(0, hand - limit)
+  local draws = amount
+  if hand <= limit - penalty then
+    local pending = table.contains(current:getTableMark("qiao_hengjiang_follow-turn"), player.id)
+    draws = pending and 0 or math.max(0, player.maxHp - player:getHandcardNum())
+  end
+  local value = draws * Income.unknown(ai, player) + extraDiscards * Income.unknown(ai, current)
+  return current.phase == Player.Discard and value or 0.5 * value
+end
+
 -- Values are from the recipient's faction's perspective. Each reaction uses
 -- the recipients, source, and materials that its actual trigger can affect.
 function M.benefit(ai, player, source, amount, card)
@@ -96,6 +114,15 @@ function M.benefit(ai, player, source, amount, card)
   end
   if Cost.effectable(player, "qiao__skill_wei013_2") then
     result = result + jiemingBenefit(ai, player, amount)
+  end
+  if Cost.effectable(player, "qiao__skill_wei023_1") then
+    result = result + hengjiangBenefit(ai, player, amount)
+  end
+  if canDraw(player) and Cost.effectable(player, "qiao__skill_jin010_1") then
+    local hand, lost = player:getHandcardNum(), player:getLostHp()
+    local damageHp = math.max(0, amount - player.shield)
+    local extraDraws = math.max(0, lost + damageHp - hand) - math.max(0, lost - hand)
+    result = result + 0.5 * extraDraws * Income.unknown(ai, player)
   end
   local anjing = "qiao__skill_han022_2"
   if Cost.effectable(player, anjing) and player:usedSkillTimes(anjing, Player.HistoryTurn) == 0 then
@@ -149,9 +176,7 @@ function M.equipmentLoss(ai)
   local equips = player:getCardIds("e")
   local loss = 0
   for _, id in ipairs(equips) do loss = loss + Cost.value(ai, id) end
-  if canDraw(player) and Cost.effectable(player, "qiao__skill_wu008_2") then
-    loss = loss - #equips * (ai.room.current == player and 3 or 6)
-  end
+  loss = loss - #equips * Income.equipmentLossDraw(ai, player)
   return math.max(0, loss)
 end
 

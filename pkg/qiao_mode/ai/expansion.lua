@@ -3,6 +3,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
@@ -115,11 +116,12 @@ local function xuanhuScore(ai, target)
   local hand = target:getHandcardNum()
   if ai:isFriend(target) and not target:isHandAreaSealed() then
     local recovery = hand + 1 == target.hp and Health.recovery(ai, target, 1) or 0
-    return 3 + recovery + 1 / (hand + 1)
+    return Income.unknown(ai, target) + recovery
   end
-  if ai:isEnemy(target) and (not canHeal(target) or (hand ~= target.hp and hand - 1 ~= target.hp))
-    and table.find(target:getCardIds("e"), function(id) return not target:prohibitDiscard(id) end) then
-    return 1.5
+  if ai:isEnemy(target) and (not canHeal(target) or (hand ~= target.hp and hand - 1 ~= target.hp)) then
+    -- The recipient chooses what to discard. Value a likely cheap card.
+    local gear = #target:getCardIds("e")
+    if hand + gear > 0 then return math.min(2, Income.unknown(ai, target)) end
   end
 end
 
@@ -132,7 +134,7 @@ local function wanweiWorth(ai, move)
     if info.fromArea == Card.PlayerEquip then
       value = value + 2 + Board.equipScore(info.beforeCard or Fk:getCardById(info.cardId))
     elseif info.fromArea == Card.PlayerHand then
-      value = value + (move.from == ai.player and Cost.value(ai, info.cardId) or 3)
+      value = value + (move.from == ai.player and Cost.value(ai, info.cardId) or Income.unknown(ai, move.from))
     end
   end
   if value >= 4 then return value, move end
@@ -357,7 +359,7 @@ function M.jueyanAllocation(ai, prop)
   local best, value
   for _, option in ipairs(prop.options or {}) do
     local attacks = math.max(0, math.min(option.slash, normal.normal - normal.limit))
-    local draw = player:canSkip(Player.Draw) and 3 * option.draw or 0
+    local draw = player:canSkip(Player.Draw) and Income.unknown(ai, player) * option.draw or 0
     local score = draw + 4 * attacks
     if option.range > 0 and player:canSkip(Player.Play) then
       for _, target in ipairs(ai.room:getOtherPlayers(player, false)) do
