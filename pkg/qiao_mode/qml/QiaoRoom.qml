@@ -7,6 +7,7 @@ import Fk.Widgets as W
 import LunarLtk
 import LunarLtk.Components as LtkComponents
 import LunarLtk.Components.Photo as PhotoElements
+import LunarLtk.Models as LtkModels
 import LunarLtk.Pages
 import LunarLtk.Pages.InfoPopups as Info
 import "GuestIllustration.js" as GuestIllustration
@@ -150,7 +151,6 @@ Room {
     edictPopup.setSourceComponent(edictPile, {
       holderId,
       ids: Qt.binding(() => room.edictCardsForDisplay(holderId)),
-      actions: Qt.binding(() => selecting ? room.edictPanelState(holderId) : ({})),
     });
     edictPopup.open();
   }
@@ -192,17 +192,42 @@ Room {
     value: false
   }
 
+  LtkComponents.OptionArea {
+    id: edictOptions
+    readonly property var actions: edictPopup.selecting ? room.edictPanelState(edictPopup.holderId) : ({})
+    readonly property string placeOption: actions.maxCards === 2 ? "qiao__edict_place_two" : "qiao__edict_place_one"
+    readonly property string takeOption: "qiao__edict_take_trick"
+
+    parent: room.okCancel.parent
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 7
+    anchors.horizontalCenter: room.progress.horizontalCenter
+    spacing: 20
+    visible: edictPopup.visible && !!actions.selecting
+
+    dataModel: LtkModels.OptionsModel {
+      allOptions: edictOptions.actions.showTake ? [edictOptions.placeOption, edictOptions.takeOption] : [edictOptions.placeOption]
+      options: allOptions
+      enabledOptions: allOptions.filter(option => option === edictOptions.placeOption
+        ? edictOptions.actions.canPlace : edictOptions.actions.canTake)
+      single: true
+      cancelable: true
+
+      onAccepted: {
+        const action = result[0] === edictOptions.takeOption ? "take" : "place";
+        result = [];
+        Lua.updateRequestUI("QiaoEdict", edictPopup.holderId, action, {});
+      }
+      onRejected: Lua.updateRequestUI("QiaoEdict", edictPopup.holderId, "cancel", {})
+    }
+  }
+
   Component { id: ciMark; CiMarkButton {} }
   Component { id: ciPile; CiPile { onCanceled: room.closeInfoPopup() } }
   Component { id: markTooltips; PortraitMarkTooltips {} }
   Component { id: referencePane; SkillReferencePane { generalCardPresentation: roomGeneralAppearance } }
   Component { id: edictMark; EdictMarkButton {} }
-  Component {
-    id: edictPile
-    EdictPile {
-      onRequested: action => Lua.updateRequestUI("QiaoEdict", holderId, action, {})
-    }
-  }
+  Component { id: edictPile; EdictPile {} }
   Component {
     id: statusLabels
     PortraitStatusLabels {
