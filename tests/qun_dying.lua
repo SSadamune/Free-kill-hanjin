@@ -5,6 +5,8 @@
 -- 因此本套件在 setup 中显式 room:addSkill 该规则，验证规则本身而非接线。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_support = __dofile("../../../tests/support/skill_test.lua")
+local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 
 local HUATUO = "qiao_heg__qun001"
 local JIAXU = "qiao_heg__qun007"
@@ -67,6 +69,38 @@ local function enterDying(room, who)
   end)
 end
 
+function Testqiao_qun_dying:testJishiDoesNotExchangeOrdinaryHuatuo()
+  local room, owner, victim = FkTest.room, p(1), p(2)
+  local red
+  inRoom(function()
+    clearAll(room)
+    Guest.store(room, { [HUATUO] = Guest.resolve(HUATUO, { "qun", "wei" }, true) })
+    Guest.recordEntry(room, HUATUO, "qun")
+    lu.assertTrue(#Guest.guestKingdoms(HUATUO) > 0)
+    lu.assertFalse(Guest.enteredAsGuest(room, HUATUO))
+    skill_support.installDualGenerals(room, owner, {
+      main = HUATUO, deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    skill_support.installDualGenerals(room, victim, {
+      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    room:setCurrent(victim)
+    room:setPlayerProperty(victim, "hp", 0)
+    red = give(room, owner, "qiao__jink")
+  end)
+  FkTest.setNextReplies(owner, { { card = { skill = JISHI, subcards = { red } }, targets = { victim.id } } })
+  local asks = 0
+  skill_support.withSkillRequests(room, JISHI, {
+    askToChoice = function()
+      asks = asks + 1
+      return "Cancel"
+    end,
+  }, function() enterDying(room, victim) end)
+  lu.assertEquals(victim.hp, 1)
+  lu.assertEquals(owner.general, HUATUO)
+  lu.assertEquals(asks, 0)
+end
+
 -- 济世：红色装备牌当【桃】救起濒死，濒死结束后首次跨势力交换华佗 --------
 
 function Testqiao_qun_dying:testJishiDescriptionFollowsRoomSetting()
@@ -91,8 +125,12 @@ function Testqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnc
 
   inRoom(function()
     clearAll(room)
+    Guest.store(room, { [HUATUO] = Guest.resolve(HUATUO, { "wei", "shu", "wu" }, true) })
+    Guest.recordEntry(room, HUATUO, "qun")
+    lu.assertFalse(Guest.enteredAsGuest(room, HUATUO), "以原势力自由选将不取得客将身份")
+    Guest.recordEntry(room, HUATUO, "wu")
     skill_support.installDualGenerals(room, owner, {
-      main = HUATUO, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = HUATUO, deputy = "qiao_test__wu_2", kingdom = "wu",
     })
     skill_support.installDualGenerals(room, exchanged, {
       main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
@@ -130,6 +168,7 @@ function Testqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnc
   lu.assertEquals(exchanged.general, HUATUO)
   lu.assertEquals(owner:getMark("__heg_general"), exchangedMain)
   lu.assertTrue(exchanged:hasSkill(JISHI))
+  lu.assertTrue(Guest.enteredAsGuest(room, exchanged.general))
   lu.assertFalse(owner:hasSkill(JISHI))
   lu.assertEquals(room:getCardArea(redEquip), Card.DiscardPile)
 end
@@ -143,9 +182,12 @@ function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
 
   inRoom(function()
     clearAll(room)
+    Guest.store(room, { [HUATUO] = Guest.resolve(HUATUO, { "wei", "shu", "wu" }, true) })
     skill_support.installDualGenerals(room, owner, {
-      main = HUATUO, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "qiao_test__wu_1", deputy = "qiao_test__wu_2", kingdom = "wu",
     })
+    lu.assertTrue(Change.changeTo(room, owner, false, HUATUO))
+    lu.assertTrue(Guest.enteredAsGuest(room, HUATUO))
     skill_support.installDualGenerals(room, victim, {
       main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
     })

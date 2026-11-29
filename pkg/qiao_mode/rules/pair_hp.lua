@@ -78,7 +78,9 @@ end
 ---@param generalName string
 ---@return boolean
 function M.is_guest(generalName, room)
-  return room ~= nil and type(generalName) == "string" and Guest.isGuest(room, generalName)
+  if room == nil or type(generalName) ~= "string" then return false end
+  if room:getBanner("qiao_selection_finished") then return Guest.enteredAsGuest(room, generalName) end
+  return Guest.isGuest(room, generalName)
 end
 
 --- 配将是否满足应期条件（多势力或客将）。

@@ -252,6 +252,8 @@ function M.create(base, name)
           if #legal == 0 then legal = { Guest.fallbackKingdom(room) } end
         end
         if not table.contains(legal, kingdom) then kingdom = legal[1] end
+        Guest.recordEntry(room, main, kingdom)
+        Guest.recordEntry(room, deputy, kingdom)
         -- Keep a normally resolved guest faction intact; only fill missing data
         -- when free assignment had to fall back outside the normal rule.
         if freeFallback then Guest.ensureFree(room, { main, deputy }) end

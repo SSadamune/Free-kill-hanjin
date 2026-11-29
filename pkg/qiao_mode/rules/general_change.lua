@@ -179,6 +179,7 @@ function M.changeTo(room, player, isDeputy, chosen, options)
   local ok = room:changeHero(player, chosen, false, isDeputy, true, false, false)
   local newName = positionName(player, isDeputy)
   if ok == false or newName ~= chosen then return false, "change_failed" end
+  Guest.recordEntry(room, chosen)
   room:setPlayerMark(player, isDeputy and "__heg_deputy" or "__heg_general", chosen)
   if oldName and oldName ~= "" and not Exchange.isSoldier(oldName) then
     Discard.add(room, { oldName })

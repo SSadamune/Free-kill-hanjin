@@ -126,13 +126,6 @@ function M.takeRescue(room, dying)
   return entry
 end
 
---- 资料登记的客将，不要求本局已启用客将势力。
----@param generalName string
----@return boolean
-function M.isGuestGeneral(generalName)
-  return #Guest.guestKingdoms(generalName) > 0
-end
-
 --- 候选人合法交换位置：明置、非君主/专属野心家，且不是同一位置。
 --- 跨势力由调用方显式传入 cross_kingdom；其余限制沿用交换公共规则。
 ---@param room Room
@@ -190,7 +183,7 @@ function M.finishDying(room, dying, data)
 end
 
 --- 实际执行济世的客将交换段（记录已在 finishDying 中取走并弹栈）。
---- 条件仅为“本技能用于本次濒死”且来源华佗有效（已明置、资料客将）；不因
+--- 条件为“本技能用于本次濒死”且来源华佗有效（已明置、本局以客将身份入场）；不因
 --- 本次濒死角色是否被救活而跳过。只询问与来源势力不同的存活角色，首次成功
 --- 交换即结束，不追踪华佗的新持有者继续询问。
 ---@param room Room
@@ -202,7 +195,7 @@ function M.exchangeRescue(room, dying, entry)
 
   local owner = room:getPlayerById(entry.owner_id)
   if owner == nil or owner.dead then return false end
-  if not M.isGuestGeneral(entry.general) then return false end
+  if not Guest.enteredAsGuest(room, entry.general) then return false end
 
   local E = exchange()
   if not E.isRevealed(owner, entry.is_deputy) then return false end

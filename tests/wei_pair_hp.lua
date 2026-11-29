@@ -42,6 +42,7 @@ local function activateCaoCaoGuest()
   local allowed = { "han", "qun", "jin", "shu" }
   r:setBanner("all_kingdoms", allowed)
   r:setTag(guest.key, { [GUEST] = assert(guest.resolve(GUEST, allowed)) })
+  guest.recordEntry(r, GUEST, "han")
 end
 
 --- 复刻 chooseGenerals 的正式接线：主/副将 → 选将标记 → 两牌暗置。
