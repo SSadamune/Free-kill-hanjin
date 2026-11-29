@@ -152,7 +152,9 @@ function Testqiao_guest_allegiance:testOpeningPortraitsFollowRoomSettingWithoutG
       lu.assertEquals(extra.guests, {})
       lu.assertNil(extra.guestFactions[zhuJun])
       lu.assertEquals(Guest.factionsOf(room, zhuJun).source, "original")
-      lu.assertEquals(component.url, enabled and Selection.redraw_url or nil)
+      lu.assertEquals(extra.ascensions, {})
+      lu.assertEquals(component.url, enabled and Selection.redraw_url or Selection.choose_url)
+      lu.assertEquals(component.model.name, "ChooseGeneralModel")
     end)
     support.clearRoom()
   end
@@ -602,7 +604,7 @@ function Testqiao_guest_allegiance:testOpeningAscensionHintsFollowTheRoomAndOffe
       lu.assertTrue(hints[wild])
       lu.assertTrue(extra.loyaltyAscensions[wild])
       lu.assertNil(hints[deputy])
-      lu.assertEquals(component.url, scenario.guestReplacement and Selection.redraw_url or Selection.ascension_url)
+      lu.assertEquals(component.url, scenario.guestReplacement and Selection.redraw_url or Selection.choose_url)
       local noPartner = Selection.askData(room, { wild, unrelated }).component.model.prop.extraData.ascensions
       lu.assertNil(noPartner[wild])
     end)

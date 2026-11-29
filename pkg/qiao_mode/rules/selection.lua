@@ -27,7 +27,7 @@ end
 M.defaultTimeout = 90
 M.rule = "qiao_heg_pair"
 M.redraw_url = "packages/qiao/pkg/qiao_mode/qml/GuestRedrawBox.qml"
-M.ascension_url = "packages/qiao/pkg/qiao_mode/qml/QiaoChooseGeneralBox.qml"
+M.choose_url = "packages/qiao/pkg/qiao_mode/qml/QiaoChooseGeneralBox.qml"
 
 local function strings(list)
   local result = {}
@@ -265,9 +265,9 @@ function M.askData(room, offers, guests, kingdom, seat)
       end
     end
   end
-  local data = {
+  return {
     component = {
-      name = "ChooseGeneralBox", uri = "LunarLtk.Pages.Popups",
+      url = (guestIllustrations or freeAssign) and M.redraw_url or M.choose_url,
       model = {
         name = "ChooseGeneralModel", uri = "LunarLtk.Models.Popups",
         prop = {
@@ -285,15 +285,6 @@ function M.askData(room, offers, guests, kingdom, seat)
       },
     },
   }
-  -- The HanJin box provides guest illustrations, redraw and free assignment.
-  if guestIllustrations or freeAssign then
-    data.component.name, data.component.uri = nil, nil
-    data.component.url = M.redraw_url
-  elseif next(ascensions) then
-    data.component.name, data.component.uri = nil, nil
-    data.component.url = M.ascension_url
-  end
-  return data
 end
 
 ---Ask every player for a final pair.
