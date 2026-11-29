@@ -228,6 +228,13 @@ Room {
   Component { id: referencePane; SkillReferencePane { generalCardPresentation: roomGeneralAppearance } }
   Component { id: edictMark; EdictMarkButton {} }
   Component { id: edictPile; EdictPile {} }
+  Item {
+    id: targetPreviewLayer
+    parent: Controls.Overlay.overlay
+    anchors.fill: parent
+    visible: room.visible
+    z: 1000
+  }
   Component {
     id: statusLabels
     PortraitStatusLabels {
@@ -244,6 +251,8 @@ Room {
         return Array.from(JSON.parse(Lua.ev(`json.encode(ClientInstance:skillStates(${photo.playerid}))`) ?? "[]"));
       }
       readonly property Item targetTip: photo.children.find(child => child instanceof PhotoElements.TargetTip) ?? null
+      readonly property var targetTips: Array.from(photo.dataModel.targetTip ?? [])
+      readonly property bool hasTargetPreview: targetTips.some(tip => tip?.qiaoPreview)
 
       x: photo.markArea.x
       width: photo.markArea.width
@@ -283,6 +292,33 @@ Room {
         property: "z"
         when: panel.targetTip !== null && panel.visible
         value: 1
+      }
+      Binding {
+        target: panel.targetTip
+        property: "visible"
+        when: panel.targetTip !== null && panel.hasTargetPreview
+        value: false
+      }
+      PhotoElements.TargetTip {
+        parent: targetPreviewLayer
+        dataModel: photo.dataModel
+        objectName: "qiaoTargetPreview"
+        visible: photo.visible && panel.hasTargetPreview
+        enabled: false
+        readonly property rect portrait: {
+          if (!visible) return Qt.rect(0, 0, 0, 0);
+          // mapFromItem does not subscribe to the position or scale of the mapped items.
+          photo.x; photo.y; photo.scale;
+          room.x; room.y; room.scale; Config.winScale;
+          return targetPreviewLayer.mapFromItem(photo, Qt.rect(0, 0, photo.width, photo.height));
+        }
+        readonly property real textHeight: panel.targetTips.reduce((height, tip) =>
+          Math.max(height, (tip?.type === "warning" ? 18 : 24) * String(tip?.content ?? "").length), 1)
+        readonly property real portraitScale: portrait.width / Math.max(1, photo.width)
+        x: portrait.x + (portrait.width - width) / 2
+        y: portrait.y + (portrait.height - height) / 2
+        scale: portraitScale * Math.min(1, Math.max(1, photo.width - 8) / Math.max(1, width),
+          Math.max(1, photo.height - 16) / textHeight)
       }
 
       onActivated: entry => {

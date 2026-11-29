@@ -9,6 +9,13 @@ skill.qiaoImplemented = true
 local MAIN = "#qiao__skill_shu006_2-main"
 local DEPUTY = "#qiao__skill_shu006_2-deputy"
 
+skill.qiaoTargetPreview = function(player, to, card)
+  if card.trueName ~= "slash" or to == player then return false end
+  if to.general == "anjiang" or to.deputyGeneral == "anjiang" then return true end
+  return to.general ~= "" and Tieqi.hasGeneral(to, false)
+    or to.deputyGeneral ~= "" and Tieqi.hasGeneral(to, true)
+end
+
 Fk:loadTranslationTable {
   ["qiao__skill_shu006_2"] = "铁骑",
   [":qiao__skill_shu006_2"] = "当你使用【杀】指定一个目标后，你可以令其一张武将牌本回合非锁定技失效，然后你判定，除非其展示手牌并弃置结果花色的所有牌，否则其不能响应此【杀】。",

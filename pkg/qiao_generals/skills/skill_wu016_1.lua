@@ -48,13 +48,15 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
 
 -- 与锁定无双相同的接口：TargetSpecified 的事件目标是使用者本人，
 -- 具体目标在 data.to；按目标记录所需【闪】数。
+local function canAffect(player, to, card)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to ~= player and player:distanceTo(to) == 1
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
-      and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and data.to ~= player
-      and player:distanceTo(data.to) == 1
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
   end,
   -- 原文第二句是必然效果，不是“可以”；默认 trigger cost 会询问发动，这里显式跳过。
   on_cost = Util.TrueFunc,

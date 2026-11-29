@@ -720,6 +720,51 @@ local function isQiaoMode()
   return Modes.inRoom(room)
 end
 
+local getTargetTip = LtkUI.getTargetTip
+function LtkUI:getTargetTip(id)
+  local tips = getTargetTip(self, id)
+  local client = ClientInstance
+  local handler = client and client.current_request_handler
+  if not handler or not isQiaoMode() or client.observing or client.replaying
+    or not handler:isInstanceOf(ReqActiveSkill)
+    or handler:isInstanceOf(ReqResponseCard) and not handler:isInstanceOf(ReqUseCard) then return tips end
+
+  local player = handler.player
+  local fixedUser = handler.extra_data and handler.extra_data.fix_user
+  if fixedUser and fixedUser ~= player.id then return tips end
+  local photo = handler.scene:getAllItems("Photo")[id]
+  if not photo or not (photo.enabled or photo.selected) then return tips end
+  local room = Fk:currentRoom()
+  local target, card = room:getPlayerById(id), handler:getUsingCard()
+  if not card or not RemovedTargets.isPresent(target) then return tips end
+
+  tips = type(tips) == "table" and tips or {}
+  local seen = {}
+  for _, tip in ipairs(tips) do seen[tip.content] = true end
+  local function appendFrom(owner, metadata)
+    for _, skill in ipairs(owner:getAllSkills()) do
+      local skeleton = skill:getSkeleton()
+      local check = skeleton and skeleton[metadata]
+      if check and owner:hasSkill(skill) and check(owner, target, card, room, player) then
+        local label = Fk:translate("qiao_can_trigger_on_target"):gsub("%%arg", function()
+          return Fk:translate(skeleton.name)
+        end)
+        if not seen[label] then
+          seen[label] = true
+          table.insert(tips, { content = label, type = "warning", qiaoPreview = true })
+        end
+      end
+    end
+  end
+  appendFrom(player, "qiaoTargetPreview")
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    if owner ~= player then appendFrom(owner, "qiaoTargetPreviewFromOthers") end
+  end
+  return tips
+end
+
+Fk:loadTranslationTable { qiao_can_trigger_on_target = "可%arg" }
+
 local getCardProhibitReason = LtkUI.getCardProhibitReason
 function LtkUI:getCardProhibitReason(id)
   local handler = ClientInstance.current_request_handler

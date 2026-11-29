@@ -28,12 +28,14 @@ local function markUnableToOffset(data, target)
   table.insertIfNeed(data.use.unoffsetableList, target)
 end
 
+local function canAffect(player, to, card)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to ~= player and opposedCategories(player, to)
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
-      and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and data.to ~= player
-      and opposedCategories(player, data.to)
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room

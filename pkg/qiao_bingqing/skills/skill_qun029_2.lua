@@ -10,11 +10,16 @@ end
 local function eligible(p, other)
   return table.filter(other:getCardIds("e"), function(id) return Placement.canPut(p, id) end)
 end
+local function canAffect(p, other, card)
+  return card and card.trueName == "slash" and other ~= p and S.present(other) and #eligible(p, other) > 0
+end
+skill.qiaoTargetPreview = canAffect
+
 for _, timing in ipairs({ fk.TargetSpecified, fk.TargetConfirmed }) do
   skill:addEffect(timing, {
     can_trigger = function(self, event, target, p, data)
       local other = event == fk.TargetSpecified and data.to or data.from
-      return target == p and p:hasSkill(skill.name) and data.card.trueName == "slash" and other ~= p and S.present(other) and #eligible(p, other) > 0
+      return target == p and p:hasSkill(skill.name) and canAffect(p, other, data.card)
     end,
     on_cost = function(self, event, target, p, data) return S.invoke(p, skill.name, event == fk.TargetSpecified and data.to or data.from) end,
     on_use = function(self, event, target, p, data)

@@ -5,11 +5,14 @@ local skill = fk.CreateSkill {
   attached_equip = "qiao__dragon_phoenix",
 }
 
+local function canAffect(_, to, card)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and not to:isNude()
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
-      and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and not data.to:isNude()
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
