@@ -260,7 +260,10 @@ function A.conditionSatisfied(room, player, condition)
   elseif condition == "kongchao" then
     return player:isKongcheng()
   elseif condition == "gujun" then
-    return player.kingdom ~= "unknown" and H.getSameKingdomPlayersNum(room, player) == 1
+    if player.kingdom == "unknown" or not player:isAlive() or player:isRemoved() then return false end
+    return not table.find(room:getPresentPlayers(), function(other)
+      return other ~= player and H.compareKingdomWith(player, other)
+    end)
   end
   return false
 end
