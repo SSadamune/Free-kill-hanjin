@@ -7,6 +7,7 @@ local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
 local M = {}
@@ -362,8 +363,18 @@ function M.priority(ai, card)
     if card.name == "qiao__peach" and not Health.spendPeach(ai, card) then return end
     return selfBenefit[card.name]
   end
-  if card.type == Card.TypeEquip and card.name:startsWith("qiao__") and emptySlot(ai.player, card) then
-    return 85
+  if card.type == Card.TypeEquip and card.name:startsWith("qiao__") then
+    local player = ai.player
+    if emptySlot(player, card) then return 85 end
+    if card.sub_type == Card.SubtypeTreasure and not WonderMap.matches(card) then
+      local hand = player:getHandcardNum() - (ai.room:getCardArea(card.id) == Card.PlayerHand and 1 or 0)
+      if table.find(player:getEquipments(Card.SubtypeTreasure), function(id)
+        return WonderMap.matches(player:getVirtualEquip(id) or Fk:getCardById(id))
+      end) then
+        local gain = 3 - WonderMap.equippedValue(player, hand)
+        if gain > 0 then return 85 + math.min(5, gain) end
+      end
+    end
   end
   local name = card.name
   if name == "qiao__restore_heartland" then return 90 end

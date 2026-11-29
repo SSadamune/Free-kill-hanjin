@@ -11,6 +11,7 @@ local Placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Nu = require "packages.qiao.pkg.qiao_bingqing.nu"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 local tijun, shizhong = "qiao__skill_jin067_1", "qiao__skill_jin067_2"
@@ -32,10 +33,14 @@ local function equipmentValue(ai, to, id)
       for _, old in ipairs(to:getEquipments(subtype)) do table.insertIfNeed(replaces, old) end
     end
   end
-  local value = 1 + Board.equipScore(card) + (kits.isDualMount(card) and 1.5 or 0)
-  for _, old in ipairs(replaces) do value = value - 1 - Board.equipScore(cardFor(ai, old)) end
+  local value = WonderMap.matches(card) and WonderMap.placementValue(to)
+    or 1 + Board.equipScore(card) + (kits.isDualMount(card) and 1.5 or 0)
+  for _, old in ipairs(replaces) do
+    local replaced = cardFor(ai, old)
+    value = value - (WonderMap.matches(replaced) and WonderMap.equippedValue(to) or 1 + Board.equipScore(replaced))
+  end
   if to ~= player and ai.room:getCardArea(id) == Card.PlayerEquip and ai.room:getCardOwner(id) == player then
-    value = value - 2 - Board.equipScore(card)
+    value = value - (WonderMap.matches(card) and WonderMap.equippedValue(player) or 2 + Board.equipScore(card))
   end
   return value
 end
@@ -45,7 +50,10 @@ local function pickEquipment(ai, owner, ids, temporary)
     if not Placement.canPut(ai.player, id) then return end
     local card = cardFor(ai, id)
     local value = equipmentValue(ai, ai.player, id)
-    if ai:isEnemy(owner) then
+    if WonderMap.matches(card) and owner and owner ~= ai.player then
+      local loss = WonderMap.equippedValue(owner)
+      value = value + (ai:isEnemy(owner) and loss or -loss)
+    elseif ai:isEnemy(owner) then
       value = value + Board.equipScore(card) - (Cost.effectable(owner, "qiao__skill_wu008_2") and 2 or 0)
     elseif owner and owner ~= ai.player then
       value = value - 2 - Board.equipScore(card)

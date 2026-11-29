@@ -2097,6 +2097,107 @@ function Testqiao_robot_ai:testGodSalvationComparesRecoveryForBothSides()
   end)
 end
 
+function Testqiao_robot_ai:testWonderMapIsACostWhenFullAndACashInWhenEmpty()
+  scenario(function(room, player)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_wu001_1", nil, false, true)
+    local map = room:printCard("qiao__wonder_map", Card.Club, 2)
+    room:moveCardTo(map, Card.PlayerEquip, player, fk.ReasonPut)
+    local hand = {}
+    for i = 1, 5 do hand[i] = give(room, player, "qiao__nullification").id end
+    lu.assertTrue(Cost.value(player.ai, map.id) > 0)
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+
+    room:throwCard(hand, "test", player, player)
+    lu.assertTrue(Cost.value(player.ai, map.id) < 0)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__skill_wu001_1")
+    lu.assertEquals(action.card.subcards, { map.id })
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(room:getCardArea(map.id), Card.DiscardPile)
+    lu.assertEquals(player:getHandcardNum(), 6)
+  end)
+end
+
+function Testqiao_robot_ai:testWonderMapChangesRemovalForEnemiesAndFriends()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, target in ipairs({ enemy, ally }) do
+      room:throwCard(target:getCardIds("h"), "test", target, target)
+      room:moveCardTo(room:printCard("qiao__wonder_map", Card.Club, 2), Card.PlayerEquip, target, fk.ReasonPut)
+    end
+    local allyMap = ally:getEquipment(Card.SubtypeTreasure)
+    local enemyMap = enemy:getEquipment(Card.SubtypeTreasure)
+    local function useRemoval()
+      give(room, player, "qiao__dismantlement")
+      local action = Request:new(player, "PlayCard"):getResult(player)
+      local use = room:handleUseCardReply(player, action)
+      use.disresponsiveList = table.simpleClone(room:getPresentPlayers())
+      room:useCard(use)
+      return action.targets
+    end
+    lu.assertEquals(useRemoval(), { ally.id })
+    lu.assertEquals(room:getCardArea(allyMap), Card.DiscardPile)
+    lu.assertEquals(ally:getHandcardNum(), 5)
+    for _ = 1, 5 do give(room, enemy, "qiao__nullification") end
+    lu.assertEquals(useRemoval(), { enemy.id })
+    lu.assertEquals(room:getCardArea(enemyMap), Card.DiscardPile)
+    lu.assertEquals(enemy:getHandcardNum(), 5)
+  end)
+end
+
+function Testqiao_robot_ai:testWonderMapAcquisitionDependsOnReceiverHandSize()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    local map = room:printCard("qiao__wonder_map", Card.Club, 2)
+    local weapon = room:printCard("qiao__blade", Card.Spade, 5)
+    for _, equipment in ipairs({ map, weapon }) do room:moveCardTo(equipment, Card.PlayerEquip, enemy, fk.ReasonPut) end
+    give(room, enemy, "qiao__jink")
+    give(room, enemy, "qiao__jink")
+    local offered = room:printCard("qiao__wonder_map", Card.Club, 2)
+    local peach = room:printCard("qiao__peach", Card.Heart, 3)
+    local function snatch()
+      return room:askToChooseCard(player, { target = enemy, flag = "he", skill_name = "snatch_skill" })
+    end
+    local function draft()
+      return room:askToAG(player, { id_list = { offered.id, peach.id }, skill_name = "amazing_grace_skill" })
+    end
+    local function move()
+      return room:askToMoveCardInBoard(player, {
+        target_one = enemy, target_two = player, move_from = enemy, skill_name = "test", flag = "e", skip = true,
+      }).card.id
+    end
+    lu.assertEquals(snatch(), map.id)
+    lu.assertEquals(draft(), offered.id)
+    lu.assertEquals(move(), map.id)
+    for _ = 1, 5 do give(room, player, "qiao__nullification") end
+    lu.assertEquals(snatch(), weapon.id)
+    lu.assertEquals(draft(), peach.id)
+    lu.assertEquals(move(), weapon.id)
+  end)
+end
+
+function Testqiao_robot_ai:testWonderMapIsReplacedByAnotherTreasureWhenHandIsLow()
+  scenario(function(room, player)
+    player.serverplayer:setState(fk.Player_Robot)
+    local map = room:printCard("qiao__wonder_map", Card.Club, 2)
+    room:moveCardTo(map, Card.PlayerEquip, player, fk.ReasonPut)
+    local treasure = give(room, player, "qiao__jade_seal")
+    local hand = {}
+    for i = 1, 5 do hand[i] = give(room, player, "qiao__nullification").id end
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+
+    room:throwCard(hand, "test", player, player)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card, treasure.id)
+    room:useCard(room:handleUseCardReply(player, action))
+    lu.assertEquals(room:getCardArea(map.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(treasure.id), Card.PlayerEquip)
+    lu.assertEquals(player:getHandcardNum(), 5)
+  end)
+end
+
 function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConversion()
   scenario(function(room, player, enemy, ally)
     local ai = player.ai

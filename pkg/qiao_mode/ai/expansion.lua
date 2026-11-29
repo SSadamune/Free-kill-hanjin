@@ -12,6 +12,7 @@ local WeiLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
 local WuLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Heg = require "packages.hegemony.util"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 
@@ -322,7 +323,8 @@ function M.chooseEquip(ai, target, ids)
   local best, score
   for _, id in ipairs(ids) do
     local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-    local value = Board.equipScore(card) + (ai.player:hasEmptyEquipSlot(card.sub_type) and 1 or 0)
+    local value = WonderMap.matches(card) and WonderMap.placementValue(ai.player)
+      or Board.equipScore(card) + (ai.player:hasEmptyEquipSlot(card.sub_type) and 1 or 0)
     if not score or value > score or (value == score and id < best) then best, score = id, value end
   end
   return best

@@ -5,6 +5,7 @@ local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Heg = require "packages.hegemony.util"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 
@@ -103,6 +104,14 @@ function M.value(ai, id)
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
   local bonus = (not owner or owner == player) and Personality.cardBonus(ai, card) or 0
+  local equip = area == Card.PlayerEquip and owner and owner:getVirtualEquip(id)
+  if WonderMap.matches(equip or card) then
+    if area == Card.PlayerEquip and owner then
+      return WonderMap.equippedValue(owner) + bonus
+    elseif not owner or owner == player then
+      return WonderMap.acquisitionValue(player) + bonus
+    end
+  end
   if area == Card.PlayerEquip then return 6 + bonus end
   local result = baseValue(ai, card, owner)
   if card.is_damage_card then result = Health.damage(ai, result / Health.pointsPerHp) end
@@ -160,7 +169,7 @@ function M.discard(ai, count, budget, replacement)
       local gear, gearPrice = M.cheapest(ai, equipped)
       if gear then
         local draw = room.current == player and 3 or 6
-        gearPrice = math.max(0, gearPrice - draw)
+        gearPrice = math.max(math.min(0, gearPrice), gearPrice - draw)
         -- For a replacement effect such as Zhiheng, the fallback is the
         -- ordinary hand card it would replace or the value of a new draw.
         local breakEven = price or (replacement and 3 or math.huge)

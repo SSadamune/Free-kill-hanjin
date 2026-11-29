@@ -532,8 +532,8 @@ function Testqiao_wei_retinues:testHuweijunCardRequestUsesLegalPairAndMoves()
   lu.assertEquals(cardParams.min, 1)
   lu.assertEquals(cardParams.max, 1)
   lu.assertEquals(cardParams.cancelable, true)
-  lu.assertEquals(cardParams.prompt, "#qiao_move_board_pick")
-  local cardPrompt = Fk:translate(cardParams.prompt)
+  lu.assertEquals(cardParams.prompt, "#qiao_move_board_pick:" .. p2().id .. ":" .. p1().id)
+  local cardPrompt = Fk:translate(cardParams.prompt:split(":")[1])
   lu.assertTrue(cardPrompt:find("移动", 1, true) ~= nil, "选牌提示应有本地化文案：" .. cardPrompt)
   -- 候选按来源角色分组：p2 的武器与 p1 的防具都在组内，两个方向都可移动。
   local grouped, groupedCount = {}, 0

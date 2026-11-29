@@ -1,6 +1,7 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 
@@ -38,6 +39,7 @@ function M.judgeValue(ai, owner, card)
 end
 
 local function equipmentLoss(target, card)
+  if WonderMap.matches(card) then return WonderMap.equippedValue(target) end
   local score = card.sub_type == Card.SubtypeArmor and 7
     or card.sub_type == Card.SubtypeDefensiveRide and 5.5
     or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
@@ -85,13 +87,20 @@ function M.pick(ai, target, areas, obtains, refundSpade)
   if enemy and areas:find("h", 1, true) and not target:isKongcheng() then
     offer(-1, (obtains and 2 or 0) + 3 + 1.5 / target:getHandcardNum() - (refundSpade and 0.5 or 0))
   end
-  if enemy and areas:find("e", 1, true) then
+  if areas:find("e", 1, true) then
     for _, id in ipairs(target:getCardIds("e")) do
       if obtains or not target:prohibitDiscard(id) then
         local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-        local score = equipmentLoss(target, card)
-        if refundSpade and card.suit == Card.Spade then score = score - 3 end
-        offer(id, score + (obtains and 2 or 0))
+        if WonderMap.matches(card) then
+          local loss = equipmentLoss(target, card)
+          local score = (enemy and loss or -loss) + (obtains and WonderMap.acquisitionValue(ai.player) or 0)
+          if refundSpade and card.suit == Card.Spade then score = score - 3 end
+          if score > 0 then offer(id, score) end
+        elseif enemy then
+          local score = equipmentLoss(target, card)
+          if refundSpade and card.suit == Card.Spade then score = score - 3 end
+          offer(id, score + (obtains and 2 or 0))
+        end
       end
     end
   end

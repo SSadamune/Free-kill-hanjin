@@ -22,6 +22,7 @@ local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local WuPhases = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
 local ShiVector = require "packages.qiao.pkg.qiao_mode.ai.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
@@ -715,6 +716,20 @@ function M.choice(ai, data)
   if prompt == "#qiao__bronze_sparrow-choose" then
     local pick = Adaptation.bronzeSparrow(ai, parentData(ai, GameEvent.UseCard), choices)
     return pick and { pick } or {}
+  end
+  if skillName == "replace_equip" then
+    local use = parentData(ai, GameEvent.UseCard)
+    if use and use.card.sub_type == Card.SubtypeTreasure then
+      local player = ai.player
+      local equipped = player:getEquipments(Card.SubtypeTreasure)
+      local index = table.findIndex(equipped, function(id)
+        return WonderMap.matches(player:getVirtualEquip(id) or Fk:getCardById(id))
+      end)
+      if index > 0 and WonderMap.equippedValue(player) < 3 then
+        local pick = table.find(choices, function(choice) return choice:startsWith("#EquipmentChoice:" .. index .. ":") end)
+        if pick then return { pick } end
+      end
+    end
   end
   local pick = ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
