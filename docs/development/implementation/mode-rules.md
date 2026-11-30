@@ -79,7 +79,7 @@ FreeKill v0.5.25 的原生服务器在收尾时会独立累加离线玩家的逃
 
 ## 配将体力
 
-[配将体力规则](../../rules/general-principles.md#配将体力贡献与武将状态)的开局与升变接线共用 [pair_hp.lua](../../../pkg/qiao_mode/rules/pair_hp.lua)。魏、晋司马懿的修正见[应期](generals/standard/wei002.md#wei002-3)。
+[配将体力规则](../../rules/general-principles.md#配将体力贡献与武将状态)的开局与升变接线共用 [pair_hp.lua](../../../pkg/qiao_mode/rules/pair_hp.lua)。开局按武将牌 ID 将修正后的单独阴阳鱼数记入服务端房间。对局中按牌读取这项记录，开局未选中的武将牌按印刷值。组合体力、升变重判、「赐」的变更资格和〖霸者求贤状〗的分档共用同一数值。魏、晋司马懿的修正见[应期](generals/standard/wei002.md#wei002-3)。
 
 `pair_hp.lua` 在上游开局广播后将双 2.5 组合的体力上限和体力修正为 4，在已有的 `HalfMaxHpLeft` 记录两枚待领阴阳鱼。双亮时，汉晋规则在上游单枚奖励前发放两枚并清空待领记录。升变使用同一数量查询。原生用例用正式皇甫嵩与关羽，经开局广播及两次明置验证首亮不发、双亮发两枚。
 

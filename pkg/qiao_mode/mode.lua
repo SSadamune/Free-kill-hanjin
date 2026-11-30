@@ -294,13 +294,13 @@ function M.create(base, name)
       room:setBanner("qiao_selection_finished", true)
     end
     -- 开局体力上限：引擎（上游 HegLogic:broadcastGeneral）按双将组合写入
-    -- maxHp / hp / HalfMaxHpLeft。这里在同一开局时点补上配将体力贡献修正
-    -- （应期的半格及双 2.5 上限），不等待明置；普通交换/移除/替换不重算，
-    -- 升变另走 ascension.lua 的公共流程。
+    -- maxHp / hp / HalfMaxHpLeft。这里锁定每张开局武将牌的单独阴阳鱼数，
+    -- 再应用开局组合结果，不等待明置。升变仍走公共流程，读取锁定值。
     local baseBroadcastGeneral = parent.broadcastGeneral
     function logic:broadcastGeneral()
       if baseBroadcastGeneral then baseBroadcastGeneral(self) end
       local room = self.room
+      PairHp.lock_opening(room)
       for _, player in ipairs(room.players) do
         PairHp.apply_start(room, player)
       end

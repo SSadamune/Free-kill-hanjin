@@ -1356,6 +1356,25 @@ local function takeBanner(room, user, place, chosen)
   end)
 end
 
+function Testqiao_em_wei001_caocao:testBannerUsesSimaYiOpeningFishAfterChangingHisPartner()
+  local room, user = FkTest.room, p(2)
+  local sima, guest, replacement = "qiao_heg__wei002", "qiao_heg__jin008", "qiao_heg__wei003"
+  local chosen = "qiao__skill_wei004_1"
+  inRoom(function()
+    local allowed = { "wei", "shu", "wu", "qun" }
+    room:setBanner("all_kingdoms", allowed)
+    Guest.store(room, { [guest] = Guest.resolve(guest, allowed) })
+    Guest.recordEntry(room, guest, "wei")
+    prepareBanner(room, user, sima, guest)
+    room.logic:broadcastGeneral()
+    lu.assertTrue(Change.changeTo(room, user, true, replacement))
+    takeBanner(room, user, "m", chosen)
+  end)
+  lu.assertEquals(user.general, "anjiang")
+  lu.assertEquals(user.deputyGeneral, replacement)
+  lu.assertTrue(W.isTempProvided(user, chosen))
+end
+
 function Testqiao_em_wei001_caocao:testBannerRejectsRetinueAndPublicInvalidSkill()
   local room, user, zhangliao = FkTest.room, p(2), p(3)
   inRoom(function()
