@@ -46,7 +46,13 @@ local function start(backend, views, firstGame)
         end
         function native:doNotify(command, data) dispatch(view, command, data, false) end
         function native:doRequest(command, data) dispatch(view, command, data, true) end
-        function native:waitForReply() return cbor.encode(selections[id]) end
+        function native:waitForReply()
+          local request = room.current_request
+          if request and request.command == "CustomDialog" and request.focus_text == "AskForGeneral" then
+            return cbor.encode(selections[id])
+          end
+          return "__cancel"
+        end
       end
     end,
   }

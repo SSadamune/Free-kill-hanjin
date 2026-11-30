@@ -517,6 +517,7 @@ end
 local IMPERIAL_CARD = "qiao__imperial_order"
 local THREATEN = "qiao__threaten_emperor_skill"
 local THREATEN_CARD = "qiao__threaten_emperor"
+local JINGCE = "qiao__skill_wei032_1"
 
 --- 走真实移动把一张敕令实体置入弃牌堆（AfterCardsMove 跟踪）。
 local function imperialToDiscard(room)
@@ -630,6 +631,8 @@ function Testqiao_em_han001_liuxie:testThreatenEmperorNominalTurnEndsPlayPhaseTh
     pay = room:printCard("qiao__jink", Card.Heart, 3)
     room:obtainCard(user, pay, false, fk.ReasonJustMove)
     room:setCurrent(user)
+    room:handleAddLoseSkills(user, JINGCE, nil, false, true)
+    room:setPlayerProperty(user, "hp", 1)
   end)
 
   local phaseData = PhaseData:new { who = user, phase = Player.Play }
@@ -641,7 +644,35 @@ function Testqiao_em_han001_liuxie:testThreatenEmperorNominalTurnEndsPlayPhaseTh
   lu.assertEquals(room:getCardArea(card), Card.DiscardPile, "牌按正常用牌流程进入弃牌堆")
 
   FkTest.setNextReplies(user, { FkTest.ReplyDiscard({ pay.id }) })
-  inRoom(function() room.logic:trigger(fk.TurnEnd, user, {}) end)
+  local handBefore = user:getHandcardNum()
+  local askedJingce, askedPayment = false, false
+  skill_test.withSkillRequests(room, "trigger", {
+    askToChoice = function(self, who, params, original)
+      if table.contains(params.choices, JINGCE) then
+        lu.assertFalse(table.contains(params.choices, THREATEN))
+      end
+      return original(self, who, params)
+    end,
+  }, function()
+    skill_test.withSkillRequests(room, JINGCE, {
+      askToSkillInvoke = function()
+        askedJingce = true
+        return true
+      end,
+    }, function()
+      skill_test.withSkillRequests(room, THREATEN, {
+        askToDiscard = function(self, who, params, original)
+          askedPayment = true
+          lu.assertTrue(askedJingce)
+          lu.assertEquals(who:getHandcardNum(), handBefore + 2)
+          return original(self, who, params)
+        end,
+      }, function()
+        inRoom(function() room.logic:trigger(fk.TurnEnd, user, {}) end)
+      end)
+    end)
+  end)
+  lu.assertTrue(askedPayment)
   lu.assertEquals(room:getCardArea(pay.id), Card.DiscardPile, "回合结束须弃置一张手牌")
   lu.assertEquals(#room.extra_turn_list, 1, "实际弃置后获得一个额外回合")
   lu.assertIs(room.extra_turn_list[1].who, user)
