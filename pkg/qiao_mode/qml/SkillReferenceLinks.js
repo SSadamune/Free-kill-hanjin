@@ -11,6 +11,15 @@ function escapeText(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// Name translations may color a prefix such as 君. Preserve that formatting
+// while escaping the name itself and any unrecognized markup.
+function nameText(text) {
+  return escapeText(text).replace(
+    /&lt;font\s+color\s*=\s*(["'])(#[\da-f]{6}|[a-z]+)\1\s*&gt;(.*?)&lt;\/font\s*&gt;/gi,
+    '<font color="$2">$3</font>'
+  );
+}
+
 function createCatalog(raw) {
   const names = new Map();
   const skills = new Map();
@@ -123,7 +132,7 @@ function lookup(catalog, name, source, page) {
 function entriesText(catalog, theme, entries) {
   return entries.map(entry => {
     const title = entry.variant && entries.length > 1 ? entry.variant + " " + entry.title : entry.title;
-    const heading = title ? "<b>" + escapeText(title) + "</b><br/>" : "";
+    const heading = title ? "<b>" + nameText(title) + "</b><br/>" : "";
     return heading + render(catalog, entry.description, entry.id, theme);
   }).join("<br/><br/>");
 }
@@ -143,12 +152,12 @@ function playerText(catalog, theme, visibleSkills, tr, describe) {
   for (const skill of visibleSkills) {
     const invalid = skill.name.endsWith(tr("skill_invalidity"));
     const color = invalid ? "grey" : "#9FD49C";
-    const heading = '<font color="' + color + '" size="5"><b>' + escapeText(skill.name) + "</b></font> ";
+    const heading = '<font color="' + color + '" size="5"><b>' + nameText(skill.name) + "</b></font> ";
     const body = render(catalog, skill.description, skill.orig_name, theme);
     rows.push(heading + (invalid ? '<font color="grey">' + body + "</font>" : body));
     for (const related of Array.from(skill.related_skills ?? [])) {
       if (names.has(related)) continue;
-      rows.push('<font color="pink"><b>' + escapeText(tr(related)) + "</b> "
+      rows.push('<font color="pink"><b>' + nameText(tr(related)) + "</b> "
         + render(catalog, describe(related), related, theme) + "</font>");
     }
   }
@@ -170,14 +179,14 @@ function generalText(catalog, theme, groups, tr, showSummary) {
         }
       }
       const kingdoms = (factions?.length ? factions : [detail.kingdom]).map(tr).join("／");
-      rows.push(escapeText(kingdoms + " " + (title ?? tr(name)) + " " + hp));
+      rows.push(nameText(kingdoms + " " + (title ?? tr(name)) + " " + hp));
     }
     if (detail.headnote) rows.push('<font color="lightslategrey">' + tr(detail.headnote) + "</font>");
     const general = catalog.skills.get(name);
     const lord = general?.lord && catalog.skills.get(general.lord);
     if (lord) {
       rows.push('<a href="' + escapeText(lord.id) + '" style="color:' + theme.page + ';">'
-        + escapeText(tr("qiao_lord_ascension") + " · " + lord.title) + "</a>");
+        + nameText(tr("qiao_lord_ascension") + " · " + lord.title) + "</a>");
     }
     if (general?.commander) {
       rows.push("<b>" + render(catalog, "统领能力", name, theme) + "</b> "
@@ -185,11 +194,11 @@ function generalText(catalog, theme, groups, tr, showSummary) {
     }
     if (detail.companions.length > 0) {
       rows.push('<font color="slategrey"><b>' + escapeText(tr("Companions")) + "</b> "
-        + Array.from(detail.companions, value => escapeText(tr(value))).join(" ") + "</font>");
+        + Array.from(detail.companions, value => nameText(tr(value))).join(" ") + "</font>");
     }
     for (const skill of detail.skill) {
       if (!showSummary && skill.name.startsWith("#")) continue;
-      const body = "<b>" + escapeText(tr(skill.name)) + "</b> "
+      const body = "<b>" + nameText(tr(skill.name)) + "</b> "
         + render(catalog, skill.description, skill.name, theme);
       rows.push(skill.is_related_skill ? '<font color="#BD8BDE">' + body + "</font>" : body);
     }
