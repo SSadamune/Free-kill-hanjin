@@ -3151,6 +3151,8 @@ function Testqiao_robot_ai:testTiaoxinOnlyStripsTheEnemyWithAnEmptyHand()
     if #hand > 0 then room:throwCard(hand, "test", enemy, enemy) end
     local armor = give(room, enemy, "qiao__eight_diagram")
     room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
+    local weapon = give(room, enemy, "qiao__crossbow")
+    room:moveCardTo(weapon, Card.PlayerEquip, enemy, fk.ReasonPut)
     local friendArmor = give(room, ally, "qiao__eight_diagram")
     room:moveCardTo(friendArmor, Card.PlayerEquip, ally, fk.ReasonPut)
     local action = Request:new(player, "PlayCard"):getResult(player)
@@ -3159,6 +3161,8 @@ function Testqiao_robot_ai:testTiaoxinOnlyStripsTheEnemyWithAnEmptyHand()
     room:handleUseCardReply(player, action)
     lu.assertEquals(room:getCardArea(armor.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(friendArmor.id), Card.PlayerEquip)
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+    lu.assertEquals(room:getCardArea(weapon.id), Card.PlayerEquip)
   end)
 end
 
@@ -3397,6 +3401,8 @@ function Testqiao_robot_ai:testPackHuibianUsesAnAllyShieldAndHealsAnotherAlly()
     lu.assertEquals(ally.shield, 0)
     lu.assertEquals(ally:getHandcardNum(), hand + 2)
     lu.assertEquals(player.hp, 3)
+    room:setPlayerProperty(ally, "shield", 1)
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
   end)
 end
 
@@ -3541,6 +3547,43 @@ function Testqiao_robot_ai:testShiEdictContributesOnlyMissingSuitsAndUsesTheMark
     lu.assertEquals(edict.count(player), 0)
     lu.assertIs(room:getCardOwner(duplicate.id), player)
     lu.assertEquals(player:getHandcardNum(), 2)
+  end)
+end
+
+function Testqiao_robot_ai:testShiEdictPlacementDoesNotStallThePlayPhase()
+  scenario(function(room, player, _, holder)
+    player.serverplayer:setState(fk.Player_Robot)
+    local edict = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+    local weapon = give(room, player, "qiao__crossbow")
+    room:moveCardTo(weapon, Card.PlayerEquip, player, fk.ReasonPut)
+    local spare = give(room, player, "qiao__lightning", 5, Card.Heart)
+    local blade = give(room, player, "qiao__blade", 5, Card.Spade)
+    lu.assertTrue(edict.grant(room, holder))
+    lu.assertEquals(edict.maxPlacementCards(player), 1)
+
+    local ai = player.ai
+    local makeReply = ai.makeReply
+    local actions, playRequests = {}, 0
+    ai.makeReply = function(self)
+      if self.command ~= "PlayCard" then return makeReply(self) end
+      playRequests = playRequests + 1
+      -- Bound the regression: a third request means the phase did not end on the second.
+      if playRequests > 2 then return "__cancel" end
+      local reply = makeReply(self)
+      table.insert(actions, reply)
+      return reply
+    end
+    local ok, err = pcall(function()
+      GameEvent.Phase:create(PhaseData:new { who = player, phase = Player.Play }):exec()
+    end)
+    ai.makeReply = nil
+    assert(ok, err)
+
+    lu.assertEquals(playRequests, 2)
+    lu.assertEquals(actions[1].card, { skill = edict.BANNER, subcards = { blade.id } })
+    lu.assertEquals(actions[2], "__cancel")
+    lu.assertEquals(holder:getPile(edict.PILE), { blade.id })
+    lu.assertEquals(player:getCardIds("h"), { spare.id })
   end)
 end
 
