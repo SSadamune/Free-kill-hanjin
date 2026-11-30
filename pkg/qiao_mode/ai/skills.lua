@@ -167,15 +167,6 @@ function M.invoke(ai, data)
     })
     return discard > Damage.value(outcome)
   end
-  if key == "#qiao__skill_jin015_1-invoke" then
-    return table.find(player:getCardIds("h"), function(id)
-      local card = Fk:getCardById(id)
-      if card.trueName ~= "slash" then return false end
-      return table.find(card:getAvailableTargets(player, { bypass_distances = true, bypass_times = true }), function(target)
-        return Cards.safeDamage(ai, card, target)
-      end) ~= nil
-    end) ~= nil
-  end
   if hidden then return ReactiveReveal.invoke(ai, original, frame) end
 end
 

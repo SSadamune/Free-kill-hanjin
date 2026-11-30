@@ -70,6 +70,8 @@ end
 
 skill:addEffect(fk.TurnEnd, {
   global = true,
+  -- 回合结束时执行牌的后续效果，等武将技能处理完毕后再支付。
+  priority = 0,
   can_trigger = function(self, event, target, player)
     return target ~= nil and target == player and target:getMark(PENDING) > 0
       and #discardableHand(target) > 0

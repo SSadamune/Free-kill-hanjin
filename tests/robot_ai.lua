@@ -53,6 +53,34 @@ local function hideRobotDeputy(room, player, general, kingdom)
   player.serverplayer:setState(fk.Player_Robot)
 end
 
+function Testqiao_robot_ai:testChumingChoosesCollateralThroughOwnPlayCard()
+  scenario(function(room, player, brothers, victim)
+    player.serverplayer:setState(fk.Player_Robot)
+    skillTest.installDualGenerals(room, brothers, {
+      main = "qiao_heg__jin037", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    room:setPlayerProperty(victim, "kingdom", "qun")
+    local hand = brothers:getCardIds("h")
+    if #hand > 0 then room:throwCard(hand, "test", brothers, brothers) end
+    give(room, player, "qiao__slash", 5, Card.Spade)
+    give(room, player, "qiao__slash", 6, Card.Club)
+    lu.assertTrue(player.ai:isEnemy(brothers))
+    lu.assertTrue(player.ai:isEnemy(victim))
+
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__chuming_other&")
+    lu.assertEquals(action.targets, { brothers.id })
+    local choice
+    skillTest.withSkillRequests(room, "qiao__skill_jin037_2", {
+      askToChoice = function(self, who, params, original)
+        choice = original(self, who, params)
+        return choice
+      end,
+    }, function() room:handleUseCardReply(player, action) end)
+    lu.assertEquals(choice, "qiao__collateral")
+  end)
+end
+
 function Testqiao_robot_ai:testHiddenLuXunRevealsToCancelFirstIndulgence()
   scenario(function(room, source, target)
     local qianxun = "qiao__skill_wu007_1"

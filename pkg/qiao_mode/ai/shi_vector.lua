@@ -73,7 +73,7 @@ local function hostileSlash(ai, from, to)
     and table.contains(CardTargets.effectCandidates(ai.room, from, card, CardTargets.bypassDistance()), to)
 end
 
-local function bestCollateralVictim(ai, to, targets)
+local function bestCollateralVictim(ai, targets)
   return Cards.bestCandidate(ai, targets, function(victim)
     if ai:isEnemy(victim) then return ai:hostileScore(victim, 10 - victim.hp) end
   end)

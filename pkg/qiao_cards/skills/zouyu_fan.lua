@@ -19,7 +19,8 @@ end
 local delaySkill
 local function ensureDelaySkill(room)
   if delaySkill == nil then
-    local skel = fk.CreateSkill { name = DELAY_SKILL }
+    -- 受伤后仍按装备技能排序，即使原防具已经离开装备区。
+    local skel = fk.CreateSkill { name = DELAY_SKILL, attached_equip = skill.attached_equip }
     skel:addEffect(fk.Damaged, {
       global = true,
       is_delay_effect = true,
