@@ -3,23 +3,35 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local M = {}
 M.ruleKey = "qiao_locked_game_rule"
-M.landlord = "qiao_locked_landlord"
-M.twoVsTwo = "qiao_locked_2v2"
-M.humanVsAI = "qiao_locked_human_vs_ai"
-M.rules = { M.landlord, M.twoVsTwo, M.humanVsAI }
+M.landlord = Modes.landlord
+M.twoVsTwo = Modes.twoVsTwo
+M.humanVsAI = Modes.humanVsAI
 M.roomSizes = { [M.landlord] = 3, [M.twoVsTwo] = 4 }
 M.minPlayers = 2
 M.maxPlayers = 10
 local openingHandAdjustments = { -1, 0, 0, 1 }
 
+function M.ruleForMode(mode, savedRule)
+  if mode == Modes.locked then return savedRule end
+  if Modes.isLocked(mode) then return mode end
+end
+
+function M.roomRule(room)
+  if room and type(room.getSettings) == "function" then
+    return M.ruleForMode(room:getSettings("gameMode"), room:getSettings(M.ruleKey))
+  end
+end
+
 function M.isHumanVsAI(room)
-  return room and type(room.getSettings) == "function" and room:getSettings("gameMode") == Modes.locked
-    and room:getSettings(M.ruleKey) == M.humanVsAI
+  return M.roomRule(room) == M.humanVsAI
 end
 
 function M.isLandlord(room)
-  return room and room.players and #room.players == 3 and type(room.getSettings) == "function"
-    and room:getSettings("gameMode") == Modes.locked and not M.isHumanVsAI(room)
+  if not room or not room.players or #room.players ~= 3 or type(room.getSettings) ~= "function" then
+    return false
+  end
+  local rule = M.roomRule(room)
+  return rule == M.landlord or (rule == nil and room:getSettings("gameMode") == Modes.locked)
 end
 
 -- Old rooms without a saved rule still derive the rule from their capacity.
@@ -159,7 +171,7 @@ end
 
 function M.deal(room, plan, count)
   local num = #room.players
-  if not M.matchesPlayerCount(num, room:getSettings(M.ruleKey)) then return end
+  if not M.matchesPlayerCount(num, M.roomRule(room)) then return end
   local humanVsAI = M.isHumanVsAI(room)
   local options = { distinctVersions = room:getSettings("disableSameConvert"),
     guestReplacement = Guest.replacementEnabled(room), landlord = num == 3 and not humanVsAI,

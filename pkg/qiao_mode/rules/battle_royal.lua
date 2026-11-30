@@ -22,7 +22,7 @@ M.PERSONAL_PREFIX = "battle_royal_personal:"
 M.settingKey = "qiao_locked_battle_royal"
 
 local function enabled(room)
-  return room:getSettings("gameMode") ~= Modes.locked or room:getSettings(M.settingKey) == true
+  return not Modes.isLocked(room:getSettings("gameMode")) or room:getSettings(M.settingKey) == true
 end
 
 function M.install()

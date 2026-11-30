@@ -15,7 +15,7 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
 
 local function canRedraw(room)
-  return room:getSettings("gameMode") ~= Modes.locked
+  return not Modes.isLocked(room:getSettings("gameMode"))
 end
 
 local function inKingdom(room, name, kingdom)
@@ -178,7 +178,7 @@ end
 ---@param room Room
 ---@return boolean
 function M.freeAssign(room)
-  return room:getSettings("gameMode") ~= Modes.locked and room:getSettings("enableFreeAssign") == true
+  return not Modes.isLocked(room:getSettings("gameMode")) and room:getSettings("enableFreeAssign") == true
 end
 
 ---@param name any

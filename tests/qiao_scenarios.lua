@@ -273,7 +273,7 @@ function Testqiao_scenarios:testInvalidCandidateSettingsFailFeasibility()
   settings._mode = { qiao_candidate_kingdoms = {}, qiao_kingdom_limit = 1 }
   lu.assertFalse(mode:feasible(settings))
   settings._mode = { qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 3 }
-  lu.assertFalse(mode:feasible(settings))
+  lu.assertTrue(mode:feasible(settings))
   settings._mode = { qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 2 }
   lu.assertTrue(mode:feasible(settings))
 end

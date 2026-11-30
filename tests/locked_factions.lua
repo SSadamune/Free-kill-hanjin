@@ -11,7 +11,7 @@ local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 Testlocked_factions = { tearDown = support.clearRoom }
 
-local function startRoom(count, alternate, modeSettings, previous, blankDraft)
+local function startRoom(count, alternate, modeSettings, previous, blankDraft, mode)
   local ids = {}
   for id = 1, count do table.insert(ids, id) end
   -- The engine test client starts in an eight-seat lobby.
@@ -36,7 +36,7 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft)
     end
   end
   local room = support.createRoom {
-    mode = Modes.locked,
+    mode = mode or Modes.locked,
     backend = FkTest.createFakeRoom(ids),
     realSelection = true,
     settings = {
@@ -124,10 +124,11 @@ end
 
 function Testlocked_factions:testFinishedLockedGamesWriteNativeWinAndLoss()
   for _, count in ipairs({ 3, 4 }) do
-    local room = startRoom(count, nil, { [Locked.ruleKey] = Locked.rules[count - 2] })
+    local mode = count == 3 and Modes.landlord or Modes.twoVsTwo
+    local room = startRoom(count, nil, nil, nil, nil, mode)
     local records = {}
     function room.room:updatePlayerWinRate(id, mode, _, result)
-      lu.assertEquals(mode, Modes.locked)
+      lu.assertEquals(mode, room:getSettings("gameMode"))
       lu.assertNil(records[id], "The same player was counted twice")
       records[id] = result
     end
@@ -149,39 +150,45 @@ function Testlocked_factions:testFinishedLockedGamesWriteNativeWinAndLoss()
   end
 end
 
-function Testlocked_factions:testRoomRuleSelectsCapacity()
-  local mode = Fk.game_modes[Modes.locked]
+function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
+  local modes = Fk.game_modes
   local W = require "ui_emu.preferences"
   local function settings(count, rule)
     return { playerNum = count, _mode = { [Locked.ruleKey] = rule } }
   end
 
-  local defaultRow = W.toQmlData(mode.ui_settings, settings(3))[1]._children[1]
-  lu.assertEquals(defaultRow._settingsKey, Locked.ruleKey)
-  lu.assertEquals(defaultRow.title, Locked.ruleKey)
-  lu.assertEquals(defaultRow.model, Locked.rules)
-  lu.assertEquals(defaultRow.roomSizes, { [Locked.rules[1]] = 3, [Locked.rules[2]] = 4 })
-  lu.assertEquals(defaultRow.value, Locked.rules[1])
-  lu.assertTrue(mode:feasible(settings(3, Locked.rules[1])))
-  lu.assertFalse(mode:feasible(settings(4, Locked.rules[1])))
-  lu.assertTrue(mode:feasible(settings(4, Locked.rules[2])))
-  lu.assertFalse(mode:feasible(settings(3, Locked.rules[2])))
-  lu.assertTrue(mode:feasible(settings(4)))
-  local humanVsAI = W.toQmlData(mode.ui_settings, settings(6, Locked.humanVsAI))[1]._children[1]
-  lu.assertEquals(humanVsAI.value, Locked.humanVsAI)
-  lu.assertTrue(mode:feasible(settings(2, Locked.humanVsAI)))
-  lu.assertTrue(mode:feasible(settings(10, Locked.humanVsAI)))
-  lu.assertFalse(mode:feasible(settings(11, Locked.humanVsAI)))
+  local function modeName(mode) return mode.name end
+  lu.assertEquals(table.map(Fk.packages.qiao_mode.game_modes, modeName), { Modes.collection, Modes.free })
+  lu.assertEquals(table.map(Fk.packages.qiao_locked_modes.game_modes, modeName), Modes.lockedModes)
+  lu.assertTrue(modes[Modes.landlord]:feasible(settings(3, Modes.twoVsTwo)))
+  lu.assertFalse(modes[Modes.landlord]:feasible(settings(4, Modes.twoVsTwo)))
+  lu.assertTrue(modes[Modes.twoVsTwo]:feasible(settings(4)))
+  lu.assertFalse(modes[Modes.twoVsTwo]:feasible(settings(3)))
+  lu.assertTrue(modes[Modes.humanVsAI]:feasible(settings(2)))
+  lu.assertTrue(modes[Modes.humanVsAI]:feasible(settings(10)))
+  lu.assertFalse(modes[Modes.humanVsAI]:feasible(settings(11)))
+  lu.assertTrue(modes[Modes.locked]:feasible(settings(4)))
+  lu.assertTrue(modes[Modes.locked]:feasible(settings(10, Modes.humanVsAI)))
+  for _, name in ipairs(Modes.lockedModes) do
+    local data = W.toQmlData(modes[name].ui_settings, settings(3))
+    lu.assertEquals(data[1].description, Fk:translate(":" .. name))
+    for _, group in ipairs(data) do
+      for _, row in ipairs(group._children) do
+        lu.assertNotEquals(row._settingsKey, Locked.ruleKey)
+        lu.assertNotEquals(row._settingsKey, Ban.enabledKey)
+      end
+    end
+  end
 end
 
 function Testlocked_factions:testCreationChecksTheActiveBanSchemeAndHidesWildCount()
   __dofile("../../../tests/support/qiao_content.lua")
-  local mode = Fk.game_modes[Modes.locked]
+  local mode = Fk.game_modes[Modes.twoVsTwo]
   local W = require "ui_emu.preferences"
   local scheme = { banPkg = {} }
   for name in pairs(Fk.packages) do scheme.banPkg[name] = {} end
   local options = { playerNum = 4, qiaoLockedBanScheme = scheme,
-    _mode = { [Locked.ruleKey] = Locked.rules[2], [Guest.settingKey] = false } }
+    _mode = { [Guest.settingKey] = false } }
 
   local shortlist = {}
   scheme.banPkg.qiao_test_content = shortlist
@@ -208,7 +215,7 @@ function Testlocked_factions:testDraftKeepsEqualFarmerOffersAndTwoExtraLandlordO
   local room = {
     players = players,
     getSettings = function(_, key)
-      if key == Locked.ruleKey then return Locked.rules[1] end
+      if key == "gameMode" then return Modes.landlord end
       if key == Guest.settingKey then return false end
     end,
     shuffleTable = function() end,
@@ -239,7 +246,7 @@ function Testlocked_factions:testServerRejectsRuleThatDoesNotMatchActualSeats()
     mode = Modes.locked,
     backend = FkTest.createFakeRoom({ 1, 2, 3 }),
     realSelection = true,
-    settings = { _mode = { [Locked.ruleKey] = Locked.rules[2] } },
+    settings = { _mode = { [Locked.ruleKey] = Modes.twoVsTwo } },
     configure = function(current)
       room = current
       local original = room.sendLog
@@ -457,8 +464,8 @@ local function startHumanVsAI(humanCount, robotCount)
   end
 
   local room = support.createRoom {
-    mode = Modes.locked, backend = backend, realSelection = true,
-    settings = { _mode = { [Locked.ruleKey] = Locked.humanVsAI, qiao_offer_count = 2, generalTimeout = 1 } },
+    mode = Modes.humanVsAI, backend = backend, realSelection = true,
+    settings = { _mode = { qiao_offer_count = 2, generalTimeout = 1 } },
     configure = function(current)
       local notify = current.notifyMoveFocus
       function current:notifyMoveFocus(players, command, timeout)
