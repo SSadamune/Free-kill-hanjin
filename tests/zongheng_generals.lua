@@ -327,6 +327,8 @@ end
 function T:testYusuiLosesHpThenDiscardsEquipment()
   run(function(room, p, source)
     general(room, p, "wu089")
+    -- 【杀】移入处理区后，判定弃置范围时只剩下这张装备。
+    room:throwCard(source:getCardIds("h"), "test", source, source)
     local equipped = card(room, source, "qiao__crossbow")
     room:moveCardTo(equipped, Card.PlayerEquip, source, fk.ReasonJustMove)
     local slash = card(room, source, "qiao__slash")
