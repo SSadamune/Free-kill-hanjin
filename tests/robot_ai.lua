@@ -7,6 +7,8 @@ local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
 local Heg = require "packages.hegemony.util"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
@@ -369,7 +371,11 @@ function Testqiao_robot_ai:testHumanSeatsWinCloseAttackAndSupportChoices()
     otherAlly.serverplayer:setState(fk.Player_Trust)
     unknown.serverplayer:setState(fk.Player_Online)
     local ai = player.ai
-    lu.assertAlmostEquals(ai:hostileScore(otherEnemy, 0) - ai:hostileScore(enemy, 0), 0.1, 1e-8)
+    local function checkAttackBonus(expected)
+      lu.assertEquals(ai:hostileScore(enemy, 0), 0)
+      lu.assertAlmostEquals(ai:hostileScore(otherEnemy, 0), expected, 1e-8)
+    end
+    checkAttackBonus(0.1)
     lu.assertAlmostEquals(ai:supportScore(otherAlly, 0) - ai:supportScore(ally, 0), 0.15, 1e-8)
     give(room, player, "qiao__duel")
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { otherEnemy.id })
@@ -382,6 +388,19 @@ function Testqiao_robot_ai:testHumanSeatsWinCloseAttackAndSupportChoices()
       skill_name = "qiao__skill_han015_3", prompt = "#qiao__skill_han015_3-target", cancelable = true,
     })
     lu.assertEquals(table.map(chosen, Util.IdMapper), { otherAlly.id })
+
+    room.settings._mode = { [Locked.ruleKey] = Locked.humanVsAI }
+    checkAttackBonus(0.1)
+    room.settings.gameMode = Modes.locked
+    checkAttackBonus(0.5)
+    otherEnemy.serverplayer:setState(fk.Player_Trust)
+    checkAttackBonus(0.5)
+    lu.assertAlmostEquals(ai:supportScore(otherAlly, 0) - ai:supportScore(ally, 0), 0.15, 1e-8)
+    player.serverplayer:setState(fk.Player_Trust)
+    checkAttackBonus(0.1)
+    player.serverplayer:setState(fk.Player_Robot)
+    room.settings._mode[Locked.ruleKey] = Locked.twoVsTwo
+    checkAttackBonus(0.1)
   end)
 end
 
