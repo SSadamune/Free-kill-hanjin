@@ -386,6 +386,15 @@ function M.active(ai, data)
     end)
   end
   if skill == "choose_players_skill" then
+    if key == "#qiao__skill_wu011_1-target" then
+      local event, context = Requests.context(ai, "qiao__skill_wu011_1")
+      if event and context and context.cost_data then
+        return chooseTargets(ai, function(target)
+          local _, value = Triggers.tianxiangChoice(ai, event.data, target, context.cost_data.card)
+          return value
+        end)
+      end
+    end
     if Equipment.isTargetPrompt(key) then return chooseTargets(ai, function(target)
       return Equipment.target(ai, key, target)
     end) end
@@ -414,6 +423,13 @@ function M.active(ai, data)
     end, key == "#qiao__skill_wei009_1-gain" and 2 or extra.num)
   end
   if skill == "discard_skill" or skill == "choose_cards_skill" then
+    if key == "#qiao__skill_wu011_1-discard" then
+      local frame = Selection.currentCost(ai.player)
+      local id = frame and Triggers.tianxiangPayment(ai, frame.data)
+      if not id then return "" end
+      ai:selectCard(id, true)
+      return Requests.reply(ai)
+    end
     if key == "#qiao__zhoujun-give" then return Equipment.give(ai, M.promptTarget(ai, fields, 3)) end
     if key == "#double_swords-invoke" then return Equipment.doubleSwords(ai, M.promptTarget(ai, fields, 2)) end
     if key == "#qiao__chixiao_sword-give" then return Equipment.chixiao(ai) end
@@ -808,6 +824,12 @@ function M.choice(ai, data)
     local _, value
     if to then _, value = Removal.pick(ai, to, "he", false) end
     pick = value and value > Income.unknown(ai, ai.player) and "#qiao__skill_han009_1-discard" or "#qiao__skill_han009_1-draw"
+  elseif fields[1] == "#qiao__skill_wu011_1-option" then
+    local event, context = Requests.context(ai, "qiao__skill_wu011_1")
+    local cost = context and context.cost_data
+    if event and cost and cost.to then
+      pick = Triggers.tianxiangChoice(ai, event.data, cost.to, cost.card, choices)
+    end
   elseif skillName == "known_both" and fields[1] == "#known_both-choice" then
     local target = M.promptTarget(ai, fields, 3)
     if ai:isEnemy(target) and table.contains(choices, "known_both_hand") then

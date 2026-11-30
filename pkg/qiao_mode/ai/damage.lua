@@ -156,7 +156,7 @@ end
 function M.assess(ai, target, amount, nature, options)
   options = options or Util.DummyTable
   local hits = {}
-  local direct = modifiedAmount(hits, target, amount, nature, options)
+  local direct = options.resolvedAmount and amount or modifiedAmount(hits, target, amount, nature, options)
   addHit(hits, target, direct, nil, options.source, options.card)
   local propagates = false
   if not options.alreadyChained and target.chained and Fk:canChain(nature) then

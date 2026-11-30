@@ -9,8 +9,90 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
 local Chain = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Tianxiang = require "packages.qiao.pkg.qiao_generals.skills.skill_wu011_1"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Heg = require "packages.hegemony.util"
 
 local M = {}
+
+local function killSettlement(ai, source, victim)
+  if not source or source == victim or source.dead then return 0 end
+  local sign = ai:isFriend(source) and 1 or (ai:isEnemy(source) and -1 or 0)
+  if sign == 0 then return 0 end
+  local faction = Diplomacy.publicFaction(source)
+  if source:getMark("qiao_jin017_2_cruise") > 0 then return sign * 3 * Income.unknown(ai, source) end
+  if not faction then return 0 end
+  if Heg.compareKingdomWith(source, victim) then
+    local hand = 0
+    if source == ai.player then
+      for _, id in ipairs(source:getCardIds("h")) do hand = hand + Cost.value(ai, id) end
+    else
+      hand = source:getHandcardNum() * Income.unknown(ai, source)
+    end
+    return -sign * (hand + #source:getCardIds("e") * 4)
+  end
+  local count = 1
+  if faction == source then
+    count = 3
+  else
+    local victimFaction = Diplomacy.publicFaction(victim)
+    if victimFaction then
+      for _, other in ipairs(ai.room.alive_players) do
+        if other ~= victim and Diplomacy.publicFaction(other) == victimFaction then count = count + 1 end
+      end
+    end
+  end
+  return sign * count * (1 + (ai.room:getBanner("additional_reward") or 0)) * Income.unknown(ai, source)
+end
+
+local function tianxiangResult(ai, damage, target, card, option)
+  local helpsUs = ai:isFriend(target)
+  local knownEnemy = ai:isEnemy(target)
+  if option == "#qiao__skill_wu011_1-losehp" then
+    local loss = Health.damage(ai, 1) * (knownEnemy and 1 or -1)
+    local gift = card and target.hp > 1 and Cost.gainValue(ai, target, card) or 0
+    return loss + gift * (helpsUs and 1 or -1)
+  end
+  local outcome = Damage.assess(ai, target, 1, fk.NormalDamage, { source = damage.from })
+  local damageHp = math.max(0, outcome.direct - target.shield)
+  local hpLost = damageHp + outcome.directHpLoss
+  local draw = hpLost < target.hp and math.min(5, target:getLostHp() + hpLost) * Income.unknown(ai, target) or 0
+  local settlement = damageHp > 0 and damageHp >= target.hp and killSettlement(ai, damage.from, target) or 0
+  return Damage.value(outcome) + draw * (helpsUs and 1 or -1) + settlement
+end
+
+function M.tianxiangPayment(ai, damage)
+  local outcome = Damage.assess(ai, ai.player, damage.damage, damage.damageType or fk.NormalDamage, {
+    source = damage.from, card = damage.card, alreadyChained = damage.chain, resolvedAmount = true,
+  })
+  local lethal = math.max(0, outcome.direct - ai.player.shield) >= ai.player.hp
+  local prevention = -Damage.value(outcome) - (lethal and killSettlement(ai, damage.from, ai.player) or 0)
+  local targets = table.filter(ai.room:getPresentPlayers(), function(target) return target ~= ai.player end)
+  local choices = Tianxiang.availableOptions(ai.player, damage)
+  return Requests.bestCard(ai:getEnabledCards(), function(id)
+    local best = 0
+    local card = Fk:getCardById(id)
+    local cost = Cost.value(ai, id)
+    if ai.room:getCardArea(id) == Card.PlayerEquip then cost = cost - Income.equipmentLossDraw(ai, ai.player) end
+    for _, target in ipairs(targets) do
+      for _, option in ipairs(choices) do
+        best = math.max(best, prevention - cost + tianxiangResult(ai, damage, target, card, option))
+      end
+    end
+    if best > 0 then return best end
+  end)
+end
+
+function M.tianxiangChoice(ai, damage, target, cardId, choices)
+  local best, value
+  local card = ai.room:getCardArea(cardId) == Card.DiscardPile and Fk:getCardById(cardId)
+  for _, option in ipairs(choices or Tianxiang.availableOptions(ai.player, damage)) do
+    local score = tianxiangResult(ai, damage, target, card, option)
+    if not value or score > value then best, value = option, score end
+  end
+  return best, value
+end
 
 local function playerAt(ai, fields, index)
   local id = tonumber(fields[index])
