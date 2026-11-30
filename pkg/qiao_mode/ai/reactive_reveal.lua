@@ -13,15 +13,15 @@ function M.canReveal(player, root)
   return deputy ~= nil and not player:prohibitReveal(deputy)
 end
 
-local function withPrelight(effect, callback, event, target, player, data)
+local function withPrelight(effect, callback, event, target, player, data, blocked)
   if not Modes.inRoom(player.room) or player.serverplayer:getState() ~= fk.Player_Robot then
     return callback(effect, event, target, player, data)
   end
   local root = Fk.skills[effect:getSkeleton().name]
   if not player:isFakeSkill(root) then return callback(effect, event, target, player, data) end
-  if effect.anim_type == "negative" or not M.canReveal(player, root) then return false end
+  if effect.anim_type == "negative" or not M.canReveal(player, root) then return blocked end
   if player:hasSkill(root) then return callback(effect, event, target, player, data) end
-  if not root:isEffectable(player) then return false end
+  if not root:isEffectable(player) then return blocked end
 
   -- Expose the root only to this effect, without running its refresh or status effects.
   table.insert(player.prelighted_skills, root)
@@ -43,6 +43,12 @@ local function indexEffects(root)
         end
         function effect:trigger(event, target, player, data)
           return withPrelight(self, trigger, event, target, player, data)
+        end
+        local triggerableTimes = effect.triggerableTimes
+        if triggerableTimes ~= TriggerSkill.triggerableTimes then
+          function effect:triggerableTimes(event, target, player, data)
+            return withPrelight(self, triggerableTimes, event, target, player, data, 0)
+          end
         end
         timings[effect.event] = timings[effect.event] or {}
         table.insert(timings[effect.event], effect)

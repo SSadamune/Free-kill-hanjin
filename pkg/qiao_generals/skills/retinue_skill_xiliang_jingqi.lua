@@ -28,7 +28,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_cost = function(self, event, target, player, data)
     local use = C.askToUseCard(player.room, player, {
-      names = { "qiao__slash", "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash" },
+      names = C.concreteNames("slash"),
       pattern = "slash",
       skill_name = skill.name,
       prompt = "#qiao__retinue_skill_xiliang_jingqi-use",

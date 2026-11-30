@@ -88,9 +88,9 @@ skill:addEffect(fk.CardUseFinished, {
     room:obtainCard(to, cards, true, fk.ReasonGive, player)
     if red == nil or to.dead then return end
     local policy = C.explicit({ other_roles = true, in_attack_range_of = player.id },
-      { names = { "qiao__slash", "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash" }, min_targets = 1, max_targets = 1 })
+      { min_targets = 1, max_targets = 1 })
     local use = C.askToUseCard(room, to, {
-      names = { "qiao__slash", "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash" },
+      names = C.concreteNames("slash"),
       pattern = "slash",
       skill_name = skill.name,
       prompt = "#qiao__retinue_skill_zhoucang-use",

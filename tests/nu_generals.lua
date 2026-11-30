@@ -715,6 +715,9 @@ function T:testSuweiJudgesTwiceUsesTwoColorsAgainstDistantCurrentPlayer()
         for _, equip in ipairs({ "qiao__eight_diagram", "qiao__dark_armor" }) do
           room:useCard { from = p, tos = { p }, card = card(room, p, equip) }
         end
+        local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+        local count = table.find(status.forPlayer(p), function(item) return item.id == "card_count" end)
+        lu.assertEquals(count.value, "2")
         for _, suit in ipairs({ Card.Heart, Card.Club }) do
           local judge = room:printCard("qiao__jink", suit, 3)
           room:moveCards { ids = { judge.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }

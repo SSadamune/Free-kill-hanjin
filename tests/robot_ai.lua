@@ -184,6 +184,33 @@ function Testqiao_robot_ai:testHiddenKanpoRevealsAtCurrentEnemyTurnEnd()
   end)
 end
 
+function Testqiao_robot_ai:testHiddenQianhuanCountsTheHiddenSkillSource()
+  scenario(function(room, source, target)
+    local skill = "qiao__skill_qun011_1"
+    hideRobotDeputy(room, target, "qiao_heg__qun011", "qun")
+    room:throwCard(target:getCardIds("h"), "test", target, target)
+    local material = give(room, target, "qiao__lightning")
+    lu.assertFalse(target:hasSkill(skill))
+    room:damage { from = source, to = target, damage = 1 }
+    lu.assertEquals(target.deputyGeneral, "qiao_heg__qun011")
+    lu.assertEquals(target:getPile("qiao_yuji_sorcery"), { material.id })
+  end)
+end
+
+function Testqiao_robot_ai:testHiddenBuquRevealsToSurviveDying()
+  scenario(function(room, source, target)
+    hideRobotDeputy(room, target, "qiao_heg__wu013", "wu")
+    room:throwCard(target:getCardIds("h"), "test", target, target)
+    room:setPlayerProperty(target, "hp", 1)
+    local scar = room:printCard("qiao__jink", Card.Heart, 3)
+    room:moveCardTo(scar.id, Card.DrawPile)
+    room:damage { from = source, to = target, damage = 1 }
+    lu.assertEquals(target.deputyGeneral, "qiao_heg__wu013")
+    lu.assertEquals(target.hp, 1)
+    lu.assertEquals(target:getPile("创"), { scar.id })
+  end)
+end
+
 function Testqiao_robot_ai:testHiddenDuduanRevealsForMissingUseAndResponse()
   scenario(function(room, _, target)
     local skill = "qiao__skill_shu091_1"

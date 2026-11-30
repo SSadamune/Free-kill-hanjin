@@ -27,10 +27,11 @@ M.luoyiCount = "qiao_wei005_luoyi_activations-turn"
 M.tianshuLast = "qiao_tianshu_last"
 local jiliSkills = { "qiao__skill_shu020_1", "ld__jilis" }
 local cuipo, jingce, tianshu = "qiao__skill_han014_1", "qiao__skill_wei032_1", "qiao__skill_jin076_2"
+local suwei = "qiao__retinue_skill_suwei_zhongjun"
 
 function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
-    or skillName == cuipo or skillName == jingce or skillName == tianshu
+    or skillName == cuipo or skillName == jingce or skillName == tianshu or skillName == suwei
 end
 
 local function bonus(description, prefix)
@@ -192,7 +193,7 @@ local function appendCardCount(states, player)
   local jili = table.find(jiliSkills, function(name)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
-  local showUse = player:hasShownSkill(cuipo)
+  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei)
   local showTotal = jili or player:hasShownSkill(jingce)
   if not showUse and not showTotal then return end
   local used, total = player:getMark(History.USE_COUNT), player:getMark(History.USE_OR_RESPOND_COUNT)
