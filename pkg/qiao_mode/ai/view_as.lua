@@ -8,6 +8,7 @@ local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
@@ -347,22 +348,20 @@ function M.canAnswer(ai, name, event)
   return M.previewAnswer(ai, name, command, event.data) ~= nil
 end
 
-function M.nullification(ai, target, effect)
-  local card = effect.card
-  if not ai:isFriend(target) or not Cards.isHarmful(card) then return end
-  if Removal.isCard(card) and (not ai:isEnemy(effect.from) or #target:getCardIds("e") + target:getHandcardNum() == 0) then
-    return
-  end
-  local budget = target.hp <= 1 and card.is_damage_card and 5 or 3
-  local reply = Cards.respond(ai, "nullification") or convert(ai, "nullification", math.min(4, budget), false)
-    or keshou(ai, "qiao__nullification", budget)
-  if reply and card.trueName == "supply_shortage"
-    and Income.blockDraw(ai, target) < (Reactions.responseCost(ai, reply, "nullification") or 0) then return "" end
-  if reply and card.is_damage_card and card.trueName ~= "duel" and card.trueName ~= "collateral"
-    and target == ai.player and Damage.acceptIncoming(ai, effect, Reactions.responseCost(ai, reply, "nullification")) then
-    return ""
-  end
-  return reply
+function M.nullification(ai, effect)
+  local threat = Nullification.threat(ai, effect, function(name)
+    local answer = M.previewAnswer(ai, name, "AskForResponseCard", {
+      skillName = effect.card.name, pattern = name,
+    })
+    return Reactions.responseCost(ai, answer, name)
+  end)
+  if threat <= Nullification.minimumThreat then return "" end
+  local reply = Cards.respond(ai, "nullification")
+  local cost = Reactions.responseCost(ai, reply, "nullification")
+  if cost and threat > cost then return reply end
+  ai:unSelectAll()
+  local budget = threat - 0.000001
+  return convert(ai, "nullification", budget, false) or keshou(ai, "qiao__nullification", budget) or ""
 end
 
 function M.rescue(ai, data)

@@ -77,6 +77,28 @@ function M.discardLoss(ai, target, count, excluded)
   return value
 end
 
+function M.maxLoss(ai, target, obtains)
+  local loss
+  local function offer(value)
+    loss = loss and math.max(loss, value) or value
+  end
+  for _, id in ipairs(target:getCardIds("h")) do
+    if target == ai.player or ai.player:cardVisible(id, nil, true) then
+      if obtains or not target:prohibitDiscard(id) then
+        offer(Cost.gainValue(ai, target, Fk:getCardById(id)))
+      end
+    else
+      offer(M.handLoss(ai, target))
+    end
+  end
+  for _, id in ipairs(target:getCardIds("e")) do
+    if obtains or not target:prohibitDiscard(id) then
+      offer(equipmentLoss(ai, target, target:getVirtualEquip(id) or Fk:getCardById(id)))
+    end
+  end
+  return loss
+end
+
 function M.iceCard(ai, target, skipped)
   local enemy = ai:isEnemy(target)
   if not enemy and not ai:isFriend(target) then return end

@@ -6,6 +6,8 @@ local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -1100,9 +1102,9 @@ function Testqiao_robot_ai:testRemovalDoesNotHitAllyOrUnknown()
   end)
 end
 
-function Testqiao_robot_ai:testFallbackNullificationBuildsAServerReply()
+function Testqiao_robot_ai:testNullificationRequiresAnEvaluatedThreat()
   scenario(function(room, player, _, ally)
-    local card = give(room, player, "qiao__nullification")
+    give(room, player, "qiao__nullification")
     local handler = room.request_handlers.AskForUseCard
     local confirm = handler.doOKButton
     handler.doOKButton = function() error("Physical robot replies must not notify the client dashboard") end
@@ -1111,7 +1113,61 @@ function Testqiao_robot_ai:testFallbackNullificationBuildsAServerReply()
     })
     handler.doOKButton = confirm
     assert(ok, action)
-    lu.assertEquals(action.card, card.id)
+    lu.assertEquals(action, "__cancel")
+  end)
+end
+
+function Testqiao_robot_ai:testNullificationSavesAllyFromDuelAfterDecliningCheapRemoval()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, actor in ipairs(room.players) do
+      room:throwCard(actor:getCardIds("h"), "test", actor, actor)
+    end
+    local nullification = give(room, player, "qiao__nullification")
+    local card = give(room, ally, "qiao__lure_tiger")
+    local asked = {}
+    local askToNullification = room.askToNullification
+    function room:askToNullification(players, params)
+      if table.contains(players, player) then table.insert(asked, params.event_data.card.trueName) end
+      return askToNullification(self, players, params)
+    end
+    skillTest.withSkillRequests(room, "dismantlement_skill", {
+      askToChooseCard = function() return card.id end,
+    }, function()
+      room:useCard { from = enemy, tos = { ally }, card = give(room, enemy, "qiao__dismantlement") }
+    end)
+    lu.assertEquals(room:getCardArea(card.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardOwner(nullification.id).id, player.id)
+    room:setPlayerProperty(ally, "hp", 1)
+    room:setPlayerProperty(ally, "shield", 0)
+    room:useCard { from = enemy, tos = { ally }, card = give(room, enemy, "qiao__duel") }
+    lu.assertEquals(ally.hp, 1)
+    lu.assertEquals(room:getCardArea(nullification.id), Card.DiscardPile)
+    lu.assertEquals(asked, { "dismantlement", "duel" })
+  end)
+end
+
+function Testqiao_robot_ai:testNullificationWeightsExpectedThreatAndInvertsCounters()
+  scenario(function(_, player, enemy, ally)
+    local ai = player.ai
+    local attack = CardEffectData:new { from = enemy, to = ally, card = Fk:cloneCard("qiao__lightning") }
+    local counter = CardEffectData:new {
+      from = player, card = Fk:cloneCard("qiao__nullification"), responseToEvent = attack,
+    }
+    local base = Nullification.threat(ai, attack)
+    lu.assertTrue(base > 0)
+    lu.assertEquals(Nullification.threat(ai, counter), -base)
+    lu.assertEquals(Nullification.threat(ai, CardEffectData:new {
+      from = enemy, card = Fk:cloneCard("qiao__nullification"), responseToEvent = counter,
+    }), base)
+
+    Personality.riskByProfile.test = 1.5
+    ai.personality = "test"
+    local ok, value = pcall(Nullification.threat, ai, attack)
+    Personality.riskByProfile.test = nil
+    ai.personality = nil
+    assert(ok, value)
+    lu.assertAlmostEquals(value, 1.5 * base, 0.000001)
   end)
 end
 

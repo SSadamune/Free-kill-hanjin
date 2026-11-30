@@ -165,15 +165,7 @@ function Robot:handleAskForUseCard(data)
     return reply
   end
   if data[2] == "nullification" then
-    local key, _, id, name = table.unpack((data[3] or ""):split(":"))
-    if key == "#AskForNullification" then
-      local target = tonumber(id) and self.room:getPlayerById(tonumber(id))
-      local effect = target and Damage.effect(self, target)
-      if effect and effect.card and effect.card.name == name then
-        local reply = ViewAs.nullification(self, target, effect)
-        if reply ~= nil then return reply end
-      end
-    end
+    return ViewAs.nullification(self, Damage.effect(self))
   end
   if data[2] == "peach" or data[2] == "peach,analeptic" then
     local reply = ViewAs.rescue(self, data)
