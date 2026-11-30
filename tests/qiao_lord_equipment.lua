@@ -529,11 +529,25 @@ function Testqiao_lord_equipment:testZouyuRequestSlashChoosesRealTarget()
     give(room, owner, fan)
     use(room, owner, { owner }, fan)
     room.current = attacker
-    far = attacker
+    far = owner:getNextAlive()
     assert(far ~= nil)
     local before = far.hp
-    FkTest.setNextReplies(owner, { "1" })
+    local skill = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
     local originalChoose = room.askToChoosePlayers
+    local canceled = false
+    room.askToChoosePlayers = function()
+      canceled = true
+      return {}
+    end
+    FkTest.setNextReplies(owner, { "1", "" })
+    room:askToUseCard(owner, { pattern = "slash", skill_name = "test_zouyu_slash", cancelable = true })
+    room.askToChoosePlayers = originalChoose
+    lu.assertTrue(canceled)
+    lu.assertTrue(skill.isAvailable(owner))
+    lu.assertEquals(owner:usedSkillTimes(skill.name, Player.HistoryTurn), 0)
+
+    FkTest.cleanNextReplies(owner)
+    FkTest.setNextReplies(owner, { "1" })
     room.askToChoosePlayers = function() return { far } end
     local use = room:askToUseCard(owner, {
       pattern = "slash",

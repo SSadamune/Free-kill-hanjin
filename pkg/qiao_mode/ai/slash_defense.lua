@@ -13,7 +13,7 @@ function M.ignoresArmor(source, card, use)
 end
 
 function M.armorBlocks(source, card, target, use)
-  if card.trueName ~= "slash" or M.ignoresArmor(source, card, use) then return false end
+  if card.trueName ~= "slash" or (source and M.ignoresArmor(source, card, use)) then return false end
   return (Vine.nullifiesCard(card) and Cost.effectable(target, Vine.name))
     or (card.color == Card.Black and Cost.effectable(target, "#nioh_shield_skill"))
 end

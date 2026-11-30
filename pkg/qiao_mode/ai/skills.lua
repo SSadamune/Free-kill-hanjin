@@ -24,6 +24,7 @@ local WuPhases = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
 local ShiVector = require "packages.qiao.pkg.qiao_mode.ai.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
+local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
@@ -135,6 +136,7 @@ function M.invoke(ai, data)
   local skill = type(name) == "string" and Fk.skills[name]
   local skeleton = skill and skill:getSkeleton()
   local original = skeleton and skeleton.name or name
+  if original == "qiao__zouyu_fan_skill" then return Equipment.fanInvoke(ai, Selection.currentCost(player)) end
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
@@ -384,6 +386,9 @@ function M.active(ai, data)
     end)
   end
   if skill == "choose_players_skill" then
+    if Equipment.isTargetPrompt(key) then return chooseTargets(ai, function(target)
+      return Equipment.target(ai, key, target)
+    end) end
     local use = (key == "#qiao__skill_jin012_1-targets" or key == "#qiao__skill_wu016_1-extra"
       or key == "#qiao__skill_qun002_2-extra")
       and parentData(ai, GameEvent.UseCard)
@@ -409,6 +414,9 @@ function M.active(ai, data)
     end, key == "#qiao__skill_wei009_1-gain" and 2 or extra.num)
   end
   if skill == "discard_skill" or skill == "choose_cards_skill" then
+    if key == "#qiao__zhoujun-give" then return Equipment.give(ai, M.promptTarget(ai, fields, 3)) end
+    if key == "#double_swords-invoke" then return Equipment.doubleSwords(ai, M.promptTarget(ai, fields, 2)) end
+    if key == "#qiao__chixiao_sword-give" then return Equipment.chixiao(ai) end
     if skill == "choose_cards_skill" and key == "#askForPindian" and extra.reason == "qiao__skill_wu012_1" then
       local pindian = parentData(ai, GameEvent.Pindian)
       if pindian and pindian.from == ai.player then
@@ -767,6 +775,13 @@ function M.choice(ai, data)
   end
   if skillName == "replace_equip" then
     local use = parentData(ai, GameEvent.UseCard)
+    if use and use.card.name == "qiao__crossbow" then
+      local index = Cards.crossbowReplacement(ai)
+      local pick = index and table.find(choices, function(choice)
+        return choice:startsWith("#EquipmentChoice:" .. index .. ":")
+      end)
+      if pick then return { pick } end
+    end
     if use and use.card.sub_type == Card.SubtypeTreasure then
       local player = ai.player
       local equipped = player:getEquipments(Card.SubtypeTreasure)
@@ -793,6 +808,13 @@ function M.choice(ai, data)
     local _, value
     if to then _, value = Removal.pick(ai, to, "he", false) end
     pick = value and value > Income.unknown(ai, ai.player) and "#qiao__skill_han009_1-discard" or "#qiao__skill_han009_1-draw"
+  elseif skillName == "known_both" and fields[1] == "#known_both-choice" then
+    local target = M.promptTarget(ai, fields, 3)
+    if ai:isEnemy(target) and table.contains(choices, "known_both_hand") then
+      pick = "known_both_hand"
+    else
+      pick = choices[1]
+    end
   elseif skillName == "do_command" then
     pick = Command.choice(ai, choices)
   elseif skillName == "trigger" then

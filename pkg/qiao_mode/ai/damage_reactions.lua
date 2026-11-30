@@ -161,12 +161,12 @@ function M.benefit(ai, player, source, amount, card)
   return result
 end
 
-function M.responseCost(ai, reply)
+function M.responseCost(ai, reply, usedAs)
   if type(reply) ~= "table" then return end
   if type(reply.card) == "number" then return Cost.value(ai, reply.card) end
   local value = 0
   for _, id in ipairs(reply.card and reply.card.subcards or {}) do
-    value = value + Cost.value(ai, id)
+    value = value + Cost.value(ai, id, usedAs)
   end
   return value
 end

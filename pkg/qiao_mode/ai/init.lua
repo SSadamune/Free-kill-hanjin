@@ -161,7 +161,7 @@ function Robot:handleAskForUseCard(data)
     local reply = ViewAs.response(self, "jink")
     local effect = Damage.effect(self, self.player)
     if effect and effect.card and effect.card.trueName == "slash"
-      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply)) then return "" end
+      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, "jink")) then return "" end
     return reply
   end
   if data[2] == "nullification" then
@@ -183,12 +183,14 @@ function Robot:handleAskForUseCard(data)
 end
 
 function Robot:handleAskForResponseCard(data)
+  if data[1] == "qiao__xuehai_mowangzun_skill" and data[3]
+    and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then
     local reply = ViewAs.response(self, data[2])
     local effect = Damage.effect(self, self.player)
     local expected = data[2] == "slash" and "savage_assault" or "archery_attack"
     if effect and effect.card and effect.card.trueName == expected
-      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply)) then return "" end
+      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, data[2])) then return "" end
     return reply
   end
   return SmartAI.handleAskForResponseCard(self, data)

@@ -80,7 +80,7 @@ local function equipId(player)
 end
 
 --- 请求的牌名：只接受【杀】或【闪】。
-local function requestedName(data)
+function skill.requestedName(data)
   if data == nil or data.pattern == nil then return nil end
   local pattern = Exppattern:Parse(data.pattern)
   if pattern:matchExp("slash|0|nosuit|none") then return "slash" end
@@ -94,7 +94,7 @@ end
 
 local function canProvide(player, data, response)
   if not skill.isAvailable(player) then return false end
-  local name = requestedName(data)
+  local name = skill.requestedName(data)
   if name == nil then return false end
   local card = Fk:cloneCard(name)
   if response then
@@ -111,16 +111,22 @@ local function promote(player, card)
   player.room:setPlayerMark(player, USED, 1)
 end
 
-local function provide(self, event, target, player, data)
-  local name = requestedName(data)
-  if name == nil then return end
-  local cardId = equipId(player) or 0
-  if event:isInstanceOf(fk.AskForCardUse) and name == "slash" then
-    local card = Fk:cloneCard("qiao__slash")
-    card.skillName = skill.name
-    local targets = card:getAvailableTargets(player, data.extraData or {})
-    if #targets == 0 then return end
-    local picked = player.room:askToChoosePlayers(player, {
+function skill.slashTargets(player, data, card)
+  return card:getAvailableTargets(player, data.extraData or {})
+end
+
+local function chooseResponse(self, event, target, player, data)
+  local name = skill.requestedName(data)
+  local isUse = event:isInstanceOf(fk.AskForCardUse)
+  local needsTarget = isUse and name == "slash"
+  local card = Fk:cloneCard(needsTarget and "qiao__slash" or name)
+  card.skillName = skill.name
+  local targets = needsTarget and skill.slashTargets(player, data, card)
+  if needsTarget and #targets == 0 then return false end
+  if not player.room:askToSkillInvoke(player, { skill_name = self.name }) then return false end
+  local result = { from = player, card = card }
+  if needsTarget then
+    result.tos = player.room:askToChoosePlayers(player, {
       targets = targets,
       min_num = 1,
       max_num = 1,
@@ -128,17 +134,21 @@ local function provide(self, event, target, player, data)
       prompt = "#qiao__zouyu-target",
       cancelable = true,
     })
-    if picked == nil or picked[1] == nil then return end
-    data.result = { from = player, card = card, tos = { picked[1] } }
-  else
-    local card = Fk:cloneCard(name)
-    card.skillName = skill.name
-    local result = { from = player, card = card }
-    if event:isInstanceOf(fk.AskForCardUse) then result.tos = {} end
-    data.result = result
+    if #result.tos == 0 then return false end
+  elseif isUse then
+    result.tos = {}
   end
+  if not canProvide(player, data, not isUse) then return false end
+  if needsTarget and not table.contains(skill.slashTargets(player, data, card), result.tos[1]) then return false end
+  event:setCostData(self, { result = result, cardId = equipId(player) or 0 })
+  return true
+end
+
+local function provide(self, event, target, player, data)
+  local cost = event:getCostData(self)
+  data.result = cost.result
   ensureDelaySkill(player.room)
-  player.room:setPlayerMark(player, CARD, cardId)
+  player.room:setPlayerMark(player, CARD, cost.cardId)
   player.room:setPlayerMark(player, ARMED, 1)
 end
 -- 只有真实使用/打出完成后才把“待受伤”记录转正；请求结果本身不建立延时。
@@ -158,6 +168,7 @@ skill:addEffect(fk.AskForCardUse, {
   can_trigger = function(self, event, target, player, data)
     return target == player and canProvide(player, data, false)
   end,
+  on_cost = chooseResponse,
   on_use = provide,
 })
 
@@ -165,6 +176,7 @@ skill:addEffect(fk.AskForCardResponse, {
   can_trigger = function(self, event, target, player, data)
     return target == player and canProvide(player, data, true)
   end,
+  on_cost = chooseResponse,
   on_use = provide,
 })
 

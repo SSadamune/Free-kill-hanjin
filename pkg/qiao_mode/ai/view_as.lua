@@ -10,12 +10,14 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+local Heg = require "packages.hegemony.util"
 
 local M = {}
 
 local xiewei, dianjun = "qiao__skill_qun139_1", "qiao__skill_shu054_1"
 local tieji, gufen = "qiao__skill_wu027_1", "qiao__skill_shu091_2"
 local spear = "qiao__spear_skill"
+local cup = "qiao__xuehai_mowangzun_skill"
 
 local function targetedReply(ai, card, cost, skill)
   local function score(target)
@@ -48,11 +50,11 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       if name == BattleRoyal.SKILL then ai.handler:updateInteraction("qiao__" .. result) end
       local cards = ai:getEnabledCards()
       table.sort(cards, function(a, b)
-        local va, vb = Cost.value(ai, a), Cost.value(ai, b)
+        local va, vb = Cost.value(ai, a, result), Cost.value(ai, b, result)
         return va == vb and a < b or va < vb
       end)
       for _, id in ipairs(cards) do
-        local cost = Cost.value(ai, id)
+        local cost = Cost.value(ai, id, result)
         if budget and name ~= BattleRoyal.SKILL and cost > budget then break end
         ai:selectCard(id, true)
         local card = ai.handler:getUsingCard()
@@ -72,7 +74,7 @@ end
 local function ironSpine(ai, cuipoIndex)
   if not table.contains(ai:getEnabledSkills(), tieji) then return end
   ai:selectSkill(tieji, true)
-  if Cost.select(ai, 2, 5) then
+  if Cost.select(ai, 2, 5, nil, "slash") then
     local card = ai.handler:getUsingCard()
     if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
       local reply = targetedReply(ai, card, 5, tieji)
@@ -88,7 +90,7 @@ end
 local function spearSlash(ai, useTarget, budget, cuipoIndex)
   if not table.contains(ai:getEnabledSkills(), spear) then return end
   ai:selectSkill(spear, true)
-  if Cost.select(ai, 2, budget) then
+  if Cost.select(ai, 2, budget, nil, "slash") then
     local card = ai.handler:getUsingCard()
     if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
       if not useTarget then
@@ -96,7 +98,7 @@ local function spearSlash(ai, useTarget, budget, cuipoIndex)
         if reply ~= "" then return reply end
       else
         local cost = 0
-        for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id) end
+        for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "slash") end
         local reply = Requests.targets(ai, function(target)
           local value = Cards.attackValue(ai, card, target)
           if value and value > cost then return ai:hostileScore(target, value) end
@@ -104,6 +106,71 @@ local function spearSlash(ai, useTarget, budget, cuipoIndex)
         if reply ~= "" then return reply end
       end
     end
+  end
+  ai:unSelectAll()
+end
+
+local function wineGain(ai, excluded)
+  local player, best = ai.player, 0
+  for _, id in ipairs(player:getHandlyIds()) do
+    local slash = Fk:getCardById(id)
+    if id ~= excluded and slash.trueName == "slash" then
+      for _, target in ipairs(slash:getAvailableTargets(player)) do
+        local before = Cards.attackValue(ai, slash, target) or 0
+        local after = Cards.attackValue(ai, slash, target, nil, nil, 1)
+        if after then best = math.max(best, after - before) end
+      end
+    end
+  end
+  return best
+end
+
+local function cupMaterial(ai, target, ids)
+  local player = ai.player
+  if not ai:isFriend(target) then return end
+  local dying = target.hp <= 0 and Health.canRecover(target)
+  if not dying and (target.phase ~= Player.Play or ai.room.current ~= target) then return end
+  return Requests.bestCard(ids, function(id)
+    local card = Fk:getCardById(id)
+    if card.suit ~= Card.Spade or player:prohibitResponse(card) then return end
+    local cost = Cost.value(ai, id)
+    local budget = dying and Health.recovery(ai, target, 1)
+      or (target == player and wineGain(ai, id) or Health.damage(ai, 0.5))
+    if budget > cost then return budget - cost end
+  end)
+end
+
+function M.cupResponse(ai, data)
+  local id = tonumber(data[3]:split(":")[3])
+  local target = id and ai.room:getPlayerById(id)
+  if not target then return "" end
+  local id = cupMaterial(ai, target, ai:getEnabledCards())
+  if id then
+    ai:selectCard(id, true)
+    if ai:okButtonEnabled() then return { card = id, targets = {} } end
+  end
+  return ""
+end
+
+local function cupWine(ai, dying)
+  if not table.contains(ai:getEnabledSkills(), cup) then return end
+  local player = ai.player
+  if not dying and ((player.drank or 0) > 0 or wineGain(ai) <= 0
+    or table.find(ai:getEnabledCards("analeptic"), function(id) return Cards.priority(ai, Fk:getCardById(id)) end)) then return end
+  local current = ai.room.logic:getCurrentEvent()
+  local phase = current and (current:findParent(GameEvent.Phase, true) or current)
+  if not dying and phase and ai.xuehaiPlayAttempt == phase.id then return end
+  local own = cupMaterial(ai, player, player:getHandlyIds())
+  local ally = table.find(ai.room:getPresentPlayers(), function(other)
+    return other ~= player and ai:isFriend(other) and Heg.compareKingdomWith(player, other, false, true)
+      and other:getHandcardNum() > 0
+  end)
+  if not own and not ally then return end
+  ai:selectSkill(cup, true)
+  local reply = Requests.reply(ai)
+  if reply ~= "" then
+    if not dying and phase then ai.xuehaiPlayAttempt = phase.id end
+    return reply
   end
   ai:unSelectAll()
 end
@@ -119,7 +186,7 @@ local function wine(ai, dying)
   local enabled = ai:getEnabledSkills()
   if table.contains(enabled, gufen) then
     ai:selectSkill(gufen, true)
-    if Cost.select(ai, 1, dying and math.huge or 3) then
+    if Cost.select(ai, 1, dying and math.huge or 3, nil, "analeptic") then
       local card = ai.handler:getUsingCard()
       if card and card.trueName == "analeptic" then
         local reply = Requests.reply(ai)
@@ -149,6 +216,7 @@ local function wine(ai, dying)
       end
     end
   end
+  return cupWine(ai, dying)
 end
 
 local function luanji(ai, cuipoIndex)
@@ -229,7 +297,7 @@ local function keshou(ai, name, budget)
   if ai.command ~= "AskForUseCard" or not table.contains(ai:getEnabledSkills(), skill) then return end
   ai:selectSkill(skill, true)
   ai.handler:updateInteraction(name)
-  if Cost.select(ai, 2, budget) then
+  if Cost.select(ai, 2, budget, nil, Fk.all_card_types[name].trueName) then
     local card = ai.handler:getUsingCard()
     if card and card.name == name then
       local reply = Requests.reply(ai)
@@ -246,14 +314,20 @@ function M.response(ai, pattern)
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget))
 end
 
-function M.canAnswer(ai, name, event)
-  local data = event.data
-  local command = event.class == fk.AskForCardUse and "AskForUseCard" or "AskForResponseCard"
+function M.previewAnswer(ai, name, command, data, excluded)
   local request = { data.skillName, data.pattern, "", true, data.extraData or {} }
   local room = ai.room
   local previousHandler, previousPattern = room.current_request_handler, Fk.currentResponsePattern
   local probe = ai.class:new(ai.player)
   probe.room, probe.command, probe.data = room, command, request
+  probe.personality = ai.personality
+  probe.mem = {}
+  if excluded then
+    local enabled = probe.getEnabledCards
+    function probe:getEnabledCards(pattern)
+      return table.filter(enabled(self, pattern), function(id) return id ~= excluded end)
+    end
+  end
   local ok, reply = pcall(function()
     Fk.currentResponsePattern = data.pattern
     probe.handler = room.request_handlers[command]:new(ai.player, request)
@@ -265,7 +339,12 @@ function M.canAnswer(ai, name, event)
   end)
   room.current_request_handler, Fk.currentResponsePattern = previousHandler, previousPattern
   if not ok then error(reply, 0) end
-  return type(reply) == "table"
+  if type(reply) == "table" then return reply end
+end
+
+function M.canAnswer(ai, name, event)
+  local command = event.class == fk.AskForCardUse and "AskForUseCard" or "AskForResponseCard"
+  return M.previewAnswer(ai, name, command, event.data) ~= nil
 end
 
 function M.nullification(ai, target, effect)
@@ -278,9 +357,9 @@ function M.nullification(ai, target, effect)
   local reply = Cards.respond(ai, "nullification") or convert(ai, "nullification", math.min(4, budget), false)
     or keshou(ai, "qiao__nullification", budget)
   if reply and card.trueName == "supply_shortage"
-    and Income.blockDraw(ai, target) < (Reactions.responseCost(ai, reply) or 0) then return "" end
+    and Income.blockDraw(ai, target) < (Reactions.responseCost(ai, reply, "nullification") or 0) then return "" end
   if reply and card.is_damage_card and card.trueName ~= "duel" and card.trueName ~= "collateral"
-    and target == ai.player and Damage.acceptIncoming(ai, effect, Reactions.responseCost(ai, reply)) then
+    and target == ai.player and Damage.acceptIncoming(ai, effect, Reactions.responseCost(ai, reply, "nullification")) then
     return ""
   end
   return reply

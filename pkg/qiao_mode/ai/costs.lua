@@ -7,6 +7,7 @@ local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Heg = require "packages.hegemony.util"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local CardOptions = require "packages.qiao.pkg.qiao_mode.ai.card_options"
 
 local M = {}
 
@@ -25,9 +26,7 @@ end
 local function copies(ai, card)
   local selected = (ai.command == "AskForUseActiveSkill" or ai.command == "PlayCard")
     and ai:getSelectedCards() or {}
-  return #table.filter(ai.player:getCardIds("h"), function(id)
-    return not table.contains(selected, id) and Fk:getCardById(id).trueName == card.trueName
-  end)
+  return CardOptions.copies(ai, card.trueName, selected)
 end
 
 local function slashValue(ai, card, count)
@@ -125,7 +124,7 @@ local function adaptationBonus(ai, card)
   return math.min(bonus, 3)
 end
 
-function M.value(ai, id)
+function M.value(ai, id, usedAs)
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
@@ -154,14 +153,32 @@ function M.value(ai, id)
     result = result + 0.25 * (card.number - 8)
   end
   if owner == player and area == Card.PlayerHand then result = result + adaptationBonus(ai, card) end
+  if owner == player and area == Card.PlayerHand then
+    local options = CardOptions.forAI(ai)[id]
+    if options then
+      local best = options[card.trueName] == card and result or nil
+      local count = best and 1 or 0
+      for _, converted in pairs(options) do
+        if converted ~= card and converted.trueName ~= usedAs then
+          count = count + 1
+          local value = baseValue(ai, converted, owner)
+          if converted.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
+          value = value + Personality.cardBonus(ai, converted)
+          if not best or value > best then best = value end
+        end
+      end
+      if best then return best + (count > 1 and 0.5 or 0) end
+      if usedAs and options[usedAs] then return 0 end
+    end
+  end
   return result
 end
 
-function M.cheapest(ai, accepts)
+function M.cheapest(ai, accepts, usedAs)
   local best, bestValue
   for _, id in ipairs(ai:getEnabledCards()) do
     if not accepts or accepts(id) then
-      local value = M.value(ai, id)
+      local value = M.value(ai, id, usedAs)
       if not bestValue or value < bestValue or (value == bestValue and id < best) then
         best, bestValue = id, value
       end
@@ -170,9 +187,9 @@ function M.cheapest(ai, accepts)
   return best, bestValue
 end
 
-function M.select(ai, count, budget, accepts)
+function M.select(ai, count, budget, accepts, usedAs)
   for _ = 1, count do
-    local best, bestValue = M.cheapest(ai, accepts)
+    local best, bestValue = M.cheapest(ai, accepts, usedAs)
     if not best or (budget and bestValue > budget) then return false end
     if budget then budget = budget - bestValue end
     ai:selectCard(best, true)

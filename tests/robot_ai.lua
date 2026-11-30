@@ -2545,7 +2545,7 @@ function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConver
     BattleRoyal.enter(room)
     lu.assertEquals(Damage.value(Damage.assess(ai, enemy, 1, fk.NormalDamage)), 10)
     lu.assertEquals(Health.recovery(ai, ally, 1), 10)
-    lu.assertEquals(Cost.value(ai, peach.id), 10, "唯一可用的闪更贵")
+    lu.assertEquals(Cost.value(ai, peach.id), 10.5, "唯一可用的闪更贵，另有当杀用途")
 
     local attack = Request:new(player, "PlayCard"):getResult(player)
     lu.assertEquals(attack.card.skill, BattleRoyal.SKILL)
@@ -2559,9 +2559,9 @@ function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConver
 
     peach = give(room, player, "qiao__peach")
     give(room, player, "qiao__jink")
-    lu.assertEquals(Cost.value(ai, peach.id), Health.damage(ai, 2 / 3), "唯一可用的杀更贵")
+    lu.assertEquals(Cost.value(ai, peach.id), Health.damage(ai, 2 / 3) + 0.5, "唯一可用的杀更贵")
     give(room, player, "qiao__slash")
-    lu.assertEquals(Cost.value(ai, peach.id), 5, "多余的闪仍比多余的杀更贵")
+    lu.assertEquals(Cost.value(ai, peach.id), 5.5, "多余的闪仍比多余的杀更贵")
     ai.personality = "conservative"
     lu.assertEquals(Health.damage(ai, 1), 9.5)
     lu.assertEquals(Health.recovery(ai, ally, 1), 11)
@@ -3747,6 +3747,254 @@ function Testqiao_robot_ai:testNuTijunClearsAnAllyDelayAndReplacesThePhase()
     lu.assertEquals(change.phase, Player.Play)
     lu.assertIs(room:getCardOwner(delay.id), player)
     lu.assertEquals(room:getCardArea(delay.id), Card.PlayerJudge)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentCrossbowReplacesWeaponAndUsesThreeSlashes()
+  scenario(function(room, player, enemy)
+    local alternative = slashArmorTargets(room, player, enemy)
+    room:setPlayerProperty(alternative, "kingdom", "unknown")
+    room:setPlayerProperty(enemy, "hp", 5)
+    local sword = give(room, player, "qiao__qinggang_sword")
+    room:moveCardTo(sword, Card.PlayerEquip, player, fk.ReasonPut)
+    local crossbow = give(room, player, "qiao__crossbow")
+    local ids = {}
+    for _ = 1, 3 do table.insert(ids, give(room, player, "qiao__slash").id) end
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card, crossbow.id)
+    room:useCard(room:handleUseCardReply(player, action))
+    for i = 1, 3 do
+      action = Request:new(player, "PlayCard"):getResult(player)
+      lu.assertTrue(table.removeOne(ids, action.card))
+      lu.assertEquals(action.targets, { enemy.id })
+      room:useCard(room:handleUseCardReply(player, action))
+      lu.assertEquals(player:usedCardTimes("slash", Player.HistoryPhase), i)
+    end
+    lu.assertEquals(enemy.hp, 2)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentCrossbowKeepsTheOnlyWeaponThatCanReach()
+  scenario(function(room, player, near, far)
+    local alternative = slashArmorTargets(room, player, near)
+    room:setPlayerProperty(near, "kingdom", "unknown")
+    room:setPlayerProperty(alternative, "kingdom", "unknown")
+    room:setPlayerProperty(far, "kingdom", "shu")
+    local bow = give(room, player, "qiao__kylin_bow")
+    room:moveCardTo(bow, Card.PlayerEquip, player, fk.ReasonPut)
+    give(room, player, "qiao__crossbow")
+    local slash = give(room, player, "qiao__slash")
+    local second = give(room, player, "qiao__slash")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertTrue(action.card == slash.id or action.card == second.id)
+    lu.assertEquals(action.targets, { far.id })
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentZouyuChoosesAnEnemyAndCanDodgeWithoutCards()
+  scenario(function(room, player, enemy)
+    local fan = give(room, enemy, "qiao__zouyu_fan")
+    room:moveCardTo(fan, Card.PlayerEquip, enemy, fk.ReasonPut)
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    local use = room:askToUseCard(enemy, { pattern = "slash", skill_name = "collateral", cancelable = true })
+    lu.assertEquals(use.card.skillName, "qiao__zouyu_fan_skill")
+    lu.assertTrue(enemy.ai:isEnemy(use.tos[1]))
+    lu.assertNil(room:askToUseCard(enemy, { pattern = "jink", skill_name = "slash", cancelable = true }))
+    room.logic:trigger(fk.TurnEnd, player, {})
+    enemy:setSkillUseHistory("qiao__zouyu_fan_skill", 0, Player.HistoryTurn)
+    local hp = enemy.hp
+    room:useCard { from = player, tos = { enemy }, card = Fk:cloneCard("qiao__slash") }
+    lu.assertEquals(enemy.hp, hp)
+    lu.assertTrue(require("packages.qiao.pkg.qiao_cards.skills.zouyu_fan").hasPendingLoss(enemy))
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentZouyuUsesCheapJinkThenFanThenRemainingJink()
+  scenario(function(room, player, enemy)
+    local fan = give(room, enemy, "qiao__zouyu_fan")
+    room:moveCardTo(fan, Card.PlayerEquip, enemy, fk.ReasonPut)
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    local first = give(room, enemy, "qiao__jink")
+    local second = give(room, enemy, "qiao__jink")
+    local function respond()
+      local response = room:askToResponse(enemy, { pattern = "jink", skill_name = "archery_attack", cancelable = true })
+      assert(response)
+      room:responseCard(response)
+      return response.card
+    end
+    local cheap = respond()
+    lu.assertTrue(cheap.id == first.id or cheap.id == second.id)
+    lu.assertEquals(respond().skillName, "qiao__zouyu_fan_skill")
+    lu.assertEquals(respond().id, cheap.id == first.id and second.id or first.id)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentZouyuUsesCheapSlashBeforeFanInTargetedRequest()
+  scenario(function(room, player, enemy)
+    room:setPlayerProperty(player, "hp", 5)
+    local fan = give(room, enemy, "qiao__zouyu_fan")
+    room:moveCardTo(fan, Card.PlayerEquip, enemy, fk.ReasonPut)
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    local first = give(room, enemy, "qiao__slash")
+    local second = give(room, enemy, "qiao__slash")
+    local function attack()
+      local use = room:askToUseCard(enemy, {
+        pattern = "slash", skill_name = "collateral", cancelable = true,
+        extra_data = { exclusive_targets = { player.id }, bypass_distances = true },
+      })
+      assert(use)
+      lu.assertEquals(#use.tos, 1)
+      lu.assertIs(use.tos[1], player)
+      room:useCard(use)
+      return use.card
+    end
+    local cheap = attack()
+    lu.assertTrue(cheap.id == first.id or cheap.id == second.id)
+    lu.assertEquals(attack().skillName, "qiao__zouyu_fan_skill")
+    lu.assertEquals(attack().id, cheap.id == first.id and second.id or first.id)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentCardValuesCountBattleRoyalPeachAsBothSlashAndJink()
+  scenario(function(room, player)
+    local slash = give(room, player, "qiao__slash")
+    local jink = give(room, player, "qiao__jink")
+    local peach = give(room, player, "qiao__peach")
+    local ai = player.ai
+    lu.assertEquals(Cost.value(ai, slash.id), 4)
+    lu.assertEquals(Cost.value(ai, jink.id), 6)
+    BattleRoyal.enter(room)
+    lu.assertEquals(Cost.value(ai, slash.id), Health.damage(ai, 2 / Health.pointsPerHp))
+    lu.assertEquals(Cost.value(ai, jink.id), 5)
+    lu.assertEquals(Cost.value(ai, peach.id), 5.5)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentCardValuesChooseBestUseAndAddFlexibilityOnce()
+  scenario(function(room, player)
+    local foresight = give(room, player, "qiao__foresight", 5, Card.Heart)
+    local slash = give(room, player, "qiao__slash", 5, Card.Club)
+    local jink = give(room, player, "qiao__jink", 5, Card.Heart)
+    local black = give(room, player, "qiao__lightning", 5, Card.Spade)
+    local ai = player.ai
+    local native = Cost.value(ai, foresight.id)
+    room:handleAddLoseSkills(player, "qiao__skill_shu002_1|qiao__skill_wei007_1", nil, false, true)
+    lu.assertEquals(Cost.value(ai, foresight.id), native + 0.5)
+    lu.assertEquals(Cost.value(ai, slash.id), 3.5)
+    lu.assertEquals(Cost.value(ai, jink.id), 3.5)
+    lu.assertEquals(Cost.value(ai, black.id), 3.5)
+    room:handleAddLoseSkills(player, "qiao__skill_shu005_1", nil, false, true)
+    lu.assertEquals(Cost.value(ai, jink.id), 3.5)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentOxStoresSurplusCardThroughPlayCard()
+  scenario(function(room, player)
+    player.serverplayer:setState(fk.Player_Robot)
+    local ox = give(room, player, "qiao__wooden_ox")
+    room:moveCardTo(ox, Card.PlayerEquip, player, fk.ReasonPut)
+    room:setPlayerProperty(player, "hp", 1)
+    local cheap = give(room, player, "qiao__lightning")
+    give(room, player, "qiao__jink")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__wooden_ox_skill")
+    lu.assertEquals(action.card.subcards, { cheap.id })
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player:getPile("$sa_carriage"), { cheap.id })
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentBloodSeaPaysWithCheapSpadeAndUsesWine()
+  scenario(function(room, player, enemy)
+    slashArmorTargets(room, player, enemy)
+    room:setPlayerProperty(enemy, "hp", 4)
+    local cup = give(room, player, "qiao__xuehai_mowangzun")
+    room:moveCardTo(cup, Card.PlayerEquip, player, fk.ReasonPut)
+    local material = give(room, player, "qiao__lightning", 5, Card.Spade)
+    give(room, player, "qiao__slash")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__xuehai_mowangzun_skill")
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(room:getCardArea(material.id), Card.DiscardPile)
+    lu.assertEquals(player.drank, 1)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentChixiaoPaysOnlyWhenItCanStillDodge()
+  scenario(function(room, player, enemy)
+    local sword = give(room, player, "qiao__chixiao_sword")
+    room:moveCardTo(sword, Card.PlayerEquip, player, fk.ReasonPut)
+    local seal = give(room, player, "qiao__jade_seal")
+    room:moveCardTo(seal, Card.PlayerEquip, player, fk.ReasonPut)
+    lu.assertTrue(Heg.isBigKingdomPlayer(player))
+    lu.assertTrue(Heg.isSmallKingdomPlayer(enemy))
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    room:setPlayerProperty(enemy, "hp", 1)
+    room:setPlayerProperty(enemy, "shield", 0)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    local gift = give(room, enemy, "qiao__lightning", 5, Card.Heart)
+    local jink = give(room, enemy, "qiao__jink")
+    room:useCard { from = player, tos = { enemy }, card = Fk:cloneCard("qiao__slash") }
+    lu.assertEquals(enemy.hp, 1)
+    lu.assertIs(room:getCardOwner(gift.id), player)
+    lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentZhoujunSharesASpareWithAnEndangeredAlly()
+  scenario(function(room, player, _, ally)
+    room:setPlayerProperty(player, "hp", 1)
+    room:setPlayerProperty(ally, "hp", 4)
+    ally.serverplayer:setState(fk.Player_Robot)
+    room:throwCard(ally:getCardIds("h"), "test", ally, ally)
+    local first = give(room, ally, "qiao__jink")
+    local second = give(room, ally, "qiao__jink")
+    local treasure = give(room, player, "qiao__zhoujun_lingbingyin")
+    room:moveCardTo(treasure, Card.PlayerEquip, player, fk.ReasonPut)
+    local hand = player:getCardIds("h")
+    lu.assertEquals(#hand, 1)
+    lu.assertTrue(hand[1] == first.id or hand[1] == second.id)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentShenshouCanBeGivenFromItsSlot()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    local sword = give(room, player, "qiao__shenshou_sizhao")
+    room:moveCardTo(sword, Card.PlayerEquip, player, fk.ReasonPut)
+    room:setPlayerMark(player, "qiao_shenshou_active-turn", 0)
+    give(room, player, "qiao__qinggang_sword")
+    local equipped = give(room, enemy, "qiao__kylin_bow")
+    room:moveCardTo(equipped, Card.PlayerEquip, enemy, fk.ReasonPut)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__alliance")
+    lu.assertEquals(action.card.subcards, { sword.id })
+    lu.assertEquals(action.targets, { enemy.id })
+    room:handleUseCardReply(player, action)
+    lu.assertIs(room:getCardOwner(sword.id), enemy)
+  end)
+end
+
+function Testqiao_robot_ai:testEquipmentJadeSealInvestigatesAnEnemy()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, target in ipairs(room.players) do
+      room:setPlayerProperty(target, "kingdom", target == enemy and "shu" or "wei")
+    end
+    give(room, enemy, "qiao__jink")
+    local seal = give(room, player, "qiao__jade_seal")
+    room:moveCardTo(seal, Card.PlayerEquip, player, fk.ReasonPut)
+    local useCard, investigated = room.useCard
+    room.useCard = function(self, use)
+      if use.card.name == "qiao__known_both" then investigated = use.tos[1] end
+      return useCard(self, use)
+    end
+    room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Play })
+    room.useCard = useCard
+    lu.assertIs(investigated, enemy)
   end)
 end
 

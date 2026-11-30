@@ -33,7 +33,7 @@ end
 
 function M.plan(ai, options)
   local normal, free, limit = 0, 0, 0
-  for _, id in ipairs(ai.player:getCardIds("h")) do
+  for _, id in ipairs(options and options.cards or ai.player:getCardIds("h")) do
     local card = Fk:getCardById(id)
     if card.trueName == "slash" then
       local available = M.cardCapacity(ai, card, options)
