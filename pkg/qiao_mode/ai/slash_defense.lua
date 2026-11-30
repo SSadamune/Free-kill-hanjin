@@ -1,4 +1,5 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Vine = require "packages.qiao.pkg.qiao_cards.skills.vine"
 local Zouyu = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
@@ -84,6 +85,12 @@ end
 function M.hitChance(source, card, target, use, ignoredSkill)
   return M.hitFactor(source, card, target, use, ignoredSkill)
     * M.handHitChance(source, card, target, use, nil, ignoredSkill)
+end
+
+function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)
+  local chance = M.hitChance(source, card, target, use, ignoredSkill)
+  if chance == 1 then return value end
+  return Personality.expectedValue(ai, value * chance)
 end
 
 return M

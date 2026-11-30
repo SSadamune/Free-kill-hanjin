@@ -163,6 +163,50 @@ function Testqiao_robot_ai:testHiddenEnyuanDoesNotRetaliateAgainstExpectedAlly()
   end)
 end
 
+function Testqiao_robot_ai:testBeigeDiscardsCheapCardToHealAllyAfterSlash()
+  scenario(function(room, owner, enemy, ally)
+    local skill = "qiao__skill_qun012_1"
+    owner.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(owner, skill, nil, false, true)
+    local peach = give(room, owner, "qiao__peach")
+    local cheap = give(room, owner, "qiao__lightning")
+    local heart = room:printCard("qiao__jink", Card.Heart, 9)
+    room:moveCards { ids = { heart.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    local hp = ally.hp
+    room:damage { from = enemy, to = ally, damage = 1, card = Fk:cloneCard("qiao__slash") }
+    lu.assertEquals(owner:usedSkillTimes(skill, Player.HistoryTurn), 1)
+    lu.assertEquals(owner:getCardIds("h"), { peach.id })
+    lu.assertEquals(room:getCardArea(cheap.id), Card.DiscardPile)
+    lu.assertEquals(ally.hp, hp)
+  end)
+end
+
+function Testqiao_robot_ai:testHiddenBeigeCanPayOverTwoForAnAlreadyStackedSource()
+  scenario(function(room, enemy, owner)
+    local skill = "qiao__skill_qun012_1"
+    hideRobotDeputy(room, owner, "qiao_heg__qun012", "qun")
+    room:throwCard(owner:getCardIds("h"), "test", owner, owner)
+    local peach = give(room, owner, "qiao__peach")
+    local slash = Fk:cloneCard("qiao__slash")
+    room:setPlayerProperty(owner, "hp", 3)
+    room:setPlayerProperty(enemy, "faceup", false)
+    room:damage { from = enemy, to = owner, damage = 1, card = slash }
+    lu.assertEquals(owner.deputyGeneral, "anjiang")
+    lu.assertEquals(owner:getCardIds("h"), { peach.id })
+
+    local payment = give(room, owner, "qiao__dismantlement")
+    lu.assertTrue(Cost.value(owner.ai, payment.id) > 2)
+    local spade = room:printCard("qiao__jink", Card.Spade, 9)
+    room:moveCards { ids = { spade.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    room:damage { from = enemy, to = owner, damage = 1, card = slash }
+    lu.assertEquals(owner.deputyGeneral, "qiao_heg__qun012")
+    lu.assertEquals(owner:usedSkillTimes(skill, Player.HistoryTurn), 1)
+    lu.assertEquals(room:getCardArea(payment.id), Card.DiscardPile)
+    lu.assertEquals(owner:getCardIds("h"), { peach.id })
+    lu.assertFalse(enemy.faceup)
+  end)
+end
+
 function Testqiao_robot_ai:testHiddenKanpoRevealsAtCurrentEnemyTurnEnd()
   scenario(function(room, source, target)
     local skill = "qiao__skill_shu011_3"

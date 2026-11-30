@@ -10,6 +10,7 @@ local FactionTricks = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
 local M = {}
@@ -39,7 +40,7 @@ function M.attackValue(ai, card, target, use, source, bonus)
   source = source or (use and use.from) or ai.player
   local result = M.damageOutcome(ai, card, target, use, source, bonus)
   if result and Damage.worth(result) then
-    return Damage.value(result) * SlashDefense.hitChance(source, card, target, use)
+    return SlashDefense.expectedDamage(ai, Damage.value(result), source, card, target, use)
   end
 end
 
@@ -71,7 +72,7 @@ function M.scoreTarget(ai, card, target, use)
     if result and Damage.worth(result) then
       local source = (use and use.from) or ai.player
       local score = Damage.value(result) + 0.25 * math.max(0, 5 - target.hp)
-      return ai:hostileScore(target, score * SlashDefense.hitChance(source, card, target, use))
+      return ai:hostileScore(target, SlashDefense.expectedDamage(ai, score, source, card, target, use))
     end
   elseif Removal.isCard(card) then
     local value = Removal.effectValue(ai, card, target)
@@ -262,15 +263,19 @@ local function slashAdaptation(ai, card)
   return plan
 end
 
-local function scoreSlash(ai, card, plan, target)
+local function scoreSlash(ai, card, plan, target, needsSupport)
   local nature = plan.nature or Damage.cardNature(card)
   local result = M.damageOutcome(ai, card, target, nil, ai.player, plan.damage, nature)
   if not result then return end
   local value = Damage.worth(result) and Damage.value(result) or 0
   if nature == fk.IceDamage then value = math.max(value, Removal.iceValue(ai, target) or 0) end
   if value <= 0 then return end
-  local chance = SlashDefense.hitChance(ai.player, card, target, plan.response)
-  return ai:hostileScore(target, (value + 0.25 * math.max(0, 5 - target.hp)) * chance)
+  local score = value + 0.25 * math.max(0, 5 - target.hp)
+  if needsSupport then
+    local chance = SlashDefense.hitChance(ai.player, card, target, plan.response)
+    return Personality.expectedValue(ai, 0.35 * ai:hostileScore(target, score * chance))
+  end
+  return ai:hostileScore(target, SlashDefense.expectedDamage(ai, score, ai.player, card, target, plan.response))
 end
 
 local function extraSlashValue(ai, card, plan, targets)
@@ -285,10 +290,10 @@ local function extraSlashValue(ai, card, plan, targets)
     if support then
       local extra, score = M.bestCandidate(ai, ExtraTargets.candidates(ai.room, use, {
         target_condition = entry.condition,
-      }), function(target) return scoreSlash(ai, card, plan, target) end)
+      }), function(target) return scoreSlash(ai, card, plan, target, entry.support) end)
       if extra then
         table.insert(use.tos, extra)
-        value = value + score * (entry.support and 0.35 or 1)
+        value = value + score
       end
     end
   end

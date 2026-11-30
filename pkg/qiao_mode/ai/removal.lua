@@ -1,4 +1,5 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
@@ -50,6 +51,30 @@ local function equipmentLoss(ai, target, card)
     or card.sub_type == Card.SubtypeDefensiveRide and 5.5
     or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
   return score - Income.equipmentLossDraw(ai, target)
+end
+
+function M.discardLoss(ai, target, count, excluded)
+  local costs = {}
+  local unknown = Income.unknown(ai, target)
+  for _, id in ipairs(target:getCardIds("h")) do
+    if id ~= excluded then
+      if target ~= ai.player and not ai.player:cardVisible(id, nil, true) then
+        table.insert(costs, unknown)
+      elseif not target:prohibitDiscard(id) then
+        local value = target == ai.player and Cost.value(ai, id) or Cost.gainValue(ai, target, Fk:getCardById(id))
+        table.insert(costs, value)
+      end
+    end
+  end
+  for _, id in ipairs(target:getCardIds("e")) do
+    if id ~= excluded and not target:prohibitDiscard(id) then
+      table.insert(costs, equipmentLoss(ai, target, target:getVirtualEquip(id) or Fk:getCardById(id)))
+    end
+  end
+  table.sort(costs)
+  local value = 0
+  for index = 1, math.min(count, #costs) do value = value + costs[index] end
+  return value
 end
 
 function M.iceCard(ai, target, skipped)
@@ -118,7 +143,7 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
     end
     if #hidden > 0 then
       local draw = obtains and Income.unknown(ai, ai.player) or 0
-      local refund = refundSpade and 0.25 * Income.unknown(ai, target) or 0
+      local refund = refundSpade and Personality.expectedValue(ai, 0.25 * Income.unknown(ai, target)) or 0
       local handCount = #hand - (table.contains(hand, skipped) and 1 or 0)
       offer(-1, M.handLoss(ai, target, handCount) + draw - refund)
     end

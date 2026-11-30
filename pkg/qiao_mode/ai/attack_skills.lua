@@ -2,6 +2,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local CardTargets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
@@ -40,7 +41,7 @@ function M.shensu(ai, prompt, extra)
       local name = Fk:getCardById(id).trueName
       if name == "indulgence" then cost = cost - 3 end
       if name == "supply_shortage" then cost = cost - 4 end
-      if name == "lightning" then cost = cost - Health.damage(ai, 3 / 8) end
+      if name == "lightning" then cost = cost - Personality.expectedValue(ai, Health.damage(ai, 3 / 8)) end
     end
   elseif prompt == "#qiao__skill_wei008_1-play" then
     local id, price = Cost.cheapest(ai)
@@ -119,7 +120,7 @@ function M.pindianCard(ai, reason, target, ids)
     local card = Fk:getCardById(id)
     local gain = reason == M.driveTiger and damage or fenyueGain(ai, target, id, card.number)
     local win = (math.max(0, card.number - 1) / 13) ^ hand
-    return win * gain - (1 - win) * risk - Cost.value(ai, id)
+    return Personality.expectedValue(ai, win * gain - (1 - win) * risk) - Cost.value(ai, id)
   end)
 end
 

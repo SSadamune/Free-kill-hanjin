@@ -1,4 +1,5 @@
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Heg = require "packages.hegemony.util"
 
@@ -59,7 +60,7 @@ function M.drawPhaseCount(ai, player)
 end
 
 function M.blockDraw(ai, player)
-  return 0.75 * M.drawPhaseCount(ai, player) * M.unknown(ai, player)
+  return Personality.expectedValue(ai, 0.75 * M.drawPhaseCount(ai, player) * M.unknown(ai, player))
 end
 
 return M

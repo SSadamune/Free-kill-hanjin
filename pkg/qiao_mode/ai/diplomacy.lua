@@ -4,6 +4,11 @@ local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local M = {}
 local enemyAttitude = -0.4
 
+function M.sideValue(ai, player)
+  if not player or not player:isAlive() or player:isRemoved() then return 0 end
+  return ai:isFriend(player) and 1 or (ai:isEnemy(player) and -1 or 0)
+end
+
 function M.knownKingdom(kingdom)
   return type(kingdom) == "string" and kingdom ~= "" and kingdom ~= "unknown" and kingdom ~= "hidden"
 end

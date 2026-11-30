@@ -1,5 +1,6 @@
 local Heg = require "packages.hegemony.util"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 
 local M = {}
 
@@ -50,13 +51,13 @@ M.dyingProtection = {
   qiao__skill_han023_2 = function(player) -- 心疾
     return player.maxHp > 1 and 2 or 0
   end,
-  qiao__skill_wu013_1 = function(player) -- 不屈
+  qiao__skill_wu013_1 = function(player, ai) -- 不屈
     local suits = {}
     for _, id in ipairs(player:getPile("创")) do
       local suit = Fk:getCardById(id).suit
       if suit ~= Card.NoSuit then table.insertIfNeed(suits, suit) end
     end
-    return 2.5 * (4 - #suits) / 4
+    return Personality.expectedValue(ai, 2.5 * (4 - #suits) / 4)
   end,
 }
 

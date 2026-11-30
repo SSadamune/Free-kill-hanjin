@@ -3,6 +3,7 @@ local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -15,6 +16,33 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Heg = require "packages.hegemony.util"
 
 local M = {}
+
+function M.beigeValue(ai, damage, payment)
+  local target, source = damage.to, damage.from
+  local targetSide = Diplomacy.sideValue(ai, target)
+  local heart = targetSide * Health.recovery(ai, target, 1)
+  local diamond = targetSide * 2 * Income.unknown(ai, target)
+  local club, spade = 0, 0
+  local sourceSide = Diplomacy.sideValue(ai, source)
+  if sourceSide ~= 0 then
+    local excluded = source == ai.player and payment or nil
+    club = -sourceSide * Removal.discardLoss(ai, source, 2, excluded)
+    if source.faceup then
+      local hand = source:getHandcardNum()
+      if excluded and ai.room:getCardArea(excluded) == Card.PlayerHand then hand = hand - 1 end
+      local play = 2 + 0.5 * math.min(4, hand)
+      if source:hasDelayedTrick("qiao__indulgence") or source:hasDelayedTrick("indulgence") then
+        play = 0.25 * play
+      end
+      spade = -sourceSide * (Income.drawPhaseCount(ai, source) * Income.unknown(ai, source) + play)
+    end
+  end
+  local hongyan = "qiao__skill_wu011_2"
+  if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then
+    spade = heart
+  end
+  return Personality.expectedValue(ai, (heart + diamond + club + spade) / 4)
+end
 
 local function killSettlement(ai, source, victim)
   if not source or source == victim or source.dead then return 0 end
@@ -471,8 +499,9 @@ function M.slashChoice(ai, fields, use)
     if not use or not use.card or not ai:isEnemy(target) then return noResponse end
     local original = Cards.damageOutcome(ai, use.card, target, use)
     local boosted = Cards.damageOutcome(ai, use.card, target, use, nil, 1)
-    local chance = SlashDefense.hitChance(ai.player, use.card, target, use, "qiao__skill_shu008_1")
-    if original and boosted and Damage.worth(boosted) and Damage.value(boosted) * chance > Damage.value(original) then
+    if original and boosted and Damage.worth(boosted)
+      and SlashDefense.expectedDamage(ai, Damage.value(boosted), ai.player, use.card, target, use,
+        "qiao__skill_shu008_1") > Damage.value(original) then
       return "#qiao__skill_shu008_1-damage"
     end
     return noResponse

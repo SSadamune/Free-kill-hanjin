@@ -45,7 +45,7 @@ local function recoveryDiscounts(ai, player)
     end
   end
   for name, value in pairs(SkillEffects.dyingProtection) do
-    if skillVisible(ai, player, name) then protection = math.max(protection, value(player)) end
+    if skillVisible(ai, player, name) then protection = math.max(protection, value(player, ai)) end
   end
   return reaction, protection
 end

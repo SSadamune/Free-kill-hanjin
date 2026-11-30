@@ -153,7 +153,7 @@ local function bronzeBenefit(ai, use, entry)
         local adjusted = Cards.damageOutcome(ai, card, target, use, nil, bonus, nature)
         if adjusted and adjusted.unsafe then return end
         local after = adjusted and Damage.worth(adjusted)
-          and Damage.value(adjusted) * SlashDefense.hitChance(ai.player, card, target, use) or 0
+          and SlashDefense.expectedDamage(ai, Damage.value(adjusted), ai.player, card, target, use) or 0
         total = total + after - before
       elseif effect == "disresponsive" then
         local outcome = Cards.damageOutcome(ai, card, target, use)

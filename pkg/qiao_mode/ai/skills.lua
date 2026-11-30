@@ -557,12 +557,13 @@ function M.active(ai, data)
     elseif key == "#qiao__skill_wei016_1-discard" then
       if not ai:isEnemy(M.promptTarget(ai, fields, 3)) then return "" end
       budget = 2
-    elseif key == "#qiao__skill_qun012_1-discard" then
+    elseif key == "#qiao__skill_qun012_1-discard-self" then
       local frame = Selection.currentCost(ai.player)
-      local damage = frame and frame.data
-      if not damage or not ai:isFriend(damage.to) or not ai:isEnemy(damage.from)
-        or not damage.from.faceup then return "" end
-      budget = 2
+      if not frame then return "" end
+      local selected, cost = Cost.discard(ai, 1)
+      if not selected then return "" end
+      local value = Triggers.beigeValue(ai, frame.data, ai:getSelectedCards()[1])
+      return value > cost and Requests.reply(ai) or ""
     elseif key == "#qiao__skill_jin012_1-discard" then
       budget = Triggers.ciweiBudget(ai)
       if not budget then return "" end
