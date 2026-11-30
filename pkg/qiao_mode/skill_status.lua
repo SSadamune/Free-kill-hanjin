@@ -69,7 +69,9 @@ local entries = {
     local color = value == "red" and "黑色" or value == "black" and "红色"
     if color then return "本回合可以将" .. color .. "牌当【决斗】使用。", color end
   end },
-  { "qiao__skill_shu004_1_finish-turn", "qiao__skill_shu004_1", "本回合结束阶段额外卜算1次。" },
+  { "qiao__skill_shu004_1_finish-turn", "qiao__skill_shu004_1", function(value)
+    return ("本回合结束阶段额外卜算%d次。"):format(type(value) == "table" and #value or value)
+  end },
   { "qiao__skill_shu013_2_turn-turn", "qiao__skill_shu013_2", "本回合结束时可弃1张手牌，令一名其他角色获得额外回合。" },
   { Tieqi.POSITIONS, "qiao__skill_shu006_2", function(value, player, own)
     local names, details = {}, {}

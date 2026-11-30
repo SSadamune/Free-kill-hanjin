@@ -172,6 +172,9 @@ local function acquiredRevealPosition(player, name)
 end
 
 function M.revealPosition(player, name)
+  local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+  local instancePosition = sameName.revealPosition(player, name)
+  if instancePosition ~= nil then return instancePosition end
   local deputy = acquiredRevealPosition(player, name)
   if deputy ~= nil then return deputy end
   for _, slot in ipairs({ false, true }) do
@@ -192,7 +195,9 @@ function M.installRevealAdapter()
     if Modes.inRoom(player.room) then
       local effect=Fk.skills[name]
       local root=effect and effect:getSkeleton().name or name
-      local deputy = acquiredRevealPosition(player, root)
+      local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+      local deputy = sameName.revealPosition(player, root)
+      if deputy == nil then deputy = acquiredRevealPosition(player, root) end
       if deputy ~= nil then
         player:revealGeneral(deputy)
         return

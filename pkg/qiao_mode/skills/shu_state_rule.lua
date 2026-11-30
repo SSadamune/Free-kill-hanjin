@@ -32,17 +32,21 @@ skill:addEffect(fk.BeforeDrawCard, {
 skill:addEffect(fk.EventPhaseStart, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    return target == player and data.phase == Player.Finish and player:getMark(GUANX) > 0
+    return target == player and data.phase == Player.Finish and player:getMark(GUANX) ~= 0
   end,
   on_refresh = function(self, event, target, player, data)
     local room = player.room
+    local bonuses = player:getTableMark(GUANX)
+    if #bonuses == 0 then bonuses = { 0 } end
     room:setPlayerMark(player, GUANX, 0)
-    local n = #room:getPresentPlayers() < 4 and 3 or 5
-    room:askToGuanxing(player, {
-      cards = room:getNCards(n),
-      skill_name = "qiao__skill_shu004_1",
-      prompt = "#qiao__skill_shu004_1-finish",
-    })
+    for _, bonus in ipairs(bonuses) do
+      local n = (#room:getPresentPlayers() < 4 and 3 or 5) + bonus
+      room:askToGuanxing(player, {
+        cards = room:getNCards(n),
+        skill_name = "qiao__skill_shu004_1",
+        prompt = "#qiao__skill_shu004_1-finish",
+      })
+    end
   end,
 })
 
@@ -50,7 +54,7 @@ skill:addEffect(fk.EventPhaseStart, {
 skill:addEffect(fk.TurnEnd, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    return target == player and player:getMark(GUANX) > 0
+    return target == player and player:getMark(GUANX) ~= 0
   end,
   on_refresh = function(self, event, target, player, data)
     player.room:setPlayerMark(player, GUANX, 0)
