@@ -17,9 +17,9 @@
 
 斗地主和 2v2 的模式容量分别为 3 和 4，简介组件锁定人数控件。人机对抗启用原生人数控件，可设 2 至 10 人。建房可行性检查和服务端开局都按所选模式校验规则及人数。建房页读取当前禁将方案，检查候选势力中是否存在能发足最低配额的组合。人机对抗建房时校验至少一种可行的人机人数配比，服务端开局再按实际席位和将池确认。旧模式 ID 仍可读取保存的规则，缺少规则键时根据 3 或 4 人推导。锁定势力国战隐藏自由选将、势力禁用及原版野心家数量选项。
 
-[locked_factions.lua](../../../pkg/qiao_mode/rules/locked_factions.lua) 从房主选中的候选势力中为每席匹配候选。每人的基础候选数统一为 2 至 5 张，地主加两张。优先满足房主设置，候选不足时统一下调基础张数。最低配额也无法满足时，提示原因并取消开局。斗地主为地主再补两张同势力候选，选将提示包含本人身份、座次和获配势力。服务端按候选与分配势力复核选将及同名替换。启用客将替换时，请求照常发送客籍与插画数据，重抽资格列表为空，服务端拒绝重抽。[锁定势力规则](../../rules/faction-ban.md#锁定势力)
+[locked_factions.lua](../../../pkg/qiao_mode/rules/locked_factions.lua) 从房主选中的候选势力中为每席匹配候选。每人的基础候选数统一为 2 至 5 张。候选不足时统一下调基础张数。最低配额也无法满足时，提示原因并取消开局。斗地主开启额外候选时为地主补两张同势力武将牌，建房可行性与实际发将使用相同配额。选将提示包含本人身份、座次和获配势力。服务端按候选与分配势力复核选将及同名替换。启用客将替换时，请求照常发送客籍与插画数据，重抽资格列表为空，服务端拒绝重抽。[锁定势力规则](../../rules/faction-ban.md#锁定势力)
 
-开局双将体力计算后增加斗地主 1 号位的体力与上限，按上游欢乐斗地主的默认接线授予引擎的 `m_feiyang` 和 `m_bahu`。其实现分别位于 FreeKill v0.5.25 的 `standard/pkg/skills/feiyang.lua` 与 `standard/pkg/skills/bahu.lua`。二对二通过 `getAdjustedProperty` 在 `DrawInitialCards` 前调整发牌数。[Gitee 斗地主模式](https://gitee.com/qsgs-fans/gamemode/blob/fd19e8863c9507f710e937db9fabccbdffed840d/pkg/gamemodes/1v2.lua)
+开局双将体力计算后，斗地主 1 号位增加 1 点体力上限和体力。「地主特权」的 `qiao_landlord_extra_offers` 和 `qiao_landlord_skills` 默认开启，分别控制额外候选和引擎技能 `m_feiyang`、`m_bahu`。`qiao_landlord_wild_mark` 默认关闭，开启后在挂载开局技能时调用国战的 `addHegMark`，授予标记及消耗入口。二对二通过 `getAdjustedProperty` 在 `DrawInitialCards` 前调整发牌数。[Gitee 斗地主模式](https://gitee.com/qsgs-fans/gamemode/blob/fd19e8863c9507f710e937db9fabccbdffed840d/pkg/gamemodes/1v2.lua)
 
 人机对抗在原生首次选将前读取席位类型。超过给定人数差时，只随机打乱人数较多一侧并按人数尽量均分，再从房间候选和实际将池匹配不同势力。房间缺少任一方则记录提示并取消开局。开局分配继续写入 `__heg_init_kingdom`，首次明置、预判与君主继位都保留这项归属。该规则的胜负仍使用汉晋的唯一存活势力判定，每席初始四张。 [锁定势力国战分配及说明](../../rules/faction-ban.md#锁定势力)
 

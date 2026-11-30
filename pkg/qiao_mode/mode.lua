@@ -27,6 +27,7 @@ local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_sele
 local TrickTargets = require "packages.qiao.pkg.qiao_mode.rules.trick_targets"
 local ReactiveReveal = require "packages.qiao.pkg.qiao_mode.ai.reactive_reveal"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
+local Heg = require "packages.hegemony.util"
 local W = require "ui_emu.preferences"
 local M = {}
 
@@ -84,7 +85,8 @@ local function canDealLocked(name, settings, getSetting, config, rule)
   local plan = Versions.planPool(settings.playerNum, names, nil, 0, function() return {} end, getGeneral,
     { candidates = config.candidates, limit = #config.candidates, guestReplacement = guestReplacement })
   plan.kept = table.filter(plan.kept, allowed)
-  return Locked.canDeal(plan, settings.playerNum, getSetting("disableSameConvert"), guestReplacement, rule)
+  return Locked.canDeal(plan, settings.playerNum, getSetting("disableSameConvert"), guestReplacement, rule,
+    getSetting(Locked.extraOffersKey))
 end
 
 -- Reserve a legal pair for every seat, then fill the remaining offers without duplicates.
@@ -312,8 +314,13 @@ function M.create(base, name)
     if locked then
       function logic:attachSkillToPlayers()
         parent.attachSkillToPlayers(self)
-        if Locked.isLandlord(self.room) then
-          self.room:handleAddLoseSkills(self.room.players[1], { "m_feiyang", "m_bahu" }, nil, false)
+        local room = self.room
+        if Locked.isLandlord(room) then
+          local landlord = room.players[1]
+          if room:getSettings(Locked.skillsKey) ~= false then
+            room:handleAddLoseSkills(landlord, { "m_feiyang", "m_bahu" }, nil, false)
+          end
+          if room:getSettings(Locked.wildMarkKey) == true then Heg.addHegMark(landlord, "wild") end
         end
       end
     end
@@ -562,6 +569,23 @@ function M.create(base, name)
   end
   table.insert(settings, 1, W.PreferenceGroup(ruleSettings))
   table.insert(settings, 2, selectionSettings)
+  if name == Modes.landlord then
+    table.insert(settings, 3, W.PreferenceGroup {
+      title = "qiao_landlord_privileges",
+      W.SwitchRow {
+        _settingsKey = Locked.extraOffersKey, title = Locked.extraOffersKey,
+        value = function(settings) return modeOf(settings)[Locked.extraOffersKey] ~= false end,
+      },
+      W.SwitchRow {
+        _settingsKey = Locked.skillsKey, title = Locked.skillsKey,
+        value = function(settings) return modeOf(settings)[Locked.skillsKey] ~= false end,
+      },
+      W.SwitchRow {
+        _settingsKey = Locked.wildMarkKey, title = Locked.wildMarkKey,
+        value = function(settings) return modeOf(settings)[Locked.wildMarkKey] == true end,
+      },
+    })
+  end
   local intro = W.PreferenceGroup {
     description = function() return Fk:translate(":" .. name) end,
     modeName = name, lockedMode = locked, fixedCapacity = fixedCapacity or 0,

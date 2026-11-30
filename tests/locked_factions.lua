@@ -82,11 +82,12 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
   lu.assertEquals(#room:getBanner("qiao_banned_kingdoms"), #kingdoms - 2)
   local dealt = {}
   local baseOffers = math.max(2, math.min(modeSettings and modeSettings.qiao_offer_count or 5, 5))
+  local extraOffers = room:getSettings(Locked.extraOffersKey) ~= false
   for _, player in ipairs(room.players) do
     local props = assert(propsById[player.id])
     lu.assertEquals(props.choiceNum, 2)
     local landlord = count == 3 and player.seat == 1
-    lu.assertEquals(#props.generals, baseOffers + (landlord and 2 or 0))
+    lu.assertEquals(#props.generals, baseOffers + (landlord and extraOffers and 2 or 0))
     local assigned = player:getMark("__heg_init_kingdom")
     local promptKey, faction, seat = props.prompt:match("^(.-):::([^:]+):(seat#%d+)$")
     lu.assertEquals(seat, "seat#" .. player.seat)
@@ -176,6 +177,11 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
       for _, row in ipairs(group._children) do
         lu.assertNotEquals(row._settingsKey, Locked.ruleKey)
         lu.assertNotEquals(row._settingsKey, Ban.enabledKey)
+        if name ~= Modes.landlord then
+          lu.assertNotEquals(row._settingsKey, Locked.extraOffersKey)
+          lu.assertNotEquals(row._settingsKey, Locked.skillsKey)
+          lu.assertNotEquals(row._settingsKey, Locked.wildMarkKey)
+        end
       end
     end
   end
@@ -237,6 +243,12 @@ function Testlocked_factions:testDraftKeepsEqualFarmerOffersAndTwoExtraLandlordO
   lu.assertEquals(assigned[players[2]], assigned[players[3]])
   lu.assertNotEquals(assigned[players[1]], assigned[players[2]])
   lu.assertNil(Locked.deal(room, plan(3), 5))
+
+  local tight = plan(4)
+  table.removeOne(tight.kept, "qiao_test__wei_3")
+  table.removeOne(tight.kept, "qiao_test__wei_4")
+  lu.assertFalse(Locked.canDeal(tight, 3, false, false, Modes.landlord, true))
+  lu.assertTrue(Locked.canDeal(tight, 3, false, false, Modes.landlord, false))
 end
 
 function Testlocked_factions:testServerRejectsRuleThatDoesNotMatchActualSeats()
@@ -264,7 +276,7 @@ function Testlocked_factions:testServerRejectsRuleThatDoesNotMatchActualSeats()
 end
 
 function Testlocked_factions:testThreePlayerSeatsAndLandlordSkills()
-  local room = startRoom(3, nil, nil, nil, true)
+  local room = startRoom(3, nil, nil, nil, true, Modes.landlord)
   local first, second, third = table.unpack(room.players)
   lu.assertEquals(second:getMark("__heg_kingdom"), third:getMark("__heg_kingdom"))
   lu.assertNotEquals(first:getMark("__heg_kingdom"), second:getMark("__heg_kingdom"))
@@ -272,6 +284,7 @@ function Testlocked_factions:testThreePlayerSeatsAndLandlordSkills()
     local landlord = player == first
     lu.assertEquals(player:hasSkill("m_feiyang"), landlord)
     lu.assertEquals(player:hasSkill("m_bahu"), landlord)
+    lu.assertEquals(player:getMark("@!!wild"), 0)
     local maxHp = PairHp.max_hp(PairHp.actual_main(player), PairHp.actual_deputy(player), room)
     lu.assertEquals(player.maxHp, maxHp + (landlord and 1 or 0))
     lu.assertEquals(player.hp, player.maxHp)
@@ -304,6 +317,37 @@ function Testlocked_factions:testThreePlayerSeatsAndLandlordSkills()
     room.logic:trigger(fk.EventPhaseStart, first, PhaseData:new { who = first, phase = Player.Judge })
     lu.assertEquals(first:getHandcardNum(), 3)
     lu.assertEquals(room:getCardArea(judge), Card.DiscardPile)
+  end)
+end
+
+function Testlocked_factions:testOptionalLandlordPrivilegesAndWildMarkUse()
+  local options = { generalTimeout = 1, [Locked.extraOffersKey] = false,
+    [Locked.skillsKey] = false, [Locked.wildMarkKey] = true, [Ban.enabledKey] = true }
+  local room = startRoom(3, nil, options, { version = 1, winners = { "wei" }, banned = { "han" } },
+    true, Modes.landlord)
+  lu.assertEquals(room:getTag("qiao_rotation_banned_kingdoms"), {})
+  local landlord = room.players[1]
+  local initialKingdom = landlord:getMark("__heg_init_kingdom")
+  for seat, player in ipairs(room.players) do
+    lu.assertFalse(player:hasSkill("m_feiyang"))
+    lu.assertFalse(player:hasSkill("m_bahu"))
+    lu.assertEquals(player:getMark("@!!wild"), seat == 1 and 1 or 0)
+    lu.assertEquals(player:hasSkill("wild_skill&"), seat == 1)
+  end
+  lu.assertEquals(landlord.maxHp,
+    PairHp.max_hp(PairHp.actual_main(landlord), PairHp.actual_deputy(landlord), room) + 1)
+  FkTest.runInRoom(function()
+    landlord:revealGeneral(false)
+    lu.assertEquals(landlord.kingdom, initialKingdom)
+    room:setCurrent(landlord)
+    landlord.phase = Player.Play
+    local count = landlord:getHandcardNum()
+    local reply = FkTest.ReplyUseSkill("wild_skill&", {}, {})
+    reply.interaction_data = "draw2"
+    room:handleUseCardReply(landlord, reply)
+    lu.assertEquals(landlord:getHandcardNum(), count + 2)
+    lu.assertEquals(landlord:getMark("@!!wild"), 0)
+    lu.assertFalse(landlord:hasSkill("wild_skill&"))
   end)
 end
 
