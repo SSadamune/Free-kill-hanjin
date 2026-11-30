@@ -148,6 +148,7 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
   local sanchen = "qiao__skill_jin006_1"
   local minsi = "qiao__skill_han007_1"
   local wusheng = "qiao__skill_shu002_1"
+  local luoyi = "qiao__skill_wei005_1"
   local shangyi = "qiao__skill_wu017_1"
   local kanpo = "qiao__skill_shu011_3"
   local reconnectPackets = {}
@@ -165,6 +166,7 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
 
     serverPlayer:addFakeSkill(minsi)
     serverPlayer:addFakeSkill(wusheng)
+    serverPlayer:addFakeSkill(luoyi)
     local notify = serverPlayer.doNotify
     function serverPlayer:doNotify(command, data)
       if command == "Reconnect" or command == "AddSkill" then
@@ -210,8 +212,8 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
     player.prelighted_skills = {}
     buttons = {}
     lu.assertEquals(reconnectPackets[1][1], "Reconnect")
-    local previousClient = ClientInstance
-    ClientInstance = client
+    local previousClient, previousSelf = ClientInstance, Self
+    ClientInstance, Self = client, player
     local ok, err = pcall(function()
       for _, packet in ipairs(reconnectPackets) do
         local command, data = table.unpack(packet)
@@ -222,8 +224,11 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
           client:addSkill(data)
         end
       end
+      lu.assertNotNil(table.find(client:playerDetailSkills(player.id), function(entry)
+        return entry.orig_name == luoyi
+      end), "重连补发的〖裸衣〗须出现在本人详情中")
     end)
-    ClientInstance = previousClient
+    ClientInstance, Self = previousClient, previousSelf
     if not ok then error(err, 0) end
     lu.assertEquals(buttons[sanchen], { regular = true })
     lu.assertEquals(buttons[minsi], { regular = true })
