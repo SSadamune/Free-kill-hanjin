@@ -21,6 +21,7 @@
 - 应变实现遵循 `docs/rules/adaptation.md`，使用汉晋应变 API，并区分 `isAdaptationCard` 与 `Triggered` 事件。上游应变参考源码位于 `.dev/reference/gamemode`，版本登记在 `dependencies.lock.json`，仅供核对。
 - 默认运行 `python scripts/test.py`（`tests/all.lua`）。国战技能测试加入默认国战套件，汉晋技能 `addTest` 回调仅在汉晋测试房间运行；`--skills` 使用官方默认房间，仅用于工具或上游测试验证。
 - 测试按 `docs/development/testing.md` 分为核心行为、公共机制回归、风险边界三层。规则场景清单不等于逐项新增测试义务；优先定向验证，稳定后再跑默认全量验收，不以测试数量或完整映射表作为默认交付门槛。
+- 已获提交和推送授权时，每批完成并通过定向验收即提交、推送开发分支或现有 PR 的源分支。最后一批推送后再对该代码版本跑默认全量，并将结果补入 PR。发布分支仍按 `docs/development/bug-workflow.md` 的验收顺序处理。
 - 并行开发共享 `.dev/runtime` 时，须指定唯一测试执行者；其他批次不同时同步或启动该运行时。使用 `python scripts/test.py` 作为测试入口，具体调度、复用辅助与失败交回见 `docs/development/testing.md`。
 - 内容开发的拆批、关键接口前置审阅和审阅意见闭合遵循 `docs/development/README.md`；每批稳定后及时更新对应实现记录，不等全包结束后凭聊天补写。
 - `tests/support/qiao_content.lua` 为测试专用内容，不得发布。实装与验证进度集中记录在 `docs/development/status.md`，接口及验收依据另见开发实现文档，对外说明须与当前实现一致。
