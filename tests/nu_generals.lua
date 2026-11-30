@@ -434,6 +434,11 @@ end
 function T:testJinuBlackJinkJudgesAndTianshuDrawsOnSecondColor()
   run(function(room, meng, to)
     general(room, meng, "jin076")
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function color()
+      return table.find(Status.forPlayer(meng), function(item) return item.id == Status.tianshuLast end).value
+    end
+    lu.assertEquals(color(), "未判定")
     local jink = card(room, meng, "qiao__jink")
     fixture.withSkillRequests(room, id("jin076_1"), { askToCards = function() return { jink.id } end }, function()
       room.logic:trigger(fk.EventPhaseStart, meng, { phase = Player.Finish })
@@ -445,6 +450,7 @@ function T:testJinuBlackJinkJudgesAndTianshuDrawsOnSecondColor()
     end
     topBlack()
     room:judge { who = to, reason = "test" }
+    lu.assertEquals(color(), "黑色")
     local nextJudge = topBlack()
     local n = meng:getHandcardNum()
     fixture.withSkillRequests(room, id("jin076_2"), { askToSkillInvoke = function() return true end }, function()
@@ -453,6 +459,10 @@ function T:testJinuBlackJinkJudgesAndTianshuDrawsOnSecondColor()
     lu.assertEquals(room:getCardArea(nextJudge.id), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
     lu.assertEquals(meng:getHandcardNum(), n + 1)
+    local red = room:printCard("qiao__slash", Card.Heart, 3)
+    room:moveCards { ids = { red.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    room:judge { who = to, reason = "test" }
+    lu.assertEquals(color(), "红色")
   end)
 end
 function T:testEightDiagramCannotProvideFreeJinkAgainstYuexian()

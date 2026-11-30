@@ -7,9 +7,11 @@ local Duanchang = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
 local ZhenShiJin = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
+local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local M = {}
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
+  ["qiao_skill_status_card_count"] = "用牌计数",
 }
 
 local suits = { Card.Spade, Card.Club, Card.Heart, Card.Diamond }
@@ -22,10 +24,14 @@ M.hengjiang = "qiao_hengjiang_limit-turn"
 M.luoyi = "qiao_wei005_luoyi-turn"
 M.luoyiCount = "qiao_wei005_luoyi_activations-turn"
 
-M.jiliCount = "qiao_use_respond_count-turn"
+M.tianshuLast = "qiao_tianshu_last"
 local jiliSkills = { "qiao__skill_shu020_1", "ld__jilis" }
-function M.isJili(skillName) return table.contains(jiliSkills, skillName) end
-function M.watchesSkill(skillName) return skillName == Deck.QIANBIAN or M.isJili(skillName) end
+local cuipo, jingce, tianshu = "qiao__skill_han014_1", "qiao__skill_wei032_1", "qiao__skill_jin076_2"
+
+function M.watchesSkill(skillName)
+  return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
+    or skillName == cuipo or skillName == jingce or skillName == tianshu
+end
 
 local function bonus(description, prefix)
   return function(value)
@@ -140,7 +146,8 @@ local entries = {
 }
 
 local watched = {
-  [M.jiliCount] = true,
+  [History.USE_COUNT] = true,
+  [History.USE_OR_RESPOND_COUNT] = true,
   [M.luoyiCount] = true,
   [Deck.BAN_DISPLAY] = true,
   [Deck.BAN_SUITS] = true,
@@ -179,6 +186,29 @@ local function appendDuanchang(states, player, own)
   for i = 1, affected.hidden do
     add(hidden[i] and Fk:translate(hidden[i]) or "暗置武将牌")
   end
+end
+
+local function appendCardCount(states, player)
+  local jili = table.find(jiliSkills, function(name)
+    return Fk.skills[name] and player:hasShownSkill(name)
+  end)
+  local showUse = player:hasShownSkill(cuipo)
+  local showTotal = jili or player:hasShownSkill(jingce)
+  if not showUse and not showTotal then return end
+  local used, total = player:getMark(History.USE_COUNT), player:getMark(History.USE_OR_RESPOND_COUNT)
+  local details = {}
+  if showUse then table.insert(details, ("本回合已使用%d张牌。"):format(used)) end
+  if showTotal then table.insert(details, ("本回合已使用或打出%d张牌。"):format(total)) end
+  if jili then
+    local range = player:getAttackRange()
+    table.insert(details, ("〖蒺藜〗按当时的攻击范围判定，当前攻击范围为%d。"):format(range))
+  end
+  if player:hasShownSkill(jingce) then
+    table.insert(details, ("〖精策〗在回合结束时与体力值比较，当前体力值为%d。"):format(player.hp))
+  end
+  local value = tostring(showTotal and total or used)
+  if showUse and showTotal and used ~= total then value = ("用%d／共%d"):format(used, total) end
+  append(states, "card_count", "qiao_skill_status_card_count", table.concat(details, "\n"), value)
 end
 
 function M.forPlayer(player, own)
@@ -236,18 +266,12 @@ function M.forPlayer(player, own)
     end
   end
 
-  for _, name in ipairs(jiliSkills) do
-    if Fk.skills[name] and player:hasShownSkill(name) then
-      local count, range = player:getMark(M.jiliCount), player:getAttackRange()
-      local details = ("本回合已使用或打出%d张牌，当前攻击范围为%d。"):format(count, range)
-      if count < range then
-        details = details .. ("若攻击范围维持不变，使用或打出本回合第%d张牌时可以摸%d张牌。"):format(range, range)
-      else
-        details = details .. "此后累计用牌或打出牌数等于当时攻击范围时，仍可发动〖蒺藜〗。"
-      end
-      append(states, "jili", name, details, ("%d/%d"):format(count, range))
-      break
-    end
+  appendCardCount(states, player)
+  if player:hasShownSkill(tianshu) then
+    local colors = { [Card.Red] = "红色", [Card.Black] = "黑色", [Card.NoColor] = "无色" }
+    local color = colors[Fk:currentRoom():getBanner(M.tianshuLast)]
+    append(states, M.tianshuLast, tianshu, color and ("上次生效的判定结果为" .. color .. "。")
+      or "本局尚无生效的判定结果。", color or "未判定")
   end
   return states
 end
