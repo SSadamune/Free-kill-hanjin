@@ -1,0 +1,19 @@
+local skill = fk.CreateSkill { name = "qiao__skill_jin039_1" }
+skill.qiaoImplemented = true
+local B = require "packages.qiao.pkg.qiao_buchen.util"
+skill:addEffect(fk.DamageCaused, {
+  can_trigger = function(self, event, target, player, data)
+    return data.from and B.same(data.from, data.to) and player:hasSkill(skill.name) and not player:isNude()
+  end,
+  on_cost = function(self, event, target, player)
+    local cards = player.room:askToDiscard(player, { min_num = 1, max_num = 1, include_equip = true,
+      cancelable = true, skip = true, skill_name = skill.name })
+    if #cards == 1 then event:setCostData(self, {cards = cards}); return true end
+  end,
+  on_use = function(self, event, target, player, data)
+    player.room:throwCard(event:getCostData(self).cards, skill.name, player, player)
+    data:changeDamage(1)
+  end,
+})
+
+return skill

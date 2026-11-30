@@ -1,0 +1,41 @@
+local skill = fk.CreateSkill { name = "qiao__skill_jinwu055_2" }
+skill.qiaoImplemented = true
+local names = {jink = "qiao__nullification", nullification = "qiao__jink"}
+skill:addEffect("viewas", {
+  pattern = "jink,nullification", include_equip = true, handly_pile = true,
+  card_filter = function(self, p, id, selected)
+    local name = names[Fk:getCardById(id).trueName]
+    return #selected == 0 and name and Fk.currentResponsePattern and Exppattern:Parse(Fk.currentResponsePattern):match(Fk:cloneCard(name))
+  end,
+  view_as = function(self, p, cards)
+    if #cards ~= 1 then return end
+    local name = names[Fk:getCardById(cards[1]).trueName]
+    if not name then return end
+    local card = Fk:cloneCard(name)
+    card:addSubcard(cards[1])
+    card.skillName = skill.name
+    return card
+  end,
+  enabled_at_play = Util.FalseFunc, enabled_at_response = function(self, p, response) return not response end,
+})
+skill:addEffect(fk.CardUseFinished, {
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, p, data)
+    local against = data.responseToEvent
+    return target == p and table.contains(data.card.skillNames, skill.name) and against and against.card and #against.tos == 1 and against.tos[1] == p
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, p, data)
+    local room, current = p.room, p.room.current
+    local ids = room:getSubcardsByRule(data.responseToEvent.card, {Card.Processing})
+    local choices = {}
+    if #ids > 0 then table.insert(choices, "prey") end
+    if current and not current.dead then table.insert(choices, "damage") end
+    if #choices == 0 then return end
+    local choice = #choices == 1 and choices[1] or room:askToChoice(p, {choices = choices, skill_name = skill.name})
+    if choice == "prey" then room:obtainCard(p, ids, true, fk.ReasonPrey, p, skill.name)
+    else room:damage {from = p, to = current, damage = 1, skillName = skill.name} end
+  end,
+})
+
+return skill

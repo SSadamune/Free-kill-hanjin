@@ -1,0 +1,25 @@
+# JIN&QUN080 刘伶
+
+不臣篇普通武将。武将 ID 为 `qiao_heg__jinqun080`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/jin-qun080-liuling.md)
+
+<a id="jinqun080-1"></a>
+
+## 〖悠悠〗
+
+> 锁定技，你的回合外，当你于一回合内第二次成为锦囊牌的目标后，你令此牌对你无效，然后摸一张牌，本回合移出游戏。
+
+〖悠悠〗在刘伶的回合外、当他于同一回合内第二次成为锦囊牌的目标后触发：先令这张锦囊牌对刘伶无效，再令刘伶摸一张牌，最后将刘伶本回合移出游戏。 接线入口为 `fk.TargetConfirmed`。 [qiao__skill_jinqun080_1](../../../../../pkg/qiao_buchen/skills/skill_jinqun080_1.lua)
+
+<a id="jinqun080-2"></a>
+
+## 〖忽忽〗
+
+> 限定技，当你进入濒死时，你可以令本回合你的所有牌移出游戏，且处于濒死的角色可以将其中一张牌当【酒】使用。
+
+〖忽忽〗将刘伶自己的所有牌在本回合移出游戏，本回合内任意处于濒死状态的角色都可以将其中一张牌当【酒】使用。 接线入口为 `fk.EnterDying`、`fk.AskForCardUse`、`fk.TurnEnd`。 [qiao__skill_jinqun080_2](../../../../../pkg/qiao_buchen/skills/skill_jinqun080_2.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/jin-qun080-liuling.md#验收场景)
+
+- [HuhuReturnsUnspentCardsToHand](../../../../../tests/buchen_lower.lua#L156)

@@ -6,6 +6,9 @@ local M = { skill = "qiao__array_summon" }
 
 local sourcesMark = "qiao_array_summon_sources"
 local types = {
+  qiao__skill_wu086_2 = "formation", -- 吴景·风扬
+  qiao__skill_weihan088_2 = "formation", -- 鲁芝
+  qiao__skill_qunhan026_2 = "formation",
   qiao__skill_wei018_2 = "formation", -- 曹洪·鹤翼
   qiao__skill_shu012_2 = "formation", -- 姜维·天覆
   qiao__skill_qun024_2 = "formation", -- 张任·龙飞

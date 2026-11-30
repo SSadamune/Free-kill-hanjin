@@ -76,6 +76,16 @@ function M.reset(room)
   room:setTag(M.key, {})
 end
 
+--- 移除成功后把实际卸下的牌交给技能收纳。移除被阻止时不改动将池。
+function M.removeTo(player, isDeputy, skillName, receive)
+  local H = require "packages.hegemony.util"
+  local removal = H.GameEvent.RemoveGeneral:create(H.GeneralRemoveData:new {
+    who = player, isDeputy = isDeputy, skillName = skillName,
+  })
+  removal.qiaoReceiveRemoved = receive
+  removal:exec()
+end
+
 ---Install the engine entry-point guards once per process. The guards are inert
 ---outside HanJin rooms, so other modes and upstream regressions keep working.
 function M.install()
@@ -102,7 +112,12 @@ function M.install()
           event.qiaoRemovalSettled = true
           local name = generals[1]
           if Fk.generals[name] and not Exchange.isSoldier(name) then
-            M.add(self, { name })
+            if event.qiaoReceiveRemoved then
+              while table.removeOne(self.general_pile, name) do end
+              event.qiaoReceiveRemoved(name)
+            else
+              M.add(self, { name })
+            end
             return true
           end
         end

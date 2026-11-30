@@ -1,0 +1,37 @@
+local skill = fk.CreateSkill { name = "qiao__skill_wushu050_1" }
+skill.qiaoImplemented = true
+local L = require "packages.qiao.pkg.qiao_buchen.lower.util"
+local function suit(room, target)
+  local count, common = 0, nil
+  room.logic:getEventsOfScope(GameEvent.UseCard, math.huge, function(e)
+    if e.data.from == target then
+      local s = e.data.card.suit
+      if common == nil then common = s elseif common ~= s then common = false end
+      count = count + 1
+    end
+    return false
+  end, Player.HistoryPhase)
+  return count > 1 and common
+end
+skill:addEffect(fk.EventPhaseEnd, {
+  can_trigger = function(self, event, target, p)
+    return p:hasSkill(skill.name) and target.phase == Player.Play and p:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
+      and not p:isNude() and suit(p.room, target)
+  end,
+  on_cost = function(self, event, target, p) return L.costDiscard(self, event, p) end,
+  on_use = function(self, event, target, p)
+    local room, ids = p.room, event:getCostData(self).cards
+    local both = Fk:getCardById(ids[1]).suit == suit(room, target)
+    room:throwCard(ids, skill.name, p, p)
+    if target.dead then return end
+    if both then
+      target:gainAnExtraPhase(Player.Draw, skill.name, false)
+      if not target.dead then target:gainAnExtraPhase(Player.Play, skill.name, false) end
+    else
+      local choice = room:askToChoice(p, {choices = {"phase_draw","phase_play"}, skill_name = skill.name})
+      target:gainAnExtraPhase(choice == "phase_draw" and Player.Draw or Player.Play, skill.name, false)
+    end
+  end,
+})
+
+return skill

@@ -1,0 +1,50 @@
+local skill = fk.CreateSkill { name = "qiao__skill_am_wei077_2" }
+skill.qiaoImplemented = true
+local C = require "packages.qiao.pkg.qiao_buchen.caoshuang"
+local D = require "packages.qiao.pkg.qiao_buchen.delayed"
+local S = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local pending = "qiao_shanzhuan-phase"
+skill:addEffect(fk.EventPhaseStart, {
+  can_trigger = function(self, event, target, player, data)
+    return target ~= player and data.phase == Player.Judge and player:hasSkill(skill.name)
+      and table.find(C.keys, function(k) return player:getMark(C.mark(k)) == 0 end)
+  end,
+  on_cost = function(self, event, target, player)
+    local choices, options = {}, {}
+    for _, key in ipairs(C.keys) do
+      if player:getMark(C.mark(key)) == 0 then
+        for _, name in ipairs({"indulgence", "supply_shortage"}) do
+          local label = "qiao_shanzhuan_" .. key .. "_" .. name
+          table.insert(choices, label)
+          options[label] = { key = key, name = name }
+        end
+      end
+    end
+    local choice = S.askOption(player.room, player, {choices = choices, buttons = true, skill_name = skill.name})
+    if choice then event:setCostData(self, options[choice]); return true end
+  end,
+  on_use = function(self, event, target, player)
+    local chosen = event:getCostData(self)
+    player.room:setPlayerMark(player, C.mark(chosen.key), 1)
+    player.room:addTableMarkIfNeed(target, pending, chosen.name)
+  end,
+})
+skill:addEffect(fk.EventPhaseProceeding, {
+  global = true, mute = true, is_delay_effect = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data.phase == Player.Judge and #player:getTableMark(pending) > 0
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player)
+    local names = player:getTableMark(pending)
+    player.room:setPlayerMark(player, pending, 0)
+    for i = #names, 1, -1 do
+      if player.dead then return end
+      if not player:hasDelayedTrick("qiao__" .. names[i]) and not player:hasDelayedTrick(names[i]) then
+        D.resolve(player.room, player, names[i])
+      end
+    end
+  end,
+})
+
+return skill

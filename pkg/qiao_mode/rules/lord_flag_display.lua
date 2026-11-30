@@ -7,6 +7,7 @@ local M = {}
 -- 章武的交互入口授予蜀势力队友，旗的展示仍属于拥有章武的君主。
 M.shuFlag = "qiao__skill_em_shu001_flag"
 M.flags = {
+  qiao__mojun_xijieling = "qiao__skill_em_qun006_1",
   [Wei.BANNER] = Wei.BANNER,
   [Wu.FLAG] = Wu.FLAG,
   [Qun.BANNER_SKILL] = Qun.BANNER_SKILL,

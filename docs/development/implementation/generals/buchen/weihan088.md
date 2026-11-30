@@ -1,0 +1,23 @@
+# WEI&HAN088 阎柔
+
+不臣篇普通武将。武将 ID 为 `qiao_heg__weihan088`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/wei-han088-yanrou.md)
+
+<a id="weihan088-1"></a>
+
+## 〖归信〗
+
+> 其他角色的出牌阶段限一次，其可以将【杀】当【远交近攻】使用（须指定你距离1以内的角色），你可以取消之并令其获得此【杀】。
+
+〖归信〗由其他角色在自己的出牌阶段将【杀】当【远交近攻】使用，且必须指定阎柔距离 1 以内的角色为目标。 接线入口为 `fk.TargetSpecifying`。 [qiao__skill_weihan088_1](../../../../../pkg/qiao_buchen/skills/skill_weihan088_1.lua)
+
+<a id="weihan088-2"></a>
+
+## 〖地载〗
+
+> 阵法技，每回合限一次，与你处于同一队列的角色受到伤害时，此队列的其余角色可以将此伤害转移给自己。
+
+〖地载〗只有在伤害实际完成转移时才消耗本回合限一次的额度。 接线入口为 `fk.DamageInflicted`。 [qiao__skill_weihan088_2](../../../../../pkg/qiao_buchen/skills/skill_weihan088_2.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wei-han088-yanrou.md#验收场景)

@@ -34,7 +34,7 @@ function Testqiao_smoke:testExtensionLoaded()
   lu.assertEquals(qiaoIndex, hegemonyIndex + 1)
 end
 
-function Testqiao_smoke:testGeneralPacks()
+function Testqiao_smoke:testRegisteredGeneralPacks()
   local ClientUtil = require "ltk.client.util"
   local listed = ClientUtil:getAllGeneralPack()
   local group = assert(Fk.extensions["qiao"], "missing qiao extension group")
@@ -64,8 +64,8 @@ function Testqiao_smoke:testGeneralPacks()
     lu.assertTrue(table.contains(group, name))
     lu.assertEquals(#ClientUtil:getGenerals(name), #pack.generals)
   end
-  lu.assertEquals(#Fk.packages.qiao_buchen.generals, 0)
   lu.assertEquals(#ClientUtil:getGenerals("qiao_zongheng"), 12)
+  lu.assertTrue(table.contains(ClientUtil:getGenerals("qiao_buchen"), "qiao_heg__wuhan030"))
   local bingqing = assert(Fk.packages.qiao_bingqing)
   lu.assertEquals(bingqing.type, Package.GeneralPack)
   lu.assertEquals(bingqing.extensionName, "qiao")

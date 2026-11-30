@@ -20,6 +20,21 @@ function M.register(room, mark, read)
   local serialize = room.serialize
   function room:serialize(viewer)
     local snapshot = serialize(self, viewer)
+    for pid, names in pairs(self.qiaoPrivateStoredMarks or {}) do
+      if observing or not viewer or viewer.id ~= pid then
+        local p, record = self:getPlayerById(pid), snapshot.players[pid]
+        if record then
+          local marks
+          for name, hidden in pairs(names) do
+            if hidden(p) then
+              marks = marks or cbor.decode(record.mark)
+              marks[name] = nil
+            end
+          end
+          if marks then record.mark = cbor.encode(marks) end
+        end
+      end
+    end
     if observing or not viewer then return snapshot end
     local data = snapshot.players[viewer.id]
     local marks
@@ -41,6 +56,17 @@ function M.register(room, mark, read)
     observing = previous
     if not ok then error(err, 0) end
   end
+end
+
+-- 引擎自己的暗将身份需存在玩家标记中。同步时只发持有者，重连时仍按位置可见性投递。
+function M.setStored(room, owner, mark, value, hidden)
+  room.qiaoPrivateStoredMarks = room.qiaoPrivateStoredMarks or {}
+  local byOwner = room.qiaoPrivateStoredMarks
+  byOwner[owner.id] = byOwner[owner.id] or {}
+  byOwner[owner.id][mark] = hidden
+  M.register(room, mark, function(_, viewer) return viewer:getMark(mark) end)
+  owner:setMark(mark, value)
+  M.notify(owner, mark, value)
 end
 
 return M

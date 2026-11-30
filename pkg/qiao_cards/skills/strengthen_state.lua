@@ -23,11 +23,11 @@ local PER_TARGET_MAX = 2
 ---@param room Room
 ---@param user ServerPlayer
 ---@return ServerPlayer[]
-local function otherWuPlayers(room, user)
+local function otherWuPlayers(room, user, extra)
   local targets = {}
   for _, player in ipairs(room:getAlivePlayers()) do
     if player ~= user and not player:isRemoved()
-      and FactionTricks.isConfirmedKingdom(player, "wu") then
+      and FactionTricks.benefits(extra, player, "wu") then
       table.insert(targets, player)
     end
   end
@@ -68,9 +68,9 @@ skill:addEffect("cardskill", {
     if #distributable == 0 then return end
 
     -- 势力效果按用牌时的快照判定，不因此刻势力变化而改变本次用牌。
-    if not FactionTricks.useConfirmed(effect.extra_data) then return end
+    if not FactionTricks.benefits(effect.extra_data, player, "wu") and not FactionTricks.useConfirmed(effect.extra_data) then return end
 
-    local targets = otherWuPlayers(room, player)
+    local targets = otherWuPlayers(room, player, effect.extra_data)
     if #targets == 0 then return end
 
     -- 每轮选择一名接收者和若干张牌；每人累计至多两张，可随时取消。

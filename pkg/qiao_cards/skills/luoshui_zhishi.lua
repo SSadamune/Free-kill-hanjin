@@ -80,7 +80,7 @@ local function beginPendingRewrite(room, card, target)
 end
 
 --- 一次判定结算（立即路径与判定阶段共用）。
-local function settle(room, card, target)
+local function settle(room, card, target, extra)
   if card == nil or target == nil or target.dead or target:isRemoved() then return end
   local judge = { who = target, reason = skill.name, pattern = JUDGE_PATTERN }
   room:judge(judge)
@@ -88,7 +88,7 @@ local function settle(room, card, target)
   -- 命中黑桃 2～9：只有目标在本次生效时为野心家才造成伤害；
   -- 命中但目标不是野心家时，不进入“非区间”的改写阶段分支，按共用处置结束。
   if judge:matchPattern() then
-    if FactionTricks.isConfirmedKingdom(target, "wild") then
+    if FactionTricks.isConfirmedKingdom(target, "wild") or FactionTricks.benefits(extra, target, "wild") then
       local candidates = table.filter(room:getAlivePlayers(), function(player)
         return player:isAlive() and not player:isRemoved()
       end)
@@ -143,7 +143,7 @@ skill:addEffect("cardskill", {
   end,
   on_effect = function(self, room, effect)
     -- 判定阶段结算（含被替换出的判定阶段）：真正的判定与后续处理。
-    settle(room, effect.card, effect.to)
+    settle(room, effect.card, effect.to, effect.extra_data)
   end,
   on_nullified = function(self, room, effect)
     -- 被无懈可击抵消：此牌用尽，按共用规则移出游戏。
@@ -159,7 +159,7 @@ skill:addEffect(fk.BeforeCardUseEffect, {
   can_refresh = function(self, event, target, player, data)
     if data == nil or data.from == nil or data.card == nil then return false end
     local entry = data.extra_data and data.extra_data[FactionTricks.USE_KEY]
-    if type(entry) ~= "table" or entry.kingdom ~= "wild" or entry.confirmed ~= true then
+    if type(entry) ~= "table" or entry.kingdom ~= "wild" or (not entry.confirmed and not FactionTricks.benefits(data.extra_data, data.from, "wild")) then
       return false
     end
     local to = data.tos and data.tos[1]

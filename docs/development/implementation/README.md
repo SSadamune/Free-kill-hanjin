@@ -16,7 +16,7 @@
 ## 武将与翼从
 
 - **标准包**　[汉势力](generals/han-standard.md) · [魏势力](generals/wei-standard.md) · [蜀势力](generals/shu-standard.md) · [吴势力](generals/wu-standard.md) · [群势力](generals/qun-standard.md) · [晋势力](generals/jin-standard.md)
-- **君临天下**　[阵包](generals/zhen.md) · [势包](generals/shi.md) · [变包](generals/bian.md) · [权包](generals/quan.md) · [矢包](generals/shi-vector.md) · [弩包](generals/nu.md) · [发包](generals/fa.md)
+- **君临天下**　[阵包](generals/zhen.md) · [势包](generals/shi.md) · [变包](generals/bian.md) · [权包](generals/quan.md) · [矢包](generals/shi-vector.md) · [弩包](generals/nu.md) · [发包](generals/fa.md) · [不臣篇](generals/buchen.md)
 - [翼从专属技能](generals/retinues.md)
 - [纵横捭阖](generals/zongheng.md)
 

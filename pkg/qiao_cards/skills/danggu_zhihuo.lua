@@ -74,16 +74,16 @@ end
 -- 汉势力条款：成为目标后处理。交出的是“自己的牌”，成功交出才令此牌对
 -- 该目标无效；未交出或未实际移动时照常结算。
 skill:addEffect(fk.TargetConfirmed, {
-  global = true,
-  can_refresh = function(self, event, target, player, data)
-    if target == nil or data == nil or data.from == nil then return false end
+  global = true, mute = true, is_delay_effect = true, priority = 0,
+  can_trigger = function(self, event, target, player, data)
+    if target ~= player or target == nil or data == nil or data.from == nil then return false end
     if not isDanggu(data.card) then return false end
     if target == data.from or target.dead or target:isRemoved() then return false end
     if #target:getCardIds("he") == 0 then return false end
-    if not FactionTricks.useConfirmed(data.extra_data) then return false end
-    return FactionTricks.isConfirmedKingdom(target, "han")
+    return FactionTricks.benefits(data.extra_data, target, "han")
   end,
-  on_refresh = function(self, event, target, player, data)
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
     local room = Fk:currentRoom()
     local user = data.from
     if user == nil or user.dead then return end
