@@ -48,40 +48,20 @@ local function canSlashAt(room, participant, target)
   return table.contains(candidates, target)
 end
 
---- 可以正常弃置的手牌。
-local function discardableHand(player)
-  local ret = {}
-  local status = Fk:currentRoom().status_skills[ProhibitSkill] or Util.DummyTable
-  for _, id in ipairs(player:getCardIds(Player.Hand)) do
-    local card = Fk:getCardById(id)
-    local legal = true
-    for _, statusSkill in ipairs(status) do
-      if statusSkill:prohibitDiscard(player, card) then legal = false; break end
-    end
-    if legal then table.insert(ret, id) end
-  end
-  return ret
-end
-
 --- 本次用牌时已确定为魏，且该参与者当前为魏。
 local function weiExempt(confirmed, participant)
   return confirmed and participant ~= nil and participant.kingdom == "wei"
 end
 
 --- 第一项：弃一张手牌（或按魏条件跳过），再视为对目标使用一张【杀】。
-local function doOrderAttack(room, participant, target, exempt)
+local function doOrderAttack(room, participant, target, exempt, cards)
+  if not canSlashAt(room, participant, target) then return end
   if not exempt then
-    local discarded = room:askToDiscard(participant, {
-      min_num = 1,
-      max_num = 1,
-      include_equip = false,
-      skill_name = skill.name,
-      prompt = "#qiao__command_world-discard",
-      cancelable = false,
-    }) or {}
-    -- 正常弃置并确认实际弃出（牌已离开其手牌），才继续用杀。
-    local id = discarded[1]
-    if id == nil or room:getCardArea(id) == Card.PlayerHand then return end
+    local id = cards[1]
+    if #cards ~= 1 or not table.contains(participant:getCardIds("h"), id)
+      or participant:prohibitDiscard(id) then return end
+    room:throwCard(id, skill.name, participant, participant)
+    if room:getCardArea(id) == Card.PlayerHand and room:getCardOwner(id) == participant then return end
   end
   if participant.dead or participant:isRemoved() or target.dead or target:isRemoved() then return end
   C.useVirtualCard(room, participant, SLASH, nil, { target }, skill.name, nil, nil, slashPolicy())
@@ -96,7 +76,7 @@ local function doOrderTake(room, participant, target, exempt)
     skill_name = skill.name,
     prompt = "#qiao__command_world-take::" .. target.id .. ":" .. skill.name,
   })
-  if id == nil or room:getCardOwner(id) ~= target then return end
+  if type(id) ~= "number" or not table.contains(target:getCardIds("he"), id) then return end
   room:throwCard({ id }, skill.name, target, participant)
   if not exempt then return end
   -- 只有本次实际弃置且仍在弃牌堆的牌才可取得。
@@ -107,33 +87,27 @@ end
 
 local function resolveParticipant(room, participant, target, confirmed)
   if participant == target then return end
-  if not room:askToSkillInvoke(participant, {
-    skill_name = skill.name,
-    prompt = "#qiao__command_world-participate::" .. target.id,
-  }) then
-    return
-  end
   local exempt = weiExempt(confirmed, participant)
   local attack = exempt and CHOICE_OWN_WEI or CHOICE_OWN
   local take = exempt and CHOICE_TARGET_WEI or CHOICE_TARGET
-  local options = {}
-  if canSlashAt(room, participant, target) and (exempt or #discardableHand(participant) > 0) then
-    table.insert(options, attack)
-  end
-  if #target:getCardIds("he") > 0 then
-    table.insert(options, take)
-  end
-  if #options == 0 then return end
-  local choice = room:askToChoice(participant, {
-    choices = options,
-    all_choices = { attack, take },
-    skill_name = skill.name,
+  local ok, result = room:askToUseActiveSkill(participant, {
+    skill_name = "#qiao__command_world_choice",
     prompt = "#qiao__command_world-choice::" .. target.id,
+    cancelable = true,
+    skip = true,
+    extra_data = {
+      skillName = skill.name,
+      attack = attack,
+      take = take,
+      exempt = exempt,
+      canAttack = canSlashAt(room, participant, target),
+      canTake = not target:isNude(),
+    },
   })
-  if not table.contains(options, choice) then return end
-  if choice == attack then
-    doOrderAttack(room, participant, target, exempt)
-  elseif choice == take then
+  if not ok or #result.targets ~= 0 or #result.cards > 1 then return end
+  if result.interaction == attack then
+    doOrderAttack(room, participant, target, exempt, result.cards)
+  elseif result.interaction == take then
     doOrderTake(room, participant, target, exempt)
   end
 end
@@ -184,10 +158,9 @@ skill:addEffect("cardskill", {
 
 Fk:loadTranslationTable {
   [skill.name] = "号令天下",
+  ["#qiao__command_world_choice"] = "号令天下",
   ["#qiao__command_world_skill"] = "号令天下：对一名体力值高于场上最小值的角色使用",
-  ["#qiao__command_world-participate"] = "号令天下：是否参与（目标为 %dest）",
-  ["#qiao__command_world-choice"] = "号令天下：选择对 %dest 执行的一项",
-  ["#qiao__command_world-discard"] = "号令天下：弃置一张手牌，然后视为对目标使用【杀】",
+  ["#qiao__command_world-choice"] = "号令天下：选择对 %dest 执行的一项，弃牌出杀须先选一张手牌",
   ["#qiao__command_world-take"] = "号令天下：选择 %dest 的一张手牌或装备",
   [CHOICE_OWN] = "弃置一张手牌，视为对目标使用【杀】",
   [CHOICE_TARGET] = "弃置目标一张手牌或装备",
