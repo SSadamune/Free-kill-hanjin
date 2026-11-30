@@ -46,12 +46,10 @@ skill:addEffect(fk.CardUsing, {
   anim_type = "drawcard",
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name) and not player.dead
-      and data.card ~= nil and data.card.trueName == "slash"
+      and data.card ~= nil and data.card.trueName == "slash" and slashUseCountThisTurn(player) == 2
   end,
   on_use = function(self, event, target, player, data)
-    if slashUseCountThisTurn(player) == 2 then
-      player:drawCards(1, skill.name)
-    end
+    player:drawCards(1, skill.name)
   end,
 })
 

@@ -14,6 +14,7 @@ local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
 local Robot = SmartAI:subclass("HanjinRobot")
@@ -119,11 +120,18 @@ function Robot:handleAskForUseActiveSkill(data)
 end
 
 function Robot:handleAskForChoices(data)
-  return Skills.choice(self, data)
+  local reply = Skills.choice(self, data)
+  local frame = Selection.currentCost(self.player)
+  local skill = Fk.skills[data[5]]
+  if reply and reply[1] and reply[1] ~= "Cancel" and frame
+    and skill and skill:getSkeleton() == frame.skill:getSkeleton() then
+    Selection.confirm(self.room, self.player)
+  end
+  return reply
 end
 
 function Robot:handleAskForOptions(data)
-  return Skills.choice(self, data)
+  return self:handleAskForChoices(data)
 end
 
 function Robot:doOKButton()
@@ -231,6 +239,10 @@ function Robot:handleAskForPoxi(data)
   local prompt = data.extra_data.prompt
   local card = boardCards(self, prompt, data.data)
   if card then return card end
+  if prompt == "#qiao__sihai_liuqian-choose" then
+    local target = self.room:getPlayerById(data.extra_data.to)
+    return Removal.lootPair(self, target, { card_data = data.data, visible_data = data.extra_data.visible_data })
+  end
   if prompt == "#qiao__skill_wu006_1-judge_card" then return Removal.chooseJudge(self, data.data) end
   if prompt == "#qiao__skill_jin008_1-give" or prompt == "#qiao__skill_jin008_1-gain" then
     local best, value

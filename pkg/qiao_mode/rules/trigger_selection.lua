@@ -182,14 +182,19 @@ function M.install(room)
 
   local askInvoke = room.askToSkillInvoke
   function room:askToSkillInvoke(player, params)
-    local frame = self.qiaoTriggerSelection
+    local frame = M.currentCost(player)
     -- TriggerSkill adds a second reveal confirmation for fast fake-skill costs.
     -- A confirmed selector already represents an explicit invocation.
     if frame and frame.confirmed and frame.player == player and self.current_cost_skill == frame.skill
       and params.skill_name == frame.skill.name and params.prompt == nil then
       return true
     end
-    return askInvoke(self, player, params)
+    local accepted = askInvoke(self, player, params)
+    if accepted and frame and player.serverplayer:getState() == fk.Player_Robot then
+      local skill = Fk.skills[params.skill_name]
+      if skill and skill:getSkeleton() == frame.skill:getSkeleton() then M.confirm(self, player) end
+    end
+    return accepted
   end
 end
 

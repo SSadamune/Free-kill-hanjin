@@ -135,10 +135,9 @@ function M.invoke(ai, data)
   local skill = type(name) == "string" and Fk.skills[name]
   local skeleton = skill and skill:getSkeleton()
   local original = skeleton and skeleton.name or name
-  if prompt == "" then
-    local reveal = ReactiveReveal.invoke(ai, original, Selection.currentCost(player))
-    if reveal ~= nil then return reveal end
-  end
+  local frame = prompt == "" and Selection.currentCost(player)
+  local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
+  if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
   local pack = ShiVector.invoke(ai, original, fields)
   if pack == nil then pack = Nu.invoke(ai, original, fields) end
   if pack ~= nil then return pack end
@@ -175,6 +174,7 @@ function M.invoke(ai, data)
       end) ~= nil
     end) ~= nil
   end
+  if hidden then return ReactiveReveal.invoke(ai, original, frame) end
 end
 
 local chooseTargets = Requests.targets

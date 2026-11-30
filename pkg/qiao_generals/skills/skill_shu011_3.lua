@@ -9,8 +9,6 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_shu011_3",
 }
 skill.qiaoImplemented = true
--- 回合末的刷新回调会询问是否观看手牌，暗置时可先预亮。
-skill.qiaoCanPrelight = true
 
 local CANCELLED = "qiao__skill_shu011_3-cancelled-turn"
 
@@ -45,7 +43,7 @@ local S = require "packages.qiao.pkg.qiao_generals.util.cancel_source"
 skill:addEffect(fk.CardEffectCancelledOut, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    return player:hasSkill(skill.name) and data.card ~= nil
+    return (player:hasSkill(skill.name) or player:isFakeSkill(skill.name)) and data.card ~= nil
       and S.canceller(player.room, data) == player
   end,
   on_refresh = function(self, event, target, player, data)
@@ -54,23 +52,22 @@ skill:addEffect(fk.CardEffectCancelledOut, {
 })
 
 skill:addEffect(fk.TurnEnd, {
-  global = true,
-  can_refresh = function(self, event, target, player, data)
+  can_trigger = function(self, event, target, player, data)
     return player:hasSkill(skill.name) and player:getMark(CANCELLED) > 0
       and target ~= nil and target ~= player and not target.dead
   end,
-  on_refresh = function(self, event, target, player, data)
-    local room = player.room
-    if room:askToSkillInvoke(player, {
+  on_cost = function(self, event, target, player, data)
+    return player.room:askToSkillInvoke(player, {
       skill_name = skill.name,
       prompt = "#qiao__skill_shu011_3-view",
-    }) then
-      room:viewCards(player, {
-        cards = target:getCardIds("h"),
-        skill_name = skill.name,
-        prompt = "#qiao__skill_shu011_3-view_prompt:" .. target.id,
-      })
-    end
+    })
+  end,
+  on_use = function(self, event, target, player, data)
+    player.room:viewCards(player, {
+      cards = target:getCardIds("h"),
+      skill_name = skill.name,
+      prompt = "#qiao__skill_shu011_3-view_prompt:" .. target.id,
+    })
   end,
 })
 

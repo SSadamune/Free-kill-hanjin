@@ -64,6 +64,7 @@ local playStages = {
   qiao__skill_han007_1 = "draw", -- 敏思
   qiao__skill_wu001_1 = "draw", -- 制衡
   qiao__luminous_pearl_skill = "draw",
+  qiao__sihai_liuqian_skill = "disrupt",
   qiao__skill_qun001_2 = "disrupt", -- 除疠
   qiao__skill_wu006_1 = { disrupt = true, delayed = true }, -- 国色
   qiao__skill_wu004_1 = "draw", -- 苦肉与诈降
