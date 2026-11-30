@@ -39,6 +39,20 @@ local function kingdomOf(player)
   return kingdom
 end
 
+local function entryKingdom(room, player, name, options)
+  local entry = Guest.factionsOf(room, name)
+  if not entry then return nil end
+  local kingdom = kingdomOf(player)
+  if (not options.kingdoms or table.contains(options.kingdoms, kingdom))
+    and table.contains(entry.kingdoms, kingdom) then return kingdom end
+  for _, kingdoms in ipairs({ options.kingdoms or {}, options.extra_kingdoms or {} }) do
+    for _, allowed in ipairs(kingdoms) do
+      if table.contains(entry.kingdoms, allowed) then return allowed end
+    end
+  end
+  return entry.kingdoms[1]
+end
+
 local function positionName(player, isDeputy)
   if isDeputy then
     if player.deputyGeneral ~= "anjiang" and player.deputyGeneral ~= "" then return player.deputyGeneral end
@@ -113,8 +127,8 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
   local guestIllustrations = Guest.replacementEnabled(room)
   local guestFactions, commanderDetails = {}, {}
   for _, name in ipairs(shown) do
-    if guestIllustrations and Guest.isGuest(room, name) then
-      guestFactions[name] = Guest.guestKingdoms(name)
+    if guestIllustrations then
+      guestFactions[name] = Guest.displayFactions(Guest.factionsOf(room, name))
     end
     local spec = Commander.commanders[name]
     if spec then
@@ -173,13 +187,14 @@ function M.changeTo(room, player, isDeputy, chosen, options)
   if options.require_general_card and (oldName == nil or oldName == "" or Exchange.isSoldier(oldName)) then
     return false, "not_general_card"
   end
+  local kingdom = entryKingdom(room, player, chosen, options)
   if oldName ~= nil and oldName ~= "" then
     CardState.clearLeavingCardState(player, oldName, isDeputy)
   end
   local ok = room:changeHero(player, chosen, false, isDeputy, true, false, false)
   local newName = positionName(player, isDeputy)
   if ok == false or newName ~= chosen then return false, "change_failed" end
-  Guest.recordEntry(room, chosen)
+  Guest.recordEntry(room, chosen, kingdom)
   room:setPlayerMark(player, isDeputy and "__heg_deputy" or "__heg_general", chosen)
   if oldName and oldName ~= "" and not Exchange.isSoldier(oldName) then
     Discard.add(room, { oldName })
