@@ -21,6 +21,11 @@ local spec = {
 }
 
 skill:addEffect(fk.GameStart, spec)
+skill:addEffect(fk.GamePrepared, {
+  global = true,
+  can_refresh = function(self, event, target, player) return player.seat == 1 end,
+  on_refresh = spec.on_refresh,
+})
 skill:addEffect(fk.GeneralShown, {
   global = true, late_refresh = true, can_refresh = spec.can_refresh, on_refresh = spec.on_refresh,
 })
