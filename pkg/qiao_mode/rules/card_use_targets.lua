@@ -14,6 +14,7 @@
 local M = {}
 
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local SlashUseTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 
 M.RULE_SKILL = "#qiao_use_targets_rule"
@@ -268,7 +269,7 @@ function M.clearTokens(room)
   if not isServer(room) then return end
   room:setTag(M.POLICY_TAG, nil)
   for _, player in ipairs(room.players) do
-    room:setPlayerMark(player, M.POLICY_MARK, 0)
+    PublicState.setPlayerMark(room, player, M.POLICY_MARK, 0)
   end
 end
 
@@ -854,6 +855,16 @@ local function forwardParams(room, player, params, rec)
   ret.extra_data = ret.extra_data and table.simpleClone(ret.extra_data) or {}
   ret.extra_data.qiao_use_targets = compact(rec)
   return ret
+end
+
+--- Expand a true name into concrete card names for server-side use validation.
+function M.concreteNames(trueName)
+  local names = {}
+  for name, card in pairs(Fk.all_card_types) do
+    if card.trueName == trueName then table.insert(names, name) end
+  end
+  table.sort(names)
+  return names
 end
 
 --- Ask for a physical card under a strategy.  The request itself never uses the

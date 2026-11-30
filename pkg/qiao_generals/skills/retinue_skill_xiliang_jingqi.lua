@@ -28,7 +28,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_cost = function(self, event, target, player, data)
     local use = C.askToUseCard(player.room, player, {
-      names = { "qiao__slash", "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash" },
+      names = C.concreteNames("slash"),
       pattern = "slash",
       skill_name = skill.name,
       prompt = "#qiao__retinue_skill_xiliang_jingqi-use",
@@ -44,13 +44,15 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
 })
 
+local function canAffect(player, to, card)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to ~= player and not to:inMyAttackRange(player)
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   on_trigger = triggerEach,
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
-      and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and data.to ~= player
-      and not data.to:inMyAttackRange(player)
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {

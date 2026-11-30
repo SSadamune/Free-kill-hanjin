@@ -11,6 +11,9 @@ local TIAOXIN = "qiao__skill_shu012_1"
 local TIANFU = "qiao__skill_shu012_2"
 local TIANFU_RULE = "qiao__skill_shu012_2_rule"
 local CHENGZHI = "qiao__skill_shu012_3"
+local GUANXING = "qiao__skill_shu004_1"
+local DERIVED = GUANXING .. "_chengzhi"
+local ZHUGELIANG = "qiao_heg__shu004"
 
 local function inRoom(fn)
   local result
@@ -183,7 +186,11 @@ function Testqiao_shu012_jiangwei:testChengzhiReallyAddsTwoGuanxingCards()
     lu.assertEquals(player.deputyGeneral,JIANGWEI)
     lu.assertTrue(player:hasSkill(CHENGZHI, true, true), "承志应随副将安装")
     lu.assertTrue(player:hasSkill("qiao__skill_shu004_1"), "换主将后应恢复印刷观星")
-    lu.assertEquals(player:getMark("qiao__skill_shu012_3-guanxing-bonus"),1)
+    lu.assertEquals(player:getMark("qiao__skill_shu012_3-guanxing-bonus"), GUANXING)
+    client_room.run(room, function(_, clientRoom)
+      local client = clientRoom:getPlayerById(player.id)
+      lu.assertStrContains(Fk:getDescription(GUANXING, "zh_CN", client), "卜算7（角色数小于4时改为卜算5）")
+    end)
   end)
   local seen
   skill_test.withSkillRequests(room,"qiao__skill_shu004_1",{
@@ -201,6 +208,139 @@ function Testqiao_shu012_jiangwei:testChengzhiReallyAddsTwoGuanxingCards()
     lu.assertEquals(player:getMark("qiao__skill_shu012_3-guanxing-bonus"),0)
     lu.assertTrue(player:hasSkill("qiao__skill_shu004_1"),"失承志不应失主将观星")
   end)
+end
+
+local function prepareGuanxing(mainShown, deputyShown)
+  local room, player = FkTest.room, p(2)
+  inRoom(function()
+    skill_test.installDualGenerals(room, player, { main = ZHUGELIANG, deputy = JIANGWEI, kingdom = "shu" })
+    if not mainShown then player:hideGeneral(false) end
+    if not deputyShown then player:hideGeneral(true) end
+    room.current = player
+    player.phase = Player.Start
+  end)
+  return room, player
+end
+
+local function guanxingPhase(room, player, replies, phase, allBottom)
+  FkTest.setNextReplies(player, replies)
+  local calls = {}
+  skill_test.withSkillRequests(room, GUANXING, {
+    askToGuanxing = function(_, who, params)
+      table.insert(calls, { who.general, who.deputyGeneral, #params.cards })
+      if allBottom then return { top = {}, bottom = params.cards } end
+      return { top = params.cards, bottom = {} }
+    end,
+  }, function()
+    inRoom(function()
+      player.phase = phase
+      room.logic:trigger(fk.EventPhaseStart, player, PhaseData:new { who = player, phase = phase })
+    end)
+  end)
+  return calls
+end
+
+local function captureOrder(room, player, ...)
+  local orders = {}
+  local getResult = Request.getResult
+  function Request:getResult(who)
+    local request = self.data[who.id]
+    if self.command == "AskForChoices" and request[6] == "#choose-trigger" then
+      table.insert(orders, {
+        choices = request[1],
+        hidden = self.focus_text == "" and rawequal(self.focus_players, room.alive_players),
+      })
+    end
+    return getResult(self, who)
+  end
+  local ok, calls = pcall(guanxingPhase, room, player, ...)
+  Request.getResult = getResult
+  if not ok then error(calls, 0) end
+  return calls, orders
+end
+
+function Testqiao_shu012_jiangwei:testOnlyJiangweiRevealedUsesHisOwnGuanxing()
+  local room, player = prepareGuanxing(false, true)
+  lu.assertEquals(Exchange.skillOwner(player, DERIVED), JIANGWEI)
+  lu.assertEquals(Fk:getDescription(DERIVED, "zh_CN", player), Fk:getDescription(GUANXING, "zh_CN"))
+  lu.assertEquals(guanxingPhase(room, player, { "1" }, Player.Start), { { "anjiang", JIANGWEI, 5 } })
+end
+
+local function checkDoubleHidden(first, expected, nextReply)
+  local room, player = prepareGuanxing(false, false)
+  local mainSkill, deputySkill = Fk.skills[GUANXING], Fk.skills[DERIVED]
+  lu.assertTrue(player:isFakeSkill(mainSkill))
+  lu.assertTrue(player:isFakeSkill(deputySkill))
+  inRoom(function()
+    room:handlePrelight(player.id, { "", "", GUANXING, "true" })
+    lu.assertTrue(table.contains(player.prelighted_skills, mainSkill))
+    lu.assertFalse(table.contains(player.prelighted_skills, deputySkill))
+    room:handlePrelight(player.id, { "", "", DERIVED, "true" })
+    room:handlePrelight(player.id, { "", "", GUANXING, "false" })
+    lu.assertTrue(table.contains(player.prelighted_skills, deputySkill))
+    lu.assertFalse(table.contains(player.prelighted_skills, mainSkill))
+    room:handlePrelight(player.id, { "", "", GUANXING, "true" })
+  end)
+  local function option(skill, general)
+    return "#qiao_trigger_card:::" .. skill.name .. ":" .. general
+  end
+  local main, deputy = option(mainSkill, ZHUGELIANG), option(deputySkill, JIANGWEI)
+  local options = { main = main, deputy = deputy, cancel = "Cancel", invalid = "qiao_invalid_option" }
+  local calls, orders = captureOrder(room, player, { { options[first] }, nextReply }, Player.Start, true)
+  lu.assertEquals(calls, expected)
+  lu.assertEquals(orders, { { choices = { main, deputy, "Cancel" }, hidden = true } })
+  return room, player
+end
+
+function Testqiao_shu012_jiangwei:testDoubleHiddenDeputyThenMainCanResolveTwice()
+  local room, player = checkDoubleHidden("deputy", { { "anjiang", JIANGWEI, 5 }, { ZHUGELIANG, JIANGWEI, 7 } }, "1")
+  lu.assertEquals(guanxingPhase(room, player, {}, Player.Finish),
+    { { ZHUGELIANG, JIANGWEI, 5 }, { ZHUGELIANG, JIANGWEI, 7 } })
+end
+
+function Testqiao_shu012_jiangwei:testDoubleHiddenMainFirstSuppressesDeputy()
+  local _, player = checkDoubleHidden("main", { { ZHUGELIANG, "anjiang", 5 } })
+  lu.assertFalse(player:isFakeSkill(DERIVED))
+end
+
+function Testqiao_shu012_jiangwei:testDoubleHiddenCanCancelBothSources()
+  local _, player = checkDoubleHidden("cancel", {})
+  lu.assertEquals(player.general, "anjiang")
+  lu.assertEquals(player.deputyGeneral, "anjiang")
+end
+
+function Testqiao_shu012_jiangwei:testDoubleHiddenRejectsUnknownChoice()
+  checkDoubleHidden("invalid", {})
+end
+
+function Testqiao_shu012_jiangwei:testOpeningSkillPreparationRegistersBothButtons()
+  local room, player = prepareGuanxing(false, false)
+  inRoom(function()
+    player:loseFakeSkill(DERIVED)
+    room.logic:trigger(fk.GamePrepared)
+    lu.assertTrue(player:isFakeSkill(DERIVED))
+    lu.assertTrue(player:isFakeSkill(GUANXING))
+  end)
+end
+
+function Testqiao_shu012_jiangwei:testTriggerOrderLabelsDirectRoleSource()
+  local room, player = FkTest.room, p(2)
+  local roleSkill = require("packages.qiao.pkg.qiao_mode.rules.same_name_skills").instanceName(GUANXING)
+  inRoom(function()
+    skill_test.installDualGenerals(room, player, {
+      main = ZHUGELIANG, deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+    room:handleAddLoseSkills(player, roleSkill, nil, false, true)
+    room.current = player
+  end)
+  local card = "#qiao_trigger_card:::" .. GUANXING .. ":" .. ZHUGELIANG
+  local role = "#qiao_trigger_player:::" .. roleSkill .. ":" .. player.seat
+  local calls, orders = captureOrder(room, player, { { role }, "" }, Player.Start)
+  lu.assertEquals(orders, { { choices = { card, role, "Cancel" }, hidden = false } })
+  lu.assertEquals(room.last_request.command, "AskForSkillInvoke")
+  lu.assertEquals(calls, { { ZHUGELIANG, "qiao_test__shu_2", 5 } })
+  lu.assertEquals(player:usedSkillTimes(roleSkill), 1)
+  lu.assertEquals(player:usedSkillTimes(GUANXING), 0)
 end
 
 return { name = "qiao_shu012_jiangwei" }

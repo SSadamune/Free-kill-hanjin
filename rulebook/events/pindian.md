@@ -39,20 +39,3 @@ tags: [拼点, 事件]
 
 
 至此拼点流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [PindianEvent](../../project-api/event/PindianEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

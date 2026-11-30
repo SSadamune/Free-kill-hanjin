@@ -1,19 +1,11 @@
--- 配将体力贡献：把引擎“半格”表示的体力上限与规则层的“☯️+N”修正集中到一处，
--- 供开局接线（mode.lua 的 broadcastGeneral）与升变公共流程（ascension.lua）复用。
---
--- 引擎以半格为体力单位：1.5 体力记作 3，2 体力记作 4。国战双将的体力上限为
--- （主将贡献 + 副将贡献）// 2；半格合计为奇数时由 `HalfMaxHpLeft` 标记记录
--- 1 个“半个阴阳鱼”。应期的“☯️+2”是 2 个半格（即 1 点体力上限）的组合体力
--- 贡献修正，不是 2 枚可消耗的阴阳鱼标记。2 是偶数，所以余数标记的奇偶不变。
---
--- 本模块只读取正式武将牌面/资料登记，不修改 General 属性，也不写入其他模式：
---   * 牌面写有多个主势力时不受禁选过滤；
---   * 客将只在本局实际按客籍配将时适用；
---   * 普通交换、移除、替换不调用这里的开局计算。
+-- 单独阴阳鱼数以半格为单位，开局修正记录在本局的武将牌上。
+-- 普通武将牌在本局以其程序 ID 标识，交换时直接沿用该牌的记录。
+-- 开局未被选中的武将牌按牌面取值，无需在变更或升变时补记。
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 
 local M = {}
+local OPENING_FISH = "qiao_opening_single_fish"
 
 --- 应期（WEI002/JIN009 同名同文锁定技）的唯一技能 ID。两版司马懿引用同一
 --- 技能，不按武将来源另设识别项；君主版/效忠版若沿用同一技能名，也一并识别。
@@ -78,7 +70,9 @@ end
 ---@param generalName string
 ---@return boolean
 function M.is_guest(generalName, room)
-  return room ~= nil and type(generalName) == "string" and Guest.isGuest(room, generalName)
+  if room == nil or type(generalName) ~= "string" then return false end
+  if room:getBanner("qiao_selection_finished") then return Guest.enteredAsGuest(room, generalName) end
+  return Guest.isGuest(room, generalName)
 end
 
 --- 配将是否满足应期条件（多势力或客将）。
@@ -88,16 +82,37 @@ function M.qualifies(generalName, room)
   return M.is_multi_faction(generalName, room) or M.is_guest(generalName, room)
 end
 
---- 有应期的一方查另一张将牌，组合的☯️修正为 0 或 2 半格。
+local function yingqi_for(general, partner, room)
+  return M.has_yingqi(general) and M.qualifies(partner, room) and M.YINGQI_HALF or 0
+end
+
+--- 只计算开局应期修正。
 ---@param main string?
 ---@param deputy string?
 ---@return integer
 function M.yinyang(main, deputy, room)
-  if (M.has_yingqi(main) and M.qualifies(deputy, room))
-    or (M.has_yingqi(deputy) and M.qualifies(main, room)) then
-    return M.YINGQI_HALF
+  return yingqi_for(main, deputy, room) + yingqi_for(deputy, main, room)
+end
+
+local function opening_fish(main, deputy, room)
+  local a = position_half(main, "mainMaxHpAdjustedValue")
+  local b = position_half(deputy, "deputyMaxHpAdjustedValue")
+  if a == nil or b == nil then return a, b end
+  return a + yingqi_for(main, deputy, room), b + yingqi_for(deputy, main, room)
+end
+
+--- 服务端读取本局武将牌的单独阴阳鱼数。无房间数据时可读取印刷值。
+function M.single_fish(generalName, room)
+  local locked = room and room:getTag(OPENING_FISH)
+  local general = Fk.generals[generalName]
+  return (locked and locked[generalName]) or (general and general.maxHp)
+end
+
+local function pair_fish(main, deputy, room)
+  if room and room:getTag(OPENING_FISH) then
+    return M.single_fish(main, room), M.single_fish(deputy, room)
   end
-  return 0
+  return opening_fish(main, deputy, room)
 end
 
 --- 含☯️修正的半格合计。
@@ -105,14 +120,12 @@ end
 ---@param deputy string
 ---@return integer?
 function M.half_hp(main, deputy, room)
-  local base = M.base_half_hp(main, deputy)
-  if base == nil then return nil end
-  return base + M.yinyang(main, deputy, room)
+  local a, b = pair_fish(main, deputy, room)
+  return a and b and a + b
 end
 
-local function doubleHeavyPair(main, deputy)
-  return position_half(main, "mainMaxHpAdjustedValue") == 5
-    and position_half(deputy, "deputyMaxHpAdjustedValue") == 5
+local function doubleHeavyPair(a, b)
+  return a == 5 and b == 5
 end
 
 --- 组合体力上限。双 2.5 贡献组合保留一格给双亮时的两枚阴阳鱼。
@@ -120,8 +133,9 @@ end
 ---@param deputy string
 ---@return integer?
 function M.max_hp(main, deputy, room)
-  local total = M.half_hp(main, deputy, room)
-  return total and total // 2 - (doubleHeavyPair(main, deputy) and 1 or 0) or nil
+  local a, b = pair_fish(main, deputy, room)
+  if a == nil or b == nil then return nil end
+  return (a + b) // 2 - (doubleHeavyPair(a, b) and 1 or 0)
 end
 
 --- 双亮待领的阴阳鱼数量，通常为余下的半格，双 2.5 组合为两枚。
@@ -129,9 +143,9 @@ end
 ---@param deputy string
 ---@return integer
 function M.half_left(main, deputy, room)
-  if doubleHeavyPair(main, deputy) then return 2 end
-  local total = M.half_hp(main, deputy, room)
-  return total and total % 2 or 0
+  local a, b = pair_fish(main, deputy, room)
+  if a == nil or b == nil then return 0 end
+  return doubleHeavyPair(a, b) and 2 or (a + b) % 2
 end
 
 --- 实际主将：明置时看牌面，暗置时看选将记录。
@@ -154,19 +168,30 @@ function M.actual_deputy(player)
   return type(mark) == "string" and mark ~= "" and mark or nil
 end
 
---- 开局接线：引擎先按“主将贡献 + 副将贡献 // 2”写入 maxHp / hp / 余数标记，
---- 这里再应用应期半格修正或双 2.5 组合的上限与待领奖励。
+--- 选将完成后记录每张开局武将牌的实际半格数。
+function M.lock_opening(room)
+  local locked = {}
+  for _, player in ipairs(room.players) do
+    local main, deputy = M.actual_main(player), M.actual_deputy(player)
+    local a, b = opening_fish(main, deputy, room)
+    if a ~= nil then locked[main] = a end
+    if b ~= nil then locked[deputy] = b end
+  end
+  room:setTag(OPENING_FISH, locked)
+end
+
+--- 引擎开局广播后，应用已锁定的体力上限及待领阴阳鱼。
 ---@param room Room
 ---@param player ServerPlayer
 ---@return boolean @ 是否实际调整了体力上限
 function M.apply_start(room, player)
   local main, deputy = M.actual_main(player), M.actual_deputy(player)
   if main == nil or deputy == nil then return false end
-  if M.yinyang(main, deputy, room) == 0 and not doubleHeavyPair(main, deputy) then return false end
   local desired = M.max_hp(main, deputy, room)
   if desired == nil then return false end
   local delta = desired - player.maxHp
-  room:setPlayerMark(player, "HalfMaxHpLeft", M.half_left(main, deputy, room))
+  local fish = M.half_left(main, deputy, room)
+  if fish ~= player:getMark("HalfMaxHpLeft") then room:setPlayerMark(player, "HalfMaxHpLeft", fish) end
   if delta == 0 then return false end
   room:setPlayerProperty(player, "maxHp", desired)
   room:setPlayerProperty(player, "hp", math.min(player.hp + delta, desired))

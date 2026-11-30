@@ -5,6 +5,8 @@ local M = {}
 
 M.TAG = "qiao_zhen_shi_revealed"
 M.CARD_TAG = "qiao_zhen_shi_card_events"
+M.USE_COUNT = "qiao_card_use_count-turn"
+M.USE_OR_RESPOND_COUNT = "qiao_use_respond_count-turn"
 
 ---@param room Room
 ---@return integer
@@ -46,11 +48,16 @@ end
 --- @param kind "use"|"play"
 function M.recordCard(room, player, kind)
   if room == nil or player == nil then return end
+  local turn = M.turnId(room)
   local records = room:getTag(M.CARD_TAG) or {}
   table.insert(records, {
-    turn = M.turnId(room), player = player.id, kind = kind,
+    turn = turn, player = player.id, kind = kind,
   })
   room:setTag(M.CARD_TAG, records)
+  if turn ~= 0 then
+    if kind == "use" then room:addPlayerMark(player, M.USE_COUNT, 1) end
+    room:addPlayerMark(player, M.USE_OR_RESPOND_COUNT, 1)
+  end
 end
 
 --- @param room Room

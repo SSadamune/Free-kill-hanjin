@@ -1,0 +1,28 @@
+local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+
+local M = {}
+
+function M.matches(card)
+  return card and card.name == "qiao__wonder_map"
+end
+
+local function refillValue(ai, player, handCount)
+  local unknown = Income.unknown(ai, player)
+  return math.max(0, 5 - (handCount or player:getHandcardNum())) * unknown
+end
+
+function M.equippedValue(ai, player, handCount)
+  if not SkillEffects.effectable(player, "qiao__wonder_map_skill") then return 6 end
+  return 6 - refillValue(ai, player, handCount)
+end
+
+function M.acquisitionValue(ai, player)
+  return 4 + 0.5 * refillValue(ai, player)
+end
+
+function M.placementValue(ai, player)
+  return M.acquisitionValue(ai, player) - (player:isNude() and 0 or 2)
+end
+
+return M

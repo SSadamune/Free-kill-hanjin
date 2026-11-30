@@ -3,7 +3,7 @@
 -- The opening version replacement (wild cap, four-player rule, loyalty-version
 -- registration and faction filtering) is owned by `general_versions.lua`.
 -- This module takes that plan's kept general names and resolves each one against
--- this game's allowed kingdoms, enabling guest factions only when every printed
+-- this game's allowed kingdoms, enabling guest factions when any printed
 -- affiliation is banned. The result is stored per room so dealing, selection,
 -- server validation, the initial kingdom and later draws share it.
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"

@@ -1,5 +1,8 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Heg = require "packages.hegemony.util"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
@@ -35,14 +38,20 @@ local function mayDraw(ai, from)
   return not turn or (ai.room.current == from and from:canSkip(Player.Draw))
 end
 
+function M.transferPrice(ai, source, id)
+  return Cost.value(ai, id) + sourceWeight(ai, source) * Cost.gainValue(ai, source, Fk:getCardById(id))
+end
+
 local function transferCost(ai, source)
-  local canDraw = not ai.player:isHandAreaSealed()
-  if source == ai.player then return canDraw and -3 or 0 end
-  local prices = canDraw and { 3 } or {}
-  for _, id in ipairs(ai.player:getCardIds("he")) do table.insert(prices, Cost.value(ai, id)) end
+  local draw = Income.unknown(ai, ai.player)
+  if source == ai.player then return -draw end
+  local weight = sourceWeight(ai, source)
+  local prices = draw > 0 and { draw + weight * Income.unknown(ai, source) } or {}
+  for _, id in ipairs(ai.player:getCardIds("he")) do
+    table.insert(prices, M.transferPrice(ai, source, id))
+  end
   table.sort(prices)
-  return (prices[1] or 0) + (prices[2] or 0) - (canDraw and 3 or 0)
-    + 1.25 * math.min(2, #prices) * sourceWeight(ai, source)
+  return (prices[1] or 0) + (prices[2] or 0) - draw
 end
 
 local function defenseLockCost(ai)
@@ -70,8 +79,8 @@ local function trimCost(ai, area)
       total, keep, count = total + value, math.max(keep, value), count + 1
     end
   end
-  if area == "e" and Cost.effectable(ai.player, "qiao__skill_wu008_2") and not ai.player:isHandAreaSealed() then
-    total = total - math.max(0, count - 1) * (ai.room.current == ai.player and 3 or 6)
+  if area == "e" then
+    total = total - math.max(0, count - 1) * Income.equipmentLossDraw(ai, ai.player)
   end
   return math.max(0, total - keep)
 end
@@ -88,8 +97,9 @@ local function executionCost(ai, data)
     return transferCost(ai, from)
   elseif data.command == "command3" then
     if player.hp <= 1 then return math.huge end
-    if Cost.zhaxiangTrade(player) then return -3 end
-    return player.hp == 2 and 7 or 4.5
+    local cost = Health.harm(ai, player, 0, 1)
+    if Cost.zhaxiangTrade(player) then return cost - 3 * Income.unknown(ai, player) end
+    return cost + (player.hp == 2 and 2.5 or 0)
   elseif data.command == "command4" then
     return defenseLockCost(ai)
   elseif data.command == "command5" then
@@ -107,7 +117,7 @@ end
 local function refusalCost(ai, data)
   local name, player = data.skillName, ai.player
   if name == changling then
-    return (mayDraw(ai, data.from) and 6 or -3) * sourceWeight(ai, data.from)
+    return (mayDraw(ai, data.from) and 2 or -1) * Income.unknown(ai, data.from) * sourceWeight(ai, data.from)
   elseif name == yujue then
     local penalty = 0
     if Quan.hasHiddenGeneral(player) then
@@ -121,25 +131,28 @@ local function refusalCost(ai, data)
         return ai:isEnemy(target)
       end) ~= nil
     end)
-    local reward = canAttack and not player:isHandAreaSealed() and data.command ~= "command4" and 3 or 0
+    local reward = canAttack and data.command ~= "command4" and 2 * Income.unknown(ai, player) or 0
     return penalty + reward
   elseif name == yongsi then
     if ai:isFriend(data.from) or data.from:isHandAreaSealed() then return 0 end
     local hand, total = player:getCardIds("h"), 0
-    for _, id in ipairs(hand) do total = total + Cost.value(ai, id) end
-    return math.max(0, total - #hand * 2) * sourceWeight(ai, data.from)
+    for _, id in ipairs(hand) do
+      total = total + Cost.value(ai, id) + Cost.gainValue(ai, data.from, Fk:getCardById(id))
+    end
+    local replacements = #hand * (Income.unknown(ai, player) + Income.unknown(ai, data.from))
+    return math.max(0, total - 0.75 * replacements) * sourceWeight(ai, data.from)
   end
   local context = Junling.context(ai.room, data)
   if name == buyi then
     local target = context and context.recoveryTarget
-    if not target or not target:isAlive() or not target:isWounded()
-      or target:getMark("@@command5_effect-turn") > 0 then return 0 end
-    return (target.hp <= 1 and 5 or 3) * sourceWeight(ai, target)
+    local recovery = Health.recovery(ai, target, 1)
+    if recovery == 0 then return 0 end
+    return recovery * sourceWeight(ai, target)
   elseif name == zhuizhu then
     local damage = context and context.damage
     if not damage then return end
     if ai:isFriend(data.from) and damage.damage > player.shield then return 25 end
-    return math.min(10, 3 * damage.damage)
+    return Health.harm(ai, player, damage.damage)
   end
 end
 
@@ -148,7 +161,8 @@ function M.choice(ai, choices)
   if not data or not supported(data.skillName) or not table.contains(data.tos, ai.player)
     or not table.contains(choices, data.command) or not table.contains(choices, "Cancel") then return end
   local refusal = refusalCost(ai, data)
-  if refusal ~= nil then return executionCost(ai, data) < refusal and data.command or "Cancel" end
+  if refusal == nil then return end
+  return executionCost(ai, data) < refusal and data.command or "Cancel"
 end
 
 local function damageTargetScore(ai, actor, target)
@@ -180,7 +194,16 @@ function M.issueChoice(ai, skillName, choices)
       end
       score = score or 0
     elseif command == "command2" then
-      score = actor == ai.player and 5 or (friend and -1 or 4)
+      local draw = Income.unknown(ai, actor)
+      local count = math.min(2, actor:getHandcardNum() + #actor:getCardIds("e") + (draw > 0 and 1 or 0))
+      local value = count * Income.unknown(ai, ai.player)
+      if actor == ai.player then
+        score = draw
+      elseif friend then
+        score = value - (count - 1) * draw
+      else
+        score = value + (count - 1) * draw
+      end
     elseif command == "command3" then
       score = friend and -10 or (actor.hp <= 2 and 8 or 5)
     elseif command == "command4" then
@@ -188,8 +211,11 @@ function M.issueChoice(ai, skillName, choices)
     elseif command == "command5" then
       score = (friend and -1 or 1) * (actor.faceup and 8 or (actor:isWounded() and 2 or 0))
     elseif command == "command6" then
-      local count = math.max(0, actor:getHandcardNum() - 1) + math.max(0, #actor:getCardIds("e") - 1)
-      score = (friend and -1 or 1) * math.min(10, 2.5 * count)
+      local hand = actor:getHandcardNum()
+      local gear = math.max(0, #actor:getCardIds("e") - 1)
+      local loss = math.max(0, hand - 1) * Removal.handLoss(ai, actor, hand)
+        + gear * math.max(0, 3.5 - Income.equipmentLossDraw(ai, actor))
+      score = (friend and -1 or 1) * loss
     end
     if score and (not bestScore or score > bestScore) then best, bestScore = command, score end
   end

@@ -3,8 +3,11 @@ import QtQuick
 import QtQuick.Controls as Controls
 import Fk
 import Fk.Components.Common
+import Fk.Widgets as W
 import LunarLtk
 import LunarLtk.Components as LtkComponents
+import LunarLtk.Components.Photo as PhotoElements
+import LunarLtk.Models as LtkModels
 import LunarLtk.Pages
 import LunarLtk.Pages.InfoPopups as Info
 import "GuestIllustration.js" as GuestIllustration
@@ -26,8 +29,32 @@ Room {
   property int pileActionRevision: 0
   property int ciRevision: 0
   property int ownHiddenGeneralsRevision: 0
+  property int playerDetailSkillsRevision: 0
   property int skillStatusRevision: 0
   property int discardCount: 0
+  property bool showSeats: false
+
+  function refreshSeatVisibility() {
+    showSeats = !!Lua.ev("ClientInstance:showSelectionSeats()");
+  }
+
+  readonly property string supportButtonLabel: {
+    const fields = (dataModel.prompt ?? "").split(":");
+    return fields[0] === "#qiao_adaptation_support" && fields[4]
+      ? Lua.tr("qiao_condition_zhuzhan") + "→" + Lua.tr(fields[4]) : "";
+  }
+  Binding {
+    target: room.okButton
+    property: "text"
+    when: room.supportButtonLabel !== ""
+    value: room.supportButtonLabel
+  }
+  Binding {
+    target: room.okButton
+    property: "width"
+    when: room.supportButtonLabel !== ""
+    value: Math.max(136, room.supportButtonLabel.length * 21 + 20)
+  }
 
   TextMetrics {
     id: choiceMetrics
@@ -89,11 +116,206 @@ Room {
     return cards === false ? null : Array.from(cards);
   }
 
+  function edictCardsForDisplay(holderId) {
+    room.skillStatusRevision;
+    const cards = JSON.parse(Lua.ev(`json.encode(ClientInstance:edictCardsForDisplay(${holderId}))`));
+    return cards === false ? [] : Array.from(cards);
+  }
+
+  function edictMarkCount(photo) {
+    room.skillStatusRevision;
+    return photo.dead || photo.playerid === 0 || photo.playerid === -1 ? false
+      : Lua.ev(`ClientInstance:edictCountForDisplay(${photo.playerid})`);
+  }
+
+  function edictPanelState(holderId) {
+    room.pileActionRevision;
+    return JSON.parse(Lua.ev(`json.encode(ClientInstance:edictPanelState(${holderId}))`) ?? "{}");
+  }
+
+  function viewEdict(holderId) {
+    if (edictPopup.visible && edictPopup.selecting) {
+      if (edictPopup.holderId === holderId) return;
+      Lua.updateRequestUI("QiaoEdict", edictPopup.holderId, "cancel", {});
+    }
+    if (edictPanelState(holderId).canOpen) {
+      Lua.updateRequestUI("QiaoEdict", holderId, "open", {});
+    } else {
+      showEdictPanel(holderId, false);
+    }
+  }
+
+  function showEdictPanel(holderId, selecting) {
+    edictPopup.holderId = holderId;
+    edictPopup.selecting = selecting;
+    edictPopup.setSourceComponent(edictPile, {
+      holderId,
+      ids: Qt.binding(() => room.edictCardsForDisplay(holderId)),
+    });
+    edictPopup.open();
+  }
+
+  W.PopupItem {
+    id: edictPopup
+    parent: Controls.Overlay.overlay
+    property int holderId
+    property bool selecting: false
+    // Size and position the popup in window coordinates, above the countdown and hand.
+    readonly property real bottomLimit: (room.dashboard.y - 24) * Config.winScale
+    width: Math.min(parent.width - 16 * Config.winScale, Math.max(420 * Config.winScale, parent.width * 0.6))
+    height: Math.max(0, Math.min(parent.height * 0.56, bottomLimit - 36 * Config.winScale))
+    x: (parent.width - width) / 2
+    y: (bottomLimit - height) / 2 + 16 * Config.winScale
+    focus: true
+    closePolicy: selecting ? Controls.Popup.CloseOnEscape
+      : Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+    background: Rectangle {
+      color: "#CC2E2C27"
+      radius: 5
+      border.color: "#A6967A"
+      border.width: 1
+    }
+    onAboutToShow: room.closeInfoPopup()
+    onAboutToHide: {
+      if (selecting) Lua.updateRequestUI("QiaoEdict", holderId, "cancel", {});
+    }
+  }
+
+  Connections {
+    target: room.infoPopup
+    function onAboutToShow() { edictPopup.close(); }
+  }
+  Binding {
+    target: room.okButton.parent
+    property: "visible"
+    when: edictPopup.visible && edictPopup.selecting
+    value: false
+  }
+
+  LtkComponents.OptionArea {
+    id: edictOptions
+    readonly property var actions: edictPopup.selecting ? room.edictPanelState(edictPopup.holderId) : ({})
+    readonly property string placeOption: actions.maxCards === 2 ? "qiao__edict_place_two" : "qiao__edict_place_one"
+    readonly property string takeOption: "qiao__edict_take_trick"
+
+    parent: room.okCancel.parent
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 7
+    anchors.horizontalCenter: room.progress.horizontalCenter
+    spacing: 20
+    visible: edictPopup.visible && !!actions.selecting
+
+    dataModel: LtkModels.OptionsModel {
+      allOptions: edictOptions.actions.showTake ? [edictOptions.placeOption, edictOptions.takeOption] : [edictOptions.placeOption]
+      options: allOptions
+      enabledOptions: allOptions.filter(option => option === edictOptions.placeOption
+        ? edictOptions.actions.canPlace : edictOptions.actions.canTake)
+      single: true
+      cancelable: true
+
+      onAccepted: {
+        const action = result[0] === edictOptions.takeOption ? "take" : "place";
+        result = [];
+        Lua.updateRequestUI("QiaoEdict", edictPopup.holderId, action, {});
+      }
+      onRejected: Lua.updateRequestUI("QiaoEdict", edictPopup.holderId, "cancel", {})
+    }
+  }
+
   Component { id: ciMark; CiMarkButton {} }
   Component { id: ciPile; CiPile { onCanceled: room.closeInfoPopup() } }
   Component { id: markTooltips; PortraitMarkTooltips {} }
   Component { id: referencePane; SkillReferencePane { generalCardPresentation: roomGeneralAppearance } }
-  Component { id: stateButton; SkillStatusButton {} }
+  Component { id: edictMark; EdictMarkButton {} }
+  Component { id: edictPile; EdictPile {} }
+  Component {
+    id: statusLabels
+    PortraitStatusLabels {
+      id: panel
+      required property Item photo
+      readonly property var managedStates: {
+        room.skillStatusRevision;
+        room.playerDetailSkillsRevision;
+        photo.general;
+        photo.deputyGeneral;
+        photo.dataModel.hp;
+        photo.dataModel.maxHp;
+        if (photo.dead || photo.playerid === 0 || photo.playerid === -1) return [];
+        return Array.from(JSON.parse(Lua.ev(`json.encode(ClientInstance:skillStates(${photo.playerid}))`) ?? "[]"));
+      }
+      readonly property Item targetTip: photo.children.find(child => child instanceof PhotoElements.TargetTip) ?? null
+      readonly property var targetTips: Array.from(photo.dataModel.targetTip ?? [])
+      readonly property bool hasTargetPreview: targetTips.some(tip => tip?.qiaoPreview)
+      readonly property real previewTextHeight: targetTips.reduce((height, tip) =>
+        Math.max(height, (tip?.type === "warning" ? 18 : 24) * String(tip?.content ?? "").length), 1)
+
+      x: photo.markArea.x
+      width: photo.markArea.width
+      anchors.bottom: photo.areasSealed.top
+      visible: photo.markArea.visible && states.length > 0
+      interactive: photo.markArea.enabled
+      states: {
+        room.skillStatusRevision;
+        if (photo.dead) return [];
+        const managed = new Set(managedStates.map(entry => entry.id));
+        const plain = value => String(value ?? "").replace(/<[^>]*>/g, "").trim();
+        const entries = managedStates.slice();
+        for (const mark of photo.dataModel.marks) {
+          // Hegemony also sends the viewer a legacy text mark for their own seat.
+          if (!mark || mark.origName === "@seat" || managed.has(mark.origName)) continue;
+          const descriptionKey = ":" + mark.origName;
+          const description = Lua.tr(descriptionKey);
+          const count = mark.origName.startsWith("@@") ? photo.dataModel.luaPlayer.getMark(mark.origName) : 1;
+          const entry = {
+            id: mark.origName, title: plain(mark.name), value: plain(mark.value),
+            description: mark.desc || (description === descriptionKey ? "" : description),
+            qml: mark.qml,
+          };
+          const repeats = Number.isFinite(count) ? Math.max(1, Math.floor(count)) : 1;
+          for (let i = 0; i < repeats; ++i) entries.push(entry);
+        }
+        return entries;
+      }
+
+      Binding {
+        target: panel.photo.markArea
+        property: "markModel"
+        value: []
+      }
+      Binding {
+        target: panel.targetTip
+        property: "z"
+        when: panel.targetTip !== null && (panel.visible || panel.hasTargetPreview)
+        value: panel.hasTargetPreview ? 1000 : 1
+      }
+      Binding {
+        target: panel.targetTip
+        property: "scale"
+        when: panel.targetTip !== null && panel.hasTargetPreview
+        value: Math.min(1, Math.max(1, photo.width - 8) / Math.max(1, panel.targetTip?.width ?? 1),
+          Math.max(1, photo.height - 16) / panel.previewTextHeight)
+      }
+
+      onActivated: entry => {
+        const holderId = photo.playerid;
+        const cards = Qt.binding(() => photo.playerid === holderId
+          ? panel.managedStates.find(state => state.id === entry.id)?.cards ?? [] : []);
+        if (entry.action === "edict") {
+          room.viewEdict(holderId);
+        } else if (entry.action === "pojun") {
+          room.showInfoPopup(Qt.createComponent("LunarLtk.Pages.InfoPopups", "ViewPile"), {
+            name: "qiao__skill_wu020_2", ids: cards,
+            additional_prop: { selectable: true, known: true },
+          });
+        } else if (entry.qml) {
+          const spec = entry.qml;
+          const props = Object.assign({}, spec.prop);
+          if (spec.model) props.dataModel = Lua.createQmlObject(spec.model);
+          room.showInfoPopup(Lua.createComponent(spec), props);
+        }
+      }
+    }
+  }
   Component { id: privateGeneralModel; Binding { property: "dataModel" } }
   Component {
     id: focusedSeat
@@ -124,7 +346,7 @@ Room {
         return photo.progressBar.y + photo.progressBar.height + 2;
       }
       z: 5
-      visible: photo.playerid !== 0 && photo.playerid !== -1 && numeral !== "" && inFocus
+      visible: room.showSeats && photo.playerid !== 0 && photo.playerid !== -1 && numeral !== "" && inFocus
       color: "#fff2ce"
       font.family: Config.libianName
       font.pixelSize: 15
@@ -134,7 +356,7 @@ Room {
       Binding {
         target: seat.normalSeat
         property: "visible"
-        when: seat.normalSeat !== null && seat.visible
+        when: seat.normalSeat !== null && (!room.showSeats || seat.visible)
         value: false
       }
     }
@@ -172,7 +394,7 @@ Room {
         room.ownHiddenGeneralsRevision;
         const id = player.playerid;
         if (Config.observing || Config.replaying || id !== Cpp.self.id
-            || player.general !== "anjiang" || player.deputyGeneral !== "anjiang") return [];
+            || (player.general !== "anjiang" && player.deputyGeneral !== "anjiang")) return [];
         return JSON.parse(Lua.ev(`json.encode(ClientInstance:ownHiddenGenerals(${id}))`)) || [];
       }
     }
@@ -192,9 +414,11 @@ Room {
         SkillLinks.replaceText(referencePane, viewport, text, {
           active: Qt.binding(() => room.visible && room.infoPopup.visible && tabs.currentIndex === 0),
           rootText: (catalog, theme) => {
+            room.playerDetailSkillsRevision;
             const id = item.dataModel.playerid;
-            if (id === 0 || id === undefined) return "";
-            return SkillLinks.playerText(catalog, theme, Ltk.getPlayerSkills(id), name => Lua.tr(name),
+            if (id === 0 || id === -1 || id === undefined) return "";
+            const skills = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailSkills(${id}))`) ?? "[]");
+            return SkillLinks.playerText(catalog, theme, Array.from(skills), name => Lua.tr(name),
               name => Lua.evaluate(`Fk:getDescription(${JSON.stringify(name)})`));
           },
         });
@@ -218,6 +442,8 @@ Room {
 
   function refreshPileActions() {
     ++pileActionRevision;
+    if (edictPopup.visible && edictPopup.selecting && !edictPanelState(edictPopup.holderId).selecting)
+      edictPopup.close();
   }
 
   function refreshPrelightButtons() {
@@ -302,6 +528,27 @@ Room {
     id: mountRow
     DualMountRow {}
   }
+  Component {
+    id: equipSlotLabel
+    EquipSlotLabel {}
+  }
+
+  // 原生 SetCardMark 更新手牌和处理区。装备槽有自己的 CardModel。
+  function setCardMark(sender, data) {
+    dataModel.setCardMark(sender, data);
+    const [id, mark, value] = data;
+    if (mark !== "@qiao_bajia_yu") return;
+    for (let i = 0; i < photoModel.count; ++i) {
+      const slots = photoModel.get(i).modelData.photoItem?.areasSealed?.items ?? [];
+      for (const slot of slots) {
+        const card = slot.equips.find(equip => equip.cardId === id);
+        if (card) {
+          Ltk.setMark(card.marks, mark, value);
+          return;
+        }
+      }
+    }
+  }
 
   function bindPhotoExtras() {
     for (let i = 0; i < photoModel.count; ++i) {
@@ -313,17 +560,13 @@ Room {
       const marks = photo?.picMarkArea;
       if (marks && !marks.children.some(child => child.objectName === "qiaoPortraitMarkTooltips"))
         markTooltips.createObject(marks);
-      if (marks && !marks.children.some(child => child.objectName === "qiaoSkillStatus")) {
-        stateButton.createObject(marks, {
-          photo,
-          states: Qt.binding(() => {
-            room.skillStatusRevision;
-            photo.general;
-            photo.deputyGeneral;
-            if (photo.dead || !photo.playerid) return [];
-            return Array.from(JSON.parse(Lua.ev(`json.encode(ClientInstance:skillStates(${photo.playerid}))`) ?? "[]"));
-          }),
+      if (photo.markArea && !photo.children.some(child => child.objectName === "qiaoPortraitStatusLabels"))
+        statusLabels.createObject(photo, { photo });
+      if (marks && !marks.children.some(child => child.objectName === "qiaoEdictMark")) {
+        const button = edictMark.createObject(marks, {
+          count: Qt.binding(() => room.edictMarkCount(photo)),
         });
+        button.clicked.connect(() => room.viewEdict(photo.playerid));
       }
       if (marks && !marks.children.some(child => child.objectName === "qiaoCiButton")) {
         const button = ciMark.createObject(marks, {
@@ -338,6 +581,12 @@ Room {
         continue;
       const defensive = area.items[area.subtypes.indexOf("defensive_ride")];
       const offensive = area.items[area.subtypes.indexOf("offensive_ride")];
+      for (const slot of area.items) {
+        if (slot !== defensive && slot !== offensive &&
+            !slot.children.some(child => child.objectName === "qiaoEquipSlotLabel")) {
+          equipSlotLabel.createObject(slot, { slot });
+        }
+      }
       if (defensive && offensive) {
         mountRow.createObject(area, {
           defensiveItem: defensive,
@@ -357,12 +606,16 @@ Room {
 
   Connections {
     target: room.dataModel
+    function onDeActivated() { Qt.callLater(room.refreshPileActions); }
     function onCardsMoved() {
       ++room.skillStatusRevision;
       Qt.callLater(room.bindPhotoExtras);
       Qt.callLater(room.refreshDiscard);
     }
-    function onSeatChanged() { Qt.callLater(room.bindPhotoExtras); }
+    function onSeatChanged() {
+      ++room.skillStatusRevision;
+      Qt.callLater(room.bindPhotoExtras);
+    }
   }
 
   function setVirtualPicture(card, name) {
@@ -372,10 +625,12 @@ Room {
   }
 
   Component.onCompleted: {
+    refreshSeatVisibility();
     refreshGeneralCardPresentation();
     roomGeneralAppearance.watch(room);
     addCallback("QiaoMoveCards", (_, data) => CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile));
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
+    addCallback("QiaoSelectionFinished", refreshSeatVisibility);
     addCallback("QiaoSkillStatusChanged", () => { ++room.skillStatusRevision; });
     addCallback("QiaoPindianStart", () => {
       pindianDisplay.clear();
@@ -386,8 +641,10 @@ Room {
     addCallback("QiaoSingleChoice", room.showSingleChoice);
     addCallback("QiaoCiChanged", () => { ++room.ciRevision; });
     addCallback("QiaoOwnHiddenGeneralsChanged", () => { ++room.ownHiddenGeneralsRevision; });
+    addCallback("QiaoPlayerDetailSkillsChanged", () => { ++room.playerDetailSkillsRevision; });
     addCallback("QiaoRefreshPrelightButtons", room.refreshPrelightButtons);
     addCallback("QiaoPileActionChanged", () => Qt.callLater(room.refreshPileActions));
+    addCallback("QiaoOpenEdict", (_, data) => room.showEdictPanel(data[0], true));
     addCallback("QiaoInitialPrelight", (_, data) => {
       const duration = Number(data[0]);
       if (duration > 0) {
@@ -395,6 +652,7 @@ Room {
         openingAnimation.restart();
       }
     });
+    addCallback(Command.SetCardMark, room.setCardMark);
     addCallback(Command.ShowVirtualCard, (sender, data) => {
       const previous = new Set(tablePile.cards);
       showVirtualCard(sender, data);

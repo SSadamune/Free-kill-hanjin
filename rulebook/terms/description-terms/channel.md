@@ -32,21 +32,3 @@ tags: [牌面描述]
 ```
 潘凤因执行其使用的火【杀】的效果而对一名角色造成属性伤害触发连环后，不能对其他受到连环伤害的角色发动〖狂斧〗。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DamageEvent](../../project-api/event/DamageEvent.md)
-- [LoseHpEvent](../../project-api/event/LoseHpEvent.md)
-- [ReduceHpEvent](../../project-api/event/ReduceHpEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

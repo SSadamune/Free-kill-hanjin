@@ -1,4 +1,5 @@
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 
@@ -12,32 +13,36 @@ function M.equipScore(card)
   return 1
 end
 
-local function moveScore(ai, from, id)
+local function moveScore(ai, from, to, id)
   local card = from:getVirtualEquip(id) or Fk:getCardById(id)
   local area = ai.room:getCardArea(id)
-  if area == Card.PlayerJudge and ai:isFriend(from) and M.harmfulDelay(card) then return 4 end
-  if area == Card.PlayerEquip and ai:isEnemy(from) and not from:hasSkill("qiao__skill_wu008_2") then
+  if area == Card.PlayerEquip and WonderMap.matches(card) then
+    if not (ai:isEnemy(from) or ai:isFriend(from)) or not (ai:isEnemy(to) or ai:isFriend(to)) then return end
+    local loss = WonderMap.equippedValue(ai, from)
+    local gain = WonderMap.placementValue(ai, to)
+    return (ai:isEnemy(from) and loss or -loss) + (ai:isFriend(to) and gain or -gain)
+  end
+  if area == Card.PlayerJudge and ai:isFriend(from) and (not to or ai:isEnemy(to)) and M.harmfulDelay(card) then return 4 end
+  if area == Card.PlayerEquip and ai:isEnemy(from) and (not to or ai:isFriend(to))
+    and not from:hasSkill("qiao__skill_wu008_2") then
     return M.equipScore(card)
   end
 end
 
 local function pairScore(ai, from, to, zone, allowed)
   if from == to then return end
-  local area
-  if ai:isEnemy(from) and ai:isFriend(to) then area = Player.Equip end
-  if ai:isFriend(from) and ai:isEnemy(to) then area = Player.Judge end
-  if not area or (zone == "e" and area ~= Player.Equip) then return end
   local best
-  for _, id in ipairs(from:getCardIds(area)) do
-    local score = moveScore(ai, from, id)
-    if score and (not best or score > best)
-      and (allowed and allowed(from, to, id) or not allowed and from:canMoveCardInBoardTo(to, id)) then best = score end
+  for _, id in ipairs(from:getCardIds(zone or "ej")) do
+    local score = moveScore(ai, from, to, id)
+    if score and score > 0 and (allowed and allowed(from, to, id) or not allowed and from:canMoveCardInBoardTo(to, id)) then
+      local enemy = ai:isEnemy(from) and from or to
+      local friend = ai:isFriend(to) and to or from
+      score = ai:supportScore(friend, score)
+      score = ai:hostileScore(enemy, score) or score
+      if not best or score > best then best = score end
+    end
   end
-  if best then
-    local enemy, friend = from, to
-    if area == Player.Judge then enemy, friend = to, from end
-    return ai:hostileScore(enemy, ai:supportScore(friend, best))
-  end
+  return best
 end
 
 function M.worthMoving(ai, zone, allowed)
@@ -63,18 +68,36 @@ function M.choosePlayers(ai, zone, allowed)
   return Requests.reply(ai)
 end
 
-function M.chooseCard(ai, groups)
+function M.chooseCard(ai, groups, first, second, mandatory)
   local best, bestScore
-  -- The two selected roles are confirmed opponents, and the engine supplies
-  -- only cards that can move to the other role. The owner fixes the direction.
+  -- The engine supplies only cards that can move to the other role. The
+  -- surviving owner determines the direction if both can move a card.
   for _, group in ipairs(groups) do
     for _, id in ipairs(group[2]) do
       local from = ai.room:getCardOwner(id)
-      local score = from and moveScore(ai, from, id)
-      if score and (not bestScore or score > bestScore) then best, bestScore = id, score end
+      local to = from == first and second or from == second and first or nil
+      local score = from and moveScore(ai, from, to, id)
+      if mandatory and not score then score = 0 end
+      if score and (mandatory or score > 0) and (not bestScore or score > bestScore) then best, bestScore = id, score end
     end
   end
   return best and { best } or {}
+end
+
+function M.chooseNativeMove(ai, data)
+  if not table.find(data.cards, function(id)
+    local from = ai.room:getCardOwner(id)
+    return WonderMap.matches(from and from:getVirtualEquip(id) or Fk:getCardById(id))
+  end) then return end
+  local best, value
+  for index, id in ipairs(data.cards) do
+    local position = data.cardsPosition[index]
+    local from = ai.room:getPlayerById(data.playerIds[position + 1])
+    local to = ai.room:getPlayerById(data.playerIds[2 - position])
+    local score = from and moveScore(ai, from, to, id) or 0
+    if not value or score > value then best, value = { cardId = id, pos = position }, score end
+  end
+  return best
 end
 
 return M

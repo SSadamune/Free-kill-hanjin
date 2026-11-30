@@ -6,6 +6,8 @@
 -- 应期的“☯️+2”是 2 个半格（1 点体力上限），不是两枚可消耗阴阳鱼标记；
 -- 开局即计入，不待明置；普通交换/移除/替换不重算，升变走公共流程。
 local support = __dofile("../../../tests/support/hegemony.lua")
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
+local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 
 local WEI002 = "qiao_heg__wei002" -- 贡献 3 半格；资料登记为晋客将
 local JIN009 = "qiao_heg__jin009" -- 贡献 3 半格；资料登记为魏客将
@@ -42,6 +44,7 @@ local function activateCaoCaoGuest()
   local allowed = { "han", "qun", "jin", "shu" }
   r:setBanner("all_kingdoms", allowed)
   r:setTag(guest.key, { [GUEST] = assert(guest.resolve(GUEST, allowed)) })
+  guest.recordEntry(r, GUEST, "han")
 end
 
 --- 复刻 chooseGenerals 的正式接线：主/副将 → 选将标记 → 两牌暗置。
@@ -71,6 +74,7 @@ Testqiao_wei_pair_hp.setup = function()
       qiao_wild_count = 0,
     },
   }
+  inRoom(function() skill_test.installBlankGenerals(room(), { "wei", "jin", "han", "qun" }) end)
 end
 Testqiao_wei_pair_hp.tearDown = support.clearRoom
 
@@ -94,6 +98,23 @@ function Testqiao_wei_pair_hp:testDoubleHeavyPairGetsTwoFishOnlyOnDoubleReveal()
   inRoom(function() p:revealGeneral(true) end)
   lu.assertEquals(p:getMark("@!!yinyangfish"), 2)
   lu.assertEquals(p:getMark("HalfMaxHpLeft"), 0)
+end
+
+function Testqiao_wei_pair_hp:testYingqiCountsTowardDoubleHeavyPair()
+  local P, r, player = pairHp(), room(), p1()
+  local guanyu = "qiao_heg__shu002"
+  local allowed = { "wei", "jin", "han", "qun" }
+  installHiddenPair(player, WEI002, guanyu)
+  inRoom(function()
+    r:setBanner("all_kingdoms", allowed)
+    guestFactions().store(r, { [guanyu] = assert(guestFactions().resolve(guanyu, allowed)) })
+    guestFactions().recordEntry(r, guanyu, "wei")
+    r.logic:broadcastGeneral()
+  end)
+  lu.assertEquals(P.single_fish(WEI002, r), 5)
+  lu.assertEquals(P.single_fish(guanyu, r), 5)
+  lu.assertEquals(player.maxHp, 4)
+  lu.assertEquals(player:getMark("HalfMaxHpLeft"), 2)
 end
 
 function Testqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
@@ -122,9 +143,6 @@ function Testqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
   inRoom(activateCaoCaoGuest)
   local r = room()
   lu.assertEquals(P.base_half_hp(WEI002, GUEST), 7)
-  lu.assertEquals(P.half_hp(WEI002, GUEST, r), 9)
-  lu.assertEquals(P.max_hp(WEI002, GUEST, r), 4)
-  lu.assertEquals(P.half_left(WEI002, GUEST, r), 1)
   lu.assertEquals(P.yinyang(WEI002, GUEST, r), 2)
 
   -- 两版本各自主将/副将，与客将配将组成四组合，都走真实开局广播。
@@ -144,6 +162,9 @@ function Testqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
     lu.assertEquals(p.maxHp, 4)
     lu.assertEquals(p.hp, 4)
     lu.assertEquals(p:getMark("HalfMaxHpLeft"), 1)
+    lu.assertEquals(P.half_hp(combo.main, combo.deputy, r), 9)
+    lu.assertEquals(P.single_fish(combo.main, r), combo.main == GUEST and 4 or 5)
+    lu.assertEquals(P.single_fish(combo.deputy, r), combo.deputy == GUEST and 4 or 5)
     -- 体力贡献修正不发放可消耗阴阳鱼标记。
     lu.assertEquals(p:getMark("@!!yinyangfish"), 0)
     lu.assertEquals(p:getMark(ascension().YINYANG_MARK), 0)
@@ -163,6 +184,7 @@ function Testqiao_wei_pair_hp:testPlainPartnerKeepsEngineContribution()
   lu.assertEquals(p.maxHp, 3)
   lu.assertEquals(p.hp, 3)
   lu.assertEquals(p:getMark("HalfMaxHpLeft"), 1)
+  lu.assertEquals(P.single_fish(WEI002, room()), 3)
 end
 
 function Testqiao_wei_pair_hp:testIdentityDistinguishesPrintedFactionAndActiveGuest()
@@ -181,6 +203,7 @@ function Testqiao_wei_pair_hp:testIdentityDistinguishesPrintedFactionAndActiveGu
   lu.assertTrue(P.is_guest(GUEST, r))
   lu.assertTrue(P.is_multi_faction(GUEST, r))
   lu.assertEquals(P.yinyang(WEI002, GUEST, r), 2)
+  lu.assertEquals(P.single_fish(WEI002, r), 3, "开局未触发的武将牌不会因配将后来符合条件而增加鱼数")
 
   -- 牌面多势力按牌面认定，与禁选结果无关。
   local printed = { kingdom = "wei", subkingdom = "jin" }
@@ -204,20 +227,50 @@ function Testqiao_wei_pair_hp:testAscensionReusesPairContribution()
   lu.assertEquals(p.maxHp, 4)
   lu.assertEquals(p.hp, 4)
 
-  -- 升变到同为 1.5 体力的 JIN009：新组合仍含应期（9 半格 → 4），与升变前
-  -- 持平，不应再加体力。若升变前的组合按“无修正”计算（7 → 3），会被误判为
-  -- 3 → 4 而多给 1 点。
+  -- 升变前的应期值保留。新入场的 JIN009 按 3 鱼结算，即使仍与客将配将。
   inRoom(function() A.ascend(room(), p, JIN009, "jin", {}) end)
   lu.assertEquals(p:getMark("__heg_general"), JIN009)
+  lu.assertEquals(P.max_hp(JIN009, GUEST, room()), 3)
   lu.assertEquals(p.maxHp, 4)
   lu.assertEquals(p.hp, 4)
   lu.assertEquals(p:getMark(A.YINYANG_MARK), 0)
 
-  -- 升变到无应期的 2.0 体力主将：新组合 4 + 4 = 8 → 4，仍持平。
+  -- 下一次升变比较两个组合上限，4 + 4 比原组合高 1。
   inRoom(function() A.ascend(room(), p, PLAIN, "wei", {}) end)
   lu.assertEquals(p:getMark("__heg_general"), PLAIN)
-  lu.assertEquals(p.maxHp, 4)
-  lu.assertEquals(p.hp, 4)
+  lu.assertEquals(p.maxHp, 5)
+  lu.assertEquals(p.hp, 5)
+end
+
+function Testqiao_wei_pair_hp:testGeneralChangesReadTheOpeningValueOrPrintedValue()
+  local P, r = pairHp(), room()
+  local openingSima, laterYang = r.players[1], r.players[2]
+  local yanghu = "qiao_heg__jin005"
+  inRoom(activateCaoCaoGuest)
+  installHiddenPair(openingSima, WEI002, GUEST)
+  installHiddenPair(laterYang, "qiao_heg__jin002", "qiao_heg__jin003")
+  inRoom(function() r.logic:broadcastGeneral() end)
+  lu.assertEquals(P.single_fish(WEI002, r), 5)
+  lu.assertTrue(inRoom(function() return Change.changeTo(r, openingSima, true, PLAIN) end))
+  lu.assertEquals(P.single_fish(WEI002, r), 5)
+  lu.assertEquals(P.max_hp(WEI002, PLAIN, r), 4)
+
+  lu.assertTrue(inRoom(function() return Change.changeTo(r, laterYang, true, yanghu) end))
+  lu.assertEquals(laterYang.deputyGeneral, yanghu)
+  lu.assertEquals(P.single_fish(yanghu, r), 4)
+  lu.assertEquals(P.max_hp(laterYang:getMark("__heg_general"), yanghu, r), 4)
+end
+
+function Testqiao_wei_pair_hp:testLateYingqiWithQualifyingPartnerUsesThreeFish()
+  local P, r, player = pairHp(), room(), p1()
+  inRoom(activateCaoCaoGuest)
+  installHiddenPair(player, PLAIN, GUEST)
+  inRoom(function() r.logic:broadcastGeneral() end)
+  lu.assertTrue(P.is_multi_faction(GUEST, r))
+  lu.assertTrue(inRoom(function() return Change.changeTo(r, player, false, WEI002) end))
+  lu.assertEquals(player.general, WEI002)
+  lu.assertEquals(P.single_fish(WEI002, r), 3)
+  lu.assertEquals(P.max_hp(WEI002, GUEST, r), 3)
 end
 
 return { name = "qiao_wei_pair_hp" }

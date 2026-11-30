@@ -2,6 +2,7 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local H = require "packages.hegemony.util"
 local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 Testqiao_adaptation = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
@@ -65,6 +66,35 @@ function Testqiao_adaptation:testGujunRequiresKnownKingdomAndNoOtherLivingMember
   lu.assertTrue(A.snapshot(FkTest.room, data).gujun)
   FkTest.room.players[3].kingdom = "han"
   lu.assertFalse(A.snapshot(FkTest.room, data).gujun)
+end
+
+function Testqiao_adaptation:testIndependentWildsUsePublicSeatIdentity()
+  local room = FkTest.room
+  local first, second = room.players[1], room.players[2]
+  FkTest.runInRoom(function()
+    skill_test.installBlankGenerals(room, { "wei", "wei", "shu", "shu", "wu", "wu", "qun", "qun" })
+    for _, player in ipairs({ first, second }) do
+      player.kingdom = "wild"
+      player.role = "wild"
+      player.role_shown = false
+    end
+    lu.assertTrue(H.compareKingdomWith(first, second, true))
+    lu.assertFalse(H.compareKingdomWith(first, second))
+    lu.assertEquals(H.getKingdomPlayersNum(room)[H.getKingdom(first)], 1)
+    lu.assertTrue(A.conditionSatisfied(room, first, "gujun"))
+
+    first.role, second.role = "heg_qin", "heg_qin"
+    lu.assertTrue(H.compareKingdomWith(first, second, true), "未公开身份不能合并两名野心家")
+    client_room.run(room, function(clients, client)
+      clients[1].role, clients[2].role = "hidden", "hidden"
+      lu.assertTrue(H.compareKingdomWith(clients[1], clients[2], true))
+      lu.assertTrue(A.conditionSatisfied(client, clients[1], "gujun"))
+    end)
+    first.role_shown, second.role_shown = true, true
+    lu.assertTrue(H.compareKingdomWith(first, second))
+    lu.assertEquals(H.getSameKingdomPlayersNum(room, first), 2)
+    lu.assertFalse(A.conditionSatisfied(room, first, "gujun"))
+  end)
 end
 
 function Testqiao_adaptation:testSatisfiedNonTargetEffectsAreForcedAndIndependent()

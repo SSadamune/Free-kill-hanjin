@@ -14,6 +14,7 @@ local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local M = {}
 
 M.RULE_SKILL = "#qiao_ascension_rule"
@@ -48,9 +49,7 @@ function M.faction_of(player)
   return player.kingdom or "unknown"
 end
 
---- 国战双将体力上限：主将贡献 + 副将贡献（均含主将/副将调整），向下取整。
---- 与开局接线共用 PairHp，因此应期的“☯️+2”在升变重算中也参与组合，而不是
---- 在既有体力上限上另加一次。
+--- 按两张武将牌各自锁定的贡献计算组合上限。新入场武将牌按牌面取值。
 function M.pair_max_hp(main, deputy, room)
   return PairHp.max_hp(main, deputy, room) or 0
 end
@@ -436,13 +435,10 @@ end
 function M.reset(room)
   if room == nil then return end
   room:setTag("qiao_ascension", nil)
+  local marks = { M.TURNS_MARK, M.WILD_ASCENDED_MARK, M.COMPANION_MARK, M.YINYANG_MARK, M.LORD_DEATH_MARK }
   for _, player in ipairs(room.players) do
     player.tag.qiao_departed_kingdom = nil
-    room:setPlayerMark(player, M.TURNS_MARK, 0)
-    room:setPlayerMark(player, M.WILD_ASCENDED_MARK, 0)
-    room:setPlayerMark(player, M.COMPANION_MARK, 0)
-    room:setPlayerMark(player, M.YINYANG_MARK, 0)
-    room:setPlayerMark(player, M.LORD_DEATH_MARK, 0)
+    for _, mark in ipairs(marks) do PublicState.setPlayerMark(room, player, mark, 0) end
   end
 end
 
@@ -609,27 +605,32 @@ function M.get_winner(self, victim)
   local room = victim.room
   local alive = table.filter(room.alive_players, function(player) return not player.surrendered end)
   if #alive == 0 then return "" end
-  if #alive == 1 then return alive end
-  local anchor
-  for _, player in ipairs(alive) do
-    if not isUnknown(player.kingdom) then anchor = player; break end
+  local anchor = table.find(alive, function(player) return not isUnknown(player.kingdom) end)
+  if #alive > 1 then
+    -- 全部暗置时不能把 unknown 当成一个共同势力。
+    if anchor == nil or anchor.kingdom == "wild" then return "" end
+    for _, player in ipairs(alive) do
+      if not same_expected_faction(player, anchor, anchor.kingdom) then return "" end
+    end
   end
-  -- 全部暗置时不能把 unknown 当成一个共同势力。
-  if anchor == nil or anchor.kingdom == "wild" then return "" end
-  local anchorKingdom = anchor.kingdom
-  for _, player in ipairs(alive) do
-    if not same_expected_faction(player, anchor, anchorKingdom) then return "" end
-  end
+  anchor = anchor or alive[1]
+  local kingdom = anchor.kingdom
+  if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
 
-  for _, player in ipairs(room.players) do
-    if player.general == "anjiang" then
-      room:setPlayerProperty(player, "general", player:getMark("__heg_general"))
-    end
-    if player.deputyGeneral == "anjiang" then
-      room:setPlayerProperty(player, "deputyGeneral", player:getMark("__heg_deputy"))
+  if #alive > 1 then
+    for _, player in ipairs(room.players) do
+      if player.general == "anjiang" then
+        room:setPlayerProperty(player, "general", player:getMark("__heg_general"))
+      end
+      if player.deputyGeneral == "anjiang" then
+        room:setPlayerProperty(player, "deputyGeneral", player:getMark("__heg_deputy"))
+      end
     end
   end
-  return alive
+  if type(kingdom) ~= "string" or isUnknown(kingdom) or kingdom == "wild" then return alive end
+  return table.filter(room.players, function(player)
+    return not player.surrendered and same_expected_faction(player, anchor, kingdom)
+  end)
 end
 
 return M

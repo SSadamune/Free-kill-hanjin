@@ -98,7 +98,7 @@ skill:addEffect(fk.Damaged, {
 Fk:loadTranslationTable {
   ["#qiao__skill_wei014_2-invoke"] = "放逐：你可以令一名其他角色叠置并摸两张牌",
   ["#qiao__skill_wei014_2-choose"] = "放逐：选择一名其他角色",
-  ["#qiao__skill_wei014_2-discard"] = "放逐：你可以弃置四张牌并平置",
+  ["#qiao__skill_wei014_2-discard"] = "放逐：你可以从手牌区选四张牌（装备牌会在这里展开），点确定后平置",
 }
 
 return skill

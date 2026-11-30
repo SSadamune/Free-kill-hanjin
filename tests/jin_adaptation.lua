@@ -4,6 +4,7 @@
 -- 正式汉晋牌；不另建测试专用技能内容。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
+local client_room = __dofile("../../../tests/support/client_room.lua")
 
 local TONGFA = "qiao__skill_jin004_1"
 local CHENGLIU = "qiao__skill_jin013_1"
@@ -265,34 +266,113 @@ function Testqiao_jin_adaptation:testChengliuChainWithoutFujia()
   lu.assertTrue(target.chained)
 end
 
--- 前驱：真实使用无距离杀，助战弃目标装备；造成伤害后当前回合角色获得此杀并摸牌。
+local function qianquReply(room, player, params, slash, target)
+  local reply
+  client_room.run(room, function(clients)
+    local board = Fk:getBoardGame(room:getSettings("gameMode"))
+    local client = board.client_klass:new(ClientInstance.client)
+    local handler = client.request_handlers.AskForUseCard:new(clients[player.seat], {
+      params.skill_name, params.pattern, params.prompt, params.cancelable, params.extra_data,
+    })
+    handler.change = {}
+    local notify = ClientInstance.notifyUI
+    ClientInstance.notifyUI = function(_, command, data)
+      if command == "ReplyToServer" then reply = data end
+    end
+    local ok, err = pcall(function()
+      handler:setup()
+      local buttons = handler.scene:getAllItems("Button")
+      lu.assertFalse(buttons.OK.enabled)
+      if slash then
+        lu.assertTrue(handler:cardValidity(slash))
+        if not handler.selected_card then
+          handler:update("CardItem", slash, "click", { selected = true })
+        end
+        lu.assertTrue(handler:targetValidity(target.id))
+        handler:update("Photo", target.id, "click", { selected = true })
+        lu.assertTrue(buttons.OK.enabled)
+        handler:update("Button", "OK", "click", {})
+      else
+        for _, id in ipairs(player:getCardIds("h")) do lu.assertFalse(handler:cardValidity(id)) end
+        lu.assertFalse(handler:targetValidity(target.id))
+        lu.assertTrue(buttons.Cancel.enabled)
+        handler:update("Button", "Cancel", "click", {})
+      end
+      handler:_finish()
+    end)
+    ClientInstance.notifyUI = notify
+    assert(ok, err)
+  end)
+  return assert(reply, "前驱的用牌界面必须回包")
+end
+
+-- 〖前驱〗在自己的准备阶段直接选择【杀】和目标，助战与伤害收益照常结算。
 function Testqiao_jin_adaptation:testQianquUsesRealSlashAndRewardsCurrentTurn()
   local room = prepare("qiao_heg__jin015")
-  local shiBao, turnPlayer, target = p1(), p2(), p3()
+  local shiBao, helper, target = p1(), p2(), p3()
   local slash = setHand(room, shiBao, { { "qiao__slash" } })[1]
-  local helper = give(room, turnPlayer, { { "qiao__jink" } })[1]
+  local helpCard = give(room, helper, { { "qiao__jink" } })[1]
   local equip = addEquip(room, target, "jueying")
   local hp = target.hp
+  local requests = 0
 
-  FkTest.setNextReplies(shiBao, {
-    "1",
-    FkTest.ReplyCard(Fk:getCardById(slash), { target }),
-  })
-  FkTest.setNextReplies(turnPlayer, { FkTest.ReplyDiscard({ helper }) })
+  FkTest.setNextReplies(helper, { FkTest.ReplyDiscard({ helpCard }) })
   skill_test.withSkillRequests(room, "#qiao_adaptation_rule", {
     askToChooseCard = function() return equip end,
   }, function()
-    inRoom(function()
-      room:setCurrent(turnPlayer)
-      turnPlayer.phase = Player.Start
-      room.logic:trigger(fk.EventPhaseStart, turnPlayer, { phase = Player.Start })
+    skill_test.withSkillRequests(room, QIANQU, {
+      askToSkillInvoke = function() error("前驱应在用杀请求中确认") end,
+      askToUseCard = function(self, player, params, original)
+        requests = requests + 1
+        lu.assertIs(player, shiBao)
+        local reply = qianquReply(room, player, params, slash, target)
+        lu.assertEquals(reply.card, slash)
+        lu.assertEquals(reply.targets, { target.id })
+        FkTest.setNextReplies(player, { reply })
+        return original(self, player, params)
+      end,
+    }, function()
+      inRoom(function()
+        lu.assertFalse(shiBao:inMyAttackRange(target))
+        room:setCurrent(shiBao)
+        shiBao.phase = Player.Start
+        room.logic:trigger(fk.EventPhaseStart, shiBao, { phase = Player.Start })
+      end)
     end)
   end)
 
+  lu.assertEquals(requests, 1)
+  lu.assertEquals(shiBao:usedSkillTimes(QIANQU, Player.HistoryTurn), 1)
   lu.assertEquals(target.hp, hp - 1)
   lu.assertEquals(room:getCardArea(equip), Card.DiscardPile)
-  lu.assertTrue(table.contains(turnPlayer:getCardIds("h"), slash))
-  lu.assertEquals(#turnPlayer:getCardIds("h"), 2)
+  lu.assertTrue(table.contains(shiBao:getCardIds("h"), slash))
+  lu.assertEquals(#shiBao:getCardIds("h"), 2)
+end
+
+function Testqiao_jin_adaptation:testQianquWithoutSlashCanCancelWithoutInvoking()
+  local room = prepare("qiao_heg__jin015")
+  local shiBao, target = p1(), p2()
+  local hand = setHand(room, shiBao, { { "qiao__iron_chain" }, { "qiao__snatch" } })
+  local requests = 0
+  skill_test.withSkillRequests(room, QIANQU, {
+    askToSkillInvoke = function() error("前驱应在用杀请求中确认") end,
+    askToUseCard = function(self, player, params, original)
+      requests = requests + 1
+      local reply = qianquReply(room, player, params, nil, target)
+      lu.assertEquals(reply, "__cancel")
+      FkTest.setNextReplies(player, { reply })
+      return original(self, player, params)
+    end,
+  }, function()
+    inRoom(function()
+      room:setCurrent(shiBao)
+      shiBao.phase = Player.Start
+      room.logic:trigger(fk.EventPhaseStart, shiBao, { phase = Player.Start })
+    end)
+  end)
+  lu.assertEquals(requests, 1)
+  lu.assertEquals(shiBao:usedSkillTimes(QIANQU, Player.HistoryTurn), 0)
+  lu.assertEquals(shiBao:getCardIds("h"), hand)
 end
 
 function Testqiao_jin_adaptation:testQianquFinishesAfterDuanchang()
@@ -304,7 +384,7 @@ function Testqiao_jin_adaptation:testQianquFinishesAfterDuanchang()
     })
   end)
   local slash = setHand(room, source, { { "qiao__slash" } })[1]
-  FkTest.setNextReplies(source, { "1", FkTest.ReplyCard(Fk:getCardById(slash), { victim }) })
+  FkTest.setNextReplies(source, { FkTest.ReplyCard(Fk:getCardById(slash), { victim }) })
   local before = receiver:getHandcardNum()
   skill_test.withSkillRequests(room, "qiao__skill_qun012_2", {
     askToChoice = function() return "qiao_heg__jin015" end,

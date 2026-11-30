@@ -15,7 +15,7 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
 
 local function canRedraw(room)
-  return room:getSettings("gameMode") ~= Modes.locked
+  return not Modes.isLocked(room:getSettings("gameMode"))
 end
 
 local function inKingdom(room, name, kingdom)
@@ -27,7 +27,7 @@ end
 M.defaultTimeout = 90
 M.rule = "qiao_heg_pair"
 M.redraw_url = "packages/qiao/pkg/qiao_mode/qml/GuestRedrawBox.qml"
-M.ascension_url = "packages/qiao/pkg/qiao_mode/qml/QiaoChooseGeneralBox.qml"
+M.choose_url = "packages/qiao/pkg/qiao_mode/qml/QiaoChooseGeneralBox.qml"
 
 local function strings(list)
   local result = {}
@@ -178,7 +178,7 @@ end
 ---@param room Room
 ---@return boolean
 function M.freeAssign(room)
-  return room:getSettings("gameMode") ~= Modes.locked and room:getSettings("enableFreeAssign") == true
+  return not Modes.isLocked(room:getSettings("gameMode")) and room:getSettings("enableFreeAssign") == true
 end
 
 ---@param name any
@@ -252,22 +252,20 @@ function M.askData(room, offers, guests, kingdom, seat)
   local wild, guestFactions = {}, {}
   for _, name in ipairs(names) do
     local entry = Guest.factionsOf(room, name)
-    -- 牌面显示完整客籍；配将合法性由上面的 pairing 按本局可用势力计算。
-    if entry and entry.source == "guest" then guestFactions[name] = Guest.guestKingdoms(name) end
+    guestFactions[name] = Guest.displayFactions(entry)
     if entry and entry.wild then wild[name] = true end
   end
   if freeAssign and guestIllustrations then
     -- 自由选将换入的客将也显示完整客籍，重抽资格仍随原始候选。
     for name in pairs(Guest.guests) do
       if not guestFactions[name] and validFreeGeneral(name) then
-        local entry = Guest.factionsOf(room, name)
-        if entry and entry.source == "guest" then guestFactions[name] = Guest.guestKingdoms(name) end
+        guestFactions[name] = Guest.displayFactions(Guest.factionsOf(room, name))
       end
     end
   end
-  local data = {
+  return {
     component = {
-      name = "ChooseGeneralBox", uri = "LunarLtk.Pages.Popups",
+      url = (guestIllustrations or freeAssign) and M.redraw_url or M.choose_url,
       model = {
         name = "ChooseGeneralModel", uri = "LunarLtk.Models.Popups",
         prop = {
@@ -285,15 +283,6 @@ function M.askData(room, offers, guests, kingdom, seat)
       },
     },
   }
-  -- The HanJin box provides guest illustrations, redraw and free assignment.
-  if guestIllustrations or freeAssign then
-    data.component.name, data.component.uri = nil, nil
-    data.component.url = M.redraw_url
-  elseif next(ascensions) then
-    data.component.name, data.component.uri = nil, nil
-    data.component.url = M.ascension_url
-  end
-  return data
 end
 
 ---Ask every player for a final pair.

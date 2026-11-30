@@ -1,20 +1,33 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Layouts
 import Fk
 import Fk.Pages.Lobby as Lobby
 import Fk.Widgets as W
 
-ModeChoiceRow {
+Text {
   id: root
 
+  required property string description
   required property string modeName
-  required property var roomSizes
+  required property bool lockedMode
+  required property int fixedCapacity
   property Item lobby: null
   property Item playerCountRow: null
   readonly property bool activeForMode: lobby?.config?.gameMode === modeName
-  readonly property int fixedCapacity: roomSizes[value] ?? 0
   readonly property bool locksPlayerCount: activeForMode && fixedCapacity > 0
+
+  Layout.fillWidth: true
+  text: description
+  textFormat: Text.StyledText
+  font.pixelSize: 16
+  wrapMode: Text.Wrap
+  onLinkActivated: link => Qt.openUrlExternally(link)
+
+  HoverHandler {
+    cursorShape: root.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+  }
 
   function findChild(item, matches) {
     if (matches(item)) return item;
@@ -26,6 +39,7 @@ ModeChoiceRow {
   }
 
   Component.onCompleted: {
+    if (!lockedMode) return;
     // The stock lobby uses its room settings page's spin row to send capacity.
     for (let item = parent; item; item = item.parent) {
       if (!(item instanceof Lobby.CreateRoom)) continue;
@@ -48,7 +62,7 @@ ModeChoiceRow {
   }
 
   Connections {
-    target: Config
+    target: root.lockedMode ? Config : null
     function onCurSchemeChanged() { Qt.callLater(root.updateRoomSettings); }
   }
 
@@ -61,7 +75,4 @@ ModeChoiceRow {
       lobby.updateFeasible();
     }
   }
-
-  // The stock settings page saves the rule before the spin row checks capacity.
-  onValueChanged: Qt.callLater(updateRoomSettings)
 }

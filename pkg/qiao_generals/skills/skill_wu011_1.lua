@@ -36,7 +36,7 @@ local function legalHeartCards(player)
   return ids
 end
 
-local function availableOptions(player, data)
+function skill.availableOptions(player, data)
   local options = {}
   if player:getMark(USED_DAMAGE) == 0 and data.from ~= nil and not data.from.dead then
     table.insert(options, OPT_DAMAGE)
@@ -53,7 +53,7 @@ skill:addEffect(fk.DamageInflicted, {
     return target == player and player:hasSkill(skill.name) and not player.dead
       and data ~= nil and data.damage > 0 and not data.prevented
       and #otherPlayers(player) > 0 and #legalHeartCards(player) > 0
-      and #availableOptions(player, data) > 0
+      and #skill.availableOptions(player, data) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
@@ -97,8 +97,9 @@ skill:addEffect(fk.DamageInflicted, {
     })
     local to = chosen and chosen[1]
     if to == nil or to.dead or to:isRemoved() then return end
+    cost.to = to
 
-    local options = availableOptions(player, data)
+    local options = skill.availableOptions(player, data)
     local option
     if #options == 0 then
       return

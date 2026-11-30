@@ -1,4 +1,5 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local M = {}
 local otherSelectionSources = {
   fire_attack_skill = true,
@@ -6,11 +7,100 @@ local otherSelectionSources = {
   ["#qiao_adaptation_rule"] = true,
 }
 
+-- The engine initially gives every trigger in a skeleton the skeleton's label.
+-- Room rules can register distinct labels while keeping their native choice IDs.
+function M.addNamedTrigger(skeleton, event, label, spec)
+  skeleton:addEffect(event, spec)
+  Fk:addPostLoadFunc(function()
+    for index, effect in ipairs(skeleton.effect_spec_list) do
+      if effect[3] == spec then
+        Fk:loadTranslationTable { [skeleton.effects[index].name] = label }
+        return
+      end
+    end
+  end)
+end
+
 function M.confirm(room, player)
   local frame = room.qiaoTriggerSelection
   if frame and frame.player == player and room.current_cost_skill == frame.skill then
     frame.confirmed = true
   end
+end
+
+-- These effects have a yes/no cost and can accept the order choice as their invocation.
+function M.allowOrderInvoke(skeleton)
+  skeleton.extra.qiaoOrderInvoke = true
+end
+
+function M.askOrderInvoke(player, params)
+  local room = player.room
+  local frame = M.currentCost(player)
+  params.qiao_private = frame and player:isFakeSkill(frame.skill)
+  local accepted = frame and frame.orderAccepted or room:askToSkillInvoke(player, params)
+  if accepted then M.confirm(room, player) end
+  return accepted
+end
+
+local function orderedChoices(room, player, params)
+  local groups, options = {}, {}
+  local hidden, canCancel = false, true
+  for index, choice in ipairs(params.choices) do
+    local fields = choice:split(":")
+    local multiple = fields[1] == "#skill_muti_trigger"
+    local name = multiple and fields[#fields - 1] or choice
+    local skill = Fk.skills[name]
+    local skeleton = skill:getSkeleton()
+    local label = Fk:translate(name)
+    local group = groups[label] or { first = index, count = 0 }
+    groups[label] = group
+    group.count = group.count + 1
+    hidden = hidden or player:isFakeSkill(skill)
+    canCancel = canCancel and skeleton ~= nil and skeleton.extra.qiaoOrderInvoke == true
+    table.insert(options, { raw = choice, name = name, root = skeleton and skeleton.name or name,
+      group = group, index = index, times = multiple and fields[#fields] or nil })
+  end
+  if not table.find(options, function(option) return option.group.count > 1 end) then return end
+
+  local main, deputy = Exchange.actualGeneral(player, false), Exchange.actualGeneral(player, true)
+  for _, option in ipairs(options) do
+    option.display = option.raw
+    if option.group.count > 1 then
+      local card = Exchange.skillOwner(player, option.root)
+      local key = card and "#qiao_trigger_card" or "#qiao_trigger_player"
+      if option.times then key = key .. "_times" end
+      option.display = key .. ":::" .. option.name .. ":" .. (card or player.seat)
+        .. (option.times and ":" .. option.times or "")
+      option.position = card == main and 1 or card == deputy and 2 or 3
+    end
+  end
+  if canCancel then
+    table.sort(options, function(a, b)
+      if a.group ~= b.group then return a.group.first < b.group.first end
+      if a.position ~= b.position then return a.position < b.position end
+      return a.index < b.index
+    end)
+  end
+  local choices, byChoice = {}, {}
+  for _, option in ipairs(options) do
+    table.insert(choices, option.display)
+    byChoice[option.display] = option
+  end
+  if canCancel then table.insert(choices, "Cancel") end
+  local request = Request:new(player, "AskForChoices")
+  request.focus_text = hidden and "" or params.skill_name
+  request.focus_players = hidden and room.alive_players or nil
+  request:setData(player, { choices, choices, { 1, 1 }, canCancel, params.skill_name, params.prompt, false, true })
+  local reply = request:getResult(player)
+  local selected = type(reply) == "table" and #reply == 1 and byChoice[reply[1]]
+  if not selected and player.serverplayer:getState() == fk.Player_Robot then
+    return options[1].raw
+  end
+  if canCancel then
+    local nextOption = selected or options[1]
+    room.qiaoOrderSelection = { player = player, name = nextOption.name, cancelled = not selected, options = options }
+  end
+  return (selected or options[1]).raw
 end
 
 -- Native single-choice requests display every option and submit on the click.
@@ -95,6 +185,10 @@ end
 Fk:loadTranslationTable {
   ["qiao_option_pair"] = "%arg＋%arg2",
   ["qiao_option_triple"] = "%arg＋%arg2＋%arg3",
+  ["#qiao_trigger_card"] = "%arg（%arg2）",
+  ["#qiao_trigger_player"] = "%arg（%arg2号位玩家）",
+  ["#qiao_trigger_card_times"] = "%arg（%arg2）×%arg3",
+  ["#qiao_trigger_player_times"] = "%arg（%arg2号位玩家）×%arg3",
 }
 
 -- The native selector already enforces its own cardinality and eligibility.
@@ -131,7 +225,21 @@ function M.install(room)
       if not Modes.inRoom(current) then return doCost(self, event, target, player, data) end
       local previous = current.qiaoTriggerSelection
       local previousCost = current.current_cost_skill
-      current.qiaoTriggerSelection = { skill = self, player = player, event = event, target = target, data = data }
+      local order = current.qiaoOrderSelection
+      local accepted
+      if order and order.player == player and order.name == self.name then
+        current.qiaoOrderSelection = nil
+        if order.cancelled then
+          for _, option in ipairs(order.options) do event.invoked_times[option.name] = -1 end
+        end
+        if order.cancelled or not self:triggerable(event, target, player, data) then
+          event:setSkillData(self, "cancel_cost", true)
+          return
+        end
+        accepted = true
+      end
+      current.qiaoTriggerSelection = { skill = self, player = player, event = event, target = target, data = data,
+        orderAccepted = accepted }
       local ok, result = pcall(doCost, self, event, target, player, data)
       current.qiaoTriggerSelection = previous
       if (previous and previousCost == previous.skill) or not ok then
@@ -141,6 +249,15 @@ function M.install(room)
       return result
     end
     installed = true
+  end
+
+  local askChoice = room.askToChoice
+  function room:askToChoice(player, params)
+    if params.skill_name == "trigger" and params.prompt == "#choose-trigger" and #params.choices > 1 then
+      local choice = orderedChoices(self, player, params)
+      if choice then return choice end
+    end
+    return askChoice(self, player, params)
   end
 
   local askUseCard = room.askToUseCard
@@ -168,14 +285,29 @@ function M.install(room)
 
   local askInvoke = room.askToSkillInvoke
   function room:askToSkillInvoke(player, params)
-    local frame = self.qiaoTriggerSelection
+    local frame = M.currentCost(player)
     -- TriggerSkill adds a second reveal confirmation for fast fake-skill costs.
     -- A confirmed selector already represents an explicit invocation.
     if frame and frame.confirmed and frame.player == player and self.current_cost_skill == frame.skill
       and params.skill_name == frame.skill.name and params.prompt == nil then
       return true
     end
-    return askInvoke(self, player, params)
+    local accepted
+    if params.qiao_private then
+      local request = Request:new(player, "AskForSkillInvoke")
+      request.focus_text = ""
+      request.focus_players = self.alive_players
+      request.receive_decode = false
+      request:setData(player, { params.skill_name, params.prompt })
+      accepted = request:getResult(player) ~= ""
+    else
+      accepted = askInvoke(self, player, params)
+    end
+    if accepted and frame and player.serverplayer:getState() == fk.Player_Robot then
+      local skill = Fk.skills[params.skill_name]
+      if skill and skill:getSkeleton() == frame.skill:getSkeleton() then M.confirm(self, player) end
+    end
+    return accepted
   end
 end
 

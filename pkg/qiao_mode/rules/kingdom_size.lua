@@ -22,15 +22,6 @@ local function isQiaoRoom(room)
     and Modes.inRoom(room)
 end
 
---- 只读公开的实际势力；与六龙骖驾一致，不把未建国的 wild 合并。
-local function kingdomOf(player)
-  local kingdom = H.getKingdom(player)
-  if kingdom == "wild" and (type(player.role) ~= "string" or player.role == "") then
-    return "unknown"
-  end
-  return kingdom
-end
-
 local function hasJadeSeal(player)
   for _, id in ipairs(player:getCardIds(Player.Equip)) do
     local card = player:getVirtualEquip(id) or Fk:getCardById(id)
@@ -46,7 +37,7 @@ local function jadeKingdoms(room)
   local kingdoms, any = {}, false
   for _, player in ipairs(room.alive_players or {}) do
     if not player:isRemoved() and hasJadeSeal(player) then
-      local kingdom = kingdomOf(player)
+      local kingdom = H.getKingdom(player)
       if kingdom ~= nil and kingdom ~= "" and kingdom ~= "unknown" then
         kingdoms[kingdom] = true
         any = true
@@ -62,7 +53,7 @@ local function removedCounts(room, includeDead)
   local list = includeDead and (room.players or {}) or (room.alive_players or {})
   for _, player in ipairs(list) do
     if player:isRemoved() then
-      local kingdom = kingdomOf(player)
+      local kingdom = H.getKingdom(player)
       if kingdom ~= nil and kingdom ~= "" and kingdom ~= "unknown" then
         result[kingdom] = (result[kingdom] or 0) + 1
       end
@@ -79,6 +70,18 @@ function M.install()
   local originalSame = H.getSameKingdomPlayersNum
   local originalBig = H.isBigKingdomPlayer
   local originalSmall = H.isSmallKingdomPlayer
+  local originalGetKingdom = H.getKingdom
+
+  H.getKingdom = function(player)
+    if player.kingdom == "wild" and isQiaoRoom(Fk:currentRoom()) then
+      if player.role_shown and table.contains(H.wildKingdoms, player.role) then
+        return player.role
+      end
+      -- 独立野心家用两端都已知的角色 ID 区分，临时身份不表示势力。
+      return "qiao_independent_wild_" .. player.id
+    end
+    return originalGetKingdom(player)
+  end
 
   H.getKingdomPlayersNum = function(room, includeDead)
     local result = originalKingdom(room, includeDead)
@@ -96,12 +99,12 @@ function M.install()
     local result = originalSame(room, player, kingdom, includeDead)
     if isQiaoRoom(room) then
       local key = kingdom
-      if player ~= nil then key = kingdomOf(player) end
+      if player ~= nil then key = H.getKingdom(player) end
       if key ~= nil and key ~= "" and key ~= "unknown" then
         local removed = 0
         local list = includeDead and (room.players or {}) or (room.alive_players or {})
         for _, other in ipairs(list) do
-          if other:isRemoved() and kingdomOf(other) == key then
+          if other:isRemoved() and H.getKingdom(other) == key then
             removed = removed + 1
           end
         end
@@ -120,7 +123,7 @@ function M.install()
     local kingdoms, any = jadeKingdoms(room)
     if not any then return originalBig(player) end
 
-    local kingdom = kingdomOf(player)
+    local kingdom = H.getKingdom(player)
     return kingdom ~= nil and kingdom ~= "" and kingdom ~= "unknown"
       and kingdoms[kingdom] == true
   end

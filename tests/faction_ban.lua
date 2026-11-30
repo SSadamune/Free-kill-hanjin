@@ -121,8 +121,11 @@ function Testqiao_faction_ban:testInvalidSettingsAreRejected()
     qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 0,
   })
   lu.assertError(Ban.resolveSettings, getter {
-    qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 3,
+    qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 9,
   })
+  lu.assertEquals(Ban.resolveSettings(getter {
+    qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 8,
+  }).limit, 2)
   lu.assertError(Ban.resolveSettings, getter {
     qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = "4",
   })

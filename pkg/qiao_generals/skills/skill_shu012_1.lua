@@ -8,8 +8,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local SLASH = "qiao__slash"
-
 local function canAttackJiangwei(player, target)
   return target ~= player and target:isAlive() and not target:isRemoved()
     and target:inMyAttackRange(player)
@@ -50,14 +48,14 @@ skill:addEffect("active", {
       if player.dead then break end
       if to:isAlive() and not to:isRemoved() then
         local use = C.askToUseCard(room, to, {
-          names = { SLASH },
+          names = C.concreteNames("slash"),
           pattern = "slash",
           skill_name = skill.name,
           prompt = "#qiao__skill_shu012_1-use:" .. player.id,
           cancelable = true,
           extra_data = { exclusive_targets = { player.id } },
           policy = C.explicit({ other_roles = true }, {
-            names = { SLASH }, fixed_targets = { player },
+            fixed_targets = { player },
             min_targets = 1, max_targets = 1,
           }),
         })

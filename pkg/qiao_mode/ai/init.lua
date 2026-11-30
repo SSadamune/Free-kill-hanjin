@@ -12,6 +12,9 @@ local Cuipo = require "packages.qiao.pkg.qiao_generals.util.cuipo"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
 local Robot = SmartAI:subclass("HanjinRobot")
@@ -90,7 +93,7 @@ function Robot:handlePlayCard()
     if stage == "cheap_recast" then
       reply = Cards.recast(self, true)
     else
-      if stage == "damage" then reply = Skills.play(self, "attack_prep") or ViewAs.fiveElements(self) end
+      if stage == "damage" then reply = Skills.play(self, "attack_prep") or ViewAs.fiveElements(self) or ViewAs.wine(self) end
       reply = reply or Cards.play(self, stage) or (stage == "support" and Cards.placeBreastplate(self))
         or Skills.play(self, stage) or ViewAs.play(self, stage)
     end
@@ -117,14 +120,37 @@ function Robot:handleAskForUseActiveSkill(data)
 end
 
 function Robot:handleAskForChoices(data)
-  return Skills.choice(self, data)
+  local reply = Skills.choice(self, data)
+  local frame = Selection.currentCost(self.player)
+  local skill = Fk.skills[data[5]]
+  if reply and reply[1] and reply[1] ~= "Cancel" and frame
+    and skill and skill:getSkeleton() == frame.skill:getSkeleton() then
+    Selection.confirm(self.room, self.player)
+  end
+  return reply
 end
 
 function Robot:handleAskForOptions(data)
-  return Skills.choice(self, data)
+  return self:handleAskForChoices(data)
+end
+
+function Robot:doOKButton()
+  if self.command == "AskForUseCard" and self.data[2] == "nullification" and not self:getSelectedSkill() then
+    local card = self:getSelectedCard()
+    if card and self:okButtonEnabled() then return { card = card.id, targets = {} } end
+  end
+  return SmartAI.doOKButton(self)
 end
 
 function Robot:handleAskForUseCard(data)
+  if data[3] == "#qiao__skill_wu020_1-equip" then
+    local id = Cards.yichengEquip(self)
+    if id and table.contains(self:getEnabledCards(), id) then
+      self:selectCard(id, true)
+      if self:okButtonEnabled() then return { card = id, targets = {} } end
+    end
+    return ""
+  end
   if data[1] == "qiao__retinue_skill_niujin" or data[1] == "qiao__skill_jin016_2"
     or data[1] == "qiao__skill_shu023_1" then return Cards.play(self) end
   if data[1] == "qiao__skill_jin004_2" and data[3] == "#qiao__skill_jin004_2-use" then
@@ -135,19 +161,11 @@ function Robot:handleAskForUseCard(data)
     local reply = ViewAs.response(self, "jink")
     local effect = Damage.effect(self, self.player)
     if effect and effect.card and effect.card.trueName == "slash"
-      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply)) then return "" end
+      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, "jink")) then return "" end
     return reply
   end
   if data[2] == "nullification" then
-    local key, _, id, name = table.unpack((data[3] or ""):split(":"))
-    if key == "#AskForNullification" then
-      local target = tonumber(id) and self.room:getPlayerById(tonumber(id))
-      local effect = target and Damage.effect(self, target)
-      if effect and effect.card and effect.card.name == name then
-        local reply = ViewAs.nullification(self, target, effect)
-        if reply ~= nil then return reply end
-      end
-    end
+    return ViewAs.nullification(self, Damage.effect(self))
   end
   if data[2] == "peach" or data[2] == "peach,analeptic" then
     local reply = ViewAs.rescue(self, data)
@@ -157,12 +175,14 @@ function Robot:handleAskForUseCard(data)
 end
 
 function Robot:handleAskForResponseCard(data)
+  if data[1] == "qiao__xuehai_mowangzun_skill" and data[3]
+    and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then
     local reply = ViewAs.response(self, data[2])
     local effect = Damage.effect(self, self.player)
     local expected = data[2] == "slash" and "savage_assault" or "archery_attack"
     if effect and effect.card and effect.card.trueName == expected
-      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply)) then return "" end
+      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, data[2])) then return "" end
     return reply
   end
   return SmartAI.handleAskForResponseCard(self, data)
@@ -182,17 +202,41 @@ function Robot:handleCustomDialog(data)
     end)
     return table.slice(cards, 1, component.prop.maxGain + 1)
   end
-  return Expansion.damageDialog(self, component)
+  return Expansion.damageDialog(self, component) or Nu.dialog(self, component)
 end
 
 function Robot:handleAskForArrangeCards(data)
   return Skills.arrange(self, data)
 end
 
+function Robot:handleAskForAG(data)
+  if data[3] ~= "amazing_grace_skill" then return end
+  return Requests.bestCard(data[1], function(id) return Cost.value(self, id) end)
+end
+
+function Robot:handleAskForMoveCardInBoard(data)
+  return Board.chooseNativeMove(self, data)
+end
+
+local function boardCards(ai, prompt, groups, mandatory)
+  local fields = (prompt or ""):split(":")
+  if fields[1] ~= "#qiao_move_board_pick" then return end
+  local first, second = tonumber(fields[2]), tonumber(fields[3])
+  if first and second then
+    return Board.chooseCard(ai, groups, ai.room:getPlayerById(first), ai.room:getPlayerById(second), mandatory)
+  end
+  return Board.chooseCard(ai, groups, nil, nil, mandatory)
+end
+
 function Robot:handleAskForPoxi(data)
   if data.type ~= "AskForCardsChosen" or not data.extra_data then return end
   local prompt = data.extra_data.prompt
-  if prompt == "#qiao_move_board_pick" then return Board.chooseCard(self, data.data) end
+  local card = boardCards(self, prompt, data.data)
+  if card then return card end
+  if prompt == "#qiao__sihai_liuqian-choose" then
+    local target = self.room:getPlayerById(data.extra_data.to)
+    return Removal.lootPair(self, target, { card_data = data.data, visible_data = data.extra_data.visible_data })
+  end
   if prompt == "#qiao__skill_wu006_1-judge_card" then return Removal.chooseJudge(self, data.data) end
   if prompt == "#qiao__skill_jin008_1-give" or prompt == "#qiao__skill_jin008_1-gain" then
     local best, value
@@ -208,6 +252,11 @@ function Robot:handleAskForPoxi(data)
 end
 
 function Robot:handleAskForCardChosen(data)
+  local area = data[2]
+  if type(area) == "table" and area.card_data then
+    local chosen = boardCards(self, data[3], area.card_data, true)
+    if chosen and chosen[1] then return chosen[1] end
+  end
   local card = Skills.chosen(self, data)
   if card then return card end
   -- Object-form requests are allowed to omit the prompt in FreeKill.

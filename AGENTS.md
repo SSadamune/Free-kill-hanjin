@@ -4,7 +4,9 @@
 - `assets/docs/规则向FAQ文件.md` 是用户提供的外部汉晋规则参考资料，与 `assets/docs/石激桑武将列表.json` 一样可作为汉晋原创规则的参考；保留来源，不随项目开发维护更新。采用的条目及项目裁定另记入 `docs/rules/` 和 `rulebook/`，不直接改写外部资料。
 - 外部参考资料的统一登记见 `assets/README.md`，项目文档导航见 `docs/README.md`。《石激桑武将列表.json》和《药枫桑大合集337.csv》均为不随项目维护更新的外部参考；不要为标记来源而向 JSON／CSV 原始数据插入注释或额外记录。
 - 所有武将技能、游戏卡牌和国战标记（含君主大旗）的玩家可见卡面描述，均使用对应汉晋参考资料的原文，包括石激桑 JSON、B 站专栏原文和卡牌图片的文字提取。仅在用户明确要求补充或修改时调整指定内容。结算细节与引擎实现说明写入项目文档，卡面、技能详情和选项中的牌面预览共用原文。缺少原文或来源有冲突时，注明缺口并向用户确认。详见[卡面描述与规范描述](docs/development/normalized-descriptions.md)。
+- 卡面写「扣置于武将牌上」时，牌背面朝上置于指定武将牌，默认仅该武将牌当前持有者可见牌面。交换武将牌后，权限随武将牌转移。卡面另有可见性规定时从其规定，详见[卡面描述中的置牌与可见性](docs/development/normalized-descriptions.md#卡面描述中的置牌与可见性)。
 - 文档标题和正文用“武将牌”指称该类牌，避免单独简写成“将牌”，以免“将”被误读为“把”。“主将牌”“副将牌”等含义明确的表述可照常使用。逐字引用保留原文。
+- 项目文档和 PR 正文中的具名技能用〖〗，牌名用【】。装备牌及其装备技能同名时，按实际指代书写，例如“装备【飞龙夺凤】”和“发动装备技能〖飞龙夺凤〗”。逐字引用保留原文。
 - 具体规则引用统一指向 `rulebook/` 的对应文章；`assets/docs/rules/` 保留为外部来源副本。技能描述按规则集定义的术语、逻辑结构、时机、消耗与效果解析，不凭日常自然语言猜测，不把已有明确定义的规则写成建议或重新请求裁定；处理具体技能时须查阅相关原文。项目已确认的设计差异依用户裁定与 `docs/rules/` 规范执行，须明确标注差异。
 - 具体武将的结算细节与裁定统一放在 `docs/rules/generals/`，按武将编号一将一文件（如 `han001-liuxie.md`）；对应实现与测试依据放在 `docs/development/implementation/generals/`。公共项目规范由逐将文档引用，不重复另定；正式规范描述在 `rulebook/` 独立编纂。
 - 国战流程的实现参考 `Qsgs-Fans/hegemony` 的 `new_heg_mode`；`hegemony`、`utility` 的版本固定在 `dependencies.lock.json`。不要直接修改 `.dev/` 中的上游依赖。
@@ -19,6 +21,7 @@
 - 应变实现遵循 `docs/rules/adaptation.md`，使用汉晋应变 API，并区分 `isAdaptationCard` 与 `Triggered` 事件。上游应变参考源码位于 `.dev/reference/gamemode`，版本登记在 `dependencies.lock.json`，仅供核对。
 - 默认运行 `python scripts/test.py`（`tests/all.lua`）。国战技能测试加入默认国战套件，汉晋技能 `addTest` 回调仅在汉晋测试房间运行；`--skills` 使用官方默认房间，仅用于工具或上游测试验证。
 - 测试按 `docs/development/testing.md` 分为核心行为、公共机制回归、风险边界三层。规则场景清单不等于逐项新增测试义务；优先定向验证，稳定后再跑默认全量验收，不以测试数量或完整映射表作为默认交付门槛。
+- 已获提交和推送授权时，每批完成并通过定向验收即提交、推送开发分支或现有 PR 的源分支。最后一批推送后再对该代码版本跑默认全量，并将结果补入 PR。发布分支仍按 `docs/development/bug-workflow.md` 的验收顺序处理。
 - 并行开发共享 `.dev/runtime` 时，须指定唯一测试执行者；其他批次不同时同步或启动该运行时。使用 `python scripts/test.py` 作为测试入口，具体调度、复用辅助与失败交回见 `docs/development/testing.md`。
 - 内容开发的拆批、关键接口前置审阅和审阅意见闭合遵循 `docs/development/README.md`；每批稳定后及时更新对应实现记录，不等全包结束后凭聊天补写。
 - `tests/support/qiao_content.lua` 为测试专用内容，不得发布。实装与验证进度集中记录在 `docs/development/status.md`，接口及验收依据另见开发实现文档，对外说明须与当前实现一致。

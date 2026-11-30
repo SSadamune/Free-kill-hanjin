@@ -1,7 +1,13 @@
 local Heg = require "packages.hegemony.util"
+local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 
 local M = {}
 local enemyAttitude = -0.4
+
+function M.sideValue(ai, player)
+  if not player or not player:isAlive() or player:isRemoved() then return 0 end
+  return ai:isFriend(player) and 1 or (ai:isEnemy(player) and -1 or 0)
+end
 
 function M.knownKingdom(kingdom)
   return type(kingdom) == "string" and kingdom ~= "" and kingdom ~= "unknown" and kingdom ~= "hidden"
@@ -69,7 +75,11 @@ end
 
 function M.hostileScore(ai, target, tactical)
   if ai:isEnemy(target) then
-    return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + M.humanBonus(ai, target, 0.1)
+    local humanTargetBonus = 0.1
+    if Locked.isHumanVsAI(ai.room) and ai.player.serverplayer:getState() == fk.Player_Robot then
+      humanTargetBonus = 0.5
+    end
+    return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + M.humanBonus(ai, target, humanTargetBonus)
   end
 end
 

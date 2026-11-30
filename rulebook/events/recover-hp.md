@@ -27,21 +27,3 @@ tags: [体力, 回复, 事件]
 
 
 至此回复体力流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [ChangeMaxHpEvent](../../project-api/event/ChangeMaxHpEvent.md)
-- [RecoverHpEvent](../../project-api/event/RecoverHpEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

@@ -28,21 +28,3 @@ A对B使用【借刀杀人】选择对司马懿使用【杀】，B对司马懿�
 ```
 
 ◆渠道为牌的伤害的来源受到技能的影响发生改变，不会改变此牌的使用者。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DamageEvent](../../project-api/event/DamageEvent.md)
-- [LoseHpEvent](../../project-api/event/LoseHpEvent.md)
-- [ReduceHpEvent](../../project-api/event/ReduceHpEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

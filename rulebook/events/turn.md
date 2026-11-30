@@ -40,23 +40,3 @@ tags: [回合, 事件]
 至此此回合结束，然后进入下回合的“回合开始前”。
 
 ### 游戏结束时
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Room](../../project-api/entity/Room.md)
-- [PhaseEvent](../../project-api/event/PhaseEvent.md)
-- [TurnEvent](../../project-api/event/TurnEvent.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

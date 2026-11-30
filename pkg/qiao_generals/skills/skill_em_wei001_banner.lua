@@ -7,6 +7,7 @@ local Flags = require "packages.qiao.pkg.qiao_mode.rules.lord_flag_display"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 
 local skill = fk.CreateSkill {
   name = W.BANNER,
@@ -36,7 +37,7 @@ local function implemented(id)
   return skel ~= nil and skel.qiaoImplemented == true
 end
 
--- 供实现/测试核对十项授技清单；实际候选仍按牌面分组与场上公开技能过滤。
+-- 供实现/测试核对十项授技清单；实际候选按单独阴阳鱼数分组与场上公开技能过滤。
 skill.qiaoPools = { high = HIGH, low = LOW }
 
 -- 预检只扣除将被暗置的那张牌提供的来源，保留另一张明将和独立授技。
@@ -64,9 +65,9 @@ local function onField(room, id, hidingPlayer, isDeputy)
 end
 
 local function pool(room, generalName, hidingPlayer, isDeputy)
-  local general = Fk.generals[generalName]
-  if general == nil then return {} end
-  local base = (general.maxHp or 0) >= 4 and HIGH or LOW
+  local fish = PairHp.single_fish(generalName, room)
+  if fish == nil then return {} end
+  local base = fish >= 4 and HIGH or LOW
   return table.filter(base, function(id)
     return implemented(id) and not onField(room, id, hidingPlayer, isDeputy)
   end)

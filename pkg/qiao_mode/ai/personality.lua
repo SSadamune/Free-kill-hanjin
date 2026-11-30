@@ -3,6 +3,12 @@ local M = {}
 local profiles = { "aggressive", "conservative", "supportive", "draw" }
 local roomSerial = 0
 
+M.riskByProfile = {}
+
+function M.expectedValue(ai, value)
+  return value * (M.riskByProfile[ai.personality] or 1.0)
+end
+
 function M.assign(room)
   roomSerial = roomSerial + 1
   -- A separate random stream leaves the room's draws and selections alone.
@@ -37,9 +43,8 @@ end
 function M.cardBonus(ai, card)
   local profile = ai.personality
   local name = card.trueName
-  if profile == "aggressive" and card.is_damage_card then return 0.5 end
   if profile == "conservative" then
-    if name == "peach" or name == "jink" or name == "nullification" then return 1 end
+    if name == "jink" or name == "nullification" then return 1 end
     if card.sub_type == Card.SubtypeArmor or card.sub_type == Card.SubtypeDefensiveRide then return 0.5 end
   end
   if profile == "supportive" and (name == "god_salvation" or name == "iron_chain"

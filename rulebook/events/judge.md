@@ -35,20 +35,3 @@ tags: [判定, 事件]
 
 
 至此判定流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [JudgeEvent](../../project-api/event/JudgeEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

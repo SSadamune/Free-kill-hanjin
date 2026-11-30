@@ -266,6 +266,34 @@ function Testqiao_wu_support:testFanjianCanRefuseAndLoseHp()
   assertMoveViews(shown, Card.PlayerHand, Card.PlayerHand, room().players)
 end
 
+function Testqiao_wu_support:testFanjianStillAsksWithOnlyOneMatchingCard()
+  local p1, p2 = p(1), p(2)
+  grant(p1, FANJIAN)
+  clearCards(p1)
+  clearCards(p2)
+  local shown = give(p1, "qiao__jink", Card.Heart, 7)
+  give(p2, "qiao__jink", Card.Club, 3)
+  setPlayPhase(p1)
+  local before = p2.hp
+
+  local asked = 0
+  skill_test.withSkillRequests(room(), FANJIAN, {
+    askToChoice = function(self, player, params, original)
+      asked = asked + 1
+      lu.assertIs(player, p2)
+      lu.assertEquals(params.choices, { "#qiao__skill_wu005_2-lose" })
+      lu.assertEquals(#params.all_choices, 2)
+      return original(self, player, params)
+    end,
+  }, function()
+    FkTest.setNextReplies(p2, { { "#qiao__skill_wu005_2-lose" } })
+    activate(p1, FANJIAN, { p2 }, { shown })
+  end)
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(p2.hp, before - 1)
+  lu.assertEquals(p2:getHandcardNum(), 2)
+end
+
 function Testqiao_wu_support:testFanjianMainPlaceData()
   lu.assertTrue(Fk.skills[FANJIAN]:hasTag(Skill.MainPlace))
   local general = Fk.generals["qiao_heg__wu005"]

@@ -30,21 +30,3 @@ tags: [事件结算]
 ◆若在因一个操作而进行的移动结算中防止此移动，则此操作执行完毕但未对此次移动的牌执行过此操作。
 
 3、在牌状态改变结算中防止此改变，即终止此牌状态改变流程。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DamageEvent](../../project-api/event/DamageEvent.md)
-- [LoseHpEvent](../../project-api/event/LoseHpEvent.md)
-- [ReduceHpEvent](../../project-api/event/ReduceHpEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

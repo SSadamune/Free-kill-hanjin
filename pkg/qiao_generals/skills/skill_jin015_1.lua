@@ -10,7 +10,6 @@
 -- 仍能取得实体材料时才执行获得并摸牌，不能凭空创建材料或单方面摸牌。
 local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local B = require "packages.qiao.pkg.qiao_generals.util.jin_basic"
-local J = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
 local skill = fk.CreateSkill {
@@ -20,18 +19,6 @@ skill.qiaoImplemented = true
 
 local MARK = "qiao_skill_jin015_1"
 local ENTRY_ID = "qiao__skill_jin015_1_support"
-local SLASH_NAMES = {
-  "slash",
-  "qiao__slash",
-  "qiao__fire__slash",
-  "qiao__thunder__slash",
-  "qiao__ice__slash",
-}
-
-local function slashPolicy()
-  return C.bypassDistance({ names = SLASH_NAMES })
-end
-
 local function hasPossibleUser(player)
   if player == nil or player.dead then return false end
   if #player:getCardIds("he") == 0 then return false end
@@ -50,38 +37,34 @@ skill:addEffect(fk.EventPhaseStart, {
       and hasPossibleUser(player)
   end,
   on_cost = function(self, event, target, player, data)
-    return player.room:askToSkillInvoke(player, {
-      skill_name = skill.name,
-      prompt = "#qiao__skill_jin015_1-invoke",
-    })
-  end,
-  on_use = function(self, event, target, player, data)
-    local room = player.room
-    local policy = slashPolicy()
-    local use = C.askToUseCard(room, player, {
-      names = SLASH_NAMES,
+    local use = C.askToUseCard(player.room, player, {
+      names = C.concreteNames("slash"),
       pattern = "slash",
       skill_name = skill.name,
       prompt = "#qiao__skill_jin015_1-use",
       cancelable = true,
-      policy = policy,
+      extra_data = { qiao_trigger_use = true },
+      policy = C.bypassDistance(),
     })
-    if use == nil or use.card == nil then return end
-    -- askToUseCard 只构造使用数据，不执行；本次使用仍需真实进入 room:useCard。
+    if use == nil then return false end
+    event:setCostData(self, { use = use })
+    return true
+  end,
+  on_use = function(self, event, target, player, data)
+    local use = event:getCostData(self).use
     A.addEntry(use, {
       id = ENTRY_ID,
       condition = "zhuzhan",
       effect = "discard_target_equip",
     })
     use.extra_data[MARK] = true
-    C.useCard(room, player, use, policy)
+    C.useCard(player.room, player, use, C.bypassDistance())
   end,
 })
 
 Fk:loadTranslationTable {
   ["qiao__skill_jin015_1"] = "前驱",
-  ["#qiao__skill_jin015_1-invoke"] = "前驱：你可以使用一张无距离限制的【杀】",
-  ["#qiao__skill_jin015_1-use"] = "前驱：选择一张【杀】使用（无距离限制）",
+  ["#qiao__skill_jin015_1-use"] = "前驱：选择一张【杀】及其目标（无距离限制）",
 }
 
 return skill

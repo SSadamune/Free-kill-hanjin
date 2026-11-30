@@ -56,6 +56,7 @@ A.grantIgnore(use, "another_effect")                -- 一个令牌，未指定�
 - `A.ignoreTimesCandidate(room, player, card, use?)`：只读查询，供卡的 `cardskill.can_use` 和 `target_filter` 在次数已满时判断能否选择。不会锁条件或发事件。
 - `A.lockIgnoreTimes(room, use)`：幂等；在 `fk.PreCardUse` 调用，记录 `use.extra_data.qiao_adaptation_locked[entry.id]` 并按结果设置 `use.extraUse`。直接按规则 API 使用而未经过 `PreCardUse` 时，`A.prepare` 会补锁，但此时已晚于引擎记数，不能替代正式用牌路径。
 - `A.conditionSatisfied(room, player, condition)`：五种条件的只读判定，供 `A.snapshot` 和选牌阶段共用；`zhuzhan` 仍需在实际结算时询问，不能提前判定。
+- 孤军使用实际在场角色和公共势力比较。天兵人数修正由旗的技能计数适配独立提供，保留给技能人数统计与大小势力判断。[君张角专项](../../../tests/em_qun010_zhangjiao.lua)覆盖【无懈可击·孤军】、在场同势力角色、移出游戏、旗失效与超员。
 - 卡的 `target_filter` MUST 继续执行攻击距离检查；无视次数只豁免次数，不改变距离、目标合法性或响应规则。
 
 ### 已有覆盖与剩余验收

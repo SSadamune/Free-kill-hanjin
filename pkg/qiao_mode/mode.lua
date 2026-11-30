@@ -24,7 +24,10 @@ local MandatoryCards = require "packages.qiao.pkg.qiao_mode.rules.mandatory_card
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local TrickTargets = require "packages.qiao.pkg.qiao_mode.rules.trick_targets"
+local ReactiveReveal = require "packages.qiao.pkg.qiao_mode.ai.reactive_reveal"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
+local Heg = require "packages.hegemony.util"
 local W = require "ui_emu.preferences"
 local M = {}
 
@@ -54,11 +57,11 @@ end
 
 -- Before the server draws faction bans, reject pools that cannot support any
 -- legal pair of factions. The server still checks its actual post-ban pool.
-local function canDealLocked(settings, getSetting, config)
+local function canDealLocked(name, settings, getSetting, config, rule)
   local scheme = settings.qiaoLockedBanScheme or {}
   local disabledPacks = getSetting("disabledPack") or {}
   local disabledGenerals = getSetting("disabledGenerals") or {}
-  local modeDisabled = Fk.game_mode_disabled[Modes.locked] or {}
+  local modeDisabled = Fk.game_mode_disabled[name] or {}
   local hiddenPacks = settings.qiaoLockedHiddenPacks or {}
   local function allowed(name)
     local pack = Fk.generals[name].package.name
@@ -82,8 +85,8 @@ local function canDealLocked(settings, getSetting, config)
   local plan = Versions.planPool(settings.playerNum, names, nil, 0, function() return {} end, getGeneral,
     { candidates = config.candidates, limit = #config.candidates, guestReplacement = guestReplacement })
   plan.kept = table.filter(plan.kept, allowed)
-  return Locked.canDeal(plan, settings.playerNum, getSetting("disableSameConvert"), guestReplacement,
-    getSetting(Locked.ruleKey))
+  return Locked.canDeal(plan, settings.playerNum, getSetting("disableSameConvert"), guestReplacement, rule,
+    getSetting(Locked.extraOffersKey))
 end
 
 -- Reserve a legal pair for every seat, then fill the remaining offers without duplicates.
@@ -115,15 +118,21 @@ local function deal(room, players, count)
 end
 
 function M.create(base, name)
-  local locked = name == Modes.locked
+  local locked = Modes.isLocked(name)
+  local fixedCapacity = Locked.roomSizes[name]
   local maxOffers = locked and 5 or MAX_OFFERS
   local collection = name == Modes.collection or locked
-  local resolveSettings = collection and Ban.resolveCollectionSettings or Ban.resolveSettings
+  local function resolveSettings(getSetting)
+    if collection then
+      return Ban.resolveCollectionSettings(getSetting, locked and name ~= Modes.locked)
+    end
+    return Ban.resolveSettings(getSetting)
+  end
   local countIn = base.countInFunc
   if locked then
     countIn = function(_, room)
       return not room:getTag("qiao_locked_start_rejected")
-        and Locked.matchesPlayerCount(#room.players, room:getSettings(Locked.ruleKey))
+        and Locked.matchesPlayerCount(#room.players, Locked.roomRule(room))
     end
   end
   local function rejectLockedStart(room, message)
@@ -137,12 +146,19 @@ function M.create(base, name)
     function logic:trigger(event, target, data, refreshOnly)
       -- 死亡翻牌仍须更新牌面和势力。引擎派发延迟时机时，已死亡的角色不生成「明置后」。
       if event == fk.GeneralRevealed and target and target.dead then return false end
+      if event == fk.GameFinished then
+        Session.finish(self.room, data.players)
+        -- 初始化中止时可能还没有当前角色，引擎无法从该角色开始遍历触发技。
+        if not self.room.current then return false end
+      end
+      if event == fk.TargetConfirming then TrickTargets.record(target, data) end
+      if not refreshOnly then ReactiveReveal.prepare(self.room, event) end
       return parent.trigger(self, event, target, data, refreshOnly)
     end
     if locked then
       function logic:run()
         local room = self.room
-        if not Locked.matchesPlayerCount(#room.players, room:getSettings(Locked.ruleKey)) then
+        if not Locked.matchesPlayerCount(#room.players, Locked.roomRule(room)) then
           Session.consume(room)
           return rejectLockedStart(room, "#QiaoLockedWrongPlayerCount")
         end
@@ -240,6 +256,8 @@ function M.create(base, name)
           if #legal == 0 then legal = { Guest.fallbackKingdom(room) } end
         end
         if not table.contains(legal, kingdom) then kingdom = legal[1] end
+        Guest.recordEntry(room, main, kingdom)
+        Guest.recordEntry(room, deputy, kingdom)
         -- Keep a normally resolved guest faction intact; only fill missing data
         -- when free assignment had to fall back outside the normal rule.
         if freeFallback then Guest.ensureFree(room, { main, deputy }) end
@@ -273,15 +291,16 @@ function M.create(base, name)
       -- player's offers; never put any selected card back into the general pile.
       if freeAssign then unused = Selection.pruneUnused(unused, selected) end
       room:returnToGeneralPile(unused, "random")
+      room:setBanner("qiao_selection_finished", true)
     end
     -- 开局体力上限：引擎（上游 HegLogic:broadcastGeneral）按双将组合写入
-    -- maxHp / hp / HalfMaxHpLeft。这里在同一开局时点补上配将体力贡献修正
-    -- （应期的半格及双 2.5 上限），不等待明置；普通交换/移除/替换不重算，
-    -- 升变另走 ascension.lua 的公共流程。
+    -- maxHp / hp / HalfMaxHpLeft。这里锁定每张开局武将牌的单独阴阳鱼数，
+    -- 再应用开局组合结果，不等待明置。升变仍走公共流程，读取锁定值。
     local baseBroadcastGeneral = parent.broadcastGeneral
     function logic:broadcastGeneral()
       if baseBroadcastGeneral then baseBroadcastGeneral(self) end
       local room = self.room
+      PairHp.lock_opening(room)
       for _, player in ipairs(room.players) do
         PairHp.apply_start(room, player)
       end
@@ -295,8 +314,13 @@ function M.create(base, name)
     if locked then
       function logic:attachSkillToPlayers()
         parent.attachSkillToPlayers(self)
-        if Locked.isLandlord(self.room) then
-          self.room:handleAddLoseSkills(self.room.players[1], { "m_feiyang", "m_bahu" }, nil, false)
+        local room = self.room
+        if Locked.isLandlord(room) then
+          local landlord = room.players[1]
+          if room:getSettings(Locked.skillsKey) ~= false then
+            room:handleAddLoseSkills(landlord, { "m_feiyang", "m_bahu" }, nil, false)
+          end
+          if room:getSettings(Locked.wildMarkKey) == true then Heg.addHegMark(landlord, "wild") end
         end
       end
     end
@@ -304,6 +328,12 @@ function M.create(base, name)
     -- 之前安装；与长驱武将是否已选、明置或之后换将无关。
     local baseStart = parent.start or GameLogic.start
     function logic:start()
+      local room = self.room
+      -- 本体回房时会先清除客户端的机器人席位。以本局实际名单开局，覆盖服务端仍保留机器人等续局情况。
+      room:doBroadcastNotify("QiaoStartRoster", table.map(room.players, function(player)
+        local native = player._splayer
+        return { player.id, native:getScreenName(), native:getAvatar(), false, native:getTotalGameTime() }
+      end))
       require("packages.qiao.pkg.qiao_mode.ai").install(self.room)
       if collection then
         local settings = self.room.settings
@@ -317,6 +347,9 @@ function M.create(base, name)
       FaqRules.installServer(self.room)
       Ascension.installTurnReveal()
       require("packages.qiao.pkg.qiao_generals.util.mifuren_reveal").install(self.room)
+      require("packages.qiao.pkg.qiao_bingqing.hufen").reveal.install(self.room)
+      Fk.skill_skels.qiao__skill_shu036_1.install(self.room)
+      require("packages.qiao.pkg.qiao_bingqing.bajia").reveal.install(self.room)
       SkillPrelight.installServer()
       -- 普通出牌请求的主动技次数声明在 useSkill 前统一校验；只安装到本房间。
       ActiveSkillLimits.installServer(self.room)
@@ -350,6 +383,8 @@ function M.create(base, name)
       self.room:addSkill("qiao__zhen_shi_history_rule")
       require("packages.qiao.pkg.qiao_mode.rules.skill_sources").install(self.room)
       require("packages.qiao.pkg.qiao_mode.rules.tieqi").install(self.room)
+      require("packages.qiao.pkg.qiao_mode.rules.qun_duanchang").install(self.room)
+      require("packages.qiao.pkg.qiao_mode.rules.pojun").install(self.room)
       require("packages.qiao.pkg.qiao_mode.rules.marker_cards").install()
       self.room:addSkill("qiao__skill_jin022b_range")
       self.room:addSkill("qiao__general_card_skills_rule")
@@ -365,6 +400,12 @@ function M.create(base, name)
       require("packages.qiao.pkg.qiao_mode.rules.only_as").installServer(self.room)
       require("packages.qiao.pkg.qiao_generals.util.bian_common").installServer(self.room)
       self.room:addSkill("qiao__quan_rules")
+      -- heg_rule 的这两个阶段效果仅负责添加和移除原版合纵按钮。
+      for _, event in ipairs({ fk.EventPhaseStart, fk.EventPhaseEnd }) do
+        self.skill_table[event] = table.filter(self.skill_table[event] or {}, function(skill)
+          return skill:getSkeleton().name ~= "heg_rule"
+        end)
+      end
       for _, player in ipairs(self.room.players) do
         player:addFakeSkill("qiao__alliance")
       end
@@ -393,31 +434,30 @@ function M.create(base, name)
     if collection then
       return resolveSettings(function(key) return mode[key] end).limit
     end
-    return math.max(1, math.min(mode[Ban.limitKey] or 4, Ban.candidateCount(mode)))
+    return math.max(1, math.min(mode[Ban.limitKey] or Ban.defaultRoomLimit, Ban.candidateCount(mode)))
   end
 
   local function uiMinOffers(settings)
     return locked and 2 or uiKingdomLimit(settings) + 1
   end
 
-  local function checkbox(key, title)
-    local row = W.SwitchRow {
-      _settingsKey = key, title = title,
+  local function ruleSwitch(key, enabledHelp, disabledHelp)
+    return W.SwitchRow {
+      _settingsKey = key, title = key,
       value = function(uiSettings) return modeOf(uiSettings)[key] ~= false end,
+      subTitle = function(uiSettings)
+        return modeOf(uiSettings)[key] ~= false and enabledHelp or disabledHelp
+      end,
     }
-    row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/CheckRow.qml" }
-    return row
   end
 
   local candidateSpec = { title = "qiao_candidate_kingdoms" }
   if collection then candidateSpec.subTitle = "qiao_collection_candidates_help" end
   local candidateSwitches = collection and Ban.optionalCollectionKingdoms or Ban.kingdoms
   for _, kingdom in ipairs(candidateSwitches) do
-    local title = (kingdom == "han" or kingdom == "jin") and "qiao_enable_" .. kingdom
-      or Ban.candidatePrefix .. kingdom
     table.insert(candidateSpec, W.SwitchRow {
       _settingsKey = Ban.candidatePrefix .. kingdom,
-      title = title,
+      title = function() return Ban.kingdomLabel(kingdom) .. "势力" end,
       value = function(uiSettings)
         if collection then return modeOf(uiSettings)[Ban.candidatePrefix .. kingdom] ~= false end
         return Ban.candidateValue(modeOf(uiSettings), kingdom)
@@ -444,18 +484,21 @@ function M.create(base, name)
     return table.concat(names, "、")
   end
   local candidateSettings = { candidateGroup }
-  if collection then
-    table.insert(candidateSettings, checkbox(Ban.enabledKey, Ban.enabledKey))
-  else
+  if name == Modes.collection then
+    table.insert(candidateSettings, ruleSwitch(Ban.enabledKey, "help: " .. Ban.enabledKey,
+      "qiao_faction_ban_disabled_help"))
+  elseif not collection then
     table.insert(candidateSettings, W.SpinRow {
-      _settingsKey = Ban.limitKey, title = "qiao_kingdom_limit", from = 1,
-      to = function(uiSettings)
-        return math.max(Ban.candidateCount(modeOf(uiSettings)), 1)
+      _settingsKey = Ban.limitKey, title = Ban.limitKey,
+      from = Ban.minimumRoomLimit, to = Ban.maximumRoomLimit,
+      value = function(uiSettings)
+        return math.max(Ban.minimumRoomLimit, math.min(Ban.maximumRoomLimit,
+          modeOf(uiSettings)[Ban.limitKey] or Ban.defaultRoomLimit))
       end,
-      value = uiKingdomLimit,
     })
   end
-  table.insert(candidateSettings, checkbox(Guest.settingKey, Guest.settingKey))
+  table.insert(candidateSettings, ruleSwitch(Guest.settingKey, "help: " .. Guest.settingKey,
+    "qiao_guest_replacement_disabled_help"))
   table.insert(settings, W.PreferenceGroup(candidateSettings))
 
   local selectionSettings = W.PreferenceGroup {
@@ -512,16 +555,6 @@ function M.create(base, name)
     })
   end
   if locked then
-    local ruleRow = W.ComboRow {
-      _settingsKey = Locked.ruleKey, title = Locked.ruleKey,
-      model = Locked.rules, roomSizes = Locked.roomSizes, modeName = name,
-      value = function(settings)
-        local rule = modeOf(settings)[Locked.ruleKey]
-        return table.contains(Locked.rules, rule) and rule or Locked.rules[1]
-      end,
-    }
-    ruleRow._qml = { url = "packages/qiao/pkg/qiao_mode/qml/LockedGameRuleRow.qml" }
-    table.insert(ruleSettings, 1, ruleRow)
     table.insert(ruleSettings, W.SwitchRow {
       _settingsKey = BattleRoyal.settingKey, title = BattleRoyal.settingKey,
       value = function(settings) return modeOf(settings)[BattleRoyal.settingKey] == true end,
@@ -542,10 +575,34 @@ function M.create(base, name)
   end
   table.insert(settings, 1, W.PreferenceGroup(ruleSettings))
   table.insert(settings, 2, selectionSettings)
-  local whitelist = { "qiao_generals", "qiao_cards", "qiao_mode" }
+  if name == Modes.landlord then
+    table.insert(settings, 3, W.PreferenceGroup {
+      title = "qiao_landlord_privileges",
+      W.SwitchRow {
+        _settingsKey = Locked.extraOffersKey, title = Locked.extraOffersKey,
+        value = function(settings) return modeOf(settings)[Locked.extraOffersKey] ~= false end,
+      },
+      W.SwitchRow {
+        _settingsKey = Locked.skillsKey, title = Locked.skillsKey,
+        value = function(settings) return modeOf(settings)[Locked.skillsKey] ~= false end,
+      },
+      W.SwitchRow {
+        _settingsKey = Locked.wildMarkKey, title = Locked.wildMarkKey,
+        value = function(settings) return modeOf(settings)[Locked.wildMarkKey] == true end,
+      },
+    })
+  end
+  local intro = W.PreferenceGroup {
+    description = function() return Fk:translate(":" .. name) end,
+    modeName = name, lockedMode = locked, fixedCapacity = fixedCapacity or 0,
+  }
+  intro._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeIntro.qml" }
+  table.insert(settings, 1, intro)
+  local whitelist = { "qiao_generals", "qiao_bingqing", "qiao_cards", "qiao_mode" }
   return fk.CreateGameMode {
     name = name, minPlayer = locked and Locked.minPlayers or base.minPlayer,
     maxPlayer = locked and Locked.maxPlayers or base.maxPlayer,
+    playerNums = fixedCapacity and { fixedCapacity } or nil,
     main_mode = base.main_mode, rule = Commander.RULE_SKILL, logic = getLogic,
     whitelist = whitelist, ui_settings = settings,
     winner_getter = Ascension.get_winner, surrender_func = base.surrenderFunc,
@@ -565,11 +622,12 @@ function M.create(base, name)
         if settings._game and settings._game[key] ~= nil then return settings._game[key] end
         return settings[key]
       end
-      if locked and not Locked.matchesPlayerCount(settings.playerNum, getSetting(Locked.ruleKey)) then
+      local rule = Locked.ruleForMode(name, getSetting(Locked.ruleKey))
+      if locked and not Locked.matchesPlayerCount(settings.playerNum, rule) then
         return false
       end
       local valid, config = pcall(resolveSettings, getSetting)
-      if not valid or (locked and not canDealLocked(settings, getSetting, config)) then return false end
+      if not valid or (locked and not canDealLocked(name, settings, getSetting, config, rule)) then return false end
       local generals, cards = 0, 0
       for _, name in ipairs(self.whitelist) do
         local pack = Fk.packages[name]

@@ -529,11 +529,25 @@ function Testqiao_lord_equipment:testZouyuRequestSlashChoosesRealTarget()
     give(room, owner, fan)
     use(room, owner, { owner }, fan)
     room.current = attacker
-    far = attacker
+    far = owner:getNextAlive()
     assert(far ~= nil)
     local before = far.hp
-    FkTest.setNextReplies(owner, { "1" })
+    local skill = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
     local originalChoose = room.askToChoosePlayers
+    local canceled = false
+    room.askToChoosePlayers = function()
+      canceled = true
+      return {}
+    end
+    FkTest.setNextReplies(owner, { "1", "" })
+    room:askToUseCard(owner, { pattern = "slash", skill_name = "test_zouyu_slash", cancelable = true })
+    room.askToChoosePlayers = originalChoose
+    lu.assertTrue(canceled)
+    lu.assertTrue(skill.isAvailable(owner))
+    lu.assertEquals(owner:usedSkillTimes(skill.name, Player.HistoryTurn), 0)
+
+    FkTest.cleanNextReplies(owner)
+    FkTest.setNextReplies(owner, { "1" })
     room.askToChoosePlayers = function() return { far } end
     local use = room:askToUseCard(owner, {
       pattern = "slash",
@@ -575,7 +589,28 @@ function Testqiao_lord_equipment:testZouyuProvidesJinkThenDelayedLoseHp()
     lu.assertEquals(owner.hp, hp, "视为打出【闪】，本次伤害被抵消")
     room:moveCardTo(fan.id, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,
       "test", nil, true, owner)
-    room:damage { from = attacker, to = owner, damage = 1, damageType = fk.NormalDamage }
+    local yiji = "qiao__skill_wei006_2"
+    room:handleAddLoseSkills(owner, yiji, nil, false, true)
+    local askedYiji = false
+    skill_test.withSkillRequests(room, "trigger", {
+      askToChoice = function(self, who, params, original)
+        if table.contains(params.choices, yiji) then
+          lu.assertFalse(table.contains(params.choices, "qiao__zouyu_fan_delay"))
+        end
+        return original(self, who, params)
+      end,
+    }, function()
+      skill_test.withSkillRequests(room, yiji, {
+        askToSkillInvoke = function()
+          askedYiji = true
+          lu.assertEquals(owner.hp, hp - 1, "先询问武将技能，再执行装备技能的失去体力")
+          return false
+        end,
+      }, function()
+        room:damage { from = attacker, to = owner, damage = 1, damageType = fk.NormalDamage }
+      end)
+    end)
+    lu.assertTrue(askedYiji)
     lu.assertEquals(owner.hp, hp - 2, "本次伤害后再失去1点体力")
     ending = true
     room.logic:trigger(fk.TurnEnd, attacker, {})
@@ -930,7 +965,7 @@ function Testqiao_lord_equipment:testShenshouAllianceFromEquipmentAfterOtherTurn
   end)
 end
 function Testqiao_lord_equipment:testShenshouInstalledDuringTurnEndExpiresBeforeNextTurn()
-  local room, owner, current = FkTest.room, p(1), p(2)
+  local room, owner, recipient = FkTest.room, p(1), p(2)
   local fan
   inRoom(function()
     fan = printedAllianceCard(room, SHENSHOU, Card.Spade, 5)
@@ -939,7 +974,7 @@ function Testqiao_lord_equipment:testShenshouInstalledDuringTurnEndExpiresBefore
       global = true,
       late_refresh = true,
       can_refresh = function(self, event, target, player)
-        return target == current and target == player
+        return target == owner and target == player
       end,
       on_refresh = function()
         room:moveCardTo(fan.id, Card.PlayerEquip, owner, fk.ReasonJustMove, "test")
@@ -947,7 +982,7 @@ function Testqiao_lord_equipment:testShenshouInstalledDuringTurnEndExpiresBefore
       end,
     })
     room:addSkill(install:createSkill())
-    GameEvent.Turn:create(TurnData:new(current, "game_rule", { Player.Finish })):exec()
+    GameEvent.Turn:create(TurnData:new(owner, "game_rule", { Player.Finish })):exec()
     lu.assertEquals(room:getCardArea(fan.id), Card.PlayerEquip)
     lu.assertEquals(owner:getMark(SHENSHOU_ACTIVE), 0)
     lu.assertEquals(#owner:getCardIds("h"), 0, "只有装备区的神授思召可合纵")
@@ -955,7 +990,9 @@ function Testqiao_lord_equipment:testShenshouInstalledDuringTurnEndExpiresBefore
     owner.phase = Player.Play
     room:broadcastProperty(owner, "phase")
     room:broadcastProperty(owner, "kingdom")
-    room:broadcastProperty(current, "kingdom")
+    room:broadcastProperty(recipient, "kingdom")
+    room.logic:trigger(fk.EventPhaseStart, owner, PhaseData:new { who = owner, phase = Player.Play })
+    lu.assertFalse(owner:isFakeSkill("alliance&"), "汉晋出牌阶段只应开放汉晋合纵")
   end)
   local reply
   FkTest.runInClient(function()
@@ -964,20 +1001,21 @@ function Testqiao_lord_equipment:testShenshouInstalledDuringTurnEndExpiresBefore
     local client = board.client_klass:new(ClientInstance.client)
     local handler = client.request_handlers.PlayCard:new(me)
     handler:setup()
-    local button = handler.scene:getAllItems("SkillButton")["qiao__alliance"]
-    lu.assertNotNil(button, "无合纵手牌时也应显示合纵按钮")
+    local buttons = handler.scene:getAllItems("SkillButton")
+    lu.assertNil(buttons["alliance&"], "客户端不应收到原版合纵")
+    lu.assertNotNil(buttons["qiao__alliance"], "无合纵手牌时也应显示合纵按钮")
     lu.assertTrue(handler:skillButtonValidity("qiao__alliance"), "仅有神授思召也可点亮按钮")
     handler:selectSkill("qiao__alliance", { selected = true })
     lu.assertTrue(handler:cardValidity(fan.id))
     handler:selectCard(fan.id, { selected = true })
-    lu.assertTrue(handler:targetValidity(current.id))
-    handler:selectTarget(current.id, { selected = true })
+    lu.assertTrue(handler:targetValidity(recipient.id))
+    handler:selectTarget(recipient.id, { selected = true })
     lu.assertTrue(handler:feasible())
     reply = confirmRequest(handler)
     handler:_finish()
   end)
   inRoom(function() room:handleUseCardReply(owner, reply) end)
-  lu.assertIs(room:getCardOwner(fan.id), current)
+  lu.assertIs(room:getCardOwner(fan.id), recipient)
 end
 
 function Testqiao_lord_equipment:testXuehaiWineCanUseRespectsLimitAndSelfTarget()

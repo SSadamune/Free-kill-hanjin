@@ -1,6 +1,8 @@
 -- 蜀势力标准包第二批：突阵、藏机、烈勇、狂骨、看破、淑慎、神智。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
+local client_room = __dofile("../../../tests/support/client_room.lua")
+local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 local TUDEN = "qiao__skill_shu005_2"
 local CANGJI = "qiao__skill_shu007_2"
@@ -52,6 +54,60 @@ local function equip(player, id)
   inRoom(function() room():moveCardIntoEquip(player, id, "test", true, player) end)
 end
 
+local function testTargetPreviewsUseTheCurrentNativeSelection()
+  local attacker, near, far = p(1), p(2), p(3)
+  for _, player in ipairs({ attacker, near, far }) do clearCards(player) end
+  grant(attacker, LIEYONG)
+  grant(attacker, "qiao__skill_qun008_2")
+  grant(attacker, "qiao__skill_wu016_1")
+  local slash = give(attacker, "qiao__slash", Card.Spade, 8)
+  local duel = give(attacker, "qiao__duel", Card.Spade, 1)
+  for i = 1, 3 do give(near, "qiao__jink", Card.Heart, i) end
+  inRoom(function()
+    room().current = attacker
+    attacker.phase = Player.Play
+    attacker.hp, near.hp, far.hp = 4, 3, 4
+  end)
+
+  client_room.run(room(), function(clients)
+    local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+    local client = board.client_klass:new(ClientInstance.client)
+    local handler = client.request_handlers.PlayCard:new(clients[1])
+    handler:setup()
+    local original = ClientInstance.current_request_handler
+    ClientInstance.current_request_handler = handler
+    local ok, err = xpcall(function()
+      local function labels(target)
+        local tips = LtkUI:getTargetTip(target.id)
+        if type(tips) ~= "table" then return {} end
+        return table.map(table.filter(tips, function(tip)
+          if not tip.qiaoPreview then return false end
+          lu.assertEquals(tip.type, "warning")
+          return true
+        end), function(tip) return tip.content end)
+      end
+
+      lu.assertEquals(labels(near), {})
+      handler:update("CardItem", slash, "click", { selected = true })
+      lu.assertTrue(handler:targetValidity(near.id))
+      lu.assertTrue(handler:targetValidity(far.id))
+      lu.assertItemsEquals(labels(near), { "可猛撼", "可短兵" })
+      lu.assertEquals(labels(far), { "可烈勇" })
+
+      handler:update("Photo", near.id, "click", { selected = true })
+      lu.assertItemsEquals(labels(near), { "可猛撼", "可短兵" })
+      lu.assertEquals(labels(far), {})
+
+      handler:update("CardItem", duel, "click", { selected = true })
+      lu.assertEquals(labels(near), {})
+      lu.assertEquals(labels(far), {})
+    end, debug.traceback)
+    ClientInstance.current_request_handler = original
+    handler:_finish()
+    if not ok then error(err, 0) end
+  end)
+end
+
 local function use(player, card, targets)
   inRoom(function()
     room():useCard(UseCardData:new {
@@ -80,7 +136,11 @@ local function teardown()
   support.clearRoom()
 end
 
-Testqiao_shu_effects = { setup = prepare, tearDown = teardown }
+Testqiao_shu_effects = {
+  setup = prepare,
+  tearDown = teardown,
+  testTargetPreviewsUseTheCurrentNativeSelection = testTargetPreviewsUseTheCurrentNativeSelection,
+}
 
 function Testqiao_shu_effects:testTudenThirdPartyNullificationDoesNotTrigger()
   local p1, p2, p3 = p(1), p(2), p(3)
@@ -380,6 +440,30 @@ function Testqiao_shu_effects:testShenzhiDiscardsAllAndComparesWithHp()
   lu.assertEquals(p1.hp, 3)
 end
 
+
+function Testqiao_shu_effects:testKuangguDoesNotTriggerWhenIceDamageIsPrevented()
+  local from, victim = p(1), p(2)
+  grant(from, KUANGGU)
+  give(victim, "qiao__peach", Card.Heart, 3)
+  local hp = victim.hp
+  local invoked = 0
+  skill_test.withSkillRequests(room(), KUANGGU, {
+    askToChoice = function()
+      invoked = invoked + 1
+      return "#qiao__skill_shu009_1-draw"
+    end,
+  }, function()
+    skill_test.withSkillRequests(room(), "qiao_ice_damage_skill", {
+      askToSkillInvoke = function() return true end,
+    }, function()
+      inRoom(function()
+        room():useCard { from = from, tos = { victim }, card = Fk:cloneCard("qiao__ice__slash") }
+      end)
+    end)
+  end)
+  lu.assertEquals(victim.hp, hp)
+  lu.assertEquals(invoked, 0)
+end
 
 function Testqiao_shu_effects:testKuangguStillResolvesAfterKillingTarget()
   local from, victim = p(1), p(2)

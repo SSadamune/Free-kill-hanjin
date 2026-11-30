@@ -8,7 +8,7 @@
 --
 -- 发动确认并入这一次弃牌请求，不再另发 askToSkillInvoke：取消请求即不发动；
 -- 请求返回空（没有合法成本）也不发动。被禁止弃置的基本牌不能支付消耗，也
--- 不计入可选张数和触发条件。
+-- 不计入可选张数。是否询问只按公开的手牌张数判断。
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei016_1",
 }
@@ -53,15 +53,14 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target ~= player and data.phase == Player.Start
       and player:hasSkill(skill.name) and target:isAlive()
-      and #basicHandIds(player) > 0
+      and not player:isKongcheng()
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local basic = basicHandIds(player)
-    if #basic == 0 then return false end
     local cards = room:askToDiscard(player, {
       min_num = 1,
-      max_num = #basic,
+      max_num = math.max(1, #basic),
       include_equip = false,
       pattern = BASIC_PATTERN,
       skill_name = skill.name,
@@ -69,7 +68,9 @@ skill:addEffect(fk.EventPhaseStart, {
       cancelable = true,
       skip = true,
     })
-    if #cards == 0 then return false end
+    if #cards == 0 or not table.every(cards, function(id) return table.contains(basic, id) end) then
+      return false
+    end
     event:setCostData(self, { cards = cards, to = target })
     return true
   end,

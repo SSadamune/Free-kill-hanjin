@@ -1,5 +1,22 @@
 local V = {}
 
+function V.privatePile(pile)
+  return {
+    card_visible = function(self, viewer, card)
+      local room = Fk:currentRoom()
+      local owner = room:getCardOwner(card.id)
+      if owner and owner:getPileNameOfId(card.id) == pile then
+        return not room.observing and viewer == owner
+      end
+    end,
+    move_visible = function(self, viewer, info, move)
+      if move.toArea == Card.PlayerSpecial and move.specialName == pile then
+        return not Fk:currentRoom().observing and viewer == move.to
+      end
+    end,
+  }
+end
+
 -- 公开效果只声明在哪个座位、哪张牌、哪个位置生效。
 -- 手牌转手时客户端已更新牌主；移牌通知保留了原牌主、原区域和移动前的牌面标记。
 ---@param visibleAt fun(viewer: Player, owner: Player?, area: CardArea, card: Card?, id: integer): boolean?

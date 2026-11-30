@@ -27,11 +27,12 @@ Fk:addPostLoadFunc(function()
   table.insert(names, hegemonyIndex + 1, "qiao")
 end)
 
+local modes = require "packages.qiao.pkg.qiao_mode"
 return {
   (require "packages.qiao.pkg.qiao_generals"),
   (require "packages.qiao.pkg.qiao_bingqing"),
   (require "packages.qiao.pkg.qiao_buchen"),
   (require "packages.qiao.pkg.qiao_zongheng"),
   (require "packages.qiao.pkg.qiao_cards"),
-  (require "packages.qiao.pkg.qiao_mode"),
+  table.unpack(modes),
 }

@@ -16,6 +16,12 @@ local DMG = "qiao__skill_shu008_1_damage"
 local OPT_DISRESPONSIVE = "#qiao__skill_shu008_1-disresponsive"
 local OPT_DAMAGE = "#qiao__skill_shu008_1-damage"
 
+local function canAffect(player, to, card)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to ~= player and not to.dead
+    and (to:getHandcardNum() <= player:getHandcardNum() or to.hp >= player.hp)
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect("atkrange", {
   correct_func = function(self, from, to)
     if from ~= nil and from:hasSkill(skill.name) then
@@ -28,11 +34,7 @@ skill:addEffect("atkrange", {
 skill:addEffect(fk.TargetSpecified, {
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
-    if target ~= player or not player:hasSkill(skill.name) then return false end
-    if data.card == nil or data.card.trueName ~= "slash" then return false end
-    local to = data.to
-    if to == nil or to == player or to.dead then return false end
-    return to:getHandcardNum() <= player:getHandcardNum() or to.hp >= player.hp
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

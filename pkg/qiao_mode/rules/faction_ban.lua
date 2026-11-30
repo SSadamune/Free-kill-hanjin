@@ -12,20 +12,24 @@ M.defaultKingdoms = table.clone(BASE_KINGDOMS)
 
 M.candidateKey = "qiao_candidate_kingdoms"
 M.limitKey = "qiao_kingdom_limit"
+M.minimumRoomLimit = 2
+M.maximumRoomLimit = 8
+M.defaultRoomLimit = 4
 M.candidatePrefix = "qiao_candidate_"
 M.enabledKey = "qiao_faction_ban_enabled"
 M.optionalCollectionKingdoms = { "han", "jin" }
 
-function M.resolveCollectionSettings(get)
+function M.resolveCollectionSettings(get, skipBan)
   local candidates = { "wei", "shu", "wu", "qun" }
   for _, kingdom in ipairs(M.optionalCollectionKingdoms) do
     local value = get(M.candidatePrefix .. kingdom)
     assert(value == nil or type(value) == "boolean", "Candidate switches must be booleans")
     if value ~= false then table.insert(candidates, kingdom) end
   end
-  local enabled = get(M.enabledKey)
+  local enabled
+  if not skipBan then enabled = get(M.enabledKey) end
   assert(enabled == nil or type(enabled) == "boolean", "Faction ban setting must be boolean")
-  return { candidates = candidates, limit = enabled == false and #candidates or 4 }
+  return { candidates = candidates, limit = (skipBan or enabled == false) and #candidates or M.defaultRoomLimit }
 end
 
 function M.kingdomLabel(kingdom)
@@ -108,7 +112,7 @@ function M.candidateValue(mode, kingdom)
   return value
 end
 
----Number of selected candidates for UI range calculation. Does not validate, so
+---Number of selected candidates for offer count calculation. Does not validate, so
 ---an in-progress edit with zero candidates does not break the QML binding.
 ---@param mode table
 ---@return integer
@@ -149,9 +153,11 @@ function M.resolveSettings(get)
     end
   end
   local limit = get(M.limitKey)
-  if limit == nil then limit = math.min(4, #candidates) end
-  M.validateLimit(limit, #candidates)
-  return { candidates = candidates, limit = limit }
+  if limit == nil then limit = M.defaultRoomLimit end
+  -- Saved rooms can still use 1 from the old control. A larger cap leaves
+  -- every enabled candidate in play when there are fewer than requested.
+  M.validateLimit(limit, M.maximumRoomLimit)
+  return { candidates = candidates, limit = math.min(limit, #candidates) }
 end
 
 ---Pure BAN-001 plan.

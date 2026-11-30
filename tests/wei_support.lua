@@ -464,4 +464,52 @@ function Testqiao_wei_support:testFangzhuStackDrawDiscardAndHpLoss()
   lu.assertFalse(p(2).faceup)
 end
 
+function Testqiao_wei_support:testFangzhuDiscardsHandAndExpandedEquipment()
+  local room, owner, recipient = FkTest.room, p(1), p(2)
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local skillTest = __dofile("../../../tests/support/skill_test.lua")
+  grant(owner, FANGZHU)
+  local cards = setHand(room, recipient, {
+    { "qiao__slash", Card.Spade, 1 },
+    { "qiao__jink", Card.Heart, 2 },
+    { "qiao__peach", Card.Heart, 3 },
+  })
+  local armor
+  inRoom(function()
+    recipient.maxHp, recipient.hp = 4, 4
+    armor = room:printCard("qiao__peace_spell", Card.Heart, 3).id
+    room:moveCardTo(armor, Card.PlayerEquip, recipient, fk.ReasonPut)
+  end)
+  local selected = { cards[1], cards[2], cards[3], armor }
+  local asked = false
+  FkTest.setNextReplies(owner, { FkTest.ReplyChoosePlayer({ recipient }) })
+  skillTest.withSkillRequests(room, "discard_skill", {
+    askToUseActiveSkill = function(self, who, params, original)
+      if params.extra_data.skillName == FANGZHU then
+        asked = true
+        lu.assertIs(who, recipient)
+        lu.assertFalse(recipient.faceup)
+        lu.assertStrContains(Fk:translate(params.prompt), "装备牌会在这里展开")
+        local reply = clientRoom.confirmSelection(room, who, params, selected, {}, function(handler)
+          lu.assertTrue(table.contains(handler.expanded_piles._equip, armor))
+          for _, id in ipairs(cards) do
+            handler:update("CardItem", id, "click", { selected = true })
+          end
+          lu.assertFalse(handler.scene:getAllItems("Button").OK.enabled)
+          lu.assertTrue(handler:cardValidity(armor))
+        end)
+        FkTest.setNextReplies(who, { reply })
+      end
+      return original(self, who, params)
+    end,
+  }, function()
+    inRoom(function() room:damage { from = p(3), to = owner, damage = 1 } end)
+  end)
+  lu.assertTrue(asked)
+  for _, id in ipairs(selected) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
+  lu.assertTrue(recipient.faceup)
+  lu.assertEquals(#recipient:getCardIds("h"), 4) -- 放逐和失去太平要术各摸两张。
+  lu.assertEquals(recipient.hp, 3) -- 牌名合计七字，只结算失去太平要术的体力流失。
+end
+
 return { name = "qiao_wei_support" }

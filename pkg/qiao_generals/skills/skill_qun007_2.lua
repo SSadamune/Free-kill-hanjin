@@ -22,12 +22,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local SLASH = "qiao__slash"
-
-local function slashPolicy()
-  return C.default({ names = { SLASH } })
-end
-
 --- 距离最近的其他存活角色（可能有并列）及最小距离。
 local function nearestTargets(player)
   local others = {}
@@ -50,14 +44,9 @@ local function nearestPolicy(player, minDistance)
     max_distance = minDistance,
     in_attack_range_of = player.id,
   }, {
-    names = { SLASH },
     min_targets = 1,
     max_targets = 1,
   })
-end
-
-local function candidates(player, policy)
-  return C.effectCandidates(player.room, player, Fk:cloneCard(SLASH), policy)
 end
 
 local function loseHp(room, player)
@@ -75,14 +64,18 @@ local function resolveOne(room, to)
     return
   end
   local firstPolicy = nearestPolicy(to, minDistance)
-  local legalNearest = candidates(to, firstPolicy)
+  local names = C.concreteNames("slash")
+  local legalNearest = {}
+  for _, name in ipairs(names) do
+    table.insertTableIfNeed(legalNearest, C.effectCandidates(room, to, Fk:cloneCard(name), firstPolicy))
+  end
   if #legalNearest == 0 then
     loseHp(room, to)
     return
   end
 
   local use = C.askToUseCard(room, to, {
-    names = { SLASH },
+    names = names,
     pattern = "slash",
     policy = firstPolicy,
     skill_name = skill.name,
@@ -97,8 +90,8 @@ local function resolveOne(room, to)
   end
 
   -- 第二步：多目标【杀】可附带其他通常合法目标（不能在第一步替代最近角色）。
-  local normalPolicy = slashPolicy()
-  local normal = candidates(to, normalPolicy)
+  local normalPolicy = C.default()
+  local normal = C.effectCandidates(room, to, use.card, normalPolicy)
   local extras = table.filter(normal, function(p) return not table.contains(use.tos, p) end)
   local maxNum = use.card.skill:getMaxTargetNum(to, use.card)
   local roomForMore = maxNum - #use.tos

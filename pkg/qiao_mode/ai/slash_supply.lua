@@ -1,4 +1,6 @@
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
 local M = {}
 
@@ -31,7 +33,7 @@ end
 
 function M.plan(ai, options)
   local normal, free, limit = 0, 0, 0
-  for _, id in ipairs(ai.player:getCardIds("h")) do
+  for _, id in ipairs(options and options.cards or ai.player:getCardIds("h")) do
     local card = Fk:getCardById(id)
     if card.trueName == "slash" then
       local available = M.cardCapacity(ai, card, options)
@@ -64,7 +66,7 @@ function M.sealOption(ai, prop, safe)
     local useful = math.min(plan.normal, limit)
     local overflow = math.max(0,
       player:getHandcardNum() + drawn * (base.draw + option.draw) - useful - plan.free - base.hand - option.hand)
-    local score = 3 * drawn * option.draw + 4.5 * (useful - before) + baseOverflow - overflow
+    local score = Income.unknown(ai, player) * drawn * option.draw + Health.damage(ai, 0.75) * (useful - before) + baseOverflow - overflow
     if base.slash > 0 and base.slash + option.slash == 0 and limit ~= math.huge then score = score - 1.5 end
     if score > best then chosen, best = option, score end
   end

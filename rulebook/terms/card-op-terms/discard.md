@@ -34,21 +34,3 @@ tags: [操作, 牌]
 ```
 已损失的体力值为3的孙坚发动〖英魂〗令只有一张手牌且装备区里没有牌的陆逊摸一张牌，然后弃置三张牌。陆逊摸一张牌后须弃置全部两张手牌，然后陆逊在这两张牌移至弃牌堆后❷能发动〖连营〗摸一张牌（不能再弃置此牌）。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-
-- [Player](../../project-api/entity/Player.md)
-- [Room](../../project-api/entity/Room.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-
-② 扩展信息：
-（暂无）
-
-③ 编写指南：
-（暂无）
-
-<!-- kb:refs:end -->

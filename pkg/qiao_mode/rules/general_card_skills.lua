@@ -159,6 +159,33 @@ function M.sync(room)
   for _,fn in ipairs(listeners) do fn(room) end
 end
 -- 所有原生技能发动入口仍调用 revealBySkillName；补齐其对后天附将技能的识别。
+local function acquiredRevealPosition(player, name)
+  local E = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  for _, deputy in ipairs({ false, true }) do
+    local public = deputy and player.deputyGeneral or player.general
+    local generalName = actual(player, deputy)
+    if public == "anjiang" and M.provides(player.room, generalName, name)
+      and E.cardProvidesSkill(player.room, generalName, name) then
+      return deputy
+    end
+  end
+end
+
+function M.revealPosition(player, name)
+  local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+  local instancePosition = sameName.revealPosition(player, name)
+  if instancePosition ~= nil then return instancePosition end
+  local deputy = acquiredRevealPosition(player, name)
+  if deputy ~= nil then return deputy end
+  for _, slot in ipairs({ false, true }) do
+    local public = slot and player.deputyGeneral or player.general
+    local general = Fk.generals[actual(player, slot)]
+    if public == "anjiang" and general and table.contains(general:getSkillNameList(true), name) then
+      return slot
+    end
+  end
+end
+
 function M.installRevealAdapter()
   local ServerPlayer=require "ltk.server.serverplayer"
   if ServerPlayer.__qiao_card_skills then return end
@@ -168,15 +195,12 @@ function M.installRevealAdapter()
     if Modes.inRoom(player.room) then
       local effect=Fk.skills[name]
       local root=effect and effect:getSkeleton().name or name
-      local E=require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-      for _,deputy in ipairs({false,true}) do
-        local public=deputy and player.deputyGeneral or player.general
-        local generalName=actual(player,deputy)
-        if public=="anjiang" and M.provides(player.room,generalName,root)
-          and E.cardProvidesSkill(player.room,generalName,root) then
-          player:revealGeneral(deputy)
-          return
-        end
+      local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+      local deputy = sameName.revealPosition(player, root)
+      if deputy == nil then deputy = acquiredRevealPosition(player, root) end
+      if deputy ~= nil then
+        player:revealGeneral(deputy)
+        return
       end
     end
     return original(player,name)

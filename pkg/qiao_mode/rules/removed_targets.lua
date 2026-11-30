@@ -34,10 +34,10 @@ local function eligibleTargets(params, targets)
   return filtered
 end
 
-local function hasRemovedTarget(room, reply)
-  return type(reply) == "table" and table.find(reply.targets or {}, function(id)
+function M.validReply(room, player, reply)
+  return not M.isRemoved(player) and (type(reply) ~= "table" or not table.find(reply.targets or {}, function(id)
     return M.isRemoved(room:getPlayerById(id))
-  end) ~= nil
+  end))
 end
 
 local serverGuardsInstalled = false
@@ -51,7 +51,7 @@ local function installServerGuards()
     local result = getResult(self, player)
     -- Active requests consume this reply directly, bypassing handleUseCardReply.
     if self.command == "AskForUseActiveSkill" and M.inMode(self.room)
-      and (M.isRemoved(player) or hasRemovedTarget(self.room, result)) then
+      and not M.validReply(self.room, player, result) then
       return ""
     end
     return result
@@ -111,7 +111,7 @@ function M.installServer(room)
   function room:handleUseCardReply(player, data, params)
     -- The normal play request dispatches active skills and special card
     -- actions here, before any skill history or effect is applied.
-    if M.isRemoved(player) or hasRemovedTarget(self, data) then return nil end
+    if not M.validReply(self, player, data) then return nil end
     return handleReply(self, player, data, params)
   end
 end

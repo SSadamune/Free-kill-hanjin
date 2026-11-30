@@ -1,12 +1,126 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
+local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
 local Chain = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Tianxiang = require "packages.qiao.pkg.qiao_generals.skills.skill_wu011_1"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Heg = require "packages.hegemony.util"
 
 local M = {}
+
+function M.beigeValue(ai, damage, payment)
+  local target, source = damage.to, damage.from
+  local targetSide = Diplomacy.sideValue(ai, target)
+  local heart = targetSide * Health.recovery(ai, target, 1)
+  local diamond = targetSide * 2 * Income.unknown(ai, target)
+  local club, spade = 0, 0
+  local sourceSide = Diplomacy.sideValue(ai, source)
+  if sourceSide ~= 0 then
+    local excluded = source == ai.player and payment or nil
+    club = -sourceSide * Removal.discardLoss(ai, source, 2, excluded)
+    if source.faceup then
+      local hand = source:getHandcardNum()
+      if excluded and ai.room:getCardArea(excluded) == Card.PlayerHand then hand = hand - 1 end
+      local play = 2 + 0.5 * math.min(4, hand)
+      if source:hasDelayedTrick("qiao__indulgence") or source:hasDelayedTrick("indulgence") then
+        play = 0.25 * play
+      end
+      spade = -sourceSide * (Income.drawPhaseCount(ai, source) * Income.unknown(ai, source) + play)
+    end
+  end
+  local hongyan = "qiao__skill_wu011_2"
+  if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then
+    spade = heart
+  end
+  return Personality.expectedValue(ai, (heart + diamond + club + spade) / 4)
+end
+
+local function killSettlement(ai, source, victim)
+  if not source or source == victim or source.dead then return 0 end
+  local sign = ai:isFriend(source) and 1 or (ai:isEnemy(source) and -1 or 0)
+  if sign == 0 then return 0 end
+  local faction = Diplomacy.publicFaction(source)
+  if source:getMark("qiao_jin017_2_cruise") > 0 then return sign * 3 * Income.unknown(ai, source) end
+  if not faction then return 0 end
+  if Heg.compareKingdomWith(source, victim) then
+    local hand = 0
+    if source == ai.player then
+      for _, id in ipairs(source:getCardIds("h")) do hand = hand + Cost.value(ai, id) end
+    else
+      hand = source:getHandcardNum() * Income.unknown(ai, source)
+    end
+    return -sign * (hand + #source:getCardIds("e") * 4)
+  end
+  local count = 1
+  if faction == source then
+    count = 3
+  else
+    local victimFaction = Diplomacy.publicFaction(victim)
+    if victimFaction then
+      for _, other in ipairs(ai.room.alive_players) do
+        if other ~= victim and Diplomacy.publicFaction(other) == victimFaction then count = count + 1 end
+      end
+    end
+  end
+  return sign * count * (1 + (ai.room:getBanner("additional_reward") or 0)) * Income.unknown(ai, source)
+end
+
+local function tianxiangResult(ai, damage, target, card, option)
+  local helpsUs = ai:isFriend(target)
+  local knownEnemy = ai:isEnemy(target)
+  if option == "#qiao__skill_wu011_1-losehp" then
+    local loss = Health.damage(ai, 1) * (knownEnemy and 1 or -1)
+    local gift = card and target.hp > 1 and Cost.gainValue(ai, target, card) or 0
+    return loss + gift * (helpsUs and 1 or -1)
+  end
+  local outcome = Damage.assess(ai, target, 1, fk.NormalDamage, { source = damage.from })
+  local damageHp = math.max(0, outcome.direct - target.shield)
+  local hpLost = damageHp + outcome.directHpLoss
+  local draw = hpLost < target.hp and math.min(5, target:getLostHp() + hpLost) * Income.unknown(ai, target) or 0
+  local settlement = damageHp > 0 and damageHp >= target.hp and killSettlement(ai, damage.from, target) or 0
+  return Damage.value(outcome) + draw * (helpsUs and 1 or -1) + settlement
+end
+
+function M.tianxiangPayment(ai, damage)
+  local outcome = Damage.assess(ai, ai.player, damage.damage, damage.damageType or fk.NormalDamage, {
+    source = damage.from, card = damage.card, alreadyChained = damage.chain, resolvedAmount = true,
+  })
+  local lethal = math.max(0, outcome.direct - ai.player.shield) >= ai.player.hp
+  local prevention = -Damage.value(outcome) - (lethal and killSettlement(ai, damage.from, ai.player) or 0)
+  local targets = table.filter(ai.room:getPresentPlayers(), function(target) return target ~= ai.player end)
+  local choices = Tianxiang.availableOptions(ai.player, damage)
+  return Requests.bestCard(ai:getEnabledCards(), function(id)
+    local best = 0
+    local card = Fk:getCardById(id)
+    local cost = Cost.value(ai, id)
+    if ai.room:getCardArea(id) == Card.PlayerEquip then cost = cost - Income.equipmentLossDraw(ai, ai.player) end
+    for _, target in ipairs(targets) do
+      for _, option in ipairs(choices) do
+        best = math.max(best, prevention - cost + tianxiangResult(ai, damage, target, card, option))
+      end
+    end
+    if best > 0 then return best end
+  end)
+end
+
+function M.tianxiangChoice(ai, damage, target, cardId, choices)
+  local best, value
+  local card = ai.room:getCardArea(cardId) == Card.DiscardPile and Fk:getCardById(cardId)
+  for _, option in ipairs(choices or Tianxiang.availableOptions(ai.player, damage)) do
+    local score = tianxiangResult(ai, damage, target, card, option)
+    if not value or score > value then best, value = option, score end
+  end
+  return best, value
+end
 
 local function playerAt(ai, fields, index)
   local id = tonumber(fields[index])
@@ -31,24 +145,29 @@ function M.xingtuMaterial(ai, id)
 end
 
 function M.xingtuTarget(ai, target)
-  if ai:isFriend(target) and target.hp <= 1 and target:isWounded() then
+  if ai:isFriend(target) and target.hp <= 1 and Health.canRecover(target) then
     local peach = Fk:cloneCard("qiao__peach")
-    if not ai.player:prohibitUse(peach) and not ai.player:isProhibited(target, peach) then return 10 - target.hp end
+    if not ai.player:prohibitUse(peach) and not ai.player:isProhibited(target, peach) then
+      return Health.recovery(ai, target, 1)
+    end
   end
 end
 
-function M.luoyiWorth(ai)
+function M.luoyiValue(ai)
   local player = ai.player
-  if not player:canSkip(Player.Play) then return false end
-  return table.find(player:getCardIds("h"), function(id)
+  if not player:canSkip(Player.Play) or player:getMark("qiao_wei005_luoyi-turn") > 0 then return 0 end
+  local best = 0
+  for _, id in ipairs(player:getCardIds("h")) do
     local card = Fk:getCardById(id)
-    if card.trueName ~= "slash" and card.trueName ~= "duel" then return false end
-    return table.find(card:getAvailableTargets(player), function(target)
-      return target.hp + target.shield == 2 and target:isKongcheng()
-        and Cards.safeDamage(ai, card, target)
-        and (card.trueName == "duel" or #target:getEquipments(Card.SubtypeArmor) == 0)
-    end) ~= nil
-  end) ~= nil
+    if card.trueName == "slash" or card.trueName == "duel" then
+      for _, target in ipairs(card:getAvailableTargets(player)) do
+        local before = Cards.attackValue(ai, card, target) or 0
+        local after = Cards.attackValue(ai, card, target, nil, nil, 1) or 0
+        best = math.max(best, after - before)
+      end
+    end
+  end
+  return best
 end
 
 function M.invoke(ai, original, fields)
@@ -60,8 +179,14 @@ function M.invoke(ai, original, fields)
   if key == "#qiao__skill_em_shu001_3-invoke" or key == "#qiao__skill_shu010_2-invoke" then
     return player.hp <= 0 and usableRescue(player) < 1 - player.hp
   end
+  if original == "qiao__skill_wu013_1" and key == "" then
+    return player.hp <= 0 and usableRescue(player) < 1 - player.hp
+  end
   if key == "#qiao__skill_em_shu001_3-draw" then return true end
-  if key == "#qiao__skill_shu018b_2-invoke" then return ai:isFriend(playerAt(ai, fields, 3)) end
+  if key == "#qiao__skill_shu018b_2-invoke" then
+    local target = playerAt(ai, fields, 3)
+    return ai:isFriend(target) and Income.unknown(ai, target) > 0
+  end
   if key == "#qiao__skill_shu002_1-invoke" then
     return Cards.safeDamage(ai, Fk:cloneCard("qiao__drowning"), playerAt(ai, fields, 2))
   end
@@ -85,6 +210,22 @@ function M.invoke(ai, original, fields)
     return not table.find(player:getCardIds("h"), function(id)
       return not table.contains(used, id) and Fk:getCardById(id).suit == suit
     end)
+  end
+  if key == "#qiao__skill_jin003_1-invoke" then
+    local suits = {}
+    for _, id in ipairs(player:getCardIds("h")) do
+      local suit = Fk:getCardById(id).suit
+      suits[suit] = (suits[suit] or 0) + 1
+    end
+    return table.find(player:getCardIds("h"), function(id)
+      local card = Fk:getCardById(id)
+      return card.suit ~= Card.NoSuit and suits[card.suit] == 1 and player:canUse(card)
+        and (player.hp > 2 or player:getHandcardNum() <= 2)
+    end) ~= nil
+  end
+  if key == "#qiao__skill_wu020_1-invoke" then
+    local target = playerAt(ai, fields, 3)
+    return ai:isFriend(target) and Income.unknown(ai, target) > 0
   end
   if key == "#qiao__skill_wu014_1-invoke" then
     local draw = currentData(ai)
@@ -151,10 +292,25 @@ function M.protects(ai, use, player)
 end
 
 function M.targetScore(ai, key, use)
+  if key == "#qiao__skill_jin003_1-discard-target" then
+    return function(target)
+      local _, loss = Removal.pick(ai, target, "he", false)
+      if loss and loss > 0 then return ai:isEnemy(target) and ai:hostileScore(target, loss) or loss end
+    end
+  end
+  if key == "#qiao__skill_wei010_1-draw" or key == "#qiao__skill_wei010_1-invoke" then
+    return function(target)
+      if ai:isFriend(target) then
+        local value = Income.unknown(ai, target)
+        if value > 0 then return value end
+      end
+    end
+  end
   if key == "#qiao__skill_han011_2-target" or key == "#qiao__skill_han011_2-invoke" then
     -- The death skill already restricts the candidates to its owner's faction.
     return function(target)
-      if not target:isHandAreaSealed() then return 1 / (1 + target:getHandcardNum()) end
+      local value = 3 * Income.unknown(ai, target)
+      if value > 0 then return value end
     end
   end
   if key == "#qiao__skill_qun002_2-extra" then
@@ -203,24 +359,24 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_wei006_2-give" or key == "#qiao__skill_wei006_2-rest" then
     return function(target)
       if ai:isFriend(target) and not target:isHandAreaSealed() then
-        return target == ai.player and 20 or 1 / (target:getHandcardNum() + 1)
+        local value = Income.unknown(ai, target)
+        -- The common selection layer adds its support bonus after this score.
+        if value > 0 then return value - ai:supportScore(target, 0) + (target == ai.player and 0.001 or 0) end
       end
     end
   end
   if key == "#qiao__skill_wei014_2-choose" or key == "#qiao__skill_wei014_2-invoke" then
     return function(target)
       if ai:isFriend(target) and target ~= ai.player and not target.faceup
-        and not target:isHandAreaSealed() then return 20 - target:getHandcardNum() end
+        and not target:isHandAreaSealed() then return 2 * Income.unknown(ai, target) end
       if target.faceup and #target:getCardIds("e") + target:getHandcardNum() <= 1 then
-        return ai:hostileScore(target, 8)
+        return ai:hostileScore(target, 8 - 2 * Income.unknown(ai, target))
       end
     end
   end
   if key == "#qiao__skill_wu016_1-extra" then
     return function(target)
-      if use and use.card and Cards.safeDamage(ai, use.card, target, use) then
-        return ai:hostileScore(target, 20 - target.hp)
-      end
+      if use and use.card then return Cards.scoreTarget(ai, use.card, target, use) end
     end
   end
   if key == "#qiao__skill_wei018_1-target" or key == "#qiao__skill_wei018_1-invoke" then
@@ -236,10 +392,12 @@ function M.targetScore(ai, key, use)
     end
   end
   if key == "#qiao__skill_wu013_2-target" or key == "#qiao__skill_wu013_2-invoke" then
-    local trade = Cost.zhaxiangTrade(ai.player)
+    local player = ai.player
     return function(target)
-      local hand = target:getHandcardNum()
-      if trade and ai:isFriend(target) and hand <= 1 then return 2 - hand end
+      if player.hp <= 1 or not ai:isFriend(target) then return end
+      local trade = Cost.zhaxiangTrade(player) and 3 * Income.unknown(ai, player) or 0
+      local value = 2 * Income.unknown(ai, target) + trade - Health.harm(ai, player, 0, 1)
+      if value > (player.hp <= 2 and 2 or 0) then return value end
     end
   end
   if key == "#qiao__retinue_skill_xiyuanjun-target" or key == "#qiao__retinue_skill_xiyuanjun-invoke" then
@@ -253,31 +411,41 @@ function M.targetScore(ai, key, use)
   end
   if allyDrawTargets[key] then
     return function(target)
-      local missing = key == "#qiao__skill_wei013_2-choose" and Reactions.jiemingMissing(target)
-        or target.maxHp - target:getHandcardNum()
-      if ai:isFriend(target) and missing > 0 then return missing end
+      if not ai:isFriend(target) then return end
+      local value = key == "#qiao__skill_wei013_2-choose" and Reactions.jiemingValue(ai, target)
+        or (target.maxHp - target:getHandcardNum()) * Income.unknown(ai, target)
+      if value > 0 then return value end
     end, key == "#qiao__skill_han015_3-target"
   end
   if allyMultiTargets[key] then
     return function(target)
-      if ai:isFriend(target) then return 20 - target:getHandcardNum() end
+      if ai:isFriend(target) then
+        local value = Income.unknown(ai, target)
+        if value > 0 then return value end
+      end
     end, true
   end
   if key == "#qiao__skill_shu016_1-target" or key == "#qiao__skill_shu016_1-invoke" then
     return function(target)
-      if ai:isFriend(target) then return 30 - target.hp end
+      if ai:isFriend(target) then
+        local value = math.max(Health.recovery(ai, target, 1), Income.unknown(ai, ai.player) + Income.unknown(ai, target))
+        if value > 0 then return value end
+      end
     end
   end
   if key == "#qiao__skill_qun010_1-target" then
+    return function(target) return Judgment.leijiTarget(ai, target) end
+  end
+  if key == "#qiao__skill_qun023_2-target" then
     return function(target)
-      if ai:isEnemy(target) and Damage.worth(Damage.assess(ai, target, 2, fk.ThunderDamage, { source = ai.player })) then
-        return ai:hostileScore(target, 20 - target.hp)
-      end
+      return Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
     end
   end
   if enemyDamageTargets[key] then
     return function(target)
-      return ai:hostileScore(target, 20 - target.hp)
+      if not ai:isEnemy(target) then return end
+      local outcome = Damage.assess(ai, target, 1, fk.NormalDamage, { source = ai.player })
+      if Damage.worth(outcome) then return ai:hostileScore(target, Damage.value(outcome)) end
     end
   end
   if key == "#qiao__skill_han008_2-target" or key == "#qiao__skill_han008_2-invoke" then
@@ -309,20 +477,38 @@ function M.shangshiMaterial(ai, target, id)
     and not ai.player:isProhibited(target, card)
 end
 
+function M.axeBudget(ai, effect)
+  local target, source, card = effect.to, effect.from, effect.card
+  if not ai:isEnemy(target) or SlashDefense.armorBlocks(source, card, target, effect) then return end
+  local amount = Damage.cardAmount(card, effect)
+  local event = ai.room.logic:getCurrentEvent()
+  local use = event and event:findParent(GameEvent.UseCard, true)
+  if use and use.data.card == card then amount = amount + Damage.targetBonus(ai.room, use.data, target) end
+  local forecast = Damage.assess(ai, target, amount, Damage.cardNature(card, effect), {
+    source = source, card = card,
+    ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, effect),
+  })
+  if not Damage.worth(forecast) then return end
+  return Damage.value(forecast)
+end
+
 function M.slashChoice(ai, fields, use)
   local target = playerAt(ai, fields, 2)
   if fields[1] == "#qiao__skill_shu008_1-choice" then
     local noResponse = "#qiao__skill_shu008_1-disresponsive"
     if not use or not use.card or not ai:isEnemy(target) then return noResponse end
-    local nature = Damage.cardNature(use.card, use)
-    local amount = Damage.cardAmount(use.card, use, ai.player)
-    local boosted = Damage.assess(ai, target, amount + 1, nature, { source = ai.player, card = use.card })
-    if target:isKongcheng() and Damage.worth(boosted) then return "#qiao__skill_shu008_1-damage" end
+    local original = Cards.damageOutcome(ai, use.card, target, use)
+    local boosted = Cards.damageOutcome(ai, use.card, target, use, nil, 1)
+    if original and boosted and Damage.worth(boosted)
+      and SlashDefense.expectedDamage(ai, Damage.value(boosted), ai.player, use.card, target, use,
+        "qiao__skill_shu008_1") > Damage.value(original) then
+      return "#qiao__skill_shu008_1-damage"
+    end
     return noResponse
   end
   local nullify = "#qiao__skill_shu013_1-nullify"
-  if not use or not use.card or not Cards.safeDamage(ai, use.card, target, use) then return nullify end
-  local budget = target.hp + target.shield <= Damage.cardAmount(use.card, use, ai.player) and 4 or 2
+  local budget = use and use.card and Cards.attackValue(ai, use.card, target, use)
+  if not budget then return nullify end
   if table.find(ai.player:getCardIds("he"), function(id)
     return Fk:getCardById(id).type == Card.TypeBasic and not ai.player:prohibitDiscard(id)
       and Cost.value(ai, id) <= budget
@@ -377,13 +563,31 @@ end
 
 function M.choice(ai, choices, fields)
   local key, player = fields[1], ai.player
-  if key == "#qiao__skill_han011_2-choice" then
+  if key == "#qiao__skill_jin003_1-choice" then
+    local score = M.targetScore(ai, "#qiao__skill_jin003_1-discard-target")
+    local _, value = Cards.bestCandidate(ai, ai.room:getOtherPlayers(player, false), score)
+    if value and value > Income.unknown(ai, player) then return "qiao__skill_jin003_1-discard" end
+    return "qiao__skill_jin003_1-draw"
+  elseif key == "#qiao__skill_wu020_1-choice" then
+    if table.contains(choices, "qiao__skill_wu020_1-use") and Cards.yichengEquip(ai) then
+      return "qiao__skill_wu020_1-use"
+    end
+    return "qiao__skill_wu020_1-delay"
+  elseif key == "#qiao__skill_han011_2-choice" then
     local total = 0
     for _, id in ipairs(player:getCardIds("he")) do total = total + Cost.value(ai, id) end
-    return total > 9 and "qiao__skill_han011_2-cards" or "qiao__skill_han011_2-draw"
+    local target = playerAt(ai, fields, 3)
+    if not target then
+      local best = M.targetScore(ai, "#qiao__skill_han011_2-target")
+      target = Cards.bestCandidate(ai, ai.room:getOtherPlayers(player, false), function(other)
+        if ai:isFriend(other) then return best(other) end
+      end)
+    end
+    return total > (target and 3 * Income.unknown(ai, target) or 0)
+      and "qiao__skill_han011_2-cards" or "qiao__skill_han011_2-draw"
   elseif key == "#qiao__skill_jin011_1-branch" then
-    local equipment = "qiao__skill_jin011_1-equip"
-    local hand = "qiao__skill_jin011_1-hand"
+    local equipment = "qiao__skill_jin011_1-equip:" .. fields[2]
+    local hand = "qiao__skill_jin011_1-hand:" .. fields[2]
     if not table.contains(choices, hand) then return equipment end
     if not table.contains(choices, equipment) then return hand end
     if ai.player:getHandcardNum() >= 3 or not Cost.effectable(player, "qiao__skill_wu008_2") then return hand end
@@ -440,23 +644,39 @@ function M.choice(ai, choices, fields)
       return table.contains(choices, "qiao__skill_han019_1-heal2") and "qiao__skill_han019_1-heal2"
         or "qiao__skill_han019_1-heal1"
     end
+  elseif key == "#qiao__alliance_feast-choice" then
+    local recover = "alliance_feast_recover:::1"
+    if table.contains(choices, recover) and Health.recovery(ai, player, 1) >= Income.unknown(ai, player)
+      and Health.canRecover(player) then return recover end
+    return "alliance_feast_draw:::1"
   elseif key == "#qiao__skill_shu009_1-choice" then
     local recovery = "#qiao__skill_shu009_1-recover"
-    return table.contains(choices, recovery) and recovery or "#qiao__skill_shu009_1-draw"
+    local healing, draw = Health.recovery(ai, player, 1), Income.unknown(ai, player)
+    if table.contains(choices, recovery) and healing > 0 and healing >= draw then return recovery end
+    if draw <= 0 then return "Cancel" end
+    return "#qiao__skill_shu009_1-draw"
   elseif key == "#qiao__skill_shu016_1-choice" then
     local target = playerAt(ai, fields, 2)
-    if target and target.hp <= 2 and target:isWounded() then return "#qiao__skill_shu016_1-recover" end
+    if ai:isFriend(target) then
+      local healing = Health.recovery(ai, target, 1)
+      local draw = Income.unknown(ai, player) + Income.unknown(ai, target)
+      if healing > 0 and (healing > draw or (healing == draw and target.hp <= 2)) then
+        return "#qiao__skill_shu016_1-recover"
+      end
+    end
     return "#qiao__skill_shu016_1-draw"
   elseif key == "#qiao__skill_shu014_2-choice" then
     local recover = table.find(choices, function(choice) return choice:startsWith("#qiao__skill_shu014_2-recover:") end)
     local owner = recover and playerAt(ai, recover:split(":"), 2)
-    if owner and ai:isFriend(owner) and owner.hp <= 2 then return recover end
+    if ai:isFriend(owner) and Health.recovery(ai, owner, 1) > Income.unknown(ai, player) then return recover end
     return "#qiao__skill_shu014_2-draw"
   elseif key == "#qiao__skill_jin014_1-choice" then
     local hand = player:getCardIds("h")
-    if player.hp == 1 and player:isWounded() and #hand >= 2 and #hand <= 3
-      and table.every(hand, function(id) return Cost.value(ai, id) <= 2 end) then
-      return "qiao__skill_jin014_1-recover"
+    if player.hp == 1 and #hand >= 2 and #hand <= 3 then
+      local cost = 0
+      for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
+      local healing = Health.recovery(ai, player, 1)
+      if healing > cost + Income.unknown(ai, player) then return "qiao__skill_jin014_1-recover" end
     end
     return "qiao__skill_jin014_1-draw"
   end

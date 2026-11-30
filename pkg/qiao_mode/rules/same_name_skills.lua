@@ -13,9 +13,14 @@ local canonicalKeys = {}
 local scopes = setmetatable({}, { __mode = "k" })
 local tracked = setmetatable({}, { __mode = "k" })
 local primaryCards = setmetatable({}, { __mode = "k" })
+local cardInstances = {}
 
 function M.instanceName(name)
   return name .. "_second_source"
+end
+
+function M.addCardInstance(name, id, owner)
+  cardInstances[id] = { name = name, owner = owner }
 end
 
 --- 原实现的查询可能捕获原技能名。仅在实例回调期间解释为实例本身。
@@ -34,11 +39,21 @@ local function installQueries()
   end
 end
 
+local function ownsInstance(player, skill)
+  if table.contains(player.player_skills, skill) then return true end
+  if table.contains(player.prelighted_skills or {}, skill) and player:isFakeSkill(skill) then return true end
+  for _, skills in pairs(player.derivative_skills or {}) do
+    if table.contains(skills, skill) then return true end
+  end
+  return false
+end
+
 local function scoped(callback, name, instance, ownerIndex)
   return function(self, ...)
     local owner = select(ownerIndex, ...)
-    if type(owner) ~= "table" or not owner.player_skills
-      or not table.contains(owner.player_skills, Fk.skills[instance]) then return end
+    if type(owner) ~= "table" or not owner.player_skills or not ownsInstance(owner, Fk.skills[instance]) then
+      return
+    end
     local thread = coroutine.running()
     local old = scopes[thread]
     scopes[thread] = { player = owner, name = name, instance = instance }
@@ -61,17 +76,17 @@ local ownedChecks = {
   can_wake = true, trigger_times = true,
 }
 
-local function registerInstance(original)
+local function registerInstance(original, instance)
   local source = original:getSkeleton()
   if not source or #source.effect_spec_list == 0 then return end
   local name = source.name
-  local id = M.instanceName(name)
+  local id = instance or M.instanceName(name)
   local alias = setmetatable(table.simpleClone(source), getmetatable(source))
   alias.name = id
   alias.effects, alias.effect_names, alias.effect_spec_list = {}, {}, {}
   alias.tests, alias.aux_spec_list = {}, {}
   if source.dynamicName then alias.dynamicName = function(_, ...) return source:dynamicName(...) end end
-  if source.dynamicDesc then alias.dynamicDesc = function(_, ...) return source:dynamicDesc(...) end end
+  if source.dynamicDesc then alias.dynamicDesc = function(self, ...) return source.dynamicDesc(self, ...) end end
   -- 派生牌堆及全局/延时规则与原技能共享。
   alias.derived_piles = nil
   local sourceIndexes = {}
@@ -105,17 +120,19 @@ local function registerInstance(original)
   skill.package = original.package
   for _, effect in ipairs(skill.related_skills) do effect.package = original.package end
   Fk:addSkill(skill)
-  instances[name] = id
   originals[id] = name
   local pairsOfKeys = { { name, id } }
   for index, originalIndex in ipairs(sourceIndexes) do
     table.insert(pairsOfKeys, { source.effect_names[originalIndex], alias.effect_names[index] })
   end
-  effectPairs[name] = pairsOfKeys
   for _, keys in ipairs(pairsOfKeys) do
     local first, second = table.unpack(keys)
-    historyKeys[first] = { root = name, second = second }
     canonicalKeys[second] = first
+    if not instance then historyKeys[first] = { root = name, second = second } end
+  end
+  if not instance then
+    instances[name] = id
+    effectPairs[name] = pairsOfKeys
   end
 end
 
@@ -131,6 +148,8 @@ function M.register()
   end
   table.sort(skills, function(first, second) return first.name < second.name end)
   for _, skill in ipairs(skills) do registerInstance(skill) end
+  for id, source in pairs(cardInstances) do registerInstance(Fk.skills[source.name], id) end
+  Cards.installRevealAdapter()
   local ServerPlayer = require "ltk.server.serverplayer"
   local playSound = ServerPlayer.broadcastSkillInvoke
   ServerPlayer.broadcastSkillInvoke = function(player, name, ...)
@@ -152,8 +171,21 @@ local function hasRealSkill(player, name)
 end
 
 function M.owner(player, name)
+  local card = cardInstances[name]
+  if card then return card.owner(player) end
   if originals[name] then return (tracked[player] or {})[originals[name]] end
   if (tracked[player] or {})[name] then return (primaryCards[player] or {})[name] end
+end
+
+function M.revealPosition(player, name)
+  if not originals[name] then return end
+  local general = M.owner(player, name)
+  if not general then return end
+  for _, deputy in ipairs({ false, true }) do
+    if not Exchange.isRevealed(player, deputy) and Exchange.actualGeneral(player, deputy) == general then
+      return deputy
+    end
+  end
 end
 
 function M.canonicalHistoryKey(key)

@@ -1,13 +1,23 @@
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Cards = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+
+local NAME = "qiao__skill_shu004_1"
+local BONUS = "qiao__skill_shu012_3-guanxing-bonus"
+local GUANX = "qiao__skill_shu004_1_finish-turn"
+
 local skill = fk.CreateSkill {
-  name = "qiao__skill_shu004_1",
+  name = NAME,
+  dynamic_desc = function(self, player)
+    if player and player:getMark(BONUS) == self.name then return NAME .. "_enhanced" end
+  end,
 }
 skill.qiaoImplemented = true
-
-local GUANX = "qiao__skill_shu004_1_finish-turn"
 
 Fk:loadTranslationTable {
   ["qiao__skill_shu004_1"] = "观星",
   [":qiao__skill_shu004_1"] = "准备阶段，你可以卜算5（角色数小于4时改为3），若此次卜算牌均置于牌堆底，本回合结束阶段，你再执行此流程。",
+  [":qiao__skill_shu004_1_enhanced"] = "准备阶段，你可以卜算7（角色数小于4时改为卜算5），若此次卜算牌均置于牌堆底，本回合结束阶段，你再执行此流程。",
   ["#qiao__skill_shu004_1-invoke"] = "观星：是否卜算？",
   ["#qiao__skill_shu004_1-finish"] = "观星：结束阶段再卜算一次",
 }
@@ -15,18 +25,23 @@ Fk:loadTranslationTable {
 skill:addEffect(fk.EventPhaseStart, {
   anim_type = "control",
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name) and player.phase == Player.Start
+    if target ~= player or player.phase ~= Player.Start or not player:hasSkill(self) then return false end
+    if not player:isFakeSkill(self) then return true end
+    local deputy = Cards.revealPosition(player, self:getSkeleton().name)
+    return deputy ~= nil and not player:prohibitReveal(deputy)
   end,
   on_cost = function(self, event, target, player, data)
-    return player.room:askToSkillInvoke(player, {
+    return Selection.askOrderInvoke(player, {
       skill_name = skill.name,
       prompt = "#qiao__skill_shu004_1-invoke",
     })
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local n = #room:getPresentPlayers() < 4 and 3 or 5
-    if player:getMark("qiao__skill_shu012_3-guanxing-bonus") > 0 then n = n + 2 end
+    local source = self:getSkeleton().name
+    local main = Exchange.publicGeneral(player, false)
+    local bonus = player:getMark(BONUS) == source and Exchange.skillOwner(player, source) == main and 2 or 0
+    local n = (#room:getPresentPlayers() < 4 and 3 or 5) + bonus
     local result = room:askToGuanxing(player, {
       cards = room:getNCards(n),
       skill_name = skill.name,
@@ -34,9 +49,10 @@ skill:addEffect(fk.EventPhaseStart, {
     local top = result and (result.top or result[1]) or {}
     local bottom = result and (result.bottom or result[2]) or {}
     if #top == 0 and #bottom == n then
-      room:addPlayerMark(player, GUANX, 1)
+      room:addTableMark(player, GUANX, bonus)
     end
   end,
 })
+Selection.allowOrderInvoke(skill)
 
 return skill

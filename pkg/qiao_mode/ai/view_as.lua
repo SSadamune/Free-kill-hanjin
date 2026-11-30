@@ -4,58 +4,64 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
+local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+local Heg = require "packages.hegemony.util"
 
 local M = {}
 
-local wusheng = "qiao__skill_shu002_1"
-local longdan = "qiao__skill_shu005_1"
-local wuku = "qiao__skill_jin006_3"
-local converters = {
-  slash = { wusheng, longdan, wuku },
-  dismantlement = { "qiao__skill_wu002_1" },
-  supply_shortage = { "qiao__skill_wei010_1" },
-  jink = { "qiao__skill_wei007_1", longdan, wuku },
-  peach = { longdan, "qiao__skill_qun001_1", wuku },
-  nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku },
-  iron_chain = { "qiao__skill_shu010_1" },
-  fire_attack = { "qiao__skill_shu011_2" },
-  duel = { "qiao__qun_cards_state", wuku },
-  unexpectation = { "qiao__skill_jin006_2", wuku },
-}
+local xiewei, dianjun = "qiao__skill_qun139_1", "qiao__skill_shu054_1"
+local tieji, gufen = "qiao__skill_wu027_1", "qiao__skill_shu091_2"
+local spear = "qiao__spear_skill"
+local cup = "qiao__xuehai_mowangzun_skill"
 
-local function targetedReply(ai, card, cost)
+local function targetedReply(ai, card, cost, skill)
   local function score(target)
+    if card.trueName == "supply_shortage" and Income.blockDraw(ai, target) <= cost then return end
     if card.trueName == "dismantlement" and cost > 2 then
       local payoff = Removal.effectValue(ai, card, target)
       if not payoff or payoff < 5 or payoff <= cost + 0.5 then return end
     end
-    return Cards.scoreTarget(ai, card, target)
+    local value = Cards.scoreTarget(ai, card, target)
+    if value and skill == dianjun then
+      local damage = Damage.cardAmount(card, nil, ai.player)
+      if damage < target.hp + target.shield or target:getHandcardNum() > 2 then return end
+    end
+    return value
   end
   local fixed = card:getFixedTargets(ai.player, ai.handler.extra_data)
   if fixed and (#fixed == 0 or not table.every(fixed, function(target) return score(target) ~= nil end)) then return "" end
   local targetLimit = card.trueName == "slash" and ai.player:getMark("qiao_wu012_tianyi_win-turn") > 0 and 2 or 1
+  if skill == tieji then targetLimit = 2 end
   if card.trueName == "iron_chain" then targetLimit = 2 end
   return Requests.targets(ai, score, targetLimit)
 end
 
 local function convert(ai, result, budget, useTarget, cuipoIndex)
   local enabled = ai:getEnabledSkills()
-  for _, name in ipairs(converters[result]) do
-    if table.contains(enabled, name) then
+  for _, name in ipairs(SkillEffects.viewAs[result]) do
+    if table.contains(enabled, name) and (name ~= dianjun or ai.player.hp >= 3) then
       ai:selectSkill(name, true)
+      if name == xiewei then ai.handler:updateInteraction(result) end
+      if name == BattleRoyal.SKILL then ai.handler:updateInteraction("qiao__" .. result) end
       local cards = ai:getEnabledCards()
       table.sort(cards, function(a, b)
-        local va, vb = Cost.value(ai, a), Cost.value(ai, b)
+        local va, vb = Cost.value(ai, a, result), Cost.value(ai, b, result)
         return va == vb and a < b or va < vb
       end)
       for _, id in ipairs(cards) do
-        local cost = Cost.value(ai, id)
-        if cost > budget then break end
+        local cost = Cost.value(ai, id, result)
+        if budget and name ~= BattleRoyal.SKILL and cost > budget then break end
         ai:selectCard(id, true)
         local card = ai.handler:getUsingCard()
         if card and card.trueName == result and (not useTarget or Cards.priority(ai, card))
           and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
-          local reply = useTarget and targetedReply(ai, card, cost) or Requests.reply(ai)
+          local reply = useTarget and targetedReply(ai, card, cost, name) or Requests.reply(ai)
           if reply ~= "" then return reply end
         end
         ai:unSelectAllTargets()
@@ -64,6 +70,154 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       ai:unSelectAll()
     end
   end
+end
+
+local function ironSpine(ai, cuipoIndex)
+  if not table.contains(ai:getEnabledSkills(), tieji) then return end
+  ai:selectSkill(tieji, true)
+  if Cost.select(ai, 2, 5, nil, "slash") then
+    local card = ai.handler:getUsingCard()
+    if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
+      local reply = targetedReply(ai, card, 5, tieji)
+      if reply ~= "" and (#ai:getSelectedTargets() >= 2 or
+        table.find(ai:getSelectedTargets(), function(to)
+          return to.hp + to.shield <= 1 or Cost.effectable(to, "qiao__vine_skill")
+        end)) then return reply end
+    end
+  end
+  ai:unSelectAll()
+end
+
+local function spearSlash(ai, useTarget, budget, cuipoIndex)
+  if not table.contains(ai:getEnabledSkills(), spear) then return end
+  ai:selectSkill(spear, true)
+  if Cost.select(ai, 2, budget, nil, "slash") then
+    local card = ai.handler:getUsingCard()
+    if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
+      if not useTarget then
+        local reply = Requests.reply(ai)
+        if reply ~= "" then return reply end
+      else
+        local cost = 0
+        for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "slash") end
+        local reply = Requests.targets(ai, function(target)
+          local value = Cards.attackValue(ai, card, target)
+          if value and value > cost then return ai:hostileScore(target, value) end
+        end)
+        if reply ~= "" then return reply end
+      end
+    end
+  end
+  ai:unSelectAll()
+end
+
+local function wineGain(ai, excluded)
+  local player, best = ai.player, 0
+  for _, id in ipairs(player:getHandlyIds()) do
+    local slash = Fk:getCardById(id)
+    if id ~= excluded and slash.trueName == "slash" then
+      for _, target in ipairs(slash:getAvailableTargets(player)) do
+        local before = Cards.attackValue(ai, slash, target) or 0
+        local after = Cards.attackValue(ai, slash, target, nil, nil, 1)
+        if after then best = math.max(best, after - before) end
+      end
+    end
+  end
+  return best
+end
+
+local function cupMaterial(ai, target, ids)
+  local player = ai.player
+  if not ai:isFriend(target) then return end
+  local dying = target.hp <= 0 and Health.canRecover(target)
+  if not dying and (target.phase ~= Player.Play or ai.room.current ~= target) then return end
+  return Requests.bestCard(ids, function(id)
+    local card = Fk:getCardById(id)
+    if card.suit ~= Card.Spade or player:prohibitResponse(card) then return end
+    local cost = Cost.value(ai, id)
+    local budget = dying and Health.recovery(ai, target, 1)
+      or (target == player and wineGain(ai, id) or Health.damage(ai, 0.5))
+    if budget > cost then return budget - cost end
+  end)
+end
+
+function M.cupResponse(ai, data)
+  local id = tonumber(data[3]:split(":")[3])
+  local target = id and ai.room:getPlayerById(id)
+  if not target then return "" end
+  local id = cupMaterial(ai, target, ai:getEnabledCards())
+  if id then
+    ai:selectCard(id, true)
+    if ai:okButtonEnabled() then return { card = id, targets = {} } end
+  end
+  return ""
+end
+
+local function cupWine(ai, dying)
+  if not table.contains(ai:getEnabledSkills(), cup) then return end
+  local player = ai.player
+  if not dying and ((player.drank or 0) > 0 or wineGain(ai) <= 0
+    or table.find(ai:getEnabledCards("analeptic"), function(id) return Cards.priority(ai, Fk:getCardById(id)) end)) then return end
+  local current = ai.room.logic:getCurrentEvent()
+  local phase = current and (current:findParent(GameEvent.Phase, true) or current)
+  if not dying and phase and ai.xuehaiPlayAttempt == phase.id then return end
+  local own = cupMaterial(ai, player, player:getHandlyIds())
+  local ally = table.find(ai.room:getPresentPlayers(), function(other)
+    return other ~= player and ai:isFriend(other) and Heg.compareKingdomWith(player, other, false, true)
+      and other:getHandcardNum() > 0
+  end)
+  if not own and not ally then return end
+  ai:selectSkill(cup, true)
+  local reply = Requests.reply(ai)
+  if reply ~= "" then
+    if not dying and phase then ai.xuehaiPlayAttempt = phase.id end
+    return reply
+  end
+  ai:unSelectAll()
+end
+
+local function wine(ai, dying)
+  local player = ai.player
+  local useful
+  if not dying then
+    local plan = Slash.plan(ai, { safe = Cards.safeDamage })
+    useful = plan.free + math.min(plan.normal, plan.limit) > 0
+    if not useful then return end
+  end
+  local enabled = ai:getEnabledSkills()
+  if table.contains(enabled, gufen) then
+    ai:selectSkill(gufen, true)
+    if Cost.select(ai, 1, dying and math.huge or 3, nil, "analeptic") then
+      local card = ai.handler:getUsingCard()
+      if card and card.trueName == "analeptic" then
+        local reply = Requests.reply(ai)
+        if reply ~= "" then return reply end
+      end
+    end
+    ai:unSelectAll()
+  end
+  for _, name in ipairs({ "qiao__skill_wu027_2", "qiao__chunyi_other&" }) do
+    if table.contains(enabled, name) then
+      local mark
+      for _, general in ipairs(Ci.cards(player)) do
+        if Fk.generals[general].maxHp <= 3 then mark = general; break end
+      end
+      if dying and not mark then
+        for _, entry in ipairs({ "yinyangfish", "vanguard", "companion" }) do
+          if player:getMark("@!!" .. entry) > 0 then mark = "@!!" .. entry; break end
+        end
+        mark = mark or Ci.cards(player)[1]
+      end
+      if mark then
+        ai:selectSkill(name, true)
+        ai.handler:updateInteraction(mark)
+        local reply = Requests.reply(ai)
+        if reply ~= "" then return reply end
+        ai:unSelectAll()
+      end
+    end
+  end
+  return cupWine(ai, dying)
 end
 
 local function luanji(ai, cuipoIndex)
@@ -86,6 +240,8 @@ end
 function M.fiveElements(ai)
   local skill = "qiao__five_elements_fan_skill"
   if not table.contains(ai:getEnabledSkills(), skill) then return end
+  local physical = Cards.bestPhysicalSlashValue(ai)
+  local best, bestValue
   ai:selectSkill(skill, true)
   for _, name in ipairs({ "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash" }) do
     ai.handler:updateInteraction(name)
@@ -93,55 +249,56 @@ function M.fiveElements(ai)
     table.sort(enabled)
     for _, id in ipairs(enabled) do
       ai:selectCard(id, true)
-      local card, original = ai.handler:getUsingCard(), Fk:getCardById(id)
+      local card = ai.handler:getUsingCard()
       if card then
-        local previous = original:getAvailableTargets(ai.player, ai.handler.extra_data)
-        local function outcome(slash, target)
-          return Damage.assess(ai, target, Damage.cardAmount(slash, nil, ai.player), Damage.cardNature(slash),
-            { source = ai.player, card = slash })
-        end
         local reply = Requests.targets(ai, function(target)
-          if not ai:isEnemy(target) then return end
-          local converted = outcome(card, target)
-          local old = table.contains(previous, target) and outcome(original, target)
-          if Damage.worth(converted) and (not old or not Damage.worth(old)
-            or Damage.value(converted) >= Damage.value(old) + 2) then
-            return ai:hostileScore(target, Damage.value(converted))
-          end
+          local value = Cards.slashPlayValue(ai, card, target)
+          if value and (not physical or value >= physical + 2) then return value end
         end)
-        if reply ~= "" then return reply end
+        local target = ai:getSelectedTargets()[1]
+        if reply ~= "" and target then
+          local value = Cards.slashPlayValue(ai, card, target)
+          if not bestValue or value > bestValue then best, bestValue = reply, value end
+        end
       end
       ai:unSelectAllTargets()
       ai:selectCard(id, false)
     end
   end
   ai:unSelectAll()
+  return best
 end
 
 function M.play(ai, stage, cuipoIndex)
   if stage == "disrupt" then return convert(ai, "dismantlement", 7, true, cuipoIndex) end
   if stage == "damage" then
-    return convert(ai, "slash", 3, true, cuipoIndex)
-      or convert(ai, "duel", 3, true, cuipoIndex)
-      or convert(ai, "unexpectation", 3, true, cuipoIndex)
-      or convert(ai, "fire_attack", 2, true, cuipoIndex)
-      or luanji(ai, cuipoIndex)
+    local budget = Health.damage(ai, 0.5)
+    return convert(ai, "slash", budget, true, cuipoIndex)
+      or ironSpine(ai, cuipoIndex)
+      or convert(ai, "duel", budget, true, cuipoIndex)
+      or convert(ai, "unexpectation", budget, true, cuipoIndex)
+      or convert(ai, "fire_attack", Health.damage(ai, 1 / 3), true, cuipoIndex)
+      or luanji(ai, cuipoIndex) or spearSlash(ai, true, nil, cuipoIndex)
   end
   if stage == "support" then return convert(ai, "iron_chain", 2, true, cuipoIndex) end
-  if stage == "setup" and ai.player:isWounded() then return convert(ai, "peach", 4, false, cuipoIndex) end
-  if stage == "delayed" then return convert(ai, "supply_shortage", 2, true, cuipoIndex) end
+  if stage == "setup" and Health.canRecover(ai.player) then
+    return convert(ai, "peach", Health.recovery(ai, ai.player, 1), false, cuipoIndex)
+  end
+  if stage == "delayed" then return convert(ai, "supply_shortage", nil, true, cuipoIndex) end
 end
 
 function M.slash(ai)
-  return convert(ai, "slash", 3, true)
+  return convert(ai, "slash", Health.damage(ai, 0.5), true) or ironSpine(ai) or spearSlash(ai, true)
 end
+
+function M.wine(ai) return wine(ai, false) end
 
 local function keshou(ai, name, budget)
   local skill = "qiao__skill_wu019_2"
   if ai.command ~= "AskForUseCard" or not table.contains(ai:getEnabledSkills(), skill) then return end
   ai:selectSkill(skill, true)
   ai.handler:updateInteraction(name)
-  if Cost.select(ai, 2, budget) then
+  if Cost.select(ai, 2, budget, nil, Fk.all_card_types[name].trueName) then
     local card = ai.handler:getUsingCard()
     if card and card.name == name then
       local reply = Requests.reply(ai)
@@ -152,25 +309,59 @@ local function keshou(ai, name, budget)
 end
 
 function M.response(ai, pattern)
-  local budget = ai.player.hp <= 1 and 6 or 4
+  local budget = Health.baseUnit(ai) * (ai.player.hp <= 1 and 1 or 2 / 3)
   return Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
+    or (pattern == "slash" and spearSlash(ai, false, budget))
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget))
 end
 
-function M.nullification(ai, target, effect)
-  local card = effect.card
-  if not ai:isFriend(target) or not Cards.isHarmful(card) then return end
-  if Removal.isCard(card) and (not ai:isEnemy(effect.from) or #target:getCardIds("e") + target:getHandcardNum() == 0) then
-    return
+function M.previewAnswer(ai, name, command, data, excluded)
+  local request = { data.skillName, data.pattern, "", true, data.extraData or {} }
+  local room = ai.room
+  local previousHandler, previousPattern = room.current_request_handler, Fk.currentResponsePattern
+  local probe = ai.class:new(ai.player)
+  probe.room, probe.command, probe.data = room, command, request
+  probe.personality = ai.personality
+  probe.mem = {}
+  if excluded then
+    local enabled = probe.getEnabledCards
+    function probe:getEnabledCards(pattern)
+      return table.filter(enabled(self, pattern), function(id) return id ~= excluded end)
+    end
   end
-  local budget = target.hp <= 1 and card.is_damage_card and 5 or 3
-  local reply = Cards.respond(ai, "nullification") or convert(ai, "nullification", math.min(4, budget), false)
-    or keshou(ai, "qiao__nullification", budget)
-  if reply and card.is_damage_card and card.trueName ~= "duel" and card.trueName ~= "collateral"
-    and target == ai.player and Damage.acceptIncoming(ai, effect, Reactions.responseCost(ai, reply)) then
-    return ""
-  end
-  return reply
+  local ok, reply = pcall(function()
+    Fk.currentResponsePattern = data.pattern
+    probe.handler = room.request_handlers[command]:new(ai.player, request)
+    probe.handler:setup()
+    if command == "AskForUseCard" and name == "slash" then
+      return Cards.playEnemySlash(probe) or M.slash(probe)
+    end
+    return M.response(probe, name)
+  end)
+  room.current_request_handler, Fk.currentResponsePattern = previousHandler, previousPattern
+  if not ok then error(reply, 0) end
+  if type(reply) == "table" then return reply end
+end
+
+function M.canAnswer(ai, name, event)
+  local command = event.class == fk.AskForCardUse and "AskForUseCard" or "AskForResponseCard"
+  return M.previewAnswer(ai, name, command, event.data) ~= nil
+end
+
+function M.nullification(ai, effect)
+  local threat = Nullification.threat(ai, effect, function(name)
+    local answer = M.previewAnswer(ai, name, "AskForResponseCard", {
+      skillName = effect.card.name, pattern = name,
+    })
+    return Reactions.responseCost(ai, answer, name)
+  end)
+  if threat <= Nullification.minimumThreat then return "" end
+  local reply = Cards.respond(ai, "nullification")
+  local cost = Reactions.responseCost(ai, reply, "nullification")
+  if cost and threat > cost then return reply end
+  ai:unSelectAll()
+  local budget = threat - 0.000001
+  return convert(ai, "nullification", budget, false) or keshou(ai, "qiao__nullification", budget) or ""
 end
 
 function M.rescue(ai, data)
@@ -179,8 +370,9 @@ function M.rescue(ai, data)
   local id = tonumber(prompt:split(":")[2])
   local target = prompt:startsWith("#AskForPeachesSelf") and ai.player
     or (id and ai.room:getPlayerById(id))
-  if not ai:isFriend(target) then return "" end
-  return Cards.respond(ai, data[2]) or convert(ai, "peach", 5, false) or ""
+  if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
+  return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
+    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or ""
 end
 
 return M

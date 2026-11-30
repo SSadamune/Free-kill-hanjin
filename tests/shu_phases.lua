@@ -66,7 +66,7 @@ function Testqiao_shu_phases:testGuanxingAllBottomSchedulesFinishAndSurvivesLoss
     room().logic:trigger(fk.EventPhaseStart, p1, PhaseData:new { who = p1, reason = "game_rule", phase = Player.Start })
   end)
   lu.assertEquals(calls, 1)
-  lu.assertEquals(p1:getMark("qiao__skill_shu004_1_finish-turn"), 1)
+  lu.assertEquals(p1:getTableMark("qiao__skill_shu004_1_finish-turn"), { 0 })
   revoke(p1, GUANXING)
   inRoom(function()
     p1.phase = Player.Finish

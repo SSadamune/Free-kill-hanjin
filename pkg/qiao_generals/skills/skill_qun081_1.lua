@@ -28,14 +28,21 @@ local function eligibleEquipments(player)
   end)
 end
 
+local function canChooseTarget(to, selfHas)
+  return to ~= nil and to:isAlive() and not to:isRemoved() and (selfHas or #eligibleEquipments(to) > 0)
+end
+
+skill.qiaoTargetPreview = function(player, to, card)
+  return J.isDamageCard(card) and canChooseTarget(to, #eligibleEquipments(player) > 0)
+end
+
 ---@param player ServerPlayer
 ---@param use UseCardData
 ---@return ServerPlayer[]
 local function eligibleTargets(player, use)
   local selfHas = #eligibleEquipments(player) > 0
   return table.filter(use.tos or {}, function(to)
-    return to ~= nil and to:isAlive() and not to:isRemoved()
-      and (selfHas or #eligibleEquipments(to) > 0)
+    return canChooseTarget(to, selfHas)
   end)
 end
 

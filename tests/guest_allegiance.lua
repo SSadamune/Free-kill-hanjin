@@ -4,7 +4,10 @@ local Pool = require "packages.qiao.pkg.qiao_mode.rules.general_pool"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
+local PARTIAL = "qiao_test__guest_partial"
 
 Testqiao_guest_allegiance = {
   setup = function()
@@ -69,9 +72,13 @@ end
 
 function Testqiao_guest_allegiance:testGuestResolutionOrder()
   local allowed = { "wu", "qun", "han", "jin" }
-  local original = Guest.resolve("qiao_test__guest_partial", allowed)
-  lu.assertEquals(original.source, "original")
-  lu.assertEquals(original.kingdoms, { "wu" })
+  local mixed = Guest.resolve(PARTIAL, allowed)
+  lu.assertEquals(mixed.source, "mixed")
+  lu.assertEquals(mixed.kingdoms, { "wu", "qun" })
+  lu.assertEquals(mixed.guestKingdoms, { "qun" })
+  lu.assertEquals(Guest.resolve(PARTIAL, allowed, false).kingdoms, { "wu" })
+  lu.assertEquals(Guest.resolve(PARTIAL, { "wei", "wu", "qun" }).kingdoms, { "wei", "wu" })
+  lu.assertEquals(Guest.resolve(PARTIAL, { "wu", "han" }).kingdoms, { "wu" })
   local guest = Guest.resolve("qiao_test__guest_dual_1", allowed)
   lu.assertEquals(guest.source, "guest")
   lu.assertEquals(guest.kingdoms, { "han" })
@@ -88,7 +95,7 @@ function Testqiao_guest_allegiance:testGuestPortraitUsesPublicRoomSetting()
   client.banners.all_kingdoms = { "shu", "wu", "qun", "han" }
   lu.assertNil(client:guestCardFactions().qiao_heg__shu001)
   lu.assertNil(client:guestCardFactions().qiao_heg__wu010)
-  lu.assertNil(client:guestCardFactions().qiao_test__guest_partial)
+  lu.assertEquals(client:guestCardFactions()[PARTIAL], { "wu", "qun" })
   client.banners.all_kingdoms = { "qun", "han", "jin" }
   local factions = client:guestCardFactions()
   lu.assertEquals(factions.qiao_heg__shu001, { "han", "qun", "wei", "wu" })
@@ -152,7 +159,9 @@ function Testqiao_guest_allegiance:testOpeningPortraitsFollowRoomSettingWithoutG
       lu.assertEquals(extra.guests, {})
       lu.assertNil(extra.guestFactions[zhuJun])
       lu.assertEquals(Guest.factionsOf(room, zhuJun).source, "original")
-      lu.assertEquals(component.url, enabled and Selection.redraw_url or nil)
+      lu.assertEquals(extra.ascensions, {})
+      lu.assertEquals(component.url, enabled and Selection.redraw_url or Selection.choose_url)
+      lu.assertEquals(component.model.name, "ChooseGeneralModel")
     end)
     support.clearRoom()
   end
@@ -436,6 +445,25 @@ function Testqiao_guest_allegiance:testServerIgnoresNonGuestRedraw()
   lu.assertEquals(offers[player], { "qiao_test__han_1", "qiao_test__wu_1" })
 end
 
+function Testqiao_guest_allegiance:testPartialGuestCanRedrawThroughTheSelectionRequest()
+  local room = create {}
+  local player = room.players[1]
+  local partner, replacement = "qiao_test__qun_1", "qiao_test__qun_2"
+  local offers = { [player] = { PARTIAL, partner } }
+  local data
+  redrawDuringSelection(player, 1)
+  FkTest.runInRoom(function()
+    room.general_pile = { replacement }
+    data = Selection.askData(room, offers[player]).component.model.prop.extraData
+    Selection.ask(room, { player }, offers)
+  end)
+  lu.assertEquals(data.guests, { PARTIAL })
+  lu.assertEquals(data.guestFactions[PARTIAL], { "wu", "qun" })
+  lu.assertEquals(offers[player], { replacement, partner })
+  lu.assertTrue(Discard.contains(room, PARTIAL))
+  lu.assertFalse(table.contains(room.general_pile, replacement))
+end
+
 function Testqiao_guest_allegiance:testFailedReplacementKeepsOriginalCandidate()
   local room = create {}
   local player = room.players[1]
@@ -501,6 +529,57 @@ function Testqiao_guest_allegiance:testSelectionAcceptsGuestPairAndKingdom()
   lu.assertEquals(pairs[player], { "qiao_test__guest_dual_1", "qiao_test__guest_dual_2" })
   lu.assertEquals(kingdoms[player], "han")
   lu.assertEquals(#fallbacks, 0)
+end
+
+function Testqiao_guest_allegiance:testPartialGuestCanPairByBothFactions()
+  local room = create {}
+  local player = room.players[1]
+  local wu, qun = "qiao_test__wu_1", "qiao_test__qun_1"
+  local offers = { [player] = { PARTIAL, wu, qun } }
+  local data = Selection.askData(room, offers[player]).component.model.prop.extraData
+  local rule = Fk.choose_general_rule.qiao_heg_pair
+  lu.assertTrue(rule.card_filter(wu, { PARTIAL }, offers[player], data))
+  lu.assertTrue(rule.card_filter(qun, { PARTIAL }, offers[player], data))
+  lu.assertEquals(Guest.pairKingdoms(room, PARTIAL, wu), { "wu" })
+  lu.assertEquals(Guest.pairKingdoms(room, PARTIAL, qun), { "qun" })
+  lu.assertEquals(Guest.pairKingdoms(room, PARTIAL, "qiao_test__han_1"), {})
+
+  FkTest.runInRoom(function() Guest.store(room, room:getTag(Guest.key)) end)
+  for _, route in ipairs({ { wu, "wu", false }, { qun, "qun", true } }) do
+    local selected, kingdom, guest
+    FkTest.setNextReplies(player, { { PARTIAL, route[1] } })
+    FkTest.runInRoom(function()
+      local pairs, kingdoms = Selection.choose(room, { player }, offers)
+      selected, kingdom = pairs[player], kingdoms[player]
+      Guest.recordEntry(room, PARTIAL, kingdom)
+      guest = Guest.enteredAsGuest(room, PARTIAL)
+    end)
+    lu.assertEquals(selected, { PARTIAL, route[1] })
+    lu.assertEquals(kingdom, route[2])
+    lu.assertEquals(guest, route[3])
+  end
+end
+
+function Testqiao_guest_allegiance:testPartialGuestChangeRecordsTheFactionUsed()
+  for _, route in ipairs({ { "wu", false }, { "qun", true } }) do
+    local room = create {}
+    local player, kingdom = room.players[1], route[1]
+    local changed
+    FkTest.runInRoom(function()
+      Guest.store(room, room:getTag(Guest.key))
+      skill_test.installDualGenerals(room, player, {
+        main = "qiao_test__" .. kingdom .. "_1", deputy = "qiao_test__" .. kingdom .. "_2",
+        kingdom = kingdom,
+      })
+      room.general_pile = { PARTIAL }
+      FkTest.setNextReplies(player, { { general = PARTIAL } })
+      changed = Change.changeDeputy(room, player)
+    end)
+    lu.assertTrue(changed)
+    lu.assertEquals(player.deputyGeneral, PARTIAL)
+    lu.assertEquals(Guest.enteredAsGuest(room, PARTIAL), route[2])
+    support.clearRoom()
+  end
 end
 
 function Testqiao_guest_allegiance:testInitialKingdomFallsBackWhenReplyIsIllegal()
@@ -602,7 +681,7 @@ function Testqiao_guest_allegiance:testOpeningAscensionHintsFollowTheRoomAndOffe
       lu.assertTrue(hints[wild])
       lu.assertTrue(extra.loyaltyAscensions[wild])
       lu.assertNil(hints[deputy])
-      lu.assertEquals(component.url, scenario.guestReplacement and Selection.redraw_url or Selection.ascension_url)
+      lu.assertEquals(component.url, scenario.guestReplacement and Selection.redraw_url or Selection.choose_url)
       local noPartner = Selection.askData(room, { wild, unrelated }).component.model.prop.extraData.ascensions
       lu.assertNil(noPartner[wild])
     end)

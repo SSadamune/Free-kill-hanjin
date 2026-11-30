@@ -2,6 +2,7 @@
 -- 使用【杀】指定目标后，可扣置目标至多X张手牌/装备（X为目标势力角色数），
 -- 本回合移出游戏；回合末目标存活则回手，死亡则入弃牌堆。
 local H = require "packages.hegemony.util"
+local Pojun = require "packages.qiao.pkg.qiao_mode.rules.pojun"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu020_2",
@@ -19,12 +20,16 @@ local function maxCards(room, target)
   return math.min(H.getSameKingdomPlayersNum(room, target), #target:getCardIds("he"))
 end
 
+local function canAffect(_, to, card, room)
+  return card ~= nil and card.trueName == "slash" and to ~= nil and to:isAlive() and not to:isRemoved()
+    and maxCards(room, to) > 0
+end
+skill.qiaoTargetPreview = canAffect
+
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
     return target == player and not player.dead and player:hasSkill(skill.name)
-      and data ~= nil and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and data.to:isAlive() and not data.to:isRemoved()
-      and maxCards(player.room, data.to) > 0
+      and data ~= nil and canAffect(player, data.to, data.card, Fk:currentRoom())
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -55,11 +60,12 @@ skill:addEffect(fk.TargetSpecified, {
     }
     local removed = table.filter(chosen, function(id) return room:getCardArea(id) == Card.Void end)
     if #removed == 0 then return end
-    local list = room:getTag("qiao_wu020_pojun_pending") or {}
+    local list = room:getTag(Pojun.PENDING) or {}
     table.insert(list, {
       target = to.id, turn = turn and turn.id or 0, ids = removed,
     })
-    room:setTag("qiao_wu020_pojun_pending", list)
+    room:setTag(Pojun.PENDING, list)
+    Pojun.refresh(room, to)
   end,
 })
 
