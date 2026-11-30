@@ -246,6 +246,28 @@ function M.response(ai, pattern)
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget))
 end
 
+function M.canAnswer(ai, name, event)
+  local data = event.data
+  local command = event.class == fk.AskForCardUse and "AskForUseCard" or "AskForResponseCard"
+  local request = { data.skillName, data.pattern, "", true, data.extraData or {} }
+  local room = ai.room
+  local previousHandler, previousPattern = room.current_request_handler, Fk.currentResponsePattern
+  local probe = ai.class:new(ai.player)
+  probe.room, probe.command, probe.data = room, command, request
+  local ok, reply = pcall(function()
+    Fk.currentResponsePattern = data.pattern
+    probe.handler = room.request_handlers[command]:new(ai.player, request)
+    probe.handler:setup()
+    if command == "AskForUseCard" and name == "slash" then
+      return Cards.playEnemySlash(probe) or M.slash(probe)
+    end
+    return M.response(probe, name)
+  end)
+  room.current_request_handler, Fk.currentResponsePattern = previousHandler, previousPattern
+  if not ok then error(reply, 0) end
+  return type(reply) == "table"
+end
+
 function M.nullification(ai, target, effect)
   local card = effect.card
   if not ai:isFriend(target) or not Cards.isHarmful(card) then return end

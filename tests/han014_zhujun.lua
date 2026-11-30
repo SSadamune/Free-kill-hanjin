@@ -152,26 +152,37 @@ function Testqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()
     room.current = ally
   end)
   local allySlash = give(ally, "qiao__slash", Card.Spade, 2)
-  local ownerSlash = give(owner, "qiao__slash", Card.Heart, 3)
+  local ownerSlash = give(owner, "qiao__fire__slash", Card.Heart, 3)
 
   skill_test.withSkillRequests(room, HUYI, {
     askToSkillInvoke = function() error("虎翼应在用杀请求中确认") end,
     askToUseCard = function(self, who, params, original)
       lu.assertIs(who, owner)
       local client_room = __dofile("../../../tests/support/client_room.lua")
+      local reply
       client_room.run(room, function(clients)
         local board = Fk:getBoardGame(room:getSettings("gameMode"))
         local client = board.client_klass:new(ClientInstance.client)
         local handler = client.request_handlers.AskForUseCard:new(clients[owner.seat], {
           params.skill_name, params.pattern, params.prompt, params.cancelable, params.extra_data,
         })
+        handler.change = {}
         handler:setup()
         lu.assertEquals(handler.selected_card.id, ownerSlash)
         lu.assertEquals(handler.selected_targets, { victim.id })
         lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
+        local notify = ClientInstance.notifyUI
+        ClientInstance.notifyUI = function(self, command, data)
+          if command == "ReplyToServer" then reply = data end
+        end
+        local ok, err = pcall(handler.update, handler, "Button", "OK", "click", {})
+        ClientInstance.notifyUI = notify
+        assert(ok, err)
         handler:_finish()
       end)
-      FkTest.setNextReplies(who, { FkTest.ReplyCard(Fk:getCardById(ownerSlash), { victim }) })
+      lu.assertEquals(reply.card, ownerSlash)
+      lu.assertEquals(reply.targets, { victim.id })
+      FkTest.setNextReplies(who, { reply })
       return original(self, who, params)
     end,
   }, function()

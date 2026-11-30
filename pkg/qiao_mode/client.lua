@@ -614,6 +614,9 @@ function QiaoClient:handleSetBanner(data)
   if data[1] == Han.TRICK_BANNER then
     self:notifyUI("QiaoPileActionChanged", {})
   end
+  if data[1] == SkillStatus.tianshuLast then
+    self:notifyUI("QiaoSkillStatusChanged", {})
+  end
   if data[1] == "all_kingdoms" then
     self:notifyUI("QiaoGuestFactionsChanged", {})
   end

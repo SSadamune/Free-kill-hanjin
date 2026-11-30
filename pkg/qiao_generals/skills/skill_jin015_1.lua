@@ -20,18 +20,6 @@ skill.qiaoImplemented = true
 
 local MARK = "qiao_skill_jin015_1"
 local ENTRY_ID = "qiao__skill_jin015_1_support"
-local SLASH_NAMES = {
-  "slash",
-  "qiao__slash",
-  "qiao__fire__slash",
-  "qiao__thunder__slash",
-  "qiao__ice__slash",
-}
-
-local function slashPolicy()
-  return C.bypassDistance({ names = SLASH_NAMES })
-end
-
 local function hasPossibleUser(player)
   if player == nil or player.dead then return false end
   if #player:getCardIds("he") == 0 then return false end
@@ -57,9 +45,9 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local policy = slashPolicy()
+    local policy = C.bypassDistance()
     local use = C.askToUseCard(room, player, {
-      names = SLASH_NAMES,
+      names = C.concreteNames("slash"),
       pattern = "slash",
       skill_name = skill.name,
       prompt = "#qiao__skill_jin015_1-use",

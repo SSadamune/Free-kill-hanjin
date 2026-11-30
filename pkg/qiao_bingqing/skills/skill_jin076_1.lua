@@ -1,6 +1,7 @@
 local skill = fk.CreateSkill { name = "qiao__skill_jin076_1" }
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
-local pile = "qiao_nu_jinu"
+local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
+local pile = "$qiao_nu_jinu"
 local storePattern = ".|.|.|hand|.|basic,normal_trick"
 Markers.register(skill.name, pile)
 skill:addEffect(fk.EventPhaseStart, {
@@ -28,6 +29,7 @@ skill:addEffect(fk.EventPhaseStart, {
 skill:addEffect("filter", {
   handly_cards = function(self, p) if p:hasShownSkill(skill.name) then return p:getPile(pile) end end,
 })
+skill:addEffect("visibility", Visibility.privatePile(pile))
 for _, timing in ipairs({ fk.PreCardUse, fk.PreCardRespond }) do
   skill:addEffect(timing, {
     can_refresh = function(self, event, target, p, data)

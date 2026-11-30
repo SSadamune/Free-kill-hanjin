@@ -18,6 +18,17 @@ local function spareWeapon(ai, id)
     and not ai.player:prohibitDiscard(id) and Cost.value(ai, id) <= 2
 end
 
+function play.qiao__sihai_liuqian_skill(ai)
+  if ai.player:isHandAreaSealed() then return end
+  local treasure = Fk:cloneCard("qiao__sihai_liuqian")
+  return Request.targets(ai, function(target)
+    if not ai:isEnemy(target) then return end
+    local _, gain = Removal.lootPair(ai, target, "he")
+    local cost = Cost.gainValue(ai, target, treasure) + Cost.gainValue(ai, ai.player, treasure)
+    if gain and gain > cost then return ai:hostileScore(target, gain - cost) end
+  end)
+end
+
 function M.minsi(ai)
   local budget = Income.unknown(ai, ai.player)
   local points = { [0] = { benefit = 0, cards = {} } }

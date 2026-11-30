@@ -145,11 +145,8 @@ function M.create(base, name)
         if not self.room.current then return false end
       end
       if event == fk.TargetConfirming then TrickTargets.record(target, data) end
-      local prepared = not refreshOnly and ReactiveReveal.prepare(self.room, event, target, data)
-      if not prepared then return parent.trigger(self, event, target, data, refreshOnly) end
-      local interrupted, trigger = parent.trigger(self, event, target, data, refreshOnly)
-      ReactiveReveal.restore(target, prepared)
-      return interrupted, trigger
+      if not refreshOnly then ReactiveReveal.prepare(self.room, event) end
+      return parent.trigger(self, event, target, data, refreshOnly)
     end
     if locked then
       function logic:run()

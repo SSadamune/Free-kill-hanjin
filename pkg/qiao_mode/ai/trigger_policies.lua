@@ -69,6 +69,9 @@ function M.invoke(ai, original, fields)
   if key == "#qiao__skill_em_shu001_3-invoke" or key == "#qiao__skill_shu010_2-invoke" then
     return player.hp <= 0 and usableRescue(player) < 1 - player.hp
   end
+  if original == "qiao__skill_wu013_1" and key == "" then
+    return player.hp <= 0 and usableRescue(player) < 1 - player.hp
+  end
   if key == "#qiao__skill_em_shu001_3-draw" then return true end
   if key == "#qiao__skill_shu018b_2-invoke" then
     local target = playerAt(ai, fields, 3)

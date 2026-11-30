@@ -10,8 +10,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local SLASH = "qiao__slash"
-
 ---@param player ServerPlayer
 ---@param use UseCardData
 ---@return ServerPlayer|nil
@@ -39,7 +37,7 @@ skill:addEffect(fk.CardUseFinished, {
     if victim == nil then return false end
     local room = player.room
     local use = C.askToUseCard(room, player, {
-      names = { SLASH },
+      names = C.concreteNames("slash"),
       skill_name = skill.name,
       prompt = "#qiao__skill_han014_2-slash::" .. victim.id,
       cancelable = true,

@@ -7,6 +7,7 @@ import Fk.Components.Common
 import LunarLtk
 import LunarLtk.Components
 import LunarLtk.Pages.Popups
+import "SkillReferenceLinks.js" as Links
 
 GraphicsBox {
   id: root
@@ -39,17 +40,18 @@ GraphicsBox {
     if (!name) return "";
     const detail = Ltk.getGeneralDetail(name);
     const factions = Ltk.roomScene?.generalCardPresentation?.appearanceFor(name).factions ?? [detail.kingdom];
-    let text = "<b>" + factions.map(faction => Lua.tr(faction)).join("／") + " " + Lua.tr(name) + "</b>";
+    let text = "<b>" + factions.map(faction => Links.nameText(Lua.tr(faction))).join("／")
+      + " " + Links.nameText(Lua.tr(name)) + "</b>";
     if (detail.headnote) text += "<br/>" + Lua.tr(detail.headnote);
     if (detail.companions.length > 0) {
       text += "<br/><b>" + Lua.tr("Companions") + "</b>　"
-        + Array.from(detail.companions, companion => Lua.tr(companion)).join("、");
+        + Array.from(detail.companions, companion => Links.nameText(Lua.tr(companion))).join("、");
     }
     if (matchesPartner(name)) text += "<br/>" + Lua.tr("qiao_change_general-companion");
     const commander = commanderDetails[name];
     if (commander) text += "<br/><b>" + Lua.tr("qiao_change_general-commander") + "</b>　" + commander;
     for (const skill of detail.skill) {
-      text += "<br/><b>" + Lua.tr(skill.name) + "</b>　" + skill.description;
+      text += "<br/><b>" + Links.nameText(Lua.tr(skill.name)) + "</b>　" + skill.description;
     }
     if (detail.endnote) text += "<br/>" + Lua.tr(detail.endnote);
     return text;

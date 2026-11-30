@@ -660,6 +660,8 @@ function Testqiao_em_han001_liuxie:testEdictUsesPublicKingdom()
     room:setPlayerMark(lord, P.MARK, 0)
     room:changeKingdom(one, "wild")
     room:changeKingdom(two, "wild")
+    room:setPlayerProperty(one, "role_shown", true)
+    room:setPlayerProperty(two, "role_shown", true)
     for _, role in ipairs({"wild", H.wildKingdoms[1]}) do
       room:setPlayerProperty(one, "role", role)
       room:setPlayerProperty(two, "role", role == "wild" and role or H.wildKingdoms[2])

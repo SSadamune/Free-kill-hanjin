@@ -83,7 +83,7 @@ function M.iceValue(ai, target)
   return value + (nextValue or 0)
 end
 
-function M.pick(ai, target, areas, obtains, refundSpade)
+function M.pick(ai, target, areas, obtains, refundSpade, skipped)
   local friend, enemy = ai:isFriend(target), ai:isEnemy(target)
   if not friend and not enemy then return end
   local offered, visibility
@@ -92,7 +92,7 @@ function M.pick(ai, target, areas, obtains, refundSpade)
     for _, group in ipairs(areas.card_data or {}) do table.insertTable(offered, group[2]) end
     areas = "hej"
   end
-  local function available(id) return not offered or table.contains(offered, id) end
+  local function available(id) return id ~= skipped and (not offered or table.contains(offered, id)) end
   local best, value
   local function offer(id, score)
     if (id == -1 or available(id)) and score and (not best or score > value or (score == value and id < best)) then
@@ -101,8 +101,9 @@ function M.pick(ai, target, areas, obtains, refundSpade)
   end
   local hidden = {}
   if enemy and areas:find("h", 1, true) and not target:isKongcheng() then
-    for _, id in ipairs(target:getCardIds("h")) do
-      if available(id) and (obtains or not target:prohibitDiscard(id)) then
+    local hand = target:getCardIds("h")
+    for _, id in ipairs(offered or hand) do
+      if id ~= skipped and (not offered or table.contains(hand, id)) and (obtains or not target:prohibitDiscard(id)) then
         local known = offered and visibility[tostring(id)] ~= false
           or not offered and ai.player:cardVisible(id, nil, true)
         if known then
@@ -118,7 +119,8 @@ function M.pick(ai, target, areas, obtains, refundSpade)
     if #hidden > 0 then
       local draw = obtains and Income.unknown(ai, ai.player) or 0
       local refund = refundSpade and 0.25 * Income.unknown(ai, target) or 0
-      offer(-1, M.handLoss(ai, target) + draw - refund)
+      local handCount = #hand - (table.contains(hand, skipped) and 1 or 0)
+      offer(-1, M.handLoss(ai, target, handCount) + draw - refund)
     end
   end
   if areas:find("e", 1, true) then
@@ -157,6 +159,15 @@ end
 
 function M.loot(ai, target, areas)
   return M.choose(ai, target, areas, true)
+end
+
+function M.lootPair(ai, target, areas)
+  local first, firstValue, hidden = M.pick(ai, target, areas, true)
+  if first == -1 then first = hidden[1] end
+  if not first then return end
+  local second, secondValue, remaining = M.pick(ai, target, areas, true, nil, first)
+  if second == -1 then second = remaining[1] end
+  if second then return { first, second }, firstValue + secondValue end
 end
 
 function M.chooseJudge(ai, groups)

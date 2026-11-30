@@ -618,7 +618,8 @@ end
 function Testqiao_faction_tricks:testCommandWorldTargetRuleAndParticipantChains()
   local room, user, target = FkTest.room, p(1), p(2)
   local nonWei, wei, discardOnly = p(3), p(4), p(5)
-  local card, ownCard, targetCard, secondTargetCard, beforeWei, beforeHp, onlyChoice
+  local card, ownCard, targetCard, secondTargetCard, beforeWei, beforeHp
+  local selector = "#qiao__command_world_choice"
   inRoom(function()
     room:setPlayerProperty(user, "kingdom", "wei")
     room:setPlayerMark(user, "__heg_kingdom", "wei")
@@ -653,17 +654,83 @@ function Testqiao_faction_tricks:testCommandWorldTargetRuleAndParticipantChains(
   lu.assertTrue(table.contains(candidates, target), "体力高于最低值的角色应合法")
 
   -- 3 号（非魏）弃手牌后对目标用杀；4 号（魏）免弃牌并取得目标被弃的牌。
-  FkTest.setNextReplies(nonWei, {
-    "1", { "command_world_own" }, FkTest.ReplyDiscard({ ownCard.id }),
-  })
-  FkTest.setNextReplies(wei, { "1", { "command_world_target_wei" }, targetCard.id })
-  FkTest.setNextReplies(discardOnly, { "1", { "command_world_target" }, secondTargetCard.id })
-  FkTest.setRoomBreakpoint(discardOnly, "AskForChoices", function(data)
-    if data[5] == COMMAND_WORLD .. "_skill" then onlyChoice = data end
-    return false
-  end)
-  inRoom(function()
-    room:useCard { from = user, card = Fk:getCardById(card, true), tos = { target } }
+  local checkedOwn, checkedOnly, checkedWei = false, false, false
+  skill_test.withSkillRequests(room, selector, {
+    askToUseActiveSkill = function(self, who, params, original)
+      local choice, material
+      if who == nonWei then
+        choice, material = "command_world_own", ownCard.id
+      elseif who == wei then
+        choice = "command_world_target_wei"
+      elseif who == discardOnly then
+        choice = "command_world_target"
+      elseif who ~= user then
+        return original(self, who, params)
+      end
+      local reply
+      local client_room = __dofile("../../../tests/support/client_room.lua")
+      client_room.run(room, function(clients)
+        local board = Fk:getBoardGame(room:getSettings("gameMode"))
+        local client = board.client_klass:new(ClientInstance.client)
+        local handler = client.request_handlers.AskForUseActiveSkill:new(clients[who.seat], {
+          params.skill_name, params.prompt, params.cancelable, params.extra_data,
+        })
+        handler.change = {}
+        local skill = Fk.skills[selector]
+        local extra, notify = skill._extra_data, ClientInstance.notifyUI
+        skill._extra_data = params.extra_data
+        ClientInstance.notifyUI = function(_, command, data)
+          if command == "ReplyToServer" then reply = data end
+        end
+        local ok, err = pcall(function()
+          handler:setup()
+          local interaction = handler.scene:getAllItems("Interaction")["1"]
+          lu.assertEquals(#interaction.spec.all_options, 2)
+          lu.assertTrue(handler.scene:getAllItems("Button").Cancel.enabled)
+          if who == nonWei then
+            lu.assertEquals(interaction.refresh_data, { "command_world_target" })
+            lu.assertTrue(handler:cardValidity(material))
+            handler:update("CardItem", material, "click", { selected = true })
+            lu.assertEquals(interaction.refresh_data, { choice, "command_world_target" })
+            checkedOwn = true
+          elseif who == wei then
+            lu.assertEquals(interaction.refresh_data, { "command_world_own_wei", choice })
+            checkedWei = true
+          elseif who == discardOnly then
+            lu.assertEquals(interaction.refresh_data, { choice })
+            checkedOnly = true
+          end
+          if choice then
+            handler:update("Interaction", "1", "finish", choice)
+            lu.assertTrue(handler:feasible())
+            handler:update("Button", "OK", "click", {})
+          else
+            handler:update("Button", "Cancel", "click", {})
+          end
+          handler:_finish()
+        end)
+        skill._extra_data, ClientInstance.notifyUI = extra, notify
+        assert(ok, err)
+      end)
+      FkTest.cleanNextReplies(who)
+      FkTest.setNextReplies(who, { assert(reply, "号令天下的选项或取消没有发送回包") })
+      return original(self, who, params)
+    end,
+  }, function()
+    skill_test.withSkillRequests(room, COMMAND_WORLD .. "_skill", {
+      askToChooseCard = function(self, who, params, original)
+        local chosen = who == wei and targetCard.id or who == discardOnly and secondTargetCard.id
+        if chosen then
+          FkTest.cleanNextReplies(who)
+          FkTest.setNextReplies(who, { chosen })
+        end
+        return original(self, who, params)
+      end,
+    }, function()
+      inRoom(function()
+        room:useCard { from = user, card = Fk:getCardById(card, true), tos = { target } }
+      end)
+    end)
   end)
   lu.assertEquals(target.hp, beforeHp - 1, "参与者视为使用的杀应实际造成伤害")
   lu.assertEquals(room:getCardArea(ownCard.id), Card.DiscardPile, "第一项应先弃置自己的手牌")
@@ -671,10 +738,7 @@ function Testqiao_faction_tricks:testCommandWorldTargetRuleAndParticipantChains(
     "魏势力参与者应取得第二项实际弃置的牌")
   lu.assertFalse(table.contains(target:getCardIds("he"), targetCard.id))
   lu.assertEquals(#wei:getCardIds("he"), beforeWei + 1)
-  lu.assertNotNil(onlyChoice, "只有一项合法时也应显示明确的选择框")
-  lu.assertEquals(onlyChoice[1], { "command_world_target" })
-  lu.assertEquals(onlyChoice[2], { "command_world_own", "command_world_target" })
-  lu.assertEquals(onlyChoice[6], "#qiao__command_world-choice::" .. target.id)
+  lu.assertTrue(checkedOwn and checkedOnly and checkedWei)
   lu.assertEquals(room:getCardArea(secondTargetCard.id), Card.DiscardPile)
   lu.assertEquals(room:getCardArea(card), Card.Void, "势力锦囊用后仍移出游戏")
 end
