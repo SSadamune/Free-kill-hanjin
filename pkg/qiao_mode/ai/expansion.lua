@@ -2,6 +2,8 @@ local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
@@ -11,6 +13,7 @@ local WeiLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
 local WuLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Heg = require "packages.hegemony.util"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 
@@ -34,9 +37,7 @@ local function damageScore(ai, target)
   if Damage.worth(outcome) then return ai:hostileScore(target, outcome.balance) end
 end
 
-local function canHeal(player)
-  return player:isWounded() and player:getMark("@@command5_effect-turn") == 0
-end
+local canHeal = Health.canRecover
 
 local function fudiScore(ai, source)
   if not ai:isEnemy(source) then return end
@@ -114,12 +115,13 @@ end
 local function xuanhuScore(ai, target)
   local hand = target:getHandcardNum()
   if ai:isFriend(target) and not target:isHandAreaSealed() then
-    if canHeal(target) and hand + 1 == target.hp then return 8 - math.min(3, target.hp) end
-    return 2 + 1 / (hand + 1)
+    local recovery = hand + 1 == target.hp and Health.recovery(ai, target, 1) or 0
+    return Income.unknown(ai, target) + recovery
   end
-  if ai:isEnemy(target) and (not canHeal(target) or (hand ~= target.hp and hand - 1 ~= target.hp))
-    and table.find(target:getCardIds("e"), function(id) return not target:prohibitDiscard(id) end) then
-    return 1.5
+  if ai:isEnemy(target) and (not canHeal(target) or (hand ~= target.hp and hand - 1 ~= target.hp)) then
+    -- The recipient chooses what to discard. Value a likely cheap card.
+    local gear = #target:getCardIds("e")
+    if hand + gear > 0 then return math.min(2, Income.unknown(ai, target)) end
   end
 end
 
@@ -132,7 +134,7 @@ local function wanweiWorth(ai, move)
     if info.fromArea == Card.PlayerEquip then
       value = value + 2 + Board.equipScore(info.beforeCard or Fk:getCardById(info.cardId))
     elseif info.fromArea == Card.PlayerHand then
-      value = value + (move.from == ai.player and Cost.value(ai, info.cardId) or 3)
+      value = value + (move.from == ai.player and Cost.value(ai, info.cardId) or Income.unknown(ai, move.from))
     end
   end
   if value >= 4 then return value, move end
@@ -183,7 +185,8 @@ function M.targetScore(ai, key, fields)
     end
   elseif key == "#qiao__em_wei001_huibian-recover" then
     return function(target)
-      if ai:isFriend(target) and canHeal(target) then return ai:supportScore(target, 6 - target.hp) end
+      local score = Health.recovery(ai, target, 1)
+      if ai:isFriend(target) and score > 0 then return score + 0.25 * math.max(0, 5 - target.hp) end
     end
   elseif key == "#qiao__skill_wu022_1-choose" then
     return function(target) if target == ai.player then return 1 end end
@@ -322,7 +325,8 @@ function M.chooseEquip(ai, target, ids)
   local best, score
   for _, id in ipairs(ids) do
     local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-    local value = Board.equipScore(card) + (ai.player:hasEmptyEquipSlot(card.sub_type) and 1 or 0)
+    local value = WonderMap.matches(card) and WonderMap.placementValue(ai, ai.player)
+      or Board.equipScore(card) + (ai.player:hasEmptyEquipSlot(card.sub_type) and 1 or 0)
     if not score or value > score or (value == score and id < best) then best, score = id, value end
   end
   return best
@@ -355,7 +359,7 @@ function M.jueyanAllocation(ai, prop)
   local best, value
   for _, option in ipairs(prop.options or {}) do
     local attacks = math.max(0, math.min(option.slash, normal.normal - normal.limit))
-    local draw = player:canSkip(Player.Draw) and 3 * option.draw or 0
+    local draw = player:canSkip(Player.Draw) and Income.unknown(ai, player) * option.draw or 0
     local score = draw + 4 * attacks
     if option.range > 0 and player:canSkip(Player.Play) then
       for _, target in ipairs(ai.room:getOtherPlayers(player, false)) do
@@ -502,30 +506,19 @@ play[WeiLord.HUIBIAN] = function(ai)
     if not ai:isFriend(first) or first:isHandAreaSealed() or first.shield == 0 then return end
     local outcome = normalDamage(ai, first)
     if outcome.unsafe or outcome.direct > first.shield then return end
-    local second = table.find(ai.room:getPresentPlayers(), function(target)
-      return target ~= first and target.kingdom == "wei" and ai:isFriend(target) and canHeal(target)
-    end)
-    if second then return ai:supportScore(first, 5 + first.shield - first:getHandcardNum() * 0.25) end
+    local recovery = 0
+    for _, target in ipairs(ai.room:getPresentPlayers()) do
+      if target ~= first and target.kingdom == "wei" and ai:isFriend(target) then
+        recovery = math.max(recovery, Health.recovery(ai, target, 1))
+      end
+    end
+    local gain = recovery + 6 + Damage.value(outcome)
+    if recovery > 0 and gain > 0 then return gain - first:getHandcardNum() * 0.25 end
   end)
 end
 
-local stages = {
-  qiao__skill_shu022_1 = "damage",
-  qiao__skill_jin018_2 = "disrupt",
-  qiao__retinue_skill_feixiongjun = "damage",
-  qiao__skill_wei020_1 = "draw",
-  qiao__skill_wei021b_1 = "disrupt",
-  qiao__skill_wei021b_2 = "last",
-  qiao__skill_shu023_1 = "draw",
-  qiao__skill_qun022a_1 = "draw",
-  qiao__skill_jin020_2 = "last",
-  qiao__skill_wu021_2 = "disrupt",
-  qiao__skill_wu024_2 = "disrupt",
-  [WeiLord.HUIBIAN] = "draw",
-}
-
-function M.play(ai, name, stage)
-  if not play[name] or stages[name] ~= stage then return end
+function M.play(ai, name)
+  if not play[name] then return end
   if name == "qiao__skill_wei020_1" and ai.player:getHandcardNum() ~= 1 then return end
   ai:selectSkill(name, true)
   local result = play[name](ai)

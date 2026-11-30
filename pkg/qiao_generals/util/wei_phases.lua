@@ -152,7 +152,7 @@ function M.moveCardInBoard(room, player, skillName, flag, prompt, options)
     min = 1,
     max = 1,
     skill_name = skillName,
-    prompt = "#qiao_move_board_pick",
+    prompt = "#qiao_move_board_pick:" .. targetOne.id .. ":" .. targetTwo.id,
     cancelable = options.cancelable ~= false,
   })
   if type(chosen) ~= "table" or #chosen ~= 1 then return nil end

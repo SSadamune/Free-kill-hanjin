@@ -28,20 +28,3 @@ tags: [游戏流程]
 ```
 刘禅进行【乐不思蜀】的判定，结果不为红桃，刘禅摸牌阶段结束后已经跳过过出牌阶段，不能再次跳过出牌阶段作为发动〖放权〗的消耗，因此不能发动〖放权〗。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [PhaseEvent](../../project-api/event/PhaseEvent.md)
-- [TurnEvent](../../project-api/event/TurnEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

@@ -1,0 +1,65 @@
+local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
+local Heg = require "packages.hegemony.util"
+
+local M = {}
+
+local function visibleSkill(ai, player, name)
+  return (player == ai.player or player:hasShownSkill(name)) and SkillEffects.effectable(player, name)
+end
+
+local function turnTiming(ai, player)
+  local current = ai.room.current
+  if not current or current.phase == Player.NotActive then return 0 end
+  if player == current and current.phase <= Player.Play then return 0.5 end
+
+  local nextPlayer = current
+  for waiting = 0, #ai.room:getPresentPlayers() - 1 do
+    nextPlayer = nextPlayer:getNextAlive()
+    if nextPlayer == player then return -0.05 * waiting end
+    if nextPlayer == current then break end
+  end
+  return 0
+end
+
+function M.unknown(ai, player)
+  if player:isHandAreaSealed() then return 0 end
+  local value = 3 + turnTiming(ai, player)
+  if (ai.personality == "draw" and player == ai.player)
+    or (ai.personality == "supportive" and player ~= ai.player and ai:isFriend(player)) then
+    value = value + 1
+  end
+  for name, bonus in pairs(SkillEffects.incomeAffinity) do
+    if visibleSkill(ai, player, name) then value = value + bonus end
+  end
+  if player:hasDelayedTrick("qiao__indulgence") or player:hasDelayedTrick("indulgence") then value = value * 0.25 end
+  return value
+end
+
+function M.equipmentLossDraw(ai, player)
+  if not visibleSkill(ai, player, "qiao__skill_wu008_2") then return 0 end
+  local count = ai.room.current == player and 1 or 2
+  return count * M.unknown(ai, player)
+end
+
+function M.drawPhaseCount(ai, player)
+  if player:isHandAreaSealed() then return 0 end
+  local count = 2 + player:getMark("qiao_zhoujun_draw") + player:getMark("qiao_wei024_extra_draw")
+    + player:getMark(Quan.JUEYAN_DRAW_MARK)
+  if visibleSkill(ai, player, "qiao__skill_wu005_1") then count = count + 1 end
+  if visibleSkill(ai, player, "qiao__xuwang_zhimian_skill") then count = count + 2 end
+  if Heg.isBigKingdomPlayer(player) and (visibleSkill(ai, player, "qiao__jade_seal_skill")
+    or visibleSkill(ai, player, "qiao__skill_qun021_2") and Quan.virtualJadeSealActive(player, ai.room)) then
+    count = count + 1
+  end
+  if visibleSkill(ai, player, "qiao__skill_wu014_1") and count + 2 + player:getHandcardNum() <= 5 then
+    count = count + 2
+  end
+  return math.max(0, count)
+end
+
+function M.blockDraw(ai, player)
+  return 0.75 * M.drawPhaseCount(ai, player) * M.unknown(ai, player)
+end
+
+return M

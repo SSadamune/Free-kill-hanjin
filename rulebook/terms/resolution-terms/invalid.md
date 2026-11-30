@@ -16,22 +16,3 @@ tags: [事件结算]
 ```
 装备【青釭剑】的角色A对B使用【杀】，在〖青釭剑〗的效果持续时间内，任何角色弃置或获得B装备区里的【白银狮子】，B在失去装备区里的【白银狮子】前❷均不能发动〖白银狮子②〗。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Effect](../../project-api/entity/Effect.md)
-- [Room](../../project-api/entity/Room.md)
-- [Skill](../../project-api/entity/Skill.md)
-- [UseCardEvent](../../project-api/event/UseCardEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

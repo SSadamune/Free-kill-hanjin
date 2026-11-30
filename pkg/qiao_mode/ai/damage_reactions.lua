@@ -2,14 +2,18 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Heg = require "packages.hegemony.util"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
 local M = {}
 
 local function ally(ai, player, other)
+  if player == other then return true end
   if player == ai.player then return ai:isFriend(other) end
   local faction = Diplomacy.publicFaction(player)
-  return player == other or (type(faction) == "string" and faction == Diplomacy.publicFaction(other)
-    and Heg.compareKingdomWith(player, other))
+  return type(faction) == "string" and faction == Diplomacy.publicFaction(other)
+    and Heg.compareKingdomWith(player, other)
 end
 
 local function enemy(ai, player, other)
@@ -27,53 +31,134 @@ function M.jiemingMissing(player)
   return canDraw(player) and math.max(0, math.min(5, player.maxHp) - player:getHandcardNum()) or 0
 end
 
+function M.jiemingValue(ai, player)
+  return M.jiemingMissing(player) * Income.unknown(ai, player)
+end
+
 local function jiemingBenefit(ai, player, amount)
   local missing = {}
   for _, other in ipairs(ai.room:getPresentPlayers()) do
-    if ally(ai, player, other) then table.insert(missing, M.jiemingMissing(other)) end
+    if ally(ai, player, other) then table.insert(missing, M.jiemingValue(ai, other)) end
   end
   table.sort(missing, function(a, b) return a > b end)
   local benefit = 0
   for i = 1, math.min(amount, #missing) do
-    benefit = benefit + 2 * missing[i]
+    benefit = benefit + missing[i]
   end
   return benefit
 end
 
--- Values are from the recipient's faction's perspective. Use public states
--- and the trigger conditions of the supported policies, never hidden hands.
-function M.benefit(ai, player, source, amount)
+function M.damageCardValue(ai, player, card, source)
+  if not card or not canDraw(player) then return 0 end
+  local area = ai.room:getCardArea(card)
+  local ids = Card:getIdList(card)
+  if area ~= Card.Processing then
+    if not source or (area ~= Card.PlayerHand and area ~= Card.PlayerEquip)
+      or not table.every(ids, function(id) return ai.room:getCardOwner(id) == source end) then return 0 end
+    -- Before a virtual card is used, only the robot knows its own materials.
+    if card:isVirtual() and source ~= ai.player then return 0 end
+  end
+  local value = 0
+  for _, id in ipairs(ids) do value = value + Cost.gainValue(ai, player, Fk:getCardById(id)) end
+  return value
+end
+
+function M.wangxiValue(ai, player, other)
+  if player == other or not canDraw(other) or not canDraw(player) then return 0 end
+  local own, theirs = Income.unknown(ai, player), Income.unknown(ai, other)
+  if ally(ai, player, other) then return own + theirs end
+  if enemy(ai, player, other) then return math.max(0, own - theirs) end
+  return 0
+end
+
+local function hengjiangBenefit(ai, player, amount)
+  local current = ai.room.current
+  if not current or not current:isAlive() or current:isRemoved() or current.phase > Player.Discard
+    or not enemy(ai, player, current) then return 0 end
+  if current.phase < Player.Discard and not current:canSkip(Player.Discard) then return 0 end
+
+  local hand, limit = current:getHandcardNum(), current:getMaxCards()
+  local penalty = amount * math.max(1, #current:getCardIds("e"))
+  local extraDiscards = math.max(0, hand - math.max(0, limit - penalty)) - math.max(0, hand - limit)
+  local draws = amount
+  if hand <= limit - penalty then
+    local pending = table.contains(current:getTableMark("qiao_hengjiang_follow-turn"), player.id)
+    draws = pending and 0 or math.max(0, player.maxHp - player:getHandcardNum())
+  end
+  local value = draws * Income.unknown(ai, player) + extraDiscards * Income.unknown(ai, current)
+  return current.phase == Player.Discard and value or 0.5 * value
+end
+
+-- Values are from the recipient's faction's perspective. Each reaction uses
+-- the recipients, source, and materials that its actual trigger can affect.
+function M.benefit(ai, player, source, amount, card)
   if amount <= 0 or not player:isAlive() then return 0 end
   local result = 0
   if canDraw(player) and Cost.effectable(player, "qiao__skill_wei001_1") then
-    result = result + 3
+    result = result + math.max(Income.unknown(ai, player), M.damageCardValue(ai, player, card, source))
   end
-  if canDraw(player) and Cost.effectable(player, "qiao__skill_wei006_2") then
-    result = result + 6
+  if Cost.effectable(player, "qiao__skill_wei006_2") then
+    local best = 0
+    for _, other in ipairs(ai.room:getPresentPlayers()) do
+      if ally(ai, player, other) and canDraw(other) then best = math.max(best, Income.unknown(ai, other)) end
+    end
+    result = result + 2 * best
+  end
+  if canDraw(player) and Cost.effectable(player, "qiao__skill_wei020_2") then
+    if player:isKongcheng() and (not source or not ally(ai, player, source) or source:isKongcheng()) then
+      result = result + Income.unknown(ai, player)
+      if source and enemy(ai, player, source) and not source:isKongcheng() then
+        result = result + Income.unknown(ai, source)
+      end
+    end
   end
   if Cost.effectable(player, "qiao__skill_wei013_2") then
     result = result + jiemingBenefit(ai, player, amount)
   end
+  if Cost.effectable(player, "qiao__skill_wei023_1") then
+    result = result + hengjiangBenefit(ai, player, amount)
+  end
+  if canDraw(player) and Cost.effectable(player, "qiao__skill_jin010_1") then
+    local hand, lost = player:getHandcardNum(), player:getLostHp()
+    local damageHp = math.max(0, amount - player.shield)
+    local extraDraws = math.max(0, lost + damageHp - hand) - math.max(0, lost - hand)
+    result = result + 0.5 * extraDraws * Income.unknown(ai, player)
+  end
   local anjing = "qiao__skill_han022_2"
   if Cost.effectable(player, anjing) and player:usedSkillTimes(anjing, Player.HistoryTurn) == 0 then
     for _, other in ipairs(ai.room:getPresentPlayers()) do
-      if canDraw(other) and Heg.compareKingdomWith(player, other) then result = result + 2 end
+      if canDraw(other) and Heg.compareKingdomWith(player, other) then result = result + Income.unknown(ai, other) end
     end
+  end
+  if Cost.effectable(player, "qiao__skill_wei014_2") then
+    local best = 0
+    for _, other in ipairs(ai.room:getPresentPlayers()) do
+      if other ~= player and ally(ai, player, other) and not other.faceup then
+        best = math.max(best, 2 * Income.unknown(ai, other))
+      elseif enemy(ai, player, other) and other.faceup and #other:getCardIds("e") + other:getHandcardNum() <= 1 then
+        best = math.max(best, 8 - 2 * Income.unknown(ai, other))
+      end
+    end
+    result = result + best
   end
   if source and source ~= player and source:isAlive() and not source:isRemoved() then
     if enemy(ai, player, source) then
       if not source:isNude() and canDraw(player) and Cost.effectable(player, "qiao__skill_wei002_1") then
-        result = result + 4
+        result = result + Income.unknown(ai, player) + Income.unknown(ai, source)
       end
       if Cost.effectable(player, "qiao__skill_wei003_1") then
         result = result + (source:isNude() and 1.5 or 3)
       end
-    elseif ally(ai, player, source) and canDraw(player) and canDraw(source)
-      and Cost.effectable(player, "qiao__skill_wei017_2") then
-      result = result + 4
+    end
+    if Cost.effectable(player, "qiao__skill_wei017_2") then
+      result = result + M.wangxiValue(ai, player, source)
+    end
+    if canDraw(player) and Cost.effectable(player, "qiao__skill_wei044_1") then
+      local count = math.min(5, math.max(0, source:getHandcardNum() - player:getHandcardNum()))
+      result = result + count * Income.unknown(ai, player)
     end
   end
-  return math.min(result, 10)
+  return result
 end
 
 function M.responseCost(ai, reply)
@@ -91,19 +176,17 @@ function M.equipmentLoss(ai)
   local equips = player:getCardIds("e")
   local loss = 0
   for _, id in ipairs(equips) do loss = loss + Cost.value(ai, id) end
-  if canDraw(player) and Cost.effectable(player, "qiao__skill_wu008_2") then
-    loss = loss - #equips * (ai.room.current == player and 3 or 6)
-  end
+  loss = loss - #equips * Income.equipmentLossDraw(ai, player)
   return math.max(0, loss)
 end
 
-function M.accept(ai, source, amount, defenseCost)
+function M.accept(ai, source, amount, defenseCost, hpLoss, card)
   local player = ai.player
-  local lostHp = math.max(0, amount - player.shield)
+  local lostHp = math.max(0, amount - player.shield) + (hpLoss or 0)
   local remaining = player.hp - lostHp
   if defenseCost == nil or remaining < 1 or lostHp > 1 then return false end
 
-  local battle = BattleRoyal.entered(ai.room)
+  local battle = BattleRoyal.inBattleRoyal(ai.room, player)
   local peaches = 0
   if not battle then
     for _, id in ipairs(player:getCardIds("h")) do
@@ -112,14 +195,18 @@ function M.accept(ai, source, amount, defenseCost)
     end
   end
   if remaining == 1 and peaches == 0 then return false end
-  local benefit = M.benefit(ai, player, source, amount)
+  local benefit = M.benefit(ai, player, source, amount, card)
+  if source and Cost.effectable(source, "qiao__skill_wei017_2") then
+    local sourceBenefit = M.wangxiValue(ai, source, player)
+    benefit = benefit + (ai:isFriend(source) and sourceBenefit or -sourceBenefit)
+  end
   if benefit <= 0 then return false end
-  local harm = lostHp == 0 and 2 or 4.75
+  local harm = Health.harm(ai, player, amount, hpLoss)
   if remaining == 2 then harm = harm + 2 end
   if remaining == 1 then harm = harm + 4 end
-  harm = harm + (battle and 2 or 0) - math.min(peaches, 2)
+  harm = harm - math.min(peaches, 2)
   if ai.personality == "conservative" then harm = harm + 1.5 end
-  return benefit + math.min(defenseCost * 0.5, 4) > harm
+  return benefit + math.min(defenseCost * 0.75, Health.pointsPerHp) >= harm
 end
 
 return M

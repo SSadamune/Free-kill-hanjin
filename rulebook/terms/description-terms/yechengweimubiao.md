@@ -16,19 +16,3 @@ tags: [牌面描述]
 ```
 
 ◆执行此操作不会受到额定目标数上限的限制。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [UseCardEvent](../../project-api/event/UseCardEvent.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

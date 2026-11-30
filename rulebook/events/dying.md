@@ -45,21 +45,3 @@ tags: [濒死, 事件]
 
 
 至此濒死流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DeathEvent](../../project-api/event/DeathEvent.md)
-- [DyingEvent](../../project-api/event/DyingEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

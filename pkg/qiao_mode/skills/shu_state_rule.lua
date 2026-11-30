@@ -1,5 +1,6 @@
 -- 观星、空城与放权已经建立的持续结算，不依赖原技能是否仍在。
 local skill = fk.CreateSkill { name = "qiao__shu_state_rule" }
+local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
 local KONG = "@@qiao__skill_shu004_2_kong"
 local GUANX = "qiao__skill_shu004_1_finish-turn"
@@ -9,8 +10,7 @@ local FQ = "qiao__skill_shu013_2_turn-turn"
 skill:addEffect(fk.TargetConfirmed, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    return target == player and player:getMark(KONG) > 0 and data.card ~= nil
-      and (data.card.trueName == "slash" or data.card.trueName == "duel")
+    return target == player and Kongcheng.protectsFrom(player, data.card)
   end,
   on_refresh = function(self, event, target, player, data)
     data:setNullified(player)
@@ -46,18 +46,14 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
 })
 
--- 放权/铁骑回合末收束。
+-- 观星结束阶段若被跳过，在本回合结束清理待结算的标记。
 skill:addEffect(fk.TurnEnd, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    return target == player
+    return target == player and player:getMark(GUANX) > 0
   end,
   on_refresh = function(self, event, target, player, data)
-    local room = player.room
-    -- 观星结束阶段若被跳过，也要在本回合结束清理，不能带到下一回合。
-    room:setPlayerMark(player, GUANX, 0)
-
-
+    player.room:setPlayerMark(player, GUANX, 0)
   end,
 })
 

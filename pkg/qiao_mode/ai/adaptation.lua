@@ -3,7 +3,11 @@ local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
+local BronzeSparrow = require "packages.qiao.pkg.qiao_cards.skills.bronze_sparrow"
 
 local M = {}
 
@@ -12,12 +16,9 @@ local function damageBenefit(ai, use, target, bonus, options)
   local amount = Damage.cardAmount(use.card, use) + bonus
   local projected = Damage.assess(ai, target, amount, nature, options)
   if not Damage.worth(projected) then return end
-
-  local resilience = target.hp + target.shield
-  if bonus > 0 and projected.direct - bonus >= resilience then return 1.25 end
-  if projected.direct >= resilience then return 4.5 end
-  if resilience <= 2 then return 3.25 end
-  return 2.25
+  local before = bonus > 0 and Damage.assess(ai, target, amount - bonus, nature, options)
+  local gain = Damage.value(projected) - (before and before.balance or 0)
+  if gain > 0 then return gain end
 end
 
 local function equipmentBenefit(target, all)
@@ -56,6 +57,7 @@ local function benefit(ai, use, entry, temporary)
     return ai:isEnemy(target) and (not temporary or use.from.ai:isEnemy(target))
   end
   local card, effect = use.card, entry.effect
+  if effect == "draw" and not temporary then return Income.unknown(ai, use.from) end
   local options = {
     partner = temporary and use.from.ai or nil,
     source = use.from,
@@ -109,13 +111,81 @@ function M.support(ai, extra)
   local temporary = not ai:isFriend(use.from)
   if temporary and (ai:attitude(use.from) <= 0 or not use.from.ai or not use.from.ai.hostileScore) then return end
   local value = benefit(ai, use, entry, temporary)
-  if not value or (temporary and value < 3.5) then return end
+  if not value or (temporary and value < 1.25 * Health.baseUnit(ai)) then return end
   value = ai:supportScore(use.from, value)
 
   local lowReserve = ai.player.hp <= 1 or ai.player:getHandcardNum() <= 2
   local margin = (lowReserve and 1.5 or 0.5) + (temporary and 1.5 or 0)
   local budget = (lowReserve and 2 or 4) - (temporary and 1 or 0)
   return Cost.select(ai, 1, budget, function(id) return value > Cost.value(ai, id) + margin end)
+end
+
+local function bronzeBenefit(ai, use, entry)
+  local card, effect = use.card, entry.effect
+  if effect == "draw" then return Income.unknown(ai, ai.player) end
+  if effect == "obtain_response_card" then
+    if not use.responseToEvent or not use.toCard or ai.room:getCardArea(use.toCard) ~= Card.Processing then return 0 end
+    local value = 0
+    for _, id in ipairs(Card:getIdList(use.toCard)) do
+      value = value + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
+    end
+    return value
+  end
+  if effect == "add_target" or effect == "remove_target" then
+    local targets = effect == "add_target" and ExtraTargets.candidates(ai.room, use, {
+      target_condition = entry.target_condition,
+    }) or use.tos
+    local _, value = Cards.bestCandidate(ai, targets, function(target)
+      return M.targetScore(ai, card, target, "#qiao_adaptation_" .. effect, use)
+    end)
+    return value
+  end
+  if effect == "execute_both" or effect == "discard_target_equip" then return benefit(ai, use, entry, false) end
+
+  local total = 0
+  for _, target in ipairs(use.tos) do
+    if not table.contains(use.nullifiedTargets or {}, target) then
+      if not ai:isEnemy(target) then return end
+      local before = Cards.attackValue(ai, card, target, use) or 0
+      if effect == "damage" or effect == "thunder_damage" then
+        local bonus = effect == "damage" and 1 or 0
+        local nature = effect == "thunder_damage" and fk.ThunderDamage or nil
+        local adjusted = Cards.damageOutcome(ai, card, target, use, nil, bonus, nature)
+        if adjusted and adjusted.unsafe then return end
+        local after = adjusted and Damage.worth(adjusted)
+          and Damage.value(adjusted) * SlashDefense.hitChance(ai.player, card, target, use) or 0
+        total = total + after - before
+      elseif effect == "disresponsive" then
+        local outcome = Cards.damageOutcome(ai, card, target, use)
+        if card.trueName == "slash" and outcome and Damage.worth(outcome) then
+          total = total + Damage.value(outcome) - before
+        elseif card.name == "qiao__collateral" and not target:isKongcheng() and not ai.player:isHandAreaSealed()
+          and #target:getEquipments(Card.SubtypeWeapon) > 0 and not table.contains(use.disresponsiveList or {}, target) then
+          total = total + 2
+        end
+      end
+    end
+  end
+  return total
+end
+
+function M.bronzeSparrow(ai, use, choices)
+  if not use or use.from ~= ai.player or not use.card then return end
+  local natural = Rules.snapshot(ai.room, use)
+  local extra = use.extra_data or {}
+  local best, bestValue = nil, 0
+  local effective = {}
+  for _, entry in ipairs(Rules.effectiveEntries(use.card, use, ai.player)) do effective[entry.id] = entry end
+  for index, displayed in ipairs(BronzeSparrow.ignorableEntries(use)) do
+    local entry, choice = effective[displayed.id], choices[index]
+    if entry and choice and not natural[entry.condition] and not table.find(extra.qiao_adaptation_ignores or {}, function(token)
+      return not token.spent and (token.entry_id or token.chosen_id) == entry.id
+    end) then
+      local value = bronzeBenefit(ai, use, entry)
+      if value and value > bestValue then best, bestValue = choice, value end
+    end
+  end
+  return best
 end
 
 function M.targetScore(ai, card, target, prompt, use)

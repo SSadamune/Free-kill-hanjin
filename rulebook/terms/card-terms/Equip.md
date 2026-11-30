@@ -32,19 +32,3 @@ tags: [牌]
 ```
 
 ◆武器牌、防具牌、进攻坐骑牌、防御坐骑牌、特殊坐骑牌和宝物牌是装备牌的六个子类别。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [CardTypes](../../project-api/types/CardTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

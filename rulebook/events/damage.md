@@ -74,22 +74,3 @@ tags: [伤害, 事件]
 
 
 至此伤害流程结束。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DamageEvent](../../project-api/event/DamageEvent.md)
-- [LoseHpEvent](../../project-api/event/LoseHpEvent.md)
-- [ReduceHpEvent](../../project-api/event/ReduceHpEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

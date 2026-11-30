@@ -26,20 +26,3 @@ A无视B的防具技能，即在A使用牌对B进行结算的过程中，或在A
 ```
 装备【藤甲】的A和B处于连环状态，高顺对A发动〖陷阵〗，拼点赢后，对B使用火【杀】，B受到1点火焰伤害，重置，触发连环，A在受到此伤害时❷不会触发〖藤甲②〗。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Room](../../project-api/entity/Room.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

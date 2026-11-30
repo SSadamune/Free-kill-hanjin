@@ -1,4 +1,8 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
 local M = {}
 
@@ -8,17 +12,26 @@ function M.isCard(card)
   return removal[card.name]
 end
 
+function M.handLoss(ai, target, size)
+  size = size or target:getHandcardNum()
+  return size > 0 and Income.unknown(ai, target) + 1.5 / size or 0
+end
+
 function M.handPressure(ai, target)
-  local size = target:getHandcardNum()
-  if size > 0 then return ai:hostileScore(target, 10 / size) end
+  local loss = M.handLoss(ai, target)
+  if loss > 0 then return ai:hostileScore(target, loss + Income.unknown(ai, ai.player)) end
 end
 
 local function enemyRetrial(ai)
   return table.find(ai.room:getPresentPlayers(), function(player)
-    return ai:isEnemy(player)
-      and ((not player:isKongcheng() and Cost.effectable(player, "qiao__skill_wei002_2"))
-        or (Cost.effectable(player, "qiao__skill_qun010_2") and (not player:isKongcheng()
-          or table.find(player:getCardIds("e"), function(id) return Fk:getCardById(id).color == Card.Black end))))
+    if not ai:isEnemy(player) then return false end
+    for name, material in pairs(SkillEffects.retrial) do
+      if Cost.effectable(player, name) and (not player:isKongcheng() or (material == "black_hand_or_equip"
+        and table.find(player:getCardIds("e"), function(id) return Fk:getCardById(id).color == Card.Black end))) then
+        return true
+      end
+    end
+    return false
   end)
 end
 
@@ -26,31 +39,102 @@ function M.judgeValue(ai, owner, card)
   local name = card.trueName
   local ally = ai:isFriend(owner)
   if ally and (name == "indulgence" or name == "supply_shortage") then
-    return name == "indulgence" and 8 or 7
+    return name == "indulgence" and 8 or Income.blockDraw(ai, owner)
   end
   if name == "lightning" and (ally or ai:isEnemy(owner)) and enemyRetrial(ai) then return 7.5 end
+end
+
+local function equipmentLoss(ai, target, card)
+  if WonderMap.matches(card) then return WonderMap.equippedValue(ai, target) end
+  local score = card.sub_type == Card.SubtypeArmor and 7
+    or card.sub_type == Card.SubtypeDefensiveRide and 5.5
+    or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
+  return score - Income.equipmentLossDraw(ai, target)
+end
+
+function M.iceCard(ai, target, skipped)
+  local enemy = ai:isEnemy(target)
+  if not enemy and not ai:isFriend(target) then return end
+  local best, value
+  local function offer(id, loss)
+    local gain = enemy and loss or -loss
+    if not value or gain > value or (gain == value and id < best) then best, value = id, gain end
+  end
+  local hand = target:getHandcardNum() - (skipped == -1 and 1 or 0)
+  if hand > 0 then offer(-1, M.handLoss(ai, target, hand)) end
+  for _, id in ipairs(target:getCardIds("e")) do
+    if id ~= skipped and not target:prohibitDiscard(id) then
+      local card = target:getVirtualEquip(id) or Fk:getCardById(id)
+      local loss = equipmentLoss(ai, target, card)
+      if card.name == "qiao__peace_spell" then
+        loss = loss - 2 * Income.unknown(ai, target)
+        if target.hp > 1 then loss = loss + Health.damage(ai, 1) end
+      end
+      offer(id, loss)
+    end
+  end
+  return best, value
+end
+
+function M.iceValue(ai, target)
+  local first, value = M.iceCard(ai, target)
+  if not first then return end
+  local _, nextValue = M.iceCard(ai, target, first)
+  return value + (nextValue or 0)
 end
 
 function M.pick(ai, target, areas, obtains, refundSpade)
   local friend, enemy = ai:isFriend(target), ai:isEnemy(target)
   if not friend and not enemy then return end
+  local offered, visibility
+  if type(areas) == "table" then
+    offered, visibility = {}, areas.visible_data or {}
+    for _, group in ipairs(areas.card_data or {}) do table.insertTable(offered, group[2]) end
+    areas = "hej"
+  end
+  local function available(id) return not offered or table.contains(offered, id) end
   local best, value
   local function offer(id, score)
-    if score and (not best or score > value or (score == value and id < best)) then best, value = id, score end
+    if (id == -1 or available(id)) and score and (not best or score > value or (score == value and id < best)) then
+      best, value = id, score
+    end
   end
+  local hidden = {}
   if enemy and areas:find("h", 1, true) and not target:isKongcheng() then
-    offer(-1, (obtains and 2 or 0) + 3 + 1.5 / target:getHandcardNum() - (refundSpade and 0.5 or 0))
+    for _, id in ipairs(target:getCardIds("h")) do
+      if available(id) and (obtains or not target:prohibitDiscard(id)) then
+        local known = offered and visibility[tostring(id)] ~= false
+          or not offered and ai.player:cardVisible(id, nil, true)
+        if known then
+          local card = Fk:getCardById(id)
+          local refund = refundSpade and card.suit == Card.Spade and Income.unknown(ai, target) or 0
+          offer(id, Cost.gainValue(ai, target, card) - refund
+            + (obtains and Cost.gainValue(ai, ai.player, card) or 0))
+        else
+          table.insert(hidden, id)
+        end
+      end
+    end
+    if #hidden > 0 then
+      local draw = obtains and Income.unknown(ai, ai.player) or 0
+      local refund = refundSpade and 0.25 * Income.unknown(ai, target) or 0
+      offer(-1, M.handLoss(ai, target) + draw - refund)
+    end
   end
-  if enemy and areas:find("e", 1, true) then
+  if areas:find("e", 1, true) then
     for _, id in ipairs(target:getCardIds("e")) do
       if obtains or not target:prohibitDiscard(id) then
         local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-        local score = card.sub_type == Card.SubtypeArmor and 7
-          or card.sub_type == Card.SubtypeDefensiveRide and 5.5
-          or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
-        if Cost.effectable(target, "qiao__skill_wu008_2") then score = score - 1.5 end
-        if refundSpade and card.suit == Card.Spade then score = score - 3 end
-        offer(id, score + (obtains and 2 or 0))
+        if WonderMap.matches(card) then
+          local loss = equipmentLoss(ai, target, card)
+          local score = (enemy and loss or -loss) + (obtains and WonderMap.acquisitionValue(ai, ai.player) or 0)
+          if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
+          if score > 0 then offer(id, score) end
+        elseif enemy then
+          local score = equipmentLoss(ai, target, card)
+          if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
+          offer(id, score + (obtains and Cost.gainValue(ai, ai.player, card) or 0))
+        end
       end
     end
   end
@@ -60,7 +144,19 @@ function M.pick(ai, target, areas, obtains, refundSpade)
       if obtains or not target:prohibitDiscard(id) then offer(id, M.judgeValue(ai, target, card)) end
     end
   end
-  return best, value
+  return best, value, hidden
+end
+
+function M.choose(ai, target, areas, obtains, refundSpade)
+  local id, _, hidden = M.pick(ai, target, areas, obtains, refundSpade)
+  if id == -1 and (type(areas) == "table" or #hidden ~= target:getHandcardNum()) then
+    return ai.room:tableRandomPick(hidden)
+  end
+  return id
+end
+
+function M.loot(ai, target, areas)
+  return M.choose(ai, target, areas, true)
 end
 
 function M.chooseJudge(ai, groups)

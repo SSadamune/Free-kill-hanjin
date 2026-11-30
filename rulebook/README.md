@@ -2,7 +2,7 @@
 
 本目录以外部《三国杀规则集》的条文为基础，作为汉晋改编的工作底稿。复制时沿用原条文，后续逐项修订。原始参考另见[外部来源副本](../assets/docs/rules/README.md)。
 
-复制后的汉晋改编已逐项开始：2026-11-13 根据用户裁定及外部[规则向 FAQ](../assets/docs/规则向FAQ文件.md)修订叠置／平置、复原用词，并补充任意数量与弃置消耗的区别。FAQ 与 `assets/docs/石激桑武将列表.json` 一样作为外部参考保留，不随项目开发维护更新；具体采用与差异由项目文档记录。
+汉晋改编已修订叠置、平置、复原用词，并补充任意数量与弃置消耗的区别。外部 FAQ 与武将数据的来源见[资料登记](../assets/README.md)。具体采用与差异记录在[项目设计与裁定规范](../docs/rules/README.md)。
 
 ## 阅读入口
 
@@ -22,8 +22,8 @@
 
 卡面描述资料、规范描述和引擎实现的职责见[编写指南](../docs/development/normalized-descriptions.md)。程序接口、测试结果、开发进度及故障历史另存于[开发资料](../docs/development/README.md)，不混入正式规则正文。
 
-条文引用区沿用上游的 `project-api/` 链接，目标文件未随资料入库。新月杀接口以锁定版本的引擎源码为准。原资料的上游版本及完整来源信息尚待核实。
+原资料的 `project-api/` 目标文件未随资料入库。相关引用保留在[外部来源副本](../assets/docs/rules/README.md)。查阅新月杀接口时，以锁定版本源码及[实现导航](../docs/development/implementation/README.md)为入口。原资料的上游版本及完整来源信息尚待核实。
 
-「受伤」和「AI 速度」两页及其来源副本均因文件损坏缺少正文，待取得原始条文后恢复。
+[受伤](terms/description-terms/injured.md)和[AI 速度](terms/value-terms/aiSpeed.md)已标明正文缺失。外部来源副本中的对应文件损坏，待取得可核对的原条文后补录。
 
 项目整体目标见[愿景说明](../docs/vision.md)，当前编纂及实装完成度见[开发状态](../docs/development/status.md)。

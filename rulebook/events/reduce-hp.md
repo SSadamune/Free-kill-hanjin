@@ -60,22 +60,3 @@ tags: [体力, 事件]
 至此扣减体力流程结束。
 
 注：这话的意思是，扣减体力的时候最多遮住现在露出的所有勾玉（当然也没更多的可以遮），但是最终的伤害值是可以大于当前体力的。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [DamageEvent](../../project-api/event/DamageEvent.md)
-- [LoseHpEvent](../../project-api/event/LoseHpEvent.md)
-- [ReduceHpEvent](../../project-api/event/ReduceHpEvent.md)
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

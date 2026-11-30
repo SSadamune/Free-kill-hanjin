@@ -28,21 +28,3 @@ tags: [操作, 牌]
 ```
 张郃发动〖巧变③〗，若其判定区里没有【兵粮寸断】对应的实体牌，其可将A的判定区里的【兵粮寸断】对应的实体牌置入其判定区。
 ```
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Player](../../project-api/entity/Player.md)
-- [Room](../../project-api/entity/Room.md)
-- [RoomHost](../../project-api/room/RoomHost.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

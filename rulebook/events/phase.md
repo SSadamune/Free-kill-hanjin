@@ -116,19 +116,3 @@ tags: [阶段, 事件]
 ### 结束阶段
 
 ### 结束阶段结束时
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-
-- [EventTypes](../../project-api/types/EventTypes.md)
-
-② 扩展信息：
-（暂无）
-
-③ 编写指南：
-（暂无）
-
-<!-- kb:refs:end -->

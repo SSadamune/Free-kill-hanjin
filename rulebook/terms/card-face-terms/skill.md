@@ -36,23 +36,3 @@ A发动〖木牛流马〗后执行将装备区里的【木牛流马】置入B的
 注意：A获得另一名角色B的一个技能是指A获得与此技能同名的技能。
 
 汉晋易读描述中的“技能”仅指武将技能，包含翼从技能和角色临时或衍生获得的武将技能。“武将牌上的技能”只计算归属于该牌的技能。适用范围及具体分类见[汉晋通用约定](../../../docs/rules/general-principles.md#易读描述中的技能)。
-
-<!-- kb:refs:start -->
-
-## 引用区
-
-① API 实现：
-- [Effect](../../project-api/entity/Effect.md)
-- [Skill](../../project-api/entity/Skill.md)
-- [StateEffect](../../project-api/entity/StateEffect.md)
-- [TriggerEffect](../../project-api/entity/TriggerEffect.md)
-- [SkillTypes](../../project-api/types/SkillTypes.md)
-
-② 扩展信息：
-  （暂无）
-
-③ 编写指南：
-  （暂无）
-
-
-<!-- kb:refs:end -->

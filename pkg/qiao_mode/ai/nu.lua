@@ -1,6 +1,8 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
@@ -10,6 +12,7 @@ local Placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Nu = require "packages.qiao.pkg.qiao_bingqing.nu"
+local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local M = {}
 local tijun, shizhong = "qiao__skill_jin067_1", "qiao__skill_jin067_2"
@@ -31,10 +34,14 @@ local function equipmentValue(ai, to, id)
       for _, old in ipairs(to:getEquipments(subtype)) do table.insertIfNeed(replaces, old) end
     end
   end
-  local value = 1 + Board.equipScore(card) + (kits.isDualMount(card) and 1.5 or 0)
-  for _, old in ipairs(replaces) do value = value - 1 - Board.equipScore(cardFor(ai, old)) end
+  local value = WonderMap.matches(card) and WonderMap.placementValue(ai, to)
+    or 1 + Board.equipScore(card) + (kits.isDualMount(card) and 1.5 or 0)
+  for _, old in ipairs(replaces) do
+    local replaced = cardFor(ai, old)
+    value = value - (WonderMap.matches(replaced) and WonderMap.equippedValue(ai, to) or 1 + Board.equipScore(replaced))
+  end
   if to ~= player and ai.room:getCardArea(id) == Card.PlayerEquip and ai.room:getCardOwner(id) == player then
-    value = value - 2 - Board.equipScore(card)
+    value = value - (WonderMap.matches(card) and WonderMap.equippedValue(ai, player) or 2 + Board.equipScore(card))
   end
   return value
 end
@@ -44,7 +51,10 @@ local function pickEquipment(ai, owner, ids, temporary)
     if not Placement.canPut(ai.player, id) then return end
     local card = cardFor(ai, id)
     local value = equipmentValue(ai, ai.player, id)
-    if ai:isEnemy(owner) then
+    if WonderMap.matches(card) and owner and owner ~= ai.player then
+      local loss = WonderMap.equippedValue(ai, owner)
+      value = value + (ai:isEnemy(owner) and loss or -loss)
+    elseif ai:isEnemy(owner) then
       value = value + Board.equipScore(card) - (Cost.effectable(owner, "qiao__skill_wu008_2") and 2 or 0)
     elseif owner and owner ~= ai.player then
       value = value - 2 - Board.equipScore(card)
@@ -175,18 +185,17 @@ local function virtualSlash(ai, name, extra)
   slash.skillName = name
   local fixed = slash:getFixedTargets(ai.player, extra)
   if fixed and (#fixed == 0 or not table.every(fixed, function(to) return Cards.safeDamage(ai, slash, to) end)) then return "" end
-  local priority
+  local use
   if name == "qiao__skill_wei061_1" then
     local damaged = {}
     for _, event in ipairs(Nu.damageHistory(ai.player)) do
       local to = event.data.to
-      if Nu.present(to) then table.insertIfNeed(damaged, to) end
+      if Nu.present(to) then table.insertIfNeed(damaged, to.id) end
     end
-    if #damaged == 1 then priority = damaged[1] end
+    use = { from = ai.player, additionalDamage = ai.player.drank, extra_data = { qiao_durui = damaged } }
   end
   return Requests.targets(ai, function(to)
-    local value = Cards.scoreTarget(ai, slash, to)
-    if value then return value + (to == priority and 5 or 0) end
+    return Cards.scoreTarget(ai, slash, to, use)
   end, name == "qiao__skill_jin066_2" and 2 or 1)
 end
 
@@ -263,9 +272,10 @@ function M.active(ai, skill, key, fields, extra)
     local before = Damage.assess(ai, damage.to, damage.damage, damage.damageType, options)
     local aftermath = Damage.assess(ai, damage.to, damage.damage + 1, damage.damageType, options)
     local lethal = aftermath.enemyDying > before.enemyDying
-    if Damage.worth(aftermath) and aftermath.balance >= before.balance
+    local gain = Damage.value(aftermath) - before.balance
+    if Damage.worth(aftermath) and gain > 0
       and (lethal or aftermath.direct > before.direct and before.enemyDying == 0)
-      and Cost.discard(ai, 1, lethal and 5 or 3) then return Requests.reply(ai) end
+      and Cost.discard(ai, 1, gain) then return Requests.reply(ai) end
     return ""
   end
   if key == "#askForPindian" and extra.reason == youque then
@@ -326,7 +336,7 @@ function M.choice(ai, name, choices)
   if name == "qiao__skill_shu054_2" then
     local frame = Requests.context(ai, name)
     local to = frame and frame.target
-    if ai:isFriend(to) and table.contains(choices, "recover") then return "recover" end
+    if ai:isFriend(to) and table.contains(choices, "recover") and Health.recovery(ai, to, 1) > 0 then return "recover" end
     if to == ai.player and to.phase == Player.Play and to:getHandcardNum() <= 1 then
       local plan = Slash.plan(ai, { safe = Cards.safeDamage })
       if plan.free + math.min(plan.normal, plan.limit) > 0 then return "qiao_kangrui_damage" end
@@ -435,7 +445,7 @@ function play.qiao__skill_wu028_2(ai)
       end
     end
     if draws >= 2.5 or (to.hp <= 1 and to:isKongcheng() and draws >= 1.75) then
-      return 3 * draws - 0.5 * to:getHandcardNum() - to.hp
+      return Income.unknown(ai, to) * draws - 0.5 * to:getHandcardNum() - to.hp
     end
   end)
 end
@@ -452,12 +462,15 @@ end
 
 function play.qiao__retinue_skill_jiefanwei(ai)
   local skill = Fk.skill_skels[jiefanwei]
-  if not Cost.discard(ai, 2, 6) then return "" end
+  local budget = Health.recoveryUnit(ai) + 3
+  local paid, cost = Cost.discard(ai, 2, budget)
+  if not paid then return "" end
   return Requests.targets(ai, function(to)
     if not ai:isFriend(to) then return end
     local scope = to == ai.player and Player.HistoryPhase or Player.HistoryGame
     local refresh = skill and #skill.qiaoRefreshOptions(to, scope) > 0
-    if refresh or to.hp <= 2 then return 5 - to.hp + (refresh and 3 or 0) end
+    local value = Health.recovery(ai, to, 1) + (refresh and 3 or 0)
+    if (refresh or to.hp <= 2) and value > 0 and value >= cost then return value + 0.25 * math.max(0, 5 - to.hp) end
   end)
 end
 
@@ -475,13 +488,8 @@ function play.qiao__skill_em_jin001_consume(ai, stage)
   return ""
 end
 
-local stages = {
-  [youque] = "last", [gongqi] = "attack_prep", [chiyuan] = "draw", [shanji] = "disrupt",
-  [jiefanwei] = "support",
-}
-
 function M.play(ai, name, stage)
-  if stages[name] ~= stage and (name ~= Ci.CONSUME or (stage ~= "last" and stage ~= "draw")) then return end
+  if not play[name] then return end
   ai:selectSkill(name, true)
   local reply = play[name](ai, stage)
   if reply ~= "" then return reply end
