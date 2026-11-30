@@ -49,9 +49,7 @@ function M.faction_of(player)
   return player.kingdom or "unknown"
 end
 
---- 国战双将体力上限：主将贡献 + 副将贡献（均含主将/副将调整），向下取整。
---- 与开局接线共用 PairHp，因此应期的“☯️+2”在升变重算中也参与组合，而不是
---- 在既有体力上限上另加一次。
+--- 按两张武将牌各自锁定的贡献计算组合上限。新入场武将牌按牌面取值。
 function M.pair_max_hp(main, deputy, room)
   return PairHp.max_hp(main, deputy, room) or 0
 end

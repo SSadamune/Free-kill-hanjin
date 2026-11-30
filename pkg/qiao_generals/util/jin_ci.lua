@@ -3,6 +3,7 @@ local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local M = {
   SKILL = "qiao__skill_em_jin001_banner",
   CONSUME = "qiao__skill_em_jin001_consume",
@@ -38,9 +39,10 @@ local function positionName(player, deputy)
 end
 
 function M.actionsFor(player, name, room)
-  local general = Fk.generals[name]
-  if not general then return {} end
-  local actions = { general.maxHp <= 3 and "maxcards" or "draw" }
+  local fish = PairHp.single_fish(name)
+  if fish == nil then return {} end
+  -- 作为“赐”的剩余武将牌未参与开局配将，始终按印刷值。
+  local actions = { fish <= 3 and "maxcards" or "draw" }
   if room == nil then
     local current = Fk:currentRoom()
     local available = current and current.qiaoCiActions
@@ -49,8 +51,7 @@ function M.actionsFor(player, name, room)
   if player:getMark(M.CHANGED) ~= 0 then return actions end
   for _, deputy in ipairs({ false, true }) do
     local current = positionName(player, deputy)
-    local card = Fk.generals[current]
-    if card and card.maxHp == general.maxHp and not Commander.isSoldier(current)
+    if PairHp.single_fish(current, room) == fish and not Commander.isSoldier(current)
       and #Change.candidates(room, player, deputy) > 0 then
       table.insert(actions, deputy and "deputy" or "main")
     end

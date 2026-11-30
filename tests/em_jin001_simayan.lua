@@ -6,6 +6,7 @@ local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local content = __dofile("../../../tests/support/ascension_content.lua")
@@ -410,6 +411,43 @@ function Testqiao_em_jin001_simayan:testCiChangeAndResourceAfterUsed()
   lu.assertEquals(lord:getMark(MarkEnum.AddMaxCardsInTurn), 3)
   assertDiscarded(room, "qiao_heg__jin007")
   lu.assertEquals(#(lord:getTableMark(CI_MARK) or {}), 0, "资源分支应消耗赐")
+end
+
+function Testqiao_em_jin001_simayan:testCiMatchesYanghuOpeningFishAcrossASwap()
+  local room, holder = FkTest.room, p(2)
+  local yanghu, partner = "qiao_heg__jin005", "qiao_heg__jin002"
+  local three, four, candidate = "qiao_heg__jin003", "qiao_heg__jin013", "qiao_heg__jin011"
+  inRoom(function()
+    skill_test.installDualGenerals(room, holder, { main = partner, deputy = yanghu, kingdom = "jin" })
+    room.logic:broadcastGeneral()
+    room.general_pile = { candidate }
+    room.disabled_generals = {}
+    Guest.store(room, { [candidate] = Guest.resolve(candidate, { "jin" }) })
+    setCi(room, holder, { three, four })
+    holder.phase = Player.Play
+    room.current = holder
+    lu.assertEquals(Ci.actionsFor(holder, three, room), { "maxcards", "deputy" })
+    lu.assertEquals(Ci.actionsFor(holder, four, room), { "draw", "main" })
+
+    assert(Exchange.exchange(room, { player = holder, isDeputy = false }, { player = holder, isDeputy = true }))
+    lu.assertEquals(holder.general, yanghu)
+    lu.assertEquals(Ci.actionsFor(holder, three, room), { "maxcards", "main" })
+    lu.assertEquals(Ci.actionsFor(holder, four, room), { "draw", "deputy" })
+  end)
+  skill_test.withSkillRequests(room, BANNER, {
+    askToCustomDialog = function() return { general = candidate } end,
+  }, function()
+    inRoom(function()
+      local skill = Fk.skills[CONSUME]
+      skill:onUse(room, { from = holder, interaction_data = spend(four, "main") })
+      lu.assertEquals(holder.general, yanghu, "不匹配的四鱼赐不能换下羊祜")
+      skill:onUse(room, { from = holder, interaction_data = spend(three, "main") })
+    end)
+  end)
+  lu.assertEquals(holder.general, candidate)
+  lu.assertEquals(holder:getTableMark(CI_MARK), { four })
+  assertDiscarded(room, three)
+  assertDiscarded(room, yanghu)
 end
 
 function Testqiao_em_jin001_simayan:testCiAtFourCardsStillPaysForDraw()
