@@ -15,6 +15,7 @@ local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Han = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+local Deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
@@ -363,6 +364,26 @@ end
 function QiaoClient:skillStates(playerId)
   local player = self:getPlayerById(playerId)
   local states = SkillStatus.forPlayer(player, canViewOwnHidden(self, playerId))
+  if not player or player.dead then return states end
+  local scars = player:getPile("创")
+  if #scars > 0 then
+    local ids, suits = {}, {}
+    for _, id in ipairs(scars) do
+      local card = Fk:getCardById(id)
+      if card and Self:cardVisible(id) then
+        table.insert(ids, id)
+        table.insertIfNeed(suits, card.suit)
+      end
+    end
+    local value = Deck.suitSymbols(suits)
+    if table.contains(suits, Card.NoSuit) then value = value == "" and "无花色" or value .. "／无花色" end
+    table.insert(states, {
+      id = "创", title = Fk:translate("创"), value = value,
+      qml = #ids > 0 and {
+        uri = "LunarLtk.Pages.InfoPopups", name = "ViewPile", prop = { name = "创", ids = ids },
+      } or nil,
+    })
+  end
   local edict = self:edictCardsForDisplay(playerId)
   if edict then
     table.insert(states, {

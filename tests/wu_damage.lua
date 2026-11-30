@@ -647,6 +647,43 @@ end
 -- 不屈：同花色重复时移去一张，不回复体力 --------------------------------
 local markerFixture = __dofile("../../../tests/support/marker_cards.lua")
 
+function Testqiao_wu_damage:testBuquStatusLabelShowsPublicSuitsAndOpensThePile()
+  local room, owner, viewer = FkTest.room, p(1), p(2)
+  grant(owner, BUQU)
+
+  local function label(observer)
+    local found
+    client_room.run(room, function(clients)
+      local board = Fk:getBoardGame("qiao_heg_mode")
+      local client = board.client_klass:new(ClientInstance.client)
+      client.players = clients
+      local previousSelf = Self
+      Self = clients[observer.seat]
+      local ok, states = pcall(client.skillStates, client, owner.id)
+      Self = previousSelf
+      assert(ok, states)
+      found = table.find(states, function(state) return state.id == "创" end)
+    end)
+    return found
+  end
+
+  lu.assertNil(label(viewer))
+  local club, spade
+  inRoom(function()
+    club = markerFixture.scar(room, owner, Card.Club)
+    spade = markerFixture.scar(room, owner, Card.Spade)
+  end)
+  for _, observer in ipairs({ owner, viewer }) do
+    local state = assert(label(observer))
+    lu.assertEquals(state.title, "创")
+    lu.assertEquals(state.value, "♠♣")
+    lu.assertEquals(state.qml.name, "ViewPile")
+    lu.assertEquals(state.qml.prop, { name = "创", ids = { club, spade } })
+  end
+  inRoom(function() room:moveCardTo(spade, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, BUQU, nil, true) end)
+  lu.assertEquals(label(viewer).value, "♣")
+end
+
 function Testqiao_wu_damage:testBuquRemovesDuplicateSuitWithoutRecover()
   local room, owner = FkTest.room, p(1)
   grant(owner, BUQU)
