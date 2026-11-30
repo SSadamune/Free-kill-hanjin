@@ -2,6 +2,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
@@ -25,7 +26,7 @@ function M.hitValue(ai, target, color, discarded)
         local result = Cards.damageOutcome(ai, card, target)
         if result and Damage.worth(result) then
           local gain = (after - before) * SlashDefense.hitFactor(player, card, target)
-          best = math.max(best, Damage.value(result) * gain)
+          best = math.max(best, Personality.expectedValue(ai, Damage.value(result) * gain))
         end
       end
     end

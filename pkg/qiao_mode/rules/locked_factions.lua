@@ -3,23 +3,39 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local M = {}
 M.ruleKey = "qiao_locked_game_rule"
-M.landlord = "qiao_locked_landlord"
-M.twoVsTwo = "qiao_locked_2v2"
-M.humanVsAI = "qiao_locked_human_vs_ai"
-M.rules = { M.landlord, M.twoVsTwo, M.humanVsAI }
+M.extraOffersKey = "qiao_landlord_extra_offers"
+M.skillsKey = "qiao_landlord_skills"
+M.wildMarkKey = "qiao_landlord_wild_mark"
+M.landlord = Modes.landlord
+M.twoVsTwo = Modes.twoVsTwo
+M.humanVsAI = Modes.humanVsAI
 M.roomSizes = { [M.landlord] = 3, [M.twoVsTwo] = 4 }
 M.minPlayers = 2
 M.maxPlayers = 10
 local openingHandAdjustments = { -1, 0, 0, 1 }
+local extraLandlordOffers = 2
+
+function M.ruleForMode(mode, savedRule)
+  if mode == Modes.locked then return savedRule end
+  if Modes.isLocked(mode) then return mode end
+end
+
+function M.roomRule(room)
+  if room and type(room.getSettings) == "function" then
+    return M.ruleForMode(room:getSettings("gameMode"), room:getSettings(M.ruleKey))
+  end
+end
 
 function M.isHumanVsAI(room)
-  return room and type(room.getSettings) == "function" and room:getSettings("gameMode") == Modes.locked
-    and room:getSettings(M.ruleKey) == M.humanVsAI
+  return M.roomRule(room) == M.humanVsAI
 end
 
 function M.isLandlord(room)
-  return room and room.players and #room.players == 3 and type(room.getSettings) == "function"
-    and room:getSettings("gameMode") == Modes.locked and not M.isHumanVsAI(room)
+  if not room or not room.players or #room.players ~= 3 or type(room.getSettings) ~= "function" then
+    return false
+  end
+  local rule = M.roomRule(room)
+  return rule == M.landlord or (rule == nil and room:getSettings("gameMode") == Modes.locked)
 end
 
 -- Old rooms without a saved rule still derive the rule from their capacity.
@@ -62,7 +78,7 @@ function M.hasBothSides(room)
 end
 
 -- Match all slots, including multi-faction cards restricted to a single seat.
-local function reserve(kingdoms, candidates, cardKey, count, landlord)
+local function reserve(kingdoms, candidates, cardKey, count, extraOffers)
   local slots, occupied = {}, {}
   local function fill(slot, seen)
     for _, name in ipairs(candidates[slot.kingdom]) do
@@ -80,7 +96,7 @@ local function reserve(kingdoms, candidates, cardKey, count, landlord)
   end
 
   for seat, kingdom in ipairs(kingdoms) do
-    local extras = landlord and seat == 1 and 2 or 0
+    local extras = seat == 1 and extraOffers or 0
     for _ = 1, count + extras do
       local slot = { seat = seat, kingdom = kingdom }
       if not fill(slot, {}) then return end
@@ -111,7 +127,7 @@ local function findDraft(pool, factions, teams, groups, count, options)
     local kingdoms = table.map(teams, function(team) return allowed[team] end)
     if options.shuffle2v2 then options.shuffle2v2(kingdoms) end
     for size = count, best and best.count + 1 or 2, -1 do
-      local slots = reserve(kingdoms, candidates, cardKey, size, options.landlord)
+      local slots = reserve(kingdoms, candidates, cardKey, size, options.extraOffers)
       if slots then
         best = { slots = slots, kingdoms = kingdoms, allowed = table.simpleClone(allowed),
           kept = kept, excluded = excluded, count = size }
@@ -139,9 +155,13 @@ local function fixedTeams(num)
   return num == 3 and { 1, 2, 2 } or { 1, 1, 2, 2 }
 end
 
-function M.canDeal(plan, num, distinctVersions, guestReplacement, rule)
+local function extraOffers(num, rule, enabled)
+  return num == 3 and rule ~= M.humanVsAI and enabled ~= false and extraLandlordOffers or 0
+end
+
+function M.canDeal(plan, num, distinctVersions, guestReplacement, rule, extraOffersEnabled)
   local options = { distinctVersions = distinctVersions, guestReplacement = guestReplacement,
-    humanVsAI = rule == M.humanVsAI, landlord = num == 3 and rule ~= M.humanVsAI }
+    humanVsAI = rule == M.humanVsAI, extraOffers = extraOffers(num, rule, extraOffersEnabled) }
   if not options.humanVsAI then
     return findDraft(plan.kept, plan.allowed, fixedTeams(num), 2, 2, options) ~= nil
   end
@@ -159,11 +179,12 @@ end
 
 function M.deal(room, plan, count)
   local num = #room.players
-  if not M.matchesPlayerCount(num, room:getSettings(M.ruleKey)) then return end
-  local humanVsAI = M.isHumanVsAI(room)
+  local rule = M.roomRule(room)
+  if not M.matchesPlayerCount(num, rule) then return end
   local options = { distinctVersions = room:getSettings("disableSameConvert"),
-    guestReplacement = Guest.replacementEnabled(room), landlord = num == 3 and not humanVsAI,
-    humanVsAI = humanVsAI }
+    guestReplacement = Guest.replacementEnabled(room),
+    extraOffers = extraOffers(num, rule, room:getSettings(M.extraOffersKey)),
+    humanVsAI = rule == M.humanVsAI }
   local shuffle = function(list) room:shuffleTable(list) end
   local teams, groups
   if options.humanVsAI then

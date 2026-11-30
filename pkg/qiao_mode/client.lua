@@ -607,7 +607,7 @@ function QiaoClient:playCard(data)
 end
 
 function QiaoClient:getSettings(key)
-  if key == "enableFreeAssign" and BaseClient.getSettings(self, "gameMode") == Modes.locked then
+  if key == "enableFreeAssign" and Modes.isLocked(BaseClient.getSettings(self, "gameMode")) then
     return false
   end
   return BaseClient.getSettings(self, key)
@@ -658,7 +658,7 @@ function QiaoClient:handleSetBanner(data)
 end
 
 function QiaoClient:showSelectionSeats()
-  return self.settings ~= nil and (self:getSettings("gameMode") == Modes.locked
+  return self.settings ~= nil and (Modes.isLocked(self:getSettings("gameMode"))
     or self:getBanner("qiao_selection_finished") == true or (self:getBanner("RoundCount") or 0) > 0)
 end
 
@@ -871,7 +871,7 @@ function QiaoClient:parseMsg(msg, nocolor, visible_data)
 end
 
 function QiaoClient:notifyUI(command, data)
-  if self.settings and self:getSettings("gameMode") == Modes.locked then
+  if self.settings and Modes.isLocked(self:getSettings("gameMode")) then
     if command == "CustomDialog" then
       local model = data.component and data.component.model
       local extra = model and model.prop and model.prop.extraData

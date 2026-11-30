@@ -1,6 +1,7 @@
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local M = {}
@@ -29,7 +30,7 @@ function M.leijiTarget(ai, target)
   local spade = Cost.effectable(target, "qiao__skill_wu011_2") and 0
     or leijiValue(ai, ai.player, target, Card.Spade)
   local club = leijiValue(ai, ai.player, target, Card.Club)
-  local payoff = (spade + club) / 4
+  local payoff = Personality.expectedValue(ai, (spade + club) / 4)
   if payoff > 0 then return ai:hostileScore(target, payoff) end
 end
 

@@ -349,6 +349,79 @@ function Testqiao_wu_damage:testTianxiangCanDeclineWhenOnlyOneHeartIsAvailable()
   lu.assertEquals(room:getCardArea(heart), Card.PlayerHand)
 end
 
+local function tianxiangRobot(enemySeat)
+  local room = FkTest.room
+  for _, player in ipairs(room.players) do
+    clearCards(room, player)
+    inRoom(function()
+      room:setPlayerProperty(player, "kingdom", player.seat == enemySeat and "wei" or "wu")
+      room:setPlayerProperty(player, "hp", player.maxHp)
+      room:setPlayerProperty(player, "shield", 0)
+      player.ai.personality = nil
+    end)
+  end
+  p(1).serverplayer:setState(fk.Player_Robot)
+  grant(p(1), TIANXIANG)
+  return room
+end
+
+function Testqiao_wu_damage:testTianxiangRobotChoosesDamageWhenItCanFinishEnemy()
+  local room = tianxiangRobot(3)
+  local heart = setHand(room, p(1), { { "qiao__lightning", Card.Heart } })[1]
+  local hp = p(1).hp
+  inRoom(function()
+    room:setPlayerProperty(p(2), "kingdom", "wei")
+    room:setPlayerProperty(p(3), "hp", 1)
+    room:damage { from = p(2), to = p(1), damage = 1 }
+  end)
+  lu.assertEquals(p(1).hp, hp)
+  lu.assertEquals(p(1):getMark("qiao__skill_wu011_1_damage-turn"), 1)
+  lu.assertTrue(p(3).dead)
+  lu.assertEquals(room:getCardArea(heart), Card.DiscardPile)
+end
+
+function Testqiao_wu_damage:testTianxiangRobotChoosesHpLossAgainstShieldAndDraw()
+  local room = tianxiangRobot(3)
+  local cards = setHand(room, p(1), { { "qiao__peach", Card.Heart }, { "qiao__lightning", Card.Heart } })
+  local hp = p(1).hp
+  inRoom(function()
+    room:setPlayerProperty(p(3), "hp", 2)
+    room:setPlayerProperty(p(3), "shield", 1)
+    room:damage { from = p(2), to = p(1), damage = 1 }
+  end)
+  lu.assertEquals(p(1).hp, hp)
+  lu.assertEquals(p(1):getMark("qiao__skill_wu011_1_losehp-turn"), 1)
+  lu.assertEquals(p(3).hp, 1)
+  lu.assertEquals(p(3).shield, 1)
+  lu.assertEquals(p(3):getCardIds("h"), { cards[2] })
+  lu.assertEquals(p(1):getCardIds("h"), { cards[1] })
+end
+
+function Testqiao_wu_damage:testTianxiangRobotUsesHpLossToDenyEnemyKillReward()
+  local room = tianxiangRobot(3)
+  setHand(room, p(1), { { "qiao__lightning", Card.Heart } })
+  inRoom(function()
+    room:setPlayerProperty(p(2), "kingdom", "qun")
+    room:setPlayerProperty(p(4), "kingdom", "wei")
+    room:setPlayerProperty(p(5), "kingdom", "wei")
+    room:setPlayerProperty(p(3), "hp", 1)
+    room:damage { from = p(2), to = p(1), damage = 1 }
+  end)
+  lu.assertEquals(p(1):getMark("qiao__skill_wu011_1_losehp-turn"), 1)
+  lu.assertTrue(p(3).dead)
+  lu.assertEquals(p(2):getHandcardNum(), 0)
+end
+
+function Testqiao_wu_damage:testTianxiangRobotCancelsWhenOnlyCostlyFriendlyOptionsRemain()
+  local room = tianxiangRobot()
+  local heart = setHand(room, p(1), { { "qiao__peach", Card.Heart } })[1]
+  local hp = p(1).hp
+  inRoom(function() room:damage { from = p(2), to = p(1), damage = 1 } end)
+  lu.assertEquals(p(1).hp, hp - 1)
+  lu.assertEquals(p(1):usedSkillTimes(TIANXIANG, Player.HistoryGame), 0)
+  lu.assertEquals(p(1):getCardIds("h"), { heart })
+end
+
 -- 红颜：黑桃手牌、装备和判定牌视为红桃 ------------------------------------
 function Testqiao_wu_damage:testHongyanSpadeHandEquipAndJudge()
   local room = FkTest.room

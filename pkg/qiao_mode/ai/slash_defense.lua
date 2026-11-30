@@ -1,4 +1,5 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Vine = require "packages.qiao.pkg.qiao_cards.skills.vine"
 local Zouyu = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
@@ -13,7 +14,7 @@ function M.ignoresArmor(source, card, use)
 end
 
 function M.armorBlocks(source, card, target, use)
-  if card.trueName ~= "slash" or M.ignoresArmor(source, card, use) then return false end
+  if card.trueName ~= "slash" or (source and M.ignoresArmor(source, card, use)) then return false end
   return (Vine.nullifiesCard(card) and Cost.effectable(target, Vine.name))
     or (card.color == Card.Black and Cost.effectable(target, "#nioh_shield_skill"))
 end
@@ -84,6 +85,12 @@ end
 function M.hitChance(source, card, target, use, ignoredSkill)
   return M.hitFactor(source, card, target, use, ignoredSkill)
     * M.handHitChance(source, card, target, use, nil, ignoredSkill)
+end
+
+function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)
+  local chance = M.hitChance(source, card, target, use, ignoredSkill)
+  if chance == 1 then return value end
+  return Personality.expectedValue(ai, value * chance)
 end
 
 return M

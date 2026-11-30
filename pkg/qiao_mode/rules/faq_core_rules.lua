@@ -222,7 +222,7 @@ local function installSeatLuckCard()
 
     data.who = data.who or room.alive_players
     local mode = room:getGameMode()
-    local collection = mode.name == Modes.collection or mode.name == Modes.locked
+    local collection = mode.name == Modes.collection or Modes.isLocked(mode.name)
     local seatLuckEnabled = #room.players >= M.BONUS_LUCK_MIN_PLAYERS
       and (collection or room:getSettings(M.seatLuckSetting) == M.seatLuckCard)
     local baseLuck = collection and 0 or math.max(0, room:getSettings("luckTime") or 0)

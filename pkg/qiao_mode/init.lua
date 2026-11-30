@@ -5,12 +5,15 @@ local Session = require "packages.qiao.pkg.qiao_mode.rules.session"
 local extension = Package:new("qiao_mode", Package.SpecialPack)
 extension.extensionName = "qiao"
 extension:loadSkillSkelsByPath("./packages/qiao/pkg/qiao_mode/skills")
+local lockedExtension = Package:new("qiao_locked_modes", Package.SpecialPack)
+lockedExtension.extensionName = "qiao"
 
 local unusedGameSettings = {
   generalNum = true,
   generalTimeout = true,
   timeoutAsGeneralTimeout = true,
   enableDeputy = true,
+  disableSameConvert = true,
 }
 
 -- Register after all extensions are installed; qiao may load before hegemony.
@@ -32,7 +35,7 @@ Fk:addPostLoadFunc(function()
         local key = row._settingsKey
         return not unusedGameSettings[key]
           and (key ~= "luckTime" or name == Modes.free)
-          and (key ~= "enableFreeAssign" or name ~= Modes.locked)
+          and (key ~= "enableFreeAssign" or not Modes.isLocked(name))
       end)
     end
     boards[name] = setmetatable({
@@ -47,7 +50,11 @@ Fk:addPostLoadFunc(function()
   for _, name in ipairs(Modes.names) do
     local mode = Mode.create(base, name)
     mode.game_name = base.game_name
-    extension:addGameMode(mode)
+    -- Keep the old mode registered for saved rooms and recordings.
+    if name ~= Modes.locked then
+      local pack = Modes.isLocked(name) and lockedExtension or extension
+      pack:addGameMode(mode)
+    end
     Fk:addGameMode(mode)
   end
   Fk:loadDisabled()
@@ -57,13 +64,16 @@ Fk:loadTranslationTable {
   ["#qiao_temporary_effect_ended"] = "%from 的〖%arg〗效果结束",
   ["qiao_wolves"] = "群狼环鼎",
   ["help: qiao_wolves"] = "开启历史事件与奇珍规则。",
-  ["qiao_locked_game_rule"] = "游戏规则",
   ["qiao_locked_landlord"] = "斗地主",
-  ["help: qiao_locked_landlord"] = "固定三人，一名地主对两名农民，地主多两张备选武将牌。",
+  [":" .. Modes.landlord] = "固定三人，一名地主对两名农民，地主增加1点体力上限和体力。",
+  ["qiao_landlord_privileges"] = "地主特权",
+  ["qiao_landlord_extra_offers"] = "地主获得两张额外备选武将牌",
+  ["qiao_landlord_skills"] = "拥有技能〖飞扬〗〖跋扈〗",
+  ["qiao_landlord_wild_mark"] = "获得一枚野心家标记",
   ["qiao_locked_2v2"] = "2v2",
-  ["help: qiao_locked_2v2"] = "四人分两方，座次随机，首位少一张初始手牌，末位多一张。",
+  [":" .. Modes.twoVsTwo] = "四人分两方，座次随机，首位少一张初始手牌，末位多一张。",
   ["qiao_locked_human_vs_ai"] = "人机对抗",
-  ["help: qiao_locked_human_vs_ai"] = "二至十人，真人与机器人分属不同势力，按人数分为两方或三方。",
+  [":" .. Modes.humanVsAI] = "二至十人，真人与机器人分属不同势力，按人数分为两方或三方。",
   ["qiao_locked_battle_royal"] = "鏖战规则",
   ["help: qiao_locked_battle_royal"] = "开启后按国战人数和势力条件进入鏖战。",
   ["qiao_late_seat_compensation"] = "后置位补偿",
@@ -71,20 +81,23 @@ Fk:loadTranslationTable {
   ["qiao_late_seat_none"] = "无",
   ["qiao_late_seat_luck_card"] = "手气卡",
   ["qiao_mode"] = "国战平行时空",
+  ["qiao_locked_modes"] = "锁定势力国战",
   ["qiao_skill_reference_back"] = "后退",
   ["han"] = "汉",
   ["jin"] = "晋",
   [Modes.collection] = "汉晋大合集",
-  [":" .. Modes.collection] = "魏、蜀、吴、群固定纳入备选势力。可设置是否纳入汉、晋，以及是否禁用势力和启用客将替换规则。",
-  [Modes.free] = "平行时空",
-  [":" .. Modes.free] = "可自定义备选势力、允许势力上限及国战附加规则，使用汉晋武将和游戏牌。",
+  [":" .. Modes.collection] = "原汁原味的《国战的平行时空》规则和将池。规则和设计思路请参见：<a href=\"https://www.bilibili.com/opus/930248693277261857\">紫乔的专栏</a>",
+  [Modes.free] = "平行全时空",
+  [":" .. Modes.free] = "仍在施工中，可能不够稳定。未来会包括未发布的汉晋机制、以及各种DLC。适合熟悉汉晋的老玩家食用。",
   [Modes.locked] = "锁定势力国战",
-  [":" .. Modes.locked] = "每人从获配势力选主将、副将。斗地主固定三人，地主多两张备选武将牌，增加 1 点体力上限和体力，并获得〖飞扬〗和〖跋扈〗。2v2固定四人，1 号位少一张初始手牌，4 号位多一张。人机对抗允许2至10人，真人和机器人分属不同势力。人数相同或机器人多一名时各一势力，其余情况由人数较多的一方随机均分两个势力。人机对抗免同势力人数上限。三个规则默认关闭鏖战。",
-  ["qiao_faction_ban_enabled"] = "势力禁用规则",
-  ["help: qiao_faction_ban_enabled"] = "随机选择四个势力备选，其余势力将被禁用",
-  ["qiao_guest_replacement"] = "客将替换规则",
+  [":" .. Modes.locked] = "每人从获配势力选主将、副将。",
+  ["qiao_faction_ban_enabled"] = "势力禁用",
+  ["help: qiao_faction_ban_enabled"] = "随机禁用势力至最多四个",
+  ["qiao_faction_ban_disabled_help"] = "不进行势力禁用",
+  ["qiao_guest_replacement"] = "客将替换",
   ["qiao_guest_illustrations"] = "客将",
-  ["help: qiao_guest_replacement"] = "主势力均被禁用的武将可以作为客将出场",
+  ["help: qiao_guest_replacement"] = "主势力被禁用的武将牌可作为客将出场",
+  ["qiao_guest_replacement_disabled_help"] = "禁用客将替换规则",
   ["qiao_candidate_kingdoms"] = "备选势力",
   ["help: qiao_candidate_kingdoms"] = "候选外的势力不会出现。",
   ["qiao_collection_candidates_help"] = "魏、蜀、吴、群固定开启。",
@@ -94,11 +107,9 @@ Fk:loadTranslationTable {
   ["qiao_candidate_qun"] = "群",
   ["qiao_candidate_han"] = "汉",
   ["qiao_candidate_jin"] = "晋",
-  ["qiao_enable_han"] = "开启汉势力",
-  ["qiao_enable_jin"] = "开启晋势力",
-  ["qiao_kingdom_limit"] = "本局允许势力上限",
-  ["help: qiao_kingdom_limit"] = "备选势力超出上限时，禁用多出的势力。",
-  ["qiao_offer_count"] = "每人备选武将数",
+  ["qiao_kingdom_limit"] = "启用势力数",
+  ["help: qiao_kingdom_limit"] = "每局从上述势力中随机选择，其余禁用",
+  ["qiao_offer_count"] = "选将数目",
   ["qiao_rule_settings"] = "国战模式规则",
   ["qiao_wild_count"] = "野心家专属武将数量",
   ["help: qiao_wild_count"] = "将池中出现的野心家专属武将的数量上限",
@@ -182,4 +193,4 @@ if not Fk.choose_general_rule.qiao_heg_pair then
   }
 end
 
-return extension
+return { extension, lockedExtension }

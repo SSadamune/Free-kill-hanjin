@@ -161,19 +161,11 @@ function Robot:handleAskForUseCard(data)
     local reply = ViewAs.response(self, "jink")
     local effect = Damage.effect(self, self.player)
     if effect and effect.card and effect.card.trueName == "slash"
-      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply)) then return "" end
+      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, "jink")) then return "" end
     return reply
   end
   if data[2] == "nullification" then
-    local key, _, id, name = table.unpack((data[3] or ""):split(":"))
-    if key == "#AskForNullification" then
-      local target = tonumber(id) and self.room:getPlayerById(tonumber(id))
-      local effect = target and Damage.effect(self, target)
-      if effect and effect.card and effect.card.name == name then
-        local reply = ViewAs.nullification(self, target, effect)
-        if reply ~= nil then return reply end
-      end
-    end
+    return ViewAs.nullification(self, Damage.effect(self))
   end
   if data[2] == "peach" or data[2] == "peach,analeptic" then
     local reply = ViewAs.rescue(self, data)
@@ -183,12 +175,14 @@ function Robot:handleAskForUseCard(data)
 end
 
 function Robot:handleAskForResponseCard(data)
+  if data[1] == "qiao__xuehai_mowangzun_skill" and data[3]
+    and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then
     local reply = ViewAs.response(self, data[2])
     local effect = Damage.effect(self, self.player)
     local expected = data[2] == "slash" and "savage_assault" or "archery_attack"
     if effect and effect.card and effect.card.trueName == expected
-      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply)) then return "" end
+      and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, data[2])) then return "" end
     return reply
   end
   return SmartAI.handleAskForResponseCard(self, data)

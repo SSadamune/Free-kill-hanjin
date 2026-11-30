@@ -10,6 +10,7 @@ local FactionTricks = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
 local M = {}
@@ -39,7 +40,7 @@ function M.attackValue(ai, card, target, use, source, bonus)
   source = source or (use and use.from) or ai.player
   local result = M.damageOutcome(ai, card, target, use, source, bonus)
   if result and Damage.worth(result) then
-    return Damage.value(result) * SlashDefense.hitChance(source, card, target, use)
+    return SlashDefense.expectedDamage(ai, Damage.value(result), source, card, target, use)
   end
 end
 
@@ -71,7 +72,7 @@ function M.scoreTarget(ai, card, target, use)
     if result and Damage.worth(result) then
       local source = (use and use.from) or ai.player
       local score = Damage.value(result) + 0.25 * math.max(0, 5 - target.hp)
-      return ai:hostileScore(target, score * SlashDefense.hitChance(source, card, target, use))
+      return ai:hostileScore(target, SlashDefense.expectedDamage(ai, score, source, card, target, use))
     end
   elseif Removal.isCard(card) then
     local value = Removal.effectValue(ai, card, target)
@@ -126,6 +127,45 @@ local function emptySlot(player, card)
       and player:hasEmptyEquipSlot(Card.SubtypeDefensiveRide)
   end
   return player:hasEmptyEquipSlot(card.sub_type)
+end
+
+function M.crossbowReplacement(ai)
+  local player = ai.player
+  local slashes = table.filter(player:getHandlyIds(), function(id) return Fk:getCardById(id).trueName == "slash" end)
+  if #slashes == 0 then return end
+  local current = Slash.plan(ai, { safe = M.safeDamage, cards = slashes })
+  if current.limit == math.huge then return end
+  local before = math.min(current.normal, current.limit) + current.free
+  if #slashes <= before then return end
+
+  local best, gain, bestRange
+  local weapons = player:getEquipments(Card.SubtypeWeapon)
+  for index, id in ipairs(weapons) do
+    local weapon = player:getVirtualEquip(id) or Fk:getCardById(id)
+    if weapon.name ~= "qiao__shenshou_sizhao" or player:getMark("qiao_shenshou_active-turn") == 0 then
+      local count = 0
+      for _, slashId in ipairs(slashes) do
+        local slash = Fk:getCardById(slashId)
+        local skill = slash:getSkill(player)
+        local reachable = table.find(ai.room:getPresentPlayers(), function(target)
+          if not ai:isEnemy(target) or not player:canUseTo(slash, target, { bypass_times = true, bypass_distances = true })
+            or not M.safeDamage(ai, slash, target) then return false end
+          if weapon.trueName == "qinggang_sword"
+            and SlashDefense.armorBlocks(nil, slash, target) then return false end
+          local materials = Card:getIdList(slash)
+          return player:inMyAttackRange(target, nil, table.connect(materials, { id }), nil, slash)
+            or (not player:inMyAttackRange(target, nil, materials, nil, slash)
+              and skill:withinDistanceLimit(player, true, slash, target))
+        end)
+        if reachable then count = count + 1 end
+      end
+      local added, range = count - before, weapon:getAttackRange(player)
+      if added > 0 and (not gain or added > gain or (added == gain and range < bestRange)) then
+        best, gain, bestRange = index, added, range
+      end
+    end
+  end
+  return best, gain
 end
 
 function M.yichengEquip(ai)
@@ -223,15 +263,19 @@ local function slashAdaptation(ai, card)
   return plan
 end
 
-local function scoreSlash(ai, card, plan, target)
+local function scoreSlash(ai, card, plan, target, needsSupport)
   local nature = plan.nature or Damage.cardNature(card)
   local result = M.damageOutcome(ai, card, target, nil, ai.player, plan.damage, nature)
   if not result then return end
   local value = Damage.worth(result) and Damage.value(result) or 0
   if nature == fk.IceDamage then value = math.max(value, Removal.iceValue(ai, target) or 0) end
   if value <= 0 then return end
-  local chance = SlashDefense.hitChance(ai.player, card, target, plan.response)
-  return ai:hostileScore(target, (value + 0.25 * math.max(0, 5 - target.hp)) * chance)
+  local score = value + 0.25 * math.max(0, 5 - target.hp)
+  if needsSupport then
+    local chance = SlashDefense.hitChance(ai.player, card, target, plan.response)
+    return Personality.expectedValue(ai, 0.35 * ai:hostileScore(target, score * chance))
+  end
+  return ai:hostileScore(target, SlashDefense.expectedDamage(ai, score, ai.player, card, target, plan.response))
 end
 
 local function extraSlashValue(ai, card, plan, targets)
@@ -246,10 +290,10 @@ local function extraSlashValue(ai, card, plan, targets)
     if support then
       local extra, score = M.bestCandidate(ai, ExtraTargets.candidates(ai.room, use, {
         target_condition = entry.condition,
-      }), function(target) return scoreSlash(ai, card, plan, target) end)
+      }), function(target) return scoreSlash(ai, card, plan, target, entry.support) end)
       if extra then
         table.insert(use.tos, extra)
-        value = value + score * (entry.support and 0.35 or 1)
+        value = value + score
       end
     end
   end
@@ -304,7 +348,12 @@ function M.bestPhysicalSlashValue(ai)
 end
 
 function M.playEnemySlash(ai)
-  for _, id in ipairs(ai:getEnabledCards("slash")) do
+  local ids = ai:getEnabledCards("slash")
+  table.sort(ids, function(a, b)
+    local va, vb = Cost.value(ai, a), Cost.value(ai, b)
+    return va == vb and a < b or va < vb
+  end)
+  for _, id in ipairs(ids) do
     local card = Fk:getCardById(id)
     ai:selectCard(id, true)
     local reply = hurt(ai, card)
@@ -408,6 +457,10 @@ function M.priority(ai, card)
   if card.type == Card.TypeEquip and card.name:startsWith("qiao__") then
     local player = ai.player
     if emptySlot(player, card) then return 85 end
+    if card.name == "qiao__crossbow" and ai.command == "PlayCard" then
+      local _, gain = M.crossbowReplacement(ai)
+      if gain then return 85 + math.min(5, gain) end
+    end
     if card.sub_type == Card.SubtypeTreasure and not WonderMap.matches(card) then
       local hand = player:getHandcardNum() - (ai.room:getCardArea(card.id) == Card.PlayerHand and 1 or 0)
       if table.find(player:getEquipments(Card.SubtypeTreasure), function(id)

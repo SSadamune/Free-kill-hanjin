@@ -156,7 +156,7 @@ end
 function M.assess(ai, target, amount, nature, options)
   options = options or Util.DummyTable
   local hits = {}
-  local direct = modifiedAmount(hits, target, amount, nature, options)
+  local direct = options.resolvedAmount and amount or modifiedAmount(hits, target, amount, nature, options)
   addHit(hits, target, direct, nil, options.source, options.card)
   local propagates = false
   if not options.alreadyChained and target.chained and Fk:canChain(nature) then
@@ -248,7 +248,7 @@ function M.effect(ai, target)
   local current = ai.room.logic:getCurrentEvent()
   local event = current and current:findParent(GameEvent.CardEffect, true)
   local effect = event and event.data
-  if effect and effect.to == target then return effect end
+  if effect and (target == nil or effect.to == target) then return effect end
 end
 
 local function effectSource(ai, effect)
@@ -260,9 +260,9 @@ local function effectSource(ai, effect)
   return effect.from
 end
 
-function M.incoming(ai, effect)
+function M.incoming(ai, effect, target)
   local source = effectSource(ai, effect)
-  return M.assess(ai, ai.player, M.cardAmount(effect.card, effect), M.cardNature(effect.card, effect),
+  return M.assess(ai, target or ai.player, M.cardAmount(effect.card, effect), M.cardNature(effect.card, effect),
     { source = source, card = effect.card }), source
 end
 

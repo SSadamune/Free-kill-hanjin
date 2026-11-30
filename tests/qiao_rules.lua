@@ -4,6 +4,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Session = require "packages.qiao.pkg.qiao_mode.rules.session"
 local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 Testqiao_rules = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
 function Testqiao_rules:testModeAndRealSelection()
@@ -128,7 +129,7 @@ function Testqiao_rules:testWildCountUIHasDefaultFourAndPreservesZero()
   lu.assertEquals(value({ qiao_wild_count = 0 }), 0)
 end
 
-function Testqiao_rules:testCandidateUIHasKingdomSwitchesAndDynamicLimit()
+function Testqiao_rules:testCandidateUIHasKingdomSwitchesAndFixedLimitRange()
   local W = require "ui_emu.preferences"
   local mode = Fk.game_modes.qiao_free_mode
   local function rows(settings)
@@ -156,12 +157,14 @@ function Testqiao_rules:testCandidateUIHasKingdomSwitchesAndDynamicLimit()
   lu.assertEquals(default.generalTimeout.value, 90)
   lu.assertEquals(default.qiao_wild_count.to, 12)
   lu.assertEquals(default[Ban.limitKey].value, 4)
-  lu.assertEquals(default[Ban.limitKey].from, 1)
-  lu.assertEquals(default[Ban.limitKey].to, #Ban.kingdoms)
+  lu.assertEquals(default[Ban.limitKey].from, 2)
+  lu.assertEquals(default[Ban.limitKey].to, 8)
   local custom = rows { qiao_candidate_wei = false, qiao_kingdom_limit = 3 }
   lu.assertEquals(custom.qiao_candidate_summary.value, "蜀、吴、群、汉、晋")
   lu.assertEquals(custom[Ban.limitKey].value, 3)
-  lu.assertEquals(custom[Ban.limitKey].to, #Ban.kingdoms - 1)
+  lu.assertEquals(custom[Ban.limitKey].to, 8)
+  lu.assertEquals(table.map(group._children, function(row) return row.title end),
+    { "魏势力", "蜀势力", "吴势力", "群势力", "汉势力", "晋势力" })
 end
 
 function Testqiao_rules:testOnlyIndependentContentEntersGame()
@@ -199,7 +202,9 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
       qiao_late_seat_compensation = seatCompensation,
     } }
     local data = W.toQmlData(mode.ui_settings, config)
-    lu.assertEquals(data[1].title, "qiao_rule_settings")
+    lu.assertStrContains(data[1]._qml.url, "/ModeIntro.qml")
+    lu.assertEquals(data[1].description, Fk:translate(":" .. mode.name))
+    lu.assertEquals(data[2].title, "qiao_rule_settings")
     for _, group in ipairs(data) do
       if group.title then groups[group.title] = true end
       for _, item in ipairs(group._children) do rows[item._settingsKey] = item end
@@ -207,12 +212,13 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
     local candidates = rows.qiao_candidate_summary._children
     lu.assertEquals(table.find(candidates, function(row)
       return row._settingsKey == "qiao_candidate_han"
-    end).title, "qiao_enable_han")
+    end).title, "汉势力")
     lu.assertEquals(table.find(candidates, function(row)
       return row._settingsKey == "qiao_candidate_jin"
-    end).title, "qiao_enable_jin")
+    end).title, "晋势力")
     lu.assertFalse(rows.qiao_guest_replacement.value)
-    lu.assertStrContains(rows.qiao_guest_replacement._qml.url, "CheckRow.qml")
+    lu.assertEquals(rows.qiao_guest_replacement._qml.name, "SwitchRow")
+    lu.assertEquals(Fk:translate(rows.qiao_guest_replacement.subTitle), "禁用客将替换规则")
     return groups, rows
   end
   local collectionGroups, collection = preferences(modes.qiao_heg_mode)
@@ -226,7 +232,7 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   end), { "qiao_candidate_han", "qiao_candidate_jin" })
   lu.assertNil(collection.qiao_wolves)
   lu.assertEquals(Fk:translate("qiao_heg_mode"), "汉晋大合集")
-  lu.assertEquals(Fk:translate("qiao_free_mode"), "平行时空")
+  lu.assertEquals(Fk:translate("qiao_free_mode"), "平行全时空")
   lu.assertEquals(Fk:translate("qiao_locked_mode"), "锁定势力国战")
   lu.assertTrue(collection[Ascension.lordSetting].value)
   lu.assertEquals(Fk:translate(collection[Ascension.lordSetting].subTitle), "启用君主升变规则")
@@ -236,7 +242,8 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   lu.assertNil(collection.qiao_late_seat_compensation)
   lu.assertNil(collection.qiao_kingdom_limit)
   lu.assertFalse(collection.qiao_faction_ban_enabled.value)
-  lu.assertStrContains(collection.qiao_faction_ban_enabled._qml.url, "CheckRow.qml")
+  lu.assertEquals(collection.qiao_faction_ban_enabled._qml.name, "SwitchRow")
+  lu.assertEquals(Fk:translate(collection.qiao_faction_ban_enabled.subTitle), "不进行势力禁用")
   lu.assertNotNil(free.qiao_wolves)
   lu.assertNotNil(free.qiao_kingdom_limit)
   local compensation = free.qiao_late_seat_compensation
@@ -278,18 +285,18 @@ function Testqiao_rules:testHanjinGameSettingsExcludeUnusedRoomSummaryRows()
     return result
   end
 
-  for _, mode in ipairs({ "qiao_heg_mode", "qiao_free_mode", "qiao_locked_mode" }) do
+  for _, mode in ipairs(Modes.names) do
     local game, modeSettings = rows(mode, true), rows(mode, false)
     for _, key in ipairs({ "generalNum", "generalTimeout", "timeoutAsGeneralTimeout", "enableDeputy" }) do
       lu.assertNil(game[key], mode .. ": " .. key)
     end
     lu.assertEquals(game.luckTime ~= nil, mode == "qiao_free_mode", mode)
-    lu.assertEquals(game.enableFreeAssign ~= nil, mode ~= "qiao_locked_mode", mode)
-    lu.assertNotNil(game.disableSameConvert, mode)
+    lu.assertEquals(game.enableFreeAssign ~= nil, not Modes.isLocked(mode), mode)
+    lu.assertNil(game.disableSameConvert, mode)
     lu.assertNotNil(game.enableObserverViewCard, mode)
     lu.assertNotNil(modeSettings.qiao_offer_count, mode)
     lu.assertEquals(modeSettings.generalTimeout.value, 45, mode)
-    lu.assertEquals(modeSettings[Ascension.lordSetting] ~= nil, mode ~= "qiao_locked_mode", mode)
+    lu.assertEquals(modeSettings[Ascension.lordSetting] ~= nil, not Modes.isLocked(mode), mode)
   end
   local upstream = rows("new_heg_mode", true)
   lu.assertNotNil(upstream.generalNum)

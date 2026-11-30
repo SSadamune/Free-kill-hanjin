@@ -14,7 +14,7 @@ function M.apply(room)
   -- 因此该设置只影响事件/奇珍等附加机制，不再影响桃的转换目标。
   room.settings._mode = table.clone(room.settings._mode or {})
   local mode = room:getSettings("gameMode")
-  if mode == Modes.collection or mode == Modes.locked then
+  if mode == Modes.collection or Modes.isLocked(mode) then
     for _, key in ipairs({ "watchNextDeputy", "enterBattleRoyalOnFirstShuffle", "revealAllOnStart" }) do
       room.settings._mode[key] = false
     end

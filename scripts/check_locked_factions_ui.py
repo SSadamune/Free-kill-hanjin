@@ -19,20 +19,20 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
 os.environ.setdefault('QT_QUICK_CONTROLS_STYLE', 'Basic')
 
-from PySide6.QtCore import QTimer, QUrl, qInstallMessageHandler
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject, QTimer, QUrl, Slot, qInstallMessageHandler
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 widgets = [
     'ActionRow', 'EntryRow', 'PreferenceGroup', 'PreferencePage', 'SpinRow',
     'SwitchRow',
 ]
-lobby = ['CreateRoom', 'LuaSettingsPage', 'RoomGeneralSettings']
+lobby = ['CreateRoom', 'GameModeSelectPage', 'LuaSettingsPage', 'RoomGeneralSettings']
 singletons = {
     'Config': '''
   property int preferedPlayerNum: 8
   property int preferredTimeout: 30
   property int roomTimeout: 29
-  property string preferedMode: ""
+  property string preferedMode: "qiao_free_mode"
   property string headerName: ""
   property bool hideScreenName: false
   property var serverHiddenPacks: []
@@ -54,9 +54,7 @@ singletons = {
     'Lua': '''
   property var client
   function tr(label) {
-    const ruleHelp = RULE_HELP;
-    return ruleHelp[label] ?? ({
-      qiao_locked_landlord: "斗地主", qiao_locked_2v2: "2v2", qiao_locked_human_vs_ai: "人机对抗",
+    return TRANSLATIONS[label] ?? ({
       "Player num": "房间人数",
       qiao_locked_game_rule: "游戏规则", "Enable free assign": "自由选将", "$RoomName": "%1",
     })[label] ?? (label === undefined ? "" : String(label));
@@ -67,24 +65,32 @@ singletons = {
   function getUIDataOfSettings(mode, cfg, board) {
     return fn("GetUIDataOfSettings")(mode, cfg, board);
   }
+  function fixedCapacity(mode) {
+    return ({ qiao_locked_landlord: 3, qiao_locked_2v2: 4 })[mode] ?? 0;
+  }
   function fn(code) {
+    if (code.includes("Fk.package_names")) return () => [
+      { name: "qiao_mode", modes: ["qiao_heg_mode", "qiao_free_mode"].map(name => ({ name })) },
+      { name: "qiao_locked_modes", modes: ["qiao_locked_landlord", "qiao_locked_2v2",
+        "qiao_locked_human_vs_ai"].map(name => ({ name })) },
+    ];
     if (code === "GetUIDataOfSettings") return (mode, cfg, board) => {
       const group = { _qml: { name: "PreferenceGroup" }, _needcopy: true, _children: [] };
       const properties = { _qml: { ext: "GameProperties" }, _needcopy: true, _children: [] };
+      const locked = mode.startsWith("qiao_locked_");
       if (board) {
         properties.title = "Properties";
         if (mode === "qiao_free_mode") properties._children.push({
           _qml: { name: "SpinRow" }, _settingsKey: "luckTime", _children: [],
           title: "Luck Card Times", from: 0, to: 999,
         });
-        if (mode !== "qiao_locked_mode") group._children.push({
+        if (!locked) group._children.push({
           _qml: { name: "SwitchRow" }, _settingsKey: "enableFreeAssign", _children: [],
           title: "Enable free assign",
         });
         return group._children.length ? [properties, group] : [properties];
       }
       properties.selectionSettings = true;
-      const locked = mode === "qiao_locked_mode";
       properties._children = [
         { _qml: { name: "SpinRow" }, _settingsKey: "qiao_offer_count", _children: [],
           title: "qiao_offer_count", from: locked ? 2 : 5, to: locked ? 5 : 10, editable: true,
@@ -93,14 +99,7 @@ singletons = {
           title: "Choose General timeout", from: 10, to: 300, editable: true,
           value: cfg._mode.generalTimeout ?? 90 },
       ];
-      if (locked) {
-        group._children.push({
-          _qml: { ext: "LockedGameRuleRow" }, _settingsKey: "qiao_locked_game_rule", _children: [],
-          title: "qiao_locked_game_rule", model: ["qiao_locked_landlord", "qiao_locked_2v2", "qiao_locked_human_vs_ai"],
-          modeName: mode, roomSizes: { qiao_locked_landlord: 3, qiao_locked_2v2: 4 },
-          value: cfg._mode.qiao_locked_game_rule ?? "qiao_locked_landlord",
-        });
-      } else {
+      if (!locked) {
         const key = "qiao_lord_ascension_policy";
         const policies = ["qiao_lord_ascension_enabled", "qiao_lord_ascension_disabled", "qiao_lord_ascension_by_bans"];
         const free = mode === "qiao_free_mode";
@@ -111,15 +110,40 @@ singletons = {
         else row.subTitle = "help: " + policies[value ? 0 : 1];
         group._children.push(row);
       }
-      return [group, properties];
+      const ruleSwitches = [];
+      for (const [key, defaultValue, offHelp] of [
+        ["qiao_guest_replacement", true, "qiao_guest_replacement_disabled_help"],
+        ...(mode === "qiao_heg_mode" ? [["qiao_faction_ban_enabled", true, "qiao_faction_ban_disabled_help"]] : []),
+      ]) {
+        const value = cfg._mode[key] ?? defaultValue;
+        ruleSwitches.push({ _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
+          title: key, value, subTitle: value ? "help: " + key : offHelp });
+      }
+      group._children.push(...ruleSwitches);
+      const intro = { _qml: { ext: "ModeIntro" }, _children: [],
+        modeName: mode, lockedMode: locked, fixedCapacity: fixedCapacity(mode),
+        description: INTRO_TEXT[mode] };
+      const rows = [intro, group, properties];
+      if (mode === "qiao_locked_landlord") {
+        rows.push({ _qml: { name: "PreferenceGroup" }, title: "qiao_landlord_privileges",
+          _needcopy: true, _children: [
+            ["qiao_landlord_extra_offers", true], ["qiao_landlord_skills", true], ["qiao_landlord_wild_mark", false],
+          ].map(([key, fallback]) => ({
+            _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
+            title: key, value: cfg._mode[key] ?? fallback,
+          })) });
+      }
+      return rows;
     };
-    if (code.includes("minPlayer =")) return mode =>
-      mode === "qiao_locked_mode" ? { minPlayer: 2, maxPlayer: 10 } : { minPlayer: 2, maxPlayer: 8 };
+    if (code.includes("minPlayer =")) return mode => {
+      const capacity = fixedCapacity(mode);
+      return capacity ? { playerNums: [capacity], minPlayer: capacity, maxPlayer: capacity } :
+        { minPlayer: 2, maxPlayer: mode === "qiao_locked_human_vs_ai" ? 10 : 8 };
+    };
     if (code.includes("mode:feasible")) return (mode, cfg) => {
-      if (mode !== "qiao_locked_mode") return true;
-      const rule = cfg._mode.qiao_locked_game_rule;
-      const validCount = rule === "qiao_locked_human_vs_ai" ? cfg.playerNum >= 2 && cfg.playerNum <= 10 :
-        cfg.playerNum === (rule === "qiao_locked_2v2" ? 4 : 3);
+      if (!mode.startsWith("qiao_locked_")) return true;
+      const capacity = fixedCapacity(mode);
+      const validCount = capacity ? cfg.playerNum === capacity : cfg.playerNum >= 2 && cfg.playerNum <= 10;
       return validCount && !cfg.qiaoLockedBanScheme?.normalPkg?.qiao;
     };
     if (code.includes("getBoardGame")) return () => "lunarltk";
@@ -161,16 +185,21 @@ ApplicationWindow {
     if (!value) throw Error(label);
   }
 
-  function switchMode(mode) {
-    Config.preferedMode = mode;
-    find(createRoom, item => item.objectName === "gameModeSelectPage").gameMode = mode;
+  function switchMode(label) {
+    const option = find(createRoom, item => item instanceof RadioButton && item.text === label);
+    check(option, "missing mode " + label);
+    option.checked = true;
   }
 
-  function checkRuleHelp(rule, id) {
-    const key = "help: " + id;
-    const subtitle = Lua.tr(key);
-    check(subtitle !== key && subtitle.length >= 20 && subtitle.length <= 30, "missing or long rule help");
-    check(rule.subTitle === subtitle, "wrong description for " + id);
+  function checkIntro(intro, mode) {
+    check(intro?.modeName === mode && intro.description.length > 0, "missing introduction for " + mode);
+    check(intro.parent.children[0] === intro, "intro should be first in mode settings");
+  }
+
+  function checkToggle(row, onText, offText) {
+    check(row.checked && row.subTitle === onText, "wrong default description for " + row.title);
+    row.clicked();
+    check(!row.checked && row.subTitle === offText, "wrong disabled description for " + row.title);
   }
 
   function checkSelectionControls(offers, timeout, count, seconds) {
@@ -188,7 +217,7 @@ ApplicationWindow {
     summary.viewFalse = true;
     const times = summary.settings.filter(row => row[0] === "Choose General timeout");
     check(times.length === 1 && times[0][1] === String(seconds), "room summary should show only the effective timeout");
-    check(summary.settings.some(row => row[0] === "qiao_offer_count" && row[1] === String(count)),
+    check(summary.settings.some(row => row[0] === "选将数目" && row[1] === String(count)),
       "room summary should show the configured offer count");
     check(!summary.settings.some(row => ["Select generals num", "Luck Card Times", "自由选将"].includes(row[0])),
       "old settings should stay out of the room summary even when false values are shown");
@@ -202,25 +231,38 @@ ApplicationWindow {
     onTriggered: {
       try {
         const playerCount = find(createRoom, item => item.title === "房间人数");
-        const rule = find(createRoom, item => item.title === "游戏规则");
+        const intro = find(createRoom, item => item.modeName === createRoom.config.gameMode && !!item.description);
         const freeAssign = find(createRoom, item => item.title === "自由选将");
-        const offers = find(createRoom, item => item.title === "qiao_offer_count");
+        const offers = find(createRoom, item => item.title === "选将数目");
         const timeout = find(createRoom, item => item.title === "Choose General timeout");
         const ascension = find(createRoom, item => item.title === "君主升变");
+        const ban = find(createRoom, item => item.title === "势力禁用");
+        const guest = find(createRoom, item => item.title === "客将替换");
+        const extraOffers = find(createRoom, item => item.title === "地主获得两张额外备选武将牌");
+        const extraSkills = find(createRoom, item => item.title === "拥有技能〖飞扬〗〖跋扈〗");
+        const wildMark = find(createRoom, item => item.title === "获得一枚野心家标记");
         const confirm = find(createRoom, item => item.text === "OK");
+        const sidebar = find(createRoom, item => item.objectName === "nativeSidebar");
         if (phase === 0) {
           Db.saveModeSettings("lunarltk", { enableFreeAssign: true, generalNum: 3, generalTimeout: 10, luckTime: 1 });
-          Db.saveModeSettings("lunarltk:qiao_locked_mode", { generalTimeout: 45 });
-          switchMode("qiao_locked_mode");
-          find(createRoom, item => item.objectName === "nativeSidebar").currentIndex = 2;
+          Db.saveModeSettings("lunarltk:qiao_locked_landlord", { generalTimeout: 45 });
+          sidebar.currentIndex = 1;
         } else if (phase === 1) {
-          check(rule && rule.parent.children[1] === rule, "rule should be the first setting");
+          check(find(createRoom, item => item.text === "国战平行时空"), "missing parallel category");
+          check(find(createRoom, item => item.text === "锁定势力国战" && !(item instanceof RadioButton)),
+            "missing locked category");
+          check(!find(createRoom, item => item.text === "锁定势力国战" && item instanceof RadioButton),
+            "legacy mode must not appear as a radio button");
+          switchMode("斗地主");
+          sidebar.currentIndex = 2;
+        } else if (phase === 2) {
+          checkIntro(intro, "qiao_locked_landlord");
+          check(find(createRoom, item => item.title === "游戏规则") === null, "old rule selection still present");
           check(freeAssign === null, "locked mode should not display free assignment");
           check(ascension === null, "locked mode should not display an ascension setting");
+          check(ban === null, "locked mode should not display faction ban");
           checkSelectionControls(offers, timeout, 5, 45);
           check(offers.visible && timeout.visible, "the game settings tab should show the relocated controls");
-          check(rule.suffixLoader.item.displayText === "斗地主", "default choice");
-          checkRuleHelp(rule, "qiao_locked_landlord");
           check(!playerCount.enabled && playerCount.value === 3, "default capacity should be disabled at 3");
           check(createRoom.config.playerNum === 3 && confirm.enabled, "3-player room confirmation");
           confirm.clicked();
@@ -232,29 +274,25 @@ ApplicationWindow {
           checkRoomSummary(ClientInstance.lastRequest[1][3], 5, 45);
           offers.suffixLoader.item.value = 4;
           timeout.suffixLoader.item.value = 55;
-          find(createRoom, item => item.objectName === "nativeSidebar").currentIndex = 3;
-          rule.suffixLoader.item.popup.open();
-        } else if (phase === 2) {
-          const popup = rule.suffixLoader.item.popup;
-          check(popup.visible, "the game rule dropdown should open");
-          const secondOption = find(popup.contentItem, item => item.text === "2v2");
-          check(secondOption && secondOption.visible, "2v2 should be a visible popup option");
-          secondOption.clicked();
+          const perks = find(createRoom, item => item.title === "地主特权");
+          check(extraOffers.parent === perks && extraSkills.parent === perks && wildMark.parent === perks,
+            "landlord switches belong to the landlord privileges section");
+          check(extraOffers.checked && extraSkills.checked && !wildMark.checked, "incorrect landlord defaults");
+          extraOffers.clicked();
+          extraSkills.clicked();
+          wildMark.clicked();
+          switchMode("2v2");
         } else if (phase === 3) {
-          check(rule.suffixLoader.item.displayText === "2v2", "2v2 choice");
-          checkRuleHelp(rule, "qiao_locked_2v2");
+          checkIntro(intro, "qiao_locked_2v2");
+          check(!extraOffers && !extraSkills && !wildMark && !ban, "2v2 should omit landlord options and faction ban");
+          checkSelectionControls(offers, timeout, 5, 90);
           check(!playerCount.enabled && playerCount.value === 4, "2v2 capacity should be disabled at 4");
           check(createRoom.config.playerNum === 4 && confirm.enabled, "4-player room confirmation");
           confirm.clicked();
           check(ClientInstance.lastRequest[0] === "CreateRoom" && ClientInstance.lastRequest[1][1] === 4,
             "native CreateRoom request should send capacity 4");
-          check(ClientInstance.lastRequest[1][3]._mode.qiao_locked_game_rule === "qiao_locked_2v2",
-            "native CreateRoom request should send selected rule");
-          check(ClientInstance.lastRequest[1][3]._mode.qiao_offer_count === 4 &&
-            ClientInstance.lastRequest[1][3]._mode.generalTimeout === 55 &&
-            ClientInstance.lastRequest[1][3]._game.generalTimeout === 10,
-            "editing game properties should send the mode values and preserve the shared profile");
-          checkRoomSummary(ClientInstance.lastRequest[1][3], 4, 55);
+          check(ClientInstance.lastRequest[1][3].gameMode === "qiao_locked_2v2",
+            "native CreateRoom request should send the selected mode");
           Config.curScheme.normalPkg.qiao = ["qiao_heg__wei001"];
           Config.curSchemeChanged();
         } else if (phase === 4) {
@@ -262,9 +300,10 @@ ApplicationWindow {
           Config.curScheme = ({ banPkg: {}, normalPkg: {}, banCardPkg: [] });
         } else if (phase === 5) {
           check(confirm.enabled, "restoring a feasible scheme should re-enable room creation");
-          switchMode("qiao_free_mode");
+          switchMode("平行全时空");
         } else if (phase === 6) {
-          check(playerCount.enabled && rule === null, "switching away should release the spinner");
+          checkIntro(intro, "qiao_free_mode");
+          check(playerCount.enabled, "switching away should release the spinner");
           check(freeAssign?.enabled && freeAssign.suffixLoader.item.checked,
             "switching away should restore the saved free assignment setting");
           checkSelectionControls(offers, timeout, 7, 90);
@@ -282,42 +321,40 @@ ApplicationWindow {
             "free mode should display the effective shared luck setting in game properties");
           playerCount.value = 6;
           check(createRoom.config.playerNum === 6, "the other mode should allow manual capacity");
-          switchMode("qiao_locked_mode");
+          switchMode("斗地主");
         } else if (phase === 7) {
-          check(rule.suffixLoader.item.displayText === "2v2", "saved 2v2 choice should be restored");
+          checkIntro(intro, "qiao_locked_landlord");
           checkSelectionControls(offers, timeout, 4, 55);
-          checkRuleHelp(rule, "qiao_locked_2v2");
-          check(!playerCount.enabled && playerCount.value === 4, "saved rule should restore capacity 4");
-          rule.suffixLoader.item.activated(0);
-        } else if (phase === 8) {
           check(!playerCount.enabled && playerCount.value === 3, "switching back should restore capacity 3");
-          checkRuleHelp(rule, "qiao_locked_landlord");
-          rule.suffixLoader.item.popup.open();
-        } else if (phase === 9) {
-          const popup = rule.suffixLoader.item.popup;
-          const humanVsAI = find(popup.contentItem, item => item.text === "人机对抗");
-          check(popup.visible && humanVsAI && humanVsAI.visible, "human vs AI should be visible next to old rules");
-          humanVsAI.clicked();
-        } else if (phase === 10) {
-          check(rule.suffixLoader.item.displayText === "人机对抗", "human vs AI choice");
-          checkRuleHelp(rule, "qiao_locked_human_vs_ai");
+          check(!extraOffers.checked && !extraSkills.checked && wildMark.checked, "landlord switch values should persist");
+          confirm.clicked();
+          check(ClientInstance.lastRequest[1][3]._mode.qiao_offer_count === 4 &&
+            ClientInstance.lastRequest[1][3]._mode.generalTimeout === 55 &&
+            ClientInstance.lastRequest[1][3]._game.generalTimeout === 10,
+            "editing game properties should send mode values and preserve the shared profile");
+          const settings = ClientInstance.lastRequest[1][3]._mode;
+          check(settings.qiao_landlord_extra_offers === false && settings.qiao_landlord_skills === false &&
+            settings.qiao_landlord_wild_mark === true, "native request should send all three landlord switch values");
+          checkRoomSummary(ClientInstance.lastRequest[1][3], 4, 55);
+          switchMode("人机对抗");
+        } else if (phase === 8) {
+          checkIntro(intro, "qiao_locked_human_vs_ai");
           check(playerCount.enabled, "human vs AI should enable capacity changes");
           playerCount.value = 9;
-        } else if (phase === 11) {
+        } else if (phase === 9) {
           check(playerCount.value === 9 && createRoom.config.playerNum === 9 && confirm.enabled, "editable capacity above 4");
           createRoom.isChangeRoom = true;
           confirm.clicked();
           check(ClientInstance.lastRequest[0] === "ChangeRoom" && ClientInstance.lastRequest[1][1] === 9,
             "native ChangeRoom request should send the chosen human vs AI capacity");
-          check(ClientInstance.lastRequest[1][3]._mode.qiao_locked_game_rule === "qiao_locked_human_vs_ai",
-            "native CreateRoom request should send human vs AI");
-          find(createRoom, item => item.objectName === "nativeSidebar").currentIndex = 3;
-          rule.suffixLoader.item.activated(1);
-        } else if (phase === 12) {
-          check(!playerCount.enabled && playerCount.value === 4, "switching back to 2v2 should lock capacity at 4");
-          checkRuleHelp(rule, "qiao_locked_2v2");
-          switchMode("qiao_heg_mode");
-        } else if (phase === 13) {
+          check(ClientInstance.lastRequest[1][3].gameMode === "qiao_locked_human_vs_ai",
+            "native ChangeRoom request should send human vs AI");
+          switchMode("汉晋大合集");
+          sidebar.currentIndex = 3;
+        } else if (phase === 10) {
+          checkIntro(intro, "qiao_heg_mode");
+          checkToggle(ban, "随机禁用势力至最多四个", "不进行势力禁用");
+          checkToggle(guest, "主势力被禁用的武将牌可作为客将出场", "禁用客将替换规则");
           checkSelectionControls(offers, timeout, 7, 90);
           check(freeAssign?.enabled && find(createRoom, item => item.title === "Luck Card Times") === null,
             "collection mode should show free assignment and omit shared luck");
@@ -329,7 +366,15 @@ ApplicationWindow {
           check(!ascension.checked && ascension.subTitle === "禁用君主升变规则" &&
             Db.getModeSettings("lunarltk:qiao_heg_mode").qiao_lord_ascension_policy === false,
             "collection mode should save and describe disabling ascension");
-          console.log("PASS: built-in lobby uses editable game properties and sends isolated mode settings");
+          let href = "";
+          for (let y = 2; y < intro.height && !href; y += 2) {
+            for (let x = 2; x < intro.width && !href; x += 2) href = intro.linkAt(x, y);
+          }
+          check(href === "https://www.bilibili.com/opus/930248693277261857", "collection article link");
+          intro.linkActivated(href);
+        } else if (phase === 11) {
+          check(linkProbe.matchesArticle(), "article link should dispatch through the desktop browser");
+          console.log("PASS: native lobby categories, per-mode settings, and external article link");
           Qt.exit(0);
         }
         phase++;
@@ -352,12 +397,29 @@ def copy_from_stock(folder, path):
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(subprocess.check_output(['git', '-C', str(CORE), 'show', 'HEAD:' + path]))
 
+
+class LinkProbe(QObject):
+    url = QUrl()
+
+    @Slot(QUrl)
+    def open(self, url):
+        self.url = url
+
+    @Slot(result=bool)
+    def matchesArticle(self):
+        return self.url == QUrl('https://www.bilibili.com/opus/930248693277261857')
+
+
 def main():
-    translations = (ROOT / 'pkg/qiao_mode/init.lua').read_text(encoding='utf-8')
-    rule_help = dict(re.findall(
-        r'\["((?:help: )?qiao_lord_ascension(?:_\w+)?|help: qiao_locked_(?:game_rule|landlord|2v2|human_vs_ai))"\] = "([^"]+)"',
-        translations,
-    ))
+    source = (ROOT / 'pkg/qiao_mode/init.lua').read_text(encoding='utf-8')
+    ids = dict(re.findall(r'(\w+) = "(qiao_\w+)"', (ROOT / 'pkg/qiao_mode/modes.lua').read_text(encoding='utf-8')))
+    translations = dict(re.findall(r'\["([^"]+)"\] = "((?:\\.|[^"\\])*)"', source))
+    intros = {}
+    for prefix, key, value in re.findall(r'\[(":" \.\. )?Modes\.(\w+)\] = "((?:\\.|[^"\\])*)"', source):
+        if prefix:
+            intros[ids[key]] = value.replace(r'\"', '"')
+        else:
+            translations[ids[key]] = value
     qInstallMessageHandler(lambda _level, _context, message: print(message, flush=True))
     with TemporaryDirectory(dir=ROOT / '.dev') as tmp:
         folder = Path(tmp)
@@ -391,11 +453,9 @@ Item {
         write(folder, 'Fk/Widgets/qmldir', 'module Fk.Widgets\n' +
               '\n'.join(f'{name} 1.0 {name}.qml' for name in widget_names) + '\n')
 
-        write(folder, 'Fk/Pages/Lobby/GameModeSelectPage.qml',
-              'import QtQuick\nItem { objectName: "gameModeSelectPage"; property string gameMode: "" }')
         for name in ('RoomPackageSettings', 'BanGeneralSetting'):
             write(folder, f'Fk/Pages/Lobby/{name}.qml', 'import QtQuick\nItem {}')
-        lobby_names = lobby + ['GameModeSelectPage', 'RoomPackageSettings', 'BanGeneralSetting']
+        lobby_names = lobby + ['RoomPackageSettings', 'BanGeneralSetting']
         write(folder, 'Fk/Pages/Lobby/qmldir', 'module Fk.Pages.Lobby\n' +
               '\n'.join(f'{name} 1.0 {name}.qml' for name in lobby_names) + '\n')
 
@@ -403,17 +463,21 @@ Item {
               '\n'.join(f'singleton {name} 1.0 {name}.qml' for name in singletons) + '\n')
         for name, body in singletons.items():
             if name == 'Lua':
-                body = body.replace('RULE_HELP', json.dumps(rule_help, ensure_ascii=False))
+                body = body.replace('TRANSLATIONS', json.dumps(translations, ensure_ascii=False))
+                body = body.replace('INTRO_TEXT', json.dumps(intros, ensure_ascii=False))
             write(folder, f'Fk/{name}.qml', 'pragma Singleton\nimport QtQuick\nQtObject {\n' + body + '\n}\n')
         write(folder, 'LunarLtk/qmldir', 'module LunarLtk\nsingleton Ltk 1.0 Ltk.qml\n')
         write(folder, 'LunarLtk/Ltk.qml', 'pragma Singleton\nimport QtQuick\n'
               'QtObject { function getAllCardPack() { return []; } }')
 
-        for name in ('GameProperties.qml', 'LockedGameRuleRow.qml', 'ModeChoiceRow.qml'):
+        for name in ('GameProperties.qml', 'ModeIntro.qml', 'ModeChoiceRow.qml'):
             write(folder, name, (ROOT / 'pkg/qiao_mode/qml' / name).read_text(encoding='utf-8'))
         write(folder, 'Test.qml', window)
         app = QGuiApplication([])
         engine = QQmlApplicationEngine()
+        probe = LinkProbe()
+        QDesktopServices.setUrlHandler('https', probe, 'open')
+        engine.rootContext().setContextProperty('linkProbe', probe)
         engine.addImportPath(str(folder))
         engine.exit.connect(app.exit)
         engine.load(QUrl.fromLocalFile(str(folder / 'Test.qml')))
