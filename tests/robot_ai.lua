@@ -3540,7 +3540,7 @@ function Testqiao_robot_ai:testNuJinuStoresAndAnswersWithTheOriginalStoredCard()
     local jink = give(room, player, "qiao__jink")
     local spare = give(room, player, "qiao__slash")
     room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Finish })
-    lu.assertTrue(table.contains(player:getPile("qiao_nu_jinu"), jink.id))
+    lu.assertTrue(table.contains(player:getPile("$qiao_nu_jinu"), jink.id))
     lu.assertTrue(table.contains(player:getHandlyIds(), jink.id))
     local hp = player.hp
     room:useCard { from = enemy, tos = { player }, card = Fk:cloneCard("qiao__slash") }

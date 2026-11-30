@@ -200,17 +200,33 @@ function T:testXieweiPlacesPhysicalBaitAndMovesWithGuanhai()
   end)
 end
 function T:testJinuGivesHandlyCardsAndSurvivesExchange()
-  run(function(room, meng, ally)
+  run(function(room, meng, ally, other)
     general(room, meng, "jin076")
     local stored = card(room, meng, "qiao__jink")
+    ally:addBuddy(meng)
+    local moveByCard, original = nil, room.notifyMoveCards
+    function room:notifyMoveCards(players, moves, eventId)
+      for _, move in ipairs(moves) do
+        if move.specialName == "$qiao_nu_jinu" then moveByCard = move end
+      end
+      return original(self, players, moves, eventId)
+    end
     fixture.withSkillRequests(room, id("jin076_1"), { askToCards = function() return { stored.id } end }, function()
       room.logic:trigger(fk.EventPhaseStart, meng, { phase = Player.Finish })
     end)
     lu.assertTrue(table.contains(meng:getHandlyIds(true), stored.id))
-    lu.assertEquals(meng:getPile("qiao_nu_jinu"), { stored.id })
+    lu.assertEquals(meng:getPile("$qiao_nu_jinu"), { stored.id })
+    lu.assertTrue(meng:cardVisible(stored.id))
+    lu.assertFalse(ally:cardVisible(stored.id))
+    lu.assertFalse(other:cardVisible(stored.id))
+    lu.assertNotNil(moveByCard)
+    lu.assertFalse(ally:cardVisible(stored.id, moveByCard))
     lu.assertNotNil(E.exchange(room, { player = meng }, { player = ally }))
     lu.assertTrue(table.contains(ally:getHandlyIds(true), stored.id))
-    lu.assertEquals(ally:getPile("qiao_nu_jinu"), { stored.id })
+    lu.assertEquals(ally:getPile("$qiao_nu_jinu"), { stored.id })
+    lu.assertTrue(ally:cardVisible(stored.id))
+    lu.assertFalse(meng:cardVisible(stored.id, moveByCard))
+    room.notifyMoveCards = original
   end)
 end
 function T:testShizhongSingleTargetStillDrawsOnce()
