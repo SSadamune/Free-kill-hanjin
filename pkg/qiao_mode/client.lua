@@ -428,7 +428,7 @@ function QiaoPlayCard:edictPanelState(holderId)
     selecting = true,
     maxCards = Han.maxPlacementCards(self.player),
     showTake = ownsEdict,
-    canPlace = self:feasible() and Han.validPlacement(self.player, self.pendings),
+    canPlace = self.skill_name == Han.BANNER and self:feasible() and Han.validPlacement(self.player, self.pendings),
     canTake = ownsEdict and self.player:hasSkill(Han.CONSUME) and self:skillButtonValidity(Han.CONSUME),
   }
 end
@@ -455,8 +455,15 @@ function QiaoPlayCard:updateButtons()
   if self.edictSelection then self.scene:update("Button", "OK", { enabled = false }) end
 end
 
-function QiaoPlayCard:doCancelButton()
+function QiaoPlayCard:closeEdictSelection()
   self.edictSelection = nil
+  if self.skill_name == Han.BANNER then
+    self:selectSkill(Han.BANNER, { selected = false })
+  end
+end
+
+function QiaoPlayCard:doCancelButton()
+  if self.edictSelection then return self:closeEdictSelection() end
   return ReqPlayCard.doCancelButton(self)
 end
 
@@ -469,10 +476,11 @@ function QiaoPlayCard:updateEdict(holderId, action)
     self:selectSkill(Han.BANNER, { selected = true })
     ClientInstance:notifyUI("QiaoOpenEdict", { holderId })
   elseif action == "cancel" and self.edictSelection == holderId then
-    self:doCancelButton()
+    -- Opening and closing the pile only change this request's selection.
+    self:closeEdictSelection()
   elseif (action == "place" and state.canPlace) or (action == "take" and state.canTake) then
     if action == "take" then
-      self:doCancelButton()
+      self:closeEdictSelection()
       self:selectSkill(Han.CONSUME, { selected = true })
     end
     self.edictSelection = nil

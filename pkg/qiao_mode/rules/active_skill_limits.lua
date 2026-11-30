@@ -15,6 +15,9 @@ local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Array = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+local Edict = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local ReqPlayCard = require "ltk.core.request_type.play_card"
 local M = {}
 
 local function inMode(room)
@@ -80,29 +83,115 @@ function M.exhausted(skill, player, room)
   return false
 end
 
+-- The server-side request handler is also the robot's dashboard. The client
+-- has its own handler because the edict button can still open a pile for viewing.
+local ServerPlayCard = ReqPlayCard:subclass("QiaoServerPlayCard")
+
+function ServerPlayCard:skillButtonValidity(name)
+  return not M.exhausted(Fk.skills[name], self.player, self.room)
+    and ReqPlayCard.skillButtonValidity(self, name)
+end
+
+function ServerPlayCard:targetValidity(id)
+  return not RemovedTargets.isRemoved(self.room:getPlayerById(id)) and ReqPlayCard.targetValidity(self, id)
+end
+
+function M.validReply(room, player, reply)
+  if reply.targets ~= nil and type(reply.targets) ~= "table" then return false end
+  if not RemovedTargets.validReply(room, player, reply) then return false end
+  if type(reply.card) ~= "table" then return true end
+  local name = reply.card.skill
+  local skill = Fk.skills[name]
+  if skill == nil or M.exhausted(skill, player, room) then return false end
+  local cards, targets = reply.card.subcards, reply.targets or {}
+  if type(cards) ~= "table" then return false end
+  if (name == Array.skill or name == Bian.ZUOCI_SKILL) and not skill:canUse(player) then return false end
+  if not Selection.validDirectOption(skill, player, reply) then return false end
+  if name == Ci.CONSUME then
+    return #cards == 0 and #targets == 0 and Ci.validAction(player, reply.interaction_data, room)
+  elseif name == Edict.BANNER then
+    return #targets == 0 and player:hasSkill(name) and skill:canUse(player) and Edict.validPlacement(player, cards)
+  elseif name == Edict.CONSUME then
+    return #targets == 0 and #cards == 0 and player:hasSkill(name) and skill:canUse(player)
+  end
+  return true
+end
+
+local function playPhase(room, player)
+  local current = room.logic:getCurrentEvent()
+  local phase = current and current:findParent(GameEvent.Phase, true)
+  if phase and phase.data.who == player and phase.data.phase == Player.Play then return phase end
+end
+
+local function keepPlayClock(room, player, reply)
+  local request = room.last_request
+  if not request or request.command ~= "PlayCard" or request.result[player.id] ~= reply then return end
+  local phase = playPhase(room, player)
+  if phase then phase.qiaoRejectedPlay = request end
+end
+
+local retryInstalled = false
+
+local function installPlayRetry()
+  if retryInstalled then return end
+  retryInstalled = true
+  local Request = require "server.request"
+  local ask = Request.ask
+  function Request:ask()
+    if not self._asked and self.command == "PlayCard" and self.room.qiaoActiveSkillLimitsInstalled then
+      local phase = playPhase(self.room, self.players[1])
+      local previous = phase and phase.qiaoRejectedPlay
+      if previous then
+        phase.qiaoRejectedPlay = nil
+        -- The client calculates its countdown from the original request timestamp.
+        self.timestamp = previous.timestamp
+        self.timeout = previous.timeout
+        if self.timeout >= 0 then
+          self.qiaoPlayDeadline = previous.qiaoPlayDeadline or self.timestamp + self.timeout * 1000
+          if self.qiaoPlayDeadline <= os.getms() / 1000 then self.timeout = 0 end
+        end
+      end
+    end
+    return ask(self)
+  end
+end
+
 --- 只为单个汉晋房间包装普通出牌回包入口；params 非空的其他询问保持原路径。
 ---@param room Room
 function M.installServer(room)
   if room == nil or room.qiaoActiveSkillLimitsInstalled then return end
   room.qiaoActiveSkillLimitsInstalled = true
   Ci.installPlayRequest()
+  installPlayRetry()
+  room:addRequestHandler("PlayCard", ServerPlayCard)
+
+  local moveFocus = room.notifyMoveFocus
+  function room:notifyMoveFocus(players, command, timeout)
+    local request = self.current_request
+    if command == "PlayCard" and request and request.qiaoPlayDeadline then
+      timeout = math.max(0, request.qiaoPlayDeadline - math.ceil(os.getms() / 1000))
+      -- Request:ask has just armed the native timer using the full duration.
+      self.room:destroyRequestTimer()
+      self.room:setRequestTimer(timeout + 500)
+    end
+    return moveFocus(self, players, command, timeout)
+  end
 
   local handleReply = room.handleUseCardReply
   function room:handleUseCardReply(player, data, params)
-    if params == nil and type(data) == "table" and type(data.card) == "table" then
+    if params == nil and type(data) == "table" then
       -- 旧版赐面板用旗的名字回包，仍按标记持有者的独立消耗入口校验。
-      if data.card.skill == Ci.SKILL then
-        data = table.simpleClone(data)
-        data.card = table.simpleClone(data.card)
-        data.card.skill = Ci.CONSUME
+      local reply = data
+      if type(data.card) == "table" and data.card.skill == Ci.SKILL then
+        reply = table.simpleClone(data)
+        reply.card = table.simpleClone(data.card)
+        reply.card.skill = Ci.CONSUME
       end
-      local skill = Fk.skills[data.card.skill]
-      if M.exhausted(skill, player, self) then return nil end
-      if (data.card.skill == Array.skill or data.card.skill == Bian.ZUOCI_SKILL)
-        and not skill:canUse(player) then return nil end
-      if not Selection.validDirectOption(skill, player, data) then return nil end
-      if data.card.skill == Ci.CONSUME and (not Ci.validAction(player, data.interaction_data, self)
-        or #(data.card.subcards or {}) > 0 or #(data.targets or {}) > 0) then return nil end
+      if not M.validReply(self, player, reply) then
+        keepPlayClock(self, player, data)
+        return nil
+      end
+      return handleReply(self, player, reply, params)
     end
     return handleReply(self, player, data, params)
   end

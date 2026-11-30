@@ -413,16 +413,74 @@ function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
   withEdictRequest(room, ally, function(client, play, notices)
     -- 再次点击技能仍可查看诏书，放置限制反映在读条提示和选牌上。
     lu.assertTrue(play.scene:getAllItems("SkillButton")[P.BANNER].enabled)
-    UpdateRequestUI("SkillButton", P.BANNER, "click", { selected = true })
-    lu.assertEquals(notices.QiaoOpenEdict, { lord.id })
-    lu.assertEquals(Fk:translate(notices.UpdateRequestUI._prompt), "此阶段已放置过诏书牌")
-    lu.assertFalse(client:edictPanelState(lord.id).canPlace)
-    lu.assertFalse(play:cardValidity(hand[2]))
-    UpdateRequestUI("QiaoEdict", lord.id, "place", {})
-    lu.assertNil(notices.ReplyToServer)
-    UpdateRequestUI("QiaoEdict", lord.id, "cancel", {})
-    lu.assertEquals(notices.UpdateRequestUI._prompt, "#PlayCard")
+    notices.PlayCard = nil
+    for _ = 1, 2 do
+      UpdateRequestUI("SkillButton", P.BANNER, "click", { selected = true })
+      lu.assertEquals(notices.QiaoOpenEdict, { lord.id })
+      lu.assertEquals(Fk:translate(notices.UpdateRequestUI._prompt), "此阶段已放置过诏书牌")
+      lu.assertFalse(client:edictPanelState(lord.id).canPlace)
+      lu.assertFalse(play:cardValidity(hand[2]))
+      UpdateRequestUI("QiaoEdict", lord.id, "place", {})
+      UpdateRequestUI("QiaoEdict", lord.id, "cancel", {})
+      lu.assertEquals(notices.UpdateRequestUI._prompt, "#PlayCard")
+      UpdateRequestUI("QiaoEdict", lord.id, "cancel", {})
+      lu.assertIs(client.current_request_handler, play)
+      lu.assertNil(notices.ReplyToServer)
+      lu.assertNil(notices.PlayCard)
+    end
   end)
+end
+
+function Testqiao_em_han001_liuxie:testOnlyValidEdictActionsStartANewOperationClock()
+  local room, holder = FkTest.room, p(1)
+  inRoom(function()
+    room:setCurrent(holder)
+    room.timeout = 30
+    for _, suit in ipairs({ Card.Spade, Card.Heart, Card.Club }) do
+      holder:addToPile(P.PILE, room:printCard("qiao__jink", suit, 5), true, BANNER)
+    end
+    local material = room:printCard("qiao__jink", Card.Diamond, 5)
+    room:obtainCard(holder, material, false, fk.ReasonJustMove)
+    local invalid = FkTest.ReplyUseSkill(BANNER, {}, {})
+    FkTest.setNextReplies(holder, {
+      invalid, invalid, FkTest.ReplyUseSkill(BANNER, {}, { material.id }),
+      FkTest.ReplyUseSkill(P.CONSUME, {}, {}), "",
+    })
+  end)
+
+  local focus, setTimer = room.notifyMoveFocus, room.room.setRequestTimer
+  local clocks, timer = {}, nil
+  room.room.setRequestTimer = function(self, ms)
+    timer = ms
+    return setTimer(self, ms)
+  end
+  room.notifyMoveFocus = function(self, players, command, timeout)
+    local request = self.current_request
+    if command ~= "PlayCard" then return focus(self, players, command, timeout) end
+    -- Simulate time already spent on the original request without waiting in the fixture.
+    if #clocks == 0 then request.timestamp = request.timestamp - 7000 end
+    focus(self, players, command, timeout)
+    table.insert(clocks, { timestamp = request.timestamp, timer = timer })
+  end
+  local ok, err = pcall(function()
+    skill_test.withSkillRequests(room, P.CONSUME, {
+      askToChoice = function(_, _, params) return params.choices[1] end,
+    }, function()
+      inRoom(function() GameEvent.Phase:create(PhaseData:new { who = holder, phase = Player.Play }):exec() end)
+    end)
+  end)
+  room.notifyMoveFocus, room.room.setRequestTimer = focus, setTimer
+  assert(ok, err)
+
+  lu.assertEquals(#clocks, 5)
+  lu.assertEquals(clocks[1].timer, 30500)
+  for i = 2, 3 do
+    lu.assertEquals(clocks[i].timestamp, clocks[1].timestamp)
+    lu.assertTrue(clocks[i].timer <= 23500)
+  end
+  for i = 4, 5 do lu.assertEquals(clocks[i].timer, 30500) end
+  lu.assertTrue(clocks[4].timestamp > clocks[3].timestamp)
+  lu.assertEquals(P.count(holder), 0)
 end
 
 function Testqiao_em_han001_liuxie:testTwoEdictHoldersViewTheClickedPileWithoutAnAction()

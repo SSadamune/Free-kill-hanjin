@@ -1,5 +1,6 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
 
 local M = {}
 
@@ -36,11 +37,13 @@ function M.reply(ai)
   if not ai:okButtonEnabled() then return "" end
   local name = ai.handler.skill_name
   local skill = name and Fk.skills[name]
-  return {
+  local reply = {
     card = { skill = name, subcards = ai:getSelectedCards() },
     targets = table.map(ai:getSelectedTargets(), Util.IdMapper),
     interaction_data = skill and skill.interaction and skill.interaction.data,
   }
+  if ai.command == "PlayCard" and not ActiveSkillLimits.validReply(ai.room, ai.player, reply) then return "" end
+  return reply
 end
 
 function M.targets(ai, score, limit)

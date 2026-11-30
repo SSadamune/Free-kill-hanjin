@@ -15,6 +15,7 @@ local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.view_as"
 local Edict = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
 
 local M = {}
 local slash, collateral = "qiao__slash", "qiao__collateral"
@@ -392,12 +393,10 @@ end
 local play = {}
 
 function M.consumeEdict(ai)
-  local skill = Fk.skills[Edict.CONSUME]
   -- The dashboard omits the skill. Its mark submits this standard reply.
-  if ai.player:hasSkill(Edict.CONSUME) and skill:isEffectable(ai.player) and skill:canUse(ai.player)
-    and ai.player:usedSkillTimes(Edict.CONSUME, Player.HistoryPhase) == 0 then
-    return { card = { skill = Edict.CONSUME, subcards = {} }, targets = {} }
-  end
+  if not ai.player:hasSkill(Edict.CONSUME) then return end
+  local reply = { card = { skill = Edict.CONSUME, subcards = {} }, targets = {} }
+  if ActiveSkillLimits.validReply(ai.room, ai.player, reply) then return reply end
 end
 
 play[Edict.BANNER] = function(ai)
