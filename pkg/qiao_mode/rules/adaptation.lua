@@ -591,7 +591,7 @@ function A.resolve(room, use)
         room:sendLog {
           type = "#InvokeSkillQiaoAdaptation",
           from = use.from.id,
-          card = use.card.id and { use.card.id } or nil,
+          card = { use.card },
           arg = conditionText .. "→" .. effectText,
         }
         room.logic:trigger(A.Triggered, use.from, { use = use, entry = table.clone(record) })

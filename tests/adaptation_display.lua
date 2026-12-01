@@ -436,6 +436,26 @@ function Testadaptation_display:testEveryConditionNamesItsOwnTrigger()
   end)
 end
 
+function Testadaptation_display:testVirtualJinkKeepsItsNameInTheClientLog()
+  local current = room()
+  local from = current.players[1]
+  from.hp = 1
+  local card = Fk:cloneCard("qiao__jink")
+  A.setCardEntries(card, { { condition = "canqu", effect = "draw" } })
+  local data = UseCardData:new { from = from, tos = {}, card = card, extra_data = {} }
+  local logs
+  FkTest.runInRoom(function()
+    logs = captureSpecific(function()
+      A.prepare(current, data)
+      A.resolve(current, data)
+    end)
+  end)
+  lu.assertEquals(#logs, 1)
+  local rendered = ClientInstance:parseMsg(cbor.decode(cbor.encode(logs[1])))
+  lu.assertStrContains(rendered, Fk:translate(card.name))
+  lu.assertStrContains(rendered, adaptationArg("canqu", "draw"))
+end
+
 function Testadaptation_display:testMultipleEntriesShowInResolutionOrder()
   local current = room()
   local from = current.players[1]
