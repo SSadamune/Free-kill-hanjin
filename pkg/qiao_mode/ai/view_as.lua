@@ -161,10 +161,13 @@ local function cupWine(ai, dying)
   local current = ai.room.logic:getCurrentEvent()
   local phase = current and (current:findParent(GameEvent.Phase, true) or current)
   if not dying and phase and ai.xuehaiPlayAttempt == phase.id then return end
-  local own = cupMaterial(ai, player, player:getHandlyIds())
+  local own = cupMaterial(ai, player, table.connect(player:getHandlyIds(), player:getCardIds("e")))
   local ally = table.find(ai.room:getPresentPlayers(), function(other)
     return other ~= player and ai:isFriend(other) and Heg.compareKingdomWith(player, other, false, true)
-      and other:getHandcardNum() > 0
+      and (other:getHandcardNum() > 0 or table.find(other:getCardIds("e"), function(id)
+        local card = Fk:getCardById(id)
+        return card.suit == Card.Spade and not other:prohibitResponse(card)
+      end))
   end)
   if not own and not ally then return end
   ai:selectSkill(cup, true)

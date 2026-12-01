@@ -4051,6 +4051,39 @@ function Testqiao_robot_ai:testEquipmentBloodSeaPaysWithCheapSpadeAndUsesWine()
   end)
 end
 
+local function saveWithEquippedSpade(selfResponse)
+  scenario(function(room, owner, _, ally)
+    local helper = selfResponse and owner or ally
+    owner.serverplayer:setState(fk.Player_Robot)
+    ally.serverplayer:setState(fk.Player_Robot)
+    room:throwCard(ally:getCardIds("h"), "test", ally, ally)
+    local pot = give(room, owner, "qiao__xuehai_mowangzun", 2, Card.Club)
+    local spade = give(room, helper, "qiao__chixiao_sword", 6, Card.Spade)
+    room:moveCardTo(pot, Card.PlayerEquip, owner, fk.ReasonPut)
+    room:moveCardTo(spade, Card.PlayerEquip, helper, fk.ReasonPut)
+    room:setPlayerProperty(owner, "hp", 0)
+    room:setPlayerProperty(owner, "dying", true)
+    local use = room:askToUseCard(owner, {
+      skill_name = "peach", pattern = "peach,analeptic", prompt = "#AskForPeachesSelf",
+      extra_data = { analepticRecover = true, fix_targets = { owner.id }, bypass_times = true },
+    })
+    lu.assertNotNil(use)
+    lu.assertIs(use.from, owner)
+    lu.assertEquals(use.card.trueName, "analeptic")
+    room:useCard(use)
+    lu.assertEquals(room:getCardArea(spade.id), Card.DiscardPile)
+    lu.assertEquals(owner.hp, 1)
+  end)
+end
+
+function Testqiao_robot_ai:testBloodSeaSavesWithOwnEquippedSpade()
+  saveWithEquippedSpade(true)
+end
+
+function Testqiao_robot_ai:testBloodSeaSavesWithAllysEquippedSpade()
+  saveWithEquippedSpade(false)
+end
+
 function Testqiao_robot_ai:testEquipmentChixiaoPaysOnlyWhenItCanStillDodge()
   scenario(function(room, player, enemy)
     local sword = give(room, player, "qiao__chixiao_sword")
