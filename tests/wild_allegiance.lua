@@ -14,27 +14,20 @@ local function create(options)
   }
   local settings = { qiao_wild_count = 4 }
   for key, value in pairs(options.settings or {}) do settings[key] = value end
+  -- 只允许这三张测试原版参与野心家抽取，确保它们的效忠版确实因开局
+  -- 版本选择而禁发。按房间设置禁原版也涵盖本体先留到其他同名版本的情况。
+  local keep = {
+    [G.wild_simple.name] = true,
+    [G.wild_dual.name] = true,
+    [G.wild_blocked.name] = true,
+  }
+  settings.disabledGenerals = table.simpleClone(settings.disabledGenerals or {})
+  for name, general in pairs(Fk.generals) do
+    if general.kingdom == "wild" and not keep[name] then table.insertIfNeed(settings.disabledGenerals, name) end
+  end
   return support.createRoom {
     mode = "qiao_heg_mode", realSelection = true, backend = backend,
     settings = settings,
-    -- Keep the opening wild pool deterministic so the ascension wild originals
-    -- are kept and their loyalty versions are derived-excluded from dealing;
-    -- the in-game allegiance ascent must still offer them.
-    configure = function(room)
-      local original = room.makeGeneralPile
-      local keep = {
-        [G.wild_simple.name] = true,
-        [G.wild_dual.name] = true,
-        [G.wild_blocked.name] = true,
-      }
-      function room:makeGeneralPile()
-        original(self)
-        self.general_pile = table.filter(self.general_pile, function(name)
-          local general = Fk.generals[name]
-          return general == nil or general.kingdom ~= "wild" or keep[name]
-        end)
-      end
-    end,
   }
 end
 
