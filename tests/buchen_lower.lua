@@ -170,27 +170,36 @@ function Testqiao_buchen_lower:testHuhuReturnsUnspentCardsToHand()
   end)
 end
 
-function Testqiao_buchen_lower:testXisheChangesDeputyPrivatelyAndRestoresOnReveal()
-  play("qun086", function(room, p, other)
+local function checkXisheDoubleKill(acceptFirst)
+  play("qun086", function(room, p, other, third)
+    T.installDualGenerals(room, p, {main = "qiao_test__qun_1", deputy = "qiao_heg__qun086", kingdom = "qun"})
     local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
     room:setBanner("all_kingdoms", {"wei", "shu", "wu", "qun", "han", "jin"})
     room:setTag(Guest.key, nil)
     local name, sk = "qiao_heg__qun007", "qiao__skill_qun086_1"
-    room.general_pile = {name}
-    local slash = Fk:cloneCard("qiao__slash")
-    slash.skillName = sk
-    local candidates
+    room.general_pile = {name, "qiao_heg__qun012"}
+    local halberd, armor = give(room, p, "halberd"), give(room, p, "eight_diagram")
+    room:moveCardTo({halberd.id, armor.id}, Card.PlayerEquip, p, fk.ReasonPut, "test")
+    other.hp, third.hp = 1, 1
+    room.current, other.phase = other, Player.Start
+    local prompts = 0
     T.withSkillRequests(room, sk, {
-      askToSkillInvoke = function() return true end,
+      askToDiscard = function() return {armor.id} end,
+      askToSkillInvoke = function()
+        prompts = prompts + 1
+        return acceptFirst or prompts == 2
+      end,
       askToCustomDialog = function(_, who, req)
         lu.assertIs(who, p)
-        candidates = req.component.prop.candidates
+        lu.assertTrue(table.contains(req.component.prop.candidates, name))
         return {general = name}
       end,
     }, function()
-      room.logic:trigger(fk.Death, other, {who = other, damage = {from = p, to = other, card = slash}})
+      FkTest.setNextReplies(p, {FkTest.ReplyUseSkill("#qiao__halberd_active", {third})})
+      room.logic:trigger(fk.EventPhaseStart, other, {phase = Player.Start})
     end)
-    lu.assertEquals(candidates, {name})
+    lu.assertTrue(other.dead and third.dead)
+    lu.assertEquals(prompts, acceptFirst and 1 or 2)
     lu.assertEquals(p.deputyGeneral, "anjiang")
     lu.assertEquals(p:getMark("__heg_deputy"), name)
     lu.assertNil(cbor.decode(room:serialize(other).players[p.id].mark).__heg_deputy)
@@ -200,6 +209,61 @@ function Testqiao_buchen_lower:testXisheChangesDeputyPrivatelyAndRestoresOnRevea
     p:revealGeneral(true)
     lu.assertEquals(p.deputyGeneral, name)
     lu.assertTrue(p:hasSkill(printed))
+  end)
+end
+
+function Testqiao_buchen_lower:testXisheDoubleKillChangesDeputyPrivatelyOnlyOnce()
+  checkXisheDoubleKill(true)
+end
+
+function Testqiao_buchen_lower:testXisheMayChangeOnSecondDeathAfterDecliningFirst()
+  checkXisheDoubleKill(false)
+end
+
+function Testqiao_buchen_lower:testDuwuOrdersUnknownInRangeOnly()
+  play("wu042", function(room, p, other, far)
+    for _, to in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(to, "kingdom", "wu") end
+    local skill = Fk.skills["qiao__skill_wu042_2"]
+    lu.assertFalse(skill:canUse(p))
+    room:setPlayerProperty(far, "kingdom", "wei")
+    lu.assertFalse(p:inMyAttackRange(far))
+    room:setPlayerProperty(other, "kingdom", "unknown")
+    lu.assertTrue(skill:canUse(p))
+    local hp, asked = other.hp, {}
+    T.withSkillRequests(room, "do_command", {askToChoice = function(_, who)
+      table.insert(asked, who.id)
+      return "Cancel"
+    end}, function()
+      local use = {from = p, tos = {}, cards = {}}
+      room:useSkill(p, skill, function() skill:onUse(room, use) end, use)
+    end)
+    lu.assertEquals(asked, {other.id})
+    lu.assertEquals(other.hp, hp - 1)
+  end)
+end
+
+function Testqiao_buchen_lower:testZhongyiOffersSavageAssaultAfterSlashResponse()
+  play("wuhan062", function(room, p, current)
+    local assault, slash = give(room, current, "savage_assault"), give(room, p, "slash")
+    local offers = {}
+    T.withSkillRequests(room, "qiao__skill_wuhan062_1", {
+      askToSkillInvoke = function() return true end,
+      askToUseVirtualCard = function(_, who, params)
+        lu.assertIs(who, p)
+        table.insert(offers, params.name)
+      end,
+    }, function()
+      T.withSkillRequests(room, "slash", {askToResponse = function(r, who, params, original)
+        if who == p then FkTest.setNextReplies(p, {{card = slash.id}}) end
+        return original(r, who, params)
+      end}, function()
+        FkTest.setNextReplies(current, {{card = assault.id, targets = {}}, ""})
+        GameEvent.Turn:create(TurnData:new(current, "game_rule", {Player.Play, Player.Finish})):exec()
+      end)
+      GameEvent.Turn:create(TurnData:new(current, "game_rule", {Player.Finish})):exec()
+    end)
+    lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
+    lu.assertEquals(offers, {{"qiao__savage_assault"}})
   end)
 end
 

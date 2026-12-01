@@ -1,6 +1,7 @@
 -- 阵/势包公共回合历史：记录本回合明置的武将牌。
 -- 由模式在 logic:start 安装；不依赖任何武将是否持有或已明置。
 local H = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local skill = fk.CreateSkill {
   name = "qiao__zhen_shi_history_rule",
@@ -32,8 +33,14 @@ skill:addEffect(fk.CardResponding, {
   can_refresh = function(self, event, target, player)
     return target ~= nil and target == player
   end,
-  on_refresh = function(self, event, target, player)
+  on_refresh = function(self, event, target, player, data)
     H.recordCard(player.room, player, "play")
+    -- 引擎会归集每个牌效果的响应牌，但只自动填写以「使用」作出的响应。
+    local effect = data.responseToEvent
+    if effect and effect.use and Modes.inRoom(player.room) then
+      effect.cardsResponded = effect.cardsResponded or {}
+      table.insertIfNeed(effect.cardsResponded, data.card)
+    end
   end,
 })
 
