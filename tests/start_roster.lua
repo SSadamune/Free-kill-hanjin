@@ -64,11 +64,15 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
   local views = {}
   for id in pairs(selections) do
     local cpp = FkTest.createFakeClient()
-    views[id] = { cpp = cpp, client = Client:new(cpp) }
-    function cpp:notifyUI(command)
+    local view = { cpp = cpp, client = Client:new(cpp), allianceNotices = {} }
+    views[id] = view
+    function cpp:notifyUI(command, data)
       if command == "StartGame" then
+        table.insert(view.allianceNotices, command)
         lu.assertEquals(#ClientInstance.players, 6)
         lu.assertEquals(ClientInstance.players[1].id, id)
+      elseif command == "AddSkill" and data[1] == id and data[2] == "qiao__alliance" then
+        table.insert(view.allianceNotices, data[2])
       end
     end
   end
@@ -77,6 +81,11 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
   local ok, err = pcall(function()
     local ids = { 101, 102, -11, -12, -13, -14 }
     local room = start(FkTest.createFakeRoom(ids), views, true)
+    for _, view in pairs(views) do
+      lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" },
+        "合纵按钮需要在等候室切换到对局页面后送达")
+      view.allianceNotices = {}
+    end
     FkTest.runInRoom(function() room:gameOver("") end)
     for _, view in pairs(views) do
       withClient(view, ResetClientLua)
@@ -85,6 +94,9 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
 
     -- The waiting room has received no new AddPlayer notifications for the bots.
     room = start(FkTest.createFakeRoom(ids), views, false)
+    for _, view in pairs(views) do
+      lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" }, "续局也需重新发送按钮")
+    end
     local checked = false
     FkTest.runInRoom(function()
       local duyu = room:getPlayerById(102)
