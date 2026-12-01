@@ -8,7 +8,7 @@ skill:addEffect(fk.EventPhaseStart, {
     return player == target and player:hasSkill(skill.name) and data.phase == Player.Finish
   end,
   on_cost = function(self, event, target, player)
-    return B.chooseCost(self, event, player, player.room.alive_players)
+    return B.chooseCost(self, event, player, player.room.alive_players, "#qiao__zhiyan-target")
   end,
   on_use = function(self, event, target, player)
     local room, to = player.room, event:getCostData(self).tos[1]
@@ -22,4 +22,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
 })
 
+Fk:loadTranslationTable {
+  ["#qiao__zhiyan-target"] = "直言：选择一名角色摸一张牌并展示，若为装备牌，其使用之并回复1点体力",
+}
 return skill

@@ -5,6 +5,7 @@
 -- 顺序各声明一个牌名。然后只展示并获得其中一张；仅将这张牌的实际牌名与其
 -- 拥有者的声明比较，不同才获得其余被选择的牌。选牌阶段不展示、不提前公开。
 local H = require "packages.hegemony.util"
+local U = require "packages.utility.utility"
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
 
 local skill = fk.CreateSkill {
@@ -19,8 +20,7 @@ Fk:addTargetTip {
   end,
 }
 
---- 正式可声明的牌名：按 trueName 去重；冰杀/火杀/普通杀仍保留各自
---- trueName，不在比较时合并。
+--- 按规则牌名去重，界面、战报和头像提示使用有翻译的注册牌名。
 ---@return string[]
 local function declarationNames()
   local seen, ret = {}, {}
@@ -29,7 +29,14 @@ local function declarationNames()
     local declared = (ct and ct.trueName) or name
     if not seen[declared] then
       seen[declared] = true
-      table.insert(ret, declared)
+      local hanjinName = "qiao__" .. declared
+      if Fk.all_card_types[hanjinName] then
+        table.insert(ret, hanjinName)
+      elseif Fk.all_card_types[declared] then
+        table.insert(ret, declared)
+      else
+        table.insert(ret, name)
+      end
     end
   end
   return ret
@@ -98,15 +105,14 @@ skill:addEffect(fk.EventPhaseStart, {
     -- 按结算顺序公开声明的牌名，所选手牌仍保持隐藏。
     local owners = table.map(picked, function(e) return e.owner end)
     room:sortByAction(owners)
+    local names = declarationNames()
     for _, owner in ipairs(owners) do
       local entry = table.find(picked, function(e) return e.owner == owner end)
       if entry ~= nil and table.contains(owner:getCardIds(Player.Hand), entry.id) then
-        entry.declared = room:askToChoice(owner, {
-          choices = declarationNames(),
-          skill_name = skill.name,
-          prompt = "#qiao__skill_jin007_1-declare",
-          cancelable = false,
-        })
+        local chosenCard = Fk:getCardById(entry.id, true)
+        local prompt = "#qiao__skill_jin007_1-declare:::" .. chosenCard:toLogString()
+        local choice = U.askForChooseCardNames(room, owner, names, 1, 1, skill.name, prompt)[1]
+        entry.declared = table.contains(names, choice) and choice or names[1]
         room:sendLog {
           type = "#qiao__skill_jin007_1-declared",
           from = owner.id,
@@ -151,7 +157,7 @@ skill:addEffect(fk.EventPhaseStart, {
     room:obtainCard(player, revealEntry.id, false, fk.ReasonPrey,
       revealEntry.owner, skill.name)
 
-    if actualName ~= revealEntry.declared then
+    if actualName ~= Fk.all_card_types[revealEntry.declared].trueName then
       for _, entry in ipairs(valid) do
         if entry ~= revealEntry and table.contains(entry.owner:getCardIds(Player.Hand), entry.id) then
           room:obtainCard(player, entry.id, false, fk.ReasonPrey, entry.owner, skill.name)
@@ -167,7 +173,7 @@ Fk:loadTranslationTable {
   ["#qiao__skill_jin007_1-invoke"] = "识人：选择其他势力角色各一张隐藏手牌，依次声明牌名后展示并获得其中一张",
   ["#qiao__skill_jin007_1-target"] = "识人：选择一至三名其他势力角色",
   ["#qiao__skill_jin007_1-card"] = "识人：选择 %arg 号位的一张手牌（不展示）",
-  ["#qiao__skill_jin007_1-declare"] = "识人：声明一个牌名",
+  ["#qiao__skill_jin007_1-declare"] = "识人：你被选中的手牌是 %arg，请声明一个牌名",
   ["#qiao__skill_jin007_1-declared"] = "“识人”：%from 声明了【%arg】",
   ["#qiao__skill_jin007_1-reveal"] = "识人：选择展示并获得其中一张被选择的牌",
 }

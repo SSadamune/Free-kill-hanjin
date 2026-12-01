@@ -3,6 +3,7 @@ skill.qiaoImplemented = true
 local O = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 skill:addEffect("viewas", {
   pattern = ".|.|.|.|.|basic",
+  prompt = "#qiao__aocai",
   card_filter = Util.FalseFunc, view_as = Util.DummyFunc, feasible = Util.TrueFunc,
   on_use = function(self, room, use, _, params)
     local reply = O.askRestricted(room, use.from, {

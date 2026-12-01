@@ -47,7 +47,8 @@ for _, e in ipairs({
     on_cost = function(self, event, target, p)
       local tos = p.room:askToChoosePlayers(
         p,
-        { targets = candidates(p), min_num = 1, max_num = 2, cancelable = true, skill_name = skill.name }
+        { targets = candidates(p), min_num = 1, max_num = 2, cancelable = true,
+          skill_name = skill.name, prompt = "#qiao__guian-target" }
       )
       if #tos > 0 then
         event:setCostData(self, { tos = tos })
@@ -64,4 +65,7 @@ for _, e in ipairs({
   })
 end
 
+Fk:loadTranslationTable {
+  ["#qiao__guian-target"] = "归安：选择一至两名势力大小与你相同的角色，各摸一张牌",
+}
 return skill

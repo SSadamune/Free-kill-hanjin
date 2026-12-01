@@ -9,6 +9,13 @@ local skill = fk.CreateSkill {
   tags = { Skill.Compulsory },
 }
 
+skill.extra = {
+  choiceFilter = function(cards, choice, data)
+    local labels = #cards == 1 and data.choicesByCard[tostring(cards[1])]
+    return labels and table.contains(labels, choice) or false
+  end,
+}
+
 local function refresh(room)
   O.refresh(room)
 end

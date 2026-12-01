@@ -389,7 +389,7 @@ function Testqiao_only_as:testAocaiRestrictedTopCardsOfferConversion()
   local respond
   FkTest.setNextReplies(player, {
     { card = { skill = "qiao__aocai", subcards = {} }, targets = {} },
-    { O.restrictedLabel(peach) .. "：将【桃】当【闪】打出" },
+    { cards = { peach.id }, choice = "将【桃】当【闪】打出" },
     { "" },
   })
   run(function()
@@ -814,7 +814,7 @@ function Testqiao_only_as:testAocaiUsePathOffersConversionToSlash()
   local top = Fk:getCardById(room().draw_pile[1])
   FkTest.setNextReplies(player, {
     { card = { skill = "qiao__aocai", subcards = {} }, targets = { target.id } },
-    { O.restrictedLabel(top) .. "：将【桃】当【杀】使用" },
+    { cards = { top.id }, choice = "将【桃】当【杀】使用" },
     { card = { skill = "virtual_viewas", subcards = {} }, targets = { target.id },
       interaction_data = "qiao__slash" },
     { "" },
@@ -851,7 +851,7 @@ function Testqiao_only_as:testClientMarkSyncAndAocaiKeepsRestrictedCardSet()
     end
   end)
   local result
-  FkTest.setNextReplies(player, { { "将【桃】当【闪】打出" } })
+  FkTest.setNextReplies(player, { { cards = { handPeach.id }, choice = "将【桃】当【闪】打出" } })
   run(function()
     result = O.askRestricted(room(), player, {
       cards = { topJink.id, topSlash.id },
@@ -877,7 +877,7 @@ function Testqiao_only_as:testAocaiDirectResponseConsumesAuthorization()
   end)
   FkTest.setNextReplies(player, {
     { card = { skill = "qiao__aocai", subcards = {} }, targets = {} },
-    { O.restrictedLabel(jink) .. "：打出【闪】" },
+    { cards = { jink.id }, choice = "打出【闪】" },
   })
   local response
   run(function()
@@ -892,6 +892,51 @@ function Testqiao_only_as:testAocaiDirectResponseConsumesAuthorization()
   lu.assertNil(O.authorizationEntry(room(), player))
 end
 
+function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
+  local owner, attacker = room().players[1], room().players[2]
+  local skill = "qiao__skill_wu042_1"
+  run(function()
+    skill_test.installDualGenerals(room(), owner, {
+      main = "qiao_heg__wu042", deputy = "qiao_test__wu_2", kingdom = "wu",
+    })
+    room().current = attacker
+    local function putOnTop(name)
+      local id = assert(table.find(room().draw_pile, function(i) return Fk:getCardById(i).trueName == name end))
+      table.removeOne(room().draw_pile, id)
+      table.insert(room().draw_pile, 1, id)
+      return id
+    end
+    for _, canDodge in ipairs({ true, false }) do
+      local second = putOnTop("duel")
+      local first = putOnTop(canDodge and "jink" or "peach")
+      local panelSeen = false
+      FkTest.setRoomBreakpoint(owner, "AskForCardsAndChoice", function(data)
+        if panelSeen or data.prompt ~= "#qiao__aocai-choose" then return false end
+        lu.assertEquals(data.cards, { first, second })
+        lu.assertEquals(data.disabled, canDodge and { second } or { first, second })
+        local filter = Fk.skill_skels[data.filter_skel].extra.choiceFilter
+        lu.assertEquals(filter({first}, "使用【闪】", data.extra_data), canDodge)
+        lu.assertFalse(filter({second}, "使用【闪】", data.extra_data))
+        panelSeen = true
+        return false
+      end)
+      local replies = { FkTest.ReplyUseSkill(skill, {}, {}), { cards = {}, choice = "OK" } }
+      if canDodge then
+        replies[2] = { cards = {first}, choice = "使用【闪】" }
+        replies[3] = { card = {skill = "userealcard_skill", subcards = {first}}, targets = {} }
+      end
+      table.insert(replies, "")
+      FkTest.setNextReplies(owner, replies)
+      local before = owner.hp
+      room():useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash")}
+      lu.assertTrue(panelSeen)
+      lu.assertEquals(owner.hp, canDodge and before or before - 1)
+      lu.assertEquals(room():getCardArea(first), canDodge and Card.DiscardPile or Card.DrawPile)
+      lu.assertEquals(room():getCardArea(second), Card.DrawPile)
+    end
+  end)
+end
+
 function Testqiao_only_as:testAocaiDirectUseConsumesAuthorization()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
@@ -904,7 +949,7 @@ function Testqiao_only_as:testAocaiDirectUseConsumesAuthorization()
   end)
   FkTest.setNextReplies(player, {
     { card = { skill = "qiao__aocai", subcards = {} }, targets = { target.id } },
-    { O.restrictedLabel(slash) .. "：使用【杀】" },
+    { cards = { slash.id }, choice = "使用【杀】" },
     { card = { skill = "userealcard_skill", subcards = { slash.id } }, targets = { target.id } },
   })
   local use, hp = nil, target.hp

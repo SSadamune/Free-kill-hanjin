@@ -1066,17 +1066,23 @@ function M.askRestricted(room, player, params)
   local pattern = params.pattern or "."
   local extra_data = params.extra_data
   M.clearAuthorization(room, player)
-  local actions, labels, byLabel = {}, {}, {}
+  local allowed = params.cards or {}
+  local labels, eligible, byCard, choiceLabels = {}, {}, {}, {}
   local function addLabel(action, label)
-    if byLabel[label] ~= nil then return end
-    byLabel[label] = action
-    table.insert(labels, label)
-    table.insert(actions, action)
+    local id = action.card
+    if not byCard[id] then
+      table.insert(eligible, id)
+      byCard[id] = {}
+      choiceLabels[tostring(id)] = {}
+    end
+    if byCard[id][label] then return end
+    byCard[id][label] = action
+    table.insert(choiceLabels[tostring(id)], label)
+    table.insertIfNeed(labels, label)
   end
-  for index, cardId in ipairs(params.cards or {}) do
+  for _, cardId in ipairs(allowed) do
     local entity = Fk:getCardById(cardId)
     if entity ~= nil then
-      local prefix = M.restrictedLabel(entity) .. "："
       local directOk = Exppattern:Parse(pattern):match(entity)
       if directOk then
         if mode == "response" then
@@ -1087,7 +1093,7 @@ function M.askRestricted(room, player, params)
       end
       if directOk then
         addLabel({ kind = "direct", card = cardId },
-          prefix .. (mode == "response" and "打出【" or "使用【")
+          (mode == "response" and "打出【" or "使用【")
             .. Fk:translate(entity.name) .. "】")
       end
       for _, action in ipairs(M.actionsForCard(room, player, cardId, mode,
@@ -1095,26 +1101,31 @@ function M.askRestricted(room, player, params)
         if M.targetAllowedInRequest(player, action.target, cardId, mode, pattern, extra_data) then
           local conv = Fk.all_card_types[action.target]
           addLabel({ kind = "convert", card = cardId, target = action.target, uid = action.uid },
-            prefix .. "将【" .. Fk:translate(entity.name) .. "】当【"
+            "将【" .. Fk:translate(entity.name) .. "】当【"
               .. Fk:translate(conv and conv.name or action.target) .. "】"
               .. (mode == "response" and "打出" or "使用"))
         end
       end
     end
   end
-  if #labels == 0 then return nil end
-  local choice = room:askToChoice(player, {
-    choices = labels,
+  if #allowed == 0 then return nil end
+  local required = params.cancelable == false and #eligible > 0
+  local default = required and "OK" or (#eligible > 0 and "Cancel" or "OK")
+  table.insert(labels, 1, default)
+  local selected, choice = room:askToChooseCardsAndChoice(player, {
+    cards = eligible, all_cards = allowed, choices = labels, default_choice = default,
+    min_num = required and 1 or 0, max_num = 1,
     skill_name = params.skill_name or M.RULE_SKILL,
     prompt = params.prompt or "#qiao_only_as_choose",
-    cancelable = params.cancelable ~= false,
+    filter_skel_name = M.RULE_SKILL, extra_data = { choicesByCard = choiceLabels },
   })
-  local action = byLabel[choice]
+  local id = type(selected) == "table" and #selected == 1 and selected[1]
+  if required and choice == "OK" and byCard[id] then choice = choiceLabels[tostring(id)][1] end
+  local action = byCard[id] and byCard[id][choice]
   if action == nil then
     M.clearAuthorization(room, player)
     return nil
   end
-  local allowed = params.cards or {}
   local function restrictedContains(card)
     if card == nil then return false end
     local ids = Card:getIdList(card)

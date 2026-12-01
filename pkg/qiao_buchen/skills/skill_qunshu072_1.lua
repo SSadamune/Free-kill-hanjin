@@ -11,7 +11,9 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return player == target and player:hasSkill(skill.name) and data.phase == Player.Play and #candidates(player) > 0
   end,
-  on_cost = function(self, event, target, player) return B.chooseCost(self, event, player, candidates(player)) end,
+  on_cost = function(self, event, target, player)
+    return B.chooseCost(self, event, player, candidates(player), "#qiao__wenji-target")
+  end,
   on_use = function(self, event, target, player)
     local room, to = player.room, event:getCostData(self).tos[1]
     local ids = room:askToCards(to, { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name })
@@ -35,4 +37,7 @@ skill:addEffect(fk.CardUsing, {
   on_refresh = function(self, event, target, player, data) data:setDisresponsive() end,
 })
 
+Fk:loadTranslationTable {
+  ["#qiao__wenji-target"] = "问计：选择一名其他角色展示并交给你一张牌。本回合你使用此牌不能被响应，若其与你势力不同，你交给其另一张牌",
+}
 return skill

@@ -395,8 +395,8 @@ function Testqiao_card_use_targets:testConvertedSubcardUsePreservesPolicy()
     })
   end)
   local policy = C.explicit({ other_roles = true })
-  local originalChoice = room().askToChoice
   FkTest.setNextReplies(p1, {
+    { cards = { material.id }, choice = "将【闪】当【顺手牵羊】使用" },
     {
       card = { skill = "virtual_viewas", subcards = {} },
       targets = { p5.id },
@@ -405,18 +405,10 @@ function Testqiao_card_use_targets:testConvertedSubcardUsePreservesPolicy()
   })
   local use
   run(function()
-    room().askToChoice = function(self, player, params)
-      local choice = table.find(params.choices or {}, function(c)
-        return type(c) == "string" and c:find("当【顺手牵羊】", 1, true) ~= nil
-      end)
-      if choice then return choice end
-      return originalChoice(self, player, params)
-    end
     use = O.askRestricted(room(), p1, {
       cards = { material.id }, pattern = "snatch", policy = policy,
       skill_name = "qiao_test_only_as_policy", cancelable = true,
     })
-    room().askToChoice = originalChoice
   end)
   lu.assertNotNil(use)
   lu.assertEquals(use.card.name, "qiao__snatch")

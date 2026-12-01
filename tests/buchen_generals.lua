@@ -21,6 +21,30 @@ local function give(room, p, name)
   return card
 end
 
+function Testqiao_buchen:testZhiyanGuianWenjiPromptsDescribeTheEffect()
+  local cases = {
+    { "wuhan030", "qiao__skill_wuhan030_2", "摸一张牌并展示" },
+    { "qunwei048", "qiao__skill_qunwei048_2", "各摸一张牌" },
+    { "qunshu072", "qiao__skill_qunshu072_1", "展示并交给你一张牌" },
+  }
+  for _, item in ipairs(cases) do
+    play(item[1], function(room, player, other)
+      give(room, other, "slash")
+      local seen = false
+      FkTest.setRoomBreakpoint(player, "AskForUseActiveSkill", function(request)
+        if request[1] == "choose_players_skill" and request[4].skillName == item[2] then
+          lu.assertStrContains(Fk:translate(request[2]), item[3])
+          seen = true
+        end
+        return false
+      end)
+      FkTest.setNextReplies(player, { "" })
+      Fk.skills[item[2]]:cost({}, player, player, {})
+      lu.assertTrue(seen)
+    end)
+  end
+end
+
 function Testqiao_buchen:testRegisteredSkillsAreImplemented()
   lu.assertEquals(#data, 79)
   local count = 0

@@ -125,9 +125,21 @@ function Testqiao_jin_information:testShirenHiddenPickThenDeclareAndRevealOne()
     c2, c3, c4,
     FkTest.ReplyChoosePlayer({ p2 }),
   })
-  FkTest.setNextReplies(p2, { { "slash" } })
-  FkTest.setNextReplies(p3, { { "peach" } })
-  FkTest.setNextReplies(p4, { { "duel" } })
+  FkTest.setNextReplies(p2, { { "qiao__slash" } })
+  FkTest.setNextReplies(p3, { { "qiao__peach" } })
+  FkTest.setNextReplies(p4, { { "qiao__duel" } })
+  local ownerPrompts = {}
+  for owner, id in pairs({ [p2] = c2, [p3] = c3, [p4] = c4 }) do
+    FkTest.setRoomBreakpoint(owner, "CustomDialog", function(payload)
+      local model = payload.component.model.prop
+      lu.assertEquals(model.prompt, "#qiao__skill_jin007_1-declare:::" .. Fk:getCardById(id, true):toLogString())
+      lu.assertTrue(table.contains(model.choices, "qiao__xuehai_mowangzun"))
+      lu.assertFalse(table.contains(model.choices, "xuehai_mowangzun"))
+      lu.assertEquals(Fk:translate("qiao__xuehai_mowangzun"), "血海魔王樽")
+      ownerPrompts[owner.id] = true
+      return false
+    end)
+  end
   FkTest.setRoomBreakpoint(p, "AskForUseActiveSkill", function(data)
     return data[2] == "#qiao__skill_jin007_1-reveal"
   end)
@@ -138,8 +150,9 @@ function Testqiao_jin_information:testShirenHiddenPickThenDeclareAndRevealOne()
   end)
 
   lu.assertEquals(#declarations, 3)
-  lu.assertEquals({ declarations[1].from, declarations[1].arg }, { p2.id, "slash" })
-  lu.assertEquals({ declarations[2].from, declarations[2].arg }, { p3.id, "peach" })
+  lu.assertEquals(ownerPrompts, { [p2.id] = true, [p3.id] = true, [p4.id] = true })
+  lu.assertEquals({ declarations[1].from, declarations[1].arg }, { p2.id, "qiao__slash" })
+  lu.assertEquals({ declarations[2].from, declarations[2].arg }, { p3.id, "qiao__peach" })
   lu.assertNil(declarations[1].card)
   lu.assertNil(declarations[2].card)
   lu.assertFalse(p:cardVisible(c2))
@@ -162,6 +175,25 @@ function Testqiao_jin_information:testShirenHiddenPickThenDeclareAndRevealOne()
   lu.assertFalse(table.contains(p2:getCardIds("h"), c2))
   lu.assertFalse(table.contains(p3:getCardIds("h"), c3))
   lu.assertFalse(table.contains(p4:getCardIds("h"), c4))
+end
+
+function Testqiao_jin_information:testShirenMatchingHanjinEquipmentLeavesOtherOwnersCard()
+  local room = prepare("qiao_heg__jin007")
+  local wang, owner, other = table.unpack(room.players, 1, 3)
+  local equipment = give(room, owner, { { "qiao__xuehai_mowangzun", Card.Spade, 6 } })[1]
+  local peach = give(room, other, { { "peach", Card.Heart, 5 } })[1]
+  FkTest.setNextReplies(wang, {
+    FkTest.ReplyChoosePlayer({ owner, other }),
+    FkTest.ReplyChoosePlayer({ owner }),
+  })
+  FkTest.setNextReplies(owner, { { "qiao__xuehai_mowangzun" } })
+  FkTest.setNextReplies(other, { { "qiao__slash" } })
+  inRoom(function()
+    wang.phase = Player.Start
+    room.logic:trigger(fk.EventPhaseStart, wang, { phase = Player.Start })
+  end)
+  lu.assertEquals(wang:getCardIds("h"), { equipment })
+  lu.assertEquals(other:getCardIds("h"), { peach })
 end
 
 return { name = "qiao_jin_information" }
