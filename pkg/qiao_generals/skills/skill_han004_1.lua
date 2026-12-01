@@ -10,6 +10,7 @@
 --
 -- 记录与回合末结算是首次发动时建立的房间级延迟效果，不依赖张让当前技能。
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local skill = fk.CreateSkill {
   name = "qiao__skill_han004_1",
 }
@@ -168,17 +169,18 @@ settle = function(room, player)
 
   if red <= black then return end
   local choices = {}
-  if player.general ~= "anjiang" then table.insert(choices, "m") end
-  if player.deputyGeneral ~= "anjiang" then table.insert(choices, "d") end
+  if Quan.canHideGeneralPosition(player, false) then table.insert(choices, "m") end
+  if Quan.canHideGeneralPosition(player, true) then table.insert(choices, "d") end
   if #choices == 0 then return end
-  local choice = Selection.askOption(room, player, {
+  local choice = #choices == 1 and choices[1] or Selection.askOption(room, player, {
     choices = choices,
-    all_choices = { "m", "d" },
     skill_name = skill.name,
     prompt = "#qiao__skill_han004_1-hide",
     cancelable = false,
   })
-  if choice == "d" then player:hideGeneral(true) else player:hideGeneral(false) end
+  if choice and Quan.canHideGeneralPosition(player, choice == "d") then
+    player:hideGeneral(choice == "d")
+  end
 end
 
 -- ViewAs 统一入口：选牌名（客户端公开项），无实体子牌，正常目标规则。

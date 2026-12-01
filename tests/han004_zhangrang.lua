@@ -105,6 +105,30 @@ function Testqiao_han004:testTaoluanActiveUseThenTurnEndCollectAndHide()
   lu.assertEquals(p1():usedCardTimes("slash", Player.HistoryGame), 1)
 end
 
+function Testqiao_han004:testTaoluanCannotHideLordLiuXie()
+  local room = FkTest.room
+  local player, target = p1(), p2()
+  setHand(room, player, {})
+  local gift = setHand(room, target, { { "qiao__jink", Card.Heart, 2 } })
+  inRoom(function()
+    room:changeHero(player, "qiao_heg__em_han001", false, false, false, false, false)
+    room:setPlayerMark(player, "__heg_general", player.general)
+    room:changeHero(player, "qiao_heg__han004", false, true, false, false, false)
+    room:setPlayerMark(player, "__heg_deputy", player.deputyGeneral)
+    player:hideGeneral(true)
+  end)
+
+  local use = FkTest.ReplyUseSkill(TL, { target }, {})
+  use.interaction_data = "qiao__slash"
+  FkTest.setNextReplies(target, { "", FkTest.ReplyChooseCards(gift) })
+  runPlayPhase(room, player, { { "Cancel" }, use, "", FkTest.ReplyChoosePlayer({ target }), { "m" } })
+
+  lu.assertTrue(table.contains(player:getCardIds("h"), gift[1]))
+  lu.assertEquals(player.general, "qiao_heg__em_han001")
+  lu.assertEquals(player.deputyGeneral, "anjiang")
+  lu.assertEquals(player:getMark("__heg_deputy"), "qiao_heg__han004")
+end
+
 function Testqiao_han004:testTaoluanCanUseJinkOutsideTurn()
   local room = FkTest.room
   setHand(room, p1(), {})

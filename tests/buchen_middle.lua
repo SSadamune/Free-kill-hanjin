@@ -300,7 +300,6 @@ end
 function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommendations()
   play("wei041",function(room,p,other)
     local Guest=require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-    local Change=require "packages.qiao.pkg.qiao_mode.rules.general_change"
     local names={"qiao_heg__shuwu081","qiao_heg__shuqun038","qiao_heg__qunwu254"}
     room.general_pile=table.simpleClone(names)
     for _,name in ipairs(names) do table.removeOne(room.disabled_generals,name) end
@@ -310,11 +309,14 @@ function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommen
       [names[3]]=Guest.resolve(names[3],{"shu","qun","wu"}),
     })
     local n=p:getHandcardNum()
-    local choose=Change.chooseGeneral
-    Change.chooseGeneral=function() return names[2] end
-    local ok,err=pcall(room.damage,room,{from=other,to=p,damage=1})
-    Change.chooseGeneral=choose
-    if not ok then error(err,0) end
+    local prompt
+    T.withSkillRequests(room, "qiao__skill_wei041_1", {
+      askToCustomDialog = function(_, _, params)
+        prompt = Fk:translate(params.component.prop.prompt)
+        return { general = names[2] }
+      end,
+    }, function() room:damage { from = other, to = p, damage = 1 } end)
+    lu.assertEquals(prompt, "选择被保留的武将牌")
     lu.assertEquals(p:getTableMark("@qiao_buchen_jian"),{names[2]})
     lu.assertEquals(p:getHandcardNum(),n+2)
     lu.assertEquals(#room.general_pile,0)

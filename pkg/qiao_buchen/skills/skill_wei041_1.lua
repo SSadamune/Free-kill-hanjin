@@ -42,7 +42,9 @@ skill:addEffect(fk.Damaged, {
     local choices = table.simpleClone(pile)
     while #choices > 0 do
       local g = #choices == 1 and choices[1]
-        or Change.chooseGeneral(room, p, false, choices, { skill_name = skill.name })
+        or Change.chooseGeneral(room, p, false, choices, {
+          skill_name = skill.name, prompt = "#qiao__skill_wei041_1-keep",
+        })
       if not table.contains(choices, g) then
         g = choices[1]
       end
@@ -64,6 +66,9 @@ skill:addEffect(fk.Damaged, {
     end
   end,
 })
-Fk:loadTranslationTable { [J.mark] = "荐" }
+Fk:loadTranslationTable {
+  [J.mark] = "荐",
+  ["#qiao__skill_wei041_1-keep"] = "选择被保留的武将牌",
+}
 
 return skill
