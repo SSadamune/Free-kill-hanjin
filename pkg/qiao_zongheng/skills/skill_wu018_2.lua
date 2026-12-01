@@ -27,4 +27,8 @@ skill:addEffect(fk.AfterCardsMove, {
   end,
 })
 
+Fk:loadTranslationTable {
+  ["@@alliance-turn"] = "合纵（本回合）",
+}
+
 return skill

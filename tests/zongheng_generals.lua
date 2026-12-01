@@ -206,6 +206,19 @@ function T:testSankuMaxHpZero()
   end)
 end
 
+function T:testJizhanIgnoresDeadTargetsWhenComparingRange()
+  run(function(room, p, a, b, c)
+    for i = 5, #room.players do room:setPlayerMark(room.players[i], MarkEnum.PlayerRemoved .. "-turn", 1) end
+    general(room, p, "jin045")
+    c.dead = true
+    room:setPlayerProperty(c, "dead", true)
+    local weapon = card(room, p, "qiao__qinggang_sword") -- 攻击范围2
+    local view = Fk.skills[id("jin045_1")]
+    view.interaction.data = "qiao__archery_attack"
+    lu.assertNotNil(view:viewAs(p, { weapon.id }), "死亡角色不应计入万箭齐发的合法目标数")
+  end)
+end
+
 function T:testJizhanAllLegalTargetsAndArmor()
   run(function(room, p, a, b, c)
     for i = 5, #room.players do room:setPlayerMark(room.players[i], MarkEnum.PlayerRemoved .. "-turn", 1) end
