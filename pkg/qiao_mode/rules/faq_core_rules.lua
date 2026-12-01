@@ -283,10 +283,40 @@ local function installSeatLuckCard()
   end
 end
 
+--- 先驱只须观看仍在场的其他角色。已移出游戏的角色仍在 alive_players 中。
+local function hasVanguardTarget(room, player)
+  return table.find(room:getPresentPlayers(), function(other)
+    return other ~= player and (other.general == "anjiang" or other.deputyGeneral == "anjiang")
+  end) ~= nil
+end
+
+local function installVanguardTargets()
+  local vanguard = Fk.skills["vanguard_skill&"]
+  local targetNum = vanguard.target_num
+  vanguard.target_num = function(self, player)
+    local room = Fk:currentRoom()
+    if not Modes.inRoom(room) then return targetNum(self, player) end
+    return hasVanguardTarget(room, player) and 1 or 0
+  end
+
+  local wild = Fk.skills["wild_skill&"]
+  local refresh = wild.refresh_interaction
+  wild.refresh_interaction = function(self, player, cards, targets, ...)
+    local choices = refresh(self, player, cards, targets, ...)
+    local room = Fk:currentRoom()
+    if Modes.inRoom(room) and not Fk.currentResponsePattern and #targets == 0
+      and not table.contains(choices, "wild_vanguard") and not hasVanguardTarget(room, player) then
+      table.insert(choices, "wild_vanguard")
+    end
+    return choices
+  end
+end
+
 function M.install()
   if M._installed then return end
   M._installed = true
   installYinyangCap()
+  installVanguardTargets()
   local compareExpected = H.compareExpectedKingdomWith
   H.compareExpectedKingdomWith = function(from, to, diff, ...)
     if from ~= to and isUnknown(from.kingdom) and not isUnknown(to.kingdom) then

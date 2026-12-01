@@ -99,6 +99,8 @@
 
 [弃牌阶段回归](../../../tests/wu_damage.lua) 分别通过阴阳鱼、野心家入口核对手牌数低于、等于和超过上限的情况。接受后消耗一枚对应标记并使本回合手牌上限 +2，拒绝后保留标记。
 
+普通「先驱」和「野心家」执行先驱效果时，只检查仍在场的其他角色。若唯一有暗置武将牌的角色已被移出游戏，持有者可以直接消耗标记，手牌不足四张时照常补牌。[出牌回归](../../../tests/faq_core_rules.lua) 覆盖此情形，以及有合法观看目标时在同一阶段连续消耗两类标记。
+
 专属标记的印刷文字和入口差异见[诏书](generals/shi-vector/em-han001.md#em-han001-banner)与[赐](generals/nu/em-jin001.md#em-jin001-banner)。现有「赐」入口也允许手牌已有四张或更多时消耗对应的「赐」并结算摸至四张的选项。五面大旗的头像悬浮说明沿用旗的注册文字，完整来源列在[六师率义旗](generals/zhen/em-shu001.md#em-shu001-flag)、[黄巾天兵符](generals/shi/em-qun010.md#em-qun010-banner)、[缘江烽火图](generals/bian/em-wu001.md#em-wu001-flag)、[霸者求贤状](generals/quan/em-wei001.md#em-wei001-banner)和[诸王敕封册](generals/nu/em-jin001.md#em-jin001-banner)。
 
 ## 角色状态标签
