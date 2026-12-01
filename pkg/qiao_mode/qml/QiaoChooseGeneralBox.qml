@@ -12,7 +12,9 @@ ChooseGeneralBox {
 
   SelectionAscensionBadges {
     cards: root.generalCardList
+    selectionModel: root.dataModel
     eligible: root.dataModel.extraData.ascensions ?? ({})
     loyaltyEligible: root.dataModel.extraData.loyaltyAscensions ?? ({})
+    yingqiPairs: root.dataModel.extraData.yingqiPairs ?? ({})
   }
 }

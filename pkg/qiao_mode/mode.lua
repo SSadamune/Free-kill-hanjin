@@ -185,9 +185,6 @@ function M.create(base, name)
       room:setBanner("qiao_kingdom_limit", config.limit)
       room:setTag("qiao_candidate_kingdoms", config.candidates)
       room:setTag("qiao_kingdom_limit", config.limit)
-      local wildNames = table.filter(room.general_pile, function(name)
-        return getGeneral(name).kingdom == "wild"
-      end)
       -- The shared version plan owns the wild cap, the four-player replacement
       -- rule and loyalty-version faction filtering. Guest factions resolve on
       -- top of its kept list.
@@ -213,12 +210,19 @@ function M.create(base, name)
       end
       room:setBanner("all_kingdoms", plan.allowed)
       room:setBanner("qiao_banned_kingdoms", plan.banned)
-      local built = Pool.resolve(room, plan, { wildNames = wildNames, getGeneral = getGeneral })
+      local built = Pool.resolve(room, plan)
       Pool.apply(room, built)
       -- Also hide banned/excluded generals from same-name conversion and later random general requests.
       room:setTag("qiao_excluded_generals", built.excluded)
+      local wildBanned = plan.wild_banned
+      room:setBanner("qiao_wild_generals_banned", wildBanned)
       local translated = function(list) return table.concat(table.map(list, function(k) return Fk:translate(k) end), "/") end
-      room:sendLog { type = "#QiaoFactionBan", arg = translated(plan.banned), arg2 = translated(plan.allowed) }
+      local bannedLabel = #plan.banned > 0 and translated(plan.banned) or "无"
+      room:sendLog {
+        type = wildBanned and "#QiaoFactionBanNoWild" or "#QiaoFactionBan",
+        arg = bannedLabel,
+        arg2 = translated(plan.allowed),
+      }
       local lord = room:getLord()
       room:setCurrent(lord)
       lord.role = "hidden"

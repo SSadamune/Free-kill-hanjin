@@ -24,15 +24,13 @@ end
 ---Resolve a version plan into this game's pool and faction map.
 ---@param room Room
 ---@param plan table @ result of Versions.plan / planPool
----@param opts table @ { wildNames?: string[], getGeneral? }
 ---@return table @ { names, excluded, factions, keptWild, replaced, versions }
-function M.resolve(room, plan, opts)
-  opts = opts or {}
+function M.resolve(room, plan)
   local allowed = plan.allowed or {}
   assert(type(allowed) == "table", "Missing allowed kingdoms")
   local result = {
     names = {}, excluded = {}, factions = {},
-    keptWild = plan.wild_kept or {}, replaced = {}, versions = {},
+    keptWild = plan.wild_kept or {}, replaced = plan.wild_replaced or {}, versions = {},
   }
   local keptSet = {}
   local replacementEnabled = Guest.replacementEnabled(room)
@@ -59,13 +57,6 @@ function M.resolve(room, plan, opts)
     return not keptSet[name]
   end)
 
-  if opts.wildNames then
-    for _, name in ipairs(opts.wildNames) do
-      if not table.contains(result.keptWild, name) then
-        table.insert(result.replaced, name)
-      end
-    end
-  end
   for _, name in ipairs(result.names) do
     if Versions.is_loyalty(name) then table.insert(result.versions, name) end
   end

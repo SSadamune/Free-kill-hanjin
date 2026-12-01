@@ -53,10 +53,6 @@ local function contentNames()
   return names
 end
 
-local function wildNamesOf(names)
-  return table.filter(names, function(name) return Fk.generals[name].kingdom == "wild" end)
-end
-
 function Testqiao_guest_allegiance:testGuestToggleExcludesGuestOnlyGeneralsInBothModes()
   local name = "qiao_test__guest_dual_1"
   for _, mode in ipairs({ "qiao_heg_mode", "qiao_free_mode" }) do
@@ -330,7 +326,7 @@ function Testqiao_guest_allegiance:testFourPlayersReplaceEveryWildOriginal()
     getBanner = function() return plan.allowed end,
     getSettings = function() return nil end,
   }
-  local built = Pool.resolve(stub, plan, { wildNames = wildNamesOf(names) })
+  local built = Pool.resolve(stub, plan)
   for _, name in ipairs(built.names) do
     lu.assertNotEquals(Fk.generals[name].kingdom, "wild")
   end
@@ -875,7 +871,176 @@ function Testqiao_guest_allegiance:testDecodeAcceptsLegacyAndArrayShapes()
   local array = Selection.decode({ "a", "b" })
   lu.assertEquals(array, { "a", "b" })
   lu.assertEquals(Selection.decode({ generals = { "a", "b" } }), { "a", "b" })
+end
 
+function Testqiao_guest_allegiance:testGuessableKingdomsFollowsRoomAllowedFactionsWithoutMutatingPlayers()
+  local notices = {}
+  local client = QiaoClient:new({
+    notifyUI = function(_, command, data)
+      table.insert(notices, { command = command, data = data })
+    end,
+  })
+  lu.assertEquals(client:guessableKingdoms(), {})
+  client:setBanner("all_kingdoms", { "wu", "qun", "han", "jin" })
+  lu.assertEquals(client:guessableKingdoms(), { "unknown", "wu", "qun", "han", "jin", "wild" })
+  lu.assertFalse(table.contains(client:guessableKingdoms(), "wei"))
+  lu.assertFalse(table.contains(client:guessableKingdoms(), "shu"))
+  client:setBanner("all_kingdoms", { "wei", "han" })
+  lu.assertEquals(client:guessableKingdoms(), { "unknown", "wei", "han", "wild" })
+  notices = {}
+  client:startGame()
+  lu.assertTrue(table.find(notices, function(item) return item.command == "QiaoNewGame" end) ~= nil)
+
+  local room = create {}
+  for _, player in ipairs(room.players) do
+    lu.assertEquals(player.kingdom, "unknown")
+    lu.assertEquals(ClientInstance:getPlayerById(player.id).kingdom, "unknown")
+  end
+end
+
+function Testqiao_guest_allegiance:testWildExclusiveGeneralBanIsReportedInOpeningLogAndSelectionPrompt()
+  local function runWithWildCount(wildCount, disabled)
+    local logs = {}
+    local room = create {
+      settings = { qiao_wild_count = wildCount, disabledGenerals = disabled },
+      configure = function(current)
+        local sendLog = current.sendLog
+        function current:sendLog(log, ...)
+          table.insert(logs, log)
+          return sendLog(self, log, ...)
+        end
+      end,
+    }
+    local banLog = table.find(logs, function(entry)
+      return entry.type == "#QiaoFactionBan" or entry.type == "#QiaoFactionBanNoWild"
+    end)
+    local inGame = {}
+    for _, name in ipairs(room.general_pile) do inGame[name] = true end
+    for _, player in ipairs(room.players) do
+      inGame[player:getMark("__heg_general")] = true
+      inGame[player:getMark("__heg_deputy")] = true
+    end
+    local keptWild = 0
+    for name in pairs(inGame) do
+      if Fk.generals[name] and Fk.generals[name].kingdom == "wild" then keptWild = keptWild + 1 end
+    end
+    return room, banLog, keptWild, inGame
+  end
+
+  local zeroRoom, zeroLog, zeroWild, zeroInGame = runWithWildCount(0)
+  lu.assertNotNil(zeroLog)
+  lu.assertEquals(zeroLog.type, "#QiaoFactionBanNoWild")
+  lu.assertTrue(zeroRoom:getBanner("qiao_wild_generals_banned"))
+  lu.assertTrue(Selection.prompt(zeroRoom):startsWith("#QiaoChooseGeneralsBansNoWild:::"))
+  lu.assertEquals(zeroWild, 0)
+  lu.assertNil(zeroInGame["qiao_heg__am_wei077"])
+  lu.assertNil(zeroInGame["qiao_heg__am_wu122"])
+  lu.assertNil(zeroInGame["qiao_test__wild_3"])
+  lu.assertTrue(zeroInGame["qiao_test__loyal_3"] == true)
+  -- Four allowed factions with zero regular bans still surface the wild-exclusive ban.
+  FkTest.runInRoom(function()
+    zeroRoom:setBanner("qiao_banned_kingdoms", {})
+    lu.assertEquals(Selection.prompt(zeroRoom), "#QiaoChooseGeneralsBansNoWild:::无")
+  end)
+  support.clearRoom()
+
+  local fourRoom, fourLog, fourWild = runWithWildCount(4)
+  lu.assertNotNil(fourLog)
+  lu.assertEquals(fourLog.type, "#QiaoFactionBan")
+  lu.assertFalse(fourRoom:getBanner("qiao_wild_generals_banned"))
+  lu.assertTrue(Selection.prompt(fourRoom):startsWith("#QiaoChooseGeneralsBans:::"))
+  lu.assertEquals(fourWild, 4)
+
+  local disabled = {}
+  for name, general in pairs(Fk.generals) do
+    if general.kingdom == "wild" then table.insert(disabled, name) end
+  end
+  for _, cap in ipairs({ 0, 4 }) do
+    support.clearRoom()
+    local empty, log, kept = runWithWildCount(cap, disabled)
+    lu.assertEquals(kept, 0)
+    lu.assertEquals(empty:getBanner("qiao_wild_generals_banned"), cap == 0)
+    lu.assertEquals(log.type, cap == 0 and "#QiaoFactionBanNoWild" or "#QiaoFactionBan")
+    local key = cap == 0 and "#QiaoChooseGeneralsBansNoWild:::" or "#QiaoChooseGeneralsBans:::"
+    lu.assertTrue(Selection.prompt(empty):startsWith(key))
+  end
+end
+
+function Testqiao_guest_allegiance:testBuchenVersionsSurviveNativeSameNameSelection()
+  local codes = { "qunhan068", "wei077", "weishujin028", "wu122", "qunweiwu035", "jin039", "jinwei003" }
+  local originals, loyalties = {}, {}
+  for i, code in ipairs(codes) do
+    originals[i], loyalties[i] = "qiao_heg__am_" .. code, "qiao_heg__" .. code
+    lu.assertEquals(Versions.original_of(loyalties[i]), originals[i])
+  end
+  local standardZhao = "qiao_heg__jin003"
+  local function check(count, cap, representatives, separate, bans, bannedPack)
+    local seats = {}
+    for i = 1, count do seats[i] = i end
+    local backend = FkTest.createFakeRoom(seats)
+    backend._settings = cbor.encode {
+      gameMode = "qiao_heg_mode", disableSameConvert = separate,
+      disabledGenerals = bans or {}, disabledPack = bannedPack and { "qiao_buchen" } or {},
+    }
+    local room = Room:new(backend)
+    local prior = RoomInstance
+    RoomInstance = room
+    local ok, err = xpcall(function()
+      -- 固定本体在同名组中先遇到的牌；汉晋接手时恢复房主的实际禁将。
+      local disabled = room.disabled_generals
+      room.disabled_generals = table.simpleClone(disabled)
+      for name in pairs(Fk.generals) do
+        if not table.contains(representatives, name) then table.insert(room.disabled_generals, name) end
+      end
+      room:makeGeneralPile()
+      room.disabled_generals = disabled
+      for _, name in ipairs(room.general_pile) do lu.assertTrue(table.contains(representatives, name)) end
+      room.players = seats
+      local plan = Versions.plan(room, room.general_pile, nil, cap,
+        function(list, n) return table.slice(list, 1, n + 1) end, function(name) return Fk.generals[name] end,
+        { candidates = { "wei", "shu", "wu", "qun", "han", "jin" }, limit = 6 })
+      Pool.apply(room, Pool.resolve(room, plan))
+      local wild, loyalty, eligible = 0, 0, 0
+      for i, original in ipairs(originals) do
+        local hasWild = table.contains(room.general_pile, original)
+        local hasLoyal = table.contains(room.general_pile, loyalties[i])
+        local available = not bannedPack and not table.contains(bans or {}, original)
+        lu.assertFalse(hasWild and hasLoyal)
+        lu.assertEquals(hasLoyal, available and not hasWild and not table.contains(bans or {}, loyalties[i]))
+        lu.assertEquals(Fk:canUseGeneral(original), hasWild)
+        lu.assertEquals(Fk:canUseGeneral(loyalties[i]), hasLoyal)
+        if hasWild then wild = wild + 1 end
+        if hasLoyal then loyalty = loyalty + 1 end
+        if available then eligible = eligible + 1 end
+      end
+      lu.assertEquals(wild, math.min(count < 5 and 0 or cap, eligible))
+      local zhaoSlot = table.contains(room.general_pile, standardZhao)
+      local zhaoFamily = table.contains(room.general_pile, originals[7]) or table.contains(room.general_pile, loyalties[7])
+      lu.assertEquals(zhaoSlot, separate or not zhaoFamily)
+      lu.assertEquals(#room.general_pile, wild + loyalty + (zhaoSlot and 1 or 0))
+      if not separate and zhaoFamily then
+        local zhao = table.contains(room.general_pile, originals[7]) and originals[7] or loyalties[7]
+        lu.assertTrue(Selection.offered(room, { zhao }, standardZhao))
+      end
+    end, debug.traceback)
+    RoomInstance = prior
+    assert(ok, err)
+  end
+  local thirdPrinting = table.simpleClone(loyalties)
+  thirdPrinting[7] = standardZhao
+  for _, representatives in ipairs({ originals, loyalties, thirdPrinting }) do
+    check(8, 7, representatives, false)
+    check(4, 7, representatives, false)
+    check(8, 3, representatives, false)
+  end
+  check(8, 7, loyalties, false, { originals[1] })
+  check(8, 0, originals, false, { loyalties[1] })
+  check(8, 0, thirdPrinting, false, { loyalties[7] })
+  check(8, 7, thirdPrinting, false, nil, true)
+  local all = table.simpleClone(originals)
+  table.insertTable(all, loyalties)
+  table.insert(all, standardZhao)
+  check(8, 3, all, true)
 end
 
 return { name = "qiao_guest_allegiance" }

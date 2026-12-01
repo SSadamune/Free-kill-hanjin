@@ -9,6 +9,7 @@ local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -189,9 +190,95 @@ local function validFreeGeneral(name)
   return general ~= nil and not general.total_hidden and name ~= "anjiang"
 end
 
-function M.prompt(room)
+function M.prompt(room, kingdom, seat)
+  local suffix = room:getBanner("qiao_wild_generals_banned") and "NoWild" or ""
+  if kingdom then
+    local key = "#QiaoChooseLockedKingdom"
+    if Locked.isLandlord(room) then key = seat == 1 and "#QiaoChooseLandlord" or "#QiaoChooseFarmer" end
+    return key .. suffix .. ":::" .. Ban.kingdomLabel(kingdom) .. ":seat#" .. seat
+  end
   local banned = room:getBanner("qiao_banned_kingdoms") or {}
-  return "#QiaoChooseGeneralsBans:::" .. (#banned > 0 and kingdomList(banned) or "无")
+  return "#QiaoChooseGeneralsBans" .. suffix .. ":::" .. (#banned > 0 and kingdomList(banned) or "无")
+end
+
+local function isPrintedMultiFaction(name)
+  local general = Fk.generals[name]
+  return general ~= nil and #Ban.affiliations(general) > 1
+end
+
+local function isGuestWithKingdom(room, name, kingdom)
+  if not kingdom or not Guest.replacementEnabled(room) then return false end
+  local entry = Guest.factionsOf(room, name)
+  if not entry then return false end
+  local guest = entry.guestKingdoms or (entry.source == "guest" and entry.kingdoms) or {}
+  return table.contains(guest, kingdom)
+end
+
+local function pairLegalKingdoms(room, main, deputy, kingdom, freeAssign)
+  if main == deputy then return {} end
+  if freeAssign then
+    if not (validFreeGeneral(main) and validFreeGeneral(deputy)) then return {} end
+    local normal = Guest.pairKingdoms(room, main, deputy)
+    if #normal > 0 then return normal end
+    local fallback = Guest.freePairKingdoms(room, main, deputy)
+    return #fallback > 0 and fallback or { Guest.fallbackKingdom(room) }
+  end
+  if not M.canPair(room, main, deputy, kingdom) then return {} end
+  return Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom })
+end
+
+---Determine whether pairing (main, deputy) triggers 〖应期〗 during selection.
+---Returns "multi", "guest", "conditional", or nil.
+function M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
+  local mainHas = PairHp.has_yingqi(main)
+  local deputyHas = PairHp.has_yingqi(deputy)
+  if not mainHas and not deputyHas then return nil end
+  local legal = pairLegalKingdoms(room, main, deputy, kingdom, freeAssign)
+  if #legal == 0 then return nil end
+
+  local matched, allMulti = 0, true
+  for _, k in ipairs(legal) do
+    local mainMulti = mainHas and isPrintedMultiFaction(deputy)
+    local deputyMulti = deputyHas and isPrintedMultiFaction(main)
+    local mainGuest = mainHas and isGuestWithKingdom(room, deputy, k)
+    local deputyGuest = deputyHas and isGuestWithKingdom(room, main, k)
+    if mainMulti or deputyMulti or mainGuest or deputyGuest then
+      matched = matched + 1
+      if not (mainMulti or deputyMulti) then allMulti = false end
+    end
+  end
+  if matched == 0 then return nil end
+  if matched < #legal then return "conditional" end
+  return allMulti and "multi" or "guest"
+end
+
+function M.yingqiPairs(room, names, kingdom, freeAssign)
+  local pool = names
+  if freeAssign then
+    pool = {}
+    for name in pairs(Fk.generals) do
+      if validFreeGeneral(name) then table.insert(pool, name) end
+    end
+  end
+  local holders = table.filter(pool, PairHp.has_yingqi)
+  if #holders == 0 then return {} end
+  local pairsMap = {}
+  local function record(main, deputy)
+    local status = M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
+    if status then
+      pairsMap[main] = pairsMap[main] or {}
+      pairsMap[main][deputy] = status
+    end
+  end
+  for _, holder in ipairs(holders) do
+    for _, partner in ipairs(pool) do
+      if partner ~= holder then
+        record(holder, partner)
+        record(partner, holder)
+      end
+    end
+  end
+  return pairsMap
 end
 
 local function ascensionHints(room, names, freeAssign)
@@ -243,12 +330,7 @@ function M.askData(room, offers, guests, kingdom, seat)
   local freeAssign = M.freeAssign(room)
   local guestIllustrations = Guest.replacementEnabled(room)
   local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign)
-  local prompt = M.prompt(room)
-  if kingdom then
-    local key = "#QiaoChooseLockedKingdom"
-    if Locked.isLandlord(room) then key = seat == 1 and "#QiaoChooseLandlord" or "#QiaoChooseFarmer" end
-    prompt = key .. ":::" .. Ban.kingdomLabel(kingdom) .. ":seat#" .. seat
-  end
+  local yingqiPairs = M.yingqiPairs(room, names, kingdom, freeAssign)
   local wild, guestFactions = {}, {}
   for _, name in ipairs(names) do
     local entry = Guest.factionsOf(room, name)
@@ -271,13 +353,13 @@ function M.askData(room, offers, guests, kingdom, seat)
         prop = {
           generals = table.simpleClone(offers),
           choiceNum = 2,
-          prompt = prompt,
+          prompt = M.prompt(room, kingdom, seat),
           hegemony = true,
           convertDisabled = room:getSettings("disableSameConvert") or false,
           ruleType = M.rule,
           extraData = { pairing = pairing, wild = wild, guests = guests, guestFactions = guestFactions,
-            ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, locked = kingdom ~= nil,
-            freeAssign = freeAssign, guestIllustrations = guestIllustrations,
+            ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, yingqiPairs = yingqiPairs,
+            locked = kingdom ~= nil, freeAssign = freeAssign, guestIllustrations = guestIllustrations,
             offers = table.simpleClone(offers) },
         },
       },

@@ -97,7 +97,7 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     local seatName = ({ "一号位", "二号位", "三号位", "四号位" })[player.seat]
     local identity = landlord and "地主" or "农民"
     local expectedTitle = count == 3 and (identity .. "（" .. seatName .. "）") or seatName
-    lu.assertEquals(title, "你是" .. expectedTitle .. "，势力为" .. faction .. "，请选择主将与副将")
+    lu.assertEquals(title, "你是" .. expectedTitle .. "，势力为" .. faction .. "，请选择主将与副将（禁用野心家专属武将）")
     lu.assertFalse(props.extraData.freeAssign)
     lu.assertEquals(props.extraData.guests, {})
     lu.assertEquals(props.extraData.guestIllustrations, Guest.replacementEnabled(room))
@@ -518,7 +518,7 @@ local function startHumanVsAI(humanCount, robotCount)
           self.notifyMoveFocus = notify
           for _, player in ipairs(req.players) do
             local prop = req.data[player.id].component.model.prop
-            lu.assertStrContains(prop.prompt, "#QiaoChooseLockedKingdom")
+            lu.assertTrue(prop.prompt:startsWith("#QiaoChooseLockedKingdomNoWild:::"))
             lu.assertEquals(#prop.generals, 2)
             if player.serverplayer:getState() ~= fk.Player_Robot then
               FkTest.setNextReplies(player, { req.default_reply[player.id] })
@@ -558,6 +558,10 @@ function Testlocked_factions:testHumanVsAIEqualFactionsExceedNormalCapWithoutTur
   local room, humans, robots = startHumanVsAI(5, 5)
   lu.assertEquals(humans, { 5 })
   lu.assertEquals(robots, { 5 })
+  lu.assertTrue(room:getBanner("qiao_wild_generals_banned"))
+  for _, name in ipairs(room.general_pile) do
+    lu.assertNotEquals(Fk.generals[name].kingdom, "wild")
+  end
   FkTest.runInRoom(function()
     local hidden = room.players[#room.players]
     for i = 1, #room.players - 1 do
@@ -570,6 +574,42 @@ function Testlocked_factions:testHumanVsAIEqualFactionsExceedNormalCapWithoutTur
     hidden:revealGeneral(false, true)
     lu.assertEquals(hidden.kingdom, hidden:getMark("__heg_init_kingdom"))
   end)
+end
+
+function Testlocked_factions:testFourPlayerNormalGameReportsWildExclusiveGeneralBan()
+  local ids = { 1, 2, 3, 4 }
+  for id = 5, 8 do ClientInstance:removePlayer({ id }) end
+  local logs = {}
+  local room = support.createRoom {
+    mode = Modes.collection,
+    backend = FkTest.createFakeRoom(ids),
+    realSelection = true,
+    settings = {
+      qiao_wild_count = 4,
+      _mode = { generalTimeout = 1 },
+    },
+    configure = function(current)
+      local sendLog = current.sendLog
+      function current:sendLog(log, ...)
+        table.insert(logs, log)
+        return sendLog(self, log, ...)
+      end
+    end,
+  }
+  local banLog = table.find(logs, function(entry)
+    return entry.type == "#QiaoFactionBan" or entry.type == "#QiaoFactionBanNoWild"
+  end)
+  lu.assertNotNil(banLog)
+  lu.assertEquals(banLog.type, "#QiaoFactionBanNoWild")
+  lu.assertTrue(room:getBanner("qiao_wild_generals_banned"))
+  lu.assertTrue(Selection.prompt(room):startsWith("#QiaoChooseGeneralsBansNoWild:::"))
+  for _, name in ipairs(room.general_pile) do
+    lu.assertNotEquals(Fk.generals[name].kingdom, "wild")
+  end
+  for _, player in ipairs(room.players) do
+    lu.assertNotEquals(Fk.generals[player:getMark("__heg_general")].kingdom, "wild")
+    lu.assertNotEquals(Fk.generals[player:getMark("__heg_deputy")].kingdom, "wild")
+  end
 end
 
 function Testlocked_factions:testHumanVsAIKeepsSingleExtraRobotTogether()

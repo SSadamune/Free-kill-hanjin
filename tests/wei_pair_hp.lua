@@ -273,4 +273,86 @@ function Testqiao_wei_pair_hp:testLateYingqiWithQualifyingPartnerUsesThreeFish()
   lu.assertEquals(P.max_hp(WEI002, GUEST, r), 3)
 end
 
+function Testqiao_wei_pair_hp:testSelectionHintsForYingqiMatchOpeningRules()
+  local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+  local G = guestFactions()
+  local MENGDA = "qiao_heg__weishu079" -- 牌面魏/蜀多势力
+  local WANGJI = "qiao_heg__weijin053" -- 牌面魏/晋多势力
+  local GUOHUAI = "qiao_heg__wei032"   -- 单势力魏；晋客将
+  local SIMAYAN = "qiao_heg__jin001"   -- 单势力晋
+
+  -- 场景 1：关闭客将替换（普通选将框 QiaoChooseGeneralBox），魏允许、蜀禁用。
+  support.clearRoom()
+  local plainRoom = support.createRoom {
+    mode = "qiao_free_mode",
+    realSelection = true,
+    settings = {
+      qiao_guest_replacement = false,
+      qiao_candidate_kingdoms = { "wei", "wu", "han", "jin" },
+      qiao_kingdom_limit = 4,
+      qiao_wild_count = 0,
+    },
+  }
+  FkTest.runInRoom(function()
+    local offers = { WEI002, MENGDA, GUEST, PLAIN, JIN009, WANGJI }
+    for _, name in ipairs(offers) do table.removeOne(plainRoom.disabled_generals, name) end
+    G.ensure(plainRoom, offers)
+    local data = Selection.askData(plainRoom, offers)
+    lu.assertEquals(data.component.url, Selection.choose_url)
+    local hints = data.component.model.prop.extraData.yingqiPairs
+    -- 孟达虽仅按魏势力入场，但牌面属多势力，必触发应期。
+    lu.assertEquals(hints[WEI002][MENGDA], "multi")
+    lu.assertEquals(hints[MENGDA][WEI002], "multi")
+    -- 王基（魏/晋）与魏司马懿、晋司马懿均互报多势力应期。
+    lu.assertEquals(hints[WEI002][WANGJI], "multi")
+    lu.assertEquals(hints[WANGJI][WEI002], "multi")
+    lu.assertEquals(hints[JIN009][WANGJI], "multi")
+    lu.assertEquals(hints[WANGJI][JIN009], "multi")
+    -- 普通单势力配将（曹操、夏侯惇）不亮应期提示。
+    lu.assertNil(hints[WEI002][GUEST])
+    lu.assertNil(hints[WEI002][PLAIN])
+  end)
+
+  -- 场景 2：开启客将替换（客将选将框 GuestRedrawBox），魏禁用、晋允许。
+  support.clearRoom()
+  local guestRoom = support.createRoom {
+    mode = "qiao_free_mode",
+    realSelection = true,
+    settings = {
+      qiao_guest_replacement = true,
+      qiao_candidate_kingdoms = { "shu", "wu", "han", "jin" },
+      qiao_kingdom_limit = 4,
+      qiao_wild_count = 0,
+    },
+  }
+  FkTest.runInRoom(function()
+    local offers = { WEI002, JIN009, GUOHUAI, WANGJI, SIMAYAN }
+    for _, name in ipairs(offers) do table.removeOne(guestRoom.disabled_generals, name) end
+    G.ensure(guestRoom, offers)
+    local data = Selection.askData(guestRoom, offers)
+    lu.assertEquals(data.component.url, Selection.redraw_url)
+    local hints = data.component.model.prop.extraData.yingqiPairs
+    -- 郭淮以晋客将入场，与魏司马懿/晋司马懿均稳定触发客将应期。
+    lu.assertEquals(hints[WEI002][GUOHUAI], "guest")
+    lu.assertEquals(hints[GUOHUAI][WEI002], "guest")
+    lu.assertEquals(hints[JIN009][GUOHUAI], "guest")
+    lu.assertEquals(hints[GUOHUAI][JIN009], "guest")
+    -- 王基（魏/晋）虽魏被禁，仍按牌面多势力稳定触发。
+    lu.assertEquals(hints[WEI002][WANGJI], "multi")
+    lu.assertEquals(hints[JIN009][WANGJI], "multi")
+    -- 普通单势力晋司马炎不满足应期（司马懿配单势力普通晋将不加成）。
+    lu.assertNil(hints[WEI002][SIMAYAN])
+    lu.assertNil(hints[JIN009][SIMAYAN])
+
+    -- 场景 3：未决势力条件（部分合法势力客将触发、部分原势力不触发）只给 conditional，不误报保底。
+    guestRoom:setBanner("all_kingdoms", { "wei", "jin" })
+    G.store(guestRoom, {
+      [WEI002] = { name = WEI002, source = "mixed", kingdoms = { "wei", "jin" }, guestKingdoms = { "jin" }, guest = true },
+      [GUOHUAI] = { name = GUOHUAI, source = "mixed", kingdoms = { "wei", "jin" }, guestKingdoms = { "jin" }, guest = true },
+    })
+    lu.assertEquals(Selection.yingqiStatus(guestRoom, WEI002, GUOHUAI), "conditional")
+    lu.assertEquals(Selection.yingqiStatus(guestRoom, GUOHUAI, WEI002), "conditional")
+  end)
+end
+
 return { name = "qiao_wei_pair_hp" }

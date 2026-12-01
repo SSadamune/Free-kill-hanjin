@@ -10,12 +10,22 @@ Item {
   property Item card: null
   property bool standalone: false
   property real badgeSize: 22
-  readonly property bool clustered: factions.length >= 3
+  readonly property var cleanFactions: {
+    const result = [];
+    if (!factions || typeof factions === "string" || typeof factions.length !== "number") return result;
+    for (let i = 0; i < factions.length; ++i) {
+      const item = factions[i];
+      if (typeof item === "string" && item.length > 0 && !result.includes(item))
+        result.push(item);
+    }
+    return result;
+  }
+  readonly property bool clustered: cleanFactions.length >= 3
   readonly property real columnStep: badgeSize * 18 / 22
   readonly property real rowStep: badgeSize * 15 / 22
-  readonly property int topCount: Math.floor(factions.length / 2)
-  readonly property int topOffset: factions.length % 2 ? columnStep / 2 : 0
-  readonly property int bottomOffset: factions.length % 2 ? 0 : 6
+  readonly property int topCount: Math.floor(cleanFactions.length / 2)
+  readonly property int topOffset: cleanFactions.length % 2 ? columnStep / 2 : 0
+  readonly property int bottomOffset: cleanFactions.length % 2 ? 0 : 6
 
   x: 2
   y: 2
@@ -30,7 +40,7 @@ Item {
         parts.push({ item: child, property: "visible", role: "badge" });
       } else if (child instanceof Row) {
         parts.push({ item: child, property: "x", role: "hp" });
-      } else if (child instanceof Text && child.wrapMode === Text.WrapAnywhere) {
+      } else if (child instanceof Text && child.wrapMode === Text.WrapAnywhere && child.width === 20) {
         parts.push({ item: child, property: "y", role: "name" });
       }
     }
@@ -43,7 +53,7 @@ Item {
       required property var modelData
       target: modelData.item
       property: modelData.property
-      when: badges.clustered
+      when: badges.clustered && badges.visible
       value: {
         switch (modelData.role) {
           case "badge": return false;
@@ -55,7 +65,7 @@ Item {
   }
 
   Repeater {
-    model: badges.clustered || badges.standalone ? badges.factions : []
+    model: badges.clustered || badges.standalone ? badges.cleanFactions : []
 
     Image {
       required property int index

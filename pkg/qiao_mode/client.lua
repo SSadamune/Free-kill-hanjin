@@ -21,6 +21,7 @@ local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
+local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
@@ -356,6 +357,7 @@ function QiaoClient:sendDataToUI(data)
   self:notifyUI("QiaoOwnHiddenGeneralsChanged", {})
   self:notifyUI("QiaoDiscardChanged", {})
   self:notifyUI("QiaoSelectionFinished", {})
+  self:notifyUI("QiaoNewGame", {})
 end
 
 function QiaoClient:skillStates(playerId)
@@ -586,6 +588,7 @@ function QiaoClient:syncStartRoster(data)
   -- 对局页面在 ArrangeSeats 前按名单顺序建立头像，本人先占右下角。
   self.players = players
   self.alive_players = table.simpleClone(players)
+  self:notifyUI("QiaoNewGame", {})
 end
 
 function QiaoClient:initialize(client)
@@ -597,6 +600,11 @@ function QiaoClient:initialize(client)
   self:addRequestHandler("AskForUseCard", QiaoUseCard)
   self:addRequestHandler("AskForResponseCard", require "packages.qiao.pkg.qiao_mode.response_card")
   self:addRequestHandler("AskForUseActiveSkill", QiaoActiveSkill)
+end
+
+function QiaoClient:startGame()
+  BaseClient.startGame(self)
+  self:notifyUI("QiaoNewGame", {})
 end
 
 function QiaoClient:playCard(data)
@@ -668,6 +676,17 @@ function QiaoClient:guestCardFactions()
   local allowed = self:getBanner("all_kingdoms")
   if not self:guestIllustrationsEnabled() or not allowed then return {} end
   return Guest.replacementFactionsForDisplay(allowed)
+end
+
+function QiaoClient:guessableKingdoms()
+  local allowed = self:getBanner("all_kingdoms")
+  if type(allowed) ~= "table" or #allowed == 0 then return {} end
+  local result = { "unknown" }
+  for _, kingdom in ipairs(allowed) do
+    if Ban.isKnown(kingdom) then table.insertIfNeed(result, kingdom) end
+  end
+  table.insert(result, "wild")
+  return result
 end
 
 -- 读取客户端同步的实体弃牌堆。桌面动画消失时，这些牌可能仍在堆中。

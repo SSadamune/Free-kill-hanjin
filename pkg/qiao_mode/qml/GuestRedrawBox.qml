@@ -26,8 +26,10 @@ GraphicsBox {
 
   SelectionAscensionBadges {
     cards: generalCardList
+    selectionModel: root.dataModel
     eligible: root.dataModel.extraData.ascensions ?? ({})
     loyaltyEligible: root.dataModel.extraData.loyaltyAscensions ?? ({})
+    yingqiPairs: root.dataModel.extraData.yingqiPairs ?? ({})
   }
 
   property var draggingCard: null

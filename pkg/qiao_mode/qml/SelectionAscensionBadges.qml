@@ -8,20 +8,109 @@ QtObject {
   required property Repeater cards
   required property var eligible
   property var loyaltyEligible: ({})
+  property var selectionModel: null
+  property var yingqiPairs: ({})
+  property int selectionRevision: 0
 
-  function attach(card) {
+  function attach(card, index) {
     if (card && !card.children.some(child => child.objectName === "qiaoSelectionBadges")) {
-      badges.createObject(card, { card });
+      badges.createObject(card, { card, cardIndex: index });
     }
   }
 
+  function combineYingqiStatus(statuses) {
+    const unique = [];
+    for (const status of statuses ?? []) {
+      if (status && !unique.includes(status)) unique.push(status);
+    }
+    if (!unique.length) return "";
+    if (unique.length === 1) return unique[0];
+    const guaranteed = unique.filter(status => status !== "conditional");
+    if (!guaranteed.length) return "conditional";
+    return guaranteed.length === 1 ? guaranteed[0] : "active";
+  }
+
+  function yingqiStatusFor(cardIndex, cardName) {
+    root.selectionRevision;
+    const map = root.yingqiPairs;
+    if (!map || !cardName) return "";
+    const count = root.cards?.count ?? 0;
+    const nameAt = idx => {
+      const fromModel = root.selectionModel?.generals?.[idx];
+      if (fromModel) return fromModel;
+      return root.cards?.itemAt(idx)?.dataModel?.name ?? "";
+    };
+    const pairStatus = (main, deputy) => (main && deputy && main !== deputy) ? (map[main]?.[deputy] ?? "") : "";
+    const selected = Array.from(root.selectionModel?.resultInt ?? [], Number)
+      .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < count);
+
+    if (selected.length >= 2) {
+      const mainIdx = selected[0];
+      const deputyIdx = selected[1];
+      if (cardIndex !== mainIdx && cardIndex !== deputyIdx) return "";
+      return pairStatus(nameAt(mainIdx), nameAt(deputyIdx));
+    }
+
+    if (selected.length === 1) {
+      const selIdx = selected[0];
+      const selName = nameAt(selIdx);
+      if (cardIndex === selIdx) {
+        const statuses = [];
+        for (let i = 0; i < count; ++i) {
+          if (i === selIdx) continue;
+          const status = pairStatus(selName, nameAt(i));
+          if (status) statuses.push(status);
+        }
+        return combineYingqiStatus(statuses);
+      }
+      return pairStatus(selName, cardName);
+    }
+
+    const statuses = [];
+    for (let i = 0; i < count; ++i) {
+      if (i === cardIndex) continue;
+      const other = nameAt(i);
+      const forward = pairStatus(cardName, other);
+      const reverse = pairStatus(other, cardName);
+      if (forward) statuses.push(forward);
+      if (reverse) statuses.push(reverse);
+    }
+    return combineYingqiStatus(statuses);
+  }
+
+  function yingqiCaption(status) {
+    switch (status) {
+      case "multi": return Lua.tr("qiao_selection_yingqi_multi");
+      case "guest": return Lua.tr("qiao_selection_yingqi_guest");
+      case "active": return Lua.tr("qiao_selection_yingqi_active");
+      case "conditional": return Lua.tr("qiao_selection_yingqi_conditional");
+      default: return "";
+    }
+  }
+
+  onYingqiPairsChanged: ++selectionRevision
+
   Component.onCompleted: {
-    for (let i = 0; i < cards.count; ++i) attach(cards.itemAt(i));
+    for (let i = 0; i < cards.count; ++i) attach(cards.itemAt(i), i);
   }
 
   readonly property Connections cardChanges: Connections {
     target: root.cards
-    function onItemAdded(index, item) { root.attach(item); }
+    function onItemAdded(index, item) {
+      root.attach(item, index);
+      ++root.selectionRevision;
+    }
+    function onItemRemoved() { ++root.selectionRevision; }
+  }
+
+  readonly property Connections modelChanges: Connections {
+    target: root.selectionModel
+    ignoreUnknownSignals: true
+    function onResultIntChanged() { ++root.selectionRevision; }
+    function onResultChanged() { ++root.selectionRevision; }
+    function onGeneralsChanged() { ++root.selectionRevision; }
+    function onGeneralChanged() { ++root.selectionRevision; }
+    function onExtraDataChanged() { ++root.selectionRevision; }
   }
 
   readonly property Component badges: Component {
@@ -29,8 +118,10 @@ QtObject {
       id: tags
       objectName: "qiaoSelectionBadges"
       required property Item card
+      required property int cardIndex
       readonly property Item nativeCompanion: card.children.find(child => child instanceof Image
         && /-companions(?:\.png)?$/i.test(child.source.toString())) ?? null
+      readonly property string yingqiStatus: root.yingqiStatusFor(tags.cardIndex, tags.card.dataModel?.name ?? "")
 
       anchors.right: parent.right
       anchors.rightMargin: 1
@@ -58,6 +149,12 @@ QtObject {
         objectName: "qiaoCompanionBadge"
         caption: Lua.tr("Companions")
         visible: tags.card.dataModel?.hasCompanion ?? false
+      }
+
+      SelectionBadge {
+        objectName: "qiaoPairBonusBadge"
+        caption: root.yingqiCaption(tags.yingqiStatus)
+        visible: caption !== ""
       }
     }
   }

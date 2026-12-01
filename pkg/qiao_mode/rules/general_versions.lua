@@ -159,7 +159,8 @@ end
 --- @param pick fun(list: string[], n: integer): string[]
 --- @param get fun(name: string): General
 --- @param opts? { candidates?: string[], limit?: integer, guestReplacement?: boolean }
-function M.planPool(playerCount, names, previous, wildCount, pick, get, opts)
+--- @param canUse? fun(name: string): boolean @ 房间禁将、禁包和隐藏限制
+function M.planPool(playerCount, names, previous, wildCount, pick, get, opts, canUse)
   assert(type(playerCount) == "number" and playerCount >= 1, "Invalid player count")
   assert(type(wildCount) == "number" and wildCount >= 0 and wildCount % 1 == 0,
     "Wild general count must be a non-negative integer")
@@ -179,10 +180,8 @@ function M.planPool(playerCount, names, previous, wildCount, pick, get, opts)
   end
 
   -- 四人及以下：原版野心家专属武将完全不参与发将，全部由登记的效忠版代替。
-  local keptWild = {}
-  if playerCount >= M.MIN_WILD_PLAYERS then
-    keptWild = pick(wild, math.min(wildCount, #wild))
-  end
+  local wildLimit = playerCount >= M.MIN_WILD_PLAYERS and wildCount or 0
+  local keptWild = wildLimit > 0 and pick(wild, math.min(wildLimit, #wild)) or {}
   local keptWildSet = {}
   for _, name in ipairs(keptWild) do keptWildSet[name] = true end
 
@@ -193,7 +192,7 @@ function M.planPool(playerCount, names, previous, wildCount, pick, get, opts)
   for _, name in ipairs(wild) do
     if not keptWildSet[name] then
       for _, loyalty in ipairs(M.loyalty_versions(name)) do
-        if not candidateSeen[loyalty] then
+        if not candidateSeen[loyalty] and (not canUse or canUse(loyalty)) then
           candidateSeen[loyalty] = true
           table.insert(candidates, loyalty)
         end
@@ -219,9 +218,8 @@ function M.planPool(playerCount, names, previous, wildCount, pick, get, opts)
     end
   end
   for _, name in ipairs(keptWild) do table.insert(kept, name) end
-  for _, name in ipairs(wild) do
-    if not keptWildSet[name] then table.insert(excluded, name) end
-  end
+  local replaced = table.filter(wild, function(name) return not keptWildSet[name] end)
+  table.insertTable(excluded, replaced)
 
   return {
     banned = plan.banned,
@@ -231,12 +229,47 @@ function M.planPool(playerCount, names, previous, wildCount, pick, get, opts)
     kept = kept,
     excluded = excluded,
     wild_kept = keptWild,
+    wild_replaced = replaced,
+    wild_banned = wildLimit == 0,
   }
 end
 
 --- 房间入口；mode.lua 只调用此函数即可得到完整的允许势力、将池与排除名单。
 function M.plan(room, names, previous, wildCount, pick, get, opts)
-  return M.planPool(#room.players, names, previous, wildCount, pick, get, opts)
+  local function canUse(name) return Fk:canUseGeneral(name) end
+  if room:getSettings("disableSameConvert") then
+    return M.planPool(#room.players, names, previous, wildCount, pick, get, opts, canUse)
+  end
+
+  -- 本体已经按真名留了一张牌，可能留下效忠版，也可能留下标准司马昭。
+  -- 仅展开这些同名版本组已有的牌位，先按本局规则选版本，再还原为一个发将牌位。
+  local byTrueName = {}
+  for loyalty, original in pairs(Wild.originals) do
+    local trueName = get(original).trueName
+    if trueName == get(loyalty).trueName then byTrueName[trueName] = original end
+  end
+  local candidates = table.simpleClone(names)
+  for _, name in ipairs(names) do
+    local original = byTrueName[get(name).trueName]
+    if original then
+      if canUse(original) then table.insertIfNeed(candidates, original) end
+      table.insertTableIfNeed(candidates, Fk:getSameGenerals(name))
+    end
+  end
+  local plan = M.planPool(#room.players, candidates, previous, wildCount, pick, get, opts, canUse)
+  local slots, dealt = {}, {}
+  for _, name in ipairs(plan.kept) do
+    local trueName = get(name).trueName
+    local slot = slots[trueName]
+    if not slot then
+      table.insert(dealt, name)
+      if byTrueName[trueName] then slots[trueName] = #dealt end
+    elseif name == byTrueName[trueName] or M.is_loyalty(name) then
+      dealt[slot] = name
+    end
+  end
+  plan.kept = dealt
+  return plan
 end
 
 --- 选将合法性查询。君主版永不合法；普通牌和已入池的效忠版沿用

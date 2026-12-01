@@ -14,10 +14,21 @@ QtObject {
   property bool onlyRegistered: false
   property bool inRoom: false
 
+  function sanitizeFactions(list) {
+    const result = [];
+    if (!list || typeof list === "string" || typeof list.length !== "number") return result;
+    for (let i = 0; i < list.length; ++i) {
+      const item = list[i];
+      if (typeof item === "string" && item.length > 0 && !result.includes(item))
+        result.push(item);
+    }
+    return result;
+  }
+
   function appearanceFor(name) {
     const known = name && name !== "anjiang";
     if (!known) return { guestFactions: [], factions: [] };
-    const registered = factions?.[name] ?? [];
+    const registered = sanitizeFactions(factions?.[name]);
     const guestFactions = enabledInContext
       ? (inRoom ? GuestIllustration.roomFactions(registered) : registered) : [];
     const picture = GuestIllustration.picture(name,
@@ -27,7 +38,11 @@ QtObject {
       const printed = Ltk.getGeneralData(name);
       const key = JSON.stringify(name);
       const extra = Lua.ev(`Fk.generals[${key}] and Fk.generals[${key}].qiaoKingdoms and json.encode(Fk.generals[${key}].qiaoKingdoms)`);
-      display = extra ? JSON.parse(extra) : [printed.kingdom, printed.subkingdom].filter(Boolean);
+      let parsed = null;
+      if (typeof extra === "string" && extra.length > 0) {
+        try { parsed = JSON.parse(extra); } catch (e) { parsed = null; }
+      }
+      display = sanitizeFactions(Array.isArray(parsed) ? parsed : [printed.kingdom, printed.subkingdom]);
     }
     return { picture, guestFactions, factions: display };
   }
@@ -101,8 +116,10 @@ QtObject {
       readonly property Binding source: Binding {
         target: compact.art
         property: "source"
-        when: !!compact.appearance.picture
+        when: compact.name !== ""
         value: compact.appearance.picture
+          ?? SkinBank.getGeneralExtraPic(compact.name, "avatar/")
+          ?? SkinBank.getGeneralPicture(compact.name)
       }
       readonly property Binding crop: Binding {
         target: compact.art
@@ -175,13 +192,14 @@ QtObject {
       objectName: "qiaoGeneralCardArtwork"
       required property Item card
       readonly property string graphic: card.dataModel?.picName ?? ""
-      readonly property var appearance: root.appearanceFor(
-        card.dataModel?.known && graphic.startsWith("general:") ? graphic.slice(8) : "")
+      readonly property string generalName: card.dataModel?.known && graphic.startsWith("general:")
+        ? graphic.slice(8) : ""
+      readonly property var appearance: root.appearanceFor(generalName)
       Binding {
         target: illustration.card
         property: "cardFrontSource"
-        when: !!illustration.appearance.picture
-        value: illustration.appearance.picture
+        when: illustration.generalName !== ""
+        value: illustration.appearance.picture ?? SkinBank.getGeneralPicture(illustration.generalName)
       }
       GuestFactionBadges {
         // Poker-style cards use the left corner for suit and rank.

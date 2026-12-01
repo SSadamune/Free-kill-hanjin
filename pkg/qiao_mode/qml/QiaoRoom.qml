@@ -19,12 +19,40 @@ Room {
   property var mountDistanceLabels: ({})
   property bool guestIllustrations: false
   property var guestCardFactions: ({})
+  property var kingdomGuessOptions: []
+  property var localKingdomGuesses: ({})
+  property int kingdomGuessRevision: 0
   readonly property alias generalCardPresentation: roomGeneralAppearance
 
   function refreshGeneralCardPresentation() {
     guestIllustrations = !!GuestIllustration.enabledInRoom();
     guestCardFactions = guestIllustrations
       ? JSON.parse(Lua.ev("json.encode(ClientInstance:guestCardFactions())") ?? "{}") : {};
+    const options = JSON.parse(Lua.ev("json.encode(ClientInstance:guessableKingdoms())") ?? "[]");
+    kingdomGuessOptions = Array.isArray(options) ? options : [];
+    ++kingdomGuessRevision;
+  }
+
+  function localKingdomGuess(playerId) {
+    kingdomGuessRevision;
+    if (!playerId || playerId === -1) return "unknown";
+    const choice = localKingdomGuesses[playerId] ?? "unknown";
+    return choice !== "unknown" && kingdomGuessOptions.includes(choice) ? choice : "unknown";
+  }
+
+  function setLocalKingdomGuess(playerId, kingdom) {
+    if (!playerId || playerId === -1) return;
+    const next = Object.assign({}, localKingdomGuesses);
+    if (!kingdom || kingdom === "unknown") delete next[playerId];
+    else next[playerId] = kingdom;
+    localKingdomGuesses = next;
+    ++kingdomGuessRevision;
+  }
+
+  function resetLocalKingdomGuesses() {
+    if (Object.keys(localKingdomGuesses).length === 0) return;
+    localKingdomGuesses = ({});
+    ++kingdomGuessRevision;
   }
   property int pileActionRevision: 0
   property int ciRevision: 0
@@ -228,6 +256,7 @@ Room {
   Component { id: referencePane; SkillReferencePane { generalCardPresentation: roomGeneralAppearance } }
   Component { id: edictMark; EdictMarkButton {} }
   Component { id: edictPile; EdictPile {} }
+  Component { id: kingdomGuess; KingdomGuessBadge {} }
   Component {
     id: statusLabels
     PortraitStatusLabels {
@@ -555,6 +584,15 @@ Room {
       const photo = photoModel.get(i).modelData.photoItem;
       if (!photo) continue;
       roomGeneralAppearance.watch(photo);
+      if (!photo.children.some(child => child.objectName === "qiaoKingdomGuess")) {
+        const badge = kingdomGuess.createObject(photo, {
+          photo,
+          popupParent: room,
+          options: Qt.binding(() => room.kingdomGuessOptions),
+          guess: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
+        });
+        badge.guessed.connect(kingdom => room.setLocalKingdomGuess(photo.playerid, kingdom));
+      }
       if (!photo.children.some(child => child.objectName === "qiaoFocusedSeat"))
         focusedSeat.createObject(photo, { photo });
       const marks = photo?.picMarkArea;
@@ -630,6 +668,7 @@ Room {
     roomGeneralAppearance.watch(room);
     addCallback("QiaoMoveCards", (_, data) => CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile));
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
+    addCallback("QiaoNewGame", resetLocalKingdomGuesses);
     addCallback("QiaoSelectionFinished", refreshSeatVisibility);
     addCallback("QiaoSkillStatusChanged", () => { ++room.skillStatusRevision; });
     addCallback("QiaoPindianStart", () => {
