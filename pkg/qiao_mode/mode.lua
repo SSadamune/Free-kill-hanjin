@@ -335,6 +335,7 @@ function M.create(base, name)
         return { player.id, native:getScreenName(), native:getAvatar(), false, native:getTotalGameTime() }
       end))
       require("packages.qiao.pkg.qiao_mode.ai").install(self.room)
+      room:addRequestHandler("AskForResponseCard", require "packages.qiao.pkg.qiao_mode.response_card")
       if collection then
         local settings = self.room.settings
         settings._mode = settings._mode or {}

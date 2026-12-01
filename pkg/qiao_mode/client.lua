@@ -595,6 +595,7 @@ function QiaoClient:initialize(client)
   self:addCallback("QiaoStartRoster", self.syncStartRoster)
   self:addRequestHandler("PlayCard", QiaoPlayCard)
   self:addRequestHandler("AskForUseCard", QiaoUseCard)
+  self:addRequestHandler("AskForResponseCard", require "packages.qiao.pkg.qiao_mode.response_card")
   self:addRequestHandler("AskForUseActiveSkill", QiaoActiveSkill)
 end
 
