@@ -81,6 +81,13 @@ function Testqiao_buchen:testRegisteredSkillsAreImplemented()
   lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__qunweiwu035"].prefix), "不臣·下")
 end
 
+function Testqiao_buchen:testLordDongzhuoUsesLordDisplayName()
+  local g = assert(Fk.generals["qiao_heg__em_qun006"])
+  lu.assertEquals(g.trueName, "董卓", "配对与来源仍使用真名")
+  lu.assertEquals(Fk:translate("qiao_heg__em_qun006"),
+    '<font color="#FFFF00">君</font>董卓', "武将一览应显示君董卓")
+end
+
 function Testqiao_buchen:testZongxuanOrdersOnlyOwnDiscardsWithinRemainingQuota()
   play("wuhan030", function(room, p, other)
     local cards = {}

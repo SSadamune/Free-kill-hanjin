@@ -34,8 +34,12 @@ skill:addEffect(fk.CardUseFinished, {
     end
   end,
   on_use = function(self, event, target, p)
-    p.room:useCard(event:getCostData(self).use)
+    local use = event:getCostData(self).use
+    -- 先摸一张：这张追击牌自身的 CardUseFinished 可能再次触发合击。若把摸牌
+    -- 放在 room:useCard 之后，第一次的摸牌会被第二次追击压后，出现两张杀都
+    -- 结算完才一起摸两张。
     if not p.dead then p:drawCards(1, skill.name) end
+    p.room:useCard(use)
   end,
 })
 Fk:loadTranslationTable {

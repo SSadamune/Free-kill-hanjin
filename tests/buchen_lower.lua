@@ -153,6 +153,37 @@ function Testqiao_buchen_lower:testGuangaoSkipsUnmodifiedSlashAndOffersAllFinalT
   end)
 end
 
+function Testqiao_buchen_lower:testGuangaoRequiresShownSkillWhenAnotherPlayerUsesSlash()
+  play("weiwu080", function(room, p, other, third)
+    local s = "qiao__skill_weiwu080_1"
+    p:hideGeneral(false)
+    local asked = 0
+    local hiddenUse = UseCardData:new {from = other, tos = {third}, card = Fk:cloneCard("qiao__slash")}
+    T.withSkillRequests(room, s, {
+      askToChoosePlayers = function() asked = asked + 1 return {} end,
+    }, function()
+      room.logic:trigger(fk.AfterCardTargetDeclared, p, hiddenUse)
+    end)
+    lu.assertEquals(asked, 0, "文钦未明置时不应向用牌者询问追加目标")
+    lu.assertFalse(table.contains(hiddenUse.tos, p))
+
+    p:revealGeneral(false)
+    local chosen
+    local shownUse = UseCardData:new {from = other, tos = {third}, card = Fk:cloneCard("qiao__slash")}
+    T.withSkillRequests(room, s, {
+      askToChoosePlayers = function(_, who, req)
+        lu.assertIs(who, other, "追加目标的选择权属于使用【杀】的其他角色")
+        chosen = req.targets[1]
+        return { chosen }
+      end,
+    }, function()
+      room.logic:trigger(fk.AfterCardTargetDeclared, p, shownUse)
+    end)
+    lu.assertIs(chosen, p, "文钦明置后应作为可追加目标提供")
+    lu.assertTrue(table.contains(shownUse.tos, p))
+  end)
+end
+
 function Testqiao_buchen_lower:testHuhuReturnsUnspentCardsToHand()
   play("jinqun080", function(room, p)
     local s = "qiao__skill_jinqun080_2"

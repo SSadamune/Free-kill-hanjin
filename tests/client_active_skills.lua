@@ -415,4 +415,60 @@ function Testqiao_client_active_skills:testServerNormalPlaySharedDeclarationScen
   end
 end
 
+function Testqiao_client_active_skills:testSijuCardNameShowsReadableDefault()
+  local room=FkTest.room
+  local me=room.players[1]
+  inRoom(function()
+    skill_test.installDualGenerals(room,me,{main="qiao_heg__shujin096",deputy="qiao_test__shu_2",kingdom="shu"})
+    room.current,me.phase=me,Player.Play
+    me.faceup=true
+  end)
+  client_room.run(room,function(clients)
+    local handler=qiaoPlayCardClass():new(clients[1])
+    handler:setup()
+    handler:selectSkill("qiao__skill_shujin096_2",{selected=true})
+    local item=handler.scene:getAllItems("Interaction")["1"]
+    local spec=item and item.spec
+    lu.assertEquals(spec and spec.type,"combo","死拒应使用可显示文字的下拉框")
+    lu.assertIs(spec.default,Fk:translate("qiao__archery_attack"),"默认选项应为万箭齐发")
+    lu.assertTrue(table.contains(spec.choices,spec.default))
+    handler:_finish()
+  end)
+end
+
+function Testqiao_client_active_skills:testDaoyunSelectsCardsAndTargetInOneRequest()
+  local room = FkTest.room
+  local me, near, far = room.players[1], room.players[2], room.players[3]
+  inRoom(function()
+    skill_test.installDualGenerals(room, me, {
+      main = "qiao_heg__wei086", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    room:setPlayerProperty(near, "kingdom", "shu")
+    room:setPlayerProperty(far, "kingdom", "shu")
+    room.current, me.phase = me, Player.Play
+    me:throwAllCards("he")
+    local card = room:printCard("qiao__jink", Card.Heart, 2)
+    room:obtainCard(me, card, false, fk.ReasonJustMove)
+  end)
+
+  client_room.run(room, function(clients)
+    local clientMe = clients[1]
+    local handler = qiaoPlayCardClass():new(clientMe)
+    handler.skill_name = "qiao__skill_wei086_2"
+    handler:setup()
+    handler:selectSkill("qiao__skill_wei086_2", { selected = true })
+
+    lu.assertFalse(handler:targetValidity(clients[2].id), "距离为1的角色不能成为导运目标")
+    lu.assertTrue(handler:targetValidity(clients[3].id), "距离为2的不同势力角色应可选")
+    handler:selectTarget(clients[3].id, { selected = true })
+    lu.assertFalse(handler:feasible(), "只选目标、未选牌时不能确认")
+
+    local card = clientMe:getCardIds(Player.Hand)[1]
+    lu.assertTrue(handler:cardValidity(card), "选中目标后应能在同一请求内选牌")
+    handler:selectCard(card, { selected = true })
+    lu.assertTrue(handler:feasible(), "选牌和选目标在同一请求内完成时应可确认")
+    handler:_finish()
+  end)
+end
+
 return { name = "qiao_client_active_skills" }

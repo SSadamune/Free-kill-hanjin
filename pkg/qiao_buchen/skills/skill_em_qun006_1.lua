@@ -1,4 +1,4 @@
-local skill = fk.CreateSkill { name = "qiao__skill_em_qun006_1" }
+local skill = fk.CreateSkill { name = "qiao__skill_em_qun006_1", tags = { Skill.Compulsory } }
 skill.qiaoImplemented = true
 local M = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
 local H = require "packages.hegemony.util"

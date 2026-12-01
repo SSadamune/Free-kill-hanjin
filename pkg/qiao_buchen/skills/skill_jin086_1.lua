@@ -2,20 +2,28 @@ local skill = fk.CreateSkill { name = "qiao__skill_jin086_1" }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 local Pool = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local mark, later = "qiao_huanchao_kingdoms", "qiao_huanchao-turn"
 local function entry(room, kingdom)
   return table.find(Pool.availableTricks(room), function(trick) return trick.kingdom == kingdom end)
 end
 skill:addEffect(fk.Deathed, {
   can_trigger = function(self, event, target, p)
+    -- 野心家的死亡本身即为公开事实：即使此前没有经过明置/转野登记，
+    -- 也应先满足洛水之誓的池门槛，再尝试取得该势力锦囊。
     return p:hasSkill(skill.name)
       and target.kingdom ~= "unknown"
       and not table.contains(p:getTableMark(mark), target.kingdom)
-      and (entry(p.room, target.kingdom) ~= nil or B.same(p, target))
+      and (target.kingdom == "wild"
+        or entry(p.room, target.kingdom) ~= nil or B.same(p, target))
   end,
   on_use = function(self, event, target, p)
     local room = p.room
     room:addTableMarkIfNeed(p, mark, target.kingdom)
+    if target.kingdom == "wild" then
+      Cards.markWildSeen(room)
+      Pool.syncTricks(room)
+    end
     local trick = entry(room, target.kingdom)
     if B.same(p, target) then room:addPlayerMark(p, later, 1) end
     if trick then room:obtainCard(p, trick.id, true, fk.ReasonJustMove, p, skill.name) end

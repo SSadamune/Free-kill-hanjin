@@ -34,14 +34,20 @@ skill:addEffect(fk.EventPhaseStart, {
 skill:addEffect(fk.TurnStart, {
   global = true,
   can_refresh = function(self, event, target, p) return p == target and p:getMark(active) > 0 end,
-  on_refresh = function(self, event, target, p) p.room:setPlayerMark(p, active, 0) end,
+  on_refresh = function(self, event, target, p)
+    p.room:setPlayerMark(p, active, 0)
+  end,
 })
 skill:addEffect(fk.CardUsing, {
   global = true,
   can_refresh = function(self, event, target, p, data)
     return p == target and peachWine(data.card) and p.room.current
   end,
-  on_refresh = function(self, event, target, p) p.room:addPlayerMark(p.room.current, count, 1) end,
+  on_refresh = function(self, event, target, p)
+    local room = p.room
+    -- 本回合已用的桃/酒总数；状态面板按 3 - count 显示剩余次数。
+    room:addPlayerMark(room.current, count, 1)
+  end,
 })
 skill:addEffect("prohibit", {
   prohibit_use = function(self, p, card)

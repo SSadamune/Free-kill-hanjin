@@ -2,6 +2,7 @@
 -- 君主技：拥有诸王敕封册。
 local skill = fk.CreateSkill {
   name = "qiao__skill_em_jin001_1",
+  tags = { Skill.Compulsory },
 }
 skill.qiaoImplemented = true
 

@@ -42,7 +42,7 @@ return {
   { code = "wu038", name = "岑昏", title = "伐梁倾瓴", hp = 3, kingdoms = { "wu" }, companions = { "qiao_heg__wu045" }, skills = { "qiao__skill_wu038_1", "qiao__skill_wu038_2" } },
   { code = "qun044045", name = "张宝&张梁", title = "万人方集", hp = 4, kingdoms = { "qun" }, companions = { "qiao_heg__em_qun010", "qiao_heg__qun010" }, skills = { "qiao__skill_qun044045_1", "qiao__skill_qun044045_2" } },
   { code = "jin038", name = "杨骏", title = "阶缘荷栋", hp = 3, kingdoms = { "jin" }, skills = { "qiao__skill_jin038_1" } },
-  { code = "em_qun006", name = "董卓", title = "饕餮吞天", hp = 5, kingdoms = { "qun" }, skills = { "qiao__skill_em_qun006_1", "qiao__skill_em_qun006_2", "qiao__skill_em_qun006_3" } },
+  { code = "em_qun006", name = "董卓", displayName = [==[<font color="#FFFF00">君</font>董卓]==], title = "饕餮吞天", hp = 5, kingdoms = { "qun" }, skills = { "qiao__skill_em_qun006_1", "qiao__skill_em_qun006_2", "qiao__skill_em_qun006_3" } },
   { code = "hanwei031", name = "鲍信", title = "英杰首训", hp = 4, kingdoms = { "han", "wei" }, companions = { "qiao_heg__wei024" }, skills = { "qiao__skill_hanwei031_1" } },
   { code = "shuhan077", name = "孙狼", title = "受印抗暴", hp = 4, kingdoms = { "shu", "han" }, skills = { "qiao__skill_shuhan077_1", "qiao__skill_shuhan077_2" } },
   { code = "wuhan062", name = "留赞", title = "烈遏行云", hp = 4, kingdoms = { "wu", "han" }, companions = { "qiao_heg__wu042" }, skills = { "qiao__skill_wuhan062_1" } },

@@ -57,7 +57,7 @@ for _, data in ipairs(generals) do
   end
   if data.code == "am_jinwei003" then g:addRelatedSkill("qiao__skill_wei002_1") end
   if data.code == "shu017" then g.deputyMaxHpAdjustedValue = -1 end
-  translations[name], translations["#" .. name] = data.name, data.title
+  translations[name], translations["#" .. name] = data.displayName or data.name, data.title
   g:addCompanions(data.companions or {})
   if data.guests then Guest.registerGuest(name, data.guests) end
   for _, skill in ipairs(data.skills) do g:addSkill(skill) end

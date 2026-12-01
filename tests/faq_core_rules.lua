@@ -502,4 +502,24 @@ function Testfaq_core_rules:testModeIsolationInUpstreamHegemony()
   end)
 end
 
+function Testfaq_core_rules:testWildMarkerCanUseVanguardAfterRealVanguard()
+  local room = createQiaoRoomWithPlayers(5)
+  local p1 = room.players[1]
+  FkTest.runInRoom(function()
+    setupAllHidden(room, "wei")
+    H.addHegMark(p1, "wild", 1)
+    local wild = assert(Fk.skills["wild_skill&"])
+    local choices = wild:refresh_interaction(p1, {}, {}, {})
+    lu.assertTrue(table.contains(choices, "wild_vanguard"),
+      "有暗置角色且未选目标时，野心家仍应能选择执行先驱")
+
+    -- 模拟已使用一枚真正的先驱标记：消耗后再次检查野心家转换。
+    H.addHegMark(p1, "vanguard", 1)
+    H.removeHegMark(room, p1, "vanguard", 1)
+    choices = wild:refresh_interaction(p1, {}, {}, {})
+    lu.assertTrue(table.contains(choices, "wild_vanguard"),
+      "使用过先驱标记后，野心家仍应能转化执行先驱")
+  end)
+end
+
 return { name = "faq_core_rules" }

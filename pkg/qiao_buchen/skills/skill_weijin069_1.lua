@@ -22,8 +22,14 @@ skill:addEffect("viewas", {
   end,
   card_filter = Util.FalseFunc,
   view_as = function(self, p, ids)
-    local name = self.interaction.data
-    if #ids == 0 and ready(p) and table.contains(choices(), name) then
+    local name = self.interaction and self.interaction.data
+    -- 求闪/求杀回复在服务端重建时，请求 pattern 已清除，交互框可能没有回传牌名；
+    -- 此时按当前请求 pattern 的唯一合法牌名回退。
+    if Fk.currentResponsePattern then
+      local valid = choices()
+      if name == nil or not table.contains(valid, name) then name = valid[1] end
+    end
+    if #ids == 0 and ready(p) and name ~= nil and table.contains(choices(), name) then
       return M.card(name, skill.name)
     end
   end,

@@ -304,8 +304,8 @@ local function installVanguardTargets()
   wild.refresh_interaction = function(self, player, cards, targets, ...)
     local choices = refresh(self, player, cards, targets, ...)
     local room = Fk:currentRoom()
-    if Modes.inRoom(room) and not Fk.currentResponsePattern and #targets == 0
-      and not table.contains(choices, "wild_vanguard") and not hasVanguardTarget(room, player) then
+    -- 9527 的出牌窗口允许先看见野心家的先驱选项，再选择要观看的角色。
+    if Modes.inRoom(room) and not Fk.currentResponsePattern and not table.contains(choices, "wild_vanguard") then
       table.insert(choices, "wild_vanguard")
     end
     return choices

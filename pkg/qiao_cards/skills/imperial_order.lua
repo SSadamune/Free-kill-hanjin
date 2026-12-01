@@ -130,7 +130,13 @@ local function grantZhaoshu(room, holder)
   if room == nil or holder == nil then return false end
   local ok, P = pcall(require, "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han")
   if not ok or type(P) ~= "table" or type(P.grant) ~= "function" then return false end
-  return P.grant(room, holder) == true
+  local before = type(P.holder) == "function" and P.holder(room) or nil
+  local granted = P.grant(room, holder) == true
+  -- 只有本张【敕令】实际建立诏书时记录获得者；已有诏书时不重复播报。
+  if granted and before == nil then
+    room:sendLog { type = "#ImperialOrderZhaoshu", from = holder.id }
+  end
+  return granted
 end
 
 local function trackedCards(room)
@@ -223,6 +229,7 @@ Fk:loadTranslationTable {
   ["#qiao__imperial_order-choice"] = "敕令：选择明置武将牌并摸一张牌、弃置一张装备牌或失去1点体力",
   ["#qiao__imperial_order-discard"] = "敕令：请选择一张装备牌弃置",
   ["#ImperialOrderRemoved"] = "【敕令】移出游戏",
+  ["#ImperialOrderZhaoshu"] = "%from 因【敕令】获得“诏书”",
 }
 
 return skill

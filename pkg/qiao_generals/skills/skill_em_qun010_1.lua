@@ -4,6 +4,7 @@ local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
 
 local skill = fk.CreateSkill {
   name = P.HONGFA,
+  tags = { Skill.Compulsory },
 }
 skill.qiaoImplemented = true
 

@@ -158,6 +158,14 @@ local entries = {
   { "qiao__skill_wu010_3-cleanup-granted", "qiao__skill_wu010_3", "本回合拥有〖英魂〗和〖英姿〗。" },
   { "qiao_mushun_punish-turn", "qiao__retinue_skill_mushun", "本回合下次弃置牌或被其他角色弃置牌后，失去1点体力。" },
   { "qiao__skill_han017_1-locked-turn", "qiao__skill_han017_1", "本回合不能再次发动〖戡难〗。" },
+  { "qiao__skill_hanwu071_2-turn", "qiao__skill_hanwu071_2", "本回合不能再次发动〖诫言〗。" },
+  { "qiao__skill_shujin082_1-turn", "qiao__skill_shujin082_1", "本回合〖孑守〗失效。" },
+  { "qiao_luanchang_active", "qiao__skill_em_qun006_2", function(_, player)
+    local room = Fk:currentRoom()
+    local used = room and room.current and room.current:getMark("qiao_luanchang_count-turn") or 0
+    local left = math.max(0, 3 - used)
+    return ("本回合还可使用%d张【桃】或【酒】；用尽后本回合不能再使用。"):format(left), "桃酒次数 " .. left
+  end },
   { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("本回合手牌上限%s。") },
   { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏，直到当前回合结束。" },
   { "@qiao_gongqi-turn", "qiao__skill_wu028_1", bonus("本回合攻击范围%s。") },
@@ -194,6 +202,7 @@ local watched = {
   [History.USE_OR_RESPOND_COUNT] = true,
   [JIAN_MARK] = true,
   [M.luoyiCount] = true,
+  ["qiao_luanchang_count-turn"] = true,
   [Deck.BAN_DISPLAY] = true,
   [Deck.BAN_SUITS] = true,
   [Deck.USED_SUITS] = true,

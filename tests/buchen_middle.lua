@@ -348,6 +348,28 @@ function Testqiao_buchen_middle:testGongsunZanGivesTheAcquiredSlashAndDraws()
   end)
 end
 
+function Testqiao_buchen_middle:testGongsunZanToleratesMissingCardAfterChoice()
+  play("qunhan026",function(room,p,ally)
+    room:setPlayerProperty(ally,"kingdom",p.kingdom)
+    local slash=room:printCard("qiao__slash",Card.Heart,9)
+    local missing=99999999
+    local asked=false
+    T.withSkillRequests(room,"qiao__skill_qunhan026_2",{
+      askToChooseCardsAndPlayers=function(_,holder)
+        if holder==ally then asked=true return {p},{missing},true end
+        return {},{},false
+      end,
+    },function()
+      local ok,err=pcall(room.obtainCard,room,ally,slash,false,fk.ReasonJustMove)
+      if not ok then error(err,0) end
+    end)
+    lu.assertTrue(asked,"应实际进入雁行的选牌请求")
+    -- 取不到实体牌时只应结束本次结算，不应抛错或写入按牌名计的限次标记。
+    lu.assertEquals(p:getMark("qiao__skill_qunhan026_2slash-turn"),0)
+    lu.assertTrue(table.contains(ally:getCardIds("h"),slash.id))
+  end)
+end
+
 function Testqiao_buchen_middle:testHuangquanCanKeepARecommendationAlone()
   play("shuwei052",function(room,p)
     local chosen
@@ -504,6 +526,50 @@ function Testqiao_buchen_middle:testJianStatusShowsCountAndPopupListAcrossUpdate
     room:setPlayerMark(p, J.mark, 0)
     checkStates(nil, nil)
   end)
+end
+
+function Testqiao_buchen_middle:testSijuCardNameLabelMapsBackToCard()
+  play("shujin096",function(room,p)
+    local skill=assert(Fk.skills["qiao__skill_shujin096_2"])
+    local viewas
+    for _,spec in ipairs(skill:getSkeleton().effect_spec_list or {}) do
+      if spec[1]=="viewas" then viewas=spec[3] break end
+    end
+    lu.assertNotNil(viewas and viewas.view_as,"缺少死拒的 ViewAs 效果")
+    local fake={interaction={data=Fk:translate("qiao__archery_attack")}}
+    local card=viewas.view_as(fake,p,{})
+    lu.assertNotNil(card,"下拉框译文应能反查回实际牌名")
+    lu.assertEquals(card.name,"qiao__archery_attack")
+  end)
+end
+
+function Testqiao_buchen_middle:testWeijingResponseDefaultsToRequestedJinkAndConsumesRound()
+  local result={}
+  play("weijin069",function(room,p)
+    local ok,e=pcall(function()
+      local skill=assert(Fk.skills["qiao__skill_weijin069_1"])
+      local viewas
+      for _,spec in ipairs(skill:getSkeleton().effect_spec_list or {}) do
+        if spec[1]=="viewas" then viewas=spec[3] break end
+      end
+      lu.assertNotNil(viewas and viewas.view_as,"缺少卫境的 ViewAs 效果")
+      local old=Fk.currentResponsePattern
+      Fk.currentResponsePattern="jink"
+      result.card=viewas.view_as({interaction=nil},p,{})
+      Fk.currentResponsePattern=old
+      lu.assertNotNil(result.card,"服务端重建求闪时应回退到闪")
+      lu.assertEquals(result.card.trueName,"jink")
+      room:setPlayerMark(p,skill.name.."-round",1)
+      Fk.currentResponsePattern="jink"
+      result.again=viewas.view_as({interaction=nil},p,{})
+      Fk.currentResponsePattern=old
+      lu.assertNil(result.again,"本轮已发动后不能重复使用")
+    end)
+    if not ok then result.err=e end
+  end)
+  lu.assertNil(result.err)
+  lu.assertNotNil(result.card)
+  lu.assertNil(result.again)
 end
 
 return { name = "qiao_buchen_middle" }

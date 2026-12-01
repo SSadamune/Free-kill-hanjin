@@ -4,6 +4,7 @@ local W = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
 
 local skill = fk.CreateSkill {
   name = W.JIANAN,
+  tags = { Skill.Compulsory },
 }
 skill.qiaoImplemented = true
 

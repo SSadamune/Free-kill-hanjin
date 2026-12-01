@@ -578,8 +578,14 @@ function A.resolve(room, use)
         -- Name the concrete condition in the center popup. This is the only
         -- success notice; the triggering skill effects are muted so preparing
         -- a use or a failed condition cannot show the generic "汉晋应变" text.
-        room:sendLog { type = "#InvokeSkillQiaoAdaptation", from = use.from.id,
-          arg = "qiao_condition_" .. entry.condition }
+        local conditionText = Fk:translate("qiao_condition_" .. entry.condition)
+        local effectText = Fk:translate("qiao_adaptation_" .. entry.effect)
+        room:sendLog {
+          type = "#InvokeSkillQiaoAdaptation",
+          from = use.from.id,
+          card = use.card.id and { use.card.id } or nil,
+          arg = conditionText .. "→" .. effectText,
+        }
         room.logic:trigger(A.Triggered, use.from, { use = use, entry = table.clone(record) })
       end
       if entry.support then

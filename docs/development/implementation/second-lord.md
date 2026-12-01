@@ -32,6 +32,8 @@ FreeKill v0.5.25 的机器人没有原生选项命令处理器。机器人无有
 
 [君刘备](generals/zhen/em-shu001.md) · [君张角](generals/shi/em-qun010.md) · [君曹操](generals/quan/em-wei001.md) · [君孙权](generals/bian/em-wu001.md) · [君刘协](generals/shi-vector/em-han001.md) · [君司马炎](generals/nu/em-jin001.md)
 
+已实装的君主技统一带有 `Skill.Compulsory` 标签，涉及“锁定技”标签的筛选按此处理，〖铁骑〗等令“非锁定技失效”的效果不能使君主技失效。该标签不改变各君主技的取得、失效、旗来源及发动条件。规则依据见[君主技的标签](../../rules/general-principles.md#君主技的标签)，验证见[铁骑专项](../../../tests/shu_tieqi.lua)。
+
 联调时从正式普通将升变或从继位入口出发，核对旧主将的预亮、明置技能和后天来源已撤回，暗副将及独立同名来源仍保留。新君主技进入正式来源后，继续操作一条专属旗或标记的真实入口，核对持有者、可使用的角色、实体牌或标记的去向。大旗效果、派生技能和各自验证由上方逐将记录维护。
 
 ## 自动化验收

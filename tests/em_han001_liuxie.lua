@@ -537,14 +537,26 @@ end
 function Testqiao_em_han001_liuxie:testImperialOrderTurnEndGrantsZhaoshuWhenNobodyHoldsIt()
   local room, lord, user = FkTest.room, p(1), p(2)
   local card
+  local grantLog
   inRoom(function()
     clearZhaoshu(room)
     lu.assertNil(P.holder(room))
     card = imperialToDiscard(room)
+    local originalSendLog = room.sendLog
+    room.sendLog = function(self, log, ...)
+      if type(log) == "table" and log.type == "#ImperialOrderZhaoshu" then grantLog = log end
+      return originalSendLog(self, log, ...)
+    end
     room:setCurrent(user)
     room.logic:trigger(fk.TurnEnd, user, {})
+    room.sendLog = originalSendLog
   end)
   lu.assertIs(P.holder(room), user, "无持有者时由当前回合角色获得诏书")
+  lu.assertNotNil(grantLog, "当前回合角色实际获得诏书时应播报获得者")
+  lu.assertEquals(grantLog and grantLog.from, user.id, "诏书播报应指向当前回合角色")
+  lu.assertNotNil(
+    tostring(Fk:translate("#ImperialOrderZhaoshu")):find("因【敕令】获得", 1, true),
+    "诏书播报文案应说明因【敕令】获得")
   lu.assertEquals(room:getCardArea(card), Card.Void, "满足后段时该实体移出游戏")
   lu.assertTrue(user:hasSkill(P.CONSUME), "持有者获得四花色消费入口")
   lu.assertTrue(lord:hasSkill(P.BANNER), "同势力角色获得交牌入口")
@@ -590,12 +602,20 @@ end
 function Testqiao_em_han001_liuxie:testImperialOrderTurnEndKeepsExistingZhaoshuAndStillRemovesCard()
   local room, lord, user = FkTest.room, p(1), p(2)
   local card
+  local grantLog
   lu.assertIs(P.holder(room), lord)
   inRoom(function()
     card = imperialToDiscard(room)
+    local originalSendLog = room.sendLog
+    room.sendLog = function(self, log, ...)
+      if type(log) == "table" and log.type == "#ImperialOrderZhaoshu" then grantLog = log end
+      return originalSendLog(self, log, ...)
+    end
     room:setCurrent(user)
     room.logic:trigger(fk.TurnEnd, user, {})
+    room.sendLog = originalSendLog
   end)
+  lu.assertNil(grantLog, "已有诏书时不应重复播报获得诏书")
   lu.assertEquals(room:getCardArea(card), Card.Void, "已有诏书时敕令照常移出游戏")
   lu.assertIs(P.holder(room), lord, "全场诏书唯一，不转移已有诏书")
   lu.assertEquals(user:getMark(P.MARK), 0, "不再发放第二份诏书")

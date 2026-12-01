@@ -26,7 +26,9 @@ skill:addEffect(fk.CardUseFinished, {
   end,
   on_refresh = function(self, event, target, p, data)
     local room = p.room
-    local to = M.choose(p, table.filter(data.tos, M.present), skill.name, "#qiao_xuming-target", true)
+    local targets = table.filter(data.tos, M.present)
+    -- 唯一目标直接采用，不再弹出选人框；仍排除许靖自己。
+    local to = #targets == 1 and targets[1] or M.choose(p, targets, skill.name, "#qiao_xuming-target", true)
     if not to or to == p then
       return
     end

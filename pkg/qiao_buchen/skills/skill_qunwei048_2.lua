@@ -11,7 +11,9 @@ local function state(room)
 end
 local function candidates(p)
   local big = H.isBigKingdomPlayer(p)
-  if p.kingdom == "unknown" or not (big or H.isSmallKingdomPlayer(p)) then return {} end
+  -- 暗将的公开势力可能是 unknown，但仍按大/小势力属于小势力；
+  -- 不能仅因 kingdom 未知就清空候选。
+  if not (big or H.isSmallKingdomPlayer(p)) then return {} end
   return table.filter(
     p.room:getPresentPlayers(),
     function(to)

@@ -12,17 +12,38 @@ local function names()
   table.sort(all)
   return all
 end
+
+--- 卡名图片框对个别牌名显示空文字；这里用牌名译文作为下拉选项，
+--- 结算时再反查回实际牌名，保证选择框始终有可读文字。
+local function labelOf(name)
+  local label = Fk:translate(name)
+  return type(label) == "string" and label ~= "" and label ~= name and label or name
+end
+
+local function labelsFor(p)
+  local labels = {}
+  for _, name in ipairs(p:getViewAsCardNames(skill.name, names())) do
+    table.insert(labels, labelOf(name))
+  end
+  return labels
+end
+
+local function nameOf(label)
+  for _, name in ipairs(names()) do
+    if labelOf(name) == label or name == label then return name end
+  end
+end
+
 skill:addEffect("viewas", {
   prompt = "#qiao_siju-activate",
   card_filter = Util.FalseFunc, pattern = ".",
   interaction = function(self, p)
-    local all = names()
-    local choices = p:getViewAsCardNames(skill.name, all)
-    if #choices > 0 then return UI.CardNameBox {choices = choices, all_choices = all} end
+    local labels = labelsFor(p)
+    if #labels > 0 then return UI.ComboBox { choices = labels, default = labels[1] } end
   end,
   view_as = function(self, p, cards)
-    local name = self.interaction.data
-    if #cards ~= 0 or not table.contains(names(), name) then return end
+    local name = nameOf(self.interaction.data)
+    if name == nil or #cards ~= 0 or not table.contains(names(), name) then return end
     local card = Fk:cloneCard(name)
     card.skillName = skill.name
     A.setCardEntries(card, {{condition = "gujun", effect = "qiao_siju_unoffsetable"}})

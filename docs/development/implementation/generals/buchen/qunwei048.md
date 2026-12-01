@@ -16,10 +16,11 @@
 
 > 当作为大势力的势力变化后，你可以令一至两名势力大小与你相同的角色各摸一张牌。
 
-〖归安〗比较变动前后的大势力集合，只要大势力集合发生变化，就可以按势力大小与张鲁相同的条件筛选摸牌角色。  [qiao__skill_qunwei048_2](../../../../../pkg/qiao_buchen/skills/skill_qunwei048_2.lua)
+〖归安〗比较变动前后的大势力集合，只要大势力集合发生变化，就可以按势力大小与张鲁相同的条件筛选摸牌角色。暗将张鲁的公开势力为 `unknown` 时仍按小势力参与判断，不再清空候选；亮将后按公开势力重新判断。  [qiao__skill_qunwei048_2](../../../../../pkg/qiao_buchen/skills/skill_qunwei048_2.lua)
 
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/qun-wei048-zhanglu.md#验收场景)
 
 - [MijiaoEqualHandsDoesNothing](../../../../../tests/buchen_upper.lua#L79)
+- [GuianHiddenUsesSmallThenRevealedUsesBig](../../../../../tests/buchen_upper.lua)：暗置时按小势力、亮将后按大势力筛选目标。

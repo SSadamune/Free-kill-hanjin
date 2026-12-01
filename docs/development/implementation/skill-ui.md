@@ -107,6 +107,10 @@
 
 普通「先驱」和「野心家」执行先驱效果时，只检查仍在场的其他角色。若唯一有暗置武将牌的角色已被移出游戏，持有者可以直接消耗标记，手牌不足四张时照常补牌。[出牌回归](../../../tests/faq_core_rules.lua) 覆盖此情形，以及有合法观看目标时在同一阶段连续消耗两类标记。
 
+野心家执行“先驱”的选项在场上仍有暗置角色、且尚未选择目标时也保留；使用过真正的先驱标记不影响该选项。汉晋房间由 `faq_core_rules` 的 `installVanguardTargets` 补齐，回归见 `testWildMarkerCanUseVanguardAfterRealVanguard`。
+
+〖诫言〗与〖孑守〗的失效标记接入角色状态标签：诫言失败或孑守选择失效后，显示本回合不能再发动/失效的说明。
+
 专属标记的印刷文字和入口差异见[诏书](generals/shi-vector/em-han001.md#em-han001-banner)与[赐](generals/nu/em-jin001.md#em-jin001-banner)。现有「赐」入口也允许手牌已有四张或更多时消耗对应的「赐」并结算摸至四张的选项。五面大旗的头像悬浮说明沿用旗的注册文字，完整来源列在[六师率义旗](generals/zhen/em-shu001.md#em-shu001-flag)、[黄巾天兵符](generals/shi/em-qun010.md#em-qun010-banner)、[缘江烽火图](generals/bian/em-wu001.md#em-wu001-flag)、[霸者求贤状](generals/quan/em-wei001.md#em-wei001-banner)和[诸王敕封册](generals/nu/em-jin001.md#em-jin001-banner)。
 
 ## 角色状态标签

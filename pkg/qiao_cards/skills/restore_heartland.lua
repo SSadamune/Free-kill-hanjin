@@ -23,7 +23,9 @@ local CHOICE_DRAW = "restore_heartland_draw"
 --- 目标按【杀】的正常目标条件是否有合法对象。
 local function canUseSlash(target)
   local card = Fk:cloneCard(SLASH)
-  local candidates = card:getAvailableTargets(target)
+  -- 此为牌效果中的视为使用，不占目标本回合的普通出杀次数；候选查询与
+  -- 实际用牌使用同一次数语义，否则用尽普通额度后会被错误隐藏。
+  local candidates = card:getAvailableTargets(target, { bypass_times = true })
   return #candidates > 0
 end
 
