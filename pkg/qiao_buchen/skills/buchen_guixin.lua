@@ -5,7 +5,7 @@ skill.qiaoImplemented = true
 
 local root = "qiao__skill_weihan088_1"
 local function owners(p, to)
-  return table.filter(Fk:currentRoom():getAlivePlayers(), function(owner)
+  return table.filter(Fk:currentRoom():getPresentPlayers(), function(owner)
     return owner ~= p and owner:hasShownSkill(root) and (owner == to or owner:distanceTo(to) <= 1)
   end)
 end
