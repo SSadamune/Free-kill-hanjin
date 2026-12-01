@@ -77,6 +77,67 @@ Testqiao_client_active_skills = {
   tearDown = support.clearRoom,
 }
 
+function Testqiao_client_active_skills:testGuixinSelectsTargetNearYanrouAndResolvesReply()
+  local room = FkTest.room
+  local user, owner, target = table.unpack(room.players, 1, 3)
+  local attached = "qiao__buchen_guixin&"
+  local root = "qiao__skill_weihan088_1"
+  local slash, reply
+  inRoom(function()
+    skill_test.installDualGenerals(room, owner, {
+      main = "qiao_heg__weihan088", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    slash = room:printCard("qiao__slash", Card.Spade, 8)
+    room:obtainCard(user, slash, false, fk.ReasonJustMove)
+  end)
+  client_room.run(room, function(players)
+    local me = players[user.seat]
+    local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+    client.players, client.alive_players, client.current = players, players, me
+    client.settings = {gameMode = "qiao_heg_mode"}
+    for _, id in ipairs(me:getCardIds("h")) do
+      if id < -1 then client.printed_cards[id] = Fk:getCardById(id) end
+    end
+    function client:notifyUI(command, data)
+      if command == "ReplyToServer" then reply = data end
+    end
+    local savedClient, savedSelf = ClientInstance, Self
+    ClientInstance, Self = client, me
+    Fk.currentRoom = function() return client end
+    local ok, err = xpcall(function()
+      local handler = client.request_handlers.PlayCard:new(me)
+      handler:setup()
+      lu.assertTrue(handler:skillButtonValidity(attached))
+      handler:selectSkill(attached, {selected = true})
+      lu.assertTrue(handler:cardValidity(slash.id))
+      handler:update("CardItem", slash.id, "click", {selected = true})
+      lu.assertFalse(handler:targetValidity(owner.id)) -- 与使用者同势力
+      lu.assertFalse(handler:targetValidity(players[5].id)) -- 距阎柔超过 1
+      players[owner.seat]:setMark(MarkEnum.PlayerRemoved, 1)
+      lu.assertFalse(handler:targetValidity(target.id))
+      players[owner.seat]:setMark(MarkEnum.PlayerRemoved, 0)
+      lu.assertTrue(handler:targetValidity(target.id))
+      handler:update("Photo", target.id, "click", {selected = true})
+      lu.assertTrue(handler:feasible())
+      handler:update("Button", "OK", "click", {})
+      handler:_finish()
+    end, debug.traceback)
+    ClientInstance, Self = savedClient, savedSelf
+    if not ok then error(err, 0) end
+  end)
+  lu.assertNotNil(reply)
+  local userHand, targetHand = user:getHandcardNum(), target:getHandcardNum()
+  inRoom(function()
+    skill_test.withSkillRequests(room, root, {
+      askToSkillInvoke = function() return false end,
+    }, function() room:handleUseCardReply(user, reply, nil) end)
+  end)
+  lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
+  lu.assertEquals(user:getHandcardNum(), userHand - 1 + 3)
+  lu.assertEquals(target:getHandcardNum(), targetHand + 1)
+  lu.assertEquals(user:usedSkillTimes(attached, Player.HistoryPhase), 1)
+end
+
 function Testqiao_client_active_skills:testTargetOnlySkillsKeepHandCardsUnselectable()
   client_room.run(FkTest.room, function(clients)
     local me, first, second = table.unpack(clients, 1, 3)
