@@ -39,14 +39,7 @@ local function isUnknown(faction)
 end
 
 function M.factionOf(player)
-  if player == nil then return "unknown" end
-  if player.kingdom == "wild" then return player.role or "wild" end
-  return player.kingdom or "unknown"
-end
-
-function M.factionFromRaw(player, raw)
-  if raw == "wild" then return player.role or "wild" end
-  return raw or "unknown"
+  return player and H.getKingdom(player) or "unknown"
 end
 
 function M.registerCommander(general, spec)
@@ -573,9 +566,8 @@ function M.costCandidates(player, source)
   for _, isDeputy in ipairs({ false, true }) do
     local general = positionName(player, isDeputy)
     if type(general) == "string" and general ~= "" and not M.isSoldier(general)
-      -- 君主武将牌不能被选择或实际移除，包括作为统领能力的代价；另一位置
-      -- 仍按其自身条件判断。暗置时按实际牌身份排除。
-      and not Exchange.isLordPosition(player, isDeputy) then
+      -- 君主无论明暗、野心家专属牌已经明置时都不能支付移将代价。
+      and not Exchange.isRemovalProtected(player, isDeputy) then
       -- 代价不得是本次提供能力的统领本身；自己的其他统领可以作为代价。
       if not (source.holder_id == player.id and source.general == general) then
         table.insert(result, isDeputy)
@@ -746,7 +738,26 @@ function M.payCost(player, source, isDeputy)
   return true
 end
 
+-- 君主死亡转野直接更新属性；建国只改身份，两者都可能没有 kingdomChange。
+-- 以该统领最近一次明置登记的势力为准，保留暗置时留下的其他来源。
+function M.queueFactionChange(room, player)
+  local faction = M.factionOf(player)
+  if player.dead or isUnknown(faction) then return end
+  for _, source in pairs(M.getSources(room)) do
+    if source.holder_id == player.id and source.revealed and M.sourcePresent(source, player)
+      and source.last_faction ~= faction then
+      M.removeSourceFaction(source, source.last_faction)
+      M.addSourceFaction(source, faction)
+      source.last_faction = faction
+      queueConversion(room, faction)
+    end
+  end
+  queueConversion(room, nil, player, false)
+  queueConversion(room, nil, player, true)
+end
+
 function M.onGeneralShown(room, player, data)
+  M.queueFactionChange(room, player)
   local names = {}
   if type(data) == "table" then
     if data.m then table.insert(names, data.m) end
@@ -766,12 +777,6 @@ function M.onGeneralShown(room, player, data)
       -- 暗置期间改势力未迁移时，明置后新旧势力均保有该来源。
       for registered in pairs(source.factions) do queueConversion(room, registered) end
     end
-  end
-  -- 普通武将明置也会使角色取得确定势力；带白板士兵加入势力时立即转换。
-  local faction = M.factionOf(player)
-  if not isUnknown(faction) then
-    queueConversion(room, nil, player, false)
-    queueConversion(room, nil, player, true)
   end
   -- 同一明置事件中的全部位置统一按行动顺序结算。
   M.flushConversions(room)
@@ -815,29 +820,7 @@ end
 
 function M.onAfterPropertyChange(room, player, data)
   local results = data and data.results or {}
-  local kingdomChange = results.kingdomChange
-  if kingdomChange then
-    local oldFaction = M.factionFromRaw(player, kingdomChange[1])
-    local newFaction = M.factionOf(player)
-    if not isUnknown(newFaction) then
-      for _, source in pairs(M.getSources(room)) do
-        if source.holder_id == player.id and source.revealed
-          and M.sourcePresent(source, player) then
-          if not isUnknown(oldFaction) and oldFaction ~= newFaction then
-            source.factions[oldFaction] = nil
-          end
-          source.factions[newFaction] = true
-          source.last_faction = newFaction
-          queueConversion(room, newFaction)
-        end
-      end
-    end
-    if not isUnknown(newFaction) then
-      -- 带白板士兵加入新势力；统领转入时上方已请求整个新势力。
-      queueConversion(room, nil, player, false)
-      queueConversion(room, nil, player, true)
-    end
-  end
+  if results.kingdomChange then M.queueFactionChange(room, player) end
 
   local generalChange = results.generalChange
   if generalChange and M.isBlankSoldier(generalChange[2]) then

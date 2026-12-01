@@ -842,6 +842,98 @@ local function useAbilityThroughEngine(player, sourceKey, tos)
   return result
 end
 
+function Testqiao_commander_retinue:testWangPingKeepsHisRetinueAfterShuLordDies()
+  local player, neighbor, lord = room().players[1], room().players[2], room().players[8]
+  local commander, retinue = "qiao_heg__shu023", "qiao_heg__retinue_wudang_feijun"
+  setHidden(player, "qiao_heg__shu013", commander, "shu")
+  settleKingdom(player, "shu")
+  revealBoth(player)
+  setHidden(neighbor, "qiao_test__shu_2", "qiao_test__shu_3", "shu")
+  settleKingdom(neighbor, "shu")
+  revealBoth(neighbor)
+  setGeneral(lord, "qiao_heg__em_shu001", false, false)
+  settleKingdom(lord, "shu")
+  setCurrent(player)
+  FkTest.runInRoom(function()
+    room():setPlayerMark(lord, "__heg_kingdom", "shu")
+    for _, other in ipairs(room():getOtherPlayers(lord)) do
+      FkTest.setNextReplies(other, { { "Cancel" } })
+    end
+    room():killPlayer { who = lord }
+  end)
+  lu.assertEquals(player.kingdom, "wild")
+  lu.assertEquals(neighbor.kingdom, "wild")
+  local ownFaction, otherFaction
+  FkTest.runInRoom(function()
+    ownFaction, otherFaction = H.getKingdom(player), H.getKingdom(neighbor)
+  end)
+  lu.assertNotEquals(ownFaction, otherFaction)
+  lu.assertNil(sourceOf(commander).factions.shu)
+  lu.assertEquals(C.availableRetinues(room(), ownFaction), { retinue })
+  lu.assertEquals(C.availableRetinues(room(), otherFaction), {})
+  lu.assertNil(useAbilityThroughEngine(player, commander, { neighbor }))
+  lu.assertEquals(player.general, retinue)
+end
+
+local function setupHiddenSimaLun()
+  local player = room().players[1]
+  local original, commander = "qiao_heg__am_jin039", "qiao_heg__jin002"
+  setHidden(player, original, commander, "jin")
+  FkTest.runInRoom(function()
+    player.role = "jin"
+    room():setBanner("all_kingdoms", { "wei", "shu", "wu", "jin" })
+    room():setPlayerMark(player, "__heg_wild", 1)
+    room():setPlayerMark(player, "__heg_init_kingdom", "jin")
+  end)
+  settleKingdom(player, "jin")
+  reveal(player, true)
+  setCurrent(player)
+  return player, original, commander
+end
+
+function Testqiao_commander_retinue:testHiddenSimaLunPaysWithoutRevealingOrFounding()
+  local player, original, commander = setupHiddenSimaLun()
+  local retinue = "qiao_heg__retinue_fuxin_sishi"
+  local events = {}
+  local logic = room().logic
+  local trigger = logic.trigger
+  function logic:trigger(event, who, data, ...)
+    if who == player then
+      if event == fk.GeneralShown and data.m == original then table.insert(events, "shown") end
+      if event == H.GeneralRemoving or event == H.GeneralRemoved then
+        table.insert(events, { event == H.GeneralRemoving and "removing" or "removed", data.origName })
+      end
+    end
+    return trigger(self, event, who, data, ...)
+  end
+  lu.assertNil(useAbilityThroughEngine(player, commander, { room().players[2] }))
+  lu.assertEquals(events, { { "removing", original }, { "removed", original } })
+  lu.assertEquals(player.kingdom, "jin")
+  lu.assertEquals(player.role, "jin")
+  lu.assertEquals(player:getMark("__heg_wild"), 0)
+  lu.assertEquals(player.general, retinue)
+  lu.assertEquals(player:getMark("__heg_general"), retinue)
+  lu.assertEquals(player.deputyGeneral, commander)
+  local discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
+  lu.assertTrue(discard.contains(room(), original))
+  for _, name in ipairs(Fk.generals[original]:getSkillNameList()) do
+    lu.assertFalse(player:isFakeSkill(name))
+  end
+end
+
+function Testqiao_commander_retinue:testRevealedSimaLunMovesDeputysSourceAndCannotBePaid()
+  local player, original, commander = setupHiddenSimaLun()
+  reveal(player, false)
+  lu.assertEquals(player.kingdom, "wild")
+  lu.assertTrue(table.contains(H.wildKingdoms, player.role))
+  lu.assertEquals(sourceOf(commander).factions, { [player.role] = true })
+  lu.assertEquals(C.costCandidates(player, sourceOf(commander)), {})
+  FkTest.runInRoom(function()
+    H.removeGeneral(player, false)
+  end)
+  lu.assertEquals(player.general, original)
+end
+
 local REENTRY_SKILL = "qiao_test__reentry_probe"
 local ABORT_SKILL = "qiao_test__abort_pre_card_use"
 

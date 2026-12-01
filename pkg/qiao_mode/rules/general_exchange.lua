@@ -211,6 +211,10 @@ function M.isWildGeneral(name)
   return general ~= nil and general.kingdom == "wild"
 end
 
+function M.isRemovalProtected(player, isDeputy)
+  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.publicGeneral(player, isDeputy))
+end
+
 ---@param skillName string
 ---@param marks string|string[]
 function M.registerSkillMarks(skillName, marks)
@@ -1230,7 +1234,7 @@ function M.installLordProtection()
   if type(originalRemove) == "function" then
     util.removeGeneral = function(player, isDeputy)
       local room = player and player.room
-      if isQiaoRoom(room) and M.isLordPosition(player, isDeputy == true) then
+      if isQiaoRoom(room) and M.isRemovalProtected(player, isDeputy == true) then
         return false
       end
       return originalRemove(player, isDeputy)

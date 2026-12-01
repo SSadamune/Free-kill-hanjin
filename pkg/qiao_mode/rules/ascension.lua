@@ -11,6 +11,7 @@ local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
@@ -391,6 +392,8 @@ function M.installFoundingCountries()
     room:setPlayerProperty(player, "role_shown", true)
     room:broadcastProperty(player, "role")
     room:sendLog { type = "#WildChooseKingdom", from = player.id, arg = choice, arg2 = "wild" }
+    Commander.queueFactionChange(room, player)
+    Commander.flushConversions(room)
     return choice
   end
 end
@@ -412,6 +415,7 @@ function M.convert_to_wild(room, victim, kingdom)
         player.role = "wild"
         if player.kingdom ~= "unknown" then
           room:setPlayerProperty(player, "kingdom", "wild")
+          Commander.queueFactionChange(room, player)
           room:sendLog {
             type = "#QiaoLordDeathWild",
             from = player.id,
@@ -421,6 +425,7 @@ function M.convert_to_wild(room, victim, kingdom)
       end
     end
   end
+  Commander.flushConversions(room)
 end
 
 function M.on_before_game_over(room, victim)

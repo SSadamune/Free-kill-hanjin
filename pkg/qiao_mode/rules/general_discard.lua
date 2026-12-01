@@ -98,6 +98,43 @@ function M.install()
 
   local H = require "packages.hegemony.util"
   local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local CardState = require "packages.qiao.pkg.qiao_mode.rules.general_card_state"
+  local Remove = H.GameEvent.RemoveGeneral
+  local originalMain = Remove.main
+  function Remove:main()
+    local room, data = self.room, self.data
+    if not active(room) then return originalMain(self) end
+    local player, deputy = data.who, data.isDeputy == true
+    if Exchange.isRemovalProtected(player, deputy) then return false end
+    local name = Exchange.actualGeneral(player, deputy)
+    if not Exchange.isWildGeneral(name) then return originalMain(self) end
+
+    -- 暗置的专属野心家直接离场。上游移将会先亮出旧牌，触发转野、建国。
+    -- 保留原移将事件，使中止、收纳旧牌和移除后转翼从仍在各自的时机发生。
+    data.origName = name
+    if room.logic:trigger(H.GeneralRemoving, player, data) then return false end
+    if Exchange.isRevealed(player, deputy) or Exchange.actualGeneral(player, deputy) ~= name then return false end
+    for _, mark in ipairs({ "CompanionEffect", "HalfMaxHpLeft" }) do
+      player:setMark(mark, 0)
+      player:doNotify("SetPlayerMark", { player.id, mark, 0 })
+    end
+    CardState.clearLeavingCardState(player, name, deputy)
+    if player:isFakeSkill("reveal_skill&") and not table.find(player._fake_skills, function(skill)
+      return skill:hasTag(Skill.Compulsory)
+    end) then player:loseFakeSkill("reveal_skill&") end
+    local gender = Fk.generals[name].gender
+    local soldier = gender == General.Male and "blank_shibing" or "blank_nvshibing"
+    room:setPlayerProperty(player, deputy and "deputyGeneral" or "general", soldier)
+    room:setPlayerMark(player, deputy and "__heg_deputy" or "__heg_general", soldier)
+    if not deputy then room:setPlayerMark(player, "__heg_wild", 0) end
+    if not deputy or player.gender == General.Agender then room:setPlayerProperty(player, "gender", gender) end
+    player:filterHandcards()
+    room:sendLog { type = "#GeneralRemoved", from = player.id,
+      arg = deputy and "deputyGeneral" or "mainGeneral", arg2 = name }
+    room:returnToGeneralPile({ name })
+    room.logic:trigger(H.GeneralRemoved, player, data)
+  end
+
   local originalReturn = Room.returnToGeneralPile
   function Room:returnToGeneralPile(generals, position)
     if active(self) then
