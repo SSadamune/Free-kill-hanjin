@@ -338,9 +338,10 @@ function Teststandard_generals:testGuestFactionsAndRealGuestResolution()
     end
   end
 
-  -- The selection prompt marks the guest card with its this-game factions.
+  -- Passing guest offers still yields the room's ban notice. This room has
+  -- zero regular bans and a zero wild cap.
   lu.assertEquals(Selection.prompt(room, { "qiao_heg__wei001" }),
-    "#QiaoChooseGeneralsBans:::无")
+    "#QiaoChooseGeneralsBansNoWild:::无")
 end
 
 function Teststandard_generals:testFormalRoomStartsWithBanSelectionAndHalfHp()

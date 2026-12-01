@@ -190,7 +190,8 @@ local function validFreeGeneral(name)
   return general ~= nil and not general.total_hidden and name ~= "anjiang"
 end
 
-function M.prompt(room, kingdom, seat)
+-- 第二个位置留给旧调用传入的候选列表。禁选提示只取决于房间规则与该席分配。
+function M.prompt(room, _, kingdom, seat)
   local suffix = room:getBanner("qiao_wild_generals_banned") and "NoWild" or ""
   if kingdom then
     local key = "#QiaoChooseLockedKingdom"
@@ -353,7 +354,7 @@ function M.askData(room, offers, guests, kingdom, seat)
         prop = {
           generals = table.simpleClone(offers),
           choiceNum = 2,
-          prompt = M.prompt(room, kingdom, seat),
+          prompt = M.prompt(room, offers, kingdom, seat),
           hegemony = true,
           convertDisabled = room:getSettings("disableSameConvert") or false,
           ruleType = M.rule,
