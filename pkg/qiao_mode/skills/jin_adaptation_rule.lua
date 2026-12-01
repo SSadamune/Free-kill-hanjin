@@ -53,8 +53,7 @@ skill:addEffect(fk.CardUseFinished, {
   end,
 })
 
-Fk:loadTranslationTable {
-  ["qiao__jin_adaptation_rule"] = "晋应变结算",
-}
-
+-- 显示名由 skill_source_labels.lua 的 DISPLAY_NAME_SOURCES 统一映射至〖前驱〗
+-- （本骨架中唯一进入触发询问与战报的 CardUseFinished 效果专属于石苞〖前驱〗；
+-- 王濬〖乘流〗的 PreDamage 为纯 on_refresh，不产生技能提示或战报）。
 return skill

@@ -44,6 +44,7 @@ V.zhaoran = V.atLocation(function(viewer, owner, area)
 end)
 
 V.WUDU_OPEN = "@qiao_jin018_wudu"
+V.XIYUAN_OPEN = "qiao_retinue_xiyuanjun_visible-turn"
 V.wudu = V.atLocation(function(viewer, owner, area)
   return area == Card.PlayerHand and owner and owner:getMark(V.WUDU_OPEN) > 0
 end)

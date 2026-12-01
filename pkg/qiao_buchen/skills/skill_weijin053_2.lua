@@ -16,6 +16,7 @@ skill:addEffect(fk.EventPhaseStart, {
         include_equip = false,
         cancelable = n <= 0,
         skill_name = skill.name,
+        prompt = n > 0 and ("#qiao__skill_weijin053_2-discard:::" .. n) or "#qiao__skill_weijin053_2-discard-opt",
       }
     )
     p.room:addPlayerMark(p, "qiao_jinqu-turn", #ids)
@@ -24,5 +25,10 @@ skill:addEffect(fk.EventPhaseStart, {
 skill:addEffect("maxcards", {
   correct_func = function(self, p) return p:getMark("qiao_jinqu-turn") end,
 })
+
+Fk:loadTranslationTable {
+  ["#qiao__skill_weijin053_2-discard"] = "进趋：请弃置至少 %arg 张手牌",
+  ["#qiao__skill_weijin053_2-discard-opt"] = "进趋：你可以弃置任意张手牌",
+}
 
 return skill

@@ -1,8 +1,9 @@
 local skill = fk.CreateSkill { name = "qiao__skill_qunshu072_1" }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
+local CardMarks = require "packages.qiao.pkg.qiao_buchen.card_marks"
 local H = require "packages.hegemony.util"
-local mark = "qiao_wenji-turn"
+local mark = CardMarks.WENJI_SOURCE
 local function candidates(player)
   return table.filter(player.room:getOtherPlayers(player, false), function(p) return not p:isNude() end)
 end
@@ -21,7 +22,7 @@ skill:addEffect(fk.EventPhaseStart, {
     to:showCards(ids)
     if player.dead or not table.contains(to:getCardIds("he"), ids[1]) then return end
     room:obtainCard(player, ids, true, fk.ReasonGive, to, skill.name)
-    room:addTableMarkIfNeed(player, mark, ids[1])
+    CardMarks.trackTurnCard(room, player, mark, ids[1])
     if player.dead or to.dead or not H.compareKingdomWith(player, to, true) then return end
     local other = table.filter(player:getCardIds("he"), function(id) return id ~= ids[1] end)
     if #other == 0 then return end
@@ -32,9 +33,12 @@ skill:addEffect(fk.EventPhaseStart, {
 })
 skill:addEffect(fk.CardUsing, {
   can_refresh = function(self, event, target, player, data)
-    return target == player and table.contains(player:getTableMark(mark), data.card.id)
+    return target == player and not data.card:isVirtual() and CardMarks.hasTurnCard(player.room, player, mark, data.card.id)
   end,
-  on_refresh = function(self, event, target, player, data) data:setDisresponsive() end,
+  on_refresh = function(self, event, target, player, data)
+    data.disresponsiveList = data.disresponsiveList or {}
+    table.insertTableIfNeed(data.disresponsiveList, player.room:getPresentPlayers())
+  end,
 })
 
 Fk:loadTranslationTable {

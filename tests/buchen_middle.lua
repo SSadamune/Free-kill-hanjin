@@ -458,4 +458,49 @@ function Testqiao_buchen_middle:testJiezhaoCanSupportOwnTrickWithBasicCardOnTop(
   end)
 end
 
+function Testqiao_buchen_middle:testJianStatusShowsCountAndPopupListAcrossUpdates()
+  play("wei041", function(room, p)
+    local client_room = __dofile("../../../tests/support/client_room.lua")
+    local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+    local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local J = require "packages.qiao.pkg.qiao_buchen.middle.recommendations"
+    lu.assertTrue(SkillStatus.watches(J.mark))
+
+    local g1, g2, g3 = "qiao_heg__wei001", "qiao_heg__shu001", "qiao_heg__wu001"
+    room:setPlayerMark(p, J.mark, { g1, g2, g3 })
+
+    local function checkStates(expectedValue, expectedNames)
+      client_room.run(room, function(clients)
+        local client = QiaoClient:new(ClientInstance.client)
+        client.players = clients
+        local savedSelf = Self
+        Self = clients[2]
+        local ok, err = pcall(function()
+          local entry = table.find(client:skillStates(p.id), function(s) return s.id == J.mark end)
+          if expectedValue == nil then
+            lu.assertNil(entry)
+          else
+            lu.assertNotNil(entry)
+            lu.assertEquals(entry.title, "荐")
+            lu.assertEquals(entry.value, expectedValue)
+            lu.assertEquals(entry.qml, {
+              uri = "LunarLtk.Pages.InfoPopups",
+              name = "ViewGeneralPile",
+              prop = { name = J.mark, cardNames = expectedNames },
+            })
+          end
+        end)
+        Self = savedSelf
+        if not ok then error(err, 0) end
+      end)
+    end
+
+    checkStates("3", { g1, g2, g3 })
+    room:removeTableMark(p, J.mark, g2)
+    checkStates("2", { g1, g3 })
+    room:setPlayerMark(p, J.mark, 0)
+    checkStates(nil, nil)
+  end)
+end
+
 return { name = "qiao_buchen_middle" }

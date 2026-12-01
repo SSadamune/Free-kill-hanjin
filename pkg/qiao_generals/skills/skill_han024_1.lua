@@ -11,6 +11,7 @@ skill.qiaoImplemented = true
 
 local OPT_PLUS = "#qiao__skill_han024_1-plus"
 local OPT_MINUS = "#qiao__skill_han024_1-minus"
+local SELECT_SKILL = "#qiao__skill_han024_1_select"
 
 local function discardableRed(player)
   return table.filter(player:getCardIds("he"), function(id)
@@ -18,6 +19,25 @@ local function discardableRed(player)
     return card ~= nil and card.color == Card.Red and not player:prohibitDiscard(id)
   end)
 end
+
+skill:addAuxActiveSkill(SELECT_SKILL, {
+  include_equip = true,
+  card_num = 1,
+  target_num = 0,
+  interaction = function(self)
+    local choices = (self._extra_data and self._extra_data.isDealing == false)
+      and { OPT_MINUS, OPT_PLUS }
+      or { OPT_PLUS, OPT_MINUS }
+    return UI.ComboBox { choices = choices }
+  end,
+  card_filter = function(self, player, to_select, selected)
+    if #selected > 0 or not table.contains(player:getCardIds("he"), to_select) then
+      return false
+    end
+    local card = Fk:getCardById(to_select)
+    return card ~= nil and card.color == Card.Red and not player:prohibitDiscard(to_select)
+  end,
+})
 
 local function makeEffect(isDealing)
   return {
@@ -31,22 +51,16 @@ local function makeEffect(isDealing)
     on_cost = function(self, event, target, player, data)
       local room = player.room
       local other = isDealing and data.to or data.from
-      local legal = discardableRed(player)
-      local all = player:getCardIds("he")
-      -- 使用原生选牌＋选项面板；空回复保留本次不发动的权利。
-      local reply = room:askToCustomDialog(player, {
-        skill_name = skill.name,
-        component = {
-          uri = "LunarLtk.Pages.Popups", name = "ChooseCardsAndChoiceBox",
-          model = { uri = "LunarLtk.Models.Popups", name = "ChooseCardsAndChoiceModel", prop = {
-            cards = all, disabledCards = table.filter(all, function(id) return not table.contains(legal, id) end),
-            choices = { OPT_PLUS, OPT_MINUS }, cancelChoices = { "Cancel" },
-            prompt = "#qiao__skill_han024_1-discard::" .. other.id,
-          } },
-        },
+      -- 在底部主选牌区合并显示手牌与合法红色装备，并在同一操作栏选择增减伤分支。
+      local ok, reply = room:askToUseActiveSkill(player, {
+        skill_name = SELECT_SKILL,
+        prompt = "#qiao__skill_han024_1-discard::" .. other.id,
+        cancelable = true,
+        skip = true,
+        extra_data = { skillName = skill.name, isDealing = isDealing },
       })
-      if type(reply) ~= "table" then return false end
-      local cards, choice = reply.cards, reply.choice
+      if not ok or type(reply) ~= "table" then return false end
+      local cards, choice = reply.cards, reply.interaction
       if (choice == OPT_PLUS or choice == OPT_MINUS) and type(cards) == "table"
         and #cards == 1 and table.contains(discardableRed(player), cards[1]) then
         Selection.confirm(room, player)

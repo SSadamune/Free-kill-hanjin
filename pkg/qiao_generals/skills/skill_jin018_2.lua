@@ -85,6 +85,14 @@ skill:addEffect("active", {
     })
     if choice == OPT_OPEN then
       room:setPlayerMark(target, Visibility.WUDU_OPEN, 1)
+      local hand = target:getCardIds(Player.Hand)
+      if #hand > 0 then
+        room:sendLog {
+          type = "#qiao__skill_jin018_2-opened",
+          from = target.id,
+          card = table.simpleClone(hand),
+        }
+      end
     elseif choice == OPT_DAMAGE and RemovedTargets.isPresent(target) then
       room:damage {
         from = player,
@@ -101,6 +109,7 @@ Fk:loadTranslationTable {
   [":" .. skill.name] = "出牌阶段限一次，你可以弃置一张牌并令一名有手牌的角色选择一项：1.其手牌对所有角色可见直到其回合结束；2.你对其造成1点伤害。",
   ["#qiao__skill_jin018_2-prompt"] = "武督：弃置一张牌，令一名有手牌的角色选择明牌至回合结束或受到1点伤害",
   ["#qiao__skill_jin018_2-choose"] = "武督：选择一项（发动者 %src）",
+  ["#qiao__skill_jin018_2-opened"] = "%from 的手牌 %card 对所有角色可见",
   [OPT_OPEN] = "手牌对所有角色可见直到你回合结束",
   [OPT_DAMAGE] = "受到1点伤害",
 }

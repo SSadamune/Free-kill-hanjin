@@ -262,6 +262,19 @@ function M.active(ai, key, fields)
     ai:unSelectAllCards()
     if id then ai:selectCard(id, true) end
     return Requests.reply(ai)
+  elseif key == "#qiao__skill_han024_1-discard" then
+    local damage = trigger(ai)
+    if not damage or not damage.from or not damage.to then return "" end
+    local player, target = ai.player, damage.to
+    local options = { source = damage.from, card = damage.card, alreadyChained = damage.chain }
+    local before = Damage.assess(ai, target, damage.damage, damage.damageType, options)
+    local delta = target == player and -1 or ai:isEnemy(target) and 1
+    if not delta then return "" end
+    local after = Damage.assess(ai, target, damage.damage + delta, damage.damageType, options)
+    if after.unsafe or after.balance <= before.balance then return "" end
+    local budget = delta > 0 and 2 or before.unsafe and 7 or 2.5
+    ai.handler:updateInteraction("#qiao__skill_han024_1-" .. (delta > 0 and "plus" or "minus"))
+    return pay(1, budget)
   end
 end
 

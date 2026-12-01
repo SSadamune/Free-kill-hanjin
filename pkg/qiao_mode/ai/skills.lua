@@ -596,6 +596,17 @@ function M.active(ai, data)
       local outcome = Cards.damageOutcome(ai, effect and effect.card or Fk:cloneCard("qiao__fire_attack"), target, effect)
       if not outcome or not Damage.worth(outcome) then return "" end
       budget = Damage.value(outcome)
+    elseif key == "#qiao_pingjiang-discard" then
+      local target = M.promptTarget(ai, fields, 3)
+      local frame = Selection.currentCost(ai.player)
+      local damage = (frame and frame.data) or parentData(ai, GameEvent.Damage)
+      if not target or not damage or target.chained or not (target == ai.player or ai:isFriend(target)) then
+        return ""
+      end
+      local options = { source = damage.from, card = damage.card, alreadyChained = damage.chain }
+      local before = Damage.assess(ai, target, damage.damage, damage.damageType or fk.NormalDamage, options)
+      if not before.unsafe and (before.direct <= target.shield or before.balance >= -1) then return "" end
+      budget = before.unsafe and 12 or math.min(-before.balance - 0.5, damage.damage >= 2 and 7 or 5)
     elseif cancelable and extra.skillName ~= "phase_discard" then
       return
     end

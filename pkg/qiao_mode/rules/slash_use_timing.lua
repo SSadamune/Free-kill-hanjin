@@ -6,6 +6,14 @@ local wrappedViewAs = setmetatable({}, { __mode = "k" })
 local wrappedCardSkills = setmetatable({}, { __mode = "k" })
 local EFFECT_REQUEST = "qiao_slash_effect_request"
 
+-- 常规出杀在每个出牌阶段重新计次，〖血路〗结束阶段的弃牌数则查整个回合。
+function M.remainingUses(player, historyScope)
+  local slash = Fk:cloneCard("qiao__slash")
+  local limit = slash:getSkill(player):getMaxUseTime(player, Player.HistoryPhase, slash)
+  local used = player:usedCardTimes("slash", historyScope)
+  return math.max(0, limit - used), limit, used
+end
+
 --- 【杀】在效果中的候选查询与执行使用同一份次数参数。
 function M.effectTargetData(extra)
   local data = table.simpleClone(extra or {})

@@ -8,18 +8,17 @@ function M.notify(player, mark, value)
   end
 end
 
--- read(room, viewer) 只返回该座位重连时应补回的值。公开标记仍由引擎同步。
-function M.register(room, mark, read)
-  if room.qiaoPrivateMarkReaders then
-    room.qiaoPrivateMarkReaders[mark] = read
-    return
-  end
-  local readers = { [mark] = read }
+local function install(room)
+  if room.qiaoPrivateMarkReaders then return end
+  local readers = {}
   room.qiaoPrivateMarkReaders = readers
   local observing = false
   local serialize = room.serialize
   function room:serialize(viewer)
     local snapshot = serialize(self, viewer)
+    for _, filter in ipairs(self.qiaoMarkSnapshotFilters or {}) do
+      filter(self, snapshot, viewer, observing)
+    end
     for pid, names in pairs(self.qiaoPrivateStoredMarks or {}) do
       if observing or not viewer or viewer.id ~= pid then
         local p, record = self:getPlayerById(pid), snapshot.players[pid]
@@ -56,6 +55,18 @@ function M.register(room, mark, read)
     observing = previous
     if not ok then error(err, 0) end
   end
+end
+
+-- read(room, viewer) 只返回该座位重连时应补回的值。公开标记仍由引擎同步。
+function M.register(room, mark, read)
+  install(room)
+  room.qiaoPrivateMarkReaders[mark] = read
+end
+
+function M.registerSnapshotFilter(room, filter)
+  install(room)
+  room.qiaoMarkSnapshotFilters = room.qiaoMarkSnapshotFilters or {}
+  table.insertIfNeed(room.qiaoMarkSnapshotFilters, filter)
 end
 
 -- 引擎自己的暗将身份需存在玩家标记中。同步时只发持有者，重连时仍按位置可见性投递。

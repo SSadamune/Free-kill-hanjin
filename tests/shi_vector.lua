@@ -707,4 +707,70 @@ function T:testCombinedRevealDispatchesHufenAndMifurenOnce()
   end)
 end
 
+function T:testXizhenBanShowsPortraitStatusAndClearsAtTurnEnd()
+  local client_room = __dofile("../../../tests/support/client_room.lua")
+  local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+  local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local mark = "@@qiao_xizhen-turn"
+  lu.assertTrue(SkillStatus.watches(mark))
+
+  run(function(room, gao, enemy)
+    fixture.installDualGenerals(room, gao, {
+      main = "qiao_heg__qun079", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    room:setPlayerProperty(enemy, "kingdom", "han")
+    local cost = give(room, gao, "qiao__jink")
+    local slash = give(room, enemy, "qiao__slash")
+    fixture.withSkillRequests(room, id("qun079_1"), {
+      askToDiscard = function() return { cost.id } end,
+      askToChoice = function(_, who, params)
+        if who == enemy then
+          lu.assertTrue(table.contains(params.choices, "qiao_xizhen_ban"))
+          return "qiao_xizhen_ban"
+        end
+        return params.choices[1]
+      end,
+    }, function()
+      room.logic:trigger(fk.EventPhaseStart, gao, { phase = Player.Play })
+    end)
+    lu.assertEquals(enemy:getMark(mark), 1)
+    lu.assertTrue(enemy:prohibitUse(slash))
+    lu.assertTrue(enemy:prohibitResponse(slash))
+
+    client_room.run(room, function(clients)
+      local client = QiaoClient:new(ClientInstance.client)
+      client.players = clients
+      local notices = {}
+      function client:notifyUI(cmd) table.insert(notices, cmd) end
+      local savedSelf = Self
+      Self = clients[2]
+      local ok, err = pcall(function()
+        client:handleSetPlayerMark({ enemy.id, mark, 1 })
+        lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+        local entry = table.find(client:skillStates(enemy.id), function(s) return s.id == mark end)
+        lu.assertNotNil(entry)
+        lu.assertEquals(entry.title, "袭阵")
+        lu.assertEquals(entry.description, "本回合不能使用或打出牌。")
+        lu.assertEquals(entry.value, "")
+      end)
+      Self = savedSelf
+      if not ok then error(err, 0) end
+    end)
+
+    room:clearHistory(Player.HistoryTurn)
+    lu.assertEquals(enemy:getMark(mark), 0)
+    lu.assertFalse(enemy:prohibitUse(slash))
+    lu.assertFalse(enemy:prohibitResponse(slash))
+    client_room.run(room, function(clients)
+      local client = QiaoClient:new(ClientInstance.client)
+      client.players = clients
+      local savedSelf = Self
+      Self = clients[2]
+      local entry = table.find(client:skillStates(enemy.id), function(s) return s.id == mark end)
+      Self = savedSelf
+      lu.assertNil(entry)
+    end)
+  end)
+end
+
 return { name = "qiao_shi_vector" }

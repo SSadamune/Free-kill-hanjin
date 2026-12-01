@@ -196,4 +196,90 @@ function Testqiao_jin_information:testShirenMatchingHanjinEquipmentLeavesOtherOw
   lu.assertEquals(other:getCardIds("h"), { peach })
 end
 
+function Testqiao_jin_information:testZhaoranLogsInitialOpenHandWithoutExposingPostPhaseDraws()
+  local client_room = __dofile("../../../tests/support/client_room.lua")
+  local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+  local room = prepare("qiao_heg__jin003")
+  local p, viewer = room.players[1], room.players[2]
+  local ids = give(room, p, { { "qiao__slash", Card.Spade, 7 }, { "qiao__peach", Card.Heart, 9 } })
+  local slashId, peachId = ids[1], ids[2]
+
+  local logs, shownFired = {}, false
+  local sendLog = room.sendLog
+  room.sendLog = function(self, log)
+    table.insert(logs, table.simpleClone(log))
+    return sendLog(self, log)
+  end
+  local probe = fk.CreateSkill { name = "#qiao_test_no_card_shown" }
+  probe:addEffect(fk.CardShown, {
+    global = true,
+    can_refresh = function() return true end,
+    on_refresh = function() shownFired = true end,
+  })
+  inRoom(function() room:addSkill(probe:createSkill()) end)
+
+  -- 发动昭然公开手牌后立即把杀打出：另一席仍可从战报回看当时公开的杀与桃，且不触发 CardShown。
+  FkTest.setNextReplies(p, { "1" })
+  FkTest.setNextReplies(viewer, { "__cancel" })
+  inRoom(function()
+    room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Play })
+    room:useCard { from = p, tos = { viewer }, card = Fk:getCardById(slashId) }
+  end)
+  lu.assertFalse(shownFired, "昭然为持续可见而非展示，不得触发 CardShown")
+
+  local openLog = table.find(logs, function(l) return l.type == "#qiao__skill_jin003_1-open" end)
+  lu.assertNotNil(openLog, "昭然开启时应向战报记录当时公开的手牌")
+  lu.assertEquals(openLog.from, p.id)
+  lu.assertEquals(openLog.card, { slashId, peachId })
+
+  client_room.run(room, function(clients)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = clients
+    local savedSelf = Self
+    Self = clients[2]
+    local ok, err = pcall(function()
+      local rendered = client:parseMsg(openLog)
+      lu.assertStrContains(rendered, Fk:getCardById(slashId, true):toLogString())
+      lu.assertStrContains(rendered, Fk:getCardById(peachId, true):toLogString())
+    end)
+    Self = savedSelf
+    if not ok then error(err, 0) end
+  end)
+
+  -- 出牌阶段结束后新获得的暗牌不得泄露给另一席。
+  local postPhaseId
+  inRoom(function()
+    room:clearHistory(Player.HistoryPhase)
+    p.phase = Player.Discard
+    local c = room:printCard("qiao__duel", Card.Club, 10)
+    room:obtainCard(p, c, false, fk.ReasonDraw)
+    postPhaseId = c.id
+  end)
+  room.sendLog = sendLog
+  lu.assertFalse(viewer:cardVisible(postPhaseId))
+  lu.assertFalse(table.contains(openLog.card, postPhaseId))
+end
+
+function Testqiao_jin_information:testWuduOpenOptionLogsOpenedHand()
+  local room = prepare("qiao_heg__jin018")
+  local chen, target = room.players[1], room.players[2]
+  local cost = give(room, chen, { { "qiao__jink", Card.Diamond, 2 } })[1]
+  local secret = give(room, target, { { "qiao__peach", Card.Heart, 6 } })[1]
+  local openLogs = {}
+  local sendLog = room.sendLog
+  room.sendLog = function(self, log)
+    if log.type == "#qiao__skill_jin018_2-opened" then table.insert(openLogs, table.simpleClone(log)) end
+    return sendLog(self, log)
+  end
+  FkTest.setNextReplies(target, { { "#qiao__skill_jin018_2-open" } })
+  inRoom(function()
+    Fk.skills["qiao__skill_jin018_2"]:onUse(room, { from = chen, tos = { target }, cards = { cost } })
+  end)
+  room.sendLog = sendLog
+  lu.assertEquals(#openLogs, 1)
+  lu.assertEquals(openLogs[1].from, target.id)
+  lu.assertEquals(openLogs[1].card, { secret })
+  lu.assertTrue(chen:cardVisible(secret))
+end
+
 return { name = "qiao_jin_information" }

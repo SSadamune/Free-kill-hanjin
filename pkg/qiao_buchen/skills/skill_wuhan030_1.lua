@@ -13,7 +13,7 @@ skill:addEffect(fk.AfterCardsMove, {
     local ids = B.discarded(room, data, player)
     local limit = math.min(#ids, 3 - player:getMark(used))
     local rows = room:askToArrangeCards(player, {
-      skill_name = skill.name, card_map = ids, names = { "discard_pile", "Top" },
+      skill_name = skill.name, card_map = ids, names = { "pile_discard", "Top" },
       prompt = "#qiao-zongxuan-order", free_arrange = true,
       min_limit = { 0, 0 }, max_limit = { #ids, limit }, default_choice = { ids, {} },
     })

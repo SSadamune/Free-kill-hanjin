@@ -1,10 +1,10 @@
 local skill = fk.CreateSkill { name = "qiao__skill_hanwei031_1", tags = {Skill.Compulsory} }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
+local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local mark = "qiao_xuelu-turn"
 local function remaining(p)
-  local slash = Fk:cloneCard("qiao__slash")
-  return slash:getSkill(p):getMaxUseTime(p, Player.HistoryPhase, slash) - p:usedCardTimes("slash", Player.HistoryTurn)
+  return (SlashTiming.remainingUses(p, Player.HistoryTurn))
 end
 skill:addEffect(fk.CardUseFinished, {
   can_trigger = function(self, event, target, p, data)

@@ -6,6 +6,7 @@ local M = {}
 M.TAG = "qiao_zhen_shi_revealed"
 M.CARD_TAG = "qiao_zhen_shi_card_events"
 M.USE_COUNT = "qiao_card_use_count-turn"
+M.PHASE_USE_COUNT = "qiao_card_use_count-phase"
 M.USE_OR_RESPOND_COUNT = "qiao_use_respond_count-turn"
 
 ---@param room Room
@@ -57,6 +58,9 @@ function M.recordCard(room, player, kind)
   if turn ~= 0 then
     if kind == "use" then room:addPlayerMark(player, M.USE_COUNT, 1) end
     room:addPlayerMark(player, M.USE_OR_RESPOND_COUNT, 1)
+  end
+  if kind == "use" and player.phase == Player.Play then
+    room:addPlayerMark(player, M.PHASE_USE_COUNT, 1)
   end
 end
 

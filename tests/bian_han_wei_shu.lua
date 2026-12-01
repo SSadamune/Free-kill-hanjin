@@ -214,13 +214,34 @@ function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
       { "han", "wei", "wu", "shu" })
   end)
 
-  -- 竭缘：弃装备区红牌令造成伤害 +1
-  skill_test.withSkillRequests(room, "qiao__skill_han024_1", {
-    askToCustomDialog = function(_, _, params)
-      local prop = params.component.model.prop
-      lu.assertEquals(prop.cancelChoices, { "Cancel" })
-      lu.assertEquals(#prop.choices, 2)
-      return { cards = { redEquip.id }, choice = "#qiao__skill_han024_1-plus" }
+  -- 竭缘：在底部主选牌区合并手牌与装备，取消不扣牌，确认弃装备区红牌只扣一次并令造成伤害 +1
+  local blackHand
+  inRoom(function()
+    blackHand = room:printCard("qiao__slash", Card.Spade, 8)
+    room:obtainCard(lingju, blackHand, false, fk.ReasonJustMove)
+  end)
+  skill_test.withSkillRequests(room, "#qiao__skill_han024_1_select", {
+    askToUseActiveSkill = function() return false end,
+  }, function()
+    inRoom(function()
+      room:damage { from = lingju, to = victim, damage = 1, skillName = "test" }
+    end)
+  end)
+  lu.assertEquals(victim.hp, 2, "竭缘取消选牌不应改动伤害")
+  lu.assertEquals(#lingju:getCardIds("e"), 1, "竭缘取消选牌不应扣减装备")
+  lu.assertEquals(#lingju:getCardIds("h"), 2, "竭缘取消选牌不应扣减手牌")
+
+  inRoom(function() victim.hp = 3 end)
+  skill_test.withSkillRequests(room, "#qiao__skill_han024_1_select", {
+    askToUseActiveSkill = function(self, who, params, original)
+      local reply = client_room.confirmSelection(room, who, params, { redEquip.id }, {}, function(handler)
+        lu.assertTrue(handler:cardValidity(redEquip.id), "装备区合法红牌应可直接点选")
+        lu.assertTrue(handler:cardValidity(redHand.id), "手牌区合法红牌应可在同一选牌区点选")
+        lu.assertFalse(handler:cardValidity(blackHand.id), "黑色牌应不可选")
+      end)
+      lu.assertEquals(reply.interaction_data, "#qiao__skill_han024_1-plus")
+      FkTest.setNextReplies(who, { reply })
+      return original(self, who, params)
     end,
   }, function()
     inRoom(function()
@@ -229,16 +250,17 @@ function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
   end)
   lu.assertEquals(victim.hp, 1, "竭缘弃装备区红牌应令伤害 +1（3 -> 1）")
   lu.assertEquals(#lingju:getCardIds("e"), 0)
+  lu.assertEquals(#lingju:getCardIds("h"), 2, "确认弃置装备牌只扣一次，不影响手牌")
 
-  -- 竭缘：受到体力 >= 自己的角色伤害时弃手牌红牌令伤害 -1 至 0（防止伤害）
+  -- 竭缘：受到体力 >= 自己的角色伤害时默认切至减伤分支，弃手牌红牌令伤害 -1 至 0（防止伤害）
   local ljBefore = lingju.hp
   inRoom(function() victim.hp = 2 end)
-  skill_test.withSkillRequests(room, "qiao__skill_han024_1", {
-    askToCustomDialog = function(_, _, params)
-      local prop = params.component.model.prop
-      lu.assertEquals(prop.cancelChoices, { "Cancel" })
-      lu.assertEquals(#prop.choices, 2)
-      return { cards = { redHand.id }, choice = "#qiao__skill_han024_1-minus" }
+  skill_test.withSkillRequests(room, "#qiao__skill_han024_1_select", {
+    askToUseActiveSkill = function(self, who, params, original)
+      local reply = client_room.confirmSelection(room, who, params, { redHand.id }, {})
+      lu.assertEquals(reply.interaction_data, "#qiao__skill_han024_1-minus")
+      FkTest.setNextReplies(who, { reply })
+      return original(self, who, params)
     end,
   }, function()
     inRoom(function()
@@ -246,6 +268,19 @@ function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
     end)
   end)
   lu.assertEquals(lingju.hp, ljBefore, "竭缘减 1 点伤害至 0 应防止本次伤害")
+  lu.assertEquals(lingju:getCardIds("h"), { blackHand.id }, "只弃置选中的那一张红色手牌")
+
+  -- 无合法红色牌时不应发出询问
+  local noRedAsked = 0
+  skill_test.withSkillRequests(room, "#qiao__skill_han024_1_select", {
+    askToUseActiveSkill = function() noRedAsked = noRedAsked + 1; return false end,
+  }, function()
+    inRoom(function()
+      room:damage { from = victim, to = lingju, damage = 1, skillName = "test" }
+      lingju.hp = ljBefore
+    end)
+  end)
+  lu.assertEquals(noRedAsked, 0, "仅有黑牌无合法红色费用时不应询问竭缘")
 
   -- 焚心：击杀副将为魏势力的 victim，候选应合并汉 + 魏并允许变更为魏将且保持灵雎汉势力。
   local offeredCandidates

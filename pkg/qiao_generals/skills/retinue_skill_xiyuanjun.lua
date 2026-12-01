@@ -15,7 +15,7 @@ skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 
-local VISIBLE_MARK = "qiao_retinue_xiyuanjun_visible-turn"
+local VISIBLE_MARK = Visibility.XIYUAN_OPEN
 -- 同时含 "-turn" 与 "-inhand"：回合末清理，牌离开手牌时立即清理。
 local LOCK_MARK = "qiao_retinue_xiyuanjun_lock-turn-inhand"
 

@@ -7,7 +7,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun006_2",
-  tags = { Skill.MainPlace },
+  tags = { Skill.MainPlace, Skill.Compulsory },
 }
 skill.qiaoImplemented = true
 
@@ -22,19 +22,6 @@ local function hasDeputyGeneral(player)
   if name == nil or name == "" or Commander.isSoldier(name) then return false end
   return Fk.generals[name] ~= nil
 end
-
--- 真实 GeneralRemoved 事件确认副将武将牌确实被移除；即使统领规则随后自动
--- 把空士兵转为翼从，也不会因 after 不是 blank_ 而漏掉后续加成。
-skill:addEffect(H.GeneralRemoved, {
-  global = true,
-  priority = 10,
-  can_refresh = function(self, event, target, player, data)
-    return target ~= nil and data ~= nil and data.isDeputy == true
-  end,
-  on_refresh = function(self, event, target, player, data)
-    target.room:setTag(REMOVED_TAG, { who = target.id, orig = data.origName })
-  end,
-})
 
 skill:addEffect(fk.EventPhaseEnd, {
   anim_type = "support",
@@ -61,6 +48,19 @@ skill:addEffect(fk.EventPhaseEnd, {
     }
     if player.dead then return end
     room:handleAddLoseSkills(player, BENG, skill.name, false, true)
+  end,
+})
+
+-- 真实 GeneralRemoved 事件确认副将武将牌确实被移除；即使统领规则随后自动
+-- 把空士兵转为翼从，也不会因 after 不是 blank_ 而漏掉后续加成。
+skill:addEffect(H.GeneralRemoved, {
+  global = true,
+  priority = 10,
+  can_refresh = function(self, event, target, player, data)
+    return target ~= nil and data ~= nil and data.isDeputy == true
+  end,
+  on_refresh = function(self, event, target, player, data)
+    target.room:setTag(REMOVED_TAG, { who = target.id, orig = data.origName })
   end,
 })
 

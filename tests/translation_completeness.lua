@@ -206,6 +206,7 @@ function Testqiao_translation_completeness:testDelayedEffectsHaveTheirSourceName
   for key, expected in pairs {
     ["#qiao_jin017_cruise"] = "遄征",
     qiao__han019_1_rule = "烈医",
+    qiao__jin_adaptation_rule = "前驱",
     qiao__skill_em_wu001_rule = "缘江烽火图",
     qiao__wei023_hengjiang_rule = "横江",
     qiao__wu020_pojun_rule = "破军",

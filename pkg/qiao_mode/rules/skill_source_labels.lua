@@ -30,6 +30,7 @@ M.LABELS = LABELS
 local DISPLAY_NAME_SOURCES = {
   ["#qiao_jin017_cruise"] = "qiao__skill_jin017_2",
   qiao__han019_1_rule = "qiao__skill_han019_1",
+  qiao__jin_adaptation_rule = "qiao__skill_jin015_1",
   [Wu.RULE] = Wu.FLAG,
   qiao__wei023_hengjiang_rule = "qiao__skill_wei023_1",
   qiao__wu020_pojun_rule = "qiao__skill_wu020_2",

@@ -750,6 +750,27 @@ local function isQiaoMode()
   return Modes.inRoom(room)
 end
 
+function QiaoClient:addCardUseHistory(data)
+  BaseClient.addCardUseHistory(self, data)
+  if isQiaoMode() then
+    self:notifyUI("QiaoSkillStatusChanged", {})
+  end
+end
+
+function QiaoClient:setCardUseHistory(data)
+  BaseClient.setCardUseHistory(self, data)
+  if isQiaoMode() then
+    self:notifyUI("QiaoSkillStatusChanged", {})
+  end
+end
+
+function QiaoClient:handleSetCurrent(data)
+  BaseClient.handleSetCurrent(self, data)
+  if isQiaoMode() then
+    self:notifyUI("QiaoSkillStatusChanged", {})
+  end
+end
+
 local getTargetTip = LtkUI.getTargetTip
 function LtkUI:getTargetTip(id)
   local tips = getTargetTip(self, id)
@@ -932,7 +953,8 @@ function QiaoClient:notifyUI(command, data)
   end
   BaseClient.notifyUI(self, uiCommand, data)
   local textMark = command == "SetPlayerMark" and data[2]:startsWith("@") and not data[2]:startsWith("@!")
-  local rangeChanged = command == "PropertyUpdate" and (data[2] == "kingdom" or data[2] == "dead")
+  local rangeChanged = command == "PropertyUpdate"
+    and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase")
   if (textMark or rangeChanged) and isQiaoMode() then
     -- A native mark can be updated in place, and attack range can depend on another seat.
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})

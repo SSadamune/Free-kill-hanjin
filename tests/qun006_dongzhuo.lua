@@ -199,4 +199,82 @@ function Testqiao_qun006_dongzhuo:testBaolingRejectsExistingRetinueDeputy()
   lu.assertFalse(player:hasSkill(BENG))
 end
 
+function Testqiao_qun006_dongzhuo:testDarkDongZhuoGrantsRevealButtonAndPrelightBaoling()
+  local room, player = FkTest.room, p(1)
+  local baoling = assert(Fk.skills[BAOLING])
+  lu.assertTrue(baoling:hasTag(Skill.MainPlace))
+  lu.assertTrue(baoling:hasTag(Skill.Compulsory))
+
+  -- 正式董卓主将 + 真实非锁定技副将（貂蝉）双暗开局：主将锁定技〖暴凌〗使角色获得出牌阶段主动亮将入口 reveal_skill&
+  inRoom(function()
+    skill_test.installDualGenerals(room, player, {
+      main = DONGZHUO,
+      deputy = "qiao_heg__qun003",
+      kingdom = "qun",
+    })
+    player:hideGeneral(false)
+    player:hideGeneral(true)
+    room:setPlayerProperty(player, "kingdom", "unknown")
+    for _, sk in ipairs(table.simpleClone(player._manually_fake_skills or {})) do
+      player:loseFakeSkill(sk)
+    end
+    room.logic:attachSkillToPlayers()
+  end)
+  lu.assertTrue(player:isFakeSkill("reveal_skill&"), "双暗董卓主将应因主将锁定技〖暴凌〗获得出牌阶段主动亮将按钮")
+
+  -- 方式一：出牌阶段通过 reveal_skill& 主动明置主将董卓，到出牌阶段结束自动发动〖暴凌〗移除副将
+  inRoom(function()
+    room.current = player
+    player.phase = Player.Play
+    player.hp = 1
+    local reply = {
+      card = { skill = "reveal_skill&", subcards = {} },
+      targets = {},
+      interaction_data = "revealMain:::" .. DONGZHUO,
+    }
+    room:handleUseCardReply(player, reply)
+    lu.assertEquals(player.general, DONGZHUO)
+    lu.assertEquals(player.deputyGeneral, "anjiang")
+    room.logic:trigger(fk.EventPhaseEnd, player, PhaseData:new {
+      who = player, reason = "game_rule", phase = Player.Play,
+    })
+  end)
+  lu.assertTrue(Commander.isSoldier(player.deputyGeneral), "主动明置董卓后到出牌阶段结束应移除暗置副将")
+  lu.assertTrue(player:hasSkill(BENG))
+
+  -- 方式二：双暗董卓预亮〖暴凌〗，到出牌阶段结束时询问亮将发动并移除副将
+  inRoom(function()
+    room:handleAddLoseSkills(player, "-" .. BENG, nil, false, true)
+    skill_test.installDualGenerals(room, player, {
+      main = DONGZHUO,
+      deputy = "qiao_heg__qun003",
+      kingdom = "qun",
+    })
+    player:hideGeneral(false)
+    player:hideGeneral(true)
+    room:setPlayerProperty(player, "kingdom", "unknown")
+    player:prelightSkill(BAOLING, true)
+    player.hp = 1
+    room.current = player
+    player.phase = Player.Play
+  end)
+  local revealAsked = 0
+  skill_test.withSkillRequests(room, BAOLING, {
+    askToSkillInvoke = function()
+      revealAsked = revealAsked + 1
+      return true
+    end,
+  }, function()
+    inRoom(function()
+      room.logic:trigger(fk.EventPhaseEnd, player, PhaseData:new {
+        who = player, reason = "game_rule", phase = Player.Play,
+      })
+    end)
+  end)
+  lu.assertEquals(revealAsked, 1, "预亮〖暴凌〗的双暗董卓在出牌阶段结束时应收到亮将询问")
+  lu.assertEquals(player.general, DONGZHUO)
+  lu.assertTrue(Commander.isSoldier(player.deputyGeneral))
+  lu.assertTrue(player:hasSkill(BENG))
+end
+
 return { name = "qiao_qun006_dongzhuo" }

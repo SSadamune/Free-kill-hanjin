@@ -387,4 +387,29 @@ function Testqiao_client_query_paths:testClientDerivedRetinueInstancesUsePublicM
   end)
 end
 
+function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHistoryAndPhaseChange()
+  client_room.run(room(), function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    local notices = {}
+    local savedClient, savedSelf = ClientInstance, Self
+    ClientInstance, Self = client, players[1]
+    local baseNotify = client.client.notifyUI
+    client.client.notifyUI = function(_, cmd) table.insert(notices, cmd) end
+    local ok, err = pcall(function()
+      client:addCardUseHistory({ players[1].id, "slash", 1 })
+      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      notices = {}
+      client:setCardUseHistory({ players[1].id, "", 0, Player.HistoryTurn })
+      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      notices = {}
+      client:notifyUI("PropertyUpdate", { players[1].id, "phase", Player.Play })
+      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+    end)
+    client.client.notifyUI = baseNotify
+    ClientInstance, Self = savedClient, savedSelf
+    if not ok then error(err, 0) end
+  end)
+end
+
 return { name = "qiao_client_query_paths" }

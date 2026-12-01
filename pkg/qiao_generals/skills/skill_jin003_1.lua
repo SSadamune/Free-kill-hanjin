@@ -65,8 +65,17 @@ skill:addEffect(fk.EventPhaseStart, {
     })
   end,
   on_use = function(self, event, target, player, data)
-    player.room:addPlayerMark(player, OPEN, 1)
-    player.room:setPlayerMark(player, DISPLAY, " ")
+    local room = player.room
+    room:addPlayerMark(player, OPEN, 1)
+    room:setPlayerMark(player, DISPLAY, " ")
+    local hand = player:getCardIds(Player.Hand)
+    if #hand > 0 then
+      room:sendLog {
+        type = "#qiao__skill_jin003_1-open",
+        from = player.id,
+        card = table.simpleClone(hand),
+      }
+    end
   end,
 })
 
@@ -140,6 +149,7 @@ Fk:loadTranslationTable {
   [OPT_DRAW] = "摸一张牌",
   [OPT_DISCARD] = "弃置其他角色一张牌",
   ["#qiao__skill_jin003_1-invoke"] = "昭然：本阶段你的手牌公开，并在每种花色首次失去最后手牌后选择一项",
+  ["#qiao__skill_jin003_1-open"] = "%from 的手牌 %card 对所有角色可见",
   ["#qiao__skill_jin003_1-choice"] = "昭然：请选择一项",
   ["#qiao__skill_jin003_1-discard-target"] = "昭然：选择弃置一张牌的其他角色",
   ["#qiao__skill_jin003_1-discard-card"] = "昭然：选择弃置其一张牌",

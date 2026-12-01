@@ -1995,5 +1995,84 @@ function Testqiao_card_reuse:testKylinBowRealRequestCarriesFullPromptAndDiscards
   end)
 end
 
+function Testqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate()
+  local room = FkTest.room
+  local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
+  local client_room = __dofile("../../../tests/support/client_room.lua")
+  local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+
+  local requests, logsBySeat = {}, { [p1.id] = {}, [p2.id] = {}, [p3.id] = {} }
+  FkTest.runInRoom(function()
+    clearAllAreas(room)
+    skill_test.installDualGenerals(room, p1, { main = "qiao_heg__jin015", deputy = "qiao_heg__jin001", kingdom = "jin" })
+    skill_test.installDualGenerals(room, p2, { main = "qiao_heg__wei001", deputy = "qiao_heg__wei002", kingdom = "wei" })
+    skill_test.installDualGenerals(room, p3, { main = "qiao_heg__shu001", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    p2:hideGeneral(false)
+    p2:hideGeneral(true)
+    local secret = room:printCard("qiao__peach", Card.Heart, 3)
+    room:obtainCard(p2, secret, false, fk.ReasonJustMove)
+
+    local origSetData = Request.setData
+    local origNotify = ServerPlayer.doNotify
+    Request.setData = function(req, who, data)
+      table.insert(requests, { to = who.id, cmd = req.command, focus = req.focus_text, data = data })
+      return origSetData(req, who, data)
+    end
+    ServerPlayer.doNotify = function(who, cmd, data)
+      if cmd == "GameLog" and logsBySeat[who.id] and type(data) == "table" then
+        table.insert(logsBySeat[who.id], table.simpleClone(data))
+      end
+      return origNotify(who, cmd, data)
+    end
+
+    local ok, err = pcall(function()
+      for _, branch in ipairs({ "known_both_main", "known_both_deputy", "known_both_hand" }) do
+        local kb = room:printCard("qiao__known_both", Card.Club, 3)
+        room:obtainCard(p1, kb, false, fk.ReasonJustMove)
+        FkTest.setNextReplies(p1, { { branch }, { cards = {}, choice = "OK" } })
+        room:useCard { from = p1, tos = { p2 }, card = kb }
+      end
+    end)
+    Request.setData = origSetData
+    ServerPlayer.doNotify = origNotify
+    assert(ok, err)
+  end)
+
+  -- 所有交互请求仅发给使用者 p1，且焦点与提示均已本地化。
+  lu.assertEquals(#requests, 6)
+  for _, req in ipairs(requests) do
+    lu.assertEquals(req.to, p1.id, "知己知彼的分支与查看请求只能发给使用者本人")
+    lu.assertEquals(Fk:translate(req.focus), "知己知彼")
+  end
+  lu.assertEquals(Fk:translate("#known_both_skill"), "选择一名其他角色，观看其一张暗置的武将牌或其手牌")
+  lu.assertEquals(Fk:translate("known_both_main"), "观看主将")
+  lu.assertEquals(Fk:translate("known_both_deputy"), "观看副将")
+  lu.assertEquals(Fk:translate("known_both_hand"), "观看手牌")
+  lu.assertEquals(Fk:translate("recast"), "重铸")
+  lu.assertEquals(Fk:translate("#recast"), "将此牌置入弃牌堆，然后摸一张牌")
+
+  client_room.run(room, function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    Self = players[1]
+    local function renderedLogs(pid)
+      local out = {}
+      for _, msg in ipairs(logsBySeat[pid]) do
+        table.insert(out, client:parseMsg(msg, true))
+      end
+      return table.concat(out, "\n")
+    end
+    local p1Text = renderedLogs(p1.id)
+    local p2Text = renderedLogs(p2.id)
+    local p3Text = renderedLogs(p3.id)
+    lu.assertNotNil(p1Text:find("曹操", 1, true))
+    lu.assertNotNil(p1Text:find("司马懿", 1, true))
+    lu.assertNil(p2Text:find("曹操", 1, true), "目标席战报不应泄漏被看暗将真名")
+    lu.assertNil(p3Text:find("曹操", 1, true), "旁人战报不应泄漏被看暗将真名")
+    lu.assertNil(p3Text:find("司马懿", 1, true), "旁人战报不应泄漏被看暗将真名")
+    lu.assertNotNil(p3Text:find("观看了", 1, true))
+  end)
+end
+
 return { name = "qiao_card_reuse" }
 

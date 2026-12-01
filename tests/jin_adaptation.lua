@@ -401,4 +401,78 @@ function Testqiao_jin_adaptation:testQianquFinishesAfterDuanchang()
   lu.assertEquals(receiver:getHandcardNum(), before + 2)
 end
 
+-- 139：〖前驱〗后半段 CardUseFinished 提示与战报显示“前驱”，普通应变牌仍用“汉晋应变”。
+function Testqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptationKeepsSource()
+  local room = prepare("qiao_heg__jin015")
+  local shiBao, helper, target = p1(), p2(), p3()
+  local slash = setHand(room, shiBao, { { "qiao__slash" } })[1]
+  local helpCard = give(room, helper, { { "qiao__jink" } })[1]
+  local equip = addEquip(room, target, "jueying")
+  local invokedLabels = {}
+  local triggerChoices = {}
+
+  local probeSkel = fk.CreateSkill { name = "#qiao_jin015_order_probe" }
+  probeSkel:addEffect(fk.CardUseFinished, {
+    can_trigger = function(self, event, target_player, player)
+      return target_player == player and player == shiBao
+    end,
+    on_cost = Util.FalseFunc,
+    on_use = Util.TrueFunc,
+  })
+  Fk:loadTranslationTable { ["#qiao_jin015_order_probe"] = "顺序探针" }
+
+  local origNotifySkill = room.notifySkillInvoked
+  room.notifySkillInvoked = function(self, player, skill_name, ...)
+    table.insert(invokedLabels, Fk:translate(skill_name))
+    return origNotifySkill(self, player, skill_name, ...)
+  end
+  local origAskChoice = room.askToChoice
+  room.askToChoice = function(self, player, params)
+    if params.skill_name == "trigger" then
+      for _, c in ipairs(params.choices or {}) do
+        table.insert(triggerChoices, Fk:translate(c))
+      end
+      return params.choices[1]
+    end
+    return origAskChoice(self, player, params)
+  end
+
+  local ok, err = pcall(function()
+    inRoom(function() room:handleAddLoseSkills(shiBao, "#qiao_jin015_order_probe", nil, false) end)
+    FkTest.setNextReplies(helper, { FkTest.ReplyDiscard({ helpCard }) })
+    skill_test.withSkillRequests(room, "#qiao_adaptation_rule", {
+      askToChooseCard = function(_, _, params)
+        lu.assertEquals(Fk:translate(params.skill_name), "汉晋应变")
+        return equip
+      end,
+    }, function()
+      FkTest.setNextReplies(shiBao, { FkTest.ReplyCard(Fk:getCardById(slash), { target }) })
+      inRoom(function()
+        room:setCurrent(shiBao)
+        shiBao.phase = Player.Start
+        room.logic:trigger(fk.EventPhaseStart, shiBao, { phase = Player.Start })
+      end)
+    end)
+
+    -- 普通印刷应变牌（空巢闪摸牌）来源名仍为“汉晋应变”，不会误显为“前驱”。
+    local adaptCard = Fk:cloneCard("qiao__jink")
+    adaptation().setCardEntries(adaptCard, {
+      { id = "normal_kongchao_probe", condition = "kongchao", effect = "draw" },
+    })
+    inRoom(function()
+      target:throwAllCards("h")
+      room:useCard { from = shiBao, tos = { target }, card = Fk:cloneCard("qiao__archery_attack") }
+    end)
+  end)
+  room.notifySkillInvoked = origNotifySkill
+  room.askToChoice = origAskChoice
+  assert(ok, err)
+
+  lu.assertFalse(table.contains(invokedLabels, "晋应变结算"))
+  lu.assertFalse(table.contains(triggerChoices, "晋应变结算"))
+  lu.assertTrue(table.contains(invokedLabels, "前驱"))
+  lu.assertTrue(table.contains(triggerChoices, "前驱"))
+  lu.assertEquals(Fk:translate("#qiao_adaptation_rule"), "汉晋应变")
+end
+
 return { name = "qiao_jin_adaptation" }
