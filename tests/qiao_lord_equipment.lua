@@ -1171,4 +1171,47 @@ function Testqiao_lord_equipment:testXuehaiRecoverBypassesWineTurnLimit()
   lu.assertTrue(result.extra_data.analepticRecover)
   lu.assertEquals(room:getCardArea(spade.id), Card.DiscardPile)
 end
+function Testqiao_lord_equipment:testLordZhangjiaoWithSoldierGivesMarkedHandCard()
+  local room = FkTest.room
+  local owner, target = p(1), p(2)
+  local hand, before, reply
+  inRoom(function()
+    skill_test.installDualGenerals(room, owner, {
+      main = "qiao_heg__em_qun010", deputy = "blank_shibing", kingdom = "qun",
+    })
+    skill_test.installDualGenerals(room, target, {
+      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    hand = assert(table.find(room.draw_pile, function(id)
+      return AllianceCards.hasAllianceMark(Fk:getCardById(id))
+    end), "正式牌堆应有带合纵标记的牌")
+    room:obtainCard(owner, hand, true, fk.ReasonJustMove)
+    before = owner:getHandcardNum()
+    room.current = owner
+    room:setPlayerProperty(owner, "phase", Player.Play)
+    room.logic:trigger(fk.EventPhaseStart, owner, PhaseData:new { who = owner, phase = Player.Play })
+  end)
+  FkTest.runInClient(function()
+    local board = Fk:getBoardGame("qiao_heg_mode")
+    local request = board.client_klass:new(ClientInstance.client).request_handlers.PlayCard
+    local handler = request:new(ClientInstance:getPlayerById(owner.id))
+    handler:setup()
+    local buttons = handler.scene:getAllItems("SkillButton")
+    lu.assertNil(buttons["alliance&"])
+    lu.assertTrue(buttons["qiao__alliance"].enabled)
+    handler:selectSkill("qiao__alliance", { selected = true })
+    lu.assertTrue(handler:cardValidity(hand))
+    handler:selectCard(hand, { selected = true })
+    lu.assertTrue(handler:targetValidity(target.id))
+    handler:selectTarget(target.id, { selected = true })
+    lu.assertTrue(handler:feasible())
+    reply = confirmRequest(handler)
+    handler:_finish()
+  end)
+  inRoom(function() room:handleUseCardReply(owner, reply) end)
+  lu.assertIs(room:getCardOwner(hand), target)
+  lu.assertEquals(owner:getHandcardNum(), before, "交给已知异势力一张牌后应摸一张")
+  lu.assertEquals(owner:usedSkillTimes("qiao__alliance", Player.HistoryPhase), 1)
+end
+
 return { name = "qiao_lord_equipment" }

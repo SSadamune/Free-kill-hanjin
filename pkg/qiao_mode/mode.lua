@@ -311,17 +311,19 @@ function M.create(base, name)
         room:setPlayerProperty(first, "hp", adjusted.hp)
       end
     end
-    if locked then
-      function logic:attachSkillToPlayers()
-        parent.attachSkillToPlayers(self)
-        local room = self.room
-        if Locked.isLandlord(room) then
-          local landlord = room.players[1]
-          if room:getSettings(Locked.skillsKey) ~= false then
-            room:handleAddLoseSkills(landlord, { "m_feiyang", "m_bahu" }, nil, false)
-          end
-          if room:getSettings(Locked.wildMarkKey) == true then Heg.addHegMark(landlord, "wild") end
+    function logic:attachSkillToPlayers()
+      parent.attachSkillToPlayers(self)
+      local room = self.room
+      -- 等候室收到 StartGame 后才创建技能栏。随武将技能发送，首局和续局都能收到合纵。
+      for _, player in ipairs(room.players) do
+        player:addFakeSkill("qiao__alliance")
+      end
+      if locked and Locked.isLandlord(room) then
+        local landlord = room.players[1]
+        if room:getSettings(Locked.skillsKey) ~= false then
+          room:handleAddLoseSkills(landlord, { "m_feiyang", "m_bahu" }, nil, false)
         end
+        if room:getSettings(Locked.wildMarkKey) == true then Heg.addHegMark(landlord, "wild") end
       end
     end
     -- 长驱需要的“本回合实际伤害目标”由模式级全局记录器提供，必须在第一个事件
@@ -407,9 +409,6 @@ function M.create(base, name)
         self.skill_table[event] = table.filter(self.skill_table[event] or {}, function(skill)
           return skill:getSkeleton().name ~= "heg_rule"
         end)
-      end
-      for _, player in ipairs(self.room.players) do
-        player:addFakeSkill("qiao__alliance")
       end
       -- 晋将公开用牌历史：仅汉晋模式安装，供武库及客户端公开读取。
       local JinHistory = Fk.skills["#qiao_zhen_shi_jin_history"]
