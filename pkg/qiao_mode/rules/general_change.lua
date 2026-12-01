@@ -355,9 +355,9 @@ function M.unmarkSkillChangeUsed(room, holder, skillName)
 end
 
 --- 公共入口：受“每技能每局限一次”约束的变更副将（先锁定发动时来源键，成功变更才消耗次数）。
-function M.performSkillChangeDeputy(room, target, sourceHolder, skillName, options)
+function M.performSkillChangeDeputy(room, target, sourceHolder, skillName, options, sourceKey)
   if target == nil or target.dead or target:isRemoved() then return false end
-  local key = M.skillChangeSourceKey(room, sourceHolder, skillName)
+  local key = sourceKey or M.skillChangeSourceKey(room, sourceHolder, skillName)
   if room:getTag(key) then return false, "used" end
   local opts = table.simpleClone(options or {})
   opts.skill_name = opts.skill_name or skillName
