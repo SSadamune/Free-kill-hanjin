@@ -6,6 +6,19 @@
 
 回合开始的明置询问含有效忠选项时，机器人按各候选势力的在场公开人数估算支持度，将势力未知的其他角色均摊到本局可用势力。机器人选择支持度最高的合法效忠选项，支持度全为零时取消。[效忠回归](../../../tests/wild_allegiance.lua)
 
+## 策略入口与复用
+
+新增、审阅或修复策略时使用[机器人策略 skill](../../../.agents/skills/hanjin-robot-strategy/SKILL.md)。本页的覆盖记录用于查找已有策略，历史失效路径见[机器人故障案例](../lessons.md#机器人策略与请求故障)。
+
+| 从实际请求查找 | 相关入口 |
+| --- | --- |
+| 出牌阶段依次试哪些牌与技能 | `Robot:handlePlayCard` 按牌序调用 `Cards.play`、`Skills.play`、`ViewAs.play`。主动技从启用的按钮进入技能分类，再由通用或分包策略选择，已有分包例子可查 `shi_vector.lua`、`nu.lua`。[出牌与按钮分发](../../../pkg/qiao_mode/ai/skills.lua) · [技能分类](../../../pkg/qiao_mode/ai/skill_effects.lua) |
+| 触发发动、支付与后续选择 | `skills.lua` 处理确认、主动询问、选项和选牌，按实际技能、提示及结算接入。`Requests.context` 优先找当前匹配的消耗帧，再查同一技能骨架对应的 `SkillEffect`。`Requests.reply` 从当前选择构造主动技回包，并复核普通 `PlayCard` 的合法性。暗将按当前事件登记与临时预亮，完成或退出时由触发流程收尾。[请求辅助](../../../pkg/qiao_mode/ai/requests.lua) · [触发选择](../../../pkg/qiao_mode/rules/trigger_selection.lua) |
+| 回合外用牌、打出与转化 | 按 `ai/init.lua` 的 `handleAskForUseCard` 或 `handleAskForResponseCard` 进入；同一牌名可以经过不同入口。`view_as.lua` 处理实体牌与转化材料，`slash_supply.lua` 估计可兑现的供牌能力，`nullification.lua` 按实际效果和抵消链评估威胁。[响应与转化](../../../pkg/qiao_mode/ai/view_as.lua) · [供牌估算](../../../pkg/qiao_mode/ai/slash_supply.lua) |
+| 估值与可见性 | 伤害及传导用 `damage.lua`，伤害与回复分值用 `health_value.lua`，未知摸取和场上牌差用 `card_income.lua`，代价用 `costs.lua`，敌友和临时合作用 `diplomacy.lua` 及 `Robot` 的关系方法。读取他人候选牌时核对当前请求的数据和共用可见性接口。[共用估值](#伤害回复与留牌估值) · [外交取舍](#势力倾向与人类目标优先级) · [牌面可见性](../../../pkg/qiao_mode/rules/card_visibility.lua) |
+
+新分包从逐将实现与实际询问查覆盖。处理[不臣篇](generals/buchen.md)时，按当前势力、公开国号和实际技能来源区分多势力、专属野心家及效忠版，统领能力的授权和翼从效果的发动分别追踪。处理[纵横捭阖](generals/zongheng.md)时，分别追踪原版发动、授予对象、受授版使用及失效，核对两版各自的候选、代价和次数。授予和失效沿用现有规则；其回归可用于定位效果，机器人决策覆盖仍以真实机器人回包为依据。
+
 ## 出牌
 
 | 操作 | 条件 |

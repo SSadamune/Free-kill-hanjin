@@ -1,6 +1,6 @@
 # 汉晋开发指南
 
-项目方向见[愿景](../vision.md)。本仓库建设汉晋规则标准及新月杀实装；未来问答 bot 使用这些成果，本仓库当前不实装 bot。
+项目方向见[愿景](../vision.md)。本仓库建设汉晋规则标准与新月杀实装，包括游戏内机器人玩家与托管策略。这些成果也能为未来的独立群聊规则问答应用提供依据。
 
 ## 文档分工
 
@@ -15,6 +15,7 @@
 | [测试规范](testing.md) | 分层测试、夹具、失败诊断与发布验证方法 |
 | [汉晋 PR 审阅约定](pr-review-workflow.md) | 本仓库的审阅取证、验证取舍和对外回复约定，通用步骤见 [pr-review skill](../../.agents/skills/pr-review/SKILL.md) |
 | [Bug 处理工作流](bug-workflow.md) | 从描述或 GitHub Issue 开始，进行分诊、排查、修复取舍、验收与复盘 |
+| [机器人策略](../../.agents/skills/hanjin-robot-strategy/SKILL.md) | 按原生请求审阅、补充或修复玩家机器人和托管策略，入口与已有覆盖见[机器人实现记录](implementation/robot-ai.md) |
 | [图片与音效资源保存规范](assets.md) | 默认图片、客将附加插画、音效查找路径及资源发布验收 |
 | [客将默认插画](guest-illustrations.md) | 选将、局内头像与武将一览的显示行为及验收范围 |
 | [开发状态](status.md) | 当前实装、自动化／人工验证、待办与验证基线 |
