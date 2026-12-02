@@ -180,6 +180,7 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       client:addSkill({ me.id, ownHidden, true })
       -- Rejoin can leave private passive skills only in the fake-skill list.
       table.removeOne(me.player_skills, Fk.skills[ownHidden])
+      lu.assertTrue(me:isFakeSkill(ownHidden))
       client:addSkill({ me.id, acquired })
       client:addSkill({ other.id, public })
       client:addSkill({ other.id, public, true })
@@ -189,6 +190,12 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       client.observing = true
       lu.assertEquals(names(me), { acquired })
       client.observing = false
+      Self = other
+      lu.assertItemsEquals(names(other), { public, otherHidden })
+      lu.assertEquals(names(me), { acquired })
+      client.replaying = true
+      lu.assertEquals(names(other), { public })
+      client.replaying, Self = false, me
       client:loseSkill({ other.id, public, true })
       lu.assertEquals(names(other), { public })
       client:loseSkill({ me.id, ownHidden, true })
