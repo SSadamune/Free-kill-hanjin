@@ -195,7 +195,10 @@ function M.active(ai, key, fields, extra)
     end
     table.sort(options, function(a, b) return a.value == b.value and a.name < b.name or a.value > b.value end)
     for _, option in ipairs(options) do
-      if extra.namebox then ai.handler:updateInteraction(option.name) end
+      if extra.namebox then
+        ai.handler:updateInteraction({ elemType = "ExpandItem", name = option.name,
+          cid = table.findIndex(extra.all_choices, function(name) return name == option.name end) })
+      end
       local card = ai.handler:getUsingCard()
       if card then
         local reply = Requests.targets(ai, function(to) return cardValue(ai, card, to) end)

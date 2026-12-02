@@ -158,6 +158,32 @@ function Testqiao_robot_ai:testZonghengShejianComparesHandCostAndPunishesASingle
   end)
 end
 
+function Testqiao_robot_ai:testZonghengCihuangUsesARecordedCardThroughTheNativeNameBox()
+  scenario(function(room, owner, enemy)
+    local skill = "qiao__skill_jin042_1"
+    local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+    owner.serverplayer:setState(fk.Player_Robot)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(owner, skill, nil, false, true)
+    for _, actor in ipairs(room.players) do
+      if actor ~= enemy then room:setPlayerProperty(actor, "kingdom", "wei") end
+      local hand = actor:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
+    end
+    room:setPlayerProperty(enemy, "hp", 2)
+    room:setPlayerProperty(enemy, "shield", 0)
+    give(room, owner, "qiao__lightning", 13, Card.Club)
+    give(room, enemy, "qiao__jink", 3)
+    room:setPlayerMark(owner, Z.responses, { "qiao__slash", "qiao__duel" })
+    local action = Request:new(owner, "PlayCard"):getResult(owner)
+    lu.assertEquals(action.card.skill, skill)
+    lu.assertEquals(action.targets, { enemy.id })
+    room:handleUseCardReply(owner, action)
+    lu.assertEquals(owner:usedSkillTimes(skill, Player.HistoryPhase), 1)
+    lu.assertEquals(enemy.hp, 1)
+  end)
+end
+
 function Testqiao_robot_ai:testChumingChoosesCollateralThroughOwnPlayCard()
   scenario(function(room, player, brothers, victim)
     player.serverplayer:setState(fk.Player_Robot)
