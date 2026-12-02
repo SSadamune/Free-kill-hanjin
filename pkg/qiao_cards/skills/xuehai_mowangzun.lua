@@ -60,7 +60,6 @@ skill:addEffect("viewas", {
         local respond = room:askToResponse(helper, {
           skill_name = skill.name,
           pattern = ".|.|spade",
-          extra_data = { qiao_xuehai_equip = true },
           prompt = "#qiao__xuehai-ask::" .. player.id,
           cancelable = true,
         })

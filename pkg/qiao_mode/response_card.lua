@@ -4,13 +4,15 @@ local QiaoResponseCard = ReqResponseCard:subclass(ReqResponseCard.name)
 
 function QiaoResponseCard:expandPiles()
   ReqResponseCard.expandPiles(self)
-  if self.skill_name or not (self.extra_data and self.extra_data.qiao_xuehai_equip) then return end
+  if self.skill_name then return end
 
+  -- “打出”默认可以使用自己装备区的牌。请求的 pattern 仍负责牌名、花色、
+  -- 手牌限制等筛选；这里只把当前确实可打出的装备补进候选。
   local shown = self.scene:getAllItems("CardItem")
-  local spades = table.filter(self.player:getCardIds("e"), function(id)
-    return not shown[id] and Fk:getCardById(id).suit == Card.Spade
+  local equips = table.filter(self.player:getCardIds("e"), function(id)
+    return not shown[id] and self:cardValidity(id)
   end)
-  if #spades > 0 then self:expandPile("_extra", spades, "$Equip") end
+  if #equips > 0 then self:expandPile("_extra", equips, "$Equip") end
 end
 
 return QiaoResponseCard

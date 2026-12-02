@@ -644,7 +644,8 @@ function Testqiao_lord_equipment:testXuehaiHelperRespondsWithEquippedSpade()
           local request = client.request_handlers.AskForResponseCard
           local ordinary = request:new(clients[player.seat], { "other", params.pattern, "", true })
           ordinary:setup()
-          lu.assertNil(ordinary.scene:getAllItems("CardItem")[spade.id])
+          lu.assertNotNil(ordinary.scene:getAllItems("CardItem")[spade.id],
+            "普通打出请求默认列出装备区可用牌")
           ordinary:_finish()
 
           local handler = request:new(clients[player.seat], {

@@ -143,7 +143,7 @@ M.pindian = {
 }
 
 M.retrial = {
-  qiao__skill_wei002_2 = "hand", -- 鹰视
+  qiao__skill_wei002_2 = "hand_or_equip", -- 鹰视
   qiao__skill_qun010_2 = "black_hand_or_equip", -- 鬼道
 }
 
