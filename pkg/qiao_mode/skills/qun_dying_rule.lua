@@ -14,14 +14,18 @@ local skill = fk.CreateSkill {
   tags = { Skill.Compulsory },
 }
 
--- 完杀：本次濒死结算中，除濒死角色外均不能对其使用【桃】，贾诩本人也无豁免。
--- 标记只由完杀的 EnterDying 设置，本房间规则负责维持和清理。
+-- 每个生效的完杀都允许发动者救人和濒死者自救，来源身份在触发时确定。
 skill:addEffect("prohibit", {
   is_prohibited = function(self, from, to, card)
     if from == nil or to == nil or card == nil then return false end
     if card.trueName ~= "peach" then return false end
     if from == to then return false end
-    return to:getMark(Q.WANSHA_MARK) > 0
+    local owners = to:getMark(Q.WANSHA_MARK)
+    if owners == 1 then
+      -- 旧版濒死记录只有开关，当时仅当前回合角色可以发动完杀。
+      return from ~= Fk:currentRoom().current
+    end
+    return type(owners) == "table" and table.find(owners, function(id) return id ~= from.id end) ~= nil
   end,
 })
 
@@ -31,6 +35,8 @@ skill:addEffect(fk.EnterDying, {
     return target == player and not target.dead
   end,
   on_refresh = function(self, event, target, player, data)
+    -- 同一人再次濒死时，内层结束后恢复外层仍生效的限制。
+    data.qiao_previous_wansha = target:getMark(Q.WANSHA_MARK)
     Q.beginDying(player.room, target)
   end,
 })
@@ -42,7 +48,7 @@ skill:addEffect(fk.AfterDying, {
   end,
   on_refresh = function(self, event, target, player, data)
     local room = player.room
-    room:setPlayerMark(target, Q.WANSHA_MARK, 0)
+    room:setPlayerMark(target, Q.WANSHA_MARK, data.qiao_previous_wansha or 0)
     Q.finishDying(room, target, data)
   end,
 })

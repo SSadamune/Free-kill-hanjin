@@ -1,8 +1,5 @@
 -- 群势力标准包：济世、完杀的濒死入口用例。
 --
--- 本轮未接入 tests/all.lua，也尚未执行共享运行时；文件由后续唯一测试执行者
--- 接入默认国战套件后运行。模式级 qun_dying_rule 尚待 Codex 接入 mode.init，
--- 因此本套件在 setup 中显式 room:addSkill 该规则，验证规则本身而非接线。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_support = __dofile("../../../tests/support/skill_test.lua")
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
@@ -24,8 +21,6 @@ Testqiao_qun_dying.setup = function()
     for _, player in ipairs(room.players) do
       room:setPlayerProperty(player, "hp", player.maxHp)
     end
-    -- 模式 init 的接线由 Codex 完成；这里直接安装规则以验证规则本体。
-    room:addSkill(RULE)
     lu.assertTrue(room:hasSkill(RULE), "qun_dying_rule 未安装，交换/清理不会运行")
   end)
 end
@@ -229,9 +224,7 @@ function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
   lu.assertFalse(owner:hasSkill(JISHI))
 end
 
--- 完杀：贾诩回合内其他角色濒死，其他人（含贾诩）不能对其用桃 ----------------
-
-function Testqiao_qun_dying:testWanshaBlocksEveryoneButDyingPlayer()
+function Testqiao_qun_dying:testWanshaOwnerCanSaveWithPeach()
   local room = FkTest.room
   local other, jiaxu, victim = p(1), p(2), p(3)
   local otherPeach, jiaxuPeach
@@ -242,22 +235,49 @@ function Testqiao_qun_dying:testWanshaBlocksEveryoneButDyingPlayer()
       main = JIAXU, deputy = "qiao_test__qun_2", kingdom = "qun",
     })
     room:setCurrent(jiaxu)
+    jiaxu.phase = Player.Play
     room:setPlayerProperty(victim, "hp", 0)
     otherPeach = give(room, other, "qiao__peach", Card.Heart, 4)
     jiaxuPeach = give(room, jiaxu, "qiao__peach", Card.Heart, 5)
   end)
 
-  -- 濒死角色本人没有桃；其他存活角色均被禁止使用桃，因此不会产生求桃请求。
-  FkTest.setNextReplies(victim, { "" })
+  FkTest.setNextReplies(jiaxu, { { card = jiaxuPeach, targets = { victim.id } } })
   enterDying(room, victim)
 
-  lu.assertTrue(victim.dead)
+  lu.assertFalse(victim.dead)
+  lu.assertEquals(victim.hp, 1)
   lu.assertTrue(table.contains(other:getCardIds("h"), otherPeach))
-  lu.assertTrue(table.contains(jiaxu:getCardIds("h"), jiaxuPeach))
+  lu.assertFalse(table.contains(jiaxu:getCardIds("h"), jiaxuPeach))
   -- 本次濒死结束后限制清理，不延续到下一次。
   inRoom(function()
     lu.assertFalse(other:isProhibited(victim, Fk:cloneCard("qiao__peach")))
   end)
+end
+
+function Testqiao_qun_dying:testWanshaBystanderRemainsBlockedUntilOuterDyingEnds()
+  local room, jiaxu, victim, other = FkTest.room, p(2), p(3), p(4)
+  local completed = inRoom(function()
+    skill_support.installDualGenerals(room, jiaxu, {
+      main = JIAXU, deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    room:setCurrent(jiaxu)
+    jiaxu.phase = Player.Play
+    local peach = Fk:cloneCard("qiao__peach")
+    local outer = DyingData:new { who = victim }
+    room.logic:trigger(fk.EnterDying, victim, outer)
+    lu.assertTrue(other:isProhibited(victim, peach))
+    lu.assertFalse(victim:isProhibited(victim, peach))
+    room:handleAddLoseSkills(jiaxu, "-" .. WANSHA)
+    local inner = DyingData:new { who = victim }
+    room.logic:trigger(fk.EnterDying, victim, inner)
+    room.logic:trigger(fk.AfterDying, victim, inner)
+    lu.assertTrue(other:isProhibited(victim, peach))
+    lu.assertFalse(jiaxu:isProhibited(victim, peach))
+    room.logic:trigger(fk.AfterDying, victim, outer)
+    lu.assertFalse(other:isProhibited(victim, peach))
+    return true
+  end)
+  lu.assertTrue(completed)
 end
 
 -- 完杀：濒死角色本人使用自己的【桃】自救不受限制 ----------------------------

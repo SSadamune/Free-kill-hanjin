@@ -1342,7 +1342,7 @@ end
 local function takeBanner(room, user, place, chosen)
   skill_test.withSkillRequests(room, W.BANNER, {
     askToChoice = function(_, _, params)
-      if table.contains(params.choices, "m") then return place end
+      if table.contains(params.choices, place) then return place end
       if chosen then lu.assertTrue(table.contains(params.choices, chosen)) end
       return chosen or params.choices[1]
     end,
@@ -1354,6 +1354,27 @@ local function takeBanner(room, user, place, chosen)
   }, function()
     room.logic:trigger(fk.EventPhaseStart, user, PhaseData:new { who = user, phase = Player.Start })
   end)
+end
+
+function Testqiao_em_wei001_caocao:testLordCanSaveWithBannerGrantedWansha()
+  local room, lord, victim = FkTest.room, p(1), p(3)
+  local wansha = "qiao__skill_qun007_1"
+  local peach
+  inRoom(function()
+    prepareBanner(room, lord, LORD, "qiao_heg__wei006")
+    takeBanner(room, lord, "d", wansha)
+    lu.assertTrue(W.isTempProvided(lord, wansha))
+    lord.phase = Player.Play
+    room:setCurrent(lord)
+    room:setPlayerProperty(victim, "hp", 0)
+    peach = room:printCard("qiao__peach", Card.Heart, 7)
+    room:obtainCard(lord, peach, false, fk.ReasonJustMove)
+  end)
+  FkTest.setNextReplies(lord, { { card = peach.id, targets = { victim.id } } })
+  inRoom(function() room:enterDying { who = victim } end)
+  lu.assertFalse(victim.dead)
+  lu.assertEquals(victim.hp, 1)
+  lu.assertEquals(room:getCardArea(peach.id), Card.DiscardPile)
 end
 
 function Testqiao_em_wei001_caocao:testBannerUsesSimaYiOpeningFishAfterChangingHisPartner()
