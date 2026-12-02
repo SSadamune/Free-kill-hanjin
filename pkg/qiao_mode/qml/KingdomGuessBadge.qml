@@ -13,8 +13,9 @@ Item {
   property Item popupParent: null
   signal guessed(string kingdom)
 
+  readonly property bool ownSeat: !Config.observing && photo.playerid === Cpp.self.id
   readonly property bool active: photo.playerid !== 0 && photo.playerid !== -1
-    && !photo.dead && photo.kingdom === "unknown" && (options?.length ?? 0) > 0
+    && !ownSeat && !photo.dead && photo.kingdom === "unknown" && (options?.length ?? 0) > 0
   readonly property bool interactive: active && (!photo.dataModel
     || photo.dataModel.state !== "candidate" || !photo.selectable)
   readonly property string currentGuess: guess !== "unknown" && (options ?? []).includes(guess)
