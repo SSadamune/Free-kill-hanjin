@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import Fk
+import LunarLtk
 
 QtObject {
   id: root
@@ -185,21 +186,25 @@ QtObject {
 
       readonly property string cardName: tags.card.dataModel?.name ?? ""
       readonly property var loyaltyKingdoms: root.loyaltyKingdomsFor(tags.cardIndex, tags.cardName)
+      readonly property bool yingqiSelected: root.selectedIndices().length >= 2
+        && root.selectedIndices().includes(tags.cardIndex) && tags.yingqiStatus !== ""
+      readonly property int baseMaxHp: Ltk.getGeneralData(tags.cardName)?.maxHp
+        ?? tags.card.dataModel?.maxHp ?? 0
 
-      // 选将预览：可效忠的专属野心家按效忠版势力显示阴阳鱼颜色；不改变
-      // 实际势力、客将或多势力判定。
+      // 应期：选中组合满足条件时，司马懿的单独阴阳鱼由 3 个半格改为 5 个
+      // 半格（2.5 个阴阳鱼）；取消选择后恢复牌面数值。
       Binding {
         target: tags.card.dataModel
-        property: "kingdom"
-        when: tags.loyaltyKingdoms.length > 0
-        value: tags.loyaltyKingdoms[0]
+        property: "maxHp"
+        when: tags.yingqiSelected
+        value: tags.baseMaxHp + 2
       }
 
       Binding {
         target: tags.card.dataModel
-        property: "subkingdom"
-        when: tags.loyaltyKingdoms.length > 0
-        value: tags.loyaltyKingdoms.length > 1 ? tags.loyaltyKingdoms[1] : ""
+        property: "hp"
+        when: tags.yingqiSelected
+        value: tags.baseMaxHp + 2
       }
 
       Binding {

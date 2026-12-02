@@ -37,16 +37,19 @@ Room {
 
   function localKingdomGuess(playerId) {
     kingdomGuessRevision;
-    if (!playerId || playerId === -1) return "unknown";
-    const choice = localKingdomGuesses[playerId] ?? "unknown";
-    return choice !== "unknown" && kingdomGuessOptions.includes(choice) ? choice : "unknown";
+    if (!playerId || playerId === -1) return [];
+    const stored = localKingdomGuesses[playerId];
+    const list = Array.isArray(stored) ? stored : (stored ? [stored] : []);
+    return list.filter(kingdom => kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
   }
 
-  function setLocalKingdomGuess(playerId, kingdom) {
+  function setLocalKingdomGuess(playerId, kingdoms) {
     if (!playerId || playerId === -1) return;
+    const list = (Array.isArray(kingdoms) ? kingdoms : (kingdoms ? [kingdoms] : []))
+      .filter(kingdom => kingdom && kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
     const next = Object.assign({}, localKingdomGuesses);
-    if (!kingdom || kingdom === "unknown") delete next[playerId];
-    else next[playerId] = kingdom;
+    if (list.length === 0) delete next[playerId];
+    else next[playerId] = Array.from(new Set(list));
     localKingdomGuesses = next;
     ++kingdomGuessRevision;
   }
@@ -592,9 +595,9 @@ Room {
           photo,
           popupParent: room,
           options: Qt.binding(() => room.kingdomGuessOptions),
-          guess: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
+          guesses: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
         });
-        badge.guessed.connect(kingdom => room.setLocalKingdomGuess(photo.playerid, kingdom));
+        badge.guessed.connect(kingdoms => room.setLocalKingdomGuess(photo.playerid, kingdoms));
       }
       if (!photo.children.some(child => child.objectName === "qiaoFocusedSeat"))
         focusedSeat.createObject(photo, { photo });

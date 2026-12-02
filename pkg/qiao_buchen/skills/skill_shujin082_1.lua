@@ -3,13 +3,20 @@ local H = require "packages.hegemony.util"
 local skill = fk.CreateSkill { name = "qiao__skill_shujin082_1" }
 skill.qiaoImplemented = true
 
+-- 暗将本身属于“其他势力角色”范畴；即使罗宪也已明置，也不能用公开势力
+-- 反推暗将与其同势力。
+local function otherFaction(p, source)
+  if source.general == "anjiang" or source.deputyGeneral == "anjiang" then return true end
+  return H.compareKingdomWith(p, source, true)
+end
+
 skill:addEffect(fk.TargetConfirmed, {
   can_trigger = function(self, event, target, p, data)
     return target == p
       and p:hasSkill(skill.name)
       and data:isOnlyTarget(p)
       and M.present(data.from)
-      and H.compareKingdomWith(p, data.from, true)
+      and otherFaction(p, data.from)
       and not data.from:isNude()
       and p:getMark(skill.name .. "-turn") == 0
   end,

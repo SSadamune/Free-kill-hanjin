@@ -247,11 +247,17 @@ end
 function Testqiao_buchen:testZhuliuRestartsAfterEachPairAndRecoveryCard()
   play("weiqun112", function(room,p)
     p.hp = 1
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function state()
+      return table.find(Status.forPlayer(p), function(s) return s.id == "qiao_zhuliu_run-turn" end)
+    end
     local function use(name)
       room.logic:trigger(fk.CardUsing,p, { from = p, tos = {}, card = Fk:cloneCard("qiao__" .. name) })
     end
     use("slash")
+    lu.assertEquals(state().value, "伤害1")
     use("peach")
+    lu.assertNil(state(), "回复牌应清除逐流计数")
     use("slash")
     lu.assertEquals(p.hp, 1)
     use("duel")

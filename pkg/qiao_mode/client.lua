@@ -24,8 +24,6 @@ local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
-local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
-local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
@@ -688,14 +686,6 @@ function QiaoClient:displayCardFactions()
   local replacement = Guest.replacementEnabled(self)
   for name in pairs(Fk.generals) do
     local display = Guest.resolvedFactions(Guest.resolve(name, allowed, replacement))
-    if display == nil and Fk.generals[name].kingdom == "wild" then
-      for _, loyalty in ipairs(Versions.loyalty_versions(name)) do
-        if RoomBans.allows(self, loyalty) then
-          display = Guest.resolvedFactions(Guest.resolve(loyalty, allowed, replacement))
-          if display ~= nil then break end
-        end
-      end
-    end
     if display ~= nil then result[name] = display end
   end
   return result

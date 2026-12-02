@@ -54,7 +54,7 @@ skill:addEffect("active", {
     for _, pass in ipairs(relay) do
       if room:getCardArea(pass.id) == Card.Processing then
         if M.present(pass.to) then
-          room:moveCardTo(pass.id, Card.PlayerHand, pass.to, fk.ReasonGive, skill.name, nil, false, pass.from)
+          room:moveCardTo(pass.id, Card.PlayerHand, pass.to, fk.ReasonGive, skill.name, nil, false, pass.from, nil, { pass.to })
         else
           room:moveCardTo(pass.id, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, skill.name)
         end

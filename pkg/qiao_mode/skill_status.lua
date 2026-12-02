@@ -119,6 +119,13 @@ local entries = {
   end },
   { "qiao_xuelu-turn", "qiao__skill_hanwei031_1", xueluState },
   { "qiao_zhoujun_slash", "qiao__zhoujun_turn_bonus", slashBonus("本回合使用【杀】的次数上限%s。") },
+  { "qiao_zhuliu_run-turn", "qiao__skill_weiqun112_1", function(value)
+    if value > 0 then
+      return ("本回合已连续使用%d张伤害牌。"):format(value), "伤害" .. value
+    elseif value < 0 then
+      return ("本回合已连续使用%d张非伤害且非回复牌。"):format(-value), "非伤害" .. (-value)
+    end
+  end },
   { "qiao_wu004_zhaxiang_times-turn", "qiao__skill_wu004_2", slashBonus("本回合使用【杀】的次数上限%s，使用红色【杀】无距离限制。") },
   { "qiao_wu012_tianyi_win-turn", "qiao__skill_wu012_1", function(_, player)
     local rem, limit, used = remainingSlashTimes(player)

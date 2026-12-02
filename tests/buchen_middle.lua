@@ -401,6 +401,9 @@ end
 function Testqiao_buchen_middle:testJieshouOwnerCanRevealOwnOtherGeneralForTwoCards()
   play("shujin082",function(room,p,source)
     p:hideGeneral(true)
+    source:hideGeneral(false)
+    room:setPlayerProperty(source,"kingdom","unknown")
+    room:setPlayerMark(source,"__heg_kingdom","wei")
     local n=p:getHandcardNum()
     local hp=p.hp
     local sk="qiao__skill_shujin082_1"
