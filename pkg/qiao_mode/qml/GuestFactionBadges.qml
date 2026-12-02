@@ -10,6 +10,7 @@ Item {
   property Item card: null
   property bool standalone: false
   property real badgeSize: 22
+  property int stockRevision: 0
   readonly property var cleanFactions: {
     const result = [];
     if (!factions || typeof factions === "string" || typeof factions.length !== "number") return result;
@@ -32,7 +33,10 @@ Item {
   height: rowStep + badgeSize
 
   readonly property var stockParts: {
-    // The stock card exposes its model, but not its two faction images or label positions.
+    // 原生武将牌的势力图和姓名是运行时创建的子项；选将/换将会重建这些子项，
+    // 必须在每次 childrenChanged 后重新枚举，否则三、四势力时可能漏藏原生
+    // 势力字或漏移姓名，出现重复势力字与姓名被遮挡。
+    stockRevision;
     if (!card) return [];
     const parts = [];
     for (const child of card.children) {
@@ -45,6 +49,16 @@ Item {
       }
     }
     return parts;
+  }
+
+  onCardChanged: ++stockRevision
+
+  Component.onCompleted: Qt.callLater(function() { ++badges.stockRevision })
+
+  Connections {
+    target: badges.card
+    ignoreUnknownSignals: true
+    function onChildrenChanged() { ++badges.stockRevision }
   }
 
   Instantiator {
