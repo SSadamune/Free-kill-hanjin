@@ -814,19 +814,43 @@ function Testqiao_robot_ai:testForesightThroughPlayCard()
   end)
 end
 
-function Testqiao_robot_ai:testAttackOnlyConfirmedEnemy()
+function Testqiao_robot_ai:testPrefersConfirmedEnemyAndWeighsRiskWhenEveryoneIsHidden()
   scenario(function(room, player, enemy, ally, unknown)
     for _, target in ipairs(room.players) do
       if target ~= player and target ~= enemy and target ~= ally then
         room:setPlayerProperty(target, "kingdom", "unknown")
       end
     end
+    room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
     give(room, player, "qiao__unexpectation")
     room:setPlayerProperty(ally, "hp", 1)
     room:setPlayerProperty(unknown, "hp", 1)
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
     room:setPlayerProperty(enemy, "kingdom", "unknown")
+    player.ai.personality = "conservative"
     lu.assertEquals(reply(player, "PlayCard", {}), "__cancel")
+    player.ai.personality = "aggressive"
+    local action = reply(player, "PlayCard", {})
+    lu.assertNotEquals(action.targets[1], ally.id)
+
+    for _, actor in ipairs(room.players) do
+      room:setPlayerProperty(actor, "kingdom", "unknown")
+      actor:throwAllCards("h")
+    end
+    room:setPlayerMark(player, "__heg_kingdom", "wei")
+    local hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
+    lu.assertAlmostEquals(hidden.chance(player.ai, enemy), 0.6, 1e-8)
+    lu.assertFalse(player.ai:isEnemy(enemy))
+    player.serverplayer:setState(fk.Player_Robot)
+    local slash = give(room, player, "qiao__slash")
+    local use = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(use.card, slash.id)
+    local target = room:getPlayerById(use.targets[1])
+    local hp = target.hp
+    room:useCard(room:handleUseCardReply(player, use))
+    lu.assertTrue(target.hp < hp)
+    for i = 1, 4 do room:setPlayerProperty(room.players[i], "kingdom", "wei") end
+    lu.assertEquals(hidden.chance(player.ai, room.players[5]), 1)
   end)
 end
 
