@@ -406,12 +406,13 @@ function M.targetScore(ai, key, use)
     end
   end
   if key == "#qiao__retinue_skill_xiyuanjun-target" or key == "#qiao__retinue_skill_xiyuanjun-invoke" then
-    local frame = Selection.currentCost(ai.player)
-    local current = frame and frame.target
+    -- 西园军公开并禁用一张手牌：只对确定敌人做资源封锁；给己方上锁只会
+    -- 妨碍其响应，且伤害来源取得该牌时可能落入敌方。
     return function(target)
-      if ai:isFriend(current) and current:inMyAttackRange(target) then
-        return ai:hostileScore(target, 20 - target.hp)
-      end
+      if not ai:isEnemy(target) or target:isKongcheng() then return end
+      local pressure = 2 + math.max(0, 5 - target:getHandcardNum())
+      if target.hp <= 2 then pressure = pressure + 1 end
+      return ai:hostileScore(target, pressure)
     end
   end
   if allyDrawTargets[key] then

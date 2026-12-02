@@ -91,4 +91,21 @@ return function(suite, scenario, give)
       lu.assertEquals(Request:new(player, "PlayCard"):getResult(player).card, arrows.id)
     end)
   end
+
+  function suite:testFeixiongjunUsesLethalSlashOnAnEmptyEnemy()
+    scenario(function(room, player, enemy)
+      player.serverplayer:setState(fk.Player_Robot)
+      for _, actor in ipairs(room.players) do actor:throwAllCards("h") end
+      room:setPlayerProperty(player, "hp", 1)
+      room:setPlayerProperty(enemy, "hp", 1)
+      room:setPlayerProperty(enemy, "shield", 0)
+      local skill = "qiao__retinue_skill_feixiongjun"
+      R.grant(player, { general = "qiao_heg__retinue_feixiongjun", skill = skill, origin = "granted" })
+      local action = Request:new(player, "PlayCard"):getResult(player)
+      lu.assertEquals(action.card.skill, skill)
+      lu.assertEquals(action.targets, { enemy.id })
+      room:handleUseCardReply(player, action)
+      lu.assertTrue(enemy.dead or enemy.hp <= 0)
+    end)
+  end
 end

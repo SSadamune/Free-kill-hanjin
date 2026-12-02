@@ -53,6 +53,7 @@ local function hideRobotDeputy(room, player, general, kingdom)
   player.serverplayer:setState(fk.Player_Robot)
 end
 
+__dofile("../../../tests/robot_retinue_standard.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 
 function Testqiao_robot_ai:testZonghengWeimengTradesCheapCardsThroughNativeRequests()
@@ -873,6 +874,15 @@ local function slashArmorTargets(room, player, enemy, armorName)
   return alternative
 end
 
+local function isolateArmoredEnemy(room, enemy)
+  for _, other in ipairs(room.players) do
+    if other ~= enemy then room:setPlayerProperty(other, "kingdom", "wei") end
+  end
+  -- Keep the game running after the lethal hit. This opponent is outside
+  -- both the ordinary and Qinggang Sword attack ranges.
+  room:setPlayerProperty(room.players[5], "kingdom", "qun")
+end
+
 function Testqiao_robot_ai:testSlashSkipsEffectiveVineUnlessArmorIsIgnored()
   scenario(function(room, player, enemy)
     local alternative = slashArmorTargets(room, player, enemy, "qiao__vine")
@@ -881,7 +891,7 @@ function Testqiao_robot_ai:testSlashSkipsEffectiveVineUnlessArmorIsIgnored()
       lu.assertTrue(player:canUseTo(slash, target))
     end
     lu.assertEquals(Request:new(player, "PlayCard"):getResult(player).targets, { alternative.id })
-    room:setPlayerProperty(alternative, "kingdom", "unknown")
+    isolateArmoredEnemy(room, enemy)
     lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
 
     local fire = give(room, player, "qiao__fire__slash")
@@ -967,7 +977,7 @@ function Testqiao_robot_ai:testBlackSlashSkipsNiohShieldUnlessArmorIsIgnored()
     lu.assertEquals(action.card, black.id)
     lu.assertEquals(action.targets, { alternative.id })
 
-    room:setPlayerProperty(alternative, "kingdom", "unknown")
+    isolateArmoredEnemy(room, enemy)
     lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
     local red = give(room, player, "qiao__slash", 8, Card.Heart)
     action = Request:new(player, "PlayCard"):getResult(player)
@@ -1083,8 +1093,8 @@ end
 
 function Testqiao_robot_ai:testBronzeSparrowSkipsSatisfiedOrWorthlessEntries()
   scenario(function(room, player, enemy)
-    local alternative = slashArmorTargets(room, player, enemy, "qiao__nioh_shield")
-    room:setPlayerProperty(alternative, "kingdom", "unknown")
+    slashArmorTargets(room, player, enemy, "qiao__nioh_shield")
+    isolateArmoredEnemy(room, enemy)
     room:setPlayerProperty(enemy, "hp", 4)
     room:moveCardTo(give(room, player, "qiao__bronze_sparrow"), Card.PlayerEquip, player, fk.ReasonPut)
     local skill = "qiao__bronze_sparrow_skill"
@@ -2246,6 +2256,9 @@ function Testqiao_robot_ai:testMixedChainCanAttackButNeverRisksAllyDying()
   scenario(function(room, player, enemy, ally, unknown)
     local _, second, third = diplomacyTable(room, player, enemy, ally, unknown)
     local chained = { enemy, second, third, ally }
+    for _, other in ipairs(room.players) do
+      if not table.contains(chained, other) then room:setPlayerProperty(other, "kingdom", "wei") end
+    end
     chainPlayers(room, chained, true)
     for _, target in ipairs(chained) do room:setPlayerProperty(target, "shield", 0) end
     local card = give(room, player, "qiao__thunder__slash")

@@ -72,6 +72,8 @@ local playStages = {
   qiao__skill_wu004_1 = "draw", -- 苦肉与诈降
   qiao__skill_qun013_2 = "draw", -- 雄异
   qiao__retinue_skill_lujiang_shangjia = { draw = true, attack_prep = true },
+  qiao__retinue_skill_bingzhou_langqi = "attack_prep",
+  qiao__retinue_skill_wenhu = "last",
   qiao__skill_wu008_1 = "support", -- 结姻
   qiao__skill_wu015a_1 = "support", -- 直谏
   qiao__skill_jin013_2 = "disrupt", -- 克清

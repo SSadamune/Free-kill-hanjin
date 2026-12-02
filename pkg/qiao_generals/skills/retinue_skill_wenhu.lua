@@ -49,6 +49,8 @@ local function zoneOptions(player)
   return Selection.optionSets(all, available, #ZONES)
 end
 
+skill.qiaoZoneOptions = zoneOptions
+
 --- 至少存在一名决斗可指定的其他角色。
 ---@param player ServerPlayer | ClientPlayer
 ---@return boolean

@@ -222,7 +222,13 @@ function play.qiao__skill_qun007_2(ai)
 end
 
 function play.qiao__retinue_skill_qingzhou_jingrui(ai)
-  return Request.targets(ai, function(target) return ai:hostileScore(target, 20 - target.hp) end)
+  return Request.targets(ai, function(target)
+    if not ai:isEnemy(target) then return end
+    local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
+    if not value then return end
+    if not target:isKongcheng() then value = math.min(value, Removal.handLoss(ai, target)) end
+    return ai:hostileScore(target, value)
+  end)
 end
 
 function play.qiao__skill_shu001_1(ai)

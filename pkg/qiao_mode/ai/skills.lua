@@ -31,6 +31,7 @@ local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local BuchenBanner = require "packages.qiao.pkg.qiao_mode.ai.buchen_banner"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
+local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
@@ -101,6 +102,8 @@ function M.invoke(ai, data)
   end
   local expansion = Expansion.invoke(ai, key, fields)
   if expansion ~= nil then return expansion end
+  local retinue = StandardRetinue.invoke(ai, key)
+  if retinue ~= nil then return retinue end
   if key == "#qiao__skill_wu024_1-invoke" then
     local source, target = M.promptTarget(ai, fields, 2), M.promptTarget(ai, fields, 3)
     return ai:isEnemy(source) and ai:isFriend(target) and target:isWounded()
@@ -291,6 +294,12 @@ function M.active(ai, data)
       end
     end
     return ""
+  end
+  if skill == "virtual_viewas" and key == "#qiao__retinue_skill_wenhu-duel" then
+    local limit = tonumber((prompt or ""):match("(%d+)$")) or 1
+    local ids = StandardRetinue.duelTargets(ai, limit)
+    if #ids == 0 then return "" end
+    return { card = { skill = skill, subcards = {} }, targets = ids, interaction_data = "qiao__duel" }
   end
   if key == "#qiao__skill_jin022b_2-invoke" then
     local id, cost = Cost.cheapest(ai)
@@ -666,7 +675,8 @@ function M.play(ai, stage)
       local reply = Buchen.play(ai, name)
       if reply then return reply end
     elseif SkillEffects.playsAt(name, stage) then
-      local reply = Play.play(ai, name, stage) or Expansion.play(ai, name)
+      local reply = Play.play(ai, name, stage) or StandardRetinue.play(ai, name)
+        or Expansion.play(ai, name)
         or ShiVector.play(ai, name) or Nu.play(ai, name, stage) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
         or BuchenBanner.play(ai, name, stage)
       if reply then return reply end
@@ -726,6 +736,8 @@ function M.chosen(ai, data)
   if type(target) == "number" then target = ai.room:getPlayerById(target) end
   local fields = (prompt or ""):split(":")
   local key = fields[1]
+  local retinueChoice = StandardRetinue.chosen(ai, key, target)
+  if retinueChoice ~= nil then return retinueChoice end
   if target then
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
       or Zongheng.chosen(ai, key, fields, target, areas) or ZonghengTriggers.chosen(ai, key, fields, target, areas)
@@ -811,6 +823,8 @@ function M.chosen(ai, data)
 end
 
 function M.poxi(ai, data)
+  local retinue = StandardRetinue.poxi(ai, data)
+  if retinue ~= nil then return retinue end
   return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data) or BuchenBanner.poxi(ai, data)
 end
 

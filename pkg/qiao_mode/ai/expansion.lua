@@ -458,9 +458,18 @@ function play.qiao__retinue_skill_feixiongjun(ai)
   local bypass = { bypass_distances = true, bypass_times = true }
   local player = ai.player
   return Requests.targets(ai, function(target)
-    local _, value = Removal.pick(ai, target, "hej", true)
-    if value and value >= 5 and player:canUseTo(snatch, target, bypass) and player:canUseTo(slash, target, bypass)
-      and Cards.safeDamage(ai, slash, target) then return ai:hostileScore(target, value + 4 - target.hp) end
+    if not ai:isEnemy(target) then return end
+    local value = 0
+    if player:canUseTo(snatch, target, bypass) then
+      local _, gain = Removal.pick(ai, target, "hej", true)
+      value = gain or 0
+    end
+    if player:canUseTo(slash, target, bypass) then
+      local outcome = Cards.damageOutcome(ai, slash, target)
+      if outcome and outcome.unsafe then return end
+      value = value + (Cards.attackValue(ai, slash, target) or (outcome and outcome.balance) or 0)
+    end
+    if value > Health.damage(ai, 1) then return ai:hostileScore(target, value) end
   end)
 end
 
