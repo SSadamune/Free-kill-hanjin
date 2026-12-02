@@ -154,7 +154,7 @@ function M.active(ai, key, fields, extra)
         return ai:supportScore(to, 1 + readiness)
       end
     end)
-  elseif key == "#qiao-lieshi" then
+  elseif key == "#qiao-lieshi" or key == "#qiao_lieshi-heart" then
     local id = tonumber(fields[3])
     local target = id and ai.room:getPlayerById(id)
     local value = target and slashValue(ai, ai.player, target)
@@ -180,7 +180,7 @@ function M.active(ai, key, fields, extra)
       ai:selectCard(id, true)
       return Requests.reply(ai)
     end
-  elseif (key == "#AskForUseVirtualCard" or key == "#AskForUseVirtualCards") and base(extra.skillName or "") == cihuang then
+  elseif key == "#qiao_cihuang-use" or key == "#qiao_cihuang-use-variant" then
     local player, options = ai.player, {}
     for _, name in ipairs(extra.choices or {}) do
       local card = Fk:cloneCard(name)
@@ -231,6 +231,20 @@ function M.poxi(ai, data)
     end)
     return table.slice(ids, 1, extra.min + 1)
   end
+  if fields[1] == "#qiao_shejian-discard" then
+    local target = ai.room:getPlayerById(extra.to)
+    local selected = {}
+    for _ = 1, extra.min do
+      local groups = table.map(data.data, function(group)
+        return { group[1], table.filter(group[2], function(id) return not table.contains(selected, id) end) }
+      end)
+      local areas = { card_data = groups, visible_data = extra.visible_data }
+      local id = Removal.choose(ai, target, areas, false) or Requests.publicCards(areas)[1]
+      if not id then break end
+      table.insert(selected, id)
+    end
+    return selected
+  end
   if type(extra.skillName) ~= "string" or base(extra.skillName) ~= weimeng then return end
   local to = ai.room:getPlayerById(extra.to)
   if not to then return end
@@ -262,7 +276,7 @@ function M.chosen(ai, key, fields, target, areas)
       return Requests.bestCard(ids, function(card) return -transferCost(ai, recipient, card) end)
     end
   end
-  if key == "#AskForChooseCard" and type(fields[4]) == "string" and base(fields[4]) == weimeng then
+  if key == "#qiao_weimeng-take" then
     return Removal.loot(ai, target, areas)
   end
 end

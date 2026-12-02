@@ -135,9 +135,7 @@ function M.choice(ai, name, choices, fields)
     if loss and loss > damageValue(ai, to, 1) then return "qiao-shejian-discard" end
     return "qiao-shejian-damage"
   elseif name == yuyan and table.contains(choices, "qiao-yuyan-give") then
-    local current = ai.room.logic:getCurrentEvent()
-    local effect = current and current:findParent(GameEvent.SkillEffect, true)
-    local owner = effect and effect.data.who
+    local owner = targetFrom(ai, fields, 3)
     if ai:isFriend(owner) then return "qiao-yuyan-give" end
     local removal = Removal.maxLoss(ai, player, false) or 0
     local _, gift = Requests.bestCard(player:getCardIds("h"), function(id)
@@ -148,8 +146,8 @@ function M.choice(ai, name, choices, fields)
   end
 end
 
-function M.chosen(ai, key, fields, target, areas)
-  if key == "#AskForChooseCard" and (fields[4] == qiao or fields[4] == yuyan or fields[4] == shejian) then
+function M.chosen(ai, key, _, target, areas)
+  if key == "#qiao_qiao-first-discard" or key == "#qiao_yuyan-discard" or key == "#qiao_shejian-discard" then
     return Removal.choose(ai, target, areas, false)
   end
 end

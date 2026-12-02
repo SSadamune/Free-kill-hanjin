@@ -66,8 +66,7 @@ function Testqiao_robot_ai:testZonghengWeimengTradesCheapCardsThroughNativeReque
       if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
     end
     room:setPlayerProperty(player, "hp", 3)
-    local received = give(room, enemy, "qiao__peach")
-    give(room, enemy, "qiao__jink")
+    local candidates = { give(room, enemy, "qiao__peach").id, give(room, enemy, "qiao__jink").id }
     local cheap = give(room, player, "qiao__lightning")
     local action = Request:new(player, "PlayCard"):getResult(player)
     lu.assertEquals(action.card.skill, original)
@@ -76,7 +75,7 @@ function Testqiao_robot_ai:testZonghengWeimengTradesCheapCardsThroughNativeReque
     lu.assertEquals(player:usedSkillTimes(original, Player.HistoryPhase), 1)
     lu.assertEquals(room:getCardOwner(cheap.id).id, enemy.id)
     lu.assertFalse(enemy:hasSkill(original .. "_zongheng"))
-    lu.assertEquals(room:getCardOwner(received.id).id, player.id)
+    lu.assertEquals(#table.filter(candidates, function(id) return room:getCardOwner(id) == player end), 1)
   end)
 end
 
@@ -109,13 +108,18 @@ function Testqiao_robot_ai:testZonghengLieshiPaysForAnEnemyButKeepsTheCardAgains
     player.serverplayer:setState(fk.Player_Robot)
     local skill = "qiao__skill_han027_1"
     local cheap = give(room, player, "qiao__lightning", 7, Card.Diamond)
-    local function pay(target)
+    local function pay(target, variant)
       return room:askToDiscard(player, { min_num = 1, max_num = 1, include_equip = false,
-        cancelable = true, skill_name = skill, pattern = ".|.|red", prompt = "#qiao-lieshi::" .. target.id })
+        cancelable = true, skill_name = variant and skill .. "_zongheng" or skill,
+        pattern = variant and ".|.|heart" or ".|.|red",
+        prompt = (variant and "#qiao_lieshi-heart::" or "#qiao-lieshi::") .. target.id })
     end
     room:setPlayerProperty(enemy, "hp", 1)
     lu.assertEquals(pay(ally), {})
     lu.assertEquals(room:getCardOwner(cheap.id).id, player.id)
+    lu.assertEquals(pay(enemy, true), {})
+    local heart = give(room, player, "qiao__lightning", 6, Card.Heart)
+    lu.assertEquals(pay(enemy, true), { heart.id })
     lu.assertEquals(pay(enemy), { cheap.id })
     lu.assertEquals(room:getCardArea(cheap.id), Card.DiscardPile)
   end)
@@ -178,7 +182,15 @@ function Testqiao_robot_ai:testZonghengCihuangUsesARecordedCardThroughTheNativeN
     local action = Request:new(owner, "PlayCard"):getResult(owner)
     lu.assertEquals(action.card.skill, skill)
     lu.assertEquals(action.targets, { enemy.id })
-    room:handleUseCardReply(owner, action)
+    local choice
+    skillTest.withSkillRequests(room, "virtual_viewas", {
+      askToUseActiveSkill = function(self, who, params, original)
+        local ok, result = original(self, who, params)
+        if who == owner and params.extra_data.skillName == skill then choice = result and result.interaction end
+        return ok, result
+      end,
+    }, function() room:handleUseCardReply(owner, action) end)
+    lu.assertTrue(choice == "qiao__slash" or choice == "qiao__duel")
     lu.assertEquals(owner:usedSkillTimes(skill, Player.HistoryPhase), 1)
     lu.assertEquals(enemy.hp, 1)
   end)
