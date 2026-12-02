@@ -69,7 +69,7 @@ end
 local function prepare(p)
   FkTest.runInRoom(function()
     room():setCurrent(p)
-    room().logic:trigger(fk.EventPhaseStart, p, { phase = Player.Start })
+    room().logic:trigger(fk.TurnStart, p, {})
   end)
 end
 
@@ -99,6 +99,19 @@ function Testqiao_wild_allegiance:testFirstTurnConditionAndHpRevealSync()
   lu.assertEquals(p:getMark("HalfMaxHpLeft"), 1, "效忠也应重判新组合的阴阳鱼")
   FkTest.runInRoom(function() p:revealGeneral(true) end)
   lu.assertEquals(p:getMark("@!!yinyangfish"), 1)
+end
+
+function Testqiao_wild_allegiance:testPreparationPhaseDoesNotAskLoyalty()
+  local p = player(1)
+  FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
+  FkTest.setNextReplies(p, { { A.WILD_ASCEND .. "::wei::" .. G.loyalty_simple.name } })
+  FkTest.runInRoom(function()
+    room():setCurrent(p)
+    room().logic:trigger(fk.EventPhaseStart, p, { phase = Player.Start })
+  end)
+  FkTest.cleanNextReplies(p)
+  lu.assertEquals(p.general, "anjiang", "准备阶段不再单独询问效忠")
+  lu.assertEquals(p.kingdom, "unknown")
 end
 
 function Testqiao_wild_allegiance:testOtherUnknownCondition()

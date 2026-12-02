@@ -146,7 +146,7 @@ function M.lord_candidate(room, player, deadKingdom)
   return { general = lord, kingdom = deadKingdom }
 end
 
---- 准备阶段的野心家效忠候选。每个合法势力分别检查配将、人数与时机条件。
+--- 回合开始时与明置武将牌共用选择的野心家效忠候选。每个合法势力分别检查配将、人数与时机条件。
 function M.wild_candidates(room, player)
   if player == nil or player.dead or player:isRemoved() or player.general ~= "anjiang" then return {} end
   if player:getMark(M.WILD_ASCENDED_MARK) ~= 0 then return {} end
@@ -501,7 +501,7 @@ end
 
 function M.on_turn_start(room, player)
   if player.dead then return "Cancel" end
-  local choices, ascensionChoices = {}, {}
+  local choices, ascensionChoices, loyaltyChoices = {}, {}, {}
   local lord, kingdoms = turnAscensionCandidates(room, player)
   if kingdoms then
     for _, kingdom in ipairs(kingdoms) do
@@ -509,6 +509,12 @@ function M.on_turn_start(room, player)
       table.insert(choices, option)
       ascensionChoices[option] = kingdom
     end
+  end
+  -- 野心家效忠与明置武将牌共用同一个回合开始时点，避免单独询问暴露暗将身份。
+  for _, candidate in ipairs(M.wild_candidates(room, player)) do
+    local option = M.WILD_ASCEND .. "::" .. candidate.kingdom .. "::" .. candidate.general
+    table.insert(choices, option)
+    loyaltyChoices[option] = candidate
   end
 
   local main, deputy = turnRevealName(player, false), turnRevealName(player, true)
@@ -525,7 +531,8 @@ function M.on_turn_start(room, player)
 
   local choice = askTurnReveal(room, player, choices, "#HegRevealGenerals")
   local kingdom = ascensionChoices[choice]
-  local showMain = kingdom ~= nil or (revealMain ~= nil and choice == revealMain)
+  local loyalty = loyaltyChoices[choice]
+  local showMain = kingdom ~= nil or loyalty ~= nil or (revealMain ~= nil and choice == revealMain)
   local showDeputy = revealDeputy ~= nil and choice == revealDeputy
   if player.dead or not (showMain or showDeputy) then return "Cancel" end
 
@@ -541,7 +548,23 @@ function M.on_turn_start(room, player)
   if player.dead then return "Cancel" end
   showMain = showMain and turnRevealName(player, false) == main
   showDeputy = showDeputy and turnRevealName(player, true) == deputy
-  if kingdom then
+  if loyalty then
+    local stillLegal = false
+    for _, candidate in ipairs(M.wild_candidates(room, player)) do
+      if candidate.kingdom == loyalty.kingdom and candidate.general == loyalty.general then
+        stillLegal = true
+        break
+      end
+    end
+    showMain = showMain and stillLegal
+      and M.ascend(room, player, loyalty.general, loyalty.kingdom,
+        { kind = "loyalty", clearWild = true })
+    if showDeputy and not player.dead and turnRevealName(player, true) == deputy then
+      player:revealGeneral(true)
+      return showMain and "md" or "d"
+    end
+    return showMain and "m" or "Cancel"
+  elseif kingdom then
     local currentLord, currentKingdoms = turnAscensionCandidates(room, player)
     showMain = showMain and currentLord == lord and currentKingdoms
       and table.contains(currentKingdoms, kingdom)
@@ -577,28 +600,8 @@ function M.installTurnReveal()
 end
 
 function M.on_preparation(room, player)
-  if player.dead or player.general ~= "anjiang" then return end
-  local candidates = M.wild_candidates(room, player)
-  if #candidates == 0 then return end
-  local choices = table.map(candidates, function(candidate)
-    return M.WILD_ASCEND .. "::" .. candidate.kingdom .. "::" .. candidate.general
-  end)
-  table.insert(choices, "Cancel")
-  local choice = room:askToChoice(player, {
-    choices = choices,
-    skill_name = M.RULE_SKILL,
-    prompt = "#QiaoWildAllegiance",
-  })
-  if choice == "Cancel" then return end
-  local parts = choice:split("::")
-  if parts[1] ~= M.WILD_ASCEND then return end
-  local kingdom, general = parts[2], parts[3]
-  local found
-  for _, candidate in ipairs(M.wild_candidates(room, player)) do
-    if candidate.kingdom == kingdom and candidate.general == general then found = candidate; break end
-  end
-  if found == nil then return end
-  M.ascend(room, player, found.general, found.kingdom, { kind = "loyalty", clearWild = true })
+  -- 兼容直接调用入口；正式询问已并入 TurnStart 的明置选择。
+  return M.on_turn_start(room, player)
 end
 
 function M.on_turn_end(room, player)

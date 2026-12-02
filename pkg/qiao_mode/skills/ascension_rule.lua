@@ -66,16 +66,8 @@ skill:addEffect(fk.TurnEnd, {
   end,
 })
 
--- 野心家效忠只在自己的准备阶段（Player.Start）询问。
-skill:addEffect(fk.EventPhaseStart, {
-  priority = 100,
-  can_trigger = function(self, event, target, player, data)
-    return target == player and data.phase == Player.Start
-  end,
-  on_trigger = function(self, event, target, player, data)
-    A.on_preparation(player.room, player)
-  end,
-})
+-- 野心家效忠与明置武将牌共用 TurnStart 的同一询问，避免准备阶段
+-- 单独弹出效忠选项而暴露暗将身份。入口见 A.on_turn_start。
 
 -- 10 人局第 5 人起超员转野：先于 ensure_wild_role（priority 1000）与上游 heg_rule
 -- （priority 0）修正 kingdom，使随后的 ensure_wild_role 顺带把私有 role 归一为 wild。

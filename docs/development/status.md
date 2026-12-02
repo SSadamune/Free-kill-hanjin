@@ -69,7 +69,7 @@
 | [武将牌离场与技能来源](implementation/general-exchange.md#武将牌离场与技能来源) | 原生失技入口保留独立同名的技能来源 | 普通技能、关联技能与【千幻】已有原生回归 |
 | [牌类标记生命周期](implementation/general-exchange.md#牌类标记生命周期) | 按实体牌 ID 和技能实例保留、转移与清理 | 不屈、千幻已接入，正式技能入口已有原生回归 |
 | [第二君主](implementation/second-lord.md) | 普通升变、死亡继位、超员、体力和胜负共用接线。七位君主（含君董卓）的技能、旗和专属效果已接入 | 见[公共机制回归](implementation/second-lord.md#自动化验收)与各君主的逐将实现页 |
-| [野心家效忠](implementation/wild-allegiance.md) | 开局版本规划、准备阶段升变公共流程，以及不臣篇 7 组正式专属野心家与对应效忠版均已接入 | 有效忠、客将与不臣篇版本组合回归；多人联机与重连画面待点验 |
+| [野心家效忠](implementation/wild-allegiance.md) | 开局版本规划、回合开始升变公共流程，以及不臣篇 7 组正式专属野心家与对应效忠版均已接入 | 有效忠、客将与不臣篇版本组合回归；多人联机与重连画面待点验 |
 | [客将](implementation/guest-factions.md) | 房间势力解析、自愿逐张重抽、服务端配将及正式登记已接入 | 已登记标准包 51 张、阵势包 9 张，各扩展包（含不臣篇 24 张）的客将见对应条目。真人联机和重连画面待点验 |
 | [君临天下·不臣篇](implementation/generals/buchen.md) | 上、中、下三篇共 79 张武将牌（64 普通 + 7 专属野心家 + 7 效忠版 + 君董卓）、142 项牌面技能、4 条统领来源、普通翼从【无难军】、君董卓大旗【魔军洗劫令】及 24 张客将均已接入 `qiao_buchen`（角标「不臣」），完成 104 张立绘与客将图迁名 | 不臣篇五套专项 79/79 通过；本分支默认全量 1,869/1,870（唯一失败为主线 `458aeb9` 既有的本人暗将详情用例，见 PR #94）；973 个 Lua 文件语法通过、安装包 1,518 个文件核对一致。真人客户端交互、动态状态标签、魔军大旗面板、多人联机与重连待人工验收 |
 | [六势力权包](implementation/generals/quan.md) | 12 名普通武将（21 条技能，于禁【常令】共用既有实现）、君曹操、2 种翼从／偏将（无当飞军、胡车儿）、2 条统领来源与 6 张客将形态均已正式接入 `qiao_zhenshi`（角标「权」），同步集中实现汉晋军令公共适配与权包模式规则 | 权包与变包同时加载后，两包专项和马隆装备交换 63/63 通过。默认原生全量 1,503/1,503 通过，包含主线修正的【三陈】暗置重连用例。真人联机与界面待点验 |
@@ -93,6 +93,8 @@
 
 ### 近期批次
 
+- **野心家效忠并入明置时点（2026-12-02）**。野心家效忠选项并入 `TurnStart` 与明置武将牌、君主升变共用的 `#HegRevealGenerals` 选择，只在本人作出明置/升变选择时显示；移除准备阶段 `Player.Start` 的单独询问，避免额外停顿暴露暗将身份。升变校验、势力限制、体力与阴阳鱼结算不变。`wild_allegiance` 18/18、`second_lord` 54/54、`robot_ai` 225/225。
+
 - **鹰视与打出的默认牌区（2026-12-02）**。〖鹰视〗的选牌请求改用 `include_equip = true`，手牌和装备区的合法牌都会显示并可选择；汉晋 `AskForResponseCard` 处理器不再只对【血海魔王樽】特判，而是按请求 `pattern` 默认展开自己装备区中可打出的牌。用户确认的“打出默认可以选择装备区牌”已补入通用规则。`wei_retrial` 增加装备区改判用例，`qiao_lord_equipment` 的普通响应展开断言同步调整；机器人应期材料估计也把鹰视装备纳入。
 
 - **客将与野心家边框（2026-12-02）**。客将边框改按本局可用势力绘制，不再把已禁用的登记客籍颜色画回来；于禁在魏、蜀禁用时不再残留红色（蜀）边框。野心家牌新增暗紫边框（`#5a2b73`），与晋的紫色边框区分。离屏 Qt 组件级验证客将禁用过滤、野心家边框及普通武将不误画边框。
@@ -105,7 +107,7 @@
 
 - **逐流、督运、孑守与选将显示（2026-12-02）**。〖逐流〗在角色状态显示当前连续计数（如「逐流 伤害1」「逐流 非伤害2」），0 或清除后不显示；〖督运〗交给的牌只对经办者可见，不对全场明置；暗将来源使用唯一目标牌可触发〖孑守〗，无论罗宪是否明置；势力标记改为同一角色可同时勾选多个可能势力，仍不标记自己；野心家武将的势力字与边框保持“野”和纯紫色，不再按效忠版改绘；选将中司马懿满足〖应期〗时牌面单独阴阳鱼预览为 2.5 个（5 个半格）。`buchen_generals` 8/8、`buchen_middle` 28/28、`buchen` 100/100。势力标记与选将牌面为 QML 显示改动，未做离屏 Qt 复验，待客户端确认。
 
-- **野心家效忠当前势力限制（2026-12-02）**。准备阶段效忠候选只保留与角色已确定势力相同的目标，不能通过效忠升变改变当前势力；选将预览按已选副将的可用势力与主将可效忠势力取交集，无交集不显示效忠提示，有交集只显示交集势力。`wild_allegiance` 17/17、`guest_allegiance` 41/41。选将交集提示为 QML 显示改动，待客户端确认。
+- **野心家效忠当前势力限制（2026-12-02）**。回合开始时效忠候选只保留与角色已确定势力相同的目标，不能通过效忠升变改变当前势力；选将预览按已选副将的可用势力与主将可效忠势力取交集，无交集不显示效忠提示，有交集只显示交集势力。`wild_allegiance` 17/17、`guest_allegiance` 41/41。选将交集提示为 QML 显示改动，待客户端确认。
 
 - **〖谏疏〗卜算结果选牌界面（2026-12-02）**。选择置于武将牌上的“疏”时，沿用卜算结果的两行布局，分别按置于牌堆顶、牌堆底的顺序显示，再从中选择一张，避免把顶/底和顺序混在一组。`buchen_middle` 28/28 覆盖两行数据与选择结果。Poxi 选牌界面为客户端显示，待客户端确认。
 
@@ -368,7 +370,7 @@
 
 ### #29 第 6–10 项的 FAQ 核查
 
-双 2.5 配将的开局体力和双亮阴阳鱼已接到[配将体力公共流程](implementation/mode-rules.md#配将体力)。同时对照了已接线的机制。[禁选与替换](implementation/faction-ban.md)、[客将](implementation/guest-factions.md)、[鏖战人数及实体桃](implementation/battle-royal.md)、[移出游戏](implementation/mode-rules.md#移出游戏)、[阵法召唤](implementation/mode-rules.md#阵法召唤)、[变更与交换](implementation/general-exchange.md)、[双栏坐骑](implementation/card-deck.md#君主装备)、[应变](implementation/adaptation.md)及[用牌条件和目标](implementation/card-use-targets.md)均有项目入口。外部 FAQ 与项目明确不同的约定沿用项目版本，例如[效忠在准备阶段](../rules/wild-allegiance.md#准备阶段升变)和[置入装备的空栏要求](../rules/equipment-movement.md)。
+双 2.5 配将的开局体力和双亮阴阳鱼已接到[配将体力公共流程](implementation/mode-rules.md#配将体力)。同时对照了已接线的机制。[禁选与替换](implementation/faction-ban.md)、[客将](implementation/guest-factions.md)、[鏖战人数及实体桃](implementation/battle-royal.md)、[移出游戏](implementation/mode-rules.md#移出游戏)、[阵法召唤](implementation/mode-rules.md#阵法召唤)、[变更与交换](implementation/general-exchange.md)、[双栏坐骑](implementation/card-deck.md#君主装备)、[应变](implementation/adaptation.md)及[用牌条件和目标](implementation/card-use-targets.md)均有项目入口。外部 FAQ 与项目明确不同的约定沿用项目版本，例如[效忠在回合开始](../rules/wild-allegiance.md#回合开始时的效忠升变)和[置入装备的空栏要求](../rules/equipment-movement.md)。
 
 对照[外部 FAQ](../../assets/docs/规则向FAQ文件.md)后留待处理的差异：
 

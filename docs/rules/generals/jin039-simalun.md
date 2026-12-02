@@ -6,7 +6,7 @@
 
 资料表未从本牌列出珠联对象。
 
-对应专属野心家版见[司马伦（AM(JIN039)）](am-jin039-simalun.md)。选将及准备阶段升变见[野心家效忠](../wild-allegiance.md)。
+对应专属野心家版见[司马伦（AM(JIN039)）](am-jin039-simalun.md)。选将及回合开始升变见[野心家效忠](../wild-allegiance.md)。
 
 ## 卡面原文
 
