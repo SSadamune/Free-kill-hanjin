@@ -1,0 +1,94 @@
+local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+
+local BAZHEN = "qiao__retinue_skill_bazhenbing"
+local LURE = "qiao__lure_tiger"
+
+local function playPhase(room, target)
+  room.logic:trigger(fk.EventPhaseStart, target, PhaseData:new {
+    who = target, reason = "game_rule", phase = Player.Play,
+  })
+end
+
+return function(suite, scenario, give)
+  local function captureLure(room, uses)
+    local original = room.useCard
+    room.useCard = function(self, use)
+      if use.card and use.card.name == LURE then
+        table.insert(uses, table.map(use.tos, Util.IdMapper))
+      end
+      return original(self, use)
+    end
+    return function() room.useCard = original end
+  end
+
+  --- 敌方出牌阶段：把本回合可能被打倒的队友移出保护，不选当前回合角色；
+  --- 实际使用后同一实例本轮的轮次机会被消费。
+  function suite:testBazhenbingProtectsWoundedAllyOnEnemyPlayPhase()
+    scenario(function(room, player, enemy, ally)
+      player.serverplayer:setState(fk.Player_Robot)
+      for _, actor in ipairs(room.players) do actor:throwAllCards("h") end
+      local instance = R.grant(player, {
+        general = "qiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted",
+      })
+      room:setPlayerProperty(ally, "hp", 1)
+      room:setPlayerProperty(ally, "shield", 0)
+      room.current = enemy
+      local uses = {}
+      local restore = captureLure(room, uses)
+      playPhase(room, enemy)
+      -- 轮次技：同一实例本回合再次询问时应直接取消。
+      playPhase(room, enemy)
+      restore()
+
+      lu.assertEquals(#uses, 1, "八阵兵每实例每轮只应使用一次调虎离山")
+      lu.assertItemsEquals(uses[1], { ally.id })
+      lu.assertEquals(ally:getMark("@@lure_tiger-turn"), 1)
+      lu.assertEquals(enemy:getMark("@@lure_tiger-turn"), 0)
+      lu.assertNotNil(instance.bazhen_round, "实际使用后应消费该实例的轮次机会")
+    end)
+  end
+
+  --- 己方出牌阶段：不把敌人移出（会屏蔽我方后续用牌）；取消不消费轮次，
+  --- 之后敌方出牌阶段仍可发动。
+  function suite:testBazhenbingDeclinesOnOwnPlayPhaseAndKeepsRound()
+    scenario(function(room, player, enemy, ally)
+      player.serverplayer:setState(fk.Player_Robot)
+      for _, actor in ipairs(room.players) do actor:throwAllCards("h") end
+      local instance = R.grant(player, {
+        general = "qiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted",
+      })
+      room:setPlayerProperty(ally, "hp", 1)
+      room:setPlayerProperty(ally, "shield", 0)
+      local uses = {}
+      local restore = captureLure(room, uses)
+      room.current = player
+      playPhase(room, player)
+      lu.assertEquals(#uses, 0, "己方回合不应主动把敌人移出")
+      lu.assertEquals(ally:getMark("@@lure_tiger-turn"), 0)
+      lu.assertNil(instance.bazhen_round, "取消不应消费该实例的轮次机会")
+      room.current = enemy
+      playPhase(room, enemy)
+      restore()
+
+      lu.assertEquals(#uses, 1)
+      lu.assertItemsEquals(uses[1], { ally.id })
+      lu.assertEquals(ally:getMark("@@lure_tiger-turn"), 1)
+    end)
+  end
+
+  function suite:testBazhenbingSetsUpAnAreaAttackOnOwnTurn()
+    scenario(function(room, player, _, ally)
+      player.serverplayer:setState(fk.Player_Robot)
+      for _, actor in ipairs(room.players) do
+        if actor ~= player and actor ~= ally then room:setPlayerProperty(actor, "kingdom", "shu") end
+      end
+      room:setPlayerProperty(ally, "hp", 1)
+      room:setPlayerProperty(ally, "shield", 0)
+      R.grant(player, { general = "qiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted" })
+      local arrows = give(room, player, "qiao__archery_attack")
+      playPhase(room, player)
+      lu.assertEquals(ally:getMark("@@lure_tiger-turn"), 1)
+      lu.assertEquals(Request:new(player, "PlayCard"):getResult(player).card, arrows.id)
+    end)
+  end
+end

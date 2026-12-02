@@ -14,6 +14,7 @@ local WuLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Heg = require "packages.hegemony.util"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
+local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
 
 local M = {}
 
@@ -220,6 +221,18 @@ function M.diaoduCard(ai, target, ids)
 end
 
 function M.active(ai, key, fields)
+  if key == "#qiao__retinue_skill_bazhenbing-target" then
+    local current = ai.room.current
+    return Requests.targets(ai, function(to)
+      if to == current or to.hp < 1 then return end
+      if current == ai.player then return ZonghengTriggers.lureValue(ai, to) end
+      if ai:isFriend(to) and ai:isEnemy(current) and to.hp + to.shield <= 2
+        and (current:inMyAttackRange(to) or current:getHandcardNum() >= 3) then
+        return Health.harm(ai, to, 1) / math.max(1, to.hp + to.shield)
+      end
+    end, 2)
+  end
+
   local function pay(count, budget, eligible)
     if Cost.select(ai, count, budget, eligible) then return Requests.reply(ai) end
     return ""

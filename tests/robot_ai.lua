@@ -53,6 +53,8 @@ local function hideRobotDeputy(room, player, general, kingdom)
   player.serverplayer:setState(fk.Player_Robot)
 end
 
+__dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenario, give, skillTest)
+
 function Testqiao_robot_ai:testZonghengWeimengTradesCheapCardsThroughNativeRequests()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)

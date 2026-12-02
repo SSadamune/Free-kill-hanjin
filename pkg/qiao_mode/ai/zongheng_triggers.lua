@@ -152,7 +152,7 @@ function M.chosen(ai, key, _, target, areas)
   end
 end
 
-local function lureValue(ai, target, excluded)
+function M.lureValue(ai, target, excluded)
   if not ai:isFriend(target) or target == ai.player then return end
   for _, id in ipairs(ai.player:getHandlyIds()) do
     local card = Fk:getCardById(id)
@@ -176,7 +176,7 @@ function M.play(ai, name)
   if id then
     ai:selectCard(id, true)
     local reply = Requests.targets(ai, function(to)
-      local value = lureValue(ai, to, id)
+      local value = M.lureValue(ai, to, id)
       if value and value > price then return value end
     end)
     if reply ~= "" then return reply end
