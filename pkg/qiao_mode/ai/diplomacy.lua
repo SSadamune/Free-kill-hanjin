@@ -23,6 +23,31 @@ function M.publicFaction(player)
   return player
 end
 
+function M.wildAllegiance(ai, choices)
+  local counts, unknown = {}, 0
+  for _, other in ipairs(ai.room:getPresentPlayers()) do
+    if other ~= ai.player then
+      local faction = M.publicFaction(other)
+      if type(faction) == "string" then
+        counts[faction] = (counts[faction] or 0) + 1
+      elseif faction == nil then
+        unknown = unknown + 1
+      end
+    end
+  end
+  local factions = ai.room:getBanner("all_kingdoms") or {}
+  local hiddenSupport = unknown / math.max(1, #factions)
+  local best, pick = 0, "Cancel"
+  for _, option in ipairs(choices) do
+    local faction = option:match("^qiao_wild_ascend::([^:]+)::")
+    if faction then
+      local support = (counts[faction] or 0) + hiddenSupport
+      if support > best then best, pick = support, option end
+    end
+  end
+  return pick
+end
+
 local function strength(player)
   local endurance = math.min(6, math.max(0, player.hp) + player.shield)
   return 4 + 0.5 * (endurance + math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e")))

@@ -217,6 +217,39 @@ function Testqiao_wild_allegiance:testOnlyOneLoyaltyAscensionPerPlayer()
   lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 1)
 end
 
+local function robotRevealChoice(p)
+  p.serverplayer:setState(fk.Player_Robot)
+  local chosen
+  local original = p.ai.handleAskForOptions
+  p.ai.handleAskForOptions = function(self, data)
+    local reply = original(self, data)
+    if data[6] == "#HegRevealGenerals" then chosen = reply end
+    return reply
+  end
+  prepare(p)
+  p.ai.handleAskForOptions = original
+  return chosen
+end
+
+function Testqiao_wild_allegiance:testRobotChoosesSupportedLoyaltyDuringReveal()
+  local p = player(1)
+  FkTest.runInRoom(function()
+    makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei")
+    revealed(player(2), "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+  end)
+  lu.assertEquals(robotRevealChoice(p), { A.WILD_ASCEND .. "::wei::" .. G.loyalty_simple.name })
+  lu.assertEquals(p.general, G.loyalty_simple.name)
+  lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 1)
+end
+
+function Testqiao_wild_allegiance:testRobotDeclinesLoyaltyWithoutPotentialAllies()
+  local p = player(1)
+  FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
+  lu.assertEquals(robotRevealChoice(p), { "Cancel" })
+  lu.assertEquals(p.general, "anjiang")
+  lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 0)
+end
+
 function Testqiao_wild_allegiance:testRejectKeepsOriginalAndHiddenInfo()
   local p = player(1)
   FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)

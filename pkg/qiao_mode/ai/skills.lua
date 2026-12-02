@@ -1,5 +1,6 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
@@ -789,6 +790,12 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
+  if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
+    return option:startsWith("qiao_wild_ascend::")
+  end) then
+    local pick = Diplomacy.wildAllegiance(ai, choices)
+    return table.contains(choices, pick) and { pick } or {}
+  end
   if prompt == "#qiao__bronze_sparrow-choose" then
     local pick = Adaptation.bronzeSparrow(ai, parentData(ai, GameEvent.UseCard), choices)
     return pick and { pick } or {}
