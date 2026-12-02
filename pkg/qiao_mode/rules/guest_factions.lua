@@ -113,6 +113,14 @@ function M.displayFactions(entry)
   return factions
 end
 
+--- 牌面势力字与阴阳鱼绘制只取本局可用势力；entry.kingdoms 已在解析时
+--- 过滤禁用项。与 displayFactions 的客将徽记全集分开。
+function M.resolvedFactions(entry)
+  if entry == nil then return nil end
+  local kingdoms = table.simpleClone(entry.kingdoms or {})
+  return #kingdoms > 0 and kingdoms or nil
+end
+
 function M.replacementFactionsForDisplay(allowed)
   local factions = {}
   for name in pairs(M.guests) do

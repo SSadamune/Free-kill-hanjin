@@ -79,22 +79,28 @@ QtObject {
   }
 
   function yingqiCaption(status) {
-    switch (status) {
-      case "multi": return Lua.tr("qiao_selection_yingqi_multi");
-      case "guest": return Lua.tr("qiao_selection_yingqi_guest");
-      case "active": return Lua.tr("qiao_selection_yingqi_active");
-      case "conditional": return Lua.tr("qiao_selection_yingqi_conditional");
-      default: return "";
+    return status ? Lua.tr("qiao_selection_can_yingqi") : "";
+  }
+
+  function loyaltyList(value) {
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === "object") {
+      return Object.keys(value)
+        .sort((a, b) => Number(a) - Number(b))
+        .map(key => value[key])
+        .filter(item => typeof item === "string" && item.length > 0);
     }
+    return [];
   }
 
   function ascensionCaption(name) {
-    const loyalty = root.loyaltyEligible?.[name];
-    if (Array.isArray(loyalty) && loyalty.length > 0) {
+    const loyalty = loyaltyList(root.loyaltyEligible?.[name]);
+    if (loyalty.length > 0) {
       const factions = loyalty.map(kingdom => Lua.tr(kingdom)).join("");
       return Lua.tr("qiao_selection_pledge_loyalty") + "：" + factions;
     }
-    return Lua.tr(loyalty === true ? "qiao_selection_can_pledge_loyalty" : "qiao_selection_can_ascend");
+    return Lua.tr(root.loyaltyEligible?.[name] === true
+      ? "qiao_selection_can_pledge_loyalty" : "qiao_selection_can_ascend");
   }
 
   onYingqiPairsChanged: ++selectionRevision
@@ -140,10 +146,7 @@ QtObject {
       z: 2
       spacing: 2
 
-      readonly property var loyaltyKingdoms: {
-        const value = root.loyaltyEligible?.[tags.card.dataModel?.name ?? ""];
-        return Array.isArray(value) ? value : [];
-      }
+      readonly property var loyaltyKingdoms: root.loyaltyList(root.loyaltyEligible?.[tags.card.dataModel?.name ?? ""])
 
       // 选将预览：可效忠的专属野心家按效忠版势力显示阴阳鱼颜色；不改变
       // 实际势力、客将或多势力判定。

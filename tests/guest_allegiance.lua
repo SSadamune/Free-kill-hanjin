@@ -110,6 +110,17 @@ function Testqiao_guest_allegiance:testThreePrintedFactionsResolveInOrder()
   lu.assertEquals(Guest.resolve(name, {"wei","jin"}).kingdoms, {"wei","jin"})
 end
 
+function Testqiao_guest_allegiance:testDisplayCardFactionsUsesOnlyAvailableKingdoms()
+  local client = QiaoClient:new(ClientInstance.client)
+  client.settings = { gameMode = "qiao_heg_mode" }
+  client.banners.all_kingdoms = { "han", "shu", "qun" }
+  local factions = client:displayCardFactions()
+  lu.assertEquals(factions.qiao_heg__wei024, { "han", "shu" })
+  lu.assertEquals(factions.qiao_heg__qunwei048, { "qun" })
+  client.banners.all_kingdoms = { "jin" }
+  lu.assertEquals(client:displayCardFactions().qiao_test__wild_2, { "jin" })
+end
+
 function Testqiao_guest_allegiance:testGuestPortraitUsesPublicRoomSetting()
   local client = QiaoClient:new(ClientInstance.client)
   lu.assertFalse(client:guestIllustrationsEnabled())
