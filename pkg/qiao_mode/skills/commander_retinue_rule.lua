@@ -16,6 +16,8 @@ skill:addEffect(fk.GameStart, {
   on_refresh = function(self, event, target, player)
     local room = player.room
     C.reset(room)
+    for _, holder in ipairs(room.alive_players) do C.queueFactionChange(room, holder) end
+    C.flushConversions(room)
     C.refreshAvailability(room)
   end,
 })
@@ -47,7 +49,7 @@ skill:addEffect(fk.GeneralShown, {
     return target == player
   end,
   on_trigger = function(self, event, target, player, data)
-    C.onGeneralShown(player.room, player, data)
+    C.onPublicGeneralsChanged(player.room, player)
   end,
 })
 

@@ -240,6 +240,9 @@ function M.changeTo(room, player, isDeputy, chosen, options)
     while table.removeOne(room.general_pile, chosen) do end
   end
   if CardSkills and CardSkills.sync then CardSkills.sync(room) end
+  if not options.hidden and Commander.isCommander(chosen) then
+    Commander.onPublicGeneralsChanged(room, player)
+  end
   notifyCompletion(room, {
     player = player,
     isDeputy = isDeputy,

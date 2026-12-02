@@ -343,22 +343,33 @@ function Testqiao_commander_retinue:testRevealedFactionChangeTransfersOnlyThatSo
   lu.assertTrue(C.isBlankSoldier(second.general))
 end
 
-function Testqiao_commander_retinue:testWildCommanderStopsServingOldFaction()
+function Testqiao_commander_retinue:testRevealedCommanderFollowsHolderIntoIndependentFaction()
   local holder, observer = room().players[1], room().players[2]
-  setHidden(holder, "qiao_test__commander_alpha", nil, "wei")
+  local commander = "qiao_test__commander_alpha"
+  setHidden(holder, commander, "qiao_test__wei_3", "wei")
   setHidden(observer, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
   reveal(holder, false)
   reveal(observer, false)
   lu.assertTrue(#C.abilitySources(observer) > 0)
 
-  FkTest.runInRoom(function() room():changeKingdom(holder, "wild") end)
-  lu.assertEquals(C.factionOf(holder), "wei", "旧 role 仍用于翼从势力记录")
-  lu.assertEquals(#C.abilitySources(holder), 0, "野心家不能享受自己旧势力的统领")
-  lu.assertEquals(#C.abilitySources(observer), 0, "成为野心家后不再向原势力开放统领")
+  local ownFaction
+  FkTest.runInRoom(function()
+    room():changeKingdom(holder, "wild")
+    ownFaction = C.factionOf(holder)
+  end)
+  lu.assertNotEquals(ownFaction, "wei")
+  lu.assertEquals(sourceOf(commander).factions, { [ownFaction] = true })
+  lu.assertEquals(C.markSources(holder), { commander })
+  lu.assertEquals(C.markSources(observer), {})
   FkTest.runInRoom(function() room():changeKingdom(observer, "wild") end)
-  lu.assertEquals(#C.abilitySources(observer), 0)
-  lu.assertEquals(observer:getMark("qiao_commander_descriptions"), 0,
-    "野心家不应显示原势力统领说明")
+  lu.assertEquals(C.markSources(observer), {})
+  lu.assertEquals(observer:getMark("qiao_commander_descriptions"), 0)
+  FkTest.runInRoom(function() holder:hideGeneral(false) end)
+  lu.assertEquals(C.markSources(holder), {})
+  local description = holder:getTableMark("qiao_commander_descriptions")[1]
+  lu.assertNotNil(description)
+  lu.assertFalse(description.active)
+  lu.assertEquals(description.retinues, sourceOf(commander).retinues)
 end
 
 function Testqiao_commander_retinue:testWildPlayerCannotUseNormalFactionCommander()
@@ -369,8 +380,44 @@ function Testqiao_commander_retinue:testWildPlayerCannotUseNormalFactionCommande
   reveal(wild, false)
   lu.assertTrue(#C.abilitySources(wild) > 0)
   FkTest.runInRoom(function() room():changeKingdom(wild, "wild") end)
-  lu.assertEquals(#C.abilitySources(wild), 0, "野心家不能享受原势力统领")
+  lu.assertEquals(C.markSources(wild), {})
   lu.assertEquals(wild:getMark("qiao_commander_descriptions"), 0)
+end
+
+function Testqiao_commander_retinue:testMembersOfSameFoundedKingdomShareCommander()
+  local holder, ally = room().players[1], room().players[2]
+  local commander = "qiao_test__commander_alpha"
+  setHidden(holder, commander, "qiao_test__wei_3", "wei")
+  setHidden(ally, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+  reveal(holder, false)
+  reveal(ally, false)
+  local kingdom = H.wildKingdoms[1]
+  FkTest.runInRoom(function()
+    for _, player in ipairs({ holder, ally }) do
+      room():setPlayerProperty(player, "role", kingdom)
+      room():setPlayerProperty(player, "role_shown", true)
+      room():changeKingdom(player, "wild")
+    end
+  end)
+  lu.assertEquals(sourceOf(commander).factions, { [kingdom] = true })
+  lu.assertEquals(C.markSources(ally), { commander })
+  lu.assertTrue(ally:getTableMark("qiao_commander_descriptions")[1].active)
+end
+
+function Testqiao_commander_retinue:testCommanderEnteringRevealedThroughGeneralChange()
+  local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
+  local holder, soldier = room().players[1], room().players[2]
+  local commander, retinue = "qiao_test__commander_beta", "qiao_test__retinue_beta"
+  setHidden(holder, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+  setHidden(soldier, "qiao_test__wei_3", nil, "wei")
+  reveal(holder, false)
+  reveal(soldier, false)
+  setBlankDirect(soldier, true)
+  local changed
+  FkTest.runInRoom(function() changed = Change.changeTo(room(), holder, false, commander) end)
+  lu.assertTrue(changed)
+  lu.assertEquals(C.markSources(holder), { commander })
+  lu.assertEquals(soldier.deputyGeneral, retinue)
 end
 
 function Testqiao_commander_retinue:testHiddenFactionChangeKeepsOldAndAddsNewOnReveal()
@@ -395,8 +442,11 @@ function Testqiao_commander_retinue:testHiddenFactionChangeKeepsOldAndAddsNewOnR
   FkTest.runInRoom(function() holder:hideGeneral(false) end)
   FkTest.runInRoom(function()
     room():setPlayerMark(holder, "__heg_kingdom", "shu")
-    room():setPlayerProperty(holder, "kingdom", "wei")
+    room():changeKingdom(holder, "shu")
   end)
+  lu.assertEquals(sourceOf("qiao_test__commander_alpha").factions, { wei = true })
+  lu.assertEquals(C.markSources(oldObserver), {})
+  lu.assertEquals(C.markSources(newObserver), {})
   FkTest.setNextReplies(newTarget, { { "qiao_test__retinue_beta" } })
   reveal(holder, false)
 
@@ -421,6 +471,9 @@ function Testqiao_commander_retinue:testHiddenFactionChangeKeepsOldAndAddsNewOnR
     room():setPlayerMark(oldTarget, "__heg_general", "blank_shibing")
   end)
   lu.assertEquals(oldTarget.general, "qiao_test__retinue_alpha")
+  FkTest.runInRoom(function() room():changeKingdom(holder, "wu") end)
+  lu.assertEquals(sourceOf("qiao_test__commander_alpha").factions, { wei = true, wu = true })
+  lu.assertEquals(C.markSources(newObserver), {})
 end
 
 function Testqiao_commander_retinue:testSharedTypeStaysWithAnotherSourceAfterTransfer()
@@ -872,7 +925,7 @@ local function useAbilityThroughEngine(player, sourceKey, tos)
   return result
 end
 
-function Testqiao_commander_retinue:testWangPingKeepsRetinueAvailabilityButCannotUseCommanderAsWild()
+function Testqiao_commander_retinue:testIndependentWangPingSpendsLiuShanToUseSlashAndGainsWudang()
   local player, neighbor, lord = room().players[1], room().players[2], room().players[8]
   local commander, retinue = "qiao_heg__shu023", "qiao_heg__retinue_wudang_feijun"
   setHidden(player, "qiao_heg__shu013", commander, "shu")
@@ -901,9 +954,11 @@ function Testqiao_commander_retinue:testWangPingKeepsRetinueAvailabilityButCanno
   lu.assertNil(sourceOf(commander).factions.shu)
   lu.assertEquals(C.availableRetinues(room(), ownFaction), { retinue })
   lu.assertEquals(C.availableRetinues(room(), otherFaction), {})
-  lu.assertEquals(useAbilityThroughEngine(player, commander, { neighbor }), C.ABILITY_SKILL,
-    "野心家不能享受原势力统领效果")
-  lu.assertNotEquals(player.general, retinue)
+  lu.assertEquals(C.markSources(player), { commander })
+  lu.assertEquals(C.markSources(neighbor), {})
+  lu.assertNil(useAbilityThroughEngine(player, commander, { neighbor }))
+  lu.assertEquals(player.general, retinue)
+  lu.assertEquals(player.deputyGeneral, commander)
 end
 
 local function setupHiddenSimaLun()
