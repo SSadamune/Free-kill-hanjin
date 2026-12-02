@@ -10,6 +10,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
 
@@ -19,6 +20,8 @@ local xiewei, dianjun = "qiao__skill_qun139_1", "qiao__skill_shu054_1"
 local tieji, gufen = "qiao__skill_wu027_1", "qiao__skill_shu091_2"
 local spear = "qiao__spear_skill"
 local cup = "qiao__xuehai_mowangzun_skill"
+local weijing = "qiao__skill_weijin069_1"
+local zeroMaterial = { [weijing] = true, qiao__skill_shuwei052_2 = true }
 
 local function targetedReply(ai, card, cost, skill)
   local function score(target)
@@ -49,6 +52,19 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       ai:selectSkill(name, true)
       if name == xiewei then ai.handler:updateInteraction(result) end
       if name == BattleRoyal.SKILL then ai.handler:updateInteraction("qiao__" .. result) end
+      if name == weijing then ai.handler:updateInteraction(result) end
+      if zeroMaterial[name] then
+        local card = ai.handler:getUsingCard()
+        if card and card.trueName == result and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
+          local cost = 0
+          for _, id in ipairs(card.subcards) do cost = cost + Cost.value(ai, id, result) end
+          if not budget or cost <= budget then
+            local reply = useTarget and targetedReply(ai, card, cost, name) or Requests.reply(ai)
+            if reply ~= "" then return reply end
+          end
+        end
+        ai:unSelectAllTargets()
+      end
       local cards = ai:getEnabledCards()
       table.sort(cards, function(a, b)
         local va, vb = Cost.value(ai, a, result), Cost.value(ai, b, result)
@@ -375,7 +391,7 @@ function M.rescue(ai, data)
     or (id and ai.room:getPlayerById(id))
   if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
   return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
-    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or ""
+    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or ""
 end
 
 return M

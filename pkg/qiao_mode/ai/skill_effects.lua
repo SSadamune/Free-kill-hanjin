@@ -137,12 +137,13 @@ end
 
 local longdan, wuku, xiewei = "qiao__skill_shu005_1", "qiao__skill_jin006_3", "qiao__skill_qun139_1"
 M.viewAs = {
-  slash = { "qiao__skill_shu002_1", longdan, wuku, xiewei, "qiao__skill_shu054_1", "qiao_battle_royal&" },
+  slash = { "qiao__skill_weijin069_1", "qiao__skill_shu002_1", longdan, wuku, xiewei, "qiao__skill_shu054_1", "qiao_battle_royal&" },
   dismantlement = { "qiao__skill_wu002_1" }, -- 奇袭
   supply_shortage = { "qiao__skill_wei010_1" },
-  jink = { "qiao__skill_wei007_1", longdan, wuku, xiewei, "qiao_battle_royal&" },
+  jink = { "qiao__skill_weijin069_1", "qiao__skill_wei007_1", longdan, wuku, xiewei, "qiao__skill_jinwu055_2", "qiao_battle_royal&" },
   peach = { longdan, "qiao__skill_qun001_1", wuku },
-  nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku },
+  nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku,
+    "qiao__skill_jinwu055_2", "qiao__skill_shuwei052_2" },
   iron_chain = { "qiao__skill_shu010_1" },
   fire_attack = { "qiao__skill_shu011_2" },
   duel = { "qiao__qun_cards_state", wuku },

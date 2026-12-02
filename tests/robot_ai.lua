@@ -4588,6 +4588,54 @@ function Testqiao_robot_ai:testEquipmentJadeSealInvestigatesAnEnemy()
   end)
 end
 
+function Testqiao_robot_ai:testBuchenWeijingUsesFreeJinkOnlyOnceDuringTheRound()
+  scenario(function(room, enemy, defender)
+    local skill = "qiao__skill_weijin069_1"
+    defender.serverplayer:setState(fk.Player_Robot)
+    skillTest.installDualGenerals(room, defender, {
+      main = "qiao_heg__weijin069", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    room:setPlayerProperty(enemy, "kingdom", "shu")
+    room:setPlayerProperty(defender, "phase", Player.NotActive)
+    room:setPlayerProperty(defender, "hp", 3)
+    room:setPlayerProperty(defender, "shield", 0)
+    local hand = defender:getCardIds("h")
+    if #hand > 0 then room:throwCard(hand, "test", defender, defender) end
+    local reserve = give(room, defender, "qiao__lightning", 3, Card.Spade)
+    room:useCard { from = enemy, tos = { defender }, card = give(room, enemy, "qiao__slash") }
+    lu.assertEquals(defender.hp, 3)
+    lu.assertEquals(defender:getMark(skill .. "-round"), 1)
+    lu.assertEquals(room:getCardOwner(reserve.id).id, defender.id)
+    room:useCard { from = enemy, tos = { defender }, card = give(room, enemy, "qiao__slash"), extraUse = true }
+    lu.assertEquals(defender.hp, 2)
+  end)
+end
+
+function Testqiao_robot_ai:testBuchenAocaiUsesTheLegalCardFromTheNativePrivateRequest()
+  scenario(function(room, active, robot)
+    local skill = "qiao__skill_wu042_1"
+    robot.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(robot, skill, nil, false, true)
+    room:setPlayerProperty(robot, "phase", Player.NotActive)
+    local hand = robot:getCardIds("h")
+    if #hand > 0 then room:throwCard(hand, "test", robot, robot) end
+    room:setPlayerProperty(active, "shield", 0)
+    local hp = active.hp
+    local slash = room:printCard("qiao__slash", Card.Spade, 8)
+    local jink = room:printCard("qiao__jink", Card.Heart, 2)
+    room:moveCards { ids = { jink.id, slash.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    local use = room:askToUseCard(robot, { pattern = "slash", skill_name = "collateral", cancelable = true,
+      extra_data = { exclusive_targets = { active.id }, bypass_times = true } })
+    lu.assertNotNil(use)
+    lu.assertEquals(use.card.id, slash.id)
+    lu.assertEquals(table.map(use.tos, Util.IdMapper), { active.id })
+    room:useCard(use)
+    lu.assertEquals(active.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(jink.id), Card.DrawPile)
+  end)
+end
+
 function Testqiao_robot_ai:testLingjuJieyuanAndWuYanPingjiangRobotDecisions()
   -- 136 灵雎〖竭缘〗：切至底部主动选牌入口后，人机仍能正常增伤与减伤防死
   scenario(function(room, lingju, enemy)

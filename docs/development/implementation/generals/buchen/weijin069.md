@@ -20,6 +20,8 @@
 
 ## 验证
 
+- 机器人原生回归以〖卫境〗零选牌使用【闪】，保留手牌。同轮第二次遇到【杀】时检查次数已消耗。[机器人原生用例](../../../../../tests/robot_ai.lua)
+
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wei-jin069-luzhi.md#验收场景)
 
 - [QingzhongChoosesSelfAmongTiedMinimum](../../../../../tests/buchen_middle.lua#L37)

@@ -27,6 +27,7 @@ local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local Zongheng = require "packages.qiao.pkg.qiao_mode.ai.zongheng"
 local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
 local Buchen = require "packages.qiao.pkg.qiao_mode.ai.buchen"
+local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
@@ -217,6 +218,7 @@ function M.active(ai, data)
   if pack == nil then pack = Zongheng.active(ai, key, fields, extra) end
   if pack == nil then pack = ZonghengTriggers.active(ai, key, fields) end
   if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra) end
+  if pack == nil then pack = BuchenResponse.active(ai, skill, key, extra) end
   if pack ~= nil then return pack end
   local expansion = Expansion.active(ai, key, fields)
   if expansion ~= nil then return expansion end
@@ -846,6 +848,7 @@ function M.choice(ai, data)
   local pick = ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
     or ZonghengTriggers.choice(ai, skillName, choices, fields)
     or Buchen.choice(ai, skillName, choices, fields[1])
+    or BuchenResponse.choice(ai, skillName, choices)
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
     or Expansion.choice(ai, choices, fields)
   if fields[1] == "#qiao__skill_shu008_1-choice" or fields[1] == "#qiao__skill_shu013_1-choice" then

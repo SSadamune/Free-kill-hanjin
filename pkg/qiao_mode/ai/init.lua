@@ -14,6 +14,7 @@ local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
+local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -159,13 +160,15 @@ function Robot:handleAskForUseCard(data)
   if data[1] == "qiao__skill_jin004_2" and data[3] == "#qiao__skill_jin004_2-use" then
     return Cards.retaliate(self, Skills.retaliationTarget(self))
   end
-  if data[2] == "slash" then return ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self) end
+  if data[2] == "slash" then
+    return ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self) or BuchenResponse.aocai(self)
+  end
   if data[2] == "jink" then
     local reply = ViewAs.response(self, "jink")
     local effect = Damage.effect(self, self.player)
     if effect and effect.card and effect.card.trueName == "slash"
       and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, "jink")) then return "" end
-    return reply
+    return reply or BuchenResponse.aocai(self)
   end
   if data[2] == "nullification" then
     return ViewAs.nullification(self, Damage.effect(self))
@@ -186,9 +189,13 @@ function Robot:handleAskForResponseCard(data)
     local expected = data[2] == "slash" and "savage_assault" or "archery_attack"
     if effect and effect.card and effect.card.trueName == expected
       and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, data[2])) then return "" end
-    return reply
+    return reply or BuchenResponse.aocai(self)
   end
   return SmartAI.handleAskForResponseCard(self, data)
+end
+
+function Robot:handleAskForCardsAndChoice(data)
+  return BuchenResponse.cardsAndChoice(self, data)
 end
 
 function Robot:handleCustomDialog(data)
