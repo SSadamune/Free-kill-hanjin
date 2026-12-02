@@ -11,7 +11,12 @@ local Jin = require "packages.qiao.pkg.qiao_bingqing.data.bingqing_lord_jin"
 local Han = require "packages.qiao.pkg.qiao_bingqing.data.bingqing_lord_han"
 local Shi = require "packages.qiao.pkg.qiao_bingqing.data.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_bingqing.data.nu"
-local Sources = { Jin, Han, Shi, Nu }
+local Fa = require "packages.qiao.pkg.qiao_bingqing.data.fa"
+local Sources = { Jin, Han, Shi, Nu, Fa }
+local prefixBySource = {
+  [Jin] = "qiao_prefix_nu", [Han] = "qiao_prefix_shi_vec",
+  [Shi] = "qiao_prefix_shi_vec", [Nu] = "qiao_prefix_nu", [Fa] = "qiao_prefix_fa",
+}
 package:loadSkillSkelsByPath("./packages/qiao/pkg/qiao_bingqing/skills")
 for _, data in ipairs(Sources) do
   assert(type(data) == "table" and type(data.generals) == "table",
@@ -22,6 +27,7 @@ local translations = {
   ["qiao_bingqing"] = "君临天下·兵情篇",
   ["qiao_prefix_nu"] = "弩",
   ["qiao_prefix_shi_vec"] = "矢",
+  ["qiao_prefix_fa"] = "发",
 }
 for _, data in ipairs(Sources) do
   for _, general in ipairs(data.generals) do
@@ -44,14 +50,13 @@ end
 Fk:loadTranslationTable(translations)
 
 for _, data in ipairs(Sources) do
-  local prefix = (data == Han or data == Shi) and "qiao_prefix_shi_vec" or "qiao_prefix_nu"
   for _, general in ipairs(data.generals) do
     assert(general.gender == "female" or general.gender == "male",
       "Missing gender metadata for " .. general.id)
     local generalObj = General:new(package, general.id, general.kingdom, general.hp, nil,
       general.gender == "female" and General.Female or General.Male)
     generalObj.trueName = general.name
-    generalObj.prefix = prefix
+    generalObj.prefix = prefixBySource[data]
     generalObj.mainMaxHpAdjustedValue = general.mainHpAdjust or 0
     generalObj.deputyMaxHpAdjustedValue = general.deputyHpAdjust or 0
     generalObj:addCompanions(general.companions or {})
