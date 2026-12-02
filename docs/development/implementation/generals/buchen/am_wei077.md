@@ -1,0 +1,26 @@
+# AM(WEI077) 曹爽
+
+不臣篇专属野心家。武将 ID 为 `qiao_heg__am_wei077`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/am-wei077-caoshuang.md)
+
+<a id="am-wei077-1"></a>
+
+## 〖念增〗
+
+> 摸牌阶段，若你的手牌不为最多，你可以多摸两张牌；出牌阶段开始时，若你的体力不为最多，你可以视为使用一张【杀】；弃牌阶段开始前，若你的装备区牌不为最多，你可以跳过此阶段。
+
+〖念增〗的三项效果在各自对应的时机分别检查手牌数、体力值与装备区牌数。 接线入口为 `fk.DrawNCards`、`fk.EventPhaseStart`、`fk.EventPhaseChanging`。 [qiao__skill_am_wei077_1](../../../../../pkg/qiao_buchen/skills/skill_am_wei077_1.lua)
+
+<a id="am-wei077-2"></a>
+
+## 〖擅专〗
+
+> 其他角色的判定阶段开始时，你可以将“念增”中的一个“不为最多”改为“唯一最多”，然后令其此阶段场上视为有【乐不思蜀】或【兵粮寸断】。
+
+询问是否发动〖擅专〗时，曹爽在同一次询问中选定要修改的〖念增〗条件和牌名。 接线入口为 `fk.EventPhaseStart`、`fk.EventPhaseProceeding`。 [qiao__skill_am_wei077_2](../../../../../pkg/qiao_buchen/skills/skill_am_wei077_2.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/am-wei077-caoshuang.md#验收场景)
+
+- [ShanzhuanOneRequestAndOneJudgmentForDuplicate](../../../../../tests/buchen_versions.lua#L45)
+- [CaoShuangTiesFailBothConditions](../../../../../tests/buchen_versions.lua#L73)

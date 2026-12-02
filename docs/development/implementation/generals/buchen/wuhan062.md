@@ -1,0 +1,15 @@
+# WU&HAN062 留赞
+
+不臣篇普通武将。武将 ID 为 `qiao_heg__wuhan062`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/wu-han062-liuzan.md)
+
+<a id="wuhan062-1"></a>
+
+## 〖踵乂〗
+
+> 其他角色的结束阶段，你可以失去1点体力，将一张牌当任意一种本回合被响应过的伤害牌使用，然后若你使用的牌造成伤害，你回复1点体力。
+
+在其他角色的结束阶段，留赞发动〖踵乂〗时先失去 1 点体力，再将一张牌当一种本回合被响应过的伤害牌使用。 接线入口为 `fk.EventPhaseStart`、`fk.CardUseFinished`。 [qiao__skill_wuhan062_1](../../../../../pkg/qiao_buchen/skills/skill_wuhan062_1.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wu-han062-liuzan.md#验收场景)

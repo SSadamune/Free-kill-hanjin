@@ -124,7 +124,9 @@ function M.half_hp(main, deputy, room)
   return a and b and a + b
 end
 
-local function doubleHeavyPair(a, b)
+local function doubleHeavyPair(main, deputy, a, b)
+  -- 君董卓与吕布的升变组合按五点体力结算，不预留阴阳鱼。
+  if main == "qiao_heg__em_qun006" and deputy == "qiao_heg__qun002" then return false end
   return a == 5 and b == 5
 end
 
@@ -135,7 +137,7 @@ end
 function M.max_hp(main, deputy, room)
   local a, b = pair_fish(main, deputy, room)
   if a == nil or b == nil then return nil end
-  return (a + b) // 2 - (doubleHeavyPair(a, b) and 1 or 0)
+  return (a + b) // 2 - (doubleHeavyPair(main, deputy, a, b) and 1 or 0)
 end
 
 --- 双亮待领的阴阳鱼数量，通常为余下的半格，双 2.5 组合为两枚。
@@ -145,7 +147,7 @@ end
 function M.half_left(main, deputy, room)
   local a, b = pair_fish(main, deputy, room)
   if a == nil or b == nil then return 0 end
-  return doubleHeavyPair(a, b) and 2 or (a + b) % 2
+  return doubleHeavyPair(main, deputy, a, b) and 2 or (a + b) % 2
 end
 
 --- 实际主将：明置时看牌面，暗置时看选将记录。

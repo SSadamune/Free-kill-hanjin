@@ -1,0 +1,25 @@
+# QUN&HAN068 刘焉
+
+不臣篇效忠版。武将 ID 为 `qiao_heg__qunhan068`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/qun-han068-liuyan.md)
+
+<a id="qunhan068-1"></a>
+
+## 〖自封〗
+
+> 每回合限一次，其他角色使用或打出非转化的【闪】时，你可以将此牌当【乐不思蜀】置于判定区，或获得判定区里的【乐不思蜀】。
+
+〖自封〗须在其他角色使用或打出非转化的【闪】时触发，刘焉可以选择将该【闪】当【乐不思蜀】置于判定区，或者改为获得判定区中已有的一张【乐不思蜀】。 接线入口为 `fk.CardUsing`、`fk.CardResponding`。 [qiao__skill_qunhan068_1](../../../../../pkg/qiao_buchen/skills/skill_qunhan068_1.lua)
+
+<a id="qunhan068-2"></a>
+
+## 〖据险〗
+
+> 锁定技，你场上的延时锦囊牌判定条件反转；延时锦囊牌对你结算后，你摸一张牌，或弃置一张牌并对一名其他角色造成1点伤害。
+
+〖据险〗会反转刘焉场上所有延时锦囊牌的判定生效条件，且每当延时锦囊牌对刘焉结算完毕后，刘焉可选择摸一张牌，或弃置一张牌并对一名其他角色造成 1 点伤害。 接线入口为 `fk.StartJudge`、`fk.CardEffectFinished`。 [qiao__skill_qunhan068_2](../../../../../pkg/qiao_buchen/skills/skill_qunhan068_2.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/qun-han068-liuyan.md#验收场景)
+
+- [JuxianReversesRealIndulgenceAfterRetrials](../../../../../tests/buchen_versions.lua#L89)

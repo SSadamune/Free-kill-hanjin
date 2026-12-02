@@ -199,10 +199,10 @@ function M.recordEntry(room, name, kingdom)
   local entry = M.factionsOf(room, name)
   local guest = activeGuestKingdoms(entry)
   if kingdom == nil and entry and entry.source == "guest" then kingdom = guest[1] end
-  if not kingdom or not table.contains(guest, kingdom) then return end
+  local isGuest = kingdom ~= nil and table.contains(guest, kingdom)
   local entered = room:getTag(enteredKey) or {}
-  if entered[name] then return end
-  entered[name] = true
+  if (entered[name] == true) == isGuest then return end
+  entered[name] = isGuest or nil
   room:setTag(enteredKey, entered)
 end
 

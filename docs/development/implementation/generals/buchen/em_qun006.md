@@ -1,0 +1,39 @@
+# EM(QUN006) 君董卓
+
+不臣篇君主。武将 ID 为 `qiao_heg__em_qun006`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/em-qun006-dongzhuo.md)
+
+<a id="em-qun006-1"></a>
+
+## 〖浩劫〗
+
+> 君主技，你拥有“魔军洗劫令”。
+
+〖浩劫〗关联的君主大旗完整三段及两张附属技能卡详见下文。 接线入口为 `fk.Damage`。 [qiao__skill_em_qun006_1](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_1.lua)
+
+<a id="em-qun006-2"></a>
+
+## 〖乱常〗
+
+> 限定技，准备阶段，你可以令所有角色使用【酒】无次数限制且在共计三张【桃】和【酒】被使用过的回合内不能再使用这些牌，直到你下回合开始。你将场上或弃牌堆的【血海魔王樽】置入装备区。
+
+〖乱常〗发动后，全场在每个回合内共用三张【桃】与【酒】的使用额度：前三张可以正常使用，从第四张起所有角色都不能再使用【桃】或【酒】，此限制持续到君董卓自己的下回合开始。 接线入口为 `fk.EventPhaseStart`、`fk.TurnStart`、`fk.CardUsing`、`prohibit`、`targetmod`。 [qiao__skill_em_qun006_2](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_2.lua)
+
+<a id="em-qun006-3"></a>
+
+## 〖欺天〗
+
+> 锁定技，体力最多的角色视为在群势力角色攻击范围内，体力唯一最多的角色不能响应你使用的牌。
+
+〖欺天〗的两段效果分别以“体力最多（含并列）”和“体力唯一最多”为条件，互不混用。 接线入口为 `atkrange`、`fk.CardUsing`。 [qiao__skill_em_qun006_3](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_3.lua)
+
+## 大旗与君主装备
+
+大旗【魔军洗劫令】存放“奇珍”。群势力角色可移除副将，通过大旗选用〖焚城〗或〖乱武〗。两项技能分别记录全场使用次数。群势力角色回合外可将“奇珍”作为手牌使用、打出或弃置。[大旗入口](../../../../../pkg/qiao_buchen/skills/dongzhuo_flag.lua) · [【血海魔王樽】](../../../../../pkg/qiao_cards/skills/xuehai_mowangzun.lua) · [旗、附属技能卡原图](../../../../rules/generals/em-qun006-dongzhuo.md#君主大旗魔军洗劫令)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/em-qun006-dongzhuo.md#验收场景)
+
+- [MojunAlliesShareAssetsOutsideTurnIncludingMixedDiscard](../../../../../tests/buchen_upper.lua#L196)
+- [LuanchangPeachAndWineShareQuotaAcrossPlayers](../../../../../tests/buchen_upper.lua#L217)
+- [QitianTiesGrantRangeButDoNotBlockResponse](../../../../../tests/buchen_upper.lua#L237)

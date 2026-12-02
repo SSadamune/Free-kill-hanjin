@@ -1,0 +1,208 @@
+local H = require "packages.hegemony.util"
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+
+local M = {
+  source = "qiao__skill_em_qun006_1",
+  entry = "qiao__mojun_xijieling",
+  pile = "qiao_qizhen",
+  used = "qiao_mojun_used",
+}
+
+function M.owner(p)
+  if not p or p.dead or p:isRemoved() or p.kingdom ~= "qun" then return end
+  return table.find(
+    Fk:currentRoom():getPresentPlayers(),
+    function(lord) return lord:hasShownSkill(M.source) and lord:hasSkill(M.source) end
+  )
+end
+
+function M.assets(p)
+  local owner = M.owner(p)
+  if owner and Fk:currentRoom().current ~= p then return owner:getPile(M.pile) end
+  return {}
+end
+
+function M.options(lord)
+  return table.filter(
+    { "qiao__mojun_fencheng", "qiao__mojun_luanwu" },
+    function(option) return not table.contains(lord:getTableMark(M.used), option) end
+  )
+end
+
+function M.canSacrifice(p)
+  local name = Exchange.actualGeneral(p, true)
+  return type(name) == "string" and name ~= "" and not Exchange.isSoldier(name)
+end
+
+local function asHandPattern(pattern)
+  local spec = Exppattern:Parse(pattern or ".")
+  for _, matcher in ipairs(spec.matchers) do
+    local places = matcher.place
+    if places then
+      local hand = table.contains(places, "hand")
+      for _, group in ipairs(places.neg or {}) do
+        if
+          type(group) == "table" and not table.contains(group, "hand")
+          or type(group) == "string" and group ~= "hand"
+        then
+          hand = true
+        end
+      end
+      if hand then table.insertIfNeed(places, M.pile) end
+    end
+  end
+  return spec
+end
+
+local function discardable(p, ids, spec)
+  return table.filter(ids, function(id) return not p:prohibitDiscard(id) and spec:match(Fk:getCardById(id)) end)
+end
+
+-- 普通弃牌与 skip 后由技能自行弃牌均保留原持有者，支持一次支付混合手牌和“奇珍”。
+function M.install(room)
+  if room.qiaoMojunInstalled then return end
+  room.qiaoMojunInstalled = true
+  local discard, throw = room.askToDiscard, room.throwCard
+  function room:askToDiscard(p, params)
+    local assets = M.assets(p)
+    if #assets == 0 then return discard(self, p, params) end
+    local eligible = discardable(p, assets, asHandPattern(params.pattern))
+    if #eligible == 0 then return discard(self, p, params) end
+    local own =
+      discardable(p, p:getCardIds(params.include_equip and "he" or "h"), Exppattern:Parse(params.pattern or "."))
+    local groups = { { M.pile, eligible } }
+    if #own > 0 then table.insert(groups, 1, { "$Hand", own }) end
+    local max = math.min(params.max_num, #own + #eligible)
+    if params.cancelable ~= false and max < params.min_num then return {} end
+    local ids = self:askToChooseCards(p, {
+      target = p,
+      flag = { card_data = groups },
+      min = math.min(params.min_num, max),
+      max = max,
+      cancelable = params.cancelable ~= false,
+      skill_name = params.skill_name,
+      prompt = params.prompt,
+    })
+    if #ids > 0 and not params.skip then self:throwCard(ids, params.skill_name, p, p) end
+    return ids
+  end
+  function room:throwCard(ids, name, who, proposer)
+    local own, shared = {}, {}
+    local assets = M.assets(who)
+    for _, id in ipairs(Card:getIdList(ids)) do
+      if self:getCardOwner(id) ~= who and table.contains(assets, id) and (not proposer or proposer == who) then
+        table.insert(shared, id)
+      else
+        table.insert(own, id)
+      end
+    end
+    if #shared == 0 then return throw(self, ids, name, who, proposer) end
+    local moves = {
+      {
+        ids = shared,
+        from = self:getCardOwner(shared[1]),
+        toArea = Card.DiscardPile,
+        moveReason = fk.ReasonDiscard,
+        proposer = who,
+        skillName = name,
+      },
+    }
+    if #own > 0 then
+      assert(table.every(own, function(id) return self:getCardOwner(id) == who end))
+      table.insert(
+        moves,
+        { ids = own, from = who, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard, proposer = who, skillName = name }
+      )
+    end
+    self:moveCards(table.unpack(moves))
+  end
+end
+
+function M.sync(room)
+  M.install(room)
+  for _, to in ipairs(room.players) do
+    local desired = M.owner(to) ~= nil
+    local present = to:hasSkill(M.entry, true, true)
+    if desired and not present then
+      room:handleAddLoseSkills(to, M.entry, nil, false, true)
+    elseif not desired and present then
+      room:handleAddLoseSkills(to, "-" .. M.entry, nil, false, true)
+    end
+  end
+end
+
+function M.resolve(p, choice)
+  local room = p.room
+  local targets = table.filter(room:getPresentPlayers(), function(to) return to ~= p end)
+  room:sortByAction(targets)
+  local last = 0
+  for _, to in ipairs(targets) do
+    if not to.dead and not to:isRemoved() then
+      if choice == "qiao__mojun_fencheng" then
+        local maximum = #discardable(to, table.connect(to:getCardIds("he"), M.assets(to)), Exppattern:Parse("."))
+        local ids = {}
+        if maximum > last then
+          ids = room:askToDiscard(
+            to,
+            {
+              min_num = last + 1,
+              max_num = maximum,
+              include_equip = true,
+              skill_name = choice,
+              cancelable = true,
+              prompt = "#qiao_mojun-burn:::" .. (last + 1),
+            }
+          )
+        end
+        last = #ids
+        if last == 0 then
+          room:damage { from = p, to = to, damage = 2, damageType = fk.FireDamage, skillName = choice }
+        end
+      else
+        local others = table.filter(room:getPresentPlayers(), function(other) return other ~= to end)
+        local nearest = math.huge
+        for _, other in ipairs(others) do
+          nearest = math.min(nearest, to:distanceTo(other))
+        end
+        local ids = table.map(
+          table.filter(others, function(other) return to:distanceTo(other) == nearest end),
+          function(other) return other.id end
+        )
+        local use = #ids > 0
+          and C.askToUseCard(
+            room,
+            to,
+            {
+              names = C.concreteNames("slash"),
+              pattern = "slash",
+              skill_name = choice,
+              policy = C.bypassDistance(),
+              extra_data = { exclusive_targets = ids },
+              cancelable = true,
+              prompt = "#qiao_mojun-chaos",
+            }
+          )
+        if use then
+          room:useCard(use)
+        else
+          room:loseHp(to, 1, choice)
+        end
+      end
+    end
+  end
+end
+
+function M.attached(name, text)
+  local skill = fk.CreateSkill { name = name, tags = { Skill.Limited } }
+  skill.qiaoImplemented = true
+  skill:addEffect("active", {
+    card_num = 0, target_num = 0,
+    can_use = function(self, p) return p:usedSkillTimes(name, Player.HistoryGame) == 0 end,
+    on_use = function(self, room, effect) M.resolve(effect.from, name) end,
+  })
+  Fk:loadTranslationTable { [":" .. name] = text }
+  return skill
+end
+
+return M

@@ -31,7 +31,7 @@ Item {
   GuestFactionBadges {
     card: root.card
     standalone: root.inRoom && !root.model?.detailed
-    factions: standalone ? root.appearance?.factions ?? [] : root.visibleFactions
+    factions: root.model?.known ? root.appearance?.factions ?? [] : []
     visible: !!root.model?.known && (root.model.detailed || standalone)
   }
   Loader {

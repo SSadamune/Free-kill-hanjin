@@ -1,0 +1,26 @@
+# SHU&JIN096 霍弋
+
+不臣篇普通武将。武将 ID 为 `qiao_heg__shujin096`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/shu-jin096-huoyi.md)
+
+<a id="shujin096-1"></a>
+
+## 〖忠绝〗
+
+> 锁定技，当你受到伤害时，若你横置或叠置，你弃置至少一张牌并防止等量的伤害，然后若你没有手牌或体力值为1，你复原武将牌。
+
+〖忠绝〗在霍弋处于横置或叠置状态并受到伤害时触发，根据实际弃置的牌数防止等量伤害，随后检查霍弋是否没有手牌或体力值为 1，满足任意一项则复原武将牌。 接线入口为 `fk.DamageInflicted`。 [qiao__skill_shujin096_1](../../../../../pkg/qiao_buchen/skills/skill_shujin096_1.lua)
+
+<a id="shujin096-2"></a>
+
+## 〖死拒〗
+
+> 出牌阶段，你可以叠置，然后视为使用任意一种伤害锦囊牌〈孤军→不可抵消〉。
+
+〖死拒〗须通过实际执行叠置来换取视为使用任意一种伤害锦囊牌，其〈孤军〉应变效果按本次用牌时的条件结算。 接线入口为 `viewas`。 [qiao__skill_shujin096_2](../../../../../pkg/qiao_buchen/skills/skill_shujin096_2.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/shu-jin096-huoyi.md#验收场景)
+
+- [ZhongjuePreventsDamageAndResetsBothStates](../../../../../tests/buchen_lower.lua#L72)
+- [GongqingIgnoresZhongjueButPaysDiscard](../../../../../tests/buchen_lower.lua#L87)

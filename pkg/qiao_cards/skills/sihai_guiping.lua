@@ -91,14 +91,14 @@ local function chooseBySuit(room, player, candidates)
   return picks
 end
 
-local function isJin(player)
-  return player ~= nil and FactionTricks.isConfirmedKingdom(player, "jin")
+local function isJin(player, extra)
+  return FactionTricks.benefits(extra, player, "jin")
 end
 
-local function aliveJinPlayers(room, exclude)
+local function aliveJinPlayers(room, exclude, extra)
   local ret = {}
   for _, player in ipairs(room:getAlivePlayers()) do
-    if player ~= exclude and player:isAlive() and not player:isRemoved() and isJin(player) then
+    if player ~= exclude and player:isAlive() and not player:isRemoved() and isJin(player, extra) then
       table.insert(ret, player)
     end
   end
@@ -127,14 +127,14 @@ skill:addEffect("cardskill", {
     end
 
     -- 用牌时已确定为晋，才执行后续两项。
-    if not FactionTricks.useConfirmed(effect.extra_data) then return end
+    if not FactionTricks.useConfirmed(effect.extra_data) and not isJin(player, effect.extra_data) then return end
     if player.dead or player:isRemoved() then return end
 
     local held = table.filter(picks, function(id)
       return room:getCardArea(id) == Card.PlayerHand
         and room:getCardOwner(id) == player
     end)
-    local others = aliveJinPlayers(room, player)
+    local others = aliveJinPlayers(room, player, effect.extra_data)
     if #held > 0 and #others > 0 then
       room:askToYiji(player, {
         targets = others,
@@ -149,7 +149,7 @@ skill:addEffect("cardskill", {
 
     -- 即使一张也没分出，仍按座次询问所有当前晋势力角色（含仍为晋的使用者）。
     local jin = table.filter(room:getAlivePlayers(), function(other)
-      return other:isAlive() and not other:isRemoved() and isJin(other)
+      return other:isAlive() and not other:isRemoved() and isJin(other, effect.extra_data)
     end)
     room:sortByAction(jin)
     for _, other in ipairs(jin) do

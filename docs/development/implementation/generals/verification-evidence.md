@@ -2,6 +2,20 @@
 
 本附录按测试文件保存历史验证结果，供各武将与翼从条目引用。各结果适用于所标明的批次与覆盖范围；最新完成度见[开发状态](../../status.md)。
 
+## 纵横捭阖
+
+2026-11-30 使用锁定的 FreeKill 运行环境，通过 `python scripts/test.py --file tests/<文件名>` 单跑以下套件。默认全量结果见[当前验收基线](../../status.md#当前验收基线)。
+
+| 套件 | 通过 | 实际入口 |
+| --- | --- | --- |
+| [zongheng_duanwei.lua](../../../../tests/zongheng_duanwei.lua) | 4/4 | 段煨进入正式将池，实际出牌阶段与伤害事件。 |
+| [zongheng_generals.lua](../../../../tests/zongheng_generals.lua) | 21/21 | 正式技能回包、受授者跳过回合和进行额外回合、拼点、打出改判、伤害事件退出、合法目标数与无视防具。 |
+| [client_active_skills.lua](../../../../tests/client_active_skills.lua) | 5/5 | 真实 ClientPlayer 出牌请求的按钮、选牌与目标查询；枚举包含六张纵横技能卡。 |
+| [smoke.lua](../../../../tests/smoke.lua) | 3/3 | 客户端武将列表、分包翻译和模式接线。 |
+| [em_wei001_caocao.lua](../../../../tests/em_wei001_caocao.lua) | 32/32 | 君曹操大旗与〖胆戾〗的原有用例，含缺少受伤者字段的通知。 |
+
+本批用引擎自带的 Lua 5.4 解析了 836 个文件。正式安装包的 1,385 个文件与源码逐字节一致，其中普通武将图 12 张、客将图 8 张沿用仓库原图。自动化未覆盖真人联网与重连。
+
 ## 汉区
 
 <a id="han-historical-wiring"></a>

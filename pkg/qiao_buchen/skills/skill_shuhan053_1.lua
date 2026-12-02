@@ -1,0 +1,54 @@
+local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local skill = fk.CreateSkill { name = "qiao__skill_shuhan053_1" }
+skill.qiaoImplemented = true
+
+skill:addEffect("viewas", {
+  pattern = "befriend_attacking",
+  card_filter = function(self, p, id, selected)
+    return #selected == 0 and M.own(p, id) and Fk:getCardById(id).type == Card.TypeTrick
+  end,
+  view_as = function(self, p, ids)
+    if #ids == 1 then
+      return M.card("befriend_attacking", skill.name, ids)
+    end
+  end,
+  enabled_at_play = function(self, p)
+    return p:usedSkillTimes(skill.name, Player.HistoryPhase) == 0
+  end,
+  enabled_at_response = Util.FalseFunc,
+})
+skill:addEffect(fk.CardUseFinished, {
+  is_delay_effect = true,
+  mute = true,
+  can_refresh = function(self, event, target, p, data)
+    return target == p and M.present(p) and table.contains(data.card.skillNames, skill.name) and #data.tos > 0
+  end,
+  on_refresh = function(self, event, target, p, data)
+    local room = p.room
+    local to = M.choose(p, table.filter(data.tos, M.present), skill.name, nil, true)
+    if not to or to == p then
+      return
+    end
+    local nextTo, lastTo = p:getNextAlive(), p:getLastAlive()
+    local dirs = { nextTo }
+    table.insertIfNeed(dirs, lastTo)
+    local dir = M.choose(p, dirs, skill.name, "#qiao_xuming-direction:" .. to.id, true)
+    local step = dir == nextTo and Player.getNextAlive or Player.getLastAlive
+    local between = {}
+    local cursor = step(p)
+    while cursor ~= to and cursor ~= p do
+      table.insert(between, cursor)
+      cursor = step(cursor)
+    end
+    for _, other in ipairs(between) do
+      if M.present(other) then
+        other:drawCards(1, skill.name)
+      end
+    end
+  end,
+})
+Fk:loadTranslationTable {
+  ["#qiao_xuming-direction"] = "许名：选择上家或下家，沿此方向到 %src 之间的角色各摸一张牌",
+}
+
+return skill

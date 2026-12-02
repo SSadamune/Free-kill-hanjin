@@ -1,0 +1,25 @@
+# WEI&JIN069 鲁芝
+
+不臣篇普通武将。武将 ID 为 `qiao_heg__weijin069`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/wei-jin069-luzhi.md)
+
+<a id="weijin069-1"></a>
+
+## 〖卫境〗
+
+> 轮次技，当你需要使用【杀】或【闪】时，若你有手牌，你可以视为使用之。
+
+〖卫境〗在鲁芝有手牌时可视为使用【杀】或【闪】，发动时不需要消耗手牌；使用【杀】与使用【闪】共享每轮限一次的额度。 接线入口为 `viewas`。 [qiao__skill_weijin069_1](../../../../../pkg/qiao_buchen/skills/skill_weijin069_1.lua)
+
+<a id="weijin069-2"></a>
+
+## 〖清忠〗
+
+> 出牌阶段开始时，你可以摸两张牌，然后此阶段结束时，你选择一名手牌最少的角色，你与其交换手牌。
+
+〖清忠〗在出牌阶段开始时决定是否摸两张牌，到该出牌阶段结束时才比较场上各角色当时的手牌数并选择交换手牌的对象。 接线入口为 `fk.EventPhaseStart`、`fk.EventPhaseEnd`。 [qiao__skill_weijin069_2](../../../../../pkg/qiao_buchen/skills/skill_weijin069_2.lua)
+
+## 验证
+
+[登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wei-jin069-luzhi.md#验收场景)
+
+- [QingzhongChoosesSelfAmongTiedMinimum](../../../../../tests/buchen_middle.lua#L37)
