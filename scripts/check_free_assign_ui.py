@@ -40,7 +40,16 @@ QtObject {
   property var fk: ({ extensions: { qiao: ["qiao_generals"] } })
   function tr(text) { return text }
   function hasTranslate(text) { return true }
-  function ev(code) { return '{"skills":[],"cards":{}}' }
+  function ev(code) {
+    if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())')
+      return '{"skills":[],"cards":{}}'
+    if (code.startsWith("Fk.generals[") && code.endsWith(".qiaoKingdoms)")) {
+      if (code.includes('Fk.generals["qiao_heg__weishujin028"]'))
+        return '["wei","shu","jin"]'
+      return undefined
+    }
+    throw new Error("Unexpected fixture Lua query: " + code)
+  }
 }
 """,
     "Fk/Base/Config.qml": """pragma Singleton
@@ -285,6 +294,10 @@ Window {
     return null;
   }
 
+  function previewFactions(name) {
+    return presentation.appearanceFor(name).factions;
+  }
+
   function checkPreviews(on, replaced) {
     const faction = replaced ? "han" : "qun";
     const art = (on ? "/guest/" : "/") + battlefield.general + ".jpg";
@@ -486,6 +499,13 @@ def main():
             fail("Missing candidate card")
         cai = "qiao_heg__qun012"
         sima = "qiao_heg__jin001"
+        for name, expected in (
+            ("qiao_heg__han014", ["han"]),
+            ("qiao_heg__weishujin028", ["wei", "shu", "jin"]),
+        ):
+            actual = scene.previewFactions(name).toVariant()
+            if actual != expected:
+                fail(f"Wrong printed factions for {name}: {actual}, expected {expected}")
         check_offer(cai, "han", "qun", f"guest/{cai}.jpg", False)
         if not scene.checkPreviews(True, True):
             fail("The room previews did not show guest artwork and factions together")
