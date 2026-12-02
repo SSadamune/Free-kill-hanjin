@@ -30,6 +30,7 @@ GraphicsBox {
     eligible: root.dataModel.extraData.ascensions ?? ({})
     loyaltyEligible: root.dataModel.extraData.loyaltyAscensions ?? ({})
     yingqiPairs: root.dataModel.extraData.yingqiPairs ?? ({})
+    displayFactions: root.scene?.displayCardFactions ?? ({})
   }
 
   property var draggingCard: null

@@ -158,6 +158,20 @@ function Testqiao_wild_allegiance:testPopulationCheckAppliesEvenWithLord()
   lu.assertEquals(p.general, "anjiang")
 end
 
+function Testqiao_wild_allegiance:testCurrentKingdomCannotBeChangedByLoyalty()
+  local p = player(1)
+  FkTest.runInRoom(function()
+    makeWild(p, G.wild_dual.name, G.jin_shu_deputy.name, "wei")
+  end)
+  lu.assertEquals(#A.wild_candidates(room(), p), 0,
+    "当前已确定魏势力时不能选择晋势力效忠")
+  local ok
+  FkTest.runInRoom(function()
+    ok = A.ascend(room(), p, G.loyalty_dual.name, "jin", { kind = "loyalty" })
+  end)
+  lu.assertFalse(ok, "直接提交也不能通过效忠改变当前势力")
+end
+
 function Testqiao_wild_allegiance:testMultiKingdomOnlyLegalKingdomIsOffered()
   local p = player(1)
   FkTest.runInRoom(function()

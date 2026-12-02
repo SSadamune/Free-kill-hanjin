@@ -10,12 +10,49 @@ QtObject {
   property var loyaltyEligible: ({})
   property var selectionModel: null
   property var yingqiPairs: ({})
+  property var displayFactions: ({})
   property int selectionRevision: 0
 
   function attach(card, index) {
     if (card && !card.children.some(child => child.objectName === "qiaoSelectionBadges")) {
       badges.createObject(card, { card, cardIndex: index });
     }
+  }
+
+  function selectedIndices() {
+    root.selectionRevision;
+    return Array.from(root.selectionModel?.resultInt ?? [], Number)
+      .filter(idx => Number.isInteger(idx) && idx >= 0);
+  }
+
+  function cardNameAt(idx) {
+    return root.selectionModel?.generals?.[idx]
+      ?? root.cards?.itemAt(idx)?.dataModel?.name ?? "";
+  }
+
+  function loyaltyKingdomsFor(cardIndex, name) {
+    const base = loyaltyList(root.loyaltyEligible?.[name]);
+    if (base.length === 0) return [];
+    root.selectionRevision;
+    const selected = selectedIndices();
+    if (selected.length < 2) return base;
+    if (!selected.includes(cardIndex)) return [];
+    const partner = selected.find(idx => idx !== cardIndex);
+    const partnerName = partner === undefined ? "" : cardNameAt(partner);
+    const partnerFactions = partnerName ? (root.displayFactions?.[partnerName] ?? []) : [];
+    if (!partnerFactions.length) return base;
+    const result = base.filter(kingdom => partnerFactions.includes(kingdom));
+    return result;
+  }
+
+  function showAscension(cardIndex, name) {
+    if (root.eligible?.[name] !== true) return false;
+    const raw = root.loyaltyEligible?.[name];
+    if (raw === undefined || raw === null) return true;
+    const base = loyaltyList(raw);
+    if (base.length === 0) return raw === true;
+    if (selectedIndices().length < 2) return true;
+    return selectedIndices().includes(cardIndex) && loyaltyKingdomsFor(cardIndex, name).length > 0;
   }
 
   function combineYingqiStatus(statuses) {
@@ -93,13 +130,13 @@ QtObject {
     return [];
   }
 
-  function ascensionCaption(name) {
-    const loyalty = loyaltyList(root.loyaltyEligible?.[name]);
-    if (loyalty.length > 0) {
-      const factions = loyalty.map(kingdom => Lua.tr(kingdom)).join("");
+  function ascensionCaption(name, loyalty) {
+    const list = loyaltyList(loyalty);
+    if (list.length > 0) {
+      const factions = list.map(kingdom => Lua.tr(kingdom)).join("");
       return Lua.tr("qiao_selection_pledge_loyalty") + "：" + factions;
     }
-    return Lua.tr(root.loyaltyEligible?.[name] === true
+    return Lua.tr(loyalty === true
       ? "qiao_selection_can_pledge_loyalty" : "qiao_selection_can_ascend");
   }
 
@@ -146,7 +183,8 @@ QtObject {
       z: 2
       spacing: 2
 
-      readonly property var loyaltyKingdoms: root.loyaltyList(root.loyaltyEligible?.[tags.card.dataModel?.name ?? ""])
+      readonly property string cardName: tags.card.dataModel?.name ?? ""
+      readonly property var loyaltyKingdoms: root.loyaltyKingdomsFor(tags.cardIndex, tags.cardName)
 
       // 选将预览：可效忠的专属野心家按效忠版势力显示阴阳鱼颜色；不改变
       // 实际势力、客将或多势力判定。
@@ -173,8 +211,8 @@ QtObject {
 
       SelectionBadge {
         objectName: "qiaoAscensionBadge"
-        caption: root.ascensionCaption(tags.card.dataModel?.name ?? "")
-        visible: root.eligible[tags.card.dataModel?.name] === true
+        caption: root.ascensionCaption(tags.cardName, tags.loyaltyKingdoms)
+        visible: root.showAscension(tags.cardIndex, tags.cardName)
       }
 
       SelectionBadge {
