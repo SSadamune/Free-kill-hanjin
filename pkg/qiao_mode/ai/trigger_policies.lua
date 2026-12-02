@@ -600,11 +600,15 @@ function M.choice(ai, choices, fields)
       end) then return "qiao__skill_jin006_1-restore" end
     return "qiao__skill_jin006_1-draw"
   elseif key == "#qiao__skill_qun016_2-choice" then
-    local value = 0
-    for _, id in ipairs(player:getCardIds("h")) do value = value + Cost.value(ai, id) end
-    if player.hp > 1 and (value >= (player.hp == 2 and 11 or 8)
-      or (value > 0 and Cost.zhaxiangTrade(player))) then return "#qiao__skill_qun016_2-losehp" end
-    return "#qiao__skill_qun016_2-discard"
+    local discard, loseHp = "#qiao__skill_qun016_2-discard", "#qiao__skill_qun016_2-losehp"
+    if not table.contains(choices, loseHp) then return discard end
+    if not table.contains(choices, discard) then return loseHp end
+    local hpCost, dying = Health.harm(ai, player, 0, 1)
+    if dying then return discard end
+    if Cost.zhaxiangTrade(player) then hpCost = hpCost - 3 * Income.unknown(ai, player) end
+    local handCost = 0
+    for _, id in ipairs(player:getCardIds("h")) do handCost = handCost + Cost.value(ai, id) end
+    return hpCost < handCost and loseHp or discard
   elseif key == "#qiao__skill_jin010_1-choice" then
     local draw = "#qiao__skill_jin010_1-draw"
     if table.contains(choices, draw) then return draw end
@@ -672,13 +676,17 @@ function M.choice(ai, choices, fields)
     return "#qiao__skill_shu014_2-draw"
   elseif key == "#qiao__skill_jin014_1-choice" then
     local hand = player:getCardIds("h")
-    if player.hp == 1 and #hand >= 2 and #hand <= 3 then
-      local cost = 0
-      for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
-      local healing = Health.recovery(ai, player, 1)
-      if healing > cost + Income.unknown(ai, player) then return "qiao__skill_jin014_1-recover" end
+    local draw, recover = "qiao__skill_jin014_1-draw", "qiao__skill_jin014_1-recover"
+    local drawValue, recoverValue = -math.huge, -math.huge
+    if table.contains(choices, draw) then
+      drawValue = math.max(0, player.hp - #hand) * Income.unknown(ai, player)
     end
-    return "qiao__skill_jin014_1-draw"
+    if table.contains(choices, recover) then
+      recoverValue = Health.recovery(ai, player, math.max(0, #hand - player.hp))
+      for _, id in ipairs(hand) do recoverValue = recoverValue - Cost.value(ai, id) end
+    end
+    if table.contains(choices, "Cancel") and math.max(drawValue, recoverValue) <= 0 then return "Cancel" end
+    return recoverValue > drawValue and recover or draw
   end
 end
 

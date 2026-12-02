@@ -863,11 +863,16 @@ function M.choice(ai, data)
     and (prompt or ""):startsWith("#qiao__retinue_skill_qingzhou_jingrui-choose:") then
     local discard = "#qiao__retinue_skill_qingzhou_jingrui-option-discard"
     local damage = "#qiao__retinue_skill_qingzhou_jingrui-option-damage"
-    local cheap = table.find(ai.player:getCardIds("h"), function(id)
-      return not ai.player:prohibitDiscard(id) and Cost.value(ai, id) <= 4
-    end)
-    pick = (ai.player.hp <= 2 or cheap) and discard or damage
-    if not table.contains(choices, pick) then pick = choices[1] end
+    if table.contains(choices, discard) and table.contains(choices, damage) then
+      local player, source = ai.player, M.promptTarget(ai, fields, 2)
+      local _, discardValue = Requests.bestCard(player:getCardIds("h"), function(id)
+        if not player:prohibitDiscard(id) then return -Cost.value(ai, id) end
+      end)
+      local outcome = Damage.assess(ai, player, 1, fk.NormalDamage, { source = source })
+      pick = discardValue and (outcome.unsafe or discardValue >= Damage.value(outcome)) and discard or damage
+    else
+      pick = choices[1]
+    end
   elseif skillName == "qiao__drowning" then
     local player = ai.player
     local effect = Damage.effect(ai, player)
