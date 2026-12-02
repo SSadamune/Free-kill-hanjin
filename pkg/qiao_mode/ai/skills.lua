@@ -24,6 +24,7 @@ local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local WuPhases = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
 local ShiVector = require "packages.qiao.pkg.qiao_mode.ai.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
+local Zongheng = require "packages.qiao.pkg.qiao_mode.ai.zongheng"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
@@ -209,6 +210,7 @@ function M.active(ai, data)
   end
   local pack = ShiVector.active(ai, key, fields, extra)
   if pack == nil then pack = Nu.active(ai, skill, key, fields, extra) end
+  if pack == nil then pack = Zongheng.active(ai, key, fields, extra) end
   if pack ~= nil then return pack end
   local expansion = Expansion.active(ai, key, fields)
   if expansion ~= nil then return expansion end
@@ -647,7 +649,7 @@ function M.play(ai, stage)
   for _, name in ipairs(buttons) do
     if SkillEffects.playsAt(name, stage) then
       local reply = Play.play(ai, name, stage) or Expansion.play(ai, name)
-        or ShiVector.play(ai, name) or Nu.play(ai, name, stage)
+        or ShiVector.play(ai, name) or Nu.play(ai, name, stage) or Zongheng.play(ai, name)
       if reply then return reply end
     end
   end
@@ -707,6 +709,7 @@ function M.chosen(ai, data)
   local key = fields[1]
   if target then
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
+      or Zongheng.chosen(ai, key, fields, target, areas)
     if pack then return pack end
   end
   if key == "#qiao__skill_wu022_1-card" and type(areas) == "string" and target then
@@ -785,6 +788,10 @@ function M.chosen(ai, data)
     and areas:find("h", 1, true) and not target:isKongcheng() then
     return -1 -- The engine randomly chooses the hidden hand card.
   end
+end
+
+function M.poxi(ai, data)
+  return Zongheng.poxi(ai, data)
 end
 
 function M.choice(ai, data)

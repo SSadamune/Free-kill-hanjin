@@ -230,6 +230,8 @@ end
 
 function Robot:handleAskForPoxi(data)
   if data.type ~= "AskForCardsChosen" or not data.extra_data then return end
+  local pack = Skills.poxi(self, data)
+  if pack then return pack end
   local prompt = data.extra_data.prompt
   local card = boardCards(self, prompt, data.data)
   if card then return card end

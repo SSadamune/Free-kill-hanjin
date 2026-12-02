@@ -115,6 +115,18 @@ local playStages = {
   qiao__skill_wu048_1 = "disrupt",
   qiao__retinue_skill_jiefanwei = "support",
   qiao__skill_em_jin001_consume = { draw = true, last = true },
+  qiao__skill_han027_1 = "damage",
+  qiao__skill_han027_1_zongheng = "damage",
+  qiao__skill_wei058_1 = "disrupt",
+  qiao__skill_wei058_1_zongheng = "disrupt",
+  qiao__skill_shu074_2 = "disrupt",
+  qiao__skill_shu074_2_zongheng = "disrupt",
+  qiao__skill_wu089_2 = "attack_prep",
+  qiao__skill_wu089_2_zongheng = "attack_prep",
+  qiao__skill_qun078_1 = "disrupt",
+  qiao__skill_qun078_1_zongheng = "disrupt",
+  qiao__skill_jin042_1 = "damage",
+  qiao__skill_jin042_1_zongheng = "damage",
 }
 
 function M.playsAt(name, stage)

@@ -53,6 +53,74 @@ local function hideRobotDeputy(room, player, general, kingdom)
   player.serverplayer:setState(fk.Player_Robot)
 end
 
+function Testqiao_robot_ai:testZonghengWeimengTradesCheapCardsThroughNativeRequests()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    local original = "qiao__skill_shu074_2"
+    skillTest.installDualGenerals(room, player, {
+      main = "qiao_heg__shu074", deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+    room:setPlayerProperty(enemy, "kingdom", "wei")
+    for _, actor in ipairs(room.players) do
+      local hand = actor:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
+    end
+    room:setPlayerProperty(player, "hp", 3)
+    local received = give(room, enemy, "qiao__peach")
+    give(room, enemy, "qiao__jink")
+    local cheap = give(room, player, "qiao__lightning")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, original)
+    lu.assertEquals(action.targets, { enemy.id })
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player:usedSkillTimes(original, Player.HistoryPhase), 1)
+    lu.assertEquals(room:getCardOwner(cheap.id).id, enemy.id)
+    lu.assertFalse(enemy:hasSkill(original .. "_zongheng"))
+    lu.assertEquals(room:getCardOwner(received.id).id, player.id)
+  end)
+end
+
+function Testqiao_robot_ai:testZonghengFenglueUsesGrantedVersionAndProtectsPeachInPindian()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+    local original = "qiao__skill_qun078_1"
+    room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
+    Z.offer(room, ally, { player }, original, true)
+    local material = give(room, player, "qiao__lightning", 13, Card.Club)
+    local rescue = give(room, player, "qiao__peach", 1, Card.Heart)
+    give(room, enemy, "qiao__jink", 3)
+    local treasure = give(room, enemy, "qiao__jade_seal")
+    room:moveCardTo(treasure, Card.PlayerEquip, enemy, fk.ReasonPut)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, original .. "_zongheng")
+    lu.assertEquals(action.targets, { enemy.id })
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player:usedSkillTimes(original .. "_zongheng", Player.HistoryPhase), 1)
+    lu.assertEquals(room:getCardArea(material.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardOwner(rescue.id).id, player.id)
+    lu.assertEquals(room:getCardOwner(treasure.id).id, player.id)
+  end)
+end
+
+function Testqiao_robot_ai:testZonghengLieshiPaysForAnEnemyButKeepsTheCardAgainstAnAlly()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    local skill = "qiao__skill_han027_1"
+    local cheap = give(room, player, "qiao__lightning", 7, Card.Diamond)
+    local function pay(target)
+      return room:askToDiscard(player, { min_num = 1, max_num = 1, include_equip = false,
+        cancelable = true, skill_name = skill, pattern = ".|.|red", prompt = "#qiao-lieshi::" .. target.id })
+    end
+    room:setPlayerProperty(enemy, "hp", 1)
+    lu.assertEquals(pay(ally), {})
+    lu.assertEquals(room:getCardOwner(cheap.id).id, player.id)
+    lu.assertEquals(pay(enemy), { cheap.id })
+    lu.assertEquals(room:getCardArea(cheap.id), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_robot_ai:testChumingChoosesCollateralThroughOwnPlayCard()
   scenario(function(room, player, brothers, victim)
     player.serverplayer:setState(fk.Player_Robot)
