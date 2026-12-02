@@ -44,19 +44,20 @@ function M.register(spec)
 
   if spec.lord ~= nil then
     local lord = assertGeneral(spec.lord, "lord")
-    assert(lord.kingdom ~= "wild", "A lord version cannot be a wild general: " .. spec.lord)
-    local kingdoms = Ban.affiliations(lord)
+    assert((lord.kingdom == "wild") == (spec.wildLord == true), "Missing or invalid wild lord family")
+    local kingdoms = Ban.affiliations(spec.wildLord and general or lord)
     assert(#kingdoms > 0, "A lord version needs a regular kingdom: " .. spec.lord)
     if family.lord ~= nil then
       assert(family.lord == spec.lord, "A normal version has two lord versions: " .. normal)
     end
     local owner = M.lords[spec.lord]
     if owner ~= nil then
-      assert(owner.normal == normal, "A lord version belongs to two normal versions: " .. spec.lord)
+      assert(owner.normal == normal or (spec.wildLord and owner.wildLord), "A lord version belongs to two normal versions: " .. spec.lord)
+      table.insertTableIfNeed(owner.kingdoms, kingdoms)
     else
       lord.hidden = true
       lord.is_lord = true
-      M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms }
+      M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms, wildLord = spec.wildLord }
       lord:addCompanionRule(function(self, other)
         return M.lord_companion(self, other, Fk:currentRoom())
       end)
@@ -131,6 +132,7 @@ function M.lord_companion(lord, other, room, kingdom)
   if not version or lord == other then return false end
   local allowed = room and room:getBanner("all_kingdoms")
   local factions = Ban.affiliations(other)
+  if version.wildLord then return #factions > 1 end
   if allowed and #allowed > 0 then
     local resolved = Guest.resolve(other.name, allowed, Guest.replacementEnabled(room))
     factions = resolved and resolved.kingdoms or {}

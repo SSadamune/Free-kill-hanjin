@@ -85,6 +85,8 @@ function renderLinks(catalog, description, source, theme) {
       return part;
     }
     if (protectedText) return part;
+    // 牌面用尖括号标出条件，例如 <孤军>。在插入链接之前保留这两个字面符号。
+    part = part.replace(/<([\u3400-\u9fff]+)>/g, "&lt;$1&gt;");
     return part.replace(catalog.pattern, (name, offset) => {
       const before = part.slice(0, offset);
       const kind = target(catalog, name, source, before, part.slice(offset + name.length));

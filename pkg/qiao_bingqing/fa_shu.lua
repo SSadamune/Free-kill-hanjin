@@ -1,0 +1,32 @@
+local H = require "packages.hegemony.util"
+local Grants = require "packages.qiao.pkg.qiao_bingqing.fa_lord_grants"
+local M = {
+  yanxi = "qiao__skill_em_shu013_1",
+  zhanjue = "qiao__zhanjue",
+  companion = "@!!companion",
+}
+
+function M.hasReceived(player)
+  return player.tag.qiao_fa_companion_received == true or player:getMark("qiao_ascension_companion") > 0
+    or player:getMark(M.companion) > 0
+end
+
+function M.shuBonus(player)
+  if player.kingdom ~= "shu" or player.dead or player:isRemoved() then return false end
+  return table.find(Fk:currentRoom():getPresentPlayers(), function(p) return p:hasShownSkill(M.yanxi) end) ~= nil
+end
+
+function M.offerKeepShu(room, victim, player, hadFlag)
+  if player.dead or player:isRemoved() or not (hadFlag or victim:hasShownSkill(M.yanxi, false, true)) then return false end
+  if not room:askToSkillInvoke(player, { skill_name = M.yanxi, prompt = "#qiao-yanxi-keep" }) then return false end
+  room:loseHp(player, 1, M.yanxi)
+  if not player.dead then Grants.attach(room, player, M.zhanjue, Grants.source) end
+  return true
+end
+
+function M.regrant(room)
+  for _, p in ipairs(room:getPresentPlayers()) do
+    if p.kingdom == "shu" and M.hasReceived(p) then H.addHegMark(p, "companion") end
+  end
+end
+return M

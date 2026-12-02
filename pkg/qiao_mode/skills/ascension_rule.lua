@@ -110,7 +110,30 @@ skill:addEffect(fk.BeforeGameOverJudge, {
     return target == player
   end,
   on_trigger = function(self, event, target, player, data)
-    A.on_before_game_over(player.room, player)
+    A.on_before_game_over(player.room, player, data)
+  end,
+})
+
+-- 埋葬时的死亡奖惩完成后、Deathed 前处理失去蜀君引出的逐人选择。
+skill:addEffect(fk.BuryVictim, {
+  priority = -1,
+  can_trigger = function(self, event, target, player, data) return target == player and data.qiaoKeepShu ~= nil end,
+  on_trigger = function(self, event, target, player, data)
+    local plan = data.qiaoKeepShu
+    data.qiaoKeepShu = nil
+    A.convert_to_wild(player.room, player, plan.kingdom, plan.country, true)
+    local killer = data.killer
+    if plan.country and not data.qiao_fenshi_rewarded and killer and killer:hasShownSkill("qiao__skill_em_am_wei002_jin009_1")
+      and not table.find(player.room:getPresentPlayers(), function(p) return p.kingdom == plan.kingdom end) then
+      data.qiao_fenshi_rewarded = true
+      require("packages.qiao.pkg.qiao_bingqing.fa_simayi").grantSpoils(player.room, killer, plan.kingdom)
+    end
+    local pending = (player.room:getTag("qiao_pending_shu_conversion") or 1) - 1
+    player.room:setTag("qiao_pending_shu_conversion", pending > 0 and pending or nil)
+    if pending == 0 and player.rest <= 0 and not player.room:getTag("SkipGameRule") then
+      local winner = player.room:getGameMode():getWinner(player)
+      if winner ~= "" then player.room:gameOver(winner) end
+    end
   end,
 })
 

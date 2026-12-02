@@ -12,6 +12,7 @@ local Han = require "packages.qiao.pkg.qiao_bingqing.data.bingqing_lord_han"
 local Shi = require "packages.qiao.pkg.qiao_bingqing.data.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_bingqing.data.nu"
 local Fa = require "packages.qiao.pkg.qiao_bingqing.data.fa"
+local FaFlags = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
 local Sources = { Jin, Han, Shi, Nu, Fa }
 local prefixBySource = {
   [Jin] = "qiao_prefix_nu", [Han] = "qiao_prefix_shi_vec",
@@ -47,6 +48,14 @@ for _, r in ipairs(Nu.retinues) do
   general.trueName, general.prefix = r.name, "qiao_prefix_nu"
   general:addSkill(r.skill.id)
 end
+for key, text in pairs(FaFlags) do
+  translations[key] = text
+  if key:sub(1, 1) == ":" then
+    -- 桌面旗标的 Qt 浮窗直接读取富文本。明细索引仍读取旗面原文。
+    translations[":@!!" .. key:sub(2)] = text:gsub("&", "&amp;"):gsub("<", "&lt;")
+      :gsub(">", "&gt;"):gsub("\n", "<br/>")
+  end
+end
 Fk:loadTranslationTable(translations)
 
 for _, data in ipairs(Sources) do
@@ -69,7 +78,7 @@ end
 
 Fk:addPostLoadFunc(function()
   -- 客将珠联随本局替换状态判定。引擎只查询调用方的关系函数，两端均需登记。
-  for _, entry in ipairs(Shi.generals) do
+  for _, entry in ipairs(table.connect(Shi.generals, Fa.generals)) do
     local owner = Fk.generals[entry.id]
     for _, id in ipairs(entry.guestCompanions or {}) do
       local partner = assert(Fk.generals[id])

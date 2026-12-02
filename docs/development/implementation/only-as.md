@@ -9,6 +9,7 @@
 | 接口 | 用途 |
 | --- | --- |
 | `define(key, spec)` | 登记实体牌匹配条件及各转换目标的 `modes = { "use", "response" }` 权限 |
+| `matches_card`、`active_when_shown` | 状态技可在定义中按实体牌类别和当前公开状态决定用途。客户端与服务端按相同条件检查技能是否明置、有效。[司马衷〖纯质〗](generals/fa/jin040.md#jin040-1) |
 | `addViewAsEffect(skill, definition, prompt)` | 将指定定义的转换效果接入原技能；入口、提示和转换牌来源归属该技能，不能执行另一来源的用途 |
 | `addSource(room, opts)` | 按 `def`、`holder`、可选稳定 `id` 登记来源，支持限定实体牌 `cards`、牌区及 `duration` |
 | `removeSource(room, uid)`／`clearSources(room, holder)` | 独立撤销来源或清理指定持有者的来源 |

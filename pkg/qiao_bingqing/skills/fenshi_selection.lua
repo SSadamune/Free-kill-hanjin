@@ -1,0 +1,28 @@
+-- 复用所借主动技的筛选，预留置底手牌，两个消耗选齐再执行。
+local S = require "packages.qiao.pkg.qiao_bingqing.fa_simayi"
+local skill = fk.CreateSkill { name = "qiao__fenshi_selection" }
+local function original(self)
+  local data = self._extra_data or {}
+  if data.source == S.gifts.han or data.source == S.gifts.wu then return Fk.skills[data.source] end
+end
+skill:addEffect("active", {
+  include_equip = true,
+  card_filter = function(self, p, id, cards, tos)
+    local source = original(self)
+    return source and id ~= self._extra_data.payment and source:cardFilter(p, id, cards, tos)
+  end,
+  target_filter = function(self, p, to, tos, cards)
+    local source = original(self)
+    return source and source:targetFilter(p, to, tos, cards)
+  end,
+  feasible = function(self, p, tos, cards)
+    local source = original(self)
+    return source and source:feasible(p, tos, cards)
+  end,
+})
+Fk:loadTranslationTable {
+  [skill.name] = "天下纷势录",
+  [":" .. skill.name] = "为所借技能选择牌和目标，预留的手牌随后置于牌堆底。",
+  ["#qiao-fenshi-select"] = "天下纷势录：为〖%arg〗选择牌和目标",
+}
+return skill

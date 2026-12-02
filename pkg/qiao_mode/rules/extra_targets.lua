@@ -313,14 +313,15 @@ end
 function E.addTarget(room, use, opts)
   if use == nil or use.from == nil or use.card == nil then return false end
   if use.from.dead then return false end
+  opts = opts or {}
   local rule = E.ruleFor(use.card)
   local candidates = E.candidates(room, use, opts)
   if #candidates == 0 then return false end
 
   local chosen = room:askToChoosePlayers(use.from, {
     min_num = 1, max_num = 1, targets = candidates,
-    skill_name = "#qiao_adaptation_rule",
-    prompt = "#qiao_adaptation_add_target",
+    skill_name = opts.skill_name or "#qiao_adaptation_rule",
+    prompt = opts.prompt or "#qiao_adaptation_add_target",
     cancelable = true,
   })
   local main = chosen and chosen[1]
@@ -340,8 +341,8 @@ function E.addTarget(room, use, opts)
     end
     local subChosen = room:askToChoosePlayers(use.from, {
       min_num = 1, max_num = 1, targets = subs,
-      skill_name = "#qiao_adaptation_rule",
-      prompt = "#qiao_adaptation_sub_target",
+      skill_name = opts.skill_name or "#qiao_adaptation_rule",
+      prompt = opts.sub_prompt or "#qiao_adaptation_sub_target",
       cancelable = true,
     })
     local sub = subChosen and subChosen[1]
