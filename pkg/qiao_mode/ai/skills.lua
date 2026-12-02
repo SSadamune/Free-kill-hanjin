@@ -25,6 +25,7 @@ local WuPhases = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
 local ShiVector = require "packages.qiao.pkg.qiao_mode.ai.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local Zongheng = require "packages.qiao.pkg.qiao_mode.ai.zongheng"
+local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
@@ -144,6 +145,7 @@ function M.invoke(ai, data)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
   local pack = ShiVector.invoke(ai, original, fields)
   if pack == nil then pack = Nu.invoke(ai, original, fields) end
+  if pack == nil then pack = ZonghengTriggers.invoke(ai, original, key, fields) end
   if pack ~= nil then return pack end
   local decision = Triggers.invoke(ai, original, fields)
   if decision ~= nil then return decision end
@@ -211,6 +213,7 @@ function M.active(ai, data)
   local pack = ShiVector.active(ai, key, fields, extra)
   if pack == nil then pack = Nu.active(ai, skill, key, fields, extra) end
   if pack == nil then pack = Zongheng.active(ai, key, fields, extra) end
+  if pack == nil then pack = ZonghengTriggers.active(ai, key, fields) end
   if pack ~= nil then return pack end
   local expansion = Expansion.active(ai, key, fields)
   if expansion ~= nil then return expansion end
@@ -649,7 +652,7 @@ function M.play(ai, stage)
   for _, name in ipairs(buttons) do
     if SkillEffects.playsAt(name, stage) then
       local reply = Play.play(ai, name, stage) or Expansion.play(ai, name)
-        or ShiVector.play(ai, name) or Nu.play(ai, name, stage) or Zongheng.play(ai, name)
+        or ShiVector.play(ai, name) or Nu.play(ai, name, stage) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
       if reply then return reply end
     end
   end
@@ -709,7 +712,7 @@ function M.chosen(ai, data)
   local key = fields[1]
   if target then
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
-      or Zongheng.chosen(ai, key, fields, target, areas)
+      or Zongheng.chosen(ai, key, fields, target, areas) or ZonghengTriggers.chosen(ai, key, fields, target, areas)
     if pack then return pack end
   end
   if key == "#qiao__skill_wu022_1-card" and type(areas) == "string" and target then
@@ -829,6 +832,7 @@ function M.choice(ai, data)
     end
   end
   local pick = ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
+    or ZonghengTriggers.choice(ai, skillName, choices, fields)
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
     or Expansion.choice(ai, choices, fields)
   if fields[1] == "#qiao__skill_shu008_1-choice" or fields[1] == "#qiao__skill_shu013_1-choice" then

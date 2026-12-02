@@ -121,6 +121,43 @@ function Testqiao_robot_ai:testZonghengLieshiPaysForAnEnemyButKeepsTheCardAgains
   end)
 end
 
+function Testqiao_robot_ai:testZonghengHonghuanReplacesAnAllysBadJudgment()
+  scenario(function(room, holder, _, ally)
+    local skill = "qiao__skill_wu018_1"
+    holder.serverplayer:setState(fk.Player_Robot)
+    skillTest.installDualGenerals(room, holder, {
+      main = "qiao_heg__wu018", deputy = "qiao_test__wu_2", kingdom = "wu",
+    })
+    room:setPlayerProperty(ally, "kingdom", "wu")
+    local cheap = give(room, holder, "qiao__lightning", 3, Card.Heart)
+    local black = room:printCard("qiao__jink", Card.Spade, 3)
+    room:moveCards { ids = { black.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    local result = { who = ally, reason = "qiao__indulgence_skill", pattern = ".|.|heart" }
+    room:judge(result)
+    lu.assertEquals(result.card.suit, Card.Heart)
+    lu.assertEquals(holder:usedSkillTimes(skill, Player.HistoryTurn), 1)
+    lu.assertEquals(room:getCardArea(cheap.id), Card.DiscardPile)
+  end)
+end
+
+function Testqiao_robot_ai:testZonghengShejianComparesHandCostAndPunishesASingleAttacker()
+  scenario(function(room, defender, enemy)
+    local skill = "qiao__skill_qun060_2"
+    defender.serverplayer:setState(fk.Player_Robot)
+    skillTest.installDualGenerals(room, defender, {
+      main = "qiao_heg__qun060", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    room:setPlayerProperty(enemy, "kingdom", "shu")
+    room:setPlayerProperty(enemy, "hp", 2)
+    room:setPlayerProperty(enemy, "shield", 0)
+    local cost = give(room, defender, "qiao__lightning", 6, Card.Spade)
+    room:useCard { from = enemy, tos = { defender }, card = give(room, enemy, "qiao__slash") }
+    lu.assertEquals(defender:usedSkillTimes(skill, Player.HistoryTurn), 1)
+    lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
+    lu.assertEquals(enemy.hp, 1)
+  end)
+end
+
 function Testqiao_robot_ai:testChumingChoosesCollateralThroughOwnPlayCard()
   scenario(function(room, player, brothers, victim)
     player.serverplayer:setState(fk.Player_Robot)
