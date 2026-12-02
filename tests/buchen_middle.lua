@@ -496,24 +496,17 @@ function Testqiao_buchen_middle:testJiezhaoSelfSupportTriggersNonZhuzhanTrickEff
     local reply = FkTest.ReplyUseSkill("qiao__buchen_jiezhao_support", {}, { basic.id })
     reply.interaction_data = "qiao_jiezhao_top"
     local use = UseCardData:new { from = p, tos = { other }, card = Fk:cloneCard("qiao__duel"), extra_data = {} }
-    A.addEntry(use, { condition = "canqu", effect = "draw" })
+    local entryId = "jiezhao_self_support_canqu"
+    A.addEntry(use, { id = entryId, condition = "canqu", effect = "draw" })
+    lu.assertFalse(A.conditionSatisfied(room, p, "canqu"))
     local before = #p:getCardIds("h")
-    T.withSkillRequests(room, "qiao__buchen_jiezhao_pick", {
-      askToUseActiveSkill = function() return false end,
-    }, function()
-      T.withSkillRequests(room, "qiao__buchen_jiezhao_support", {
-        askToUseActiveSkill = function(_, who, params)
-          lu.assertIs(who, p)
-          return true, reply
-        end,
-      }, function()
-        A.prepare(room, use)
-        A.resolve(room, use)
-      end)
-    end)
+    FkTest.setNextReplies(p, { reply })
+    local result = A.resolve(room, use)
+    local entry = table.find(result.entries, function(item) return item.id == entryId end)
+    lu.assertEquals(entry.support, { player = p.id, card = basic.id })
     lu.assertTrue(A.hasEffect(use, "draw"), "截诏助战应能触发非助战条件的应变效果")
     lu.assertEquals(#p:getCardIds("h"), before, "置顶一张后摸一张，手牌数不变")
-    lu.assertEquals(room:getCardArea(basic.id), Card.DrawPile)
+    lu.assertEquals(room:getCardArea(basic.id), Card.PlayerHand)
   end)
 end
 

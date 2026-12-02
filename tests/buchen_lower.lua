@@ -51,10 +51,8 @@ end
 
 function Testqiao_buchen_lower:testYongyiSkipsSoldierAndHidesRemainingGeneral()
   play("hanjin058", function(room, p, other)
-    inRoom(function()
-      other.general = "blank_shibing"
-      room:setPlayerMark(other, "__heg_general", "blank_shibing")
-    end)
+    other.general = "blank_shibing"
+    room:setPlayerMark(other, "__heg_general", "blank_shibing")
     local deputy = other.deputyGeneral
     T.withSkillRequests(room, "qiao__skill_hanjin058_2", {
       askToChoosePlayers = function(_, who, params)
@@ -72,12 +70,10 @@ end
 
 function Testqiao_buchen_lower:testYongyiOnlyUnhideableGeneralsForceLoseHp()
   play("hanjin058", function(room, p, other)
-    inRoom(function()
-      other.general = "qiao_heg__em_shu001"
-      other.deputyGeneral = "anjiang"
-      room:setPlayerMark(other, "__heg_general", "qiao_heg__em_shu001")
-      room:setPlayerMark(other, "__heg_deputy", "")
-    end)
+    other.general = "qiao_heg__em_shu001"
+    other.deputyGeneral = "anjiang"
+    room:setPlayerMark(other, "__heg_general", "qiao_heg__em_shu001")
+    room:setPlayerMark(other, "__heg_deputy", "")
     local hp = other.hp
     T.withSkillRequests(room, "qiao__skill_hanjin058_2", {
       askToChoosePlayers = function(_, who, params)
@@ -158,9 +154,10 @@ function Testqiao_buchen_lower:testLiuzhuanCanCollectOnlyTheDiscardedDiamond()
 end
 
 function Testqiao_buchen_lower:testLangjiDisplaysDistanceBonusAsPlusOne()
-  play("shu086", function(room, p)
+  play("shu086", function(room, p, other)
     lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1", "距离加成应显示 +1")
-    room.logic:trigger(fk.TargetConfirming, p, {})
+    local use = UseCardData:new { from = other, tos = { p }, card = Fk:cloneCard("qiao__slash") }
+    room.logic:trigger(fk.TargetConfirming, p, use)
     lu.assertEquals(p:getMark("@qiao_langji-turn"), 0)
     room.logic:trigger(fk.TurnStart, p, {})
     lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1")
