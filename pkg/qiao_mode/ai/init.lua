@@ -143,6 +143,9 @@ function Robot:doOKButton()
 end
 
 function Robot:handleAskForUseCard(data)
+  if data[1] == "qiao__skill_shuqun038_1" and (data[3] or ""):startsWith("#qiao_duyun-use") then
+    return Cards.play(self) or ViewAs.play(self, "damage") or ViewAs.play(self, "disrupt") or ""
+  end
   if data[3] == "#qiao__skill_wu020_1-equip" then
     local id = Cards.yichengEquip(self)
     if id and table.contains(self:getEnabledCards(), id) then

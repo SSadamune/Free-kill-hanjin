@@ -3792,6 +3792,117 @@ function Testqiao_robot_ai:testPackGanluMovesEnemyArmorToAnEmptyAlly()
   end)
 end
 
+function Testqiao_robot_ai:testBuchenMijiaoMakesAnEnemyDiscardWithoutHealingThem()
+  scenario(function(room, player, enemy)
+    local skill = "qiao__skill_qunwei048_1"
+    player.serverplayer:setState(fk.Player_Robot)
+    skillTest.installDualGenerals(room, player, {
+      main = "qiao_heg__qunwei048", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    for _, actor in ipairs(room.players) do
+      if actor ~= player then room:setPlayerProperty(actor, "kingdom", "unknown") end
+      local hand = actor:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
+    end
+    room:setPlayerProperty(enemy, "kingdom", "shu")
+    room:setPlayerProperty(enemy, "hp", enemy.maxHp - 1)
+    local hp = enemy.hp
+    give(room, player, "qiao__jink")
+    give(room, enemy, "qiao__slash")
+    give(room, enemy, "qiao__jink")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, skill)
+    lu.assertEquals(action.targets, { enemy.id })
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryPhase), 1)
+    lu.assertEquals(enemy:getHandcardNum(), 1)
+    lu.assertEquals(enemy.hp, hp)
+  end)
+end
+
+function Testqiao_robot_ai:testBuchenWunanPaysOnceWhenItDeniesAnActualJink()
+  scenario(function(room, player, enemy)
+    local skill = "qiao__retinue_skill_wunan_jun"
+    local instances = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+    player.serverplayer:setState(fk.Player_Robot)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    for _, position in ipairs({ "main", "deputy" }) do
+      instances.grant(player, { general = "qiao_heg__retinue_wunan_jun", skill = skill, position = position })
+    end
+    for _, actor in ipairs(room.players) do
+      local hand = actor:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
+    end
+    room:setPlayerProperty(enemy, "hp", 2)
+    room:setPlayerProperty(enemy, "shield", 0)
+    local jink = give(room, enemy, "qiao__jink")
+    for _ = 1, 9 do give(room, enemy, "qiao__jink") end
+    local costs = { give(room, player, "qiao__lightning").id, give(room, player, "qiao__lightning").id,
+      give(room, player, "qiao__lightning").id, give(room, player, "qiao__lightning").id }
+    local slash = give(room, player, "qiao__slash")
+    local discardCount = 0
+    skillTest.withSkillRequests(room, skill, {
+      askToDiscard = function(self, who, params, original)
+        local ids = original(self, who, params)
+        discardCount = discardCount + #ids
+        return ids
+      end,
+    }, function() room:useCard { from = player, tos = { enemy }, card = slash } end)
+    lu.assertEquals(discardCount, 2)
+    lu.assertEquals(#table.filter(costs, function(id) return room:getCardOwner(id) == player end), 2)
+    lu.assertEquals(enemy.hp, 1)
+    lu.assertEquals(room:getCardOwner(jink.id).id, enemy.id)
+  end)
+end
+
+function Testqiao_robot_ai:testBuchenHuilanLetsTheUnchainedAllyChooseAnEnemy()
+  scenario(function(room, player, enemy, ally)
+    local skill = "qiao__skill_wujin080_2"
+    player.serverplayer:setState(fk.Player_Robot)
+    ally.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, skill, nil, false, true)
+    for _, actor in ipairs(room.players) do
+      local hand = actor:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
+      if actor ~= player and actor ~= ally and actor ~= enemy then room:setPlayerProperty(actor, "kingdom", "unknown") end
+    end
+    room:setPlayerProperty(enemy, "hp", 3)
+    room:setPlayerProperty(enemy, "shield", 0)
+    ally:setChainState(true)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, skill)
+    lu.assertEquals(action.targets, { ally.id })
+    local chosen
+    skillTest.withSkillRequests(room, "virtual_viewas", {
+      askToUseActiveSkill = function(self, who, params, original)
+        local ok, result = original(self, who, params)
+        if who == ally and params.extra_data.skillName == skill then chosen = result and table.map(result.targets, Util.IdMapper) end
+        return ok, result
+      end,
+    }, function() room:handleUseCardReply(player, action) end)
+    lu.assertEquals(chosen, { enemy.id })
+    lu.assertFalse(ally.chained)
+    lu.assertEquals(enemy.hp, 2)
+    lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryGame), 1)
+  end)
+end
+
+function Testqiao_robot_ai:testBuchenLoyaltyUsesALegalFactionWithPublicAllies()
+  scenario(function(room, player, _, ally)
+    local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+    local fixture = __dofile("../../../tests/support/ascension_content.lua")
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun", "han", "jin" })
+    fixture.setupHidden(room, player, "qiao_heg__am_wei077", "qiao_test__wei_2", "wei")
+    room:setPlayerProperty(ally, "kingdom", "wei")
+    lu.assertEquals(#Ascension.wild_candidates(room, player), 1)
+    Ascension.on_preparation(room, player)
+    lu.assertEquals(player.general, "qiao_heg__wei077")
+    lu.assertEquals(player.kingdom, "wei")
+    lu.assertEquals(player:getMark(Ascension.WILD_ASCENDED_MARK), 1)
+  end)
+end
+
 function Testqiao_robot_ai:testPackQiceTurnsOneCheapCardIntoForesight()
   scenario(function(room, player)
     player.serverplayer:setState(fk.Player_Robot)
