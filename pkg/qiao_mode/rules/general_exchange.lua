@@ -160,6 +160,23 @@ function M.isSoldier(name)
   return M.soldier_generals[name] ~= nil
 end
 
+--- 公开明置的武将牌数，不含士兵、翼从和偏将牌。
+--- 君主与专属野心家仍是武将牌，计入此数；不能直接使用只数非暗置
+--- 位置的上游 `getGeneralsRevealedNum`，否则士兵会冒充武将牌。
+---@param player Player?
+---@return integer
+function M.revealedGeneralNum(player)
+  if player == nil then return 0 end
+  local num = 0
+  for _, deputy in ipairs({ false, true }) do
+    local name = M.publicGeneral(player, deputy)
+    if name ~= "" and name ~= "anjiang" and not M.isSoldier(name) then
+      num = num + 1
+    end
+  end
+  return num
+end
+
 ---@param name string
 ---@return boolean
 function M.isWhiteSoldier(name)

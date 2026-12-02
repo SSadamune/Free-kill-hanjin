@@ -16,7 +16,7 @@
 
 > 当你受到伤害后，你可以令一名有明置武将牌的其他角色选择一项：1.你暗置其一张武将牌（本回合不能再明置）；2.失去1点体力。
 
-呼延氏受到伤害后，可发动〖雍仪〗选择一名至少有一张明置武将牌的其他角色。 接线入口为 `fk.Damaged`。 [qiao__skill_hanjin058_2](../../../../../pkg/qiao_buchen/skills/skill_hanjin058_2.lua)
+呼延氏受到伤害后，可发动〖雍仪〗选择一名至少有一张明置武将牌的其他角色；士兵、翼从和偏将牌不计入武将牌。可暗置位置只提供 `Quan.canHideGeneralPosition` 判定为可暗置的普通武将牌，君主与专属野心家只能令目标失去体力。 接线入口为 `fk.Damaged`。 [qiao__skill_hanjin058_2](../../../../../pkg/qiao_buchen/skills/skill_hanjin058_2.lua)
 
 ## 验证
 

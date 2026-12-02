@@ -49,6 +49,51 @@ function Testqiao_buchen_lower:testHefuOnlyTriggersForFirstAppliedAdaptation()
   end)
 end
 
+function Testqiao_buchen_lower:testYongyiSkipsSoldierAndHidesRemainingGeneral()
+  play("hanjin058", function(room, p, other)
+    inRoom(function()
+      other.general = "blank_shibing"
+      room:setPlayerMark(other, "__heg_general", "blank_shibing")
+    end)
+    local deputy = other.deputyGeneral
+    T.withSkillRequests(room, "qiao__skill_hanjin058_2", {
+      askToChoosePlayers = function(_, who, params)
+        lu.assertTrue(table.contains(params.targets, other))
+        return { other }
+      end,
+    }, function()
+      room:damage { from = other, to = p, damage = 1 }
+    end)
+    lu.assertEquals(other.general, "blank_shibing", "士兵牌不能被暗置")
+    lu.assertEquals(other.deputyGeneral, "anjiang", "应改选可暗置的副将")
+    lu.assertNotEquals(deputy, "anjiang")
+  end)
+end
+
+function Testqiao_buchen_lower:testYongyiOnlyUnhideableGeneralsForceLoseHp()
+  play("hanjin058", function(room, p, other)
+    inRoom(function()
+      other.general = "qiao_heg__em_shu001"
+      other.deputyGeneral = "anjiang"
+      room:setPlayerMark(other, "__heg_general", "qiao_heg__em_shu001")
+      room:setPlayerMark(other, "__heg_deputy", "")
+    end)
+    local hp = other.hp
+    T.withSkillRequests(room, "qiao__skill_hanjin058_2", {
+      askToChoosePlayers = function(_, who, params)
+        lu.assertTrue(table.contains(params.targets, other))
+        return { other }
+      end,
+      askToChoice = function()
+        error("没有可暗置的武将牌时不应询问暗置")
+      end,
+    }, function()
+      room:damage { from = other, to = p, damage = 1 }
+    end)
+    lu.assertEquals(other.hp, hp - 1, "单亮君主只能失去1点体力")
+  end)
+end
+
 function Testqiao_buchen_lower:testXueluConsumesDiscardBeforeIncreasingSlashQuota()
   play("hanwei031", function(room, p)
     local s = "qiao__skill_hanwei031_1"
@@ -107,7 +152,18 @@ function Testqiao_buchen_lower:testLiuzhuanCanCollectOnlyTheDiscardedDiamond()
       return {diamond.id}
     end}, function() room:throwCard({diamond.id, heart.id}, "test", other, other) end)
     lu.assertEquals(p:getPile("qiao_liuba_bi"), {diamond.id})
+    lu.assertEquals(p:getMark("@qiao_liuzhuan"), 0, "“币”已单独显示，不再重复显示流转计数")
     lu.assertEquals(room:getCardArea(heart.id), Card.DiscardPile)
+  end)
+end
+
+function Testqiao_buchen_lower:testLangjiDisplaysDistanceBonusAsPlusOne()
+  play("shu086", function(room, p)
+    lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1", "距离加成应显示 +1")
+    room.logic:trigger(fk.TargetConfirming, p, {})
+    lu.assertEquals(p:getMark("@qiao_langji-turn"), 0)
+    room.logic:trigger(fk.TurnStart, p, {})
+    lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1")
   end)
 end
 

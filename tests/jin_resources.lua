@@ -500,7 +500,7 @@ function Testqiao_jin_resources:testFuxinUsedLimitedSlashUsesTurnPlayersRange()
   lu.assertEquals(victim.hp, 2)
 end
 
-function Testqiao_jin_resources:testXuxiaRealDarkSourceIsRegisteredAndTriggers()
+function Testqiao_jin_resources:testXuxiaDarkSourceRequiresActualRevealedAdvantage()
   local room = prepare()
   local p, target = p1(), p2()
   install(room, p, "qiao_heg__jin007")
@@ -524,8 +524,14 @@ function Testqiao_jin_resources:testXuxiaRealDarkSourceIsRegisteredAndTriggers()
   local hand = setHand(room, p, { { "jink" }, { "peach" } })
   local before = #target:getCardIds("h")
   inRoom(function()
+    lu.assertFalse(registered:triggerable(nil, target, p, { from = p3(), to = target, damage = 1 }),
+      "双暗时0=0，恤下不应满足")
+    p:revealGeneral(false)
+  end)
+  inRoom(function()
+    lu.assertEquals(H.getGeneralsRevealedNum(p), 1)
     lu.assertTrue(registered:triggerable(nil, target, p, { from = p3(), to = target, damage = 1 }),
-      "恤下暗将的来源、预测明置数及两张牌条件应满足")
+      "王元姬明置一张后，0<1才满足恤下")
   end)
   -- TriggerSkill:doCost adds a fake-skill confirmation when the test backend
   -- completes all cost requests in under one second. Keep that real request.
@@ -535,6 +541,25 @@ function Testqiao_jin_resources:testXuxiaRealDarkSourceIsRegisteredAndTriggers()
 
   lu.assertEquals(p:usedSkillTimes(XUXIA, Player.HistoryTurn), 1)
   lu.assertTrue(H.getGeneralsRevealedNum(p) >= 1)
+  lu.assertEquals(#target:getCardIds("h"), before + 2)
+end
+
+function Testqiao_jin_resources:testXuxiaCountsOnlyRevealedGeneralCards()
+  local room = prepare()
+  local p, target = p1(), p2()
+  install(room, p, "qiao_heg__jin007")
+  inRoom(function()
+    target.general = "blank_shibing"
+    room:setPlayerMark(target, "__heg_general", "blank_shibing")
+  end)
+  local hand = setHand(room, p, { { "jink" }, { "peach" } })
+  local before = #target:getCardIds("h")
+
+  FkTest.setNextReplies(p, { FkTest.ReplyChooseCards({ hand[1], hand[2] }) })
+  damage(room, p3(), target)
+
+  lu.assertEquals(p:usedSkillTimes(XUXIA, Player.HistoryTurn), 1,
+    "士兵牌不算武将牌，王元姬2张明置武将牌应多于目标的1张")
   lu.assertEquals(#target:getCardIds("h"), before + 2)
 end
 return { name = "qiao_jin_resources" }
