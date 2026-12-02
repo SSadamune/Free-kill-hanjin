@@ -118,7 +118,8 @@ function Testqiao_guest_allegiance:testDisplayCardFactionsUsesOnlyAvailableKingd
   lu.assertEquals(factions.qiao_heg__wei024, { "han", "shu" })
   lu.assertEquals(factions.qiao_heg__qunwei048, { "qun" })
   client.banners.all_kingdoms = { "jin" }
-  lu.assertEquals(client:displayCardFactions().qiao_test__wild_2, { "jin" })
+  lu.assertNil(client:displayCardFactions().qiao_test__wild_2,
+    "野心家牌仍按野势力绘制，不映射为效忠势力")
 end
 
 function Testqiao_guest_allegiance:testGuestPortraitUsesPublicRoomSetting()

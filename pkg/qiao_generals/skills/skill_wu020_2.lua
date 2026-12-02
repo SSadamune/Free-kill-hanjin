@@ -53,6 +53,12 @@ skill:addEffect(fk.TargetSpecified, {
     chosen = table.filter(chosen, function(id) return table.contains(ids, id) end)
     if #chosen == 0 then return end
     ensureRule(room)
+    local knownByViewer = {}
+    for _, viewer in ipairs(room.players) do
+      local known = {}
+      for _, id in ipairs(chosen) do known[id] = viewer:cardVisible(id) end
+      knownByViewer[viewer.id] = known
+    end
     local turn = room.logic:getCurrentEvent():findParent(GameEvent.Turn, true)
     room:moveCards {
       ids = chosen, from = to, toArea = Card.Void,
@@ -60,6 +66,19 @@ skill:addEffect(fk.TargetSpecified, {
     }
     local removed = table.filter(chosen, function(id) return room:getCardArea(id) == Card.Void end)
     if #removed == 0 then return end
+    for _, viewer in ipairs(room.players) do
+      local record = {}
+      local known = knownByViewer[viewer.id] or {}
+      for _, id in ipairs(removed) do
+        table.insert(record, known[id] and id or -1)
+      end
+      room:doBroadcastNotify("GameLog", {
+        type = "#QiaoPojunRemoved",
+        from = player.id,
+        to = { to.id },
+        card = record,
+      }, { viewer })
+    end
     local list = room:getTag(Pojun.PENDING) or {}
     table.insert(list, {
       target = to.id, turn = turn and turn.id or 0, ids = removed,
@@ -74,6 +93,7 @@ Fk:loadTranslationTable {
   [":qiao__skill_wu020_2"] = "当你使用【杀】指定一个目标后，你可以扣置其至多X张牌（X为其势力角色数），这些牌本回合移出游戏。",
   ["#qiao__skill_wu020_2-invoke"] = "破军：是否扣置 %src 的牌？",
   ["#qiao__skill_wu020_2-cards"] = "破军：选择 %dest 至多 %arg 张牌扣置",
+  ["#QiaoPojunRemoved"] = "%from 发动【破军】，将 %to 的 %card 移出游戏",
 }
 
 return skill

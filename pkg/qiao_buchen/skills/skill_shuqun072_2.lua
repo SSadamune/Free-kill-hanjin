@@ -9,7 +9,11 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
   end,
   on_cost = function(self, event, target, p, use)
     local prev = table.simpleClone(use.tos)
-    if E.addTarget(p.room, use) then
+    if E.addTarget(p.room, use, {
+      skill_name = skill.name,
+      prompt = "#qiao_jincai-add-target",
+      sub_prompt = "#qiao_jincai-add-target",
+    }) then
       local to = table.find(use.tos, function(other) return not table.contains(prev, other) end)
       event:setCostData(self, {tos = {to}})
       return true
@@ -27,6 +31,9 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
     end
   end,
 })
-Fk:loadTranslationTable {["#qiao_jincai-discard"] = "矜才：是否弃置所有手牌，取消自己作为目标并令彭羕失去1点体力？"}
+Fk:loadTranslationTable {
+  ["#qiao_jincai-add-target"] = "矜才：是否额外指定一名目标？该目标可以弃置所有手牌，然后取消此牌对其的目标并令你失去1点体力。",
+  ["#qiao_jincai-discard"] = "矜才：是否弃置所有手牌，取消自己作为目标并令彭羕失去1点体力？",
+}
 
 return skill
