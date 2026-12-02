@@ -362,6 +362,7 @@ function M.create(base, name)
       self.room:addSkill(WuHistory.DISTANCE_SKILL)
       self.room:addSkill("qiao__wu_turn_effects")
       self.room:addSkill("qiao__wu_dimeng_expiry")
+      self.room:addSkill("qiao__zongheng_rule")
       self.room:addSkill("#qiao_initial_prelight")
       self.room:addSkill("#qiao_minsi_display")
       self.room:addSkill("qiao__shu_lieyong_bonus")
@@ -598,7 +599,7 @@ function M.create(base, name)
   }
   intro._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeIntro.qml" }
   table.insert(settings, 1, intro)
-  local whitelist = { "qiao_generals", "qiao_bingqing", "qiao_cards", "qiao_mode" }
+  local whitelist = { "qiao_generals", "qiao_bingqing", "qiao_zongheng", "qiao_cards", "qiao_mode" }
   return fk.CreateGameMode {
     name = name, minPlayer = locked and Locked.minPlayers or base.minPlayer,
     maxPlayer = locked and Locked.maxPlayers or base.maxPlayer,

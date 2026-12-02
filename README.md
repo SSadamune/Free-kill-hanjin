@@ -35,9 +35,10 @@
 | 标准包 | 六势力共 90 张普通武将牌、14 种翼从。 |
 | 君临天下 | 阵、势、变、权合计 48 张普通武将牌、4 张君主武将牌、6 种新增翼从。 |
 | 君临天下·兵情篇 | 矢、弩合计 24 张普通武将牌、2 张君主武将牌、5 种新增翼从。 |
+| 纵横捭阖 | 六势力十二名武将、24 项武将技能，以及可授予的六张纵横技能卡。[武将与技能](docs/development/implementation/generals/zongheng.md) |
 | 汉晋牌堆 | 162 个基础牌位、12 张替换牌、7 张游戏外势力锦囊。正式牌包含 14 张君主装备。[牌表及接线](docs/development/implementation/card-deck.md) |
 
-君主武将牌通过升变或继位取得。发包待实装，君临天下·不臣篇和纵横捭阖为空分包。逐将和翼从索引见[实现导航](docs/development/implementation/README.md#武将与翼从)，当前验收、暂行裁定和人工待复测项见[开发状态](docs/development/status.md)。
+君主武将牌通过升变或继位取得。发包和君临天下·不臣篇待实装。逐将和翼从索引见[实现导航](docs/development/implementation/README.md#武将与翼从)，当前验收、暂行裁定和人工待复测项见[开发状态](docs/development/status.md)。
 
 ## 文档与开发
 

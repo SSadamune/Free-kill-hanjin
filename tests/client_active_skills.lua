@@ -21,7 +21,12 @@ local EXPECTED_TRUE = {
 
 -- 不由正式武将持有、但会授予角色的主动技能（如《缘江烽火图》授予的攻心），
 -- 仍须走同一条真实客户端按钮与点击入口。
-local GRANTED_ACTIVE = { "qiao__gongxin" }
+local GRANTED_ACTIVE = {
+  "qiao__gongxin",
+  "qiao__skill_han027_1_zongheng", "qiao__skill_wei058_1_zongheng",
+  "qiao__skill_shu074_2_zongheng", "qiao__skill_wu089_2_zongheng",
+  "qiao__skill_qun078_1_zongheng", "qiao__skill_jin042_1_zongheng",
+}
 
 local EXPECTED_FALSE_SELF = {
   ["qiao__skill_wei013_1"] = true,

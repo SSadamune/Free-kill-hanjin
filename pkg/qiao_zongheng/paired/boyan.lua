@@ -1,0 +1,12 @@
+local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+return function(variant)
+  return Z.active("qiao__skill_wu089_2", variant, {
+    resolve = function(room, p, to, name)
+      local count = to.maxHp - to:getHandcardNum()
+      if not variant and count > 0 then to:drawCards(count, name) end
+      if to.dead then return end
+      room:setPlayerMark(to, Z.handBan, 1)
+      if not variant then Z.offer(room, p, { to }, name) end
+    end,
+  })
+end

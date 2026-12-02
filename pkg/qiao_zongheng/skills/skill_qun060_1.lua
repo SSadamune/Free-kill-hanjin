@@ -1,0 +1,15 @@
+local skill = fk.CreateSkill { name = "qiao__skill_qun060_1", tags = { Skill.Compulsory } }
+
+skill:addEffect("targetmod", {
+  bypass_times = function(self, p, cardSkill, scope, card) return card and p:hasSkill(skill.name) end,
+  bypass_distances = function(self, p, cardSkill, card) return card and p:hasSkill(skill.name) end,
+})
+skill:addEffect("maxcards", {
+  correct_func = function(self, p)
+    if not p:hasSkill(skill.name) then return 0 end
+    if p:getMark("qiao_kuangcai_used-turn") == 0 then return 1 end
+    return p:getMark("qiao_kuangcai_damage-turn") == 0 and -1 or 0
+  end,
+})
+
+return skill
