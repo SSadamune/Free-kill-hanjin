@@ -41,7 +41,7 @@ function M.beigeValue(ai, damage, payment)
   if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then
     spade = heart
   end
-  return Personality.expectedValue(ai, (heart + diamond + club + spade) / 4)
+  return Personality.uniformValue(ai, { heart, diamond, club, spade })
 end
 
 local function killSettlement(ai, source, victim)

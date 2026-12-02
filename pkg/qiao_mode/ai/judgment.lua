@@ -30,7 +30,7 @@ function M.leijiTarget(ai, target)
   local spade = Cost.effectable(target, "qiao__skill_wu011_2") and 0
     or leijiValue(ai, ai.player, target, Card.Spade)
   local club = leijiValue(ai, ai.player, target, Card.Club)
-  local payoff = Personality.expectedValue(ai, (spade + club) / 4)
+  local payoff = Personality.uniformValue(ai, { spade, club, 0, 0 })
   if payoff > 0 then return ai:hostileScore(target, payoff) end
 end
 

@@ -273,7 +273,9 @@ local function scoreSlash(ai, card, plan, target, needsSupport)
   local score = value + 0.25 * math.max(0, 5 - target.hp)
   if needsSupport then
     local chance = SlashDefense.hitChance(ai.player, card, target, plan.response)
-    return Personality.expectedValue(ai, 0.35 * ai:hostileScore(target, score * chance))
+    local pressure = ai:hostileScore(target, 0)
+    if pressure then return Personality.binaryValue(ai, 0.35 * chance, score) + 0.35 * pressure end
+    return
   end
   return ai:hostileScore(target, SlashDefense.expectedDamage(ai, score, ai.player, card, target, plan.response))
 end

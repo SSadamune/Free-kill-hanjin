@@ -26,7 +26,7 @@ local function damageThreat(ai, result, target)
   return value
 end
 
-local function responseThreat(ai, effect, name, value, defenseCost)
+local function responseThreat(ai, effect, name, value, defenseCost, uncertain)
   local target = effect.to
   if effect:isDisresponsive(target) then return value end
   local count = effect:getResponseTimes(target)
@@ -48,19 +48,19 @@ local function responseThreat(ai, effect, name, value, defenseCost)
   if count - visible > unknown then return value end
   local chance = 1 - (name == "jink" and 0.85 or 0.8) ^ unknown
   if count - visible > 1 then chance = chance ^ (count - visible) end
-  return Personality.expectedValue(ai, value * (1 - chance) + responseCost * chance)
+  return uncertain(chance, responseCost, value)
 end
 
-local function directDamage(ai, effect, defenseCost)
+local function directDamage(ai, effect, defenseCost, uncertain)
   local card, target, source = effect.card, effect.to, effect.from
   if Vine.nullifiesCard(card) and Cost.effectable(target, Vine.name) then return 0 end
   local result = Damage.incoming(ai, effect, target)
   local value = damageThreat(ai, result, target)
   if card.trueName == "archery_attack" or card.trueName == "savage_assault" then
-    return responseThreat(ai, effect, card.trueName == "archery_attack" and "jink" or "slash", value, defenseCost)
+    return responseThreat(ai, effect, card.trueName == "archery_attack" and "jink" or "slash", value, defenseCost, uncertain)
   elseif card.trueName == "duel" then
     -- A Slash buys one exchange; additional replies can still be required.
-    local reply = responseThreat(ai, effect, "slash", value, defenseCost)
+    local reply = responseThreat(ai, effect, "slash", value, defenseCost, uncertain)
     return (value + reply) / 2
   elseif card.trueName == "drowning" then
     local equips = #target:getCardIds("e")
@@ -75,7 +75,7 @@ local function directDamage(ai, effect, defenseCost)
     return Diplomacy.sideValue(ai, target) < 0 and math.max(value, gear) or math.min(value, gear)
   elseif card.trueName == "fire_attack" then
     if target:isKongcheng() or not source or source:isKongcheng() then return 0 end
-    return Personality.expectedValue(ai, value * (1 - 0.75 ^ source:getHandcardNum()))
+    return uncertain(1 - 0.75 ^ source:getHandcardNum(), value)
   elseif card.trueName == "unexpectation" then
     local hand = target:getHandcardNum()
     if hand == 0 then return 0 end
@@ -88,12 +88,12 @@ local function directDamage(ai, effect, defenseCost)
         end
       end
     end
-    return Personality.expectedValue(ai, value * likelihood)
+    return uncertain(likelihood, value)
   end
   return value
 end
 
-local function effectThreat(ai, effect, defenseCost)
+local function effectThreat(ai, effect, defenseCost, uncertain)
   local card, source, target = effect.card, effect.from, effect.to
   if not card or not target or not target:isAlive() or target:isRemoved() then return 0 end
   local side = Diplomacy.sideValue(ai, target)
@@ -104,9 +104,9 @@ local function effectThreat(ai, effect, defenseCost)
     local hongyan = "qiao__skill_wu011_2"
     if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then return 0 end
     local projected = Damage.assess(ai, target, 3, fk.ThunderDamage, { card = card })
-    return Personality.expectedValue(ai, damageThreat(ai, projected, target) * (8 / 52))
+    return uncertain(8 / 52, damageThreat(ai, projected, target))
   elseif name == "indulgence" then
-    return side * Personality.expectedValue(ai, 0.75 * (2 + math.min(hand, 6) + 1.5 * draw))
+    return uncertain(0.75, side * (2 + math.min(hand, 6) + 1.5 * draw))
   elseif name == "supply_shortage" then
     return side * Income.blockDraw(ai, target)
   elseif Removal.isCard(card) or name == "dismantlement" or name == "snatch" then
@@ -122,7 +122,7 @@ local function effectThreat(ai, effect, defenseCost)
     local projected = Damage.assess(ai, victim, 1, fk.NormalDamage, { source = target, card = slash })
     return math.max(transfer, damageThreat(ai, projected, victim))
   elseif card.is_damage_card then
-    return directDamage(ai, effect, defenseCost)
+    return directDamage(ai, effect, defenseCost, uncertain)
   elseif name == "god_salvation" then
     return -side * Health.recovery(ai, target, 1)
   elseif name == "befriend_attacking" then
@@ -166,7 +166,12 @@ function M.threat(ai, effect, defenseCost)
     sign = -sign
     effect = effect.responseToEvent
   end
-  return effect and sign * effectThreat(ai, effect, defenseCost) or 0
+  if not effect then return 0 end
+  local function uncertain(chance, success, failure)
+    -- Risk applies to the signed payoff of declining, including on a counter.
+    return -sign * Personality.binaryValue(ai, chance, -sign * success, -sign * (failure or 0))
+  end
+  return sign * effectThreat(ai, effect, defenseCost, uncertain)
 end
 
 return M

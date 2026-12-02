@@ -871,6 +871,30 @@ function Testqiao_robot_ai:testSlashAvoidsEightDiagramUnlessAttackerCanRetrialOr
   end)
 end
 
+function Testqiao_robot_ai:testLieyongRiskPreferenceChangesTheNativeChoiceAtEqualExpectedDamage()
+  scenario(function(room, player, enemy)
+    slashArmorTargets(room, player, enemy, "qiao__eight_diagram")
+    enemy.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_shu008_1", nil, false, true)
+    local red = room:printCard("qiao__slash", Card.Heart, 3)
+    room:moveCardTo(red, Card.DrawPile)
+
+    local function attack(profile)
+      player.ai.personality = profile
+      room:setPlayerProperty(enemy, "hp", 3)
+      room:useCard { from = player, tos = { enemy }, card = give(room, player, "qiao__slash") }
+    end
+
+    attack("conservative")
+    lu.assertEquals(enemy.hp, 2)
+    lu.assertEquals(room:getCardArea(red.id), Card.DrawPile)
+
+    attack("aggressive")
+    lu.assertEquals(enemy.hp, 3)
+    lu.assertEquals(room:getCardArea(red.id), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_robot_ai:testBlackSlashSkipsNiohShieldUnlessArmorIsIgnored()
   scenario(function(room, player, enemy)
     local alternative = slashArmorTargets(room, player, enemy, "qiao__nioh_shield")
@@ -1280,7 +1304,7 @@ function Testqiao_robot_ai:testNullificationSavesAllyFromDuelAfterDecliningCheap
   end)
 end
 
-function Testqiao_robot_ai:testNullificationWeightsExpectedThreatAndInvertsCounters()
+function Testqiao_robot_ai:testNullificationValuesDeclineRiskAndInvertsNeutralCounters()
   scenario(function(_, player, enemy, ally)
     local ai = player.ai
     local attack = CardEffectData:new { from = enemy, to = ally, card = Fk:cloneCard("qiao__lightning") }
@@ -1294,14 +1318,23 @@ function Testqiao_robot_ai:testNullificationWeightsExpectedThreatAndInvertsCount
       from = enemy, card = Fk:cloneCard("qiao__nullification"), responseToEvent = counter,
     }), base)
 
-    Personality.riskByProfile.test = 1.5
-    ai.personality = "test"
-    local ok, value = pcall(Nullification.threat, ai, attack)
-    Personality.riskByProfile.test = nil
-    ai.personality = nil
-    assert(ok, value)
-    lu.assertAlmostEquals(value, 1.5 * base, 0.000001)
+    -- The delayed trick's raw payoff has no aggressive or conservative bonus.
+    local delay = CardEffectData:new { from = enemy, to = ally, card = Fk:cloneCard("qiao__indulgence") }
+    local neutral = Nullification.threat(ai, delay)
+    ai.personality = "conservative"
+    lu.assertTrue(Nullification.threat(ai, delay) > neutral)
+    ai.personality = "aggressive"
+    lu.assertTrue(Nullification.threat(ai, delay) < neutral)
   end)
+end
+
+function Testqiao_robot_ai:testSharedRiskScoresDistributionsWithIdenticalMeansDifferently()
+  for _, case in ipairs({ { "aggressive", 5.8 }, { "conservative", 4.2 }, { "supportive", 5 } }) do
+    local ai = { personality = case[1] }
+    lu.assertEquals(Personality.binaryValue(ai, 1, 5), 5)
+    lu.assertAlmostEquals(Personality.binaryValue(ai, 0.5, 9, 1), case[2], 0.000001)
+    lu.assertAlmostEquals(Personality.uniformValue(ai, { 9, 1, 9, 1 }), case[2], 0.000001)
+  end
 end
 
 function Testqiao_robot_ai:testRobotInvokesBiyueInRoom()
