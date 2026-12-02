@@ -32,6 +32,8 @@
 
 ## 验证
 
+- 机器人通过【杀】造成伤害后，从原生选牌请求选中敌方公开装备作为「奇珍」。[机器人原生用例](../../../../../tests/robot_ai.lua)
+
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/em-qun006-dongzhuo.md#验收场景)
 
 - [MojunAlliesShareAssetsOutsideTurnIncludingMixedDiscard](../../../../../tests/buchen_upper.lua#L196)

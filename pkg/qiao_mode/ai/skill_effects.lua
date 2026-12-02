@@ -128,6 +128,7 @@ local playStages = {
   qiao__skill_jin042_1 = "damage",
   qiao__skill_jin042_1_zongheng = "damage",
   qiao__skill_jin045_1 = "attack_prep",
+  qiao__mojun_xijieling = "damage",
 }
 
 function M.playsAt(name, stage)

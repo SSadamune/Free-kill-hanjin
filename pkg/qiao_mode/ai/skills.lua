@@ -28,6 +28,7 @@ local Zongheng = require "packages.qiao.pkg.qiao_mode.ai.zongheng"
 local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
 local Buchen = require "packages.qiao.pkg.qiao_mode.ai.buchen"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
+local BuchenBanner = require "packages.qiao.pkg.qiao_mode.ai.buchen_banner"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
@@ -219,6 +220,7 @@ function M.active(ai, data)
   if pack == nil then pack = ZonghengTriggers.active(ai, key, fields) end
   if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra) end
   if pack == nil then pack = BuchenResponse.active(ai, skill, key, extra) end
+  if pack == nil then pack = BuchenBanner.active(ai, key, extra) end
   if pack ~= nil then return pack end
   local expansion = Expansion.active(ai, key, fields)
   if expansion ~= nil then return expansion end
@@ -666,6 +668,7 @@ function M.play(ai, stage)
     elseif SkillEffects.playsAt(name, stage) then
       local reply = Play.play(ai, name, stage) or Expansion.play(ai, name)
         or ShiVector.play(ai, name) or Nu.play(ai, name, stage) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
+        or BuchenBanner.play(ai, name, stage)
       if reply then return reply end
     end
   end
@@ -808,7 +811,7 @@ function M.chosen(ai, data)
 end
 
 function M.poxi(ai, data)
-  return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data)
+  return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data) or BuchenBanner.poxi(ai, data)
 end
 
 function M.choice(ai, data)
@@ -849,6 +852,7 @@ function M.choice(ai, data)
     or ZonghengTriggers.choice(ai, skillName, choices, fields)
     or Buchen.choice(ai, skillName, choices, fields[1])
     or BuchenResponse.choice(ai, skillName, choices)
+    or BuchenBanner.choice(ai, skillName, choices)
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
     or Expansion.choice(ai, choices, fields)
   if fields[1] == "#qiao__skill_shu008_1-choice" or fields[1] == "#qiao__skill_shu013_1-choice" then

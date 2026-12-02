@@ -4568,6 +4568,22 @@ function Testqiao_robot_ai:testEquipmentShenshouCanBeGivenFromItsSlot()
   end)
 end
 
+function Testqiao_robot_ai:testBuchenMojunTakesAnEnemiesPublicEquipmentAsATreasure()
+  scenario(function(room, lord, target)
+    local Banner = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+    lord.serverplayer:setState(fk.Player_Robot)
+    skillTest.installDualGenerals(room, lord, {
+      main = "qiao_heg__em_qun006", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    room:setPlayerProperty(target, "hp", 3)
+    local armor = give(room, target, "qiao__eight_diagram")
+    room:moveCardTo(armor, Card.PlayerEquip, target, fk.ReasonPut)
+    room:damage { from = lord, to = target, damage = 1, card = Fk:cloneCard("qiao__slash") }
+    lu.assertEquals(lord:getPile(Banner.pile), { armor.id })
+    lu.assertEquals(room:getCardOwner(armor.id).id, lord.id)
+  end)
+end
+
 function Testqiao_robot_ai:testEquipmentJadeSealInvestigatesAnEnemy()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
