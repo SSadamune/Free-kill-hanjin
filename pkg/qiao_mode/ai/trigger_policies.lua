@@ -139,16 +139,21 @@ local function usableRescue(player)
   end)
 end
 
-function M.xingtuMaterial(ai, id)
-  return ai.room:getCardArea(id) == Card.PlayerHand and Fk:getCardById(id).type == Card.TypeEquip
-    and Cost.value(ai, id) <= 2
+function M.xingtuPayment(ai, ids)
+  return Requests.bestCard(ids, function(id)
+    if Fk:getCardById(id).type ~= Card.TypeEquip then return end
+    local equipped = ai.room:getCardArea(id) == Card.PlayerEquip
+    local replacement = equipped and Income.equipmentLossDraw(ai, ai.player) or 0
+    return replacement - Cost.value(ai, id)
+  end)
 end
 
 function M.xingtuTarget(ai, target)
-  if ai:isFriend(target) and target.hp <= 1 and Health.canRecover(target) then
+  if ai:isFriend(target) then
     local peach = Fk:cloneCard("qiao__peach")
-    if not ai.player:prohibitUse(peach) and not ai.player:isProhibited(target, peach) then
-      return Health.recovery(ai, target, 1)
+    local healing = Health.recovery(ai, target, 1)
+    if healing > 0 and not ai.player:prohibitUse(peach) and not ai.player:isProhibited(target, peach) then
+      return healing
     end
   end
 end
@@ -617,13 +622,16 @@ function M.choice(ai, choices, fields)
       return Cost.value(ai, id) <= 2 and M.shangshiMaterial(ai, target, id)
     end) then return "#qiao__skill_jin010_1-slash" end
   elseif key == "#qiao__skill_jin001_2-choice" then
-    local heal = "qiao__skill_jin001_2-option_equip"
-    if table.contains(choices, heal)
-      and table.find(player:getCardIds("h"), function(id) return M.xingtuMaterial(ai, id) end)
-      and table.find(ai.room:getPresentPlayers(), function(target) return M.xingtuTarget(ai, target) ~= nil end) then
-      return heal
+    local heal, draw = "qiao__skill_jin001_2-option_equip", "qiao__skill_jin001_2-option_draw"
+    local drawValue = table.contains(choices, draw) and Income.unknown(ai, player) or 0
+    if table.contains(choices, heal) then
+      local _, payment = M.xingtuPayment(ai, player:getCardIds("he"))
+      local _, healing = Cards.bestCandidate(ai, ai.room:getPresentPlayers(), function(target)
+        return M.xingtuTarget(ai, target)
+      end)
+      if payment and healing and healing + payment > drawValue then return heal end
     end
-    return "qiao__skill_jin001_2-option_draw"
+    return drawValue > 0 and draw or "Cancel"
   elseif key == "#qiao__skill_han015_2-choice" then
     local target = playerAt(ai, fields, 3)
     if ai:isFriend(target) then return "qiao__skill_han015_2-draw" end

@@ -39,6 +39,23 @@ end
 
 local canHeal = Health.canRecover
 
+local function dingjunReturn(ai, source, ids)
+  local side = ai:isFriend(source) and 1 or (ai:isEnemy(source) and -1 or 0)
+  local function value(id)
+    local benefit = side ~= 0 and side * Cost.gainValue(ai, source, Fk:getCardById(id)) or 0
+    return benefit - Cost.value(ai, id)
+  end
+  local first, firstValue = Requests.bestCard(ids, value)
+  local second, secondValue = Requests.bestCard(ids, function(id)
+    if id ~= first then return value(id) end
+  end)
+  if not second then return end
+  local enyuan = "qiao__skill_shu024_2"
+  local draw = source and source:hasShownSkill(enyuan) and Cost.effectable(source, enyuan)
+    and Income.unknown(ai, ai.player) or 0
+  return first, second, firstValue + secondValue + draw
+end
+
 local function fudiScore(ai, source)
   if not ai:isEnemy(source) then return end
   local highest, best = 0, nil
@@ -254,6 +271,12 @@ function M.active(ai, key, fields)
         return ai:isEnemy(victim) and target:canUseTo(slash, victim, { bypass_distances = true, bypass_times = true })
       end) then return 4 / (1 + target:getHandcardNum()) end
     end)
+  elseif key == "#qiao__skill_shu024_1-return-cards" then
+    local first, second = dingjunReturn(ai, playerAt(ai, fields, 3), ai:getEnabledCards())
+    if not second then return "" end
+    ai:selectCard(first, true)
+    ai:selectCard(second, true)
+    return Requests.reply(ai)
   elseif key == "#qiao__skill_wei021b_1-return" then
     local id, value = Cost.cheapest(ai, function(cardId) return Fk:getCardById(cardId).type ~= Card.TypeBasic end)
     if Cost.select(ai, 2, value, function(cardId) return Fk:getCardById(cardId).type == Card.TypeBasic end) then
@@ -298,14 +321,22 @@ function M.choice(ai, choices, fields)
       and M.diaoduCard(ai, player, player:getCardIds("e")) then return "#qiao__skill_wu022_1-obtain" end
     return "Cancel"
   elseif key == "#qiao__skill_shu024_1-choose" then
-    local target = playerAt(ai, fields, 3)
-    local plain = table.find(choices, function(name)
-      return name == "qiao__slash" and Cards.safeDamage(ai, Fk:cloneCard(name), target)
-    end)
-    if plain then return plain end
-    return table.find(choices, function(name)
-      return Fk.all_card_types[name] and Cards.safeDamage(ai, Fk:cloneCard(name), target)
-    end) or "#qiao__skill_shu024_1-return"
+    local source, target = playerAt(ai, fields, 2), playerAt(ai, fields, 3)
+    local giveBack = "#qiao__skill_shu024_1-return"
+    local best, bestValue
+    if table.contains(choices, giveBack) then
+      local _, _, value = dingjunReturn(ai, source, ai.player:getCardIds("h"))
+      if value then best, bestValue = giveBack, value end
+    end
+    for _, name in ipairs(choices) do
+      if Fk.all_card_types[name] then
+        local slash = Fk:cloneCard(name)
+        slash.skillName = "qiao__skill_shu024_1"
+        local value = Cards.attackValue(ai, slash, target)
+        if value and (not bestValue or value > bestValue) then best, bestValue = name, value end
+      end
+    end
+    return best or choices[1]
   end
 end
 

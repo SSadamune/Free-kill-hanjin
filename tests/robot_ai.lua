@@ -2077,7 +2077,9 @@ function Testqiao_robot_ai:testXingtuSparesArmorAndHealsAllyWithSpareEquipment()
     room:handleAddLoseSkills(player, "qiao__skill_jin001_2", nil, false, true)
     local armor = give(room, player, "qiao__eight_diagram")
     room:moveCardTo(armor, Card.PlayerEquip, player, fk.ReasonPut)
+    room:setPlayerProperty(ally, "maxHp", 4)
     room:setPlayerProperty(ally, "hp", 1)
+    room:setPlayerProperty(ally, "shield", 0)
     local first = give(room, enemy, "qiao__foresight")
     Adaptation.setCardEntries(first, { { condition = "canqu", effect = "add_target" } })
     room:useCard { from = enemy, tos = { enemy }, card = first }
@@ -2085,11 +2087,70 @@ function Testqiao_robot_ai:testXingtuSparesArmorAndHealsAllyWithSpareEquipment()
     room.logic:trigger(fk.TurnEnd, enemy, {})
     lu.assertEquals(player:getHandcardNum(), 1)
     lu.assertEquals(ally.hp, 1)
+    room:setPlayerProperty(ally, "hp", 2)
     local spare = give(room, player, "qiao__breastplate")
     room.logic:trigger(fk.TurnEnd, enemy, {})
-    lu.assertEquals(ally.hp, 2)
+    lu.assertEquals(ally.hp, 3)
     lu.assertEquals(room:getCardArea(armor.id), Card.PlayerEquip)
     lu.assertEquals(room:getCardArea(spare.id), Card.DiscardPile)
+  end)
+end
+
+function Testqiao_robot_ai:testDingjunUsesElementalSlashToHitTwoChainedEnemies()
+  scenario(function(room, source, enemy, actor, secondEnemy)
+    local skill = "qiao__skill_shu024_1"
+    source.serverplayer:setState(fk.Player_Robot)
+    actor.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(source, skill, nil, false, true)
+    room:setPlayerProperty(source, "phase", Player.Draw)
+    for _, other in ipairs(room.players) do
+      if other ~= source and other ~= actor then
+        room:setPlayerProperty(other, "kingdom", (other == enemy or other == secondEnemy) and "shu" or "unknown")
+        local hand = other:getCardIds("h")
+        if #hand > 0 then room:throwCard(hand, "test", other, other) end
+      end
+    end
+    for _, target in ipairs({ enemy, secondEnemy }) do
+      room:setPlayerProperty(target, "hp", 3)
+      room:setPlayerProperty(target, "shield", 0)
+      target:setChainState(true)
+    end
+    give(room, source, "qiao__lightning")
+    give(room, source, "qiao__lure_tiger")
+
+    room.logic:trigger(fk.EventPhaseEnd, source, { phase = Player.Draw })
+
+    lu.assertEquals(source:usedSkillTimes(skill, Player.HistoryTurn), 1)
+    lu.assertEquals(enemy.hp, 2)
+    lu.assertEquals(secondEnemy.hp, 2)
+  end)
+end
+
+function Testqiao_robot_ai:testDingjunReturnsCheapCardsInsteadOfAttackingAlly()
+  scenario(function(room, source, victim, actor)
+    local skill = "qiao__skill_shu024_1"
+    actor.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(source, skill, nil, false, true)
+    room:setPlayerProperty(source, "phase", Player.Draw)
+    room:setPlayerProperty(victim, "kingdom", actor.kingdom)
+    local hand = actor:getCardIds("h")
+    if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
+    local peach = give(room, actor, "qiao__peach")
+    local jink = give(room, actor, "qiao__jink")
+    local lightning = give(room, source, "qiao__lightning")
+    local lureTiger = give(room, source, "qiao__lure_tiger")
+    local hp = victim.hp
+
+    skillTest.withSkillRequests(room, skill, {
+      askToChooseCardsAndPlayers = function() return { actor }, { lightning.id, lureTiger.id } end,
+      askToChoosePlayers = function() return { victim } end,
+    }, function()
+      room.logic:trigger(fk.EventPhaseEnd, source, { phase = Player.Draw })
+    end)
+
+    lu.assertEquals(victim.hp, hp)
+    lu.assertItemsEquals(actor:getCardIds("h"), { peach.id, jink.id })
+    lu.assertItemsEquals(source:getCardIds("h"), { lightning.id, lureTiger.id })
   end)
 end
 

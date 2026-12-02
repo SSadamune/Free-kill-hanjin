@@ -360,8 +360,13 @@ function M.active(ai, data)
     return Board.choosePlayers(ai)
   end
   if key == "#qiao__skill_jin001_2-use" then
-    if not Cost.select(ai, 1, 2, function(id) return Triggers.xingtuMaterial(ai, id) end) then return "" end
-    return chooseTargets(ai, function(target) return Triggers.xingtuTarget(ai, target) end)
+    local id, payment = Triggers.xingtuPayment(ai, ai:getEnabledCards())
+    if not id then return "" end
+    ai:selectCard(id, true)
+    return chooseTargets(ai, function(target)
+      local healing = Triggers.xingtuTarget(ai, target)
+      if healing and ai:supportScore(target, healing) + payment > 0 then return healing end
+    end)
   end
   if key == "#qiao__skill_wei002_2-ask" or key == "#qiao__skill_qun010_2-ask" then
     return Judgment.choose(ai, key == "#qiao__skill_qun010_2-ask") and Requests.reply(ai) or ""
