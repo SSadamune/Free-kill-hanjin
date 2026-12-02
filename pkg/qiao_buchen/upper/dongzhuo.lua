@@ -35,7 +35,7 @@ function M.canSacrifice(p)
   return type(name) == "string" and name ~= "" and not Exchange.isSoldier(name)
 end
 
-local function asHandPattern(pattern)
+local function asHandPattern(pattern, pile)
   local spec = Exppattern:Parse(pattern or ".")
   for _, matcher in ipairs(spec.matchers) do
     local places = matcher.place
@@ -49,29 +49,44 @@ local function asHandPattern(pattern)
           hand = true
         end
       end
-      if hand then table.insertIfNeed(places, M.pile) end
+      if hand then table.insertIfNeed(places, pile) end
     end
   end
   return spec
 end
 
-local function discardable(p, ids, spec)
-  return table.filter(ids, function(id) return not p:prohibitDiscard(id) and spec:match(Fk:getCardById(id)) end)
+local function discardable(p, ids, spec, reason)
+  return table.filter(ids, function(id)
+    local card = Fk:getCardById(id)
+    if p:prohibitDiscard(id) or not spec:match(card) then return false end
+    if reason == "phase_discard" then
+      for _, sk in ipairs(Fk:currentRoom().status_skills[MaxCardsSkill] or {}) do
+        if sk:excludeFrom(p, card) then return false end
+      end
+    end
+    return true
+  end)
 end
 
--- 普通弃牌与 skip 后由技能自行弃牌均保留原持有者，支持一次支付混合手牌和“奇珍”。
+-- 吴势力使用“薪”，群势力使用“奇珍”。两者互斥，共用一次选牌和移牌。
+local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+local function sharedPile(p)
+  if p and p.kingdom == "wu" then return Sun.wood(p), Sun.pile end
+  return M.assets(p), M.pile
+end
+
 function M.install(room)
   if room.qiaoMojunInstalled then return end
   room.qiaoMojunInstalled = true
   local discard, throw = room.askToDiscard, room.throwCard
   function room:askToDiscard(p, params)
-    local assets = M.assets(p)
+    local assets, pile = sharedPile(p)
     if #assets == 0 then return discard(self, p, params) end
-    local eligible = discardable(p, assets, asHandPattern(params.pattern))
+    local eligible = discardable(p, assets, asHandPattern(params.pattern, pile), params.skill_name)
     if #eligible == 0 then return discard(self, p, params) end
     local own =
-      discardable(p, p:getCardIds(params.include_equip and "he" or "h"), Exppattern:Parse(params.pattern or "."))
-    local groups = { { M.pile, eligible } }
+      discardable(p, p:getCardIds(params.include_equip and "he" or "h"), Exppattern:Parse(params.pattern or "."), params.skill_name)
+    local groups = { { pile, eligible } }
     if #own > 0 then table.insert(groups, 1, { "$Hand", own }) end
     local max = math.min(params.max_num, #own + #eligible)
     if params.cancelable ~= false and max < params.min_num then return {} end
@@ -89,9 +104,9 @@ function M.install(room)
   end
   function room:throwCard(ids, name, who, proposer)
     local own, shared = {}, {}
-    local assets = M.assets(who)
+    local assets, pile = sharedPile(who)
     for _, id in ipairs(Card:getIdList(ids)) do
-      if self:getCardOwner(id) ~= who and table.contains(assets, id) and (not proposer or proposer == who) then
+      if table.contains(assets, id) and (not proposer or proposer == who) then
         table.insert(shared, id)
       else
         table.insert(own, id)
@@ -116,6 +131,11 @@ function M.install(room)
       )
     end
     self:moveCards(table.unpack(moves))
+    if pile == Sun.pile and not who.dead and table.find(shared, function(id)
+      return self:getCardArea(id) == Card.DiscardPile
+    end) then
+      who:drawCards(2, Sun.source)
+    end
   end
 end
 

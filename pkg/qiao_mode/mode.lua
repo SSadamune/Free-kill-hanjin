@@ -620,6 +620,11 @@ function M.create(base, name)
       local death = killer and victim.room.logic:getCurrentEvent():findParent(GameEvent.Death, true)
       if killer and not killer.dead and killer.kingdom ~= "unknown"
         and not (death and (death.data.extra_data or {}).ignorePunishment) then
+        if require("packages.qiao.pkg.qiao_bingqing.fa_jin040").reward(victim.room, victim, killer) then
+          victim.room:setPlayerMark(killer, "qiao_baoshi_reward", 1)
+          killer:drawCards(3, "kill")
+          return
+        end
         local wild = killer.kingdom == "wild" and killer:getMark("__heg_construct_wild") == 0
           and killer:getMark("__heg_join_wild") == 0
         local punished = not wild and require("packages.hegemony.util").compareKingdomWith(killer, victim)
