@@ -8,6 +8,7 @@ local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Factions = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local Vine = require "packages.qiao.pkg.qiao_cards.skills.vine"
+local Heg = require "packages.hegemony.util"
 
 local M = {}
 M.minimumThreat = 3
@@ -172,6 +173,26 @@ function M.threat(ai, effect, defenseCost)
     return -sign * Personality.binaryValue(ai, chance, -sign * success, -sign * (failure or 0))
   end
   return sign * effectThreat(ai, effect, defenseCost, uncertain)
+end
+
+-- National Nullification can also cancel the remaining targets of the same
+-- faction. Counter-Nullifications target a card and get no such choice.
+function M.followingFactionThreat(ai, effect)
+  if not effect or not effect.to or not Diplomacy.knownKingdom(effect.to.kingdom) then return 0 end
+  local following, value = false, 0
+  for _, target in ipairs(effect.tos or {}) do
+    if following and Heg.compareKingdomWith(effect.to, target)
+      and not table.contains(effect.use and effect.use.nullifiedTargets or {}, target) then
+      local use = effect.use or effect
+      local nextEffect = CardEffectData:new{
+        from = use.from, card = use.card, to = target, tos = use.tos, subTos = use.subTos,
+        use = effect.use, extra_data = use.extra_data, additionalDamage = use.additionalDamage,
+      }
+      value = value + M.threat(ai, nextEffect)
+    end
+    if target == effect.to then following = true end
+  end
+  return value
 end
 
 return M

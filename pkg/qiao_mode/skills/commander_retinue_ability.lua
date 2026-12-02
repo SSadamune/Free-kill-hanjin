@@ -73,15 +73,7 @@ skill:addEffect("viewas", {
       return skill.name
     end
     local policy = source.bypass_distances and T.bypassDistance() or T.default()
-    local function canUse()
-      if use.card.is_passive then
-        return not player:prohibitUse(use.card) and not player:prohibitResponse(use.card)
-      end
-      if not player:canUse(use.card, use.extra_data) then return false end
-      -- 正式请求下，通用校验区分上游补入的固定目标与漏选的自选目标。
-      if not validateTargets and #(use.tos or {}) == 0 then return true end
-      return T.validateTargets(room, player, use, policy, "selection")
-    end
+    local function canUse() return C.validUse(room, player, use, policy, validateTargets) end
     local candidates = table.filter(C.costCandidates(player, source), function(deputy)
       return C.checkCost(player, deputy, canUse)
     end)

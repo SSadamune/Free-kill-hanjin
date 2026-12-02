@@ -748,6 +748,12 @@ local function validateDeclared(room, player, use, rec, extra_data)
   return true
 end
 
+-- Preview the intrinsic selection without publishing a temporary target policy.
+-- Commander cards already carry their source-specific distance modifier.
+function M.validSelection(room, player, use)
+  return validateSelectionList(room, player, use.card, use.tos or {}, use.extra_data)
+end
+
 --- Shared target validation used by the policy module, the only-as conversion
 --- layer and PreCardUse.  `stage` is "selection" before room:useCard (initial
 --- choice) or "declared" after card.skill:onUse (expanded/sub-target shape).

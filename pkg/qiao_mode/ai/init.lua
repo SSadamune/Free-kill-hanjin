@@ -15,6 +15,7 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
+local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -97,6 +98,14 @@ function Robot:handlePlayCard()
       if stage == "damage" then reply = Skills.play(self, "attack_prep") or ViewAs.fiveElements(self) or ViewAs.wine(self) end
       reply = reply or Cards.play(self, stage) or (stage == "support" and Cards.placeBreastplate(self))
         or Skills.play(self, stage) or ViewAs.play(self, stage)
+      if stage == "damage" and type(reply) == "table" and type(reply.card) == "number"
+        and Fk:getCardById(reply.card).trueName == "slash"
+        and table.contains(self:getEnabledSkills(), "qiao_commander_ability") then
+        self:unSelectAll()
+        reply = Commander.use(self, stage, nil, Cards.bestPhysicalSlashValue(self)) or reply
+      elseif not reply then
+        reply = Commander.use(self, stage)
+      end
     end
     if reply then return reply end
     if stage == "draw" then
@@ -109,7 +118,8 @@ function Robot:handlePlayCard()
 end
 
 function Robot:handleAskForSkillInvoke(data)
-  local invoke = Skills.invoke(self, data)
+  local invoke = Commander.chuanxinInvoke(self, data)
+  if invoke == nil then invoke = Skills.invoke(self, data) end
   if invoke ~= nil then return invoke and "1" or "" end
   return SmartAI.handleAskForSkillInvoke(self, data)
 end
@@ -121,7 +131,7 @@ function Robot:handleAskForUseActiveSkill(data)
 end
 
 function Robot:handleAskForChoices(data)
-  local reply = Skills.choice(self, data)
+  local reply = Commander.costChoice(self, data) or Commander.chuanxinChoice(self, data) or Skills.choice(self, data)
   local frame = Selection.currentCost(self.player)
   local skill = Fk.skills[data[5]]
   if reply and reply[1] and reply[1] ~= "Cancel" and frame
@@ -129,6 +139,10 @@ function Robot:handleAskForChoices(data)
     Selection.confirm(self.room, self.player)
   end
   return reply
+end
+
+function Robot:handleAskForGeneral(data)
+  return Commander.retinueChoice(self, data)
 end
 
 function Robot:handleAskForOptions(data)
@@ -145,7 +159,7 @@ end
 
 function Robot:handleAskForUseCard(data)
   if data[1] == "qiao__skill_shuqun038_1" and (data[3] or ""):startsWith("#qiao_duyun-use") then
-    return Cards.play(self) or ViewAs.play(self, "damage") or ViewAs.play(self, "disrupt") or ""
+    return Cards.play(self) or ViewAs.play(self, "damage") or ViewAs.play(self, "disrupt") or Commander.use(self) or ""
   end
   if data[3] == "#qiao__skill_wu020_1-equip" then
     local id = Cards.yichengEquip(self)
@@ -156,28 +170,44 @@ function Robot:handleAskForUseCard(data)
     return ""
   end
   if data[1] == "qiao__retinue_skill_niujin" or data[1] == "qiao__skill_jin016_2"
-    or data[1] == "qiao__skill_shu023_1" then return Cards.play(self) end
+    or data[1] == "qiao__skill_shu023_1" then return Cards.play(self) or Commander.use(self) end
   if data[1] == "qiao__skill_jin004_2" and data[3] == "#qiao__skill_jin004_2-use" then
     return Cards.retaliate(self, Skills.retaliationTarget(self))
   end
   if data[2] == "slash" then
-    return ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self) or BuchenResponse.aocai(self)
+    return ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
+      or BuchenResponse.aocai(self) or Commander.use(self, "damage")
   end
   if data[2] == "jink" then
     local reply = ViewAs.response(self, "jink")
     local effect = Damage.effect(self, self.player)
     if effect and effect.card and effect.card.trueName == "slash"
       and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, "jink")) then return "" end
-    return reply or BuchenResponse.aocai(self)
+    reply = reply or BuchenResponse.aocai(self)
+    if reply then return reply end
+    if effect and effect.card and effect.card.trueName == "slash" then
+      local outcome = Damage.incoming(self, effect, self.player)
+      return Commander.use(self, nil, -outcome.balance)
+    end
+    return ""
   end
   if data[2] == "nullification" then
-    return ViewAs.nullification(self, Damage.effect(self))
+    local reply, threat = ViewAs.nullification(self, Damage.effect(self))
+    if reply ~= "" then return reply end
+    return threat and Commander.use(self, nil, threat) or ""
   end
   if data[2] == "peach" or data[2] == "peach,analeptic" then
-    local reply = ViewAs.rescue(self, data)
+    local reply, selfRescue = ViewAs.rescue(self, data)
+    if reply == "" and selfRescue then return Commander.use(self, nil, selfRescue) or "" end
     if reply ~= nil then return reply end
   end
-  return SmartAI.handleAskForUseCard(self, data)
+  local reply = SmartAI.handleAskForUseCard(self, data)
+  if type(reply) == "table" then return reply end
+  if table.contains(self:getEnabledSkills(), "qiao_commander_ability") then
+    self:unSelectAll()
+    return Commander.use(self) or reply
+  end
+  return reply
 end
 
 function Robot:handleAskForResponseCard(data)

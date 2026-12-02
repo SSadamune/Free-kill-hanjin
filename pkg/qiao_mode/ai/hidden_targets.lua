@@ -78,7 +78,8 @@ function M.chance(ai, target)
     local seats = table.filter(room.players, function(p) return robots[p.id] == robot end)
     local others = #room.players - #seats
     local split = robot and #seats >= others + 2 or not robot and #seats > others
-    return split and splitChance(ai, seats) or 0
+    if split then return splitChance(ai, seats) end
+    return 0
   end
   return normalChance(ai)
 end

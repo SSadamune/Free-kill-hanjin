@@ -127,7 +127,7 @@ local function spearSlash(ai, useTarget, budget, cuipoIndex)
   ai:unSelectAll()
 end
 
-local function wineGain(ai, excluded)
+function M.wineGain(ai, excluded)
   local player, best = ai.player, 0
   for _, id in ipairs(player:getHandlyIds()) do
     local slash = Fk:getCardById(id)
@@ -152,7 +152,7 @@ local function cupMaterial(ai, target, ids)
     if card.suit ~= Card.Spade or player:prohibitResponse(card) then return end
     local cost = Cost.value(ai, id)
     local budget = dying and Health.recovery(ai, target, 1)
-      or (target == player and wineGain(ai, id) or Health.damage(ai, 0.5))
+      or (target == player and M.wineGain(ai, id) or Health.damage(ai, 0.5))
     if budget > cost then return budget - cost end
   end)
 end
@@ -172,7 +172,7 @@ end
 local function cupWine(ai, dying)
   if not table.contains(ai:getEnabledSkills(), cup) then return end
   local player = ai.player
-  if not dying and ((player.drank or 0) > 0 or wineGain(ai) <= 0
+  if not dying and ((player.drank or 0) > 0 or M.wineGain(ai) <= 0
     or table.find(ai:getEnabledCards("analeptic"), function(id) return Cards.priority(ai, Fk:getCardById(id)) end)) then return end
   local current = ai.room.logic:getCurrentEvent()
   local phase = current and (current:findParent(GameEvent.Phase, true) or current)
@@ -374,13 +374,21 @@ function M.nullification(ai, effect)
     })
     return Reactions.responseCost(ai, answer, name)
   end)
-  if threat <= Nullification.minimumThreat then return "" end
-  local reply = Cards.respond(ai, "nullification")
-  local cost = Reactions.responseCost(ai, reply, "nullification")
-  if cost and threat > cost then return reply end
-  ai:unSelectAll()
+  local following = Nullification.followingFactionThreat(ai, effect)
+  local id = Requests.bestCard(ai:getEnabledCards("nullification"), function(candidate)
+    local national = Fk:getCardById(candidate).name == "qiao__guozhan__nullification"
+    local value = threat + (national and math.max(0, following) or 0)
+    local gain = value - Cost.value(ai, candidate)
+    if value > Nullification.minimumThreat and gain > 0 then return gain end
+  end)
+  if id then
+    ai:selectCard(id, true)
+    if not ai:getSelectedSkill() and ai:okButtonEnabled() then return { card = id, targets = {} } end
+    ai:unSelectAll()
+  end
+  if threat <= Nullification.minimumThreat then return "", threat end
   local budget = threat - 0.000001
-  return convert(ai, "nullification", budget, false) or keshou(ai, "qiao__nullification", budget) or ""
+  return convert(ai, "nullification", budget, false) or keshou(ai, "qiao__nullification", budget) or "", threat
 end
 
 function M.rescue(ai, data)
@@ -391,7 +399,8 @@ function M.rescue(ai, data)
     or (id and ai.room:getPlayerById(id))
   if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
   return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
-    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or ""
+    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or "",
+    target == ai.player and Health.recovery(ai, target, 1)
 end
 
 return M
