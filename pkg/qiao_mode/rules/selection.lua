@@ -287,22 +287,28 @@ local function ascensionHints(room, names, freeAssign)
   local hints, loyaltyHints = {}, {}
   local function add(name, general)
     if general.kingdom == "wild" then
+      local kingdoms = {}
       for _, loyalty in ipairs(Versions.loyalty_versions(name)) do
         if RoomBans.allows(room, loyalty) then
-          local possible
           if freeAssign then
-            possible = Guest.factionsOf(room, loyalty)
+            local entry = Guest.factionsOf(room, loyalty)
+            for _, kingdom in ipairs(entry and entry.kingdoms or {}) do
+              if table.contains(allowed, kingdom) then table.insertIfNeed(kingdoms, kingdom) end
+            end
           else
-            possible = table.find(names, function(deputy)
-              return M.canPair(room, name, deputy) and #Guest.pairKingdoms(room, loyalty, deputy, allowed) > 0
-            end)
-          end
-          if possible then
-            hints[name] = true
-            loyaltyHints[name] = true
-            return
+            for _, deputy in ipairs(names) do
+              if deputy ~= name then
+                for _, kingdom in ipairs(Guest.pairKingdoms(room, loyalty, deputy, allowed)) do
+                  table.insertIfNeed(kingdoms, kingdom)
+                end
+              end
+            end
           end
         end
+      end
+      if #kingdoms > 0 then
+        hints[name] = true
+        loyaltyHints[name] = kingdoms
       end
     else
       local lord = Versions.lord_version(name)
@@ -555,7 +561,7 @@ end
 function M.applyRedraw(room, player, offers, names)
   if not canRedraw(room) then return false, nil, "redraw_disabled" end
   names = table.filter(names, function(name)
-    return Guest.isGuest(room, name) and table.contains(offers[player], name)
+    return Guest.canRedraw(room, name) and table.contains(offers[player], name)
   end)
   if #names == 0 then return false, nil, "no_guest_candidate" end
   local replacements, reason = M.replacements(room, offers[player], names)
@@ -592,7 +598,7 @@ Fk:addMiniGame {
     local slot, original = tonumber(message[2]), message[3]
     local offers = state.offers[player]
     if message[1] ~= "redraw" or not slot or offers[slot] ~= original or not original
-      or state.failed[original] or not Guest.isGuest(room, original) then return end
+      or state.failed[original] or not Guest.canRedraw(room, original) then return end
     local ok = M.applyRedraw(room, player, state.offers, { original })
     if not ok then state.failed[original] = true end
     local guests = table.filter(Guest.guestCandidates(room, offers), function(name)

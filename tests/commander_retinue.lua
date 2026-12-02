@@ -343,6 +343,23 @@ function Testqiao_commander_retinue:testRevealedFactionChangeTransfersOnlyThatSo
   lu.assertTrue(C.isBlankSoldier(second.general))
 end
 
+function Testqiao_commander_retinue:testWildCommanderStopsServingOldFaction()
+  local holder, observer = room().players[1], room().players[2]
+  setHidden(holder, "qiao_test__commander_alpha", nil, "wei")
+  setHidden(observer, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+  reveal(holder, false)
+  reveal(observer, false)
+  lu.assertTrue(#C.abilitySources(observer) > 0)
+
+  FkTest.runInRoom(function() room():changeKingdom(holder, "wild") end)
+  lu.assertEquals(C.factionOf(holder), "wei", "旧 role 仍用于翼从势力记录")
+  lu.assertEquals(#C.abilitySources(observer), 0, "成为野心家后不再向原势力开放统领")
+  FkTest.runInRoom(function() room():changeKingdom(observer, "wild") end)
+  lu.assertEquals(#C.abilitySources(observer), 0)
+  lu.assertEquals(observer:getMark("qiao_commander_descriptions"), 0,
+    "野心家不应显示原势力统领说明")
+end
+
 function Testqiao_commander_retinue:testHiddenFactionChangeKeepsOldAndAddsNewOnReveal()
   local holder, oldTarget, newTarget = room().players[1], room().players[2], room().players[3]
   local oldObserver, newObserver = room().players[4], room().players[5]

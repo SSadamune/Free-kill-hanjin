@@ -587,6 +587,10 @@ function Testqiao_buchen_middle:testWeijingResponseDefaultsToRequestedJinkAndCon
       Fk.currentResponsePattern=old
       lu.assertNotNil(result.card,"服务端重建求闪时应回退到闪")
       lu.assertEquals(result.card.trueName,"jink")
+      Fk.currentResponsePattern=nil
+      result.cardNoPattern=viewas.view_as({interaction={data="jink"}},p,{})
+      lu.assertNotNil(result.cardNoPattern,"pattern 已清除时应信任交互框回传的闪")
+      lu.assertEquals(result.cardNoPattern.trueName,"jink")
       room:setPlayerMark(p,skill.name.."-round",1)
       Fk.currentResponsePattern="jink"
       result.again=viewas.view_as({interaction=nil},p,{})

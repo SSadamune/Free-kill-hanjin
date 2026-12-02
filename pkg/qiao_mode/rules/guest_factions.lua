@@ -192,6 +192,16 @@ function M.isGuest(room, name)
   return #activeGuestKingdoms(M.factionsOf(room, name)) > 0
 end
 
+--- 只有原有主势力全部不可用、按纯客籍入池的武将可以重抽。多势力武将
+--- 仍有可用原有主势力时（source == "mixed"）按普通武将进入选将，不提供重抽。
+---@param room Room
+---@param name string
+---@return boolean
+function M.canRedraw(room, name)
+  local entry = M.factionsOf(room, name)
+  return entry ~= nil and entry.source == "guest"
+end
+
 --- 记录武将牌在本局按客籍进入场上的身份。交换、明暗置和角色势力变化不重记。
 --- 同时有原有主势力和客籍时，按实际用于入场的势力判定。
 function M.recordEntry(room, name, kingdom)
@@ -214,7 +224,7 @@ end
 ---@param names string[]
 ---@return string[]
 function M.guestCandidates(room, names)
-  return table.filter(names, function(name) return M.isGuest(room, name) end)
+  return table.filter(names, function(name) return M.canRedraw(room, name) end)
 end
 
 ---Legal initial kingdoms for a selected main/deputy pair.

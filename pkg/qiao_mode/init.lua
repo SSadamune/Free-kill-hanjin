@@ -120,6 +120,7 @@ Fk:loadTranslationTable {
   ["#QiaoChooseGeneralsBansNoWild"] = "选择主将与副将　本局禁用势力：%arg（禁用野心家专属武将）",
   ["qiao_selection_can_ascend"] = "可君主升变",
   ["qiao_selection_can_pledge_loyalty"] = "可效忠升变",
+  ["qiao_selection_pledge_loyalty"] = "效忠",
   ["qiao_selection_yingqi_multi"] = "应期·多势力",
   ["qiao_selection_yingqi_guest"] = "应期·客将",
   ["qiao_selection_yingqi_active"] = "应期 ☯+2",

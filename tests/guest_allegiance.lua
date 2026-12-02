@@ -82,7 +82,7 @@ function Testqiao_guest_allegiance:testGuestResolutionOrder()
   lu.assertNil(Guest.resolve("qiao_test__wei_1", { "wu", "qun" }))
 end
 
-function Testqiao_guest_allegiance:testMixedGeneralCanPairAndRedrawWithEitherEntryIdentity()
+function Testqiao_guest_allegiance:testMixedGeneralCanPairButCannotRedraw()
   local room = create {}
   local name = "qiao_test__guest_partial"
   local allowed = { "wu", "qun", "han" }
@@ -91,7 +91,8 @@ function Testqiao_guest_allegiance:testMixedGeneralCanPairAndRedrawWithEitherEnt
   Guest.store(room, map)
   lu.assertEquals(Guest.pairKingdoms(room, name, "qiao_test__wu_1"), { "wu" })
   lu.assertEquals(Guest.pairKingdoms(room, name, "qiao_test__qun_1"), { "qun" })
-  lu.assertEquals(Guest.guestCandidates(room, {name, "qiao_test__wu_1"}), {name})
+  lu.assertEquals(Guest.guestCandidates(room, {name, "qiao_test__wu_1"}), {})
+  lu.assertFalse(Guest.canRedraw(room, name), "仍有可用原有主势力的多势力武将不提供重抽")
   Guest.recordEntry(room, name, "wu")
   lu.assertFalse(Guest.enteredAsGuest(room, name))
   Guest.recordEntry(room, name, "qun")
@@ -468,23 +469,21 @@ function Testqiao_guest_allegiance:testServerIgnoresNonGuestRedraw()
   lu.assertEquals(offers[player], { "qiao_test__han_1", "qiao_test__wu_1" })
 end
 
-function Testqiao_guest_allegiance:testPartialGuestCanRedrawThroughTheSelectionRequest()
+function Testqiao_guest_allegiance:testPartialGuestHasNoRedrawButtonOrServerRedraw()
   local room = create {}
   local player = room.players[1]
-  local partner, replacement = "qiao_test__qun_1", "qiao_test__qun_2"
+  local partner = "qiao_test__qun_1"
   local offers = { [player] = { PARTIAL, partner } }
-  local data
-  redrawDuringSelection(player, 1)
+  local data, ok, reason
   FkTest.runInRoom(function()
-    room.general_pile = { replacement }
     data = Selection.askData(room, offers[player]).component.model.prop.extraData
-    Selection.ask(room, { player }, offers)
+    ok, _, reason = Selection.applyRedraw(room, player, offers, { PARTIAL })
   end)
-  lu.assertEquals(data.guests, { PARTIAL })
+  lu.assertEquals(data.guests, {})
   lu.assertEquals(data.guestFactions[PARTIAL], { "wu", "qun" })
-  lu.assertEquals(offers[player], { replacement, partner })
-  lu.assertTrue(Discard.contains(room, PARTIAL))
-  lu.assertFalse(table.contains(room.general_pile, replacement))
+  lu.assertFalse(ok)
+  lu.assertEquals(reason, "no_guest_candidate")
+  lu.assertEquals(offers[player], { PARTIAL, partner })
 end
 
 function Testqiao_guest_allegiance:testFailedReplacementKeepsOriginalCandidate()
@@ -702,7 +701,9 @@ function Testqiao_guest_allegiance:testOpeningAscensionHintsFollowTheRoomAndOffe
         lu.assertTrue(hints[normal])
       end
       lu.assertTrue(hints[wild])
-      lu.assertTrue(extra.loyaltyAscensions[wild])
+      local loyaltyKingdoms = extra.loyaltyAscensions[wild]
+      lu.assertTrue(type(loyaltyKingdoms) == "table" and table.contains(loyaltyKingdoms, "jin"),
+        "效忠标签应列出可效忠的势力")
       lu.assertNil(hints[deputy])
       lu.assertEquals(component.url, scenario.guestReplacement and Selection.redraw_url or Selection.choose_url)
       local noPartner = Selection.askData(room, { wild, unrelated }).component.model.prop.extraData.ascensions

@@ -88,6 +88,15 @@ QtObject {
     }
   }
 
+  function ascensionCaption(name) {
+    const loyalty = root.loyaltyEligible?.[name];
+    if (Array.isArray(loyalty) && loyalty.length > 0) {
+      const factions = loyalty.map(kingdom => Lua.tr(kingdom)).join("");
+      return Lua.tr("qiao_selection_pledge_loyalty") + "：" + factions;
+    }
+    return Lua.tr(loyalty === true ? "qiao_selection_can_pledge_loyalty" : "qiao_selection_can_ascend");
+  }
+
   onYingqiPairsChanged: ++selectionRevision
 
   Component.onCompleted: {
@@ -131,6 +140,27 @@ QtObject {
       z: 2
       spacing: 2
 
+      readonly property var loyaltyKingdoms: {
+        const value = root.loyaltyEligible?.[tags.card.dataModel?.name ?? ""];
+        return Array.isArray(value) ? value : [];
+      }
+
+      // 选将预览：可效忠的专属野心家按效忠版势力显示阴阳鱼颜色；不改变
+      // 实际势力、客将或多势力判定。
+      Binding {
+        target: tags.card.dataModel
+        property: "kingdom"
+        when: tags.loyaltyKingdoms.length > 0
+        value: tags.loyaltyKingdoms[0]
+      }
+
+      Binding {
+        target: tags.card.dataModel
+        property: "subkingdom"
+        when: tags.loyaltyKingdoms.length > 0
+        value: tags.loyaltyKingdoms.length > 1 ? tags.loyaltyKingdoms[1] : ""
+      }
+
       Binding {
         target: tags.nativeCompanion
         property: "visible"
@@ -140,8 +170,7 @@ QtObject {
 
       SelectionBadge {
         objectName: "qiaoAscensionBadge"
-        caption: Lua.tr(root.loyaltyEligible[tags.card.dataModel?.name] === true
-          ? "qiao_selection_can_pledge_loyalty" : "qiao_selection_can_ascend")
+        caption: root.ascensionCaption(tags.card.dataModel?.name ?? "")
         visible: root.eligible[tags.card.dataModel?.name] === true
       }
 

@@ -74,6 +74,7 @@ end
 function Testqiao_shu012_jiangwei:testTianfuRuleReadsActualFormation()
   local first, second, outsider = p(1), p(2), p(5)
   inRoom(function()
+    lu.assertTrue(FkTest.room:hasSkill(TIANFU_RULE), "天覆规则应由主将技能自动接入")
     FkTest.room:addSkill(Fk.skills[TIANFU_RULE])
     lu.assertTrue(H.inFormationRelation(first, first), "夹具应形成真实队列")
     -- 基线必须来自非队列者回合，不能从已生效值再镜像加2。
