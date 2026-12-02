@@ -737,6 +737,23 @@ function QiaoClient:discardCardsForDisplay()
   return cards
 end
 
+--- 可见实体牌的应变／合纵显示标记。调用方负责只在牌面可见时使用。
+function QiaoClient:cardDisplayMarks(id)
+  local card = Fk:getCardById(id, true)
+  if not card then return {} end
+  local marks = {}
+  for index, entry in ipairs(Adaptation.displayEntries(card)) do
+    local key = Adaptation.markKey(index, entry.condition)
+    if card:getMark(key) == 0 then
+      table.insert(marks, { k = key, v = Adaptation.markValue(entry) })
+    end
+  end
+  if Cards.isHeji(card) and not Cards.hasAllianceMark(card) then
+    table.insert(marks, { k = Cards.ALLIANCE_PUBLIC, v = 1 })
+  end
+  return marks
+end
+
 function QiaoClient:setCardMark(data)
   BaseClient.setCardMark(self, data)
   if data[2]:startsWith("@") and self:getCardArea(data[1]) == Card.DiscardPile then
