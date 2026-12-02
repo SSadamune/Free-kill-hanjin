@@ -2,6 +2,7 @@ local skill = fk.CreateSkill { name = "qiao__skill_han042_2" }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 skill:addEffect("active", {
+  prompt = "#qiao_yichi-activate",
   card_num = 0,
   target_num = 1,
   can_use = function(self, p) return p:usedSkillTimes(skill.name, Player.HistoryPhase) == 0 and not p:isKongcheng() end,

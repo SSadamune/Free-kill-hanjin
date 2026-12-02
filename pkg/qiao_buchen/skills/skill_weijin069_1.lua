@@ -12,6 +12,7 @@ local function ready(p)
   return not p:isKongcheng() and p:getMark(skill.name .. "-round") == 0
 end
 skill:addEffect("viewas", {
+  prompt = "#qiao_weijing-activate",
   pattern = "slash,jink",
   interaction = function(self, p)
     local list = choices()

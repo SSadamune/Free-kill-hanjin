@@ -14,7 +14,7 @@ return function(variant)
         if not who.dead and not who:isRemoved() and not who:isKongcheng()
           and not who:prohibitUse(slash) and not who:isProhibited(to, slash) then
           local ids = room:askToDiscard(who, { min_num = 1, max_num = 1, include_equip = false,
-            cancelable = true, skill_name = name, pattern = pattern, prompt = "#qiao-lieshi::" .. to.id })
+            cancelable = true, skill_name = name, pattern = pattern, prompt = (variant and "#qiao_lieshi-heart::" or "#qiao-lieshi::") .. to.id })
           if #ids > 0 and not who.dead and not to.dead then
             local use = C.useVirtualCard(room, who, "qiao__slash", nil, { to }, name, true, nil,
               C.explicit({ other_roles = true }, { names = { "qiao__slash" } }))

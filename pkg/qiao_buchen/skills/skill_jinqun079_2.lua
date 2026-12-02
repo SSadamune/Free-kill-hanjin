@@ -26,7 +26,7 @@ skill:addEffect(fk.TargetSpecifying, {
     local tos = data:getAllTargets()
     local canceled = p.room:askToChoosePlayers(
       p,
-      { targets = tos, min_num = 0, max_num = #tos, cancelable = true, skill_name = skill.name }
+      { targets = tos, min_num = 0, max_num = #tos, cancelable = true, skill_name = skill.name, prompt = "#qiao_lishang-cancel" }
     )
     for _, to in ipairs(canceled) do
       data:cancelTarget(to)

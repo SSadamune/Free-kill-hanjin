@@ -21,7 +21,7 @@ skill:addEffect(fk.GeneralRevealed, {
       and firstReveal[event] == p
   end,
   on_cost = function(self, event, target, p, data)
-    return M.invoke(p, skill.name)
+    return M.invoke(p, skill.name, "#qiao_juyi-wild")
   end,
   on_use = function(self, event, target, p, data)
     local room = p.room

@@ -6,7 +6,10 @@ local pile = "qiao_yang_huo"
 skill:addEffect(fk.TargetConfirming, {
   can_trigger = function(self, event, target, p, data) return target == p and p:hasSkill(skill.name) and data.card.trueName == "slash" and not p:isNude() end,
   on_use = function(self, event, target, p, data)
-    local ids = p.room:askToCards(p, {min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name})
+    local ids = p.room:askToCards(p, {
+      min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name,
+      prompt = "#qiao_huomai-place",
+    })
     if ids[1] then p:addToPile(pile, ids, true, skill.name) data:cancelTarget(p) end
   end,
 })
@@ -15,7 +18,10 @@ for _, timing in ipairs({fk.Damage, fk.HpRecover}) do
     can_trigger = function(self, event, target, p) return p == target and p:hasSkill(skill.name) and #p:getPile(pile) > 0 end,
     on_use = function(self, event, target, p)
       local ids = p:getPile(pile)
-      local card = p.room:askToCards(p, {min_num = 1, max_num = 1, expand_pile = pile, pattern = tostring(Exppattern{id = ids}), cancelable = false, skill_name = skill.name})
+      local card = p.room:askToCards(p, {
+        min_num = 1, max_num = 1, expand_pile = pile, pattern = tostring(Exppattern{id = ids}), cancelable = false, skill_name = skill.name,
+        prompt = "#qiao_huomai-remove",
+      })
       if card[1] then p.room:moveCardTo(card, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, skill.name) end
     end,
   })

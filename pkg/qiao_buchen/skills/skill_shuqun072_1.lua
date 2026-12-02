@@ -7,7 +7,10 @@ O.addViewAsEffect(skill, "qiao_fenao", "#qiao_fenao-use")
 local function uid(p) return skill.name .. ":" .. p.id end
 skill:addEffect(fk.Damaged, {
   can_trigger = function(self, event, target, p) return target == p and p:hasSkill(skill.name) and not p:isKongcheng() and p:getHandcardNum() <= p.maxHp end,
-  on_cost = function(self, event, target, p) return p.room:askToSkillInvoke(p, { skill_name = skill.name }) end,
+  on_cost = function(self, event, target, p) return p.room:askToSkillInvoke(p, {
+    skill_name = skill.name,
+    prompt = "#qiao_fenao-show",
+  }) end,
   on_use = function(self, event, target, p)
     local cards = p:getCardIds("h")
     p:showCards(cards)

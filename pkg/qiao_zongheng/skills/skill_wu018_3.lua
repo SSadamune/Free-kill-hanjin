@@ -4,7 +4,10 @@ local red = {
   can_trigger = function(self, event, target, p, data)
     return p == target and p.phase == Player.NotActive and p:hasSkill(skill.name) and data.card.color == Card.Red
   end,
-  on_cost = function(self, event, target, p) return p.room:askToSkillInvoke(p, { skill_name = skill.name }) end,
+  on_cost = function(self, event, target, p) return p.room:askToSkillInvoke(p, {
+    skill_name = skill.name,
+    prompt = "#qiao_mingzhe-draw",
+  }) end,
   on_use = function(self, event, target, p) p:drawCards(1, skill.name) end,
 }
 skill:addEffect(fk.CardUsing, red)

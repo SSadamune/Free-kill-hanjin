@@ -68,7 +68,7 @@ Room {
 
   readonly property string supportButtonLabel: {
     const fields = (dataModel.prompt ?? "").split(":");
-    return fields[0] === "#qiao_adaptation_support" && fields[4]
+    return (fields[0] === "#qiao_adaptation_support" || fields[0] === "#qiao_jiezhao-support") && fields[4]
       ? Lua.tr("qiao_condition_zhuzhan") + "→" + Lua.tr(fields[4]) : "";
   }
   Binding {

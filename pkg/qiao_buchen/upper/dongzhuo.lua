@@ -198,6 +198,7 @@ function M.attached(name, text)
   skill.qiaoImplemented = true
   skill:addEffect("active", {
     card_num = 0, target_num = 0,
+    prompt = "#" .. name .. "-activate",
     can_use = function(self, p) return p:usedSkillTimes(name, Player.HistoryGame) == 0 end,
     on_use = function(self, room, effect) M.resolve(effect.from, name) end,
   })

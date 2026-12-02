@@ -108,7 +108,11 @@ function Testqiao_client_active_skills:testGuixinSelectsTargetNearYanrouAndResol
       local handler = client.request_handlers.PlayCard:new(me)
       handler:setup()
       lu.assertTrue(handler:skillButtonValidity(attached))
+      handler.change = {}
       handler:selectSkill(attached, {selected = true})
+      local prompt = Fk:translate(handler.change._prompt)
+      lu.assertStrContains(prompt, "归信：将一张【杀】当【远交近攻】使用")
+      lu.assertStrContains(prompt, "阎柔可以取消此牌并令你收回【杀】")
       lu.assertTrue(handler:cardValidity(slash.id))
       handler:update("CardItem", slash.id, "click", {selected = true})
       lu.assertFalse(handler:targetValidity(owner.id)) -- 与使用者同势力

@@ -47,7 +47,7 @@ skill:addEffect(fk.CardUseFinished, {
         return not table.contains(canceled, other.id)
       end),
       skill.name,
-      nil,
+      "#qiao_guifa-damage",
       true
     )
     if to then

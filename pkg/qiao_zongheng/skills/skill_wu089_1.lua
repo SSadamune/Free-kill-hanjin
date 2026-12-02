@@ -18,8 +18,11 @@ skill:addEffect(fk.TargetConfirmed, {
     if room:askToChoice(p, { choices = choices, skill_name = skill.name }) == "qiao-yusui-hp" then
       room:loseHp(to, to.hp - p.hp, skill.name)
     else
-      room:askToDiscard(to, { min_num = to.maxHp, max_num = to.maxHp, include_equip = true,
-        cancelable = false, skill_name = skill.name })
+      room:askToDiscard(to, {
+        min_num = to.maxHp, max_num = to.maxHp, include_equip = true,
+        cancelable = false, skill_name = skill.name,
+        prompt = "#qiao_yusui-discard:::" .. to.maxHp,
+      })
     end
   end,
 })

@@ -6,7 +6,7 @@ function M.present(p)
   return p and not p.dead and not p:isRemoved()
 end
 
-function M.discard(p, skill, min, max, optional, skip)
+function M.discard(p, skill, prompt, min, max, optional, skip)
   if not M.present(p) or p:isNude() then
     return {}
   end
@@ -17,6 +17,7 @@ function M.discard(p, skill, min, max, optional, skip)
     cancelable = optional == true,
     skill_name = skill,
     skip = skip == true,
+    prompt = prompt,
   })
 end
 
@@ -54,7 +55,7 @@ end
 
 function M.dyingAid(p, dying, name)
   p:drawCards(4, name)
-  local ids = M.discard(p, name, 4)
+  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, 4)
   local suits = {}
   for _, id in ipairs(ids) do
     table.insertIfNeed(suits, Fk:getCardById(id).suit)

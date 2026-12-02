@@ -15,12 +15,18 @@ skill:addEffect(fk.EventPhaseEnd, {
   end,
   on_cost = function(self, event, target, p)
     local ids = discarded(p.room, target)
-    local cards = p.room:askToCards(p, {min_num = 1, max_num = 1, expand_pile = ids, pattern = tostring(Exppattern{ id = ids }), skill_name = skill.name, cancelable = true})
+    local cards = p.room:askToCards(p, {
+      min_num = 1, max_num = 1, expand_pile = ids, pattern = tostring(Exppattern{ id = ids }), skill_name = skill.name, cancelable = true,
+      prompt = "#qiao_xuchuan-card::" .. target.id,
+    })
     if cards[1] then event:setCostData(self, {cards = cards}) return true end
   end,
   on_use = function(self, event, target, p)
     local ids = event:getCostData(self).cards
-    p.room:askToUseRealCard(target, {pattern = ids, expand_pile = ids, skill_name = skill.name, cancelable = true})
+    p.room:askToUseRealCard(target, {
+      pattern = ids, expand_pile = ids, skill_name = skill.name, cancelable = true,
+      prompt = "#qiao_xuchuan-use",
+    })
   end,
 })
 

@@ -16,7 +16,7 @@ skill:addEffect(fk.Deathed, {
       if not to.dead and source and not source.dead and source ~= to and not to:isNude() then
         local ids = room:askToCards(
           to,
-          { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name }
+          { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name, prompt = "#qiao_jiguo-give::" .. source.id }
         )
         room:moveCardTo(ids, Card.PlayerHand, source, fk.ReasonGive, skill.name, nil, false, to)
       end

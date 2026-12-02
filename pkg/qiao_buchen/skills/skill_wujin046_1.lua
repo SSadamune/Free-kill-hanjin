@@ -7,6 +7,7 @@ local function legal(p, to, ids)
   return M.present(to) and p:canUseTo(card, to)
 end
 skill:addEffect("active", {
+  prompt = "#qiao_chuhai-activate",
   card_num = 2,
   target_num = 2,
   can_use = function(self, p)

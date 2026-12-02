@@ -14,6 +14,7 @@ local function options(player)
   return result
 end
 skill:addEffect("active", {
+  prompt = "#qiao_shilu-activate",
   card_num = 0, target_num = 0, card_filter = Util.FalseFunc,
   interaction = function(self, player) return UI.ComboBox {choices = options(player)} end,
   can_use = function(self, player) return #options(player) > 0 end,

@@ -7,6 +7,7 @@ local function ready(p)
   return n > 0 and n >= p.hp
 end
 skill:addEffect("viewas", {
+  prompt = "#qiao_zhongqin-activate",
   pattern = "nullification",
   card_filter = Util.FalseFunc,
   view_as = function(self, p, ids)

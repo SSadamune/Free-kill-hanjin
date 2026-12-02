@@ -8,6 +8,7 @@ return function(variant)
       if cap < 1 then return end
       local cards = room:askToChooseCards(p, {
         target = to, flag = "h", min = 1, max = cap, skill_name = name,
+        prompt = "#qiao_weimeng-take::" .. to.id .. ":" .. name .. ":" .. cap,
       })
       local before = room.logic.current_event_id
       room:obtainCard(p, cards, false, fk.ReasonPrey, p, name)

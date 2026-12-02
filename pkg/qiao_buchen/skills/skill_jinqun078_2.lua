@@ -1,6 +1,7 @@
 local skill = fk.CreateSkill { name = "qiao__skill_jinqun078_2", tags = { Skill.Limited } }
 skill.qiaoImplemented = true
 skill:addEffect("active", {
+  prompt = "#qiao_youhua-activate",
   card_num = 4,
   target_num = 1,
   can_use = function(self, p) return p:usedSkillTimes(skill.name, Player.HistoryGame) == 0 end,

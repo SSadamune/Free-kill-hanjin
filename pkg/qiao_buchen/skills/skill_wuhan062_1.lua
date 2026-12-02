@@ -19,7 +19,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local room, choices = p.room, names(p.room)
     room:loseHp(p, 1, skill.name)
     if p.dead or p:isNude() then return end
-    C.askToUseVirtualCard(room, p, {name = choices, skill_name = skill.name, card_filter = {n = 1, cards = p:getCardIds("he")}, cancelable = false})
+    C.askToUseVirtualCard(room, p, {name = choices, skill_name = skill.name, prompt = "#qiao_zhongyi-use", card_filter = {n = 1, cards = p:getCardIds("he")}, cancelable = false})
   end,
 })
 skill:addEffect(fk.CardUseFinished, {

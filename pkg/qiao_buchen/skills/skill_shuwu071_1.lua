@@ -21,9 +21,15 @@ local effect = {
     for _, owner in ipairs({ data.from, data.to }) do
       if player.dead or owner.dead or #available(player, owner) == 0 then return end
       if owner == player then
-        if #room:askToDiscard(player, { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name }) == 0 then return end
+        if #room:askToDiscard(player, {
+          min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name,
+          prompt = "#qiao_fengshi-self",
+        }) == 0 then return end
       else
-        room:throwCard(room:askToChooseCard(player, { target = owner, flag = "he", skill_name = skill.name }), skill.name, owner, player)
+        room:throwCard(room:askToChooseCard(player, {
+          target = owner, flag = "he", skill_name = skill.name,
+          prompt = "#qiao_fengshi-other::" .. owner.id .. ":" .. skill.name,
+        }), skill.name, owner, player)
       end
     end
     data.use.additionalDamage = (data.use.additionalDamage or 0) + 1

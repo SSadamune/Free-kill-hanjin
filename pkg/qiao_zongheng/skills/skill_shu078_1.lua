@@ -8,10 +8,16 @@ skill:addEffect(fk.TargetConfirmed, {
   end,
   on_use = function(self, event, target, p, data)
     local room = p.room
-    local id = room:askToChooseCard(p, { target = data.from, flag = "he", skill_name = skill.name })
+    local id = room:askToChooseCard(p, {
+      target = data.from, flag = "he", skill_name = skill.name,
+      prompt = "#qiao_qiao-first-discard::" .. data.from.id .. ":" .. skill.name,
+    })
     room:throwCard(id, skill.name, data.from, p)
-    if not p.dead then room:askToDiscard(p, { min_num = 1, max_num = 1, include_equip = true,
-      cancelable = false, skill_name = skill.name }) end
+    if not p.dead then room:askToDiscard(p, {
+      min_num = 1, max_num = 1, include_equip = true,
+      cancelable = false, skill_name = skill.name,
+      prompt = "#qiao_qiao-self-discard",
+    }) end
   end,
 })
 

@@ -45,6 +45,7 @@ skill:addEffect(fk.AfterCardsMove, {
             pattern = tostring(Exppattern { id = ids }),
             skill_name = skill.name,
             cancelable = true,
+            prompt = "#qiao_yanhang-give",
           }
         )
         if ok then

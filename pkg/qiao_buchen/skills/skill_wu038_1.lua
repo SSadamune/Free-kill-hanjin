@@ -18,6 +18,7 @@ local function valid(p, id)
     end)
 end
 skill:addEffect("active", {
+  prompt = "#qiao_xingzhu-activate",
   card_num = 1,
   interaction = function()
     return UI.ComboBox { choices = { "qiao_xingzhu_use", "recast" } }

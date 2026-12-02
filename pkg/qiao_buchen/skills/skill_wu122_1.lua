@@ -24,8 +24,11 @@ skill:addEffect(fk.EventPhaseStart, {
     })
     if not action then return false end
     local ids = action == "qiao_zhuanxing_slash" and cards or black
-    local selected = room:askToCards(player, { min_num = 1, max_num = 1, include_equip = true,
-      pattern = tostring(Exppattern {id = ids}), skill_name = skill.name, cancelable = true })
+    local selected = room:askToCards(player, {
+      min_num = 1, max_num = 1, include_equip = true,
+      pattern = tostring(Exppattern {id = ids}), skill_name = skill.name, cancelable = true,
+      prompt = (action == "qiao_zhuanxing_slash" and "#qiao_zhuanxing-slash::" or "#qiao_zhuanxing-supply::") .. target.id,
+    })
     if #selected == 1 then event:setCostData(self, { choice = action, cards = selected }); return true end
   end,
   on_use = function(self, event, target, player)
@@ -42,7 +45,7 @@ skill:addEffect(fk.EventPhaseStart, {
     end
   end,
 })
-Fk:loadTranslationTable { qiao_zhuanxing_slash = "将一张牌当杀", qiao_zhuanxing_supply = "将一张黑色非锦囊牌置为兵粮寸断",
+Fk:loadTranslationTable { qiao_zhuanxing_slash = "将一张牌当【杀】使用，再对一名角色造成1点伤害", qiao_zhuanxing_supply = "将一张黑色非锦囊牌置为【兵粮寸断】，然后摸三张牌",
   ["#qiao_zhuanxing-damage"] = "专行：选择一名角色造成1点伤害" }
 
 return skill

@@ -2,6 +2,7 @@ local skill = fk.CreateSkill { name = "qiao__skill_jinwu055_2" }
 skill.qiaoImplemented = true
 local names = {jink = "qiao__nullification", nullification = "qiao__jink"}
 skill:addEffect("viewas", {
+  prompt = "#qiao_pofu-activate",
   pattern = "jink,nullification", include_equip = true, handly_pile = true,
   card_filter = function(self, p, id, selected)
     local name = names[Fk:getCardById(id).trueName]
@@ -32,7 +33,7 @@ skill:addEffect(fk.CardUseFinished, {
     if #ids > 0 then table.insert(choices, "prey") end
     if current and not current.dead then table.insert(choices, "damage") end
     if #choices == 0 then return end
-    local choice = #choices == 1 and choices[1] or room:askToChoice(p, {choices = choices, skill_name = skill.name})
+    local choice = #choices == 1 and choices[1] or room:askToChoice(p, {choices = choices, skill_name = skill.name, prompt = "#qiao_pofu-choice::" .. current.id})
     if choice == "prey" then room:obtainCard(p, ids, true, fk.ReasonPrey, p, skill.name)
     else room:damage {from = p, to = current, damage = 1, skillName = skill.name} end
   end,

@@ -15,7 +15,10 @@ skill:addEffect(fk.TargetConfirmed, {
     local choices = { "qiao-shejian-damage" }
     if n > 0 then table.insert(choices, "qiao-shejian-discard") end
     if room:askToChoice(p, { choices = choices, skill_name = skill.name }) == "qiao-shejian-discard" then
-      local ids = room:askToChooseCards(p, { target = to, flag = "he", min = n, max = n, skill_name = skill.name })
+      local ids = room:askToChooseCards(p, {
+        target = to, flag = "he", min = n, max = n, skill_name = skill.name,
+        prompt = "#qiao_shejian-discard::" .. to.id .. ":" .. skill.name .. ":" .. n,
+      })
       room:throwCard(ids, skill.name, to, p)
     else
       room:damage { from = p, to = to, damage = 1, skillName = skill.name }

@@ -34,7 +34,7 @@ skill:addEffect(fk.EventPhaseEnd, {
     return p == target and p:hasSkill(skill.name) and p.phase == Player.Discard and #targets(p) > 0
   end,
   on_cost = function(self, event, target, p)
-    local to = M.choose(p, targets(p), skill.name)
+    local to = M.choose(p, targets(p), skill.name, "#qiao_shezhao-target")
     if to then
       event:setCostData(self, { tos = { to } })
       return true

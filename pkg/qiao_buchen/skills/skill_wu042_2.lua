@@ -7,6 +7,7 @@ local function targets(p)
   end)
 end
 skill:addEffect("active", {
+  prompt = "#qiao_duwu-activate",
   card_num = 0, target_num = 0, card_filter = Util.FalseFunc,
   can_use = function(self, p) return p:usedSkillTimes(skill.name, Player.HistoryGame) == 0 and #targets(p) > 0 end,
   on_use = function(self, room, effect)

@@ -19,7 +19,7 @@ skill:addEffect(fk.TurnEnd, {
   end,
   on_cost = function(self, event, target, p)
     local use =
-      C.selectVirtualCard(p.room, p, { name = "qiao__slash", skill_name = skill.name, cancelable = true })
+      C.selectVirtualCard(p.room, p, { name = "qiao__slash", skill_name = skill.name, prompt = "#qiao_yibian-slash", cancelable = true })
     if use then
       event:setCostData(self, { use = use })
       return true

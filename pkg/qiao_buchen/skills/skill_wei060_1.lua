@@ -22,7 +22,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_cost = function(self, event, target, p)
     local tos = table.filter(p.room:getOtherPlayers(p), function(to) return score(p, to) > 0 end)
-    local to = B.choose(p, tos, skill.name)
+    local to = B.choose(p, tos, skill.name, "#qiao_jixian-target")
     if to then event:setCostData(self, {tos = {to}, n = score(p, to)}) return true end
   end,
   on_use = function(self, event, target, p)

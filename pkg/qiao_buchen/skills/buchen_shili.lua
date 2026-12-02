@@ -4,6 +4,7 @@ skill.qiaoImplemented = true
 
 local root = "qiao__skill_qunwu254_2"
 skill:addEffect("active", {
+  prompt = "#qiao_shili-activate",
   card_num = 0,
   target_num = 1,
   max_phase_use_time = 1,

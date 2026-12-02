@@ -14,7 +14,10 @@ skill:addEffect(fk.AfterCardsMove, {
   can_trigger = function(self, event, target, p, data) return p:hasSkill(skill.name) and #diamonds(p.room, data) > 0 end,
   on_cost = function(self, event, target, p, data)
     local ids = diamonds(p.room, data)
-    local chosen = p.room:askToCards(p, {min_num = 1, max_num = #ids, expand_pile = ids, pattern = tostring(Exppattern{id = ids}), skill_name = skill.name, cancelable = true})
+    local chosen = p.room:askToCards(p, {
+      min_num = 1, max_num = #ids, expand_pile = ids, pattern = tostring(Exppattern{id = ids}), skill_name = skill.name, cancelable = true,
+      prompt = "#qiao_liuzhuan-store",
+    })
     if chosen[1] then event:setCostData(self, {cards = chosen}) return true end
   end,
   on_use = function(self, event, target, p)
@@ -32,7 +35,10 @@ skill:addEffect(fk.EventPhaseStart, {
     local card = Fk:cloneCard(name)
     local tos = table.filter(room:getPresentPlayers(), function(to) return not p:isProhibited(to, card) end)
     if #tos < n or p.dead then return end
-    tos = room:askToChoosePlayers(p, {targets = tos, min_num = n, max_num = n, cancelable = false, skill_name = skill.name})
+    tos = room:askToChoosePlayers(p, {
+      targets = tos, min_num = n, max_num = n, cancelable = false, skill_name = skill.name,
+      prompt = "#qiao_liuzhuan-targets:::" .. n,
+    })
     C.useVirtualCard(room, p, name, nil, tos, skill.name, true, nil, C.explicit({}, {fixed_targets = tos, min_targets = n, max_targets = n}))
   end,
 })

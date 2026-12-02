@@ -22,7 +22,10 @@ skill:addEffect(fk.AskForCardUse, {
   end,
   on_cost = function(self, event, target, p)
     local ids = available(p.room, p)
-    local cards = p.room:askToCards(target, {min_num = 1, max_num = 1, expand_pile = ids, pattern = tostring(Exppattern{id = ids}), cancelable = true, skill_name = skill.name})
+    local cards = p.room:askToCards(target, {
+      min_num = 1, max_num = 1, expand_pile = ids, pattern = tostring(Exppattern{id = ids}), cancelable = true, skill_name = skill.name,
+      prompt = "#qiao_huhu-wine",
+    })
     if cards[1] then event:setCostData(self, {cards = cards}) return true end
   end,
   on_use = function(self, event, target, p, data)

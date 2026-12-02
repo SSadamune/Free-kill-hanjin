@@ -16,7 +16,10 @@ skill:addEffect(fk.EventPhaseStart, {
       p:skip(Player.Play)
       p:skip(Player.Discard)
     elseif not p:isNude() then
-      room:askToDiscard(p, {min_num = n, max_num = n, include_equip = true, cancelable = false, skill_name = skill.name})
+      room:askToDiscard(p, {
+        min_num = n, max_num = n, include_equip = true, cancelable = false, skill_name = skill.name,
+        prompt = "#qiao_zhangding-discard:::" .. n,
+      })
     end
   end,
 })

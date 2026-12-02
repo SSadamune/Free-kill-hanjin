@@ -27,8 +27,8 @@ skill:addEffect("maxcards", {
 })
 
 Fk:loadTranslationTable {
-  ["#qiao__skill_weijin053_2-discard"] = "进趋：请弃置至少 %arg 张手牌",
-  ["#qiao__skill_weijin053_2-discard-opt"] = "进趋：你可以弃置任意张手牌",
+  ["#qiao__skill_weijin053_2-discard"] = "进趋：弃置至少 %arg 张手牌。每弃一张，本回合〖奇制〗可发动次数和你的手牌上限各+1",
+  ["#qiao__skill_weijin053_2-discard-opt"] = "进趋：你可以弃置任意张手牌。每弃一张，本回合〖奇制〗可发动次数和你的手牌上限各+1",
 }
 
 return skill

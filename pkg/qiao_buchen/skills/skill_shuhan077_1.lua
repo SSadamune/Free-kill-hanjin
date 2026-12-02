@@ -8,7 +8,7 @@ skill:addEffect(fk.TargetConfirming, {
   end,
   on_use = function(self, event, target, p, data)
     data:cancelTarget(target)
-    if not data.from or data.from == p or data.from.dead or not L.askSlash(p.room, p, data.from, skill.name) then p.room:loseHp(p, 1, skill.name) end
+    if not data.from or data.from == p or data.from.dead or not L.askSlash(p.room, p, data.from, skill.name, "#qiao_juyi-slash::" .. data.from.id) then p.room:loseHp(p, 1, skill.name) end
   end,
 })
 

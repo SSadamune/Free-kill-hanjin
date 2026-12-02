@@ -69,7 +69,7 @@ skill:addEffect(A.SupportFinished, {
   end,
 })
 Fk:loadTranslationTable {
-  ["#qiao_jiezhao-pick"] = "截诏：选择另一种单目标普通锦囊牌和一名原目标",
+  ["#qiao_jiezhao-pick"] = "截诏：取消原牌的所有目标，令原使用者视为对所选的一名原目标使用你选择的另一种单目标普通锦囊牌",
 }
 
 return skill

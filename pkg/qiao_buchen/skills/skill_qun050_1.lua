@@ -43,6 +43,6 @@ skill:addEffect(fk.Damage, {
   end,
   on_use = function(self, event, target, p, data) B.take(p, data.to, skill.name) end,
 })
-Fk:loadTranslationTable { ["#qiao_zhidao-target"] = "雉盜：本回合仅可对自己和选定的角色使用牌" }
+Fk:loadTranslationTable { ["#qiao_zhidao-target"] = "雉盜：选择一名其他角色。本回合你与其距离为1，只能对自己和其用牌，每次对其造成伤害后获得其一张牌" }
 
 return skill

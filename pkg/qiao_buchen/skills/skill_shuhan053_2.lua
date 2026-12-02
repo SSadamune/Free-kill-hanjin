@@ -25,7 +25,7 @@ skill:addEffect(fk.DamageInflicted, {
   end,
   on_cost = function(self, event, target, p, data)
     local choices, slots = options(p, data.from)
-    local choice = p.room:askToChoice(p, { choices = choices, skill_name = skill.name })
+    local choice = p.room:askToChoice(p, { choices = choices, skill_name = skill.name, prompt = "#qiao_jingde-reveal" })
     event:setCostData(self, slots[choice])
     return slots[choice] ~= nil
   end,

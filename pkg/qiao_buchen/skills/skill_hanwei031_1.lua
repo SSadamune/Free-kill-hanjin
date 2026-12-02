@@ -11,7 +11,10 @@ skill:addEffect(fk.CardUseFinished, {
     return p == target and p.room.current == p and data.card.type == Card.TypeTrick and p:hasSkill(skill.name) and not p:isNude()
   end,
   on_use = function(self, event, target, p)
-    local ids = p.room:askToDiscard(p, {min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name, cancelable = false})
+    local ids = p.room:askToDiscard(p, {
+      min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name, cancelable = false,
+      prompt = "#qiao_xuelu-discard",
+    })
     if not ids[1] then return end
     p.room:addPlayerMark(p, mark, 1)
     local card = Fk:getCardById(ids[1])
@@ -31,9 +34,14 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, p)
     local room = p.room
-    local to = B.choose(p, table.filter(room:getOtherPlayers(p), function(other) return not other:isNude() end), skill.name, nil, true)
+    local targets = table.filter(room:getOtherPlayers(p), function(other) return not other:isNude() end)
+    local to = B.choose(p, targets, skill.name, "#qiao_xuelu-target:::" .. remaining(p), true)
     if not to then return end
-    local ids = room:askToChooseCards(p, {target = to, flag = "he", min = 1, max = math.min(#to:getCardIds("he"), remaining(p)), skill_name = skill.name})
+    local cap = math.min(#to:getCardIds("he"), remaining(p))
+    local ids = room:askToChooseCards(p, {
+      target = to, flag = "he", min = 1, max = cap, skill_name = skill.name,
+      prompt = "#qiao_xuelu-cards::" .. to.id .. ":" .. skill.name .. ":" .. cap,
+    })
     room:throwCard(ids, skill.name, to, p)
   end,
 })

@@ -25,10 +25,13 @@ skill:addEffect(fk.TargetSpecified, {
     if to == p then
       p.room:askToDiscard(
         p,
-        { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name }
+        { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name, prompt = "#qiao_qizhi-self" }
       )
     else
-      local id = p.room:askToChooseCard(p, { target = to, flag = "he", skill_name = skill.name })
+      local id = p.room:askToChooseCard(p, {
+        target = to, flag = "he", skill_name = skill.name,
+        prompt = "#qiao_qizhi-card::" .. to.id .. ":" .. skill.name,
+      })
       p.room:throwCard(id, skill.name, to, p)
     end
     if not to.dead then to:drawCards(1, skill.name) end

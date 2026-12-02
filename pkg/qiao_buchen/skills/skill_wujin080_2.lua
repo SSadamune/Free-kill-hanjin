@@ -5,6 +5,7 @@ local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
 local function ready(p, to) return not to.dead and not to:isRemoved() and to.chained and B.same(p, to) end
 skill:addEffect("active", {
+  prompt = "#qiao_huilan-activate",
   card_num = 0,
   target_num = 1,
   can_use = function(self, p) return p:usedSkillTimes(skill.name, Player.HistoryGame) == 0 end,
@@ -21,7 +22,7 @@ skill:addEffect("active", {
           name = "qiao__slash",
           skill_name = skill.name,
           cancelable = false,
-          extra_data = { qiao_trigger_use = true },
+          prompt = "#qiao_huilan-slash", extra_data = { qiao_trigger_use = true },
           policy = C.default(),
         }
       )

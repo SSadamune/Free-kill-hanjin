@@ -24,10 +24,13 @@ skill:addEffect(fk.CardUseFinished, {
     local room, to = p.room, event:getCostData(self).tos[1]
     local choices = { "qiao-yuyan-discard" }
     if not to:isKongcheng() then table.insert(choices, "qiao-yuyan-give") end
-    if room:askToChoice(to, { choices = choices, skill_name = skill.name }) == "qiao-yuyan-give" then
+    if room:askToChoice(to, { choices = choices, skill_name = skill.name, prompt = "#qiao_yuyan-choice::" .. p.id }) == "qiao-yuyan-give" then
       Z.give(room, to, p, "h", 1, skill.name)
     else
-      local id = room:askToChooseCard(p, { target = to, flag = "he", skill_name = skill.name })
+      local id = room:askToChooseCard(p, {
+        target = to, flag = "he", skill_name = skill.name,
+        prompt = "#qiao_yuyan-discard::" .. to.id .. ":" .. skill.name,
+      })
       room:throwCard(id, skill.name, to, p)
     end
   end,

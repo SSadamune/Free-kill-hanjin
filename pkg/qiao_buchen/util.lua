@@ -20,7 +20,10 @@ end
 function M.take(player, from, skill)
   local flag = from == player and "e" or "he"
   if player.dead or from.dead or #from:getCardIds(flag) == 0 then return end
-  local id = player.room:askToChooseCard(player, { target = from, flag = flag, skill_name = skill })
+  local id = player.room:askToChooseCard(player, {
+    target = from, flag = flag, skill_name = skill,
+    prompt = "#qiao_buchen-gain::" .. from.id .. ":" .. skill,
+  })
   player.room:obtainCard(player, id, false, fk.ReasonPrey, player, skill)
 end
 

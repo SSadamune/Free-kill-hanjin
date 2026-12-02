@@ -68,7 +68,7 @@ skill:addEffect(fk.Damaged, {
 })
 Fk:loadTranslationTable {
   [J.mark] = "荐",
-  ["#qiao__skill_wei041_1-keep"] = "选择被保留的武将牌",
+  ["#qiao__skill_wei041_1-keep"] = "荐极：选择被保留的武将牌作为“荐”，与其势力重复的其余“荐”将移去，每移去一张你摸一张牌",
 }
 
 return skill

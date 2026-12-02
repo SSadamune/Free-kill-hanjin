@@ -13,13 +13,19 @@ skill:addEffect(fk.Damaged, {
   end,
   on_use = function(self, event, target, p, data)
     local room = p.room
-    local id = room:askToChooseCard(data.from, { target = p, flag = "h", skill_name = skill.name })
+    local id = room:askToChooseCard(data.from, {
+      target = p, flag = "h", skill_name = skill.name,
+      prompt = "#qiao_rangjie-reveal::" .. p.id .. ":" .. skill.name,
+    })
     p:showCards(id)
     if p.dead then return end
     if Fk:getCardById(id).suit == Card.Heart then
       Change.changeDeputy(room, p, { skill_name = skill.name })
     elseif not p:isKongcheng() then
-      local top = room:askToCards(p, { min_num = 1, max_num = 1, cancelable = false, skill_name = skill.name })
+      local top = room:askToCards(p, {
+        min_num = 1, max_num = 1, cancelable = false, skill_name = skill.name,
+        prompt = "#qiao_rangjie-top",
+      })
       room:moveCardTo(top, Card.DrawPile, nil, fk.ReasonPut, skill.name, nil, false, p)
       if not p.dead and p:isWounded() then
         room:recover { who = p, num = 1, recoverBy = p, skillName = skill.name }

@@ -20,6 +20,7 @@ local function convert(p, id, name)
 end
 
 skill:addEffect("viewas", {
+  prompt = "#qiao_jizhan-activate",
   pattern = lure .. "," .. arrows, include_equip = true,
   interaction = function(self, p)
     local names = p:getViewAsCardNames(self.name, { lure, arrows })

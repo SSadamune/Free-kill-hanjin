@@ -158,8 +158,12 @@ function T:testWeimengUsesActualTakeAndDifferentCaps()
       local returned
       fixture.withSkillRequests(room, name, {
         askToChooseCards = function(_, chooser, params)
+          local fields = params.prompt:split(":")
+          lu.assertEquals(fields[4], name)
           if params.target == to then
             lu.assertEquals(params.max, expectedCap)
+            lu.assertEquals(tonumber(fields[5]), expectedCap)
+            lu.assertStrContains(Fk:translate(fields[1]), "交给其等量的牌")
             local cards = to:getCardIds("h")
             return { table.unpack(cards, 1, take) }
           end
@@ -460,6 +464,8 @@ function T:testCihuangUsesOwnersHistoryAndBarsOnlyLoser()
       askToUseVirtualCard = function(_, winner, params)
         lu.assertIs(winner, opponent)
         lu.assertEquals(params.name, { "qiao__slash" })
+        lu.assertStrContains(Fk:translate(params.prompt), "雌黄·纵横")
+        lu.assertStrContains(Fk:translate(params.prompt), "没赢的角色不能响应此牌")
         chosen = Fk:cloneCard("qiao__slash")
         chosen.skillName = base .. "_zongheng"
         return { from = winner, card = chosen, tos = { p }, extraUse = true }
@@ -493,11 +499,13 @@ function T:testShejianRejectsMultipleAndYuyanSelectsUndamagedTarget()
         askToChoosePlayers = function(_, who, params)
           lu.assertEquals(#params.targets, 1)
           lu.assertIs(params.targets[1], opponent)
+          lu.assertStrContains(Fk:translate(params.prompt), "由其选择让你弃置其一张牌，或交给你一张手牌")
           return { opponent }
         end,
-        askToChoice = function(_, who)
+        askToChoice = function(_, who, params)
           asks = asks + 1
           lu.assertIs(who, opponent)
+          lu.assertEquals(params.prompt, "#qiao_yuyan-choice::" .. p.id)
           return "qiao-yuyan-give"
         end,
         askToChooseCards = function(_, who) lu.assertIs(who, opponent) return { gift.id } end,

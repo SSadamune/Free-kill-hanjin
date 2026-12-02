@@ -5,6 +5,7 @@ local B = require "packages.qiao.pkg.qiao_buchen.util"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 skill:addEffect("active", {
+  prompt = "#qiao_huaier-activate",
   card_num = 0, target_num = 0, card_filter = Util.FalseFunc,
   can_use = function(self, player)
     return not player:isKongcheng() and player:usedSkillTimes(skill.name, Player.HistoryPhase) == 0
@@ -44,7 +45,7 @@ skill:addLoseEffect(function(self, player)
   end
 end)
 Fk:loadTranslationTable {
-  ["#qiao_huaier-give"] = "怀贰：交给 %src 至少一张牌",
+  ["#qiao_huaier-give"] = "怀贰：交给 %src 至少一张牌。其将从交牌最少者中选一人移除副将",
   ["#qiao_huaier-remove"] = "怀贰：从交牌最少者中选择一人移除其副将",
 }
 

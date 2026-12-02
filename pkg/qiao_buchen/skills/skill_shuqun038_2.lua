@@ -7,7 +7,7 @@ skill:addEffect(fk.CardUseFinished, {
     return target == p and p:hasSkill(skill.name) and data.card.type == Card.TypeEquip
   end,
   on_cost = function(self, event, target, p)
-    local to = M.choose(p, p.room:getPresentPlayers(), skill.name)
+    local to = M.choose(p, p.room:getPresentPlayers(), skill.name, "#qiao_hengzi-remove")
     if to then
       event:setCostData(self, { tos = { to } })
       return true

@@ -17,7 +17,10 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, player)
     local room, to = player.room, event:getCostData(self).tos[1]
-    local ids = room:askToCards(to, { min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name })
+    local ids = room:askToCards(to, {
+      min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name,
+      prompt = "#qiao_wenji-show::" .. player.id,
+    })
     if #ids == 0 then return end
     to:showCards(ids)
     if player.dead or not table.contains(to:getCardIds("he"), ids[1]) then return end
@@ -26,8 +29,11 @@ skill:addEffect(fk.EventPhaseStart, {
     if player.dead or to.dead or not H.compareKingdomWith(player, to, true) then return end
     local other = table.filter(player:getCardIds("he"), function(id) return id ~= ids[1] end)
     if #other == 0 then return end
-    local give = room:askToCards(player, { min_num = 1, max_num = 1, include_equip = true, cancelable = false,
-      skill_name = skill.name, pattern = tostring(Exppattern{ id = other }) })
+    local give = room:askToCards(player, {
+      min_num = 1, max_num = 1, include_equip = true, cancelable = false,
+      skill_name = skill.name, pattern = tostring(Exppattern{ id = other }),
+      prompt = "#qiao_wenji-return::" .. to.id,
+    })
     if #give > 0 then room:obtainCard(to, give, false, fk.ReasonGive, player, skill.name) end
   end,
 })

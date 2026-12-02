@@ -9,9 +9,9 @@ function M.slash(room, from, to, skill, extra)
     C.explicit({ other_roles = true }, {names = {name}, fixed_targets = {to}, min_targets = 1, max_targets = 1}))
 end
 
-function M.askSlash(room, from, to, skill)
+function M.askSlash(room, from, to, skill, prompt)
   local use = C.askToUseCard(room, from, {
-    names = C.concreteNames("slash"), pattern = "slash", skill_name = skill, cancelable = true,
+    names = C.concreteNames("slash"), pattern = "slash", skill_name = skill, cancelable = true, prompt = prompt,
     extra_data = { exclusive_targets = {to.id}, bypass_times = true },
     policy = C.explicit({other_roles = true}, {fixed_targets = {to}, min_targets = 1, max_targets = 1}),
   })
@@ -26,10 +26,10 @@ function M.inArray(p)
   end) ~= nil
 end
 
-function M.costDiscard(self, event, player, pattern)
+function M.costDiscard(self, event, player, prompt, pattern)
   local cards = player.room:askToDiscard(player, {
     min_num = 1, max_num = 1, include_equip = true, skill_name = self:getSkeleton().name,
-    pattern = pattern, cancelable = true, skip = true,
+    pattern = pattern, cancelable = true, skip = true, prompt = prompt,
   })
   if #cards > 0 then event:setCostData(self, {cards = cards}) return true end
 end

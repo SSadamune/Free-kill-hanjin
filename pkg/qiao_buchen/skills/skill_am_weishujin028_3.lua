@@ -9,6 +9,7 @@ local function owner(room, id)
   return table.find(holders(room), function(p) return table.contains(p:getPile("qiao_quan"), id) end)
 end
 skill:addEffect("viewas", {
+  prompt = "#qiao_moumo-activate",
   pattern = ".",
   expand_pile = function(self, player)
     local ids = {}

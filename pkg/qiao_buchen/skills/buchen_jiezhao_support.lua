@@ -21,6 +21,7 @@ skill:addEffect("active", {
   end,
 })
 Fk:loadTranslationTable {
+  ["#qiao_jiezhao-support"] = "截诏：你可以将一张牌置于牌堆顶，或弃置一张%arg手牌，为 %src 的应变牌助战",
   [skill.name] = "截诏助战",
   qiao_jiezhao_top = "置于牌堆顶助战",
   qiao_jiezhao_discard = "弃置同类别手牌助战",

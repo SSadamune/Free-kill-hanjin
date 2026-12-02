@@ -11,6 +11,7 @@ skill:addEffect(fk.Damaged, {
   on_refresh = function(self, event, target, p) p.room:setPlayerMark(p, mark, 1) end,
 })
 skill:addEffect("active", {
+  prompt = "#qiao_fuxiao-activate",
   card_num = 0,
   target_num = 1,
   max_phase_use_time = 1,

@@ -9,6 +9,12 @@ skill:addEffect(fk.TargetSpecifying, {
       and (data.extra_data or {}).qiao_guixin_owner == p.id
       and table.contains(data.card.skillNames, skill.name)
   end,
+  on_cost = function(self, event, target, p)
+    return p.room:askToSkillInvoke(p, {
+      skill_name = skill.name,
+      prompt = "#qiao__skill_weihan088_1-invoke",
+    })
+  end,
   on_use = function(self, event, target, p, data)
     for _, to in ipairs(data:getAllTargets()) do
       data:cancelTarget(to)
@@ -19,5 +25,9 @@ skill:addEffect(fk.TargetSpecifying, {
     end
   end,
 })
+
+Fk:loadTranslationTable {
+  ["#qiao__skill_weihan088_1-invoke"] = "归信：是否取消此【远交近攻】的所有目标，并令使用者收回转化用的【杀】？",
+}
 
 return skill

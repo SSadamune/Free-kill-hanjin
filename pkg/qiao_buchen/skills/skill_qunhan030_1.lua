@@ -2,15 +2,16 @@ local skill = fk.CreateSkill { name = "qiao__skill_qunhan030_1" }
 skill.qiaoImplemented = true
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 skill:addEffect("active", {
+  prompt = "#qiao_kanzhen-activate",
   target_num = 0, card_num = 0, max_phase_use_time = 1, card_filter = Util.FalseFunc,
   can_use = function(self, p) return not p:isKongcheng() and p:usedSkillTimes(skill.name, Player.HistoryPhase) == 0 end,
   on_use = function(self, room, effect)
     local p = effect.from
     local ids = p:getCardIds("h")
     if #ids == 0 then return end
-    if #ids > 1 then ids = room:askToArrangeCards(p, {card_map = {ids}, skill_name = skill.name})[1] end
+    if #ids > 1 then ids = room:askToArrangeCards(p, {prompt = "#qiao_kanzhen-order", card_map = {ids}, skill_name = skill.name})[1] end
     room:moveCards {ids = ids, from = p, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut, skillName = skill.name, moveVisible = false}
-    if not p.dead then C.askToUseVirtualCard(room, p, {name = "qiao__alliance_feast", skill_name = skill.name, cancelable = false}) end
+    if not p.dead then C.askToUseVirtualCard(room, p, {name = "qiao__alliance_feast", skill_name = skill.name, prompt = "#qiao_kanzhen-use", cancelable = false}) end
   end,
 })
 skill:addEffect(fk.AfterCardsMove, {

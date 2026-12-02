@@ -8,7 +8,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local room = p.room
     p:drawCards(2, skill.name)
     if p.dead then return end
-    local use = C.selectVirtualCard(room, p, {name = "qiao__chasing_near", skill_name = skill.name, cancelable = false})
+    local use = C.selectVirtualCard(room, p, {name = "qiao__chasing_near", skill_name = skill.name, prompt = "#qiao_fuji-targets", cancelable = false})
     if use then
       A.addEntry(use, {condition = "zhuzhan", effect = "add_target"})
       C.useCard(room, p, use)

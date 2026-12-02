@@ -20,7 +20,10 @@ for _, timing in ipairs({fk.AskForCardUse, fk.AskForCardResponse}) do
         return timing == fk.AskForCardUse and not p:prohibitUse(card) or timing == fk.AskForCardResponse and not p:prohibitResponse(card)
       end)
       if #ids == 0 then return false end
-      local cards = p.room:askToCards(p, {min_num = 1, max_num = 1, include_equip = true, pattern = tostring(Exppattern{id = ids}), skill_name = skill.name, cancelable = true})
+      local cards = p.room:askToCards(p, {
+        min_num = 1, max_num = 1, include_equip = true, pattern = tostring(Exppattern{id = ids}), skill_name = skill.name, cancelable = true,
+        prompt = "#qiao_pianan-jink",
+      })
       if cards[1] then event:setCostData(self, {cards = cards}) return true end
     end,
     on_use = function(self, event, target, p, data)

@@ -13,6 +13,7 @@ local function names()
   return all
 end
 skill:addEffect("viewas", {
+  prompt = "#qiao_siju-activate",
   card_filter = Util.FalseFunc, pattern = ".",
   interaction = function(self, p)
     local all = names()

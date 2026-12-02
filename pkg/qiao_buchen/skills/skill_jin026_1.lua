@@ -7,8 +7,8 @@ local effect = {
     return target == player and player:hasSkill(skill.name) and player.room.current ~= player
       and data.card.type == Card.TypeBasic and not table.find(player.room.alive_players, function(p) return p.dying end)
   end,
-  on_cost = function(self, event, target, player)
-    return B.chooseCost(self, event, player, table.filter(player.room.alive_players, function(p) return p.hp >= player.hp end))
+  on_cost = function(self, event, target, player, data)
+    return B.chooseCost(self, event, player, table.filter(player.room.alive_players, function(p) return p.hp >= player.hp end), "#qiao_zhefu-target:::" .. data.card.trueName)
   end,
   on_use = function(self, event, target, player, data)
     local room, to = player.room, event:getCostData(self).tos[1]

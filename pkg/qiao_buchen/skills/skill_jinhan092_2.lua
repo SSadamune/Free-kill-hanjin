@@ -35,6 +35,6 @@ skill:addEffect(fk.EnterDying, {
     M.dyingAid(event:getCostData(self).tos[1], p, "qiao__skill_jinhan092_1")
   end,
 })
-Fk:loadTranslationTable { ["#qiao_jiecao-aid"] = "结草：是否对 %src 发动〖躬亲〗？" }
+Fk:loadTranslationTable { ["#qiao_jiecao-aid"] = "结草：是否对 %src 发动〖躬亲〗？你摸四张再弃四张，若四种花色俱全，视为对其使用【桃】" }
 
 return skill

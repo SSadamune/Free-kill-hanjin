@@ -10,6 +10,7 @@ local function owners(p, to)
   end)
 end
 skill:addEffect("active", {
+  prompt = "#qiao_guixin-activate",
   card_num = 1,
   target_num = 1,
   max_phase_use_time = 1,
@@ -25,7 +26,7 @@ skill:addEffect("active", {
   on_use = function(self, room, effect)
     local p, to = effect.from, effect.tos[1]
     local list = owners(p, to)
-    local owner = #list == 1 and list[1] or M.choose(p, list, root, nil, true)
+    local owner = #list == 1 and list[1] or M.choose(p, list, root, "#qiao_guixin-owner", true)
     if owner then
       C.useVirtualCard(
         room,

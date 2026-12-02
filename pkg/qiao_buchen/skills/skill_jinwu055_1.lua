@@ -1,6 +1,7 @@
 local skill = fk.CreateSkill { name = "qiao__skill_jinwu055_1" }
 skill.qiaoImplemented = true
 skill:addEffect("active", {
+  prompt = "#qiao_luyi-activate",
   card_num = 1, target_num = 2, max_phase_use_time = 1,
   can_use = function(self, p) return p:usedSkillTimes(skill.name, Player.HistoryPhase) == 0 and not p:isKongcheng() end,
   card_filter = function(self, p, id, selected) return #selected == 0 and table.contains(p:getCardIds("h"), id) and Fk:getCardById(id).type ~= Card.TypeBasic end,
@@ -19,7 +20,10 @@ skill:addEffect("active", {
       if b == p then a, b = b, a end
       local ids = table.filter(p:getCardIds("h"), function(i) return i ~= id end)
       if #ids == 0 then return end
-      local cards = room:askToCards(p, {min_num = 1, max_num = 1, pattern = tostring(Exppattern{id = ids}), cancelable = false, skill_name = skill.name})
+      local cards = room:askToCards(p, {
+        min_num = 1, max_num = 1, pattern = tostring(Exppattern{id = ids}), cancelable = false, skill_name = skill.name,
+        prompt = "#qiao_luyi-pindian",
+      })
       initial = Fk:getCardById(cards[1])
     end
     local duel = a:pindian({b}, skill.name, initial)

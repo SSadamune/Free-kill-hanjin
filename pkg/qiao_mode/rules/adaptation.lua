@@ -407,8 +407,8 @@ function A.askForSupport(room, use, entry)
   local candidates = table.filter(room:getPresentPlayers(), function(p)
     return canSupport(p, use) and (not p:isKongcheng() or p:hasSkill(JIEZHAO) and not p:isNude())
   end)
-  local prompt = "#qiao_adaptation_support:" .. use.from.id .. "::" .. use.card:getTypeString()
-  if entry then prompt = prompt .. ":qiao_adaptation_" .. entry.effect end
+  local promptArgs = ":" .. use.from.id .. "::" .. use.card:getTypeString()
+  if entry then promptArgs = promptArgs .. ":qiao_adaptation_" .. entry.effect end
   while #candidates > 0 do
     local req = Request:new(candidates, "AskForUseActiveSkill", 1)
     req.focus_text = "qiao_condition_zhuzhan"
@@ -421,9 +421,9 @@ function A.askForSupport(room, use, entry)
       if entry then supportContexts[extraData] = { use = use, entry = entry } end
       if p:hasSkill(JIEZHAO) then
         extraData.support_type = use.card:getTypeString()
-        req:setData(p, { "qiao__buchen_jiezhao_support", prompt, true, extraData })
+        req:setData(p, { "qiao__buchen_jiezhao_support", "#qiao_jiezhao-support" .. promptArgs, true, extraData })
       else
-        req:setData(p, { "discard_skill", prompt, true, extraData })
+        req:setData(p, { "discard_skill", "#qiao_adaptation_support" .. promptArgs, true, extraData })
       end
     end
     -- Invalid replies are cancellations, not race winners. All requests are still sent together.

@@ -10,9 +10,9 @@ local function resolve(self, event, target, p, data)
   local ids
   if
     canDiscard
-    and p.room:askToChoice(p, { choices = { "draw1", "discard1" }, skill_name = skill.name }) == "discard1"
+    and p.room:askToChoice(p, { choices = { "draw1", "discard1" }, skill_name = skill.name, prompt = "#qiao_weigu-choice" }) == "discard1"
   then
-    ids = M.discard(p, skill.name, 1)
+    ids = M.discard(p, skill.name, "#qiao_weigu-discard", 1)
   else
     ids = p:drawCards(1, skill.name)
     if #ids > 0 and M.present(p) then

@@ -8,7 +8,10 @@ local spec = {
     return target == p and p:hasSkill(skill.name) and p:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
   end,
   on_cost = function(self, event, target, p)
-    if H.allGeneralsRevealed(p) then return p.room:askToSkillInvoke(p, { skill_name = skill.name }) end
+    if H.allGeneralsRevealed(p) then return p.room:askToSkillInvoke(p, {
+      skill_name = skill.name,
+      prompt = "#qiao_wanggui-draw",
+    }) end
     local determined = table.filter(p.room:getPresentPlayers(), function(to) return to.kingdom ~= "unknown" end)
     if #determined == 0 then return false end
     local tos = p.room:askToChoosePlayers(p, { targets = determined, min_num = 1, max_num = 1,

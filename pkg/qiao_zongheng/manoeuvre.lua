@@ -37,7 +37,7 @@ function M.give(room, giver, recipient, flag, count, name)
   local ids = giver:getCardIds(flag)
   if #ids > count then
     ids = room:askToChooseCards(giver, { target = giver, flag = flag,
-      min = count, max = count, skill_name = name, prompt = "#qiao-zongheng-give::" .. recipient.id .. ":" .. count })
+      min = count, max = count, skill_name = name, prompt = "#qiao-zongheng-give::" .. recipient.id .. ":" .. name .. ":" .. count })
   end
   if #ids > 0 then room:moveCardTo(ids, Card.PlayerHand, recipient, fk.ReasonGive, name, nil, false, giver) end
 end
@@ -46,6 +46,7 @@ function M.active(base, variant, spec)
   local name = variant and base .. "_zongheng" or base
   local skill = fk.CreateSkill { name = name, max_phase_use_time = spec.limit or 1 }
   skill:addEffect("active", {
+    prompt = "#" .. name .. "-activate",
     anim_type = spec.anim or "control", card_num = 0, target_num = 1,
     card_filter = Util.FalseFunc,
     can_use = function(self, player)

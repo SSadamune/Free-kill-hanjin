@@ -22,8 +22,11 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
       buttons = true, skill_name = skill.name })
     if not choice then return false end
     local targets = choice == "qiao_jianmu_add" and add or remove
-    local tos = room:askToChoosePlayers(player, { targets = targets, min_num = 1, max_num = #targets,
-      skill_name = skill.name, cancelable = true })
+    local tos = room:askToChoosePlayers(player, {
+      targets = targets, min_num = 1, max_num = #targets,
+      skill_name = skill.name, cancelable = true,
+      prompt = choice == "qiao_jianmu_add" and "#qiao_jianmu-add" or "#qiao_jianmu-remove",
+    })
     if #tos == 0 then return false end
     event:setCostData(self, { choice = choice, tos = tos })
     return true
@@ -37,7 +40,7 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
         local rule = E.ruleFor(data.card)
         local subs = rule and rule.sub_candidates and E.subCandidates(room, data, to)
         if subs and #subs > 0 then
-          local sub = B.choose(player, subs, skill.name, "#qiao_adaptation_sub_target", true)
+          local sub = B.choose(player, subs, skill.name, "#qiao_jianmu-sub::" .. to.id, true)
           if sub then data:addTarget(to, {sub}) end
         elseif not subs or rule.allow_no_sub then
           data:addTarget(to)

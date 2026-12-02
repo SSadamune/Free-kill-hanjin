@@ -15,7 +15,10 @@ skill:addEffect(fk.TargetConfirmed, {
   end,
   on_use = function(self, event, target, p, data)
     local room, source = p.room, data.from
-    local id = room:askToChooseCard(p, { target = source, flag = "he", skill_name = skill.name })
+    local id = room:askToChooseCard(p, {
+      target = source, flag = "he", skill_name = skill.name,
+      prompt = "#qiao_jieshou-discard::" .. source.id .. ":" .. skill.name,
+    })
     room:throwCard(id, skill.name, source, p)
     local others = room:getOtherPlayers(source)
     room:sortByAction(others)

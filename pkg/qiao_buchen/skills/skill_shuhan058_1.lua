@@ -109,7 +109,7 @@ skill:addEffect(fk.EventPhaseStart, {
 })
 Fk:loadTranslationTable {
   ["qiao_zilei_assets"] = "赀",
-  ["#qiao_zilei-put"] = "赀累：可以将一至两张牌置于 %dest 的武将牌上",
+  ["#qiao_zilei-put"] = "赀累：你可以将一至两张牌置于 %dest 的武将牌上作为“赀”，然后可以获得另一张原有的“赀”",
   ["#qiao_zilei-take"] = "赀累：你可以获得一张原有的“赀”",
 }
 

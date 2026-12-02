@@ -396,9 +396,10 @@ function M.active(ai, data)
     score = score or Expansion.targetScore(ai, key, fields)
     if score then return chooseTargets(ai, score, extend and extra.num or 1) end
   end
-  if key == "#qiao_adaptation_support" then
+  if key == "#qiao_adaptation_support" or key == "#qiao_jiezhao-support" then
     return Adaptation.support(ai, extra) and Requests.reply(ai) or ""
   end
+  if key == "#qiao_jianmu-sub" then key = "#qiao_adaptation_sub_target" end
   if key == "#qiao_adaptation_add_target" or key == "#qiao_adaptation_remove_target"
     or key == "#qiao_adaptation_sub_target" then
     local use = parentData(ai, GameEvent.UseCard)

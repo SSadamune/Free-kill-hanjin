@@ -47,6 +47,6 @@ skill:addEffect(fk.EventPhaseEnd, {
     end
   end,
 })
-Fk:loadTranslationTable { ["#qiao_dujin-slash"] = "黩进：为其指定攻击范围内的一名角色" }
+Fk:loadTranslationTable { ["#qiao_dujin-slash"] = "黩进：选择其攻击范围内的另一名角色，令其视为对所选角色使用【杀】" }
 
 return skill

@@ -323,20 +323,33 @@ function Testqiao_buchen_lower:testFenaoLimitsOnlyTheRevealedBatchUntilOwnersTur
 end
 
 function Testqiao_buchen_lower:testHuomaiCancelsSlashAndRemovesOneDisasterPerRecovery()
+  local prompts = {}
   play("jin027", function(room, p, a)
     local card = give(room, p, "jink")
+    give(room, p, "slash")
+    local old = give(room, p, "jink")
+    p:addToPile("qiao_yang_huo", { old.id }, true)
     local hp = p.hp
-    local s = "qiao__skill_jin027_2"
-    T.withSkillRequests(room, s, {askToCards = function() return {card.id} end}, function()
-      room:useCard {from = a, tos = {p}, card = Fk:cloneCard("qiao__slash"), extraUse = true}
-      lu.assertEquals(p.hp, hp)
-      lu.assertEquals(p:getPile("qiao_yang_huo"), {card.id})
-      room:loseHp(p, 1, "test")
-      room:recover {who = p, num = 1, recoverBy = a, skillName = "test"}
-      lu.assertEquals(p:getPile("qiao_yang_huo"), {})
-      lu.assertEquals(room:getCardArea(card.id), Card.DiscardPile)
+    FkTest.setRoomBreakpoint(p, "AskForUseActiveSkill", function(request)
+      if request[4] and request[4].skillName == "qiao__skill_jin027_2" then
+        table.insert(prompts, Fk:translate(request[2]))
+      end
+      return false
     end)
+    FkTest.setNextReplies(p, { FkTest.ReplyChooseCards({ card.id }) })
+    room:useCard {from = a, tos = {p}, card = Fk:cloneCard("qiao__slash"), extraUse = true}
+    lu.assertEquals(p.hp, hp)
+    lu.assertEquals(p:getPile("qiao_yang_huo"), {old.id, card.id})
+    room:loseHp(p, 1, "test")
+    FkTest.setNextReplies(p, { FkTest.ReplyChooseCards({ card.id }) })
+    room:recover {who = p, num = 1, recoverBy = a, skillName = "test"}
+    lu.assertEquals(p:getPile("qiao_yang_huo"), {old.id})
+    lu.assertEquals(room:getCardArea(card.id), Card.DiscardPile)
   end)
+  lu.assertEquals(#prompts, 2)
+  lu.assertStrContains(prompts[1], "祸埋")
+  lu.assertStrContains(prompts[1], "不再是此【杀】的目标")
+  lu.assertStrContains(prompts[2], "移入弃牌堆")
 end
 
 function Testqiao_buchen_lower:testXueluAndZhaxiangDisplayRemainingSlashTimesAcrossUsesAndTurnEnd()

@@ -3,6 +3,7 @@ local skill = fk.CreateSkill { name = "qiao__skill_shuhan053_1" }
 skill.qiaoImplemented = true
 
 skill:addEffect("viewas", {
+  prompt = "#qiao_xuming-activate",
   pattern = "befriend_attacking",
   card_filter = function(self, p, id, selected)
     return #selected == 0 and M.own(p, id) and Fk:getCardById(id).type == Card.TypeTrick
@@ -25,7 +26,7 @@ skill:addEffect(fk.CardUseFinished, {
   end,
   on_refresh = function(self, event, target, p, data)
     local room = p.room
-    local to = M.choose(p, table.filter(data.tos, M.present), skill.name, nil, true)
+    local to = M.choose(p, table.filter(data.tos, M.present), skill.name, "#qiao_xuming-target", true)
     if not to or to == p then
       return
     end

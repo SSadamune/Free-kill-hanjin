@@ -11,7 +11,7 @@ skill:addEffect(fk.TurnEnd, {
   end,
   on_use = function(self, event, target, player)
     player.room:askToUseVirtualCard(target, {name = "qiao__archery_attack", subcards = target:getCardIds("h"),
-      skill_name = skill.name, cancelable = false})
+      prompt = "#qiao_tanpi-use", skill_name = skill.name, cancelable = false})
   end,
 })
 skill:addEffect(fk.Death, {

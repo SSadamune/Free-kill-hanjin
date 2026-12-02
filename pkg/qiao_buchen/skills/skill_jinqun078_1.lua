@@ -36,6 +36,7 @@ local function discardEquip(p, n)
         max = n,
         cancelable = false,
         skill_name = skill.name,
+        prompt = "#qiao_kongyin-discard:::" .. skill.name .. ":" .. n,
       }
     )
   end

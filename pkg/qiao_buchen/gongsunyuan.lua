@@ -19,7 +19,7 @@ function M.targets(player, skill, bothColors)
   local choices = table.filter(colors, function(color) return discardable[color] ~= nil end)
   if #choices == 0 then return {} end
   local color = #choices == 1 and choices[1] or room:askToChoice(player, {
-    choices = choices, skill_name = skill,
+    choices = choices, skill_name = skill, prompt = "#qiao_buchen-color:::" .. skill,
   })
   local cards = discardable[color]
   room:throwCard(cards, skill, player, player)
@@ -37,7 +37,7 @@ function M.targets(player, skill, bothColors)
 end
 
 Fk:loadTranslationTable {
-  [M.pile] = "异", ["#qiao_huaiyi-take"] = "怀异：选择要获得牌的其他角色",
-  ["#qiao_huaier-take"] = "怀贰：选择须交给你牌的角色",
+  [M.pile] = "异", ["#qiao_huaiyi-take"] = "怀异：获得所选其他角色各一张牌。若共获得至少两张牌，你失去1点体力",
+  ["#qiao_huaier-take"] = "怀贰：令所选角色各交给你至少一张牌，然后从交牌最少者中选一人移除副将",
 }
 return M

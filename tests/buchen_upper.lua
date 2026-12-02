@@ -51,7 +51,7 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
     end
     local before = p:getMaxCards()
     p.phase = Player.Start
-    -- 摸 2 后手牌 6、体力上限 3：提示只写“请弃置至少 3 张手牌”，验证恰好弃 3 张。
+    -- 摸牌后手牌比体力上限多三张，确认弃牌前应能看到下限和每张牌对应的加成。
     T.withSkillRequests(room, skill, {
       askToSkillInvoke = function() return true end,
       askToDiscard = function(_, who, params)
@@ -59,7 +59,9 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
         lu.assertEquals(params.max_num, 6)
         lu.assertFalse(params.cancelable)
         lu.assertEquals(params.prompt, "#qiao__skill_weijin053_2-discard:::3")
-        lu.assertEquals(Fk:translate("#qiao__skill_weijin053_2-discard"):gsub("%%arg", "3"), "进趋：请弃置至少 3 张手牌")
+        local prompt = Fk:translate("#qiao__skill_weijin053_2-discard"):gsub("%%arg", "3")
+        lu.assertStrContains(prompt, "弃置至少 3 张手牌")
+        lu.assertStrContains(prompt, "〖奇制〗可发动次数和你的手牌上限各+1")
         local ids = { who:getCardIds("h")[1], who:getCardIds("h")[2], who:getCardIds("h")[3] }
         room:throwCard(ids, skill, who, who)
         return ids
@@ -91,7 +93,8 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
       askToDiscard = function(_, _, params)
         lu.assertTrue(params.cancelable)
         lu.assertEquals(params.prompt, "#qiao__skill_weijin053_2-discard-opt")
-        lu.assertEquals(Fk:translate(params.prompt), "进趋：你可以弃置任意张手牌")
+        lu.assertStrContains(Fk:translate(params.prompt), "你可以弃置任意张手牌")
+        lu.assertStrContains(Fk:translate(params.prompt), "〖奇制〗可发动次数和你的手牌上限各+1")
         return {}
       end,
     }, function() room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Start }) end)

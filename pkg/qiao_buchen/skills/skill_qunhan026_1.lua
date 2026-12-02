@@ -49,7 +49,7 @@ skill:addEffect(fk.Damage, {
     if choice == "qiao_zhusai_take" then
       require("packages.qiao.pkg.qiao_buchen.util").take(p, to, skill.name)
     else
-      local victim = M.choose(p, list, skill.name, nil, true)
+      local victim = M.choose(p, list, skill.name, "#qiao_zhusai-target", true)
       if victim then
         C.useVirtualCard(p.room, p, "qiao__slash", nil, { victim }, skill.name, true, nil, C.explicit({}))
       end

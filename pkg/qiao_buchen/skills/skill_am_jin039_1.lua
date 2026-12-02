@@ -3,6 +3,7 @@ skill.qiaoImplemented = true
 local Names = require "packages.qiao.pkg.qiao_buchen.virtual_names"
 local used = "qiao_wuhuo-turn"
 skill:addEffect("viewas", {
+  prompt = "#qiao_wuhuo-activate",
   pattern = ".", card_filter = Util.FalseFunc,
   interaction = function(self, player)
     local all = Names.available()

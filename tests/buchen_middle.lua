@@ -316,7 +316,8 @@ function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommen
         return { general = names[2] }
       end,
     }, function() room:damage { from = other, to = p, damage = 1 } end)
-    lu.assertEquals(prompt, "选择被保留的武将牌")
+    lu.assertStrContains(prompt, "荐极：选择被保留的武将牌")
+    lu.assertStrContains(prompt, "每移去一张你摸一张牌")
     lu.assertEquals(p:getTableMark("@qiao_buchen_jian"),{names[2]})
     lu.assertEquals(p:getHandcardNum(),n+2)
     lu.assertEquals(#room.general_pile,0)

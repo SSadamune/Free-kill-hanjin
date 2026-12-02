@@ -20,7 +20,7 @@ skill:addEffect(fk.EventPhaseStart, {
         end
       end
     end
-    local choice = S.askOption(player.room, player, {choices = choices, buttons = true, skill_name = skill.name})
+    local choice = S.askOption(player.room, player, {choices = choices, buttons = true, skill_name = skill.name, prompt = "#qiao_shanzhuan-choice::" .. target.id})
     if choice then event:setCostData(self, options[choice]); return true end
   end,
   on_use = function(self, event, target, player)

@@ -6,8 +6,11 @@ skill:addEffect(fk.DamageCaused, {
     return data.from and B.same(data.from, data.to) and player:hasSkill(skill.name) and not player:isNude()
   end,
   on_cost = function(self, event, target, player)
-    local cards = player.room:askToDiscard(player, { min_num = 1, max_num = 1, include_equip = true,
-      cancelable = true, skip = true, skill_name = skill.name })
+    local cards = player.room:askToDiscard(player, {
+      min_num = 1, max_num = 1, include_equip = true,
+      cancelable = true, skip = true, skill_name = skill.name,
+      prompt = "#qiao_shante-damage",
+    })
     if #cards == 1 then event:setCostData(self, {cards = cards}); return true end
   end,
   on_use = function(self, event, target, player, data)

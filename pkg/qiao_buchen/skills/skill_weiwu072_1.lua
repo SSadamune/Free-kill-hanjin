@@ -70,7 +70,7 @@ for _, e in ipairs({ fk.Damaged, fk.CardUseFinished }) do
   })
 end
 Fk:loadTranslationTable {
-  ["#qiao_fuhai-from"] = "浮海：选择一名场上有可移动牌的角色",
+  ["#qiao_fuhai-from"] = "浮海：选择一名角色，将其场上的一张牌移给其相邻角色",
   ["#qiao_fuhai-card"] = "浮海：选择 %dest 场上一张可移给相邻角色的牌",
   ["#qiao_fuhai-to"] = "浮海：选择将 %src 的【%arg】移动给哪名相邻角色",
 }

@@ -5,7 +5,7 @@ skill:addEffect(fk.Damaged, {
   on_cost = function(self, event, target, p)
     local ids = p.room:askToDiscard(
       p,
-      { min_num = 1, max_num = 2, include_equip = true, cancelable = true, skill_name = skill.name, skip = true }
+      { min_num = 1, max_num = 2, include_equip = true, cancelable = true, skill_name = skill.name, skip = true, prompt = "#qiao_liejie-cost" }
     )
     if #ids == 0 then return false end
     event:setCostData(self, { cards = ids })
@@ -34,7 +34,7 @@ skill:addEffect(fk.Damaged, {
     then
       room:askToDiscard(
         source,
-        { min_num = red, max_num = red, include_equip = true, cancelable = false, skill_name = skill.name }
+        { min_num = red, max_num = red, include_equip = true, cancelable = false, skill_name = skill.name, prompt = "#qiao_liejie-pay:::" .. red }
       )
     else
       p:drawCards(red, skill.name)

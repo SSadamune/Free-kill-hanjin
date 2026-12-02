@@ -29,7 +29,7 @@ skill:addEffect(fk.EventPhaseEnd, {
         return other:getHandcardNum() == n
       end),
       skill.name,
-      nil,
+      "#qiao_qingzhong-exchange",
       true
     )
     if to and to ~= p then

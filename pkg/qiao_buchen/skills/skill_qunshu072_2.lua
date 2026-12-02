@@ -18,7 +18,7 @@ skill:addEffect(fk.EventPhaseStart, {
       and #player.room.logic:getEventsOfScope(GameEvent.UseCard, 1, function(e) return e.data.from == player end, Player.HistoryTurn) > 0
   end,
   on_cost = function(self, event, target, player)
-    return player.room:askToSkillInvoke(player, { skill_name = skill.name })
+    return player.room:askToSkillInvoke(player, { skill_name = skill.name, prompt = "#qiao_tunjiang-draw" })
   end,
   on_use = function(self, event, target, player)
     local n = 0

@@ -9,7 +9,7 @@ skill:addEffect(fk.Damaged, {
   on_use = function(self, event, target, p)
     p:drawCards(1, skill.name)
     local x = math.max(1, p:usedSkillTimes(skill.name, Player.HistoryTurn))
-    M.discard(p, skill.name, x, math.max(x, #p:getCardIds("he")))
+    M.discard(p, skill.name, "#qiao_xingshen-discard:::" .. x, x, math.max(x, #p:getCardIds("he")))
   end,
 })
 

@@ -1,6 +1,7 @@
 local skill = fk.CreateSkill { name = "qiao__skill_qunwei048_1" }
 skill.qiaoImplemented = true
 skill:addEffect("active", {
+  prompt = "#qiao_mijiao-activate",
   card_num = 0,
   target_num = 1,
   max_phase_use_time = 1,
@@ -22,7 +23,10 @@ skill:addEffect("active", {
       end
     elseif diff < 0 then
       local ids =
-        room:askToDiscard(to, { min_num = -diff, max_num = -diff, cancelable = false, skill_name = skill.name })
+        room:askToDiscard(to, {
+          min_num = -diff, max_num = -diff, cancelable = false, skill_name = skill.name,
+          prompt = "#qiao_mijiao-discard::" .. p.id .. ":" .. (-diff),
+        })
       if
         #ids > 0
         and not to.dead

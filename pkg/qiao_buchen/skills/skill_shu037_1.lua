@@ -26,7 +26,7 @@ skill:addEffect(fk.AfterCardsMove, {
         ~= nil
   end,
   on_cost = function(self, event, target, p)
-    local to = M.choose(p, choices(p), skill.name)
+    local to = M.choose(p, choices(p), skill.name, "#qiao_qinqing-target")
     if to then
       event:setCostData(self, { tos = { to } })
       return true
@@ -36,7 +36,7 @@ skill:addEffect(fk.AfterCardsMove, {
     local room, to = p.room, event:getCostData(self).tos[1]
     local ids = room:askToCards(
       to,
-      { min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name, cancelable = false }
+      { min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name, cancelable = false, prompt = "#qiao_qinqing-recast" }
     )
     if #ids == 0 then
       return

@@ -31,7 +31,7 @@ skill:addEffect(fk.EventPhaseStart, {
     end
     local chosen = room:askToChooseCard(
       p,
-      { target = p, flag = { card_data = { { "qiao_jianshu_cards", remaining } } }, skill_name = skill.name }
+      { target = p, flag = { card_data = { { "qiao_jianshu_cards", remaining } } }, skill_name = skill.name, prompt = "#qiao_jianshu-store:::" .. skill.name }
     )
     Markers.put(p, source, skill.name, { chosen }, true)
     local d = M.slot(p, general)
@@ -41,7 +41,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local list = table.filter(room:getOtherPlayers(p), function(to)
       return M.same(p, to)
     end)
-    local ally = M.choose(p, list, skill.name, nil, true)
+    local ally = M.choose(p, list, skill.name, "#qiao_jianshu-ally", true)
     if not ally then
       return
     end

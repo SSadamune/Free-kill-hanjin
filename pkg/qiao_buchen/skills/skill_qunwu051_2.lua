@@ -11,7 +11,10 @@ skill:addEffect(fk.EventPhaseStart, {
   on_refresh = function(self, event, target, player)
     local room = player.room
     if #player:getCardIds("e") > 0 and room:askToSkillInvoke(target, { skill_name = skill.name, prompt = "#qiao-lixia::" .. player.id }) then
-      local id = room:askToChooseCard(target, { target = player, flag = "e", skill_name = skill.name })
+      local id = room:askToChooseCard(target, {
+        target = player, flag = "e", skill_name = skill.name,
+        prompt = "#qiao_lixia-equip::" .. player.id .. ":" .. skill.name,
+      })
       room:throwCard(id, skill.name, player, target)
       if not target.dead then room:loseHp(target, 1, skill.name) end
     else
@@ -26,7 +29,10 @@ skill:addEffect(fk.TurnEnd, {
     return target and not target.dead and not player.dead and player:getMark(mark) == target.id
   end,
   on_cost = function(self, event, target, player)
-    return player.room:askToSkillInvoke(player, { skill_name = skill.name })
+    return player.room:askToSkillInvoke(player, {
+      skill_name = skill.name,
+      prompt = "#qiao_lixia-draw::" .. target.id,
+    })
   end,
   on_use = function(self, event, target, player)
     player:drawCards(1, skill.name)

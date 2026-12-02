@@ -26,7 +26,10 @@ skill:addEffect(fk.DamageInflicted, {
   end,
   on_cost = function(self, event, target, p, data)
     local n = times(p, data.from)
-    local ids = p.room:askToCards(p, { min_num = n, max_num = n, skill_name = skill.name, cancelable = true })
+    local ids = p.room:askToCards(p, {
+      min_num = n, max_num = n, skill_name = skill.name, cancelable = true,
+      prompt = "#qiao_huisheng-show::" .. data.from.id .. ":" .. n,
+    })
     if #ids == n then
       event:setCostData(self, { cards = ids })
       return true
@@ -37,7 +40,7 @@ skill:addEffect(fk.DamageInflicted, {
     p.room:viewCards(data.from, { cards = ids, skill_name = skill.name })
     local id = p.room:askToChooseCard(
       data.from,
-      { target = p, flag = { card_data = { { "hand", ids } } }, skill_name = skill.name }
+      { target = p, flag = { card_data = { { "hand", ids } } }, skill_name = skill.name, prompt = "#qiao_huisheng-gain::" .. p.id .. ":" .. skill.name }
     )
     if id and table.contains(ids, id) and table.contains(p:getCardIds("h"), id) then
       p.room:obtainCard(data.from, id, false, fk.ReasonPrey, data.from, skill.name)

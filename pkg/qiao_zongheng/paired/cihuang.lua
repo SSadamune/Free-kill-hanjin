@@ -16,6 +16,7 @@ return function(variant)
         end)
         if #names > 0 then
           local use = C.selectVirtualCard(room, winner, { name = names, skill_name = name,
+            prompt = variant and "#qiao_cihuang-use-variant" or "#qiao_cihuang-use",
             cancelable = false, extra_data = { bypass_times = true } })
           if use then
             if variant then use.disresponsiveList = { winner == p and to or p } end

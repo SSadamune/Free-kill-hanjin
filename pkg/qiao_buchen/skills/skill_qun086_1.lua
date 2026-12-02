@@ -7,7 +7,7 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, p)
     return target ~= p and target.phase == Player.Start and p:hasSkill(skill.name) and #p:getCardIds("e") > 0
   end,
-  on_cost = function(self, event, target, p) return L.costDiscard(self, event, p, ".|.|.|equip") end,
+  on_cost = function(self, event, target, p) return L.costDiscard(self, event, p, "#qiao_xishe-slash::" .. target.id, ".|.|.|equip") end,
   on_use = function(self, event, target, p)
     local room, cards = p.room, event:getCostData(self).cards
     local sourceKey = Change.skillChangeSourceKey(room, p, skill.name)
@@ -16,7 +16,10 @@ skill:addEffect(fk.EventPhaseStart, {
       if p.dead or target.dead then return end
       L.slash(room, p, target, skill.name, {qiao_xishe_no_response = target.hp < p.hp, [sourceMark] = sourceKey})
       if p.dead or target.dead or #p:getCardIds("e") == 0 then break end
-      cards = room:askToDiscard(p, {min_num = 1, max_num = 1, include_equip = true, pattern = ".|.|.|equip", skill_name = skill.name, cancelable = true, skip = true})
+      cards = room:askToDiscard(p, {
+        min_num = 1, max_num = 1, include_equip = true, pattern = ".|.|.|equip", skill_name = skill.name, cancelable = true, skip = true,
+        prompt = "#qiao_xishe-slash::" .. target.id,
+      })
     end
   end,
 })
@@ -36,7 +39,7 @@ skill:addEffect(fk.Death, {
       and #Change.candidates(p.room, p, true, {}) > 0
   end,
   on_cost = function(self, event, target, p)
-    return p.room:askToSkillInvoke(p, { skill_name = skill.name })
+    return p.room:askToSkillInvoke(p, { skill_name = skill.name, prompt = "#qiao_xishe-deputy" })
   end,
   on_use = function(self, event, target, p, data)
     Change.performSkillChangeDeputy(p.room, p, p, skill.name, {hidden = true}, data.damage.card:getMark(sourceMark))

@@ -3,6 +3,7 @@ skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
 local function price(p, to) return p:distanceTo(to) - 1 end
 skill:addEffect("active", {
+  prompt = "#qiao_daoyun-activate",
   card_num = 0,
   target_num = 1,
   max_phase_use_time = 1,
@@ -19,7 +20,8 @@ skill:addEffect("active", {
     if n <= 0 then return end
     local ids = room:askToDiscard(
       p,
-      { min_num = n, max_num = n, include_equip = true, cancelable = false, skill_name = skill.name }
+      { min_num = n, max_num = n, include_equip = true, cancelable = false, skill_name = skill.name,
+        prompt = "#qiao_daoyun-discard::" .. to.id .. ":" .. n }
     )
     if #ids ~= n or to.dead or p.dead then return end
     room:damage { from = p, to = to, damage = 1, skillName = skill.name }
