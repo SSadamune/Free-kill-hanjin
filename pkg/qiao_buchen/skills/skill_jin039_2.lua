@@ -1,0 +1,24 @@
+local skill = fk.CreateSkill { name = "qiao__skill_jin039_2", tags = { Skill.Limited } }
+skill.qiaoImplemented = true
+local B = require "packages.qiao.pkg.qiao_buchen.util"
+skill:addEffect(fk.TurnEnd, {
+  can_trigger = function(self, event, target, player)
+    return target and not target.dead and not target:isKongcheng() and player:hasSkill(skill.name)
+      and player:usedSkillTimes(skill.name, Player.HistoryGame) == 0
+      and #player.room.logic:getActualDamageEvents(1, function(e)
+        return not e.data.to.dead and B.same(player, e.data.to)
+      end, Player.HistoryTurn) > 0
+  end,
+  on_use = function(self, event, target, player)
+    player.room:askToUseVirtualCard(target, {name = "qiao__archery_attack", subcards = target:getCardIds("h"),
+      skill_name = skill.name, cancelable = false})
+  end,
+})
+skill:addEffect(fk.Death, {
+  can_refresh = function(self, event, target, player)
+    return target ~= player and B.same(player, target) and player:usedSkillTimes(skill.name, Player.HistoryGame) > 0
+  end,
+  on_refresh = function(self, event, target, player) player:setSkillUseHistory(skill.name, 0, Player.HistoryGame) end,
+})
+
+return skill

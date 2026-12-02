@@ -22,9 +22,14 @@ QtObject {
       ? (inRoom ? GuestIllustration.roomFactions(registered) : registered) : [];
     const picture = GuestIllustration.picture(name,
       enabledInContext && (!onlyRegistered || guestFactions.length > 0));
-    const printed = inRoom && !guestFactions.length ? Ltk.getGeneralData(name) : null;
-    return { picture, guestFactions, factions: printed
-      ? [printed.kingdom, printed.subkingdom].filter(Boolean) : guestFactions };
+    let display = guestFactions;
+    if (!display.length) {
+      const printed = Ltk.getGeneralData(name);
+      const key = JSON.stringify(name);
+      const extra = Lua.ev(`Fk.generals[${key}] and Fk.generals[${key}].qiaoKingdoms and json.encode(Fk.generals[${key}].qiaoKingdoms)`);
+      display = extra ? JSON.parse(extra) : [printed.kingdom, printed.subkingdom].filter(Boolean);
+    }
+    return { picture, guestFactions, factions: display };
   }
 
   // Core and utility create their delegates dynamically. Attach once at the

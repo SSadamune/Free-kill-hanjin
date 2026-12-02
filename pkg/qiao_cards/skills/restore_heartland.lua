@@ -49,8 +49,7 @@ skill:addEffect("cardskill", {
     if target.dead or target:isRemoved() then return end
 
     -- 用牌时已确定为蜀，且该目标当前为蜀，才强化其本人的这次结算。
-    local boosted = FactionTricks.useConfirmed(effect.extra_data)
-      and FactionTricks.isConfirmedKingdom(target, "shu")
+    local boosted = FactionTricks.benefits(effect.extra_data, target, "shu")
 
     local slashUsable = canUseSlash(target)
     local options = {}

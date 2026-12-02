@@ -1,0 +1,40 @@
+local skill = fk.CreateSkill { name = "qiao__skill_jin086_1" }
+skill.qiaoImplemented = true
+local B = require "packages.qiao.pkg.qiao_buchen.util"
+local Pool = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local mark, later = "qiao_huanchao_kingdoms", "qiao_huanchao-turn"
+local function entry(room, kingdom)
+  return table.find(Pool.availableTricks(room), function(trick) return trick.kingdom == kingdom end)
+end
+skill:addEffect(fk.Deathed, {
+  can_trigger = function(self, event, target, p)
+    return p:hasSkill(skill.name)
+      and target.kingdom ~= "unknown"
+      and not table.contains(p:getTableMark(mark), target.kingdom)
+      and (entry(p.room, target.kingdom) ~= nil or B.same(p, target))
+  end,
+  on_use = function(self, event, target, p)
+    local room = p.room
+    room:addTableMarkIfNeed(p, mark, target.kingdom)
+    local trick = entry(room, target.kingdom)
+    if B.same(p, target) then room:addPlayerMark(p, later, 1) end
+    if trick then room:obtainCard(p, trick.id, true, fk.ReasonJustMove, p, skill.name) end
+  end,
+})
+skill:addEffect(fk.TurnEnd, {
+  is_delay_effect = true,
+  mute = true,
+  can_trigger = function(self, event, target, p) return not p.dead and p:getMark(later) > 0 end,
+  on_use = function(self, event, target, p)
+    local n = p:getMark(later)
+    p.room:setPlayerMark(p, later, 0)
+    for _ = 1, n do
+      if p.dead then break end
+      local to = B.choose(p, p.room:getPresentPlayers(), skill.name, "#qiao_huanchao-turn", true)
+      if to then to:gainAnExtraTurn(true, skill.name) end
+    end
+  end,
+})
+Fk:loadTranslationTable { ["#qiao_huanchao-turn"] = "还朝：令一名角色获得一个额外回合" }
+
+return skill

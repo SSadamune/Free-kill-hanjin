@@ -50,7 +50,7 @@ end
 
 --- 本次用牌时已确定为魏，且该参与者当前为魏。
 local function weiExempt(confirmed, participant)
-  return confirmed and participant ~= nil and participant.kingdom == "wei"
+  return FactionTricks.benefits(confirmed, participant, "wei")
 end
 
 --- 第一项：弃一张手牌（或按魏条件跳过），再视为对目标使用一张【杀】。
@@ -139,7 +139,7 @@ skill:addEffect("cardskill", {
     local target = effect.to
     if effect.from == nil or target == nil then return end
     if target.dead or target:isRemoved() then return end
-    local confirmed = FactionTricks.useConfirmed(effect.extra_data)
+    local confirmed = effect.extra_data
     local participants = {}
     for _, player in ipairs(room:getAlivePlayers()) do
       if player ~= target and player:isAlive() and not player:isRemoved() then

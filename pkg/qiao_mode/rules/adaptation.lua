@@ -8,6 +8,7 @@ local supportContexts = setmetatable({}, { __mode = "k" })
 local conditions = { "fujia", "canqu", "zhuzhan", "kongchao", "gujun" }
 local effects = {}
 A.Triggered = TriggerEvent:subclass("QiaoAdaptationTriggered")
+A.SupportFinished = TriggerEvent:subclass("QiaoAdaptationSupportFinished")
 
 local function extra(use)
   use.extra_data = use.extra_data or {}
@@ -376,13 +377,21 @@ function A.registerEffect(name, spec)
   effects[name] = spec
 end
 
+local JIEZHAO = "qiao__skill_jin038_1"
+local function canSupport(player, use)
+  if player.dead or player:isRemoved() then return false end
+  if player == use.from then return use.card.type == Card.TypeTrick and player:hasSkill(JIEZHAO) end
+  return not table.contains(use.tos or {}, player)
+end
+
 local function validSupportCard(player, use, reply)
-  if player.dead or player:isRemoved() or player == use.from
-    or table.contains(use.tos or {}, player) then return end
+  if not canSupport(player, use) then return end
   if type(reply) ~= "table" then return end
   local ids = type(reply.card) == "table" and reply.card.subcards or reply
   if type(ids) ~= "table" or #ids ~= 1 or type(ids[1]) ~= "number" then return end
   local id = ids[1]
+  if reply.interaction_data == "qiao_jiezhao_top" and player:hasSkill(JIEZHAO)
+    and table.contains(player:getCardIds("he"), id) then return id, true end
   if table.contains(player:getCardIds("h"), id) and Fk:getCardById(id).type == use.card.type
     and not player:prohibitDiscard(id) then return id end
 end
@@ -396,7 +405,7 @@ function A.askForSupport(room, use, entry)
   -- The shared focus notification names participants. Use public eligibility
   -- here and check the private card type only in each request and its reply.
   local candidates = table.filter(room:getPresentPlayers(), function(p)
-    return p ~= use.from and not table.contains(use.tos or {}, p) and not p:isKongcheng()
+    return canSupport(p, use) and (not p:isKongcheng() or p:hasSkill(JIEZHAO) and not p:isNude())
   end)
   local prompt = "#qiao_adaptation_support:" .. use.from.id .. "::" .. use.card:getTypeString()
   if entry then prompt = prompt .. ":qiao_adaptation_" .. entry.effect end
@@ -410,7 +419,12 @@ function A.askForSupport(room, use, entry)
       }
       -- Keep the live use on the server. Only the public effect label goes to the client.
       if entry then supportContexts[extraData] = { use = use, entry = entry } end
-      req:setData(p, { "discard_skill", prompt, true, extraData })
+      if p:hasSkill(JIEZHAO) then
+        extraData.support_type = use.card:getTypeString()
+        req:setData(p, { "qiao__buchen_jiezhao_support", prompt, true, extraData })
+      else
+        req:setData(p, { "discard_skill", prompt, true, extraData })
+      end
     end
     -- Invalid replies are cancellations, not race winners. All requests are still sent together.
     local originalCheck = req._checkReply
@@ -422,10 +436,17 @@ function A.askForSupport(room, use, entry)
     req:ask()
     local winner = req.winners[1]
     if not winner then return false end
-    local id = validSupportCard(winner, use, req:getResult(winner))
+    local id, top = validSupportCard(winner, use, req:getResult(winner))
     if id then
-      room:throwCard(id, "#qiao_adaptation_rule", winner, winner)
-      if not table.contains(winner:getCardIds("h"), id) then
+      if top or winner == use.from then
+        room:useSkill(winner, Fk.skills[JIEZHAO], function()
+          if top then room:moveCardTo(id, Card.DrawPile, nil, fk.ReasonPut, JIEZHAO, nil, false, winner)
+          else room:throwCard(id, JIEZHAO, winner, winner) end
+        end)
+      else
+        room:throwCard(id, "#qiao_adaptation_rule", winner, winner)
+      end
+      if (top and room:getCardArea(id) == Card.DrawPile) or (not top and not table.contains(winner:getCardIds("h"), id)) then
         return true, { player = winner.id, card = id }
       end
     end
@@ -560,6 +581,9 @@ function A.resolve(room, use)
         room:sendLog { type = "#InvokeSkillQiaoAdaptation", from = use.from.id,
           arg = "qiao_condition_" .. entry.condition }
         room.logic:trigger(A.Triggered, use.from, { use = use, entry = table.clone(record) })
+      end
+      if entry.support then
+        room.logic:trigger(A.SupportFinished, use.from, { use = use, entry = table.clone(record) })
       end
     end
   end

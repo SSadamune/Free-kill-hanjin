@@ -70,7 +70,7 @@ end
 ---@return string[]
 function M.affiliations(g)
   local result = {}
-  for _, k in ipairs({ g.kingdom, g.subkingdom }) do
+  for _, k in ipairs(g.qiaoKingdoms or { g.kingdom, g.subkingdom }) do
     if M.isKnown(k) then table.insertIfNeed(result, k) end
   end
   return result

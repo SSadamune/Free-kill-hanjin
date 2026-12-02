@@ -1,0 +1,23 @@
+local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local skill = fk.CreateSkill { name = "qiao__skill_weihan088_1", attached_skill_name = "qiao__buchen_guixin&" }
+skill.qiaoImplemented = true
+
+skill:addEffect(fk.TargetSpecifying, {
+  can_trigger = function(self, event, target, p, data)
+    return p:hasSkill(skill.name)
+      and data.firstTarget
+      and (data.extra_data or {}).qiao_guixin_owner == p.id
+      and table.contains(data.card.skillNames, skill.name)
+  end,
+  on_use = function(self, event, target, p, data)
+    for _, to in ipairs(data:getAllTargets()) do
+      data:cancelTarget(to)
+    end
+    local ids = p.room:getSubcardsByRule(data.card, { Card.Processing })
+    if #ids > 0 and M.present(data.from) then
+      p.room:obtainCard(data.from, ids, true, fk.ReasonJustMove, p, skill.name)
+    end
+  end,
+})
+
+return skill

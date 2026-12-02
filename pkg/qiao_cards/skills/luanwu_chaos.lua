@@ -149,8 +149,7 @@ skill:addEffect("cardskill", {
 
     -- 群势力条款：该目标结算后按当前手牌检查，为零则补至其当前体力值。
     if target.dead or target:isRemoved() then return end
-    if not FactionTricks.useConfirmed(effect.extra_data) then return end
-    if not FactionTricks.isConfirmedKingdom(target, "qun") then return end
+    if not FactionTricks.benefits(effect.extra_data, target, "qun") then return end
     if #handIds(target) == 0 and target.hp > 0 then
       target:drawCards(target.hp, skill.name)
     end

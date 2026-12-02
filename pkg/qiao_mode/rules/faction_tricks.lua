@@ -82,4 +82,13 @@ function M.useConfirmed(extra_data)
   return type(entry) == "table" and entry.confirmed == true, entry
 end
 
+--- 傅嘏〖达显〗只扩宽本次锦囊的受益势力。其他势力仍按原使用快照判定。
+function M.benefits(extra, player, kingdom)
+  if not player then return false end
+  if M.useConfirmed(extra) and M.isConfirmedKingdom(player, kingdom) then return true end
+  if not extra or not extra.qiao_daxian_kingdoms then return false end
+  local H = require "packages.hegemony.util"
+  return table.contains(extra.qiao_daxian_kingdoms, H.getKingdom(player))
+end
+
 return M

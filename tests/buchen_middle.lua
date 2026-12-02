@@ -1,0 +1,461 @@
+local support = __dofile("../../../tests/support/hegemony.lua")
+local T = __dofile("../../../tests/support/skill_test.lua")
+Testqiao_buchen_middle = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+
+local function play(code, run)
+  local room = FkTest.room
+  FkTest.runInRoom(function()
+    T.installBlankGenerals(room, { "wei", "wei", "shu", "wu", "han", "jin", "qun", "qun" })
+    local p = room.players[1]
+    local name = "qiao_heg__" .. code
+    T.installDualGenerals(
+      room,
+      p,
+      { main = name, deputy = "qiao_test__wei_2", kingdom = Fk.generals[name].kingdom }
+    )
+    room.current, p.phase = p, Player.Play
+    run(room, p, room.players[2], room.players[3])
+  end)
+end
+
+local function give(room, p, name, suit, n)
+  local card = room:printCard("qiao__" .. name, suit or Card.Heart, n or 6)
+  room:obtainCard(p, card, false, fk.ReasonJustMove)
+  return card
+end
+
+function Testqiao_buchen_middle:testJusangLowersNumberAndRetrievesOwnCard()
+  play("hanwu071", function(room, p, other)
+    local a, b = give(room, p, "slash", nil, 9), give(room, other, "slash", nil, 7)
+    local data = { from = other, fromCard = b, tos = { p }, reason = "test", results = { [p] = { toCard = a } } }
+    T.withSkillRequests(room, "qiao__skill_hanwu071_1", {
+      askToSkillInvoke = function()
+        return true
+      end,
+    }, function()
+      room:pindian(data)
+    end)
+    lu.assertEquals(data.results[p].toCard.number, 6)
+    lu.assertIs(data.results[p].winner, other)
+    lu.assertEquals(room:getCardArea(b.id), Card.DiscardPile)
+    lu.assertTrue(table.contains(p:getCardIds("h"), a.id))
+  end)
+end
+
+function Testqiao_buchen_middle:testQingzhongChoosesSelfAmongTiedMinimum()
+  play("weijin069", function(room, p)
+    local skill = "qiao__skill_weijin069_2"
+    T.withSkillRequests(room, skill, {
+      askToSkillInvoke = function()
+        return true
+      end,
+      askToChoosePlayers = function(_, who, params)
+        lu.assertTrue(table.contains(params.targets, p))
+        return { p }
+      end,
+    }, function()
+      local before = p:getHandcardNum()
+      room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Play })
+      lu.assertEquals(p:getHandcardNum(), before + 2)
+      room:throwCard(p:getCardIds("h"), skill, p, p)
+      room.logic:trigger(fk.EventPhaseEnd, p, { phase = Player.Play })
+      lu.assertEquals(p:getHandcardNum(), 0)
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testWeiguUsesSuitOfDiscardAndOnlyBansUse()
+  play("shuwu081", function(room, p, other)
+    local heart = give(room, p, "jink", Card.Heart)
+    local slash = give(room, other, "slash", Card.Spade)
+    T.withSkillRequests(room, "qiao__skill_shuwu081_1", {
+      askToChoice = function()
+        return "discard1"
+      end,
+      askToDiscard = function(_, who, params)
+        room:throwCard(heart, params.skill_name, who, who)
+        return { heart.id }
+      end,
+    }, function()
+      room:useCard { from = other, tos = { p }, card = slash, disresponsiveList = { p } }
+      lu.assertTrue(other:prohibitUse(heart))
+      lu.assertTrue(p:prohibitUse(heart))
+      lu.assertFalse(p:prohibitUse(slash))
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testWunanCostsAtLeastTwoAndOnlyOnce()
+  play("wujin046", function(room, p, other)
+    local name = "qiao__retinue_skill_wunan_jun"
+    room:handleAddLoseSkills(p, name)
+    local calls = 0
+    T.withSkillRequests(room, name, {
+      askToDiscard = function(_, who, params)
+        calls = calls + 1
+        lu.assertEquals(params.min_num, 2)
+        return { who:getCardIds("h")[1], who:getCardIds("h")[2] }
+      end,
+    }, function()
+      local first = { from = p, tos = { other }, card = Fk:cloneCard("qiao__slash") }
+      room.logic:trigger(fk.CardUsing, p, first)
+      lu.assertTrue(table.contains(first.disresponsiveList, other))
+      room.logic:trigger(fk.CardUsing, p, { from = p, tos = { other }, card = Fk:cloneCard("qiao__slash") })
+      lu.assertEquals(calls, 1)
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testZhongshiOnlyAddsDamageForAnActualUnchain()
+  play("wu038", function(room, p, ally, source)
+    p.hp, p.maxHp = 8, 8
+    room:setPlayerProperty(ally, "kingdom", "wu")
+    p:setChainState(true)
+    room:damage { from = source, to = p, damage = 1, damageType = fk.FireDamage }
+    lu.assertEquals(p.hp, 7)
+    p:setChainState(true)
+    ally:setChainState(true)
+    ally.faceup = false
+    room:damage { from = source, to = p, damage = 1, damageType = fk.FireDamage }
+    lu.assertEquals(p.hp, 5)
+    lu.assertFalse(ally.chained)
+    lu.assertFalse(ally.faceup)
+  end)
+end
+
+function Testqiao_buchen_middle:testChuhaiTwoActualVictimsGrantMouduan()
+  play("wujin046", function(room, p, one, two)
+    local a = give(room, p, "jink")
+    local b = give(room, p, "jink")
+    for _, other in ipairs({ one, two }) do
+      room:throwCard(other:getCardIds("h"), "test", other, other)
+      other.hp, other.maxHp = 6, 6
+    end
+    local sk = Fk.skills["qiao__skill_wujin046_1"]
+    sk:onUse(room, { from = p, cards = { a.id, b.id }, tos = { one, two } })
+    lu.assertEquals(one.hp, 5)
+    lu.assertEquals(two.hp, 5)
+    lu.assertTrue(p:hasSkill("qiao__skill_wu003_2"))
+    lu.assertFalse(sk:canUse(p))
+  end)
+end
+
+function Testqiao_buchen_middle:testGuifaColorlessSlashRewritesDamage()
+  play("qun044045", function(room, p, other)
+    other.hp, other.maxHp = 6, 6
+    room:useCard { from = p, card = Fk:cloneCard("qiao__slash"), tos = { other }, disresponsiveList = { other } }
+    lu.assertEquals(other.hp, 5)
+    local events = room.logic:getActualDamageEvents(1, function(e)
+      return e.data.from == p and e.data.to == other
+    end, Player.HistoryGame)
+    lu.assertEquals(events[1].data.damageType, fk.FireDamage)
+  end)
+end
+
+function Testqiao_buchen_middle:testHuiShengCannotPreventDamageBeforeSourceUsedAnyCard()
+  play("shu037", function(room, p, other)
+    p.hp, p.maxHp = 6, 6
+    T.withSkillRequests(room, "qiao__skill_shu037_2", {
+      askToCards = function()
+        error("不应询问展示零张牌")
+      end,
+    }, function()
+      room:damage { from = other, to = p, damage = 1 }
+    end)
+    lu.assertEquals(p.hp, 5)
+  end)
+end
+
+function Testqiao_buchen_middle:testJiezhaoUsesOriginalPlayersTargetLegality()
+  play("jin038", function(room, p, source, friend)
+    local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    local enemy = room.players[4]
+    room:setPlayerProperty(friend, "kingdom", source.kingdom)
+    room:setPlayerProperty(enemy, "kingdom", "wu")
+    local selected = false
+    local use = UseCardData:new {
+      from = source,
+      card = Fk:cloneCard("qiao__archery_attack"),
+      tos = { friend, enemy },
+      subTos = { {}, {} },
+    }
+    T.withSkillRequests(room, "qiao__buchen_jiezhao_pick", {
+      askToUseActiveSkill = function(_, who, params)
+        selected = true
+        local targets = params.extra_data.legal_targets.qiao__befriend_attacking
+        lu.assertFalse(table.contains(targets, friend.id))
+        lu.assertTrue(table.contains(targets, enemy.id))
+        return true, { targets = { enemy }, interaction = "qiao__befriend_attacking" }
+      end,
+    }, function()
+      room.logic:trigger(A.SupportFinished, source, { use = use, entry = { support = { player = p.id } } })
+    end)
+    lu.assertTrue(selected)
+    lu.assertEquals(use.tos, {})
+  end)
+end
+
+function Testqiao_buchen_middle:testDizaiDeclinesThenTransfersOnlyOnce()
+  play("weihan088",function(room,p,ally,source)
+    p.hp,p.maxHp,ally.hp,ally.maxHp=7,7,7,7
+    local accept=false
+    T.withSkillRequests(room,"qiao__skill_weihan088_2",{askToSkillInvoke=function(_,who)
+      return accept and who==p
+    end},function()
+      room:damage{from=source,to=ally,damage=1}
+      lu.assertEquals(ally.hp,6)
+      accept=true
+      room:damage{from=source,to=ally,damage=1}
+      lu.assertEquals(ally.hp,6)
+      lu.assertEquals(p.hp,6)
+      room:damage{from=source,to=ally,damage=1}
+      lu.assertEquals(ally.hp,5)
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testJingdeRevealsSourcesDeputyToReduceDamage()
+  play("shuhan053",function(room,p,source)
+    source:hideGeneral(true)
+    lu.assertEquals(source.deputyGeneral,"anjiang")
+    local hp=p.hp
+    T.withSkillRequests(room,"qiao__skill_shuhan053_2",{askToChoice=function(_,who,params)
+      lu.assertTrue(table.contains(params.choices,"qiao_jingde_source_deputy"))
+      return "qiao_jingde_source_deputy"
+    end},function()
+      room:damage{from=source,to=p,damage=1}
+    end)
+    lu.assertNotEquals(source.deputyGeneral,"anjiang")
+    lu.assertEquals(p.hp,hp)
+  end)
+end
+
+function Testqiao_buchen_middle:testShiliTieHidesZulangAndDrawsNothing()
+  play("qunwu254",function(room,p,other)
+    for _,to in ipairs({p,other}) do
+      room:throwCard(to:getCardIds("h"),"test",to,to)
+      give(room,to,"jink",Card.Club,7)
+    end
+    Fk.skills["qiao__buchen_shili&"]:onUse(room,{from=other,tos={p},cards={}})
+    lu.assertEquals(p.general,"anjiang")
+    lu.assertTrue(p:isKongcheng())
+  end)
+end
+
+function Testqiao_buchen_middle:testGongqinDiscardsFourDistinctSuitsForPeach()
+  play("jinhan092",function(room,p,other)
+    local ids={}
+    for _,suit in ipairs({Card.Spade,Card.Club,Card.Heart,Card.Diamond}) do
+      table.insert(ids,give(room,p,"jink",suit).id)
+    end
+    other.hp=0
+    T.withSkillRequests(room,"qiao__skill_jinhan092_1",{
+      askToSkillInvoke=function() return true end,
+      askToDiscard=function(_,who,params)
+        room:throwCard(ids,params.skill_name,who,who)
+        return ids
+      end,
+    },function()
+      room.logic:trigger(fk.EnterDying,other,{who=other})
+    end)
+    lu.assertEquals(other.hp,1)
+    lu.assertTrue(table.contains(p:getTableMark("qiao_peach_recipients"),other.id))
+  end)
+end
+
+function Testqiao_buchen_middle:testHengziCannotRemoveCurrentPlayer()
+  play("shuqun038",function(room,p,other)
+    local to=p
+    T.withSkillRequests(room,"qiao__skill_shuqun038_2",{askToChoosePlayers=function() return {to} end},function()
+      local use={from=p,tos={p},card=Fk:cloneCard("qiao__crossbow")}
+      room.logic:trigger(fk.CardUseFinished,p,use)
+      lu.assertFalse(p:isRemoved())
+      to=other
+      room.logic:trigger(fk.CardUseFinished,p,use)
+      lu.assertTrue(other:isRemoved())
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testXingshenCountsCurrentInvocation()
+  play("jinqun079",function(room,p,source)
+    local minimums={}
+    p.hp,p.maxHp=8,8
+    T.withSkillRequests(room,"qiao__skill_jinqun079_1",{
+      askToSkillInvoke=function() return true end,
+      askToDiscard=function(_,who,params)
+        table.insert(minimums,params.min_num)
+        local ids=table.slice(who:getCardIds("h"),1,params.min_num+1)
+        room:throwCard(ids,params.skill_name,who,who)
+        return ids
+      end,
+    },function()
+      room:damage{from=source,to=p,damage=1}
+      room:damage{from=source,to=p,damage=1}
+    end)
+    lu.assertEquals(minimums,{1,2})
+  end)
+end
+
+function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommendations()
+  play("wei041",function(room,p,other)
+    local Guest=require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local Change=require "packages.qiao.pkg.qiao_mode.rules.general_change"
+    local names={"qiao_heg__shuwu081","qiao_heg__shuqun038","qiao_heg__qunwu254"}
+    room.general_pile=table.simpleClone(names)
+    for _,name in ipairs(names) do table.removeOne(room.disabled_generals,name) end
+    Guest.store(room,{
+      [names[1]]=Guest.resolve(names[1],{"shu","qun","wu"}),
+      [names[2]]=Guest.resolve(names[2],{"shu","qun","wu"}),
+      [names[3]]=Guest.resolve(names[3],{"shu","qun","wu"}),
+    })
+    local n=p:getHandcardNum()
+    local choose=Change.chooseGeneral
+    Change.chooseGeneral=function() return names[2] end
+    local ok,err=pcall(room.damage,room,{from=other,to=p,damage=1})
+    Change.chooseGeneral=choose
+    if not ok then error(err,0) end
+    lu.assertEquals(p:getTableMark("@qiao_buchen_jian"),{names[2]})
+    lu.assertEquals(p:getHandcardNum(),n+2)
+    lu.assertEquals(#room.general_pile,0)
+  end)
+end
+
+function Testqiao_buchen_middle:testGongsunZanGivesTheAcquiredSlashAndDraws()
+  play("qunhan026",function(room,p,ally)
+    room:setPlayerProperty(ally,"kingdom",p.kingdom)
+    local slash=room:printCard("qiao__slash",Card.Heart,9)
+    local used=false
+    T.withSkillRequests(room,"qiao__skill_qunhan026_2",{
+      askToChooseCardsAndPlayers=function(_,holder,params)
+        if not used and holder==ally and table.contains(holder:getCardIds("h"),slash.id) then
+          used=true
+          lu.assertTrue(table.contains(params.targets,p))
+          return {p},{slash.id},true
+        end
+        return {},{},false
+      end,
+    },function()
+      local size=ally:getHandcardNum()
+      room:obtainCard(ally,slash,false,fk.ReasonJustMove)
+      lu.assertTrue(used)
+      lu.assertTrue(table.contains(p:getCardIds("h"),slash.id))
+      lu.assertEquals(ally:getHandcardNum(),size+1)
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testHuangquanCanKeepARecommendationAlone()
+  play("shuwei052",function(room,p)
+    local chosen
+    for _,other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other,"kingdom","wei") end
+    T.withSkillRequests(room,"qiao__skill_shuwei052_1",{
+      askToSkillInvoke=function() return true end,
+      askToChooseCard=function(_,who,params)
+        chosen=params.flag.card_data[1][2][1]
+        return chosen
+      end,
+    },function()
+      p.phase=Player.Start
+      room.logic:trigger(fk.EventPhaseStart,p,{phase=Player.Start})
+      lu.assertNotNil(chosen)
+      lu.assertEquals(p:getPile("qiao_buchen_shu"),{chosen})
+      lu.assertEquals(p.general,"qiao_heg__shuwei052")
+      p.hp=1
+      local sk=Fk.skills["qiao__skill_shuwei052_2"]
+      local card=sk:viewAs(p,{})
+      lu.assertEquals(card.name,"qiao__guozhan__nullification")
+      lu.assertEquals(card.subcards,{chosen})
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testJieshouOwnerCanRevealOwnOtherGeneralForTwoCards()
+  play("shujin082",function(room,p,source)
+    p:hideGeneral(true)
+    local n=p:getHandcardNum()
+    local hp=p.hp
+    local sk="qiao__skill_shujin082_1"
+    local use=UseCardData:new{from=source,tos={p},card=Fk:cloneCard("qiao__slash")}
+    local aim=AimData:new{from=source,to=p,card=use.card,use=use,tos=AimData:initAimGroup({p})}
+    T.withSkillRequests(room,sk,{
+      askToSkillInvoke=function() return true end,
+      askToChoice=function(_,who,params)
+        if who==p then
+          return table.find(params.choices,function(choice) return choice:startsWith("revealDeputy") end)
+        end
+        return "Cancel"
+      end,
+    },function() room.logic:trigger(fk.TargetConfirmed,p,aim) end)
+    lu.assertEquals(p:getHandcardNum(),n+2)
+    lu.assertEquals(p.hp,hp)
+    lu.assertNotEquals(p.deputyGeneral,"anjiang")
+  end)
+end
+
+function Testqiao_buchen_middle:testDuanGuiClearsDeferredHideWhenTrickTargetsRecipientAgain()
+  play("han038",function(room,p,other,source)
+    room:setPlayerMark(other,"qiao_jiejun_owners",{p.id})
+    local card=Fk:cloneCard("qiao__duel")
+    local use=UseCardData:new{from=source,tos={other},card=card}
+    room.logic:trigger(fk.TargetConfirming,other,AimData:new{
+      from=source,to=other,card=card,use=use,tos=AimData:initAimGroup({other}),
+    })
+    lu.assertEquals(other:getMark("qiao_jiejun_owners"),0)
+    other.phase=Player.Start
+    room.logic:trigger(fk.EventPhaseStart,other,{phase=Player.Start})
+    lu.assertEquals(p.general,"qiao_heg__han038")
+  end)
+end
+
+function Testqiao_buchen_middle:testJuyiDeputyDrawsButDoesNotBecomeWild()
+  play("weiwu050",function(room,p)
+    local name="qiao_heg__weiwu050"
+    T.installDualGenerals(room,p,{main="qiao_test__wei_1",deputy=name,kingdom="wei"})
+    -- 测试桌按明置资料安装，本次事件是此实例第一次实际明置。
+    room:setTag("qiao_juyi_seen",false)
+    local H=require "packages.hegemony.util"
+    local n=0
+    for _ in pairs(H.getKingdomPlayersNum(room)) do n=n+1 end
+    local hand=p:getHandcardNum()
+    T.withSkillRequests(room,"qiao__skill_weiwu050_2",{askToSkillInvoke=function() return true end},function()
+      room.logic:trigger(fk.GeneralRevealed,p,{d=name})
+      room.logic:trigger(fk.GeneralRevealed,p,{d=name})
+    end)
+    lu.assertEquals(p:getHandcardNum(),hand+n)
+    lu.assertEquals(p.kingdom,"wei")
+    lu.assertEquals(p:getMark("@!!wild"),0)
+  end)
+end
+
+function Testqiao_buchen_middle:testWunanDoesNotApplyToLightningOrCollateral()
+  play("wujin046",function(room,p,other)
+    local name="qiao__retinue_skill_wunan_jun"
+    room:handleAddLoseSkills(p,name)
+    T.withSkillRequests(room,name,{askToDiscard=function() error("此牌不能发动无难军") end},function()
+      for _,card in ipairs({"qiao__lightning","qiao__collateral"}) do
+        local use={from=p,tos={other},card=Fk:cloneCard(card)}
+        room.logic:trigger(fk.CardUsing,p,use)
+        lu.assertNil(use.disresponsiveList)
+      end
+    end)
+  end)
+end
+
+function Testqiao_buchen_middle:testJiezhaoCanSupportOwnTrickWithBasicCardOnTop()
+  play("jin038",function(room,p,other)
+    local A=require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    local basic=give(room,p,"jink",Card.Club)
+    local reply=FkTest.ReplyUseSkill("qiao__buchen_jiezhao_support",{}, {basic.id})
+    reply.interaction_data="qiao_jiezhao_top"
+    FkTest.setNextReplies(p,{reply})
+    local use=UseCardData:new{from=p,tos={other},card=Fk:cloneCard("qiao__duel"),extra_data={}}
+    local ok,paid=A.askForSupport(room,use)
+    lu.assertTrue(ok)
+    lu.assertEquals(paid.player,p.id)
+    lu.assertEquals(room.draw_pile[1],basic.id)
+    lu.assertEquals(room:getCardArea(basic.id),Card.DrawPile)
+  end)
+end
+
+return { name = "qiao_buchen_middle" }
