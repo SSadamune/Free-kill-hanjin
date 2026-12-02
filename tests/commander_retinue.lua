@@ -353,11 +353,24 @@ function Testqiao_commander_retinue:testWildCommanderStopsServingOldFaction()
 
   FkTest.runInRoom(function() room():changeKingdom(holder, "wild") end)
   lu.assertEquals(C.factionOf(holder), "wei", "旧 role 仍用于翼从势力记录")
+  lu.assertEquals(#C.abilitySources(holder), 0, "野心家不能享受自己旧势力的统领")
   lu.assertEquals(#C.abilitySources(observer), 0, "成为野心家后不再向原势力开放统领")
   FkTest.runInRoom(function() room():changeKingdom(observer, "wild") end)
   lu.assertEquals(#C.abilitySources(observer), 0)
   lu.assertEquals(observer:getMark("qiao_commander_descriptions"), 0,
     "野心家不应显示原势力统领说明")
+end
+
+function Testqiao_commander_retinue:testWildPlayerCannotUseNormalFactionCommander()
+  local holder, wild = room().players[1], room().players[2]
+  setHidden(holder, "qiao_test__commander_alpha", nil, "wei")
+  setHidden(wild, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+  reveal(holder, false)
+  reveal(wild, false)
+  lu.assertTrue(#C.abilitySources(wild) > 0)
+  FkTest.runInRoom(function() room():changeKingdom(wild, "wild") end)
+  lu.assertEquals(#C.abilitySources(wild), 0, "野心家不能享受原势力统领")
+  lu.assertEquals(wild:getMark("qiao_commander_descriptions"), 0)
 end
 
 function Testqiao_commander_retinue:testHiddenFactionChangeKeepsOldAndAddsNewOnReveal()
@@ -859,7 +872,7 @@ local function useAbilityThroughEngine(player, sourceKey, tos)
   return result
 end
 
-function Testqiao_commander_retinue:testWangPingKeepsHisRetinueAfterShuLordDies()
+function Testqiao_commander_retinue:testWangPingKeepsRetinueAvailabilityButCannotUseCommanderAsWild()
   local player, neighbor, lord = room().players[1], room().players[2], room().players[8]
   local commander, retinue = "qiao_heg__shu023", "qiao_heg__retinue_wudang_feijun"
   setHidden(player, "qiao_heg__shu013", commander, "shu")
@@ -888,8 +901,9 @@ function Testqiao_commander_retinue:testWangPingKeepsHisRetinueAfterShuLordDies(
   lu.assertNil(sourceOf(commander).factions.shu)
   lu.assertEquals(C.availableRetinues(room(), ownFaction), { retinue })
   lu.assertEquals(C.availableRetinues(room(), otherFaction), {})
-  lu.assertNil(useAbilityThroughEngine(player, commander, { neighbor }))
-  lu.assertEquals(player.general, retinue)
+  lu.assertEquals(useAbilityThroughEngine(player, commander, { neighbor }), C.ABILITY_SKILL,
+    "野心家不能享受原势力统领效果")
+  lu.assertNotEquals(player.general, retinue)
 end
 
 local function setupHiddenSimaLun()

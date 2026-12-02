@@ -298,10 +298,10 @@ function M.sourceAuthorizedFor(room, source, player)
   local holder = room:getPlayerById(source.holder_id or 0)
   if holder == nil or player == nil or player.dead then return false end
   if isUnknown(M.factionOf(player)) then return false end
-  if holder == player then return true end
-  -- 野心家只能使用自身来源；不能因旧 role 仍为常规势力而继续向原势力
-  -- 其他角色开放统领能力。
+  -- 野心家不能享受任何原势力的统领效果，包括其成为野心家前持有的来源；
+  -- 翼从兵种登记仍单独保留。
   if holder.kingdom == "wild" or player.kingdom == "wild" then return false end
+  if holder == player then return true end
   return H.compareKingdomWith(holder, player)
 end
 
@@ -375,8 +375,8 @@ function M.refreshAvailability(room)
     for key, source in pairs(M.getSources(room)) do
       local active = M.sourceAuthorizedFor(room, source, player)
       local holder = room:getPlayerById(source.holder_id or 0)
-      local wildHolder = holder ~= nil and holder.kingdom == "wild" and holder ~= player
-      local wildViewer = player.kingdom == "wild" and holder ~= player
+      local wildHolder = holder ~= nil and holder.kingdom == "wild"
+      local wildViewer = player.kingdom == "wild"
       if active or (source.factions[faction] and not wildHolder and not wildViewer) then
         local retinues = table.filter(source.retinues, function(name)
           return M.retinueAllowed(room, name) and (not M.isLimitedRetinue(name) or not used[name])
