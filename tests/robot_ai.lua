@@ -1474,6 +1474,7 @@ function Testqiao_robot_ai:testQingzhouKeepsCardForPreventedDamageAndDiscardsFor
   scenario(function(room, source, target)
     local skill = "qiao__retinue_skill_qingzhou_jingrui"
     local retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+    local alternative = room.players[5]
     source.serverplayer:setState(fk.Player_Robot)
     target.serverplayer:setState(fk.Player_Robot)
     room:handleAddLoseSkills(target, "qiao__skill_wu032_1", nil, false, true)
@@ -1484,6 +1485,7 @@ function Testqiao_robot_ai:testQingzhouKeepsCardForPreventedDamageAndDiscardsFor
       local hand = other:getCardIds("h")
       if #hand > 0 then room:throwCard(hand, "test", other, other) end
       if other ~= target then give(room, other, "qiao__jink") end
+      if other ~= target and other ~= alternative then give(room, other, "qiao__jink") end
     end
     local card = give(room, target, "qiao__slash")
     room:setPlayerProperty(target, "shield", 0)
@@ -1497,17 +1499,19 @@ function Testqiao_robot_ai:testQingzhouKeepsCardForPreventedDamageAndDiscardsFor
         return chosen
       end,
     }, function()
-      local function activate()
-        local action = Request:new(source, "PlayCard"):getResult(source)
-        lu.assertEquals(action.card.skill, skill)
-        lu.assertEquals(action.targets, { target.id })
-        room:handleUseCardReply(source, action)
-      end
-      activate()
+      local action = Request:new(source, "PlayCard"):getResult(source)
+      lu.assertEquals(action.card.skill, skill)
+      lu.assertEquals(action.targets, { alternative.id })
+      -- Exercise the defender's reply when the attacker deliberately picks the protected seat.
+      room:handleUseCardReply(source, { card = { skill = skill, subcards = {} }, targets = { target.id } })
       lu.assertEquals(target.hp, 1)
       lu.assertEquals(room:getCardOwner(card.id).id, target.id)
       room:setPlayerProperty(target, "hp", 2)
-      activate()
+      give(room, alternative, "qiao__jink")
+      action = Request:new(source, "PlayCard"):getResult(source)
+      lu.assertEquals(action.card.skill, skill)
+      lu.assertEquals(action.targets, { target.id })
+      room:handleUseCardReply(source, action)
       lu.assertEquals(target.hp, 2)
       lu.assertEquals(room:getCardArea(card.id), Card.DiscardPile)
     end)
