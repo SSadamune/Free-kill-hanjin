@@ -11,6 +11,7 @@ QtObject {
   property var loyaltyEligible: ({})
   property var selectionModel: null
   property var yingqiPairs: ({})
+  property var pairing: ({})
   property var displayFactions: ({})
   property int selectionRevision: 0
 
@@ -29,6 +30,35 @@ QtObject {
   function cardNameAt(idx) {
     return root.selectionModel?.generals?.[idx]
       ?? root.cards?.itemAt(idx)?.dataModel?.name ?? "";
+  }
+
+  function isLegalPair(a, b) {
+    if (!a || !b || a === b) return false;
+    const partners = root.pairing?.[a];
+    return Array.isArray(partners) && partners.includes(b);
+  }
+
+  function hasLegalCompanion(cardIndex, cardName) {
+    if (!cardName) return false;
+    const selected = selectedIndices();
+    // 下方已选框不做组合合法性过滤：自由选将强行拼出的组合仍显示珠联璧合。
+    if (selected.includes(cardIndex)) return true;
+    if (selected.length >= 2) return false;
+    const card = root.cards?.itemAt(cardIndex);
+    if (!card?.dataModel) return false;
+    const check = idx => {
+      if (idx === cardIndex) return false;
+      const otherName = root.cardNameAt(idx);
+      if (!root.isLegalPair(cardName, otherName)) return false;
+      const other = root.cards?.itemAt(idx);
+      return !!(other?.dataModel && Ltk.isCompanionWith(card.dataModel, other.dataModel));
+    };
+    if (selected.length === 1) return check(selected[0]);
+    const count = root.cards?.count ?? 0;
+    for (let i = 0; i < count; ++i) {
+      if (check(i)) return true;
+    }
+    return false;
   }
 
   function loyaltyKingdomsFor(cardIndex, name) {
@@ -86,6 +116,7 @@ QtObject {
       const mainIdx = selected[0];
       const deputyIdx = selected[1];
       if (cardIndex !== mainIdx && cardIndex !== deputyIdx) return "";
+      // 已选框不按组合合法性过滤，自由选将强行拼出的组合也显示应期。
       return pairStatus(nameAt(mainIdx), nameAt(deputyIdx));
     }
 
@@ -101,15 +132,18 @@ QtObject {
         }
         return combineYingqiStatus(statuses);
       }
-      return pairStatus(selName, cardName);
+      // 上方候选牌只考虑能与已选武将合法组合的应期目标。
+      const forward = root.isLegalPair(selName, cardName) ? pairStatus(selName, cardName) : "";
+      const reverse = root.isLegalPair(cardName, selName) ? pairStatus(cardName, selName) : "";
+      return combineYingqiStatus([forward, reverse]);
     }
 
     const statuses = [];
     for (let i = 0; i < count; ++i) {
       if (i === cardIndex) continue;
       const other = nameAt(i);
-      const forward = pairStatus(cardName, other);
-      const reverse = pairStatus(other, cardName);
+      const forward = root.isLegalPair(cardName, other) ? pairStatus(cardName, other) : "";
+      const reverse = root.isLegalPair(other, cardName) ? pairStatus(other, cardName) : "";
       if (forward) statuses.push(forward);
       if (reverse) statuses.push(reverse);
     }
@@ -223,7 +257,8 @@ QtObject {
       SelectionBadge {
         objectName: "qiaoCompanionBadge"
         caption: Lua.tr("Companions")
-        visible: tags.card.dataModel?.hasCompanion ?? false
+        visible: (tags.card.dataModel?.hasCompanion ?? false)
+          && root.hasLegalCompanion(tags.cardIndex, tags.cardName)
       }
 
       SelectionBadge {
