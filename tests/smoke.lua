@@ -70,7 +70,8 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
   lu.assertEquals(bingqing.type, Package.GeneralPack)
   lu.assertEquals(bingqing.extensionName, "qiao")
   lu.assertTrue(table.contains(bingqing.game_modes_whitelist, "qiao_heg_mode"))
-  lu.assertEquals(#ClientUtil:getGenerals("qiao_bingqing"), 31)
+  lu.assertEquals(#ClientUtil:getGenerals("qiao_bingqing"), 32)
+  lu.assertTrue(table.contains(ClientUtil:getGenerals("qiao_bingqing"), "qiao_heg__wei037"))
   lu.assertEquals(#bingqing.cards, 0)
 end
 

@@ -16,6 +16,8 @@
 
 ## 牌资源与授技
 
+[兴宫](generals/fa/wei037.md#wei037-1)
+
 [烈誓](generals/zongheng/han027.md#han027-1) · [穷竭](generals/zongheng/han027.md#han027-2) · [简亮](generals/zongheng/shu074.md#shu074-1) · [危盟](generals/zongheng/shu074.md#shu074-2) · [气傲](generals/zongheng/shu078.md#shu078-1) · [御严](generals/zongheng/shu078.md#shu078-2) · [敦睦](generals/zongheng/wu018.md#wu018-2) · [明哲](generals/zongheng/wu018.md#wu018-3) · [驳言](generals/zongheng/wu089.md#wu089-2) · [狂才](generals/zongheng/qun060.md#qun060-1) · [舌剑](generals/zongheng/qun060.md#qun060-2)
 
 [垦屯](generals/zongheng/han045.md#han045-1)
@@ -73,6 +75,8 @@
 [密诏](generals/standard/han001.md#han001-2) · [惴恐](generals/standard/han008.md#han008-1) · [承诏](generals/standard/han010.md#han010-1) · [奋钺](generals/standard/han013.md#han013-1) · [戡难](generals/standard/han017.md#han017-1) · [逆拒](generals/standard/han017.md#han017-2) · [驱虎](generals/standard/wei013.md#wei013-1) · [烈刃](generals/standard/shu015.md#shu015-2) · [鹰扬](generals/shi/wu010.md#wu010-2) · [天义](generals/standard/wu012.md#wu012-1) · [酣战](generals/standard/wu012.md#wu012-2) · [识度](generals/standard/jin008.md#jin008-2)
 
 ## 判定与花色
+
+[恢廓](generals/fa/wei037.md#wei037-2)
 
 [弘缓](generals/zongheng/wu018.md#wu018-1) · [明哲](generals/zongheng/wu018.md#wu018-3)
 
