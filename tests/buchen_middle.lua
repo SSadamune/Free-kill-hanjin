@@ -376,9 +376,12 @@ function Testqiao_buchen_middle:testHuangquanCanKeepARecommendationAlone()
     for _,other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other,"kingdom","wei") end
     T.withSkillRequests(room,"qiao__skill_shuwei052_1",{
       askToSkillInvoke=function() return true end,
-      askToChooseCard=function(_,who,params)
-        chosen=params.flag.card_data[1][2][1]
-        return chosen
+      askToPoxi=function(_,who,params)
+        lu.assertEquals(params.poxi_type,"qiao_jianshu")
+        lu.assertEquals(#params.data,2)
+        local top,bottom=params.data[1][2],params.data[2][2]
+        chosen=top[1] or bottom[1]
+        return {chosen}
       end,
     },function()
       p.phase=Player.Start
