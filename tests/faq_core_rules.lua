@@ -416,7 +416,7 @@ local function useVanguard(room, owner, target, mark, canView)
       return table.contains(item.refresh_data or item.spec.options, "wild_vanguard")
     end
     if mark == "wild" then
-      lu.assertEquals(wildEnabled(), not canView)
+      lu.assertTrue(wildEnabled(), "选择观看目标之前也应显示先驱")
     else
       lu.assertEquals(handler:feasible(), not canView)
     end
