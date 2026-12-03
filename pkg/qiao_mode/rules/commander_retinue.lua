@@ -10,6 +10,7 @@ local M = {}
 
 M.RULE_SKILL = "#qiao_commander_rule"
 M.ABILITY_SKILL = "qiao_commander_ability"
+M.DESCRIPTION_MARK = "qiao_commander_descriptions"
 M.SOURCE_MARK = "@[qiao_commander_sources]"
 M.COST_MARK = "qiao_commander_cost_skills"
 M.SOURCE_TAG = "qiao_commander_sources"
@@ -372,7 +373,7 @@ function M.refreshAvailability(room)
       end
     end
     table.sort(descriptions, function(a, b) return a.key < b.key end)
-    PublicState.setPlayerMark(room, player, "qiao_commander_descriptions", #descriptions > 0 and descriptions or 0)
+    PublicState.setPlayerMark(room, player, M.DESCRIPTION_MARK, #descriptions > 0 and descriptions or 0)
     local hasAbility = player:hasSkill(M.ABILITY_SKILL, true, true)
     if #list > 0 and not hasAbility then
       M.grantAbility(player)
@@ -454,7 +455,7 @@ function M.describeSource(key, retinues, active, lang, abilityOnly)
 end
 
 function M.description(player, key, lang, abilityOnly)
-  local entries = player and player:getMark("qiao_commander_descriptions") or 0
+  local entries = player and player:getMark(M.DESCRIPTION_MARK) or 0
   local lines = {}
   for _, entry in ipairs(type(entries) == "table" and entries or {}) do
     if key == nil or key == entry.key then

@@ -392,16 +392,32 @@ function Testqiao_fa_wild_lord:testShuLordDeathOneMemberKeepsShuAndPreventsJizhi
   shuSuccession(true)
 end
 
-function Testqiao_fa_wild_lord:testRemovedUnknownCharacterDoesNotJoinSimayi()
-  run(function(room, p, member)
-    ascend(room, p)
-    room:setPlayerProperty(member, "kingdom", "unknown")
-    room:setPlayerMark(member, "__heg_kingdom", "wei")
-    room:setPlayerMark(member, "PlayerRemoved", 1)
-    member.role = "shu"
-    A.convert_to_wild(room, room.players[2], "wei", "wild")
-    lu.assertEquals(member.role, "shu", "移出且未确定势力的角色不应转野")
-    lu.assertNil(member.tag.qiao_jiaping_country, "移出角色不应加入君司马懿势力")
+function Testqiao_fa_wild_lord:testRemovedCharactersKeepTheirFactionWhenSimayiKillsALord()
+  run(function(room, simayi, victim, shown, hidden, present)
+    ascend(room, simayi)
+    fixture.installDualGenerals(room, victim, {main = "qiao_heg__em_wei001", deputy = "qiao_test__wei_2"})
+    fixture.installDualGenerals(room, hidden, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+    hidden:hideGeneral(false)
+    hidden:hideGeneral(true)
+    room:setPlayerProperty(hidden, "kingdom", "unknown")
+    room:setPlayerMark(hidden, "__heg_kingdom", "wei")
+    fixture.installDualGenerals(room, shown, {main = "qiao_test__wei_1", deputy = "qiao_test__wei_2"})
+    room:setPlayerProperty(present, "kingdom", "wei")
+    room:setPlayerMark(shown, MarkEnum.PlayerRemoved .. "-turn", 1)
+    room:setPlayerMark(hidden, MarkEnum.PlayerRemoved .. "-turn", 1)
+    room:killPlayer {who = victim, killer = simayi}
+    lu.assertTrue(W.isPublicMember(present))
+    lu.assertEquals(shown.kingdom, "wei")
+    room.logic:trigger(fk.TurnEnd, simayi, TurnData:new(simayi, "game_rule"))
+    for _, player in ipairs({shown, hidden}) do
+      lu.assertFalse(player:isRemoved())
+      lu.assertNil(player.tag.qiao_jiaping_country)
+      lu.assertNil(player.tag.qiao_departed_kingdom)
+      lu.assertEquals(player:getMark(W.PUBLIC_MEMBER), 0)
+      lu.assertEquals(player:getMark("__heg_kingdom"), "wei")
+    end
+    lu.assertEquals(shown.kingdom, "wei")
+    lu.assertEquals(hidden.kingdom, "unknown")
   end)
 end
 
@@ -421,8 +437,8 @@ function Testqiao_fa_wild_lord:testPublicMembershipAndFriendlyKillReward()
   end)
 end
 
-function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateAndRemovedShownMemberConverts()
-  run(function(room, lord, victim, hidden, shown)
+function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateUntilReveal()
+  run(function(room, lord, victim, hidden)
     ascend(room, lord)
     fixture.installDualGenerals(room, hidden, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
     hidden:hideGeneral(false)
@@ -430,10 +446,7 @@ function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateAndRemovedShownM
     room:setPlayerProperty(hidden, "kingdom", "unknown")
     room:setPlayerMark(hidden, "__heg_kingdom", "wei")
     local oldRole = hidden.role
-    room:setPlayerProperty(shown, "kingdom", "wei")
-    room:setPlayerMark(shown, "PlayerRemoved", 1)
     A.convert_to_wild(room, victim, "wei", "wild")
-    lu.assertTrue(W.isPublicMember(shown))
     lu.assertEquals(hidden.role, oldRole)
     lu.assertEquals(hidden.tag.qiao_jiaping_country, "wild")
     lu.assertEquals(hidden:getMark(W.PUBLIC_MEMBER), 0)
@@ -464,6 +477,11 @@ function Testqiao_fa_wild_lord:testZanshiStatusAndFenshiRows()
     end
     lu.assertEquals(zanshi.value, "1/3")
     local rows = p:getMark(S.fenshi)
+    lu.assertEquals(Fk:translate(S.fenshi), "纷势录")
+    lu.assertNotEquals(Fk:translate(":" .. S.fenshi), ":" .. S.fenshi)
+    local mark = Fk.qml_marks.qiao_fenshi
+    lu.assertEquals(mark.how_to_show(S.fenshi, rows, p), "")
+    lu.assertEquals(mark.qml(S.fenshi, rows, p).url, "packages/qiao/pkg/qiao_bingqing/qml/FenshiPanel.qml")
     lu.assertEquals(p:getMark("@!!" .. S.banner), 0)
     lu.assertEquals(type(rows), "table")
     lu.assertEquals(#rows, 8)

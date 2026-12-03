@@ -380,17 +380,17 @@ function Testqiao_buchen_upper:testLuanchangPeachAndWineShareQuotaAcrossPlayers(
       end)
       return state and state.value
     end
-    lu.assertEquals(shown(), "桃酒次数 3")
+    lu.assertEquals(shown(), "0/3")
     for i, card in ipairs({ peach, wine, wine }) do
       local actor = i == 2 and ally or p
       lu.assertFalse(p:prohibitUse(card))
       room.logic:trigger(fk.CardUsing, actor, { from = actor, tos = {}, card = card })
-      lu.assertEquals(shown(), "桃酒次数 " .. (3 - i))
+      lu.assertEquals(shown(), i .. "/3")
     end
     lu.assertTrue(ally:prohibitUse(peach))
     lu.assertTrue(p:prohibitUse(wine))
     lu.assertEquals(p:getMark("qiao_luanchang_count-turn"), 3)
-    lu.assertEquals(shown(), "桃酒次数 0")
+    lu.assertEquals(shown(), "3/3")
     room.logic:trigger(fk.TurnStart, p, {})
     lu.assertNil(shown())
     lu.assertFalse(ally:prohibitUse(peach))

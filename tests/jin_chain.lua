@@ -180,7 +180,6 @@ local function checkRoukeConversion(cardName, accepts, cancelFollow)
 
   lu.assertEquals(usedCard, accepts and "qiao__ice__slash" or cardName)
   lu.assertEquals(actor and actor.id, accepts and p(2).id or nil)
-  lu.assertFalse(require("packages.qiao.pkg.qiao_mode.rules.skill_prelight").canPrelight(ROUKE))
   local changesChain = accepts and not cancelFollow
   lu.assertEquals(followLog, changesChain and "柔克" or nil)
   lu.assertEquals(p(2).chained, changesChain)
@@ -206,6 +205,64 @@ end
 
 function Testqiao_jin_chain:testRoukeFollowUpCanBeCancelledInPlayerSelection()
   checkRoukeConversion("qiao__slash", true, true)
+end
+
+local function checkHiddenRouke(accept)
+  local room = support.initQiaoRoom()
+  local yang, ally, target = p(1), p(2), p(3)
+  inRoom(function()
+    skill_test.installBlankGenerals(room, { "jin", "jin", "shu", "wu" })
+    skill_test.installDualGenerals(room, yang, {
+      main = "qiao_test__jin_1", deputy = "qiao_heg__jin005", kingdom = "jin",
+    })
+    ally:setChainState(true)
+  end)
+  lu.assertTrue(require("packages.qiao.pkg.qiao_mode.rules.skill_prelight").canPrelight(ROUKE))
+  local asks, fired = 0, false
+  addProbe(room, "#qiao_hidden_rouke_turn", fk.EventPhaseStart, {
+    can_refresh = function(self, event, who, player, data)
+      return not fired and who == yang and player == yang and data.phase == Player.Play
+    end,
+    on_refresh = function(self, event, who, player, data)
+      fired = true
+      yang:hideGeneral(true)
+      yang:prelightSkill(ROUKE, true)
+      lu.assertFalse(yang:hasShownSkill(ROUKE))
+      lu.assertEquals(yang:getMaxCards(), yang.hp)
+      local function slash(user)
+        local use = { from = user, tos = { target }, card = Fk:cloneCard("qiao__slash") }
+        room:useCard(use)
+        return use.card.name
+      end
+      lu.assertEquals(slash(ally), "qiao__slash")
+      lu.assertEquals(asks, 0)
+      lu.assertFalse(yang:hasShownSkill(ROUKE))
+      lu.assertEquals(slash(yang), accept and "qiao__ice__slash" or "qiao__slash")
+      lu.assertEquals(yang:hasShownSkill(ROUKE), accept)
+      lu.assertEquals(slash(yang), "qiao__slash")
+      data.phase_end = true
+    end,
+  })
+  skill_test.withSkillRequests(room, ROUKE, {
+    askToSkillInvoke = function(_, who, params)
+      lu.assertEquals(who.id, yang.id)
+      -- 引擎可能为即时应答的预亮技能追加明置确认，只统计首张【杀】的改牌询问。
+      if params.prompt == "#qiao__skill_jin005_1-invoke" then asks = asks + 1 end
+      return accept
+    end,
+  }, function()
+    inRoom(function() GameEvent.Turn:create(TurnData:new(yang, "game_rule", { Player.Play })):exec() end)
+  end)
+  lu.assertTrue(fired)
+  lu.assertEquals(asks, 1)
+end
+
+function Testqiao_jin_chain:testHiddenRoukeRevealsOnlyOnOwnersFirstSlash()
+  checkHiddenRouke(true)
+end
+
+function Testqiao_jin_chain:testHiddenRoukeDeclineKeepsOwnerHiddenAndSpendsFirstSlash()
+  checkHiddenRouke(false)
 end
 
 function Testqiao_jin_chain:testStackToggleUsesCurrentOrientationWithoutChangingChain()

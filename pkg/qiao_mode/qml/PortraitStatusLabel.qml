@@ -43,8 +43,9 @@ Item {
       anchors.leftMargin: 1
       anchors.rightMargin: 1
       clip: true
-      text: tag.label
-      textFormat: Text.PlainText
+      text: tag.entry?.coloredModifiers ? tag.label.replace(/[+-]+/g, signs =>
+        '<font color="' + (signs[0] === "+" ? "#80e394" : "#ff8686") + '">' + signs + "</font>") : tag.label
+      textFormat: tag.entry?.coloredModifiers ? Text.StyledText : Text.PlainText
       wrapMode: Text.NoWrap
       font.family: Config.libianName
       font.pixelSize: 16

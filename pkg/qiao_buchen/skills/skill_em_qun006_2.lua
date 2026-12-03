@@ -45,7 +45,7 @@ skill:addEffect(fk.CardUsing, {
   end,
   on_refresh = function(self, event, target, p)
     local room = p.room
-    -- 本回合已用的桃/酒总数；状态面板按 3 - count 显示剩余次数。
+    -- 本回合已用的桃/酒总数；状态面板显示已使用次数。
     room:addPlayerMark(room.current, count, 1)
   end,
 })

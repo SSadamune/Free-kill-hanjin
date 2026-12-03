@@ -95,19 +95,21 @@ end
 
 Fk:addQmlMark {
   name = "qiao_fenshi",
-  how_to_show = function(_, rows) return type(rows) == "table" and "纷势录" or "" end,
+  how_to_show = function() return "" end,
   qml = function(_, rows, holder)
     if type(rows) ~= "table" or holder == nil then return nil end
     return {
-      url = "packages/qiao/pkg/qiao_bingqing/qml/FenshiMarkButton.qml",
-      prop = { rows = rows, holderId = holder.id },
+      url = "packages/qiao/pkg/qiao_bingqing/qml/FenshiPanel.qml",
+      prop = { rows = rows },
     }
   end,
 }
 
+local fenshiTitle = "纷势录"
+local fenshiDescription = "点开查看天下纷势录各势力的借用技能及当前状态。"
 Fk:loadTranslationTable {
-  qiao_fenshi = "纷势录",
-  [":qiao_fenshi"] = "点开查看天下纷势录各势力的借用技能及当前状态。",
+  [M.fenshi] = fenshiTitle, [":" .. M.fenshi] = fenshiDescription,
+  qiao_fenshi = fenshiTitle, [":qiao_fenshi"] = fenshiDescription,
 }
 
 return M

@@ -82,6 +82,12 @@ function Testqiao_buchen_middle:testWeiguUsesSuitOfDiscardAndOnlyBansUse()
       lu.assertTrue(other:prohibitUse(heart))
       lu.assertTrue(p:prohibitUse(heart))
       lu.assertFalse(p:prohibitUse(slash))
+      local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+      for _, affected in ipairs({p, other}) do
+        local entry = table.find(status.forPlayer(affected), function(s) return s.title == "维谷" end)
+        lu.assertEquals(entry.value, "♥")
+        lu.assertTrue(status.watches(entry.id))
+      end
     end)
   end)
 end
