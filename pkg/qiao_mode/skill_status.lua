@@ -21,7 +21,6 @@ local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
-  ["qiao_zhoujun_status"] = "领兵印",
   [JIAN_MARK] = "荐",
 }
 
@@ -175,9 +174,6 @@ local entries = {
   { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
   { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "次数") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
-  { "qiao_zhoujun_draw", "qiao_zhoujun_status", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
-  { "qiao_zhoujun_slash", "qiao_zhoujun_status", bonus("本回合使用【杀】的次数上限%s。", "次数") },
-  { "qiao_zhoujun_hand", "qiao_zhoujun_status", bonus("本回合手牌上限%s。", "上限") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
@@ -196,8 +192,7 @@ local entries = {
   { "qiao_luanchang_active", "qiao__skill_em_qun006_2", function(_, player)
     local room = Fk:currentRoom()
     local used = room and room.current and room.current:getMark("qiao_luanchang_count-turn") or 0
-    local left = math.max(0, 3 - used)
-    return ("本回合还可使用%d张【桃】或【酒】；用尽后本回合不能再使用。"):format(left), "桃酒次数 " .. left
+    return ("乱常：所有角色使用【酒】无次数限制且每回合【酒】和【桃】合计至多被使用3张：已使用%d张。"):format(used), used .. "/3"
   end },
   { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("本回合手牌上限%s。") },
   { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏，直到当前回合结束。" },
@@ -236,6 +231,7 @@ local watched = {
   [JIAN_MARK] = true,
   [M.luoyiCount] = true,
   ["qiao_luanchang_count-turn"] = true,
+  qiao_zhoujun_draw = true, qiao_zhoujun_slash = true, qiao_zhoujun_hand = true,
   [Deck.BAN_DISPLAY] = true,
   [Deck.BAN_SUITS] = true,
   [Deck.USED_SUITS] = true,
@@ -255,6 +251,22 @@ local function append(states, id, skill, description, value)
   table.insert(states, {
     id = id, title = Fk:translate(skill), description = description, value = value or "",
     parameterized = value ~= nil,
+  })
+end
+
+local function appendZhoujun(states, player)
+  local draw = player:getMark("qiao_zhoujun_draw")
+  local slash = player:getMark("qiao_zhoujun_slash")
+  local hand = player:getMark("qiao_zhoujun_hand")
+  if draw == 0 and slash == 0 and hand == 0 then return end
+  local function signs(value)
+    if value == 0 then return "0" end
+    return string.rep(value > 0 and "+" or "-", math.abs(value))
+  end
+  table.insert(states, {
+    id = "qiao_zhoujun_status", title = "摸" .. signs(draw) .. " 杀" .. signs(slash) .. " 留" .. signs(hand),
+    parameterized = true, coloredModifiers = true,
+    description = ("州郡领兵印：\n本回合摸牌阶段摸牌数%+d；\n本回合出牌阶段使用杀次数%+d；\n本回合手牌上限%+d。"):format(draw, slash, hand),
   })
 end
 
@@ -364,6 +376,7 @@ function M.forPlayer(player, own)
         "处于拥有〖风扬〗的队列中。")
     end
   end
+  appendZhoujun(states, player)
   appendDuanchang(states, player, own)
 
   local banned = {}

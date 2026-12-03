@@ -477,6 +477,11 @@ function Testqiao_fa_wild_lord:testZanshiStatusAndFenshiRows()
     end
     lu.assertEquals(zanshi.value, "1/3")
     local rows = p:getMark(S.fenshi)
+    lu.assertEquals(Fk:translate(S.fenshi), "纷势录")
+    lu.assertNotEquals(Fk:translate(":" .. S.fenshi), ":" .. S.fenshi)
+    local mark = Fk.qml_marks.qiao_fenshi
+    lu.assertEquals(mark.how_to_show(S.fenshi, rows, p), "")
+    lu.assertEquals(mark.qml(S.fenshi, rows, p).url, "packages/qiao/pkg/qiao_bingqing/qml/FenshiPanel.qml")
     lu.assertEquals(p:getMark("@!!" .. S.banner), 0)
     lu.assertEquals(type(rows), "table")
     lu.assertEquals(#rows, 8)

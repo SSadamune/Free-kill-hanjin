@@ -9,6 +9,7 @@ import LunarLtk
 ColumnLayout {
   id: root
   anchors.fill: parent
+  property string name  // The native mark loader supplies the full mark key.
   required property var rows
   spacing: 8
 

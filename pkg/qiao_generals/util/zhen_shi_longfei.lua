@@ -12,6 +12,7 @@ M.RULE = "#qiao_longfei_rule"
 M.LINK_TAG = "qiao_longfei_links"
 M.GUARD_TAG = "qiao_longfei_refreshing"
 M.SHARED_MARK = "@@qiao_longfei_shared"
+Fk:loadTranslationTable { [M.SHARED_MARK] = "龙飞" }
 
 local listenerInstalled = false
 
