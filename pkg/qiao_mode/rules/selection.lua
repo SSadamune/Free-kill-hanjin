@@ -122,6 +122,10 @@ function M.firstLegalPair(room, names, kingdom)
   return M.legalPairs(room, names, kingdom)[1]
 end
 
+local function eligibleCandidate(name, dealt)
+  return Fk.generals[name] ~= nil and (dealt or Fk:canUseGeneral(name))
+end
+
 ---Whether a reply name is an offered card or a legal same-name replacement.
 ---@param room Room
 ---@param offers string[]
@@ -130,9 +134,10 @@ end
 function M.offered(room, offers, name)
   if type(name) ~= "string" then return false end
   local general = Fk.generals[name]
-  if not general or not Fk:canUseGeneral(name) then return false end
+  local dealt = table.contains(offers, name)
+  if not eligibleCandidate(name, dealt) then return false end
+  if dealt then return true end
   return table.find(offers, function(original)
-    if original == name then return true end
     return not room:getSettings("disableSameConvert")
       and Fk.generals[original].trueName == general.trueName
   end) ~= nil
@@ -145,7 +150,7 @@ end
 function M.pairing(room, offers, kingdom)
   local names, seen = {}, {}
   local function add(name, trusted)
-    if not seen[name] and (trusted or Fk:canUseGeneral(name)) and inKingdom(room, name, kingdom) then
+    if not seen[name] and eligibleCandidate(name, trusted) and inKingdom(room, name, kingdom) then
       seen[name] = true
       table.insert(names, name)
     end
@@ -265,13 +270,18 @@ function M.yingqiPairs(room, names, kingdom, freeAssign)
     end
   end
   local holders = table.filter(pool, PairHp.has_yingqi)
-  if #holders == 0 then return {} end
-  local pairsMap = {}
+  if #holders == 0 then return {}, {} end
+  local pairsMap, bonuses = {}, {}
   local function record(main, deputy)
     local status = M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
     if status then
       pairsMap[main] = pairsMap[main] or {}
       pairsMap[main][deputy] = status
+      local bonus = PairHp.yingqiBonus(main, deputy, room)
+      if bonus > 0 then
+        bonuses[main] = bonuses[main] or {}
+        bonuses[main][deputy] = bonus
+      end
     end
   end
   for _, holder in ipairs(holders) do
@@ -282,7 +292,7 @@ function M.yingqiPairs(room, names, kingdom, freeAssign)
       end
     end
   end
-  return pairsMap
+  return pairsMap, bonuses
 end
 
 local function ascensionHints(room, names, freeAssign)
@@ -345,7 +355,7 @@ function M.askData(room, offers, guests, kingdom, seat)
   local freeAssign = M.freeAssign(room)
   local guestIllustrations = Guest.replacementEnabled(room)
   local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign)
-  local yingqiPairs = M.yingqiPairs(room, names, kingdom, freeAssign)
+  local yingqiPairs, yingqiBonuses = M.yingqiPairs(room, names, kingdom, freeAssign)
   local wild, guestFactions = {}, {}
   local function markFactions(name)
     if guestFactions[name] ~= nil then return end
@@ -378,7 +388,7 @@ function M.askData(room, offers, guests, kingdom, seat)
           convertDisabled = room:getSettings("disableSameConvert") or false,
           ruleType = M.rule,
           extraData = { pairing = pairing, wild = wild, guests = guests, guestFactions = guestFactions,
-            ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, yingqiPairs = yingqiPairs,
+            ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, yingqiPairs = yingqiPairs, yingqiBonuses = yingqiBonuses,
             locked = kingdom ~= nil, freeAssign = freeAssign, guestIllustrations = guestIllustrations,
             offers = table.simpleClone(offers) },
         },

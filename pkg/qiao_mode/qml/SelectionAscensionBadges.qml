@@ -11,6 +11,7 @@ QtObject {
   property var loyaltyEligible: ({})
   property var selectionModel: null
   property var yingqiPairs: ({})
+  property var yingqiBonuses: ({})
   property var pairing: ({})
   property var displayFactions: ({})
   property int selectionRevision: 0
@@ -220,8 +221,14 @@ QtObject {
 
       readonly property string cardName: tags.card.dataModel?.name ?? ""
       readonly property var loyaltyKingdoms: root.loyaltyKingdomsFor(tags.cardIndex, tags.cardName)
-      readonly property bool yingqiSelected: root.selectedIndices().length >= 2
-        && root.selectedIndices().includes(tags.cardIndex) && tags.yingqiStatus !== ""
+      readonly property int yingqiBonus: {
+        root.selectionRevision;
+        const selected = root.selectedIndices();
+        if (selected.length !== 2 || !selected.includes(tags.cardIndex) || !tags.yingqiStatus) return 0;
+        const partner = selected.find(index => index !== tags.cardIndex);
+        const name = root.selectionModel?.generals?.[partner] ?? root.cards?.itemAt(partner)?.dataModel?.name;
+        return root.yingqiBonuses[tags.cardName]?.[name] ?? 0;
+      }
       readonly property int baseMaxHp: Ltk.getGeneralData(tags.cardName)?.maxHp
         ?? tags.card.dataModel?.maxHp ?? 0
 
@@ -230,15 +237,15 @@ QtObject {
       Binding {
         target: tags.card.dataModel
         property: "maxHp"
-        when: tags.yingqiSelected
-        value: tags.baseMaxHp + 2
+        when: tags.yingqiBonus > 0
+        value: tags.baseMaxHp + tags.yingqiBonus
       }
 
       Binding {
         target: tags.card.dataModel
         property: "hp"
-        when: tags.yingqiSelected
-        value: tags.baseMaxHp + 2
+        when: tags.yingqiBonus > 0
+        value: tags.baseMaxHp + tags.yingqiBonus
       }
 
       Binding {

@@ -37,12 +37,8 @@ local function isUnknown(kingdom)
   return kingdom == nil or kingdom == "" or kingdom == "unknown"
 end
 
---- 当前已确定的常规势力；暗置但已有本局势力记录时也取该记录。
-local function currentKingdom(player)
-  local kingdom = player.kingdom
-  if isUnknown(kingdom) then kingdom = player:getMark("__heg_kingdom") end
-  if isUnknown(kingdom) or kingdom == "wild" then return nil end
-  return kingdom
+local function canPledgeTo(player, kingdom)
+  return isUnknown(player.kingdom) or player.kingdom == kingdom
 end
 
 function M.actual_main(player)
@@ -158,7 +154,6 @@ function M.wild_candidates(room, player)
   local deputy = M.actual_deputy(player)
   if deputy == nil or Fk.generals[deputy] == nil then return {} end
   local allowed = room:getBanner("all_kingdoms") or {}
-  local current = currentKingdom(player)
   local firstTurn = M.is_first_turn(player)
   local otherUnknown = M.other_unknown(room, player)
   local result, seen = {}, {}
@@ -173,7 +168,7 @@ function M.wild_candidates(room, player)
       end
       for _, kingdom in ipairs(kingdoms) do
         local key = loyalty .. ":" .. kingdom
-        if (current == nil or kingdom == current)
+        if canPledgeTo(player, kingdom)
           and not seen[key]
           and not M.population_blocks(room, player, kingdom)
           and (firstTurn or otherUnknown or M.has_lord(room, kingdom)) then
@@ -205,10 +200,7 @@ function M.ascend(room, player, newMain, kingdom, options)
     "Lord ascension needs a lord version")
   assert(options.kind ~= "loyalty" or Versions.is_loyalty(newMain),
     "Loyalty ascension needs a loyalty version")
-  if options.kind == "loyalty" then
-    local current = currentKingdom(player)
-    if current ~= nil and kingdom ~= current then return false end
-  end
+  if options.kind == "loyalty" and not canPledgeTo(player, kingdom) then return false end
   -- 防御性复核：提供选项前各入口已过滤；询问期间到提交前若目标被禁或人数不符则不执行。
   if becomesLord then
     if not M.allows_lord_ascension(room, newMain) then return false end
