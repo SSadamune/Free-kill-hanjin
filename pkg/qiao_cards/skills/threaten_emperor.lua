@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- 挟天子以令诸侯（汉晋版）
 --
 -- 牌面：出牌阶段，若你是大势力角色且此时是你额定回合，对你使用。
@@ -61,12 +62,8 @@ skill:addEffect("cardskill", {
   end,
 })
 
---- 可选作“弃置一张手牌”的合法手牌。
-local function discardableHand(player)
-  return table.filter(player:getCardIds(Player.Hand), function(id)
-    return not player:prohibitDiscard(id)
-  end)
-end
+local payment = { min_num = 1, max_num = 1, include_equip = false, skill_name = skill.name,
+  prompt = "#qiao__threaten_emperor-pay", cancelable = false, skip = true }
 
 skill:addEffect(fk.TurnEnd, {
   global = true,
@@ -74,33 +71,14 @@ skill:addEffect(fk.TurnEnd, {
   priority = 0,
   can_trigger = function(self, event, target, player)
     return target ~= nil and target == player and target:getMark(PENDING) > 0
-      and #discardableHand(target) > 0
+      and Discard.discardableCount(target, payment) > 0
   end,
   -- 印刷牌面没有“可以”：有合法手牌时回合结束必须弃置一张。
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player)
     local room = player.room
-    if #discardableHand(player) == 0 then return end
-    local cards = room:askToDiscard(player, {
-      min_num = 1,
-      max_num = 1,
-      include_equip = false,
-      skill_name = skill.name,
-      prompt = "#qiao__threaten_emperor-pay",
-      cancelable = false,
-    })
-    if #cards ~= 1 then return end
-    local moves = room.logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
-      if e.interrupted then return false end
-      return table.find(e.data, function(move)
-        return move.from == player and move.toArea == Card.DiscardPile
-          and move.moveReason == fk.ReasonDiscard and move.skillName == skill.name
-          and table.find(move.moveInfo, function(info)
-            return info.cardId == cards[1] and info.fromArea == Card.PlayerHand
-          end)
-      end) ~= nil
-    end)
-    if #moves == 0 then return end
+    local cards = room:askToDiscard(player, table.simpleClone(payment))
+    if #cards ~= 1 or Discard.discardForCost(player, cards, payment) ~= 1 then return end
     -- 延迟到本回合结束后执行；敕令等“回合结束时”效果先于额外回合。
     player:gainAnExtraTurn(true, skill.name)
   end,

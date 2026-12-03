@@ -1,4 +1,5 @@
-local skill = fk.CreateSkill { name = "qiao__skill_em_qun006_1" }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = "qiao__skill_em_qun006_1" }
 skill.qiaoImplemented = true
 local M = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
 local H = require "packages.hegemony.util"

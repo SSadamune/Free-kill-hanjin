@@ -1,6 +1,7 @@
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local I = require "packages.qiao.pkg.qiao_bingqing.interaction"
-local skill = fk.CreateSkill { name = Han.skill }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = Han.skill }
 skill.qiaoImplemented = true
 skill:addLoseEffect(function(self, lord) Han.remove(lord.room, lord) end)
 skill:addEffect(fk.Death, {

@@ -1,12 +1,14 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_shujin096_1", tags = {Skill.Compulsory} }
 skill.qiaoImplemented = true
 skill:addEffect(fk.DamageInflicted, {
   can_trigger = function(self, event, target, p) return target == p and p:hasSkill(skill.name) and (p.chained or not p.faceup) end,
   on_use = function(self, event, target, p, data)
     local cards = {}
-    if not p:isNude() then
+    local maximum = Discard.discardableCount(p, {include_equip = true, skill_name = skill.name})
+    if maximum > 0 then
       cards = p.room:askToDiscard(p, {
-        min_num = 1, max_num = #p:getCardIds("he"), include_equip = true,
+        min_num = 1, max_num = maximum, include_equip = true,
         cancelable = false, skill_name = skill.name,
         prompt = "#qiao__skill_shujin096_1-discard:::" .. data.damage,
       })

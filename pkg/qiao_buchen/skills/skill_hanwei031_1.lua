@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_hanwei031_1", tags = {Skill.Compulsory} }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
@@ -8,7 +9,7 @@ local function remaining(p)
 end
 skill:addEffect(fk.CardUseFinished, {
   can_trigger = function(self, event, target, p, data)
-    return p == target and p.room.current == p and data.card.type == Card.TypeTrick and p:hasSkill(skill.name) and not p:isNude()
+    return p == target and p.room.current == p and data.card.type == Card.TypeTrick and p:hasSkill(skill.name) and Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_use = function(self, event, target, p)
     local ids = p.room:askToDiscard(p, {

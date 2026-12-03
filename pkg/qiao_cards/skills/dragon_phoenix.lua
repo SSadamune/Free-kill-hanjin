@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- 飞龙夺凤：使用【杀】指定目标后令其自弃一张牌；本次【杀】的实际目标因
 -- 该伤害进入濒死时，在求桃前获得其一张手牌。两次发动分别询问。
 local skill = fk.CreateSkill {
@@ -6,7 +7,7 @@ local skill = fk.CreateSkill {
 }
 
 local function canAffect(_, to, card)
-  return card ~= nil and card.trueName == "slash" and to ~= nil and not to:isNude()
+  return card ~= nil and card.trueName == "slash" and to ~= nil and Discard.discardableCount(to, {include_equip = true, skill_name = skill.name}) > 0
 end
 skill.qiaoTargetPreview = canAffect
 

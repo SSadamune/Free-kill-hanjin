@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_wei086_2" }
 skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
@@ -12,7 +13,7 @@ skill:addEffect("active", {
     return #selected == 0
       and n > 0
       and H.compareKingdomWith(p, to, true)
-      and #table.filter(p:getCardIds("he"), function(id) return not p:prohibitDiscard(id) end) >= n
+      and Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) >= n
   end,
   on_use = function(self, room, effect)
     local p, to = effect.from, effect.tos[1]

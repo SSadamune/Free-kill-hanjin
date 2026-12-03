@@ -1,6 +1,6 @@
 local skill = fk.CreateSkill { name = "qiao__skill_wuqun070_1" }
 skill.qiaoImplemented = true
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local L = require "packages.qiao.pkg.qiao_buchen.lower.util"
 local function overlaps(room, p, data)
   local here = room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)

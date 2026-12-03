@@ -3,7 +3,8 @@
 -- 诏书是唯一指示物：若【敕令】已把诏书交给其他角色，初平不再重复建立。
 local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 
-local skill = fk.CreateSkill { name = P.JIANPING }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = P.JIANPING }
 skill.qiaoImplemented = true
 -- 诏书授予仍有武将牌明置后的时机，刷新回调用于同次明置的同步。
 skill.qiaoCanPrelight = true

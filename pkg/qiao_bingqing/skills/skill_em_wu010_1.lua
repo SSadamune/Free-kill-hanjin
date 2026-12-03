@@ -1,6 +1,7 @@
 local W = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local OldWu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
-local skill = fk.CreateSkill { name = W.source }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = W.source }
 skill.qiaoImplemented = true
 local used = "qiao_jinglan_capture-turn"
 skill:addEffect(fk.Damage,{
@@ -45,10 +46,10 @@ skill:addEffect(fk.PindianCardsDisplayed,{
     end
   end,
 })
-skill:addAcquireEffect(function(self,p) require("packages.qiao.pkg.qiao_buchen.upper.dongzhuo").install(p.room) end)
+skill:addAcquireEffect(function(self,p) require("packages.qiao.pkg.qiao_mode.rules.discard_payment").install(p.room) end)
 skill:addEffect(fk.GameStart, {
   global = true, can_refresh = function(self,event,target,p) return p.seat == 1 end,
-  on_refresh = function(self,event,target,p) require("packages.qiao.pkg.qiao_buchen.upper.dongzhuo").install(p.room) end,
+  on_refresh = function(self,event,target,p) require("packages.qiao.pkg.qiao_mode.rules.discard_payment").install(p.room) end,
 })
 skill:addEffect(fk.Death, {
   global = true, mute = true,

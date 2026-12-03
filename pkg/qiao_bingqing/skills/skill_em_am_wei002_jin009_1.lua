@@ -1,7 +1,8 @@
 local S = require "packages.qiao.pkg.qiao_bingqing.fa_simayi"
 local H = require "packages.hegemony.util"
 local Trigger = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
-local skill = fk.CreateSkill { name = S.flag }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = S.flag }
 skill.qiaoImplemented = true
 
 local function activeOptions(p, payment)

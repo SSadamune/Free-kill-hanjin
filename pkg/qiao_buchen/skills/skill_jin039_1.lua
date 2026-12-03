@@ -1,9 +1,10 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_jin039_1" }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 skill:addEffect(fk.DamageCaused, {
   can_trigger = function(self, event, target, player, data)
-    return data.from and B.same(data.from, data.to) and player:hasSkill(skill.name) and not player:isNude()
+    return data.from and B.same(data.from, data.to) and player:hasSkill(skill.name) and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player)
     local cards = player.room:askToDiscard(player, {

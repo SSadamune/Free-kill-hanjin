@@ -11,7 +11,7 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 local HAOSHI = "qiao__skill_wu014_1"
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local payment = {include_equip = true, skill_name = skill.name}
 local EXPIRY = "qiao__wu_dimeng_expiry"
 local GRANT_MARK = "qiao_wu_dimeng_granted"

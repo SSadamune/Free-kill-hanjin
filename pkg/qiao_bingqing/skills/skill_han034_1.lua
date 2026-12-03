@@ -1,5 +1,5 @@
 local Qun = require "packages.qiao.pkg.qiao_generals.util.qun_control"
-local SharedDiscard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local SharedDiscard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_han034_1" }
 skill.qiaoImplemented = true
 local function eligible(data)

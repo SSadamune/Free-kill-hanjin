@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- WEI016 乐进 · 骁果
 --
 -- 其他角色的准备阶段，你可以弃置任意张基本牌；然后其弃置装备区等量的牌
@@ -17,47 +18,19 @@ skill.qiaoImplemented = true
 local BASIC_PATTERN = ".|.|.|hand|.|basic"
 local EQUIP_PATTERN = ".|.|.|equip"
 
---- 手牌中可作为消耗的基本牌；不能弃置的牌不是合法成本。
----@param player ServerPlayer
----@return integer[]
-local function basicHandIds(player)
-  return table.filter(player:getCardIds(Player.Hand), function(id)
-    local card = Fk:getCardById(id)
-    return card ~= nil and card.type == Card.TypeBasic
-      and not player:prohibitDiscard(id)
-  end)
-end
-
--- 只数此次弃牌移动实际进入弃牌堆的牌。移动后的技能可以立即取走它们。
-local function discardCount(room, who, ids, area)
-  if #ids == 0 then return 0 end
-  local parent = room.logic:getCurrentEvent()
-  local before = room.logic.current_event_id
-  room:throwCard(ids, skill.name, who, who)
-  local moves = parent:searchEvents(GameEvent.MoveCards, 1, function(e)
-    return e.id > before and e.parent == parent
-  end)
-  local count = 0
-  for _, move in ipairs(moves[1] and moves[1].data or {}) do
-    if move.from == who and move.moveReason == fk.ReasonDiscard and move.toArea == Card.DiscardPile then
-      for _, info in ipairs(move.moveInfo) do
-        if info.fromArea == area and table.contains(ids, info.cardId) then count = count + 1 end
-      end
-    end
-  end
-  return count
-end
+local basicPayment = {skill_name = skill.name, pattern = BASIC_PATTERN}
+local equipPayment = {skill_name = skill.name, include_equip = true, pattern = EQUIP_PATTERN}
 
 skill:addEffect(fk.EventPhaseStart, {
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
     return target ~= player and data.phase == Player.Start
       and player:hasSkill(skill.name) and target:isAlive()
-      and not player:isKongcheng()
+      and (not player:isKongcheng() or #Discard.discardSkillPile(skill, player) > 0)
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local basic = basicHandIds(player)
+    local basic = Discard.discardableCards(player, basicPayment)
     local cards = room:askToDiscard(player, {
       min_num = 1,
       max_num = math.max(1, #basic),
@@ -80,7 +53,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local basics = cost.cards
     local to = cost.to
     if #basics == 0 or to == nil or to.dead then return end
-    local paid = discardCount(room, player, basics, Card.PlayerHand)
+    local paid = Discard.discardForCost(player, basics, basicPayment)
     if paid == 0 or to.dead then return end
 
     local equipIds = table.filter(to:getCardIds(Player.Equip), function(id) return not to:prohibitDiscard(id) end)
@@ -99,7 +72,7 @@ skill:addEffect(fk.EventPhaseStart, {
           skip = true,
         })
       end
-      discarded = discardCount(room, to, equipIds, Card.PlayerEquip)
+      discarded = Discard.discardForCost(to, equipIds, equipPayment)
     end
 
     if player.dead then return end

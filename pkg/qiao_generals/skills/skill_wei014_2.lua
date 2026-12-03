@@ -8,7 +8,7 @@
 -- 国战“叠置/平置”对应引擎的 faceup：平置 faceup=true，叠置 faceup=false；
 -- 使用原生 turnOver，保留翻面事件、跳回合与客户端朝向显示。
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei014_2",
 }

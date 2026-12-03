@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- HAN005 何进 · 谋诛
 --
 -- 规则基线：docs/rules/standard-generals.md 汉区 HAN005、docs/rules/general-principles.md、
@@ -99,7 +100,7 @@ skill:addEffect(fk.CardUsing, {
     local room = player.room
     local source = room:getPlayerById(data.extra_data.qiao_mouzhu_source)
     data.extra_data.qiao_mouzhu_source = nil
-    if not source or player.dead or player:isRemoved() or player:isNude() then return end
+    if not source or player.dead or player:isRemoved() or Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) == 0 then return end
     if not table.find(data.tos, function(to) return H.compareKingdomWith(source, to) end) then return end
     room:askToDiscard(target, {
       min_num = 1,

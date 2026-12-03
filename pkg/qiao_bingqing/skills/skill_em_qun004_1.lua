@@ -1,6 +1,7 @@
 local Y = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
 local Damage = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
-local skill = fk.CreateSkill { name = Y.source }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = Y.source }
 skill.qiaoImplemented = true
 skill:addAcquireEffect(function(self, p) Y.sync(p.room) end)
 skill:addLoseEffect(function(self, p) Y.sync(p.room) end)

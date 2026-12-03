@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- QUN010 张角 · 黄巾雷使（翼从）
 --
 -- 每回合首次有角色不因使用手牌而造成伤害时，你可以弃置一张手牌并判定，
@@ -39,7 +40,7 @@ skill:addEffect(fk.DamageCaused, {
       and data ~= nil and data.from ~= nil
       and (data.damage or 0) > 0
       and event ~= nil and player.room:getTag(FIRST_DAMAGE_TAG) == event.id
-      and #player:getCardIds("h") > 0
+      and Discard.discardableCount(player, {include_equip = false, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

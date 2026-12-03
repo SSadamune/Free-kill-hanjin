@@ -1,6 +1,6 @@
 local skill = fk.CreateSkill { name = "qiao__skill_wushu050_1" }
 skill.qiaoImplemented = true
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local L = require "packages.qiao.pkg.qiao_buchen.lower.util"
 local function suit(room, target)
   local count, common = 0, nil

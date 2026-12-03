@@ -6,7 +6,7 @@
 -- 弃置至少一张牌。若你与其共计弃置至少三张，你与其各回复1点体力。
 --
 -- 你的弃牌是发动消耗：取消弃牌即不发动；其弃牌是后续可选效果。
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_han011_1",
 }

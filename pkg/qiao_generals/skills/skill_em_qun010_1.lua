@@ -2,7 +2,8 @@
 -- 君主技：拥有黄巾天兵符（独立的旗入口技能）。
 local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
 
-local skill = fk.CreateSkill {
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill {
   name = P.HONGFA,
 }
 skill.qiaoImplemented = true

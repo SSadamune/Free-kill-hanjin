@@ -1,5 +1,6 @@
 local J = require "packages.qiao.pkg.qiao_bingqing.fa_jin040"
-local skill = fk.CreateSkill { name = J.flag }
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill { name = J.flag }
 skill.qiaoImplemented = true
 local pending = "qiao_quanyu_cost-phase"
 skill:addEffect(fk.EventPhaseStart,{

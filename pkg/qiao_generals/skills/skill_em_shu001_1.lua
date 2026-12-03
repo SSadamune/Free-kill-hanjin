@@ -4,7 +4,8 @@
 local H = require "packages.hegemony.util"
 local Flags = require "packages.qiao.pkg.qiao_mode.rules.lord_flag_display"
 
-local skill = fk.CreateSkill {
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill {
   name = "qiao__skill_em_shu001_1",
 }
 skill.qiaoImplemented = true

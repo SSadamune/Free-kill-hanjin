@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- WEI005 许褚 · 裸衣
 --
 -- 摸牌阶段结束时，你可以弃置一张牌，然后本回合你使用【杀】或【决斗】造成的
@@ -25,7 +26,7 @@ skill:addEffect(fk.EventPhaseEnd, {
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
-      and data.phase == Player.Draw and #player:getCardIds("he") > 0
+      and data.phase == Player.Draw and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

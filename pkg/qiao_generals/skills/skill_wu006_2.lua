@@ -6,7 +6,7 @@
 -- 转移目标只要求在大乔的攻击范围内，不要求在使用者的攻击范围内；排除
 -- 【杀】的使用者本人。弃牌为发动消耗，取消选牌即不发动。目标变更通过
 -- AimData:cancelCurrentTarget / addTarget 完成，是真实的目标转移。
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu006_2",
 }

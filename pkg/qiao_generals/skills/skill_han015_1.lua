@@ -2,7 +2,7 @@
 --
 -- 出牌阶段限一次：弃置自己一张牌，视为仅对一名其他角色使用【敕令】。
 -- 目标条件明确无视，但禁止使用/禁止指定等独立规则仍由目标策略复核。
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
 local skill = fk.CreateSkill {

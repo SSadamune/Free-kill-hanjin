@@ -1,7 +1,7 @@
 -- JIN018 陈骞 · 武督
 -- 出牌阶段限一次，你可以弃置一张牌并令一名有手牌的角色选择一项：
 -- 1.其手牌对所有角色可见直到其回合结束；2.你对其造成1点伤害。
-local Discard = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"

@@ -2,7 +2,8 @@
 -- 君主技：拥有霸者求贤状。旗由魏势力角色在准备阶段使用。
 local W = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
 
-local skill = fk.CreateSkill {
+local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
+local skill = createLordSkill {
   name = W.JIANAN,
 }
 skill.qiaoImplemented = true
