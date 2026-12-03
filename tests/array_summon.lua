@@ -54,6 +54,120 @@ local function play(room, owner, answer, reply)
   return asked
 end
 
+local function robot(player)
+  player.serverplayer:setState(fk.Player_Robot)
+end
+
+local function clearHands(room)
+  for _, player in ipairs(room.players) do
+    local cards = player:getCardIds("h")
+    if #cards > 0 then room:throwCard(cards, "test", player, player) end
+  end
+end
+
+function Testqiao_array_summon:testRobotSummonsAndAlliedRobotJoinsThroughNativeRequests()
+  FkTest.runInRoom(function()
+    local room, owner = prepare("wei018", "wei")
+    local ally = hide(room, 2, "wei")
+    clearHands(room)
+    robot(owner)
+    robot(ally)
+    local action = Request:new(owner, "PlayCard"):getResult(owner)
+    lu.assertEquals(action.card.skill, A.skill)
+    lu.assertEquals(action.interaction_data, "qiao_array_formation")
+    room:handleUseCardReply(owner, action)
+    lu.assertEquals(owner:usedSkillTimes(A.skill, Player.HistoryPhase), 1)
+    lu.assertEquals(ally.kingdom, "wei")
+    lu.assertEquals(ally.general, "anjiang")
+    lu.assertEquals(ally.deputyGeneral, "qiao_test__wei_2")
+    lu.assertTrue(H.inFormationRelation(owner, ally))
+    lu.assertTrue(H.inFormationRelation(ally, owner))
+  end)
+end
+
+function Testqiao_array_summon:testWildRobotRevealsLegalDeputyAndKeepsMainHidden()
+  FkTest.runInRoom(function()
+    local room, owner = prepare("wei018", "wei")
+    local wild = hide(room, 2, "wei")
+    room:setPlayerMark(wild, "__heg_wild", 1)
+    clearHands(room)
+    robot(owner)
+    robot(wild)
+    local action = Request:new(owner, "PlayCard"):getResult(owner)
+    lu.assertEquals(action.interaction_data, "qiao_array_formation")
+    room:handleUseCardReply(owner, action)
+    lu.assertEquals(wild.kingdom, "wei")
+    lu.assertEquals(wild.general, "anjiang")
+    lu.assertEquals(wild.deputyGeneral, "qiao_test__wei_2")
+    lu.assertEquals(wild:getMark("__heg_wild"), 1)
+    lu.assertTrue(H.inFormationRelation(owner, wild))
+  end)
+end
+
+function Testqiao_array_summon:testRobotKeepsCancelWhenRevealIllegalOrKingdomMismatched()
+  FkTest.runInRoom(function()
+    local room, owner = prepare("wei018", "wei")
+    local mismatched = hide(room, 2, "wu")
+    local prohibited = hide(room, 8, "wei")
+    room:setPlayerMark(prohibited, MarkEnum.RevealProhibited, { "m", "d" })
+    clearHands(room)
+    robot(owner)
+    robot(mismatched)
+    robot(prohibited)
+    local action = Request:new(owner, "PlayCard"):getResult(owner)
+    room:handleUseCardReply(owner, action)
+    for _, who in ipairs({ mismatched, prohibited }) do
+      lu.assertEquals(who.kingdom, "unknown")
+      lu.assertEquals(who.general, "anjiang")
+      lu.assertEquals(who.deputyGeneral, "anjiang")
+      lu.assertFalse(H.inFormationRelation(owner, who))
+    end
+    lu.assertEquals(owner:usedSkillTimes(A.skill, Player.HistoryPhase), 1)
+  end)
+end
+
+function Testqiao_array_summon:testRobotUsesBothNativeArrayChoicesInSeparatePhases()
+  FkTest.runInRoom(function()
+    local room, owner = prepare("jin023", "jin", "qiao_heg__qun024")
+    local near = hide(room, 3, "jin")
+    local far = hide(room, 8, "jin")
+    local choices = A.choices(room, owner)
+    lu.assertTrue(table.contains(choices, "formation"))
+    lu.assertTrue(table.contains(choices, "siege"))
+    clearHands(room)
+    robot(owner)
+    robot(near)
+    robot(far)
+    -- 两种阵法同时可选时公开可招募方向数相同，按原生候选顺序取第一个。
+    local first = choices[1]
+    local action = Request:new(owner, "PlayCard"):getResult(owner)
+    lu.assertEquals(action.interaction_data, "qiao_array_" .. first)
+    room:handleUseCardReply(owner, action)
+    if first == "formation" then
+      lu.assertEquals(far.kingdom, "jin")
+      lu.assertTrue(H.inFormationRelation(owner, far))
+      lu.assertEquals(near.kingdom, "unknown")
+    else
+      lu.assertEquals(near.kingdom, "jin")
+      lu.assertTrue(H.inSiegeRelation(owner, near, room.players[2]))
+      lu.assertEquals(far.kingdom, "unknown")
+    end
+
+    owner:setSkillUseHistory("", 0, Player.HistoryPhase)
+    local second = first == "formation" and "siege" or "formation"
+    action = Request:new(owner, "PlayCard"):getResult(owner)
+    lu.assertEquals(action.interaction_data, "qiao_array_" .. second)
+    room:handleUseCardReply(owner, action)
+    if second == "formation" then
+      lu.assertEquals(far.kingdom, "jin")
+      lu.assertTrue(H.inFormationRelation(owner, far))
+    else
+      lu.assertEquals(near.kingdom, "jin")
+      lu.assertTrue(H.inSiegeRelation(owner, near, room.players[2]))
+    end
+  end)
+end
+
 function Testqiao_array_summon:testClientOptionButtonAndFormationChainInBothDirections()
   FkTest.runInRoom(function()
     local room, owner = prepare("wei018", "wei")

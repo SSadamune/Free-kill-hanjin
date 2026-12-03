@@ -32,11 +32,23 @@ local BuchenBanner = require "packages.qiao.pkg.qiao_mode.ai.buchen_banner"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
+local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
+local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
+local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
 
 local M = {}
+
+-- A second general can supply its own use of the same limited skill. Look up
+-- the shared decision by its printed name but click the actual enabled button.
+local function limitedPolicyName(name)
+  local root = SameName.canonicalHistoryKey(name)
+  if root ~= name and Fk.skills[root] and Fk.skills[root]:hasTag(Skill.Limited) then return root end
+  return name
+end
 
 local free = {
   ["#qiao__skill_han002_1-invoke"] = true, -- 诗怨
@@ -92,7 +104,7 @@ end
 function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
   local fields = prompt:split(":")
-  local key, player = fields[1], ai.player
+  local key, player = fields[1] or "", ai.player
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
   if key == "#qiao__skill_wei002_1-invoke" then
     local source = M.promptTarget(ai, fields, 2)
@@ -149,6 +161,8 @@ function M.invoke(ai, data)
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
+  local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
+  if limited ~= nil then return limited end
   local pack = ShiVector.invoke(ai, original, fields)
   if pack == nil then pack = Nu.invoke(ai, original, fields) end
   if pack == nil then pack = ZonghengTriggers.invoke(ai, original, key, fields) end
@@ -188,6 +202,9 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  local limited = LimitedPlay.active(ai, skill, key, fields, extra)
+  if limited == nil then limited = LimitedTrigger.active(ai, skill, key, fields, extra) end
+  if limited ~= nil then return limited end
   if key == "#qiao__skill_wei008_1-judge" or key == "#qiao__skill_wei008_1-play" or key == "#qiao__skill_wei008_1-discard" then
     return AttackSkills.shensu(ai, key, extra)
   end
@@ -670,15 +687,19 @@ function M.play(ai, stage)
   end
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
-  for _, name in ipairs(buttons) do
-    if Buchen.playsAt(name, stage) then
-      local reply = Buchen.play(ai, name)
+  for _, button in ipairs(buttons) do
+    local name = limitedPolicyName(button)
+    if LimitedPlay.playsAt(name, stage) then
+      local reply = LimitedPlay.play(ai, name, stage, button)
+      if reply then return reply end
+    elseif Buchen.playsAt(name, stage) then
+      local reply = Buchen.play(ai, name, button)
       if reply then return reply end
     elseif SkillEffects.playsAt(name, stage) then
-      local reply = Play.play(ai, name, stage) or StandardRetinue.play(ai, name)
-        or Expansion.play(ai, name)
-        or ShiVector.play(ai, name) or Nu.play(ai, name, stage) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
-        or BuchenBanner.play(ai, name, stage)
+      local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, name)
+        or Expansion.play(ai, name, button)
+        or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
+        or BuchenBanner.play(ai, name, stage) or ArraySummon.play(ai, name, stage)
       if reply then return reply end
     end
   end
@@ -823,6 +844,8 @@ function M.chosen(ai, data)
 end
 
 function M.poxi(ai, data)
+  local limited = LimitedPlay.poxi(ai, data)
+  if limited ~= nil then return limited end
   local retinue = StandardRetinue.poxi(ai, data)
   if retinue ~= nil then return retinue end
   return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data) or BuchenBanner.poxi(ai, data)
@@ -862,7 +885,8 @@ function M.choice(ai, data)
       end
     end
   end
-  local pick = ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
+  local pick = ArraySummon.choice(ai, skillName, choices)
+    or ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
     or ZonghengTriggers.choice(ai, skillName, choices, fields)
     or Buchen.choice(ai, skillName, choices, fields[1])
     or BuchenResponse.choice(ai, skillName, choices)

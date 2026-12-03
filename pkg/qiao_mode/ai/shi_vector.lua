@@ -483,9 +483,9 @@ play["qiao__chuming_other&"] = function(ai)
   end)
 end
 
-function M.play(ai, name)
+function M.play(ai, name, button)
   if not play[name] then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local reply = play[name](ai)
   if reply ~= "" then return reply end
   ai:unSelectAll()

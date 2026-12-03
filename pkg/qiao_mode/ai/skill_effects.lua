@@ -62,6 +62,7 @@ M.dyingProtection = {
 }
 
 local playStages = {
+  qiao__array_summon = "support", -- 阵法召唤
   qiao__skill_han007_1 = "draw", -- 敏思
   qiao__skill_wu001_1 = "draw", -- 制衡
   qiao__luminous_pearl_skill = "draw",
@@ -147,7 +148,7 @@ M.viewAs = {
   peach = { longdan, "qiao__skill_qun001_1", wuku },
   nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku,
     "qiao__skill_jinwu055_2", "qiao__skill_shuwei052_2" },
-  iron_chain = { "qiao__skill_shu010_1" },
+  iron_chain = { "qiao__skill_shu010_1", "qiao__skill_jin017_3" },
   fire_attack = { "qiao__skill_shu011_2" },
   duel = { "qiao__qun_cards_state", wuku },
   unexpectation = { "qiao__skill_jin006_2", wuku },

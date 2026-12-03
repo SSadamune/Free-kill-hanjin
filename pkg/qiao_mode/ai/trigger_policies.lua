@@ -132,13 +132,6 @@ local function currentData(ai)
   return frame and frame.data
 end
 
-local function usableRescue(player)
-  return #table.filter(player:getCardIds("h"), function(id)
-    local card = Fk:getCardById(id)
-    return (card.trueName == "peach" or card.trueName == "analeptic") and not player:prohibitUse(card)
-  end)
-end
-
 function M.xingtuPayment(ai, ids)
   return Requests.bestCard(ids, function(id)
     if Fk:getCardById(id).type ~= Card.TypeEquip then return end
@@ -182,10 +175,10 @@ function M.invoke(ai, original, fields)
     return ai.room.current == player and #player:getCardIds("j") == 0
   end
   if key == "#qiao__skill_em_shu001_3-invoke" or key == "#qiao__skill_shu010_2-invoke" then
-    return player.hp <= 0 and usableRescue(player) < 1 - player.hp
+    return player.hp <= 0 and Health.canRecover(player) and #Health.selfRescueCards(player) < 1 - player.hp
   end
   if original == "qiao__skill_wu013_1" and key == "" then
-    return player.hp <= 0 and usableRescue(player) < 1 - player.hp
+    return player.hp <= 0 and #Health.selfRescueCards(player) < 1 - player.hp
   end
   if key == "#qiao__skill_em_shu001_3-draw" then return true end
   if key == "#qiao__skill_shu018b_2-invoke" then
@@ -296,7 +289,43 @@ function M.protects(ai, use, player)
     and not table.contains(use.nullifiedTargets or {}, player)
 end
 
+local function weitunTargets(ai)
+  local player = ai.player
+  local prices, counted = {}, 0
+  for _, id in ipairs(player:getCardIds("h")) do
+    local card = Fk:getCardById(id)
+    if table.every(ai.room.status_skills[MaxCardsSkill] or {}, function(skill)
+      return not skill:excludeFrom(player, card)
+    end) then
+      counted = counted + 1
+      if not player:prohibitDiscard(id) then table.insert(prices, Cost.value(ai, id)) end
+    end
+  end
+  table.sort(prices)
+  local saved = 0
+  for i = 1, math.min(counted - player:getMaxCards(), #prices) do saved = saved + prices[i] end
+
+  local heal = not player:prohibitUse(Fk:cloneCard("qiao__god_salvation"))
+  local draw = not player:prohibitUse(Fk:cloneCard("qiao__amazing_grace"))
+  local values, total = {}, saved
+  for _, to in ipairs(table.connect(ai:getSelectedTargets(), ai:getEnabledTargets())) do
+    if ai:isFriend(to) then
+      local gain = (heal and Health.recovery(ai, to, 1) or 0) + (draw and Income.unknown(ai, to) or 0)
+      if gain > 0 or to == player and saved > 0 then
+        values[to] = gain
+        total = total + gain
+      end
+    end
+  end
+  -- Keep the one use for a wound, a meaningful discard, or several beneficiaries.
+  local reserve = 2 * math.max(3, Income.unknown(ai, player))
+  return function(to) if total >= reserve then return values[to] end end, true
+end
+
 function M.targetScore(ai, key, use)
+  if key == "#qiao__skill_han016_2-targets" or key == "#qiao__skill_han016_2-invoke" then
+    return weitunTargets(ai)
+  end
   if key == "#qiao__skill_jin003_1-discard-target" then
     return function(target)
       local _, loss = Removal.pick(ai, target, "he", false)

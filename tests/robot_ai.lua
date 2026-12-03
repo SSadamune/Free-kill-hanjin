@@ -57,6 +57,46 @@ __dofile("../../../tests/robot_commander.lua")(Testqiao_robot_ai, scenario, give
 __dofile("../../../tests/robot_retinue_standard.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 
+function Testqiao_robot_ai:testXiongyiWaitsForAlliesButSavesALoneWoundedPlayer()
+  scenario(function(room, player, enemy)
+    local name = "qiao__skill_qun013_2"
+    local second = require("packages.qiao.pkg.qiao_mode.rules.same_name_skills").instanceName(name)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, name, nil, false, true)
+    room:handleAddLoseSkills(player, second, nil, false, true)
+    player:setSkillUseHistory(name, 1, Player.HistoryGame)
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      if other ~= enemy then room:setPlayerProperty(other, "kingdom", "unknown") end
+    end
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+    room:setPlayerProperty(player, "hp", 1)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, second)
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player.hp, 2)
+    lu.assertEquals(player:getHandcardNum(), 3)
+    lu.assertEquals(player:usedSkillTimes(name, Player.HistoryGame), 1)
+    lu.assertEquals(player:usedSkillTimes(second, Player.HistoryGame), 1)
+  end)
+end
+
+function Testqiao_robot_ai:testFengyingSpendsADefenseWhenItRefillsTheTeam()
+  scenario(function(room, player, enemy, ally)
+    local name = "qiao__skill_wei021b_2"
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, name, nil, false, true)
+    local hand = ally:getCardIds("h")
+    if #hand > 0 then room:throwCard(hand, "test", ally, ally) end
+    give(room, player, "qiao__jink")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, name)
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player:getHandcardNum(), player.maxHp)
+    lu.assertEquals(ally:getHandcardNum(), ally.maxHp)
+    lu.assertEquals(player:usedSkillTimes(name, Player.HistoryGame), 1)
+  end)
+end
+
 function Testqiao_robot_ai:testZonghengWeimengTradesCheapCardsThroughNativeRequests()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)

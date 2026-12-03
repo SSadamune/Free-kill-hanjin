@@ -207,8 +207,8 @@ local function relay(ai)
   end, #targets)
 end
 
-function M.play(ai, name)
-  ai:selectSkill(name, true)
+function M.play(ai, name, button)
+  ai:selectSkill(button or name, true)
   local player, reply = ai.player, nil
   if name == daoyun then
     reply = Requests.targets(ai, function(to)

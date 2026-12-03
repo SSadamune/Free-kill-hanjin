@@ -16,6 +16,7 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
+local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -83,6 +84,11 @@ function Robot:makeReply()
 end
 
 function Robot:handlePlayCard()
+  local controller = LimitedTrigger.controlledBy(self.player)
+  if controller then
+    local reply = LimitedTrigger.controlledPlay(self, controller)
+    if reply ~= nil then return reply end
+  end
   if Cost.effectable(self.player, "qiao__skill_han014_1") then
     local index = Cuipo.useIndex(self.player, self.room.logic:getCurrentEvent())
     for _, stage in ipairs(Personality.standardOrder) do

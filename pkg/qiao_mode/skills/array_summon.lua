@@ -1,7 +1,7 @@
 local Array = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local skill = fk.CreateSkill { name = Array.skill, mode_skill = true }
-local labels = { formation = "qiao_array_formation", siege = "qiao_array_siege" }
+local labels = Array.labels
 
 skill:addEffect("active", {
   anim_type = "support",

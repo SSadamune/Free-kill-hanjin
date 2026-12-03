@@ -7,6 +7,7 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local LimitedUses = require "packages.qiao.pkg.qiao_mode.rules.limited_skill_uses"
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
 local WeiLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
@@ -498,9 +499,21 @@ end
 
 function play.qiao__skill_wei021b_2(ai)
   local player = ai.player
-  if not player.faceup or player:isHandAreaSealed() or player:getMaxCards() <= 0 then return end
-  if not table.every(player:getCardIds("h"), function(id) return Cost.value(ai, id) <= 3 end) then return end
-  if player.maxHp < 3 then return end
+  local price, gain = 0, 0
+  for _, id in ipairs(player:getCardIds("h")) do price = price + Cost.value(ai, id) end
+  for _, target in ipairs(ai.room:getPresentPlayers()) do
+    if ai:isFriend(target) then
+      -- All of the user's hand has already become the trick's subcards at CardUsing.
+      local hand = target == player and 0 or target:getHandcardNum()
+      gain = gain + math.max(0, target.maxHp - hand) * Income.unknown(ai, target)
+    end
+  end
+  local draw = Income.unknown(ai, player)
+  if player.faceup and player:getMaxCards() > 0 and draw > 0 then
+    -- A redraw also supplies the one-card payment for the extra turn.
+    gain = gain + math.max(0, Income.drawPhaseCount(ai, player) - 1) * draw
+  end
+  if gain - price < 2 * math.max(3, draw) then return end
   return Requests.targets(ai, function(target) if target == player then return 1 end end)
 end
 
@@ -522,9 +535,8 @@ function play.qiao__skill_qun022a_1(ai)
   if player:isHandAreaSealed() or not Cost.discard(ai, 1, 2) then return end
   return Requests.targets(ai, function(target)
     if not ai:isFriend(target) then return end
-    local valuable = table.find(target:getAllSkills(), function(skill)
-      return skill.name ~= "qiao__skill_qun022a_1" and skill:hasTag(Skill.Limited)
-        and target:usedSkillTimes(skill.name, Player.HistoryGame) > 0
+    local valuable = table.find(LimitedUses.xiongsuanChoices(target), function(name)
+      return name ~= "qiao__skill_qun022a_1"
     end)
     if target.hp >= 3 and (target.shield > 0 or valuable) then return 3 + target.hp end
   end)
@@ -583,10 +595,10 @@ play[WeiLord.HUIBIAN] = function(ai)
   end)
 end
 
-function M.play(ai, name)
+function M.play(ai, name, button)
   if not play[name] then return end
   if name == "qiao__skill_wei020_1" and ai.player:getHandcardNum() ~= 1 then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local result = play[name](ai)
   if result and result ~= "" then return result end
   ai:unSelectAll()

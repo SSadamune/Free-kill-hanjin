@@ -2,6 +2,7 @@
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
+local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local M = {}
 
 local function usedMarks(name)
@@ -23,6 +24,22 @@ function M.hasUsed(player, name)
     if type(value) == "string" and value ~= "" then return true end
   end
   return false
+end
+
+-- Both the decision to pay for 凶算 and its end-of-turn reset use these public candidates.
+function M.xiongsuanChoices(target)
+  local choices = {}
+  if target == nil or target.dead then return choices end
+  for _, skill in ipairs(target:getAllSkills()) do
+    local skeleton = skill:getSkeleton()
+    local name = skeleton and skeleton.name or skill.name
+    if (target:hasShownSkill(name) or Bian.isLimitedRetinueSkill(name))
+      and Sources.isGeneralSkill(skill, target) and skill:hasTag(Skill.Limited)
+      and M.hasUsed(target, name) then
+      table.insertIfNeed(choices, name)
+    end
+  end
+  return choices
 end
 
 function M.restore(room, player, name)
