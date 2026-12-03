@@ -490,9 +490,9 @@ Room {
             room.playerDetailSkillsRevision;
             const id = item.dataModel.playerid;
             if (id === 0 || id === -1 || id === undefined) return "";
-            const skills = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailSkills(${id}))`) ?? "[]");
-            return SkillLinks.playerText(catalog, theme, Array.from(skills), name => Lua.tr(name),
-              name => Lua.evaluate(`Fk:getDescription(${JSON.stringify(name)})`));
+            const detail = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailData(${id}))`));
+            return SkillLinks.playerText(catalog, theme, Array.from(detail.skills), name => Lua.tr(name),
+              name => Lua.evaluate(`Fk:getDescription(${JSON.stringify(name)})`), Array.from(detail.commanders));
           },
         });
       } else if (item instanceof Info.GeneralDetail) {

@@ -26,7 +26,7 @@ local terms = {
   ["空巢"] = { text = "应变条件。使用者没有手牌。", bare = true },
   ["孤军"] = { text = "应变条件。使用者已确定势力，且该势力只有其一名存活角色。", bare = true },
   ["统领能力"] = { key = ":qiao_commander_ability", bare = true },
-  ["翼从"] = { text = "拥有专属技能的士兵牌。每份翼从提供一份独立来源，同名翼从分别计算。", bare = true },
+  ["翼从"] = { text = "统领明置时，其势力的白板士兵转为翼从。此后该势力获得白板士兵时，由持有者从可得兵种中选择。统领暗置、被移除或持有者死亡后，该势力保留兵种；明置的统领改变势力时，其翼从效果迁入新势力。普通翼从可重复取得，每张偏将每局全场只能取得一次。", bare = true },
   ["翼从效果"] = { text = "统领明置或变更势力时，其所在势力已有的普通士兵转为翼从。此后该势力出现普通士兵时也进行转换。持有者从本势力可得兵种中选择。", bare = true },
   ["阵法技"] = { text = "与队列或围攻关系有关的技能。明置带有阵法技的武将牌后，可以按该技能对应的关系发起阵法召唤。", bare = true },
   ["队列"] = { text = "由至少两名座次连续且势力相同的存活角色组成。", bare = true },
@@ -139,7 +139,9 @@ function M.catalog()
           id = id, title = title, variant = translated(general.prefix or ""),
           page = Commander.isRetinue(id) and "retinue" or "general", bare = true,
           lord = Versions.lord_version(id),
-          commander = commander and Commander.describeSource(id, commander.retinues),
+          limitedRetinue = Commander.isLimitedRetinue(id) or nil,
+          commander = commander and { card = Fk:translate(commander.card), label = commander.card_text,
+            retinues = commander.retinues, limited = commander.limited },
         }
       end
     end

@@ -318,6 +318,12 @@ function QiaoClient:playerDetailSkills(playerId)
   return skills
 end
 
+function QiaoClient:playerDetailData(playerId)
+  local player = self:getPlayerById(playerId)
+  return { skills = self:playerDetailSkills(playerId),
+    commanders = player and player:getTableMark(Commander.DESCRIPTION_MARK) or {} }
+end
+
 -- Observer clients can receive a second, private skill notification. Record
 -- the public source separately because the native client merges both lists.
 function QiaoClient:addSkill(data)
@@ -342,6 +348,7 @@ function QiaoClient:handleSetPlayerMark(data)
   if SkillStatus.watches(data[2]) or data[2] == Han.MARK then
     self:notifyUI("QiaoSkillStatusChanged", {})
   end
+  if data[2] == Commander.DESCRIPTION_MARK then self:notifyUI("QiaoPlayerDetailSkillsChanged", {}) end
   if hiddenGeneralMarks[data[2]] and Self and data[1] == Self.id then
     self:notifyUI("QiaoOwnHiddenGeneralsChanged", {})
   end
