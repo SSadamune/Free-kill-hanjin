@@ -11,6 +11,9 @@ local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
+local ZANSHI_SKILL = "qiao__skill_em_am_wei002_jin009_2"
+local ZANSHI_USED = "qiao_zanshi_used-turn"
+local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
@@ -217,6 +220,8 @@ local watched = {
   [Pojun.CARDS] = true,
   [Duanchang.DISPLAY_MARK] = true,
   [Duanchang.PRIVATE_MARK] = true,
+  [ZANSHI_USED] = true,
+  [ZANSHI_DECREASE] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -308,6 +313,13 @@ function M.forPlayer(player, own)
         end
       end
     end
+  end
+  if player:hasShownSkill(ZANSHI_SKILL) then
+    local used = player:getMark(ZANSHI_USED)
+    local limit = math.max(0, 3 - player:getMark(ZANSHI_DECREASE))
+    append(states, ZANSHI_USED, ZANSHI_SKILL,
+      ("本回合已发动%d次〖攒势〗，上限%d次。"):format(used, limit),
+      ("%d/%d"):format(used, limit))
   end
   appendDuanchang(states, player, own)
 

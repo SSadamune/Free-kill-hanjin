@@ -33,7 +33,7 @@ local function ascend(room, p)
   local oldMark = p:getMark("@!!wild")
   lu.assertTrue(A.ascend(room, p, W.general, "wei", {kind = "lord"}))
   lu.assertEquals(p.kingdom, "wild")
-  lu.assertTrue(table.contains(H.wildKingdoms, p.role))
+  lu.assertEquals(p.role, "wild")
   lu.assertEquals(p:getMark("@!!wild"), oldMark)
 end
 
@@ -187,7 +187,7 @@ function Testqiao_fa_wild_lord:testRealDyingWindowBorrowsWanshaAndPutsPaymentOnB
       end
       return original(self, asker, params)
     end
-    fixture.withSkillRequests(room, S.flag, {askToCards = function(_, actor, params)
+    fixture.withSkillRequests(room, S.banner, {askToCards = function(_, actor, params)
       if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.qun then paid = paid + 1; return {id} end
       return {}
     end}, function()
@@ -248,7 +248,7 @@ function Testqiao_fa_wild_lord:testBorrowLianjiUsesTwoDifferentCardsAndKeepsItsD
     ascend(room, p)
     room.current, p.phase = p, Player.Play
     local cards = p:drawCards(2, "test")
-    fixture.withSkillRequests(room, S.flag, {askToChoice = function() return S.gifts.han end}, function()
+    fixture.withSkillRequests(room, S.banner, {askToChoice = function() return S.gifts.han end}, function()
       fixture.withSkillRequests(room, "qiao__fenshi_selection", {
         askToUseActiveSkill = function(r, who, params, original)
           lu.assertEquals(params.extra_data.source, S.gifts.han)
@@ -259,7 +259,7 @@ function Testqiao_fa_wild_lord:testBorrowLianjiUsesTwoDifferentCardsAndKeepsItsD
           return original(r, who, params)
         end,
       }, function()
-        room:handleUseCardReply(p, {card = {skill = S.flag, subcards = {cards[1]}}, targets = {}})
+        room:handleUseCardReply(p, {card = {skill = S.banner, subcards = {cards[1]}}, targets = {}})
       end)
     end)
     lu.assertEquals(room:getCardOwner(cards[2]).id, target.id)
@@ -277,11 +277,11 @@ function Testqiao_fa_wild_lord:testBorrowCancellationPreservesBothCards()
     room.current, p.phase = p, Player.Play
     p:throwAllCards("h")
     local payment = p:drawCards(1, "test")[1]
-    lu.assertFalse(Fk.skills[S.flag]:canUse(p))
+    lu.assertFalse(Fk.skills[S.banner]:canUse(p))
     local material = p:drawCards(1, "test")[1]
-    lu.assertTrue(Fk.skills[S.flag]:canUse(p))
+    lu.assertTrue(Fk.skills[S.banner]:canUse(p))
     local requests = 0
-    fixture.withSkillRequests(room, S.flag, {askToChoice = function() return S.gifts.han end}, function()
+    fixture.withSkillRequests(room, S.banner, {askToChoice = function() return S.gifts.han end}, function()
       fixture.withSkillRequests(room, "qiao__fenshi_selection", {
         askToUseActiveSkill = function(r, who, params, original)
           requests = requests + 1
@@ -290,7 +290,7 @@ function Testqiao_fa_wild_lord:testBorrowCancellationPreservesBothCards()
           return original(r, who, params)
         end,
       }, function()
-        room:handleUseCardReply(p, {card = {skill = S.flag, subcards = {payment}}, targets = {}})
+        room:handleUseCardReply(p, {card = {skill = S.banner, subcards = {payment}}, targets = {}})
       end)
     end)
     lu.assertEquals(requests, 1)
@@ -333,7 +333,7 @@ function Testqiao_fa_wild_lord:testBorrowFangzhuCancelTargetKeepsReservedHand()
     fixture.installDualGenerals(room, attacker, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
     local payment = p:drawCards(1, "test")[1]
     local offers = 0
-    fixture.withSkillRequests(room, S.flag, {
+    fixture.withSkillRequests(room, S.banner, {
       askToCards = function(_, _, params)
         if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.wei then return {payment} end
         return {}
@@ -359,7 +359,7 @@ function Testqiao_fa_wild_lord:testBorrowYingshiPaysOnlyAfterSelectingDistinctRe
     local checks = 0
     local function judge(commit)
       local data = {who = judged, reason = "test", pattern = "."}
-      fixture.withSkillRequests(room, S.flag, {askToCards = function(_, _, params)
+      fixture.withSkillRequests(room, S.banner, {askToCards = function(_, _, params)
         if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.shown then return {cards[1]} end
         return {}
       end}, function()
@@ -390,6 +390,42 @@ end
 
 function Testqiao_fa_wild_lord:testShuLordDeathOneMemberKeepsShuAndPreventsJizhi()
   shuSuccession(true)
+end
+
+function Testqiao_fa_wild_lord:testRemovedUnknownCharacterDoesNotJoinSimayi()
+  run(function(room, p, member)
+    ascend(room, p)
+    room:setPlayerProperty(member, "kingdom", "unknown")
+    room:setPlayerMark(member, "__heg_kingdom", "wei")
+    room:setPlayerMark(member, "PlayerRemoved", 1)
+    member.role = "shu"
+    A.convert_to_wild(room, room.players[2], "wei", "wild")
+    lu.assertEquals(member.role, "shu", "移出且未确定势力的角色不应转野")
+    lu.assertNil(member.tag.qiao_jiaping_country, "移出角色不应加入君司马懿势力")
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZanshiStatusAndFenshiRows()
+  run(function(room, p)
+    ascend(room, p)
+    S.refresh(room, p)
+    local status = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(p, true)
+    local zanshi
+    for _, state in ipairs(status) do
+      if state.title == "攒势" then zanshi = state; break end
+    end
+    lu.assertNotNil(zanshi, "攒势应显示在角色状态栏")
+    lu.assertEquals(zanshi.value, "0/3")
+    room:setPlayerMark(p, S.used, 1)
+    status = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(p, true)
+    for _, state in ipairs(status) do
+      if state.title == "攒势" then zanshi = state; break end
+    end
+    lu.assertEquals(zanshi.value, "1/3")
+    local rows = p:getMark(S.fenshi)
+    lu.assertEquals(type(rows), "table")
+    lu.assertEquals(#rows, 8)
+  end)
 end
 
 return {name = "qiao_fa_wild_lord"}

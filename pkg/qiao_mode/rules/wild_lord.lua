@@ -1,5 +1,4 @@
--- 两张普通司马懿共享唯一的野君。公开势力用上游国号，暗置成员只记录待公布的归属。
-local H = require "packages.hegemony.util"
+-- 两张普通司马懿共享唯一的野君，势力名固定为“野”；暗置成员只记录待公布的归属。
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local M = { general = "qiao_heg__em_am_wei002_jin009", skill = "qiao__skill_em_am_wei002_jin009_1" }
@@ -26,7 +25,12 @@ end
 
 function M.join(room, player, country)
   player.tag.qiao_jiaping_country = country
-  if player.kingdom == "unknown" then return end
+  -- 暗置成员尚未确定势力时也先记下归属；明置后直接按君司马懿的“野”结算。
+  player.role = country
+  if player.kingdom == "unknown" then
+    room:setPlayerProperty(player, "role", country)
+    return
+  end
   if player.kingdom ~= "wild" then room:setPlayerProperty(player, "kingdom", "wild") end
   room:setPlayerProperty(player, "role_shown", true)
   room:setPlayerProperty(player, "role", country)
@@ -37,12 +41,12 @@ end
 function M.found(room, player, originalKingdom)
   room:setTag("qiao_jiaping_taken", true)
   room:changeKingdom(player, "wild")
-  player.role = originalKingdom
-  local country = H.wildChooseKingdom(player, M.general)
-  if country then
-    player.tag.qiao_jiaping_country = country
-    room:setPlayerMark(player, "__heg_construct_wild", 1)
-  end
+  -- 君司马懿的势力名就是“野”，不进入野心家建国选号流程。
+  player.role = "wild"
+  player.tag.qiao_jiaping_country = "wild"
+  room:setPlayerProperty(player, "role_shown", true)
+  room:setPlayerProperty(player, "role", "wild")
+  room:setPlayerMark(player, "__heg_construct_wild", 1)
 end
 
 function M.onWildReveal(player)

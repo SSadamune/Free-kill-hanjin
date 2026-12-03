@@ -74,6 +74,10 @@ function M.install()
 
   H.getKingdom = function(player)
     if player.kingdom == "wild" and isQiaoRoom(Fk:currentRoom()) then
+      -- 君司马懿的势力名固定为“野”，不占用普通野心家的国号。
+      if player.role == "wild" and player.tag.qiao_jiaping_country == "wild" then
+        return "wild"
+      end
       if player.role_shown and table.contains(H.wildKingdoms, player.role) then
         return player.role
       end

@@ -429,7 +429,7 @@ function M.convert_to_wild(room, victim, kingdom, recipient, keepShu)
   local ordered = table.simpleClone(room.players)
   if keepShu then room:sortByAction(ordered) end
   for _, player in ipairs(ordered) do
-    if player ~= victim and player.kingdom ~= "wild" then
+    if player ~= victim and player.kingdom ~= "wild" and not player:isRemoved() then
       local matches = player.kingdom == kingdom
         or player:getMark("__heg_kingdom") == kingdom
         or (player.dead and player.kingdom == kingdom)

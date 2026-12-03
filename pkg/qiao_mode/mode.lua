@@ -625,8 +625,7 @@ function M.create(base, name)
           killer:drawCards(3, "kill")
           return
         end
-        local wild = killer.kingdom == "wild" and killer:getMark("__heg_construct_wild") == 0
-          and killer:getMark("__heg_join_wild") == 0
+        local wild = killer.kingdom == "wild"
         local punished = not wild and require("packages.hegemony.util").compareKingdomWith(killer, victim)
         victim.room:setPlayerMark(killer, punished and "qiao_baoshi_punishment" or "qiao_baoshi_reward", 1)
       end

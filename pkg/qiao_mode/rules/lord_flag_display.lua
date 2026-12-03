@@ -13,7 +13,6 @@ M.flags = {
   qiao__jinglan_kaijiangzhao = "qiao__skill_em_wu010_1",
   qiao__bafang_taozexi = "qiao__skill_em_qun004_1",
   qiao__quanyu_zhilijie = "qiao__skill_em_jin040_1",
-  qiao__tianxia_fenshilu = "qiao__skill_em_am_wei002_jin009_1",
   qiao__mojun_xijieling = "qiao__skill_em_qun006_1",
   [Wei.BANNER] = Wei.BANNER,
   [Wu.FLAG] = Wu.FLAG,
