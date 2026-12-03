@@ -1,5 +1,7 @@
 local C = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local LimitedUses = require "packages.qiao.pkg.qiao_mode.rules.limited_skill_uses"
+local RoleSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
@@ -11,6 +13,7 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Retinue = require "packages.qiao.pkg.qiao_mode.ai.retinue_value"
 local Skills = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
+local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
 local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.view_as"
 local Zongheng = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
@@ -20,25 +23,109 @@ local stages = { slash = "damage", duel = "damage", drowning = "damage", fire_at
   unexpectation = "damage", analeptic = "damage", iron_chain = "support", lure_tiger = "disrupt",
   chasing_near = "disrupt", snatch = "disrupt", collateral = "disrupt" }
 
--- Keep the option of borrowing a commander later, as well as the printed and
--- attached skills that disappear with this general. The robot knows its own pair.
+local BASE_PRICE = 0.5
+-- A persistent main skill is worth at least two unknown cards; a one-shot
+-- limited skill is slightly cheaper. Income.unknown may be zero when the hand is
+-- sealed or cut by an indulgence, so keep the ordinary card baseline as a floor.
+local PERSISTENT_CARDS = 2.4
+local LIMITED_CARDS = 2.2
+local INCOME_CARDS = 0.3
+local RESPONSE_CARDS = 0.25
+-- Sorted skills lose marginal value quickly: one card cannot cash every skill
+-- as if each were the only skill on it.
+local MARGINAL = { 1, 0.55, 0.3, 0.15 }
+local CARD_VALUE_FLOOR = 3
+local COMMANDER_PREMIUM = 0.5
+
+-- Verified face values of skills that only harm their holder. Do not infer this
+-- from effect animations or skill names; mixed skills keep their normal value.
+local NEGATIVE_SKILLS = {
+  qiao__skill_qun006_3 = true, -- 崩坏：失去体力或体力上限
+}
+
+local function sourceHolds(player, sourceName, skill)
+  local source = Fk.skills[sourceName]
+  return source ~= nil and table.contains(player.derivative_skills[source] or {}, skill)
+end
+
+-- A character-independent source survives removing a general card. Card-attached
+-- grants and printed card roots are not such a source: their survival is decided
+-- by the other position's actual history key below.
+local function survivesElsewhere(player, name)
+  local skill = Fk.skills[name]
+  if not skill then return false end
+  if table.contains(player:getTableMark("ExtraAttachedSkills"), name) then return true end
+  if sourceHolds(player, RoleSources.DIRECT, skill) then return true end
+  if sourceHolds(player, Retinues.SOURCE_SKILL, skill) then return true end
+  local skeleton = skill:getSkeleton()
+  if skeleton and skeleton.attached_equip then
+    for _, owned in ipairs(player.player_skills) do
+      if owned.name == name then return true end
+    end
+  end
+  return false
+end
+
+-- Base the cost on the actual independent history keys of this pair. A same
+-- original name on the other position is excluded only when it has the same key
+-- (not independently counted). Limited use is read from the same key, so one
+-- copy's history cannot erase the other copy's unused instance.
+local function lostSkills(ai, deputy)
+  local player, room = ai.player, ai.room
+  local own = Exchange.positionSkillKeys(room, player, deputy, false)
+  local other = Exchange.positionSkillKeys(room, player, not deputy, false)
+  local lost = {}
+  for history, name in pairs(own) do
+    if not other[history] and not survivesElsewhere(player, history) then
+      lost[history] = name
+    end
+  end
+  return lost
+end
+
+-- Value reusable features separately instead of counting tags: income, public
+-- reactions, extra responses and dying protection. Mixed effects keep the
+-- ordinary base; only the verified negative table above is waived.
+local function skillValue(ai, player, name, skill, card)
+  local cards = skill:hasTag(Skill.Limited) and LIMITED_CARDS or PERSISTENT_CARDS
+  cards = cards + INCOME_CARDS * (Skills.incomeAffinity[name] or 0)
+  local reaction = Skills.recoveryReactions[name]
+  if reaction then cards = cards + RESPONSE_CARDS * (reaction.value or 1) end
+  if Skills.extraJink[name] then cards = cards + RESPONSE_CARDS end
+  local value = cards * card
+  if player.hp <= 2 then
+    local survival = Skills.dyingProtection[name]
+    if survival then value = value + survival(player, ai) end
+  end
+  return value
+end
+
+-- Keep the option of borrowing a commander later, as well as the card-bound
+-- skills that disappear with this general. The robot knows its own pair.
 local function positionPrice(ai, deputy)
   local player = ai.player
   local general = Exchange.actualGeneral(player, deputy)
-  local other = Exchange.positionSkillKeys(ai.room, player, not deputy, false)
-  local value = 6.5
-  for history, name in pairs(Exchange.positionSkillKeys(ai.room, player, deputy, false)) do
+  local card = math.max(Income.unknown(ai, player), CARD_VALUE_FLOOR)
+  local values = {}
+  for history, name in pairs(lostSkills(ai, deputy)) do
     local skill = Fk.skills[name]
-    if not other[history] and not (skill:hasTag(Skill.Limited)
-      and player:usedSkillTimes(history, Player.HistoryGame) > 0) then
-      local survival = Skills.dyingProtection[name]
-      value = value + 1.75 + (Skills.incomeAffinity[name] or 0)
-      if survival and player.hp <= 2 then value = value + survival(player, ai) end
+    if skill and not NEGATIVE_SKILLS[name] and not (skill:hasTag(Skill.Limited) and LimitedUses.hasUsed(player, history)) then
+      table.insert(values, skillValue(ai, player, name, skill, card))
     end
   end
-  if C.isCommander(general) then value = value + 1.5 end
+  table.sort(values, function(first, second) return first > second end)
+  local value = BASE_PRICE
+  for index, loss in ipairs(values) do
+    value = value + loss * MARGINAL[math.min(index, #MARGINAL)]
+  end
+  local source = C.source(ai.room, general)
+  if source and C.sourceAuthorizedFor(ai.room, source, ai.player) then
+    value = value + COMMANDER_PREMIUM
+  end
   return value
 end
+
+M.positionPrice = positionPrice
 
 function M.costChoice(ai, data)
   if data[5] == "heg__nullification" and data[6] == "#hegN-ask" then

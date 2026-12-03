@@ -2,6 +2,9 @@ local C = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Retinue = require "packages.qiao.pkg.qiao_mode.ai.retinue_value"
 local Instances = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
+local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Duanchang = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
 
 return function(suite, scenario, give, fixture)
   local function offer(room, holder, main, deputy)
@@ -11,9 +14,9 @@ return function(suite, scenario, give, fixture)
   end
 
   function suite:testCommanderKeepsPairWithOrdinarySlashThenPaysForLethalSlash()
-    scenario(function(room, player, enemy, ally)
+    scenario(function(room, player, enemy)
       player.serverplayer:setState(fk.Player_Robot)
-      offer(room, ally, "qiao_heg__wei004")
+      offer(room, player, "qiao_heg__wei004", "qiao_heg__wei009")
       for _, other in ipairs(room.players) do
         if other ~= enemy then room:setPlayerProperty(other, "kingdom", "wei") end
       end
@@ -118,7 +121,10 @@ return function(suite, scenario, give, fixture)
   function suite:testCommanderInvestsInDanyangWhenAlliesCanDrawFromTheNewHolder()
     scenario(function(room, player, enemy, ally)
       player.serverplayer:setState(fk.Player_Robot)
-      offer(room, ally, "qiao_heg__han055")
+      fixture.installDualGenerals(room, player, { main = "qiao_heg__han055", deputy = "qiao_heg__han010" })
+      room:setPlayerProperty(ally, "kingdom", "han")
+      C.reset(room)
+      C.onPublicGeneralsChanged(room, player)
       enemy:throwAllCards("h")
       room:setPlayerProperty(enemy, "hp", 4)
       for _ = 1, 4 do give(room, enemy, "qiao__jink") end
@@ -136,6 +142,103 @@ return function(suite, scenario, give, fixture)
       lu.assertEquals(use.card:getMark(C.CARD_SOURCE_MARK), "qiao_heg__han055")
       room:useCard(use)
       lu.assertTrue(player.deputyGeneral == general or player.general == general)
+    end)
+  end
+
+  function suite:testCommanderSpendsZhangHeOnlyAfterDuanchangTakesQiaobian()
+    scenario(function(room, player, enemy, ally)
+      player.serverplayer:setState(fk.Player_Robot)
+      offer(room, player, "qiao_heg__wei004", "qiao_heg__wei009")
+      enemy:throwAllCards("h")
+      room:setPlayerProperty(enemy, "hp", 4)
+      room:setPlayerProperty(enemy, "shield", 0)
+      local function requestSlash()
+        return room:askToUseCard(player, { skill_name = "game_rule", pattern = "slash", cancelable = true,
+          extra_data = { exclusive_targets = { enemy.id } } })
+      end
+      local healthyPrice = Commander.positionPrice(player.ai, true)
+      lu.assertNil(requestSlash())
+      fixture.withSkillRequests(room, Duanchang.SKILL, {
+        askToChoice = function() return "qiao_heg__wei009" end,
+      }, function() lu.assertTrue(Duanchang.resolve(room, ally, player)) end)
+      lu.assertFalse(player:hasSkill("qiao__skill_wei009_1", true, true))
+      local strippedPrice = Commander.positionPrice(player.ai, true)
+      lu.assertTrue(strippedPrice < 1)
+      lu.assertTrue(healthyPrice - strippedPrice > 2 * Income.unknown(player.ai, player))
+      -- A skill granted to the character survives replacing the deputy.
+      local grant = "qiao__skill_wu001_1"
+      room:handleAddLoseSkills(player, grant, nil, false, true)
+      lu.assertEquals(Commander.positionPrice(player.ai, true), strippedPrice)
+      local use = requestSlash()
+      lu.assertNotNil(use)
+      room:useCard(use)
+      lu.assertEquals(player.deputyGeneral, "qiao_heg__retinue_bingzhou_langqi")
+      lu.assertTrue(player:hasSkill(grant))
+      lu.assertEquals(enemy.hp, 3)
+    end)
+  end
+
+  function suite:testCommanderCountsLimitedSkillUntilItsUseIsSpent()
+    scenario(function(room, player)
+      fixture.installDualGenerals(room, player, { main = "qiao_test__shu_1", deputy = "qiao_heg__shu010" })
+      local skill = "qiao__skill_shu010_2" -- 涅槃
+      local both = Commander.positionPrice(player.ai, true)
+      player:setSkillUseHistory(skill, 1, Player.HistoryGame)
+      local lianhuan = Commander.positionPrice(player.ai, true)
+      player:clearSkillHistory(skill, Player.HistoryGame)
+      lu.assertTrue(Duanchang.loseCardSkill(room, player, true, "qiao__skill_shu010_1"))
+      local niepan = Commander.positionPrice(player.ai, true)
+      player:setSkillUseHistory(skill, 1, Player.HistoryGame)
+      local bare = Commander.positionPrice(player.ai, true)
+      local twoCards = 2 * Income.unknown(player.ai, player)
+      lu.assertTrue(lianhuan - bare >= twoCards)
+      lu.assertTrue(niepan > bare)
+      lu.assertTrue(both > math.max(lianhuan, niepan))
+      lu.assertTrue(both < lianhuan + niepan - bare)
+    end)
+  end
+
+  function suite:testCommanderPricesIndependentLimitedUsesOnTheTwoCards()
+    scenario(function(room, player)
+      local grants = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+      local same = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+      local skill = "qiao__skill_shu010_2" -- 涅槃
+      grants.grant(room, player.general, skill)
+      grants.grant(room, player.deputyGeneral, skill)
+      local mainHistory = same.historyKey(player, player.general, skill)
+      local deputyHistory = same.historyKey(player, player.deputyGeneral, skill)
+      lu.assertNotEquals(mainHistory, deputyHistory)
+      local twoCards = 2 * Income.unknown(player.ai, player)
+      lu.assertTrue(Commander.positionPrice(player.ai, false) > twoCards)
+      lu.assertTrue(Commander.positionPrice(player.ai, true) > twoCards)
+      player:setSkillUseHistory(mainHistory, 1, Player.HistoryGame)
+      lu.assertTrue(Commander.positionPrice(player.ai, false) < 1)
+      lu.assertTrue(Commander.positionPrice(player.ai, true) > twoCards)
+      player:setSkillUseHistory(deputyHistory, 1, Player.HistoryGame)
+      lu.assertTrue(Commander.positionPrice(player.ai, true) < 1)
+    end)
+  end
+
+  function suite:testCommanderValuesLastingCardGrantsAndDoesNotPayToKeepBenghuai()
+    scenario(function(room, player)
+      local grants = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+      local function price() return Commander.positionPrice(player.ai, true) end
+      local blank = price()
+      grants.grant(room, player.deputyGeneral, "qiao__skill_qun006_3") -- 崩坏
+      local drawback = price()
+      lu.assertTrue(drawback <= blank)
+      grants.grant(room, player.deputyGeneral, "qiao__skill_shu001_1") -- 仁德
+      lu.assertTrue(price() - drawback >= 2 * Income.unknown(player.ai, player))
+    end)
+  end
+
+  function suite:testCommanderKeepsIndependentCharacterSourceOfTheSameSkill()
+    scenario(function(room, player)
+      local name = "qiao__skill_wei009_1"
+      offer(room, player, "qiao_heg__wei004", "qiao_heg__wei009")
+      local original = Commander.positionPrice(player.ai, true)
+      room:handleAddLoseSkills(player, name, nil, false, true)
+      lu.assertTrue(original - Commander.positionPrice(player.ai, true) > 2 * Income.unknown(player.ai, player))
     end)
   end
 
