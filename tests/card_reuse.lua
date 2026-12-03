@@ -2085,6 +2085,9 @@ function Testqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
     local state = table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end)
     lu.assertNotNil(state, "同势力队友应显示吴六剑加成")
     lu.assertEquals(state.value, "+1")
+    room:setPlayerMark(ally, "PlayerRemoved", 1)
+    lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end))
+    room:setPlayerMark(ally, "PlayerRemoved", 0)
     lu.assertNil(table.find(SkillStatus.forPlayer(owner), function(entry) return entry.id == "qiao_six_swords_bonus" end),
       "吴六剑持有者不因自己的装备获得加成")
     room:moveCardTo({ c.id }, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,

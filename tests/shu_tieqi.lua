@@ -139,16 +139,12 @@ function Testqiao_shu_tieqi:testTieqiSparesLordSkillButInvalidatesOtherSkills()
 end
 
 function Testqiao_shu_tieqi:testAllImplementedLordSkillsCarryCompulsoryTag()
-  for _, name in ipairs({
-    "qiao__skill_em_shu001_1", -- 章武
-    "qiao__skill_em_wei001_1", -- 建安
-    "qiao__skill_em_wu001_1", -- 嘉禾
-    "qiao__skill_em_qun010_1", -- 弘法
-    "qiao__skill_em_han001_1", -- 初平
-    "qiao__skill_em_jin001_1", -- 太康
-    "qiao__skill_em_qun006_1", -- 浩劫
-  }) do
-    lu.assertTrue(Fk.skills[name]:hasTag(Skill.Compulsory), name .. " 应带锁定技标签")
+  local versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+  for lord, entry in pairs(versions.lords) do
+    if Fk.generals[lord].package.extensionName == "qiao" and lord:startsWith("qiao_heg__") then
+      lu.assertNotNil(entry.lordSkill, lord)
+      lu.assertTrue(Fk.skills[entry.lordSkill]:hasTag(Skill.Compulsory), lord)
+    end
   end
 end
 

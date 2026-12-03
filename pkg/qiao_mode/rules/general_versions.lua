@@ -57,7 +57,12 @@ function M.register(spec)
     else
       lord.hidden = true
       lord.is_lord = true
-      M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms, wildLord = spec.wildLord }
+      if spec.lordSkill then
+        local skill = assert(Fk.skills[spec.lordSkill], "Unknown lord skill: " .. spec.lordSkill)
+        table.insertIfNeed(skill:getSkeleton().tags, Skill.Compulsory)
+      end
+      M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms, wildLord = spec.wildLord,
+        lordSkill = spec.lordSkill }
       lord:addCompanionRule(function(self, other)
         return M.lord_companion(self, other, Fk:currentRoom())
       end)

@@ -1,5 +1,7 @@
 -- Read only public, synchronized state for the character panel. Keep the
 -- underlying marks and their existing cleanup rules as the source of truth.
+local Longfei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_longfei"
+local SixSwords = require "packages.qiao.pkg.qiao_cards.six_swords"
 local Deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
 local Pojun = require "packages.qiao.pkg.qiao_mode.rules.pojun"
 local Tieqi = require "packages.qiao.pkg.qiao_mode.rules.tieqi"
@@ -177,7 +179,7 @@ local entries = {
   { "qiao_zhoujun_slash", "qiao_zhoujun_status", bonus("本回合使用【杀】的次数上限%s。", "次数") },
   { "qiao_zhoujun_hand", "qiao_zhoujun_status", bonus("本回合手牌上限%s。", "上限") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
-  { "qiao_longfei_shared", "qiao__skill_qun024_2", function(value)
+  { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
     end
@@ -344,17 +346,7 @@ function M.forPlayer(player, own)
   end
   local room = Fk:currentRoom()
   if room and player.kingdom ~= "unknown" then
-    local sixSwords = 0
-    for _, other in ipairs(room:getPresentPlayers()) do
-      if other ~= player and other.kingdom ~= "unknown" and not other:isRemoved()
-        and Heg.compareKingdomWith(player, other) then
-        for _, id in ipairs(other:getEquipments(Card.SubtypeWeapon)) do
-          if Fk:getCardById(id).name == "qiao__six_swords" then
-            sixSwords = sixSwords + 1
-          end
-        end
-      end
-    end
+    local sixSwords = SixSwords.bonus(room, player)
     if sixSwords > 0 then
       append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
         ("与你势力相同的其他角色装备【吴六剑】，攻击范围+%d。"):format(sixSwords),
