@@ -97,6 +97,42 @@ function T:testJinchongViewingWithoutReplacingKeepsTieAndOnlyRewardsAWin()
   end)
 end
 
+function T:testJinchongNeverOffersOrAcceptsTheHoldersCommittedCard()
+  run(function(room, dong, neighbor)
+    general(room, dong, "han064")
+    for _, initiates in ipairs({true, false}) do
+      local mine = give(room, dong, "slash", Card.Spade, 13)
+      local theirs = give(room, neighbor, "jink", Card.Heart, 3)
+      local spare = not initiates and give(room, dong, "jink", Card.Diamond, 6)
+      local from, to = initiates and dong or neighbor, initiates and neighbor or dong
+      local pd = {from = from, tos = {to}, results = {}, reason = "test"}
+      local viewed, asked = false, false
+      FkTest.setNextReplies(dong, {FkTest.ReplyUseSkill("choose_cards_skill", {}, {mine})})
+      FkTest.setNextReplies(neighbor, {FkTest.ReplyUseSkill("choose_cards_skill", {}, {theirs})})
+      fixture.withSkillRequests(room, jinchong, {
+        askToSkillInvoke = function() return true end,
+        viewCards = function(_, viewer, params)
+          lu.assertIs(viewer, dong)
+          lu.assertEquals(params.cards, {theirs})
+          viewed = true
+        end,
+        askToCards = function(_, _, params)
+          asked = true
+          local pattern = Exppattern:Parse(params.pattern)
+          lu.assertFalse(pattern:match(Fk:getCardById(mine)))
+          lu.assertTrue(pattern:match(Fk:getCardById(spare)))
+          return {mine} -- 即使回包仍选已扣下的 K，也不得改写拼点。
+        end,
+      }, function() room:pindian(pd) end)
+      lu.assertTrue(viewed)
+      lu.assertEquals(asked, not initiates)
+      lu.assertEquals(pd.fromCard:getEffectiveId(), initiates and mine or theirs)
+      lu.assertEquals(pd.results[to].toCard:getEffectiveId(), initiates and theirs or mine)
+      lu.assertIs(pd.results[to].winner, dong)
+    end
+  end)
+end
+
 function T:testShanglianWoundedPlayerStartsPindianAndSlashStillResolves()
   run(function(room, dong, attacker, hurt)
     general(room, dong, "han064")

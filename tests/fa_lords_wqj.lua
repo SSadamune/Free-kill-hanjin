@@ -78,6 +78,33 @@ function T:testWuAllyDiscardsTwoWoodAtOnceAndDrawsTwo()
   end)
 end
 
+function T:testHuozhongPaysOneHandAndOneWoodDuringDamage()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, ally, victim)
+    local name = "qiao__skill_han034_1"
+    room:handleAddLoseSkills(victim, name)
+    ally:throwAllCards("h")
+    victim:throwAllCards("he")
+    local wood = give(room, lord, "qiao__crossbow")
+    lord:addToPile(W.pile, wood, true, W.source)
+    local hand = give(room, ally, "qiao__jink")
+    local hp = victim.hp
+    local offered = false
+    fixture.withSkillRequests(room, name, {
+      askToChooseCards = function(_, who, params)
+        lu.assertIs(who, ally)
+        lu.assertEquals(params.flag.card_data, {{"$Hand", {hand}}, {W.pile, {wood}}})
+        offered = true
+        return {hand, wood}
+      end,
+    }, function() room:damage{from = ally, to = victim, damage = 1} end)
+    lu.assertTrue(offered)
+    lu.assertEquals(victim.hp, hp - 2)
+    lu.assertEquals(room:getCardArea(hand), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+    lu.assertEquals(ally:getHandcardNum(), 2)
+  end)
+end
+
 function T:testSameQunAllianceUsesShiziAndRestrictsOnlyTheGiver()
   scenario("qun","qiao_heg__em_qun004",function(room,lord,ally,third)
     local id = give(room,lord,"qiao__shenshou_sizhao")

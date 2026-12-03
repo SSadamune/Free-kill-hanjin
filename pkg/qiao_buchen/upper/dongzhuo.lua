@@ -75,17 +75,29 @@ local function sharedPile(p)
   return M.assets(p), M.pile
 end
 
+local function ownDiscards(p, params)
+  return discardable(p, p:getCardIds(params.include_equip and "he" or "h"),
+    Exppattern:Parse(params.pattern or "."), params.skill_name)
+end
+
+local function sharedDiscards(p, params)
+  local assets, pile = sharedPile(p)
+  if #assets == 0 then return {}, pile end
+  return discardable(p, assets, asHandPattern(params.pattern, pile), params.skill_name), pile
+end
+
+function M.discardableCount(p, params)
+  return #ownDiscards(p, params) + #sharedDiscards(p, params)
+end
+
 function M.install(room)
   if room.qiaoMojunInstalled then return end
   room.qiaoMojunInstalled = true
   local discard, throw = room.askToDiscard, room.throwCard
   function room:askToDiscard(p, params)
-    local assets, pile = sharedPile(p)
-    if #assets == 0 then return discard(self, p, params) end
-    local eligible = discardable(p, assets, asHandPattern(params.pattern, pile), params.skill_name)
+    local eligible, pile = sharedDiscards(p, params)
     if #eligible == 0 then return discard(self, p, params) end
-    local own =
-      discardable(p, p:getCardIds(params.include_equip and "he" or "h"), Exppattern:Parse(params.pattern or "."), params.skill_name)
+    local own = ownDiscards(p, params)
     local groups = { { pile, eligible } }
     if #own > 0 then table.insert(groups, 1, { "$Hand", own }) end
     local max = math.min(params.max_num, #own + #eligible)
