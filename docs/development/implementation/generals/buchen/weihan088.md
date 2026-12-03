@@ -16,7 +16,7 @@
 
 > 阵法技，每回合限一次，与你处于同一队列的角色受到伤害时，此队列的其余角色可以将此伤害转移给自己。
 
-〖地载〗只有在伤害实际完成转移时才消耗本回合限一次的额度。 接线入口为 `fk.DamageInflicted`。 [qiao__skill_weihan088_2](../../../../../pkg/qiao_buchen/skills/skill_weihan088_2.lua)
+〖地载〗检查明置且有效的技能来源，暗置技能不能预亮。满足队列条件时按行动顺序询问其余队列成员，实际转移才计次。回归覆盖主将暗置、副将明置时无人收到询问，以及明置阎柔后由队友承担伤害。[队列询问回归](../../../../../tests/buchen_middle.lua) · 接线入口为 `fk.DamageInflicted`。 [qiao__skill_weihan088_2](../../../../../pkg/qiao_buchen/skills/skill_weihan088_2.lua)
 
 ## 验证
 

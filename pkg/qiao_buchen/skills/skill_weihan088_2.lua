@@ -2,10 +2,11 @@ local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local H = require "packages.hegemony.util"
 local skill = fk.CreateSkill { name = "qiao__skill_weihan088_2" }
 skill.qiaoImplemented = true
+skill.qiaoCanPrelight = false -- 队列成员决定是否代受伤害，阎柔明置后才提供此选项。
 
 skill:addEffect(fk.DamageInflicted, {
   can_trigger = function(self, event, target, p, data)
-    return p:hasSkill(skill.name) and p:getMark(skill.name .. "-turn") == 0 and H.inFormationRelation(p, target)
+    return p:hasShownSkill(skill.name) and p:getMark(skill.name .. "-turn") == 0 and H.inFormationRelation(p, target)
   end,
   on_cost = function(self, event, target, p, data)
     local choices = H.getFormationRelation(target)

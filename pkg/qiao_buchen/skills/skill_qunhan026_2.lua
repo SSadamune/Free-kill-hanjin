@@ -2,6 +2,7 @@ local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local H = require "packages.hegemony.util"
 local skill = fk.CreateSkill { name = "qiao__skill_qunhan026_2" }
 skill.qiaoImplemented = true
+skill.qiaoCanPrelight = false -- 获牌者决定是否交牌，公孙瓒明置后才提供此选项。
 
 local function options(p, moves)
   local result = {}
@@ -26,7 +27,7 @@ local function options(p, moves)
 end
 skill:addEffect(fk.AfterCardsMove, {
   can_trigger = function(self, event, target, p, moves)
-    return p:hasSkill(skill.name) and next(options(p, moves)) ~= nil
+    return p:hasShownSkill(skill.name) and next(options(p, moves)) ~= nil
   end,
   on_cost = function(self, event, target, p, moves)
     local choices = options(p, moves)
