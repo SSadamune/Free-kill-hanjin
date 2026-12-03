@@ -13,6 +13,7 @@ local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
 local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
+local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
 local ZANSHI_SKILL = "qiao__skill_em_am_wei002_jin009_2"
@@ -198,6 +199,10 @@ local entries = {
   { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏，直到当前回合结束。" },
   { "@qiao_gongqi-turn", "qiao__skill_wu028_1", bonus("本回合攻击范围%s。") },
   { "@@qiao_xizhen-turn", "qiao__skill_qun079_1", "本回合不能使用或打出牌。" },
+  { BuchenMiddle.WEIGU_SUITS, "qiao__skill_shuwu081_1", function(suits)
+    local symbols = Deck.suitSymbols(suits)
+    return "本回合不能使用" .. symbols .. "花色的牌。", symbols
+  end },
   { "@qiao_duduan-turn", "qiao__skill_shu091_1", function(value)
     local names = table.map(value, function(id) return Fk:translate(id) end)
     return "本回合不能使用或打出【" .. table.concat(names, "】或【") .. "】。", table.concat(names, "／")

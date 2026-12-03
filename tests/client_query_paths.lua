@@ -204,6 +204,34 @@ function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAnd
   end)
 end
 
+function Testqiao_client_query_paths:testWeiguWatermarkUsesSuitAndRequestMethod()
+  local server = room()
+  run(function()
+    skill_test.installDualGenerals(server, server.players[1], {
+      main = "qiao_heg__shuwu081", deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+  end)
+  local slash = give(server.players[1], "qiao__slash", Card.Heart, 5)
+  local jink = give(server.players[1], "qiao__jink", Card.Club, 2)
+  withCardWatermarks(server, function(request, watermark, client)
+    Self:setMark("qiao_weigu_suits-turn", { Card.Heart, Card.Spade })
+    local play = request("PlayCard")
+    lu.assertFalse(play:cardValidity(slash.id))
+    lu.assertEquals(watermark(slash), "维谷禁使用")
+    lu.assertEquals(watermark(jink), "")
+    request("AskForUseCard", "slash")
+    lu.assertEquals(watermark(slash), "维谷禁使用")
+    request("AskForUseCard", "slash", { fix_user = client.players[2].id })
+    lu.assertEquals(watermark(slash), "")
+    request("AskForResponseCard", "slash")
+    lu.assertEquals(watermark(slash), "")
+    Self:setMark("qiao_weigu_suits-turn", 0)
+    request("PlayCard")
+    lu.assertEquals(watermark(slash), "")
+    lu.assertNil(table.find(client:skillStates(Self.id), function(s) return s.title == "维谷" end))
+  end)
+end
+
 function Testqiao_client_query_paths:testDelegatedUseWatermarkFollowsActualProhibitSkill()
   local server = room()
   run(function()
