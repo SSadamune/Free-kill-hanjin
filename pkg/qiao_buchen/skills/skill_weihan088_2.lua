@@ -1,17 +1,28 @@
-local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local H = require "packages.hegemony.util"
+local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local skill = fk.CreateSkill { name = "qiao__skill_weihan088_2" }
 skill.qiaoImplemented = true
 
+local function guards(p, target, name)
+  if not H.inFormationRelation(p, target) then return {} end
+  if p:hasShownSkill(name) then return H.getFormationRelation(target) end
+  if p ~= target then
+    local deputy = CardSkills.revealPosition(p, name)
+    if deputy ~= nil and not p:prohibitReveal(deputy) then return { p } end
+  end
+  return {}
+end
+
 skill:addEffect(fk.DamageInflicted, {
   can_trigger = function(self, event, target, p, data)
-    return p:hasSkill(skill.name) and p:getMark(skill.name .. "-turn") == 0 and H.inFormationRelation(p, target)
+    return p:hasSkill(self) and p:getMark(skill.name .. "-turn") == 0 and #guards(p, target, self:getSkeleton().name) > 0
   end,
   on_cost = function(self, event, target, p, data)
-    local choices = H.getFormationRelation(target)
+    local choices = guards(p, target, self:getSkeleton().name)
     p.room:sortByAction(choices)
     for _, to in ipairs(choices) do
-      if M.invoke(to, skill.name, "#qiao_dizai-guard:" .. target.id) then
+      if Selection.askOrderInvoke(to, { skill_name = skill.name, prompt = "#qiao_dizai-guard:" .. target.id }) then
         event:setCostData(self, { tos = { to } })
         return true
       end

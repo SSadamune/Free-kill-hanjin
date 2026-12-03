@@ -222,7 +222,7 @@ function Testqiao_array_summon:testCancelledRevealRequestsLeaveBothGeneralsHidde
     local second = hide(room, 2, "wei")
     local last = hide(room, 8, "wei")
     room:setPlayerMark(second, MarkEnum.RevealProhibited, {"m", "d"})
-    room:setPlayerMark(last, MarkEnum.RevealProhibited, {"m"})
+    room:setPlayerMark(last, MarkEnum.RevealProhibited .. "-turn", {"m"})
     local observed = {}
     for _, who in ipairs({second, last}) do
       FkTest.setRoomBreakpoint(who, "AskForChoices", function(data)
