@@ -79,7 +79,7 @@ GeneralsOverview {
     id: guestPresentation
     enabledInContext: overview.showingGuests
     factions: overview.registeredGuests
-    guestFactionMap: overview.registeredGuests
+    onlyRegistered: true
   }
 
   Component {
