@@ -35,6 +35,7 @@ M.gamePropertiesQml = { url = "packages/qiao/pkg/qiao_mode/qml/GameProperties.qm
 
 -- 大小势力/玉玺公共查询：服务器与客户端都只在本模式安装。
 function M.installRules()
+  SkillPrelight.installRevealQuery()
   BattleRoyal.install()
   KingdomSize.install()
   Ascension.installFoundingCountries()
