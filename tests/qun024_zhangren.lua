@@ -5,6 +5,7 @@ local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_qun2"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local L = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_longfei"
 local C = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local Sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
 
 local function inRoom(fn)
@@ -138,6 +139,11 @@ function Testqiao_qun024_zhangren:testLongfeiSharesOwnInstancesWithoutRecursion(
     lu.assertTrue(mate:hasSkill("qiao__retinue_skill_xiyuanjun"))
     lu.assertTrue(mate:hasSkill("qiao__retinue_skill_huweijun"))
     lu.assertEquals(R.count(mate), 2, "两份共享实例应各算一份")
+    local state = table.find(SkillStatus.forPlayer(mate), function(entry) return entry.id == L.SHARED_MARK end)
+    lu.assertNotNil(state, "龙飞队列其他角色应显示共享数量标签")
+    lu.assertEquals(state.value, "2")
+    lu.assertNil(table.find(SkillStatus.forPlayer(holder), function(entry) return entry.id == L.SHARED_MARK end),
+      "龙飞持有者不应由共享实例获得该标签")
     for _, instance in ipairs(R.instances(mate)) do
       lu.assertEquals(instance.origin, "shared")
     end

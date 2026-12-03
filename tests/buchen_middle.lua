@@ -1,5 +1,6 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local T = __dofile("../../../tests/support/skill_test.lua")
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 Testqiao_buchen_middle = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
 local function play(code, run)
@@ -601,6 +602,18 @@ function Testqiao_buchen_middle:testWeijingResponseDefaultsToRequestedJinkAndCon
   lu.assertNil(result.err)
   lu.assertNotNil(result.card)
   lu.assertNil(result.again)
+end
+
+function Testqiao_buchen_middle:testFengyangStatusLabelsEveryQueueMember()
+  play("wu086", function(room, p, other, outsider)
+    room:setPlayerProperty(other, "kingdom", "wu")
+    local function state(who)
+      return table.find(SkillStatus.forPlayer(who), function(entry) return entry.id == "qiao_fengyang" end)
+    end
+    lu.assertNotNil(state(p), "风扬持有者应在队列中显示风扬标签")
+    lu.assertNotNil(state(other), "风扬队列其他成员应显示风扬标签")
+    lu.assertNil(state(outsider), "队列外角色不应显示风扬标签")
+  end)
 end
 
 return { name = "qiao_buchen_middle" }

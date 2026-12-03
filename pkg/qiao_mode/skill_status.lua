@@ -177,6 +177,11 @@ local entries = {
   { "qiao_zhoujun_slash", "qiao_zhoujun_status", bonus("本回合使用【杀】的次数上限%s。", "次数") },
   { "qiao_zhoujun_hand", "qiao_zhoujun_status", bonus("本回合手牌上限%s。", "上限") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
+  { "qiao_longfei_shared", "qiao__skill_qun024_2", function(value)
+    if value > 0 then
+      return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
+    end
+  end },
   { "@qiao_zhaoran-phase", "qiao__skill_jin003_1", function(value)
     if value == " " then return "本出牌阶段手牌公开。尚无花色结算过失去最后一张手牌的效果。" end
     return "本出牌阶段手牌公开。已结算失去最后一张手牌的花色：" .. value .. "。", value
@@ -354,6 +359,17 @@ function M.forPlayer(player, own)
       append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
         ("与你势力相同的其他角色装备【吴六剑】，攻击范围+%d。"):format(sixSwords),
         "+" .. sixSwords)
+    end
+    local fengyang = false
+    for _, other in ipairs(room:getPresentPlayers()) do
+      if other:hasShownSkill("qiao__skill_wu086_2") and Heg.inFormationRelation(other, player) then
+        fengyang = true
+        break
+      end
+    end
+    if fengyang then
+      append(states, "qiao_fengyang", "qiao__skill_wu086_2",
+        "处于拥有〖风扬〗的队列中。")
     end
   end
   appendDuanchang(states, player, own)
