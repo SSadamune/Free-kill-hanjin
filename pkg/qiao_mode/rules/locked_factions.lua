@@ -1,3 +1,4 @@
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
@@ -66,7 +67,7 @@ end
 local function sides(room)
   local humans, robots = {}, {}
   for seat, player in ipairs(room.players) do
-    local team = player.serverplayer:getState() == fk.Player_Robot and robots or humans
+    local team = Control.isRobot(player) and robots or humans
     table.insert(team, seat)
   end
   return humans, robots

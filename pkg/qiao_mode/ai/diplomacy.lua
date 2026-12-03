@@ -1,3 +1,4 @@
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Heg = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 
@@ -101,7 +102,7 @@ end
 function M.hostileScore(ai, target, tactical)
   if ai:isEnemy(target) then
     local humanTargetBonus = 0.1
-    if Locked.isHumanVsAI(ai.room) and ai.player.serverplayer:getState() == fk.Player_Robot then
+    if Locked.isHumanVsAI(ai.room) and Control.isRobot(ai.player) then
       humanTargetBonus = 0.5
     end
     return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + M.humanBonus(ai, target, humanTargetBonus)

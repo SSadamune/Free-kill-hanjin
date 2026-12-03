@@ -1,3 +1,4 @@
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -13,18 +14,8 @@ function M.canReveal(player, root)
   return deputy ~= nil and not player:prohibitReveal(deputy)
 end
 
---- 事件回调里的 player 可能是 ServerPlayer，而 getState 只绑定在客户端 Player 上；
---- 优先调用 getState，失败时读取 state 字段，避免 Player_getState 类型错误。
-local function isRobot(player)
-  local ok, state = pcall(function() return player:getState() end)
-  if ok then return state == fk.Player_Robot end
-  local sp = player.serverplayer
-  state = (sp and sp.state) or player.state
-  return state == fk.Player_Robot
-end
-
 local function withPrelight(effect, callback, event, target, player, data, blocked)
-  if not Modes.inRoom(player.room) or not isRobot(player) then
+  if not Modes.inRoom(player.room) or not Control.isRobot(player) then
     return callback(effect, event, target, player, data)
   end
   local root = Fk.skills[effect:getSkeleton().name]
@@ -74,7 +65,7 @@ function M.prepare(room, event)
   local registered = room.logic.qiaoRobotTriggers or {}
   room.logic.qiaoRobotTriggers = registered
   for _, player in ipairs(room.players) do
-    if isRobot(player) then
+    if Control.isRobot(player) then
       for _, root in ipairs(player._manually_fake_skills) do
         local effects = (byTiming[root] or indexEffects(root))[event]
         if effects then

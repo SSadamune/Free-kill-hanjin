@@ -1,3 +1,4 @@
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Rules = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
@@ -35,7 +36,7 @@ local function extraTargetBenefit(ai, use, entry, score)
     target_condition = entry.target_condition, excluded_player_id = ai.player.id,
   })
   local actor = use.from.ai
-  if use.from.serverplayer:getState() == fk.Player_Robot and actor and actor.hostileScore then
+  if Control.isRobot(use.from) and actor and actor.hostileScore then
     local chosen = Cards.bestCandidate(actor, candidates, function(target)
       return M.targetScore(actor, use.card, target, "#qiao_adaptation_add_target", use)
     end)

@@ -4,6 +4,7 @@
 -- 本模式不把君主版程序名写成含 "lord" 的名字，也不登记上游
 -- HegUtil.lordGenerals。上游按名字识别的君主特例（有君无野、君主拉回
 -- 超员野心家、君主死亡转野）因此不会抢先执行；汉晋在显式登记表上统一实现。
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local H = require "packages.hegemony.util"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local CardState = require "packages.qiao.pkg.qiao_mode.rules.general_card_state"
@@ -519,7 +520,7 @@ end
 local function askTurnReveal(room, player, options, prompt)
   -- FreeKill 0.5.25 has no bot handler for AskForOptions. Preserve the
   -- random fallback for bots, with Cancel as a legal choice.
-  local isRobot = player.serverplayer:getState() == fk.Player_Robot
+  local isRobot = Control.isRobot(player)
   if isRobot then table.insert(options, "Cancel") end
   -- Both requests have the same public focus; prompts and options are private.
   return room:askToOptions(player, {
