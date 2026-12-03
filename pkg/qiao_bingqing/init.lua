@@ -11,7 +11,13 @@ local Jin = require "packages.qiao.pkg.qiao_bingqing.data.bingqing_lord_jin"
 local Han = require "packages.qiao.pkg.qiao_bingqing.data.bingqing_lord_han"
 local Shi = require "packages.qiao.pkg.qiao_bingqing.data.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_bingqing.data.nu"
-local Sources = { Jin, Han, Shi, Nu }
+local Fa = require "packages.qiao.pkg.qiao_bingqing.data.fa"
+local FaFlags = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
+local Sources = { Jin, Han, Shi, Nu, Fa }
+local prefixBySource = {
+  [Jin] = "qiao_prefix_nu", [Han] = "qiao_prefix_shi_vec",
+  [Shi] = "qiao_prefix_shi_vec", [Nu] = "qiao_prefix_nu", [Fa] = "qiao_prefix_fa",
+}
 package:loadSkillSkelsByPath("./packages/qiao/pkg/qiao_bingqing/skills")
 for _, data in ipairs(Sources) do
   assert(type(data) == "table" and type(data.generals) == "table",
@@ -22,6 +28,7 @@ local translations = {
   ["qiao_bingqing"] = "君临天下·兵情篇",
   ["qiao_prefix_nu"] = "弩",
   ["qiao_prefix_shi_vec"] = "矢",
+  ["qiao_prefix_fa"] = "发",
 }
 for _, data in ipairs(Sources) do
   for _, general in ipairs(data.generals) do
@@ -41,17 +48,24 @@ for _, r in ipairs(Nu.retinues) do
   general.trueName, general.prefix = r.name, "qiao_prefix_nu"
   general:addSkill(r.skill.id)
 end
+for key, text in pairs(FaFlags) do
+  translations[key] = text
+  if key:sub(1, 1) == ":" then
+    -- 桌面旗标的 Qt 浮窗直接读取富文本。明细索引仍读取旗面原文。
+    translations[":@!!" .. key:sub(2)] = text:gsub("&", "&amp;"):gsub("<", "&lt;")
+      :gsub(">", "&gt;"):gsub("\n", "<br/>")
+  end
+end
 Fk:loadTranslationTable(translations)
 
 for _, data in ipairs(Sources) do
-  local prefix = (data == Han or data == Shi) and "qiao_prefix_shi_vec" or "qiao_prefix_nu"
   for _, general in ipairs(data.generals) do
     assert(general.gender == "female" or general.gender == "male",
       "Missing gender metadata for " .. general.id)
     local generalObj = General:new(package, general.id, general.kingdom, general.hp, nil,
       general.gender == "female" and General.Female or General.Male)
     generalObj.trueName = general.name
-    generalObj.prefix = prefix
+    generalObj.prefix = prefixBySource[data]
     generalObj.mainMaxHpAdjustedValue = general.mainHpAdjust or 0
     generalObj.deputyMaxHpAdjustedValue = general.deputyHpAdjust or 0
     generalObj:addCompanions(general.companions or {})
@@ -64,7 +78,7 @@ end
 
 Fk:addPostLoadFunc(function()
   -- 客将珠联随本局替换状态判定。引擎只查询调用方的关系函数，两端均需登记。
-  for _, entry in ipairs(Shi.generals) do
+  for _, entry in ipairs(table.connect(Shi.generals, Fa.generals)) do
     local owner = Fk.generals[entry.id]
     for _, id in ipairs(entry.guestCompanions or {}) do
       local partner = assert(Fk.generals[id])

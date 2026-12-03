@@ -158,6 +158,21 @@ function Testqiao_wu020_xusheng:testPojunDoesNotAskAgainstUndeterminedTarget()
   lu.assertTrue(table.contains(target:getCardIds("h"), hand))
 end
 
+function Testqiao_wu020_xusheng:testRestrictedObserverGetsPublicLogOnly()
+  local visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
+  local function receiver()
+    return {getState = function() return fk.Player_Online end,
+      doNotify = function(self, command, bytes) self.cards = cbor.decode(bytes).card end}
+  end
+  local seat, observer = receiver(), receiver()
+  local room = {observers = {{2, observer}}, getSettings = function() return false end,
+    room = {hasObserver = function(_, p) return p == observer end}}
+  visibility.notifySeats(room, {{id = 2, _observers = {seat}}}, "GameLog",
+    {card = {11, 12}}, {card = {-1, 12}})
+  lu.assertEquals(seat.cards, {11, 12})
+  lu.assertEquals(observer.cards, {-1, 12})
+end
+
 local function checkPojunAtTurnEnd(targetDies)
   local room, player, target = FkTest.room, p(1), p(2)
   local slash = give(player, "qiao__slash", Card.Spade, 2)

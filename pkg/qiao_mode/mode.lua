@@ -13,6 +13,7 @@ local Pool = require "packages.qiao.pkg.qiao_mode.rules.general_pool"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
 local WeiHistory = require "packages.qiao.pkg.qiao_mode.rules.wei_history"
 local WuHistory = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
@@ -35,6 +36,7 @@ M.gamePropertiesQml = { url = "packages/qiao/pkg/qiao_mode/qml/GameProperties.qm
 
 -- 大小势力/玉玺公共查询：服务器与客户端都只在本模式安装。
 function M.installRules()
+  SkillPrelight.installRevealQuery()
   BattleRoyal.install()
   KingdomSize.install()
   Ascension.installFoundingCountries()
@@ -115,6 +117,20 @@ local function deal(room, players, count)
   end
   room.general_pile = pool
   return offers
+end
+
+local function killReward(room, victim, killer)
+  if require("packages.qiao.pkg.qiao_bingqing.fa_jin040").reward(room, victim, killer) then return 3 end
+  local times = 1 + (room:getBanner("additional_reward") or 0)
+  if killer.kingdom == "wild" and (WildLord.isPublicMember(killer) or
+      (killer:getMark("__heg_construct_wild") == 0 and killer:getMark("__heg_join_wild") == 0)) then
+    return times * 3
+  end
+  if Heg.compareKingdomWith(killer, victim) then return nil end
+  local Counts = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+  return Counts.withPhysicalCount(room, function()
+    return times * (Heg.getSameKingdomPlayersNum(room, victim) + 1)
+  end)
 end
 
 function M.create(base, name)
@@ -616,18 +632,23 @@ function M.create(base, name)
     get_adjusted = locked and Locked.adjusted or nil,
     is_counted = countIn,
     reward_punish = function(self, victim, killer)
-      local Counts=require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
-      local death = killer and victim.room.logic:getCurrentEvent():findParent(GameEvent.Death, true)
-      if killer and not killer.dead and killer.kingdom ~= "unknown"
-        and not (death and (death.data.extra_data or {}).ignorePunishment) then
-        local wild = killer.kingdom == "wild" and killer:getMark("__heg_construct_wild") == 0
-          and killer:getMark("__heg_join_wild") == 0
-        local punished = not wild and require("packages.hegemony.util").compareKingdomWith(killer, victim)
-        victim.room:setPlayerMark(killer, punished and "qiao_baoshi_punishment" or "qiao_baoshi_reward", 1)
+      local room = victim.room
+      if killer then
+        local death = room.logic:getCurrentEvent():findParent(GameEvent.Death, true)
+        if death and (death.data.extra_data or {}).ignorePunishment then return end
+        if not killer.dead and killer.kingdom ~= "unknown" then
+          local count = killReward(room, victim, killer)
+          if count then
+            room:setPlayerMark(killer, "qiao_baoshi_reward", 1)
+            killer:drawCards(count, "kill")
+          else
+            room:setPlayerMark(killer, "qiao_baoshi_punishment", 1)
+            killer:throwAllCards("he")
+          end
+        end
       end
-      return Counts.withPhysicalCount(victim.room,function()
-        return base.deathRewardAndPunish(self,victim,killer)
-      end)
+      -- 保留上游君主死亡后续处理；击杀者的奖惩已由公共判定结算。
+      return base.deathRewardAndPunish(self, victim, nil)
     end,
     friend_enemy_judge = base.friendEnemyJudge,
     feasible = function(self, settings)

@@ -1,5 +1,6 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local T = __dofile("../../../tests/support/skill_test.lua")
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 Testqiao_buchen_upper = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
 local function play(code, fn)
@@ -70,6 +71,9 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
     lu.assertEquals(p:getHandcardNum(), 3)
     lu.assertEquals(p:getMaxCards(), before + 3)
     lu.assertEquals(p:getMark("qiao_jinqu-turn"), 3)
+    local jinqu = table.find(SkillStatus.forPlayer(p), function(state) return state.id == "qiao_jinqu-turn" end)
+    lu.assertNotNil(jinqu, "进趋应显示手牌上限加成")
+    lu.assertEquals(jinqu.value, "上限+3")
 
     -- 合法多弃：摸 2 后手牌 5、体力上限 3（下限 2），自愿弃 4 张时实际弃牌数 4 计入加成。
     room:setPlayerMark(p, "qiao_jinqu-turn", 0)

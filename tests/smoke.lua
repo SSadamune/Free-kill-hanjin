@@ -70,8 +70,46 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
   lu.assertEquals(bingqing.type, Package.GeneralPack)
   lu.assertEquals(bingqing.extensionName, "qiao")
   lu.assertTrue(table.contains(bingqing.game_modes_whitelist, "qiao_heg_mode"))
-  lu.assertEquals(#ClientUtil:getGenerals("qiao_bingqing"), 31)
+  lu.assertEquals(#ClientUtil:getGenerals("qiao_bingqing"), 44)
+  lu.assertTrue(table.contains(ClientUtil:getGenerals("qiao_bingqing"), "qiao_heg__wei037"))
+  lu.assertTrue(table.contains(ClientUtil:getGenerals("qiao_bingqing"), "qiao_heg__jin040"))
+  local simazhong = Fk.generals.qiao_heg__jin040
+  lu.assertEquals({ simazhong.prefix, simazhong.hp, simazhong.kingdom }, { "qiao_prefix_fa", 3, "jin" })
+  lu.assertTrue(simazhong:isCompanionWith(Fk.generals.qiao_heg__jin024))
   lu.assertEquals(#bingqing.cards, 0)
+end
+
+function Testqiao_smoke:testFaRosterSkillsVersionsAndFlags()
+  local data = require "packages.qiao.pkg.qiao_bingqing.data.fa"
+  local versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+  local flags = require "packages.qiao.pkg.qiao_mode.rules.lord_flag_display"
+  local texts = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
+  local generals, lords, effects, banners = 0, 0, 0, 0
+  for _, entry in ipairs(data.generals) do
+    local g = assert(Fk.generals[entry.id])
+    lu.assertEquals({g.prefix, g.package.name}, {"qiao_prefix_fa", "qiao_bingqing"})
+    generals = generals + 1
+    if versions.is_lord(entry.id) then
+      lu.assertTrue(g.hidden)
+      lords = lords + 1
+    end
+    local owned = g:getSkillNameList(true)
+    for _, info in ipairs(entry.skills) do
+      lu.assertTrue(table.contains(owned, info.id), info.id)
+      lu.assertNotNil(Fk.skills[info.id])
+      lu.assertTrue(#Fk.skills[info.id]:getSkeleton().effects > 0, info.id)
+      lu.assertEquals(Fk:translate(":" .. info.id), info.text)
+      if not texts[info.id] then effects = effects + 1 end
+    end
+  end
+  for flag, source in pairs(flags.flags) do
+    if texts[flag] then
+      lu.assertNotNil(Fk.skills[source])
+      lu.assertEquals(Fk:translate(":" .. flag), texts[":" .. flag])
+      banners = banners + 1
+    end
+  end
+  lu.assertEquals({generals, lords, effects, banners}, {13, 7, 31, 7})
 end
 
 function Testqiao_smoke:testJianxiongObtainsDamageCard()

@@ -17,7 +17,6 @@ local terms = {
   ["野心家"] = { key = ":@!!wild" },
   ["创"] = { text = "因“不屈”置于武将牌上的牌。每种花色保留一张，同花色的其余“创”按“不屈”的效果移去。" },
   ["合"] = { text = "带有此标记的牌可用于“合纵”。", bare = false },
-  ["君主大旗"] = { text = "由对应君主技能获得。点击下列大旗名称可查看各自的说明：霸者求贤状、六师率义旗、缘江烽火图、黄巾天兵符、诸王敕封册。", bare = true },
   ["烽火"] = { text = "以“缘江烽火图”置于旗上的牌，称为“烽火”。旗上的烽火可用于执行该旗的效果。", bare = true },
   ["应变"] = { text = "一张牌可以有一个或多个“条件→效果”条目。使用此牌时逐项检查条件，满足时执行对应效果。", bare = true },
   ["应变牌"] = { text = "具有明确应变条件和应变效果的牌。应变是否实际触发另按每个条目的条件判断。", bare = true },
@@ -174,6 +173,22 @@ function M.catalog()
       }
     end
   end
+  -- 发包的大旗由君主技直接实现，旗本身仍须能从技能原文打开。
+  local flagTitles = {}
+  for id in pairs(Flags.flags) do
+    local title, description = translated(id), translated(":" .. id)
+    if title and description then
+      flagTitles[#flagTitles + 1] = title
+      if not Fk.skill_skels[id] then
+        skills[#skills + 1] = { id = id, title = title, description = description, page = "banner", bare = true }
+      end
+    end
+  end
+  table.sort(flagTitles)
+  skills[#skills + 1] = addAliases {
+    id = "君主大旗", title = "君主大旗", term = true, bare = true,
+    description = "由对应君主技能获得。点击旗名可查看说明：" .. table.concat(flagTitles, "、") .. "。",
+  }
   for id, card in pairs(Fk.all_card_types) do
     local title, description = translated(id), translated(":" .. id)
     if title and description then

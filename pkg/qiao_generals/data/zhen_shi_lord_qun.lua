@@ -58,7 +58,7 @@ M.generals = {
 }
 
 M.versions = {
-  { normal = [==[qiao_heg__qun010]==], lord = [==[qiao_heg__em_qun010]==] },
+  { normal = [==[qiao_heg__qun010]==], lord = [==[qiao_heg__em_qun010]==], lordSkill = "qiao__skill_em_qun010_1" },
 }
 
 

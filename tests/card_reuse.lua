@@ -3,6 +3,7 @@ local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local CardData = require "packages.qiao.pkg.qiao_cards.data.cards"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wu", "wu" }
 
 -- 固定全体白板双将：卡牌复用/应变用例只依赖卡牌与请求顺序，不能因随机双将
@@ -2071,6 +2072,28 @@ function Testqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate(
     lu.assertNil(p3Text:find("曹操", 1, true), "旁人战报不应泄漏被看暗将真名")
     lu.assertNil(p3Text:find("司马懿", 1, true), "旁人战报不应泄漏被看暗将真名")
     lu.assertNotNil(p3Text:find("观看了", 1, true))
+  end)
+end
+
+function Testqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
+  local room = FkTest.room
+  local owner, ally = room.players[2], room.players[1]
+  local c = card("qiao__six_swords")
+  FkTest.runInRoom(function()
+    give(room, owner, c)
+    use(room, owner, { owner }, c)
+    local state = table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end)
+    lu.assertNotNil(state, "同势力队友应显示吴六剑加成")
+    lu.assertEquals(state.value, "+1")
+    room:setPlayerMark(ally, "PlayerRemoved", 1)
+    lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end))
+    room:setPlayerMark(ally, "PlayerRemoved", 0)
+    lu.assertNil(table.find(SkillStatus.forPlayer(owner), function(entry) return entry.id == "qiao_six_swords_bonus" end),
+      "吴六剑持有者不因自己的装备获得加成")
+    room:moveCardTo({ c.id }, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,
+      "test", nil, true, owner)
+    lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end),
+      "吴六剑离开装备区后应移除状态")
   end)
 end
 

@@ -1,5 +1,7 @@
 -- Read only public, synchronized state for the character panel. Keep the
 -- underlying marks and their existing cleanup rules as the source of truth.
+local Longfei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_longfei"
+local SixSwords = require "packages.qiao.pkg.qiao_cards.six_swords"
 local Deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
 local Pojun = require "packages.qiao.pkg.qiao_mode.rules.pojun"
 local Tieqi = require "packages.qiao.pkg.qiao_mode.rules.tieqi"
@@ -8,12 +10,18 @@ local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
 local ZhenShiJin = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
+local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
+local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
+local ZANSHI_SKILL = "qiao__skill_em_am_wei002_jin009_2"
+local ZANSHI_USED = "qiao_zanshi_used-turn"
+local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
+  ["qiao_zhoujun_status"] = "领兵印",
   [JIAN_MARK] = "荐",
 }
 
@@ -85,6 +93,16 @@ local function affectedCardName(player, position, own)
 end
 
 local entries = {
+  { Tairan.TAIRAN_RECORD, Tairan.TAIRAN_SKILL, function(value)
+    local hp, cards = 0, 0
+    for _, record in ipairs(value) do
+      hp = hp + (record.hp or 0)
+      cards = cards + (record.cards or 0)
+    end
+    if hp == 0 and cards == 0 then return end
+    return ("回合结束时回复%d点体力并摸%d张牌。"):format(hp, cards),
+      ("回%d摸%d"):format(hp, cards)
+  end },
   { "qiao_wei022_yuejian-turn", "qiao__skill_wei022_2", function(_, player)
     return ("本回合手牌上限的初值为体力上限（%d）。若本回合弃牌阶段未弃置牌，该阶段结束时摸1张牌。"):format(player.maxHp)
   end },
@@ -118,7 +136,6 @@ local entries = {
     return table.concat(details, "\n"), table.concat(names, "／")
   end },
   { "qiao_xuelu-turn", "qiao__skill_hanwei031_1", xueluState },
-  { "qiao_zhoujun_slash", "qiao__zhoujun_turn_bonus", slashBonus("本回合使用【杀】的次数上限%s。") },
   { "qiao_zhuliu_run-turn", "qiao__skill_weiqun112_1", function(value)
     if value > 0 then
       return ("本回合已连续使用%d张伤害牌。"):format(value), "伤害" .. value
@@ -156,8 +173,17 @@ local entries = {
       value > 1 and ("×" .. value) or nil
   end },
   { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
-  { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "杀") },
+  { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "次数") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
+  { "qiao_zhoujun_draw", "qiao_zhoujun_status", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
+  { "qiao_zhoujun_slash", "qiao_zhoujun_status", bonus("本回合使用【杀】的次数上限%s。", "次数") },
+  { "qiao_zhoujun_hand", "qiao_zhoujun_status", bonus("本回合手牌上限%s。", "上限") },
+  { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
+  { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
+    if value > 0 then
+      return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
+    end
+  end },
   { "@qiao_zhaoran-phase", "qiao__skill_jin003_1", function(value)
     if value == " " then return "本出牌阶段手牌公开。尚无花色结算过失去最后一张手牌的效果。" end
     return "本出牌阶段手牌公开。已结算失去最后一张手牌的花色：" .. value .. "。", value
@@ -217,6 +243,8 @@ local watched = {
   [Pojun.CARDS] = true,
   [Duanchang.DISPLAY_MARK] = true,
   [Duanchang.PRIVATE_MARK] = true,
+  [ZANSHI_USED] = true,
+  [ZANSHI_DECREASE] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -307,6 +335,33 @@ function M.forPlayer(player, own)
           for _ = 1, count do append(states, mark, skill, description) end
         end
       end
+    end
+  end
+  if player:hasShownSkill(ZANSHI_SKILL) then
+    local used = player:getMark(ZANSHI_USED)
+    local limit = math.max(0, 3 - player:getMark(ZANSHI_DECREASE))
+    append(states, ZANSHI_USED, ZANSHI_SKILL,
+      ("本回合已发动%d次〖攒势〗，上限%d次。"):format(used, limit),
+      ("%d/%d"):format(used, limit))
+  end
+  local room = Fk:currentRoom()
+  if room and player.kingdom ~= "unknown" then
+    local sixSwords = SixSwords.bonus(room, player)
+    if sixSwords > 0 then
+      append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
+        ("与你势力相同的其他角色装备【吴六剑】，攻击范围+%d。"):format(sixSwords),
+        "+" .. sixSwords)
+    end
+    local fengyang = false
+    for _, other in ipairs(room:getPresentPlayers()) do
+      if other:hasShownSkill("qiao__skill_wu086_2") and Heg.inFormationRelation(other, player) then
+        fengyang = true
+        break
+      end
+    end
+    if fengyang then
+      append(states, "qiao_fengyang", "qiao__skill_wu086_2",
+        "处于拥有〖风扬〗的队列中。")
     end
   end
   appendDuanchang(states, player, own)

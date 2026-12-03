@@ -1,4 +1,10 @@
 local suites = { __dofile("../../../tests/buchen.lua") }
+table.insert(suites, __dofile("../../../tests/fa.lua"))
+table.insert(suites, __dofile("../../../tests/fa_chunzhi.lua"))
+table.insert(suites, __dofile("../../../tests/fa_lingduo.lua"))
+for _, suite in ipairs({ "fa_ordinary", "fa_lords_hws", "fa_lords_wqj", "fa_wild_lord" }) do
+  table.insert(suites, __dofile("../../../tests/" .. suite .. ".lua"))
+end
 table.insert(suites, __dofile("../../../tests/zongheng_duanwei.lua"))
 table.insert(suites, __dofile("../../../tests/zongheng_generals.lua"))
 table.insert(suites, __dofile("../../../tests/shi_vector.lua"))

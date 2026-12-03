@@ -79,19 +79,7 @@ local function allowedViewers(room, owner, id)
 end
 
 local function notifyMark(room, card, display, value, players)
-  if #players == 0 then return end
-  local payload = { card.id, display, value }
-  if #room.observers == 0 or room:getSettings("enableObserverViewCard") then
-    room:doBroadcastNotify("SetCardMark", payload, players)
-    return
-  end
-  -- ServerPlayer:doNotify 还会转发给挂在该座位的旁观者。禁看手牌时只投递给座位控制端。
-  local bytes = cbor.encode(payload)
-  for _, seat in ipairs(players) do
-    for _, controller in ipairs(seat._observers) do
-      if controller:getState() ~= fk.Player_Robot then controller:doNotify("SetCardMark", bytes) end
-    end
-  end
+  Visibility.notifySeats(room, players, "SetCardMark", { card.id, display, value })
 end
 
 local function applyMark(room, card, display, nextMap, nextPlayers, state)

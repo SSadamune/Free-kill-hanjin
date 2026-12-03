@@ -82,7 +82,7 @@ function M.qualifies(generalName, room)
   return M.is_multi_faction(generalName, room) or M.is_guest(generalName, room)
 end
 
-local function yingqi_for(general, partner, room)
+function M.yingqiBonus(general, partner, room)
   return M.has_yingqi(general) and M.qualifies(partner, room) and M.YINGQI_HALF or 0
 end
 
@@ -91,14 +91,14 @@ end
 ---@param deputy string?
 ---@return integer
 function M.yinyang(main, deputy, room)
-  return yingqi_for(main, deputy, room) + yingqi_for(deputy, main, room)
+  return M.yingqiBonus(main, deputy, room) + M.yingqiBonus(deputy, main, room)
 end
 
 local function opening_fish(main, deputy, room)
   local a = position_half(main, "mainMaxHpAdjustedValue")
   local b = position_half(deputy, "deputyMaxHpAdjustedValue")
   if a == nil or b == nil then return a, b end
-  return a + yingqi_for(main, deputy, room), b + yingqi_for(deputy, main, room)
+  return a + M.yingqiBonus(main, deputy, room), b + M.yingqiBonus(deputy, main, room)
 end
 
 --- 服务端读取本局武将牌的单独阴阳鱼数。无房间数据时可读取印刷值。

@@ -1,0 +1,78 @@
+-- 两张普通司马懿共享唯一的野君，势力名固定为“野”；暗置成员只记录待公布的归属。
+local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local M = { general = "qiao_heg__em_am_wei002_jin009", skill = "qiao__skill_em_am_wei002_jin009_1" }
+
+M.PUBLIC_MEMBER = "qiao_jiaping_member"
+
+function M.isPublicMember(player)
+  return player.kingdom == "wild" and player:getMark(M.PUBLIC_MEMBER) ~= 0
+end
+
+function M.taken(room)
+  return room:getTag("qiao_jiaping_taken") or table.find(room.players, function(p) return p.general == M.general end)
+end
+
+-- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果。
+function M.originKingdom(room, player, main)
+  local expected = player:getMark("__heg_kingdom")
+  local factions = Guest.factionsOf(room, main)
+  if (expected == "wei" or expected == "jin") and factions and table.contains(factions.kingdoms, expected) then
+    return expected
+  end
+  return Fk.generals[main].kingdom
+end
+
+function M.holder(room)
+  return table.find(room.alive_players, function(p)
+    return not p:isRemoved() and p.general == M.general and p:hasShownSkill(M.skill)
+  end)
+end
+
+function M.join(room, player, country)
+  player.tag.qiao_jiaping_country = country
+  -- 暗置成员尚未确定势力时也先记下归属；明置后直接按君司马懿的“野”结算。
+  if player.kingdom == "unknown" then return end
+  room:setPlayerMark(player, M.PUBLIC_MEMBER, 1)
+  if player.kingdom ~= "wild" then room:setPlayerProperty(player, "kingdom", "wild") end
+  room:setPlayerProperty(player, "role_shown", true)
+  room:setPlayerProperty(player, "role", country)
+  room:setPlayerMark(player, "__heg_join_wild", 1)
+  Commander.queueFactionChange(room, player)
+end
+
+function M.found(room, player, originalKingdom)
+  room:setTag("qiao_jiaping_taken", true)
+  room:changeKingdom(player, "wild")
+  -- 君司马懿的势力名就是“野”，不进入野心家建国选号流程。
+  player.role = "wild"
+  player.tag.qiao_jiaping_country = "wild"
+  room:setPlayerMark(player, M.PUBLIC_MEMBER, 1)
+  room:setPlayerProperty(player, "role_shown", true)
+  room:setPlayerProperty(player, "role", "wild")
+  room:setPlayerMark(player, "__heg_construct_wild", 1)
+end
+
+function M.onWildReveal(player)
+  if player.tag.qiao_jiaping_country then
+    if player.general ~= M.general then M.join(player.room, player, player.tag.qiao_jiaping_country) end
+    return
+  end
+  local rules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
+  if player:getMark("__heg_wild") == 1 or player.tag.qiao_departed_kingdom
+    or player:getMark("__heg_join_wild") ~= 0 or player:getMark("__heg_construct_wild") ~= 0
+    or not rules.revealingUnknown(player) then return end
+  local intended = player:getMark("__heg_kingdom")
+  if type(intended) ~= "string" or intended == "wild" or intended == "unknown" then return end
+  local count = #table.filter(player.room.players, function(other)
+    return other ~= player and other.kingdom == intended
+  end)
+  local max = rules.max_kingdom_players(player.room)
+  local holder = count >= max and M.holder(player.room)
+  if holder and holder ~= player and holder.tag.qiao_jiaping_country then
+    M.join(player.room, player, holder.tag.qiao_jiaping_country)
+    Commander.flushConversions(player.room)
+  end
+end
+
+return M

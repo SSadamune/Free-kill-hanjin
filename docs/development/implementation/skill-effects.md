@@ -2,6 +2,8 @@
 
 ## 伤害、体力与死亡
 
+[伤怜](generals/fa/han064.md) · [仇海](generals/fa/wu045.md) · [黄初](generals/fa/em_wei014.md) · [失鹿](generals/fa/em-jin040.md)
+
 [穷竭](generals/zongheng/han027.md#han027-2) · [激词](generals/zongheng/wei058.md#wei058-2) · [望归](generals/zongheng/wei084.md#wei084-1) · [玉碎](generals/zongheng/wu089.md#wu089-1) · [暗涌](generals/zongheng/qun078.md#qun078-2) · [三窟](generals/zongheng/jin042.md#jin042-2) · [飞渡](generals/zongheng/jin045.md#jin045-2)
 
 [巡狩](generals/zongheng/han045.md#han045-2)
@@ -15,6 +17,10 @@
 [杀绝](generals/zhen/qun081.md#qun081-2) · [鼎沸](generals/nu/em-jin001.md#em-jin001-3) · [夷灭](generals/standard/jin002.md#jin002-2) · [悖弑](generals/standard/jin004.md#jin004-2) · [顺流](generals/standard/jin005.md#jin005-2) · [扼绝](generals/standard/jin010.md#jin010-2) · [乘流](generals/standard/jin013.md#jin013-1) · [锥形](generals/zhen/jin023.md#jin023-2) · [曲阿小将](generals/standard/retinue-quaxiaojiang.md#quaxiaojiang) · [青州精锐](generals/shi/retinue-qingzhou-jingrui.md#qingzhou-jingrui)
 
 ## 牌资源与授技
+
+[残蚀](generals/fa/wu045.md) · [中平、宫市、革制](generals/fa/em_han003.md) · [平明、义兴](generals/fa/em_shu013.md) · [世资、军势](generals/fa/em-qun004.md) · [攒势](generals/fa/em-am-wei002-jin009.md)
+
+[兴宫](generals/fa/wei037.md#wei037-1)
 
 [烈誓](generals/zongheng/han027.md#han027-1) · [穷竭](generals/zongheng/han027.md#han027-2) · [简亮](generals/zongheng/shu074.md#shu074-1) · [危盟](generals/zongheng/shu074.md#shu074-2) · [气傲](generals/zongheng/shu078.md#shu078-1) · [御严](generals/zongheng/shu078.md#shu078-2) · [敦睦](generals/zongheng/wu018.md#wu018-2) · [明哲](generals/zongheng/wu018.md#wu018-3) · [驳言](generals/zongheng/wu089.md#wu089-2) · [狂才](generals/zongheng/qun060.md#qun060-1) · [舌剑](generals/zongheng/qun060.md#qun060-2)
 
@@ -40,6 +46,10 @@
 
 ## 转化与生成用牌
 
+[陷嗣](generals/fa/shu030.md) · [号角与八方讨贼檄](generals/fa/em-qun004.md)
+
+[纯质](generals/fa/jin040.md#jin040-1) · [凌夺](generals/fa/jin040.md#jin040-2)
+
 [烈誓](generals/zongheng/han027.md#han027-1) · [雌黄](generals/zongheng/jin042.md#jin042-1) · [计战](generals/zongheng/jin045.md#jin045-1)
 
 [滔乱](generals/standard/han004.md#han004-1) · [定著](generals/standard/han006.md#han006-2) · [博通](generals/standard/han012.md#han012-2) · [用良](generals/zhen/han015.md#han015-1) · [劲弩](generals/standard/han016a.md#han016a-1) · [奇策](generals/quan/em-wei001.md#em-wei001-qice) · [倾国](generals/standard/wei007.md#wei007-1) · [断粮](generals/standard/wei010.md#wei010-1) · [屏御](generals/zhen/wei032.md#wei032-3) · [仁德](generals/standard/shu001.md#shu001-1) · [武圣](generals/standard/shu002.md#shu002-1) · [龙胆](generals/standard/shu005.md#shu005-1)
@@ -51,6 +61,8 @@
 [文虎](generals/standard/retinue-wenhu.md#wenhu) · [八阵兵](generals/zhen/retinue-bazhenbing.md#bazhenbing)
 
 ## 用牌目标与距离
+
+[内伐](generals/fa/qun233.md) · [破浪](generals/fa/em-wu010.md)
 
 [御严](generals/zongheng/shu078.md#shu078-2) · [狂才](generals/zongheng/qun060.md#qun060-1) · [舌剑](generals/zongheng/qun060.md#qun060-2) · [计战](generals/zongheng/jin045.md#jin045-1) · [飞渡](generals/zongheng/jin045.md#jin045-2)
 
@@ -64,15 +76,21 @@
 
 ## 阶段与回合流程
 
+[延熙](generals/fa/em_shu013.md) · [沉吟、换斗](generals/fa/em_wei014.md) · [永宁、历劫](generals/fa/em-jin040.md) · [嘉平、制变](generals/fa/em-am-wei002-jin009.md)
+
 [威屯](generals/standard/han016a.md#han016a-2) · [神速](generals/standard/wei008.md#wei008-1) · [巧变](generals/standard/wei009.md#wei009-1) · [放权](generals/standard/shu013.md#shu013-2) · [崩坏](generals/shi/qun006.md#qun006-benghuai) · [採幸](generals/nu/em-jin001.md#em-jin001-2) · [诸王敕封册与赐](generals/nu/em-jin001.md#em-jin001-banner) · [夺气](generals/standard/jin014.md#jin014-2) · [遄征](generals/shi/jin017.md#jin017-2)
 
 ## 拼点
+
+[近宠](generals/fa/han064.md) · [扫箨、争竞](generals/fa/em-wu010.md)
 
 [鼓舌](generals/zongheng/wei058.md#wei058-1) · [激词](generals/zongheng/wei058.md#wei058-2) · [锋略](generals/zongheng/qun078.md#qun078-1) · [雌黄](generals/zongheng/jin042.md#jin042-1)
 
 [密诏](generals/standard/han001.md#han001-2) · [惴恐](generals/standard/han008.md#han008-1) · [承诏](generals/standard/han010.md#han010-1) · [奋钺](generals/standard/han013.md#han013-1) · [戡难](generals/standard/han017.md#han017-1) · [逆拒](generals/standard/han017.md#han017-2) · [驱虎](generals/standard/wei013.md#wei013-1) · [烈刃](generals/standard/shu015.md#shu015-2) · [鹰扬](generals/shi/wu010.md#wu010-2) · [天义](generals/standard/wu012.md#wu012-1) · [酣战](generals/standard/wu012.md#wu012-2) · [识度](generals/standard/jin008.md#jin008-2)
 
 ## 判定与花色
+
+[恢廓](generals/fa/wei037.md#wei037-2)
 
 [弘缓](generals/zongheng/wu018.md#wu018-1) · [明哲](generals/zongheng/wu018.md#wu018-3)
 

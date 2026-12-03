@@ -1,0 +1,357 @@
+local rooms = __dofile("../../../tests/support/hegemony.lua")
+local fixture = __dofile("../../../tests/support/skill_test.lua")
+local client = __dofile("../../../tests/support/client_room.lua")
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local W = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+local Y = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
+local J = require "packages.qiao.pkg.qiao_bingqing.fa_jin040"
+Testqiao_fa_lords_wqj = { setup = rooms.initQiaoRoom, tearDown = rooms.clearRoom }
+local T = Testqiao_fa_lords_wqj
+
+local function scenario(kingdom, lord, fn)
+  local done = false
+  FkTest.runInRoom(function()
+    local room = FkTest.room
+    fixture.installBlankGenerals(room,{kingdom,kingdom,kingdom,"wei","shu"})
+    local owner = room.players[1]
+    fixture.installDualGenerals(room,owner,{main = lord,deputy = "qiao_test__" .. kingdom .. "_2"})
+    room.current, owner.phase = owner, Player.Play
+    fn(room,table.unpack(room.players))
+    done = true
+  end)
+  lu.assertTrue(done)
+end
+
+local function give(room,p,name)
+  local card = room:printCard(name or "qiao__slash",Card.Spade,7)
+  room:obtainCard(p,card,false,fk.ReasonJustMove)
+  return card.id
+end
+
+local function reply(name, target, cards)
+  return {card={skill=name,subcards=cards or {}},targets={target.id}}
+end
+
+function T:testBoatTakesDiscardThenReplacesMountAndHitsOnlyShortestPath()
+  scenario("wu","qiao_heg__em_wu010",function(room,lord,mid,receiver,other)
+    local boat = room:printCard(W.boat,Card.Diamond,13)
+    room:moveCardTo(boat,Card.DiscardPile,nil,fk.ReasonPutIntoDiscardPile)
+    local horse = room:printCard("qiao__zixing",Card.Diamond,13)
+    room:moveCardIntoEquip(receiver,horse.id,"test",true,receiver)
+    local name = "qiao__skill_em_wu010_2"
+    lu.assertTrue(Fk.skills[name]:canUse(lord))
+    room:handleUseCardReply(lord,reply(name,lord))
+    lu.assertIs(room:getCardOwner(boat.id),lord)
+    lord:setSkillUseHistory(name,0,Player.HistoryPhase)
+    local hp, midHp, otherHp = receiver.hp,mid.hp,other.hp
+    fixture.withSkillRequests(room,name,{
+      askToChoosePlayers=function(_,who,args)
+        lu.assertIs(who,lord)
+        lu.assertTrue(table.contains(args.targets,mid))
+        lu.assertFalse(table.contains(args.targets,other))
+        return {mid}
+      end,
+    },function() room:handleUseCardReply(lord,reply(name,receiver)) end)
+    lu.assertEquals(room:getCardArea(horse.id),Card.DiscardPile)
+    lu.assertIs(room:getCardOwner(boat.id),receiver)
+    lu.assertEquals({receiver.hp,mid.hp,other.hp},{hp-1,midHp-1,otherHp})
+  end)
+end
+
+function T:testWuAllyDiscardsTwoWoodAtOnceAndDrawsTwo()
+  scenario("wu","qiao_heg__em_wu010",function(room,lord,ally)
+    local wood = {give(room,lord,"qiao__crossbow"),give(room,lord,"qiao__blade")}
+    lord:addToPile(W.pile,wood,true,W.source)
+    local before = ally:getHandcardNum()
+    fixture.withSkillRequests(room,"fa_test_discard",{
+      askToChooseCards=function(_,who,args)
+        lu.assertIs(who,ally)
+        lu.assertTrue(table.contains(args.flag.card_data[#args.flag.card_data][2],wood[1]))
+        return wood
+      end
+    },function()
+      room:askToDiscard(ally,{min_num=2,max_num=2,include_equip=false,skill_name="fa_test_discard",cancelable=false})
+    end)
+    lu.assertEquals(#lord:getPile(W.pile),0)
+    lu.assertEquals(room:getCardArea(wood[2]),Card.DiscardPile)
+    lu.assertEquals(ally:getHandcardNum(),before+2)
+  end)
+end
+
+function T:testSameQunAllianceUsesShiziAndRestrictsOnlyTheGiver()
+  scenario("qun","qiao_heg__em_qun004",function(room,lord,ally,third)
+    local id = give(room,lord,"qiao__shenshou_sizhao")
+    local ordinary = give(room,lord,"qiao__crossbow")
+    room:handleAddLoseSkills(lord,"qiao__alliance")
+    local before = lord:getHandcardNum()
+    client.run(room,function(players)
+      local me = players[1]
+      local sk = Fk.skills["qiao__alliance"]
+      lu.assertTrue(sk:cardFilter(me,ordinary,{}))
+      lu.assertTrue(sk:targetFilter(me,players[2],{},{id}))
+      lu.assertTrue(Y.eligible(players[3]))
+    end)
+    room:handleUseCardReply(lord,reply("qiao__alliance",ally,{id}))
+    lu.assertIs(room:getCardOwner(id),ally)
+    lu.assertEquals(lord:getHandcardNum(),before+1)
+    lu.assertEquals(lord:getMark(Y.restricted),1)
+    lu.assertTrue(lord:prohibitUse(Fk:cloneCard("qiao__fight_together")))
+    lu.assertFalse(lord:prohibitUse(Fk:cloneCard("qiao__fire_attack")))
+    lu.assertEquals(third:getMark(Y.restricted),0)
+  end)
+end
+
+function T:testShiluCountsRealDiscardsAndLeavesWinnersOwnCards()
+  scenario("jin",J.lord,function(room,lord,a,b,original)
+    local banner = give(room,original,"qiao__zouyu_fan")
+    local own, lower = {give(room,a),give(room,a)},{give(room,b)}
+    local name = "qiao__skill_em_jin040_2"
+    local offers = {}
+    fixture.withSkillRequests(room,name,{
+      askToDiscard=function(self,who)
+        table.insert(offers,who.id)
+        local ids = who == a and own or who == b and lower or {}
+        if #ids > 0 then self:throwCard(ids,name,who,who) end
+        return ids
+      end
+    },function() room:throwCard(banner,"test",original,original) end)
+    lu.assertFalse(table.contains(offers,original.id))
+    lu.assertIs(room:getCardOwner(banner),a)
+    lu.assertIs(room:getCardOwner(lower[1]),a)
+    lu.assertEquals(room:getCardArea(own[1]),Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(own[2]),Card.DiscardPile)
+  end)
+end
+
+function T:testOrdinaryAllianceStillDrawsForForeignTargetAndStopsIfShownCardMoved()
+  scenario("qun","qiao_heg__em_qun004",function(room,lord,ally,_,foreign)
+    room:handleAddLoseSkills(lord,"qiao__alliance")
+    local first = give(room,lord,"qiao__crossbow")
+    local n=lord:getHandcardNum()
+    room:handleUseCardReply(lord,reply("qiao__alliance",foreign,{first}))
+    lu.assertIs(room:getCardOwner(first),foreign)
+    lu.assertEquals(lord:getHandcardNum(),n)
+    lu.assertEquals(lord:getMark(Y.restricted),0)
+
+    lord:setSkillUseHistory("qiao__alliance",0,Player.HistoryPhase)
+    local second=give(room,lord,"qiao__crossbow")
+    local beforeTarget=foreign:getHandcardNum()
+    n=lord:getHandcardNum()
+    local show=room.showCards
+    function room:showCards(ids,from,...)
+      show(self,ids,from,...)
+      if from==lord and table.contains(ids,second) then
+        self:obtainCard(ally,second,true,fk.ReasonPrey,ally,"test")
+      end
+    end
+    local ok,err=pcall(room.handleUseCardReply,room,lord,reply("qiao__alliance",foreign,{second}))
+    room.showCards=show
+    assert(ok,err)
+    lu.assertIs(room:getCardOwner(second),ally)
+    lu.assertEquals(foreign:getHandcardNum(),beforeTarget)
+    lu.assertEquals(lord:getHandcardNum(),n-1)
+  end)
+end
+
+function T:testFiveDrawsCanTurnThenNextFiveExchangeOnlyTheTwoMains()
+  scenario("jin",J.lord,function(room,lord,actor)
+    room.current,actor.phase=actor,Player.Play
+    local initial = actor.general
+    lu.assertFalse(Exchange.validate(room,{player=actor},{player=lord}))
+    local choices = {"qiao_lijie_turn","qiao_lijie_swap"}
+    fixture.withSkillRequests(room,J.lijie,{
+      askToChoice=function(_,who,args)
+        lu.assertIs(who,actor)
+        local choice=table.remove(choices,1)
+        lu.assertTrue(table.contains(args.choices,choice))
+        return choice
+      end
+    },function()
+      actor:drawCards(2,"test")
+      actor:drawCards(3,"test")
+      lu.assertFalse(actor.faceup)
+      lu.assertEquals(actor:getMark("qiao_lijie_draw-turn"),2)
+      actor:drawCards(3,"test")
+    end)
+    lu.assertEquals(choices,{})
+    lu.assertEquals({actor.general,lord.general},{J.lord,initial})
+    lu.assertEquals(room:getTag(J.count),1)
+    lu.assertTrue(actor:hasShownSkill(J.flag))
+    lu.assertFalse(lord:hasShownSkill(J.flag))
+  end)
+end
+
+function T:testZhengjingComparesOneHandCardAgainstEachEqualHpOpponent()
+  scenario("wu","qiao_heg__em_wu010",function(room,lord,_,_,low,tie,high)
+    local name = "qiao__skill_em_wu010_3"
+    local function fixedHand(who,n)
+      who:throwAllCards("h")
+      local c=room:printCard("qiao__slash",Card.Club,n)
+      room:obtainCard(who,c,false,fk.ReasonJustMove)
+      return c.id
+    end
+    local own = fixedHand(lord,9)
+    fixedHand(low,5)
+    fixedHand(tie,12)
+    fixedHand(high,13)
+    low.hp, tie.hp, high.hp = 3,3,3
+    lord:addToPile(W.pile,give(room,lord,"qiao__blade"),true,W.source)
+    local a = room:printCard("qiao__crossbow",Card.Club,1)
+    local b = room:printCard("qiao__blade",Card.Spade,5)
+    room:moveCardIntoEquip(low,a.id,"test",true,low)
+    room:moveCardIntoEquip(lord,b.id,"test",true,lord)
+    local movers={}
+    fixture.withSkillRequests(room,name,{
+      askToChooseToMoveCardInBoard=function(_,who,args)
+        table.insert(movers,who.id)
+        if who==lord then return {low,tie} end
+        lu.assertIs(who,high)
+        return {lord,low}
+      end,
+      askToChooseCards=function(_,who) return {who==lord and a.id or b.id} end,
+    },function()
+      room:handleUseCardReply(lord,{card={skill=name,subcards={own}},targets={low.id,tie.id,high.id}})
+    end)
+    lu.assertEquals(movers,{lord.id,high.id})
+    lu.assertIs(room:getCardOwner(a.id),tie)
+    lu.assertIs(room:getCardOwner(b.id),low)
+  end)
+end
+
+function T:testJunshiGrantsLuanjiOnTiedFactionTotalsAndRemovesItsOwnSourceAtTurnEnd()
+  scenario("qun","qiao_heg__em_qun004",function(room,lord,ally,_,enemy)
+    for _,p in ipairs(room.players) do p:throwAllCards("h") end
+    for i=1,2 do give(room,lord); give(room,ally) end
+    for i=1,4 do give(room,enemy) end
+    local granted="qiao__skill_qun004_1"
+    local name="qiao__skill_em_qun004_3"
+    local finished = false
+    local turn=GameEvent.Turn:create(TurnData:new(lord,"game_rule",{}))
+    function turn:main()
+      lord.phase=Player.Play
+      fixture.withSkillRequests(room,name,{askToSkillInvoke=function() return true end},function()
+        room.logic:trigger(fk.EventPhaseStart,lord,PhaseData:new{who=lord,phase=Player.Play,reason="game_rule"})
+      end)
+      lu.assertTrue(lord:hasSkill(granted))
+      give(room,enemy)
+      lu.assertTrue(lord:hasSkill(granted))
+      finished = true
+    end
+    turn:exec()
+    lu.assertTrue(finished)
+    lu.assertFalse(lord:hasSkill(granted))
+  end)
+end
+
+function T:testJinBannerReplacesTheRealKillPunishment()
+  scenario("jin",J.lord,function(room,lord,killer,victim)
+    local held=give(room,killer)
+    local before=killer:getHandcardNum()
+    room:killPlayer{who=victim,killer=killer}
+    lu.assertTrue(victim.dead)
+    lu.assertIs(room:getCardOwner(held),killer)
+    lu.assertEquals(killer:getHandcardNum(),before+3)
+    lu.assertTrue(J.reward(room,victim,killer))
+    lu.assertFalse(J.reward(room,lord,killer))
+  end)
+end
+
+function T:testBafangClientSelectsOneEquipForFireAttackAndOtherTiersStayAvailable()
+  scenario("qun","qiao_heg__em_qun004",function(room,lord,enemy)
+    local ids = {}
+    for i=1,4 do table.insert(ids,give(room,lord,"qiao__crossbow")) end
+    lu.assertTrue(lord:hasSkill(Y.entry))
+    local chosen
+    client.run(room,function(players)
+      local me = players[1]
+      local ui = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local h = ui.request_handlers.PlayCard:new(me)
+      h:setup()
+      lu.assertTrue(h:skillButtonValidity(Y.entry))
+      h:selectSkill(Y.entry,{selected=true})
+      local options=h.scene:getAllItems("Interaction")["1"].spec.choices
+      for _,name in ipairs(Y.results) do
+        lu.assertEquals(table.contains(options,name),me:canUse(Fk:cloneCard(name)))
+      end
+      lu.assertTrue(h:cardValidity(ids[1]))
+      h:update("CardItem",ids[1],"click",{selected=true})
+      lu.assertTrue(h:targetValidity(enemy.id))
+      h:update("Photo",enemy.id,"click",{selected=true})
+      lu.assertTrue(h:feasible())
+      local notify = ClientInstance.notifyUI
+      ClientInstance.notifyUI = function(_,command,data) if command=="ReplyToServer" then chosen=data end end
+      h:doOKButton()
+      ClientInstance.notifyUI=notify
+      h:_finish()
+    end)
+    local before=room.logic.current_event_id
+    room:handleUseCardReply(lord,chosen)
+    local uses=room.logic:getEventsByRule(GameEvent.UseCard,2,function(e)
+      return e.data.from==lord and e.data.card.name==Y.results[1]
+        and table.contains(e.data.card.skillNames,Y.entry)
+    end,before)
+    lu.assertEquals(#uses,1)
+    lu.assertEquals(room:getCardArea(ids[1]),Card.DiscardPile)
+    lu.assertEquals(lord:getMark("qiao_bafang_1-turn"),1)
+    lu.assertEquals(lord:getMark("qiao_bafang_2-turn"),0)
+    lu.assertEquals(lord:getMark("qiao_bafang_3-turn"),0)
+  end)
+end
+
+function T:testNestedUseOrderAndConsecutiveMarksStartFreshInTheNextTurn()
+  scenario("jin",J.lord,function(room,lord,actor,other)
+    local function slash(to)
+      local card=Fk:cloneCard("qiao__slash")
+      room:useCard{from=actor,tos={to},card=card,extraUse=true,nullifiedTargets={to}}
+    end
+    local function runTurn(body)
+      room.current=actor
+      local completed=false
+      local turn=GameEvent.Turn:create(TurnData:new(actor,"game_rule",{}))
+      function turn:main()
+        actor.phase=Player.Play
+        body()
+        completed=true
+      end
+      turn:exec()
+      lu.assertTrue(completed)
+    end
+    local offers=0
+    fixture.withSkillRequests(room,J.lijie,{askToChoice=function()
+      offers=offers+1
+      return "qiao_lijie_turn"
+    end},function()
+      runTurn(function()
+        actor:drawCards(1,"test")
+        slash(lord)
+        -- 先对君用牌，随后对别人用牌并在其结算中再对君用。此时只有一张连续记录。
+        local trigger=room.logic.trigger
+        local inserted=false
+        function room.logic:trigger(event,target,data,...)
+          local ret=trigger(self,event,target,data,...)
+          if event==fk.CardUsing and target==actor and data:hasTarget(other) and not inserted then
+            inserted=true
+            slash(lord)
+          end
+          return ret
+        end
+        local ok,err=pcall(slash,other)
+        room.logic.trigger=trigger
+        assert(ok,err)
+        lu.assertTrue(inserted)
+        lu.assertEquals(offers,0)
+        lu.assertEquals(actor:getMark("qiao_lijie_uses-turn"),1)
+        actor:drawCards(3,"test")
+      end)
+      runTurn(function()
+        actor:drawCards(1,"test")
+        slash(lord)
+        lu.assertEquals(offers,0)
+        slash(lord)
+        lu.assertEquals(offers,1)
+      end)
+    end)
+  end)
+end
+
+return { name = "qiao_fa_lords_wqj" }

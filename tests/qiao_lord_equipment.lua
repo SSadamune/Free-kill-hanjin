@@ -7,6 +7,7 @@ local ReqUseCard = require "ltk.core.request_type.use_card"
 local ReqActiveSkill = require "ltk.core.request_type.active_skill"
 local Heg = require "packages.hegemony.util"
 local AllianceCards = require "packages.qiao.pkg.qiao_mode.rules.cards"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 
 local CHIXIAO = "qiao__chixiao_sword"
 local JINXIU = "qiao__jinxiu_zhengpao"
@@ -388,6 +389,13 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
     lu.assertEquals(owner:getMaxCards(), math.max(owner.hp - 1, 0), "手牌上限-1")
     lu.assertEquals(Fk.skills["slash_skill"]:getMaxUseTime(
       owner, Player.HistoryPhase, Fk:cloneCard("slash")), 0, "出杀次数-1")
+    local states = SkillStatus.forPlayer(owner)
+    local draw = table.find(states, function(state) return state.id == "qiao_zhoujun_draw" end)
+    local slash = table.find(states, function(state) return state.id == "qiao_zhoujun_slash" end)
+    local hand = table.find(states, function(state) return state.id == "qiao_zhoujun_hand" end)
+    lu.assertEquals(draw.value, "摸牌+2")
+    lu.assertEquals(slash.value, "次数-1")
+    lu.assertEquals(hand.value, "上限-1")
     client_room.run(room, function(clients)
       local me = table.find(clients, function(c) return c.id == owner.id end)
       lu.assertEquals(me:getMark("qiao_zhoujun_draw"), 2, "客户端读到公开摸牌修正")

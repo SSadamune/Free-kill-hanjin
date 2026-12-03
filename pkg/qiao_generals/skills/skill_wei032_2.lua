@@ -26,7 +26,7 @@ local function giveToAllies(room, target)
     local id = room:askToCards(target, {
       min_num = 1, max_num = 1, cancelable = false,
       skill_name = skill.name,
-      prompt = "#qiao__skill_wei032_2-give:" .. receiver.id,
+      prompt = "#qiao__skill_wei032_2-give::" .. receiver.id,
     })[1]
     if id == nil or id == -1 or not table.contains(target:getCardIds("h"), id) then break end
     room:obtainCard(receiver, id, false, fk.ReasonGive, target, skill.name)
@@ -70,7 +70,7 @@ Fk:loadTranslationTable {
   ["qiao__skill_wei032_2"] = "疲攻",
   ["#qiao__skill_wei032_2-invoke"] = "疲攻：你可以指定一名角色，其将手牌交给同势力其他角色",
   ["#qiao__skill_wei032_2-target"] = "疲攻：选择一名角色",
-  ["#qiao__skill_wei032_2-give"] = "疲攻：选择一张手牌交出",
+  ["#qiao__skill_wei032_2-give"] = "疲攻：选择一张手牌交给 %dest",
 }
 
 return skill

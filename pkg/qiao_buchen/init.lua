@@ -90,7 +90,7 @@ Fk:addPostLoadFunc(function()
     if data.code:startsWith("am_") then
       versions.register { normal = "qiao_heg__" .. data.code, loyalty = "qiao_heg__" .. data.code:sub(4) }
     elseif data.code == "em_qun006" then
-      versions.register { normal = "qiao_heg__qun006", lord = "qiao_heg__em_qun006" }
+      versions.register { normal = "qiao_heg__qun006", lord = "qiao_heg__em_qun006", lordSkill = "qiao__skill_em_qun006_1" }
     end
   end
 end)

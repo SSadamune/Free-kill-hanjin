@@ -19,6 +19,19 @@ function Testqiao_translation_completeness:testSkillReferenceCatalog()
   local banner = byId.qiao__skill_em_wu001_flag
   lu.assertEquals(banner.description, Fk:getDescription(banner.id))
   lu.assertEquals(banner.page, "banner")
+  local faFlags = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
+  for id, title in pairs(faFlags) do
+    if id:sub(1, 1) ~= ":" then
+      lu.assertEquals(byId[id].page, "banner")
+      lu.assertEquals(byId[id].description, faFlags[":" .. id])
+      lu.assertStrContains(skills["君主大旗"].description, title)
+      lu.assertEquals(Fk:translate("@!!" .. id), title)
+      local tooltip = Fk:translate(":@!!" .. id)
+      lu.assertStrContains(tooltip, "<br/>")
+      local plain = tooltip:gsub("<br/>", "\n"):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+      lu.assertEquals(plain, faFlags[":" .. id])
+    end
+  end
   lu.assertNil(byId.qiao__wu_turn_effects_second_source, "没有正式说明的内部后续效果不能进入详情索引")
   lu.assertNil(skills["诏书"].page)
   lu.assertStrContains(skills["烽火"].description, "缘江烽火图")

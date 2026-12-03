@@ -300,6 +300,9 @@ function Testqiao_wei_pair_hp:testSelectionHintsForYingqiMatchOpeningRules()
     local data = Selection.askData(plainRoom, offers)
     lu.assertEquals(data.component.url, Selection.choose_url)
     local hints = data.component.model.prop.extraData.yingqiPairs
+    local bonuses = data.component.model.prop.extraData.yingqiBonuses
+    lu.assertEquals(bonuses[WEI002][MENGDA], pairHp().YINGQI_HALF)
+    lu.assertNil(bonuses[MENGDA])
     -- 孟达虽仅按魏势力入场，但牌面属多势力，必触发应期。
     lu.assertEquals(hints[WEI002][MENGDA], "multi")
     lu.assertEquals(hints[MENGDA][WEI002], "multi")
