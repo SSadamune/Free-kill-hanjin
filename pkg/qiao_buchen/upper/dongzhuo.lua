@@ -86,8 +86,19 @@ local function sharedDiscards(p, params)
   return discardable(p, assets, asHandPattern(params.pattern, pile), params.skill_name), pile
 end
 
+function M.discardableCards(p, params)
+  local shared = sharedDiscards(p, params)
+  return table.connect(ownDiscards(p, params), shared)
+end
+
 function M.discardableCount(p, params)
-  return #ownDiscards(p, params) + #sharedDiscards(p, params)
+  return #M.discardableCards(p, params)
+end
+
+-- 主动技使用同一批合法牌；额外牌堆只展开来自旗上的牌。
+function M.discardSkillPile(skill, player)
+  local cards = sharedDiscards(player, {skill_name = skill.name})
+  return cards
 end
 
 function M.install(room)
@@ -142,10 +153,21 @@ function M.install(room)
         { ids = own, from = who, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard, proposer = who, skillName = name }
       )
     end
+    local logic = self.logic
+    local before = logic.current_event_id
+    local parent = logic:getCurrentEvent()
     self:moveCards(table.unpack(moves))
-    if pile == Sun.pile and not who.dead and table.find(shared, function(id)
-      return self:getCardArea(id) == Card.DiscardPile
-    end) then
+    if pile ~= Sun.pile or who.dead then return end
+    -- 只认本次支付的实际移动；空吟等后续移动和嵌套支付各自结算。
+    local paid = logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+      return e.parent == parent and table.find(e.data, function(move)
+        return move.from == moves[1].from and move.proposer == who and move.moveReason == fk.ReasonDiscard
+          and move.toArea == Card.DiscardPile and table.find(move.moveInfo, function(info)
+            return info.fromSpecialName == pile and table.contains(shared, info.cardId)
+          end)
+      end)
+    end, before)
+    if #paid > 0 then
       who:drawCards(2, Sun.source)
     end
   end
@@ -172,7 +194,7 @@ function M.resolve(p, choice)
   for _, to in ipairs(targets) do
     if not to.dead and not to:isRemoved() then
       if choice == "qiao__mojun_fencheng" then
-        local maximum = #discardable(to, table.connect(to:getCardIds("he"), M.assets(to)), Exppattern:Parse("."))
+        local maximum = M.discardableCount(to, {include_equip = true, skill_name = choice})
         local ids = {}
         if maximum > last then
           ids = room:askToDiscard(

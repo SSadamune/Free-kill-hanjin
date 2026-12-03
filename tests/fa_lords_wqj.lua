@@ -381,4 +381,107 @@ function T:testNestedUseOrderAndConsecutiveMarksStartFreshInTheNextTurn()
   end)
 end
 
+function T:testDiscardedWoodEquippedByKongyinStillDrawsOnce()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, collector)
+    local wood = give(room, lord, "qiao__crossbow")
+    lord:addToPile(W.pile, wood, true, W.source)
+    room:handleAddLoseSkills(collector, "qiao__skill_jinqun078_1")
+    local before = payer:getHandcardNum()
+    room:throwCard(wood, "test_wood_payment", payer, payer)
+    lu.assertEquals(collector:getEquipments(Card.SubtypeWeapon), {wood})
+    lu.assertEquals(payer:getHandcardNum(), before + 2)
+  end)
+end
+
+function T:testCancelledWoodDoesNotRewardMixedPayment()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer)
+    local hand, wood = give(room, payer), give(room, lord, "qiao__blade")
+    lord:addToPile(W.pile, wood, true, W.source)
+    local cancelled = false
+    local trigger = room.logic.trigger
+    function room.logic:trigger(timing, target, data, ...)
+      if timing == fk.BeforeCardsMove and table.find(data, function(move)
+        return move.skillName == "test_cancelled_wood"
+      end) then
+        room:cancelMove(data, {wood})
+        cancelled = true
+      end
+      return trigger(self, timing, target, data, ...)
+    end
+    local before = payer:getHandcardNum()
+    local ok, err = pcall(room.throwCard, room, {hand, wood}, "test_cancelled_wood", payer, payer)
+    room.logic.trigger = trigger
+    assert(ok, err)
+    lu.assertTrue(cancelled)
+    lu.assertEquals(lord:getPile(W.pile), {wood})
+    lu.assertEquals(room:getCardArea(hand), Card.DiscardPile)
+    lu.assertEquals(payer:getHandcardNum(), before - 1)
+  end)
+end
+
+function T:testFangzhuOffersFourCardsWithThreeOwnAndOneWood()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, caopi)
+    local name = "qiao__skill_wei014_2"
+    room:handleAddLoseSkills(caopi, name)
+    payer:throwAllCards("he")
+    give(room, payer)
+    local wood = give(room, lord, "qiao__crossbow")
+    lord:addToPile(W.pile, wood, true, W.source)
+    local offered = false
+    fixture.withSkillRequests(room, name, {
+      askToSkillInvoke = function() return true end,
+      askToChoosePlayers = function() return {payer} end,
+      askToChooseCards = function(_, who, params)
+        lu.assertIs(who, payer)
+        lu.assertEquals(params.flag.card_data[2], {W.pile, {wood}})
+        offered = true
+        return table.connect(payer:getCardIds("h"), {wood})
+      end,
+    }, function() room:damage{from = payer, to = caopi, damage = 1} end)
+    lu.assertTrue(offered)
+    lu.assertTrue(payer.faceup)
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+  end)
+end
+
+function T:testDimengSelectsAndPaysMixedWoodCost()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, lusu, first, second)
+    local name = "qiao__skill_wu014_2"
+    room:handleAddLoseSkills(lusu, name)
+    room.current, lusu.phase = lusu, Player.Play
+    for _, p in ipairs({lusu, first, second}) do p:throwAllCards("he") end
+    local hand, wood = give(room, lusu), give(room, lord, "qiao__crossbow")
+    lord:addToPile(W.pile, wood, true, W.source)
+    give(room, first)
+    give(room, first)
+    client.run(room, function(players)
+      local me, sk = players[lusu.seat], Fk.skills[name]
+      lu.assertTrue(sk:cardFilter(me, hand, {}, {}))
+      lu.assertTrue(sk:cardFilter(me, wood, {hand}, {}))
+      lu.assertTrue(table.contains(sk:getPile(me), wood))
+      lu.assertTrue(sk:targetFilter(me, players[second.seat], {players[first.seat]}, {hand, wood}))
+    end)
+    room:handleUseCardReply(lusu, {card = {skill = name, subcards = {hand, wood}}, targets = {first.id, second.id}})
+    lu.assertEquals({first:getHandcardNum(), second:getHandcardNum()}, {0, 2})
+    lu.assertEquals({room:getCardArea(hand), room:getCardArea(wood)}, {Card.DiscardPile, Card.DiscardPile})
+    lu.assertEquals(lusu:getHandcardNum(), 2)
+  end)
+end
+
+function T:testLuanchangCannotReplaceWithProtectedTreasure()
+  scenario("qun", "qiao_heg__em_qun006", function(room, lord, sunquan)
+    fixture.installDualGenerals(room, sunquan, {main = "qiao_heg__em_wu001", deputy = "qiao_test__wu_2"})
+    local treasure = room:printCard("qiao__xuehai_mowangzun", Card.Heart, 2).id
+    local old = room:printCard("qiao__bronze_sparrow", Card.Heart, 2).id
+    room:moveCardTo(old, Card.PlayerEquip, lord, fk.ReasonJustMove)
+    room:moveCardTo(treasure, Card.PlayerEquip, sunquan, fk.ReasonJustMove)
+    lord.phase = Player.Start
+    fixture.withSkillRequests(room, "qiao__skill_em_qun006_2", {askToSkillInvoke = function() return true end},
+      function() room.logic:trigger(fk.EventPhaseStart, lord, {phase = Player.Start}) end)
+    lu.assertEquals(lord:getMark("qiao_luanchang_active"), 1)
+    lu.assertEquals(lord:getEquipments(Card.SubtypeTreasure), {old})
+    lu.assertEquals(sunquan:getEquipments(Card.SubtypeTreasure), {treasure})
+  end)
+end
+
 return { name = "qiao_fa_lords_wqj" }
