@@ -17,11 +17,7 @@ end
 function M.publicFaction(player)
   local kingdom = player.kingdom
   if not M.knownKingdom(kingdom) then return end
-  if kingdom ~= "wild" then return kingdom end
-  -- The engine also stores private provisional roles in player.role. Only
-  -- a publicly chosen wild country can group two wild players together.
-  if player.role_shown and table.contains(Heg.wildKingdoms, player.role) then return player.role end
-  return player
+  return Heg.getKingdom(player)
 end
 
 function M.wildAllegiance(ai, choices)

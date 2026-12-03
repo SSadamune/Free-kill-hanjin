@@ -399,6 +399,27 @@ function Testqiao_buchen_middle:testHuangquanCanKeepARecommendationAlone()
   end)
 end
 
+function Testqiao_buchen_middle:testJieshouSkipsSelfAndHalfShownTeammate()
+  play("shujin082", function(room, owner, ally)
+    owner:hideGeneral(true)
+    ally:hideGeneral(true)
+    room:setPlayerProperty(ally, "kingdom", owner.kingdom)
+    local requested = 0
+    T.withSkillRequests(room, "qiao__skill_shujin082_1", {
+      askToSkillInvoke = function() requested = requested + 1; return false end,
+    }, function()
+      for _, source in ipairs({owner, ally}) do
+        give(room, source, "jink")
+        local card = Fk:cloneCard("qiao__slash")
+        local use = UseCardData:new{from = source, tos = {owner}, card = card}
+        local aim = AimData:new{from = source, to = owner, card = card, use = use, tos = AimData:initAimGroup({owner})}
+        room.logic:trigger(fk.TargetConfirmed, owner, aim)
+      end
+    end)
+    lu.assertEquals(requested, 0)
+  end)
+end
+
 function Testqiao_buchen_middle:testJieshouOwnerCanRevealOwnOtherGeneralForTwoCards()
   play("shujin082",function(room,p,source)
     p:hideGeneral(true)

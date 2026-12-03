@@ -405,6 +405,47 @@ function Testqiao_fa_wild_lord:testRemovedUnknownCharacterDoesNotJoinSimayi()
   end)
 end
 
+function Testqiao_fa_wild_lord:testPublicMembershipAndFriendlyKillReward()
+  run(function(room, lord, killer, victim)
+    ascend(room, lord)
+    W.join(room, killer, "wild")
+    W.join(room, victim, "wild")
+    clients.run(room, function(players)
+      players[killer.seat].tag, players[victim.seat].tag = {}, {}
+      lu.assertTrue(H.compareKingdomWith(players[killer.seat], players[victim.seat]))
+    end)
+    local before = killer:getHandcardNum()
+    room:killPlayer {who = victim, killer = killer}
+    lu.assertEquals(killer:getHandcardNum(), before + 3)
+    lu.assertEquals(killer:getMark("qiao_baoshi_reward"), 1)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateAndRemovedShownMemberConverts()
+  run(function(room, lord, victim, hidden, shown)
+    ascend(room, lord)
+    fixture.installDualGenerals(room, hidden, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+    hidden:hideGeneral(false)
+    hidden:hideGeneral(true)
+    room:setPlayerProperty(hidden, "kingdom", "unknown")
+    room:setPlayerMark(hidden, "__heg_kingdom", "wei")
+    local oldRole = hidden.role
+    room:setPlayerProperty(shown, "kingdom", "wei")
+    room:setPlayerMark(shown, "PlayerRemoved", 1)
+    A.convert_to_wild(room, victim, "wei", "wild")
+    lu.assertTrue(W.isPublicMember(shown))
+    lu.assertEquals(hidden.role, oldRole)
+    lu.assertEquals(hidden.tag.qiao_jiaping_country, "wild")
+    lu.assertEquals(hidden:getMark(W.PUBLIC_MEMBER), 0)
+    local record = room:serialize(lord).players[hidden.id]
+    lu.assertNil(cbor.decode(record.mark).__heg_kingdom)
+    lu.assertEquals(record.properties.role, oldRole)
+    hidden:revealGeneral(false)
+    lu.assertTrue(W.isPublicMember(hidden))
+    lu.assertTrue(H.compareKingdomWith(lord, hidden))
+  end)
+end
+
 function Testqiao_fa_wild_lord:testZanshiStatusAndFenshiRows()
   run(function(room, p)
     ascend(room, p)

@@ -16,6 +16,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local M = {}
 local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
@@ -422,18 +423,20 @@ function M.convert_to_wild(room, victim, kingdom, recipient, keepShu)
   local ordered = table.simpleClone(room.players)
   if keepShu then room:sortByAction(ordered) end
   for _, player in ipairs(ordered) do
-    if player ~= victim and player.kingdom ~= "wild" and not player:isRemoved() then
+    if player ~= victim and player.kingdom ~= "wild" and not (player:isRemoved() and isUnknown(player.kingdom)) then
       local matches = player.kingdom == kingdom
-        or player:getMark("__heg_kingdom") == kingdom
-        or (player.dead and player.kingdom == kingdom)
+        or (isUnknown(player.kingdom) and player:getMark("__heg_kingdom") == kingdom)
       if matches and not (keepShu and not player.dead and player.kingdom == "shu"
         and require("packages.qiao.pkg.qiao_bingqing.fa_shu").offerKeepShu(room, victim, player, true)) then
         -- 暗将也会随君主死亡转野，原势力只保存在服务端，供后续变更检索。
         player.tag.qiao_departed_kingdom = kingdom
-        room:setPlayerMark(player, "__heg_kingdom", "wild")
-        -- Set the server-side role even while the character is hidden, so a
-        -- later reveal does not enter the upstream heg_* wild-founding chooser.
-        player.role = "wild"
+        if isUnknown(player.kingdom) then
+          PrivateMarks.setStored(room, player, "__heg_kingdom", "wild", function(p) return isUnknown(p.kingdom) end)
+        else
+          room:setPlayerMark(player, "__heg_kingdom", "wild")
+        end
+        -- 暗置归附者的身份留到明置处理，避免从房间快照暴露其归属。
+        if not (recipient and isUnknown(player.kingdom)) then player.role = "wild" end
         if recipient then WildLord.join(room, player, recipient) end
         if player.kingdom ~= "unknown" then
           room:setPlayerProperty(player, "kingdom", "wild")
@@ -478,7 +481,7 @@ function M.reset(room)
   room:setTag("qiao_ascension", nil)
   room:setTag("qiao_jiaping_taken", nil)
   room:setTag("qiao_pending_shu_conversion", nil)
-  local marks = { M.TURNS_MARK, M.WILD_ASCENDED_MARK, M.COMPANION_MARK, M.YINYANG_MARK, M.LORD_DEATH_MARK }
+  local marks = { M.TURNS_MARK, M.WILD_ASCENDED_MARK, M.COMPANION_MARK, M.YINYANG_MARK, M.LORD_DEATH_MARK, WildLord.PUBLIC_MEMBER }
   for _, player in ipairs(room.players) do
     player.tag.qiao_departed_kingdom = nil
     player.tag.qiao_jiaping_country = nil
