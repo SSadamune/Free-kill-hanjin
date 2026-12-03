@@ -19,6 +19,7 @@ local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
+  ["qiao_zhoujun_status"] = "领兵印",
   [JIAN_MARK] = "荐",
 }
 
@@ -133,7 +134,6 @@ local entries = {
     return table.concat(details, "\n"), table.concat(names, "／")
   end },
   { "qiao_xuelu-turn", "qiao__skill_hanwei031_1", xueluState },
-  { "qiao_zhoujun_slash", "qiao__zhoujun_turn_bonus", slashBonus("本回合使用【杀】的次数上限%s。") },
   { "qiao_zhuliu_run-turn", "qiao__skill_weiqun112_1", function(value)
     if value > 0 then
       return ("本回合已连续使用%d张伤害牌。"):format(value), "伤害" .. value
@@ -171,8 +171,12 @@ local entries = {
       value > 1 and ("×" .. value) or nil
   end },
   { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
-  { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "杀") },
+  { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "次数") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
+  { "qiao_zhoujun_draw", "qiao_zhoujun_status", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
+  { "qiao_zhoujun_slash", "qiao_zhoujun_status", bonus("本回合使用【杀】的次数上限%s。", "次数") },
+  { "qiao_zhoujun_hand", "qiao_zhoujun_status", bonus("本回合手牌上限%s。", "上限") },
+  { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
   { "@qiao_zhaoran-phase", "qiao__skill_jin003_1", function(value)
     if value == " " then return "本出牌阶段手牌公开。尚无花色结算过失去最后一张手牌的效果。" end
     return "本出牌阶段手牌公开。已结算失去最后一张手牌的花色：" .. value .. "。", value
