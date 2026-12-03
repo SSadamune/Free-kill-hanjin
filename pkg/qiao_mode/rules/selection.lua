@@ -144,16 +144,19 @@ end
 ---@return string[], table<string, string[]>
 function M.pairing(room, offers, kingdom)
   local names, seen = {}, {}
-  local function add(name)
-    if not seen[name] and Fk:canUseGeneral(name) and inKingdom(room, name, kingdom) then
+  local function add(name, trusted)
+    if not seen[name] and (trusted or Fk:canUseGeneral(name)) and inKingdom(room, name, kingdom) then
       seen[name] = true
       table.insert(names, name)
     end
   end
   for _, name in ipairs(offers) do
-    add(name)
+    -- 候选牌已由本房间将池和禁选流程筛过；这里不能再用 canUseGeneral
+    -- 过滤，否则 currentRoom 状态不稳定时会把整组候选（含野心家主将）
+    -- 误判为不可用。
+    add(name, true)
     if not room:getSettings("disableSameConvert") then
-      for _, same in ipairs(Fk:getSameGenerals(name)) do add(same) end
+      for _, same in ipairs(Fk:getSameGenerals(name)) do add(same, false) end
     end
   end
   local pairing = {}
@@ -339,11 +342,16 @@ function M.askData(room, offers, guests, kingdom, seat)
   local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign)
   local yingqiPairs = M.yingqiPairs(room, names, kingdom, freeAssign)
   local wild, guestFactions = {}, {}
-  for _, name in ipairs(names) do
+  local function markFactions(name)
+    if guestFactions[name] ~= nil then return end
     local entry = Guest.factionsOf(room, name)
     guestFactions[name] = Guest.displayFactions(entry)
     if entry and entry.wild then wild[name] = true end
   end
+  for _, name in ipairs(names) do markFactions(name) end
+  -- 即使某张野心家候选因外部状态未进入 pairing，也必须让客户端识别其
+  -- “只能作主将”的标记，否则选中后会把所有副将都判成不可选。
+  for _, name in ipairs(offers) do markFactions(name) end
   if freeAssign and guestIllustrations then
     -- 自由选将换入的客将也显示完整客籍，重抽资格仍随原始候选。
     for name in pairs(Guest.guests) do

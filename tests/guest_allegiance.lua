@@ -282,6 +282,22 @@ function Testqiao_guest_allegiance:testPairingUsesResolvedGuestFactions()
   end
 end
 
+function Testqiao_guest_allegiance:testWildMainPairingDoesNotDependOnGlobalCanUseState()
+  local room = create { settings = { qiao_wild_count = 1 } }
+  local wild, normal = "qiao_test__wild_1", "qiao_test__wei_1"
+  FkTest.runInRoom(function()
+    Guest.ensure(room, { wild, normal })
+    local oldCanUse = Fk.canUseGeneral
+    Fk.canUseGeneral = function() return false end
+    local names, pairing = Selection.pairing(room, { wild, normal })
+    local extra = Selection.askData(room, { wild, normal }).component.model.prop.extraData
+    Fk.canUseGeneral = oldCanUse
+    lu.assertTrue(table.contains(names, wild), "已发放的野心家候选必须保留在配将表中")
+    lu.assertTrue(table.contains(pairing[wild] or {}, normal), "野心家主将必须保留合法副将")
+    lu.assertTrue(extra.wild[wild], "客户端必须识别野心家只能作主将")
+  end)
+end
+
 function Testqiao_guest_allegiance:testGuestOnlyFactionDoesNotEnterPreBanSet()
   -- Four printed kingdoms; the guest-only Han/Jin factions must not create the
   -- fifth/sixth pre-ban kingdom and trigger bans while the question is pending.
