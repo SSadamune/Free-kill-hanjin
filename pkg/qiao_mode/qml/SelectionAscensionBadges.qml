@@ -51,7 +51,7 @@ QtObject {
       const otherName = root.cardNameAt(idx);
       if (!root.isLegalPair(cardName, otherName)) return false;
       const other = root.cards?.itemAt(idx);
-      return !!(other?.dataModel && Ltk.isCompanionWith(card.dataModel, other.dataModel));
+      return !!(other?.dataModel && Ltk.isCompanionWith(cardName, otherName));
     };
     if (selected.length === 1) return check(selected[0]);
     const count = root.cards?.count ?? 0;

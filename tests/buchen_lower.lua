@@ -623,4 +623,33 @@ function Testqiao_buchen_lower:testTusheTracksPlayPhaseOrdinalAndDrawsOnceForMat
   end)
 end
 
+function Testqiao_buchen_lower:testBaolieDoesNotBypassSlashWhileHidden()
+  local room = FkTest.room
+  local p, target = room.players[1], room.players[2]
+  FkTest.runInRoom(function()
+    T.installBlankGenerals(room, {"wei", "wei", "shu", "wu", "han", "jin", "qun", "qun"})
+    T.installDualGenerals(room, p, {
+      main = "qiao_heg__shuwei041", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    p:hideGeneral(false)
+    p:hideGeneral(true)
+    room:setPlayerProperty(p, "kingdom", "unknown")
+    room:setPlayerMark(p, "__heg_kingdom", "wei")
+    room:setPlayerMark(p, "hasShownMainGeneral", 0)
+    p.phase, room.current = Player.Play, p
+    p.hp, target.hp = 4, 4
+    p.cardUsedHistory["slash"] = { 1, 1, 1, 1 }
+    local slash = room:printCard("qiao__slash", Card.Spade, 9)
+    room:obtainCard(p, slash, false, fk.ReasonJustMove)
+    p:prelightSkill("qiao__skill_shuwei041_1", true)
+    lu.assertTrue(p:hasSkill("qiao__skill_shuwei041_1"))
+    lu.assertFalse(p:hasShownSkill("qiao__skill_shuwei041_1"))
+    lu.assertFalse(p:canUse(slash), "暗置且仅预亮的豹烈不能绕过出杀次数")
+    lu.assertFalse(p:canUseTo(slash, target), "暗置且仅预亮的豹烈不能绕过距离")
+    p:revealGeneral(false)
+    lu.assertTrue(p:hasShownSkill("qiao__skill_shuwei041_1"))
+    lu.assertTrue(p:canUse(slash), "明置豹烈应允许对体力不小于自己的目标出杀")
+  end)
+end
+
 return {name = "qiao_buchen_lower"}

@@ -33,10 +33,10 @@ skill:addEffect(fk.EventPhaseStart, {
 })
 skill:addEffect("targetmod", {
   bypass_times = function(self, p, sk, scope, card, to)
-    return to and to.hp >= p.hp and card and card.trueName == "slash" and p:hasSkill(skill.name)
+    return to and to.hp >= p.hp and card and card.trueName == "slash" and p:hasShownSkill(skill.name)
   end,
   bypass_distances = function(self, p, sk, card, to)
-    return to and to.hp >= p.hp and card and card.trueName == "slash" and p:hasSkill(skill.name)
+    return to and to.hp >= p.hp and card and card.trueName == "slash" and p:hasShownSkill(skill.name)
   end,
 })
 
