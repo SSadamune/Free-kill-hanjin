@@ -1,4 +1,7 @@
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+local Sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
+local Retinue = require "packages.qiao.pkg.qiao_mode.ai.retinue_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
 local BAZHEN = "qiao__retinue_skill_bazhenbing"
 local LURE = "qiao__lure_tiger"
@@ -10,6 +13,71 @@ local function playPhase(room, target)
 end
 
 return function(suite, scenario, give)
+  function suite:testRetinueDanyangPricesDistinctHoldersAndFurtherAlliedCopies()
+    scenario(function(room, player, _, ally)
+      local wing = "qiao_heg__retinue_danyang_qingjin"
+      local src = { general = wing, skill = Sources.skillFor(wing), origin = "granted" }
+      local partner = room.players[5]
+      room:setPlayerProperty(partner, "kingdom", player.kingdom)
+      local function value()
+        local _, score = Retinue.best(player.ai, { wing })
+        return score
+      end
+      local empty = value()
+      R.grant(ally, src)
+      local single = value()
+      local duplicate = R.grant(ally, src)
+      local together = value()
+      R.remove(ally, duplicate.id)
+      R.grant(partner, src)
+      local split = value()
+      lu.assertTrue(empty < single and single < together and together < split)
+      lu.assertTrue(split >= 2 * Income.unknown(player.ai, player))
+      for _ = 1, 5 do R.grant(ally, src) end
+      local stacked = value()
+      R.grant(ally, src)
+      lu.assertTrue(value() > stacked and stacked > split)
+    end)
+  end
+
+  function suite:testRetinueFeixiongPricesOnlyTheBestSingleTarget()
+    scenario(function(room, player, enemy, ally)
+      local function value()
+        local _, score = Retinue.best(player.ai, { "qiao_heg__retinue_feixiongjun" })
+        return score
+      end
+      for _, p in ipairs(room.players) do
+        p:throwAllCards("hej")
+        room:setPlayerProperty(p, "hp", 4)
+        room:setPlayerProperty(p, "shield", 0)
+      end
+      room:setPlayerProperty(player, "hp", 3)
+      lu.assertEquals(value(), 0)
+      room:setPlayerProperty(enemy, "hp", 3)
+      local one = value()
+      lu.assertTrue(one > 0)
+      room:setPlayerProperty(room.players[5], "hp", 3)
+      room:setPlayerProperty(ally, "hp", 3)
+      lu.assertEquals(value(), one)
+    end)
+  end
+
+  function suite:testRetinueJiefanweiNeedsAWoundedTargetAndAffordableCards()
+    scenario(function(room, player, _, ally)
+      local function value()
+        local _, score = Retinue.best(player.ai, { "qiao_heg__retinue_jiefanwei" })
+        return score
+      end
+      room:setPlayerProperty(ally, "hp", 1)
+      lu.assertEquals(value(), 0)
+      give(room, player, "qiao__lightning")
+      give(room, player, "qiao__lure_tiger")
+      lu.assertTrue(value() > 0)
+      room:setPlayerProperty(ally, "hp", ally.maxHp)
+      lu.assertEquals(value(), 0)
+    end)
+  end
+
   local function captureLure(room, uses)
     local original = room.useCard
     room.useCard = function(self, use)

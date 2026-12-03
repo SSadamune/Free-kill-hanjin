@@ -74,7 +74,7 @@ function M.duelTargets(ai, limit)
   return table.map(table.slice(targets, 1, limit + 1), function(entry) return entry.target.id end)
 end
 
-local function wenhuOption(ai)
+function M.wenhuOption(ai)
   local player = ai.player
   local available, _, sets = Fk.skill_skels[WENHU].qiaoZoneOptions(player)
   local price = {}
@@ -113,7 +113,7 @@ function M.play(ai, name)
     return
   end
   if name == WENHU then
-    local option = wenhuOption(ai)
+    local option = M.wenhuOption(ai)
     if not option then return end
     ai:selectSkill(name, true)
     ai.handler:updateInteraction(option)
