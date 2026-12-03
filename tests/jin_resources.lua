@@ -5,6 +5,8 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local H = require "packages.hegemony.util"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local R = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
 
 local TAIRAN = "qiao__skill_jin002_1"
 local YIMIE = "qiao__skill_jin002_2"
@@ -148,11 +150,15 @@ function Testqiao_jin_resources:testTairanRecordsAndSettlesAtTurnEnd()
   lu.assertEquals(p.hp, p.maxHp - 1)
   lu.assertEquals(#p:getCardIds("h"), 0)
   lu.assertEquals(#p:getTableMark("qiao_jin002_1_records-turn"), 1)
+  local status = table.find(SkillStatus.forPlayer(p), function(entry) return entry.id == R.TAIRAN_RECORD end)
+  lu.assertNotNil(status, "泰然应显示待结算状态")
+  lu.assertEquals(status.value, "回1摸1")
 
   triggerTurnEnd(room, p)
   lu.assertEquals(p.hp, p.maxHp)
   lu.assertEquals(#p:getCardIds("h"), 1)
   lu.assertEquals(#p:getTableMark("qiao_jin002_1_records-turn"), 0)
+  lu.assertNil(table.find(SkillStatus.forPlayer(p), function(entry) return entry.id == R.TAIRAN_RECORD end))
 end
 
 function Testqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLoss()

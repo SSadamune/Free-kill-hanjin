@@ -8,6 +8,8 @@ local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
 local ZhenShiJin = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
+local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
+local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
@@ -88,6 +90,16 @@ local function affectedCardName(player, position, own)
 end
 
 local entries = {
+  { Tairan.TAIRAN_RECORD, Tairan.TAIRAN_SKILL, function(value)
+    local hp, cards = 0, 0
+    for _, record in ipairs(value) do
+      hp = hp + (record.hp or 0)
+      cards = cards + (record.cards or 0)
+    end
+    if hp == 0 and cards == 0 then return end
+    return ("回合结束时回复%d点体力并摸%d张牌。"):format(hp, cards),
+      ("回%d摸%d"):format(hp, cards)
+  end },
   { "qiao_wei022_yuejian-turn", "qiao__skill_wei022_2", function(_, player)
     return ("本回合手牌上限的初值为体力上限（%d）。若本回合弃牌阶段未弃置牌，该阶段结束时摸1张牌。"):format(player.maxHp)
   end },
@@ -320,6 +332,25 @@ function M.forPlayer(player, own)
     append(states, ZANSHI_USED, ZANSHI_SKILL,
       ("本回合已发动%d次〖攒势〗，上限%d次。"):format(used, limit),
       ("%d/%d"):format(used, limit))
+  end
+  local room = Fk:currentRoom()
+  if room and player.kingdom ~= "unknown" then
+    local sixSwords = 0
+    for _, other in ipairs(room:getPresentPlayers()) do
+      if other ~= player and other.kingdom ~= "unknown" and not other:isRemoved()
+        and Heg.compareKingdomWith(player, other) then
+        for _, id in ipairs(other:getEquipments(Card.SubtypeWeapon)) do
+          if Fk:getCardById(id).name == "qiao__six_swords" then
+            sixSwords = sixSwords + 1
+          end
+        end
+      end
+    end
+    if sixSwords > 0 then
+      append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
+        ("与你势力相同的其他角色装备【吴六剑】，攻击范围+%d。"):format(sixSwords),
+        "+" .. sixSwords)
+    end
   end
   appendDuanchang(states, player, own)
 
