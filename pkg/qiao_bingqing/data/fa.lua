@@ -1,3 +1,4 @@
+local flags = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
 return {
   generals = {
     {
@@ -8,7 +9,7 @@ return {
         { id = "qiao__skill_em_am_wei002_jin009_1", name = "嘉平", text = "君主技，你拥有“天下纷势录”。因超出其势力人数、你接替君主或你杀死君主而成为野心家的角色加入你的势力（无视势力人数上限）。" },
         { id = "qiao__skill_em_am_wei002_jin009_2", name = "攒势", text = "牌堆底的（3）张牌对你可见；每回合限（3）次，你可以如手牌般使用牌堆底（3）张牌中的一张牌。" },
         { id = "qiao__skill_em_am_wei002_jin009_3", name = "制变", text = "其他角色的回合结束时，若本回合有角色死亡，你可以令“攒势”的所有数值-1，将场上或弃牌堆的【虚妄之冕】置入装备区，获得一个额外的回合。" },
-        { id = "qiao__tianxia_fenshilu", name = "天下纷势录", text = "你可以于对应时机将一张手牌置于牌堆底，发动场上一个势力对应的技能（不可为你拥有的技能）：汉~连计；魏~放逐；蜀~集智；吴~制衡；群~完杀；晋~垂统。若仍有角色未确定势力，则可发动技能追加“狼顾”，否则追加“鹰视”。锁定技，你杀死孤军角色后，你获得其势力对应技能（无对应技能或你已有该技能则改为摸三张牌）。" },
+        { id = "qiao__tianxia_fenshilu", name = flags.qiao__tianxia_fenshilu, text = flags[":qiao__tianxia_fenshilu"] },
       },
     },
     {

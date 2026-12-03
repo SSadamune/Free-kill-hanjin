@@ -464,6 +464,7 @@ function Testqiao_fa_wild_lord:testZanshiStatusAndFenshiRows()
     end
     lu.assertEquals(zanshi.value, "1/3")
     local rows = p:getMark(S.fenshi)
+    lu.assertEquals(p:getMark("@!!" .. S.banner), 0)
     lu.assertEquals(type(rows), "table")
     lu.assertEquals(#rows, 8)
   end)

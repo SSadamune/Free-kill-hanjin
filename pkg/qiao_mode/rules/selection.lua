@@ -9,6 +9,7 @@ local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
@@ -76,6 +77,10 @@ end
 
 ---Whether a pair is legal for this room: different cards, different true names
 ---unless same-name conversion is enabled, and a non-empty faction intersection.
+local function dealableGeneral(name)
+  return Fk.generals[name] ~= nil and not Commander.isSoldier(name) and not Versions.is_lord(name)
+end
+
 ---@param room Room
 ---@param main string
 ---@param deputy string
@@ -83,7 +88,7 @@ end
 function M.canPair(room, main, deputy, kingdom)
   if main == deputy then return false end
   local a, b = Fk.generals[main], Fk.generals[deputy]
-  if not (a and b) then return false end
+  if not (dealableGeneral(main) and dealableGeneral(deputy)) then return false end
   if not room:getSettings("disableSameConvert") and a.trueName == b.trueName then return false end
   return #Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }) > 0
 end
@@ -123,7 +128,7 @@ function M.firstLegalPair(room, names, kingdom)
 end
 
 local function eligibleCandidate(name, dealt)
-  return Fk.generals[name] ~= nil and (dealt or Fk:canUseGeneral(name))
+  return dealableGeneral(name) and (dealt or Fk:canUseGeneral(name))
 end
 
 ---Whether a reply name is an offered card or a legal same-name replacement.

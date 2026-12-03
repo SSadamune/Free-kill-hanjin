@@ -99,7 +99,7 @@ function Testqiao_smoke:testFaRosterSkillsVersionsAndFlags()
       lu.assertNotNil(Fk.skills[info.id])
       lu.assertTrue(#Fk.skills[info.id]:getSkeleton().effects > 0, info.id)
       lu.assertEquals(Fk:translate(":" .. info.id), info.text)
-      effects = effects + 1
+      if not texts[info.id] then effects = effects + 1 end
     end
   end
   for flag, source in pairs(flags.flags) do
