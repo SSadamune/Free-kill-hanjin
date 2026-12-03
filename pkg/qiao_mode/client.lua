@@ -12,6 +12,7 @@ local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Shi = require "packages.qiao.pkg.qiao_bingqing.shi"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Han = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
@@ -835,6 +836,23 @@ end
 
 Fk:loadTranslationTable { qiao_can_trigger_on_target = "可%arg" }
 
+-- 委托用牌时，选牌的是 Self，实际用牌的是 fix_user。原生提示固定检查 Self。
+local function delegatedUseProhibitReason(player, card, suffix)
+  if not player then return "" end
+  for _, skill in ipairs(Fk:currentRoom().status_skills[ProhibitSkill] or Util.DummyTable) do
+    if skill:prohibitUse(player, card) then
+      local name = skill.name
+      local label = Fk:translate(name)
+      if label ~= name then return label .. suffix end
+      if name:startsWith("#") and name:endsWith("_prohibit") then
+        return Fk:translate(name:sub(2, -10)) .. suffix
+      end
+      return name
+    end
+  end
+  return ""
+end
+
 local getCardProhibitReason = LtkUI.getCardProhibitReason
 function LtkUI:getCardProhibitReason(id)
   local handler = ClientInstance.current_request_handler
@@ -847,10 +865,19 @@ function LtkUI:getCardProhibitReason(id)
       local fixedUser = using and handler.extra_data and handler.extra_data.fix_user
       if fixedUser then player = Fk:currentRoom():getPlayerById(fixedUser) end
       local label = OnlyAs.prohibitionLabel(player, card)
-      if label then
-        local method = using and "method_use" or "method_response_play"
-        return label .. Fk:translate("prohibit") .. Fk:translate(method)
+      local method = using and "method_use" or "method_response_play"
+      local suffix = Fk:translate("prohibit") .. Fk:translate(method)
+      if label then return label .. suffix end
+      if fixedUser and player ~= handler.player then
+        return delegatedUseProhibitReason(player, card, suffix)
       end
+
+      -- 原生出牌提示会在【杀】自身的 canUse 返回 false 时提前退出。
+      -- 其他来源沿用已有提示；度断按实际用牌者的回合标记补全。
+      local native = getCardProhibitReason(self, id)
+      local duduan = Fk:translate("qiao__skill_shu091_1") .. suffix
+      if native == "" and player and Shi.duduanSeals(player, card.trueName) then return duduan end
+      return native
     end
   end
   return getCardProhibitReason(self, id)

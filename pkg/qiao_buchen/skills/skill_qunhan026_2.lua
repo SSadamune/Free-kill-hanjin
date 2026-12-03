@@ -1,13 +1,19 @@
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local H = require "packages.hegemony.util"
+local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local skill = fk.CreateSkill { name = "qiao__skill_qunhan026_2" }
 skill.qiaoImplemented = true
 
-local function options(p, moves)
+local function options(p, moves, skillName)
   local result = {}
+  local shown = p:hasShownSkill(skillName)
+  if not shown then
+    local deputy = CardSkills.revealPosition(p, skillName)
+    if deputy == nil or p:prohibitReveal(deputy) then return result end
+  end
   for _, move in ipairs(moves) do
     local to = move.to
-    if move.toArea == Card.PlayerHand and to and H.inFormationRelation(p, to) then
+    if move.toArea == Card.PlayerHand and to and (shown or to == p) and H.inFormationRelation(p, to) then
       for _, info in ipairs(move.moveInfo) do
         local id = info.cardId
         local name = Fk:getCardById(id).trueName
@@ -26,10 +32,10 @@ local function options(p, moves)
 end
 skill:addEffect(fk.AfterCardsMove, {
   can_trigger = function(self, event, target, p, moves)
-    return p:hasSkill(skill.name) and next(options(p, moves)) ~= nil
+    return p:hasSkill(self) and next(options(p, moves, self:getSkeleton().name)) ~= nil
   end,
   on_cost = function(self, event, target, p, moves)
-    local choices = options(p, moves)
+    local choices = options(p, moves, self:getSkeleton().name)
     for _, holder in ipairs(p.room:getAlivePlayers()) do
       local ids = choices[holder]
       if ids then

@@ -195,6 +195,79 @@ function Testqiao_buchen_middle:testJiezhaoUsesOriginalPlayersTargetLegality()
   end)
 end
 
+function Testqiao_buchen_middle:testDizaiAsksTheGuardOnlyWhenYanrouIsShown()
+  local finalState
+  play("weihan088", function(room, yanrou, guard, source)
+    local skill = "qiao__skill_weihan088_2"
+    yanrou.hp, yanrou.maxHp, guard.hp, guard.maxHp = 7, 7, 7, 7
+    yanrou:hideGeneral(false)
+    lu.assertEquals(yanrou.general, "anjiang")
+    lu.assertNotEquals(yanrou.deputyGeneral, "anjiang")
+    local asked = {}
+    T.withSkillRequests(room, skill, {
+      askToSkillInvoke = function(_, who, params)
+        lu.assertEquals(params.prompt, "#qiao_dizai-guard:" .. yanrou.id)
+        table.insert(asked, who.id)
+        return true
+      end,
+    }, function()
+      room.callbacks.prelight(room, yanrou.id, { "", "prelight", skill, "true" })
+      room:damage { from = source, to = yanrou, damage = 1 }
+      lu.assertEquals(asked, {})
+      lu.assertEquals(yanrou.general, "anjiang")
+      lu.assertEquals({ yanrou.hp, guard.hp, yanrou:getMark(skill .. "-turn") }, { 6, 7, 0 })
+      lu.assertTrue(table.contains(yanrou.prelighted_skills, Fk.skills[skill]))
+
+      yanrou:revealGeneral(false)
+      room:damage { from = source, to = yanrou, damage = 1 }
+      lu.assertEquals(asked, { guard.id })
+      finalState = { yanrou.hp, guard.hp, yanrou:getMark(skill .. "-turn") }
+    end)
+  end)
+  lu.assertEquals(finalState, { 6, 6, 1 })
+end
+
+function Testqiao_buchen_middle:testDizaiHiddenYanrouCanRevealToGuardAlly()
+  local afterSecondHit
+  play("weihan088", function(room, yanrou, ally, otherGuard)
+    local skill = "qiao__skill_weihan088_2"
+    local source = room.players[4]
+    room:setPlayerProperty(otherGuard, "kingdom", "wei")
+    room.current = otherGuard
+    yanrou.hp, yanrou.maxHp, ally.hp, ally.maxHp = 7, 7, 7, 7
+    yanrou:hideGeneral(false)
+    room.callbacks.prelight(room, yanrou.id, { "", "prelight", skill, "true" })
+    local formation = require("packages.hegemony.util").getFormationRelation(ally)
+    lu.assertTrue(table.contains(formation, yanrou) and table.contains(formation, otherGuard))
+    local asked = {}
+    for _, player in ipairs(room.players) do
+      FkTest.setRoomBreakpoint(player, "AskForSkillInvoke", function(request)
+        if request[1] == skill then
+          table.insert(asked, { player.id, request[2] })
+        end
+        return false
+      end)
+    end
+
+    room:setPlayerMark(yanrou, MarkEnum.RevealProhibited, { "m" })
+    room:damage { from = source, to = ally, damage = 1 }
+    lu.assertEquals(asked, {})
+    lu.assertEquals({ yanrou.general, yanrou.hp, ally.hp, yanrou:getMark(skill .. "-turn") },
+      { "anjiang", 7, 6, 0 })
+    room:setPlayerMark(yanrou, MarkEnum.RevealProhibited, 0)
+
+    FkTest.setNextReplies(yanrou, { "1" })
+    room:damage { from = source, to = ally, damage = 1 }
+    lu.assertEquals(asked, { { yanrou.id, "#qiao_dizai-guard:" .. ally.id } })
+    lu.assertEquals({ yanrou.general, yanrou.hp, ally.hp, yanrou:getMark(skill .. "-turn") },
+      { "qiao_heg__weihan088", 6, 6, 1 })
+    room:damage { from = source, to = ally, damage = 1 }
+    lu.assertEquals(#asked, 1)
+    afterSecondHit = { yanrou.hp, ally.hp }
+  end)
+  lu.assertEquals(afterSecondHit, { 6, 5 })
+end
+
 function Testqiao_buchen_middle:testDizaiDeclinesThenTransfersOnlyOnce()
   play("weihan088",function(room,p,ally,source)
     p.hp,p.maxHp,ally.hp,ally.maxHp=7,7,7,7
@@ -322,6 +395,86 @@ function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommen
     lu.assertEquals(p:getHandcardNum(),n+2)
     lu.assertEquals(#room.general_pile,0)
   end)
+end
+
+local function withHiddenGongsunZan(run)
+  FkTest.runInRoom(function()
+    local room = FkTest.room
+    T.installBlankGenerals(room, { "qun", "qun", "wei", "shu", "wu", "han", "jin", "wei" })
+    local owner, ally = room.players[1], room.players[2]
+    T.installDualGenerals(room, owner, {
+      main = "qiao_test__qun_1", deputy = "qiao_heg__qunhan026", kingdom = "qun",
+    })
+    owner:hideGeneral(true)
+    lu.assertEquals(owner.deputyGeneral, "anjiang")
+    run(room, owner, ally)
+  end)
+end
+
+function Testqiao_buchen_middle:testYanhangNeverAsksAnAllyThroughAHiddenDeputy()
+  local remainsPrelit
+  withHiddenGongsunZan(function(room, owner, ally)
+    local skill = "qiao__skill_qunhan026_2"
+    local asked = {}
+    T.withSkillRequests(room, skill, {
+      askToChooseCardsAndPlayers = function(_, holder)
+        table.insert(asked, holder.id)
+        return {}, {}, false
+      end,
+    }, function()
+      room.callbacks.prelight(room, owner.id, { "", "prelight", skill, "true" })
+      local jink = give(room, ally, "jink")
+      lu.assertEquals(asked, {})
+      lu.assertEquals(owner.deputyGeneral, "anjiang")
+      lu.assertEquals(owner:getMark(skill .. "jink-turn"), 0)
+      lu.assertTrue(table.contains(ally:getCardIds("h"), jink.id))
+      remainsPrelit = table.contains(owner.prelighted_skills, Fk.skills[skill])
+    end)
+  end)
+  lu.assertTrue(remainsPrelit)
+end
+
+function Testqiao_buchen_middle:testYanhangHiddenGongsunZanCanRevealToGiveOwnCard()
+  local usage
+  withHiddenGongsunZan(function(room, owner, ally)
+    local skill = "qiao__skill_qunhan026_2"
+    room.callbacks.prelight(room, owner.id, { "", "prelight", skill, "true" })
+    local asked = {}
+    for _, player in ipairs(room.players) do
+      FkTest.setRoomBreakpoint(player, "AskForUseActiveSkill", function(request)
+        if request[4] and request[4].skillName == skill then
+          table.insert(asked, player.id)
+        end
+        return false
+      end)
+    end
+    room:setPlayerMark(owner, MarkEnum.RevealProhibited, { "d" })
+    local oldSlash = give(room, owner, "slash")
+    lu.assertEquals(asked, {})
+    lu.assertEquals({ owner.deputyGeneral, owner:getMark(skill .. "slash-turn") }, { "anjiang", 0 })
+    room:setPlayerMark(owner, MarkEnum.RevealProhibited, 0)
+
+    local drawn = room:printCard("qiao__peach", Card.Heart, 9)
+    room:moveCards { ids = { drawn.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    local slash = room:printCard("qiao__slash", Card.Heart, 5)
+    local shown, showCards = {}, room.showCards
+    function room:showCards(ids, from, ...)
+      table.insert(shown, { from.id, from.deputyGeneral, ids })
+      return showCards(self, ids, from, ...)
+    end
+    FkTest.setNextReplies(owner, { FkTest.ReplyUseSkill("ex__choose_skill", { ally }, { slash.id }) })
+    local before = owner:getHandcardNum()
+    room:obtainCard(owner, slash, false, fk.ReasonJustMove)
+    room.showCards = showCards
+    lu.assertEquals(asked, { owner.id })
+    lu.assertEquals(shown, { { owner.id, "qiao_heg__qunhan026", { slash.id } } })
+    lu.assertTrue(table.contains(ally:getCardIds("h"), slash.id))
+    lu.assertTrue(table.contains(owner:getCardIds("h"), oldSlash.id))
+    lu.assertTrue(table.contains(owner:getCardIds("h"), drawn.id))
+    lu.assertEquals(owner:getHandcardNum(), before + 1)
+    usage = { owner:getMark(skill .. "slash-turn"), owner:getMark(skill .. "jink-turn") }
+  end)
+  lu.assertEquals(usage, { 1, 0 })
 end
 
 function Testqiao_buchen_middle:testGongsunZanGivesTheAcquiredSlashAndDraws()

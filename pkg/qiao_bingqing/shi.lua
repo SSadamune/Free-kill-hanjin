@@ -5,6 +5,12 @@ local M = { give = Interaction.give }
 
 M.present = require("packages.qiao.pkg.qiao_mode.rules.removed_targets").isPresent
 
+M.duduanMark = "@qiao_duduan-turn"
+
+function M.duduanSeals(player, trueName)
+  return table.contains(player:getTableMark(M.duduanMark), trueName)
+end
+
 function M.allies(p, other)
   return H.compareKingdomWith(p, other)
 end

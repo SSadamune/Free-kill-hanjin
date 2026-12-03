@@ -539,4 +539,48 @@ function Testqiao_buchen_lower:testTusheTracksPlayPhaseOrdinalAndDrawsOnceForMat
   end)
 end
 
+local function checkYongyiPosition(guanxingDeputy)
+  local finished = false
+  play("hanjin058", function(room, huyan, target)
+    local name, root = "qiao__skill_hanjin058_2", Fk.skills["qiao__skill_shu004_1"]
+    T.installDualGenerals(room, target, {
+      main = guanxingDeputy and "qiao_test__shu_1" or "qiao_heg__shu004",
+      deputy = guanxingDeputy and "qiao_heg__shu004" or "qiao_test__shu_2",
+    })
+    target:hideGeneral(guanxingDeputy)
+    T.withSkillRequests(room, name, {
+      askToChoosePlayers = function() return {target} end,
+      askToChoice = function() return "qiao_yongyi_hide" end,
+    }, function() room:damage{from = target, to = huyan, damage = 1} end)
+    local forbidden = guanxingDeputy and "m" or "d"
+    lu.assertEquals(target:getTableMark("RevealProhibited-turn"), {forbidden})
+    local ai = require "packages.qiao.pkg.qiao_mode.ai.reactive_reveal"
+    local effect = table.find(root:getSkeleton().effects, function(e) return e.event == fk.EventPhaseStart end)
+    target:prelightSkill(root, true)
+    target.phase = Player.Start
+    lu.assertTrue(target:prohibitReveal(not guanxingDeputy))
+    lu.assertFalse(target:prohibitReveal(guanxingDeputy))
+    local client = __dofile("../../../tests/support/client_room.lua")
+    client.run(room, function(players)
+      lu.assertFalse(players[target.seat]:prohibitReveal(guanxingDeputy))
+      lu.assertTrue(players[target.seat]:prohibitReveal(not guanxingDeputy))
+    end)
+    lu.assertTrue(ai.canReveal(target, root))
+    lu.assertTrue(effect:triggerable(nil, target, target, {}))
+    room:setPlayerMark(target, MarkEnum.RevealProhibited, {guanxingDeputy and "d" or "m"})
+    lu.assertFalse(ai.canReveal(target, root))
+    lu.assertFalse(effect:triggerable(nil, target, target, {}))
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
+function Testqiao_buchen_lower:testYongyiBansOnlyDeputyAndAllowsMainGuanxing()
+  checkYongyiPosition(false)
+end
+
+function Testqiao_buchen_lower:testYongyiBansOnlyMainAndAllowsDeputyGuanxing()
+  checkYongyiPosition(true)
+end
+
 return {name = "qiao_buchen_lower"}

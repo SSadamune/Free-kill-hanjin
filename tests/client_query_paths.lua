@@ -101,6 +101,30 @@ function Testqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableI
   end)
 end
 
+local function withCardWatermarks(server, fn)
+  client_room.run(server, function(players, clientRoom)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    function client:notifyUI() end
+    local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
+    Self, ClientInstance, RoomInstance = players[1], client, nil
+    local ok, err = pcall(function()
+      local function request(command, pattern, extraData)
+        client:setupRequestHandler(Self, command, pattern and { "", pattern, "", true, extraData or {} } or nil)
+        client.current_request_handler = clientRoom.current_request_handler
+        return client.current_request_handler
+      end
+      local function watermark(card)
+        return LtkUI:getCardProhibitReason(card.id)
+      end
+
+      fn(request, watermark, client)
+    end)
+    Self, ClientInstance, RoomInstance = savedSelf, savedClient, savedRoom
+    if not ok then error(err, 0) end
+  end)
+end
+
 function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUseAndResponseRequests()
   local server = room()
   local player = server.players[1]
@@ -114,46 +138,99 @@ function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUse
     OnlyAs.addSource(server, { def = "tuxi", holder = player, cards = { peach.id, jink.id } })
   end)
 
-  client_room.run(server, function(players, clientRoom)
-    local client = QiaoClient:new(ClientInstance.client)
-    client.players = players
-    function client:notifyUI() end
-    local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
-    Self, ClientInstance, RoomInstance = players[1], client, nil
-    local ok, err = pcall(function()
-      local function request(command, pattern)
-        client:setupRequestHandler(Self, command, pattern and { "", pattern, "", true, {} } or nil)
-        client.current_request_handler = clientRoom.current_request_handler
-        return client.current_request_handler
-      end
-      local function watermark(card)
-        return LtkUI:getCardProhibitReason(card.id)
-      end
+  withCardWatermarks(server, function(request, watermark, client)
+    local play = request("PlayCard")
+    lu.assertFalse(play:cardValidity(peach.id))
+    lu.assertEquals(watermark(peach), "鏖战禁使用")
+    lu.assertEquals(watermark(jink), "突袭禁使用")
+    lu.assertEquals(watermark(normalJink), "")
 
-      local play = request("PlayCard")
-      lu.assertFalse(play:cardValidity(peach.id))
-      lu.assertEquals(watermark(peach), "鏖战禁使用")
-      lu.assertEquals(watermark(jink), "突袭禁使用")
-      lu.assertEquals(watermark(normalJink), "")
+    local use = request("AskForUseCard", "jink")
+    lu.assertFalse(use:cardValidity(jink.id))
+    lu.assertTrue(use:cardValidity(normalJink.id))
+    lu.assertEquals(watermark(jink), "突袭禁使用")
+    lu.assertEquals(watermark(peach), "")
 
-      local use = request("AskForUseCard", "jink")
-      lu.assertFalse(use:cardValidity(jink.id))
-      lu.assertTrue(use:cardValidity(normalJink.id))
-      lu.assertEquals(watermark(jink), "突袭禁使用")
-      lu.assertEquals(watermark(peach), "")
+    local response = request("AskForResponseCard", "jink")
+    lu.assertFalse(response:cardValidity(jink.id))
+    lu.assertEquals(watermark(jink), "突袭禁打出")
+    Self:setMark(OnlyAs.SOURCE_MARK, beforeTuxi)
+    lu.assertTrue(response:cardValidity(jink.id))
+    lu.assertEquals(watermark(jink), "")
 
-      local response = request("AskForResponseCard", "jink")
-      lu.assertFalse(response:cardValidity(jink.id))
-      lu.assertEquals(watermark(jink), "突袭禁打出")
-      Self:setMark(OnlyAs.SOURCE_MARK, beforeTuxi)
-      lu.assertTrue(response:cardValidity(jink.id))
-      lu.assertEquals(watermark(jink), "")
+    client.current_request_handler = nil
+    lu.assertEquals(watermark(peach), "")
+  end)
+end
 
-      client.current_request_handler = nil
-      lu.assertEquals(watermark(peach), "")
-    end)
-    Self, ClientInstance, RoomInstance = savedSelf, savedClient, savedRoom
-    if not ok then error(err, 0) end
+function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAndTurn()
+  local server = room()
+  local player = server.players[1]
+  run(function()
+    skill_test.installDualGenerals(server, player, {
+      main = "qiao_heg__shu091", deputy = "qiao_test__han_2", kingdom = "shu",
+    })
+    server:handleUseCardReply(player, FkTest.ReplyUseSkill("qiao__skill_shu091_1", {}, {}))
+  end)
+  local slash = give(player, "qiao__slash", Card.Club, 5)
+  local fireSlash = give(player, "qiao__fire__slash", Card.Diamond, 4)
+  local jink = give(player, "qiao__jink", Card.Heart, 2)
+  withCardWatermarks(server, function(request, watermark, client)
+    local play = request("PlayCard")
+    lu.assertFalse(play:cardValidity(slash.id))
+    lu.assertEquals(watermark(slash), "度断禁使用")
+    lu.assertEquals(watermark(fireSlash), "度断禁使用")
+    lu.assertEquals(watermark(jink), "")
+
+    local use = request("AskForUseCard", "slash")
+    lu.assertFalse(use:cardValidity(fireSlash.id))
+    lu.assertEquals(watermark(fireSlash), "度断禁使用")
+    lu.assertEquals(watermark(jink), "")
+
+    -- A delegated use checks the actual user's seal, even for the same physical card.
+    request("AskForUseCard", "slash", { fix_user = client.players[2].id })
+    lu.assertEquals(watermark(slash), "")
+    Self:setMark("@qiao_duduan-turn", { "slash", "jink" })
+    local response = request("AskForResponseCard", "jink")
+    lu.assertFalse(response:cardValidity(jink.id))
+    lu.assertEquals(watermark(jink), "度断禁打出")
+    lu.assertEquals(watermark(slash), "")
+
+    Self:setMark("@qiao_duduan-turn", 0)
+    lu.assertTrue(response:cardValidity(jink.id))
+    lu.assertEquals(watermark(jink), "")
+    request("PlayCard")
+    lu.assertEquals(watermark(slash), "")
+  end)
+end
+
+function Testqiao_client_query_paths:testDelegatedUseWatermarkFollowsActualProhibitSkill()
+  local server = room()
+  run(function()
+    skill_test.installDualGenerals(server, server.players[1], {
+      main = "qiao_heg__shu091", deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+    skill_test.installDualGenerals(server, server.players[2], {
+      main = "qiao_heg__qun079", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+  end)
+  local slash = give(server.players[1], "qiao__slash", Card.Club, 5)
+  withCardWatermarks(server, function(request, watermark, client)
+    local actualUser = client.players[2]
+    Self:setMark("@@qiao_xizhen-turn", 1)
+    actualUser:setMark("@qiao_duduan-turn", { "slash" })
+    local use = request("AskForUseCard", "slash", { fix_user = actualUser.id })
+    lu.assertFalse(use:cardValidity(slash.id))
+    lu.assertEquals(watermark(slash), "度断禁使用")
+
+    Self:setMark("@@qiao_xizhen-turn", 0)
+    Self:setMark("@qiao_duduan-turn", { "slash" })
+    actualUser:setMark("@qiao_duduan-turn", 0)
+    actualUser:setMark("@@qiao_xizhen-turn", 1)
+    lu.assertFalse(use:cardValidity(slash.id))
+    lu.assertEquals(watermark(slash), "袭阵禁使用")
+    actualUser:setMark("@@qiao_xizhen-turn", 0)
+    lu.assertEquals(watermark(slash), "")
   end)
 end
 

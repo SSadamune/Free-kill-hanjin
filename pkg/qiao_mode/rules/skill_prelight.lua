@@ -1,6 +1,27 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
 
+local revealQueryInstalled = false
+function M.installRevealQuery()
+  if revealQueryInstalled then return end
+  revealQueryInstalled = true
+  local original = Player.prohibitReveal
+  function Player:prohibitReveal(isDeputy)
+    if not Modes.inRoom(Fk:currentRoom()) then return original(self, isDeputy) end
+    local position = isDeputy and "d" or "m"
+    local key = MarkEnum.RevealProhibited
+    if table.contains(self:getTableMark(key), position) then return true end
+    for name, positions in pairs(self.mark) do
+      if name:startsWith(key .. "-") and type(positions) == "table" and table.contains(positions, position) then
+        for _, suffix in ipairs(MarkEnum.TempMarkSuffix) do
+          if name:find(suffix, 1, true) then return true end
+        end
+      end
+    end
+    return false
+  end
+end
+
 -- 引擎以 TriggerSkill 承载纯 refresh；判断预亮时只认实际可发动的效果。
 function M.canPrelight(skillName)
   local skill = Fk.skills[skillName]
