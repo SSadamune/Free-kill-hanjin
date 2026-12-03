@@ -8,7 +8,7 @@
 
 > 与你势力相同的角色受到伤害时，你可以弃置一张牌并令其横置，然后防止此伤害。
 
-〖屏江〗要求能够实际令受伤的同势力角色从“未横置”变为“横置”状态，才可以弃置一张牌并防止此伤害。 接线入口为 `fk.DamageInflicted`。 [qiao__skill_wujin080_1](../../../../../pkg/qiao_buchen/skills/skill_wujin080_1.lua)
+〖屏江〗要求能够实际令受伤的同势力角色从“未横置”变为“横置”状态，才可以弃置一张牌并防止此伤害。 吾彦弃【固国安邦】时，即使该牌改为移出游戏也已支付消耗。成功横置后防止伤害。吴势力的吾彦也可用一张“薪”支付。[消耗通则](../../../../rules/general-principles.md) · [原生回归](../../../../../tests/fa_lords_wqj.lua)。接线入口为 `fk.DamageInflicted`。 [qiao__skill_wujin080_1](../../../../../pkg/qiao_buchen/skills/skill_wujin080_1.lua)
 
 <a id="wujin080-2"></a>
 

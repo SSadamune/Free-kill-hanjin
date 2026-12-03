@@ -572,13 +572,13 @@ function Testqiao_faction_tricks:testLuanwuShowsCardsAndGroupDrawsEmptyHandToHp(
     return false
   end)
   FkTest.setNextReplies(user, { { "luanwu_target_discard" }, { "luanwu_user_discard" }, shown.id })
-  -- 从自己的手牌区选择要弃的两张牌。
-  skill_test.withSkillRequests(room, "qiao__luanwu_chaos_skill", {
-    askToCards = function(self, who, params, original)
-      lu.assertEquals(who.id, groupTarget.id, "第一项应由该目标自己选牌")
-      lu.assertEquals(params.min_num, 2)
-      lu.assertEquals(params.max_num, 2)
-      return table.slice(firstDiscard, 1, 3)
+  -- 群目标通过实际客户端面板选两张不同类别的手牌。
+  skill_test.withSkillRequests(room, "#qiao__luanwu_discard_pair", {
+    askToUseActiveSkill = function(r, who, params, original)
+      lu.assertIs(who, groupTarget)
+      local reply = client_room.confirmSelection(r, who, params, firstDiscard, {})
+      FkTest.setNextReplies(who, {reply})
+      return original(r, who, params)
     end,
   }, function()
     inRoom(function()

@@ -21,13 +21,13 @@ skill:addEffect(fk.DamageInflicted, {
         prompt = "#qiao_pingjiang-discard::" .. target.id,
       }
     )
-    if #ids > 0 then
+    if #ids == 1 and Discard.canPay(p, ids, payment) then
       event:setCostData(self, { cards = ids })
       return true
     end
   end,
   on_use = function(self, event, target, p, data)
-    if Discard.discardForCost(p, event:getCostData(self).cards, payment) ~= 1 then return end
+    if not Discard.payDiscardCost(p, event:getCostData(self).cards, payment) then return end
     if target.dead or target.chained then return end
     target:setChainState(true)
     if target.chained then data:preventDamage() end

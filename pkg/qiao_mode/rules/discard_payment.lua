@@ -103,16 +103,67 @@ local function countActualDiscards(room, payer, name, ids, discard)
   return count, moved
 end
 
--- 仅用于后续效果要求实际弃足这些牌的场合。重新检查提交的牌仍可由此人支付。
-function M.discardForCost(player, ids, params)
-  if #ids == 0 then return 0, {} end
+-- 服务端按当前牌区、禁弃条件及身份复核选择。重复提交同一实体不能支付两次。
+function M.canPay(player, ids, params)
+  if #ids == 0 then return false end
   local candidates = M.discardableCards(player, params)
   for _, id in ipairs(ids) do
-    if not table.removeOne(candidates, id) then return 0, {} end
+    if not table.removeOne(candidates, id) then return false end
   end
+  return true
+end
+
+-- 发动消耗只要求合法执行弃置动作，去向被替换不撤销已经支付的消耗。
+function M.payDiscardCost(player, ids, params)
+  if not M.canPay(player, ids, params) then return false end
+  player.room:throwCard(ids, params.skill_name, player, player)
+  return true
+end
+
+-- 用于后续效果明确依赖实际弃入弃牌堆的张数或实体。
+function M.discardForCost(player, ids, params)
+  if not M.canPay(player, ids, params) then return 0, {} end
   return countActualDiscards(player.room, player, params.skill_name, ids, function()
     player.room:throwCard(ids, params.skill_name, player, player)
   end)
+end
+
+-- 有代弃牌，或规则要求连同弃他人牌同批移动时，按各自的真实来源构造移动。
+local function moveDiscards(room, payer, name, ids, otherMove)
+  local assets, pile = sharedPile(payer)
+  local own, shared = {}, {}
+  for _, id in ipairs(ids) do
+    table.insert(table.contains(assets, id) and shared or own, id)
+  end
+  if #shared == 0 and not otherMove then return false end
+  local moves = {}
+  if #shared > 0 then
+    table.insert(moves, {ids = shared, from = room:getCardOwner(shared[1]), toArea = Card.DiscardPile,
+      moveReason = fk.ReasonDiscard, proposer = payer, skillName = name})
+  end
+  if #own > 0 then
+    assert(table.every(own, function(id) return room:getCardOwner(id) == payer end))
+    table.insert(moves, {ids = own, from = payer, toArea = Card.DiscardPile,
+      moveReason = fk.ReasonDiscard, proposer = payer, skillName = name})
+  end
+  if otherMove then table.insert(moves, otherMove) end
+  if #shared > 0 and pile == Sun.pile then
+    local paid = countActualDiscards(room, payer, name, shared, function() room:moveCards(table.unpack(moves)) end)
+    if paid > 0 and not payer.dead then payer:drawCards(2, Sun.source) end
+  else
+    room:moveCards(table.unpack(moves))
+  end
+  return true
+end
+
+-- 弃自己与另一角色各一张。只有自弃的一张可用旗牌代付。
+function M.discardSelfAndOther(payer, id, other, otherId, params)
+  if payer == other or not table.contains(other:getCardIds("he"), otherId)
+    or not M.canPay(payer, {id}, params) then return false end
+  return moveDiscards(payer.room, payer, params.skill_name, {id}, {
+    ids = {otherId}, from = other, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard,
+    proposer = payer, skillName = params.skill_name,
+  })
 end
 
 function M.install(room)
@@ -136,53 +187,13 @@ function M.install(room)
       skill_name = params.skill_name,
       prompt = params.prompt,
     })
-    if #ids == 0 then return {} end
-    if #ids < math.min(params.min_num, max) or #ids > max then return {} end
-    local legal = M.discardableCards(p, params)
-    for _, id in ipairs(ids) do
-      if not table.removeOne(legal, id) then return {} end
-    end
+    if #ids < math.min(params.min_num, max) or #ids > max or not M.canPay(p, ids, params) then return {} end
     if not params.skip then self:throwCard(ids, params.skill_name, p, p) end
     return ids
   end
   function room:throwCard(ids, name, who, proposer)
-    local own, shared = {}, {}
-    local assets, pile = sharedPile(who)
-    for _, id in ipairs(Card:getIdList(ids)) do
-      if table.contains(assets, id) and (not proposer or proposer == who) then
-        table.insert(shared, id)
-      else
-        table.insert(own, id)
-      end
-    end
-    if #shared == 0 then return throw(self, ids, name, who, proposer) end
-    local moves = {
-      {
-        ids = shared,
-        from = self:getCardOwner(shared[1]),
-        toArea = Card.DiscardPile,
-        moveReason = fk.ReasonDiscard,
-        proposer = who,
-        skillName = name,
-      },
-    }
-    if #own > 0 then
-      assert(table.every(own, function(id) return self:getCardOwner(id) == who end))
-      table.insert(
-        moves,
-        { ids = own, from = who, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard, proposer = who, skillName = name }
-      )
-    end
-    if pile ~= Sun.pile then
-      self:moveCards(table.unpack(moves))
-      return
-    end
-    local paid = countActualDiscards(self, who, name, shared, function()
-      self:moveCards(table.unpack(moves))
-    end)
-    if paid > 0 and not who.dead then
-      who:drawCards(2, Sun.source)
-    end
+    if (not proposer or proposer == who) and moveDiscards(self, who, name, Card:getIdList(ids)) then return end
+    return throw(self, ids, name, who, proposer)
   end
 end
 

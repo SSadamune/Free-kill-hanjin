@@ -7,6 +7,7 @@
 --   * 目标空手牌时无牌可展示、无项可执行。
 --   * 群势力条款在该目标结算后检查其手牌：用牌时已确定为群（快照）且该目标
 --     当前为群时，手牌为零则补至其当时的体力值。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local FactionTricks = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 
 local skill = fk.CreateSkill {
@@ -29,52 +30,25 @@ local function cardType(id)
   return card and card.type or nil
 end
 
---- 两张手牌类别互不相同。
-local function distinctCategories(ids)
-  if #ids < 2 then return false end
-  local seen = {}
-  for _, id in ipairs(ids) do
-    local tp = cardType(id)
-    if tp == nil or seen[tp] then return false end
-    seen[tp] = true
+local payment = {skill_name = skill.name}
+local selector = "#qiao__luanwu_discard_pair"
+
+local function eligiblePair(p)
+  local cards = Discard.discardableCards(p, payment)
+  local first = cards[1]
+  for i = 2, #cards do
+    if cardType(first) ~= cardType(cards[i]) then return {first, cards[i]} end
   end
-  return true
+  return {}
 end
 
---- 第一项是否可执行：存在两张类别不同的手牌。
-local function canDiscardTwoCategories(player)
-  local first
-  for _, id in ipairs(handIds(player)) do
-    local tp = cardType(id)
-    if tp ~= nil then
-      if first == nil then
-        first = tp
-      elseif tp ~= first then
-        return true
-      end
-    end
-  end
-  return false
-end
-
---- 从目标当前手牌中取一对类别不同的牌。仅在客户端回复不合法时兜底。
-local function legalPair(player)
-  local firstByType = {}
-  for _, id in ipairs(handIds(player)) do
-    local tp = cardType(id)
-    if tp ~= nil and firstByType[tp] == nil then firstByType[tp] = id end
-  end
-  local first, second
-  for tp, id in pairs(firstByType) do
-    if first == nil then
-      first = { tp, id }
-    elseif second == nil then
-      second = { tp, id }
-    end
-  end
-  if first == nil or second == nil then return {} end
-  return { first[2], second[2] }
-end
+skill:addAuxActiveSkill(selector, {
+  card_num = 2, target_num = 0, expand_pile = Discard.discardSkillPile,
+  card_filter = function(self, p, id, selected)
+    return #selected < 2 and table.contains(Discard.discardableCards(p, payment), id)
+      and (#selected == 0 or cardType(selected[1]) ~= cardType(id))
+  end,
+})
 
 skill:addEffect("cardskill", {
   prompt = "#qiao__luanwu_chaos_skill",
@@ -93,7 +67,7 @@ skill:addEffect("cardskill", {
     local shownHand = table.filter(shown, function(id) return isInHand(room, target, id) end)
 
     local options = {}
-    if canDiscardTwoCategories(target) then
+    if #shown > 0 and #eligiblePair(target) == 2 then
       table.insert(options, CHOICE_TARGET_DISCARD)
     end
     if #shownHand > 0 then table.insert(options, CHOICE_USER_DISCARD) end
@@ -105,25 +79,17 @@ skill:addEffect("cardskill", {
         skill_name = skill.name,
         prompt = "#qiao__luanwu_chaos-choose::" .. target.id,
       })
+      if not table.contains(options, choice) then choice = nil end
       if choice == CHOICE_TARGET_DISCARD then
-        local picked = room:askToCards(target, {
-          min_num = 2,
-          max_num = 2,
-          skill_name = skill.name,
-          cancelable = false,
-          prompt = "#qiao__luanwu_chaos-target-discard",
-        }) or {}
-        -- 服务器端复核：只能弃两张仍在手牌、类别不同的牌；不合规则按现状补足。
-        local ids = {}
-        for _, id in ipairs(picked) do
-          if not table.contains(ids, id) and table.contains(handIds(target), id) then
-            table.insert(ids, id)
-          end
+        local ok, result = room:askToUseActiveSkill(target, {
+          skill_name = selector, prompt = "#qiao__luanwu_chaos-target-discard",
+          cancelable = false, skip = true, extra_data = {skillName = skill.name},
+        })
+        local ids = ok and result.cards or {}
+        if #ids ~= 2 or not Discard.canPay(target, ids, payment) or cardType(ids[1]) == cardType(ids[2]) then
+          ids = eligiblePair(target)
         end
-        if not distinctCategories(ids) then ids = legalPair(target) end
-        if distinctCategories(ids) then
-          room:throwCard(ids, skill.name, target, target)
-        end
+        if #ids == 2 then room:throwCard(ids, skill.name, target, target) end
       elseif choice == CHOICE_USER_DISCARD then
         local id
         local prompt = "#qiao__luanwu_chaos-user-discard::" .. target.id .. ":" .. skill.name
@@ -158,6 +124,7 @@ skill:addEffect("cardskill", {
 
 Fk:loadTranslationTable {
   [skill.name] = "文和乱武",
+  [selector] = "文和乱武",
   ["#qiao__luanwu_chaos_skill"] = "文和乱武：逐目标展示手牌并弃置",
   ["#qiao__luanwu_chaos-choose"] = "文和乱武：选择对 %dest 执行的一项",
   ["#qiao__luanwu_chaos-target-discard"] = "文和乱武：弃置两张类别不同的手牌",
