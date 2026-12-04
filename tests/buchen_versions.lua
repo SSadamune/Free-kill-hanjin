@@ -22,7 +22,9 @@ local function give(room, p, name, suit)
   return card
 end
 
-function Testqiao_buchen_versions:testFamiliesAndCommanderSources()
+Testqiao_buchen_versions_metadata = {}
+
+function Testqiao_buchen_versions_metadata:testFamiliesAndCommanderSources()
   for _, code in ipairs({"wei077", "qunhan068", "weishujin028", "qunweiwu035", "wu122", "jin039", "jinwei003"}) do
     local wild, loyalty = "qiao_heg__am_" .. code, "qiao_heg__" .. code
     lu.assertEquals(V.original_of(loyalty), wild)
@@ -292,4 +294,4 @@ function Testqiao_buchen_versions:testShiluKeepsOnlyOneOfEachLegalKingdom()
   end)
 end
 
-return { name = "qiao_buchen_versions" }
+return { name = "qiao_buchen_versions" }, { name = "qiao_buchen_versions_metadata" }

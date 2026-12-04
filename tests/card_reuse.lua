@@ -10,8 +10,7 @@ local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wu", "wu" 
 -- 引入额外技能询问；需要特定武将的交互用例在本用例内自行装入。
 Testqiao_card_reuse = {
   setup = function()
-    local room = support.initQiaoRoom()
-    FkTest.runInRoom(function() skill_test.installBlankGenerals(room, DEFAULT_KINGDOMS) end)
+    support.initBlankQiaoRoom(DEFAULT_KINGDOMS)
   end,
   tearDown = support.clearRoom,
 }

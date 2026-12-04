@@ -334,7 +334,9 @@ function Testqiao_dual_mounts:testFeiyunUsesOnlyTheApplicableDirection()
   end)
 end
 
-function Testqiao_dual_mounts:testFormalPackageLoadsAndTemplateEntitySync()
+Testqiao_dual_mounts_metadata = {}
+
+function Testqiao_dual_mounts_metadata:testFormalPackageLoadsAndTemplateEntitySync()
   local pack = Fk.packages.qiao_cards
   lu.assertNotNil(pack, "正式卡包必须加载")
   local qiao = pack.qiao_cards
@@ -431,4 +433,4 @@ function Testqiao_dual_mounts:testClientDistanceUsesPublicRoomState()
   if not ok then error(err) end
 end
 
-return { name = "qiao_dual_mounts" }
+return { name = "qiao_dual_mounts" }, { name = "qiao_dual_mounts_metadata" }

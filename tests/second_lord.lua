@@ -773,59 +773,24 @@ function Testsecond_lord:testUnifiedVersionRegistryQueries()
   end)
 end
 
-function Testsecond_lord:testWinnerWithLordEndsForUniqueFactionAboveHalf()
-  local mode = Fk.game_modes.qiao_heg_mode
-  local p1, p2, dead = player(1), player(2), player(6)
-  local winner
-  FkTest.runInRoom(function()
-    revealed(p1, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    revealed(p2, G.wei_normal.name, G.wei_deputy.name, "wei")
-    for index = 3, 5 do markDead(player(index), "wei") end
-    for index = 6, 8 do markDead(player(index), "shu") end
-    winner = mode:getWinner(dead)
-  end)
-  -- Five of eight players are Wei, but the remaining faction is unique. A lord
-  -- must not be required for this board to end.
-  lu.assertEquals(#winner, 5)
-  lu.assertTrue(winner[1] == p1)
-  lu.assertTrue(winner[2] == p2)
-end
-
-function Testsecond_lord:testWinnerWithoutLordEndsForUniqueFactionAboveHalf()
-  local mode = Fk.game_modes.qiao_heg_mode
-  local p1, p2, dead = player(1), player(2), player(6)
-  local winner
-  FkTest.runInRoom(function()
-    revealed(p1, G.wei_normal.name, G.wei_deputy.name, "wei")
-    revealed(p2, G.wei_normal2.name, G.wei_deputy.name, "wei")
-    for index = 3, 5 do markDead(player(index), "wei") end
-    for index = 6, 8 do markDead(player(index), "shu") end
-    winner = mode:getWinner(dead)
-  end)
-  -- Same five-of-eight board as above, without a lord: the result is unchanged.
-  lu.assertEquals(#winner, 5)
-  lu.assertTrue(winner[1] == p1)
-  lu.assertTrue(winner[2] == p2)
-end
-
 function Testsecond_lord:testWinnerWithAndWithoutLordSameUniqueFaction()
   local mode = Fk.game_modes.qiao_heg_mode
   local p1, p2, dead = player(1), player(2), player(6)
+  local expected = { p1.id, p2.id, player(3).id, player(4).id, player(5).id }
+  local function playerId(p) return p.id end
   local withoutLord, withLord
   FkTest.runInRoom(function()
     revealed(p1, G.wei_normal.name, G.wei_deputy.name, "wei")
     revealed(p2, G.wei_normal2.name, G.wei_deputy.name, "wei")
     for index = 3, 5 do markDead(player(index), "wei") end
     for index = 6, 8 do markDead(player(index), "shu") end
-    withoutLord = mode:getWinner(dead)
 
+    withoutLord = table.map(mode:getWinner(dead), playerId)
     revealed(p1, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    withLord = mode:getWinner(dead)
+    withLord = table.map(mode:getWinner(dead), playerId)
   end)
-  lu.assertEquals(#withoutLord, 5)
-  lu.assertEquals(#withLord, 5)
-  lu.assertEquals(withoutLord[1].id, withLord[1].id)
-  lu.assertEquals(withoutLord[2].id, withLord[2].id)
+  lu.assertEquals(withoutLord, expected)
+  lu.assertEquals(withLord, expected)
 end
 
 function Testsecond_lord:testWinnerMultipleFactionsDoNotEndDespiteLordAndMajority()

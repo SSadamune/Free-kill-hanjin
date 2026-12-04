@@ -13,6 +13,31 @@ local pairsForSeats = {
   { "hs__yuanshao", "hs__yanliangwenchou" },
 }
 
+local function useBlankOpening(logic, kingdoms)
+  local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+  local choose = logic.chooseGenerals
+  function logic:chooseGenerals()
+    local room = self.room
+    local originalAsk = selection.ask
+    local originalFreeAssign = room.settings.enableFreeAssign
+    room.settings.enableFreeAssign = true
+    selection.ask = function(askingRoom, players, ...)
+      if askingRoom ~= room then return originalAsk(askingRoom, players, ...) end
+      local answers = {}
+      for seat, player in ipairs(players) do
+        local kingdom = assert(kingdoms[seat], "Missing blank kingdom for seat " .. seat)
+        local prefix = "qiao_test__" .. kingdom
+        answers[player] = { prefix .. "_1", prefix .. "_2" }
+      end
+      return answers
+    end
+    local ok, err = pcall(choose, self)
+    selection.ask = originalAsk
+    room.settings.enableFreeAssign = originalFreeAssign
+    if not ok then error(err, 0) end
+  end
+end
+
 function M.createRoom(options)
   options = options or {}
   local modeName = options.mode or "new_heg_mode"
@@ -20,9 +45,16 @@ function M.createRoom(options)
   local mode = assert(Fk.game_modes[modeName], "Install hegemony first")
   local originalLogic = mode.logic
   local logic = originalLogic():subclass("QiaoHegTestLogic")
+  if options.blankKingdoms then useBlankOpening(logic, options.blankKingdoms) end
   function logic:action()
     self:trigger(fk.GamePrepared)
     GameEvent.DrawInitial:create(DrawInitialData:new({ who = self.room.players })):exec()
+    if options.blankKingdoms then
+      for _, player in ipairs(self.room.players) do
+        player:revealGeneral(false, true)
+        player:revealGeneral(true, true)
+      end
+    end
     self.room:setTag("qiao_test_ready", true)
     while true do
       local fn = coroutine.yield("__handleRequest")
@@ -79,6 +111,12 @@ end
 
 function M.initRoom() return M.createRoom() end
 function M.initQiaoRoom() return M.createRoom { mode = "qiao_heg_mode", realSelection = true } end
+
+--- Start a real HanJin room with known blank pairs when the test starts after selection.
+--- Supply one kingdom for each seat. Only the opening replies are substituted.
+function M.initBlankQiaoRoom(kingdoms)
+  return M.createRoom { mode = "qiao_heg_mode", realSelection = true, blankKingdoms = kingdoms }
+end
 
 --- 按正常 PlayCard 回包使用实体牌。用于区分空闲出牌与效果直接用牌。
 function M.playCard(room, player, card, targets)

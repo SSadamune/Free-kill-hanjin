@@ -69,7 +69,9 @@ Testqiao_quan_han_wei_shu = {
   end,
 }
 
-function Testqiao_quan_han_wei_shu:testRegistrationGuestsCompanionsCommandersAndUI()
+Testqiao_quan_han_wei_shu_metadata = {}
+
+function Testqiao_quan_han_wei_shu_metadata:testRegistrationGuestsCompanionsCommandersAndUI()
   local ClientUtil = require "ltk.client.util"
   local ordinary = {
     "qiao_heg__han003", "qiao_heg__han021",
@@ -738,4 +740,4 @@ function Testqiao_quan_han_wei_shu:testJianglueCountsDeliveredCardsEvenIfTheyMov
   lu.assertEquals(notified, { received.id })
 end
 
-return { name = "qiao_quan_han_wei_shu" }
+return { name = "qiao_quan_han_wei_shu" }, { name = "qiao_quan_han_wei_shu_metadata" }

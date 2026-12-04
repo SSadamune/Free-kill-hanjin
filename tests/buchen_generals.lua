@@ -45,7 +45,9 @@ function Testqiao_buchen:testZhiyanGuianWenjiPromptsDescribeTheEffect()
   end
 end
 
-function Testqiao_buchen:testRegisteredSkillsAreImplemented()
+Testqiao_buchen_metadata = {}
+
+function Testqiao_buchen_metadata:testRegisteredSkillsAreImplemented()
   lu.assertEquals(#data, 79)
   local count = 0
   local sectionCounts = {
@@ -81,7 +83,7 @@ function Testqiao_buchen:testRegisteredSkillsAreImplemented()
   lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__qunweiwu035"].prefix), "不臣·下")
 end
 
-function Testqiao_buchen:testLordDongzhuoUsesLordDisplayName()
+function Testqiao_buchen_metadata:testLordDongzhuoUsesLordDisplayName()
   local g = assert(Fk.generals["qiao_heg__em_qun006"])
   lu.assertEquals(g.trueName, "董卓", "配对与来源仍使用真名")
   lu.assertEquals(Fk:translate("qiao_heg__em_qun006"),
@@ -282,4 +284,4 @@ function Testqiao_buchen:testShicaiTreatsTwoSeparateHitsIndependently()
   end)
 end
 
-return { name = "qiao_buchen" }
+return { name = "qiao_buchen" }, { name = "qiao_buchen_metadata" }

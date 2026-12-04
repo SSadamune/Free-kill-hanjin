@@ -115,7 +115,9 @@ Testqiao_em_qun010_zhangjiao = {
   tearDown = support.clearRoom,
 }
 
-function Testqiao_em_qun010_zhangjiao:testDataFragment()
+Testqiao_em_qun010_zhangjiao_metadata = {}
+
+function Testqiao_em_qun010_zhangjiao_metadata:testDataFragment()
   local general = DATA.generals[1]
   lu.assertEquals(general.id, "qiao_heg__em_qun010")
   lu.assertEquals(DATA.skillCount, 3)
@@ -556,4 +558,4 @@ function Testqiao_em_qun010_zhangjiao:testHongfaInvalidationAndLoss()
   lu.assertTrue(finished)
 end
 
-return { name = "qiao_em_qun010_zhangjiao" }
+return { name = "qiao_em_qun010_zhangjiao" }, { name = "qiao_em_qun010_zhangjiao_metadata" }

@@ -6,13 +6,15 @@ import subprocess
 import sys
 from runtime_lock import RuntimeLockError, runtime_lock
 from setup_dependencies import verify
+from test_groups import read_groups, read_latest, run_groups, select_groups
 
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / '.dev/runtime/FreeKill-release'
 FULL_SUITE = ROOT / 'tests/all.lua'
+RESULTS = ROOT / '.dev/test-results'
 
 
-def run_locked(args, exe, suite):
+def prepare_runtime():
     try:
         verify()
     except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
@@ -22,8 +24,10 @@ def run_locked(args, exe, suite):
         'powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass',
         '-File', str(ROOT / 'scripts/dev.ps1'), '-Action', 'sync',
     ], cwd=ROOT)
-    if sync.returncode:
-        return sync.returncode
+    return sync.returncode
+
+
+def run_targeted(args, exe, suite):
     if args.skills is not None:
         command = [str(exe), '--testskills', args.skills]
     else:
@@ -53,31 +57,75 @@ def run_locked(args, exe, suite):
     return 0
 
 
+def run_locked(args, exe, suite, groups):
+    if groups is None:
+        preparation = prepare_runtime()
+        return preparation or run_targeted(args, exe, suite)
+
+    latest = read_latest(RESULTS)
+    if args.rerun_failed and not latest:
+        raise ValueError(f'no previous group results in {RESULTS / "latest.json"}')
+    selected = select_groups(groups, args.group, args.rerun_failed, latest)
+    if args.rerun_failed and not selected:
+        print('No recorded groups to retry.')
+        return 0
+    preparation = prepare_runtime()
+    if preparation:
+        return preparation
+    revision = {
+        'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+        'dirty': bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT)),
+    }
+    return run_groups(selected, [str(exe), '--testfile', suite.as_posix()], RUNTIME,
+                      RESULTS, latest, revision, args.timeout)
+
+
+def positive_seconds(value):
+    seconds = int(value)
+    if seconds <= 0:
+        raise argparse.ArgumentTypeError('expected a positive timeout in seconds')
+    return seconds
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--skills', help='Comma-separated skill names (native addTest cases)')
-    parser.add_argument('--file', type=Path, help='External LuaUnit suite; defaults to tests/all.lua')
+    suite_options = parser.add_mutually_exclusive_group()
+    suite_options.add_argument('--skills', help='Comma-separated skill names (native addTest cases)')
+    suite_options.add_argument('--file', type=Path, help='External LuaUnit suite; defaults to tests/all.lua')
+    group_options = parser.add_mutually_exclusive_group()
+    group_options.add_argument('--group', action='append', help='Run a named test group (repeatable)')
+    group_options.add_argument('--rerun-failed', action='store_true', help='Retry groups with unresolved failures')
+    group_options.add_argument('--list-groups', action='store_true', help='Show group names, suite counts and time budgets')
     parser.add_argument(
-        '--timeout', type=int,
-        help='Native test process timeout in seconds (default: 900 for tests/all.lua, 60 otherwise)',
+        '--timeout', type=positive_seconds,
+        help='Timeout in seconds per group, or per targeted run (default: 60 for targeted runs)',
     )
     args = parser.parse_args()
-    if args.skills is not None and args.file is not None:
-        parser.error('--skills and --file are mutually exclusive')
-    exe = RUNTIME / 'FreeKill.exe'
-    if not exe.is_file():
-        parser.error(f'Missing runtime: {exe}')
-    suite = None
-    if args.skills is None:
-        suite = (args.file or FULL_SUITE).resolve()
-        if not suite.is_file():
-            parser.error(f'Missing suite: {suite}')
-    if args.timeout is None:
-        args.timeout = 900 if suite == FULL_SUITE.resolve() else 60
+    suite = None if args.skills is not None else (args.file or FULL_SUITE).resolve()
+    if suite is not None and not suite.is_file():
+        parser.error(f'Missing suite: {suite}')
+    full = suite == FULL_SUITE.resolve()
+    if not full and (args.group or args.rerun_failed or args.list_groups):
+        parser.error('group options require the default full suite')
     try:
+        groups = read_groups(suite) if full else None
+        if args.list_groups:
+            for group in groups:
+                print(f'{group["name"]}: {len(group["suites"])} suites, '
+                      f'expected {group["expected_seconds"]}s, timeout {group["timeout_seconds"]}s')
+            return 0
+        if args.group:
+            unknown = set(args.group) - {group['name'] for group in groups}
+            if unknown:
+                parser.error(f'Unknown group: {", ".join(sorted(unknown))}. See --list-groups.')
+        exe = RUNTIME / 'FreeKill.exe'
+        if not exe.is_file():
+            parser.error(f'Missing runtime: {exe}')
+        if not full and args.timeout is None:
+            args.timeout = 60
         with runtime_lock(RUNTIME):
-            return run_locked(args, exe, suite)
-    except RuntimeLockError as error:
+            return run_locked(args, exe, suite, groups)
+    except (OSError, RuntimeLockError, ValueError, subprocess.CalledProcessError) as error:
         print(f'FAIL: {error}', file=sys.stderr)
         return 1
 

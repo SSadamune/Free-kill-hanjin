@@ -19,9 +19,22 @@
 1. 实现前用简短说明确定规则时机、消耗与效果、技能来源、目标条件，列出真正未明确的问题；核对所用回调的执行端、事件数据类型及锁定引擎中的接口。引用已有公共转换、应变和目标策略，不为每个技能重写公共流程。
 2. 先打通正常流程及关键分支。复用上游技能时，获得技能或装备安装成功不能代替效果验收；至少触达一次主要效果，有特殊接口的分支需定向验证。例如方天画戟应覆盖扩目标后被闪抵消，而不只检查装备技能已附加。
 3. 客户端判定尽早使用真实 `ClientPlayer` 和请求处理器验证，涵盖可用性、候选、确认及取消。需要单选的界面应按单选操作验收，不能只靠确认按钮拒绝多选。按[技能操作提示约定](implementation/skill-ui.md#决策前的详细提示)，在实际请求上核对技能名、数量限制和选择后果。多人参与时，分别核对每位操作者收到的提示与实际结算。
-4. 每批先定向验证，通过后按授权提交并推送开发分支。最后一批推送后，在同一代码版本上统一跑默认全量。批量修复见 [Bug 处理工作流](bug-workflow.md#4-验收与结案)。运行 `python scripts/test.py` 或显式指定 `--file tests/all.lua` 时，原生测试进程的默认超时为 900 秒。其他套件和 `--skills` 默认 60 秒，均可用 `--timeout` 覆盖。涉及发布路径时，构建安装包并核对实现与注册代码已包含、开发脚本及本体补丁未混入。需要成品运行验证时使用未应用开发适配的本体验证。
+4. 每批先定向验证，通过后按授权提交并推送开发分支。最后一批推送后，在同一代码版本上统一跑默认全量。批量修复见 [Bug 处理工作流](bug-workflow.md#4-验收与结案)。涉及发布路径时，构建安装包并核对实现与注册代码已包含、开发脚本及本体补丁未混入。需要成品运行验证时使用未应用开发适配的本体验证。
 
 以上不是每个技能固定新增一组测试的要求；已有覆盖可复用，新入口、特殊接口或改动过的交互才补相应验证。
+
+### 全量分组与重跑
+
+| 命令 | 用途 |
+| --- | --- |
+| `python scripts/test.py` | 依次运行所有组，也接受旧写法 `--file tests/all.lua` |
+| `python scripts/test.py --list-groups` | 列出组名、套件数量、预计耗时和超时预算 |
+| `python scripts/test.py --group cards --group client` | 运行指定组，沿用全量顺序 |
+| `python scripts/test.py --rerun-failed` | 重跑最近结果为失败、超时或启动异常的组 |
+
+分组和单组预算登记在 [groups.json](../../tests/groups.json)。默认预算约为各组预计耗时的 1.5 倍，预计耗时包括原生进程启动。分组运行时，`--timeout` 统一覆盖所选各组的单组上限。每组在独立原生进程中执行，超时后终止该组进程并继续后续组。其他 `--file` 和 `--skills` 定向测试默认 60 秒，可显式覆盖。
+
+终端在运行中显示组序号、当前组完成数及当前用例，发现断言失败、关键运行错误或超时时即时提示。终端无法显示的字符以转义形式输出，日志和报告保留原文。任一组失败时整轮返回非零退出码。`.dev/test-results/` 下按轮保存日志与 `summary.json`，`latest.json` 保存每组最近一次的状态。定向重跑只更新本轮执行过的组。修正后可在当前代码版本重跑，报告会分别记录各组对应的提交和工作区是否有改动。
 
 当修复涉及候选、按钮、回包或可见性时，优先改造已有结算用例。若故障出在确认、选中值或限定次数，从正常请求进入客户端，完成导致故障的操作，把生成的回包交给服务端，再核对结算和计次。按本次风险选择一条失败分支，例如只有一张候选时仍可取消，或有必选项未选择时无法确认。预填回复仍可用于后续结算用例。涉及跨端可见状态时，夹具只同步正式客户端可收到的数据。
 
@@ -60,8 +73,9 @@
 
 ## 公共辅助与套件模板
 
-- 新套件从 [skill_suite.lua](../../tests/templates/skill_suite.lua) 复制到 `tests/`，一并重命名 `Testqiao_skill_template` 测试类与返回描述符的 `qiao_skill_template`，填写真实主流程用例，再将文件名加入 `tests/all.lua`。模板本身不纳入默认套件；未填测试的空模板不能当作验证通过。
+- 新套件从 [skill_suite.lua](../../tests/templates/skill_suite.lua) 复制到 `tests/`，一并重命名 `Testqiao_skill_template` 测试类与返回描述符的 `qiao_skill_template`，填写真实主流程用例，再将不含 `.lua` 的文件名加入 [groups.json](../../tests/groups.json) 中合适的一组。模板本身不纳入默认套件；未填测试的空模板不能当作验证通过。
 - 使用[国战房间辅助](../../tests/support/hegemony.lua)的 `initQiaoRoom()` 建房；在 `FkTest.runInRoom` 内调用[技能测试辅助](../../tests/support/skill_test.lua)的 `installBlankGenerals(room, kingdoms)` 安装已知白板，或用 `installDualGenerals(room, player, { main, deputy, kingdom, hp? })` 安装已知组合。辅助通过正式明置／换将清旧来源，更新 `__heg_*` 后重算体力；仍须由用例建立本技能需要的牌、阶段和历史。
+- 只测开局之后的结算、且全员需要白板时，可用 `initBlankQiaoRoom(kingdoms)` 按座次提供固定选将回复，沿用开局结算和起手流程。选将、开局通知与初始明暗置行为继续用真实请求验证。纯注册检查可独立返回无房间夹具的 LuaUnit 类。
 - 优先使用官方 `FkTest.setNextReplies` 队列控制真实请求。确需覆盖请求方法时，用 `withSkillRequests(room, skillName, overrides, fn)` 限定所属技能，非目标请求委托原方法；退出或异常后恢复原方法。处理器参数为 `(self, player, params, original, ...)`，可在其中继续调用原请求。辅助负责恢复与重抛错误，不代替真实效果断言。
 - 公共辅助的回归见 [test_support.lua](../../tests/test_support.lua)，吴包辅助套件已示范复用。后续仅按明确的重复需求扩充，不一次迁移所有旧套件，也不为每个技能新增一套公共回归。
 - 修改运行时锁或 Python 入口时，运行 `python -m unittest discover -s tests/python -p "test_*.py" -v`；修改 Lua 辅助时先运行 `python scripts/test.py --file tests/test_support.lua --timeout 180` 及实际受影响套件，稳定后再做默认全量。

@@ -69,7 +69,7 @@ python scripts/check_lua.py
 python scripts/test.py
 ```
 
-测试前关闭开发版游戏。默认测试包含国战回归、汉晋公共规则、选将与开局场景，以及已实装武将和翼从的专项回归。单独运行某个测试文件时指定路径。
+测试前关闭开发版游戏。默认全量按组运行，包含国战回归、汉晋公共规则、选将与开局场景，以及已实装武将和翼从的专项回归。查看各组时间预算、日志和失败重跑命令，见[全量分组与重跑](testing.md#全量分组与重跑)。单独运行某个测试文件时指定路径。
 
 ```powershell
 python scripts/test.py --file tests/adaptation.lua
