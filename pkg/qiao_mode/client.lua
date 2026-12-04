@@ -986,6 +986,15 @@ function QiaoClient:notifyUI(command, data)
     -- Keep the server request and its AI strategy. Let the room choose where to display it.
     return BaseClient.notifyUI(self, "QiaoSingleChoice", data)
   end
+  if command == "AskForOptions" and data[5] == "qiao__skill_am_wei077_2" and isQiaoMode() then
+    -- Keep the native AskForOptions reply format and route only its presentation to a popup.
+    return BaseClient.notifyUI(self, "CustomDialog", {
+      component = {
+        url = "packages/qiao/pkg/qiao_mode/qml/ShanzhuanChoiceBox.qml",
+        prop = { choices = data[1], allChoices = data[2], prompt = data[6] },
+      },
+    })
+  end
   if (command == "AddSkill" or command == "LoseSkill") and data[3]
     and isQiaoMode() and not SkillPrelight.canPrelight(data[2]) then
     if command == "AddSkill" then

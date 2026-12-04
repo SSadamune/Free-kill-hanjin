@@ -10,17 +10,21 @@ skill:addEffect(fk.EventPhaseStart, {
       and table.find(C.keys, function(k) return player:getMark(C.mark(k)) == 0 end)
   end,
   on_cost = function(self, event, target, player)
-    local choices, options = {}, {}
+    local choices, allChoices, options = {}, {}, {}
     for _, key in ipairs(C.keys) do
-      if player:getMark(C.mark(key)) == 0 then
-        for _, name in ipairs({"indulgence", "supply_shortage"}) do
-          local label = "qiao_shanzhuan_" .. key .. "_" .. name
+      for _, name in ipairs({"indulgence", "supply_shortage"}) do
+        local label = "qiao_shanzhuan_" .. key .. "_" .. name
+        table.insert(allChoices, label)
+        if player:getMark(C.mark(key)) == 0 then
           table.insert(choices, label)
           options[label] = { key = key, name = name }
         end
       end
     end
-    local choice = S.askOption(player.room, player, {choices = choices, buttons = true, skill_name = skill.name, prompt = "#qiao_shanzhuan-choice::" .. target.id})
+    local choice = S.askOption(player.room, player, {
+      choices = choices, all_choices = allChoices, buttons = true,
+      skill_name = skill.name, prompt = "#qiao_shanzhuan-choice",
+    })
     if choice then event:setCostData(self, options[choice]); return true end
   end,
   on_use = function(self, event, target, player)
