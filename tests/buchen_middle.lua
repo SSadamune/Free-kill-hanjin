@@ -329,17 +329,36 @@ function Testqiao_buchen_middle:testGongqinDiscardsFourDistinctSuitsForPeach()
       table.insert(ids,give(room,p,"jink",suit).id)
     end
     other.hp=0
+    FkTest.setNextReplies(p,{FkTest.ReplyDiscard(ids)})
     T.withSkillRequests(room,"qiao__skill_jinhan092_1",{
       askToSkillInvoke=function() return true end,
-      askToDiscard=function(_,who,params)
-        room:throwCard(ids,params.skill_name,who,who)
-        return ids
-      end,
     },function()
       room.logic:trigger(fk.EnterDying,other,{who=other})
     end)
     lu.assertEquals(other.hp,1)
     lu.assertTrue(table.contains(p:getTableMark("qiao_peach_recipients"),other.id))
+    for _,id in ipairs(ids) do lu.assertEquals(room:getCardArea(id),Card.DiscardPile) end
+  end)
+end
+
+function Testqiao_buchen_middle:testGongqinCountsOnlyCardsActuallyInDiscardPile()
+  play("jinhan092",function(room,p,other)
+    local ids={give(room,p,"strengthen_state",Card.Heart).id}
+    for _,suit in ipairs({Card.Spade,Card.Club,Card.Diamond}) do
+      table.insert(ids,give(room,p,"jink",suit).id)
+    end
+    other.hp=0
+    FkTest.setNextReplies(p,{FkTest.ReplyDiscard(ids)})
+    T.withSkillRequests(room,"qiao__skill_jinhan092_1",{
+      askToSkillInvoke=function() return true end,
+    },function()
+      room.logic:trigger(fk.EnterDying,other,{who=other})
+    end)
+    -- 【固国安邦】被移出游戏，实际只有三种花色进入弃牌堆，不产生【桃】。
+    lu.assertEquals(room:getCardArea(ids[1]),Card.Void)
+    for i=2,#ids do lu.assertEquals(room:getCardArea(ids[i]),Card.DiscardPile) end
+    lu.assertEquals(other.hp,0)
+    lu.assertFalse(table.contains(p:getTableMark("qiao_peach_recipients") or {},other.id))
   end)
 end
 

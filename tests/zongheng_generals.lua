@@ -1,6 +1,7 @@
 local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+local W = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local data = require "packages.qiao.pkg.qiao_zongheng.data"
 local function id(code) return "qiao__skill_" .. code end
 local function run(fn)
@@ -463,6 +464,37 @@ function T:testJianliangTiedMinimumAndQiaoCosts()
     }, function() room:useCard { from = enemy, tos = { p }, card = slash } end)
     lu.assertEquals(room:getCardArea(other.id), Card.DiscardPile)
     lu.assertEquals(p:getHandcardNum(), before - 1)
+  end)
+end
+
+function T:testQiaoNudeOwnerCannotUseSharedWoodAsCondition()
+  run(function(room, p, lord, enemy)
+    general(room, p, "shu078")
+    general(room, lord, "em_wu010")
+    room:setPlayerProperty(p, "kingdom", "wu")
+    room:setPlayerProperty(lord, "kingdom", "wu")
+    room:setPlayerProperty(enemy, "kingdom", "wei")
+    p:throwAllCards("he")
+    local wood = card(room, lord, "qiao__jink", Card.Heart, 3)
+    lord:addToPile(W.pile, wood.id, true, W.source)
+    local other = card(room, enemy, "qiao__jink", Card.Club, 2)
+    local slash = card(room, enemy, "qiao__slash", Card.Spade, 7)
+    -- “薪”确实是合法代弃候选，只有“本人有牌”这一门槛应阻止发动。
+    local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+    lu.assertTrue(Discard.discardableCount(p, {
+      include_equip = true, skill_name = id("shu078_1"),
+    }) > 0)
+    fixture.withSkillRequests(room, id("shu078_1"), {
+      askToSkillInvoke = function() error("宗预本人无牌时不应询问气傲") end,
+    }, function()
+      room:useCard { from = enemy, tos = { p }, card = slash }
+    end)
+    -- “若你有牌”只看本人手牌区和装备区；旗上的“薪”不能使条件成立。
+    lu.assertEquals(room:getCardArea(wood.id), Card.PlayerSpecial)
+    lu.assertEquals(#lord:getPile(W.pile), 1)
+    lu.assertTrue(table.contains(enemy:getCardIds("h"), other.id))
+    lu.assertEquals(p:getCardIds("he"), {})
+    lu.assertEquals(p:usedSkillTimes(id("shu078_1"), Player.HistoryGame), 0)
   end)
 end
 

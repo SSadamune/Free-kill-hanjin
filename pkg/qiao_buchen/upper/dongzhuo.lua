@@ -54,13 +54,19 @@ function M.resolve(p, choice)
         local payment = {min_num = last + 1, discard_mode = "cost", include_equip = true,
           skill_name = choice, cancelable = true, prompt = "#qiao_mojun-burn:::" .. (last + 1)}
         local plan = Discard.check(to, payment)
-        local ids = {}
-        if plan.executable then
-          payment.max_num = plan.limits.max
-          ids = room:askToDiscard(to, payment)
+        -- 消耗成立只看是否选出合法牌并实际执行弃置；下家的门槛只按真正进入
+        -- 弃牌堆的张数。势力锦囊被移出游戏时支付仍成立，但不抬高门槛。
+        local paid, moved = false, 0
+        payment.max_num = plan.limits.max
+        local request = table.simpleClone(payment)
+        request.skip = true
+        local ids = plan.executable and room:askToDiscard(to, request) or {}
+        if #ids > 0 and Discard.canPay(to, ids, payment) then
+          paid = true
+          moved = Discard.discardForCost(to, ids, payment)
         end
-        last = #ids
-        if last == 0 then
+        last = moved
+        if not paid then
           room:damage { from = p, to = to, damage = 2, damageType = fk.FireDamage, skillName = choice }
         end
       else

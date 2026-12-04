@@ -61,22 +61,30 @@ skill:addEffect(fk.Damaged, {
       if table.contains(legal, id) and not table.contains(paid, id) then table.insert(paid, id) end
     end
     if #paid == 0 then return end
-    room:throwCard(paid, skill.name, player, player)
-    local total = #paid
+    -- 发动消耗照常计次；合计张数只按实际进入弃牌堆的牌，被移出游戏的消耗
+    -- 不撤销发动，也不计入回复门槛。
+    local total = Discard.discardForCost(player, paid, {
+      min_num = 1, max_num = #paid, include_equip = true, skill_name = skill.name,
+    })
 
     -- 受到伤害的角色可以再弃置至少一张；其取消不影响已经支付的消耗。
     if target:isAlive() and not target:isRemoved() then
       local count = discardableCount(target)
       if count > 0 then
-        local discarded = room:askToDiscard(target, {
+        local payment = {
           min_num = 1,
           max_num = count,
           include_equip = true,
           skill_name = skill.name,
           prompt = "#qiao__skill_han011_1-target_discard",
           cancelable = true,
-        })
-        total = total + #discarded
+        }
+        local request = table.simpleClone(payment)
+        request.skip = true
+        local discarded = room:askToDiscard(target, request)
+        if #discarded > 0 then
+          total = total + Discard.discardForCost(target, discarded, payment)
+        end
       end
     end
 
