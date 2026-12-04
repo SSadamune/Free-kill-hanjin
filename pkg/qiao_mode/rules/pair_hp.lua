@@ -3,6 +3,7 @@
 -- 开局未被选中的武将牌按牌面取值，无需在变更或升变时补记。
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 
 local M = {}
 local OPENING_FISH = "qiao_opening_single_fish"
@@ -124,10 +125,9 @@ function M.half_hp(main, deputy, room)
   return a and b and a + b
 end
 
-local function doubleHeavyPair(main, deputy, a, b)
-  -- 君董卓与吕布的升变组合按五点体力结算，不预留阴阳鱼。
-  if main == "qiao_heg__em_qun006" and deputy == "qiao_heg__qun002" then return false end
-  return a == 5 and b == 5
+local function doubleHeavyPair(main, a, b)
+  -- 双五鱼开局才预留两枚阴阳鱼。君主版仅在局中升变或继位时入场。
+  return a == 5 and b == 5 and not Versions.is_lord(main)
 end
 
 --- 组合体力上限。双 2.5 贡献组合保留一格给双亮时的两枚阴阳鱼。
@@ -137,7 +137,7 @@ end
 function M.max_hp(main, deputy, room)
   local a, b = pair_fish(main, deputy, room)
   if a == nil or b == nil then return nil end
-  return (a + b) // 2 - (doubleHeavyPair(main, deputy, a, b) and 1 or 0)
+  return (a + b) // 2 - (doubleHeavyPair(main, a, b) and 1 or 0)
 end
 
 --- 双亮待领的阴阳鱼数量，通常为余下的半格，双 2.5 组合为两枚。
@@ -147,7 +147,7 @@ end
 function M.half_left(main, deputy, room)
   local a, b = pair_fish(main, deputy, room)
   if a == nil or b == nil then return 0 end
-  return doubleHeavyPair(main, deputy, a, b) and 2 or (a + b) % 2
+  return doubleHeavyPair(main, a, b) and 2 or (a + b) % 2
 end
 
 --- 实际主将：明置时看牌面，暗置时看选将记录。
