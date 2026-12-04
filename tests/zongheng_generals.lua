@@ -47,7 +47,9 @@ Testqiao_zongheng_generals = {
 }
 local T = Testqiao_zongheng_generals
 
-function T:testCompletePack()
+Testqiao_zongheng_generals_metadata = {}
+
+function Testqiao_zongheng_generals_metadata:testCompletePack()
   local originals, variants = 0, 0
   local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
   lu.assertEquals(#Fk.packages.qiao_zongheng.generals, 12)
@@ -569,4 +571,4 @@ function T:testAnyongDeadCountsAsZero()
   end)
 end
 
-return { name = "qiao_zongheng_generals" }
+return { name = "qiao_zongheng_generals" }, { name = "qiao_zongheng_generals_metadata" }

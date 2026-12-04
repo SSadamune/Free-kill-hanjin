@@ -37,7 +37,9 @@ Testqiao_bian_han_wei_shu = {
   end,
 }
 
-function Testqiao_bian_han_wei_shu:testBianRegistrationPrefixesCompanionsGuests()
+Testqiao_bian_han_wei_shu_metadata = {}
+
+function Testqiao_bian_han_wei_shu_metadata:testBianRegistrationPrefixesCompanionsGuests()
   lu.assertEquals(Data.generalCount, 12)
   lu.assertEquals(Data.retinueCount, 1)
   lu.assertEquals(Data.commanderCount, 1)
@@ -1033,4 +1035,4 @@ function Testqiao_bian_han_wei_shu:testShownJiliAndYuejianUseSharedStatusPanel()
   end)
 end
 
-return { name = "qiao_bian_han_wei_shu" }
+return { name = "qiao_bian_han_wei_shu" }, { name = "qiao_bian_han_wei_shu_metadata" }

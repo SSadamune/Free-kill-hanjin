@@ -46,7 +46,9 @@ end
 local suites = {}
 local function loadSuites(names)
   for _, name in ipairs(names) do
-    suites[#suites + 1] = __dofile(directory .. name .. ".lua")
+    for _, suite in ipairs({ __dofile(directory .. name .. ".lua") }) do
+      suites[#suites + 1] = suite
+    end
   end
 end
 if selected then

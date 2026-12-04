@@ -193,7 +193,9 @@ Testqiao_em_wu001_sunquan = {
   end,
 }
 
-function Testqiao_em_wu001_sunquan:testDataAndRegistration()
+Testqiao_em_wu001_sunquan_metadata = {}
+
+function Testqiao_em_wu001_sunquan_metadata:testDataAndRegistration()
   lu.assertEquals(DATA.generals[1].id, LORD)
   lu.assertEquals(DATA.generals[1].name, "孙权")
   lu.assertEquals(DATA.versions[1].normal, NORMAL)
@@ -1293,4 +1295,4 @@ function Testqiao_em_wu001_sunquan:testInvalidJiaheSuspendsRangeAndDamageEffects
   lu.assertTrue(done)
 end
 
-return { name = "qiao_em_wu001_sunquan" }
+return { name = "qiao_em_wu001_sunquan" }, { name = "qiao_em_wu001_sunquan_metadata" }

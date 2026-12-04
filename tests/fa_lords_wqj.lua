@@ -603,7 +603,9 @@ function T:testZhihengUsesWoodAndCountsOnlyRealHandForBonus()
   end)
 end
 
-function T:testAllPrintedLordSkillsCarryCompulsoryTag()
+Testqiao_fa_lords_wqj_metadata = {}
+
+function Testqiao_fa_lords_wqj_metadata:testAllPrintedLordSkillsCarryCompulsoryTag()
   local names = {}
   for id in pairs(Fk.skills) do
     if id:startsWith("qiao__skill_em_") and Fk:translate(":" .. id, "zh_CN"):startsWith("君主技") then
@@ -1207,4 +1209,4 @@ end
 function T:testTianmingSubstitutesWoodForOneActualHand() tianmingWithWood(false) end
 function T:testTianmingWithNoHandStillDrawsWithoutPaying() tianmingWithWood(true) end
 
-return { name = "qiao_fa_lords_wqj" }
+return { name = "qiao_fa_lords_wqj" }, { name = "qiao_fa_lords_wqj_metadata" }
