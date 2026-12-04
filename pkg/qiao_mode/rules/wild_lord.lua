@@ -31,8 +31,13 @@ end
 
 function M.join(room, player, country)
   player.tag.qiao_jiaping_country = country
-  -- 暗置成员尚未确定势力时也先记下归属；明置后直接按君司马懿的“野”结算。
-  if player.kingdom == "unknown" then return end
+  -- 暗置成员尚未确定势力时只记录归属；延迟确定势力时清除常规候选，
+  -- 避免明置时再从副将势力中选择。
+  if player.kingdom == "unknown" then
+    local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+    Deferred.clear(room, player)
+    return
+  end
   room:setPlayerMark(player, M.PUBLIC_MEMBER, 1)
   if player.kingdom ~= "wild" then room:setPlayerProperty(player, "kingdom", "wild") end
   room:setPlayerProperty(player, "role_shown", true)
