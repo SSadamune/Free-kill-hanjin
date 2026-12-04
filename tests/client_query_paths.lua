@@ -17,6 +17,7 @@ local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
@@ -275,6 +276,7 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       player.player_skills, player.derivative_skills = {}, {}
       player._fake_skills, player._manually_fake_skills = {}, {}
     end
+    me:setMark(Commander.DESCRIPTION_MARK, 0)
     local ownHidden = "qiao__skill_wei005_1"
     local acquired = "qiao__skill_wei004_1"
     local otherHidden = "qiao__skill_wei002_1"
@@ -286,7 +288,7 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
     Self, ClientInstance, RoomInstance = me, client, nil
     local ok, err = pcall(function()
       local sources = { { key = "qiao_heg__shu005", retinues = {}, active = false } }
-      client:handleSetPlayerMark { other.id, "qiao_commander_descriptions", sources }
+      client:handleSetPlayerMark { other.id, Commander.DESCRIPTION_MARK, sources }
       lu.assertTrue(refreshed)
       lu.assertEquals(client:playerDetailData(other.id).commanders, sources)
       lu.assertEquals(client:playerDetailData(me.id).commanders, {})
