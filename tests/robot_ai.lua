@@ -1431,6 +1431,41 @@ function Testqiao_robot_ai:testNullificationSavesAllyFromDuelAfterDecliningCheap
   end)
 end
 
+local function zhongqinAgainstDuel(national)
+  scenario(function(room, robot, enemy, ally, partner)
+    for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+    robot.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(robot, "hp", 2)
+    room:handleAddLoseSkills(robot, "qiao__skill_shuwei052_2", nil, false, true)
+    room:setPlayerProperty(partner, "kingdom", "wei")
+    for _, target in ipairs({ ally, partner }) do
+      room:setPlayerProperty(target, "hp", 3)
+      room:setPlayerProperty(target, "shield", 0)
+    end
+    local jink = room:printCard("qiao__jink", Card.Heart, 3)
+    local lightning = room:printCard("qiao__lightning", Card.Heart, 4)
+    robot:addToPile("qiao_buchen_shu", { jink.id, lightning.id }, false)
+    local tos = national and { ally, partner } or { ally }
+    room:useCard { from = enemy, tos = tos, card = give(room, enemy, "qiao__duel") }
+    if national then
+      lu.assertEquals({ ally.hp, partner.hp }, { 3, 3 })
+      lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+      lu.assertEquals(room:getCardArea(lightning.id), Card.DiscardPile)
+    else
+      lu.assertEquals(ally.hp, 2)
+      lu.assertEquals(robot:getPile("qiao_buchen_shu"), { jink.id, lightning.id })
+    end
+  end)
+end
+
+function Testqiao_robot_ai:testZhongqinAccountsForBothAlliedTargets()
+  zhongqinAgainstDuel(true)
+end
+
+function Testqiao_robot_ai:testZhongqinKeepsReportsWhenOneTargetIsNotWorthTheCost()
+  zhongqinAgainstDuel(false)
+end
+
 function Testqiao_robot_ai:testNullificationValuesDeclineRiskAndInvertsNeutralCounters()
   scenario(function(_, player, enemy, ally)
     local ai = player.ai

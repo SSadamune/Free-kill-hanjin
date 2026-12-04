@@ -147,7 +147,7 @@ M.viewAs = {
   jink = { "qiao__skill_weijin069_1", "qiao__skill_wei007_1", longdan, wuku, xiewei, "qiao__skill_jinwu055_2", "qiao_battle_royal&" },
   peach = { longdan, "qiao__skill_qun001_1", wuku },
   nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku,
-    "qiao__skill_jinwu055_2", "qiao__skill_shuwei052_2" },
+    "qiao__skill_jinwu055_2" },
   iron_chain = { "qiao__skill_shu010_1", "qiao__skill_jin017_3" },
   fire_attack = { "qiao__skill_shu011_2" },
   duel = { "qiao__qun_cards_state", wuku },

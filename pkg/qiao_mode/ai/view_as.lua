@@ -21,7 +21,7 @@ local tieji, gufen = "qiao__skill_wu027_1", "qiao__skill_shu091_2"
 local spear = "qiao__spear_skill"
 local cup = "qiao__xuehai_mowangzun_skill"
 local weijing = "qiao__skill_weijin069_1"
-local zeroMaterial = { [weijing] = true, qiao__skill_shuwei052_2 = true }
+local zhongqin = "qiao__skill_shuwei052_2"
 
 local function targetedReply(ai, card, cost, skill)
   local function score(target)
@@ -53,7 +53,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       if name == xiewei then ai.handler:updateInteraction(result) end
       if name == BattleRoyal.SKILL then ai.handler:updateInteraction("qiao__" .. result) end
       if name == weijing then ai.handler:updateInteraction(result) end
-      if zeroMaterial[name] then
+      if name == weijing then
         local card = ai.handler:getUsingCard()
         if card and card.trueName == result and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
           local cost = 0
@@ -367,6 +367,29 @@ function M.canAnswer(ai, name, event)
   return M.previewAnswer(ai, name, command, event.data) ~= nil
 end
 
+local function nullificationThreat(card, threat, following)
+  if card.name == "qiao__guozhan__nullification" then
+    return threat + math.max(0, following)
+  end
+  return threat
+end
+
+local function zhongqinReply(ai, threat, following)
+  if not table.contains(ai:getEnabledSkills(), zhongqin) then return end
+  ai:selectSkill(zhongqin, true)
+  local card = ai.handler:getUsingCard()
+  if card and card.trueName == "nullification" then
+    local value = nullificationThreat(card, threat, following)
+    local cost = 0
+    for _, id in ipairs(card.subcards) do cost = cost + Cost.value(ai, id, "nullification") end
+    if value > Nullification.minimumThreat and value > cost then
+      local reply = Requests.reply(ai)
+      if reply ~= "" then return reply end
+    end
+  end
+  ai:unSelectAll()
+end
+
 function M.nullification(ai, effect)
   local threat = Nullification.threat(ai, effect, function(name)
     local answer = M.previewAnswer(ai, name, "AskForResponseCard", {
@@ -376,8 +399,7 @@ function M.nullification(ai, effect)
   end)
   local following = Nullification.followingFactionThreat(ai, effect)
   local id = Requests.bestCard(ai:getEnabledCards("nullification"), function(candidate)
-    local national = Fk:getCardById(candidate).name == "qiao__guozhan__nullification"
-    local value = threat + (national and math.max(0, following) or 0)
+    local value = nullificationThreat(Fk:getCardById(candidate), threat, following)
     local gain = value - Cost.value(ai, candidate)
     if value > Nullification.minimumThreat and gain > 0 then return gain end
   end)
@@ -386,9 +408,12 @@ function M.nullification(ai, effect)
     if not ai:getSelectedSkill() and ai:okButtonEnabled() then return { card = id, targets = {} } end
     ai:unSelectAll()
   end
-  if threat <= Nullification.minimumThreat then return "", threat end
+  if threat <= Nullification.minimumThreat then
+    return zhongqinReply(ai, threat, following) or "", threat
+  end
   local budget = threat - 0.000001
-  return convert(ai, "nullification", budget, false) or keshou(ai, "qiao__nullification", budget) or "", threat
+  return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, following)
+    or keshou(ai, "qiao__nullification", budget) or "", threat
 end
 
 function M.rescue(ai, data)
