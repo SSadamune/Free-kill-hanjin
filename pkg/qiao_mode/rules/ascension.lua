@@ -16,7 +16,6 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
-local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local M = {}
 local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
@@ -89,13 +88,7 @@ end
 function M.population_blocks(room, player, kingdom)
   if isUnknown(kingdom) or kingdom == "wild" then return true end
   if player.kingdom == kingdom then return false end
-  local count = 0
-  for _, other in ipairs(room.players) do
-    if other ~= player and other.kingdom == kingdom then
-      count = count + 1
-    end
-  end
-  return count >= M.max_kingdom_players(room)
+  return FaqRules.count_kingdom(room, kingdom, player) >= M.max_kingdom_players(room)
 end
 
 function M.has_lord(room, kingdom)
@@ -191,6 +184,23 @@ local function setPrivateRole(room, player, kingdom)
   room:notifyProperty(player, player, "role")
 end
 
+-- 与普通明置一致，在当前结算结束后派发明置后时机。
+local function afterAscensionReveal(room, player, general)
+  local flow = { GameEvent.Game, GameEvent.Round, GameEvent.Turn, GameEvent.Phase }
+  local event = room.logic:getCurrentEvent()
+  local function reveal()
+    room.logic:trigger(fk.GeneralRevealed, player, { m = general })
+  end
+  if not event or table.contains(flow, event.event) then
+    reveal()
+    return
+  end
+  while event.parent and not table.contains(flow, event.parent.event) do
+    event = event.parent
+  end
+  event:addExitFunc(reveal)
+end
+
 --- 执行一次升变。所有升变共用此流程，调用者负责在调用前复核资格。
 function M.ascend(room, player, newMain, kingdom, options)
   options = options or {}
@@ -263,8 +273,7 @@ function M.ascend(room, player, newMain, kingdom, options)
     room:delay(2000)
   end
 
-  -- 明置主将，但不触发普通 GeneralRevealed；珠联璧合与阴阳鱼在此统一判定，
-  -- 避免一次升变和普通明置事件重复发放消耗型标记。
+  -- 先登记明置，再重算新组合的待领标记。
   room.logic:trigger(fk.GeneralShown, player, { m = newMain, qiaoAscension = true })
 
   local newPairMax = M.pair_max_hp(newMain, deputy, room)
@@ -303,6 +312,7 @@ function M.ascend(room, player, newMain, kingdom, options)
       H.addHegMark(player, "yinyangfish", fish)
     end
   end
+  afterAscensionReveal(room, player, newMain)
   return true, { old_main = oldMain, old_pair_max = oldPairMax, new_pair_max = newPairMax }
 end
 
@@ -418,36 +428,31 @@ function M.installFoundingCountries()
   end
 end
 
+local function convertsWithLord(player, victim, kingdom)
+  return player ~= victim and player:isAlive() and not player:isRemoved()
+    and player.kingdom == kingdom and kingdom ~= "wild"
+end
+
 --- 君主死亡无人继位时的转野结算。已有野心家保持原势力，不因继位回归。
 function M.convert_to_wild(room, victim, kingdom, recipient, keepShu)
   if isUnknown(kingdom) then return end
   local ordered = table.simpleClone(room.players)
-  if keepShu then room:sortByAction(ordered) end
+  room:sortByAction(ordered)
   for _, player in ipairs(ordered) do
-    if player ~= victim and player.kingdom ~= "wild" and not player:isRemoved() then
-      local matches = player.kingdom == kingdom
-        or (isUnknown(player.kingdom) and player:getMark("__heg_kingdom") == kingdom)
-      if matches and not (keepShu and not player.dead and player.kingdom == "shu"
+    if convertsWithLord(player, victim, kingdom) then
+      if not (keepShu and player.kingdom == "shu"
         and require("packages.qiao.pkg.qiao_bingqing.fa_shu").offerKeepShu(room, victim, player, true)) then
-        -- 暗将也会随君主死亡转野，原势力只保存在服务端，供后续变更检索。
+        -- 保留原势力供后续变更检索。
         player.tag.qiao_departed_kingdom = kingdom
-        if isUnknown(player.kingdom) then
-          PrivateMarks.setStored(room, player, "__heg_kingdom", "wild", function(p) return isUnknown(p.kingdom) end)
+        room:setPlayerMark(player, "__heg_kingdom", "wild")
+        player.role = "wild"
+        if recipient then
+          WildLord.join(room, player, recipient)
         else
-          room:setPlayerMark(player, "__heg_kingdom", "wild")
-        end
-        -- 暗置归附者的身份留到明置处理，避免从房间快照暴露其归属。
-        if not (recipient and isUnknown(player.kingdom)) then player.role = "wild" end
-        if recipient then WildLord.join(room, player, recipient) end
-        if player.kingdom ~= "unknown" then
           room:setPlayerProperty(player, "kingdom", "wild")
           Commander.queueFactionChange(room, player)
-          room:sendLog {
-            type = "#QiaoLordDeathWild",
-            from = player.id,
-            arg = kingdom,
-          }
         end
+        room:sendLog { type = "#QiaoLordDeathWild", from = player.id, arg = kingdom }
       end
     end
   end
@@ -464,24 +469,25 @@ function M.on_before_game_over(room, victim, data)
   local collector = inherited and successor or (data and data.killer)
   local country = collector and collector == WildLord.holder(room) and collector.tag.qiao_jiaping_country
   if country and data and not inherited then data.qiao_fenshi_faction = kingdom end
-  if inherited and not country then return end
-  if not inherited and data and main == "qiao_heg__em_shu013"
-      and victim:hasSkill("qiao__skill_em_shu013_1", false, true) then
-    data.qiaoKeepShu = { kingdom = kingdom, country = country }
-    room:setTag("qiao_pending_shu_conversion", (room:getTag("qiao_pending_shu_conversion") or 0) + 1)
-  else
-    M.convert_to_wild(room, victim, kingdom, country)
-    if country and not inherited and data and kingdom then
-      data.qiao_fenshi_extinct = not table.find(room:getPresentPlayers(), function(p) return p.kingdom == kingdom end)
-    end
+  if inherited then
+    if country then M.convert_to_wild(room, victim, kingdom, country) end
+    return
   end
+  if not kingdom or not data then return end
+  if not table.find(room.alive_players, function(player) return convertsWithLord(player, victim, kingdom) end) then return end
+  data.qiaoLordConversion = {
+    kingdom = kingdom,
+    country = country,
+    keepShu = main == "qiao_heg__em_shu013" and victim:hasSkill("qiao__skill_em_shu013_1", false, true),
+  }
+  room:setTag("qiao_pending_lord_conversion", (room:getTag("qiao_pending_lord_conversion") or 0) + 1)
 end
 
 function M.reset(room)
   if room == nil then return end
   room:setTag("qiao_ascension", nil)
   room:setTag("qiao_jiaping_taken", nil)
-  room:setTag("qiao_pending_shu_conversion", nil)
+  room:setTag("qiao_pending_lord_conversion", nil)
   local marks = { M.TURNS_MARK, M.WILD_ASCENDED_MARK, M.COMPANION_MARK, M.YINYANG_MARK, M.LORD_DEATH_MARK, WildLord.PUBLIC_MEMBER }
   for _, player in ipairs(room.players) do
     player.tag.qiao_departed_kingdom = nil
@@ -658,19 +664,30 @@ local function same_expected_faction(player, anchor, anchorKingdom)
   return player.kingdom == anchorKingdom
 end
 
---- 汉晋胜负判定。只取决于场上是否只剩唯一势力；君主与势力人数均不参与。
---- 暗置角色按预期势力归并，unknown 本身不是势力。
+--- 已确定势力的角色保留现有势力。仍需确定势力的角色一并预演人数上限。
 function M.get_winner(self, victim)
   local room = victim.room
-  if (room:getTag("qiao_pending_shu_conversion") or 0) > 0 then return "" end
+  if (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
   local alive = table.filter(room.alive_players, function(player) return not player.surrendered end)
   if #alive == 0 then return "" end
   local anchor = table.find(alive, function(player) return not isUnknown(player.kingdom) end)
   if #alive > 1 then
     -- 全部暗置时不能把 unknown 当成一个共同势力。
     if anchor == nil or (anchor.kingdom == "wild" and not anchor.tag.qiao_jiaping_country) then return "" end
+    local unresolved, needsCapacity = 0, false
     for _, player in ipairs(alive) do
       if not same_expected_faction(player, anchor, anchor.kingdom) then return "" end
+      if anchor.kingdom ~= "wild" and isUnknown(player.kingdom) then
+        unresolved = unresolved + 1
+        if not FaqRules.guaranteed_kingdom(room, player) then
+          if player:getMark("__heg_wild") == 1 then return "" end
+          needsCapacity = true
+        end
+      end
+    end
+    if needsCapacity
+      and FaqRules.count_kingdom(room, anchor.kingdom) + unresolved > FaqRules.max_kingdom_players(room) then
+      return ""
     end
   end
   anchor = anchor or alive[1]

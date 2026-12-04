@@ -225,6 +225,37 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
   lu.assertEquals(FkTest.room:getCardArea(thirdCard), Card.PlayerHand)
 end
 
+function Testqiao_wu023_chenwu_dongxi:testFengmingDiscardsFromCurrentSeat()
+  local room = FkTest.room
+  local function atSeat(seat)
+    return assert(table.find(room.players, function(player) return player.seat == seat end))
+  end
+  local first, actor, nextPlayer = atSeat(1), atSeat(3), atSeat(4)
+  for _, player in ipairs({ first, actor, nextPlayer }) do give(player, "qiao__jink", Card.Heart, 2) end
+  local order = {}
+  inRoom(function()
+    room.current, actor.phase = actor, Player.Play
+    for _, player in ipairs({ first, actor, nextPlayer }) do player:setChainState(true) end
+  end)
+  skill_test.withSkillRequests(room, FENGMING, {
+    askToDiscard = function(self, who)
+      table.insert(order, who.seat)
+      local id = who:getCardIds("h")[1]
+      self:throwCard({ id }, FENGMING, who, who)
+      return { id }
+    end,
+    askToChooseCard = function(_, _, params)
+      table.insert(order, params.target.seat)
+      return params.target:getCardIds("h")[1]
+    end,
+  }, function()
+    inRoom(function()
+      Fk.skills[FENGMING]:onUse(room, { from = actor, interaction_data = OPT_DISCARD })
+    end)
+  end)
+  lu.assertEquals(order, { 3, 4, 1 })
+end
+
 function Testqiao_wu023_chenwu_dongxi:testDuanxieDrawsOnActualReset()
   local room, player, other = FkTest.room, p(1), p(2)
   inRoom(function()

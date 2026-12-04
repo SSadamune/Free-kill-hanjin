@@ -6,6 +6,8 @@ local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local Wei = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
 local Shu = require "packages.qiao.pkg.qiao_bingqing.fa_shu"
 local Grants = require "packages.qiao.pkg.qiao_bingqing.fa_lord_grants"
+local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local H = require "packages.hegemony.util"
 
 Testqiao_fa_lords_hws = {
@@ -46,6 +48,23 @@ local function card(room, owner, name, suit)
   room:obtainCard(owner, c, false, fk.ReasonJustMove)
   return c.id
 end
+
+local function assertHanLabels(room, holder, expected)
+  clientRoom.run(room, function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    local labels = table.filter(client:skillStates(holder.id), function(state) return state.id == Han.STATUS_MARK end)
+    lu.assertEquals(#labels, #expected)
+    for i, skill in ipairs(expected) do
+      local name = Fk:translate(skill)
+      local description = Fk:getDescription(skill)
+      lu.assertNotEquals(description, ":" .. skill)
+      lu.assertEquals(labels[i].title, name .. "·中平")
+      lu.assertEquals(labels[i].description, ("因宇内曲衡铨，获得%s。\n%s"):format(name, description))
+    end
+  end)
+end
+
 function T:testHanDistributionOwnershipKillsAndExpiry()
   scenario(function(room, lord, first, second, third)
     ascend(room, lord, "han003")
@@ -65,6 +84,7 @@ function T:testHanDistributionOwnershipKillsAndExpiry()
     lu.assertFalse(Han.collected(lord, first))
     room:killPlayer{who = third, killer = first}
     lu.assertTrue(Han.collected(lord, first))
+    assertHanLabels(room, first, Han.defaults)
     room:handleAddLoseSkills(lord, "-" .. Han.skill)
     for _, id in ipairs(Han.defaults) do lu.assertFalse(first:hasShownSkill(id)) end
   end)
@@ -370,21 +390,29 @@ function T:testHanSkillCardsReconnectRedistributeRevokeAndReacquire()
     room:handleAddLoseSkills(second,Han.defaults[2])
     lu.assertTrue(Han.distribute(room,lord,holders))
     local own, other = reconnectSkills(second), reconnectSkills(viewer)
+    local labelMark = Han.STATUS_MARK
+    lu.assertTrue(SkillStatus.watches(labelMark))
     for i,id in ipairs(Han.defaults) do
       local q = holders[i]
       lu.assertTrue(table.contains(own[q.id].skills,id))
       lu.assertTrue(table.contains(other[q.id].skills,id))
+      lu.assertEquals(cbor.decode(other[q.id].mark)[labelMark], {id})
+      assertHanLabels(room, q, {id})
     end
     lu.assertTrue(Han.distribute(room,lord,{third, first, second}))
     other = reconnectSkills(viewer)
     lu.assertFalse(table.contains(other[first.id].skills,Han.defaults[1]))
     lu.assertTrue(table.contains(other[first.id].skills,Han.defaults[2]))
+    lu.assertEquals(cbor.decode(other[first.id].mark)[labelMark], {Han.defaults[2]})
+    assertHanLabels(room, first, {Han.defaults[2]})
     lu.assertTrue(table.contains(other[second.id].skills,Han.defaults[2]))
     room:handleAddLoseSkills(lord,"-" .. Han.skill)
     own = reconnectSkills(second)
     lu.assertTrue(table.contains(own[second.id].skills,Han.defaults[2]))
     lu.assertFalse(table.contains(own[second.id].skills,Han.defaults[3]))
     lu.assertFalse(table.contains(own[third.id].skills,Han.defaults[1]))
+    lu.assertNil(cbor.decode(own[third.id].mark)[labelMark])
+    assertHanLabels(room, third, {})
     room:handleAddLoseSkills(lord,Han.skill)
     lu.assertEquals(Han.owners(lord),{})
     lu.assertTrue(Han.distribute(room,lord,holders))

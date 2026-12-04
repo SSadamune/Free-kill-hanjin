@@ -647,8 +647,6 @@ function M.create(base, name)
           end
         end
       end
-      -- 保留上游君主死亡后续处理；击杀者的奖惩已由公共判定结算。
-      return base.deathRewardAndPunish(self, victim, nil)
     end,
     friend_enemy_judge = base.friendEnemyJudge,
     feasible = function(self, settings)

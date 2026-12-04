@@ -31,9 +31,11 @@ skill:addEffect(fk.EventPhaseStart, {
     if data.phase == Player.Start then
       Han.distribute(room, p, event:getCostData(self).holders)
     elseif Han.collected(p, target) then
-      for _, q in ipairs(room:getPresentPlayers()) do
+      local sources = room:getPresentPlayers()
+      room:sortByAction(sources)
+      for _, q in ipairs(sources) do
         local ids = q:getCardIds("hej")
-        if #ids > 0 and not target.dead and not target:isHandAreaSealed() then
+        if #ids > 0 and q:isAlive() and not q:isRemoved() and not target.dead and not target:isHandAreaSealed() then
           local id = room:askToChooseCard(target, {target = q, flag = "hej", skill_name = skill.name})
           if table.contains(q:getCardIds("hej"), id) then room:obtainCard(target, id, false, fk.ReasonPrey, target, skill.name) end
         end
@@ -63,7 +65,7 @@ skill:addEffect(fk.Death, {
   on_use = function(self, event, target, p, data) Han.transfer(p.room, p, target, data.killer) end,
 })
 Fk:loadTranslationTable {
-  ["@qiao_zhongping_cards"] = "宇内曲衡铨",
+  ["@qiao_zhongping_cards"] = "曲衡铨",
   ["#qiao-zhongping-give"] = "宇内曲衡铨：选择获得〖%arg〗技能卡的角色",
 }
 return skill
