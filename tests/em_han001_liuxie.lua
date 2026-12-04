@@ -225,6 +225,70 @@ function Testqiao_em_han001_liuxie:testTianshouRedirectsEquipToPileAndDraws()
   lu.assertTrue(#lord:getCardIds("h") >= handBefore + 2, "改置诏书后应摸两张")
 end
 
+
+local function useEquipment(room, player, name)
+  local card = assert(room:printCard(name, Card.Spade, 1))
+  room:obtainCard(player, card, false, fk.ReasonJustMove)
+  room:useCard { from = player, tos = { player }, card = Fk:getCardById(card.id) }
+  return card.id
+end
+
+function Testqiao_em_han001_liuxie:testTianshouRedirectsNormalEquipmentUse()
+  local room, lord, other = FkTest.room, p(1), p(4)
+  local seal, sword, oldWeapon
+  inRoom(function()
+    oldWeapon = useEquipment(room, lord, "qiao__crossbow")
+    seal = useEquipment(room, other, "qiao__jade_seal")
+    sword = useEquipment(room, other, "qiao__chixiao_sword")
+  end)
+  lu.assertNotNil(seal)
+  lu.assertNotNil(sword)
+  for _, id in ipairs({ seal, sword }) do
+    lu.assertEquals(room:getCardArea(id), Card.PlayerEquip)
+    lu.assertIs(room:getCardOwner(id), lord)
+  end
+  lu.assertEquals(room:getCardArea(oldWeapon), Card.DiscardPile)
+end
+
+function Testqiao_em_han001_liuxie:testTianshouRedirectsExchangeAndReplacedTreasure()
+  local exchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
+  local room, lord, owner, recipient = FkTest.room, p(1), p(3), p(4)
+  local oldSeal, newSeal, otherTreasure, before
+  inRoom(function()
+    oldSeal = useEquipment(room, lord, "qiao__jade_seal")
+    room:handleAddLoseSkills(lord, "-" .. P.TIANSHOU, nil, false, true)
+    newSeal = useEquipment(room, owner, "qiao__jade_seal")
+    otherTreasure = useEquipment(room, recipient, "qiao__peace_spell")
+    room:handleAddLoseSkills(lord, P.TIANSHOU, nil, false, true)
+    before = lord:getHandcardNum()
+    exchange.swapEquips(room, lord, owner, recipient, { newSeal }, { otherTreasure }, "test")
+  end)
+  lu.assertEquals(room:getCardArea(newSeal), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(newSeal), lord)
+  lu.assertEquals(lord:getPile(P.PILE), { oldSeal })
+  lu.assertEquals(lord:getHandcardNum(), before + 2)
+  lu.assertEquals(room:getCardArea(otherTreasure), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(otherTreasure), owner)
+end
+
+function Testqiao_em_han001_liuxie:testTianshouKeepsRedirectWhenActivePlacementWouldReplaceEquipment()
+  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+  local room, lord, owner, recipient = FkTest.room, p(1), p(3), p(4)
+  local sword, lordWeapon, recipientWeapon
+  inRoom(function()
+    lordWeapon = useEquipment(room, lord, "qiao__crossbow")
+    recipientWeapon = useEquipment(room, recipient, "qiao__crossbow")
+    sword = assert(room:printCard("qiao__chixiao_sword", Card.Heart, 9)).id
+    room:obtainCard(owner, sword, false, fk.ReasonJustMove)
+    placement.put(room, recipient, sword, "test", owner)
+  end)
+  lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(sword), lord)
+  lu.assertEquals(room:getCardArea(lordWeapon), Card.DiscardPile)
+  lu.assertEquals(room:getCardArea(recipientWeapon), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(recipientWeapon), recipient)
+end
+
 function Testqiao_em_han001_liuxie:testNormalSealToZhaoshuDoesNotDraw()
   local room, lord = FkTest.room, p(1)
   local seal, before

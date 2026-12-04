@@ -27,11 +27,12 @@ function M.description(self, player, lang)
   return text
 end
 local labels = {}
+local conditions = { hand = "手牌条件", hp = "体力条件", equip = "装备区牌数" }
 for _, key in ipairs(M.keys) do
   labels[M.mark(key)] = M.labels[key] .. "唯一最多"
   for _, name in ipairs({"indulgence", "supply_shortage"}) do
-    labels["qiao_shanzhuan_" .. key .. "_" .. name] = "改为" .. labels[M.mark(key)] .. "，视为有【"
-      .. (name == "indulgence" and "乐不思蜀" or "兵粮寸断") .. "】"
+    labels["qiao_shanzhuan_" .. key .. "_" .. name] = conditions[key] .. "："
+      .. (name == "indulgence" and "乐不思蜀" or "兵粮寸断")
   end
 end
 Fk:loadTranslationTable(labels)

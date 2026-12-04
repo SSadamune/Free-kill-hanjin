@@ -29,8 +29,9 @@ skill:addEffect("active", {
     local targets = table.filter(room:getPresentPlayers(), function(p)
       return not p.dead and H.compareKingdomWith(p, player)
     end)
+    room:sortByAction(targets)
     for _, p in ipairs(targets) do
-      if not p.dead then
+      if not p.dead and not p:isRemoved() then
         p:drawCards(3, skill.name)
       end
     end

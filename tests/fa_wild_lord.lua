@@ -493,7 +493,7 @@ function Testqiao_fa_wild_lord:testPublicMembershipAndFriendlyKillReward()
   end)
 end
 
-function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateUntilReveal()
+function Testqiao_fa_wild_lord:testLordDeathDoesNotRecruitAnUnrevealedCharacter()
   run(function(room, lord, victim, hidden)
     ascend(room, lord)
     fixture.installDualGenerals(room, hidden, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
@@ -504,14 +504,14 @@ function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateUntilReveal()
     local oldRole = hidden.role
     A.convert_to_wild(room, victim, "wei", "wild")
     lu.assertEquals(hidden.role, oldRole)
-    lu.assertEquals(hidden.tag.qiao_jiaping_country, "wild")
+    lu.assertNil(hidden.tag.qiao_jiaping_country)
+    lu.assertEquals(hidden:getMark("__heg_kingdom"), "wei")
     lu.assertEquals(hidden:getMark(W.PUBLIC_MEMBER), 0)
     local record = room:serialize(lord).players[hidden.id]
-    lu.assertNil(cbor.decode(record.mark).__heg_kingdom)
     lu.assertEquals(record.properties.role, oldRole)
     hidden:revealGeneral(false)
-    lu.assertTrue(W.isPublicMember(hidden))
-    lu.assertTrue(H.compareKingdomWith(lord, hidden))
+    lu.assertFalse(W.isPublicMember(hidden))
+    lu.assertEquals(hidden.kingdom, "wei")
   end)
 end
 

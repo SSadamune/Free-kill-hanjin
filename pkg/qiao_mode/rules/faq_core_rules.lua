@@ -30,13 +30,22 @@ local function isUnknown(kingdom)
   return kingdom == nil or kingdom == "" or kingdom == "unknown"
 end
 
-local function guaranteedKingdom(room, player)
+function M.guaranteed_kingdom(room, player)
   if Locked.isHumanVsAI(room) or (Locked.isLandlord(room) and player.seat >= 2) then
     local kingdom = player:getMark("__heg_kingdom")
     if type(kingdom) == "string" and not isUnknown(kingdom) and kingdom ~= "wild" then
       return kingdom
     end
   end
+end
+
+--- 名额包含已死亡且已确定同势力的角色。
+function M.count_kingdom(room, kingdom, except)
+  local count = 0
+  for _, player in ipairs(room.players) do
+    if player ~= except and player.kingdom == kingdom then count = count + 1 end
+  end
+  return count
 end
 
 function M.max_kingdom_players(room)
@@ -65,13 +74,7 @@ function M.enforce_reveal_overflow(room, player)
   if stack == nil or #stack == 0 or not stack[#stack] then return false end
   local kingdom = player.kingdom
   if isUnknown(kingdom) or kingdom == "wild" then return false end
-  local count = 0
-  for _, other in ipairs(room.players) do
-    if other ~= player and other.kingdom == kingdom then
-      count = count + 1
-    end
-  end
-  if count >= M.max_kingdom_players(room) then
+  if M.count_kingdom(room, kingdom, player) >= M.max_kingdom_players(room) then
     room:setPlayerProperty(player, "kingdom", "wild")
     return true
   end
@@ -120,7 +123,7 @@ local function installRevealOverflowGuard()
     end
     stack[#stack + 1] = isUnknown(self.kingdom)
     if stack[#stack] and (isDeputy and self.deputyGeneral or self.general) == "anjiang" then
-      local kingdom = guaranteedKingdom(room, self)
+      local kingdom = M.guaranteed_kingdom(room, self)
       if kingdom then
         -- The upstream reveal treats an already determined kingdom as exempt
         -- from its hard-coded half-table limit. Only the reveal publishes it.
@@ -330,7 +333,7 @@ function M.install()
   local compareExpected = H.compareExpectedKingdomWith
   H.compareExpectedKingdomWith = function(from, to, diff, ...)
     if from ~= to and isUnknown(from.kingdom) and not isUnknown(to.kingdom) then
-      local kingdom = guaranteedKingdom(Fk:currentRoom(), from)
+      local kingdom = M.guaranteed_kingdom(Fk:currentRoom(), from)
       if kingdom then return (kingdom == H.getKingdom(to)) ~= (diff == true) end
     end
     return compareExpected(from, to, diff, ...)

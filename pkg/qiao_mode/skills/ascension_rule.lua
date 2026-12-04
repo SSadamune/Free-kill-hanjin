@@ -95,7 +95,7 @@ skill:addEffect(fk.GeneralShown, {
   end,
 })
 
--- 死亡继位窗口必须在游戏结束判定之前，且先于上游君主死亡转野。
+-- 死亡继位先于胜负判定，未继位的转野延至奖惩之后。
 skill:addEffect(fk.BeforeGameOverJudge, {
   priority = 100,
   can_trigger = function(self, event, target, player, data)
@@ -106,22 +106,22 @@ skill:addEffect(fk.BeforeGameOverJudge, {
   end,
 })
 
--- 埋葬时的死亡奖惩完成后、Deathed 前处理失去蜀君引出的逐人选择。
+-- 埋葬时的死亡奖惩完成后、Deathed 前处理转野及先主引出的逐人选择。
 skill:addEffect(fk.BuryVictim, {
   priority = -1,
-  can_trigger = function(self, event, target, player, data) return target == player and data.qiaoKeepShu ~= nil end,
+  can_trigger = function(self, event, target, player, data) return target == player and data.qiaoLordConversion ~= nil end,
   on_trigger = function(self, event, target, player, data)
-    local plan = data.qiaoKeepShu
-    data.qiaoKeepShu = nil
-    A.convert_to_wild(player.room, player, plan.kingdom, plan.country, true)
+    local plan = data.qiaoLordConversion
+    data.qiaoLordConversion = nil
+    A.convert_to_wild(player.room, player, plan.kingdom, plan.country, plan.keepShu)
     local killer = data.killer
     if plan.country and not data.qiao_fenshi_rewarded and killer and killer:hasShownSkill("qiao__skill_em_am_wei002_jin009_1")
       and not table.find(player.room:getPresentPlayers(), function(p) return p.kingdom == plan.kingdom end) then
       data.qiao_fenshi_rewarded = true
       require("packages.qiao.pkg.qiao_bingqing.fa_simayi").grantSpoils(player.room, killer, plan.kingdom)
     end
-    local pending = (player.room:getTag("qiao_pending_shu_conversion") or 1) - 1
-    player.room:setTag("qiao_pending_shu_conversion", pending > 0 and pending or nil)
+    local pending = (player.room:getTag("qiao_pending_lord_conversion") or 1) - 1
+    player.room:setTag("qiao_pending_lord_conversion", pending > 0 and pending or nil)
     if pending == 0 and player.rest <= 0 and not player.room:getTag("SkipGameRule") then
       local winner = player.room:getGameMode():getWinner(player)
       if winner ~= "" then player.room:gameOver(winner) end
