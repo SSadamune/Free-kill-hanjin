@@ -21,14 +21,16 @@ if group == 'startup':
     sys.exit(2)
 
 def emit(**fields):
-    print('QIAO_TEST ' + json.dumps(fields), flush=True)
+    line = 'QIAO_TEST ' + json.dumps(fields, ensure_ascii=False) + '\\n'
+    sys.stdout.buffer.write(line.encode('utf-8'))
+    sys.stdout.buffer.flush()
 
 emit(event='suite', count=1)
 emit(event='start', name='TestFixture.testExample')
 if group == 'hung':
     time.sleep(60)
-if group == 'failed':
-    emit(event='end', failure='wrong result')
+if group in ('failed', 'localized'):
+    emit(event='end', failure='武将牌校验失败' if group == 'localized' else 'wrong result')
     emit(event='summary', ran=1, passed=0, failed=1, errors=0, skipped=0)
     sys.exit(1)
 emit(event='end')
@@ -37,6 +39,26 @@ emit(event='summary', ran=1, passed=1, failed=0, errors=0, skipped=0)
 
 
 class TestGroups(unittest.TestCase):
+    def test_cp1252_diagnostic_preserves_failure_and_runs_next_group(self):
+        groups = [
+            {'name': name, 'expected_seconds': 1, 'timeout_seconds': 4, 'suites': ['fixture']}
+            for name in ('localized', 'normal')
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with io.TextIOWrapper(io.BytesIO(), encoding='cp1252', write_through=True) as output:
+                with contextlib.redirect_stdout(output):
+                    exit_code = run_groups(groups, [sys.executable, '-c', CHILD], root, root, {}, {}, None)
+                console = output.buffer.getvalue().decode('cp1252')
+            self.assertEqual(exit_code, 1)
+            self.assertIn(r'\u6b66\u5c06\u724c', console)
+            saved = read_latest(root)
+            self.assertEqual(saved['localized']['status'], 'failed')
+            self.assertIn('武将牌校验失败', saved['localized']['issues'][0])
+            self.assertIn('武将牌校验失败', Path(saved['localized']['log']).read_text(encoding='utf-8'))
+            self.assertEqual(saved['normal']['status'], 'passed')
+            self.assertEqual(select_groups(groups, None, True, saved), [groups[0]])
+
     def test_timeout_and_errors_leave_following_groups_runnable(self):
         groups = [
             {'name': name, 'expected_seconds': 1, 'timeout_seconds': 2, 'suites': ['fixture']}

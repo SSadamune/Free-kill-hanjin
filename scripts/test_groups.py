@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from contextlib import suppress
 from pathlib import Path
@@ -57,6 +58,15 @@ def write_json(path, value):
     temp.replace(path)
 
 
+def print_console(message, *, flush=False):
+    # Windows redirects may use a legacy code page. Escape only the characters
+    # it cannot display, leaving the original diagnostic in the log and report.
+    encoding = sys.stdout.encoding
+    if encoding:
+        message = message.encode(encoding, errors='backslashreplace').decode(encoding)
+    print(message, flush=flush)
+
+
 class Progress:
     def __init__(self, label):
         self.label = label
@@ -70,12 +80,12 @@ class Progress:
 
     def issue(self, text):
         self.issues.append(text)
-        print(f'{self.label} {text}', flush=True)
+        print_console(f'{self.label} {text}', flush=True)
 
     def show(self, elapsed):
         total = '?' if self.total is None else self.total
         current = f' - {self.current}' if self.current else ''
-        print(f'{self.label} {self.completed}/{total} tests, {elapsed:.0f}s{current}', flush=True)
+        print_console(f'{self.label} {self.completed}/{total} tests, {elapsed:.0f}s{current}', flush=True)
 
     def line(self, raw):
         if raw.startswith(EVENT_PREFIX):
@@ -210,7 +220,7 @@ def run_groups(groups, command, runtime, directory, latest, revision, timeout_ov
     for name, result in results.items():
         print(f'  {name}: {result["status"]}, {result["completed"]}/{result["total"] or "?"} '
               f'tests, {result["seconds"]:.1f}s - {Path(result["log"]).name}')
-    print(f'Report: {run_dir / "summary.json"}')
+    print_console(f'Report: {run_dir / "summary.json"}')
     failures = [name for name, result in results.items() if result['status'] in FAILURE_STATES]
     if failures:
         options = ' '.join(f'--group {name}' for name in failures)
