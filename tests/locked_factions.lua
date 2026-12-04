@@ -4,6 +4,7 @@ local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local H = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
@@ -278,6 +279,9 @@ end
 function Testlocked_factions:testThreePlayerSeatsAndLandlordSkills()
   local room = startRoom(3, nil, nil, nil, true, Modes.landlord)
   local first, second, third = table.unpack(room.players)
+  lu.assertEquals(Hidden.chance(second.ai, first), 1)
+  lu.assertEquals(Hidden.chance(second.ai, third), 0)
+  lu.assertEquals(Hidden.chance(first.ai, third), 1)
   lu.assertEquals(second:getMark("__heg_kingdom"), third:getMark("__heg_kingdom"))
   lu.assertNotEquals(first:getMark("__heg_kingdom"), second:getMark("__heg_kingdom"))
   for _, player in ipairs(room.players) do
@@ -357,6 +361,9 @@ function Testlocked_factions:testFourPlayerFormationAndSiege()
     local first, second, third, fourth = table.unpack(room.players)
     local teammate, opponent = alternate and third or second, alternate and second or third
     FkTest.runInRoom(function()
+      lu.assertAlmostEquals(Hidden.chance(first.ai, teammate), 2 / 3, 1e-8)
+      teammate:revealGeneral(false)
+      lu.assertEquals(Hidden.chance(first.ai, opponent), 1)
       for _, player in ipairs(room.players) do player:revealGeneral(false) end
     end)
     lu.assertTrue(H.compareKingdomWith(first, teammate))
@@ -625,7 +632,15 @@ function Testlocked_factions:testHumanVsAISplitsMoreNumerousHumans()
 end
 
 function Testlocked_factions:testHumanVsAISplitsMoreNumerousRobots()
-  local _, humans, robots = startHumanVsAI(2, 5)
+  local room, humans, robots = startHumanVsAI(2, 5)
+  local bots = table.filter(room.players, function(p) return p.serverplayer:getState() == fk.Player_Robot end)
+  local robot, other = bots[1], bots[2]
+  local human = table.find(room.players, function(p) return not table.contains(bots, p) end)
+  lu.assertAlmostEquals(Hidden.chance(robot.ai, other), 0.6, 1e-8)
+  human.serverplayer:setState(fk.Player_Trust)
+  lu.assertEquals(Hidden.chance(robot.ai, human), 1)
+  other.serverplayer:setState(fk.Player_Online)
+  lu.assertAlmostEquals(Hidden.chance(robot.ai, other), 0.6, 1e-8)
   lu.assertEquals(humans, { 2 })
   lu.assertEquals(robots, { 2, 3 })
 end

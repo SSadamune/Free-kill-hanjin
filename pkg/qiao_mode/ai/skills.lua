@@ -24,13 +24,31 @@ local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local WuPhases = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
 local ShiVector = require "packages.qiao.pkg.qiao_mode.ai.shi_vector"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
+local Zongheng = require "packages.qiao.pkg.qiao_mode.ai.zongheng"
+local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
+local Buchen = require "packages.qiao.pkg.qiao_mode.ai.buchen"
+local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
+local BuchenBanner = require "packages.qiao.pkg.qiao_mode.ai.buchen_banner"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
+local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
+local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
+local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
+local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
 
 local M = {}
+
+-- A second general can supply its own use of the same limited skill. Look up
+-- the shared decision by its printed name but click the actual enabled button.
+local function limitedPolicyName(name)
+  local root = SameName.canonicalHistoryKey(name)
+  if root ~= name and Fk.skills[root] and Fk.skills[root]:hasTag(Skill.Limited) then return root end
+  return name
+end
 
 local free = {
   ["#qiao__skill_han002_1-invoke"] = true, -- 诗怨
@@ -86,7 +104,7 @@ end
 function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
   local fields = prompt:split(":")
-  local key, player = fields[1], ai.player
+  local key, player = fields[1] or "", ai.player
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
   if key == "#qiao__skill_wei002_1-invoke" then
     local source = M.promptTarget(ai, fields, 2)
@@ -96,6 +114,8 @@ function M.invoke(ai, data)
   end
   local expansion = Expansion.invoke(ai, key, fields)
   if expansion ~= nil then return expansion end
+  local retinue = StandardRetinue.invoke(ai, key)
+  if retinue ~= nil then return retinue end
   if key == "#qiao__skill_wu024_1-invoke" then
     local source, target = M.promptTarget(ai, fields, 2), M.promptTarget(ai, fields, 3)
     return ai:isEnemy(source) and ai:isFriend(target) and target:isWounded()
@@ -141,8 +161,12 @@ function M.invoke(ai, data)
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
+  local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
+  if limited ~= nil then return limited end
   local pack = ShiVector.invoke(ai, original, fields)
   if pack == nil then pack = Nu.invoke(ai, original, fields) end
+  if pack == nil then pack = ZonghengTriggers.invoke(ai, original, key, fields) end
+  if pack == nil then pack = Buchen.invoke(ai, original, key, fields) end
   if pack ~= nil then return pack end
   local decision = Triggers.invoke(ai, original, fields)
   if decision ~= nil then return decision end
@@ -178,6 +202,9 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  local limited = LimitedPlay.active(ai, skill, key, fields, extra)
+  if limited == nil then limited = LimitedTrigger.active(ai, skill, key, fields, extra) end
+  if limited ~= nil then return limited end
   if key == "#qiao__skill_wei008_1-judge" or key == "#qiao__skill_wei008_1-play" or key == "#qiao__skill_wei008_1-discard" then
     return AttackSkills.shensu(ai, key, extra)
   end
@@ -209,6 +236,11 @@ function M.active(ai, data)
   end
   local pack = ShiVector.active(ai, key, fields, extra)
   if pack == nil then pack = Nu.active(ai, skill, key, fields, extra) end
+  if pack == nil then pack = Zongheng.active(ai, key, fields, extra) end
+  if pack == nil then pack = ZonghengTriggers.active(ai, key, fields) end
+  if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra) end
+  if pack == nil then pack = BuchenResponse.active(ai, skill, key, extra) end
+  if pack == nil then pack = BuchenBanner.active(ai, key, extra) end
   if pack ~= nil then return pack end
   local expansion = Expansion.active(ai, key, fields)
   if expansion ~= nil then return expansion end
@@ -279,6 +311,12 @@ function M.active(ai, data)
       end
     end
     return ""
+  end
+  if skill == "virtual_viewas" and key == "#qiao__retinue_skill_wenhu-duel" then
+    local limit = tonumber((prompt or ""):match("(%d+)$")) or 1
+    local ids = StandardRetinue.duelTargets(ai, limit)
+    if #ids == 0 then return "" end
+    return { card = { skill = skill, subcards = {} }, targets = ids, interaction_data = "qiao__duel" }
   end
   if key == "#qiao__skill_jin022b_2-invoke" then
     local id, cost = Cost.cheapest(ai)
@@ -355,8 +393,13 @@ function M.active(ai, data)
     return Board.choosePlayers(ai)
   end
   if key == "#qiao__skill_jin001_2-use" then
-    if not Cost.select(ai, 1, 2, function(id) return Triggers.xingtuMaterial(ai, id) end) then return "" end
-    return chooseTargets(ai, function(target) return Triggers.xingtuTarget(ai, target) end)
+    local id, payment = Triggers.xingtuPayment(ai, ai:getEnabledCards())
+    if not id then return "" end
+    ai:selectCard(id, true)
+    return chooseTargets(ai, function(target)
+      local healing = Triggers.xingtuTarget(ai, target)
+      if healing and ai:supportScore(target, healing) + payment > 0 then return healing end
+    end)
   end
   if key == "#qiao__skill_wei002_2-ask" or key == "#qiao__skill_qun010_2-ask" then
     return Judgment.choose(ai, key == "#qiao__skill_qun010_2-ask") and Requests.reply(ai) or ""
@@ -644,10 +687,19 @@ function M.play(ai, stage)
   end
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
-  for _, name in ipairs(buttons) do
-    if SkillEffects.playsAt(name, stage) then
-      local reply = Play.play(ai, name, stage) or Expansion.play(ai, name)
-        or ShiVector.play(ai, name) or Nu.play(ai, name, stage)
+  for _, button in ipairs(buttons) do
+    local name = limitedPolicyName(button)
+    if LimitedPlay.playsAt(name, stage) then
+      local reply = LimitedPlay.play(ai, name, stage, button)
+      if reply then return reply end
+    elseif Buchen.playsAt(name, stage) then
+      local reply = Buchen.play(ai, name, button)
+      if reply then return reply end
+    elseif SkillEffects.playsAt(name, stage) then
+      local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, name)
+        or Expansion.play(ai, name, button)
+        or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
+        or BuchenBanner.play(ai, name, stage) or ArraySummon.play(ai, name, stage)
       if reply then return reply end
     end
   end
@@ -705,8 +757,12 @@ function M.chosen(ai, data)
   if type(target) == "number" then target = ai.room:getPlayerById(target) end
   local fields = (prompt or ""):split(":")
   local key = fields[1]
+  local retinueChoice = StandardRetinue.chosen(ai, key, target)
+  if retinueChoice ~= nil then return retinueChoice end
   if target then
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
+      or Zongheng.chosen(ai, key, fields, target, areas) or ZonghengTriggers.chosen(ai, key, fields, target, areas)
+      or Buchen.chosen(ai, key, fields, target, areas)
     if pack then return pack end
   end
   if key == "#qiao__skill_wu022_1-card" and type(areas) == "string" and target then
@@ -787,6 +843,14 @@ function M.chosen(ai, data)
   end
 end
 
+function M.poxi(ai, data)
+  local limited = LimitedPlay.poxi(ai, data)
+  if limited ~= nil then return limited end
+  local retinue = StandardRetinue.poxi(ai, data)
+  if retinue ~= nil then return retinue end
+  return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data) or BuchenBanner.poxi(ai, data)
+end
+
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
@@ -821,7 +885,12 @@ function M.choice(ai, data)
       end
     end
   end
-  local pick = ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
+  local pick = ArraySummon.choice(ai, skillName, choices)
+    or ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
+    or ZonghengTriggers.choice(ai, skillName, choices, fields)
+    or Buchen.choice(ai, skillName, choices, fields[1])
+    or BuchenResponse.choice(ai, skillName, choices)
+    or BuchenBanner.choice(ai, skillName, choices)
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
     or Expansion.choice(ai, choices, fields)
   if fields[1] == "#qiao__skill_shu008_1-choice" or fields[1] == "#qiao__skill_shu013_1-choice" then
@@ -863,11 +932,16 @@ function M.choice(ai, data)
     and (prompt or ""):startsWith("#qiao__retinue_skill_qingzhou_jingrui-choose:") then
     local discard = "#qiao__retinue_skill_qingzhou_jingrui-option-discard"
     local damage = "#qiao__retinue_skill_qingzhou_jingrui-option-damage"
-    local cheap = table.find(ai.player:getCardIds("h"), function(id)
-      return not ai.player:prohibitDiscard(id) and Cost.value(ai, id) <= 4
-    end)
-    pick = (ai.player.hp <= 2 or cheap) and discard or damage
-    if not table.contains(choices, pick) then pick = choices[1] end
+    if table.contains(choices, discard) and table.contains(choices, damage) then
+      local player, source = ai.player, M.promptTarget(ai, fields, 2)
+      local _, discardValue = Requests.bestCard(player:getCardIds("h"), function(id)
+        if not player:prohibitDiscard(id) then return -Cost.value(ai, id) end
+      end)
+      local outcome = Damage.assess(ai, player, 1, fk.NormalDamage, { source = source })
+      pick = discardValue and (outcome.unsafe or discardValue >= Damage.value(outcome)) and discard or damage
+    else
+      pick = choices[1]
+    end
   elseif skillName == "qiao__drowning" then
     local player = ai.player
     local effect = Damage.effect(ai, player)

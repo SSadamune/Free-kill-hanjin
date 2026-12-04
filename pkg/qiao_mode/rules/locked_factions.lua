@@ -205,7 +205,12 @@ function M.deal(room, plan, count)
   if not draft then return end
 
   local assigned, offers = {}, {}
+  -- These public opening facts survive seat swaps, deaths and human takeover.
+  -- The AI must not consult the private assigned-faction table.
+  if options.humanVsAI then room.qiaoOpeningRobots = {} end
+  if M.isLandlord(room) then room.qiaoOpeningLandlord = room.players[1].id end
   for seat, player in ipairs(room.players) do
+    if options.humanVsAI then room.qiaoOpeningRobots[player.id] = player.serverplayer:getState() == fk.Player_Robot end
     assigned[player], offers[player] = draft.kingdoms[seat], {}
   end
   for _, slot in ipairs(draft.slots) do

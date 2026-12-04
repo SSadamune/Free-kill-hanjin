@@ -3,10 +3,33 @@ local M = {}
 local profiles = { "aggressive", "conservative", "supportive", "draw" }
 local roomSerial = 0
 
-M.riskByProfile = {}
+local riskWeight = { aggressive = 0.2, conservative = -0.2 }
 
-function M.expectedValue(ai, value)
-  return value * (M.riskByProfile[ai.personality] or 1.0)
+-- An aggregate mean is sufficient for a forecast that has no outcome distribution.
+function M.expectedValue(_, value)
+  return value
+end
+
+local function riskAdjusted(ai, mean, deviation, lowest, highest)
+  local value = mean + (riskWeight[ai.personality] or 0) * deviation
+  return math.max(lowest, math.min(highest, value))
+end
+
+function M.binaryValue(ai, chance, success, failure)
+  failure = failure or 0
+  local mean = chance * success + (1 - chance) * failure
+  local deviation = math.sqrt(chance * (1 - chance)) * math.abs(success - failure)
+  return riskAdjusted(ai, mean, deviation, math.min(success, failure), math.max(success, failure))
+end
+
+function M.uniformValue(ai, outcomes)
+  local total = 0
+  for _, value in ipairs(outcomes) do total = total + value end
+  local mean = total / #outcomes
+  local squaredDeviation = 0
+  for _, value in ipairs(outcomes) do squaredDeviation = squaredDeviation + (value - mean) ^ 2 end
+  return riskAdjusted(ai, mean, math.sqrt(squaredDeviation / #outcomes),
+    math.min(table.unpack(outcomes)), math.max(table.unpack(outcomes)))
 end
 
 function M.assign(room)

@@ -19,3 +19,4 @@
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wu-jin046-zhouchu.md#验收场景)
 
 - [WunanCostsAtLeastTwoAndOnlyOnce](../../../../../tests/buchen_middle.lua#L76)
+- 机器人回归使用同席的两个【无难军】实例。第一次支付两张牌封锁【闪】，第二次询问保留剩余牌，实际伤害命中。[机器人原生用例](../../../../../tests/robot_ai.lua)

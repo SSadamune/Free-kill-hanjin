@@ -7,6 +7,7 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local LimitedUses = require "packages.qiao.pkg.qiao_mode.rules.limited_skill_uses"
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
 local WeiLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
@@ -14,6 +15,7 @@ local WuLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Heg = require "packages.hegemony.util"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
+local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_triggers"
 
 local M = {}
 
@@ -38,6 +40,23 @@ local function damageScore(ai, target)
 end
 
 local canHeal = Health.canRecover
+
+local function dingjunReturn(ai, source, ids)
+  local side = ai:isFriend(source) and 1 or (ai:isEnemy(source) and -1 or 0)
+  local function value(id)
+    local benefit = side ~= 0 and side * Cost.gainValue(ai, source, Fk:getCardById(id)) or 0
+    return benefit - Cost.value(ai, id)
+  end
+  local first, firstValue = Requests.bestCard(ids, value)
+  local second, secondValue = Requests.bestCard(ids, function(id)
+    if id ~= first then return value(id) end
+  end)
+  if not second then return end
+  local enyuan = "qiao__skill_shu024_2"
+  local draw = source and source:hasShownSkill(enyuan) and Cost.effectable(source, enyuan)
+    and Income.unknown(ai, ai.player) or 0
+  return first, second, firstValue + secondValue + draw
+end
 
 local function fudiScore(ai, source)
   if not ai:isEnemy(source) then return end
@@ -203,6 +222,18 @@ function M.diaoduCard(ai, target, ids)
 end
 
 function M.active(ai, key, fields)
+  if key == "#qiao__retinue_skill_bazhenbing-target" then
+    local current = ai.room.current
+    return Requests.targets(ai, function(to)
+      if to == current or to.hp < 1 then return end
+      if current == ai.player then return ZonghengTriggers.lureValue(ai, to) end
+      if ai:isFriend(to) and ai:isEnemy(current) and to.hp + to.shield <= 2
+        and (current:inMyAttackRange(to) or current:getHandcardNum() >= 3) then
+        return Health.harm(ai, to, 1) / math.max(1, to.hp + to.shield)
+      end
+    end, 2)
+  end
+
   local function pay(count, budget, eligible)
     if Cost.select(ai, count, budget, eligible) then return Requests.reply(ai) end
     return ""
@@ -254,6 +285,12 @@ function M.active(ai, key, fields)
         return ai:isEnemy(victim) and target:canUseTo(slash, victim, { bypass_distances = true, bypass_times = true })
       end) then return 4 / (1 + target:getHandcardNum()) end
     end)
+  elseif key == "#qiao__skill_shu024_1-return-cards" then
+    local first, second = dingjunReturn(ai, playerAt(ai, fields, 3), ai:getEnabledCards())
+    if not second then return "" end
+    ai:selectCard(first, true)
+    ai:selectCard(second, true)
+    return Requests.reply(ai)
   elseif key == "#qiao__skill_wei021b_1-return" then
     local id, value = Cost.cheapest(ai, function(cardId) return Fk:getCardById(cardId).type ~= Card.TypeBasic end)
     if Cost.select(ai, 2, value, function(cardId) return Fk:getCardById(cardId).type == Card.TypeBasic end) then
@@ -298,14 +335,22 @@ function M.choice(ai, choices, fields)
       and M.diaoduCard(ai, player, player:getCardIds("e")) then return "#qiao__skill_wu022_1-obtain" end
     return "Cancel"
   elseif key == "#qiao__skill_shu024_1-choose" then
-    local target = playerAt(ai, fields, 3)
-    local plain = table.find(choices, function(name)
-      return name == "qiao__slash" and Cards.safeDamage(ai, Fk:cloneCard(name), target)
-    end)
-    if plain then return plain end
-    return table.find(choices, function(name)
-      return Fk.all_card_types[name] and Cards.safeDamage(ai, Fk:cloneCard(name), target)
-    end) or "#qiao__skill_shu024_1-return"
+    local source, target = playerAt(ai, fields, 2), playerAt(ai, fields, 3)
+    local giveBack = "#qiao__skill_shu024_1-return"
+    local best, bestValue
+    if table.contains(choices, giveBack) then
+      local _, _, value = dingjunReturn(ai, source, ai.player:getCardIds("h"))
+      if value then best, bestValue = giveBack, value end
+    end
+    for _, name in ipairs(choices) do
+      if Fk.all_card_types[name] then
+        local slash = Fk:cloneCard(name)
+        slash.skillName = "qiao__skill_shu024_1"
+        local value = Cards.attackValue(ai, slash, target)
+        if value and (not bestValue or value > bestValue) then best, bestValue = name, value end
+      end
+    end
+    return best or choices[1]
   end
 end
 
@@ -414,9 +459,18 @@ function play.qiao__retinue_skill_feixiongjun(ai)
   local bypass = { bypass_distances = true, bypass_times = true }
   local player = ai.player
   return Requests.targets(ai, function(target)
-    local _, value = Removal.pick(ai, target, "hej", true)
-    if value and value >= 5 and player:canUseTo(snatch, target, bypass) and player:canUseTo(slash, target, bypass)
-      and Cards.safeDamage(ai, slash, target) then return ai:hostileScore(target, value + 4 - target.hp) end
+    if not ai:isEnemy(target) then return end
+    local value = 0
+    if player:canUseTo(snatch, target, bypass) then
+      local _, gain = Removal.pick(ai, target, "hej", true)
+      value = gain or 0
+    end
+    if player:canUseTo(slash, target, bypass) then
+      local outcome = Cards.damageOutcome(ai, slash, target)
+      if outcome and outcome.unsafe then return end
+      value = value + (Cards.attackValue(ai, slash, target) or (outcome and outcome.balance) or 0)
+    end
+    if value > Health.damage(ai, 1) then return ai:hostileScore(target, value) end
   end)
 end
 
@@ -445,9 +499,21 @@ end
 
 function play.qiao__skill_wei021b_2(ai)
   local player = ai.player
-  if not player.faceup or player:isHandAreaSealed() or player:getMaxCards() <= 0 then return end
-  if not table.every(player:getCardIds("h"), function(id) return Cost.value(ai, id) <= 3 end) then return end
-  if player.maxHp < 3 then return end
+  local price, gain = 0, 0
+  for _, id in ipairs(player:getCardIds("h")) do price = price + Cost.value(ai, id) end
+  for _, target in ipairs(ai.room:getPresentPlayers()) do
+    if ai:isFriend(target) then
+      -- All of the user's hand has already become the trick's subcards at CardUsing.
+      local hand = target == player and 0 or target:getHandcardNum()
+      gain = gain + math.max(0, target.maxHp - hand) * Income.unknown(ai, target)
+    end
+  end
+  local draw = Income.unknown(ai, player)
+  if player.faceup and player:getMaxCards() > 0 and draw > 0 then
+    -- A redraw also supplies the one-card payment for the extra turn.
+    gain = gain + math.max(0, Income.drawPhaseCount(ai, player) - 1) * draw
+  end
+  if gain - price < 2 * math.max(3, draw) then return end
   return Requests.targets(ai, function(target) if target == player then return 1 end end)
 end
 
@@ -469,9 +535,8 @@ function play.qiao__skill_qun022a_1(ai)
   if player:isHandAreaSealed() or not Cost.discard(ai, 1, 2) then return end
   return Requests.targets(ai, function(target)
     if not ai:isFriend(target) then return end
-    local valuable = table.find(target:getAllSkills(), function(skill)
-      return skill.name ~= "qiao__skill_qun022a_1" and skill:hasTag(Skill.Limited)
-        and target:usedSkillTimes(skill.name, Player.HistoryGame) > 0
+    local valuable = table.find(LimitedUses.xiongsuanChoices(target), function(name)
+      return name ~= "qiao__skill_qun022a_1"
     end)
     if target.hp >= 3 and (target.shield > 0 or valuable) then return 3 + target.hp end
   end)
@@ -530,10 +595,10 @@ play[WeiLord.HUIBIAN] = function(ai)
   end)
 end
 
-function M.play(ai, name)
+function M.play(ai, name, button)
   if not play[name] then return end
   if name == "qiao__skill_wei020_1" and ai.player:getHandcardNum() ~= 1 then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local result = play[name](ai)
   if result and result ~= "" then return result end
   ai:unSelectAll()

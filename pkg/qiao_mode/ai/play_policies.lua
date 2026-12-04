@@ -2,6 +2,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Request = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Minsi = require "packages.qiao.pkg.qiao_generals.util.minsi"
 local Heg = require "packages.hegemony.util"
+local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
@@ -107,10 +108,21 @@ function play.qiao__skill_wei013_1(ai) return attackPindian(ai, AttackSkills.dri
 function play.qiao__skill_han013_1(ai) return attackPindian(ai, AttackSkills.fenyue) end
 
 function play.qiao__skill_qun013_2(ai)
-  local allies = #table.filter(ai.room:getPresentPlayers(), function(target)
-    return target ~= ai.player and ai:isFriend(target)
-  end)
-  if allies >= 2 or (allies == 1 and ai.player.hp == 1) then return Request.reply(ai) end
+  local player = ai.player
+  local gain, hidden = 0, 0
+  for _, target in ipairs(ai.room:getPresentPlayers()) do
+    if ai:isFriend(target) then
+      gain = gain + 3 * Income.unknown(ai, target)
+    elseif target.kingdom == "unknown" then
+      hidden = hidden + 1
+    end
+  end
+  if KingdomSize.isLeastPopulous(ai.room, player) then gain = gain + Health.recovery(ai, player, 1) end
+  -- Waiting may let more allies draw three. In a revealed endgame there is
+  -- no such gain, and at critical HP healing now takes precedence.
+  local futureDraws = 3 * math.min(2, hidden)
+  local reserve = player.hp <= 1 and 0 or futureDraws * Income.unknown(ai, player)
+  if gain > reserve then return Request.reply(ai) end
 end
 
 function play.qiao__skill_jin013_2(ai)
@@ -222,7 +234,13 @@ function play.qiao__skill_qun007_2(ai)
 end
 
 function play.qiao__retinue_skill_qingzhou_jingrui(ai)
-  return Request.targets(ai, function(target) return ai:hostileScore(target, 20 - target.hp) end)
+  return Request.targets(ai, function(target)
+    if not ai:isEnemy(target) then return end
+    local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
+    if not value then return end
+    if not target:isKongcheng() then value = math.min(value, Removal.handLoss(ai, target)) end
+    return ai:hostileScore(target, value)
+  end)
 end
 
 function play.qiao__skill_shu001_1(ai)
@@ -443,10 +461,10 @@ function M.yinghun(ai)
   end)
 end
 
-function M.play(ai, name, stage)
+function M.play(ai, name, stage, button)
   local action = play[name]
   if not action then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local reply = action(ai, stage)
   if reply and reply ~= "" then return reply end
   ai:unSelectAll()

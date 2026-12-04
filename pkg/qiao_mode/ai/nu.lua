@@ -488,9 +488,9 @@ function play.qiao__skill_em_jin001_consume(ai, stage)
   return ""
 end
 
-function M.play(ai, name, stage)
+function M.play(ai, name, stage, button)
   if not play[name] then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local reply = play[name](ai, stage)
   if reply ~= "" then return reply end
   ai:unSelectAll()

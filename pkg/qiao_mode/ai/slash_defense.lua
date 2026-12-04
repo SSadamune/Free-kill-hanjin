@@ -90,7 +90,7 @@ end
 function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)
   local chance = M.hitChance(source, card, target, use, ignoredSkill)
   if chance == 1 then return value end
-  return Personality.expectedValue(ai, value * chance)
+  return Personality.binaryValue(ai, chance, value)
 end
 
 return M

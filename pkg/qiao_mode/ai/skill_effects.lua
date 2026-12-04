@@ -62,6 +62,7 @@ M.dyingProtection = {
 }
 
 local playStages = {
+  qiao__array_summon = "support", -- 阵法召唤
   qiao__skill_han007_1 = "draw", -- 敏思
   qiao__skill_wu001_1 = "draw", -- 制衡
   qiao__luminous_pearl_skill = "draw",
@@ -72,6 +73,8 @@ local playStages = {
   qiao__skill_wu004_1 = "draw", -- 苦肉与诈降
   qiao__skill_qun013_2 = "draw", -- 雄异
   qiao__retinue_skill_lujiang_shangjia = { draw = true, attack_prep = true },
+  qiao__retinue_skill_bingzhou_langqi = "attack_prep",
+  qiao__retinue_skill_wenhu = "last",
   qiao__skill_wu008_1 = "support", -- 结姻
   qiao__skill_wu015a_1 = "support", -- 直谏
   qiao__skill_jin013_2 = "disrupt", -- 克清
@@ -115,6 +118,20 @@ local playStages = {
   qiao__skill_wu048_1 = "disrupt",
   qiao__retinue_skill_jiefanwei = "support",
   qiao__skill_em_jin001_consume = { draw = true, last = true },
+  qiao__skill_han027_1 = "damage",
+  qiao__skill_han027_1_zongheng = "damage",
+  qiao__skill_wei058_1 = "disrupt",
+  qiao__skill_wei058_1_zongheng = "disrupt",
+  qiao__skill_shu074_2 = "disrupt",
+  qiao__skill_shu074_2_zongheng = "disrupt",
+  qiao__skill_wu089_2 = "attack_prep",
+  qiao__skill_wu089_2_zongheng = "attack_prep",
+  qiao__skill_qun078_1 = "disrupt",
+  qiao__skill_qun078_1_zongheng = "disrupt",
+  qiao__skill_jin042_1 = "damage",
+  qiao__skill_jin042_1_zongheng = "damage",
+  qiao__skill_jin045_1 = "attack_prep",
+  qiao__mojun_xijieling = "damage",
 }
 
 function M.playsAt(name, stage)
@@ -124,13 +141,14 @@ end
 
 local longdan, wuku, xiewei = "qiao__skill_shu005_1", "qiao__skill_jin006_3", "qiao__skill_qun139_1"
 M.viewAs = {
-  slash = { "qiao__skill_shu002_1", longdan, wuku, xiewei, "qiao__skill_shu054_1", "qiao_battle_royal&" },
+  slash = { "qiao__skill_weijin069_1", "qiao__skill_shu002_1", longdan, wuku, xiewei, "qiao__skill_shu054_1", "qiao_battle_royal&" },
   dismantlement = { "qiao__skill_wu002_1" }, -- 奇袭
   supply_shortage = { "qiao__skill_wei010_1" },
-  jink = { "qiao__skill_wei007_1", longdan, wuku, xiewei, "qiao_battle_royal&" },
+  jink = { "qiao__skill_weijin069_1", "qiao__skill_wei007_1", longdan, wuku, xiewei, "qiao__skill_jinwu055_2", "qiao_battle_royal&" },
   peach = { longdan, "qiao__skill_qun001_1", wuku },
-  nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku },
-  iron_chain = { "qiao__skill_shu010_1" },
+  nullification = { "qiao__skill_shu011_3", "qiao__retinue_skill_bazhenbing_viewas", wuku,
+    "qiao__skill_jinwu055_2" },
+  iron_chain = { "qiao__skill_shu010_1", "qiao__skill_jin017_3" },
   fire_attack = { "qiao__skill_shu011_2" },
   duel = { "qiao__qun_cards_state", wuku },
   unexpectation = { "qiao__skill_jin006_2", wuku },

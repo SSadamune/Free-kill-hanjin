@@ -71,17 +71,24 @@ local function modifiedAmount(hits, player, amount, nature, options)
   return math.max(0, amount)
 end
 
-local function summarize(ai, hits, partner)
+local function summarize(ai, hits, partner, forced)
   local result = { friends = 0, enemies = 0, unknown = 0, enemyDying = 0, unsafe = false, balance = 0 }
   for player, hit in pairs(hits) do
     if hit.damage > 0 or hit.hpLoss > 0 then
       local harm, dying = Health.harm(ai, player, hit.damage, hit.hpLoss)
       local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage, hit.card) or 0
-      if ai:isFriend(player) or (partner and partner:isFriend(player)) then
+      -- A hidden target is evaluated once as an enemy and once as a friend.
+      -- The caller combines those two real outcomes with the public
+      -- probability and the seat's risk preference. Other hits keep using
+      -- only confirmed relations.
+      local side = forced and forced.player == player and forced.side or nil
+      if side == "friend" or (not side and (ai:isFriend(player)
+        or (partner and partner:isFriend(player)))) then
         result.friends = result.friends + 1
         result.unsafe = result.unsafe or dying
         result.balance = result.balance - harm + reaction
-      elseif ai:isEnemy(player) and (not partner or partner:isEnemy(player)) then
+      elseif side == "enemy" or (not side and ai:isEnemy(player)
+        and (not partner or partner:isEnemy(player))) then
         result.enemies = result.enemies + 1
         if dying then result.enemyDying = result.enemyDying + 1 end
         result.balance = result.balance + harm - reaction
@@ -163,7 +170,7 @@ function M.assess(ai, target, amount, nature, options)
     propagates = spread(hits, chainedPlayers(ai.room), target, direct, nature, options)
   end
   local followupValue = damageFollowups(ai, options.source, hits)
-  local result = summarize(ai, hits, options.partner)
+  local result = summarize(ai, hits, options.partner, options.forced)
   result.balance = result.balance + followupValue
   result.direct, result.propagates = direct, propagates
   result.directHpLoss = hits[target].hpLoss

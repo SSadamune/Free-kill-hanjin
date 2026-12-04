@@ -20,6 +20,8 @@
 
 ## 验证
 
+- 机器人从原生活动回包发动〖回澜〗。被重置的队友在自己的虚拟【杀】请求中选中敌人并造成伤害。[机器人原生用例](../../../../../tests/robot_ai.lua)
+
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wu-jin080-wuyan.md#验收场景)
 
 - [PingjiangRequiresActualChainTransition](../../../../../tests/buchen_upper.lua#L63)

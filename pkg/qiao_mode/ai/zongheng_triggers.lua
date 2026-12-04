@@ -1,0 +1,214 @@
+local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
+local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local CardRules = require "packages.qiao.pkg.qiao_mode.rules.cards"
+local Heg = require "packages.hegemony.util"
+local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+
+local M = {}
+local shejian, yusui = "qiao__skill_qun060_2", "qiao__skill_wu089_1"
+local wanggui, qiao, yuyan = "qiao__skill_wei084_1", "qiao__skill_shu078_1", "qiao__skill_shu078_2"
+local jizhan = "qiao__skill_jin045_1"
+
+local function targetFrom(ai, fields, index)
+  local id = tonumber(fields[index])
+  return id and ai.room:getPlayerById(id)
+end
+
+local function damageValue(ai, to, amount)
+  return Damage.enemyValue(ai, to, amount, fk.NormalDamage, { source = ai.player }) or 0
+end
+
+local function hpValue(ai, target, n)
+  if n <= 0 then return 0 end
+  local value = Health.harm(ai, target, 0, n)
+  return value
+end
+
+local function sourceOf(ai, name)
+  local frame = Selection.currentCost(ai.player)
+  local data = frame and frame.data
+  if data and data.from then return data.from, data end
+  local event = Requests.context(ai, name)
+  return event and event.data.from, event and event.data
+end
+
+function M.invoke(ai, name, key, fields)
+  local player = ai.player
+  if key == "#qiao-feidu" then
+    local target = targetFrom(ai, fields, 3)
+    return ai:isEnemy(target) and target:getMark(Z.responseBan) == 0
+      and (target:getHandcardNum() > 0 or #target:getCardIds("e") > 0)
+  elseif key == "#qiao-wanggui-hide" then
+    return false
+  elseif name == "qiao__skill_han045_1" or name == "qiao__skill_wu018_3" then
+    return Income.unknown(ai, player) > 0
+  elseif name == "qiao__skill_shu074_1" or name == wanggui then
+    return table.find(ai.room:getPresentPlayers(), function(to)
+      return ai:isFriend(to) and Income.unknown(ai, to) > 0
+    end) ~= nil
+  elseif name == qiao or name == yusui or name == shejian then
+    local to = sourceOf(ai, name)
+    if not ai:isEnemy(to) then return false end
+    if name == qiao then
+      local _, value = Removal.pick(ai, to, "he", false)
+      return value ~= nil and value > Removal.discardLoss(ai, player, 1)
+    elseif name == yusui then
+      if player.hp <= 1 then return false end
+      local loss = hpValue(ai, to, to.hp - player.hp + 1)
+      return math.max(loss, Removal.discardLoss(ai, to, to.maxHp)) > hpValue(ai, player, 1)
+    end
+    local hand, cost = player:getCardIds("h"), 0
+    for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
+    local _, discard = Removal.pick(ai, to, "he", false)
+    local damage = damageValue(ai, to, 1)
+    return math.max(damage, (discard or 0) * math.min(#hand, #to:getCardIds("he"))) > cost
+  elseif name == "qiao__skill_qun078_2" then
+    local from, damage = sourceOf(ai, name)
+    local to = damage and damage.to
+    if not ai:isFriend(from) or not ai:isEnemy(to) or damage.damage <= 0 then return false end
+    local options = { source = from, card = damage.card, alreadyChained = damage.chain }
+    local before = Damage.assess(ai, to, damage.damage, damage.damageType, options)
+    local after = Damage.assess(ai, to, damage.damage * 2, damage.damageType, options)
+    if not Damage.worth(after) then return false end
+    local shown = Heg.getGeneralsRevealedNum(to)
+    local cost = 0
+    if shown > 0 then
+      if player.hp <= 1 then return false end
+      cost = hpValue(ai, player, 1) + (shown >= 2 and Income.unknown(ai, player) or 0)
+    end
+    return Damage.value(after) - Damage.value(before) > cost
+  end
+end
+
+function M.active(ai, key, fields)
+  if key == "#qiao-honghuan" then
+    return Judgment.choose(ai, true) and Requests.reply(ai) or ""
+  elseif key == "#qiao_xunshou-discard" then
+    local to = targetFrom(ai, fields, 3)
+    local value = to and damageValue(ai, to, 1)
+    return value and value > 0 and Cost.discard(ai, 1, value) and Requests.reply(ai) or ""
+  elseif key == "#qiao-wanggui" then
+    return Requests.targets(ai, function(to) return ai:hostileScore(to, hpValue(ai, to, 1)) end)
+  elseif key == "#qiao-yuyan" then
+    return Requests.targets(ai, function(to)
+      if not ai:isEnemy(to) then return end
+      local _, loss = Removal.pick(ai, to, "he", false)
+      if loss then return ai:hostileScore(to, loss) end
+    end)
+  elseif key == "#qiao-dunmu" then
+    local player = ai.player
+    if player.phase > Player.Play or player:usedSkillTimes("qiao__alliance", Player.HistoryPhase) > 0
+      or not table.find(ai.room:getPresentPlayers(), function(to) return ai:isEnemy(to) and not to:isHandAreaSealed() end) then
+      return ""
+    end
+    return Cost.select(ai, 1, Income.unknown(ai, player), function(id)
+      local card = Fk:getCardById(id)
+      return not CardRules.hasAllianceMark(card) and not CardRules.isHeji(card)
+    end) and Requests.reply(ai) or ""
+  end
+end
+
+function M.choice(ai, name, choices, fields)
+  local player = ai.player
+  if name == "qiao__skill_han027_2" then
+    local to = targetFrom(ai, fields, 3)
+    if ai:isFriend(to) and player.maxHp > 2 and player.hp < player.maxHp
+      and 2 * Income.unknown(ai, to) > Health.damage(ai, 1) then return "qiao-qiongjie-hp" end
+    return "Cancel"
+  elseif name == yusui and table.contains(choices, "qiao-yusui-hp") then
+    local to = sourceOf(ai, name)
+    if to and table.contains(choices, "qiao-yusui-discard")
+      and Removal.discardLoss(ai, to, to.maxHp) > hpValue(ai, to, to.hp - player.hp) then return "qiao-yusui-discard" end
+    return "qiao-yusui-hp"
+  elseif name == shejian and table.contains(choices, "qiao-shejian-discard") then
+    local to = sourceOf(ai, name)
+    local _, loss
+    if to then _, loss = Removal.pick(ai, to, "he", false) end
+    if loss and loss > damageValue(ai, to, 1) then return "qiao-shejian-discard" end
+    return "qiao-shejian-damage"
+  elseif name == yuyan and table.contains(choices, "qiao-yuyan-give") then
+    local owner = targetFrom(ai, fields, 3)
+    if ai:isFriend(owner) then return "qiao-yuyan-give" end
+    local removal = Removal.maxLoss(ai, player, false) or 0
+    local _, gift = Requests.bestCard(player:getCardIds("h"), function(id)
+      return -Cost.value(ai, id) - (owner and Cost.gainValue(ai, owner, Fk:getCardById(id)) or 0)
+    end)
+    if gift and -gift < removal then return "qiao-yuyan-give" end
+    return "qiao-yuyan-discard"
+  end
+end
+
+function M.chosen(ai, key, _, target, areas)
+  if key == "#qiao_qiao-first-discard" or key == "#qiao_yuyan-discard" or key == "#qiao_shejian-discard" then
+    return Removal.choose(ai, target, areas, false)
+  end
+end
+
+function M.lureValue(ai, target, excluded)
+  if not ai:isFriend(target) or target == ai.player then return end
+  for _, id in ipairs(ai.player:getHandlyIds()) do
+    local card = Fk:getCardById(id)
+    if id ~= excluded and (card.trueName == "archery_attack" or card.trueName == "savage_assault")
+      and not ai.player:prohibitUse(card) then
+      local targets = card:getAvailableTargets(ai.player)
+      if table.contains(targets, target) then
+        local before = Damage.group(ai, card, targets)
+        local after = Damage.group(ai, card, table.filter(targets, function(to) return to ~= target end))
+        if Damage.worth(after) and not Damage.worth(before) then return after.balance - before.balance end
+      end
+    end
+  end
+end
+
+function M.play(ai, name)
+  if name ~= jizhan then return end
+  ai:selectSkill(name, true)
+  ai.handler:updateInteraction("qiao__lure_tiger")
+  local id, price = Cost.cheapest(ai, nil, "lure_tiger")
+  if id then
+    ai:selectCard(id, true)
+    local reply = Requests.targets(ai, function(to)
+      local value = M.lureValue(ai, to, id)
+      if value and value > price then return value end
+    end)
+    if reply ~= "" then return reply end
+    ai:selectCard(id, false)
+  end
+  ai.handler:updateInteraction("qiao__archery_attack")
+  local materials = ai:getEnabledCards()
+  table.sort(materials, function(a, b)
+    local av, bv = Cost.value(ai, a, "archery_attack"), Cost.value(ai, b, "archery_attack")
+    return av == bv and a < b or av < bv
+  end)
+  for _, material in ipairs(materials) do
+    ai:selectCard(material, true)
+    local card = ai.handler:getUsingCard()
+    if card then
+      local targets = card:getAvailableTargets(ai.player)
+      local payoff = 0
+      for _, to in ipairs(targets) do
+        local amount = Damage.cardAmount(card, nil, ai.player)
+        local result = Damage.assess(ai, to, amount, fk.NormalDamage, {
+          card = card, source = ai.player, ignoreTargetArmor = true,
+        })
+        payoff = payoff + Personality.expectedValue(ai, 0.85 ^ to:getHandcardNum() * Damage.value(result))
+      end
+      if payoff > Cost.value(ai, material, "archery_attack") then
+        local reply = Requests.reply(ai)
+        if reply ~= "" then return reply end
+      end
+    end
+    ai:selectCard(material, false)
+  end
+  ai:unSelectAll()
+end
+
+return M

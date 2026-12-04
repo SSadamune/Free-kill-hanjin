@@ -7,6 +7,7 @@
 -- 势力比较与统计复用锁定上游 hegemony 的公共入口（compareKingdomWith /
 -- getKingdomPlayersNum），不自行聚合势力字符串，也不额外处理野心家。
 local H = require "packages.hegemony.util"
+local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun013_2",
@@ -34,16 +35,7 @@ skill:addEffect("active", {
       end
     end
 
-    if player.dead then return end
-    local kingdom = H.getKingdom(player)
-    if kingdom == nil or kingdom == "" or kingdom == "unknown" then return end
-    local mapper = H.getKingdomPlayersNum(room)
-    local num = mapper[kingdom]
-    if num == nil then return end
-    for _, other in pairs(mapper) do
-      if other < num then return end
-    end
-    if player:isWounded() then
+    if not player.dead and player:isWounded() and KingdomSize.isLeastPopulous(room, player) then
       room:recover {
         who = player,
         num = 1,
