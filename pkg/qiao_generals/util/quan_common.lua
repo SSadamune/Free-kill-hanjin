@@ -77,6 +77,8 @@ function M.discardOnePerArea(room, target, skillName)
       min_num = 1,
       max_num = 1,
       include_equip = false,
+      actual_only = true,
+      discard_mode = "effect",
       skill_name = skillName,
       prompt = "#qiao_quan_discard_hand:::" .. skillName,
       cancelable = false,

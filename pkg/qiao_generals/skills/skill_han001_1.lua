@@ -31,6 +31,7 @@ skill:addEffect(fk.TargetConfirmed, {
       }) then return false end
       chosen = {}
     else
+      -- 天命已经按可弃的实际手牌确定张数，并在仅选牌后修正异常回包。
       chosen = room:askToDiscard(player, {
         min_num = count,
         max_num = count,

@@ -64,6 +64,7 @@ skill:addEffect(fk.EventPhaseStart, {
         room:askToDiscard(to, {
           min_num = 1,
           max_num = 1,
+          discard_mode = "effect",
           include_equip = true,
           skill_name = skill.name,
           prompt = "#qiao__skill_wu009_1-throw:::1",
@@ -77,6 +78,7 @@ skill:addEffect(fk.EventPhaseStart, {
         room:askToDiscard(to, {
           min_num = n,
           max_num = n,
+          discard_mode = "effect",
           include_equip = true,
           skill_name = skill.name,
           prompt = "#qiao__skill_wu009_1-throw:::" .. n,

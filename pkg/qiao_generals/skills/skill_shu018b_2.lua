@@ -132,6 +132,7 @@ skill:addEffect(fk.AfterCardsMove, {
     room:askToDiscard(to, {
       min_num = 1,
       max_num = 1,
+      discard_mode = "effect",
       include_equip = true,
       skill_name = skill.name,
       prompt = "#qiao__skill_shu018b_2-discard",

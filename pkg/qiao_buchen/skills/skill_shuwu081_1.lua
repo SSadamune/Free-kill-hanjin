@@ -4,13 +4,15 @@ local skill = fk.CreateSkill { name = "qiao__skill_shuwu081_1", tags = { Skill.C
 skill.qiaoImplemented = true
 
 local function resolve(self, event, target, p, data)
-  local canDiscard = Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0
+  local payment = {min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name,
+    discard_mode = "cost", cancelable = false, prompt = "#qiao_weigu-discard"}
+  local canDiscard = Discard.check(p, payment).executable
   local ids
   if
     canDiscard
     and p.room:askToChoice(p, { choices = { "draw1", "discard1" }, skill_name = skill.name, prompt = "#qiao_weigu-choice" }) == "discard1"
   then
-    ids = M.discard(p, skill.name, "#qiao_weigu-discard", 1)
+    ids = p.room:askToDiscard(p, payment)
   else
     ids = p:drawCards(1, skill.name)
     if #ids > 0 and M.present(p) then

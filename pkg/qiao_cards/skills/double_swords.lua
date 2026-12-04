@@ -10,9 +10,9 @@ skill:addEffect(fk.TargetSpecified, {
       and player:compareGenderWith(data.to, true)
   end,
   on_use = function(self, event, target, player, data)
-    local params = {min_num = 1, max_num = 1, include_equip = false, cancelable = true,
+    local params = {min_num = 1, max_num = 1, discard_mode = "cost", include_equip = false, cancelable = true,
       skill_name = skill.name, prompt = "#double_swords-invoke:" .. player.id}
-    if Discard.discardableCount(data.to, params) > 0 and #player.room:askToDiscard(data.to, params) > 0 then return end
+    if Discard.check(data.to, params).executable and #player.room:askToDiscard(data.to, params) > 0 then return end
     player:drawCards(1, skill.name)
   end,
 })

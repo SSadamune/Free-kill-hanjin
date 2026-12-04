@@ -12,7 +12,7 @@ skill.qiaoImplemented = true
 
 local HAOSHI = "qiao__skill_wu014_1"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
-local payment = {include_equip = true, skill_name = skill.name}
+local payment = {include_equip = true, skill_name = skill.name, discard_mode = "cost"}
 local EXPIRY = "qiao__wu_dimeng_expiry"
 local GRANT_MARK = "qiao_wu_dimeng_granted"
 
@@ -99,12 +99,7 @@ skill:addEffect("active", {
     local diff = math.abs(beforeA - beforeB)
     local costCards = effect.cards or {}
     if #costCards ~= diff then return end
-    local seen = {}
-    for _, id in ipairs(costCards) do
-      if seen[id] or not canDiscard(player, id) then return end
-      seen[id] = true
-    end
-    if #costCards > 0 then room:throwCard(costCards, skill.name, player, player) end
+    if diff > 0 and not Discard.payDiscardCost(player, costCards, payment) then return end
     if player.dead or a.dead or b.dead or a:isRemoved() or b:isRemoved() then return end
 
     room:swapAllCards(player, { a, b }, skill.name)

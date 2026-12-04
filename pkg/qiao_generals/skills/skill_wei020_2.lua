@@ -37,11 +37,12 @@ skill:addEffect(fk.Damaged, {
         min_num = 1,
         max_num = 1,
         include_equip = false,
+        discard_mode = "effect",
         skill_name = skill.name,
         prompt = "#qiao__skill_wei020_2-discard",
         cancelable = false,
       }
-      if Discard.discardableCount(from, payment) > 0 then room:askToDiscard(from, payment) end
+      if Discard.check(from, payment).limits.max > 0 then room:askToDiscard(from, payment) end
     end
   end,
 })

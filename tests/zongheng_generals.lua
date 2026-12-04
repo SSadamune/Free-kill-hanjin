@@ -341,24 +341,32 @@ function T:testHonghuanMingzheAndDunmu()
   end)
 end
 
-function T:testYusuiLosesHpThenDiscardsEquipment()
+local function yusuiDiscardSufficiency(enough)
   run(function(room, p, source)
     general(room, p, "wu089")
-    -- 【杀】移入处理区后，判定弃置范围时只剩下这张装备。
-    room:throwCard(source:getCardIds("h"), "test", source, source)
+    source:throwAllCards("he")
     local equipped = card(room, source, "qiao__crossbow")
     room:moveCardTo(equipped, Card.PlayerEquip, source, fk.ReasonJustMove)
+    if enough then
+      for _ = 1, source.maxHp - 1 do card(room, source, "qiao__jink") end
+    end
     local slash = card(room, source, "qiao__slash")
     local before = p.hp
     fixture.withSkillRequests(room, id("wu089_1"), {
       askToSkillInvoke = function() return true end,
-      askToChoice = function() return "qiao-yusui-discard" end,
+      askToChoice = function(_, _, params)
+        lu.assertEquals(table.contains(params.choices, "qiao-yusui-discard"), enough)
+        return enough and "qiao-yusui-discard" or "qiao-yusui-hp"
+      end,
     }, function() room:useCard { from = source, tos = { p }, card = slash } end)
     lu.assertEquals(p:usedSkillTimes(id("wu089_1"), Player.HistoryGame), 1)
     lu.assertTrue(p.hp < before)
-    lu.assertEquals(room:getCardArea(equipped.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(equipped.id), enough and Card.DiscardPile or Card.PlayerEquip)
   end)
 end
+
+function T:testYusuiLosesHpThenDiscardsEquipment() yusuiDiscardSufficiency(true) end
+function T:testYusuiDoesNotOfferIncompleteDiscard() yusuiDiscardSufficiency(false) end
 
 function T:testWangguiSharedDamageLimitAndOtherGeneral()
   run(function(room, p, to)

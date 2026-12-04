@@ -6,6 +6,7 @@
 --   2. 其失去 1 点体力，然后获得弃置的牌。
 -- 这是“防止原伤害后另造成伤害/失去体力”，不是旧式伤害转移。弃置的红桃牌
 -- 在费用阶段支付；红颜的黑桃视为红桃通过锁视过滤在选牌时生效。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu011_1",
 }
@@ -22,19 +23,9 @@ local function otherPlayers(player)
   end)
 end
 
---- 合法红桃花色可弃牌：红颜锁视后的花色 + 禁弃过滤。
----@param player ServerPlayer
----@return integer[]
-local function legalHeartCards(player)
-  local ids = {}
-  for _, id in ipairs(player:getCardIds("he")) do
-    local card = Fk:getCardById(id)
-    if card ~= nil and card.suit == Card.Heart and not player:prohibitDiscard(card) then
-      table.insert(ids, id)
-    end
-  end
-  return ids
-end
+-- 正常手牌沿用红颜锁视后的花色；旗牌按本次支付的红桃条件筛选。
+local payment = {min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name,
+  discard_mode = "cost", pattern = ".|.|heart"}
 
 function skill.availableOptions(player, data)
   local options = {}
@@ -52,28 +43,25 @@ skill:addEffect(fk.DamageInflicted, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name) and not player.dead
       and data ~= nil and data.damage > 0 and not data.prevented
-      and #otherPlayers(player) > 0 and #legalHeartCards(player) > 0
+      and #otherPlayers(player) > 0 and Discard.check(player, payment).executable
       and #skill.availableOptions(player, data) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local candidates = legalHeartCards(player)
-    if #candidates == 0 then return false end
+    local plan = Discard.check(player, payment)
+    if not plan.executable then return false end
     local chosen = room:askToCards(player, {
       min_num = 1,
       max_num = 1,
       include_equip = true,
-      pattern = tostring(Exppattern { id = candidates }),
+      pattern = tostring(Exppattern { id = plan.cards }),
+      expand_pile = plan.shared,
       skill_name = skill.name,
       prompt = "#qiao__skill_wu011_1-discard",
       cancelable = true,
     })
-    local card = chosen and chosen[1]
-    -- 选牌界面只展示合法候选；支付前再次按当前状态核对花色与禁弃。
-    local legal = legalHeartCards(player)
-    if card == nil or not table.contains(legal, card) then return false end
-    room:throwCard({ card }, skill.name, player, player)
-    event:setCostData(self, { card = card })
+    if not Discard.payDiscardCost(player, chosen or {}, payment) then return false end
+    event:setCostData(self, { card = chosen[1] })
     return true
   end,
   on_use = function(self, event, target, player, data)

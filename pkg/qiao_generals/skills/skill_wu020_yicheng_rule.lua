@@ -25,7 +25,7 @@ skill:addEffect(fk.TurnEnd, {
         local to = room:getPlayerById(entry.target)
         if to ~= nil and to:isAlive() and not to:isRemoved() then
           room:askToDiscard(to, {
-            min_num = 1, max_num = 1, include_equip = true,
+            min_num = 1, max_num = 1, include_equip = true, discard_mode = "effect",
             skill_name = skill.name, cancelable = false,
             prompt = "#qiao__skill_wu020_1-discard",
           })

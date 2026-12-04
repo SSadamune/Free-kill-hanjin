@@ -9,12 +9,12 @@ return function(variant)
       room:sortByAction(responders)
       local used = {}
       local pattern = variant and ".|.|heart" or ".|.|red"
-      local payment = {min_num = 1, max_num = 1, include_equip = false, cancelable = true,
+      local payment = {min_num = 1, max_num = 1, discard_mode = "cost", include_equip = false, cancelable = true,
         skill_name = name, pattern = pattern, prompt = (variant and "#qiao_lieshi-heart::" or "#qiao-lieshi::") .. to.id}
       for _, who in ipairs(responders) do
         if to.dead or to:isRemoved() then break end
         local slash = Fk:cloneCard("qiao__slash")
-        if not who.dead and not who:isRemoved() and Discard.discardableCount(who, payment) > 0
+        if not who.dead and not who:isRemoved() and Discard.check(who, payment).executable
           and not who:prohibitUse(slash) and not who:isProhibited(to, slash) then
           local ids = room:askToDiscard(who, payment)
           if #ids > 0 and not who.dead and not to.dead then

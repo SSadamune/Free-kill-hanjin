@@ -37,7 +37,7 @@ end
 ---@param target ServerPlayer
 ---@return boolean
 local function hasDiscardable(target)
-  return Discard.discardableCount(target, {include_equip = true, skill_name = skill.name}) > 0
+  return Discard.discardableCount(target, {include_equip = true, skill_name = skill.name, discard_mode = "effect"}) > 0
 end
 
 --- 当前仍存活的效果来源；顺带清理已死亡来源的标记，保证即使 Death 事件被
@@ -82,6 +82,7 @@ local function discardOnUse(target)
       min_num = 1,
       max_num = 1,
       include_equip = true,
+      discard_mode = "effect",
       skill_name = skill.name,
       prompt = "#qiao__skill_jin013_2-discard",
       cancelable = false,

@@ -74,14 +74,15 @@ function Testqiao_axe:testRestoresSlashAfterTwoRealCardsDiscarded()
   local pattern
   FkTest.runInRoom(function()
     local axe, slash = prepareDodgedSlash(room, owner, target, { first, second })
-    local original = room.askToDiscard
-    room.askToDiscard = function(self, who, params)
-      if params.skill_name == AXE_SKILL then pattern = params.pattern end
+    local original = room.askToUseActiveSkill
+    room.askToUseActiveSkill = function(self, who, params)
+      local request = params.extra_data or {}
+      if params.skill_name == "discard_skill" and request.skillName == AXE_SKILL then pattern = request.pattern end
       return original(self, who, params)
     end
     FkTest.setNextReplies(owner, { FkTest.ReplyDiscard({ first.id, second.id }) })
     use(room, owner, { target }, slash)
-    room.askToDiscard = original
+    room.askToUseActiveSkill = original
 
     lu.assertNotNil(pattern, "real settlement did not ask for the axe cost")
     local filter = Exppattern:Parse(pattern)

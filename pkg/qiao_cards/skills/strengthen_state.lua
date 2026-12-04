@@ -55,6 +55,7 @@ skill:addEffect("cardskill", {
     local discards = room:askToDiscard(player, {
       min_num = minNum,
       max_num = hand,
+      discard_mode = "effect",
       include_equip = false,
       skill_name = skill.name,
       prompt = "#qiao__strengthen_state-discard:::" .. minNum,

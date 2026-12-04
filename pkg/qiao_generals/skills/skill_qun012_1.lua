@@ -32,18 +32,15 @@ local function resolveJudge(room, target, from, card)
     if not target.dead then target:drawCards(2, skill.name) end
   elseif card.suit == Card.Club then
     if from == nil or from.dead then return end
-    local count = Discard.discardableCount(from, {include_equip = true, skill_name = skill.name})
-    if count > 0 then
-      local num = math.min(2, count)
-      room:askToDiscard(from, {
-        min_num = num,
-        max_num = num,
-        include_equip = true,
-        skill_name = skill.name,
-        prompt = "#qiao__skill_qun012_1-discard",
-        cancelable = false,
-      })
-    end
+    room:askToDiscard(from, {
+      min_num = 2,
+      max_num = 2,
+      discard_mode = "effect",
+      include_equip = true,
+      skill_name = skill.name,
+      prompt = "#qiao__skill_qun012_1-discard",
+      cancelable = false,
+    })
   elseif card.suit == Card.Spade then
     J.stack(from)
   end

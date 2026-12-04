@@ -1,10 +1,12 @@
 local W = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local G = require "packages.qiao.pkg.qiao_bingqing.fa_lord_grants"
 local skill = fk.CreateSkill { name = "qiao__skill_em_wei014_2" }
 skill.qiaoImplemented = true
+local payment = {min_num = 2, max_num = 2, discard_mode = "cost", include_equip = true,
+  skill_name = skill.name, cancelable = false}
 local function eligible(to)
-  return to.kingdom == "wei" and not to.dead and not to:isRemoved()
-    and #table.filter(to:getCardIds("he"), function(id) return not to:prohibitDiscard(id) end) >= 2
+  return to.kingdom == "wei" and not to.dead and not to:isRemoved() and Discard.check(to, payment).executable
 end
 skill:addEffect("active", {
   card_num = 0, target_num = 1, card_filter = Util.FalseFunc, prompt = "#qiao-chenyin",
@@ -16,8 +18,7 @@ skill:addEffect("active", {
   on_use = function(self, room, effect)
     local p, to = effect.from, effect.tos[1]
     if not to or not eligible(to) then return end
-    local ids = room:askToDiscard(to, {min_num = 2, max_num = 2, include_equip = true,
-      skill_name = skill.name, cancelable = false})
+    local ids = room:askToDiscard(to, table.simpleClone(payment))
     if #ids ~= 2 then return end
     if to == p then
       G.untilNextTurn(room, p, p, "qiao__skill_wei014_2")

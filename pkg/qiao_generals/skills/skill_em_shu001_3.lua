@@ -45,6 +45,7 @@ skill:addEffect(fk.EnterDying, {
     local excess = #player:getCardIds("h") - max
     if excess > 0 then
       room:askToDiscard(player, {
+        discard_mode = "effect",
         min_num = excess, max_num = excess, include_equip = false,
         skill_name = skill.name,
         prompt = "#qiao__skill_em_shu001_3-discard",

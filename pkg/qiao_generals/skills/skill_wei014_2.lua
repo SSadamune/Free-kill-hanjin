@@ -77,12 +77,13 @@ skill:addEffect(fk.Damaged, {
     local params = {
       min_num = 4,
       max_num = 4,
+      discard_mode = "cost",
       include_equip = true,
       skill_name = skill.name,
       prompt = "#qiao__skill_wei014_2-discard",
       cancelable = true,
     }
-    if Discard.discardableCount(to, params) < params.min_num then return end
+    if not Discard.check(to, params).executable then return end
     local cards = room:askToDiscard(to, params)
     if #cards ~= 4 then return end
 

@@ -1,27 +1,25 @@
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 local H = require "packages.hegemony.util"
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local M = { WEIGU_SUITS = "qiao_weigu_suits-turn" }
 
 function M.present(p)
   return p and not p.dead and not p:isRemoved()
 end
 
-function M.discard(p, skill, prompt, min, max, optional, skip)
+function M.discard(p, skill, prompt, mode, min, max, optional, skip)
   if not M.present(p) then
     return {}
   end
   local params = {
     min_num = min,
     max_num = max or min,
+    discard_mode = mode,
     include_equip = true,
     cancelable = optional == true,
     skill_name = skill,
     skip = skip == true,
     prompt = prompt,
   }
-  local n = Discard.discardableCount(p, params)
-  if n == 0 or (params.cancelable and n < min) then return {} end
   return p.room:askToDiscard(p, params)
 end
 
@@ -59,7 +57,7 @@ end
 
 function M.dyingAid(p, dying, name)
   p:drawCards(4, name)
-  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, 4)
+  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, "effect", 4)
   local suits = {}
   for _, id in ipairs(ids) do
     table.insertIfNeed(suits, Fk:getCardById(id).suit)

@@ -349,11 +349,18 @@ function Testqiao_buchen_upper:testMojunAlliesShareAssetsOutsideTurnIncludingMix
     lu.assertFalse(table.contains(other:getHandlyIds(), loot))
     lu.assertFalse(table.contains(p:getHandlyIds(), loot))
     ally:throwAllCards("h")
+    local params = {min_num = 2, max_num = 2, cancelable = false, skill_name = "test",
+      pattern = ".|.|.|hand", discard_mode = "effect"}
+    lu.assertEquals(room:askToDiscard(ally, params), {})
+    lu.assertTrue(table.contains(ally:getHandlyIds(), loot))
+
     local hand = give(room, ally, "slash").id
-    local discarded = room:askToDiscard(
-      ally,
-      { min_num = 2, max_num = 2, cancelable = false, skill_name = "test", pattern = ".|.|.|hand" }
-    )
+    params.discard_mode = "cost"
+    local current = room.current
+    room.current = ally
+    lu.assertEquals(room:askToDiscard(ally, params), {})
+    room.current = current
+    local discarded = room:askToDiscard(ally, params)
     lu.assertEquals(#discarded, 2)
     lu.assertEquals(room:getCardArea(loot), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(hand), Card.DiscardPile)
