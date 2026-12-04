@@ -1,6 +1,7 @@
 -- QUN022A 李傕 · 凶算
 -- 限定技，出牌阶段，你可以弃置一张手牌并对一名与你势力相同的角色造成1点伤害，
 -- 然后摸三张牌，回合结束时复原其一个限定技。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local H = require "packages.hegemony.util"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 
@@ -13,15 +14,14 @@ skill.qiaoImplemented = true
 local XIONGSUAN_TAG = "qiao_qun022a_xiongsuan_pending"
 
 local function hasDiscardableHand(player)
-  return table.find(player:getCardIds("h"), function(id)
-    return not player:prohibitDiscard(id)
-  end) ~= nil
+  return Discard.discardableCount(player, {skill_name = skill.name}) > 0
 end
 
 skill:addEffect("active", {
   anim_type = "offensive",
   prompt = "#qiao__skill_qun022a_1-prompt",
   max_game_use_time = 1,
+  expand_pile = Discard.discardSkillPile,
   card_num = 1,
   target_num = 1,
   can_use = function(self, player)
@@ -29,9 +29,7 @@ skill:addEffect("active", {
       and hasDiscardableHand(player)
   end,
   card_filter = function(self, player, to_select, selected)
-    return #selected == 0
-      and table.contains(player:getCardIds("h"), to_select)
-      and not player:prohibitDiscard(to_select)
+    return #selected == 0 and Discard.canPay(player, {to_select}, {skill_name = skill.name})
   end,
   target_filter = function(self, player, to_select, selected)
     return #selected == 0 and to_select ~= nil and not to_select.dead
@@ -43,7 +41,7 @@ skill:addEffect("active", {
     if player == nil or player.dead or target == nil or not RemovedTargets.isPresent(target) then return end
     if not H.compareKingdomWith(target, player) or #(effect.cards or {}) ~= 1 then return end
     -- 按通用消耗裁定：执行弃置即支付消耗。
-    room:throwCard(effect.cards, skill.name, player, player)
+    if not Discard.payDiscardCost(player, effect.cards, {skill_name = skill.name}) then return end
     if RemovedTargets.isPresent(target) then
       room:damage {
         from = player,

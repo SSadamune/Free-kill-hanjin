@@ -8,6 +8,7 @@
 -- 客户端可用性只读公开摘要与公开手牌数（getCardIds("h")），不读 room tag
 -- 或其他角色的私有手牌。来源的明暗/公开性沿用引擎既有 hasSkill 与正式接入
 -- 的生命周期，本技能不另造可见性规则。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
 
@@ -37,14 +38,6 @@ local function minHandCount(room)
     end
   end
   return min
-end
-
----@param target ServerPlayer
----@return integer[]
-local function discardableHand(target)
-  return table.filter(target:getCardIds("h"), function(id)
-    return not target:prohibitDiscard(id)
-  end)
 end
 
 skill:addEffect("active", {
@@ -82,7 +75,7 @@ skill:addEffect("active", {
     Z.spend(player, instance, skill.name)
 
     local choices = {}
-    if #discardableHand(target) > 0 then table.insert(choices, OPT_DISCARD) end
+    if Discard.discardableCount(target, {skill_name = skill.name}) > 0 then table.insert(choices, OPT_DISCARD) end
     table.insert(choices, OPT_DAMAGE)
 
     local choice = Selection.askOption(room, target, {
@@ -94,7 +87,7 @@ skill:addEffect("active", {
     })
 
     if choice == OPT_DISCARD then
-      if #discardableHand(target) == 0 then return end
+      if Discard.discardableCount(target, {skill_name = skill.name}) == 0 then return end
       local cards = room:askToDiscard(target, {
         min_num = 1,
         max_num = 1,

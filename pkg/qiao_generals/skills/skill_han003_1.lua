@@ -2,6 +2,7 @@
 -- 每名角色的出牌阶段开始时，你可以弃置一张牌并对其发起“军令”：
 -- 若其执行，其本回合下次造成伤害后摸两张牌；
 -- 若其不执行，你暗置其一张武将牌且其本回合不能明置之（若其已有暗置的武将牌，则改为令其叠置）。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
@@ -12,9 +13,7 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 local function hasDiscardableCard(player)
-  return table.find(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end) ~= nil
+  return Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
 end
 
 skill:addEffect(fk.EventPhaseStart, {

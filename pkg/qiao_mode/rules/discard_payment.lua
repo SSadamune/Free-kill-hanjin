@@ -157,8 +157,10 @@ local function moveDiscards(room, payer, name, ids, otherMove)
 end
 
 -- 弃自己与另一角色各一张。只有自弃的一张可用旗牌代付。
-function M.discardSelfAndOther(payer, id, other, otherId, params)
-  if payer == other or not table.contains(other:getCardIds("he"), otherId)
+function M.discardSelfAndOther(payer, id, other, otherId, params, otherArea)
+  -- 国色的第二张固定来自判定区，也可在发动者自己面前。
+  if id == otherId or (payer == other and otherArea ~= Player.Judge)
+    or not table.contains(other:getCardIds(otherArea or "he"), otherId)
     or not M.canPay(payer, {id}, params) then return false end
   return moveDiscards(payer.room, payer, params.skill_name, {id}, {
     ids = {otherId}, from = other, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard,

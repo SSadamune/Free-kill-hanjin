@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_weijin053_2" }
 skill.qiaoImplemented = true
 skill:addEffect(fk.EventPhaseStart, {
@@ -7,12 +8,14 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, p)
     p:drawCards(2, skill.name)
     local n = p:getHandcardNum() - p.maxHp
-    if p:isKongcheng() or p.dead then return end
+    if p.dead then return end
+    local available = Discard.discardableCount(p, {skill_name = skill.name})
+    if available == 0 then return end
     local ids = p.room:askToDiscard(
       p,
       {
         min_num = math.max(1, n),
-        max_num = p:getHandcardNum(),
+        max_num = math.max(n, available),
         include_equip = false,
         cancelable = n <= 0,
         skill_name = skill.name,

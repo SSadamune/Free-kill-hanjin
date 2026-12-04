@@ -2,6 +2,7 @@
 -- 与你势力相同的角色装备区的一张牌被其他势力角色不因弃置而移动时，
 -- 你可以弃置一张同花色的牌并防止之。
 -- 多张同势力装备牌同时不因弃置而移动时，逐张判定并可分别弃置同花色牌防止。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local H = require "packages.hegemony.util"
 
 local skill = fk.CreateSkill {
@@ -24,12 +25,7 @@ local function moveActor(move, parent, cardId)
 end
 
 local function canOfferDiscard(player, suit)
-  if suit == nil or suit == Card.NoSuit then return false end
-  if not player:isKongcheng() then return true end
-  return table.find(player:getCardIds("e"), function(id)
-    local card = Fk:getCardById(id)
-    return card ~= nil and card.suit == suit and not player:prohibitDiscard(id)
-  end) ~= nil
+  return not player:isKongcheng() or Discard.discardableCount(player, {include_equip = true, pattern = ".|.|" .. suit, skill_name = skill.name}) > 0
 end
 
 local function collectEntries(player, data)
@@ -48,7 +44,6 @@ local function collectEntries(player, data)
                 move = move,
                 from = move.from,
                 cardId = info.cardId,
-                suit = card.suit,
                 suitString = card:getSuitString(),
                 logString = card:toLogString(),
               })
@@ -66,7 +61,7 @@ skill:addEffect(fk.BeforeCardsMove, {
   can_trigger = function(self, event, target, player, data)
     if player.dead or not player:hasSkill(skill.name) then return false end
     for _, entry in ipairs(collectEntries(player, data)) do
-      if canOfferDiscard(player, entry.suit) then return true end
+      if canOfferDiscard(player, entry.suitString) then return true end
     end
     return false
   end,
@@ -79,7 +74,7 @@ skill:addEffect(fk.BeforeCardsMove, {
       end) ~= nil
       if stillQueued and entry.from:isAlive()
         and table.contains(entry.from:getCardIds(Player.Equip), entry.cardId)
-        and canOfferDiscard(player, entry.suit) then
+        and canOfferDiscard(player, entry.suitString) then
         event:setCostData(self, entry)
         self:doCost(event, target, player, data)
       end
@@ -87,7 +82,7 @@ skill:addEffect(fk.BeforeCardsMove, {
   end,
   on_cost = function(self, event, target, player, data)
     local entry = event:getCostData(self)
-    if entry == nil or not canOfferDiscard(player, entry.suit) then return false end
+    if entry == nil or not canOfferDiscard(player, entry.suitString) then return false end
     local room = player.room
     local cards = room:askToDiscard(player, {
       min_num = 1,

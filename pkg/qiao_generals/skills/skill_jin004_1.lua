@@ -7,6 +7,7 @@
 --
 -- 由实际用牌并支付的角色发动。贾充自己发动可按原生流程明置，其他角色只能
 -- 为已经公开的技能来源支付。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local B = require "packages.qiao.pkg.qiao_generals.util.jin_basic"
 
@@ -18,9 +19,9 @@ skill.qiaoImplemented = true
 local PAID = "qiao_jin004_paid"
 
 local function canPay(user, owner)
-  return user ~= nil and not user.dead and table.find(user:getCardIds("he"), function(id)
-    return user ~= owner or not user:prohibitDiscard(id)
-  end) ~= nil
+  if not user or user.dead then return false end
+  if user == owner then return Discard.discardableCount(user, {include_equip = true, skill_name = skill.name}) > 0 end
+  return not user:isNude()
 end
 
 local function tongfaOwner(user)

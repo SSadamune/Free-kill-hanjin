@@ -956,4 +956,255 @@ function T:testLuanwuRejectsTwoBasicCardsAndPaysCurrentDistinctPair()
   end)
 end
 
+local function suitedWood(room, lord, suit)
+  local card = room:printCard("qiao__jink", suit, 7)
+  lord:addToPile(W.pile, card.id, true, W.source)
+  return card.id
+end
+
+-- 只代答已经发出的选牌请求，由真实弃牌流程校验、移牌和结算大旗摸牌。
+local function woodReply(payer, wood, decline)
+  return function(_, who, params)
+    if who ~= payer then return {} end
+    lu.assertTrue(table.find(params.flag.card_data, function(group)
+      return group[1] == W.pile and table.contains(group[2], wood)
+    end) ~= nil)
+    return decline and {} or {wood}
+  end
+end
+
+local function doubleSwordsWithWood(decline)
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, _, user)
+    user.gender, payer.gender = General.Male, General.Female
+    local sword = give(room, user, "qiao__double_swords")
+    room:moveCardIntoEquip(user, sword, "test", true, user)
+    local name = Fk:getCardById(sword).equip_skill.name
+    local wood = addWood(room, lord)
+    payer:throwAllCards("he")
+    local hand = user:getHandcardNum()
+    local asked = false
+    fixture.withSkillRequests(room, name, {
+      askToSkillInvoke = Util.TrueFunc,
+      askToChooseCards = function(...)
+        asked = true
+        return woodReply(payer, wood, decline)(...)
+      end,
+    }, function()
+      room:useCard{from = user, tos = {payer}, card = Fk:cloneCard("qiao__slash"), disresponsiveList = {payer}}
+    end)
+    lu.assertTrue(asked)
+    lu.assertEquals(user:getHandcardNum(), hand + (decline and 1 or 0))
+    lu.assertEquals(payer:getHandcardNum(), decline and 0 or 2)
+    lu.assertEquals(lord:getPile(W.pile), decline and {wood} or {})
+  end)
+end
+
+function T:testDoubleSwordsOffersWoodToEmptyTarget() doubleSwordsWithWood(false) end
+function T:testDoubleSwordsTargetMayDeclineWood() doubleSwordsWithWood(true) end
+
+local function lieshiWithWood(variant)
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, target, user)
+    local name = "qiao__skill_han027_1" .. (variant and "_zongheng" or "")
+    room:handleAddLoseSkills(user, name)
+    room.current, user.phase = user, Player.Play
+    payer:throwAllCards("he")
+    target:throwAllCards("he")
+    local black, wood = addWood(room, lord), suitedWood(room, lord, Card.Heart)
+    local diamond = suitedWood(room, lord, Card.Diamond)
+    local hp = target.hp
+    fixture.withSkillRequests(room, name, {
+      askToChooseCards = function(r, who, params)
+        if who == payer then
+          local group = table.find(params.flag.card_data, function(g) return g[1] == W.pile end)
+          lu.assertItemsEquals(group[2], variant and {wood} or {wood, diamond})
+        end
+        return woodReply(payer, wood)(r, who, params)
+      end,
+      askToChoosePlayers = function() return {} end,
+    }, function() room:handleUseCardReply(user, reply(name, target, {})) end)
+    lu.assertEquals(target.hp, hp - 1)
+    lu.assertEquals(lord:getPile(W.pile), {black, diamond})
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+    lu.assertEquals(payer:getHandcardNum(), 2)
+  end)
+end
+
+function T:testLieshiUsesOnlyRedWood() lieshiWithWood(false) end
+function T:testZonghengLieshiUsesOnlyHeartWood() lieshiWithWood(true) end
+
+function T:testZhiyuRequiresEmptySourceToDiscardWood()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, target)
+    local name = "qiao__skill_wei020_2"
+    room:handleAddLoseSkills(target, name)
+    payer:throwAllCards("he")
+    target:throwAllCards("he")
+    local wood = addWood(room, lord)
+    fixture.withSkillRequests(room, name, {
+      askToSkillInvoke = Util.TrueFunc, askToChooseCards = woodReply(payer, wood),
+    }, function() room:damage{from = payer, to = target, damage = 1} end)
+    lu.assertEquals(target:getHandcardNum(), 1)
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+    lu.assertEquals(lord:getPile(W.pile), {})
+    lu.assertEquals(payer:getHandcardNum(), 2)
+  end)
+end
+
+function T:testWeiguUsesWoodSuitAfterLastHandSlash()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, target)
+    local name = "qiao__skill_shuwu081_1"
+    room:handleAddLoseSkills(payer, name)
+    payer:throwAllCards("he")
+    local slash, wood = give(room, payer), suitedWood(room, lord, Card.Heart)
+    fixture.withSkillRequests(room, name, {
+      askToChoice = function() return "discard1" end, askToChooseCards = woodReply(payer, wood),
+    }, function()
+      room:useCard{from = payer, tos = {target}, card = Fk:getCardById(slash), disresponsiveList = {target}}
+    end)
+    lu.assertEquals(lord:getPile(W.pile), {})
+    lu.assertEquals(payer:getHandcardNum(), 2)
+    for _, who in ipairs({payer, target}) do lu.assertTrue(who:prohibitUse(Fk:getCardById(wood))) end
+  end)
+end
+
+local function bingzhengWithWood(empty)
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, _, dong)
+    local name = "qiao__skill_shu048_1"
+    room:handleAddLoseSkills(dong, name)
+    payer:throwAllCards("he")
+    local wood = addWood(room, lord)
+    local hand = not empty and give(room, payer)
+    local previous = payer.prohibitDiscard
+    payer.prohibitDiscard = function(p, card)
+      return (hand and (card == hand or card == Fk:getCardById(hand))) or previous(p, card)
+    end
+    local asked = false
+    fixture.withSkillRequests(room, name, {
+      askToChoosePlayers = function() return {payer} end,
+      askToChoice = function() asked = true return "discard1" end,
+      askToChooseCards = woodReply(payer, wood),
+    }, function() room.logic:trigger(fk.TurnEnd, dong, {who = dong}) end)
+    payer.prohibitDiscard = previous
+    lu.assertEquals(asked, not empty)
+    lu.assertEquals(lord:getPile(W.pile), empty and {wood} or {})
+    if hand then lu.assertTrue(table.contains(payer:getCardIds("h"), hand)) end
+    lu.assertEquals(payer:getHandcardNum(), empty and 1 or 3)
+  end)
+end
+
+function T:testBingzhengOffersDiscardForProtectedHandAndWood() bingzhengWithWood(false) end
+function T:testBingzhengDrawsForZeroHandEvenWithWood() bingzhengWithWood(true) end
+
+function T:testWunanMixedPaymentPreventsResponseAndUsesOneInstance()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, victim)
+    grantRetinue(payer, "wunan_jun")
+    payer:throwAllCards("he")
+    local name = "qiao__retinue_skill_wunan_jun"
+    local own, wood = give(room, payer), addWood(room, lord)
+    local jink = give(room, victim, "qiao__jink")
+    local use = {from = payer, card = Fk:cloneCard("qiao__slash"), tos = {victim}}
+    fixture.withSkillRequests(room, name, {askToChooseCards = function(_, who, params)
+      lu.assertIs(who, payer)
+      lu.assertEquals({params.min, params.max}, {2, 2})
+      return {own, wood}
+    end}, function() room:useCard(use) end)
+    lu.assertTrue(table.contains(use.disresponsiveList or {}, victim))
+    lu.assertTrue(table.contains(victim:getCardIds("h"), jink))
+    lu.assertEquals({room:getCardArea(own), room:getCardArea(wood)}, {Card.DiscardPile, Card.DiscardPile})
+    lu.assertEquals(payer:getHandcardNum(), 2)
+    lu.assertEquals(#payer:getTableMark("qiao_wunan_instances-turn"), 1)
+  end)
+end
+
+function T:testXiangleLetsSlashUserPayWithBasicWood()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, target)
+    local name = "qiao__skill_shu013_1"
+    room:handleAddLoseSkills(target, name)
+    payer:throwAllCards("he")
+    local wood, equip = suitedWood(room, lord, Card.Heart), addWood(room, lord)
+    local hp = target.hp
+    fixture.withSkillRequests(room, name, {
+      askToChoice = function(_, who, params)
+        lu.assertIs(who, payer)
+        lu.assertTrue(table.contains(params.choices, "#qiao__skill_shu013_1-discard"))
+        return "#qiao__skill_shu013_1-discard"
+      end,
+      askToChooseCards = function(_, who, params)
+        lu.assertIs(who, payer)
+        lu.assertEquals(params.flag.card_data, {{W.pile, {wood}}})
+        return {wood}
+      end,
+    }, function()
+      room:useCard{from = payer, tos = {target}, card = Fk:cloneCard("qiao__slash"), disresponsiveList = {target}}
+    end)
+    lu.assertEquals(target.hp, hp - 1)
+    lu.assertEquals(lord:getPile(W.pile), {equip})
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+    lu.assertEquals(payer:getHandcardNum(), 2)
+  end)
+end
+
+function T:testGuoseDiscardsDiamondWoodAndJudgmentOnSelf()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer)
+    local name = "qiao__skill_wu006_1"
+    room:handleAddLoseSkills(payer, name)
+    payer:throwAllCards("he")
+    local wood = suitedWood(room, lord, Card.Diamond)
+    local trick = room:printCard("qiao__indulgence", Card.Spade, 7)
+    room:moveCardTo(trick, Card.PlayerJudge, payer, fk.ReasonJustMove)
+    playWithWood(room, payer, name, {wood}, {payer}, wood)
+    lu.assertEquals({room:getCardArea(wood), room:getCardArea(trick.id)}, {Card.DiscardPile, Card.DiscardPile})
+    lu.assertEquals(payer:getHandcardNum(), 3)
+    lu.assertEquals(payer:getMark("qiao__skill_wu006_1_discard-phase"), 1)
+  end)
+end
+
+function T:testJinquCanChooseMoreThanOwnHandWithWood()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer)
+    local name = "qiao__skill_weijin053_2"
+    room:handleAddLoseSkills(payer, name)
+    payer:throwAllCards("he")
+    local wood = addWood(room, lord)
+    payer.phase = Player.Start
+    fixture.withSkillRequests(room, name, {
+      askToSkillInvoke = Util.TrueFunc,
+      askToChooseCards = function(_, who, params)
+        lu.assertIs(who, payer)
+        lu.assertEquals({params.min, params.max, params.cancelable}, {1, 3, true})
+        return table.connect(who:getCardIds("h"), {wood})
+      end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, payer, {phase = Player.Start}) end)
+    lu.assertEquals(payer:getMark("qiao_jinqu-turn"), 3)
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+    lu.assertEquals(payer:getHandcardNum(), 2)
+  end)
+end
+
+local function tianmingWithWood(empty)
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, _, attacker)
+    local name = "qiao__skill_han001_1"
+    room:handleAddLoseSkills(payer, name)
+    payer:throwAllCards("he")
+    local wood = addWood(room, lord)
+    local hand = not empty and give(room, payer)
+    local asked = false
+    fixture.withSkillRequests(room, name, {
+      askToSkillInvoke = Util.TrueFunc,
+      askToChooseCards = function(r, who, params)
+        asked = true
+        lu.assertEquals({params.min, params.max}, {1, 1})
+        return woodReply(payer, wood)(r, who, params)
+      end,
+    }, function()
+      room:useCard{from = attacker, tos = {payer}, card = Fk:cloneCard("qiao__slash"), disresponsiveList = {payer}}
+    end)
+    lu.assertEquals(asked, not empty)
+    lu.assertEquals(lord:getPile(W.pile), empty and {wood} or {})
+    lu.assertEquals(payer:getHandcardNum(), empty and 2 or 5)
+    if hand then lu.assertTrue(table.contains(payer:getCardIds("h"), hand)) end
+  end)
+end
+
+function T:testTianmingSubstitutesWoodForOneActualHand() tianmingWithWood(false) end
+function T:testTianmingWithNoHandStillDrawsWithoutPaying() tianmingWithWood(true) end
+
 return { name = "qiao_fa_lords_wqj" }

@@ -62,7 +62,7 @@ skill:addEffect(fk.TargetSpecified, {
   end,
   on_use = function(self, event, target, player, data)
     local to = data.to
-    if to == nil or to.dead or #to:getCardIds("he") == 0 then return end
+    if to == nil or to.dead then return end
     player.room:askToDiscard(to, {
       min_num = 1,
       max_num = 1,

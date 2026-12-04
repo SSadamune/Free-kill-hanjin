@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local skill = fk.CreateSkill { name = "qiao__skill_jinqun079_1" }
 skill.qiaoImplemented = true
@@ -9,7 +10,8 @@ skill:addEffect(fk.Damaged, {
   on_use = function(self, event, target, p)
     p:drawCards(1, skill.name)
     local x = math.max(1, p:usedSkillTimes(skill.name, Player.HistoryTurn))
-    M.discard(p, skill.name, "#qiao_xingshen-discard:::" .. x, x, math.max(x, #p:getCardIds("he")))
+    local available = Discard.discardableCount(p, {include_equip = true, skill_name = skill.name})
+    M.discard(p, skill.name, "#qiao_xingshen-discard:::" .. x, x, math.max(x, available))
   end,
 })
 

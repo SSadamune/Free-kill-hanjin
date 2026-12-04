@@ -5,6 +5,7 @@
 --   1. 弃置一张基本牌；2. 此【杀】对你无效。
 -- 由使用者选择并由其支付弃牌；没有可弃置的基本牌时只能选择第 2 项。
 -- 无效只作用于当前目标，不取消其他目标。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill {
@@ -16,13 +17,7 @@ skill.qiaoImplemented = true
 local OPT_DISCARD = "#qiao__skill_shu013_1-discard"
 local OPT_NULLIFY = "#qiao__skill_shu013_1-nullify"
 
-local function discardableBasics(player)
-  return table.filter(player:getCardIds("he"), function(id)
-    local card = Fk:getCardById(id)
-    return card ~= nil and card.type == Card.TypeBasic
-      and not player:prohibitDiscard(id)
-  end)
-end
+local payment = {include_equip = true, pattern = ".|.|.|.|.|basic", skill_name = skill.name}
 
 skill:addEffect(fk.TargetConfirmed, {
   anim_type = "defensive",
@@ -36,9 +31,9 @@ skill:addEffect(fk.TargetConfirmed, {
     local user = data.from
     if user == nil or user.dead then return end
 
-    local basics = discardableBasics(user)
+    local canDiscard = Discard.discardableCount(user, payment) > 0
     local choice = Selection.askOption(room, user, {
-      choices = #basics > 0 and { OPT_DISCARD, OPT_NULLIFY } or { OPT_NULLIFY },
+      choices = canDiscard and { OPT_DISCARD, OPT_NULLIFY } or { OPT_NULLIFY },
       all_choices = { OPT_DISCARD, OPT_NULLIFY },
       skill_name = skill.name,
       prompt = "#qiao__skill_shu013_1-choice:" .. player.id,
@@ -46,18 +41,17 @@ skill:addEffect(fk.TargetConfirmed, {
     })
 
     if choice == OPT_DISCARD then
-      local ids = room:askToCards(user, {
+      local ids = room:askToDiscard(user, {
         min_num = 1,
         max_num = 1,
         include_equip = true,
-        pattern = tostring(Exppattern { id = basics }),
+        pattern = payment.pattern,
+        skip = true,
         skill_name = skill.name,
         prompt = "#qiao__skill_shu013_1-card",
         cancelable = false,
       })
-      if ids ~= nil and #ids == 1 and table.contains(discardableBasics(user), ids[1]) then
-        -- 由使用者自己选择并弃置：弃牌者与操作者（proposer）都是杀的使用者。
-        room:throwCard(ids, skill.name, user, user)
+      if ids and #ids == 1 and Discard.payDiscardCost(user, ids, payment) then
         return
       end
     end

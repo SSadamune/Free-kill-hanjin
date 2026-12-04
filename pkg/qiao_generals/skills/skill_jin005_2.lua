@@ -20,10 +20,6 @@ skill.qiaoImplemented = true
 ---@param target ServerPlayer
 local function discardOne(room, player, target)
   if target == nil or target.dead or target:isRemoved() then return end
-  local ids = table.filter(target:getCardIds("he"), function(id)
-    return not target:prohibitDiscard(id)
-  end)
-  if #ids == 0 then return end
   if target == player then
     room:askToDiscard(player, {
       min_num = 1, max_num = 1, include_equip = true, cancelable = false,
@@ -32,6 +28,10 @@ local function discardOne(room, player, target)
     })
     return
   end
+  local ids = table.filter(target:getCardIds("he"), function(id)
+    return not target:prohibitDiscard(id)
+  end)
+  if #ids == 0 then return end
   local id = room:askToChooseCard(player, {
     target = target,
     flag = "he",

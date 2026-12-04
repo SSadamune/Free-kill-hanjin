@@ -7,6 +7,7 @@
 --   * 骁逆：按本次【杀】的 damageDealt 选择未受伤原目标弃两张牌；
 --   * 乱击花色记录：每回合结束无条件清理（不要求袁绍仍在场）。
 -- 所有后续效果都从 use.extra_data 定位原发动者并只结算一次。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Heg = require "packages.hegemony.util"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
@@ -87,7 +88,7 @@ Selection.addNamedTrigger(skill, fk.CardUseFinished, "狂斧：结算摸牌或�
       return false
     end
     if mark.self then return damageDealt(data) end
-    return not damageDealt(data) and not target:isKongcheng()
+    return not damageDealt(data) and Discard.discardableCount(target, {skill_name = KUANGFU}) > 0
   end,
   on_trigger = function(self, event, target, player, data)
     local room = target.room

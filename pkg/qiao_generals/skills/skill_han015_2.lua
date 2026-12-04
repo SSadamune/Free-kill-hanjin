@@ -2,6 +2,7 @@
 --
 -- 主将技（☯️-1）。每名角色整局限一次：一名角色明置后已无暗置武将牌时，
 -- 卢植可以令其摸两张或弃两张。包含卢植自己；已用对象按技能来源记录在卢植身上。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill {
@@ -31,7 +32,7 @@ skill:addEffect(fk.GeneralRevealed, {
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local choices = { DRAW }
-    if table.find(target:getCardIds("he"), function(id) return not target:prohibitDiscard(id) end) then
+    if Discard.discardableCount(target, {include_equip = true, skill_name = skill.name}) > 0 then
       table.insert(choices, DISCARD)
     end
     local choice = Selection.askOption(room, player, {
@@ -51,7 +52,7 @@ skill:addEffect(fk.GeneralRevealed, {
     room:addTableMarkIfNeed(player, USED, target.id)
     if choice == DRAW then
       target:drawCards(2, skill.name)
-    elseif #target:getCardIds("he") > 0 then
+    else
       room:askToDiscard(target, {
         min_num = 2,
         max_num = 2,

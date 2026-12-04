@@ -1,5 +1,6 @@
 -- SHU022 马谡 · 散谣
 -- 出牌阶段限一次，你可以弃置一张牌，对一名体力值或手牌数最大的角色造成1点伤害。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 
 local skill = fk.CreateSkill {
@@ -21,15 +22,14 @@ local function isMaxHpOrHand(room, target)
 end
 
 local function hasDiscardableCard(player)
-  return table.find(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end) ~= nil
+  return Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
 end
 
 skill:addEffect("active", {
   anim_type = "offensive",
   prompt = "#qiao__skill_shu022_1-prompt",
   max_phase_use_time = 1,
+  expand_pile = Discard.discardSkillPile,
   card_num = 1,
   target_num = 1,
   can_use = function(self, player)
@@ -37,7 +37,7 @@ skill:addEffect("active", {
       and hasDiscardableCard(player)
   end,
   card_filter = function(self, player, to_select, selected)
-    return #selected == 0 and not player:prohibitDiscard(to_select)
+    return #selected == 0 and Discard.canPay(player, {to_select}, {include_equip = true, skill_name = skill.name})
   end,
   target_filter = function(self, player, to_select, selected)
     if #selected > 0 then return false end
@@ -49,7 +49,7 @@ skill:addEffect("active", {
     if player == nil or player.dead or target == nil or not isMaxHpOrHand(room, target) then return end
     if #(effect.cards or {}) ~= 1 then return end
     -- 按通用消耗裁定：执行弃置即支付消耗。
-    room:throwCard(effect.cards, skill.name, player, player)
+    if not Discard.payDiscardCost(player, effect.cards, {include_equip = true, skill_name = skill.name}) then return end
     if RemovedTargets.isPresent(target) then
       room:damage {
         from = player,

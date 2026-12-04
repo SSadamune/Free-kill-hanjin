@@ -3,6 +3,7 @@
 -- 每回合每颜色限一次：甘宁弃置任意角色的牌后，可以弃置一张其中包含的颜色的
 -- 牌，然后摸两张牌。只认弃置事件（ReasonDiscard）且操作者为甘宁；技能自身
 -- 支付颜色牌的第二次弃置不再触发。颜色次数用 -turn 标记，每种颜色各自一次。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__retinue_skill_jinfanjun",
 }
@@ -36,11 +37,9 @@ local function markFor(color)
   return color == Card.Red and RED_USED or BLACK_USED
 end
 
-local function discardableOfColor(player, color, area)
-  return table.filter(player:getCardIds(area or "he"), function(id)
-    local card = Fk:getCardById(id)
-    return card ~= nil and card.color == color and not player:prohibitDiscard(card)
-  end)
+local function discardableOfColor(player, color)
+  local pattern = color == Card.Red and ".|.|red" or ".|.|black"
+  return Discard.discardableCards(player, {include_equip = true, pattern = pattern, skill_name = skill.name})
 end
 
 --- 本次移动事件中，由甘宁弃置到弃牌堆的牌所包含的颜色。
@@ -66,7 +65,7 @@ local function availableColors(player, data, instance)
   local available = {}
   for _, color in ipairs({ Card.Red, Card.Black }) do
     if colors[color] and not used[color]
-      and (not player:isKongcheng() or #discardableOfColor(player, color, "e") > 0) then
+      and (not player:isKongcheng() or #discardableOfColor(player, color) > 0) then
       table.insert(available, color)
     end
   end

@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
@@ -24,10 +25,7 @@ skill:addEffect(fk.CardUsing, {
         return available(p, i)
       end)
     )
-      and #table.filter(p:getCardIds("he"), function(id)
-          return not p:prohibitDiscard(id)
-        end)
-        >= math.max(2, #data.tos)
+      and Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) >= math.max(2, #data.tos)
   end,
   on_trigger = function(self, event, target, p, data)
     if #R.instancesForSkill(p, skill.name) == 0 then
@@ -46,12 +44,14 @@ skill:addEffect(fk.CardUsing, {
     end
   end,
   on_use = function(self, event, target, p, data)
+    local cards = event:getCostData(self).cards
+    if not Discard.canPay(p, cards, {include_equip = true, skill_name = skill.name}) then return end
     local instance = R.currentForEvent(self, event)
     p.room:addTableMarkIfNeed(p, used, instance and instance.id or "skill")
     if instance then
       R.recordUse(instance)
     end
-    p.room:throwCard(event:getCostData(self).cards, skill.name, p, p)
+    p.room:throwCard(cards, skill.name, p, p)
     data.disresponsiveList = data.disresponsiveList or {}
     table.insertTableIfNeed(data.disresponsiveList, p.room:getPresentPlayers())
   end,

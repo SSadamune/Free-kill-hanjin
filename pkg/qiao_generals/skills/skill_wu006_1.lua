@@ -9,6 +9,7 @@
 -- 但目标须符合【乐不思蜀】原目标条件；弃置分支要求方片与目标判定区牌都能
 -- 被弃置。两项费用在确认后一次性批量移动，避免两次移动之间状态变化只付
 -- 半边。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu006_1",
 }
@@ -28,9 +29,7 @@ local function diamonds(player)
 end
 
 local function discardableDiamonds(player)
-  return table.filter(diamonds(player), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCards(player, {include_equip = true, pattern = ".|.|diamond", skill_name = skill.name})
 end
 
 local function discardableDelayed(owner, player)
@@ -77,17 +76,6 @@ local function choicesFor(player)
   return choices
 end
 
-local function discardMove(room, owner, id, player)
-  return {
-    ids = { id },
-    from = owner,
-    toArea = Card.DiscardPile,
-    moveReason = fk.ReasonDiscard,
-    skillName = skill.name,
-    proposer = player,
-  }
-end
-
 skill:addEffect("active", {
   anim_type = "control",
   prompt = "#qiao__skill_wu006_1-prompt",
@@ -98,6 +86,7 @@ skill:addEffect("active", {
   max_card_num = 1,
   target_num = 1,
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   card_filter = function(self, player, to_select, selected)
     if #selected >= 1 then return false end
     local branch = self.interaction and self.interaction.data
@@ -165,10 +154,8 @@ skill:addEffect("active", {
     if not table.contains(discardableDiamonds(player), cardId) then return end
 
     -- 两份费用同一次 moveCards 调用（varargs）批量移动；中间不重判。
-    room:moveCards(
-      discardMove(room, player, cardId, player),
-      discardMove(room, target, trickId, player)
-    )
+    if not Discard.discardSelfAndOther(player, cardId, target, trickId,
+      {include_equip = true, pattern = ".|.|diamond", skill_name = skill.name}, Player.Judge) then return end
     room:addPlayerMark(player, DISCARD_MARK, 1)
     if player:isAlive() and not player:isRemoved() then player:drawCards(1, skill.name) end
   end,

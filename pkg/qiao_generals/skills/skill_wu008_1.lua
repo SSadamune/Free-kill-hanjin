@@ -6,6 +6,7 @@
 -- 置于其空置的对应装备栏；然后二人中体力值较大者摸一张牌，较小者回复
 -- 1 点体力。装备牌可来自手牌或装备区；置入不是使用装备牌，不替换原装备。
 -- 体力值相等时既非“较大”也非“较小”，本轮不结算摸牌或回复。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu008_1",
 }
@@ -25,9 +26,7 @@ end
 ---@param player ServerPlayer
 ---@return integer[]
 local function discardableHand(player)
-  return table.filter(player:getCardIds(Player.Hand), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCards(player, {skill_name = skill.name})
 end
 
 --- 可置入目标空置对应装备栏的装备牌（手牌或自己的装备区）。
@@ -71,6 +70,7 @@ skill:addEffect("active", {
   target_num = 1,
   card_num = 1,
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   interaction = function(self, player)
     local choices = {}
     if #discardableHand(player) > 0 then table.insert(choices, DISCARD) end

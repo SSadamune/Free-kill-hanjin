@@ -1,4 +1,5 @@
 local S = require "packages.qiao.pkg.qiao_bingqing.shi"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_shu048_1" }
 local function candidates(player)
   return table.filter(player.room:getPresentPlayers(), function(p) return p:getHandcardNum() ~= p.hp end)
@@ -15,7 +16,7 @@ skill:addEffect(fk.TurnEnd, {
   on_use = function(self, event, target, p)
     local room, to = p.room, event:getCostData(self).to
     if not S.present(to) then return end
-    local legal = table.find(to:getCardIds("h"), function(id) return not to:prohibitDiscard(id) end)
+    local legal = not to:isKongcheng() and Discard.discardableCount(to, {skill_name = skill.name}) > 0
     if legal and room:askToChoice(p, { choices = { "draw1", "discard1" }, skill_name = skill.name }) == "discard1" then
       room:askToDiscard(to, { min_num = 1, max_num = 1, include_equip = false, skill_name = skill.name,
         cancelable = false, prompt = "#qiao_bingzheng-discard" })

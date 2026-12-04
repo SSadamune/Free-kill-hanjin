@@ -1,11 +1,10 @@
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_shuwu081_1", tags = { Skill.Compulsory } }
 skill.qiaoImplemented = true
 
 local function resolve(self, event, target, p, data)
-  local canDiscard = table.find(p:getCardIds("he"), function(id)
-    return not p:prohibitDiscard(id)
-  end)
+  local canDiscard = Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0
   local ids
   if
     canDiscard
