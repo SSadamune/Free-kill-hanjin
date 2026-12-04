@@ -4,11 +4,14 @@
 -- 被弃置颜色的手牌。限制由独立静态技能读取手牌材料颜色，不只看转化后的
 -- 牌面颜色；成功建立后不因马岱失去潜袭或暗置而撤销。
 local Q = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu019_2",
 }
 skill.qiaoImplemented = true
+local discard = {min_num = 1, max_num = 1, discard_mode = "effect", include_equip = true,
+  skill_name = skill.name, prompt = "#qiao__skill_shu019_2-discard", cancelable = false, skip = true}
 
 skill:addEffect(fk.EventPhaseStart, {
   anim_type = "control",
@@ -31,17 +34,9 @@ skill:addEffect(fk.EventPhaseStart, {
 
     -- 只选择不弃置，先按弃置时持有者的锁定视为（如红颜）保存颜色，再实际弃牌。
     -- 牌离开原区域后 Fk:getCardById 可能恢复原牌颜色，不能在离区后取色。
-    local discarded = room:askToDiscard(player, {
-      min_num = 1,
-      max_num = 1,
-      include_equip = true,
-      skill_name = skill.name,
-      prompt = "#qiao__skill_shu019_2-discard",
-      cancelable = false,
-      skip = true,
-    })
-    local id = discarded and discarded[1]
-    if id == nil or not table.contains(player:getCardIds("he"), id) then return end
+    local discarded = room:askToDiscard(player, discard)
+    if not Discard.canPay(player, discarded, discard) then return end
+    local id = discarded[1]
     room:filterCard(id, player)
     local card = Fk:getCardById(id)
     local color = card and card.color or nil

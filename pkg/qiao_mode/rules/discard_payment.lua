@@ -238,8 +238,17 @@ Fk:addPoxiMethod {
 }
 Fk:loadTranslationTable { [selector] = "弃置" }
 
-local function minimumSelection(plan)
+local function minimumSelection(plan, preferred)
   local ids = {}
+  if preferred then
+    for _, id in ipairs(table.connect(preferred, plan.sample)) do
+      if table.contains(plan.cards, id) and canAdd(id, ids, plan.limits) then
+        ids[#ids + 1] = id
+        if #ids == plan.limits.min then return ids end
+      end
+    end
+    ids = {}
+  end
   for i = 1, plan.limits.min do ids[i] = plan.sample[i] end
   return ids
 end
@@ -293,10 +302,12 @@ function M.install(room)
       ids = askForPlan(self, p, params, plan)
     end
     if not M.canPay(p, ids, rules) then
-      if params.cancelable ~= false then return {} end
+      -- 效果弃的非空回包已确认选择；取消仍保留为空回包。
+      local normalize = rules.discard_mode == "effect" and #ids > 0
+      if params.cancelable ~= false and not normalize then return {} end
       plan = discardPlan(p, rules)
       if not plan.executable or plan.limits.min == 0 then return {} end
-      ids = minimumSelection(plan)
+      ids = minimumSelection(plan, normalize and ids or nil)
     end
     if not params.skip then self:throwCard(ids, params.skill_name, p, p) end
     return ids

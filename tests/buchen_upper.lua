@@ -485,6 +485,24 @@ function Testqiao_buchen_upper:testMojunUseAndResponseKeepOriginalCardIdentity()
   end)
 end
 
+function Testqiao_buchen_upper:testEmptyQunAnswersSlashWithFlagJinkOutsideTurn()
+  play("em_qun006", function(room, lord, ally, attacker)
+    local mojun = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+    room:setPlayerProperty(ally, "kingdom", "qun")
+    room.current, attacker.phase = attacker, Player.Play
+    ally:throwAllCards("he")
+    mojun.sync(room)
+    local jink = give(room, lord, "jink").id
+    lord:addToPile(mojun.pile, jink, true, mojun.source)
+    local hp = ally.hp
+    FkTest.setNextReplies(ally, {{card = jink}})
+    room:useCard {from = attacker, tos = {ally}, card = Fk:cloneCard("qiao__slash")}
+    lu.assertEquals(ally:getHandcardNum(), 0)
+    lu.assertEquals(ally.hp, hp)
+    lu.assertEquals(room:getCardArea(jink), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_buchen_upper:testDaoyunRequiresPositiveCostAndFixesOneDirection()
   play("wei086", function(room, p, adjacent, far)
     room:setPlayerProperty(adjacent, "kingdom", "shu")
