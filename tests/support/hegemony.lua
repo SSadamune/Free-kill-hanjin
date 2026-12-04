@@ -113,9 +113,13 @@ function M.initRoom() return M.createRoom() end
 function M.initQiaoRoom() return M.createRoom { mode = "qiao_heg_mode", realSelection = true } end
 
 --- Start a real HanJin room with known blank pairs when the test starts after selection.
---- Supply one kingdom for each seat. Only the opening replies are substituted.
+--- Supply one kingdom for each seat. Keep every faction available so the normal
+--- opening can resolve the substituted replies without changing their factions.
 function M.initBlankQiaoRoom(kingdoms)
-  return M.createRoom { mode = "qiao_heg_mode", realSelection = true, blankKingdoms = kingdoms }
+  return M.createRoom {
+    mode = "qiao_heg_mode", realSelection = true, blankKingdoms = kingdoms,
+    settings = { qiao_faction_ban_enabled = false },
+  }
 end
 
 --- 按正常 PlayCard 回包使用实体牌。用于区分空闲出牌与效果直接用牌。
