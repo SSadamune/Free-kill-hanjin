@@ -1,5 +1,29 @@
 local V = {}
 
+-- ServerPlayer:doNotify 会转发给跟随该座位的旁观者。禁止旁观手牌时单独投递公开版本。
+function V.notifySeats(room, seats, command, payload, publicPayload)
+  if #seats == 0 then return end
+  if #room.observers == 0 or room:getSettings("enableObserverViewCard") then
+    room:doBroadcastNotify(command, payload, seats)
+    return
+  end
+  local bytes = cbor.encode(payload)
+  local publicBytes = publicPayload and cbor.encode(publicPayload)
+  for _, seat in ipairs(seats) do
+    for _, controller in ipairs(seat._observers) do
+      if controller:getState() ~= fk.Player_Robot then controller:doNotify(command, bytes) end
+    end
+    if publicBytes then
+      for _, entry in ipairs(room.observers) do
+        local id, observer = table.unpack(entry)
+        if id == seat.id and room.room:hasObserver(observer) and observer:getState() ~= fk.Player_Robot then
+          observer:doNotify(command, publicBytes)
+        end
+      end
+    end
+  end
+end
+
 function V.privatePile(pile)
   return {
     card_visible = function(self, viewer, card)

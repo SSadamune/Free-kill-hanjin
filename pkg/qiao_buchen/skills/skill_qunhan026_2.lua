@@ -16,9 +16,11 @@ local function options(p, moves, skillName)
     if move.toArea == Card.PlayerHand and to and (shown or to == p) and H.inFormationRelation(p, to) then
       for _, info in ipairs(move.moveInfo) do
         local id = info.cardId
-        local name = Fk:getCardById(id).trueName
+        local card = Fk:getCardById(id)
+        local name = card and card.trueName
         if
-          (name == "slash" or name == "jink")
+          name ~= nil
+          and (name == "slash" or name == "jink")
           and p:getMark(skill.name .. name .. "-turn") == 0
           and table.contains(to:getCardIds("h"), id)
         then
@@ -54,7 +56,13 @@ skill:addEffect(fk.AfterCardsMove, {
             prompt = "#qiao_yanhang-give",
           }
         )
-        if ok then
+        -- 服务端复核回包：牌必须仍是本次提供的实体牌、仍在持有者手牌中，
+        -- 目标也必须来自同一队列；避免虚拟牌 id 或已离开手牌的牌进入结算。
+        if ok and type(cards) == "table" and #cards == 1
+          and table.contains(ids, cards[1])
+          and table.contains(holder:getCardIds("h"), cards[1])
+          and type(players) == "table" and #players == 1
+          and table.contains(tos, players[1]) then
           event:setCostData(self, { holder = holder, tos = players, cards = cards })
           return true
         end
@@ -66,8 +74,14 @@ skill:addEffect(fk.AfterCardsMove, {
   end,
   on_use = function(self, event, target, p)
     local cost = event:getCostData(self)
-    local id, holder, to = cost.cards[1], cost.holder, cost.tos[1]
-    p.room:setPlayerMark(p, skill.name .. Fk:getCardById(id).trueName .. "-turn", 1)
+    if type(cost) ~= "table" or type(cost.cards) ~= "table" then return end
+    local id, holder, to = cost.cards[1], cost.holder, cost.tos and cost.tos[1]
+    if id == nil or holder == nil then return end
+    -- 发动请求期间牌可能已被移出或删除；取不到实体时不再拼技能标记。
+    local card = Fk:getCardById(id)
+    if card == nil then return end
+    p.room:setPlayerMark(p, skill.name .. card.trueName .. "-turn", 1)
+    if not M.present(holder) then return end
     holder:showCards({ id })
     if table.contains(holder:getCardIds("h"), id) and M.present(to) then
       p.room:moveCardTo(id, Card.PlayerHand, to, fk.ReasonGive, skill.name, nil, true, holder)

@@ -34,6 +34,19 @@ skill:addEffect(fk.EventAcquireSkill, {
   end,
 })
 
+-- 姜维常在开局暗置，GameStart 时技能尚未明置；首次明置/升变后补挂规则。
+for _, event in ipairs({ fk.GeneralRevealed, fk.GeneralShown }) do
+  skill:addEffect(event, {
+    global = true,
+    can_refresh = function(self, event, target, player)
+      return target == player and player:hasSkill(skill.name)
+    end,
+    on_refresh = function(self, event, target, player)
+      ensureRule(player.room)
+    end,
+  })
+end
+
 Fk:loadTranslationTable {
   ["qiao__skill_shu012_2"] = "天覆",
   [":qiao__skill_shu012_2"] = "主将技，阵法技，你队列的角色的回合内，所有角色的攻击范围+2。",

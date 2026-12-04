@@ -54,7 +54,15 @@ function Testqiao_translation_completeness:testSkillReferenceCatalog()
   local liuBei = table.find(catalog.generals, function(entry) return entry.id == "qiao_heg__shu001" end)
   local jiangWei = table.find(catalog.generals, function(entry) return entry.id == "qiao_heg__shu012" end)
   lu.assertEquals(liuBei.lord, "qiao_heg__em_shu001")
-  lu.assertStrContains(jiangWei.commander, "八阵兵")
+  lu.assertEquals(jiangWei.commander.retinues, { "qiao_heg__retinue_bazhenbing" })
+  for _, general in ipairs(catalog.generals) do
+    if general.commander and general.id:startsWith("qiao_heg__") then
+      lu.assertNotNil(catalog.cards[general.commander.card], general.id)
+      for _, retinue in ipairs(general.commander.retinues) do
+        lu.assertEquals(pages[Fk:translate(retinue)], "retinue", retinue)
+      end
+    end
+  end
 end
 
 function Testqiao_translation_completeness:testZhenshiOverviewOrderUsesCategoryPackKingdomAndNumber()

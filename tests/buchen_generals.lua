@@ -81,6 +81,13 @@ function Testqiao_buchen:testRegisteredSkillsAreImplemented()
   lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__qunweiwu035"].prefix), "不臣·下")
 end
 
+function Testqiao_buchen:testLordDongzhuoUsesLordDisplayName()
+  local g = assert(Fk.generals["qiao_heg__em_qun006"])
+  lu.assertEquals(g.trueName, "董卓", "配对与来源仍使用真名")
+  lu.assertEquals(Fk:translate("qiao_heg__em_qun006"),
+    '<font color="#FFFF00">君</font>董卓', "武将一览应显示君董卓")
+end
+
 function Testqiao_buchen:testZongxuanOrdersOnlyOwnDiscardsWithinRemainingQuota()
   play("wuhan030", function(room, p, other)
     local cards = {}
@@ -240,11 +247,17 @@ end
 function Testqiao_buchen:testZhuliuRestartsAfterEachPairAndRecoveryCard()
   play("weiqun112", function(room,p)
     p.hp = 1
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function state()
+      return table.find(Status.forPlayer(p), function(s) return s.id == "qiao_zhuliu_run-turn" end)
+    end
     local function use(name)
       room.logic:trigger(fk.CardUsing,p, { from = p, tos = {}, card = Fk:cloneCard("qiao__" .. name) })
     end
     use("slash")
+    lu.assertEquals(state().value, "伤害1")
     use("peach")
+    lu.assertNil(state(), "回复牌应清除逐流计数")
     use("slash")
     lu.assertEquals(p.hp, 1)
     use("duel")

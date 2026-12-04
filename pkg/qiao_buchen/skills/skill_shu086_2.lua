@@ -10,13 +10,13 @@ skill:addEffect(fk.TargetConfirming, {
   end,
 })
 local function display(p)
-  p.room:setPlayerMark(p, "@qiao_langji-turn", p:hasShownSkill(skill.name) and p:getMark(mark) == 0 and 1 or 0)
+  p.room:setPlayerMark(p, "@qiao_langji-turn", p:hasShownSkill(skill.name) and p:getMark(mark) == 0 and "+1" or 0)
 end
 skill:addAcquireEffect(function(self, p) display(p) end)
 skill:addLoseEffect(function(self, p) p.room:setPlayerMark(p, "@qiao_langji-turn", 0) end)
 skill:addEffect(fk.TurnStart, {
   can_refresh = function(self, event, target, p) return p:hasShownSkill(skill.name) and p:hasSkill(skill.name) end,
-  on_refresh = function(self, event, target, p) p.room:setPlayerMark(p, "@qiao_langji-turn", 1) end,
+  on_refresh = function(self, event, target, p) p.room:setPlayerMark(p, "@qiao_langji-turn", "+1") end,
 })
 skill:addEffect("distance", {
   correct_func = function(self, from, to)

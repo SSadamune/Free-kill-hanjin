@@ -416,7 +416,7 @@ local function useVanguard(room, owner, target, mark, canView)
       return table.contains(item.refresh_data or item.spec.options, "wild_vanguard")
     end
     if mark == "wild" then
-      lu.assertEquals(wildEnabled(), not canView)
+      lu.assertTrue(wildEnabled(), "选择观看目标之前也应显示先驱")
     else
       lu.assertEquals(handler:feasible(), not canView)
     end
@@ -499,6 +499,26 @@ function Testfaq_core_rules:testModeIsolationInUpstreamHegemony()
     room:setPlayerMark(p1, "@!!yinyangfish", 0)
     H.addHegMark(p1, "yinyangfish", 6)
     lu.assertEquals(p1:getMark("@!!yinyangfish"), 6, "上游标准国战不应受汉晋阴阳鱼 5 上限约束")
+  end)
+end
+
+function Testfaq_core_rules:testWildMarkerCanUseVanguardAfterRealVanguard()
+  local room = createQiaoRoomWithPlayers(5)
+  local p1 = room.players[1]
+  FkTest.runInRoom(function()
+    setupAllHidden(room, "wei")
+    H.addHegMark(p1, "wild", 1)
+    local wild = assert(Fk.skills["wild_skill&"])
+    local choices = wild:refresh_interaction(p1, {}, {}, {})
+    lu.assertTrue(table.contains(choices, "wild_vanguard"),
+      "有暗置角色且未选目标时，野心家仍应能选择执行先驱")
+
+    -- 模拟已使用一枚真正的先驱标记：消耗后再次检查野心家转换。
+    H.addHegMark(p1, "vanguard", 1)
+    H.removeHegMark(room, p1, "vanguard", 1)
+    choices = wild:refresh_interaction(p1, {}, {}, {})
+    lu.assertTrue(table.contains(choices, "wild_vanguard"),
+      "使用过先驱标记后，野心家仍应能转化执行先驱")
   end)
 end
 

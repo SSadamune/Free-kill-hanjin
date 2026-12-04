@@ -37,7 +37,7 @@
 - [统领与翼从](commander-retinue.md)：统领能力与翼从效果、来源、兵种及身份。
 - [交换武将](general-exchange.md)：合法位置、技能状态与牌堆归属。
 - [第二君主](second-lord.md)：普通升变、死亡继位及超员规则。
-- [野心家效忠](wild-allegiance.md)：准备阶段升变与开局版本入池。
+- [野心家效忠](wild-allegiance.md)：回合开始升变与开局版本入池。
 - [客将](guest-factions.md)：本局主势力、客将启用与自愿重抽。
 - [基础牌表](card-deck.md)：实体牌位、替换关系、应变登记及已选卡牌版本。
 - [标准武将与翼从资料](standard-generals.md)：原编号、属性、客将势力及卡面技能原文。

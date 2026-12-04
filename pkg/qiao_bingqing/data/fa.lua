@@ -1,3 +1,4 @@
+local flags = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
 return {
   generals = {
     {
@@ -8,6 +9,7 @@ return {
         { id = "qiao__skill_em_am_wei002_jin009_1", name = "嘉平", text = "君主技，你拥有“天下纷势录”。因超出其势力人数、你接替君主或你杀死君主而成为野心家的角色加入你的势力（无视势力人数上限）。" },
         { id = "qiao__skill_em_am_wei002_jin009_2", name = "攒势", text = "牌堆底的（3）张牌对你可见；每回合限（3）次，你可以如手牌般使用牌堆底（3）张牌中的一张牌。" },
         { id = "qiao__skill_em_am_wei002_jin009_3", name = "制变", text = "其他角色的回合结束时，若本回合有角色死亡，你可以令“攒势”的所有数值-1，将场上或弃牌堆的【虚妄之冕】置入装备区，获得一个额外的回合。" },
+        { id = "qiao__tianxia_fenshilu", name = flags.qiao__tianxia_fenshilu, text = flags[":qiao__tianxia_fenshilu"] },
       },
     },
     {
@@ -121,13 +123,13 @@ return {
     },
   },
   versions = {
-    { normal = "qiao_heg__wei002", lord = "qiao_heg__em_am_wei002_jin009", wildLord = true },
-    { normal = "qiao_heg__jin009", lord = "qiao_heg__em_am_wei002_jin009", wildLord = true },
-    { normal = "qiao_heg__han003", lord = "qiao_heg__em_han003" },
-    { normal = "qiao_heg__qun004", lord = "qiao_heg__em_qun004" },
-    { normal = "qiao_heg__wu010", lord = "qiao_heg__em_wu010" },
-    { normal = "qiao_heg__shu013", lord = "qiao_heg__em_shu013" },
-    { normal = "qiao_heg__wei014", lord = "qiao_heg__em_wei014" },
-    { normal = "qiao_heg__jin040", lord = "qiao_heg__em_jin040" },
+    { normal = "qiao_heg__wei002", lord = "qiao_heg__em_am_wei002_jin009", lordSkill = "qiao__skill_em_am_wei002_jin009_1", wildLord = true },
+    { normal = "qiao_heg__jin009", lord = "qiao_heg__em_am_wei002_jin009", lordSkill = "qiao__skill_em_am_wei002_jin009_1", wildLord = true },
+    { normal = "qiao_heg__han003", lord = "qiao_heg__em_han003", lordSkill = "qiao__skill_em_han003_1" },
+    { normal = "qiao_heg__qun004", lord = "qiao_heg__em_qun004", lordSkill = "qiao__skill_em_qun004_1" },
+    { normal = "qiao_heg__wu010", lord = "qiao_heg__em_wu010", lordSkill = "qiao__skill_em_wu010_1" },
+    { normal = "qiao_heg__shu013", lord = "qiao_heg__em_shu013", lordSkill = "qiao__skill_em_shu013_1" },
+    { normal = "qiao_heg__wei014", lord = "qiao_heg__em_wei014", lordSkill = "qiao__skill_em_wei014_1" },
+    { normal = "qiao_heg__jin040", lord = "qiao_heg__em_jin040", lordSkill = "qiao__skill_em_jin040_1" },
   },
 }

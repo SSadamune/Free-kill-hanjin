@@ -48,6 +48,7 @@ function Testqiao_wei_retrial:testRealJudgeCompletesWithRespondedCard()
   room().askToSkillInvoke = function() return true end
   room().askToCards = function(self, who, params)
     lu.assertTrue(params.cancelable)
+    lu.assertTrue(params.include_equip, "鹰视应允许选择装备区牌")
     return { chosen }
   end
 
@@ -60,6 +61,32 @@ function Testqiao_wei_retrial:testRealJudgeCompletesWithRespondedCard()
   lu.assertNotNil(judge.card)
   lu.assertEquals(judge.card.id, chosen)
   lu.assertFalse(table.contains(p2:getCardIds("h"), chosen))
+end
+
+function Testqiao_wei_retrial:testEquippedCardCanReplaceJudge()
+  local p1, p2 = p(1), p(2)
+  grant(p2, SKILL)
+  clearHand(p2)
+  local chosen = give(p2, "qiao__chixiao_sword", Card.Spade, 6)
+  inRoom(function()
+    room():moveCardTo(chosen, Card.PlayerEquip, p2, fk.ReasonPut)
+  end)
+
+  local oldInvoke, oldAsk = room().askToSkillInvoke, room().askToCards
+  room().askToSkillInvoke = function() return true end
+  room().askToCards = function(self, who, params)
+    lu.assertTrue(params.include_equip, "装备区的牌应进入鹰视候选")
+    return { chosen }
+  end
+
+  local judge = { who = p1, reason = "qiao_test_judge", pattern = "." }
+  local ok, err = pcall(function() inRoom(function() room():judge(judge) end) end)
+  room().askToSkillInvoke, room().askToCards = oldInvoke, oldAsk
+  assert(ok, err)
+
+  lu.assertNotNil(judge.card)
+  lu.assertEquals(judge.card.id, chosen)
+  lu.assertFalse(table.contains(p2:getCardIds("e"), chosen))
 end
 
 function Testqiao_wei_retrial:testProhibitedCardCannotBePlayed()

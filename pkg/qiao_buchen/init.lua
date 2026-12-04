@@ -57,7 +57,7 @@ for _, data in ipairs(generals) do
   end
   if data.code == "am_jinwei003" then g:addRelatedSkill("qiao__skill_wei002_1") end
   if data.code == "shu017" then g.deputyMaxHpAdjustedValue = -1 end
-  translations[name], translations["#" .. name] = data.name, data.title
+  translations[name], translations["#" .. name] = data.displayName or data.name, data.title
   g:addCompanions(data.companions or {})
   if data.guests then Guest.registerGuest(name, data.guests) end
   for _, skill in ipairs(data.skills) do g:addSkill(skill) end
@@ -90,7 +90,7 @@ Fk:addPostLoadFunc(function()
     if data.code:startsWith("am_") then
       versions.register { normal = "qiao_heg__" .. data.code, loyalty = "qiao_heg__" .. data.code:sub(4) }
     elseif data.code == "em_qun006" then
-      versions.register { normal = "qiao_heg__qun006", lord = "qiao_heg__em_qun006" }
+      versions.register { normal = "qiao_heg__qun006", lord = "qiao_heg__em_qun006", lordSkill = "qiao__skill_em_qun006_1" }
     end
   end
 end)

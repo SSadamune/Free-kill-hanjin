@@ -35,5 +35,5 @@ for _, timing in ipairs({ fk.GeneralShown, fk.GeneralRevealed, fk.GeneralHidden 
     on_refresh = function(self, event, target, p) refresh(p) end,
   })
 end
-Fk:loadTranslationTable{ ["@@qiao_shizi_alliance"] = "合纵" }
+Fk:loadTranslationTable{ ["@@qiao_shizi_alliance"] = "合纵", [mark] = "合纵" }
 return skill

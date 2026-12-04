@@ -1,3 +1,4 @@
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local M = {}
@@ -93,7 +94,7 @@ local function orderedChoices(room, player, params)
   request:setData(player, { choices, choices, { 1, 1 }, canCancel, params.skill_name, params.prompt, false, true })
   local reply = request:getResult(player)
   local selected = type(reply) == "table" and #reply == 1 and byChoice[reply[1]]
-  if not selected and player.serverplayer:getState() == fk.Player_Robot then
+  if not selected and Control.isRobot(player) then
     return options[1].raw
   end
   if canCancel then
@@ -303,7 +304,7 @@ function M.install(room)
     else
       accepted = askInvoke(self, player, params)
     end
-    if accepted and frame and player.serverplayer:getState() == fk.Player_Robot then
+    if accepted and frame and Control.isRobot(player) then
       local skill = Fk.skills[params.skill_name]
       if skill and skill:getSkeleton() == frame.skill:getSkeleton() then M.confirm(self, player) end
     end

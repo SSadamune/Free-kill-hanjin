@@ -5,6 +5,7 @@ local M = {}
 
 -- 仅用于技能栏。完整技能名称仍供详情、战报和其他询问使用。
 local aliases = {
+  qiao__tianxia_fenshilu = "纷势录",
   qiao__skill_em_shu001_flag = "六师",
   qiao__retinue_skill_bingzhou_langqi = "并州骑",
   qiao__retinue_skill_qingzhou_jingrui = "青州兵",

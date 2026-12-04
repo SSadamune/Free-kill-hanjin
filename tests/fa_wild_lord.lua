@@ -33,7 +33,7 @@ local function ascend(room, p)
   local oldMark = p:getMark("@!!wild")
   lu.assertTrue(A.ascend(room, p, W.general, "wei", {kind = "lord"}))
   lu.assertEquals(p.kingdom, "wild")
-  lu.assertTrue(table.contains(H.wildKingdoms, p.role))
+  lu.assertEquals(p.role, "wild")
   lu.assertEquals(p:getMark("@!!wild"), oldMark)
 end
 
@@ -223,7 +223,7 @@ function Testqiao_fa_wild_lord:testRealDyingWindowBorrowsWanshaAndPutsPaymentOnB
       end
       return original(self, asker, params)
     end
-    fixture.withSkillRequests(room, S.flag, {askToCards = function(_, actor, params)
+    fixture.withSkillRequests(room, S.banner, {askToCards = function(_, actor, params)
       if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.qun then paid = paid + 1; return {id} end
       return {}
     end}, function()
@@ -304,7 +304,7 @@ function Testqiao_fa_wild_lord:testBorrowLianjiUsesTwoDifferentCardsAndKeepsItsD
     ascend(room, p)
     room.current, p.phase = p, Player.Play
     local cards = p:drawCards(2, "test")
-    fixture.withSkillRequests(room, S.flag, {askToChoice = function() return S.gifts.han end}, function()
+    fixture.withSkillRequests(room, S.banner, {askToChoice = function() return S.gifts.han end}, function()
       fixture.withSkillRequests(room, "qiao__fenshi_selection", {
         askToUseActiveSkill = function(r, who, params, original)
           lu.assertEquals(params.extra_data.source, S.gifts.han)
@@ -315,7 +315,7 @@ function Testqiao_fa_wild_lord:testBorrowLianjiUsesTwoDifferentCardsAndKeepsItsD
           return original(r, who, params)
         end,
       }, function()
-        room:handleUseCardReply(p, {card = {skill = S.flag, subcards = {cards[1]}}, targets = {}})
+        room:handleUseCardReply(p, {card = {skill = S.banner, subcards = {cards[1]}}, targets = {}})
       end)
     end)
     lu.assertEquals(room:getCardOwner(cards[2]).id, target.id)
@@ -333,11 +333,11 @@ function Testqiao_fa_wild_lord:testBorrowCancellationPreservesBothCards()
     room.current, p.phase = p, Player.Play
     p:throwAllCards("h")
     local payment = p:drawCards(1, "test")[1]
-    lu.assertFalse(Fk.skills[S.flag]:canUse(p))
+    lu.assertFalse(Fk.skills[S.banner]:canUse(p))
     local material = p:drawCards(1, "test")[1]
-    lu.assertTrue(Fk.skills[S.flag]:canUse(p))
+    lu.assertTrue(Fk.skills[S.banner]:canUse(p))
     local requests = 0
-    fixture.withSkillRequests(room, S.flag, {askToChoice = function() return S.gifts.han end}, function()
+    fixture.withSkillRequests(room, S.banner, {askToChoice = function() return S.gifts.han end}, function()
       fixture.withSkillRequests(room, "qiao__fenshi_selection", {
         askToUseActiveSkill = function(r, who, params, original)
           requests = requests + 1
@@ -346,7 +346,7 @@ function Testqiao_fa_wild_lord:testBorrowCancellationPreservesBothCards()
           return original(r, who, params)
         end,
       }, function()
-        room:handleUseCardReply(p, {card = {skill = S.flag, subcards = {payment}}, targets = {}})
+        room:handleUseCardReply(p, {card = {skill = S.banner, subcards = {payment}}, targets = {}})
       end)
     end)
     lu.assertEquals(requests, 1)
@@ -389,7 +389,7 @@ function Testqiao_fa_wild_lord:testBorrowFangzhuCancelTargetKeepsReservedHand()
     fixture.installDualGenerals(room, attacker, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
     local payment = p:drawCards(1, "test")[1]
     local offers = 0
-    fixture.withSkillRequests(room, S.flag, {
+    fixture.withSkillRequests(room, S.banner, {
       askToCards = function(_, _, params)
         if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.wei then return {payment} end
         return {}
@@ -415,7 +415,7 @@ function Testqiao_fa_wild_lord:testBorrowYingshiPaysOnlyAfterSelectingDistinctRe
     local checks = 0
     local function judge(commit)
       local data = {who = judged, reason = "test", pattern = "."}
-      fixture.withSkillRequests(room, S.flag, {askToCards = function(_, _, params)
+      fixture.withSkillRequests(room, S.banner, {askToCards = function(_, _, params)
         if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.shown then return {cards[1]} end
         return {}
       end}, function()
@@ -446,6 +446,102 @@ end
 
 function Testqiao_fa_wild_lord:testShuLordDeathOneMemberKeepsShuAndPreventsJizhi()
   shuSuccession(true)
+end
+
+function Testqiao_fa_wild_lord:testRemovedCharactersKeepTheirFactionWhenSimayiKillsALord()
+  run(function(room, simayi, victim, shown, hidden, present)
+    ascend(room, simayi)
+    fixture.installDualGenerals(room, victim, {main = "qiao_heg__em_wei001", deputy = "qiao_test__wei_2"})
+    fixture.installDualGenerals(room, hidden, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+    hidden:hideGeneral(false)
+    hidden:hideGeneral(true)
+    room:setPlayerProperty(hidden, "kingdom", "unknown")
+    room:setPlayerMark(hidden, "__heg_kingdom", "wei")
+    fixture.installDualGenerals(room, shown, {main = "qiao_test__wei_1", deputy = "qiao_test__wei_2"})
+    room:setPlayerProperty(present, "kingdom", "wei")
+    room:setPlayerMark(shown, MarkEnum.PlayerRemoved .. "-turn", 1)
+    room:setPlayerMark(hidden, MarkEnum.PlayerRemoved .. "-turn", 1)
+    room:killPlayer {who = victim, killer = simayi}
+    lu.assertTrue(W.isPublicMember(present))
+    lu.assertEquals(shown.kingdom, "wei")
+    room.logic:trigger(fk.TurnEnd, simayi, TurnData:new(simayi, "game_rule"))
+    for _, player in ipairs({shown, hidden}) do
+      lu.assertFalse(player:isRemoved())
+      lu.assertNil(player.tag.qiao_jiaping_country)
+      lu.assertNil(player.tag.qiao_departed_kingdom)
+      lu.assertEquals(player:getMark(W.PUBLIC_MEMBER), 0)
+      lu.assertEquals(player:getMark("__heg_kingdom"), "wei")
+    end
+    lu.assertEquals(shown.kingdom, "wei")
+    lu.assertEquals(hidden.kingdom, "unknown")
+  end)
+end
+
+function Testqiao_fa_wild_lord:testPublicMembershipAndFriendlyKillReward()
+  run(function(room, lord, killer, victim)
+    ascend(room, lord)
+    W.join(room, killer, "wild")
+    W.join(room, victim, "wild")
+    clients.run(room, function(players)
+      players[killer.seat].tag, players[victim.seat].tag = {}, {}
+      lu.assertTrue(H.compareKingdomWith(players[killer.seat], players[victim.seat]))
+    end)
+    local before = killer:getHandcardNum()
+    room:killPlayer {who = victim, killer = killer}
+    lu.assertEquals(killer:getHandcardNum(), before + 3)
+    lu.assertEquals(killer:getMark("qiao_baoshi_reward"), 1)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testPendingMembershipStaysPrivateUntilReveal()
+  run(function(room, lord, victim, hidden)
+    ascend(room, lord)
+    fixture.installDualGenerals(room, hidden, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+    hidden:hideGeneral(false)
+    hidden:hideGeneral(true)
+    room:setPlayerProperty(hidden, "kingdom", "unknown")
+    room:setPlayerMark(hidden, "__heg_kingdom", "wei")
+    local oldRole = hidden.role
+    A.convert_to_wild(room, victim, "wei", "wild")
+    lu.assertEquals(hidden.role, oldRole)
+    lu.assertEquals(hidden.tag.qiao_jiaping_country, "wild")
+    lu.assertEquals(hidden:getMark(W.PUBLIC_MEMBER), 0)
+    local record = room:serialize(lord).players[hidden.id]
+    lu.assertNil(cbor.decode(record.mark).__heg_kingdom)
+    lu.assertEquals(record.properties.role, oldRole)
+    hidden:revealGeneral(false)
+    lu.assertTrue(W.isPublicMember(hidden))
+    lu.assertTrue(H.compareKingdomWith(lord, hidden))
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZanshiStatusAndFenshiRows()
+  run(function(room, p)
+    ascend(room, p)
+    S.refresh(room, p)
+    local status = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(p, true)
+    local zanshi
+    for _, state in ipairs(status) do
+      if state.title == "攒势" then zanshi = state; break end
+    end
+    lu.assertNotNil(zanshi, "攒势应显示在角色状态栏")
+    lu.assertEquals(zanshi.value, "0/3")
+    room:setPlayerMark(p, S.used, 1)
+    status = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(p, true)
+    for _, state in ipairs(status) do
+      if state.title == "攒势" then zanshi = state; break end
+    end
+    lu.assertEquals(zanshi.value, "1/3")
+    local rows = p:getMark(S.fenshi)
+    lu.assertEquals(Fk:translate(S.fenshi), "纷势录")
+    lu.assertNotEquals(Fk:translate(":" .. S.fenshi), ":" .. S.fenshi)
+    local mark = Fk.qml_marks.qiao_fenshi
+    lu.assertEquals(mark.how_to_show(S.fenshi, rows, p), "")
+    lu.assertEquals(mark.qml(S.fenshi, rows, p).url, "packages/qiao/pkg/qiao_bingqing/qml/FenshiPanel.qml")
+    lu.assertEquals(p:getMark("@!!" .. S.banner), 0)
+    lu.assertEquals(type(rows), "table")
+    lu.assertEquals(#rows, 8)
+  end)
 end
 
 return {name = "qiao_fa_wild_lord"}

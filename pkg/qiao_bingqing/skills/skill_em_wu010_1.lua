@@ -1,7 +1,6 @@
 local W = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local OldWu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
-local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
-local skill = createLordSkill { name = W.source }
+local skill = fk.CreateSkill { name = W.source }
 skill.qiaoImplemented = true
 local used = "qiao_jinglan_capture-turn"
 skill:addEffect(fk.Damage,{

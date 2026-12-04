@@ -1,6 +1,5 @@
 local S = require "packages.qiao.pkg.qiao_bingqing.fa_shu"
-local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
-local skill = createLordSkill { name = S.yanxi }
+local skill = fk.CreateSkill { name = S.yanxi }
 skill.qiaoImplemented = true
 
 skill:addEffect("maxcards", {

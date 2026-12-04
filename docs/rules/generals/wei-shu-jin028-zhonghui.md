@@ -6,7 +6,7 @@
 
 珠联璧合登记为司马师（JIN002）、姜维（SHU012）。
 
-对应专属野心家版见[钟会（AM(WEI&SHU&JIN028)）](am-wei-shu-jin028-zhonghui.md)。选将及准备阶段升变见[野心家效忠](../wild-allegiance.md)。
+对应专属野心家版见[钟会（AM(WEI&SHU&JIN028)）](am-wei-shu-jin028-zhonghui.md)。选将及回合开始升变见[野心家效忠](../wild-allegiance.md)。
 
 ## 卡面原文
 

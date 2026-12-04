@@ -11,6 +11,7 @@ QtObject {
   id: root
   required property bool enabledInContext
   required property var factions
+  property var guestFactionMap: ({})
   property bool onlyRegistered: false
   property bool inRoom: false
 
@@ -29,11 +30,14 @@ QtObject {
     const known = name && name !== "anjiang";
     if (!known) return { guestFactions: [], factions: [] };
     const registered = sanitizeFactions(factions?.[name]);
+    const registeredGuests = sanitizeFactions(guestFactionMap?.[name]);
+    const guestSource = registeredGuests.length > 0 ? registeredGuests : registered;
     const guestFactions = enabledInContext
-      ? (inRoom ? GuestIllustration.roomFactions(registered) : registered) : [];
+      ? (inRoom ? GuestIllustration.roomFactions(guestSource) : guestSource) : [];
     const picture = GuestIllustration.picture(name,
       enabledInContext && (!onlyRegistered || guestFactions.length > 0));
-    let display = guestFactions;
+    // 势力字/阴阳鱼颜色始终按本局可用势力绘制；客将插画开关只影响插画和边框。
+    let display = registered;
     if (!display.length) {
       const printed = Ltk.getGeneralData(name);
       const key = JSON.stringify(name);

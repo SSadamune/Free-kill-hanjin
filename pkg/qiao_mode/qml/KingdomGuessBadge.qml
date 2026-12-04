@@ -9,22 +9,32 @@ Item {
 
   required property Item photo
   required property var options
-  property string guess: "unknown"
+  property var guesses: []
   property Item popupParent: null
-  signal guessed(string kingdom)
+  signal guessed(var kingdoms)
 
+  readonly property bool ownSeat: !Config.observing && photo.playerid === Cpp.self.id
   readonly property bool active: photo.playerid !== 0 && photo.playerid !== -1
-    && !photo.dead && photo.kingdom === "unknown" && (options?.length ?? 0) > 0
+    && !ownSeat && !photo.dead && photo.kingdom === "unknown" && (options?.length ?? 0) > 0
   readonly property bool interactive: active && (!photo.dataModel
     || photo.dataModel.state !== "candidate" || !photo.selectable)
-  readonly property string currentGuess: guess !== "unknown" && (options ?? []).includes(guess)
-    ? guess : "unknown"
-  readonly property string displayText: labelFor(currentGuess)
+  readonly property var currentGuesses: {
+    const list = Array.isArray(guesses) ? guesses
+      : (typeof guesses === "string" && guesses !== "unknown" ? [guesses] : []);
+    const result = [];
+    for (const kingdom of list) {
+      if (kingdom && kingdom !== "unknown" && (options ?? []).includes(kingdom)
+        && !result.includes(kingdom)) result.push(kingdom);
+    }
+    return result;
+  }
+  readonly property string displayText: currentGuesses.length === 0
+    ? "？" : currentGuesses.map(labelFor).join("")
   readonly property alias popupMenu: menu
 
   x: 1
   y: 1
-  width: 22
+  width: Math.max(22, currentGuesses.length * 19 + 4)
   height: 22
   z: 12
   visible: active
@@ -42,9 +52,16 @@ Item {
     return dir ? dir + kingdom : "";
   }
 
-  function select(kingdom) {
-    menu.close();
-    root.guessed(kingdom || "unknown");
+  function toggle(kingdom) {
+    const next = currentGuesses.slice();
+    if (!kingdom || kingdom === "unknown") {
+      next.length = 0;
+    } else {
+      const index = next.indexOf(kingdom);
+      if (index >= 0) next.splice(index, 1);
+      else next.push(kingdom);
+    }
+    root.guessed(next);
   }
 
   function openMenu() {
@@ -74,7 +91,7 @@ Item {
     function onKingdomChanged() {
       if (root.photo.kingdom !== "unknown") {
         menu.close();
-        if (root.guess !== "unknown") root.guessed("unknown");
+        if (root.currentGuesses.length > 0) root.guessed([]);
       }
     }
   }
@@ -82,31 +99,39 @@ Item {
   Rectangle {
     anchors.fill: parent
     radius: 4
-    color: root.currentGuess === "unknown"
+    color: root.currentGuesses.length === 0
       ? (hover.hovered ? "#cc342d24" : "#b824201a")
       : "#e624201a"
     border.width: 1
-    border.color: root.currentGuess === "unknown"
+    border.color: root.currentGuesses.length === 0
       ? (hover.hovered ? "#d9b477" : "#88a6967a")
       : "#d9b477"
 
-    Image {
-      id: badgeIcon
+    Row {
+      id: badgeIcons
       objectName: "qiaoKingdomGuessIcon"
       anchors.centerIn: parent
-      width: 19
-      height: 19
-      fillMode: Image.PreserveAspectFit
-      visible: root.currentGuess !== "unknown" && status === Image.Ready
-      source: root.iconSourceFor(root.currentGuess)
+      spacing: 1
+
+      Repeater {
+        model: root.currentGuesses
+
+        Image {
+          required property string modelData
+          width: 19
+          height: 19
+          fillMode: Image.PreserveAspectFit
+          source: root.iconSourceFor(modelData)
+        }
+      }
     }
 
     Text {
       id: badgeLabel
       objectName: "qiaoKingdomGuessText"
       anchors.centerIn: parent
-      visible: root.currentGuess === "unknown" || badgeIcon.status !== Image.Ready
-      text: root.displayText
+      visible: root.currentGuesses.length === 0
+      text: "？"
       color: "#f3e5c2"
       font.pixelSize: 13
       font.bold: true
@@ -156,7 +181,7 @@ Item {
           required property string modelData
           objectName: "qiaoKingdomGuessOption_" + modelData
           readonly property string kingdom: modelData
-          readonly property bool selected: root.currentGuess === modelData
+          readonly property bool selected: root.currentGuesses.includes(modelData)
           width: 28
           height: 24
           radius: 4
@@ -190,7 +215,7 @@ Item {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.select(optionItem.modelData)
+            onClicked: root.toggle(optionItem.modelData)
           }
         }
       }

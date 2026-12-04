@@ -2,7 +2,7 @@
 --
 -- 效忠版的登记与开局入池由 wild_allegiance.lua 负责（该模块也是选将池
 -- general_pool.lua 的数据来源）；本模块补充君主版的显式登记，并提供
--- 供准备阶段升变和规则测试使用的一层统一查询接口。
+-- 供回合开始时效忠升变和规则测试使用的一层统一查询接口。
 --
 -- 君主版程序名不得包含 "lord"，以免触发上游 new_hegemony_mode /
 -- hegemony_rule 中只按名字识别的君主特例。君主版自身永远 hidden，
@@ -57,7 +57,12 @@ function M.register(spec)
     else
       lord.hidden = true
       lord.is_lord = true
-      M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms, wildLord = spec.wildLord }
+      if spec.lordSkill then
+        local skill = assert(Fk.skills[spec.lordSkill], "Unknown lord skill: " .. spec.lordSkill)
+        table.insertIfNeed(skill:getSkeleton().tags, Skill.Compulsory)
+      end
+      M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms, wildLord = spec.wildLord,
+        lordSkill = spec.lordSkill }
       lord:addCompanionRule(function(self, other)
         return M.lord_companion(self, other, Fk:currentRoom())
       end)

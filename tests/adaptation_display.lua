@@ -5,6 +5,11 @@ Testadaptation_display = { setup = support.initQiaoRoom, tearDown = support.clea
 
 local function room() return FkTest.room end
 
+local function adaptationArg(condition, effect)
+  return Fk:translate("qiao_condition_" .. condition)
+    .. "→" .. Fk:translate("qiao_adaptation_" .. effect)
+end
+
 local function mountedDisplay()
   for _, list in pairs(room().status_skills) do
     for _, skill in ipairs(list) do
@@ -407,7 +412,7 @@ function Testadaptation_display:testEveryConditionNamesItsOwnTrigger()
       end)
     end)
     lu.assertEquals(#specific, 1, condition)
-    lu.assertEquals(specific[1].arg, "qiao_condition_" .. condition)
+    lu.assertEquals(specific[1].arg, adaptationArg(condition, "damage"))
     return data
   end
 
@@ -431,6 +436,26 @@ function Testadaptation_display:testEveryConditionNamesItsOwnTrigger()
   end)
 end
 
+function Testadaptation_display:testVirtualJinkKeepsItsNameInTheClientLog()
+  local current = room()
+  local from = current.players[1]
+  from.hp = 1
+  local card = Fk:cloneCard("qiao__jink")
+  A.setCardEntries(card, { { condition = "canqu", effect = "draw" } })
+  local data = UseCardData:new { from = from, tos = {}, card = card, extra_data = {} }
+  local logs
+  FkTest.runInRoom(function()
+    logs = captureSpecific(function()
+      A.prepare(current, data)
+      A.resolve(current, data)
+    end)
+  end)
+  lu.assertEquals(#logs, 1)
+  local rendered = ClientInstance:parseMsg(cbor.decode(cbor.encode(logs[1])))
+  lu.assertStrContains(rendered, Fk:translate(card.name))
+  lu.assertStrContains(rendered, adaptationArg("canqu", "draw"))
+end
+
 function Testadaptation_display:testMultipleEntriesShowInResolutionOrder()
   local current = room()
   local from = current.players[1]
@@ -449,7 +474,7 @@ function Testadaptation_display:testMultipleEntriesShowInResolutionOrder()
     end)
   end)
   lu.assertEquals(table.map(specific, function(log) return log.arg end), {
-    "qiao_condition_canqu", "qiao_condition_kongchao",
+    adaptationArg("canqu", "damage"), adaptationArg("kongchao", "damage"),
   })
 end
 
@@ -535,7 +560,7 @@ function Testadaptation_display:testIgnoreTokenKeepsTheOriginalConditionName()
     end)
   end)
   lu.assertEquals(#specific, 1)
-  lu.assertEquals(specific[1].arg, "qiao_condition_canqu")
+  lu.assertEquals(specific[1].arg, adaptationArg("canqu", "damage"))
   lu.assertEquals(A.getResult(data).entries[1].ignored_by, "test_source")
 end
 
@@ -553,7 +578,7 @@ function Testadaptation_display:testUseOnlyAddedEntryNamesItsCondition()
     end)
   end)
   lu.assertEquals(#specific, 1)
-  lu.assertEquals(specific[1].arg, "qiao_condition_canqu")
+  lu.assertEquals(specific[1].arg, adaptationArg("canqu", "damage"))
   lu.assertTrue(A.getResult(data).triggered)
 end
 
@@ -596,7 +621,7 @@ end
 function Testadaptation_display:testRealUseShowsOneConcreteConditionAndNoGenericText()
   local data, specific, logs = realUse("han")
   lu.assertEquals(#specific, 1)
-  lu.assertEquals(specific[1].arg, "qiao_condition_gujun")
+  lu.assertEquals(specific[1].arg, adaptationArg("gujun", A.getResult(data).entries[1].effect))
   lu.assertEquals(#table.filter(logs, function(log)
     return log.type:startsWith("#InvokeSkill")
   end), 1)

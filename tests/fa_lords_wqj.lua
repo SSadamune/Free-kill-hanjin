@@ -683,6 +683,24 @@ local function grantRetinue(actor, code)
   instances.grant(actor, {general = "qiao_heg__retinue_" .. code, skill = "qiao__retinue_skill_" .. code, position = "main"})
 end
 
+function T:testDaoyunSelectsWoodAndDistantEnemyTogether()
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, actor, _, enemy)
+    local name = "qiao__skill_wei086_2"
+    room:handleAddLoseSkills(actor, name)
+    actor:throwAllCards("he")
+    local wood = addWood(room, lord)
+    local hp = enemy.hp
+    lu.assertEquals(actor:distanceTo(enemy), 2)
+    playWithWood(room, actor, name, {wood}, {enemy}, wood)
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
+    lu.assertEquals(lord:getPile(W.pile), {})
+    lu.assertEquals(actor:getHandcardNum(), 2)
+    lu.assertEquals(enemy.hp, hp - 1)
+    lu.assertEquals(actor:distanceTo(enemy), 1)
+    lu.assertEquals(enemy:distanceTo(actor), 2)
+  end)
+end
+
 function T:testPingjiangPaysEvenWhenFactionTrickMovesToVoid()
   scenario("wu", "qiao_heg__em_wu010", function(room, _, wuyan, ally, enemy)
     local name = "qiao__skill_wujin080_1"

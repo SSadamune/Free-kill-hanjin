@@ -59,7 +59,7 @@ local translations = {
   ["#qiao_adaptation_remove_target"] = "应变：你可以减少一个目标",
   -- The invoke-log prefix makes the client show the text in its centered
   -- SkillInvoked popup. HTML entities keep the literal angle brackets visible.
-  ["#InvokeSkillQiaoAdaptation"] = "触发&lt;%arg&gt;",
+  ["#InvokeSkillQiaoAdaptation"] = "%from 的 %card 触发了&lt;%arg&gt;",
 }
 -- The mark label is the condition itself; the mark value carries "· 效果".
 -- This intentionally has no generic "应变" prefix or empty label/colon.

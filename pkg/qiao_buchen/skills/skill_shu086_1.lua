@@ -7,10 +7,6 @@ local function diamonds(room, data)
   return table.filter(B.discarded(room, data), function(id) return Fk:getCardById(id).suit == Card.Diamond end)
 end
 skill:addEffect(fk.AfterCardsMove, {
-  can_refresh = function(self, event, target, p)
-    return p:getMark("@qiao_liuzhuan") ~= #p:getPile(pile)
-  end,
-  on_refresh = function(self, event, target, p) p.room:setPlayerMark(p, "@qiao_liuzhuan", #p:getPile(pile)) end,
   can_trigger = function(self, event, target, p, data) return p:hasSkill(skill.name) and #diamonds(p.room, data) > 0 end,
   on_cost = function(self, event, target, p, data)
     local ids = diamonds(p.room, data)
@@ -42,6 +38,6 @@ skill:addEffect(fk.EventPhaseStart, {
     C.useVirtualCard(room, p, name, nil, tos, skill.name, true, nil, C.explicit({}, {fixed_targets = tos, min_targets = n, max_targets = n}))
   end,
 })
-Fk:loadTranslationTable {qiao_liuba_bi = "币", ["@qiao_liuzhuan"] = "流转"}
+Fk:loadTranslationTable {qiao_liuba_bi = "币"}
 
 return skill

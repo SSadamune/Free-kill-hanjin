@@ -8,7 +8,7 @@
 
 > 锁定技，你的回合内，当你连续使用：两张伤害牌时，你回复1点体力；三张非伤害且非回复牌时，你失去1点体力。然后重置此计次。
 
-〖逐流〗在蔡瑁&张允自己的回合内统计连续用牌。 接线入口为 `fk.CardUsing`。 [qiao__skill_weiqun112_1](../../../../../pkg/qiao_buchen/skills/skill_weiqun112_1.lua)
+〖逐流〗在蔡瑁&张允自己的回合内统计连续用牌。角色状态显示当前连续计数，如「逐流 伤害1」「逐流 非伤害2」；计数为 0 或已清除时不显示，回复牌等中断会清除。 接线入口为 `fk.CardUsing`。 [qiao__skill_weiqun112_1](../../../../../pkg/qiao_buchen/skills/skill_weiqun112_1.lua)
 
 <a id="weiqun112-2"></a>
 

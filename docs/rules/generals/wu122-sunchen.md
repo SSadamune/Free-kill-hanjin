@@ -6,7 +6,7 @@
 
 资料表未从本牌列出珠联对象。
 
-对应专属野心家版见[孙綝（AM(WU122)）](am-wu122-sunchen.md)。选将及准备阶段升变见[野心家效忠](../wild-allegiance.md)。
+对应专属野心家版见[孙綝（AM(WU122)）](am-wu122-sunchen.md)。选将及回合开始升变见[野心家效忠](../wild-allegiance.md)。
 
 ## 卡面原文
 

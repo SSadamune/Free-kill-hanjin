@@ -1,6 +1,12 @@
 local skill = fk.CreateSkill { name = "qiao__skill_jin045_1" }
 
 local lure, arrows = "qiao__lure_tiger", "qiao__archery_attack"
+--- 【万箭齐发】的合法目标只计存活且未移出的其他角色。
+local function legalTargets(p, card)
+  return table.filter(card:getAvailableTargets(p), function(to)
+    return to:isAlive() and not to:isRemoved()
+  end)
+end
 local function convert(p, id, name)
   if name ~= lure and name ~= arrows then return nil end
   local material = Fk:getCardById(id)
@@ -13,7 +19,7 @@ local function convert(p, id, name)
   card:addSubcard(id)
   card.skillName = skill.name
   if name == arrows then
-    local targets = card:getAvailableTargets(p)
+    local targets = legalTargets(p, card)
     if #targets == 0 or #targets > material:getAttackRange() then return nil end
   end
   return card
@@ -38,7 +44,7 @@ skill:addEffect("viewas", {
     if #ids ~= 1 or not convert(p, ids[1], arrows) then return skill.name end
     -- 空目标由引擎自动指定全体。带显式目标的用牌请求同样须覆盖全部合法角色。
     if #use.tos > 0 then
-      local legal = use.card:getAvailableTargets(p)
+      local legal = legalTargets(p, use.card)
       if #use.tos ~= #legal or not table.every(legal, function(to) return table.contains(use.tos, to) end) then
         return skill.name
       end

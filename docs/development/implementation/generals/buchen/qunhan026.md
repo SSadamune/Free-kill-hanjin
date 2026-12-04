@@ -18,6 +18,8 @@
 
 `fk.AfterCardsMove` 按获牌者筛选刚移入手牌的【杀】和【闪】，再由获牌者选择交出的牌和同队列的一名其他角色。保留原生预亮入口。公孙瓒暗置时，仅保留本人可以发动的选项；队友单独获牌时无人收到询问。公孙瓒已明置且技能有效时，按通常规则询问同队列的获牌者。【杀】与【闪】各用自己的回合次数。[技能代码](../../../../../pkg/qiao_buchen/skills/skill_qunhan026_2.lua)
 
+服务端在 `on_cost` 复核回包：牌必须是本次候选中的实体牌、仍在持有者手牌中，目标也须来自同一队列；`on_use` 再对费用数据和实体牌做空值保护。请求期间牌被移走或回包含非法虚拟牌 id 时结束本次结算，不抛错、不写限次标记。
+
 原生房间验收检查暗置公孙瓒本人获牌和队友获牌两个方向。本人选择交牌后，应明置公孙瓒，目标得到刚展示的牌，公孙瓒摸一张牌，只有对应牌名的次数已用。[队列询问回归](../../../../../tests/buchen_middle.lua)
 
 ## 统领与翼从
@@ -27,3 +29,6 @@
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/qun-han026-gongsunzan.md#验收场景)
+
+- [GongsunZanGivesTheAcquiredSlashAndDraws](../../../../../tests/buchen_middle.lua)：正常展示、交牌与摸牌。
+- [GongsunZanToleratesMissingCardAfterChoice](../../../../../tests/buchen_middle.lua)：回包中的实体牌在结算前失效时不抛错、不写限次标记。

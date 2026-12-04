@@ -62,7 +62,7 @@ M.generals = {
 
 -- 中央主批接入时用于 Versions.register；本文件本身不改公共版本注册。
 M.versions = {
-  { normal = [==[qiao_heg__shu001]==], lord = [==[qiao_heg__em_shu001]==], kingdoms = { "shu" } },
+  { normal = [==[qiao_heg__shu001]==], lord = [==[qiao_heg__em_shu001]==], lordSkill = "qiao__skill_em_shu001_1", kingdoms = { "shu" } },
 }
 
 return M

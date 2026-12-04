@@ -1,6 +1,6 @@
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 local H = require "packages.hegemony.util"
-local M = {}
+local M = { WEIGU_SUITS = "qiao_weigu_suits-turn" }
 
 function M.present(p)
   return p and not p.dead and not p:isRemoved()

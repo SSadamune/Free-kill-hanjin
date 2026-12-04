@@ -15,7 +15,6 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_jin005_1",
 }
 skill.qiaoImplemented = true
-skill.qiaoCanPrelight = false
 
 local CHANGED_KEY = "qiao_jin005_1_changed"
 local FOLLOW_LISTENER = "#qiao__skill_jin005_1_follow"
@@ -23,10 +22,10 @@ local FOLLOW_LISTENER = "#qiao__skill_jin005_1_follow"
 local followListener
 
 -- 当前横置角色数作为手牌上限修正。maxcards 状态技是房间级的，必须按持有者
--- 过滤，否则所有角色的手牌上限都会被加；hasSkill 是客户端也可用的公开判定。
+-- 过滤，否则所有角色的手牌上限都会被加；预亮本身不增加手牌上限。
 skill:addEffect("maxcards", {
   correct_func = function(self, player)
-    if player == nil or not player:hasSkill(skill.name) then return 0 end
+    if player == nil or not player:hasShownSkill(skill.name) then return 0 end
     return J.chainedAliveCount(Fk:currentRoom())
   end,
 })
@@ -71,11 +70,12 @@ local function ensureFollowListener(room)
   if not room:hasSkill(FOLLOW_LISTENER) then room:addSkill(followListener) end
 end
 
-local function roukeOwner(user)
+local function roukeOwner(user, effect)
+  if user:hasSkill(effect) then return user end
   local candidates = user.room:getPresentPlayers()
   user.room:sortByAction(candidates)
   return table.find(candidates, function(owner)
-    return owner:hasShownSkill(skill.name) and B.sameKingdom(user, owner)
+    return owner ~= user and owner:hasShownSkill(skill.name) and B.sameKingdom(user, owner)
   end)
 end
 
@@ -87,10 +87,10 @@ skill:addEffect(fk.PreCardUse, {
     if target == nil or target ~= player or player.dead or player:isRemoved() then return false end
     if data == nil or data.card == nil or data.from ~= player then return false end
     if not J.isSlash(data.card) then return false end
-    return J.isFirstSlashUseThisTurn(player) and roukeOwner(player) ~= nil
+    return J.isFirstSlashUseThisTurn(player) and roukeOwner(player, self) ~= nil
   end,
   on_cost = function(self, event, target, player, data)
-    local owner = roukeOwner(player)
+    local owner = roukeOwner(player, self)
     if not owner or not player.room:askToSkillInvoke(player, {
       skill_name = skill.name,
       prompt = "#qiao__skill_jin005_1-invoke",

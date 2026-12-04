@@ -9,6 +9,7 @@ local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local content = __dofile("../../../tests/support/ascension_content.lua")
 
 local LORD = "qiao_heg__em_jin001"
@@ -840,6 +841,8 @@ function Testqiao_em_jin001_simayan:testTransferredCiChangesDeputyAfterLordDeath
     skill_test.installDualGenerals(room, recipient, {
       main = "qiao_test__jin_1", deputy = oldDeputy, kingdom = "jin",
     })
+    -- The fixture replaces the opening pair. Lock Du Yu's fish as the deputy in that pair.
+    PairHp.lock_opening(room)
     -- 即使开局身份与当前晋势力不同，转野时脱离的仍是晋。
     room:setPlayerMark(recipient, "__heg_init_kingdom", "wei")
     setCi(room, lord, {gift})
@@ -851,7 +854,7 @@ function Testqiao_em_jin001_simayan:testTransferredCiChangesDeputyAfterLordDeath
     lu.assertTrue(lord.dead)
     lu.assertEquals(recipient.kingdom, "wild")
     lu.assertEquals(recipient:getMark("__heg_kingdom"), "wild")
-    lu.assertEquals(Fk.generals[oldDeputy].maxHp, Fk.generals[gift].maxHp)
+    lu.assertEquals(PairHp.single_fish(oldDeputy, room), PairHp.single_fish(gift))
     room.current, recipient.phase = recipient, Player.Play
     skill_test.withSkillRequests(room, BANNER, {
       askToCustomDialog = function(_, _, params)

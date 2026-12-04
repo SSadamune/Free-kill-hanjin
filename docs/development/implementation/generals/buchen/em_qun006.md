@@ -1,6 +1,6 @@
 # EM(QUN006) 君董卓
 
-不臣篇君主。武将 ID 为 `qiao_heg__em_qun006`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/em-qun006-dongzhuo.md)
+不臣篇君主。武将 ID 为 `qiao_heg__em_qun006`。武将一览使用君主显示名「君董卓」，`trueName` 仍为「董卓」用于配对与来源。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/em-qun006-dongzhuo.md)
 
 <a id="em-qun006-1"></a>
 
@@ -8,7 +8,7 @@
 
 > 君主技，你拥有“魔军洗劫令”。
 
-〖浩劫〗关联的君主大旗完整三段及两张附属技能卡详见下文。 接线入口为 `fk.Damage`。 [qiao__skill_em_qun006_1](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_1.lua)
+〖浩劫〗关联的君主大旗完整三段及两张附属技能卡详见下文。 接线入口为 `fk.Damage`。 〖浩劫〗为君主技，带锁定技标签，〖铁骑〗等令非锁定技失效的效果不能令其失效，依据见[君主技的标签](../../../../rules/general-principles.md#君主技的标签)。 [qiao__skill_em_qun006_1](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_1.lua)
 
 <a id="em-qun006-2"></a>
 
@@ -16,7 +16,7 @@
 
 > 限定技，准备阶段，你可以令所有角色使用【酒】无次数限制且在共计三张【桃】和【酒】被使用过的回合内不能再使用这些牌，直到你下回合开始。你将场上或弃牌堆的【血海魔王樽】置入装备区。
 
-〖乱常〗发动后，全场在每个回合内共用三张【桃】与【酒】的使用额度：前三张可以正常使用，从第四张起所有角色都不能再使用【桃】或【酒】，此限制持续到君董卓自己的下回合开始。 接线入口为 `fk.EventPhaseStart`、`fk.TurnStart`、`fk.CardUsing`、`prohibit`、`targetmod`。 [qiao__skill_em_qun006_2](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_2.lua)
+〖乱常〗发动后，全场在每个回合内共用三张【桃】与【酒】的使用额度：前三张可以正常使用，从第四张起所有角色都不能再使用【桃】或【酒】，此限制持续到君董卓自己的下回合开始。君董卓的角色状态显示「乱常 N/3」，N 为当前回合全场已使用的【桃】与【酒】总数。悬停可查看限制与已用数，君董卓下个回合开始时移除标签。 接线入口为 `fk.EventPhaseStart`、`fk.TurnStart`、`fk.CardUsing`、`prohibit`、`targetmod`。 [qiao__skill_em_qun006_2](../../../../../pkg/qiao_buchen/skills/skill_em_qun006_2.lua)
 
 <a id="em-qun006-3"></a>
 

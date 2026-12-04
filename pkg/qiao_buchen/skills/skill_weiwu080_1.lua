@@ -9,7 +9,11 @@ local function candidates(p, use)
 end
 skill:addEffect(fk.AfterCardTargetDeclared, {
   can_trigger = function(self, event, target, p, use)
-    return p:hasSkill(skill.name) and use.card.trueName == "slash" and #candidates(p, use) > 0
+    -- 其他角色使用【杀】时，是否追加文钦由用牌者决定；文钦未明置时
+    -- 该技能尚未公开，不能据此向用牌者提供只有技能持有者才知道的选项。
+    return p:hasSkill(skill.name) and use.card.trueName == "slash"
+      and (use.from == p or p:hasShownSkill(skill.name))
+      and #candidates(p, use) > 0
   end,
   on_cost = function(self, event, target, p, use)
     local to = B.choose(use.from, candidates(p, use), skill.name, "#qiao_guangao-add")

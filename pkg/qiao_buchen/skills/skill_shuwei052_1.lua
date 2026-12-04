@@ -22,18 +22,26 @@ skill:addEffect(fk.EventPhaseStart, {
     if #cards == 0 then
       return
     end
-    room:askToGuanxing(p, { cards = cards, skill_name = skill.name })
-    local remaining = table.filter(cards, function(id)
+    local result = room:askToGuanxing(p, { cards = cards, skill_name = skill.name })
+    local top = table.filter(result.top or {}, function(id)
       return room:getCardArea(id) == Card.DrawPile
     end)
-    if #remaining == 0 then
+    local bottom = table.filter(result.bottom or {}, function(id)
+      return room:getCardArea(id) == Card.DrawPile
+    end)
+    if #top + #bottom == 0 then
       return
     end
-    local chosen = room:askToChooseCard(
-      p,
-      { target = p, flag = { card_data = { { "qiao_jianshu_cards", remaining } } }, skill_name = skill.name, prompt = "#qiao_jianshu-store:::" .. skill.name }
-    )
-    Markers.put(p, source, skill.name, { chosen }, true)
+    local chosen = room:askToPoxi(p, {
+      poxi_type = "qiao_jianshu",
+      skill_name = skill.name,
+      data = { { "qiao_jianshu_top", top }, { "qiao_jianshu_bottom", bottom } },
+      cancelable = false,
+    })
+    if #chosen ~= 1 then
+      return
+    end
+    Markers.put(p, source, skill.name, { chosen[1] }, true)
     local d = M.slot(p, general)
     if d == nil then
       return
@@ -58,9 +66,25 @@ skill:addEffect(fk.EventPhaseStart, {
     end
   end,
 })
+Fk:addPoxiMethod {
+  name = "qiao_jianshu",
+  card_filter = function(to_select, selected)
+    return #selected == 0 or table.contains(selected, to_select)
+  end,
+  feasible = function(selected) return #selected == 1 end,
+  prompt = function() return "#qiao_jianshu-choose" end,
+  default_choice = function(data)
+    for _, row in ipairs(data) do
+      if row[2] and row[2][1] then return { row[2][1] } end
+    end
+    return {}
+  end,
+}
 Fk:loadTranslationTable {
   [pile] = "疏",
-  qiao_jianshu_cards = "卜算的牌",
+  qiao_jianshu_top = "置于牌堆顶的牌",
+  qiao_jianshu_bottom = "置于牌堆底的牌",
+  ["#qiao_jianshu-choose"] = "谏疏：从牌堆顶/底的卜算结果中选择一张置于武将牌上",
   qiao_jianshu_exchange = "用一个武将交换黄权",
   qiao_jianshu_change = "令其变更黄权",
 }

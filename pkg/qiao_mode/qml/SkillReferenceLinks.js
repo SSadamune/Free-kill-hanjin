@@ -148,10 +148,54 @@ function findChild(item, predicate) {
   return null;
 }
 
-function playerText(catalog, theme, visibleSkills, tr, describe) {
+function commanderRows(catalog, theme, sources) {
+  const abilities = [], retinues = new Map(), limitedAbilities = [], limitedRetinues = [];
+  function link(href, text, color) {
+    return '<a href="' + escapeText(href) + '" style="color:' + color + ';">' + nameText(text) + '</a>';
+  }
+  for (const source of sources) {
+    const general = catalog.skills.get(source.key);
+    const spec = general?.commander;
+    if (!spec) continue;
+    const muted = source.active === false;
+    const card = catalog.variants[spec.label] ? spec.label : spec.card;
+    abilities.push(link(general.id, general.title, muted ? "grey" : theme.page) + "-"
+      + link("qiao-card:" + encodeURIComponent(card), spec.label, muted ? "grey" : theme.tip));
+    if (spec.limited) limitedAbilities.push(general.title);
+    for (const id of Array.from(source.retinues ?? [])) {
+      const troop = catalog.skills.get(id);
+      if (!troop || retinues.has(id)) continue;
+      retinues.set(id, link(id, troop.title, theme.page));
+      if (troop.limitedRetinue) limitedRetinues.push(troop.title);
+    }
+  }
+  function heading(title, term, limited) {
+    return link("qiao-rule:" + encodeURIComponent(term) + ":" + encodeURIComponent(limited.join("、")), title, theme.tip);
+  }
+  return heading("统领", "统领能力", limitedAbilities) + "：" + (abilities.join("；") || "无") + "<br/>"
+    + heading("翼从", "翼从", limitedRetinues) + "：" + (Array.from(retinues.values()).join("；") || "无");
+}
+
+function commanderRule(catalog, href) {
+  if (!href.startsWith("qiao-rule:")) return null;
+  const [, term, limited] = href.split(":").map(decodeURIComponent);
+  const entry = catalog.skills.get(term);
+  if (!entry) return null;
+  let description = entry.description;
+  if (term === "统领能力") description += "灰色的统领当前不提供这项能力。";
+  if (limited) description += (term === "统领能力" ? "本页限一统领：" : "本页偏将：") + limited + "。";
+  return { id: entry.id, title: entry.title, description };
+}
+
+function playerText(catalog, theme, visibleSkills, tr, describe, commanders = []) {
   const names = new Set(visibleSkills.map(skill => skill.orig_name));
   const rows = [];
+  const commander = commanders.length || names.has("qiao_commander_ability") ? commanderRows(catalog, theme, commanders) : "";
   for (const skill of visibleSkills) {
+    if (skill.orig_name === "qiao_commander_ability" && commander) {
+      rows.push(commander);
+      continue;
+    }
     const invalid = skill.name.endsWith(tr("skill_invalidity"));
     const color = invalid ? "grey" : "#9FD49C";
     const heading = '<font color="' + color + '" size="5"><b>' + nameText(skill.name) + "</b></font> ";
@@ -163,6 +207,7 @@ function playerText(catalog, theme, visibleSkills, tr, describe) {
         + render(catalog, describe(related), related, theme) + "</font>");
     }
   }
+  if (commander && !names.has("qiao_commander_ability")) rows.push(commander);
   return rows.join("<br/>");
 }
 
@@ -191,8 +236,7 @@ function generalText(catalog, theme, groups, tr, showSummary) {
         + nameText(tr("qiao_lord_ascension") + " · " + lord.title) + "</a>");
     }
     if (general?.commander) {
-      rows.push("<b>" + render(catalog, "统领能力", name, theme) + "</b> "
-        + render(catalog, general.commander, name, theme));
+      rows.push(commanderRows(catalog, theme, [{ key: name, retinues: general.commander.retinues }]));
     }
     if (detail.companions.length > 0) {
       rows.push('<font color="slategrey"><b>' + escapeText(tr("Companions")) + "</b> "

@@ -44,6 +44,15 @@ local function setupFighters()
   return p1, p2
 end
 
+local function setupLordFighter()
+  local p1, p2 = p(1), p(2)
+  inRoom(function()
+    skill_test.installDualGenerals(room(), p1, { main = "qiao_heg__shu006", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room(), p2, { main = "qiao_heg__em_shu001", deputy = "qiao_heg__shu001", kingdom = "shu" })
+  end)
+  return p1, p2
+end
+
 local function tieqiStatus(player, own)
   return table.find(SkillStatus.forPlayer(player, own), function(state) return state.id == Tieqi.POSITIONS end)
 end
@@ -100,6 +109,43 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
   inRoom(function() room():handleAddLoseSkills(p2, "qiao__skill_shu002_1") end)
   lu.assertTrue(p2:hasSkill("qiao__skill_shu002_1")) -- 角色单独获得的同名技能仍生效
   lu.assertFalse(table.contains(p2:getTableMark("qiao_shu_tieqi_public-turn"), "qiao__skill_shu002_1"))
+end
+
+function Testqiao_shu_tieqi:testTieqiSparesLordSkillButInvalidatesOtherSkills()
+  local p1, p2 = setupLordFighter()
+  clearCards(p1)
+  clearCards(p2)
+  local slash = give(p1, "qiao__slash", Card.Spade, 8)
+  inRoom(function()
+    room().current = p1
+    p1.phase = Player.Play
+    p2.hp = p2.maxHp
+    room():moveCardTo(room():printCard("qiao__jink", Card.Heart, 6), Card.DrawPile)
+    lu.assertTrue(p2:hasSkill("qiao__skill_em_shu001_1"))
+    lu.assertTrue(p2:hasSkill("qiao__skill_em_shu001_2"))
+    lu.assertTrue(p2:hasSkill("qiao__skill_em_shu001_3"))
+  end)
+  FkTest.setNextReplies(p1, { { "#qiao__skill_shu006_2-main" } })
+  skill_test.withSkillRequests(room(), TIEQI, {
+    askToSkillInvoke = function() error("铁骑应直接询问武将牌位置") end,
+  }, function()
+    inRoom(function()
+      room():useCard(UseCardData:new { from = p1, tos = { p2 }, card = Fk:getCardById(slash), extra_data = {} })
+    end)
+  end)
+  lu.assertTrue(p2:hasSkill("qiao__skill_em_shu001_1"), "君主技带锁定技标签，不应被铁骑失效")
+  lu.assertTrue(p2:hasSkill("qiao__skill_em_shu001_2")) -- 天钺本身是锁定技
+  lu.assertFalse(p2:hasSkill("qiao__skill_em_shu001_3"), "同一武将牌的非锁定技仍应失效")
+end
+
+function Testqiao_shu_tieqi:testAllImplementedLordSkillsCarryCompulsoryTag()
+  local versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+  for lord, entry in pairs(versions.lords) do
+    if Fk.generals[lord].package.extensionName == "qiao" and lord:startsWith("qiao_heg__") then
+      lu.assertNotNil(entry.lordSkill, lord)
+      lu.assertTrue(Fk.skills[entry.lordSkill]:hasTag(Skill.Compulsory), lord)
+    end
+  end
 end
 
 function Testqiao_shu_tieqi:testTieqiHiddenDeputySelectedAndStillInvalidAfterReveal()

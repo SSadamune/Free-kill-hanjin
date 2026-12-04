@@ -18,14 +18,17 @@ local skill = fk.CreateSkill {
 
 --- 记录“本局曾公开出现野心家”，并立即同步诏书的公开可取候选。
 --- 只看公开的 player.kingdom；不读取暗将或服务端私有信息。
-local function notePublicWild(room, player)
+--- force 用于死亡等本身即为公开事实的时点，不再依赖当前是否处于 Turn/Phase。
+local function notePublicWild(room, player, force)
   if room == nil or player == nil or player.kingdom ~= "wild" then return end
   -- 只认对局中的公开事实：选将阶段的临时势力设置发生在 Turn/Phase 之外，
   -- 不是“公开成为野心家”。
-  local current = room.logic:getCurrentEvent()
-  local inTurn = current ~= nil and (current:findParent(GameEvent.Turn, true) ~= nil
-    or current:findParent(GameEvent.Phase, true) ~= nil)
-  if not inTurn then return end
+  if not force then
+    local current = room.logic:getCurrentEvent()
+    local inTurn = current ~= nil and (current:findParent(GameEvent.Turn, true) ~= nil
+      or current:findParent(GameEvent.Phase, true) ~= nil)
+    if not inTurn then return end
+  end
   Cards.markWildSeen(room)
   local ok, Zed = pcall(require, "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han")
   if ok and type(Zed.syncTricks) == "function" then
@@ -140,6 +143,17 @@ skill:addEffect(fk.AfterPropertyChange, {
   end,
   on_refresh = function(self, event, target, player, data)
     notePublicWild(Fk:currentRoom(), target)
+  end,
+})
+
+-- 公开野心家死亡：死亡本身即公开事实，补记池门槛并同步诏书候选。
+skill:addEffect(fk.Deathed, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target ~= nil and target.kingdom == "wild"
+  end,
+  on_refresh = function(self, event, target, player, data)
+    notePublicWild(Fk:currentRoom(), target, true)
   end,
 })
 

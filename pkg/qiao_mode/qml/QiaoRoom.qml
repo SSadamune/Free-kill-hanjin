@@ -19,6 +19,7 @@ Room {
   property var mountDistanceLabels: ({})
   property bool guestIllustrations: false
   property var guestCardFactions: ({})
+  property var displayCardFactions: ({})
   property var kingdomGuessOptions: []
   property var localKingdomGuesses: ({})
   property int kingdomGuessRevision: 0
@@ -28,6 +29,7 @@ Room {
     guestIllustrations = !!GuestIllustration.enabledInRoom();
     guestCardFactions = guestIllustrations
       ? JSON.parse(Lua.ev("json.encode(ClientInstance:guestCardFactions())") ?? "{}") : {};
+    displayCardFactions = JSON.parse(Lua.ev("json.encode(ClientInstance:displayCardFactions())") ?? "{}");
     const options = JSON.parse(Lua.ev("json.encode(ClientInstance:guessableKingdoms())") ?? "[]");
     kingdomGuessOptions = Array.isArray(options) ? options : [];
     ++kingdomGuessRevision;
@@ -35,16 +37,19 @@ Room {
 
   function localKingdomGuess(playerId) {
     kingdomGuessRevision;
-    if (!playerId || playerId === -1) return "unknown";
-    const choice = localKingdomGuesses[playerId] ?? "unknown";
-    return choice !== "unknown" && kingdomGuessOptions.includes(choice) ? choice : "unknown";
+    if (!playerId || playerId === -1) return [];
+    const stored = localKingdomGuesses[playerId];
+    const list = Array.isArray(stored) ? stored : (stored ? [stored] : []);
+    return list.filter(kingdom => kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
   }
 
-  function setLocalKingdomGuess(playerId, kingdom) {
+  function setLocalKingdomGuess(playerId, kingdoms) {
     if (!playerId || playerId === -1) return;
+    const list = (Array.isArray(kingdoms) ? kingdoms : (kingdoms ? [kingdoms] : []))
+      .filter(kingdom => kingdom && kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
     const next = Object.assign({}, localKingdomGuesses);
-    if (!kingdom || kingdom === "unknown") delete next[playerId];
-    else next[playerId] = kingdom;
+    if (list.length === 0) delete next[playerId];
+    else next[playerId] = Array.from(new Set(list));
     localKingdomGuesses = next;
     ++kingdomGuessRevision;
   }
@@ -65,6 +70,41 @@ Room {
   function refreshSeatVisibility() {
     showSeats = !!Lua.ev("ClientInstance:showSelectionSeats()");
   }
+
+  // 处理区／卜算排列框里的实体牌仍需显示应变与合纵标记。牌面是否可见
+  // 由 CardItem 的 known 守卫决定，这里只补数据并允许显示标记。
+  function qiaoDecorateCard(card) {
+    if (!card || !card.cardId) return;
+    const fallback = JSON.parse(
+      Lua.ev(`json.encode(ClientInstance:cardDisplayMarks(${card.cardId}))`) ?? "[]");
+    if (fallback.length) {
+      const marks = [...card.marks];
+      for (const { k, v } of fallback) Ltk.setMark(marks, k, v);
+      card.marks = marks;
+    }
+    card.markVisible = true;
+  }
+
+  function decorateArrangeCards() {
+    const model = popupItem?.dataModel;
+    if (!model || !model.origCards) return;
+    const dict = model.cardModels ?? {};
+    for (const key in dict) qiaoDecorateCard(dict[key]);
+  }
+
+  function decorateProcessingCards() {
+    const processing = dataModel.processing ?? [];
+    for (const model of processing) {
+      if (model.known) qiaoDecorateCard(model);
+      else model.markVisible = true; // CardItem hides marks while !known
+    }
+    for (const card of tablePile?.cards ?? []) {
+      const model = card.dataModel;
+      if (model && processing.some(entry => entry.cardId === model.cardId))
+        card.markVisible = true;
+    }
+  }
+
 
   readonly property string supportButtonLabel: {
     const fields = (dataModel.prompt ?? "").split(":");
@@ -395,10 +435,14 @@ Room {
     id: roomGeneralAppearance
     inRoom: true
     enabledInContext: room.guestIllustrations
-    factions: room.guestCardFactions
+    factions: room.displayCardFactions
+    guestFactionMap: room.guestCardFactions
   }
 
-  onPopupItemChanged: roomGeneralAppearance.watch(popupItem)
+  onPopupItemChanged: {
+    roomGeneralAppearance.watch(popupItem);
+    Qt.callLater(room.decorateArrangeCards);
+  }
 
   function bindOwnHiddenGenerals(item) {
     if (item.dataModel.playerid !== room.dataModel.dashboardId) return;
@@ -446,9 +490,9 @@ Room {
             room.playerDetailSkillsRevision;
             const id = item.dataModel.playerid;
             if (id === 0 || id === -1 || id === undefined) return "";
-            const skills = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailSkills(${id}))`) ?? "[]");
-            return SkillLinks.playerText(catalog, theme, Array.from(skills), name => Lua.tr(name),
-              name => Lua.evaluate(`Fk:getDescription(${JSON.stringify(name)})`));
+            const detail = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailData(${id}))`));
+            return SkillLinks.playerText(catalog, theme, Array.from(detail.skills), name => Lua.tr(name),
+              name => Lua.evaluate(`Fk:getDescription(${JSON.stringify(name)})`), Array.from(detail.commanders));
           },
         });
       } else if (item instanceof Info.GeneralDetail) {
@@ -564,8 +608,20 @@ Room {
 
   // 原生 SetCardMark 更新手牌和处理区。装备槽有自己的 CardModel。
   function setCardMark(sender, data) {
-    dataModel.setCardMark(sender, data);
     const [id, mark, value] = data;
+    // 卜算等私密结算会把牌临时放进处理区。处理区中的牌在本次移动里只
+    // 对卜算者可见，不能因为一次标记更新就让 refreshData() 按“区域”
+    // 重算 known，否则会把暗牌牌面刷成公开。标记照常更新，牌面数据也
+    // 照常刷新，只在同一次调用内恢复 known。
+    const inProcessing = dataModel.processing.find(cd => cd.uniqueId === id);
+    if (inProcessing) {
+      Ltk.setMark(inProcessing.marks, mark, value);
+      const known = inProcessing.known;
+      inProcessing.refreshData();
+      inProcessing.known = known;
+    } else {
+      dataModel.setCardMark(sender, data);
+    }
     if (mark !== "@qiao_bajia_yu") return;
     for (let i = 0; i < photoModel.count; ++i) {
       const slots = photoModel.get(i).modelData.photoItem?.areasSealed?.items ?? [];
@@ -589,9 +645,9 @@ Room {
           photo,
           popupParent: room,
           options: Qt.binding(() => room.kingdomGuessOptions),
-          guess: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
+          guesses: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
         });
-        badge.guessed.connect(kingdom => room.setLocalKingdomGuess(photo.playerid, kingdom));
+        badge.guessed.connect(kingdoms => room.setLocalKingdomGuess(photo.playerid, kingdoms));
       }
       if (!photo.children.some(child => child.objectName === "qiaoFocusedSeat"))
         focusedSeat.createObject(photo, { photo });
@@ -649,6 +705,7 @@ Room {
       ++room.skillStatusRevision;
       Qt.callLater(room.bindPhotoExtras);
       Qt.callLater(room.refreshDiscard);
+      Qt.callLater(room.decorateProcessingCards);
     }
     function onSeatChanged() {
       ++room.skillStatusRevision;

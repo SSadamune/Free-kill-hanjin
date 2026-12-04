@@ -401,10 +401,13 @@ function A.supportContext(extraData)
   if context then return context.use, context.entry end
 end
 
-function A.askForSupport(room, use, entry)
+function A.askForSupport(room, use, entry, onlyFrom)
   -- The shared focus notification names participants. Use public eligibility
   -- here and check the private card type only in each request and its reply.
+  -- `onlyFrom` is the 截诏 self-support path: it may trigger an entry whose
+  -- printed condition is not 助战, so only the user is offered.
   local candidates = table.filter(room:getPresentPlayers(), function(p)
+    if onlyFrom and p ~= use.from then return false end
     return canSupport(p, use) and (not p:isKongcheng() or p:hasSkill(JIEZHAO) and not p:isNude())
   end)
   local promptArgs = ":" .. use.from.id .. "::" .. use.card:getTypeString()
@@ -558,6 +561,11 @@ function A.resolve(room, use)
         if not entry.satisfied then entry.satisfied = tryIgnore(room, use, state, entry, natural) end
         if entry.condition == "zhuzhan" and not entry.satisfied then
           entry.satisfied, entry.support = A.askForSupport(room, use, entry)
+        elseif not entry.satisfied and use.card.type == Card.TypeTrick
+          and use.from ~= nil and use.from:hasSkill(JIEZHAO) then
+          -- 截诏：杨骏可以通过助战自己触发锦囊牌的任意应变条目，而不仅
+          -- 限于牌面条件为“助战”的条目；仍按每个独立条目分别询问、支付。
+          entry.satisfied, entry.support = A.askForSupport(room, use, entry, true)
         end
       end
       local handler = effects[entry.effect]
@@ -578,8 +586,14 @@ function A.resolve(room, use)
         -- Name the concrete condition in the center popup. This is the only
         -- success notice; the triggering skill effects are muted so preparing
         -- a use or a failed condition cannot show the generic "汉晋应变" text.
-        room:sendLog { type = "#InvokeSkillQiaoAdaptation", from = use.from.id,
-          arg = "qiao_condition_" .. entry.condition }
+        local conditionText = Fk:translate("qiao_condition_" .. entry.condition)
+        local effectText = Fk:translate("qiao_adaptation_" .. entry.effect)
+        room:sendLog {
+          type = "#InvokeSkillQiaoAdaptation",
+          from = use.from.id,
+          card = { use.card },
+          arg = conditionText .. "→" .. effectText,
+        }
         room.logic:trigger(A.Triggered, use.from, { use = use, entry = table.clone(record) })
       end
       if entry.support then

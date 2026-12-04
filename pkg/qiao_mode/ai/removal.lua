@@ -23,12 +23,22 @@ function M.handPressure(ai, target)
   if loss > 0 then return ai:hostileScore(target, loss + Income.unknown(ai, ai.player)) end
 end
 
+local function hasRetrialMaterial(player, material)
+  if not player:isKongcheng() then return true end
+  if material == "hand_or_equip" then return #player:getCardIds("e") > 0 end
+  if material == "black_hand_or_equip" then
+    return table.find(player:getCardIds("e"), function(id)
+      return Fk:getCardById(id).color == Card.Black
+    end) ~= nil
+  end
+  return false
+end
+
 local function enemyRetrial(ai)
   return table.find(ai.room:getPresentPlayers(), function(player)
     if not ai:isEnemy(player) then return false end
     for name, material in pairs(SkillEffects.retrial) do
-      if Cost.effectable(player, name) and (not player:isKongcheng() or (material == "black_hand_or_equip"
-        and table.find(player:getCardIds("e"), function(id) return Fk:getCardById(id).color == Card.Black end))) then
+      if Cost.effectable(player, name) and hasRetrialMaterial(player, material) then
         return true
       end
     end

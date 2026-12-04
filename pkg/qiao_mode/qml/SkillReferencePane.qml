@@ -81,7 +81,10 @@ Column {
   function activate(link, position) {
     if (!active) return;
     const [type, encodedName, encodedSource] = link.split(":");
-    if (type === "qiao-card") {
+    if (type === "qiao-rule") {
+      const rule = Links.commanderRule(catalog, link);
+      if (rule) showTip([rule], position);
+    } else if (type === "qiao-card") {
       const name = decodeURIComponent(encodedName);
       const entries = catalog.variants[name] ?? (catalog.cards[name] ? [catalog.cards[name]] : []);
       showTip(entries, position);
@@ -131,6 +134,22 @@ Column {
     color: root.textColor
     text: root.currentPage ? root.pageText(root.currentPage) : root.rootText(root.catalog, root.theme)
     onLinkActivated: link => root.activate(link, root.linkPosition)
+
+    HoverHandler { id: ruleHover }
+
+    ToolTip {
+      id: ruleHint
+      objectName: "qiaoCommanderRuleHint"
+      parent: root.viewport
+      readonly property var rule: Links.commanderRule(root.catalog, description.hoveredLink)
+      readonly property point anchor: description.mapToItem(root.viewport, ruleHover.point.position)
+      visible: root.active && ruleHover.hovered && !!rule && !root.tips.length
+      delay: 400
+      width: Math.min(360, root.viewport.width - 8)
+      x: Math.max(4, Math.min(anchor.x, root.viewport.width - width - 4))
+      y: anchor.y + height + 12 <= root.viewport.height ? anchor.y + 12 : Math.max(4, anchor.y - height - 6)
+      text: rule?.description ?? ""
+    }
 
     TapHandler {
       onPressedChanged: {

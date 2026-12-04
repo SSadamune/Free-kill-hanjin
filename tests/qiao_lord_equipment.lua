@@ -7,6 +7,7 @@ local ReqUseCard = require "ltk.core.request_type.use_card"
 local ReqActiveSkill = require "ltk.core.request_type.active_skill"
 local Heg = require "packages.hegemony.util"
 local AllianceCards = require "packages.qiao.pkg.qiao_mode.rules.cards"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 
 local CHIXIAO = "qiao__chixiao_sword"
 local JINXIU = "qiao__jinxiu_zhengpao"
@@ -388,6 +389,11 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
     lu.assertEquals(owner:getMaxCards(), math.max(owner.hp - 1, 0), "手牌上限-1")
     lu.assertEquals(Fk.skills["slash_skill"]:getMaxUseTime(
       owner, Player.HistoryPhase, Fk:cloneCard("slash")), 0, "出杀次数-1")
+    local states = SkillStatus.forPlayer(owner)
+    local sealState = table.find(states, function(state) return state.id == "qiao_zhoujun_status" end)
+    lu.assertEquals(sealState.title, "摸++ 杀- 留-")
+    lu.assertTrue(sealState.coloredModifiers)
+    lu.assertEquals(sealState.description, "州郡领兵印：\n本回合摸牌阶段摸牌数+2；\n本回合出牌阶段使用杀次数-1；\n本回合手牌上限-1。")
     client_room.run(room, function(clients)
       local me = table.find(clients, function(c) return c.id == owner.id end)
       lu.assertEquals(me:getMark("qiao_zhoujun_draw"), 2, "客户端读到公开摸牌修正")
@@ -644,7 +650,8 @@ function Testqiao_lord_equipment:testXuehaiHelperRespondsWithEquippedSpade()
           local request = client.request_handlers.AskForResponseCard
           local ordinary = request:new(clients[player.seat], { "other", params.pattern, "", true })
           ordinary:setup()
-          lu.assertNil(ordinary.scene:getAllItems("CardItem")[spade.id])
+          lu.assertNotNil(ordinary.scene:getAllItems("CardItem")[spade.id],
+            "普通打出请求默认列出装备区可用牌")
           ordinary:_finish()
 
           local handler = request:new(clients[player.seat], {

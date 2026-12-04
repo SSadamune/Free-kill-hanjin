@@ -6,7 +6,7 @@
 
 珠联璧合登记为司马懿（EM&AM(WEI002/JIN009)）、司马懿（JIN009）、司马懿（WEI002）、司马师（JIN002）。
 
-对应效忠版见[司马昭（JIN&WEI003）](jin-wei003-simazhao.md)。选将及准备阶段升变见[野心家效忠](../wild-allegiance.md)。
+对应效忠版见[司马昭（JIN&WEI003）](jin-wei003-simazhao.md)。选将及回合开始升变见[野心家效忠](../wild-allegiance.md)。
 
 ## 卡面原文
 

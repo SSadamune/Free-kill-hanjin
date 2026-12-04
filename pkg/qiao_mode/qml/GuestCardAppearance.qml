@@ -22,6 +22,14 @@ Item {
     }
     return result;
   }
+  readonly property bool wild: displayFactions.includes("wild") || model?.kingdom === "wild"
+  readonly property var borderFactions: {
+    if (!model?.known) return [];
+    if (wild) return ["wild"];
+    if (guestFactions.length === 0) return [];
+    // 客将边框只画本局可用势力，不能把已禁用的登记客籍重新画回来。
+    return displayFactions;
+  }
   readonly property var picture: model?.known ? appearance?.picture : undefined
 
   Binding {
@@ -49,7 +57,7 @@ Item {
   }
   Loader {
     anchors.fill: parent
-    active: root.inRoom && root.guestFactions.length > 0
-    sourceComponent: GuestFactionBorder { factions: root.guestFactions }
+    active: root.inRoom && root.borderFactions.length > 0
+    sourceComponent: GuestFactionBorder { factions: root.borderFactions }
   }
 }

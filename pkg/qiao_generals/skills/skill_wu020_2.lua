@@ -1,6 +1,7 @@
 -- WU020 徐盛 · 破军
 -- 使用【杀】指定目标后，可扣置目标至多X张手牌/装备（X为目标势力角色数），
 -- 本回合移出游戏；回合末目标存活则回手，死亡则入弃牌堆。
+local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local H = require "packages.hegemony.util"
 local Pojun = require "packages.qiao.pkg.qiao_mode.rules.pojun"
 
@@ -53,6 +54,14 @@ skill:addEffect(fk.TargetSpecified, {
     chosen = table.filter(chosen, function(id) return table.contains(ids, id) end)
     if #chosen == 0 then return end
     ensureRule(room)
+    local publicCards = {}
+    for _, id in ipairs(chosen) do publicCards[id] = room:getCardArea(id) == Card.PlayerEquip end
+    local knownByViewer = {}
+    for _, viewer in ipairs(room.players) do
+      local known = {}
+      for _, id in ipairs(chosen) do known[id] = viewer:cardVisible(id) end
+      knownByViewer[viewer.id] = known
+    end
     local turn = room.logic:getCurrentEvent():findParent(GameEvent.Turn, true)
     room:moveCards {
       ids = chosen, from = to, toArea = Card.Void,
@@ -60,6 +69,16 @@ skill:addEffect(fk.TargetSpecified, {
     }
     local removed = table.filter(chosen, function(id) return room:getCardArea(id) == Card.Void end)
     if #removed == 0 then return end
+    local function logFor(known)
+      return {
+        type = "#QiaoPojunRemoved", from = player.id, to = { to.id },
+        card = table.map(removed, function(id) return known[id] and id or -1 end),
+      }
+    end
+    local publicLog = logFor(publicCards)
+    for _, viewer in ipairs(room.players) do
+      Visibility.notifySeats(room, { viewer }, "GameLog", logFor(knownByViewer[viewer.id]), publicLog)
+    end
     local list = room:getTag(Pojun.PENDING) or {}
     table.insert(list, {
       target = to.id, turn = turn and turn.id or 0, ids = removed,
@@ -74,6 +93,7 @@ Fk:loadTranslationTable {
   [":qiao__skill_wu020_2"] = "当你使用【杀】指定一个目标后，你可以扣置其至多X张牌（X为其势力角色数），这些牌本回合移出游戏。",
   ["#qiao__skill_wu020_2-invoke"] = "破军：是否扣置 %src 的牌？",
   ["#qiao__skill_wu020_2-cards"] = "破军：选择 %dest 至多 %arg 张牌扣置",
+  ["#QiaoPojunRemoved"] = "%from 发动【破军】，将 %to 的 %card 移出游戏",
 }
 
 return skill

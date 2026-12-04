@@ -234,6 +234,8 @@ function Testqiao_wei032_guohuai:testPigongRespectsEachViewersHandVisibility()
     askToChoosePlayers = function() return { giver } end,
     askToCards = function(_, who, params)
       lu.assertIs(who, giver)
+      lu.assertTrue(params.prompt:startsWith("#qiao__skill_wei032_2-give::"),
+        "疲攻交牌提示应携带收牌目标")
       local receiver = tonumber(params.prompt:match(":(%-?%d+)$"))
       return { assert(replies[receiver], "疲攻询问了错误的收牌角色") }
     end,

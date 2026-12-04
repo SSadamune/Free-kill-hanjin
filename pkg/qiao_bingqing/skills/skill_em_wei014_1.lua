@@ -1,8 +1,7 @@
 local W = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
 local Cancellation = require "packages.qiao.pkg.qiao_generals.util.cancel_source"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
-local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
-local skill = createLordSkill { name = W.huangchu }
+local skill = fk.CreateSkill { name = W.huangchu }
 skill.qiaoImplemented = true
 skill:addEffect(fk.Death, {
   global = true,

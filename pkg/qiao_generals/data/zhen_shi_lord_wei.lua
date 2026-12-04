@@ -57,7 +57,7 @@ M.generals = {
 }
 
 M.versions = {
-  { normal = [==[qiao_heg__wei001]==], lord = [==[qiao_heg__em_wei001]==], kingdoms = { "wei" } },
+  { normal = [==[qiao_heg__wei001]==], lord = [==[qiao_heg__em_wei001]==], lordSkill = "qiao__skill_em_wei001_1", kingdoms = { "wei" } },
 }
 
 return M

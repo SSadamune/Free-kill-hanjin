@@ -1,5 +1,6 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local T = __dofile("../../../tests/support/skill_test.lua")
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 Testqiao_buchen_middle = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
 local function play(code, run)
@@ -81,6 +82,12 @@ function Testqiao_buchen_middle:testWeiguUsesSuitOfDiscardAndOnlyBansUse()
       lu.assertTrue(other:prohibitUse(heart))
       lu.assertTrue(p:prohibitUse(heart))
       lu.assertFalse(p:prohibitUse(slash))
+      local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+      for _, affected in ipairs({p, other}) do
+        local entry = table.find(status.forPlayer(affected), function(s) return s.title == "维谷" end)
+        lu.assertEquals(entry.value, "♥")
+        lu.assertTrue(status.watches(entry.id))
+      end
     end)
   end)
 end
@@ -501,15 +508,40 @@ function Testqiao_buchen_middle:testGongsunZanGivesTheAcquiredSlashAndDraws()
   end)
 end
 
+function Testqiao_buchen_middle:testGongsunZanToleratesMissingCardAfterChoice()
+  play("qunhan026",function(room,p,ally)
+    room:setPlayerProperty(ally,"kingdom",p.kingdom)
+    local slash=room:printCard("qiao__slash",Card.Heart,9)
+    local missing=99999999
+    local asked=false
+    T.withSkillRequests(room,"qiao__skill_qunhan026_2",{
+      askToChooseCardsAndPlayers=function(_,holder)
+        if holder==ally then asked=true return {p},{missing},true end
+        return {},{},false
+      end,
+    },function()
+      local ok,err=pcall(room.obtainCard,room,ally,slash,false,fk.ReasonJustMove)
+      if not ok then error(err,0) end
+    end)
+    lu.assertTrue(asked,"应实际进入雁行的选牌请求")
+    -- 取不到实体牌时只应结束本次结算，不应抛错或写入按牌名计的限次标记。
+    lu.assertEquals(p:getMark("qiao__skill_qunhan026_2slash-turn"),0)
+    lu.assertTrue(table.contains(ally:getCardIds("h"),slash.id))
+  end)
+end
+
 function Testqiao_buchen_middle:testHuangquanCanKeepARecommendationAlone()
   play("shuwei052",function(room,p)
     local chosen
     for _,other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other,"kingdom","wei") end
     T.withSkillRequests(room,"qiao__skill_shuwei052_1",{
       askToSkillInvoke=function() return true end,
-      askToChooseCard=function(_,who,params)
-        chosen=params.flag.card_data[1][2][1]
-        return chosen
+      askToPoxi=function(_,who,params)
+        lu.assertEquals(params.poxi_type,"qiao_jianshu")
+        lu.assertEquals(#params.data,2)
+        local top,bottom=params.data[1][2],params.data[2][2]
+        chosen=top[1] or bottom[1]
+        return {chosen}
       end,
     },function()
       p.phase=Player.Start
@@ -526,9 +558,33 @@ function Testqiao_buchen_middle:testHuangquanCanKeepARecommendationAlone()
   end)
 end
 
+function Testqiao_buchen_middle:testJieshouSkipsSelfAndHalfShownTeammate()
+  play("shujin082", function(room, owner, ally)
+    owner:hideGeneral(true)
+    ally:hideGeneral(true)
+    room:setPlayerProperty(ally, "kingdom", owner.kingdom)
+    local requested = 0
+    T.withSkillRequests(room, "qiao__skill_shujin082_1", {
+      askToSkillInvoke = function() requested = requested + 1; return false end,
+    }, function()
+      for _, source in ipairs({owner, ally}) do
+        give(room, source, "jink")
+        local card = Fk:cloneCard("qiao__slash")
+        local use = UseCardData:new{from = source, tos = {owner}, card = card}
+        local aim = AimData:new{from = source, to = owner, card = card, use = use, tos = AimData:initAimGroup({owner})}
+        room.logic:trigger(fk.TargetConfirmed, owner, aim)
+      end
+    end)
+    lu.assertEquals(requested, 0)
+  end)
+end
+
 function Testqiao_buchen_middle:testJieshouOwnerCanRevealOwnOtherGeneralForTwoCards()
   play("shujin082",function(room,p,source)
     p:hideGeneral(true)
+    source:hideGeneral(false)
+    room:setPlayerProperty(source,"kingdom","unknown")
+    room:setPlayerMark(source,"__heg_kingdom","wei")
     local n=p:getHandcardNum()
     local hp=p.hp
     local sk="qiao__skill_shujin082_1"
@@ -614,6 +670,27 @@ function Testqiao_buchen_middle:testJiezhaoCanSupportOwnTrickWithBasicCardOnTop(
   end)
 end
 
+function Testqiao_buchen_middle:testJiezhaoSelfSupportTriggersNonZhuzhanTrickEffect()
+  play("jin038", function(room, p, other)
+    local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    local basic = give(room, p, "jink", Card.Club)
+    local reply = FkTest.ReplyUseSkill("qiao__buchen_jiezhao_support", {}, { basic.id })
+    reply.interaction_data = "qiao_jiezhao_top"
+    local use = UseCardData:new { from = p, tos = { other }, card = Fk:cloneCard("qiao__duel"), extra_data = {} }
+    local entryId = "jiezhao_self_support_canqu"
+    A.addEntry(use, { id = entryId, condition = "canqu", effect = "draw" })
+    lu.assertFalse(A.conditionSatisfied(room, p, "canqu"))
+    local before = #p:getCardIds("h")
+    FkTest.setNextReplies(p, { reply })
+    local result = A.resolve(room, use)
+    local entry = table.find(result.entries, function(item) return item.id == entryId end)
+    lu.assertEquals(entry.support, { player = p.id, card = basic.id })
+    lu.assertTrue(A.hasEffect(use, "draw"), "截诏助战应能触发非助战条件的应变效果")
+    lu.assertEquals(#p:getCardIds("h"), before, "置顶一张后摸一张，手牌数不变")
+    lu.assertEquals(room:getCardArea(basic.id), Card.PlayerHand)
+  end)
+end
+
 function Testqiao_buchen_middle:testJianStatusShowsCountAndPopupListAcrossUpdates()
   play("wei041", function(room, p)
     local client_room = __dofile("../../../tests/support/client_room.lua")
@@ -656,6 +733,66 @@ function Testqiao_buchen_middle:testJianStatusShowsCountAndPopupListAcrossUpdate
     checkStates("2", { g1, g3 })
     room:setPlayerMark(p, J.mark, 0)
     checkStates(nil, nil)
+  end)
+end
+
+function Testqiao_buchen_middle:testSijuCardNameLabelMapsBackToCard()
+  play("shujin096",function(room,p)
+    local skill=assert(Fk.skills["qiao__skill_shujin096_2"])
+    local viewas
+    for _,spec in ipairs(skill:getSkeleton().effect_spec_list or {}) do
+      if spec[1]=="viewas" then viewas=spec[3] break end
+    end
+    lu.assertNotNil(viewas and viewas.view_as,"缺少死拒的 ViewAs 效果")
+    local fake={interaction={data=Fk:translate("qiao__archery_attack")}}
+    local card=viewas.view_as(fake,p,{})
+    lu.assertNotNil(card,"下拉框译文应能反查回实际牌名")
+    lu.assertEquals(card.name,"qiao__archery_attack")
+  end)
+end
+
+function Testqiao_buchen_middle:testWeijingResponseDefaultsToRequestedJinkAndConsumesRound()
+  local result={}
+  play("weijin069",function(room,p)
+    local ok,e=pcall(function()
+      local skill=assert(Fk.skills["qiao__skill_weijin069_1"])
+      local viewas
+      for _,spec in ipairs(skill:getSkeleton().effect_spec_list or {}) do
+        if spec[1]=="viewas" then viewas=spec[3] break end
+      end
+      lu.assertNotNil(viewas and viewas.view_as,"缺少卫境的 ViewAs 效果")
+      local old=Fk.currentResponsePattern
+      Fk.currentResponsePattern="jink"
+      result.card=viewas.view_as({interaction=nil},p,{})
+      Fk.currentResponsePattern=old
+      lu.assertNotNil(result.card,"服务端重建求闪时应回退到闪")
+      lu.assertEquals(result.card.trueName,"jink")
+      Fk.currentResponsePattern=nil
+      result.cardNoPattern=viewas.view_as({interaction={data="jink"}},p,{})
+      lu.assertNotNil(result.cardNoPattern,"pattern 已清除时应信任交互框回传的闪")
+      lu.assertEquals(result.cardNoPattern.trueName,"jink")
+      room:setPlayerMark(p,skill.name.."-round",1)
+      Fk.currentResponsePattern="jink"
+      result.again=viewas.view_as({interaction=nil},p,{})
+      Fk.currentResponsePattern=old
+      lu.assertNil(result.again,"本轮已发动后不能重复使用")
+    end)
+    if not ok then result.err=e end
+  end)
+  lu.assertNil(result.err)
+  lu.assertNotNil(result.card)
+  lu.assertNil(result.again)
+end
+
+function Testqiao_buchen_middle:testFengyangStatusLabelsEveryQueueMember()
+  play("wu086", function(room, p, other, outsider)
+    room:setPlayerProperty(other, "kingdom", "wu")
+    local function state(who)
+      return table.find(SkillStatus.forPlayer(who), function(entry) return entry.id == "qiao_fengyang" end)
+    end
+    lu.assertNotNil(state(p), "风扬持有者应在队列中显示风扬标签")
+    lu.assertNotNil(state(other), "风扬队列其他成员应显示风扬标签")
+    lu.assertNil(state(outsider), "队列外角色不应显示风扬标签")
   end)
 end
 

@@ -16,5 +16,8 @@ ChooseGeneralBox {
     eligible: root.dataModel.extraData.ascensions ?? ({})
     loyaltyEligible: root.dataModel.extraData.loyaltyAscensions ?? ({})
     yingqiPairs: root.dataModel.extraData.yingqiPairs ?? ({})
+    yingqiBonuses: root.dataModel.extraData.yingqiBonuses ?? ({})
+    pairing: root.dataModel.extraData.pairing ?? ({})
+    displayFactions: root.roomScene?.displayCardFactions ?? ({})
   }
 }

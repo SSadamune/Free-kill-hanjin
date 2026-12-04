@@ -29,16 +29,13 @@ skill:addEffect(fk.AskForRetrial, {
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local ids = playableIds(player)
-    local equip = table.filter(player:getCardIds("e"), function(id)
-      return table.contains(ids, id)
-    end)
     local cards = room:askToCards(player, {
       min_num = 1,
       max_num = 1,
+      include_equip = true,
       skill_name = skill.name,
       pattern = tostring(Exppattern { id = ids }),
       prompt = "#qiao__skill_wei002_2-ask",
-      expand_pile = equip,
       cancelable = true,
     })
     if cards == nil or #cards ~= 1 then return false end

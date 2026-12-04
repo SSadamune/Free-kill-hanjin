@@ -856,6 +856,34 @@ function Testqiao_faction_tricks:testRestoreHeartlandChoicesAndShuBonus()
     "非蜀目标选摸牌只摸一张，不继承蜀修正")  lu.assertEquals(room:getCardArea(card), Card.Void, "势力锦囊用后仍移出游戏")
 end
 
+function Testqiao_faction_tricks:testRestoreHeartlandSlashIgnoresNormalUseLimit()
+  local room, user, target, victim = FkTest.room, p(1), p(2), p(3)
+  local card, hp
+  inRoom(function()
+    room:setPlayerProperty(user, "kingdom", "shu")
+    room:setPlayerMark(user, "__heg_kingdom", "shu")
+    room:setPlayerProperty(target, "kingdom", "wei")
+    room:setPlayerMark(target, "__heg_kingdom", "wei")
+    card = voidTrick(room, "qiao__restore_heartland")
+    giveFromVoid(room, card, user)
+    -- 目标的普通出杀次数已经用尽；牌效果中的视为用杀仍应可选。
+    target:addCardUseHistory("slash", 1)
+    hp = victim.hp
+  end)
+  FkTest.setNextReplies(target, {
+    { "restore_heartland_slash" },
+    FkTest.ReplyUseSkill("virtual_viewas", { victim }, {}),
+  })
+  inRoom(function()
+    room:useCard { from = user, card = Fk:getCardById(card, true), tos = { target } }
+  end)
+  lu.assertEquals(victim.hp, hp - 1, "普通出杀额度用尽时仍可因克复中原视为使用杀")
+  inRoom(function()
+    lu.assertEquals(target:usedCardTimes("slash", Player.HistoryPhase), 1,
+      "牌效果中的杀不增加普通出杀次数")
+  end)
+end
+
 function Testqiao_faction_tricks:testSihaiGuipingRealPlayPhaseChain()
   local room, user, allyJin, victim = FkTest.room, p(1), p(2), p(3)
   local guiping, slash, jink, allySlash
@@ -1309,6 +1337,17 @@ function Testqiao_faction_tricks:testLuoshuiImmediateUseTargetNullifiedSkipsJudg
   lu.assertEquals(#records, 0, "目标无效时不得判定或造成伤害")
   lu.assertEquals(#room.draw_pile, beforeDraw, "不得消耗判定牌")
   lu.assertEquals(room:getCardArea(card), Card.Void, "无效后按共用规则移出游戏")
+end
+
+function Testqiao_faction_tricks:testWildDeathMarksLuoshuiPool()
+  local room, wild = FkTest.room, p(2)
+  inRoom(function()
+    room:setPlayerProperty(wild,"kingdom","wild")
+    room:setPlayerMark(wild,"__heg_kingdom","wild")
+    room:setTag(Cards.WILD_SEEN_TAG,false)
+    room.logic:trigger(fk.Deathed,wild,{})
+  end)
+  lu.assertTrue(Cards.wildSeen(room),"野心家死亡应记录本局曾出现野心家")
 end
 
 return { name = "qiao_faction_tricks" }

@@ -9,7 +9,7 @@ skill:addEffect(fk.TargetConfirmed, {
       and p:hasSkill(skill.name)
       and data:isOnlyTarget(p)
       and M.present(data.from)
-      and H.compareKingdomWith(p, data.from, true)
+      and not H.compareKingdomWith(p, data.from)
       and not data.from:isNude()
       and p:getMark(skill.name .. "-turn") == 0
   end,

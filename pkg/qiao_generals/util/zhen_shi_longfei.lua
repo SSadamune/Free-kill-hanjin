@@ -11,6 +11,8 @@ M.LONG_FEI = "qiao__skill_qun024_2"
 M.RULE = "#qiao_longfei_rule"
 M.LINK_TAG = "qiao_longfei_links"
 M.GUARD_TAG = "qiao_longfei_refreshing"
+M.SHARED_MARK = "@@qiao_longfei_shared"
+Fk:loadTranslationTable { [M.SHARED_MARK] = "龙飞" }
 
 local listenerInstalled = false
 
@@ -95,6 +97,18 @@ function M.refresh(room)
       end
     end
     room:setTag(M.LINK_TAG, links)
+    -- 公开共享数量供角色状态栏读取；只统计 shared 来源实例。
+    for _, member in ipairs(room.players) do
+      local count = 0
+      if not member.dead and not member:isRemoved() then
+        for _, instance in ipairs(R.instances(member)) do
+          if instance.origin == "shared" and not instance.skillLost then
+            count = count + 1
+          end
+        end
+      end
+      room:setPlayerMark(member, M.SHARED_MARK, count)
+    end
   end)
   room:setTag(M.GUARD_TAG, nil)
   if not ok then error(err, 0) end

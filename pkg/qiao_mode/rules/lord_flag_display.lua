@@ -13,7 +13,7 @@ M.flags = {
   qiao__jinglan_kaijiangzhao = "qiao__skill_em_wu010_1",
   qiao__bafang_taozexi = "qiao__skill_em_qun004_1",
   qiao__quanyu_zhilijie = "qiao__skill_em_jin040_1",
-  qiao__tianxia_fenshilu = "qiao__skill_em_am_wei002_jin009_1",
+  qiao__tianxia_fenshilu = "qiao__tianxia_fenshilu",
   qiao__mojun_xijieling = "qiao__skill_em_qun006_1",
   [Wei.BANNER] = Wei.BANNER,
   [Wu.FLAG] = Wu.FLAG,
@@ -23,6 +23,8 @@ M.flags = {
 }
 
 function M.refresh(holder, flag)
+  -- 天下纷势录用可打开技能列表的头像标记展示。
+  if flag == "qiao__tianxia_fenshilu" then return end
   local mark = "@!!" .. flag
   local shown = holder:isAlive() and holder:hasShownSkill(M.flags[flag], true)
   -- The native picture mark renders its text overlay even without a mark asset.

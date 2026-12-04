@@ -8,7 +8,7 @@
 
 > 其他角色的结束阶段，你可以失去1点体力，将一张牌当任意一种本回合被响应过的伤害牌使用，然后若你使用的牌造成伤害，你回复1点体力。
 
-在其他角色的结束阶段，留赞发动〖踵乂〗时先失去 1 点体力，再将一张牌当一种本回合被响应过的伤害牌使用。 接线入口为 `fk.EventPhaseStart`、`fk.CardUseFinished`。 [qiao__skill_wuhan062_1](../../../../../pkg/qiao_buchen/skills/skill_wuhan062_1.lua)
+在其他角色的结束阶段，留赞发动〖踵乂〗时先失去 1 点体力，再将一张牌当一种本回合被响应过的伤害牌使用。发动询问会列出本回合可转化的伤害牌名称供提前查看，不在该步选择具体牌；确认后才进入转化选牌。 接线入口为 `fk.EventPhaseStart`、`fk.CardUseFinished`。 [qiao__skill_wuhan062_1](../../../../../pkg/qiao_buchen/skills/skill_wuhan062_1.lua)
 
 ## 验证
 

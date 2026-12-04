@@ -10,6 +10,7 @@ local M = {}
 
 M.RULE_SKILL = "#qiao_commander_rule"
 M.ABILITY_SKILL = "qiao_commander_ability"
+M.DESCRIPTION_MARK = "qiao_commander_descriptions"
 M.SOURCE_MARK = "@[qiao_commander_sources]"
 M.COST_MARK = "qiao_commander_cost_skills"
 M.SOURCE_TAG = "qiao_commander_sources"
@@ -298,7 +299,6 @@ function M.sourceAuthorizedFor(room, source, player)
   local holder = room:getPlayerById(source.holder_id or 0)
   if holder == nil or player == nil or player.dead then return false end
   if isUnknown(M.factionOf(player)) then return false end
-  if holder == player then return true end
   return H.compareKingdomWith(holder, player)
 end
 
@@ -306,14 +306,6 @@ function M.markSources(player)
   local mark = player and player:getMark(M.SOURCE_MARK)
   if type(mark) ~= "table" then return {} end
   return table.simpleClone(mark)
-end
-
-function M.addSourceFaction(source, faction)
-  if not isUnknown(faction) then source.factions[faction] = true end
-end
-
-function M.removeSourceFaction(source, faction)
-  if not isUnknown(faction) then source.factions[faction] = nil end
 end
 
 --- 取得某势力可由所有已提供兵种的统领来源获得的兵种（去重、保持登记顺序）。
@@ -371,8 +363,9 @@ function M.refreshAvailability(room)
     local used = M.usedLimitedRetinues(room)
     for key, source in pairs(M.getSources(room)) do
       local active = M.sourceAuthorizedFor(room, source, player)
-      if active or source.factions[faction] then
-        local retinues = table.filter(source.retinues, function(name)
+      local hasRetinues = source.factions[faction]
+      if active or hasRetinues then
+        local retinues = table.filter(hasRetinues and source.retinues or {}, function(name)
           return M.retinueAllowed(room, name) and (not M.isLimitedRetinue(name) or not used[name])
         end)
         table.insert(descriptions, { key = key, retinues = retinues,
@@ -380,7 +373,7 @@ function M.refreshAvailability(room)
       end
     end
     table.sort(descriptions, function(a, b) return a.key < b.key end)
-    PublicState.setPlayerMark(room, player, "qiao_commander_descriptions", #descriptions > 0 and descriptions or 0)
+    PublicState.setPlayerMark(room, player, M.DESCRIPTION_MARK, #descriptions > 0 and descriptions or 0)
     local hasAbility = player:hasSkill(M.ABILITY_SKILL, true, true)
     if #list > 0 and not hasAbility then
       M.grantAbility(player)
@@ -451,7 +444,7 @@ function M.describeSource(key, retinues, active, lang, abilityOnly)
 end
 
 function M.description(player, key, lang, abilityOnly)
-  local entries = player and player:getMark("qiao_commander_descriptions") or 0
+  local entries = player and player:getMark(M.DESCRIPTION_MARK) or 0
   local lines = {}
   for _, entry in ipairs(type(entries) == "table" and entries or {}) do
     if key == nil or key == entry.key then
@@ -738,49 +731,37 @@ function M.payCost(player, source, isDeputy)
   return true
 end
 
--- 君主死亡转野直接更新属性；建国只改身份，两者都可能没有 kingdomChange。
--- 以该统领最近一次明置登记的势力为准，保留暗置时留下的其他来源。
+-- 明置入场只为当前势力增加翼从效果。持续明置的牌改属另一势力时，
+-- 只迁移它在上一个势力的登记，保留这张牌以往暗置时留下的登记。
+local function trackRevealedCommander(room, holder, general, faction)
+  if not M.isCommander(general) then return end
+  local source = M.ensureSource(room, general)
+  if source.revealed and source.last_faction == faction and source.holder_id == holder.id then return end
+  if source.revealed and source.last_faction and source.last_faction ~= faction then
+    source.factions[source.last_faction] = nil
+  end
+  source.holder_id = holder.id
+  source.revealed = true
+  source.removed = false
+  source.last_faction = faction
+  source.factions[faction] = true
+  queueConversion(room, faction)
+end
+
+-- 在明置、变更武将、交换或势力变更完成后，读取角色实际公开的两个位置。
+-- 建国和君主死亡转野的批量入口可在所有角色登记完毕后统一转换。
 function M.queueFactionChange(room, player)
   local faction = M.factionOf(player)
   if player.dead or isUnknown(faction) then return end
-  for _, source in pairs(M.getSources(room)) do
-    if source.holder_id == player.id and source.revealed and M.sourcePresent(source, player)
-      and source.last_faction ~= faction then
-      M.removeSourceFaction(source, source.last_faction)
-      M.addSourceFaction(source, faction)
-      source.last_faction = faction
-      queueConversion(room, faction)
-    end
-  end
+  trackRevealedCommander(room, player, player.general, faction)
+  trackRevealedCommander(room, player, player.deputyGeneral, faction)
   queueConversion(room, nil, player, false)
   queueConversion(room, nil, player, true)
 end
 
-function M.onGeneralShown(room, player, data)
+function M.onPublicGeneralsChanged(room, player)
   M.queueFactionChange(room, player)
-  local names = {}
-  if type(data) == "table" then
-    if data.m then table.insert(names, data.m) end
-    if data.d then table.insert(names, data.d) end
-  end
-  for _, general in ipairs(names) do
-    if M.isCommander(general) then
-      local source = M.ensureSource(room, general)
-      source.holder_id = player.id
-      source.revealed = true
-      source.removed = false
-      local faction = M.factionOf(player)
-      if not isUnknown(faction) then
-        source.factions[faction] = true
-        source.last_faction = faction
-      end
-      -- 暗置期间改势力未迁移时，明置后新旧势力均保有该来源。
-      for registered in pairs(source.factions) do queueConversion(room, registered) end
-    end
-  end
-  -- 同一明置事件中的全部位置统一按行动顺序结算。
   M.flushConversions(room)
-  M.refreshAvailability(room)
 end
 
 function M.onGeneralHidden(room, player, general)
@@ -820,6 +801,13 @@ end
 
 function M.onAfterPropertyChange(room, player, data)
   local results = data and data.results or {}
+  for _, property in ipairs({ "generalChange", "deputyChange" }) do
+    local change = results[property]
+    local old = change and M.source(room, change[1])
+    if old and old.holder_id == player.id and not M.sourcePresent(old, player) then
+      old.revealed = false
+    end
+  end
   if results.kingdomChange then M.queueFactionChange(room, player) end
 
   local generalChange = results.generalChange
@@ -838,51 +826,11 @@ end
 --- 交换来的白板士兵按“获得”处理，并在来源更新后统一转换。
 function M.onExchangeCompleted(room, context)
   if context == nil or context.sides == nil then return end
-  local sides = context.sides
-  local affected = {}
-  local function previousSide(general)
-    for _, side in ipairs(sides) do
-      if side.previous == general then return side end
-    end
+  for _, side in ipairs(context.sides) do
+    M.queueFactionChange(room, side.player)
   end
-  for _, side in ipairs(sides) do
-    local general = side.general
-    if M.isCommander(general) then
-      local oldSide = previousSide(general)
-      local oldFaction = oldSide and M.factionOf(oldSide.player) or nil
-      local newFaction = M.factionOf(side.player)
-      local source = M.ensureSource(room, general)
-      source.holder_id = side.player.id
-      source.removed = false
-      source.revealed = true
-      if oldFaction ~= nil and not isUnknown(oldFaction) and not isUnknown(newFaction)
-        and oldFaction ~= newFaction then
-        source.factions[oldFaction] = nil
-      end
-      if not isUnknown(newFaction) then
-        source.factions[newFaction] = true
-        affected[newFaction] = true
-      end
-      source.last_faction = newFaction
-    end
-  end
-
-  for _, source in pairs(M.getSources(room)) do
-    if source.revealed then
-      local holder = room:getPlayerById(source.holder_id or 0)
-      if not M.sourcePresent(source, holder) then source.revealed = false end
-    end
-  end
-
-  for _, entry in ipairs(context and context.obtained_soldiers or {}) do
-    if M.isBlankSoldier(entry.general) then
-      queueConversion(room, nil, entry.player, entry.isDeputy)
-    end
-  end
-  for faction in pairs(affected) do queueConversion(room, faction) end
   -- 来源全部就绪后，按同一行动顺序统一转换。
   M.flushConversions(room)
-  M.refreshAvailability(room)
 end
 
 function M.reset(room)

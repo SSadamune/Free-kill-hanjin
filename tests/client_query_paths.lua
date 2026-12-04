@@ -204,6 +204,34 @@ function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAnd
   end)
 end
 
+function Testqiao_client_query_paths:testWeiguWatermarkUsesSuitAndRequestMethod()
+  local server = room()
+  run(function()
+    skill_test.installDualGenerals(server, server.players[1], {
+      main = "qiao_heg__shuwu081", deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+  end)
+  local slash = give(server.players[1], "qiao__slash", Card.Heart, 5)
+  local jink = give(server.players[1], "qiao__jink", Card.Club, 2)
+  withCardWatermarks(server, function(request, watermark, client)
+    Self:setMark("qiao_weigu_suits-turn", { Card.Heart, Card.Spade })
+    local play = request("PlayCard")
+    lu.assertFalse(play:cardValidity(slash.id))
+    lu.assertEquals(watermark(slash), "维谷禁使用")
+    lu.assertEquals(watermark(jink), "")
+    request("AskForUseCard", "slash")
+    lu.assertEquals(watermark(slash), "维谷禁使用")
+    request("AskForUseCard", "slash", { fix_user = client.players[2].id })
+    lu.assertEquals(watermark(slash), "")
+    request("AskForResponseCard", "slash")
+    lu.assertEquals(watermark(slash), "")
+    Self:setMark("qiao_weigu_suits-turn", 0)
+    request("PlayCard")
+    lu.assertEquals(watermark(slash), "")
+    lu.assertNil(table.find(client:skillStates(Self.id), function(s) return s.title == "维谷" end))
+  end)
+end
+
 function Testqiao_client_query_paths:testDelegatedUseWatermarkFollowsActualProhibitSkill()
   local server = room()
   run(function()
@@ -238,7 +266,10 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
   client_room.run(room(), function(players)
     local client = QiaoClient:new(ClientInstance.client)
     client.players = players
-    function client:notifyUI() end
+    local refreshed = false
+    function client:notifyUI(command)
+      if command == "QiaoPlayerDetailSkillsChanged" then refreshed = true end
+    end
     local me, other = players[1], players[2]
     for _, player in ipairs({ me, other }) do
       player.player_skills, player.derivative_skills = {}, {}
@@ -249,11 +280,16 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
     local otherHidden = "qiao__skill_wei002_1"
     local public = "qiao__skill_wei001_1"
     local function names(player)
-      return table.map(client:playerDetailSkills(player.id), function(entry) return entry.orig_name end)
+      return table.map(client:playerDetailData(player.id).skills, function(entry) return entry.orig_name end)
     end
     local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
     Self, ClientInstance, RoomInstance = me, client, nil
     local ok, err = pcall(function()
+      local sources = { { key = "qiao_heg__shu005", retinues = {}, active = false } }
+      client:handleSetPlayerMark { other.id, "qiao_commander_descriptions", sources }
+      lu.assertTrue(refreshed)
+      lu.assertEquals(client:playerDetailData(other.id).commanders, sources)
+      lu.assertEquals(client:playerDetailData(me.id).commanders, {})
       client:addSkill({ me.id, ownHidden, true })
       -- Rejoin can leave private passive skills only in the fake-skill list.
       table.removeOne(me.player_skills, Fk.skills[ownHidden])

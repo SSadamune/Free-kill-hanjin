@@ -8,7 +8,7 @@
 
 > 其他角色的出牌阶段限一次，其可以将【杀】当【远交近攻】使用（须指定你距离1以内的角色），你可以取消之并令其获得此【杀】。
 
-〖归信〗由其他角色在自己的出牌阶段将【杀】当【远交近攻】使用，且必须指定阎柔距离 1 以内的角色为目标。 接线入口为 `fk.TargetSpecifying`。 [qiao__skill_weihan088_1](../../../../../pkg/qiao_buchen/skills/skill_weihan088_1.lua)
+〖归信〗由其他角色在自己的出牌阶段将【杀】当【远交近攻】使用，且必须指定阎柔距离 1 以内的角色为目标。询问发动时明确提示将取消所有目标。 接线入口为 `fk.TargetSpecifying`。 [qiao__skill_weihan088_1](../../../../../pkg/qiao_buchen/skills/skill_weihan088_1.lua)
 
 <a id="weihan088-2"></a>
 

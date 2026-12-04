@@ -12,7 +12,6 @@ local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
-local Shi = require "packages.qiao.pkg.qiao_bingqing.shi"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Han = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
@@ -318,6 +317,12 @@ function QiaoClient:playerDetailSkills(playerId)
   return skills
 end
 
+function QiaoClient:playerDetailData(playerId)
+  local player = self:getPlayerById(playerId)
+  return { skills = self:playerDetailSkills(playerId),
+    commanders = player and player:getTableMark(Commander.DESCRIPTION_MARK) or {} }
+end
+
 -- Observer clients can receive a second, private skill notification. Record
 -- the public source separately because the native client merges both lists.
 function QiaoClient:addSkill(data)
@@ -342,6 +347,7 @@ function QiaoClient:handleSetPlayerMark(data)
   if SkillStatus.watches(data[2]) or data[2] == Han.MARK then
     self:notifyUI("QiaoSkillStatusChanged", {})
   end
+  if data[2] == Commander.DESCRIPTION_MARK then self:notifyUI("QiaoPlayerDetailSkillsChanged", {}) end
   if hiddenGeneralMarks[data[2]] and Self and data[1] == Self.id then
     self:notifyUI("QiaoOwnHiddenGeneralsChanged", {})
   end
@@ -679,6 +685,19 @@ function QiaoClient:guestCardFactions()
   return Guest.replacementFactionsForDisplay(allowed)
 end
 
+--- 牌面势力字与阴阳鱼只按本局可用势力绘制，不受客将插画开关影响。
+function QiaoClient:displayCardFactions()
+  local allowed = self:getBanner("all_kingdoms")
+  if type(allowed) ~= "table" or #allowed == 0 then return {} end
+  local result = {}
+  local replacement = Guest.replacementEnabled(self)
+  for name in pairs(Fk.generals) do
+    local display = Guest.resolvedFactions(Guest.resolve(name, allowed, replacement))
+    if display ~= nil then result[name] = display end
+  end
+  return result
+end
+
 function QiaoClient:guessableKingdoms()
   local allowed = self:getBanner("all_kingdoms")
   if type(allowed) ~= "table" or #allowed == 0 then return {} end
@@ -723,6 +742,23 @@ function QiaoClient:discardCardsForDisplay()
     end
   end
   return cards
+end
+
+--- 可见实体牌的应变／合纵显示标记。调用方负责只在牌面可见时使用。
+function QiaoClient:cardDisplayMarks(id)
+  local card = Fk:getCardById(id, true)
+  if not card then return {} end
+  local marks = {}
+  for index, entry in ipairs(Adaptation.displayEntries(card)) do
+    local key = Adaptation.markKey(index, entry.condition)
+    if card:getMark(key) == 0 then
+      table.insert(marks, { k = key, v = Adaptation.markValue(entry) })
+    end
+  end
+  if Cards.isHeji(card) and not Cards.hasAllianceMark(card) then
+    table.insert(marks, { k = Cards.ALLIANCE_PUBLIC, v = 1 })
+  end
+  return marks
 end
 
 function QiaoClient:setCardMark(data)
@@ -836,11 +872,11 @@ end
 
 Fk:loadTranslationTable { qiao_can_trigger_on_target = "可%arg" }
 
--- 委托用牌时，选牌的是 Self，实际用牌的是 fix_user。原生提示固定检查 Self。
-local function delegatedUseProhibitReason(player, card, suffix)
+-- 原生水印依赖请求类名；汉晋子类按实际操作和执行者查询同一组禁止技。
+local function cardProhibitReason(player, card, method, suffix)
   if not player then return "" end
   for _, skill in ipairs(Fk:currentRoom().status_skills[ProhibitSkill] or Util.DummyTable) do
-    if skill:prohibitUse(player, card) then
+    if skill[method](skill, player, card) then
       local name = skill.name
       local label = Fk:translate(name)
       if label ~= name then return label .. suffix end
@@ -861,23 +897,14 @@ function LtkUI:getCardProhibitReason(id)
     local playing = handler:isInstanceOf(ReqPlayCard)
     if card and (playing or card:matchPattern(handler.pattern or ".")) then
       local player = handler.player
-      local using = handler:isInstanceOf(ReqUseCard)
+      local using = playing or handler:isInstanceOf(ReqUseCard)
       local fixedUser = using and handler.extra_data and handler.extra_data.fix_user
       if fixedUser then player = Fk:currentRoom():getPlayerById(fixedUser) end
       local label = OnlyAs.prohibitionLabel(player, card)
       local method = using and "method_use" or "method_response_play"
       local suffix = Fk:translate("prohibit") .. Fk:translate(method)
       if label then return label .. suffix end
-      if fixedUser and player ~= handler.player then
-        return delegatedUseProhibitReason(player, card, suffix)
-      end
-
-      -- 原生出牌提示会在【杀】自身的 canUse 返回 false 时提前退出。
-      -- 其他来源沿用已有提示；度断按实际用牌者的回合标记补全。
-      local native = getCardProhibitReason(self, id)
-      local duduan = Fk:translate("qiao__skill_shu091_1") .. suffix
-      if native == "" and player and Shi.duduanSeals(player, card.trueName) then return duduan end
-      return native
+      return cardProhibitReason(player, card, using and "prohibitUse" or "prohibitResponse", suffix)
     end
   end
   return getCardProhibitReason(self, id)

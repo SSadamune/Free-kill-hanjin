@@ -1,8 +1,8 @@
 -- EM(JIN001) 司马炎 · 太康
 -- 君主技：拥有诸王敕封册。
-local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
-local skill = createLordSkill {
+local skill = fk.CreateSkill {
   name = "qiao__skill_em_jin001_1",
+  tags = { Skill.Compulsory },
 }
 skill.qiaoImplemented = true
 

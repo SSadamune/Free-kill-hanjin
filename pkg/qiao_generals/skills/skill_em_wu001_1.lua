@@ -3,9 +3,9 @@
 -- 随明置/失技/死亡/势力/座次变化同步。授予来源独立，不删除其他来源。
 local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 
-local createLordSkill = require "packages.qiao.pkg.qiao_mode.rules.lord_skill"
-local skill = createLordSkill {
+local skill = fk.CreateSkill {
   name = P.JIAHE,
+  tags = { Skill.Compulsory },
 }
 skill.qiaoImplemented = true
 

@@ -4,6 +4,7 @@
 -- 本模式不把君主版程序名写成含 "lord" 的名字，也不登记上游
 -- HegUtil.lordGenerals。上游按名字识别的君主特例（有君无野、君主拉回
 -- 超员野心家、君主死亡转野）因此不会抢先执行；汉晋在显式登记表上统一实现。
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local H = require "packages.hegemony.util"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local CardState = require "packages.qiao.pkg.qiao_mode.rules.general_card_state"
@@ -15,6 +16,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local M = {}
 local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
@@ -35,6 +37,10 @@ M.lordByBanScheme = "qiao_lord_ascension_by_bans"
 
 local function isUnknown(kingdom)
   return kingdom == nil or kingdom == "" or kingdom == "unknown"
+end
+
+local function canPledgeTo(player, kingdom)
+  return isUnknown(player.kingdom) or player.kingdom == kingdom
 end
 
 function M.actual_main(player)
@@ -141,7 +147,7 @@ function M.lord_candidate(room, player, deadKingdom)
   return { general = lord, kingdom = deadKingdom }
 end
 
---- 准备阶段的野心家效忠候选。每个合法势力分别检查配将、人数与时机条件。
+--- 回合开始时与明置武将牌共用选择的野心家效忠候选。每个合法势力分别检查配将、人数与时机条件。
 function M.wild_candidates(room, player)
   if player == nil or player.dead or player:isRemoved() or player.general ~= "anjiang" then return {} end
   if player:getMark(M.WILD_ASCENDED_MARK) ~= 0 then return {} end
@@ -165,7 +171,8 @@ function M.wild_candidates(room, player)
       end
       for _, kingdom in ipairs(kingdoms) do
         local key = loyalty .. ":" .. kingdom
-        if not seen[key]
+        if canPledgeTo(player, kingdom)
+          and not seen[key]
           and not M.population_blocks(room, player, kingdom)
           and (firstTurn or otherUnknown or M.has_lord(room, kingdom)) then
           seen[key] = true
@@ -196,6 +203,7 @@ function M.ascend(room, player, newMain, kingdom, options)
     "Lord ascension needs a lord version")
   assert(options.kind ~= "loyalty" or Versions.is_loyalty(newMain),
     "Loyalty ascension needs a loyalty version")
+  if options.kind == "loyalty" and not canPledgeTo(player, kingdom) then return false end
   -- 防御性复核：提供选项前各入口已过滤；询问期间到提交前若目标被禁或人数不符则不执行。
   if becomesLord then
     if not M.allows_lord_ascension(room, newMain) then return false end
@@ -416,18 +424,20 @@ function M.convert_to_wild(room, victim, kingdom, recipient, keepShu)
   local ordered = table.simpleClone(room.players)
   if keepShu then room:sortByAction(ordered) end
   for _, player in ipairs(ordered) do
-    if player ~= victim and player.kingdom ~= "wild" then
+    if player ~= victim and player.kingdom ~= "wild" and not player:isRemoved() then
       local matches = player.kingdom == kingdom
-        or player:getMark("__heg_kingdom") == kingdom
-        or (player.dead and player.kingdom == kingdom)
+        or (isUnknown(player.kingdom) and player:getMark("__heg_kingdom") == kingdom)
       if matches and not (keepShu and not player.dead and player.kingdom == "shu"
         and require("packages.qiao.pkg.qiao_bingqing.fa_shu").offerKeepShu(room, victim, player, true)) then
         -- 暗将也会随君主死亡转野，原势力只保存在服务端，供后续变更检索。
         player.tag.qiao_departed_kingdom = kingdom
-        room:setPlayerMark(player, "__heg_kingdom", "wild")
-        -- Set the server-side role even while the character is hidden, so a
-        -- later reveal does not enter the upstream heg_* wild-founding chooser.
-        player.role = "wild"
+        if isUnknown(player.kingdom) then
+          PrivateMarks.setStored(room, player, "__heg_kingdom", "wild", function(p) return isUnknown(p.kingdom) end)
+        else
+          room:setPlayerMark(player, "__heg_kingdom", "wild")
+        end
+        -- 暗置归附者的身份留到明置处理，避免从房间快照暴露其归属。
+        if not (recipient and isUnknown(player.kingdom)) then player.role = "wild" end
         if recipient then WildLord.join(room, player, recipient) end
         if player.kingdom ~= "unknown" then
           room:setPlayerProperty(player, "kingdom", "wild")
@@ -472,7 +482,7 @@ function M.reset(room)
   room:setTag("qiao_ascension", nil)
   room:setTag("qiao_jiaping_taken", nil)
   room:setTag("qiao_pending_shu_conversion", nil)
-  local marks = { M.TURNS_MARK, M.WILD_ASCENDED_MARK, M.COMPANION_MARK, M.YINYANG_MARK, M.LORD_DEATH_MARK }
+  local marks = { M.TURNS_MARK, M.WILD_ASCENDED_MARK, M.COMPANION_MARK, M.YINYANG_MARK, M.LORD_DEATH_MARK, WildLord.PUBLIC_MEMBER }
   for _, player in ipairs(room.players) do
     player.tag.qiao_departed_kingdom = nil
     player.tag.qiao_jiaping_country = nil
@@ -514,7 +524,7 @@ end
 local function askTurnReveal(room, player, options, prompt)
   -- FreeKill 0.5.25 has no bot handler for AskForOptions. Preserve the
   -- random fallback for bots, with Cancel as a legal choice.
-  local isRobot = player.serverplayer:getState() == fk.Player_Robot
+  local isRobot = Control.isRobot(player)
   if isRobot then table.insert(options, "Cancel") end
   -- Both requests have the same public focus; prompts and options are private.
   return room:askToOptions(player, {
@@ -525,7 +535,7 @@ end
 
 function M.on_turn_start(room, player)
   if player.dead then return "Cancel" end
-  local choices, ascensionChoices = {}, {}
+  local choices, ascensionChoices, loyaltyChoices = {}, {}, {}
   local lord, kingdoms = turnAscensionCandidates(room, player)
   if kingdoms then
     for _, kingdom in ipairs(kingdoms) do
@@ -533,6 +543,12 @@ function M.on_turn_start(room, player)
       table.insert(choices, option)
       ascensionChoices[option] = kingdom
     end
+  end
+  -- 野心家效忠与明置武将牌共用同一个回合开始时点，避免单独询问暴露暗将身份。
+  for _, candidate in ipairs(M.wild_candidates(room, player)) do
+    local option = M.WILD_ASCEND .. "::" .. candidate.kingdom .. "::" .. candidate.general
+    table.insert(choices, option)
+    loyaltyChoices[option] = candidate
   end
 
   local main, deputy = turnRevealName(player, false), turnRevealName(player, true)
@@ -549,7 +565,8 @@ function M.on_turn_start(room, player)
 
   local choice = askTurnReveal(room, player, choices, "#HegRevealGenerals")
   local kingdom = ascensionChoices[choice]
-  local showMain = kingdom ~= nil or (revealMain ~= nil and choice == revealMain)
+  local loyalty = loyaltyChoices[choice]
+  local showMain = kingdom ~= nil or loyalty ~= nil or (revealMain ~= nil and choice == revealMain)
   local showDeputy = revealDeputy ~= nil and choice == revealDeputy
   if player.dead or not (showMain or showDeputy) then return "Cancel" end
 
@@ -565,7 +582,23 @@ function M.on_turn_start(room, player)
   if player.dead then return "Cancel" end
   showMain = showMain and turnRevealName(player, false) == main
   showDeputy = showDeputy and turnRevealName(player, true) == deputy
-  if kingdom then
+  if loyalty then
+    local stillLegal = false
+    for _, candidate in ipairs(M.wild_candidates(room, player)) do
+      if candidate.kingdom == loyalty.kingdom and candidate.general == loyalty.general then
+        stillLegal = true
+        break
+      end
+    end
+    showMain = showMain and stillLegal
+      and M.ascend(room, player, loyalty.general, loyalty.kingdom,
+        { kind = "loyalty", clearWild = true })
+    if showDeputy and not player.dead and turnRevealName(player, true) == deputy then
+      player:revealGeneral(true)
+      return showMain and "md" or "d"
+    end
+    return showMain and "m" or "Cancel"
+  elseif kingdom then
     local currentLord, currentKingdoms = turnAscensionCandidates(room, player)
     showMain = showMain and currentLord == lord and currentKingdoms
       and table.contains(currentKingdoms, kingdom)
@@ -601,28 +634,8 @@ function M.installTurnReveal()
 end
 
 function M.on_preparation(room, player)
-  if player.dead or player.general ~= "anjiang" then return end
-  local candidates = M.wild_candidates(room, player)
-  if #candidates == 0 then return end
-  local choices = table.map(candidates, function(candidate)
-    return M.WILD_ASCEND .. "::" .. candidate.kingdom .. "::" .. candidate.general
-  end)
-  table.insert(choices, "Cancel")
-  local choice = room:askToChoice(player, {
-    choices = choices,
-    skill_name = M.RULE_SKILL,
-    prompt = "#QiaoWildAllegiance",
-  })
-  if choice == "Cancel" then return end
-  local parts = choice:split("::")
-  if parts[1] ~= M.WILD_ASCEND then return end
-  local kingdom, general = parts[2], parts[3]
-  local found
-  for _, candidate in ipairs(M.wild_candidates(room, player)) do
-    if candidate.kingdom == kingdom and candidate.general == general then found = candidate; break end
-  end
-  if found == nil then return end
-  M.ascend(room, player, found.general, found.kingdom, { kind = "loyalty", clearWild = true })
+  -- 兼容直接调用入口；正式询问已并入 TurnStart 的明置选择。
+  return M.on_turn_start(room, player)
 end
 
 function M.on_turn_end(room, player)

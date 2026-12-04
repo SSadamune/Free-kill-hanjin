@@ -1,3 +1,4 @@
+local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -14,7 +15,7 @@ function M.canReveal(player, root)
 end
 
 local function withPrelight(effect, callback, event, target, player, data, blocked)
-  if not Modes.inRoom(player.room) or player.serverplayer:getState() ~= fk.Player_Robot then
+  if not Modes.inRoom(player.room) or not Control.isRobot(player) then
     return callback(effect, event, target, player, data)
   end
   local root = Fk.skills[effect:getSkeleton().name]
@@ -64,7 +65,7 @@ function M.prepare(room, event)
   local registered = room.logic.qiaoRobotTriggers or {}
   room.logic.qiaoRobotTriggers = registered
   for _, player in ipairs(room.players) do
-    if player.serverplayer:getState() == fk.Player_Robot then
+    if Control.isRobot(player) then
       for _, root in ipairs(player._manually_fake_skills) do
         local effects = (byTiming[root] or indexEffects(root))[event]
         if effects then
