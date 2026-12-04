@@ -1,0 +1,258 @@
+[
+  {
+    "name": "mode",
+    "expected_seconds": 70,
+    "timeout_seconds": 105,
+    "suites": [
+      "room_records",
+      "start_roster",
+      "array_summon",
+      "console_timeout",
+      "locked_factions",
+      "general_card_skills",
+      "faq_core_rules",
+      "hegemony",
+      "faction_ban",
+      "qiao_rules",
+      "qiao_scenarios",
+      "battle_royal",
+      "upstream_battle_royal",
+      "general_exchange",
+      "guest_allegiance",
+      "wild_allegiance",
+      "mode_rules",
+      "test_support"
+    ]
+  },
+  {
+    "name": "cards",
+    "expected_seconds": 140,
+    "timeout_seconds": 210,
+    "suites": [
+      "qiao_dual_mounts",
+      "qiao_lord_equipment",
+      "qiao_axe",
+      "qiao_removed_cards",
+      "only_as",
+      "card_deck",
+      "qiao_faction_tricks",
+      "card_reuse",
+      "card_resolution",
+      "adaptation",
+      "adaptation_display",
+      "ignore_times",
+      "extra_targets",
+      "card_use_targets"
+    ]
+  },
+  {
+    "name": "client",
+    "expected_seconds": 25,
+    "timeout_seconds": 40,
+    "suites": [
+      "translation_completeness",
+      "client_active_skills",
+      "client_query_paths"
+    ]
+  },
+  {
+    "name": "robot",
+    "expected_seconds": 175,
+    "timeout_seconds": 265,
+    "suites": [
+      "robot_ai"
+    ]
+  },
+  {
+    "name": "commander-retinue",
+    "expected_seconds": 45,
+    "timeout_seconds": 70,
+    "suites": [
+      "retinue_bazhenbing",
+      "retinue_multi_instance_baima",
+      "retinue_multi_instance_card_finish",
+      "retinue_multi_instance_complex",
+      "retinue_multi_instance_remaining",
+      "commander_retinue",
+      "retinue_instances",
+      "retinue_instance_sources",
+      "zhen_shi_retinues",
+      "retinue_multi_instance_triggers"
+    ]
+  },
+  {
+    "name": "han",
+    "expected_seconds": 105,
+    "timeout_seconds": 160,
+    "suites": [
+      "han001_liuxie",
+      "han_standard",
+      "han_standard_pindian",
+      "han004_zhangrang",
+      "han005_hejin",
+      "han007_wangrong",
+      "han008_fuhuanghou",
+      "han009_fuwan",
+      "han011_tangji",
+      "han012_caiyong",
+      "han016_liuchong",
+      "han017_liuyao",
+      "han014_zhujun",
+      "han015_luzhi",
+      "han019_jiping",
+      "han022_liuyu",
+      "han_retinues"
+    ]
+  },
+  {
+    "name": "wei",
+    "expected_seconds": 65,
+    "timeout_seconds": 100,
+    "suites": [
+      "wei023_zangba",
+      "wei_damage",
+      "wei_support",
+      "wei_phases",
+      "wei_pair_hp",
+      "wei_active",
+      "wei_retrial",
+      "wei_retinues",
+      "wei017_lidian",
+      "wei018_caohong",
+      "wei032_guohuai"
+    ]
+  },
+  {
+    "name": "shu",
+    "expected_seconds": 65,
+    "timeout_seconds": 100,
+    "suites": [
+      "shu012_jiangwei",
+      "shu021_mifuren",
+      "shu_conversion",
+      "shu_effects",
+      "shu_phases",
+      "shu_savage",
+      "shu_tieqi",
+      "shu_retinues",
+      "shu018b_feiyi",
+      "shu019_madai"
+    ]
+  },
+  {
+    "name": "wu",
+    "expected_seconds": 75,
+    "timeout_seconds": 115,
+    "suites": [
+      "wu_phases",
+      "wu_damage",
+      "wu_support",
+      "wu010_sunce",
+      "wu023_chenwu_dongxi",
+      "wu017_jiangqin",
+      "wu020_xusheng"
+    ]
+  },
+  {
+    "name": "qun",
+    "expected_seconds": 65,
+    "timeout_seconds": 100,
+    "suites": [
+      "qun011_yuji",
+      "qun024_zhangren",
+      "qun_basic",
+      "qun_retrial",
+      "qun_cards",
+      "qun_dying",
+      "qun_judgement",
+      "qun_control",
+      "qun_duanchang",
+      "qun081_xurong",
+      "qun006_dongzhuo"
+    ]
+  },
+  {
+    "name": "jin",
+    "expected_seconds": 95,
+    "timeout_seconds": 145,
+    "suites": [
+      "jin023_malong",
+      "jin001_simayan",
+      "jin_basic",
+      "jin_resources",
+      "jin_deck",
+      "jin_adaptation",
+      "jin_information",
+      "jin_chain",
+      "jin_sources",
+      "jin_reactive",
+      "jin006_duyu",
+      "jin022b_qianhong",
+      "jin017_wanghun"
+    ]
+  },
+  {
+    "name": "buchen",
+    "expected_seconds": 75,
+    "timeout_seconds": 115,
+    "suites": [
+      "buchen_generals",
+      "buchen_versions",
+      "buchen_upper",
+      "buchen_middle",
+      "buchen_lower"
+    ]
+  },
+  {
+    "name": "bingqing",
+    "expected_seconds": 130,
+    "timeout_seconds": 195,
+    "suites": [
+      "fa",
+      "fa_chunzhi",
+      "fa_lingduo",
+      "fa_ordinary",
+      "fa_lords_hws",
+      "fa_lords_wqj",
+      "fa_wild_lord",
+      "nu_generals",
+      "shi_vector"
+    ]
+  },
+  {
+    "name": "lords",
+    "expected_seconds": 115,
+    "timeout_seconds": 175,
+    "suites": [
+      "em_shu001_liubei",
+      "em_qun010_zhangjiao",
+      "em_wu001_sunquan",
+      "em_wei001_caocao",
+      "em_jin001_simayan",
+      "em_han001_liuxie",
+      "second_lord"
+    ]
+  },
+  {
+    "name": "zhenshi",
+    "expected_seconds": 45,
+    "timeout_seconds": 70,
+    "suites": [
+      "bian_han_wei_shu",
+      "bian_wu_qun_jin",
+      "quan_han_wei_shu",
+      "quan_wu_qun_jin",
+      "zhen_shi_registration",
+      "standard_generals"
+    ]
+  },
+  {
+    "name": "zongheng",
+    "expected_seconds": 25,
+    "timeout_seconds": 40,
+    "suites": [
+      "zongheng_duanwei",
+      "zongheng_generals"
+    ]
+  }
+]
