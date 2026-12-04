@@ -61,7 +61,16 @@ function M.put(room, player, id, skillName, proposer)
   }
 end
 
--- 在同批置入与替换都仍有效时落栏；移牌技能可以独立取消其中一步。
+local function isReplacementArrival(pair, move, info)
+  return info.cardId == pair.incoming and move.to and move.to.id == pair.target and move.toArea == Card.PlayerEquip
+end
+
+local function isReplacementDeparture(pair, move, info)
+  return info.cardId == pair.outgoing and move.from and move.from.id == pair.target
+    and info.fromArea == Card.PlayerEquip and (move.to ~= move.from or move.toArea ~= Card.PlayerEquip)
+end
+
+-- 原去向仍能落栏时才替换原装备。原装备可以被移牌技能改到其他区域。
 function M.checkReplacement(room, moves)
   local pair, incoming, outgoing
   for _, move in ipairs(moves) do
@@ -70,9 +79,9 @@ function M.checkReplacement(room, moves)
       pair = replacement
       for _, info in ipairs(move.moveInfo) do
         if room:getCardArea(info.cardId) == info.fromArea and room:getCardOwner(info.cardId) == move.from then
-          if info.cardId == pair.incoming and move.to and move.to.id == pair.target and move.toArea == Card.PlayerEquip then
+          if isReplacementArrival(pair, move, info) then
             incoming = true
-          elseif info.cardId == pair.outgoing and move.from and move.from.id == pair.target and move.toArea == Card.DiscardPile then
+          elseif isReplacementDeparture(pair, move, info) then
             outgoing = true
           end
         end
@@ -82,8 +91,7 @@ function M.checkReplacement(room, moves)
   if pair and not (incoming and outgoing) then
     room:cancelMove(moves, nil, function(move, info)
       return (move.extra_data or {}).qiao_equipment_replacement ~= nil
-        and ((info.cardId == pair.incoming and move.toArea == Card.PlayerEquip)
-          or (info.cardId == pair.outgoing and move.toArea == Card.DiscardPile))
+        and (isReplacementArrival(pair, move, info) or isReplacementDeparture(pair, move, info))
     end)
   end
 end
