@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- 敕令（汉晋版）
 --
 -- 牌面：出牌阶段，对所有未确定势力的角色使用。目标角色各选择一项：
@@ -25,17 +26,14 @@ local TRIGGERED = "qiao__imperial_order-triggered-turn"
 -- 回合结束时技能 → 敕令 → 角色移回 → 牌移回 → 每轮结束时。
 local TURN_END_PRIORITY = 0
 
---- 弃置选项的真实限制：只能弃置装备牌（手牌或装备区中的装备牌）。
+--- 弃置选项的真实限制：只接受装备牌，代弃牌也须符合相同牌型。
 local DISCARD_PATTERN = ".|.|.|.|.|equip"
 
 local function doImperialOrder(room, target)
   local all_choices = { "imperial_order_reveal", "imperial_order_discard", "loseHp" }
   local choices = table.clone(all_choices)
   if target.hp < 1 then table.remove(choices) end
-  if table.every(target:getCardIds("he"), function(id)
-    local card = Fk:getCardById(id)
-    return card.type ~= Card.TypeEquip or target:prohibitDiscard(card)
-  end) then
+  if Discard.discardableCount(target, {include_equip = true, pattern = DISCARD_PATTERN, skill_name = skill.name}) == 0 then
     table.remove(choices, 2) -- 没有可弃置的装备牌
   end
   if (target.general ~= "anjiang" or target:prohibitReveal())

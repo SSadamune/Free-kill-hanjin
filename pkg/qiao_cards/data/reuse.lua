@@ -94,7 +94,7 @@ M.cards = {
   ["qiao__chixiao_sword"] = { status = "reused", kind = "qiao_equip",
     upstream = "chixiao_sword", skill = "qiao__chixiao_sword_skill", desc = false },
   ["qiao__shenshou_sizhao"] = { status = "reused", kind = "qiao_equip", upstream = "shenshou_sizhao", skill = "qiao__shenshou_sizhao_skill", desc = false },
-  ["qiao__double_swords"] = { status = "reused", kind = "equip", upstream = "double_swords" },
+  ["qiao__double_swords"] = { status = "reused", kind = "qiao_equip", upstream = "double_swords", skill = "qiao__double_swords_skill", desc = false },
   ["qiao__six_swords"] = { status = "reused", kind = "qiao_equip", upstream = "six_swords", skill = "qiao__six_swords_skill" },
 
   -- Armor -----------------------------------------------------------------

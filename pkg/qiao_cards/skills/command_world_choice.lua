@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "#qiao__command_world_choice" }
 
 local function enabledChoices(extra, cards)
@@ -8,13 +9,14 @@ local function enabledChoices(extra, cards)
 end
 
 skill:addEffect("active", {
+  expand_pile = Discard.discardSkillPile,
   target_num = 0,
   min_card_num = 0,
   max_card_num = 1,
   card_filter = function(self, player, id, selected)
     local extra = self._extra_data or {}
     return extra.canAttack and not extra.exempt and #selected == 0
-      and table.contains(player:getCardIds("h"), id) and not player:prohibitDiscard(id)
+      and table.contains(Discard.discardableCards(player, {include_equip = false, skill_name = skill.name}), id)
   end,
   interaction = function(self)
     local extra = self._extra_data or {}

@@ -1,3 +1,4 @@
+local Placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
 local skill = fk.CreateSkill { name = "qiao__skill_em_qun006_2", tags = { Skill.Limited } }
 skill.qiaoImplemented = true
 local active, count = "qiao_luanchang_active", "qiao_luanchang_count-turn"
@@ -26,9 +27,7 @@ skill:addEffect(fk.EventPhaseStart, {
         if id then break end
       end
     end
-    if id and not table.contains(p:getCardIds("e"), id) and p:canMoveCardIntoEquip(id, true) then
-      room:moveCardIntoEquip(p, id, skill.name, true, p)
-    end
+    if id then Placement.put(room, p, id, skill.name, p) end
   end,
 })
 skill:addEffect(fk.TurnStart, {

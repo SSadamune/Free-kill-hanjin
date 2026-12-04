@@ -26,7 +26,6 @@ skill:addEffect(fk.Damaged, {
     player:drawCards(1, skill.name)
     if player.dead or data.card == nil then return end
     if room:getCardArea(data.card) ~= Card.Processing then return end
-    if #player:getCardIds("he") == 0 then return end
 
     -- 第二次“可以”：足额弃一张牌是取得伤害牌的可选消耗。
     local cards = room:askToDiscard(player, {

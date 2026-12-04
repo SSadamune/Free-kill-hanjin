@@ -1,9 +1,9 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_shuwu071_1" }
 skill.qiaoImplemented = true
 local function available(holder, owner)
-  return table.filter(owner:getCardIds("he"), function(id)
-    return owner ~= holder or not holder:prohibitDiscard(id)
-  end)
+  if owner == holder then return Discard.discardableCards(holder, {include_equip = true, skill_name = skill.name}) end
+  return owner:getCardIds("he")
 end
 local effect = {
   anim_type = "offensive",

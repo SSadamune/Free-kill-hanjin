@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- QUN012 蔡文姬 · 悲歌
 --
 -- 当一名角色受到【杀】造成的伤害后，你可以弃置一张牌，然后令其判定：
@@ -31,7 +32,7 @@ local function resolveJudge(room, target, from, card)
     if not target.dead then target:drawCards(2, skill.name) end
   elseif card.suit == Card.Club then
     if from == nil or from.dead then return end
-    local count = #from:getCardIds("he")
+    local count = Discard.discardableCount(from, {include_equip = true, skill_name = skill.name})
     if count > 0 then
       local num = math.min(2, count)
       room:askToDiscard(from, {
@@ -56,7 +57,7 @@ skill:addEffect(fk.Damaged, {
       and player:hasSkill(skill.name) and not player.dead
       and not target.dead and not target:isRemoved()
       and data ~= nil and data.card ~= nil and data.card.trueName == "slash"
-      and #player:getCardIds("he") > 0
+      and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

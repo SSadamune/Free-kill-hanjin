@@ -4,30 +4,11 @@
 -- 时机是“成为【杀】的目标后”、响应之前；弃牌是发动消耗，先弃后摸。
 -- 可弃手牌不足两张时弃尽，零张时不发生弃牌移动但仍可摸两张；装备牌
 -- 不能用于补足。所有【杀】类别由 trueName == "slash" 识别。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local skill = fk.CreateSkill {
   name = "qiao__skill_han001_1",
 }
-
---- 当前可以弃置的手牌。不能弃置的牌不计入 K，也不能用装备补足。
----@param player ServerPlayer
----@return integer[]
-local function discardableHand(player)
-  local ret = {}
-  local status_skills = Fk:currentRoom().status_skills[ProhibitSkill] or Util.DummyTable
-  for _, id in ipairs(player:getCardIds(Player.Hand)) do
-    local card = Fk:getCardById(id)
-    local legal = true
-    for _, status in ipairs(status_skills) do
-      if status:prohibitDiscard(player, card) then
-        legal = false
-        break
-      end
-    end
-    if legal then table.insert(ret, id) end
-  end
-  return ret
-end
 
 skill:addEffect(fk.TargetConfirmed, {
   anim_type = "defensive",
@@ -37,15 +18,18 @@ skill:addEffect(fk.TargetConfirmed, {
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local legal = discardableHand(player)
-    local count = math.min(2, #legal)
+    local legal = Discard.discardableCards(player, {skill_name = skill.name})
+    -- “不足则全弃，无牌则不弃”先按实际可弃手牌定张数，再选等量费用。
+    local count = math.min(2, #table.filter(legal, function(id)
+      return room:getCardArea(id) == Card.PlayerHand and room:getCardOwner(id) == player
+    end))
     local chosen
     if count == 0 then
       if not room:askToSkillInvoke(player, {
         skill_name = skill.name,
         prompt = "#qiao__skill_han001_1-invoke",
       }) then return false end
-      chosen = legal
+      chosen = {}
     else
       chosen = room:askToDiscard(player, {
         min_num = count,
@@ -58,9 +42,7 @@ skill:addEffect(fk.TargetConfirmed, {
       })
       if #chosen == 0 then return false end
 
-      -- Server-side normalization: only still-owned, non-prohibited hand cards
-      -- are moved.  A forged/obsolete reply can neither discard equipment nor
-      -- change the required count.
+      -- 用合法候选补足原来确定的费用张数。
       local ids = {}
       for _, id in ipairs(chosen) do
         if table.contains(legal, id) and not table.contains(ids, id) then
@@ -83,9 +65,7 @@ skill:addEffect(fk.TargetConfirmed, {
     local room = player.room
     local cost = event:getCostData(self)
     local cards = cost and cost.cards or {}
-    if #cards > 0 then
-      room:throwCard(cards, skill.name, player, player)
-    end
+    if #cards > 0 and not Discard.payDiscardCost(player, cards, {skill_name = skill.name}) then return end
     if player.dead then return end
     player:drawCards(2, skill.name)
   end,

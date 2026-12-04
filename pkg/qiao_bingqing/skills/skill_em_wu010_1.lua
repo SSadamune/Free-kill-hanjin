@@ -45,10 +45,10 @@ skill:addEffect(fk.PindianCardsDisplayed,{
     end
   end,
 })
-skill:addAcquireEffect(function(self,p) require("packages.qiao.pkg.qiao_buchen.upper.dongzhuo").install(p.room) end)
+skill:addAcquireEffect(function(self,p) require("packages.qiao.pkg.qiao_mode.rules.discard_payment").install(p.room) end)
 skill:addEffect(fk.GameStart, {
   global = true, can_refresh = function(self,event,target,p) return p.seat == 1 end,
-  on_refresh = function(self,event,target,p) require("packages.qiao.pkg.qiao_buchen.upper.dongzhuo").install(p.room) end,
+  on_refresh = function(self,event,target,p) require("packages.qiao.pkg.qiao_mode.rules.discard_payment").install(p.room) end,
 })
 skill:addEffect(fk.Death, {
   global = true, mute = true,

@@ -78,6 +78,7 @@ end
 
 function M.allows_lord_ascension(room, name)
   if not FaqRules.allows_lord_ascension(room) or not Versions.is_lord(name) then return false end
+  if name == WildLord.general and Locked.isHumanVsAI(room) then return false end
   local policy = M.lord_policy(room:getSettings("gameMode"), room:getSettings(M.lordSetting))
   return policy == M.lordEnabled or (policy == M.lordByBanScheme and RoomBans.allows(room, name))
 end

@@ -128,7 +128,7 @@ skill:addEffect(fk.AfterCardsMove, {
     local turn = currentTurnId(player)
     markUsed(room, to, player, turn)
     to:drawCards(2, skill.name)
-    if to.dead or to:isRemoved() or #to:getCardIds("he") == 0 then return end
+    if to.dead or to:isRemoved() then return end
     room:askToDiscard(to, {
       min_num = 1,
       max_num = 1,

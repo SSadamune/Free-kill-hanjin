@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- QUN005 颜良&文丑 · 双雄
 --
 -- 规则基线：docs/rules/standard-generals.md 群区 QUN005、群包审阅
@@ -33,7 +34,7 @@ skill:addEffect(fk.EventPhaseEnd, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
       and data.phase == Player.Draw
-      and #player:getCardIds("he") > 0
+      and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

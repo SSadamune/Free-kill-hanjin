@@ -1,0 +1,202 @@
+-- 自弃牌共用的候选、代弃与实际支付张数。交给、重铸、弃他人牌单独结算。
+local Qun = require "packages.qiao.pkg.qiao_buchen.upper.qizhen"
+local M = {}
+
+local function asHandPattern(pattern, pile)
+  local spec = Exppattern:Parse(pattern or ".")
+  for _, matcher in ipairs(spec.matchers) do
+    local places = matcher.place
+    if places then
+      local hand = table.contains(places, "hand")
+      for _, group in ipairs(places.neg or {}) do
+        if
+          type(group) == "table" and not table.contains(group, "hand")
+          or type(group) == "string" and group ~= "hand"
+        then
+          hand = true
+        end
+      end
+      -- 对旗上的实体按手牌解释整个区域条件，包括排除手牌的写法。
+      matcher.place = hand and {pile} or {}
+    end
+  end
+  return spec
+end
+
+local function discardable(p, ids, spec, reason)
+  return table.filter(ids, function(id)
+    local card = Fk:getCardById(id)
+    if p:prohibitDiscard(id) or not spec:match(card) then return false end
+    if reason == "phase_discard" then
+      for _, sk in ipairs(Fk:currentRoom().status_skills[MaxCardsSkill] or {}) do
+        if sk:excludeFrom(p, card) then return false end
+      end
+    end
+    return true
+  end)
+end
+
+-- 吴势力使用“薪”，群势力使用“奇珍”。两者互斥，共用一次选牌和移牌。
+local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+local function sharedPile(p)
+  if p and p.kingdom == "wu" then return Sun.wood(p), Sun.pile end
+  return Qun.assets(p), Qun.pile
+end
+
+local function ownDiscards(p, params)
+  return discardable(p, p:getCardIds(params.include_equip and "he" or "h"),
+    Exppattern:Parse(params.pattern or "."), params.skill_name)
+end
+
+local function sharedDiscards(p, params)
+  local assets, pile = sharedPile(p)
+  if #assets == 0 then return {}, pile end
+  return discardable(p, assets, asHandPattern(params.pattern, pile), params.skill_name), pile
+end
+
+function M.discardableCards(p, params)
+  local shared = sharedDiscards(p, params)
+  return table.connect(ownDiscards(p, params), shared)
+end
+
+function M.discardableCount(p, params)
+  return #M.discardableCards(p, params)
+end
+
+-- 主动技使用同一批合法牌；额外牌堆只展开来自旗上的牌。
+function M.discardSkillPile(skill, player)
+  local cards = sharedDiscards(player, {skill_name = skill.name})
+  return cards
+end
+
+-- 记录这次支付前的持有者和区域，核对同一直接移牌事件中的所有移动分组。
+-- 嵌套弃牌、牌移动后的再利用，以及被取消的移动均不能冒充本次支付。
+local function countActualDiscards(room, payer, name, ids, discard)
+  local sources = {}
+  for _, id in ipairs(ids) do
+    local owner = room:getCardOwner(id)
+    local area = room:getCardArea(id)
+    sources[id] = {owner = owner, area = area, pile = area == Card.PlayerSpecial and owner:getPileNameOfId(id)}
+  end
+  local logic = room.logic
+  local before, parent = logic.current_event_id, logic:getCurrentEvent()
+  discard()
+  local count, moved = 0, {}
+  logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+    if e.parent ~= parent or e.interrupted then return false end
+    for _, move in ipairs(e.data) do
+      if move.proposer == payer and move.skillName == name and move.toArea == Card.DiscardPile
+        and move.moveReason == fk.ReasonDiscard then
+        for _, info in ipairs(move.moveInfo) do
+          local source = sources[info.cardId]
+          if source and move.from == source.owner and info.fromArea == source.area
+            and (source.area ~= Card.PlayerSpecial or info.fromSpecialName == source.pile) then
+            count = count + 1
+            moved[info.cardId] = true
+            sources[info.cardId] = nil
+          end
+        end
+      end
+    end
+    return count == #ids
+  end, before)
+  return count, moved
+end
+
+-- 服务端按当前牌区、禁弃条件及身份复核选择。重复提交同一实体不能支付两次。
+function M.canPay(player, ids, params)
+  if #ids == 0 then return false end
+  local candidates = M.discardableCards(player, params)
+  for _, id in ipairs(ids) do
+    if not table.removeOne(candidates, id) then return false end
+  end
+  return true
+end
+
+-- 发动消耗只要求合法执行弃置动作，去向被替换不撤销已经支付的消耗。
+function M.payDiscardCost(player, ids, params)
+  if not M.canPay(player, ids, params) then return false end
+  player.room:throwCard(ids, params.skill_name, player, player)
+  return true
+end
+
+-- 用于后续效果明确依赖实际弃入弃牌堆的张数或实体。
+function M.discardForCost(player, ids, params)
+  if not M.canPay(player, ids, params) then return 0, {} end
+  return countActualDiscards(player.room, player, params.skill_name, ids, function()
+    player.room:throwCard(ids, params.skill_name, player, player)
+  end)
+end
+
+-- 有代弃牌，或规则要求连同弃他人牌同批移动时，按各自的真实来源构造移动。
+local function moveDiscards(room, payer, name, ids, otherMove)
+  local assets, pile = sharedPile(payer)
+  local own, shared = {}, {}
+  for _, id in ipairs(ids) do
+    table.insert(table.contains(assets, id) and shared or own, id)
+  end
+  if #shared == 0 and not otherMove then return false end
+  local moves = {}
+  if #shared > 0 then
+    table.insert(moves, {ids = shared, from = room:getCardOwner(shared[1]), toArea = Card.DiscardPile,
+      moveReason = fk.ReasonDiscard, proposer = payer, skillName = name})
+  end
+  if #own > 0 then
+    assert(table.every(own, function(id) return room:getCardOwner(id) == payer end))
+    table.insert(moves, {ids = own, from = payer, toArea = Card.DiscardPile,
+      moveReason = fk.ReasonDiscard, proposer = payer, skillName = name})
+  end
+  if otherMove then table.insert(moves, otherMove) end
+  if #shared > 0 and pile == Sun.pile then
+    local paid = countActualDiscards(room, payer, name, shared, function() room:moveCards(table.unpack(moves)) end)
+    if paid > 0 and not payer.dead then payer:drawCards(2, Sun.source) end
+  else
+    room:moveCards(table.unpack(moves))
+  end
+  return true
+end
+
+-- 弃自己与另一角色各一张。只有自弃的一张可用旗牌代付。
+function M.discardSelfAndOther(payer, id, other, otherId, params, otherArea)
+  -- 国色的第二张固定来自判定区，也可在发动者自己面前。
+  if id == otherId or (payer == other and otherArea ~= Player.Judge)
+    or not table.contains(other:getCardIds(otherArea or "he"), otherId)
+    or not M.canPay(payer, {id}, params) then return false end
+  return moveDiscards(payer.room, payer, params.skill_name, {id}, {
+    ids = {otherId}, from = other, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard,
+    proposer = payer, skillName = params.skill_name,
+  })
+end
+
+function M.install(room)
+  if room.qiaoMojunInstalled then return end
+  room.qiaoMojunInstalled = true
+  local discard, throw = room.askToDiscard, room.throwCard
+  function room:askToDiscard(p, params)
+    local eligible, pile = sharedDiscards(p, params)
+    if #eligible == 0 then return discard(self, p, params) end
+    local own = ownDiscards(p, params)
+    local groups = { { pile, eligible } }
+    if #own > 0 then table.insert(groups, 1, { "$Hand", own }) end
+    local max = math.min(params.max_num, #own + #eligible)
+    if params.cancelable ~= false and max < params.min_num then return {} end
+    local ids = self:askToChooseCards(p, {
+      target = p,
+      flag = { card_data = groups },
+      min = math.min(params.min_num, max),
+      max = max,
+      cancelable = params.cancelable ~= false,
+      skill_name = params.skill_name,
+      prompt = params.prompt,
+    })
+    if #ids < math.min(params.min_num, max) or #ids > max or not M.canPay(p, ids, params) then return {} end
+    if not params.skip then self:throwCard(ids, params.skill_name, p, p) end
+    return ids
+  end
+  function room:throwCard(ids, name, who, proposer)
+    if (not proposer or proposer == who) and moveDiscards(self, who, name, Card:getIdList(ids)) then return end
+    return throw(self, ids, name, who, proposer)
+  end
+end
+
+return M

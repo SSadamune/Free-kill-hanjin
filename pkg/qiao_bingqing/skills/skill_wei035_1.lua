@@ -1,10 +1,14 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local S = require "packages.qiao.pkg.qiao_bingqing.shi"
 local skill = fk.CreateSkill { name = "qiao__skill_wei035_1" }
 local types, targets = "qiao_pindi_types-turn", "qiao_pindi_targets-turn"
 skill.qiao_exchange_marks = { types, targets }
+local payment = {include_equip = true, skill_name = skill.name}
+local function unusedType(p, id)
+  return not table.contains(p:getTableMark(types), Fk:getCardById(id).type)
+end
 local function cardOK(p, id)
-  return table.contains(p:getCardIds("he"), id) and not p:prohibitDiscard(id)
-    and not table.contains(p:getTableMark(types), Fk:getCardById(id).type)
+  return table.contains(Discard.discardableCards(p, payment), id) and unusedType(p, id)
 end
 local function targetOK(p, to)
   return S.present(to) and p ~= to and not table.contains(p:getTableMark(targets), to.id)
@@ -16,7 +20,7 @@ local function resolve(room, p, id, to)
   local count = #p:getTableMark(types)
   room:throwCard(id, skill.name, p, p)
   if not S.present(to) then return end
-  local canDiscard = table.find(to:getCardIds("he"), function(i) return not to:prohibitDiscard(i) end)
+  local canDiscard = Discard.discardableCount(to, payment) > 0
   local choice = canDiscard and room:askToChoice(p, { choices = { "qiao_pindi_draw:::" .. count, "qiao_pindi_discard:::" .. count }, skill_name = skill.name })
   if choice == "qiao_pindi_discard:::" .. count then
     room:askToDiscard(to, { min_num = count, max_num = count, include_equip = true, skill_name = skill.name,
@@ -27,6 +31,7 @@ local function resolve(room, p, id, to)
   if S.present(p) and S.present(to) and to:isWounded() and not p.chained then p:setChainState(true) end
 end
 local selector = {
+  include_equip = true, expand_pile = Discard.discardSkillPile,
   card_num = 1, target_num = 1,
   card_filter = function(self, p, id, selected) return #selected == 0 and cardOK(p, id) end,
   target_filter = function(self, p, to, selected) return #selected == 0 and targetOK(p, to) end,
@@ -38,7 +43,7 @@ skill:addAuxActiveSkill("#qiao_shi_pindi_select", selector)
 skill:addEffect(fk.Damaged, {
   can_trigger = function(self, event, target, p)
     return target == p and p:hasSkill(skill.name)
-      and (not p:isKongcheng() or table.find(p:getCardIds("e"), function(id) return cardOK(p, id) end))
+      and (not p:isKongcheng() or table.find(Discard.discardableCards(p, payment), function(id) return unusedType(p, id) end))
       and table.find(p.room:getPresentPlayers(), function(to) return targetOK(p, to) end)
   end,
   on_cost = function(self, event, target, p)

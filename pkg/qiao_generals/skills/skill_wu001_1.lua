@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- WU001 孙权 · 制衡
 --
 -- 规则基线：docs/rules/standard-generals.md 吴区 WU001。
@@ -8,6 +9,8 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_wu001_1",
 }
 skill.qiaoImplemented = true
+
+local payment = {include_equip = true, skill_name = skill.name}
 
 skill:addEffect("active", {
   anim_type = "drawcard",
@@ -21,30 +24,20 @@ skill:addEffect("active", {
     return player.maxHp
   end,
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   card_filter = function(self, player, to_select, selected)
     if #selected >= player.maxHp then return false end
-    return not player:prohibitDiscard(to_select)
+    return table.contains(Discard.discardableCards(player, payment), to_select)
   end,
   on_use = function(self, room, effect)
     local player = effect.from
     local cards = effect.cards or {}
-    if player == nil or player.dead or #cards == 0 then return end
-
+    if player == nil or player.dead or #cards == 0 or #cards > player.maxHp then return end
     local hand = player:getCardIds(Player.Hand)
-    local discardedAllHand = #hand > 0
-    if discardedAllHand then
-      for _, id in ipairs(hand) do
-        if not table.contains(cards, id) then
-          discardedAllHand = false
-          break
-        end
-      end
-    end
-
-    room:throwCard(cards, skill.name, player, player)
-    if player.dead then return end
-    local n = #cards + (discardedAllHand and 1 or 0)
-    if n > 0 then player:drawCards(n, skill.name) end
+    local count, discarded = Discard.discardForCost(player, cards, payment)
+    if count == 0 or player.dead then return end
+    local allHand = #hand > 0 and table.every(hand, function(id) return discarded[id] end)
+    player:drawCards(count + (allHand and 1 or 0), skill.name)
   end,
 })
 

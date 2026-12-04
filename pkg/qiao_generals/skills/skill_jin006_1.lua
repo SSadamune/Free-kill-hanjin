@@ -1,6 +1,7 @@
 -- JIN006 杜预 · 三陈
 -- 出牌阶段限一次；本回合所有发动（包括额外发动）不能重复选择同一角色。
 -- 目标实际弃足三张且类别各异时，由目标选择摸一张或复原三陈。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local U = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
 local DRAW = "qiao__skill_jin006_1-draw"
 local RESTORE = "qiao__skill_jin006_1-restore"
@@ -64,7 +65,7 @@ skill:addEffect("active", {
     target:drawCards(3, skill.name)
     if target.dead then return end
 
-    local total = math.min(3, #target:getCardIds("he"))
+    local total = math.min(3, Discard.discardableCount(target, {include_equip = true, skill_name = skill.name}))
     if total <= 0 then return end
     local ids = room:askToDiscard(target, {
       min_num = total,

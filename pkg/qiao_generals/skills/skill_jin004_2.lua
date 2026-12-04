@@ -8,6 +8,7 @@
 --
 -- 发动确认并入这一次弃牌请求，不再另发 askToSkillInvoke：取消请求即不发动，
 -- 请求未返回恰好一张同类别牌也不发动。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
 local skill = fk.CreateSkill {
@@ -57,12 +58,7 @@ local function categoryPattern(card)
 end
 
 local function canOfferDiscard(player, pattern)
-  if not player:isKongcheng() then return true end
-  local category = Exppattern:Parse(pattern)
-  return table.find(player:getCardIds("e"), function(id)
-    return category:match(Fk:getCardById(id))
-      and not player:prohibitDiscard(id)
-  end) ~= nil
+  return not player:isKongcheng() or Discard.discardableCount(player, {include_equip = true, pattern = pattern, skill_name = skill.name}) > 0
 end
 
 skill:addEffect(fk.TargetConfirming, {

@@ -37,7 +37,4 @@ end
 
 function M.boardCards(p) return #p:getCardIds("ej") end
 
-function M.discardable(p, area)
-  return table.filter(p:getCardIds(area or "he"), function(id) return not p:prohibitDiscard(id) end)
-end
 return M

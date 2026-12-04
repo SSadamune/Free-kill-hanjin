@@ -1,5 +1,6 @@
 local skill = fk.CreateSkill { name = "qiao__skill_wuqun070_1" }
 skill.qiaoImplemented = true
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local L = require "packages.qiao.pkg.qiao_buchen.lower.util"
 local function overlaps(room, p, data)
   local here = room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)
@@ -14,7 +15,9 @@ end
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, p, data)
     return p:hasSkill(skill.name) and target == p.room.current and data.firstTarget and data.card.type ~= Card.TypeEquip
-      and not p:isNude() and p:usedSkillTimes(skill.name, Player.HistoryTurn) < 3 and overlaps(p.room, target, data)
+      and p:usedSkillTimes(skill.name, Player.HistoryTurn) < 3
+      and Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0
+      and overlaps(p.room, target, data)
   end,
   on_cost = function(self, event, target, p) return L.costDiscard(self, event, p, "#qiao_shujian-cost::" .. target.id) end,
   on_use = function(self, event, target, p)

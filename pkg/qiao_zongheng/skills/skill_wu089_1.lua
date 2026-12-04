@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_wu089_1" }
 
 skill:addEffect(fk.TargetConfirmed, {
@@ -11,7 +12,7 @@ skill:addEffect(fk.TargetConfirmed, {
     if p.dead or to.dead then return end
     local choices = {}
     if to.hp > p.hp then table.insert(choices, "qiao-yusui-hp") end
-    if table.find(to:getCardIds("he"), function(id) return not to:prohibitDiscard(id) end) then
+    if Discard.discardableCount(to, {include_equip = true, skill_name = skill.name}) > 0 then
       table.insert(choices, "qiao-yusui-discard")
     end
     if #choices == 0 then return end

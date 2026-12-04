@@ -1,10 +1,9 @@
 local Qun = require "packages.qiao.pkg.qiao_generals.util.qun_control"
+local SharedDiscard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_han034_1" }
 skill.qiaoImplemented = true
 local function eligible(data)
-  return data.from and not data.from.dead and #table.filter(data.from:getCardIds("h"), function(id)
-    return not data.from:prohibitDiscard(id)
-  end) >= 2
+  return data.from and not data.from.dead and SharedDiscard.discardableCount(data.from, {skill_name = skill.name}) >= 2
 end
 local function damageEffect(outgoing)
   return {

@@ -1,5 +1,6 @@
 -- EM(QUN010) 张角 · 问道
 -- 出牌阶段限一次：弃自己一张红色牌，获得弃牌堆或场上的【太平要术】。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local PEACE = "qiao__peace_spell"
 
 local skill = fk.CreateSkill {
@@ -25,10 +26,7 @@ local function findPeace(room)
 end
 
 local function redCards(player)
-  return table.filter(player:getCardIds("he"), function(id)
-    local card = Fk:getCardById(id)
-    return card ~= nil and card.color == Card.Red and not player:prohibitDiscard(card)
-  end)
+  return Discard.discardableCards(player, {include_equip = true, pattern = ".|.|red", skill_name = skill.name})
 end
 
 skill:addEffect("active", {

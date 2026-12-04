@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- 号令天下（魏势力锦囊）：普通锦囊，对一名体力值高于场上最小值的合法角色使用。
 --
 -- 规则基线：docs/rules/card-deck.md「势力锦囊的结算审阅 · 号令天下」及
@@ -57,11 +58,7 @@ end
 local function doOrderAttack(room, participant, target, exempt, cards)
   if not canSlashAt(room, participant, target) then return end
   if not exempt then
-    local id = cards[1]
-    if #cards ~= 1 or not table.contains(participant:getCardIds("h"), id)
-      or participant:prohibitDiscard(id) then return end
-    room:throwCard(id, skill.name, participant, participant)
-    if room:getCardArea(id) == Card.PlayerHand and room:getCardOwner(id) == participant then return end
+    if #cards ~= 1 or Discard.discardForCost(participant, cards, {skill_name = skill.name}) ~= 1 then return end
   end
   if participant.dead or participant:isRemoved() or target.dead or target:isRemoved() then return end
   C.useVirtualCard(room, participant, SLASH, nil, { target }, skill.name, nil, nil, slashPolicy())

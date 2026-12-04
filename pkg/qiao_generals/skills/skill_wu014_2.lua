@@ -11,6 +11,8 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 local HAOSHI = "qiao__skill_wu014_1"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+local payment = {include_equip = true, skill_name = skill.name}
 local EXPIRY = "qiao__wu_dimeng_expiry"
 local GRANT_MARK = "qiao_wu_dimeng_granted"
 
@@ -29,13 +31,11 @@ local function others(player)
 end
 
 local function canDiscard(player, id)
-  return table.contains(player:getCardIds("he"), id) and not player:prohibitDiscard(id)
+  return table.contains(Discard.discardableCards(player, payment), id)
 end
 
 local function discardableCount(player)
-  return #table.filter(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCount(player, payment)
 end
 
 local function handGap(a, b)
@@ -65,6 +65,7 @@ skill:addEffect("active", {
   min_card_num = 0,
   max_card_num = function(self, player) return discardableCount(player) end,
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   max_phase_use_time = 1,
   card_filter = function(self, player, to_select, selected, targets)
     if not canDiscard(player, to_select) then return false end

@@ -1,5 +1,6 @@
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 local H = require "packages.hegemony.util"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local M = { WEIGU_SUITS = "qiao_weigu_suits-turn" }
 
 function M.present(p)
@@ -7,10 +8,10 @@ function M.present(p)
 end
 
 function M.discard(p, skill, prompt, min, max, optional, skip)
-  if not M.present(p) or p:isNude() then
+  if not M.present(p) then
     return {}
   end
-  return p.room:askToDiscard(p, {
+  local params = {
     min_num = min,
     max_num = max or min,
     include_equip = true,
@@ -18,7 +19,10 @@ function M.discard(p, skill, prompt, min, max, optional, skip)
     skill_name = skill,
     skip = skip == true,
     prompt = prompt,
-  })
+  }
+  local n = Discard.discardableCount(p, params)
+  if n == 0 or (params.cancelable and n < min) then return {} end
+  return p.room:askToDiscard(p, params)
 end
 
 function M.invoke(p, skill, prompt)

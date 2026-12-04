@@ -1,5 +1,6 @@
 local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 return function(variant)
   return Z.active("qiao__skill_han027_1", variant, {
     allowSelf = true, anim = "offensive",
@@ -8,13 +9,14 @@ return function(variant)
       room:sortByAction(responders)
       local used = {}
       local pattern = variant and ".|.|heart" or ".|.|red"
+      local payment = {min_num = 1, max_num = 1, include_equip = false, cancelable = true,
+        skill_name = name, pattern = pattern, prompt = (variant and "#qiao_lieshi-heart::" or "#qiao-lieshi::") .. to.id}
       for _, who in ipairs(responders) do
         if to.dead or to:isRemoved() then break end
         local slash = Fk:cloneCard("qiao__slash")
-        if not who.dead and not who:isRemoved() and not who:isKongcheng()
+        if not who.dead and not who:isRemoved() and Discard.discardableCount(who, payment) > 0
           and not who:prohibitUse(slash) and not who:isProhibited(to, slash) then
-          local ids = room:askToDiscard(who, { min_num = 1, max_num = 1, include_equip = false,
-            cancelable = true, skill_name = name, pattern = pattern, prompt = (variant and "#qiao_lieshi-heart::" or "#qiao-lieshi::") .. to.id })
+          local ids = room:askToDiscard(who, payment)
           if #ids > 0 and not who.dead and not to.dead then
             local use = C.useVirtualCard(room, who, "qiao__slash", nil, { to }, name, true, nil,
               C.explicit({ other_roles = true }, { names = { "qiao__slash" } }))

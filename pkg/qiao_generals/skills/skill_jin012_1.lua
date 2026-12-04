@@ -8,6 +8,7 @@
 --
 -- 发动确认并入这一次弃牌请求，不再另发 askToSkillInvoke：取消请求即不发动，
 -- 请求未返回恰好一张牌也不发动。弃牌仍在 on_use 支付（skip=true）。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin012_1",
 }
@@ -16,9 +17,7 @@ local skill = fk.CreateSkill {
 ---@param player ServerPlayer
 ---@return boolean
 local function hasDiscardableCard(player)
-  return table.find(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end) ~= nil
+  return Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
 end
 
 --- 基本牌或普通锦囊牌；延时锦囊归入“否则”分支。
@@ -76,11 +75,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local cost = event:getCostData(self) or {}
-    local cards = table.filter(cost.cards or {}, function(id)
-      return table.contains(player:getCardIds("he"), id)
-    end)
-    if #cards == 0 then return end
-    room:throwCard(cards, skill.name, player, player)
+    if not Discard.payDiscardCost(player, cost.cards or {}, {include_equip = true, skill_name = skill.name}) then return end
     if target.dead or data.card == nil then return end
 
     if isBasicOrCommonTrick(data.card) then

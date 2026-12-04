@@ -668,8 +668,8 @@ function Testqiao_em_wei001_caocao:testBannerExtraTurnExpiresThenThirdNeedsPubli
     "挟天子应实际结束本次出牌阶段")
   skill_test.withSkillRequests(room, THREATEN, {
     askToDiscard = function(self, who, params, original)
-      self:throwCard({ pay.id }, THREATEN, who, who)
-      return { pay.id }
+      FkTest.setNextReplies(who, { FkTest.ReplyDiscard({pay.id}) })
+      return original(self, who, params)
     end,
   }, function()
     inRoom(function()

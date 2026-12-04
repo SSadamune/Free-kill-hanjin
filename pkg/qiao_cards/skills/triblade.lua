@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- 三尖两刃刀：使用【杀】对实际目标造成伤害后，弃置一张手牌，对该目标距离 1
 -- 的另一名其他角色造成 1 点伤害。伤害必须确由本次【杀】对该目标的效果造成，
 -- 且后续伤害以本次弃置实际完成的移动记录为准。
@@ -20,29 +21,7 @@ local function slashDamageEffect(room, damage, target, player)
   return effect
 end
 
---- 本次技能是否真的完成了一次“弃置手牌”的移动。
--- 以当次移动记录为准，不能仅凭已选牌或当下区域判断。
-local function discardedThisTime(room, skillName, ids)
-  local wanted = {}
-  for _, id in ipairs(ids) do wanted[id] = true end
-  local events = room.logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
-    if e.interrupted then return false end
-    for _, move in ipairs(e.data or {}) do
-      if move.toArea == Card.DiscardPile and move.moveReason == fk.ReasonDiscard
-        and move.skillName == skillName then
-        local hit = 0
-        for _, info in ipairs(move.moveInfo or {}) do
-          if wanted[info.cardId] and info.fromArea == Card.PlayerHand then
-            hit = hit + 1
-          end
-        end
-        if hit == #ids then return true end
-      end
-    end
-    return false
-  end)
-  return events[1] ~= nil
-end
+local payment = {skill_name = skill.name, include_equip = false}
 
 --- 距离被【杀】伤害的目标 1 的另一名其他角色。
 local function legalTargets(room, player, damaged)
@@ -56,16 +35,14 @@ skill:addEffect(fk.Damage, {
     return target == player and player:hasSkill(skill.name)
       and data.to ~= nil and not data.to.dead
       and slashDamageEffect(player.room, data, data.to, player) ~= nil
-      and not player:isKongcheng()
+      and Discard.discardableCount(player, payment) > 0
       and #legalTargets(player.room, player, data.to) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local targets = legalTargets(room, player, data.to)
     if #targets == 0 then return false end
-    local cards = table.filter(player:getCardIds("h"), function(id)
-      return not player:prohibitDiscard(id)
-    end)
+    local cards = Discard.discardableCards(player, payment)
     if #cards == 0 then return false end
     local to, card = room:askToChooseCardsAndPlayers(player, {
       targets = targets,
@@ -73,12 +50,13 @@ skill:addEffect(fk.Damage, {
       max_num = 1,
       skill_name = skill.name,
       pattern = tostring(Exppattern { id = cards }),
+      expand_pile = Discard.discardSkillPile(skill, player),
       min_card_num = 1,
       max_card_num = 1,
       prompt = "#qiao__triblade-invoke::" .. data.to.id,
       cancelable = true,
     })
-    if #to > 0 and #card > 0 then
+    if #to == 1 and #card == 1 and table.contains(targets, to[1]) and table.contains(cards, card[1]) then
       event:setCostData(self, { tos = to, cards = card })
       return true
     end
@@ -87,9 +65,7 @@ skill:addEffect(fk.Damage, {
     local room = player.room
     local cost = event:getCostData(self)
     local cards = cost.cards
-    room:throwCard(cards, skill.name, player, player)
-    -- 实际完成本次弃置后，才执行后续伤害。
-    if not discardedThisTime(room, skill.name, cards) then return end
+    if Discard.discardForCost(player, cards, payment) ~= 1 then return end
     local to = cost.tos[1]
     if to == nil or to.dead then return end
     room:damage {

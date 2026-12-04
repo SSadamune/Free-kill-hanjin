@@ -1,6 +1,7 @@
 -- JIN018 陈骞 · 武督
 -- 出牌阶段限一次，你可以弃置一张牌并令一名有手牌的角色选择一项：
 -- 1.其手牌对所有角色可见直到其回合结束；2.你对其造成1点伤害。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
@@ -14,9 +15,7 @@ local OPT_OPEN = "#qiao__skill_jin018_2-open"
 local OPT_DAMAGE = "#qiao__skill_jin018_2-damage"
 
 local function discardableCards(player)
-  return table.filter(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
 end
 
 --- 判断在选定 cardId 弃置后，target 是否仍满足“有手牌的角色”（兼容选陈骞自己）。
@@ -35,6 +34,8 @@ skill:addEffect("active", {
   prompt = "#qiao__skill_jin018_2-prompt",
   max_phase_use_time = 1,
   card_num = 1,
+  include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   target_num = 1,
   can_use = function(self, player)
     if player:usedSkillTimes(skill.name, Player.HistoryPhase) > 0 then return false end
@@ -50,7 +51,7 @@ skill:addEffect("active", {
     return false
   end,
   card_filter = function(self, player, to_select, selected)
-    return #selected == 0 and not player:prohibitDiscard(to_select)
+    return #selected == 0 and table.contains(discardableCards(player), to_select)
   end,
   target_filter = function(self, player, to_select, selected, selected_cards)
     if #selected > 0 then return false end
@@ -71,7 +72,8 @@ skill:addEffect("active", {
     local player = effect.from
     local target = effect.tos and effect.tos[1]
     local cardId = effect.cards and effect.cards[1]
-    if player == nil or player.dead or cardId == nil or not validTargetForCard(player, target, cardId) then
+    if player == nil or player.dead or not table.contains(discardableCards(player), cardId)
+      or not validTargetForCard(player, target, cardId) then
       return
     end
     -- 按通用消耗裁定：执行弃置即支付消耗。

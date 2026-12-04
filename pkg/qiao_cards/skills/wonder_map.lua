@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__wonder_map_skill",
   tags = { Skill.Compulsory },
@@ -35,7 +36,7 @@ skill:addEffect(fk.AfterCardsMove, {
         end
       end
     end
-    local candidates = table.filter(player:getCardIds("he"), function(id)
+    local candidates = table.filter(Discard.discardableCards(player, {include_equip = true, skill_name = skill.name}), function(id)
       return not table.contains(ids, id)
     end)
     if #candidates == 0 then return end

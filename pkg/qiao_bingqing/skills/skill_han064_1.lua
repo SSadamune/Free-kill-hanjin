@@ -19,6 +19,15 @@ local function participants(p, data)
   end)
 end
 
+local function replacementCards(p, data)
+  local ids = p:getCardIds("h")
+  if data.fromCard then table.removeOne(ids, data.fromCard:getEffectiveId()) end
+  for _, result in pairs(data.results) do
+    if result.toCard then table.removeOne(ids, result.toCard:getEffectiveId()) end
+  end
+  return ids
+end
+
 skill:addEffect(fk.PindianCardsDisplaying, {
   -- 同一引擎入口也承载亮出时修改点数的技能。先确定亮出的牌，再进行点数修正。
   priority = 2,
@@ -48,11 +57,12 @@ skill:addEffect(fk.PindianCardsDisplaying, {
         local original = cardOf(data, who):getEffectiveId()
         watched[who.id] = true
         room:viewCards(p, { cards = { original }, skill_name = skill.name, prompt = "#qiao-jinchong-face::" .. who.id })
-        if not p:isKongcheng() then
-          local selection = room:askToCards(p, { min_num = 1, max_num = 1, pattern = ".|.|.|hand", cancelable = true,
+        local choices = replacementCards(p, data)
+        if #choices > 0 then
+          local selection = room:askToCards(p, { min_num = 1, max_num = 1, pattern = tostring(Exppattern{ id = choices }), cancelable = true,
             skill_name = skill.name, prompt = "#qiao-jinchong-replace::" .. who.id })
           local id = selection[1]
-          if id and id ~= original and table.contains(p:getCardIds("h"), id) then
+          if id and table.contains(choices, id) and table.contains(replacementCards(p, data), id) then
             local real = Fk:getCardById(id)
             local card = real:clone(real.suit, real.number)
             card:addSubcard(id)

@@ -3,11 +3,12 @@
 -- 当你受到伤害后，你可以令一名其他角色叠置并摸两张牌，然后其可以弃置四张牌
 -- 并平置，若牌名字数之和大于7，其失去1点体力。
 -- 叠置/平置是定向操作：仅平置→叠置、叠置→平置；已叠置的目标再次叠置不产生
--- 变化，但后续摸牌与弃牌分支仍分别执行。手牌/装备合计不足四张时不提供弃牌
+-- 变化，但后续摸牌与弃牌分支仍分别执行。合法弃牌合计不足四张时不提供弃牌
 -- 分支（不能少弃）；弃牌须足额四张，牌名字数按实际弃置的牌逐张计算。
 -- 国战“叠置/平置”对应引擎的 faceup：平置 faceup=true，叠置 faceup=false；
 -- 使用原生 turnOver，保留翻面事件、跳回合与客户端朝向显示。
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei014_2",
 }
@@ -73,15 +74,16 @@ skill:addEffect(fk.Damaged, {
     if to.dead then return end
 
     -- 不足四张牌不能进入可选弃牌分支，也不执行平置与体力流失。
-    if #to:getCardIds("he") < 4 then return end
-    local cards = room:askToDiscard(to, {
+    local params = {
       min_num = 4,
       max_num = 4,
       include_equip = true,
       skill_name = skill.name,
       prompt = "#qiao__skill_wei014_2-discard",
       cancelable = true,
-    })
+    }
+    if Discard.discardableCount(to, params) < params.min_num then return end
+    local cards = room:askToDiscard(to, params)
     if #cards ~= 4 then return end
 
     flatTo(to)
@@ -98,7 +100,7 @@ skill:addEffect(fk.Damaged, {
 Fk:loadTranslationTable {
   ["#qiao__skill_wei014_2-invoke"] = "放逐：你可以令一名其他角色叠置并摸两张牌",
   ["#qiao__skill_wei014_2-choose"] = "放逐：选择一名其他角色",
-  ["#qiao__skill_wei014_2-discard"] = "放逐：你可以从手牌区选四张牌（装备牌会在这里展开），点确定后平置",
+  ["#qiao__skill_wei014_2-discard"] = "放逐：你可以选择四张可弃的牌（装备牌会在这里展开），弃置后平置",
 }
 
 return skill

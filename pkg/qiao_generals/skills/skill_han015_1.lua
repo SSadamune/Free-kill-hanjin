@@ -2,6 +2,7 @@
 --
 -- 出牌阶段限一次：弃置自己一张牌，视为仅对一名其他角色使用【敕令】。
 -- 目标条件明确无视，但禁止使用/禁止指定等独立规则仍由目标策略复核。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
 local skill = fk.CreateSkill {
@@ -19,9 +20,7 @@ end
 ---@param player ServerPlayer | ClientPlayer
 ---@return integer[]
 local function discardableCards(player)
-  return table.filter(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
 end
 
 --- 先过滤独立禁止；目标条件由显式策略替换，但禁止指定仍有效。
@@ -43,6 +42,7 @@ skill:addEffect("active", {
   target_num = 1,
   card_num = 1,
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   card_filter = function(self, player, id, selected)
     return #selected == 0 and table.contains(discardableCards(player), id)
   end,

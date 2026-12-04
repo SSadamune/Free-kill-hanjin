@@ -66,6 +66,42 @@ function Testqiao_fa_wild_lord:testOnlyOneVersionBothFamiliesAndNaturalWildJoins
   end)
 end
 
+function Testqiao_fa_wild_lord:testHumanVsAIBlocksWildLordAtBothWindowsAndPreservesWeiSuccession()
+  run(function(room, sima, victim, caopi)
+    local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+    room.settings.gameMode = Modes.humanVsAI
+    normal(room, sima, "wei")
+    sima:hideGeneral(false)
+    room:setPlayerMark(sima, A.TURNS_MARK, 0)
+    local prompted = false
+    fixture.withSkillRequests(room, "heg_rule", {
+      askToOptions = function(_, who, params)
+        lu.assertIs(who, sima)
+        lu.assertFalse(table.contains(params.options, A.ASCEND_ACCEPT))
+        lu.assertTrue(table.contains(params.options, "revealMain:::qiao_heg__wei002"))
+        prompted = true
+        return {}
+      end,
+    }, function() A.on_turn_start(room, sima) end)
+    lu.assertTrue(prompted)
+    lu.assertFalse(A.ascend(room, sima, W.general, "wei", {kind = "lord"}))
+    fixture.installDualGenerals(room, victim, {main = "qiao_heg__em_wei001", deputy = "qiao_test__wei_2"})
+    fixture.installDualGenerals(room, caopi, {main = "qiao_heg__wei014", deputy = "qiao_test__wei_2"})
+    lu.assertNil(A.lord_candidate(room, sima, "wei"))
+    lu.assertFalse(A.ascend(room, sima, W.general, "wei", {kind = "succession"}))
+    fixture.withSkillRequests(room, A.RULE_SKILL, {
+      askToChoice = function(_, who)
+        lu.assertIs(who, caopi)
+        return A.ASCEND_ACCEPT
+      end,
+    }, function() A.on_before_game_over(room, victim, {}) end)
+    lu.assertEquals(caopi.general, "qiao_heg__em_wei014")
+    lu.assertEquals(caopi.kingdom, "wei")
+    lu.assertEquals(A.actual_main(sima), "qiao_heg__wei002")
+    lu.assertEquals(sima.kingdom, "wei")
+  end)
+end
+
 function Testqiao_fa_wild_lord:testJinSuccessionAndNoConsumableWildMark()
   run(function(room, victim, candidate, member)
     fixture.installDualGenerals(room, victim, {main = "qiao_heg__em_jin001", deputy = "qiao_test__jin_2"})
@@ -225,6 +261,26 @@ function Testqiao_fa_wild_lord:testZhibianRequiresAnotherPlayersTurnDeathAndStil
       lu.assertEquals(room.extra_turn_list[1].reason, name)
       lu.assertEquals(room.extra_turn_list[2].reason, "qiao__threaten_emperor")
     end)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZhibianKeepsBothTreasuresWhenJubaoProtectsCrown()
+  run(function(room, p, sunquan, victim)
+    ascend(room, p)
+    fixture.installDualGenerals(room, sunquan, {main = "qiao_heg__em_wu001", deputy = "qiao_test__wu_2"})
+    local crown = assert(table.find(Fk:getAllCardIds(), function(id) return Fk:getCardById(id).name == "qiao__xuwang_zhimian" end))
+    local old = room:printCard("qiao__bronze_sparrow", Card.Heart, 2).id
+    room:moveCardTo(old, Card.PlayerEquip, p, fk.ReasonJustMove)
+    room:moveCardTo(crown, Card.PlayerEquip, sunquan, fk.ReasonJustMove)
+    local name = "qiao__skill_em_am_wei002_jin009_3"
+    room.current = sunquan
+    local turn = GameEvent.Turn:create(TurnData:new(sunquan, "game_rule", {}))
+    function turn:main() room:killPlayer{who = victim} end
+    fixture.withSkillRequests(room, name, {askToSkillInvoke = function() return true end}, function() turn:exec() end)
+    lu.assertEquals(p:getEquipments(Card.SubtypeTreasure), {old})
+    lu.assertEquals(sunquan:getEquipments(Card.SubtypeTreasure), {crown})
+    lu.assertEquals(S.limit(p), 2)
+    lu.assertEquals(room.extra_turn_list[1].reason, name)
   end)
 end
 

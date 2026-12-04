@@ -879,7 +879,7 @@ function Testqiao_shu_conversion:testXiangleDiscardBasicKeepsSlashEffective()
       lu.assertIs(player, p1)
       return "#qiao__skill_shu013_1-discard"
     end,
-    askToCards = function(self, player, params)
+    askToDiscard = function(self, player, params)
       lu.assertIs(player, p1)
       return { basic }
     end,

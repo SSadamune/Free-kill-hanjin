@@ -1,6 +1,7 @@
 -- HAN021 曹节 · 悬壶
 -- 每回合结束时，若本回合你的红色牌置入过弃牌堆，你可以令一名角色摸或弃置一张牌，
 -- 然后若其手牌数等于体力值，其回复1点体力。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
@@ -14,9 +15,7 @@ local DRAW = "#qiao__skill_han021_2-draw"
 local DISCARD = "#qiao__skill_han021_2-discard"
 
 local function hasDiscardable(target)
-  return table.find(target:getCardIds("he"), function(id)
-    return not target:prohibitDiscard(id)
-  end) ~= nil
+  return Discard.discardableCount(target, {include_equip = true, skill_name = skill.name}) > 0
 end
 
 skill:addEffect(fk.TurnEnd, {

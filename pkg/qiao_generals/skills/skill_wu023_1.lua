@@ -3,6 +3,7 @@
 -- 出牌阶段两个选项各限一次：1.令至多X名角色横置（X为已损失体力且至少1），
 -- 然后自己横置；2.若自己横置，弃置所有横置角色各一张牌。横置走 setChainState，
 -- 不做翻面；第二项先固定“所有横置角色”集合，再依次执行可弃置部分。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill {
@@ -77,7 +78,8 @@ skill:addEffect("active", {
       end)
       for _, to in ipairs(targets) do
         if to:isAlive() and not to:isRemoved() then
-          local ids = table.filter(to:getCardIds("he"), function(id) return not to:prohibitDiscard(id) end)
+          local ids = to == player and Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
+            or table.filter(to:getCardIds("he"), function(id) return not to:prohibitDiscard(id) end)
           if #ids > 0 then
             if to == player then
               room:askToDiscard(player, {

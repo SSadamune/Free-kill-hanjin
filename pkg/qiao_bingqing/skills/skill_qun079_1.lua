@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local S = require "packages.qiao.pkg.qiao_bingqing.shi"
 local skill = fk.CreateSkill { name = "qiao__skill_qun079_1" }
 local ban = "@@qiao_xizhen-turn"
@@ -7,7 +8,7 @@ end
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, p, data)
     return p == target and data.phase == Player.Play and p:hasSkill(skill.name) and #enemies(p) > 0
-      and table.find(p:getCardIds("he"), function(id) return not p:prohibitDiscard(id) end)
+      and Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, p)
     local ids = p.room:askToDiscard(p, { min_num = 1, max_num = 1, include_equip = true,

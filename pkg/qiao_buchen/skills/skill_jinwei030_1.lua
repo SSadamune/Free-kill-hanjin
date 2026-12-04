@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_jinwei030_1", tags = {Skill.Compulsory} }
 skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
@@ -15,7 +16,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if n == 0 then
       p:skip(Player.Play)
       p:skip(Player.Discard)
-    elseif not p:isNude() then
+    elseif Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0 then
       room:askToDiscard(p, {
         min_num = n, max_num = n, include_equip = true, cancelable = false, skill_name = skill.name,
         prompt = "#qiao_zhangding-discard:::" .. n,

@@ -5,6 +5,7 @@
 -- 若跳过摸牌阶段，可以获得至多两名其他角色各一张手牌；若跳过出牌阶段，
 -- 可以移动场上一张牌。已经跳过的阶段不会再触发 EventPhaseChanging，
 -- 因此不会重复跳过。移动场上牌复用公共的两步接口。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local W = require "packages.qiao.pkg.qiao_generals.util.wei_phases"
 
 local skill = fk.CreateSkill {
@@ -29,9 +30,7 @@ local PROMPTS = {
 ---@param player ServerPlayer
 ---@return integer[]
 local function discardableCards(player)
-  return table.filter(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
 end
 
 ---@param room Room

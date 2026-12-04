@@ -6,6 +6,7 @@
 -- 转移目标只要求在大乔的攻击范围内，不要求在使用者的攻击范围内；排除
 -- 【杀】的使用者本人。弃牌为发动消耗，取消选牌即不发动。目标变更通过
 -- AimData:cancelCurrentTarget / addTarget 完成，是真实的目标转移。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu006_2",
 }
@@ -26,9 +27,7 @@ local function candidates(player, data, excludeIds)
 end
 
 local function discardableCards(player)
-  return table.filter(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id)
-  end)
+  return Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
 end
 
 --- 只有弃置后仍存在合法转移目标的牌才进入费用候选，取消不消耗。
@@ -42,6 +41,7 @@ local SELECT = "#qiao__skill_wu006_2_select"
 
 CardTargetSelection.add(skill, SELECT, {
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
 })
 
 skill:addEffect(fk.TargetConfirming, {

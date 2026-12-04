@@ -1,6 +1,7 @@
 -- WEI020 荀攸 · 智愚
 -- 当你受到伤害后，你可以摸一张牌，展示所有手牌，若颜色均相同，来源弃置一张手牌。
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei020_2",
@@ -31,15 +32,16 @@ skill:addEffect(fk.Damaged, {
       return Fk:getCardById(id).color == firstColor
     end)
     local from = data.from
-    if allSame and from ~= nil and RemovedTargets.isPresent(from) and not from:isKongcheng() then
-      room:askToDiscard(from, {
+    if allSame and RemovedTargets.isPresent(from) then
+      local payment = {
         min_num = 1,
         max_num = 1,
         include_equip = false,
         skill_name = skill.name,
         prompt = "#qiao__skill_wei020_2-discard",
         cancelable = false,
-      })
+      }
+      if Discard.discardableCount(from, payment) > 0 then room:askToDiscard(from, payment) end
     end
   end,
 })

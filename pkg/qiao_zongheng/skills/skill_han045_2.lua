@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local H = require "packages.hegemony.util"
 local present = require("packages.qiao.pkg.qiao_mode.rules.removed_targets").isPresent
 local skill = fk.CreateSkill { name = "qiao__skill_han045_2" }
@@ -7,7 +8,7 @@ skill:addEffect(fk.Damage, {
   can_trigger = function(self, event, target, player, data)
     return player:hasSkill(skill.name) and data.from ~= player and present(data.from)
       and H.compareKingdomWith(data.from, data.to)
-      and table.find(player:getCardIds("he"), function(id) return not player:prohibitDiscard(id) end)
+      and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local cards = player.room:askToDiscard(player, {

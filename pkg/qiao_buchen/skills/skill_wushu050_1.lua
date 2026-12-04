@@ -1,5 +1,6 @@
 local skill = fk.CreateSkill { name = "qiao__skill_wushu050_1" }
 skill.qiaoImplemented = true
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local L = require "packages.qiao.pkg.qiao_buchen.lower.util"
 local function suit(room, target)
   local count, common = 0, nil
@@ -16,7 +17,7 @@ end
 skill:addEffect(fk.EventPhaseEnd, {
   can_trigger = function(self, event, target, p)
     return p:hasSkill(skill.name) and target.phase == Player.Play and p:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
-      and not p:isNude() and suit(p.room, target)
+      and Discard.discardableCount(p, {include_equip = true, skill_name = skill.name}) > 0 and suit(p.room, target)
   end,
   on_cost = function(self, event, target, p) return L.costDiscard(self, event, p, "#qiao_guanwei-cost::" .. target.id) end,
   on_use = function(self, event, target, p)
