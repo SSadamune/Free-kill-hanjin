@@ -14,4 +14,5 @@
 - [开发指南](development/README.md)：文档分工、内容开发流程与复用约定。
 - [开发状态](development/status.md)：实装、自动化／人工验证及待办。
 - [实现导航](development/implementation/README.md)：引擎接口、代码位置与验收依据。
-- [测试规范](development/testing.md)与[图片与音效资源规范](development/assets.md)。
+- [测试规范](development/testing.md)与[全量分组及失败重跑](development/testing.md#全量分组与重跑)。
+- [图片与音效资源规范](development/assets.md)。

@@ -25,7 +25,9 @@ Testqiao_jin023_malong = {
   end,
 }
 
-function Testqiao_jin023_malong:testDataFragment()
+Testqiao_jin023_malong_metadata = {}
+
+function Testqiao_jin023_malong_metadata:testDataFragment()
   local general = table.find(DATA.generals, function(g) return g.id == "qiao_heg__jin023" end)
   lu.assertNotNil(general)
   lu.assertNotNil(Fk.generals["qiao_heg__jin023"], "正式将池尚未合入 JIN023")
@@ -34,7 +36,7 @@ function Testqiao_jin023_malong:testDataFragment()
   lu.assertEquals(general.skills[2].tags[1], "Compulsory")
 end
 
-function Testqiao_jin023_malong:testSkillsRegistered()
+function Testqiao_jin023_malong_metadata:testSkillsRegistered()
   lu.assertNotNil(Fk.skills["qiao__skill_jin023_1"])
   lu.assertNotNil(Fk.skills["qiao__skill_jin023_2"])
 end
@@ -286,4 +288,4 @@ function Testqiao_jin023_malong:testFengxieAfterOrdinarySlashLeavesCountUnchange
   lu.assertEquals(after, before, "锋械额外用杀不改变普通出杀次数")
 end
 
-return { name = "qiao_jin023_malong" }
+return { name = "qiao_jin023_malong" }, { name = "qiao_jin023_malong_metadata" }

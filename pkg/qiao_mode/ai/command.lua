@@ -14,6 +14,7 @@ local yujue = "qiao__skill_han003_1"
 local yongsi = "qiao__skill_qun021_1"
 local buyi = "qiao__skill_wu024_1"
 local zhuizhu = "qiao__skill_jin021_2"
+local fuxiao, duwu = "qiao__skill_wei086_1", "qiao__skill_wu042_2"
 
 local function commandData(ai)
   local current = ai.room.logic:getCurrentEvent()
@@ -23,6 +24,7 @@ end
 
 local function supported(name)
   return name == changling or name == yujue or name == yongsi or name == buyi or name == zhuizhu
+    or name == fuxiao or name == duwu
 end
 
 local function sourceWeight(ai, from)
@@ -116,7 +118,21 @@ end
 
 local function refusalCost(ai, data)
   local name, player = data.skillName, ai.player
-  if name == changling then
+  if name == fuxiao then
+    local candidates = ai.room:getPresentPlayers()
+    local maximum, draw = 0, 0
+    for _, to in ipairs(candidates) do maximum = math.max(maximum, math.min(5, to:getHandcardNum())) end
+    for _, to in ipairs(candidates) do
+      if Heg.compareKingdomWith(data.from, to) then
+        draw = math.max(draw, (maximum - to:getHandcardNum()) * Income.unknown(ai, to))
+      end
+    end
+    return draw * sourceWeight(ai, data.from)
+  elseif name == duwu then
+    local hit = Damage.assess(ai, player, 1, fk.NormalDamage, { source = data.from })
+    if hit.unsafe then return math.huge end
+    return -Damage.value(hit) + Income.unknown(ai, data.from) * sourceWeight(ai, data.from)
+  elseif name == changling then
     return (mayDraw(ai, data.from) and 2 or -1) * Income.unknown(ai, data.from) * sourceWeight(ai, data.from)
   elseif name == yujue then
     local penalty = 0
@@ -177,47 +193,53 @@ function M.damageTargetScore(ai, target)
   return damageTargetScore(ai, data.tos[1], target)
 end
 
+local function issueValue(ai, actor, command)
+  local friend = ai:isFriend(actor)
+  if command == "command1" then
+    local best
+    for _, target in ipairs(ai.room:getPresentPlayers()) do
+      local value = damageTargetScore(ai, actor, target)
+      if value then best = math.max(best or value, value) end
+    end
+    return best or 0
+  elseif command == "command2" then
+    local draw = Income.unknown(ai, actor)
+    if actor == ai.player then return draw end
+    local count = math.min(2, actor:getHandcardNum() + #actor:getCardIds("e") + (draw > 0 and 1 or 0))
+    return count * Income.unknown(ai, ai.player) + (friend and -1 or 1) * (count - 1) * draw
+  elseif command == "command3" then
+    return friend and -10 or (actor.hp <= 2 and 8 or 5)
+  elseif command == "command4" then
+    return (friend and -1 or 1) * (ai.room.current == actor and 7 or 2)
+  elseif command == "command5" then
+    return (friend and -1 or 1) * (actor.faceup and 8 or (actor:isWounded() and 2 or 0))
+  elseif command == "command6" then
+    local hand = actor:getHandcardNum()
+    local gear = math.max(0, #actor:getCardIds("e") - 1)
+    local loss = math.max(0, hand - 1) * Removal.handLoss(ai, actor, hand)
+      + gear * math.max(0, 3.5 - Income.equipmentLossDraw(ai, actor))
+    return (friend and -1 or 1) * loss
+  end
+end
+
 function M.issueChoice(ai, skillName, choices)
   if not supported(skillName) then return end
   -- Native Command:prepare prompts before the event is pushed onto the stack.
   local pending = Junling.pending(ai.room)
-  if not pending or pending.from ~= ai.player or pending.skillName ~= skillName then return end
-  local actor = pending.to
+  local actors
+  if pending and pending.from == ai.player and pending.skillName == skillName then
+    actors = { pending.to }
+  elseif skillName == duwu then
+    actors = table.filter(ai.room:getPresentPlayers(), function(to)
+      return not Heg.compareKingdomWith(ai.player, to) and ai.player:inMyAttackRange(to)
+    end)
+  end
+  if not actors or #actors == 0 then return end
   local best, bestScore
-  local friend = ai:isFriend(actor)
   for _, command in ipairs(choices) do
-    local score
-    if command == "command1" then
-      for _, target in ipairs(ai.room:getPresentPlayers()) do
-        local value = damageTargetScore(ai, actor, target)
-        if value then score = math.max(score or value, value) end
-      end
-      score = score or 0
-    elseif command == "command2" then
-      local draw = Income.unknown(ai, actor)
-      local count = math.min(2, actor:getHandcardNum() + #actor:getCardIds("e") + (draw > 0 and 1 or 0))
-      local value = count * Income.unknown(ai, ai.player)
-      if actor == ai.player then
-        score = draw
-      elseif friend then
-        score = value - (count - 1) * draw
-      else
-        score = value + (count - 1) * draw
-      end
-    elseif command == "command3" then
-      score = friend and -10 or (actor.hp <= 2 and 8 or 5)
-    elseif command == "command4" then
-      score = (friend and -1 or 1) * (ai.room.current == actor and 7 or 2)
-    elseif command == "command5" then
-      score = (friend and -1 or 1) * (actor.faceup and 8 or (actor:isWounded() and 2 or 0))
-    elseif command == "command6" then
-      local hand = actor:getHandcardNum()
-      local gear = math.max(0, #actor:getCardIds("e") - 1)
-      local loss = math.max(0, hand - 1) * Removal.handLoss(ai, actor, hand)
-        + gear * math.max(0, 3.5 - Income.equipmentLossDraw(ai, actor))
-      score = (friend and -1 or 1) * loss
-    end
-    if score and (not bestScore or score > bestScore) then best, bestScore = command, score end
+    local score = 0
+    for _, actor in ipairs(actors) do score = score + (issueValue(ai, actor, command) or 0) end
+    if not bestScore or score > bestScore then best, bestScore = command, score end
   end
   return best
 end

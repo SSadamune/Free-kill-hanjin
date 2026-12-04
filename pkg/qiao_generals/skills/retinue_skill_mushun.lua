@@ -63,6 +63,8 @@ local function eligibleCards(player, data)
   return ids
 end
 
+skill.qiaoEligibleCards = eligibleCards
+
 --- 安装/复用房间级“下一次弃牌失血”监听器。
 ---@param room Room
 local function ensureDelaySkill(room)

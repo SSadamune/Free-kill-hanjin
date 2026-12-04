@@ -25,7 +25,9 @@ Testqiao_qun024_zhangren = {
   tearDown = support.clearRoom,
 }
 
-function Testqiao_qun024_zhangren:testDataFragment()
+Testqiao_qun024_zhangren_metadata = {}
+
+function Testqiao_qun024_zhangren_metadata:testDataFragment()
   local general = DATA.generals[1]
   lu.assertEquals(general.id, "qiao_heg__qun024")
   lu.assertEquals(DATA.skillCount, 2)
@@ -238,4 +240,4 @@ function Testqiao_qun024_zhangren:testHiddenDeputyChangesWithoutReveal()
  end)
 end
 
-return { name = "qiao_qun024_zhangren" }
+return { name = "qiao_qun024_zhangren" }, { name = "qiao_qun024_zhangren_metadata" }

@@ -33,6 +33,7 @@
 - 提交前核对项目规范、正式规则底稿及开发状态的一致性；创建或更新 PR 时先读取 `.github/pull_request_template.md`，按最终范围填写。优先围绕可独立验收的目标拆分 PR，参考数据导入与临时诊断工具避免无关混入。
 
 - 新增、修复或审阅汉晋武将技能、卡牌效果及相关交互时，使用项目 skill `.agents/skills/hanjin-content-development/SKILL.md`，按需查阅相关资料；不支持 skill 加载的 agent 直接读取该文件。短指令中的“审阅”“实装”“安排 DSH 实装”按 skill 的默认流程执行，无须用户重复交代步骤；未指定委派时由当前 agent 完成，已有明确协作配置则遵循配置。纯格式或无关文档修改不必加载。规范描述编写见 `docs/development/normalized-descriptions.md`，保持卡面描述、规则抽象和引擎代码的职责区别。
+- 审阅、补充或修复机器人玩家或托管策略时，使用 [hanjin-robot-strategy skill](.agents/skills/hanjin-robot-strategy/SKILL.md)，沿真实请求核对候选、决策和回包。涉及游戏规则或公共结算时，同时沿用汉晋内容开发流程。
 - 审阅中发现需要用户决定的问题，应在本轮直接提问，说明具体场景与分歧。收到答复后，将确认的结果及依据写入对应项目文档，并核对受影响的登记或规范。仅审阅或仅评论时，在交付中指出应写回的位置，由获授权的执行者更新。不把待裁定问题留到实装阶段。
 
 - 配置、替换或导入项目图片与音效素材时，使用项目 skill `.agents/skills/hanjin-asset-development/SKILL.md`，并按 `docs/development/assets.md` 核对实际程序 ID、保存目录、命名与发布接线。

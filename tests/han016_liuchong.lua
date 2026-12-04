@@ -221,6 +221,37 @@ end
 
 -- 威屯 ---------------------------------------------------------------------
 
+function Testqiao_han016:testRobotWeitunSpendsForAlliesAndKeepsItsUseWhenAlone()
+  local room, player = FkTest.room, p1()
+  local finished = inRoom(function()
+    player.serverplayer:setState(fk.Player_Robot)
+    player.ai.personality = nil
+    for _, p in ipairs(room.players) do
+      local hand = p:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", p, p) end
+      if p ~= player then room:setPlayerProperty(p, "kingdom", "wei") end
+    end
+    local function discardPhase()
+      local phase = PhaseData:new { who = player, phase = Player.Discard, reason = "game_rule" }
+      GameEvent.Phase:create(phase):exec()
+      return phase.skipped
+    end
+    lu.assertFalse(discardPhase() == true)
+    lu.assertEquals(player:usedSkillTimes(WT, Player.HistoryGame), 0)
+
+    room:setPlayerProperty(p2(), "kingdom", "han")
+    p2().hp = p2().maxHp - 1
+    lu.assertTrue(discardPhase())
+    lu.assertEquals(player:usedSkillTimes(WT, Player.HistoryGame), 1)
+    lu.assertEquals(p2().hp, p2().maxHp)
+    lu.assertEquals(p2():getHandcardNum(), 1)
+    lu.assertEquals(player:getHandcardNum(), 1)
+    lu.assertEquals(p3():getHandcardNum(), 0)
+    return true
+  end)
+  lu.assertTrue(finished)
+end
+
 function Testqiao_han016:testWeitunTiedMostHandsSkipsDiscardAndUsesSameGroup()
   local room = FkTest.room
   setHand(room, p1(), {

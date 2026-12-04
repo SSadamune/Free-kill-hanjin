@@ -25,8 +25,11 @@ function M.hitValue(ai, target, color, discarded)
       if after > before then
         local result = Cards.damageOutcome(ai, card, target)
         if result and Damage.worth(result) then
-          local gain = (after - before) * SlashDefense.hitFactor(player, card, target)
-          best = math.max(best, Personality.expectedValue(ai, Damage.value(result) * gain))
+          local armor = SlashDefense.hitFactor(player, card, target)
+          local value = Damage.value(result)
+          local gain = Personality.binaryValue(ai, after * armor, value)
+            - Personality.binaryValue(ai, before * armor, value)
+          best = math.max(best, gain)
         end
       end
     end

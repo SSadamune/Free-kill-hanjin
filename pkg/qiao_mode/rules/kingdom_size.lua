@@ -63,6 +63,17 @@ local function removedCounts(room, includeDead)
   return result
 end
 
+-- 人数表可保留人数为零的势力键。比较场上最少人数时只计有人的势力。
+function M.isLeastPopulous(room, player)
+  local counts = H.getKingdomPlayersNum(room)
+  local own = counts[H.getKingdom(player)]
+  if not own or own <= 0 then return false end
+  for _, count in pairs(counts) do
+    if count > 0 and count < own then return false end
+  end
+  return true
+end
+
 function M.install()
   if installed then return end
   installed = true

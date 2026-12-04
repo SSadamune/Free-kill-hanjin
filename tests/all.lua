@@ -1,21 +1,63 @@
-local suites = { __dofile("../../../tests/buchen.lua") }
-table.insert(suites, __dofile("../../../tests/fa.lua"))
-table.insert(suites, __dofile("../../../tests/fa_chunzhi.lua"))
-table.insert(suites, __dofile("../../../tests/fa_lingduo.lua"))
-for _, suite in ipairs({ "fa_ordinary", "fa_lords_hws", "fa_lords_wqj", "fa_wild_lord" }) do
-  table.insert(suites, __dofile("../../../tests/" .. suite .. ".lua"))
+-- The Python runner selects one group per process. Native callers without a
+-- selector can still load the full manifest.
+local directory = "../../../tests/"
+local selected = fk.os.getenv("QIAO_TEST_SUITES")
+if selected then
+  local runner = lu.LuaUnit
+  local startSuite, startTest, endTest = runner.startSuite, runner.startTest, runner.endTest
+  local endSuite = runner.endSuite
+
+  local function report(event)
+    local stdout = fk.io.stdout
+    stdout:write("\nQIAO_TEST " .. json.encode(event) .. "\n")
+    stdout:flush()
+  end
+
+  function runner:startSuite(count, filtered)
+    startSuite(self, count, filtered)
+    report { event = "suite", count = count }
+  end
+
+  function runner:startTest(name)
+    startTest(self, name)
+    report { event = "start", name = name }
+  end
+
+  function runner:endTest()
+    local node = self.result.currentNode
+    endTest(self)
+    local failure
+    if node:isFailure() or node:isError() then
+      failure = tostring(node.msg):gsub("%s+", " "):sub(1, 1000)
+    end
+    report { event = "end", failure = failure }
+  end
+
+  function runner:endSuite()
+    endSuite(self)
+    local result = self.result
+    report {
+      event = "summary", ran = result.runCount, passed = result.successCount,
+      failed = result.failureCount, errors = result.errorCount, skipped = result.skippedCount,
+    }
+  end
 end
-table.insert(suites, __dofile("../../../tests/zongheng_duanwei.lua"))
-table.insert(suites, __dofile("../../../tests/zongheng_generals.lua"))
-table.insert(suites, __dofile("../../../tests/shi_vector.lua"))
-table.insert(suites, __dofile("../../../tests/nu_generals.lua"))
-table.insert(suites, __dofile("../../../tests/robot_ai.lua"))
-table.insert(suites, __dofile("../../../tests/room_records.lua"))
-table.insert(suites, __dofile("../../../tests/start_roster.lua"))
-table.insert(suites, __dofile("../../../tests/array_summon.lua"))
-table.insert(suites, __dofile("../../../tests/console_timeout.lua"))
-table.insert(suites, __dofile("../../../tests/locked_factions.lua"))
-for _, file in ipairs({ "general_card_skills", "faq_core_rules", "bian_han_wei_shu", "bian_wu_qun_jin", "quan_han_wei_shu", "quan_wu_qun_jin", "shu012_jiangwei", "zhen_shi_registration", "retinue_bazhenbing", "retinue_multi_instance_baima", "retinue_multi_instance_card_finish", "retinue_multi_instance_complex", "retinue_multi_instance_remaining", "qun011_yuji", "qun024_zhangren", "jin023_malong", "wei023_zangba", "em_shu001_liubei", "em_qun010_zhangjiao", "em_wu001_sunquan", "em_wei001_caocao", "em_jin001_simayan", "em_han001_liuxie", "qiao_dual_mounts", "qiao_lord_equipment", "qiao_axe", "qiao_removed_cards", "translation_completeness", "client_active_skills", "client_query_paths", "hegemony", "faction_ban", "qiao_rules", "qiao_scenarios", "han001_liuxie", "han_standard", "han_standard_pindian", "han004_zhangrang", "han005_hejin", "han007_wangrong", "han008_fuhuanghou", "han009_fuwan", "han011_tangji", "han012_caiyong", "han016_liuchong", "han017_liuyao", "han014_zhujun", "han015_luzhi", "han019_jiping", "han022_liuyu", "han_retinues", "jin001_simayan", "jin_basic", "jin_resources", "jin_deck", "jin_adaptation", "jin_information", "jin_chain", "jin_sources", "jin_reactive", "only_as", "battle_royal", "upstream_battle_royal", "card_deck", "qiao_faction_tricks", "card_reuse", "card_resolution", "adaptation", "adaptation_display", "ignore_times", "extra_targets", "card_use_targets", "general_exchange", "commander_retinue", "guest_allegiance", "second_lord", "wild_allegiance", "standard_generals", "mode_rules", "wei_damage", "wei_support", "wei_phases", "wei_pair_hp", "wei_active", "wei_retrial", "wei_retinues", "wei017_lidian", "wu_phases", "wu_damage", "wu_support", "wu010_sunce", "wu023_chenwu_dongxi", "wei018_caohong", "wu017_jiangqin", "jin006_duyu", "jin022b_qianhong", "jin017_wanghun", "wei032_guohuai", "retinue_instances", "retinue_instance_sources", "zhen_shi_retinues", "retinue_multi_instance_triggers", "shu021_mifuren", "wu020_xusheng", "shu_conversion", "shu_effects", "shu_phases", "shu_savage", "shu_tieqi", "shu_retinues", "shu018b_feiyi", "shu019_madai", "test_support", "qun_basic", "qun_retrial", "qun_cards", "qun_dying", "qun_judgement", "qun_control", "qun_duanchang", "qun081_xurong", "qun006_dongzhuo" }) do
-  table.insert(suites, __dofile("../../../tests/" .. file .. ".lua"))
+
+local suites = {}
+local function loadSuites(names)
+  for _, name in ipairs(names) do
+    for _, suite in ipairs({ __dofile(directory .. name .. ".lua") }) do
+      suites[#suites + 1] = suite
+    end
+  end
 end
+if selected then
+  loadSuites(json.decode(selected))
+else
+  local manifest = assert(fk.io.open(directory .. "groups.json", "r"))
+  local groups = json.decode(manifest:read("*a"))
+  manifest:close()
+  for _, group in ipairs(groups) do loadSuites(group.suites) end
+end
+assert(#suites > 0, "No test suites registered")
 return table.unpack(suites)

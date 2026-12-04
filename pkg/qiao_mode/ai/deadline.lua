@@ -8,8 +8,9 @@ local function traceback(err)
   return debug.traceback(tostring(err), 2)
 end
 
-function M.run(reply, ai)
-  local started = os.getms()
+function M.run(reply, ai, now)
+  now = now or os.getms
+  local started = now()
   local previous, mask, count = debug.gethook()
   local timedOut = false
 
@@ -17,7 +18,7 @@ function M.run(reply, ai)
   -- intact and still discard late replies when the native call returns.
   if previous and type(previous) ~= "function" then
     local ok, result = xpcall(reply, traceback, ai)
-    return ok, result, os.getms() - started >= timeout
+    return ok, result, now() - started >= timeout
   end
 
   local interval = instructionsPerCheck
@@ -25,7 +26,7 @@ function M.run(reply, ai)
   local previousInstructions = 0
   local function check(event, line)
     if event == "count" then
-      if os.getms() - started >= timeout then
+      if now() - started >= timeout then
         timedOut = true
         error(exceeded, 0)
       end
@@ -46,7 +47,7 @@ function M.run(reply, ai)
   else
     debug.sethook()
   end
-  return ok, result, timedOut or os.getms() - started >= timeout
+  return ok, result, timedOut or now() - started >= timeout
 end
 
 return M

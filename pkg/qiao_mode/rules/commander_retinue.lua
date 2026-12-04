@@ -410,6 +410,17 @@ function M.checkCost(player, deputy, check)
   return Cost.checkWithout(player, Cost.excludedSkills(player.room, player, deputy), check)
 end
 
+function M.validUse(room, player, use, policy, validateTargets)
+  if use.card.is_passive then
+    return not player:prohibitUse(use.card) and not player:prohibitResponse(use.card)
+  end
+  if not player:canUse(use.card, use.extra_data) then return false end
+  if not validateTargets and #(use.tos or {}) == 0 then return true end
+  local targets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+  if not policy then return targets.validSelection(room, player, use) end
+  return targets.validateTargets(room, player, use, policy, "selection")
+end
+
 -- Public, room-specific source data is synchronized by refreshAvailability.
 -- Client descriptions never inspect server-only source tags.
 function M.describeSource(key, retinues, active, lang, abilityOnly)

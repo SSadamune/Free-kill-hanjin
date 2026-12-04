@@ -2,7 +2,7 @@
 local H = require "packages.hegemony.util"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
-local M = { skill = "qiao__array_summon" }
+local M = { skill = "qiao__array_summon", labels = { formation = "qiao_array_formation", siege = "qiao_array_siege" } }
 
 local sourcesMark = "qiao_array_summon_sources"
 local types = {

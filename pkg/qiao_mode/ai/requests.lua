@@ -1,4 +1,5 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
+local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
 
@@ -31,6 +32,19 @@ function M.publicCards(areas)
     table.insertTable(ids, group[2])
   end
   return ids
+end
+
+function M.discardPoxi(ai, data, budget)
+  local count = data.extra_data.min
+  if budget <= 0 then return {} end
+  local ids = M.publicCards({ card_data = data.data })
+  if #ids < count then return {} end
+  local costs = {}
+  for _, id in ipairs(ids) do costs[id] = Cost.value(ai, id) end
+  table.sort(ids, function(a, b) return costs[a] == costs[b] and a < b or costs[a] < costs[b] end)
+  local selected = table.slice(ids, 1, count + 1)
+  for _, id in ipairs(selected) do budget = budget - costs[id] end
+  return budget >= 0 and selected or {}
 end
 
 function M.reply(ai)

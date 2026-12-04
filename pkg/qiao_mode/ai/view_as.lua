@@ -10,6 +10,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
 
@@ -19,6 +20,8 @@ local xiewei, dianjun = "qiao__skill_qun139_1", "qiao__skill_shu054_1"
 local tieji, gufen = "qiao__skill_wu027_1", "qiao__skill_shu091_2"
 local spear = "qiao__spear_skill"
 local cup = "qiao__xuehai_mowangzun_skill"
+local weijing = "qiao__skill_weijin069_1"
+local zhongqin = "qiao__skill_shuwei052_2"
 
 local function targetedReply(ai, card, cost, skill)
   local function score(target)
@@ -49,6 +52,19 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       ai:selectSkill(name, true)
       if name == xiewei then ai.handler:updateInteraction(result) end
       if name == BattleRoyal.SKILL then ai.handler:updateInteraction("qiao__" .. result) end
+      if name == weijing then ai.handler:updateInteraction(result) end
+      if name == weijing then
+        local card = ai.handler:getUsingCard()
+        if card and card.trueName == result and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
+          local cost = 0
+          for _, id in ipairs(card.subcards) do cost = cost + Cost.value(ai, id, result) end
+          if not budget or cost <= budget then
+            local reply = useTarget and targetedReply(ai, card, cost, name) or Requests.reply(ai)
+            if reply ~= "" then return reply end
+          end
+        end
+        ai:unSelectAllTargets()
+      end
       local cards = ai:getEnabledCards()
       table.sort(cards, function(a, b)
         local va, vb = Cost.value(ai, a, result), Cost.value(ai, b, result)
@@ -111,7 +127,7 @@ local function spearSlash(ai, useTarget, budget, cuipoIndex)
   ai:unSelectAll()
 end
 
-local function wineGain(ai, excluded)
+function M.wineGain(ai, excluded)
   local player, best = ai.player, 0
   for _, id in ipairs(player:getHandlyIds()) do
     local slash = Fk:getCardById(id)
@@ -136,7 +152,7 @@ local function cupMaterial(ai, target, ids)
     if card.suit ~= Card.Spade or player:prohibitResponse(card) then return end
     local cost = Cost.value(ai, id)
     local budget = dying and Health.recovery(ai, target, 1)
-      or (target == player and wineGain(ai, id) or Health.damage(ai, 0.5))
+      or (target == player and M.wineGain(ai, id) or Health.damage(ai, 0.5))
     if budget > cost then return budget - cost end
   end)
 end
@@ -156,7 +172,7 @@ end
 local function cupWine(ai, dying)
   if not table.contains(ai:getEnabledSkills(), cup) then return end
   local player = ai.player
-  if not dying and ((player.drank or 0) > 0 or wineGain(ai) <= 0
+  if not dying and ((player.drank or 0) > 0 or M.wineGain(ai) <= 0
     or table.find(ai:getEnabledCards("analeptic"), function(id) return Cards.priority(ai, Fk:getCardById(id)) end)) then return end
   local current = ai.room.logic:getCurrentEvent()
   local phase = current and (current:findParent(GameEvent.Phase, true) or current)
@@ -351,6 +367,29 @@ function M.canAnswer(ai, name, event)
   return M.previewAnswer(ai, name, command, event.data) ~= nil
 end
 
+local function nullificationThreat(card, threat, following)
+  if card.name == "qiao__guozhan__nullification" then
+    return threat + math.max(0, following)
+  end
+  return threat
+end
+
+local function zhongqinReply(ai, threat, following)
+  if not table.contains(ai:getEnabledSkills(), zhongqin) then return end
+  ai:selectSkill(zhongqin, true)
+  local card = ai.handler:getUsingCard()
+  if card and card.trueName == "nullification" then
+    local value = nullificationThreat(card, threat, following)
+    local cost = 0
+    for _, id in ipairs(card.subcards) do cost = cost + Cost.value(ai, id, "nullification") end
+    if value > Nullification.minimumThreat and value > cost then
+      local reply = Requests.reply(ai)
+      if reply ~= "" then return reply end
+    end
+  end
+  ai:unSelectAll()
+end
+
 function M.nullification(ai, effect)
   local threat = Nullification.threat(ai, effect, function(name)
     local answer = M.previewAnswer(ai, name, "AskForResponseCard", {
@@ -358,13 +397,23 @@ function M.nullification(ai, effect)
     })
     return Reactions.responseCost(ai, answer, name)
   end)
-  if threat <= Nullification.minimumThreat then return "" end
-  local reply = Cards.respond(ai, "nullification")
-  local cost = Reactions.responseCost(ai, reply, "nullification")
-  if cost and threat > cost then return reply end
-  ai:unSelectAll()
+  local following = Nullification.followingFactionThreat(ai, effect)
+  local id = Requests.bestCard(ai:getEnabledCards("nullification"), function(candidate)
+    local value = nullificationThreat(Fk:getCardById(candidate), threat, following)
+    local gain = value - Cost.value(ai, candidate)
+    if value > Nullification.minimumThreat and gain > 0 then return gain end
+  end)
+  if id then
+    ai:selectCard(id, true)
+    if not ai:getSelectedSkill() and ai:okButtonEnabled() then return { card = id, targets = {} } end
+    ai:unSelectAll()
+  end
+  if threat <= Nullification.minimumThreat then
+    return zhongqinReply(ai, threat, following) or "", threat
+  end
   local budget = threat - 0.000001
-  return convert(ai, "nullification", budget, false) or keshou(ai, "qiao__nullification", budget) or ""
+  return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, following)
+    or keshou(ai, "qiao__nullification", budget) or "", threat
 end
 
 function M.rescue(ai, data)
@@ -375,7 +424,8 @@ function M.rescue(ai, data)
     or (id and ai.room:getPlayerById(id))
   if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
   return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
-    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or ""
+    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or "",
+    target == ai.player and Health.recovery(ai, target, 1)
 end
 
 return M

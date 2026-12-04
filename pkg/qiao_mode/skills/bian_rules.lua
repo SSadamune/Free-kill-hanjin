@@ -7,7 +7,6 @@ local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_target
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 local LimitedUses = require "packages.qiao.pkg.qiao_mode.rules.limited_skill_uses"
-local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
@@ -163,21 +162,6 @@ skill:addEffect(fk.TurnEnd, {
 })
 
 -- 5. 凶算：当前回合结束时复原目标一个已发动过的明置限定技（含独立已用标记与限定翼从实例）。
-local function usedLimitedSkills(target)
-  local choices = {}
-  if target == nil or target.dead then return choices end
-  for _, s in ipairs(target:getAllSkills()) do
-    local skel = s:getSkeleton()
-    local name = skel and skel.name or s.name
-    if Sources.isGeneralSkill(s, target) and s:hasTag(Skill.Limited)
-      and (target:hasShownSkill(name) or Bian.isLimitedRetinueSkill(name))
-      and LimitedUses.hasUsed(target, name) then
-      table.insertIfNeed(choices, name)
-    end
-  end
-  return choices
-end
-
 Selection.addNamedTrigger(skill, fk.TurnEnd, "凶算：复原限定技", {
   global = true,
   is_delay_effect = true,
@@ -197,7 +181,7 @@ Selection.addNamedTrigger(skill, fk.TurnEnd, "凶算：复原限定技", {
       local source = room:getPlayerById(rec.source_id)
       local dest = room:getPlayerById(rec.target_id)
       if source ~= nil and not source.dead and dest ~= nil and not dest.dead then
-        local choices = usedLimitedSkills(dest)
+        local choices = LimitedUses.xiongsuanChoices(dest)
         if #choices > 0 then
           local chosen = #choices == 1 and choices[1] or room:askToChoice(source, {
             choices = choices,

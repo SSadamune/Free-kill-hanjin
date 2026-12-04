@@ -165,4 +165,26 @@ function Testqiao_test_support:testWithSkillRequestsRestoresWhenBodyFails()
   lu.assertIs(room.askToDiscard, originalDiscard)
 end
 
-return { name = "qiao_test_support" }
+Testqiao_blank_opening = { tearDown = support.clearRoom }
+
+function Testqiao_blank_opening:testFixedPairsKeepRealOpeningState()
+  local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+  local originalAsk = selection.ask
+  local kingdoms = { "han", "han", "wei", "wei", "shu", "shu", "wu", "wu" }
+  local room = support.initBlankQiaoRoom(kingdoms)
+
+  lu.assertIs(selection.ask, originalAsk)
+  lu.assertFalse(selection.freeAssign(room))
+  lu.assertTrue(room:getBanner("qiao_selection_finished"))
+  for seat, player in ipairs(room.players) do
+    local kingdom = kingdoms[seat]
+    local name = "qiao_test__" .. kingdom
+    lu.assertEquals({ player.general, player.deputyGeneral, player.kingdom }, { name .. "_1", name .. "_2", kingdom })
+    lu.assertEquals({ player:getMark("__heg_general"), player:getMark("__heg_deputy") },
+      { player.general, player.deputyGeneral })
+    lu.assertEquals({ player:getMark("__heg_kingdom"), player:getMark("__heg_init_kingdom") }, { kingdom, kingdom })
+    lu.assertEquals({ player.hp, player.maxHp, #player:getCardIds("h") }, { 4, 4, 4 })
+  end
+end
+
+return { name = "qiao_test_support" }, { name = "qiao_blank_opening" }

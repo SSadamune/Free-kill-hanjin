@@ -30,6 +30,15 @@ function M.canRecover(player)
   return recoveryAllowed(player) and player:isWounded()
 end
 
+function M.selfRescueCards(player)
+  if not M.canRecover(player) then return {} end
+  return table.filter(player:getHandlyIds(true), function(id)
+    local card = Fk:getCardById(id)
+    return (card.trueName == "peach" or card.trueName == "analeptic")
+      and not player:prohibitUse(card) and not player:isProhibited(player, card)
+  end)
+end
+
 local function skillVisible(ai, player, name)
   return (player == ai.player or player:hasShownSkill(name)) and SkillEffects.effectable(player, name)
 end
