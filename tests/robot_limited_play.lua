@@ -202,6 +202,52 @@ function Testqiao_robot_limited_play:testZhoutingActivatesWhenDrawPileCanReshuff
   end)
 end
 
+local function zhoutingCollateral(defaultReply)
+  scenario(function(room)
+    local robot, holder, victim = table.unpack(room.players)
+    skillTest.installBlankGenerals(room, { "jin", "wei", "shu", "jin", "jin", "jin", "jin", "jin" })
+    clearHands(room)
+    room:handleAddLoseSkills(robot, ZHOUTING, nil, false, true)
+    local weapon = give(room, holder, "qiao__crossbow")
+    room:moveCardTo(weapon, Card.PlayerEquip, holder, fk.ReasonPut)
+    lu.assertTrue(holder:inMyAttackRange(victim))
+    give(room, holder, "qiao__slash")
+    holder.serverplayer:setState(fk.Player_Robot)
+    seedDrawPile(room, {
+      { "qiao__jink", Card.Heart, 2 },
+      { "qiao__collateral", Card.Club, 12 },
+    })
+
+    local action = play(room, robot)
+    lu.assertEquals(action.card.skill, ZHOUTING)
+    if defaultReply then FkTest.setNextReplies(robot, { "" }) end
+    local useCard = room.useCard
+    local selections = {}
+    room.useCard = function(self, use, ...)
+      if use.card.name == "qiao__collateral" then
+        table.insert(selections, table.map(use.tos, Util.IdMapper))
+      end
+      return useCard(self, use, ...)
+    end
+    local ok, err = pcall(room.handleUseCardReply, room, robot, action)
+    room.useCard = useCard
+    assert(ok, err)
+    lu.assertEquals(#selections, 1)
+    lu.assertEquals(#selections[1], 2)
+    lu.assertEquals(selections[1][1], holder.id)
+    if not defaultReply then lu.assertEquals(selections[1][2], victim.id) end
+    lu.assertEquals(room:getCardOwner(weapon.id).id, holder.id)
+  end)
+end
+
+function Testqiao_robot_limited_play:testZhoutingCollateralSelectsBothTargets()
+  zhoutingCollateral(false)
+end
+
+function Testqiao_robot_limited_play:testZhoutingCollateralCompletesMandatoryDefaultTargets()
+  zhoutingCollateral(true)
+end
+
 -- 遄征：空白副将时，献捷与击杀摸牌收益超过副将估值，实际移除副将。
 function Testqiao_robot_limited_play:testChuanzhengTradesBlankDeputyForXianjie()
   scenario(function(room)

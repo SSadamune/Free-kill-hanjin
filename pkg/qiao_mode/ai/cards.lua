@@ -469,6 +469,29 @@ function M.groupOutcome(ai, card)
   return Damage.group(ai, card, targets)
 end
 
+function M.selectCollateral(ai)
+  -- Both the weapon holder and any victim must be enemies. Retry another
+  -- legal holder when its only secondary targets are friendly or unknown.
+  local rejected = {}
+  while true do
+    local holder = M.bestTarget(ai, function(target)
+      if not rejected[target] then
+        return ai:hostileScore(target, #target:getEquipments(Card.SubtypeWeapon))
+      end
+    end)
+    if not holder then break end
+    ai:selectTarget(holder, true)
+    local slash = Fk:cloneCard("qiao__slash")
+    local reply = selectTargets(ai, function(target)
+      local value = M.attackValue(ai, slash, target, nil, holder)
+      if value then return ai:hostileScore(target, value) end
+    end)
+    if reply then return reply end
+    ai:selectTarget(holder, false)
+    rejected[holder] = true
+  end
+end
+
 local function playSelected(ai, card)
   local name = card.name
   if selfBenefit[name] or name == "qiao__analeptic" or card.type == Card.TypeEquip then
@@ -495,26 +518,7 @@ local function playSelected(ai, card)
       if value > 0 then return value end
     end)
   elseif name == "qiao__collateral" then
-    -- Both the weapon holder and any victim must be enemies. Retry another
-    -- legal holder when its only secondary targets are friendly or unknown.
-    local rejected = {}
-    while true do
-      local holder = M.bestTarget(ai, function(target)
-        if not rejected[target] then
-          return ai:hostileScore(target, #target:getEquipments(Card.SubtypeWeapon))
-        end
-      end)
-      if not holder then break end
-      ai:selectTarget(holder, true)
-      local slash = Fk:cloneCard("qiao__slash")
-      local reply = selectTargets(ai, function(target)
-        local value = M.attackValue(ai, slash, target, nil, holder)
-        if value then return ai:hostileScore(target, value) end
-      end)
-      if reply then return reply end
-      ai:selectTarget(holder, false)
-      rejected[holder] = true
-    end
+    return M.selectCollateral(ai)
   end
 end
 
