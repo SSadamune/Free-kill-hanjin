@@ -635,17 +635,29 @@ function Testqiao_robot_ai:testDecisionDeadlineCancelsStuckReplyAndNextRequestWo
     local ai = player.ai
     local previousHook, previousMask, previousCount = debug.gethook()
     local originalHandler = room.current_request_handler
-    ai.handlePlayCard = function() while true do end end
+    local deadline = require "packages.qiao.pkg.qiao_mode.ai.deadline"
+    local runDeadline = deadline.run
+    local time, clockReads = 0, 0
+    function ai:handlePlayCard()
+      time = 10 * 1000 * 1000
+      while true do end
+    end
+    deadline.run = function(reply, robot)
+      return runDeadline(reply, robot, function()
+        clockReads = clockReads + 1
+        return time
+      end)
+    end
 
     local req = Request:new(player, "PlayCard")
     req.timeout = 1
-    local started = os.getms()
-    local answer = req:getResult(player)
-    local elapsed = os.getms() - started
+    local ok, answer = pcall(req.getResult, req, player)
+    deadline.run = runDeadline
     ai.handlePlayCard = nil
 
+    assert(ok, answer)
     lu.assertEquals(answer, "")
-    lu.assertTrue(elapsed >= 10000000 and elapsed < 30000000, tostring(elapsed))
+    lu.assertTrue(clockReads >= 2)
     lu.assertNil(ai.handler)
     lu.assertTrue(room.current_request_handler == originalHandler)
     local hook, mask, count = debug.gethook()
