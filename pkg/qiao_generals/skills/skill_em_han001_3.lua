@@ -45,27 +45,18 @@ local function reserveSlot(room, player, info, departing, reserved, replacements
   local count = reserved[subtype] or 0
   if #retained + count >= #player:getAvailableEquipSlots(subtype) then
     if #retained == 0 then return false end
-    local old = retained[1]
-    if #retained > 1 then
-      old = room:askToChooseCard(player, {
-        target = player, flag = { card_data = { { "$Equip", retained } } },
-        skill_name = "replaceEquip", prompt = "#qiao_replace_equip::" .. player.id,
-      })
-      if not table.contains(retained, old) or room:getCardOwner(old) ~= player
-        or room:getCardArea(old) ~= Card.PlayerEquip then return false end
-    end
+    local old = Placement.chooseReplacement(room, player, retained, player)
+    if old == nil then return false end
     departing[old] = true
-    local oldCard = player:getVirtualEquip(old) or Fk:getCardById(old)
-    local beforeCard = Fk:cloneCard(oldCard.name, oldCard.suit, oldCard.number)
-    beforeCard.mark = table.simpleClone(oldCard:isVirtual() and oldCard.mark or room.card_marks[old] or {})
-    local oldInfo = { cardId = old, fromArea = Card.PlayerEquip, beforeCard = beforeCard }
     if isTargetCard(old) then
+      local oldCard = player:getVirtualEquip(old) or Fk:getCardById(old)
+      local beforeCard = Fk:cloneCard(oldCard.name, oldCard.suit, oldCard.number)
+      beforeCard.mark = table.simpleClone(oldCard:isVirtual() and oldCard.mark or room.card_marks[old] or {})
+      local oldInfo = { cardId = old, fromArea = Card.PlayerEquip, beforeCard = beforeCard }
       table.insert(replacements, toZhaoshu(player, { oldInfo }, {}))
     else
-      table.insert(replacements, MoveCardsData:new {
-        from = player, toArea = Card.DiscardPile, moveReason = fk.ReasonPutIntoDiscardPile,
-        proposer = player, skillName = skill.name, moveVisible = true, moveInfo = { oldInfo },
-      })
+      table.insert(replacements, Placement.departureData(
+        room, player, { old }, info.cardId, skill.name, player))
     end
   end
   reserved[subtype] = count + 1
