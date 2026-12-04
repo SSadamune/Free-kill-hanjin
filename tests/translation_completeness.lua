@@ -231,11 +231,14 @@ function Testqiao_translation_completeness:testDelayedEffectsHaveTheirSourceName
     qiao__skill_em_wu001_rule = "缘江烽火图",
     qiao__wei023_hengjiang_rule = "横江",
     qiao__wu020_pojun_rule = "破军",
+    qiao__jin_deck_rule = "权变",
     qiao__wu_turn_effects = "好施",
   } do
     lu.assertEquals(Fk:translate(key, "zh_CN"), expected, key)
-    for _, effect in ipairs(Fk.skill_skels[key].effect_names) do
-      lu.assertEquals(Fk:translate(effect, "zh_CN"), expected, effect)
+    local skeleton = Fk.skill_skels[key]
+    for index, effect in ipairs(skeleton.effect_names) do
+      local isTianyi = key == "qiao__wu_turn_effects" and skeleton.effects[index]:isInstanceOf(ProhibitSkill)
+      lu.assertEquals(Fk:translate(effect, "zh_CN"), isTianyi and "天义" or expected, effect)
     end
   end
 end

@@ -163,6 +163,34 @@ function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUse
   end)
 end
 
+function Testqiao_client_query_paths:testQuanbianAndTianyiNameTheActualProhibition()
+  local server = room()
+  local player = server.players[1]
+  local deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
+  local duel = give(player, "qiao__duel", Card.Spade, 5)
+  local slash = give(player, "qiao__fire__slash", Card.Heart, 6)
+  local jink = give(player, "qiao__jink", Card.Club, 7)
+  run(function()
+    deck.banSuit(server, player, Card.Spade)
+    server:setPlayerMark(player, "qiao_wu012_tianyi_lose-turn", 1)
+  end)
+  withCardWatermarks(server, function(request, watermark)
+    for _, command in ipairs({"PlayCard", "AskForUseCard"}) do
+      local handler = request(command, command == "AskForUseCard" and "." or nil)
+      lu.assertFalse(handler:cardValidity(duel.id))
+      lu.assertFalse(handler:cardValidity(slash.id))
+      lu.assertEquals({watermark(duel), watermark(slash), watermark(jink)},
+        {"权变禁使用", "天义禁使用", ""})
+    end
+    request("AskForResponseCard", ".")
+    lu.assertEquals({watermark(duel), watermark(slash)}, {"", ""})
+    Self:setMark(deck.BAN_SUITS, 0)
+    Self:setMark("qiao_wu012_tianyi_lose-turn", 0)
+    request("PlayCard")
+    lu.assertEquals({watermark(duel), watermark(slash)}, {"", ""})
+  end)
+end
+
 function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAndTurn()
   local server = room()
   local player = server.players[1]
