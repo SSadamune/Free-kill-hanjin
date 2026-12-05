@@ -14,6 +14,7 @@ local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Dying = require "packages.qiao.pkg.qiao_generals.util.qun_dying"
 local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
+local Manoeuvre = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
 
 local M = {}
 
@@ -44,7 +45,23 @@ local DISPLAY_NAME_SOURCES = {
 -- 同一骨架可承接多个武将的后续效果。禁止技按实际来源显示，保留其他效果的名称。
 local PROHIBIT_NAME_SOURCES = {
   qiao__wu_turn_effects = "qiao__skill_wu012_1",
+  qiao__shu019_qianxi_rule = "qiao__skill_shu019_2",
+  qiao__jin_sources_rule = "qiao__skill_jin016_1",
+  qiao__blade_rule = "qiao__blade_skill",
+  qiao__quan_rules = "command4",
+  ["#command_skill"] = "command4",
 }
+
+-- 仅在实际禁止效果命中后取显示名。直接注册的装备效果也携带自己的骨架。
+function M.prohibitionSource(effect, player)
+  local skeleton = effect:getSkeleton()
+  local name = skeleton and skeleton.name or effect.name
+  if name == Manoeuvre.rule then
+    local source = player:getMark(Manoeuvre.handBanSource)
+    return source ~= 0 and source or "qiao__skill_wu089_2"
+  end
+  return PROHIBIT_NAME_SOURCES[name] or effect.name
+end
 
 -- 用于幂等：并行维护处若已经给同一骨架加过标签，不重复包裹。
 local MARKER = "qiaoSourceLabel"

@@ -4,7 +4,7 @@
 
 ## 当前验收基线
 
-- **基础反馈 239–241**。董卓与本局贡献 2.5 点体力的副将配将时，升变后按 5 点组合上限结算。〖权变〗与〖天义〗禁用手牌时显示各自的技能名。原生房间覆盖群客籍典韦与暗置吕布，客户端覆盖出牌、响应使用和打出。[升变回归](../../tests/buchen_versions.lua) · [手牌提示回归](../../tests/client_query_paths.lua)
+- **基础反馈 239–241**。董卓与本局贡献 2.5 点体力的副将配将时，升变后按 5 点组合上限结算。手牌限制显示〖权变〗、〖天义〗、〖潜袭〗、〖复礼〗、实际发动的〖驳言〗版本、〖青龙偃月刀〗或军令四。原生房间覆盖群客籍典韦与暗置吕布，客户端覆盖出牌、响应使用和打出，含〖青龙偃月刀〗仍可打出的对照。[升变回归](../../tests/buchen_versions.lua) · [手牌提示回归](../../tests/client_query_paths.lua)
 
 - **大旗代弃复检（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按本次实际移入弃牌堆的实体计算后效。【固国安邦】移出游戏仍可支付消耗。四项新场景和相关行为用例合跑 95/95 通过。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
 
