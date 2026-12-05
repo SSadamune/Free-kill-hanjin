@@ -7,13 +7,24 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local Origin = require "packages.qiao.pkg.qiao_mode.rules.equipment_move_origin"
+
 local CARD = "qiao__dragon_phoenix"
 local GUARD = "qiao_em_shu001_tianyi_guard"
 
-local function ownedDragon(info)
-  if info.fromArea ~= Card.PlayerHand and info.fromArea ~= Card.PlayerEquip then return false end
+local function isDragon(info)
   local card = Fk:getCardById(info.cardId, true)
   return card ~= nil and card.name == CARD
+end
+
+local function ownedDragon(info)
+  return (info.fromArea == Card.PlayerHand or info.fromArea == Card.PlayerEquip) and isDragon(info)
+end
+
+local function canTake(player, move, info)
+  if not isDragon(info) then return false end
+  local owner = Origin.getOwner(player.room, move, info)
+  return owner ~= nil and owner ~= player
 end
 
 skill:addEffect(fk.BeforeCardsMove, {
@@ -23,10 +34,9 @@ skill:addEffect(fk.BeforeCardsMove, {
       return false
     end
     for _, move in ipairs(data or {}) do
-      if move.from ~= nil and move.from ~= player
-        and (move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile) then
+      if move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile then
         for _, info in ipairs(move.moveInfo or {}) do
-          if ownedDragon(info) then return true end
+          if canTake(player, move, info) then return true end
         end
       end
     end
@@ -38,11 +48,10 @@ skill:addEffect(fk.BeforeCardsMove, {
     -- 只拆出飞龙夺凤 info，其他牌保持原 move/去向。
     for index = #(data or {}), 1, -1 do
       local move = data[index]
-      if move.from ~= nil and move.from ~= player
-        and (move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile) then
+      if move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile then
         local keep, taken = {}, {}
         for _, info in ipairs(move.moveInfo or {}) do
-          if ownedDragon(info) then table.insert(taken, info)
+          if canTake(player, move, info) then table.insert(taken, info)
           else table.insert(keep, info) end
         end
         if #taken > 0 then
@@ -51,7 +60,7 @@ skill:addEffect(fk.BeforeCardsMove, {
           table.insert(data, MoveCardsData:new {
             from = move.from, to = player, toArea = Card.PlayerHand,
             moveReason = move.moveReason, proposer = move.proposer,
-            moveVisible = false, moveInfo = taken,
+            moveVisible = false, moveInfo = taken, extra_data = move.extra_data,
           })
         end
       end

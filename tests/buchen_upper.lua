@@ -349,11 +349,18 @@ function Testqiao_buchen_upper:testMojunAlliesShareAssetsOutsideTurnIncludingMix
     lu.assertFalse(table.contains(other:getHandlyIds(), loot))
     lu.assertFalse(table.contains(p:getHandlyIds(), loot))
     ally:throwAllCards("h")
+    local params = {min_num = 2, max_num = 2, cancelable = false, skill_name = "test",
+      pattern = ".|.|.|hand", discard_mode = "effect"}
+    lu.assertEquals(room:askToDiscard(ally, params), {})
+    lu.assertTrue(table.contains(ally:getHandlyIds(), loot))
+
     local hand = give(room, ally, "slash").id
-    local discarded = room:askToDiscard(
-      ally,
-      { min_num = 2, max_num = 2, cancelable = false, skill_name = "test", pattern = ".|.|.|hand" }
-    )
+    params.discard_mode = "cost"
+    local current = room.current
+    room.current = ally
+    lu.assertEquals(room:askToDiscard(ally, params), {})
+    room.current = current
+    local discarded = room:askToDiscard(ally, params)
     lu.assertEquals(#discarded, 2)
     lu.assertEquals(room:getCardArea(loot), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(hand), Card.DiscardPile)
@@ -475,6 +482,24 @@ function Testqiao_buchen_upper:testMojunUseAndResponseKeepOriginalCardIdentity()
     room:useCard { from = ally, card = slash, tos = { foe }, extraUse = true }
     lu.assertEquals(foe.hp, hp - 1)
     lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
+  end)
+end
+
+function Testqiao_buchen_upper:testEmptyQunAnswersSlashWithFlagJinkOutsideTurn()
+  play("em_qun006", function(room, lord, ally, attacker)
+    local mojun = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+    room:setPlayerProperty(ally, "kingdom", "qun")
+    room.current, attacker.phase = attacker, Player.Play
+    ally:throwAllCards("he")
+    mojun.sync(room)
+    local jink = give(room, lord, "jink").id
+    lord:addToPile(mojun.pile, jink, true, mojun.source)
+    local hp = ally.hp
+    FkTest.setNextReplies(ally, {{card = jink}})
+    room:useCard {from = attacker, tos = {ally}, card = Fk:cloneCard("qiao__slash")}
+    lu.assertEquals(ally:getHandcardNum(), 0)
+    lu.assertEquals(ally.hp, hp)
+    lu.assertEquals(room:getCardArea(jink), Card.DiscardPile)
   end)
 end
 
@@ -603,6 +628,28 @@ function Testqiao_buchen_upper:testYueyuanNoTargetsAndTwoTargets()
     lu.assertEquals(count,1)
     lu.assertTrue(first:isRemoved())
     lu.assertTrue(second:isRemoved())
+  end)
+end
+
+function Testqiao_buchen_upper:testFenchengCountsVoidedPaymentForNextThreshold()
+  play("em_qun006", function(room, p, first, second)
+    local M = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+    for i = 4, #room.players do room.players[i].dead = true end
+    for _, to in ipairs({ first, second }) do
+      room:setPlayerProperty(to, "kingdom", "qun")
+      to.hp, to.maxHp = 9, 9
+      to:throwAllCards("he")
+    end
+    p.hp, p.maxHp = 9, 9
+    local guoan = give(room, first, "strengthen_state", Card.Heart)
+    local one = give(room, second, "jink", Card.Spade)
+    FkTest.setNextReplies(first, { FkTest.ReplyDiscard({ guoan.id }) })
+    M.resolve(p, "qiao__mojun_fencheng")
+    -- 上家的弃置对象有一张，下家须弃至少两张。
+    lu.assertEquals(first.hp, 9)
+    lu.assertEquals(second.hp, 7)
+    lu.assertEquals(room:getCardArea(guoan.id), Card.Void)
+    lu.assertTrue(table.contains(second:getCardIds('h'), one.id))
   end)
 end
 

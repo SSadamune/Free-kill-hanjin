@@ -23,11 +23,12 @@ local function asHandPattern(pattern, pile)
   return spec
 end
 
-local function discardable(p, ids, spec, reason)
+local function discardable(p, ids, spec, params)
   return table.filter(ids, function(id)
     local card = Fk:getCardById(id)
     if p:prohibitDiscard(id) or not spec:match(card) then return false end
-    if reason == "phase_discard" then
+    if params.exclude_ids and table.contains(params.exclude_ids, id) then return false end
+    if params.skill_name == "phase_discard" then
       for _, sk in ipairs(Fk:currentRoom().status_skills[MaxCardsSkill] or {}) do
         if sk:excludeFrom(p, card) then return false end
       end
@@ -45,13 +46,64 @@ end
 
 local function ownDiscards(p, params)
   return discardable(p, p:getCardIds(params.include_equip and "he" or "h"),
-    Exppattern:Parse(params.pattern or "."), params.skill_name)
+    Exppattern:Parse(params.pattern or "."), params)
 end
 
 local function sharedDiscards(p, params)
+  if params.actual_only or (params.discard_mode == "effect" and p:isKongcheng()) then return {} end
   local assets, pile = sharedPile(p)
   if #assets == 0 then return {}, pile end
-  return discardable(p, assets, asHandPattern(params.pattern, pile), params.skill_name), pile
+  return discardable(p, assets, asHandPattern(params.pattern, pile), params), pile
+end
+
+local function canAdd(id, selected, limits)
+  if #selected >= limits.max or table.contains(selected, id) then return false end
+  if limits.hand_cap and table.contains(limits.hand, id) then
+    local handCount = 0
+    for _, chosen in ipairs(selected) do
+      if table.contains(limits.hand, chosen) then handCount = handCount + 1 end
+    end
+    if handCount >= limits.hand_cap then return false end
+  end
+  if limits.distinct_types then
+    local cardType = Fk:getCardById(id).type
+    return table.every(selected, function(chosen) return Fk:getCardById(chosen).type ~= cardType end)
+  end
+  return true
+end
+
+local function discardPlan(p, params)
+  local handIds = p:getCardIds("h")
+  local shared, pile = sharedDiscards(p, params)
+  local own = ownDiscards(p, params)
+  local hand, equip = table.simpleClone(shared), {}
+  for _, id in ipairs(own) do
+    table.insert(table.contains(handIds, id) and hand or equip, id)
+  end
+  local candidates = table.connect(own, shared)
+  local limits = {
+    max = params.max_num or #candidates,
+    hand_cap = params.discard_mode == "effect" and #handIds or nil,
+    hand = hand,
+    distinct_types = params.distinct_types,
+  }
+  -- Use eligible equipment first, so that a type available in both areas
+  -- need not occupy one of the limited hand slots.
+  local sample = {}
+  for _, id in ipairs(table.connect(equip, hand)) do
+    if canAdd(id, sample, limits) then table.insert(sample, id) end
+  end
+  limits.max = #sample
+  limits.min = params.min_num or 1
+  if params.discard_mode == "effect" then limits.min = math.min(limits.min, limits.max) end
+  return {own = own, shared = shared, pile = pile, cards = candidates,
+    limits = limits, sample = sample, executable = limits.max >= limits.min}
+end
+
+-- Pure query for the current state. A zero-card ordinary effect can resolve
+-- even though it has no discard to prompt for or move.
+function M.check(p, params)
+  return discardPlan(p, params)
 end
 
 function M.discardableCards(p, params)
@@ -60,7 +112,12 @@ function M.discardableCards(p, params)
 end
 
 function M.discardableCount(p, params)
-  return #M.discardableCards(p, params)
+  return discardPlan(p, params).limits.max
+end
+
+function M.canSelect(p, id, selected, params)
+  local plan = discardPlan(p, params)
+  return table.contains(plan.cards, id) and canAdd(id, selected, plan.limits)
 end
 
 -- 主动技使用同一批合法牌；额外牌堆只展开来自旗上的牌。
@@ -106,9 +163,12 @@ end
 -- 服务端按当前牌区、禁弃条件及身份复核选择。重复提交同一实体不能支付两次。
 function M.canPay(player, ids, params)
   if #ids == 0 then return false end
-  local candidates = M.discardableCards(player, params)
+  local plan = discardPlan(player, params)
+  if #ids < plan.limits.min or #ids > plan.limits.max then return false end
+  local selected = {}
   for _, id in ipairs(ids) do
-    if not table.removeOne(candidates, id) then return false end
+    if not table.contains(plan.cards, id) or not canAdd(id, selected, plan.limits) then return false end
+    table.insert(selected, id)
   end
   return true
 end
@@ -168,28 +228,87 @@ function M.discardSelfAndOther(payer, id, other, otherId, params, otherArea)
   })
 end
 
+local selector = "qiao_discard_candidates"
+Fk:addPoxiMethod {
+  name = selector,
+  card_filter = function(id, selected, data, limits) return canAdd(id, selected, limits) end,
+  feasible = function(selected, data, limits) return #selected >= limits.min and #selected <= limits.max end,
+  prompt = function(data, limits) return limits.prompt end,
+  default_choice = function(data, limits) return limits.fallback end,
+}
+Fk:loadTranslationTable { [selector] = "弃置" }
+
+local function minimumSelection(plan, preferred)
+  local ids = {}
+  if preferred then
+    for _, id in ipairs(table.connect(preferred, plan.sample)) do
+      if table.contains(plan.cards, id) and canAdd(id, ids, plan.limits) then
+        ids[#ids + 1] = id
+        if #ids == plan.limits.min then return ids end
+      end
+    end
+    ids = {}
+  end
+  for i = 1, plan.limits.min do ids[i] = plan.sample[i] end
+  return ids
+end
+
+local function askForPlan(room, player, params, plan)
+  local limits, groups = plan.limits, {}
+  if #plan.own > 0 then groups[#groups + 1] = {"$Hand", plan.own} end
+  if #plan.shared > 0 then groups[#groups + 1] = {plan.pile, plan.shared} end
+  local cancelable = params.cancelable ~= false
+  local needsFilter = limits.distinct_types or (limits.hand_cap and #limits.hand > limits.hand_cap
+    and limits.max > limits.hand_cap)
+  if not needsFilter then
+    return room:askToChooseCards(player, {target = player, flag = {card_data = groups},
+      min = limits.min, max = limits.max, cancelable = cancelable,
+      skill_name = params.skill_name, prompt = params.prompt})
+  end
+  limits.prompt = params.prompt or string.format("#AskForDiscard:::%d:%d", limits.max, limits.min)
+  limits.fallback = cancelable and {} or minimumSelection(plan)
+  return room:askToPoxi(player, {poxi_type = selector, data = groups, extra_data = limits,
+    skill_name = params.skill_name, cancelable = cancelable})
+end
+
 function M.install(room)
   if room.qiaoMojunInstalled then return end
   room.qiaoMojunInstalled = true
   local discard, throw = room.askToDiscard, room.throwCard
   function room:askToDiscard(p, params)
-    local eligible, pile = sharedDiscards(p, params)
-    if #eligible == 0 then return discard(self, p, params) end
-    local own = ownDiscards(p, params)
-    local groups = { { pile, eligible } }
-    if #own > 0 then table.insert(groups, 1, { "$Hand", own }) end
-    local max = math.min(params.max_num, #own + #eligible)
-    if params.cancelable ~= false and max < params.min_num then return {} end
-    local ids = self:askToChooseCards(p, {
-      target = p,
-      flag = { card_data = groups },
-      min = math.min(params.min_num, max),
-      max = max,
-      cancelable = params.cancelable ~= false,
-      skill_name = params.skill_name,
-      prompt = params.prompt,
-    })
-    if #ids < math.min(params.min_num, max) or #ids > max or not M.canPay(p, ids, params) then return {} end
+    local rules = params
+    if params.skill_name == "phase_discard" and not params.discard_mode then
+      rules = table.simpleClone(params)
+      rules.discard_mode = "effect"
+    end
+    local plan = discardPlan(p, rules)
+    if not rules.discard_mode and #plan.shared == 0 and not params.distinct_types then
+      return discard(self, p, params)
+    end
+    if not rules.discard_mode and not plan.executable and params.cancelable == false then
+      rules = table.simpleClone(params)
+      rules.min_num = plan.limits.max
+      plan = discardPlan(p, rules)
+    end
+    if not plan.executable or plan.limits.max == 0 then return {} end
+
+    local ids
+    if #plan.shared == 0 and not params.distinct_types then
+      local request = table.simpleClone(params)
+      request.min_num, request.max_num, request.skip = plan.limits.min, plan.limits.max, true
+      if params.exclude_ids then request.pattern = tostring(Exppattern {id = plan.cards}) end
+      ids = discard(self, p, request)
+    else
+      ids = askForPlan(self, p, params, plan)
+    end
+    if not M.canPay(p, ids, rules) then
+      -- 效果弃的非空回包已确认选择；取消仍保留为空回包。
+      local normalize = rules.discard_mode == "effect" and #ids > 0
+      if params.cancelable ~= false and not normalize then return {} end
+      plan = discardPlan(p, rules)
+      if not plan.executable or plan.limits.min == 0 then return {} end
+      ids = minimumSelection(plan, normalize and ids or nil)
+    end
     if not params.skip then self:throwCard(ids, params.skill_name, p, p) end
     return ids
   end

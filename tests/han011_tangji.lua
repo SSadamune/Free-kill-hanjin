@@ -147,6 +147,35 @@ function Testqiao_han011:testAiwuTotalLessThanThreeDoesNotHeal()
   lu.assertEquals(p1():usedSkillTimes(AY, Player.HistoryTurn), 1)
 end
 
+function Testqiao_han011:testAiwuCountsVoidedDiscardTowardHealing()
+  local room = FkTest.room
+  setKingdom(room, p1(), "han")
+  setKingdom(room, p3(), "han")
+  local mine = setHand(room, p1(), {
+    { "qiao__strengthen_state", Card.Heart, 1 },
+    { "qiao__slash", Card.Spade, 2 },
+  })
+  local theirs = setHand(room, p3(), { { "qiao__jink", Card.Club, 3 } })
+  inRoom(function()
+    p1().maxHp = 10
+    p3().maxHp = 10
+    p1().hp = 3
+    p3().hp = 3
+  end)
+
+  FkTest.setNextReplies(p1(), { FkTest.ReplyDiscard({ mine[1], mine[2] }) })
+  FkTest.setNextReplies(p3(), { FkTest.ReplyDiscard({ theirs[1] }) })
+  inRoom(function() room:damage { from = p2(), to = p3(), damage = 1 } end)
+
+  -- 唐姬与伤者分别弃置两张和一张，移出游戏的【固国安邦】也计入三张。
+  lu.assertEquals(p1():usedSkillTimes(AY, Player.HistoryTurn), 1)
+  lu.assertEquals(room:getCardArea(mine[1]), Card.Void)
+  lu.assertEquals(room:getCardArea(mine[2]), Card.DiscardPile)
+  lu.assertEquals(room:getCardArea(theirs[1]), Card.DiscardPile)
+  lu.assertEquals(p1().hp, 4)
+  lu.assertEquals(p3().hp, 3)
+end
+
 function Testqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()
   local room = FkTest.room
   setKingdom(room, p1(), "han")

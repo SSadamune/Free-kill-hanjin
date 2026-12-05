@@ -65,11 +65,10 @@ skill:addEffect("active", {
     target:drawCards(3, skill.name)
     if target.dead then return end
 
-    local total = math.min(3, Discard.discardableCount(target, {include_equip = true, skill_name = skill.name}))
-    if total <= 0 then return end
     local ids = room:askToDiscard(target, {
-      min_num = total,
-      max_num = total,
+      min_num = 3,
+      max_num = 3,
+      discard_mode = "effect",
       include_equip = true,
       skill_name = skill.name,
       prompt = "#qiao__skill_jin006_1-discard",

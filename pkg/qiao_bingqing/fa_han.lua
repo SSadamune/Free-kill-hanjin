@@ -4,6 +4,7 @@ local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local M = {
   skill = "qiao__skill_em_han003_1",
+  STATUS_MARK = "@qiao_zhongping_cards",
   defaults = { "qiao__skill_han034_1", "qiao__skill_han005_1", "qiao__skill_han051_1" },
 }
 local cardsMark, ownersMark = "qiao_zhongping_cards", "qiao_zhongping_holders"
@@ -33,10 +34,14 @@ local function setHolders(room, lord, owners)
   for _, p in ipairs(room.players) do
     local held = {}
     for _, name in ipairs(M.cards(lord)) do
-      if owners[name] == p.id then table.insert(held, Fk:translate(name)) end
+      if owners[name] == p.id then table.insert(held, name) end
     end
-    local label = #held > 0 and table.concat(held, "、") or 0
-    if p:getMark("@qiao_zhongping_cards") ~= label then room:setPlayerMark(p, "@qiao_zhongping_cards", label) end
+    local previous = p:getMark(M.STATUS_MARK)
+    if #held == 0 then
+      if previous ~= 0 then room:setPlayerMark(p, M.STATUS_MARK, 0) end
+    elseif type(previous) ~= "table" or table.concat(previous, ",") ~= table.concat(held, ",") then
+      room:setPlayerMark(p, M.STATUS_MARK, held)
+    end
   end
 end
 function M.distribute(room, lord, holders)

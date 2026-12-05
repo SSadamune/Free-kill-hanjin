@@ -21,7 +21,7 @@ skill:addEffect(fk.BeforeGameOverJudge, {
 })
 skill:addEffect(fk.Death, {
   can_trigger = function(self, event, target, p, data)
-    return data.killer == p and p:hasShownSkill(skill.name) and (data.qiao_fenshi_solo or data.qiao_fenshi_extinct)
+    return data.killer == p and p:hasShownSkill(skill.name) and data.qiao_fenshi_solo
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, p, data)

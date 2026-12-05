@@ -5,6 +5,7 @@ M.rule = "qiao__zongheng_rule"
 M.gusheLimit = "qiao_jici-turn"
 M.responses = "qiao_cihuang-turn"
 M.handBan = "@@qiao_boyan-turn"
+M.handBanSource = "qiao_boyan_source-turn"
 M.responseBan = "@@qiao_feidu-turn"
 
 function M.turnId(room)

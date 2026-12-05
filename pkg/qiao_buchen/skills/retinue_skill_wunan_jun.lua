@@ -37,7 +37,7 @@ skill:addEffect(fk.CardUsing, {
   end,
   on_cost = function(self, event, target, p, data)
     local n = math.max(2, #data.tos)
-    local ids = M.discard(p, skill.name, "#qiao_wunan-discard:::" .. n, n, n, true, true)
+    local ids = M.discard(p, skill.name, "#qiao_wunan-discard:::" .. n, "cost", n, n, true, true)
     if #ids == n then
       event:setCostData(self, { cards = ids })
       return true

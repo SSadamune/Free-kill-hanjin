@@ -5,6 +5,9 @@ skill.qiaoImplemented = true
 
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+local payment = {min_num = 1, max_num = 1, discard_mode = "cost", include_equip = true,
+  skill_name = skill.name, cancelable = false}
 
 local function triggerEach(self, event, target, player, data)
   if #R.instancesForSkill(player, skill.name) == 0 then
@@ -52,7 +55,7 @@ skill.qiaoTargetPreview = canAffect
 skill:addEffect(fk.TargetSpecified, {
   on_trigger = triggerEach,
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
+    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card) and Discard.check(data.to, payment).executable
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -63,14 +66,9 @@ skill:addEffect(fk.TargetSpecified, {
   on_use = function(self, event, target, player, data)
     local to = data.to
     if to == nil or to.dead then return end
-    player.room:askToDiscard(to, {
-      min_num = 1,
-      max_num = 1,
-      include_equip = true,
-      skill_name = skill.name,
-      prompt = "#qiao__retinue_skill_xiliang_jingqi-discard:" .. player.id,
-      cancelable = false,
-    })
+    local request = table.simpleClone(payment)
+    request.prompt = "#qiao__retinue_skill_xiliang_jingqi-discard:" .. player.id
+    player.room:askToDiscard(to, request)
   end,
 })
 

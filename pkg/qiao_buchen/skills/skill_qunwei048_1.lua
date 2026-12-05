@@ -24,7 +24,7 @@ skill:addEffect("active", {
     elseif diff < 0 then
       local ids =
         room:askToDiscard(to, {
-          min_num = -diff, max_num = -diff, cancelable = false, skill_name = skill.name,
+          min_num = -diff, max_num = -diff, discard_mode = "effect", cancelable = false, skill_name = skill.name,
           prompt = "#qiao_mijiao-discard::" .. p.id .. ":" .. (-diff),
         })
       if

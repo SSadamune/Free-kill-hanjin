@@ -88,7 +88,7 @@ Selection.addNamedTrigger(skill, fk.CardUseFinished, "狂斧：结算摸牌或�
       return false
     end
     if mark.self then return damageDealt(data) end
-    return not damageDealt(data) and Discard.discardableCount(target, {skill_name = KUANGFU}) > 0
+    return not damageDealt(data) and Discard.discardableCount(target, {skill_name = KUANGFU, discard_mode = "effect"}) > 0
   end,
   on_trigger = function(self, event, target, player, data)
     local room = target.room
@@ -105,6 +105,7 @@ Selection.addNamedTrigger(skill, fk.CardUseFinished, "狂斧：结算摸牌或�
       room:askToDiscard(user, {
         min_num = 2,
         max_num = 2,
+        discard_mode = "effect",
         include_equip = false,
         skill_name = KUANGFU,
         prompt = "#qiao__skill_qun017_1-discard",

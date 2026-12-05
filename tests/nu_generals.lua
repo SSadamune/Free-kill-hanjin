@@ -1078,7 +1078,15 @@ local function checkTijunReplacement(block)
       lu.assertTrue(ran())
       lu.assertEquals(phase.phase, Player.Judge)
       lu.assertEquals(room:getCardArea(new.id), Card.PlayerHand)
-      lu.assertEquals(li:getEquipments(Card.SubtypeTreasure), { old.id })
+      if block == "incoming" then
+        -- 新装入栏被取消，旧装离栏仍独立执行。
+        lu.assertEquals(room:getCardArea(old.id), Card.DiscardPile)
+        lu.assertEquals(li:getEquipments(Card.SubtypeTreasure), {})
+      else
+        -- 旧装离栏被取消后复核：目标栏仍满，新装留在原区域。
+        lu.assertEquals(room:getCardArea(old.id), Card.PlayerEquip)
+        lu.assertEquals(li:getEquipments(Card.SubtypeTreasure), { old.id })
+      end
     else
       lu.assertEquals(phase.phase, Player.Play)
       lu.assertEquals(room:getCardArea(old.id), Card.DiscardPile)
@@ -1087,8 +1095,8 @@ local function checkTijunReplacement(block)
   end)
 end
 function T:testTijunCommitsActualReplacement() checkTijunReplacement() end
-function T:testTijunIncomingBlockedKeepsOldEquipment() checkTijunReplacement("incoming") end
-function T:testTijunOutgoingBlockedKeepsIncomingInHand() checkTijunReplacement("outgoing") end
+function T:testTijunIncomingBlockedStillDiscardsOldEquipment() checkTijunReplacement("incoming") end
+function T:testTijunOutgoingBlockedRechecksFullSlot() checkTijunReplacement("outgoing") end
 
 local function checkJinuSpear(storedFirst)
   run(function(room, meng, target)

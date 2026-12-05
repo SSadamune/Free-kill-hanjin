@@ -12,10 +12,11 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 local H = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
-local W = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+local payment = {skill_name = skill.name, discard_mode = "cost", include_equip = true, min_num = 1, max_num = 1}
 
 local function others(player)
-  return table.filter(W.currentRoom(player):getPresentPlayers(), function(p)
+  return table.filter(Fk:currentRoom():getPresentPlayers(), function(p)
     return p ~= player and not p:isRemoved()
   end)
 end
@@ -28,9 +29,9 @@ skill:addEffect("active", {
   max_card_num = 1,
   target_num = 1,
   include_equip = true,
+  expand_pile = Discard.discardSkillPile,
   card_filter = function(self, player, to_select, selected)
-    if #selected >= 1 then return false end
-    return not player:prohibitDiscard(to_select)
+    return Discard.canSelect(player, to_select, selected, payment)
   end,
   target_filter = function(self, player, to_select, selected)
     return #selected == 0 and to_select ~= player
@@ -38,15 +39,14 @@ skill:addEffect("active", {
   end,
   can_use = function(self, player)
     return self:withinTimesLimit(player, Player.HistoryPhase)
-      and #player:getCardIds("he") > 0 and #others(player) > 0
+      and Discard.check(player, payment).executable and #others(player) > 0
   end,
   on_use = function(self, room, effect)
     local player = effect.from
     local target = effect.tos and effect.tos[1]
     local cards = effect.cards or {}
-    if player == nil or target == nil or player.dead or target.dead or target:isRemoved() then return end
-    if #cards ~= 1 or not table.contains(player:getCardIds("he"), cards[1]) then return end
-    room:throwCard(cards, skill.name, player, player)
+    if player == nil or target == nil or target == player or player.dead or target.dead or target:isRemoved() then return end
+    if not Discard.payDiscardCost(player, cards, payment) then return end
     if player.dead then return end
     room:setPlayerMark(player, H.FENXUN_MARK, target.id)
   end,

@@ -100,11 +100,12 @@ skill:addEffect(fk.CardUsing, {
     local room = player.room
     local source = room:getPlayerById(data.extra_data.qiao_mouzhu_source)
     data.extra_data.qiao_mouzhu_source = nil
-    if not source or player.dead or player:isRemoved() or Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) == 0 then return end
+    if not source or player.dead or player:isRemoved() or Discard.discardableCount(player, {include_equip = true, skill_name = skill.name, discard_mode = "effect"}) == 0 then return end
     if not table.find(data.tos, function(to) return H.compareKingdomWith(source, to) end) then return end
     room:askToDiscard(target, {
       min_num = 1,
       max_num = 1,
+      discard_mode = "effect",
       include_equip = true,
       skill_name = skill.name,
       prompt = "#qiao__skill_han005_1-discard",

@@ -14,6 +14,8 @@ skill.qiaoImplemented = true
 local USED = "qiao__skill_han015_2-used"
 local DRAW = "qiao__skill_han015_2-draw"
 local DISCARD = "qiao__skill_han015_2-discard"
+local payment = {min_num = 2, max_num = 2, include_equip = true, discard_mode = "cost",
+  skill_name = skill.name, prompt = "#qiao__skill_han015_2-discard", cancelable = false}
 
 ---@param target ServerPlayer
 ---@return boolean
@@ -32,7 +34,7 @@ skill:addEffect(fk.GeneralRevealed, {
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local choices = { DRAW }
-    if Discard.discardableCount(target, {include_equip = true, skill_name = skill.name}) > 0 then
+    if Discard.check(target, payment).executable then
       table.insert(choices, DISCARD)
     end
     local choice = Selection.askOption(room, player, {
@@ -41,7 +43,7 @@ skill:addEffect(fk.GeneralRevealed, {
       skill_name = skill.name,
       prompt = "#qiao__skill_han015_2-choice::" .. target.id,
     })
-    if choice ~= DRAW and choice ~= DISCARD then return false end
+    if not table.contains(choices, choice) then return false end
     event:setCostData(self, { choice = choice })
     return true
   end,
@@ -49,18 +51,12 @@ skill:addEffect(fk.GeneralRevealed, {
     local room = player.room
     local choice = (event:getCostData(self) or {}).choice
     if target == nil or target.dead or target:isRemoved() then return end
+    if choice == DISCARD and not Discard.check(target, payment).executable then return end
     room:addTableMarkIfNeed(player, USED, target.id)
     if choice == DRAW then
       target:drawCards(2, skill.name)
     else
-      room:askToDiscard(target, {
-        min_num = 2,
-        max_num = 2,
-        include_equip = true,
-        skill_name = skill.name,
-        prompt = "#qiao__skill_han015_2-discard",
-        cancelable = false,
-      })
+      room:askToDiscard(target, table.simpleClone(payment))
     end
   end,
 })

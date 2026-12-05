@@ -3,7 +3,6 @@
 -- 出牌阶段两个选项各限一次：1.令至多X名角色横置（X为已损失体力且至少1），
 -- 然后自己横置；2.若自己横置，弃置所有横置角色各一张牌。横置走 setChainState，
 -- 不做翻面；第二项先固定“所有横置角色”集合，再依次执行可弃置部分。
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill {
@@ -15,6 +14,8 @@ local OPT_CHAIN = "qiao__skill_wu023_1-chain"
 local OPT_DISCARD = "qiao__skill_wu023_1-discard-all"
 local USED_CHAIN = "qiao__skill_wu023_1-chain-phase"
 local USED_DISCARD = "qiao__skill_wu023_1-discard-phase"
+local selfDiscard = {min_num = 1, max_num = 1, discard_mode = "effect", include_equip = true,
+  cancelable = false, skill_name = skill.name, prompt = "#qiao__skill_wu023_1-discard-self"}
 
 ---@param player ServerPlayer
 ---@return boolean
@@ -67,7 +68,9 @@ skill:addEffect("active", {
         prompt = "#qiao__skill_wu023_1-target:::" .. max,
         cancelable = false,
       })
-      for _, to in ipairs(chosen or {}) do
+      chosen = chosen or {}
+      room:sortByAction(chosen)
+      for _, to in ipairs(chosen) do
         if to:isAlive() and not to:isRemoved() then to:setChainState(true) end
       end
       if not player.dead and player:isAlive() then player:setChainState(true) end
@@ -76,18 +79,14 @@ skill:addEffect("active", {
       local targets = table.filter(room:getPresentPlayers(), function(p)
         return p.chained and p:isAlive() and not p:isRemoved()
       end)
+      room:sortByAction(targets)
       for _, to in ipairs(targets) do
         if to:isAlive() and not to:isRemoved() then
-          local ids = to == player and Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
-            or table.filter(to:getCardIds("he"), function(id) return not to:prohibitDiscard(id) end)
-          if #ids > 0 then
-            if to == player then
-              room:askToDiscard(player, {
-                min_num = 1, max_num = 1, include_equip = true, cancelable = false,
-                skill_name = skill.name,
-                prompt = "#qiao__skill_wu023_1-discard-self",
-              })
-            else
+          if to == player then
+            room:askToDiscard(player, selfDiscard)
+          else
+            local ids = table.filter(to:getCardIds("he"), function(id) return not to:prohibitDiscard(id) end)
+            if #ids > 0 then
               local id = room:askToChooseCard(player, {
                 target = to,
                 flag = "he",

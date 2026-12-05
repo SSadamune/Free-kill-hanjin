@@ -20,11 +20,12 @@ local function resolve(room, p, id, to)
   local count = #p:getTableMark(types)
   room:throwCard(id, skill.name, p, p)
   if not S.present(to) then return end
-  local canDiscard = Discard.discardableCount(to, payment) > 0
+  local discard = {min_num = count, max_num = count, discard_mode = "cost",
+    include_equip = true, skill_name = skill.name, cancelable = false, prompt = "#qiao_pindi-discard:::" .. count}
+  local canDiscard = Discard.check(to, discard).executable
   local choice = canDiscard and room:askToChoice(p, { choices = { "qiao_pindi_draw:::" .. count, "qiao_pindi_discard:::" .. count }, skill_name = skill.name })
   if choice == "qiao_pindi_discard:::" .. count then
-    room:askToDiscard(to, { min_num = count, max_num = count, include_equip = true, skill_name = skill.name,
-      cancelable = false, prompt = "#qiao_pindi-discard:::" .. count })
+    room:askToDiscard(to, discard)
   else
     to:drawCards(count, skill.name)
   end

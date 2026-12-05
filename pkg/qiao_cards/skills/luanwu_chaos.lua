@@ -25,28 +25,13 @@ local function isInHand(room, target, id)
   return room:getCardArea(id) == Card.PlayerHand and room:getCardOwner(id) == target
 end
 
-local function cardType(id)
-  local card = Fk:getCardById(id)
-  return card and card.type or nil
-end
-
-local payment = {skill_name = skill.name}
+local payment = {skill_name = skill.name, discard_mode = "cost", min_num = 2, max_num = 2, distinct_types = true}
 local selector = "#qiao__luanwu_discard_pair"
-
-local function eligiblePair(p)
-  local cards = Discard.discardableCards(p, payment)
-  local first = cards[1]
-  for i = 2, #cards do
-    if cardType(first) ~= cardType(cards[i]) then return {first, cards[i]} end
-  end
-  return {}
-end
 
 skill:addAuxActiveSkill(selector, {
   card_num = 2, target_num = 0, expand_pile = Discard.discardSkillPile,
   card_filter = function(self, p, id, selected)
-    return #selected < 2 and table.contains(Discard.discardableCards(p, payment), id)
-      and (#selected == 0 or cardType(selected[1]) ~= cardType(id))
+    return Discard.canSelect(p, id, selected, payment)
   end,
 })
 
@@ -67,7 +52,7 @@ skill:addEffect("cardskill", {
     local shownHand = table.filter(shown, function(id) return isInHand(room, target, id) end)
 
     local options = {}
-    if #shown > 0 and #eligiblePair(target) == 2 then
+    if #shown > 0 and Discard.check(target, payment).executable then
       table.insert(options, CHOICE_TARGET_DISCARD)
     end
     if #shownHand > 0 then table.insert(options, CHOICE_USER_DISCARD) end
@@ -86,10 +71,11 @@ skill:addEffect("cardskill", {
           cancelable = false, skip = true, extra_data = {skillName = skill.name},
         })
         local ids = ok and result.cards or {}
-        if #ids ~= 2 or not Discard.canPay(target, ids, payment) or cardType(ids[1]) == cardType(ids[2]) then
-          ids = eligiblePair(target)
+        if not Discard.canPay(target, ids, payment) then
+          local plan = Discard.check(target, payment)
+          ids = plan.executable and plan.sample or {}
         end
-        if #ids == 2 then room:throwCard(ids, skill.name, target, target) end
+        if #ids == 2 then Discard.payDiscardCost(target, ids, payment) end
       elseif choice == CHOICE_USER_DISCARD then
         local id
         local prompt = "#qiao__luanwu_chaos-user-discard::" .. target.id .. ":" .. skill.name

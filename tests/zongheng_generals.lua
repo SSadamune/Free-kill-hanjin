@@ -1,6 +1,7 @@
 local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+local W = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local data = require "packages.qiao.pkg.qiao_zongheng.data"
 local function id(code) return "qiao__skill_" .. code end
 local function run(fn)
@@ -137,6 +138,7 @@ function T:testBoyanHandBanAndVariant()
     local base = id("wu089_2")
     pick(room, base, to, function() activate(room, p, base, to) end)
     lu.assertEquals(to:getHandcardNum(), to.maxHp)
+    lu.assertEquals(to:getMark(Z.handBanSource), base)
     local c = Fk:getCardById(to:getCardIds("h")[1])
     lu.assertTrue(to:prohibitUse(c))
     lu.assertTrue(to:prohibitResponse(c))
@@ -145,7 +147,14 @@ function T:testBoyanHandBanAndVariant()
     activate(room, to, base .. "_zongheng", third)
     lu.assertEquals(third:getHandcardNum(), before)
     lu.assertEquals(third:getMark(Z.handBan), 1)
+    lu.assertEquals(third:getMark(Z.handBanSource), base .. "_zongheng")
     lu.assertFalse(third:hasSkill(base .. "_zongheng"))
+    room:handleAddLoseSkills(p, base .. "_zongheng")
+    activate(room, p, base .. "_zongheng", to)
+    lu.assertEquals(p:usedSkillTimes(base .. "_zongheng", Player.HistoryPhase), 1)
+    lu.assertEquals(to:getMark(Z.handBanSource), base)
+    turn(p)
+    lu.assertEquals({ to:getMark(Z.handBan), to:getMark(Z.handBanSource) }, { 0, 0 })
   end)
 end
 
@@ -343,24 +352,32 @@ function T:testHonghuanMingzheAndDunmu()
   end)
 end
 
-function T:testYusuiLosesHpThenDiscardsEquipment()
+local function yusuiDiscardSufficiency(enough)
   run(function(room, p, source)
     general(room, p, "wu089")
-    -- 【杀】移入处理区后，判定弃置范围时只剩下这张装备。
-    room:throwCard(source:getCardIds("h"), "test", source, source)
+    source:throwAllCards("he")
     local equipped = card(room, source, "qiao__crossbow")
     room:moveCardTo(equipped, Card.PlayerEquip, source, fk.ReasonJustMove)
+    if enough then
+      for _ = 1, source.maxHp - 1 do card(room, source, "qiao__jink") end
+    end
     local slash = card(room, source, "qiao__slash")
     local before = p.hp
     fixture.withSkillRequests(room, id("wu089_1"), {
       askToSkillInvoke = function() return true end,
-      askToChoice = function() return "qiao-yusui-discard" end,
+      askToChoice = function(_, _, params)
+        lu.assertEquals(table.contains(params.choices, "qiao-yusui-discard"), enough)
+        return enough and "qiao-yusui-discard" or "qiao-yusui-hp"
+      end,
     }, function() room:useCard { from = source, tos = { p }, card = slash } end)
     lu.assertEquals(p:usedSkillTimes(id("wu089_1"), Player.HistoryGame), 1)
     lu.assertTrue(p.hp < before)
-    lu.assertEquals(room:getCardArea(equipped.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(equipped.id), enough and Card.DiscardPile or Card.PlayerEquip)
   end)
 end
+
+function T:testYusuiLosesHpThenDiscardsEquipment() yusuiDiscardSufficiency(true) end
+function T:testYusuiDoesNotOfferIncompleteDiscard() yusuiDiscardSufficiency(false) end
 
 function T:testWangguiSharedDamageLimitAndOtherGeneral()
   run(function(room, p, to)
@@ -455,6 +472,37 @@ function T:testJianliangTiedMinimumAndQiaoCosts()
     }, function() room:useCard { from = enemy, tos = { p }, card = slash } end)
     lu.assertEquals(room:getCardArea(other.id), Card.DiscardPile)
     lu.assertEquals(p:getHandcardNum(), before - 1)
+  end)
+end
+
+function T:testQiaoNudeOwnerCannotUseSharedWoodAsCondition()
+  run(function(room, p, lord, enemy)
+    general(room, p, "shu078")
+    general(room, lord, "em_wu010")
+    room:setPlayerProperty(p, "kingdom", "wu")
+    room:setPlayerProperty(lord, "kingdom", "wu")
+    room:setPlayerProperty(enemy, "kingdom", "wei")
+    p:throwAllCards("he")
+    local wood = card(room, lord, "qiao__jink", Card.Heart, 3)
+    lord:addToPile(W.pile, wood.id, true, W.source)
+    local other = card(room, enemy, "qiao__jink", Card.Club, 2)
+    local slash = card(room, enemy, "qiao__slash", Card.Spade, 7)
+    -- “薪”确实是合法代弃候选，只有“本人有牌”这一门槛应阻止发动。
+    local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+    lu.assertTrue(Discard.discardableCount(p, {
+      include_equip = true, skill_name = id("shu078_1"),
+    }) > 0)
+    fixture.withSkillRequests(room, id("shu078_1"), {
+      askToSkillInvoke = function() error("宗预本人无牌时不应询问气傲") end,
+    }, function()
+      room:useCard { from = enemy, tos = { p }, card = slash }
+    end)
+    -- “若你有牌”只看本人手牌区和装备区；旗上的“薪”不能使条件成立。
+    lu.assertEquals(room:getCardArea(wood.id), Card.PlayerSpecial)
+    lu.assertEquals(#lord:getPile(W.pile), 1)
+    lu.assertTrue(table.contains(enemy:getCardIds("h"), other.id))
+    lu.assertEquals(p:getCardIds("he"), {})
+    lu.assertEquals(p:usedSkillTimes(id("shu078_1"), Player.HistoryGame), 0)
   end)
 end
 

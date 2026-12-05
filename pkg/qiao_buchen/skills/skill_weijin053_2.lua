@@ -9,19 +9,17 @@ skill:addEffect(fk.EventPhaseStart, {
     p:drawCards(2, skill.name)
     local n = p:getHandcardNum() - p.maxHp
     if p.dead then return end
-    local available = Discard.discardableCount(p, {skill_name = skill.name})
+    local discard = {
+      min_num = math.max(1, n),
+      discard_mode = n > 0 and "effect" or "cost",
+      cancelable = n <= 0,
+      skill_name = skill.name,
+      prompt = n > 0 and ("#qiao__skill_weijin053_2-discard:::" .. n) or "#qiao__skill_weijin053_2-discard-opt",
+    }
+    local available = Discard.check(p, discard).limits.max
     if available == 0 then return end
-    local ids = p.room:askToDiscard(
-      p,
-      {
-        min_num = math.max(1, n),
-        max_num = math.max(n, available),
-        include_equip = false,
-        cancelable = n <= 0,
-        skill_name = skill.name,
-        prompt = n > 0 and ("#qiao__skill_weijin053_2-discard:::" .. n) or "#qiao__skill_weijin053_2-discard-opt",
-      }
-    )
+    discard.max_num = math.max(n, available)
+    local ids = p.room:askToDiscard(p, discard)
     p.room:addPlayerMark(p, "qiao_jinqu-turn", #ids)
   end,
 })

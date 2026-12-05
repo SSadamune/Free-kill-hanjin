@@ -83,6 +83,52 @@ end
 Testfaq_core_rules = {}
 Testfaq_core_rules.tearDown = cleanupRoom
 
+function Testfaq_core_rules:testRealDeathDoesNotAwardVictoryBeforeHiddenOverflow()
+  local room = createQiaoRoomWithPlayers(6)
+  local players = room.players
+  local hidden = players[4]
+  FkTest.runInRoom(function()
+    for i = 1, 3 do
+      content.setupRevealed(room, players[i], "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+    end
+    content.setupHidden(room, hidden, "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+    for i = 5, 6 do
+      content.setupRevealed(room, players[i], "qiao_test__shu_1", "qiao_test__shu_2", "shu")
+    end
+    room:killPlayer { who = players[6] }
+    room:killPlayer { who = players[5] }
+  end)
+  lu.assertFalse(room.game_finished)
+  lu.assertEquals(hidden.kingdom, "unknown")
+  lu.assertEquals(hidden.general, "anjiang")
+  FkTest.runInRoom(function() hidden:revealGeneral(false) end)
+  lu.assertEquals(hidden.kingdom, "wild")
+  lu.assertFalse(room.game_finished)
+end
+
+function Testfaq_core_rules:testWinnerCountsDeadMembersAndAllUnresolvedSeats()
+  local room = createQiaoRoomWithPlayers(6)
+  local players = room.players
+  FkTest.runInRoom(function()
+    content.setupRevealed(room, players[1], "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+    for i = 2, 3 do
+      content.setupHidden(room, players[i], "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+    end
+    for i, kingdom in ipairs({ "qun", "wei", "shu" }) do
+      local player = players[i + 3]
+      player.dead = true
+      player.kingdom = kingdom
+      table.removeOne(room.alive_players, player)
+    end
+    local mode = room:getGameMode()
+    lu.assertEquals(mode:getWinner(players[6]), "")
+    lu.assertEquals(players[2].general, "anjiang")
+    lu.assertEquals(players[3].general, "anjiang")
+    players[4].kingdom = "shu" -- 两名暗将正好填满空出的两个名额。
+    lu.assertEquals(#mode:getWinner(players[6]), 3)
+  end)
+end
+
 function Testfaq_core_rules:testTenPlayerRevealOverflowAndBoundaries()
   local room = createQiaoRoomWithPlayers(10)
   local p = room.players

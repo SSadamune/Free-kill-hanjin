@@ -20,9 +20,10 @@ skill:addEffect(fk.Damaged, {
     p:drawCards(#ids, skill.name)
     local source = data.from
     if red == 0 or p.dead or not source or source.dead then return end
-    local legal = Discard.discardableCards(source, {include_equip = true, skill_name = skill.name})
+    local payment = {min_num = red, max_num = red, discard_mode = "cost", include_equip = true,
+      cancelable = false, skill_name = skill.name, prompt = "#qiao_liejie-pay:::" .. red}
     if
-      #legal >= red
+      Discard.check(source, payment).executable
       and room:askToChoice(
           source,
           {
@@ -33,10 +34,7 @@ skill:addEffect(fk.Damaged, {
         )
         == "qiao_liejie_discard"
     then
-      room:askToDiscard(
-        source,
-        { min_num = red, max_num = red, include_equip = true, cancelable = false, skill_name = skill.name, prompt = "#qiao_liejie-pay:::" .. red }
-      )
+      room:askToDiscard(source, payment)
     else
       p:drawCards(red, skill.name)
     end

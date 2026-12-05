@@ -3,6 +3,7 @@ local T = __dofile("../../../tests/support/skill_test.lua")
 local V = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local B = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local D = require "packages.qiao.pkg.qiao_buchen.delayed"
+local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 Testqiao_buchen_versions = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
 local function play(code, fn)
@@ -53,7 +54,25 @@ function Testqiao_buchen_versions:testShanzhuanOneRequestAndOneJudgmentForDuplic
     T.withSkillRequests(room, "qiao__skill_am_wei077_2", {
       askToOptions = function(_, who, params)
         lu.assertIs(who, p)
-        lu.assertEquals(#params.options, 6)
+        lu.assertEquals(params.options, params.all_options)
+        lu.assertEquals(table.map(params.all_options, function(option) return Fk:translate(option, "zh_CN") end), {
+          "手牌条件：乐不思蜀", "手牌条件：兵粮寸断",
+          "体力条件：乐不思蜀", "体力条件：兵粮寸断",
+          "装备区牌数：乐不思蜀", "装备区牌数：兵粮寸断",
+        })
+        lu.assertEquals(Fk:translate(params.prompt, "zh_CN"), "选择修改一项「念增」条件，令其结算延时锦囊")
+        local client = QiaoClient:new(ClientInstance.client)
+        local command, payload
+        client.client = { notifyUI = function(_, name, data) command, payload = name, data end }
+        client:notifyUI("AskForOptions", {
+          params.options, params.all_options, { 1, 1 }, params.cancelable,
+          params.skill_name, params.prompt, params.single,
+        })
+        lu.assertEquals(command, "CustomDialog")
+        lu.assertEquals(payload.component.url, "packages/qiao/pkg/qiao_mode/qml/ShanzhuanChoiceBox.qml")
+        lu.assertEquals(payload.component.prop, {
+          choices = params.options, allChoices = params.all_options, prompt = params.prompt,
+        })
         calls = calls + 1
         return {"qiao_shanzhuan_hp_indulgence"}
       end,
@@ -69,6 +88,33 @@ function Testqiao_buchen_versions:testShanzhuanOneRequestAndOneJudgmentForDuplic
       return e.data.who == other and e.data.reason == "indulgence"
     end, Player.HistoryGame)
     lu.assertEquals(#judgments, 1)
+  end)
+end
+
+function Testqiao_buchen_versions:testShanzhuanCancelKeepsPreviouslyChangedRowDisabled()
+  play("am_wei077", function(room, p, other)
+    room:setPlayerMark(p, "@qiao_nianzeng_hp", 1)
+    local calls = 0
+    T.withSkillRequests(room, "qiao__skill_am_wei077_2", {
+      askToOptions = function(_, who, params)
+        lu.assertIs(who, p)
+        lu.assertEquals(#params.all_options, 6)
+        lu.assertEquals(params.options, {
+          "qiao_shanzhuan_hand_indulgence", "qiao_shanzhuan_hand_supply_shortage",
+          "qiao_shanzhuan_equip_indulgence", "qiao_shanzhuan_equip_supply_shortage",
+        })
+        lu.assertTrue(params.cancelable)
+        calls = calls + 1
+        return {}
+      end,
+    }, function()
+      local turn = GameEvent.Turn:create(TurnData:new(other, "game_rule", { Player.Judge }))
+      turn:exec()
+    end)
+    lu.assertEquals(calls, 1)
+    lu.assertEquals(p:getMark("@qiao_nianzeng_hand"), 0)
+    lu.assertEquals(p:getMark("@qiao_nianzeng_equip"), 0)
+    lu.assertEquals(#other:getTableMark("qiao_shanzhuan-phase"), 0)
   end)
 end
 
@@ -213,6 +259,30 @@ function Testqiao_buchen_versions:testHaojiePromotionWithHiddenLubu()
     p:revealGeneral(true)
     lu.assertEquals(p:getMark("@yinyangfish"), fish)
     lu.assertTrue(p:hasSkill("qiao__skill_em_qun006_1"))
+  end)
+end
+
+function Testqiao_buchen_versions:testDongzhuoPromotionWithFiveFishGuestDeputy()
+  play("qun006", function(room, p)
+    local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+    local Pair = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+    local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local deputy = "qiao_heg__wei012" -- 禁魏时以群客籍配入典韦。
+    room:setBanner("all_kingdoms", {"qun", "wu", "shu", "han"})
+    room:setTag(Guest.key, nil)
+    room.settings[Guest.settingKey] = true
+    T.installDualGenerals(room, p, {main = "qiao_heg__qun006", deputy = deputy, kingdom = "qun"})
+    Guest.recordEntry(room, deputy, "qun")
+    Pair.lock_opening(room)
+    lu.assertTrue(Guest.enteredAsGuest(room, deputy))
+    lu.assertEquals(Pair.single_fish(deputy, room), 5)
+    lu.assertEquals(Pair.max_hp("qiao_heg__qun006", deputy, room), 4)
+    p.hp, p.maxHp = 3, 4
+    local fish = p:getMark("@yinyangfish")
+    lu.assertTrue(A.ascend(room, p, "qiao_heg__em_qun006", "qun", {kind = "lord"}))
+    lu.assertEquals({p.hp, p.maxHp}, {4, 5})
+    lu.assertEquals(Pair.half_left(p.general, deputy, room), 0)
+    lu.assertEquals(p:getMark("@yinyangfish"), fish)
   end)
 end
 

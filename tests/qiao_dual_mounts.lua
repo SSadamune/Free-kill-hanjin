@@ -100,6 +100,38 @@ function Testqiao_dual_mounts:testSingleMountReplacesDualAndFreesTheOtherSlot()
   end)
 end
 
+function Testqiao_dual_mounts:testActivePlacementDualMountReplacesBothSlots()
+  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+  local room, user = FkTest.room, p(1)
+  local offensive = place(user, CHITU, Card.Heart, 6)
+  local defensive = place(user, JUEYING, Card.Spade, 6)
+  local six = toHand(user, SIX, Card.Heart, 13)
+  inRoom(function()
+    lu.assertEquals(placement.put(room, user, six.id, "test", user), { six.id })
+    lu.assertEquals(room:getCardArea(six.id), Card.PlayerEquip)
+    lu.assertEquals(room:getCardArea(offensive.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(defensive.id), Card.DiscardPile)
+    lu.assertEquals(user:getEquipments(Card.SubtypeOffensiveRide), { six.id })
+    lu.assertEquals(user:getEquipments(Card.SubtypeDefensiveRide), { six.id })
+  end)
+end
+
+function Testqiao_dual_mounts:testActivePlacementSingleRideReplacesDualMount()
+  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+  local room, user = FkTest.room, p(1)
+  local six = place(user, SIX, Card.Heart, 13)
+  local chitu = toHand(user, CHITU, Card.Heart, 6)
+  inRoom(function()
+    lu.assertEquals(placement.put(room, user, chitu.id, "test", user), { chitu.id })
+    lu.assertEquals(room:getCardArea(chitu.id), Card.PlayerEquip)
+    lu.assertEquals(room:getCardArea(six.id), Card.DiscardPile,
+      "双栏坐骑只移动一次")
+    lu.assertEquals(user:getEquipments(Card.SubtypeOffensiveRide), { chitu.id })
+    lu.assertEquals(#user:getEquipments(Card.SubtypeDefensiveRide), 0,
+      "另一栏随之腾空")
+  end)
+end
+
 function Testqiao_dual_mounts:testDirectPlacementRequiresEmptyDualSlots()
   local room, user = FkTest.room, p(1)
   local chitu = place(user, CHITU, Card.Heart, 7)

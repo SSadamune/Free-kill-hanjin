@@ -51,20 +51,13 @@ function M.resolve(p, choice)
   for _, to in ipairs(targets) do
     if not to.dead and not to:isRemoved() then
       if choice == "qiao__mojun_fencheng" then
-        local maximum = M.discardableCount(to, {include_equip = true, skill_name = choice})
+        local payment = {min_num = last + 1, discard_mode = "cost", include_equip = true,
+          skill_name = choice, cancelable = true, prompt = "#qiao_mojun-burn:::" .. (last + 1)}
+        local plan = Discard.check(to, payment)
         local ids = {}
-        if maximum > last then
-          ids = room:askToDiscard(
-            to,
-            {
-              min_num = last + 1,
-              max_num = maximum,
-              include_equip = true,
-              skill_name = choice,
-              cancelable = true,
-              prompt = "#qiao_mojun-burn:::" .. (last + 1),
-            }
-          )
+        if plan.executable then
+          payment.max_num = plan.limits.max
+          ids = room:askToDiscard(to, payment)
         end
         last = #ids
         if last == 0 then

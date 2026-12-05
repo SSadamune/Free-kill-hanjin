@@ -17,6 +17,7 @@ local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
@@ -163,6 +164,89 @@ function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUse
   end)
 end
 
+function Testqiao_client_query_paths:testQuanbianAndTianyiNameTheActualProhibition()
+  local server = room()
+  local player = server.players[1]
+  local deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
+  local duel = give(player, "qiao__duel", Card.Spade, 5)
+  local slash = give(player, "qiao__fire__slash", Card.Heart, 6)
+  local jink = give(player, "qiao__jink", Card.Club, 7)
+  run(function()
+    deck.banSuit(server, player, Card.Spade)
+    server:setPlayerMark(player, "qiao_wu012_tianyi_lose-turn", 1)
+  end)
+  withCardWatermarks(server, function(request, watermark)
+    for _, command in ipairs({"PlayCard", "AskForUseCard"}) do
+      local handler = request(command, command == "AskForUseCard" and "." or nil)
+      lu.assertFalse(handler:cardValidity(duel.id))
+      lu.assertFalse(handler:cardValidity(slash.id))
+      lu.assertEquals({watermark(duel), watermark(slash), watermark(jink)},
+        {"权变禁使用", "天义禁使用", ""})
+    end
+    request("AskForResponseCard", ".")
+    lu.assertEquals({watermark(duel), watermark(slash)}, {"", ""})
+    Self:setMark(deck.BAN_SUITS, 0)
+    Self:setMark("qiao_wu012_tianyi_lose-turn", 0)
+    request("PlayCard")
+    lu.assertEquals({watermark(duel), watermark(slash)}, {"", ""})
+  end)
+end
+
+function Testqiao_client_query_paths:testHandBanWatermarksIdentifyTheSourceForEachRequest()
+  local server = room()
+  local player = server.players[1]
+  local black = give(player, "qiao__slash", Card.Spade, 5)
+  local red = give(player, "qiao__slash", Card.Heart, 6)
+  local qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
+  local boyan = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
+  local fuli = require("packages.qiao.pkg.qiao_mode.skill_status").fuliSuitMark(Card.Spade)
+  run(function()
+    qianxi.ensureRule(server)
+    server:addSkill("qiao__blade_rule")
+    server:addSkill("#command_skill")
+  end)
+  withCardWatermarks(server, function(request, watermark)
+    local function check(command, card, label)
+      local handler = request(command, command ~= "PlayCard" and "slash" or nil)
+      local reason = label and label .. (command == "AskForResponseCard" and "禁打出" or "禁使用") or ""
+      lu.assertEquals(handler:cardValidity(card.id), label == nil, command .. " " .. reason)
+      lu.assertEquals(watermark(card), reason, command)
+    end
+    local function checkBan(mark, value, label, allHand, useOnly)
+      Self:setMark(mark, value)
+      for _, command in ipairs({ "PlayCard", "AskForUseCard", "AskForResponseCard" }) do
+        local active = not useOnly or command ~= "AskForResponseCard"
+        check(command, black, active and label or nil)
+        check(command, red, active and allHand and label or nil)
+      end
+      Self:setMark(mark, 0)
+      check("PlayCard", black)
+    end
+    checkBan(qianxi.RESTRICTIONS, {{ color = Card.Black, source = server.players[2].id }}, "潜袭")
+    checkBan(fuli, 1, "复礼")
+    checkBan("qiao_blade_bans", {{ suit = Card.Spade, use = 1 }}, "青龙偃月刀", false, true)
+    checkBan(boyan.handBan, 1, "驳言", true) -- 旧记录只有封手标记
+    Self:setMark(boyan.handBanSource, "qiao__skill_wu089_2")
+    checkBan(boyan.handBan, 1, "驳言", true)
+    Self:setMark(boyan.handBanSource, "qiao__skill_wu089_2_zongheng")
+    checkBan(boyan.handBan, 1, "驳言·纵横", true)
+
+    -- 军令四的两套禁止效果都能单独命中，遍历顺序不应改变提示。
+    local clientRoom = Fk:currentRoom()
+    local installed = clientRoom.status_skills
+    clientRoom.status_skills = table.simpleClone(installed)
+    for _, origin in ipairs({ "qiao__quan_rules", "#command_skill" }) do
+      local effects = table.filter(installed[ProhibitSkill], function(effect)
+        local skeleton = effect:getSkeleton()
+        return skeleton and skeleton.name == origin
+      end)
+      lu.assertEquals(#effects, 1, origin)
+      clientRoom.status_skills[ProhibitSkill] = effects
+      checkBan("@@command4_effect-turn", 1, "军令四", true)
+    end
+  end)
+end
+
 function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAndTurn()
   local server = room()
   local player = server.players[1]
@@ -275,6 +359,7 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       player.player_skills, player.derivative_skills = {}, {}
       player._fake_skills, player._manually_fake_skills = {}, {}
     end
+    me:setMark(Commander.DESCRIPTION_MARK, 0)
     local ownHidden = "qiao__skill_wei005_1"
     local acquired = "qiao__skill_wei004_1"
     local otherHidden = "qiao__skill_wei002_1"
@@ -286,7 +371,7 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
     Self, ClientInstance, RoomInstance = me, client, nil
     local ok, err = pcall(function()
       local sources = { { key = "qiao_heg__shu005", retinues = {}, active = false } }
-      client:handleSetPlayerMark { other.id, "qiao_commander_descriptions", sources }
+      client:handleSetPlayerMark { other.id, Commander.DESCRIPTION_MARK, sources }
       lu.assertTrue(refreshed)
       lu.assertEquals(client:playerDetailData(other.id).commanders, sources)
       lu.assertEquals(client:playerDetailData(me.id).commanders, {})

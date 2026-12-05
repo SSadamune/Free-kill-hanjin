@@ -63,6 +63,7 @@ skill:addEffect(fk.Damaged, {
     local excess = source:getHandcardNum() - player:getHandcardNum()
     if excess > 0 then
       room:askToDiscard(source, {
+        discard_mode = "effect",
         min_num = excess, max_num = excess, include_equip = false,
         skill_name = skill.name, prompt = "#qiao__wei044_discard", cancelable = false,
       })

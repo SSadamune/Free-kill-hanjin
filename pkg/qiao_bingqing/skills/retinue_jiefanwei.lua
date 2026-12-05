@@ -46,21 +46,22 @@ local function refreshOptions(p, scope)
   return names
 end
 skill.qiaoRefreshOptions = refreshOptions
-local payment = {include_equip = true, skill_name = skill.name}
+local payment = {include_equip = true, skill_name = skill.name, discard_mode = "cost", min_num = 2, max_num = 2}
 skill:addEffect("active", {
   include_equip = true, expand_pile = Discard.discardSkillPile,
   card_num = 2, target_num = 1,
   can_use = function(self, p)
+    if not Discard.check(p, payment).executable then return false end
     if R.countForSkill(p, skill.name) > 0 then return Bian.canUseLimitedRetinue(p, skill.name) end
     return p:usedSkillTimes(skill.name, Player.HistoryGame) == 0
   end,
   card_filter = function(self, p, id, selected)
-    return #selected < 2 and table.contains(Discard.discardableCards(p, payment), id)
+    return Discard.canSelect(p, id, selected, payment)
   end,
   target_filter = function(self, p, to, selected) return #selected == 0 and S.present(to) and to:isWounded() end,
   on_use = function(self, room, effect)
     local p, to = effect.from, effect.tos[1]
-    if not S.present(to) or not to:isWounded() or #effect.cards ~= 2 or not Discard.canPay(p, effect.cards, payment) then return end
+    if not S.present(to) or not to:isWounded() or not Discard.canPay(p, effect.cards, payment) then return end
     local instance = Bian.availableLimitedRetinues(p, skill.name)[1]
     if not instance and R.countForSkill(p, skill.name) > 0 then return end
     if instance then Bian.spendLimitedRetinue(p, instance, skill.name) end

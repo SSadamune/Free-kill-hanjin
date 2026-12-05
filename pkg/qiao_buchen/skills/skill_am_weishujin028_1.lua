@@ -9,6 +9,7 @@ skill:addEffect(fk.Damaged, {
     player:drawCards(2, skill.name)
     if not player.dead then
       player.room:askToDiscard(player, {
+        discard_mode = "effect",
         min_num = 1, max_num = 1, include_equip = true, cancelable = false, skill_name = skill.name,
         prompt = "#qiao_quanji-discard",
       })

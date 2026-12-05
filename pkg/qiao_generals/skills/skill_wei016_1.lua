@@ -64,6 +64,8 @@ skill:addEffect(fk.EventPhaseStart, {
         equipIds = room:askToDiscard(to, {
           min_num = need,
           max_num = need,
+          actual_only = true,
+          discard_mode = "effect",
           include_equip = true,
           pattern = EQUIP_PATTERN,
           skill_name = skill.name,
