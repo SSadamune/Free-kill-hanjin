@@ -262,6 +262,30 @@ function Testqiao_buchen_versions:testHaojiePromotionWithHiddenLubu()
   end)
 end
 
+function Testqiao_buchen_versions:testDongzhuoPromotionWithFiveFishGuestDeputy()
+  play("qun006", function(room, p)
+    local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+    local Pair = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+    local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local deputy = "qiao_heg__wei012" -- 禁魏时以群客籍配入典韦。
+    room:setBanner("all_kingdoms", {"qun", "wu", "shu", "han"})
+    room:setTag(Guest.key, nil)
+    room.settings[Guest.settingKey] = true
+    T.installDualGenerals(room, p, {main = "qiao_heg__qun006", deputy = deputy, kingdom = "qun"})
+    Guest.recordEntry(room, deputy, "qun")
+    Pair.lock_opening(room)
+    lu.assertTrue(Guest.enteredAsGuest(room, deputy))
+    lu.assertEquals(Pair.single_fish(deputy, room), 5)
+    lu.assertEquals(Pair.max_hp("qiao_heg__qun006", deputy, room), 4)
+    p.hp, p.maxHp = 3, 4
+    local fish = p:getMark("@yinyangfish")
+    lu.assertTrue(A.ascend(room, p, "qiao_heg__em_qun006", "qun", {kind = "lord"}))
+    lu.assertEquals({p.hp, p.maxHp}, {4, 5})
+    lu.assertEquals(Pair.half_left(p.general, deputy, room), 0)
+    lu.assertEquals(p:getMark("@yinyangfish"), fish)
+  end)
+end
+
 function Testqiao_buchen_versions:testWuhuoMatchesDeclarationOrUnusedSuit()
   play("am_jin039", function(room, p)
     local name = "qiao__skill_am_jin039_1"

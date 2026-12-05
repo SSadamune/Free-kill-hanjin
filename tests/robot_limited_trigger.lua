@@ -117,20 +117,41 @@ function Testqiao_robot_limited_trigger:testHuhuRetainsWhenOwnPeachCanAlreadyRes
   end)
 end
 
-function Testqiao_robot_limited_trigger:testLuanchangRetainsWhenItCannotImproveTheTurn()
+local luanchang = "qiao__skill_em_qun006_2"
+
+local function triggerLuanchangWithGobletIn(room, player, area)
+  T.installDualGenerals(room, player, {
+    main = "qiao_heg__em_qun006", deputy = "qiao_test__qun_2", kingdom = "qun",
+  })
+  player.serverplayer:setState(fk.Player_Robot)
+  room:setPlayerProperty(player, "hp", 1)
+  room:setPlayerProperty(player, "phase", Player.Start)
+  lu.assertTrue(player:isKongcheng())
+
+  -- 清空随机起手可能已经把樽送进弃牌堆，两例都显式摆放这张正式装备。
+  local goblet = assert(table.find(Fk.cards, function(card) return card.name == "qiao__xuehai_mowangzun" end))
+  room:moveCardTo(goblet.id, area, nil, fk.ReasonJustMove)
+  lu.assertEquals(room:getCardArea(goblet.id), area)
+  room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
+  return goblet.id
+end
+
+function Testqiao_robot_limited_trigger:testLuanchangRetainsWhenGobletIsInDrawPile()
   scenario(function(room, player)
-    local skill = "qiao__skill_em_qun006_2"
-    T.installDualGenerals(room, player, {
-      main = "qiao_heg__em_qun006", deputy = "qiao_test__qun_2", kingdom = "qun",
-    })
-    player.serverplayer:setState(fk.Player_Robot)
-    room:setPlayerProperty(player, "hp", 1)
-    room:setPlayerProperty(player, "phase", Player.Start)
-
-    room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
-
-    lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryGame), 0)
+    local id = triggerLuanchangWithGobletIn(room, player, Card.DrawPile)
+    lu.assertEquals(player:usedSkillTimes(luanchang, Player.HistoryGame), 0)
     lu.assertEquals(player:getMark("qiao_luanchang_active"), 0)
+    lu.assertEquals(room:getCardArea(id), Card.DrawPile)
+  end)
+end
+
+function Testqiao_robot_limited_trigger:testLuanchangEquipsGobletFromDiscardPile()
+  scenario(function(room, player)
+    local id = triggerLuanchangWithGobletIn(room, player, Card.DiscardPile)
+    lu.assertEquals(player:usedSkillTimes(luanchang, Player.HistoryGame), 1)
+    lu.assertEquals(player:getMark("qiao_luanchang_active"), 1)
+    lu.assertEquals(room:getCardArea(id), Card.PlayerEquip)
+    lu.assertEquals(room:getCardOwner(id).id, player.id)
   end)
 end
 

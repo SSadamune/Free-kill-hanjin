@@ -13,6 +13,7 @@ local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_sele
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
+local SkillSourceLabels = require "packages.qiao.pkg.qiao_mode.rules.skill_source_labels"
 local Han = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
@@ -877,7 +878,7 @@ local function cardProhibitReason(player, card, method, suffix)
   if not player then return "" end
   for _, skill in ipairs(Fk:currentRoom().status_skills[ProhibitSkill] or Util.DummyTable) do
     if skill[method](skill, player, card) then
-      local name = skill.name
+      local name = SkillSourceLabels.prohibitionSource(skill, player)
       local label = Fk:translate(name)
       if label ~= name then return label .. suffix end
       if name:startsWith("#") and name:endsWith("_prohibit") then
