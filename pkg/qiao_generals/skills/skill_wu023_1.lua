@@ -68,7 +68,9 @@ skill:addEffect("active", {
         prompt = "#qiao__skill_wu023_1-target:::" .. max,
         cancelable = false,
       })
-      for _, to in ipairs(chosen or {}) do
+      chosen = chosen or {}
+      room:sortByAction(chosen)
+      for _, to in ipairs(chosen) do
         if to:isAlive() and not to:isRemoved() then to:setChainState(true) end
       end
       if not player.dead and player:isAlive() then player:setChainState(true) end
@@ -77,6 +79,7 @@ skill:addEffect("active", {
       local targets = table.filter(room:getPresentPlayers(), function(p)
         return p.chained and p:isAlive() and not p:isRemoved()
       end)
+      room:sortByAction(targets)
       for _, to in ipairs(targets) do
         if to:isAlive() and not to:isRemoved() then
           if to == player then

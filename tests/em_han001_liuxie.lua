@@ -225,6 +225,253 @@ function Testqiao_em_han001_liuxie:testTianshouRedirectsEquipToPileAndDraws()
   lu.assertTrue(#lord:getCardIds("h") >= handBefore + 2, "改置诏书后应摸两张")
 end
 
+
+local function useEquipment(room, player, name)
+  local card = assert(room:printCard(name, Card.Spade, 1))
+  room:obtainCard(player, card, false, fk.ReasonJustMove)
+  room:useCard { from = player, tos = { player }, card = Fk:getCardById(card.id) }
+  return card.id
+end
+
+local function zone(room, id)
+  local cardOwner = room:getCardOwner(id)
+  return { room:getCardArea(id), cardOwner and cardOwner.id }
+end
+
+-- 布置装备时暂停天授，避免被测牌在布置阶段就被改走。
+local function withoutTianshou(room, lord, fn)
+  room:handleAddLoseSkills(lord, "-" .. P.TIANSHOU, nil, false, true)
+  local ok, err = pcall(fn)
+  room:handleAddLoseSkills(lord, P.TIANSHOU, nil, false, true)
+  if not ok then error(err, 0) end
+end
+
+-- 在原生事件中插入一次动作，仍由引擎执行整批移动。
+local function onceAt(room, name, timing, accepts, action)
+  local probe = fk.CreateSkill { name = name }
+  local ran = false
+  probe:addEffect(timing, {
+    global = true,
+    can_refresh = function(self, event, target, player, data)
+      return not ran and accepts(target, player, data)
+    end,
+    on_refresh = function(self, event, target, player, data)
+      ran = true
+      action(data)
+    end,
+  })
+  local installed = probe:createSkill()
+  Fk.skills[name] = installed
+  room:addSkill(installed)
+  return function() return ran end
+end
+
+function Testqiao_em_han001_liuxie:testTianshouRedirectsNormalEquipmentUse()
+  local room, lord, other = FkTest.room, p(1), p(4)
+  local seal, sword, oldWeapon
+  inRoom(function()
+    oldWeapon = useEquipment(room, lord, "qiao__crossbow")
+    seal = useEquipment(room, other, "qiao__jade_seal")
+    sword = useEquipment(room, other, "qiao__chixiao_sword")
+  end)
+  lu.assertNotNil(seal)
+  lu.assertNotNil(sword)
+  for _, id in ipairs({ seal, sword }) do
+    lu.assertEquals(room:getCardArea(id), Card.PlayerEquip)
+    lu.assertIs(room:getCardOwner(id), lord)
+  end
+  lu.assertEquals(room:getCardArea(oldWeapon), Card.DiscardPile)
+end
+
+function Testqiao_em_han001_liuxie:testTianshouRedirectsExchangeAndReplacedTreasure()
+  local exchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
+  local room, lord, owner, recipient = FkTest.room, p(1), p(3), p(4)
+  local oldSeal, newSeal, otherTreasure, before
+  inRoom(function()
+    oldSeal = useEquipment(room, lord, "qiao__jade_seal")
+    room:handleAddLoseSkills(lord, "-" .. P.TIANSHOU, nil, false, true)
+    newSeal = useEquipment(room, owner, "qiao__jade_seal")
+    otherTreasure = useEquipment(room, recipient, "qiao__peace_spell")
+    room:handleAddLoseSkills(lord, P.TIANSHOU, nil, false, true)
+    before = lord:getHandcardNum()
+    exchange.swapEquips(room, lord, owner, recipient, { newSeal }, { otherTreasure }, "test")
+  end)
+  lu.assertEquals(room:getCardArea(newSeal), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(newSeal), lord)
+  lu.assertEquals(lord:getPile(P.PILE), { oldSeal })
+  lu.assertEquals(lord:getHandcardNum(), before + 2)
+  lu.assertEquals(room:getCardArea(otherTreasure), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(otherTreasure), owner)
+end
+
+function Testqiao_em_han001_liuxie:testTianyueAndTianshouCascadeFromActivePlacement()
+  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+  local room, lord, bei, target, owner = FkTest.room, p(1), p(2), p(3), p(4)
+  local sword, crossbow, dragon
+  inRoom(function()
+    withoutTianshou(room, lord, function()
+      crossbow = useEquipment(room, lord, "qiao__crossbow")
+      sword = useEquipment(room, target, "qiao__chixiao_sword")
+    end)
+    lu.assertEquals(zone(room, crossbow), { Card.PlayerEquip, lord.id })
+    lu.assertEquals(zone(room, sword), { Card.PlayerEquip, target.id })
+    room:handleAddLoseSkills(bei, "qiao__skill_em_shu001_2", nil, false, true)
+    dragon = assert(room:printCard("qiao__dragon_phoenix", Card.Spade, 2)).id
+    room:obtainCard(owner, dragon, false, fk.ReasonJustMove)
+    lu.assertEquals(zone(room, dragon), { Card.PlayerHand, owner.id })
+    placement.put(room, target, dragon, "test", owner)
+  end)
+  lu.assertEquals({
+    fly = zone(room, dragon), sword = zone(room, sword), crossbow = zone(room, crossbow),
+  }, {
+    fly = { Card.PlayerHand, bei.id },
+    sword = { Card.PlayerEquip, lord.id },
+    crossbow = { Card.DiscardPile, nil },
+  }, "飞龙归君刘备手牌、赤霄入刘协装备区、刘协旧弩进弃牌堆")
+end
+
+function Testqiao_em_han001_liuxie:testActivePlacementReplacementMovesIndependentlyWhenRedirected()
+  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+  local room, lord, owner, recipient = FkTest.room, p(1), p(3), p(4)
+  local sword, lordWeapon, recipientWeapon
+  inRoom(function()
+    lordWeapon = useEquipment(room, lord, "qiao__crossbow")
+    recipientWeapon = useEquipment(room, recipient, "qiao__crossbow")
+    sword = assert(room:printCard("qiao__chixiao_sword", Card.Heart, 9)).id
+    room:obtainCard(owner, sword, false, fk.ReasonJustMove)
+    placement.put(room, recipient, sword, "test", owner)
+  end)
+  lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(sword), lord)
+  lu.assertEquals(room:getCardArea(lordWeapon), Card.DiscardPile)
+  lu.assertEquals(room:getCardArea(recipientWeapon), Card.DiscardPile,
+    "原主动置入对应的离栏动作不因新装被改写而取消")
+  lu.assertTrue(recipient:hasEmptyEquipSlot(Card.SubtypeWeapon))
+end
+
+function Testqiao_em_han001_liuxie:testNormalUseRedirectKeepsReplacedEquipmentDeparture()
+  local room, lord, user = FkTest.room, p(1), p(3)
+  local crossbow, sword
+  inRoom(function()
+    crossbow = useEquipment(room, user, "qiao__crossbow")
+    sword = useEquipment(room, user, "qiao__chixiao_sword")
+  end)
+  lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(sword), lord)
+  lu.assertEquals(room:getCardArea(crossbow), Card.DiscardPile,
+    "正常使用的旧装离栏独立于新装改移")
+end
+
+function Testqiao_em_han001_liuxie:testNormalUseRedirectsOldEquipmentAndStillEquipsNew()
+  local room, lord, user = FkTest.room, p(1), p(3)
+  local sword, crossbow
+  inRoom(function()
+    withoutTianshou(room, lord, function()
+      sword = useEquipment(room, user, "qiao__chixiao_sword")
+    end)
+    lu.assertEquals(zone(room, sword), { Card.PlayerEquip, user.id })
+    crossbow = useEquipment(room, user, "qiao__crossbow")
+  end)
+  lu.assertEquals(room:getCardArea(crossbow), Card.PlayerEquip,
+    "正常使用的新装不因旧装改移而取消入栏")
+  lu.assertIs(room:getCardOwner(crossbow), user)
+  lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(sword), lord)
+end
+
+function Testqiao_em_han001_liuxie:testShouxiBlockedActivePlacementKeepsIncomingInSource()
+  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+  local HAN021 = "qiao__skill_han021_1"
+  local room, guard, target, enemy = FkTest.room, p(2), p(3), p(4)
+  local oldWeapon, incoming, payment
+  inRoom(function()
+    skill_test.installDualGenerals(room, guard, {
+      main = "qiao_heg__han021", deputy = "qiao_test__han_2", kingdom = "han",
+    })
+    lu.assertTrue(guard:hasSkill(HAN021), "曹节应持有守玺")
+    oldWeapon = useEquipment(room, target, "qiao__crossbow")
+    payment = assert(room:printCard("qiao__jink", Card.Spade, 7)).id
+    room:obtainCard(guard, payment, false, fk.ReasonJustMove)
+    incoming = assert(room:printCard("qiao__crossbow", Card.Club, 8)).id
+    room:obtainCard(enemy, incoming, false, fk.ReasonJustMove)
+  end)
+  local returned, asked
+  skill_test.withSkillRequests(room, HAN021, {
+    askToDiscard = function(self, who, params)
+      asked = true
+      self:throwCard({ payment }, params.skill_name, who, who)
+      return { payment }
+    end,
+  }, function()
+    inRoom(function()
+      returned = placement.put(room, target, incoming, "test", enemy)
+    end)
+  end)
+  lu.assertTrue(asked, "守玺应实际询问")
+  lu.assertEquals(zone(room, oldWeapon), { Card.PlayerEquip, target.id })
+  lu.assertEquals(zone(room, incoming), { Card.PlayerHand, enemy.id },
+    "旧装被守玺防止离栏后，新装留在原区域")
+  lu.assertEquals(returned, {}, "入栏失败时置入入口应返回空表")
+end
+
+function Testqiao_em_han001_liuxie:testBlockedTransferDoesNotFreeSourceSlot()
+  local room, first, second, owner = FkTest.room, p(2), p(3), p(4)
+  inRoom(function()
+    local a = useEquipment(room, first, "qiao__crossbow")
+    local b = useEquipment(room, second, "qiao__crossbow")
+    local incoming = room:printCard("qiao__crossbow", Card.Club, 8).id
+    room:obtainCard(owner, incoming, false, fk.ReasonJustMove)
+    room:moveCards(
+      { ids = { incoming }, from = owner, to = first, toArea = Card.PlayerEquip, moveReason = fk.ReasonPut },
+      { ids = { a }, from = first, to = second, toArea = Card.PlayerEquip, moveReason = fk.ReasonPut })
+    lu.assertEquals(zone(room, a), { Card.PlayerEquip, first.id })
+    lu.assertEquals(zone(room, b), { Card.PlayerEquip, second.id })
+    lu.assertEquals(zone(room, incoming), { Card.PlayerHand, owner.id })
+  end)
+end
+
+function Testqiao_em_han001_liuxie:testNormalUseBlockedArrivalLeavesProcessingForCleanup()
+  local room, user = FkTest.room, p(3)
+  local oldWeapon, newWeapon
+  inRoom(function()
+    oldWeapon = useEquipment(room, user, "qiao__crossbow")
+  end)
+  inRoom(function()
+    newWeapon = assert(room:printCard("qiao__crossbow", Card.Club, 8)).id
+    room:obtainCard(user, newWeapon, false, fk.ReasonJustMove)
+    local ran = onceAt(room, "#qiao_test_normal_arrival_block", fk.BeforeCardsMove,
+      function(_, _, data)
+        return table.find(data, function(move)
+          return move.toArea == Card.PlayerEquip and move.moveReason == fk.ReasonUse
+        end) ~= nil
+      end, function(data)
+        room:cancelMove(data, { oldWeapon })
+      end)
+    room:useCard { from = user, tos = { user }, card = Fk:getCardById(newWeapon) }
+    lu.assertTrue(ran())
+  end)
+  lu.assertEquals(zone(room, oldWeapon), { Card.PlayerEquip, user.id })
+  lu.assertEquals(zone(room, newWeapon), { Card.DiscardPile, nil },
+    "入栏失败的处理区牌由原用牌流程清理")
+  lu.assertEquals(user:getEquipments(Card.SubtypeWeapon), { oldWeapon })
+end
+
+function Testqiao_em_han001_liuxie:testSameBatchEquipTransferCycle()
+  local room, a, b = FkTest.room, p(3), p(4)
+  local aWeapon, bWeapon
+  inRoom(function()
+    aWeapon = useEquipment(room, a, "qiao__crossbow")
+    bWeapon = useEquipment(room, b, "qiao__crossbow")
+  end)
+  inRoom(function()
+    room:moveCards(
+      { ids = { aWeapon }, from = a, to = b, toArea = Card.PlayerEquip, moveReason = fk.ReasonJustMove },
+      { ids = { bWeapon }, from = b, to = a, toArea = Card.PlayerEquip, moveReason = fk.ReasonJustMove })
+  end)
+  lu.assertEquals(zone(room, aWeapon), { Card.PlayerEquip, b.id })
+  lu.assertEquals(zone(room, bWeapon), { Card.PlayerEquip, a.id })
+end
+
 function Testqiao_em_han001_liuxie:testNormalSealToZhaoshuDoesNotDraw()
   local room, lord = FkTest.room, p(1)
   local seal, before

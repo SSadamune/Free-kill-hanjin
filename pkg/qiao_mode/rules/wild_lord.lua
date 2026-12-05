@@ -51,6 +51,7 @@ function M.found(room, player, originalKingdom)
   room:setPlayerProperty(player, "role_shown", true)
   room:setPlayerProperty(player, "role", "wild")
   room:setPlayerMark(player, "__heg_construct_wild", 1)
+  room:setPlayerMark(player, "_wild_gained", 1) -- “野”势力的君主没有可消耗的野心家标记。
 end
 
 function M.onWildReveal(player)

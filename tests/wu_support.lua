@@ -345,6 +345,33 @@ function Testqiao_wu_support:testXiaojiDrawsMoreOutsideOwnTurn()
   room().askToSkillInvoke = oldInvoke
 end
 
+function Testqiao_wu_support:testXiaojiTriggersOnceWhenDrowningDiscardsTwoEquipment()
+  local actor, owner = p(1), p(2)
+  grant(owner, XIAOJI)
+  clearCards(owner)
+  equip(owner, give(owner, "qiao__qinggang_sword"))
+  equip(owner, give(owner, "qiao__eight_diagram"))
+  local asks = 0
+  local oldAsk, oldInvoke = room().askToChoice, room().askToSkillInvoke
+  room().askToChoice = function(self, who, params)
+    if params.skill_name == "qiao__drowning" then return "qiao__drowning_throw" end
+    return oldAsk(self, who, params)
+  end
+  room().askToSkillInvoke = function(self, who, params)
+    if params.skill_name ~= XIAOJI then return oldInvoke(self, who, params) end
+    asks = asks + 1
+    return true
+  end
+  inRoom(function()
+    room().current = actor
+    room():useCard { from = actor, tos = { owner }, card = Fk:cloneCard("qiao__drowning") }
+  end)
+  room().askToChoice, room().askToSkillInvoke = oldAsk, oldInvoke
+  lu.assertEquals(#owner:getCardIds("e"), 0)
+  lu.assertEquals(asks, 1)
+  lu.assertEquals(owner:getHandcardNum(), 2)
+end
+
 function Testqiao_wu_support:testZhijianHandAndEquipSources()
   local p1, p2 = p(1), p(2)
   grant(p1, ZHIJIAN)

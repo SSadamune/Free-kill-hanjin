@@ -16,7 +16,7 @@
 
 > 其他角色的判定阶段开始时，你可以将“念增”中的一个“不为最多”改为“唯一最多”，然后令其此阶段场上视为有【乐不思蜀】或【兵粮寸断】。
 
-询问是否发动〖擅专〗时，曹爽在同一次询问中选定要修改的〖念增〗条件和牌名。 接线入口为 `fk.EventPhaseStart`、`fk.EventPhaseProceeding`。 [qiao__skill_am_wei077_2](../../../../../pkg/qiao_buchen/skills/skill_am_wei077_2.lua)
+询问是否发动〖擅专〗时，客户端将该技能的原生单选请求显示为三行两列的弹窗，并在底部提供取消按钮。已修改条件仍占原行，该行的两个选项停用。选中时回传原生选项 ID 列表，取消时回传空列表。接线入口为 `fk.EventPhaseStart`、`fk.EventPhaseProceeding`。[技能实现](../../../../../pkg/qiao_buchen/skills/skill_am_wei077_2.lua) · [弹窗](../../../../../pkg/qiao_mode/qml/ShanzhuanChoiceBox.qml)
 
 ## 验证
 
