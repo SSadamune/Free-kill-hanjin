@@ -631,7 +631,7 @@ function Testqiao_buchen_upper:testYueyuanNoTargetsAndTwoTargets()
   end)
 end
 
-function Testqiao_buchen_upper:testFenchengVoidedPaymentPaysButDoesNotRaiseNextThreshold()
+function Testqiao_buchen_upper:testFenchengCountsVoidedPaymentForNextThreshold()
   play("em_qun006", function(room, p, first, second)
     local M = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
     for i = 4, #room.players do room.players[i].dead = true end
@@ -644,14 +644,12 @@ function Testqiao_buchen_upper:testFenchengVoidedPaymentPaysButDoesNotRaiseNextT
     local guoan = give(room, first, "strengthen_state", Card.Heart)
     local one = give(room, second, "jink", Card.Spade)
     FkTest.setNextReplies(first, { FkTest.ReplyDiscard({ guoan.id }) })
-    FkTest.setNextReplies(second, { FkTest.ReplyDiscard({ one.id }) })
     M.resolve(p, "qiao__mojun_fencheng")
-    -- 上家以被移出游戏的【固国安邦】完成支付并免伤；实际入弃牌堆 0 张，
-    -- 所以下家只需弃 1 张。
+    -- 上家的弃置对象有一张，下家须弃至少两张。
     lu.assertEquals(first.hp, 9)
-    lu.assertEquals(second.hp, 9)
+    lu.assertEquals(second.hp, 7)
     lu.assertEquals(room:getCardArea(guoan.id), Card.Void)
-    lu.assertEquals(room:getCardArea(one.id), Card.DiscardPile)
+    lu.assertTrue(table.contains(second:getCardIds('h'), one.id))
   end)
 end
 
