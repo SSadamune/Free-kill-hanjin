@@ -41,8 +41,15 @@ QtObject {
   function tr(text) { return text }
   function hasTranslate(text) { return true }
   function ev(code) {
-    if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())')
-      return '{"skills":[],"cards":{}}'
+    if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())') {
+      const generals = ["qiao_heg__qunhan026", "qiao_heg__han055"].map(id =>
+        ({ id, title: id, page: "general", commander: { card: "card", label: "card", retinues: [] } }));
+      return JSON.stringify({ skills: [], cards: {}, generals });
+    }
+    if (code === 'require("packages.qiao.pkg.qiao_mode.rules.guest_factions").guests')
+      return { qiao_heg__han055: ["qun", "shu"] };
+    if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.general_overview").zhenshiRanks())')
+      return "{}";
     if (code.startsWith("Fk.generals[") && code.endsWith(".qiaoKingdoms)")) {
       if (code.includes('Fk.generals["qiao_heg__weishujin028"]'))
         return '["wei","shu","jin"]'
@@ -115,6 +122,9 @@ QtObject {
   function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012"] }
   function getSameGenerals(name) { return [] }
   function getGeneralData(name) {
+    if (name === "qiao_heg__qunhan026") return { extension: "qiao", kingdom: "qun", subkingdom: "han" };
+    if (name === "qiao_heg__han055") return { extension: "qiao", kingdom: "han", subkingdom: "" };
+    if (name === "qiao_heg__am_qunweiwu035") return { kingdom: "wild", subkingdom: "" };
     const kingdoms = { qiao_heg__qun012: "qun", qiao_heg__han014: "han" };
     return { kingdom: kingdoms[name] ?? "jin", subkingdom: "" };
   }
@@ -222,6 +232,26 @@ Rectangle {
     "LunarLtk/Components/Photo/SkinMedia.qml": "import QtQuick\nItem {}\n",
     "LunarLtk/Models/Popups/qmldir": "ChooseGeneralModel 1.0 ChooseGeneralModel.qml\n",
     "LunarLtk/Pages/Popups/qmldir": "GraphicsBox 1.0 GraphicsBox.qml\n",
+    # Native overview shell. The extension installs its own skill tab into this loader.
+    "LunarLtk/Pages/qmldir": "GeneralsOverview 1.0 GeneralsOverview.qml\n",
+    "LunarLtk/Pages/GeneralsOverview.qml": """import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+Item {
+  property int stat: 0
+  property var generals: []
+  GridView {}
+  ToolBar { contentItem: Item { RowLayout { ToolButton { text: "Revert Selection" } } } }
+  Popup { width: 450; height: 400; contentItem: Item { Loader { source: "GeneralDetailPage.qml" } } }
+}
+""",
+    "LunarLtk/Pages/GeneralDetailPage.qml": """import QtQuick
+import QtQuick.Controls
+Item {
+  property string general: "qiao_heg__qunhan026"
+  SwipeView { Loader {} }
+}
+""",
     "LunarLtk/Pages/Popups/GraphicsBox.qml": """import QtQuick
 Item {
   property alias title: titleText
@@ -256,11 +286,35 @@ Window {
   readonly property string selectedGeneral: model.result[0] ?? ""
   readonly property alias generalCardPresentation: presentation
 
+  Loader { id: overviewLoader; active: false; sourceComponent: Qiao.QiaoGeneralsOverview {} }
+
+  function openOverview() {
+    overviewLoader.active = true;
+    overviewLoader.item.generalDetailPopup.open();
+  }
+
+  function overviewLinkTitle(name, showGuests) {
+    const overview = overviewLoader.item;
+    const toggle = find(overview.toolbarRow, child => child.text === "qiao_guest_illustrations");
+    toggle.checked = showGuests;
+    overview.detailPage.general = name;
+    const pane = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferencePane");
+    pane.reset();
+    const text = find(pane, child => child.objectName === "qiaoSkillReferenceDescription");
+    if (!text.text.includes('href="' + name + '"')) return "missing commander link";
+    text.linkActivated(name);
+    return text.getText(0, text.length);
+  }
+
   Qiao.GeneralCardPresentation {
     id: presentation
     inRoom: true
     enabledInContext: true
-    factions: ({ qiao_heg__qun012: ["han", "qun"] })
+    factions: ({
+      qiao_heg__qun012: ["han", "qun"], qiao_heg__qunweiwu035: ["wei", "wu"],
+      qiao_heg__hanjin058: ["han", "shu"],
+    })
+    guestFactionMap: ({ qiao_heg__qun012: ["han", "qun"], qiao_heg__hanjin058: ["han", "shu", "qun"] })
   }
 
   Item {
@@ -297,6 +351,13 @@ Window {
   function previewFactions(name) {
     return presentation.appearanceFor(name).factions;
   }
+
+  function cardBorder(card) {
+    const border = find(card, child => child instanceof Qiao.GuestFactionBorder && child.visible);
+    return border ? Array.from(border.factions) : [];
+  }
+
+  function detailBorder() { return cardBorder(playerDetails); }
 
   function checkPreviews(on, replaced) {
     const faction = replaced ? "han" : "qun";
@@ -342,7 +403,8 @@ Window {
   }
 
   function allowOriginalFaction() {
-    presentation.factions = {};
+    presentation.factions = { qiao_heg__qun012: ["qun"] };
+    presentation.guestFactionMap = {};
   }
 
   function showInfoPopup(component, params) {
@@ -507,6 +569,18 @@ def main():
             if actual != expected:
                 fail(f"Wrong printed factions for {name}: {actual}, expected {expected}")
         check_offer(cai, "han", "qun", f"guest/{cai}.jpg", False)
+        if scene.cardBorder(offer).toVariant() != ["han", "qun"]:
+            fail("An active guest must have a border in just its allowed factions")
+        for name, border in (
+            ("qiao_heg__hanjin058", ["han", "shu"]),  # Huyan: Jin and Qun banned
+            ("qiao_heg__qunweiwu035", []),            # Loyalty version: no registered guests
+            ("qiao_heg__am_qunweiwu035", ["wild"]),   # Original: its own wild border
+        ):
+            scene.changePortraits(name, "anjiang")
+            actual = scene.detailBorder().toVariant()
+            if actual != border:
+                fail(f"Wrong detail border for {name}: {actual}, expected {border}")
+        scene.changePortraits(cai, "qiao_heg__han014")
         if not scene.checkPreviews(True, True):
             fail("The room previews did not show guest artwork and factions together")
         if not scene.checkDesktopFactionMarkers():
@@ -544,6 +618,8 @@ def main():
 
         scene.allowOriginalFaction()
         check_offer(cai, "qun", "", f"guest/{cai}.jpg", False)
+        if scene.cardBorder(offer).toVariant() or scene.detailBorder().toVariant():
+            fail("A general with inactive guest affiliations kept a guest border on its offer or detail card")
         if not scene.checkPreviews(True, False):
             fail("Cards with a permitted original faction did not keep their faction with guest artwork")
 
@@ -557,12 +633,23 @@ def main():
         if not scene.checkHiddenPortraits(True, True):
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
+        scene.openOverview()
+        for name, show_guests, expected in (
+            ("qiao_heg__qunhan026", False, "qun／han"),
+            ("qiao_heg__han055", True, "qun／shu"),
+            ("qiao_heg__han055", False, "han"),
+        ):
+            title = scene.overviewLinkTitle(name, show_guests)
+            if not title.startswith(expected + " "):
+                fail(f"Wrong overview link heading for {name}: {title!r}, expected {expected!r}")
+
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")
         print("PASS: right-click and long press refresh the portrait, factions and ascension badge in place")
         print("PASS: disabling guest replacements restores the ordinary portrait and faction")
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
+        print("PASS: guest borders require active guest factions; overview links follow the catalog faction toggle")
     finally:
         engine.deleteLater()
         app.processEvents()
