@@ -92,6 +92,10 @@ M.XIACE_MINUS_MARK = "qiao_sp_xiace_minus-turn"
 M.JUETU_BR_KEY = "qiao_sp_juetu_battle_royal"
 M.HEG_MARKS = { "yinyangfish", "companion", "vanguard", "wild" }
 M.PROHIBIT_SOURCES = {}
+M.LIMENG_COST = {
+  skill_name = "qiao__skill_jin058_2", discard_mode = "cost", include_equip = true,
+  pattern = ".|.|.|.|.|trick,equip", min_num = 1, max_num = 1,
+}
 
 function M.present(player)
   return RemovedTargets.isPresent(player)

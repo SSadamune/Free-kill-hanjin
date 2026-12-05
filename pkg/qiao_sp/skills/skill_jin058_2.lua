@@ -22,14 +22,7 @@ skill:addEffect(fk.EventPhaseStart, {
       or not SP.present(player) or not player:hasSkill(skill.name) then
       return false
     end
-    local discardable = SharedDiscard.check(player, {
-      skill_name = skill.name,
-      discard_mode = "cost",
-      include_equip = true,
-      pattern = ".|.|.|.|.|trick,equip",
-      min_num = 1,
-      max_num = 1,
-    })
+    local discardable = SharedDiscard.check(player, SP.LIMENG_COST)
     return discardable.executable and hasLimengPair(player.room)
   end,
   on_cost = function(self, event, target, player, data)
@@ -48,8 +41,8 @@ skill:addEffect(fk.EventPhaseStart, {
     local cost = event:getCostData(self) or {}
     local cards = cost.cards or {}
     local tos = cost.tos or {}
-    if #cards == 0 or #tos < 2 then return end
-    room:throwCard(cards, skill.name, player, player)
+    if #tos ~= 2 or not SP.areLimengPair(room, tos[1], tos[2]) then return end
+    if not SharedDiscard.payDiscardCost(player, cards, SP.LIMENG_COST) then return end
     local t1, t2 = tos[1], tos[2]
     if SP.present(t1) and SP.present(t2) then
       room:damage {

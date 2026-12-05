@@ -102,52 +102,44 @@ skill:addEffect(fk.AfterCardsMove, {
   end,
 })
 
--- 司马萱〖齐眉〗：手牌数变化至与对方相同时令对方摸一张牌（每回合共用限一次）。
+-- 同一次移动可以同时收牌和交牌，手牌数的变化以两者相抵后的张数为准。
+local function handDelta(player, moves)
+  local delta = 0
+  for _, move in ipairs(moves) do
+    if move.to == player and move.toArea == Card.PlayerHand then
+      delta = delta + #move.moveInfo
+    end
+    if move.from == player then
+      for _, info in ipairs(move.moveInfo) do
+        if info.fromArea == Card.PlayerHand then delta = delta - 1 end
+      end
+    end
+  end
+  return delta
+end
+
+local function qimeiDrawer(player, moves)
+  if not SP.present(player) or player:getMark(SP.QIMEI_HAND_DONE) > 0 then return end
+  local partnerId = player:getMark(SP.QIMEI_PARTNER)
+  if partnerId == 0 then return end
+  local partner = player.room:getPlayerById(partnerId)
+  if not SP.present(partner) or player:getHandcardNum() ~= partner:getHandcardNum() then return end
+  if handDelta(player, moves) ~= 0 then return partner end
+  if handDelta(partner, moves) ~= 0 then return player end
+end
+
 skill:addEffect(fk.AfterCardsMove, {
   global = true,
   mute = true,
   can_trigger = function(self, event, target, player, data)
-    if not SP.present(player) then return false end
-    local partnerId = player:getMark(SP.QIMEI_PARTNER)
-    if partnerId == 0 or player:getMark(SP.QIMEI_HAND_DONE) > 0 then return false end
-    local partner = player.room:getPlayerById(partnerId)
-    if not SP.present(partner) then return false end
-    if player:getHandcardNum() ~= partner:getHandcardNum() then return false end
-    local pChanged, bChanged = false, false
-    for _, move in ipairs(data or {}) do
-      if move.to == player and move.toArea == Card.PlayerHand then pChanged = true end
-      if move.to == partner and move.toArea == Card.PlayerHand then bChanged = true end
-      for _, info in ipairs(move.moveInfo or {}) do
-        if info.fromArea == Card.PlayerHand then
-          if move.from == player then pChanged = true end
-          if move.from == partner then bChanged = true end
-        end
-      end
-    end
-    return pChanged ~= bChanged or (pChanged and bChanged)
+    return qimeiDrawer(player, data) ~= nil
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
-    local room = player.room
-    local partner = room:getPlayerById(player:getMark(SP.QIMEI_PARTNER))
-    if not SP.present(partner) or player:getMark(SP.QIMEI_HAND_DONE) > 0 then return end
-    if player:getHandcardNum() ~= partner:getHandcardNum() then return end
-    local pChanged, bChanged = false, false
-    for _, move in ipairs(data or {}) do
-      if move.to == player and move.toArea == Card.PlayerHand then pChanged = true end
-      if move.to == partner and move.toArea == Card.PlayerHand then bChanged = true end
-      for _, info in ipairs(move.moveInfo or {}) do
-        if info.fromArea == Card.PlayerHand then
-          if move.from == player then pChanged = true end
-          if move.from == partner then bChanged = true end
-        end
-      end
-    end
-    local drawer = pChanged and partner or player
-    room:setPlayerMark(player, SP.QIMEI_HAND_DONE, 1)
-    if SP.present(drawer) then
-      drawer:drawCards(1, "qiao__skill_jin088_1")
-    end
+    local drawer = qimeiDrawer(player, data)
+    if not drawer then return end
+    player.room:setPlayerMark(player, SP.QIMEI_HAND_DONE, 1)
+    drawer:drawCards(1, "qiao__skill_jin088_1")
   end,
 })
 
