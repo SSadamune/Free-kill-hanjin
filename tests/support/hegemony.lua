@@ -13,6 +13,14 @@ local pairsForSeats = {
   { "hs__yuanshao", "hs__yanliangwenchou" },
 }
 
+-- The native backend dispatches requests on the online controller's own socket.
+-- FkTest also puts reply queues on other seats, which share no such client.
+local function sendSingleClientRequest(controller, ...)
+  if controller:getId() == ClientInstance.client:getSelf():getId() and controller:getState() == fk.Player_Online then
+    return fk.ServerPlayer.doRequest(controller, ...)
+  end
+end
+
 local function useBlankOpening(logic, kingdoms)
   local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
   local choose = logic.chooseGenerals
@@ -68,6 +76,9 @@ function M.createRoom(options)
   function backend:getSessionData() return self._session_data or "{}" end
   function backend:setSessionData(data) self._session_data = data end
   backend:getOwner()._fake_router = ClientInstance.client
+  for _, controller in fk.qlist(backend:getPlayers()) do
+    if controller.doRequest == fk.ServerPlayer.doRequest then controller.doRequest = sendSingleClientRequest end
+  end
   backend._settings = cbor.encode {
     gameMode = modeName, generalNum = 5, generalTimeout = 1, luckTime = 0,
     disabledPack = {}, disabledGenerals = {}, enableFreeAssign = false,
