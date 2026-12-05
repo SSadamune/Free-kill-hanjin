@@ -4,7 +4,7 @@
 
 ## 当前验收基线
 
-- **大旗代弃复检（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按本次实际移入弃牌堆的实体计算后效。【固国安邦】移出游戏仍可支付消耗。四项新场景和相关行为用例合跑 95/95 通过。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
+- **大旗代弃复检（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按执行弃置动作时的对象牌计算张数或花色。【固国安邦】移出游戏仍计入对应后效。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
 
 - **大旗代弃按两类处理（#112）**。消耗弃可用合格的“薪”或回合外获授权的“奇珍”补足；效果弃按实际牌区约束张数。审阅后补齐〖奋迅〗、〖潜袭〗、〖进趋〗和〖奋命〗，〖天命〗改走公共效果弃。六套定向回归 181/181 通过，含空手群角色在真实【杀】结算中以“奇珍”打出【闪】。前一版全量 2,156/2,157，本轮已复测唯一失败的〖天命〗异常回包。安装包 1,610 个文件与本轮程序一致。[实现与验收](implementation/generals/fa/em-wu010.md) · [原生回归](../../tests/fa_lords_wqj.lua)
 

@@ -57,14 +57,9 @@ end
 
 function M.dyingAid(p, dying, name)
   p:drawCards(4, name)
-  -- 先只选牌；花色必须按真正进入弃牌堆的牌统计，移出游戏的牌不算实际弃置。
-  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, "effect", 4, nil, false, true)
-  local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
-  local _, moved = Discard.discardForCost(p, ids, {
-    min_num = 4, max_num = 4, discard_mode = "effect", include_equip = true, skill_name = name,
-  })
+  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, "effect", 4)
   local suits = {}
-  for id in pairs(moved or {}) do
+  for _, id in ipairs(ids) do
     table.insertIfNeed(suits, Fk:getCardById(id).suit)
   end
   if #suits == 4 and not table.contains(suits, Card.NoSuit) and M.present(dying) and M.present(p) then
