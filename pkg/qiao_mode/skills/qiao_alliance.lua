@@ -62,8 +62,7 @@ skill:addEffect("active", {
     local target = effect.tos and effect.tos[1]
     local cards = effect.cards or {}
     if player == nil or target == nil or player.dead or player:isRemoved() or target.dead or target:isRemoved()
-      or (player:usedSkillTimes(skill.name, Player.HistoryPhase) > 1
-        and player:getMark("qiao_sp_heyi_borrowing-phase") == 0)
+      or player:usedSkillTimes(skill.name, Player.HistoryPhase) > 1
       or #cards < 1 or #cards > 3 then return end
     local sameQun = Yuan.canAlly(player, target)
     if not (sameQun or Heg.canAlliance(player, target)) or target:isHandAreaSealed() then return end

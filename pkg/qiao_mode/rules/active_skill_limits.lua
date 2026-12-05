@@ -62,13 +62,15 @@ end
 ---@param player Player
 ---@param room? Room|Client
 ---@return boolean
-function M.exhausted(skill, player, room)
+---@param borrowedPhase? boolean @ 已确认借用阶段次数的出牌回包
+function M.exhausted(skill, player, room, borrowedPhase)
   if player == nil then return false end
   room = room or Fk:currentRoom()
   if not inMode(room) or not M.appliesTo(skill) then return false end
 
   local skeleton = skill:getSkeleton()
-  for scope = Player.HistoryPhase, Player.HistoryGame do
+  local firstScope = borrowedPhase and Player.HistoryTurn or Player.HistoryPhase
+  for scope = firstScope, Player.HistoryGame do
     local effectLimit = limitAt(skill.max_use_time, scope, skill, player)
     if effectLimit ~= nil
       and player:usedEffectTimes(skill.name, scope) >= effectLimit then
@@ -96,13 +98,33 @@ function ServerPlayCard:targetValidity(id)
   return not RemovedTargets.isRemoved(self.room:getPlayerById(id)) and ReqPlayCard.targetValidity(self, id)
 end
 
+-- 仅给服务端确认的这份出牌回包借一次阶段额度。原生技能事件仍会记录实际发动。
+local borrowedUses = setmetatable({}, { __mode = "k" })
+
+function M.useWithBorrowedPhase(room, player, reply, donor)
+  local previous = borrowedUses[player]
+  borrowedUses[player] = { reply = reply, donor = donor }
+  local ok, err = pcall(room.handleUseCardReply, room, player, reply, nil)
+  borrowedUses[player] = previous
+  if not ok then error(err, 0) end
+end
+
+function M.takePhaseDonor(player, skill)
+  local use = borrowedUses[player]
+  if use and use.reply.card.skill == skill.name then
+    borrowedUses[player] = nil
+    return use.donor
+  end
+end
+
 function M.validReply(room, player, reply)
   if reply.targets ~= nil and type(reply.targets) ~= "table" then return false end
   if not RemovedTargets.validReply(room, player, reply) then return false end
   if type(reply.card) ~= "table" then return true end
   local name = reply.card.skill
   local skill = Fk.skills[name]
-  if skill == nil or M.exhausted(skill, player, room) then return false end
+  local borrowed = borrowedUses[player]
+  if skill == nil or M.exhausted(skill, player, room, borrowed and borrowed.reply == reply) then return false end
   local cards, targets = reply.card.subcards, reply.targets or {}
   if type(cards) ~= "table" then return false end
   if (name == Array.skill or name == Bian.ZUOCI_SKILL) and not skill:canUse(player) then return false end

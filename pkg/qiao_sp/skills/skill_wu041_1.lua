@@ -5,7 +5,6 @@ local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
 local PILE = "qiao_sp_ze"
-local TARGET_MARK = "qiao_sp_yinbing_target"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu041_1",
@@ -47,11 +46,12 @@ skill:addEffect(fk.EventPhaseStart, {
     if actualLost <= 0 or not SP.present(player) then return end
     local source = Markers.chooseForSkill(player, self, skill.name)
     if not source then return end
+    if #Markers.cards(player, source, PILE) == 0 then source.protectedPlayer = nil end
     local cards = room:getNCards(actualLost)
     if #cards > 0 then
       Markers.put(player, source, skill.name, cards, true)
     end
-    if not SP.present(player) or #player:getPile(PILE) == 0 then return end
+    if not SP.present(player) or #Markers.cards(source.holder or player, source, PILE) == 0 then return end
     local targets = room:getPresentPlayers()
     if #targets == 0 then return end
     local chosen = room:askToChoosePlayers(player, {
@@ -64,24 +64,29 @@ skill:addEffect(fk.EventPhaseStart, {
     })
     local to = chosen and chosen[1]
     if to then
-      room:setPlayerMark(player, TARGET_MARK, to.id)
+      source.protectedPlayer = to.id
     end
   end,
 })
+
+local function protectingCards(player, target)
+  return table.filter(player:getPile(PILE), function(id)
+    local source = Markers.sourceOf(player.room, id)
+    return source and source.protectedPlayer == target.id
+  end)
+end
 
 skill:addEffect(fk.DamageInflicted, {
   global = true,
   is_delay_effect = true,
   anim_type = "defensive",
   can_trigger = function(self, event, target, player, data)
-    return SP.present(player)
-      and player:getMark(TARGET_MARK) == target.id
-      and #player:getPile(PILE) > 0
+    return SP.present(player) and #protectingCards(player, target) > 0
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local pile = player:getPile(PILE)
+    local pile = protectingCards(player, target)
     if #pile == 0 then return end
     local id = pile[1]
     if #pile > 1 then
@@ -94,9 +99,6 @@ skill:addEffect(fk.DamageInflicted, {
       if table.contains(pile, chosen) then id = chosen end
     end
     room:moveCardTo({ id }, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, skill.name, nil, true, player)
-    if #player:getPile(PILE) == 0 then
-      room:setPlayerMark(player, TARGET_MARK, 0)
-    end
     data:preventDamage()
   end,
 })
@@ -114,7 +116,6 @@ skill:addEffect(fk.EventPhaseStart, {
     local room = player.room
     local pile = table.simpleClone(player:getPile(PILE))
     local n = #pile
-    room:setPlayerMark(player, TARGET_MARK, 0)
     if n == 0 then return end
     room:obtainCard(player, pile, true, fk.ReasonJustMove, player, skill.name)
     if SP.present(player) and player:isWounded() then

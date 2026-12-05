@@ -64,6 +64,12 @@ local function candidates(player, effect, root)
   return list
 end
 
+-- 延时效果按实体牌查询其技能来源，交换武将后仍使用同一实例。
+function M.sourceOf(room, id)
+  local bindings = rooms[room]
+  return bindings and bindings[id] and bindings[id].source
+end
+
 function M.cards(player, source, pile)
   local bindings = rooms[player.room] or {}
   return table.filter(player:getPile(pile), function(id)

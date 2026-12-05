@@ -79,7 +79,6 @@ M.DISCARD_TYPES_MARK = "qiao_sp_discard_types-turn"
 M.WAS_TARGETED_TURN = "qiao_sp_was_targeted-turn"
 M.WAS_DAMAGED_TURN = "qiao_sp_was_damaged-turn"
 M.QINGJIE_TARGET = "qiao_sp_qingjie_target-phase"
-M.HEYI_BORROWING_MARK = "qiao_sp_heyi_borrowing-phase"
 M.CHONGE_MARK = "qiao_sp_chonge"
 M.LIANTUN_MARK = "qiao_sp_liantun"
 M.SHUAIRAN_SIZE = "qiao_sp_shuairan_size"
@@ -869,20 +868,23 @@ function M.syncRunwei(room)
     for _, p in ipairs(room.players) do
       local raw = p:getTableMark(M.RUNWEI_OWNERS)
       local kept = {}
-      local hasOtherOwner = false
-      if M.present(p) then
+      local hasPresentOwner, hasOtherOwner = false, false
+      if not p.dead then
         for _, oid in ipairs(raw) do
           local owner = room:getPlayerById(oid)
           if owner and not owner.dead then
             table.insertIfNeed(kept, oid)
-            if owner ~= p then hasOtherOwner = true end
+            if M.present(owner) then
+              hasPresentOwner = true
+              if owner ~= p then hasOtherOwner = true end
+            end
           end
         end
       end
       if #kept ~= #raw then
         PublicState.setPlayerMark(room, p, M.RUNWEI_OWNERS, #kept > 0 and kept or 0)
       end
-      local wantSlash = M.present(p) and #kept > 0
+      local wantSlash = M.present(p) and hasPresentOwner
       local hasSlash = p:hasSkill(M.RUNWEI_SLASH_ATTACHED, true, true)
       if wantSlash and not hasSlash then
         room:handleAddLoseSkills(p, M.RUNWEI_SLASH_ATTACHED, nil, false, true)

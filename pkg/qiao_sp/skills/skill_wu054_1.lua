@@ -32,11 +32,6 @@ local function setPhaseHistory(player, name, skillNum, effectNum)
   player:setSkillUseHistory(mainEffectName(name), effectNum, Player.HistoryPhase)
 end
 
-local function spendPhaseOnce(player, name)
-  player:addSkillUseHistory(name, 1)
-  player:addSkillUseHistory(mainEffectName(name), 1)
-end
-
 local function isEligibleOnceInPlay(player, sk)
   if sk == nil or sk.name == ALLIANCE or sk.name == skill.name then return false end
   local skel = sk:getSkeleton()
@@ -82,8 +77,9 @@ local function canUseIfFresh(player, sk)
   local name = sk.name
   local mname = mainEffectName(name)
   local oldSkill, oldMain = hist[name], hist[mname]
-  hist[name] = { 0, 0, 0, 0 }
-  hist[mname] = { 0, 0, 0, 0 }
+  hist[name] = table.simpleClone(oldSkill or { 0, 0, 0, 0 })
+  hist[mname] = table.simpleClone(oldMain or { 0, 0, 0, 0 })
+  hist[name][Player.HistoryPhase], hist[mname][Player.HistoryPhase] = 0, 0
   local ok, result = pcall(function()
     if sk:isInstanceOf(ViewAsSkill) then
       return sk:enabledAtPlay(player) == true
@@ -146,83 +142,32 @@ skill:addEffect("active", {
     })
     if not choice or choice == "Cancel" then return end
 
+    local donor, prompt
     if choice == ALLIANCE then
       local donorChoices = table.simpleClone(donors)
       table.insert(donorChoices, "Cancel")
-      local donor = room:askToChoice(player, {
-        choices = donorChoices,
-        skill_name = skill.name,
-        prompt = "#qiao__skill_wu054_1-donor",
+      donor = room:askToChoice(player, {
+        choices = donorChoices, skill_name = skill.name, prompt = "#qiao__skill_wu054_1-donor",
       })
-      if not donor or donor == "Cancel" or not table.contains(donors, donor) then return end
-
-      local sOld, mOld = getPhaseHistory(player, ALLIANCE)
-      setPhaseHistory(player, ALLIANCE, 0, 0)
-      room:setPlayerMark(player, SP.HEYI_BORROWING_MARK, 1)
-      local ok, dat = room:askToUseActiveSkill(player, {
-        skill_name = ALLIANCE,
-        cancelable = true,
-        skip = true,
-        prompt = "#qiao__skill_wu054_1-use_alliance:::" .. Fk:translate(donor),
-      })
-      setPhaseHistory(player, ALLIANCE, sOld, mOld)
-      if not ok or not dat then
-        room:setPlayerMark(player, SP.HEYI_BORROWING_MARK, 0)
-        return
-      end
-      spendPhaseOnce(player, donor)
-      room:notifySkillInvoked(player, ALLIANCE)
-      local allianceSkill = Fk.skills[ALLIANCE]
-      local execOk, err = pcall(function()
-        allianceSkill:onUse(room, {
-          from = player,
-          cards = dat.cards or {},
-          tos = dat.targets or {},
-          interaction_data = dat.interaction,
-        })
-      end)
-      room:setPlayerMark(player, SP.HEYI_BORROWING_MARK, 0)
-      if not execOk then error(err, 0) end
-      return
-    end
-
-    if isUsedThisPhase(player, ALLIANCE) then return end
-    local targetSkill = Fk.skills[choice]
-    if targetSkill == nil or not table.contains(reusables, choice) then return end
-
-    local sOld, mOld = getPhaseHistory(player, choice)
-    setPhaseHistory(player, choice, 0, 0)
-    local ok, dat = room:askToUseActiveSkill(player, {
-      skill_name = choice,
-      cancelable = true,
-      skip = true,
-      prompt = "#qiao__skill_wu054_1-reuse:::" .. Fk:translate(choice),
-    })
-    setPhaseHistory(player, choice, sOld, mOld)
-    if not ok or not dat then return end
-
-    spendPhaseOnce(player, ALLIANCE)
-    if targetSkill.interaction then
-      targetSkill.interaction.data = dat.interaction
-    end
-    local use_data = {
-      from = player,
-      cards = dat.cards or {},
-      tos = dat.targets or {},
-      interaction_data = dat.interaction,
-    }
-    if targetSkill:isInstanceOf(ViewAsSkill) then
-      local card = targetSkill:viewAs(player, use_data.cards)
-      if card ~= nil then
-        local use = targetSkill:onUse(room, use_data, card)
-        if type(use) == "table" then
-          room:useCard(use)
-        end
-      end
+      if not table.contains(donors, donor) then return end
+      prompt = "#qiao__skill_wu054_1-use_alliance:::" .. Fk:translate(donor)
     else
-      room:notifySkillInvoked(player, choice)
-      player:broadcastSkillInvoke(choice)
-      targetSkill:onUse(room, use_data)
+      if not table.contains(reusables, choice) then return end
+      donor = ALLIANCE
+      prompt = "#qiao__skill_wu054_1-reuse:::" .. Fk:translate(choice)
+    end
+
+    -- 使用原生选牌器取得原始回包。费用、发动事件和转化后的用牌均由正常出牌入口执行一次。
+    local uses, effects = getPhaseHistory(player, choice)
+    local request = Request:new(player, "AskForUseActiveSkill")
+    request.focus_text = choice
+    request:setData(player, { choice, prompt, true, {} })
+    setPhaseHistory(player, choice, 0, 0)
+    local ok, reply = pcall(request.getResult, request, player)
+    setPhaseHistory(player, choice, uses, effects)
+    if not ok then error(reply, 0) end
+    if type(reply) == "table" and type(reply.card) == "table" and reply.card.skill == choice then
+      ActiveSkillLimits.useWithBorrowedPhase(room, player, reply, donor)
     end
   end,
 })

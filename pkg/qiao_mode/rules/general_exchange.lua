@@ -550,6 +550,24 @@ function M.recordSkillEffect(player, data)
   end
 end
 
+-- 借次数只移动阶段额度。回合、轮次、整局及分支的发动记录仍属于实际发动的技能。
+function M.adjustPhaseSkillUses(player, name, delta)
+  local scope = Player.HistoryPhase
+  local uses = player:usedSkillTimes(name, scope)
+  local effects = player:usedEffectTimes(name, scope)
+  local main = "#" .. name .. "_main_skill"
+  player:setSkillUseHistory(name, uses + delta, scope)
+  player:setSkillUseHistory(main, effects + delta, scope)
+  local owner = M.skillOwner(player, name)
+  if not owner then return end
+  local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+  local entry = cardLedger(player.room, owner, true)
+  for _, key in ipairs({ name, main }) do
+    local counts = historyCounts(entry.history, sameName.canonicalHistoryKey(key))
+    counts[scope] = counts[scope] + delta
+  end
+end
+
 --- 重置某角色所持技能对应的随牌整局次数账本（供【凶算】等复原限定技使用）。
 function M.resetSkillGameHistory(room, player, skillName)
   if room == nil or player == nil or type(skillName) ~= "string" then return end

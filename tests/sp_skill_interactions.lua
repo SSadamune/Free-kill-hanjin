@@ -55,7 +55,8 @@ local function confirm(request)
     if name == "ReplyToServer" then reply = data; return end
     return notify(client, name, data)
   end
-  local ok, err = pcall(request.doOKButton, request)
+  request.change = {} -- 客户端派发按钮事件时初始化界面变更表。
+  local ok, err = pcall(request.update, request, "Button", "OK", "click", {})
   ClientInstance.notifyUI = notify
   request:_finish()
   if not ok then error(err, 0) end
@@ -361,6 +362,206 @@ function suite:testPreventedFireSlashDoesNotSpendFirstDamageForZhukou()
       end)
     end)
     lu.assertTrue(asked)
+  end)
+end
+
+local function playQuezuSlash(previousUses, accept, targetBypass)
+  scenario(function(room, owner, target)
+    install(room, owner, "jin046", "jin")
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    for _, p in ipairs(room.players) do clearCards(room, p) end
+    local id = give(room, owner, "qiao__thunder__slash", Card.Spade)
+    local card = Fk:getCardById(id)
+    local adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    adaptation.setCardEntries(card, { { condition = "gujun", effect = "ignore_times" } })
+    lu.assertFalse(adaptation.conditionSatisfied(room, owner, "gujun"))
+    lu.assertTrue(adaptation.conditionSatisfied(room, owner, "fujia"))
+    if previousUses > 0 then owner:addCardUseHistory("slash", previousUses) end
+    if targetBypass then room:setPlayerMark(target, MarkEnum.BypassTimesLimitTo, 1) end
+    local reply
+    clientRoom.run(room, function(clients)
+      local request = ReqPlay:new(clients[owner.seat])
+      request:setup()
+      lu.assertTrue(request:cardValidity(id))
+      request:selectCard(id, { selected = true })
+      request:selectTarget(target.id, { selected = true })
+      reply = confirm(request)
+    end)
+    local hp, prompts = target.hp, 0
+    FkTest.setNextReplies(target, { "__cancel" })
+    fixture.withSkillRequests(room, "qiao__skill_jin046_1", {
+      askToSkillInvoke = function() prompts = prompts + 1; return accept end,
+    }, function() room:useCard(room:handleUseCardReply(owner, reply, nil)) end)
+    local used = accept or previousUses == 0 or targetBypass
+    lu.assertEquals(prompts, 1)
+    lu.assertEquals(target.hp, used and hp - 1 or hp)
+    lu.assertEquals(room:getCardArea(id), used and Card.DiscardPile or Card.PlayerHand)
+    lu.assertEquals(owner:usedCardTimes("slash", Player.HistoryPhase), previousUses + (used and not accept and 1 or 0))
+  end)
+end
+
+function suite:testQuezuRefusalRetainsOverLimitSlash()
+  playQuezuSlash(1, false)
+end
+
+function suite:testQuezuRefusalPreservesOrdinarySlash()
+  playQuezuSlash(0, false)
+end
+
+function suite:testQuezuRefusalPreservesTargetBypass()
+  playQuezuSlash(1, false, true)
+end
+
+function suite:testQuezuAcceptanceGrantsExtraSlash()
+  playQuezuSlash(1, true)
+end
+
+local HEYI, ZHIHENG, ALLIANCE = "qiao__skill_wu054_1", "qiao__skill_wu001_1", "qiao__alliance"
+
+local function zhangwenPair(room, owner)
+  fixture.installDualGenerals(room, owner, {
+    main = "qiao_heg__wu001", deputy = "qiao_heg__wu054", kingdom = "wu",
+  })
+  room:setCurrent(owner)
+  owner.phase = Player.Play
+  clearCards(room, owner)
+end
+
+function suite:testBorrowedZhihengRecordsBothNativeUsesOnSunquan()
+  scenario(function(room, owner, ally)
+    zhangwenPair(room, owner)
+    local one, two = give(room, owner), give(room, owner)
+    local before = room.logic.current_event_id
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(ZHIHENG, {}, { one }))
+    FkTest.setNextReplies(owner, { { ZHIHENG }, FkTest.ReplyUseSkill(ZHIHENG, {}, { two }) })
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(HEYI, {}, {}))
+    local events = room.logic:getEventsByRule(GameEvent.SkillEffect, 3, function(e)
+      return e.data.who == owner and e.data.skill.name == ZHIHENG
+    end, before)
+    lu.assertEquals(#events, 2)
+    lu.assertEquals({ room:getCardArea(one), room:getCardArea(two) }, { Card.DiscardPile, Card.DiscardPile })
+    lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 1)
+    lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryGame), 0)
+    exchangeMain(room, owner, ally)
+    lu.assertEquals(ally:usedEffectTimes(ZHIHENG, Player.HistoryGame), 2)
+    lu.assertEquals(ally:usedEffectTimes(ZHIHENG, Player.HistoryPhase), 1)
+    lu.assertEquals(owner:usedEffectTimes(ZHIHENG, Player.HistoryGame), 0)
+  end)
+end
+
+function suite:testBorrowingUnusedZhihengLeavesOrdinaryAllianceAvailable()
+  scenario(function(room, owner, ally, target)
+    zhangwenPair(room, owner)
+    local one, two = give(room, owner), give(room, owner)
+    FkTest.setNextReplies(owner, { { ALLIANCE }, { ZHIHENG }, FkTest.ReplyUseSkill(ALLIANCE, { target }, { one }) })
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(HEYI, {}, {}))
+    lu.assertTrue(table.contains(target:getCardIds("h"), one))
+    lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryGame), 1)
+    lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 0)
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(ALLIANCE, { target }, { two }))
+    lu.assertTrue(table.contains(target:getCardIds("h"), two))
+    lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 1)
+    exchangeMain(room, owner, ally)
+    lu.assertEquals(ally:usedEffectTimes(ZHIHENG, Player.HistoryPhase), 1)
+    lu.assertEquals(ally:usedEffectTimes(ZHIHENG, Player.HistoryGame), 0)
+  end)
+end
+
+function suite:testYinbingTransferringZePreservesItsProtectedTarget()
+  scenario(function(room, owner, ally, target, other)
+    install(room, owner, "wu041", "wu")
+    room:setPlayerProperty(owner, "hp", 3)
+    fixture.withSkillRequests(room, "qiao__skill_wu041_1", {
+      askToSkillInvoke = function() return true end,
+      askToChoosePlayers = function() return { target } end,
+    }, function() startPhase(room, owner, Player.Finish) end)
+    local ze = table.simpleClone(owner:getPile("qiao_sp_ze"))
+    lu.assertEquals(#ze, 2)
+    exchangeMain(room, owner, ally)
+    lu.assertEquals(ally:getPile("qiao_sp_ze"), ze)
+    lu.assertEquals(owner:getPile("qiao_sp_ze"), {})
+    local hp, otherHp = target.hp, other.hp
+    room:damage { to = other, damage = 1 }
+    lu.assertEquals(other.hp, otherHp - 1)
+    lu.assertEquals(#ally:getPile("qiao_sp_ze"), 2)
+    fixture.withSkillRequests(room, "qiao__skill_wu041_1", {
+      askToChooseCard = function(_, who)
+        lu.assertIs(who, ally)
+        return ze[2]
+      end,
+    }, function() room:damage { to = target, damage = 1 } end)
+    lu.assertEquals(target.hp, hp)
+    lu.assertEquals(ally:getPile("qiao_sp_ze"), { ze[1] })
+    lu.assertEquals(room:getCardArea(ze[2]), Card.DiscardPile)
+  end)
+end
+
+local function changePresence(room, player, removed)
+  room:setPlayerMark(player, MarkEnum.PlayerRemoved, removed and 1 or 0)
+  room.logic:trigger(H.PlayerRemoved, player, { who = player })
+end
+
+local function grantRunwei(room, owner, ally)
+  install(room, owner, "wu078", "wu")
+  H.addHegMark(owner, "yinyangfish", 1)
+  fixture.withSkillRequests(room, "qiao__skill_wu078_1", {
+    askToChoosePlayers = function() return { ally } end,
+  }, function() startPhase(room, owner, Player.Start) end)
+end
+
+function suite:testRunweiResumesAfterRecipientOrOwnerReturns()
+  scenario(function(room, owner, ally)
+    grantRunwei(room, owner, ally)
+    for _, absent in ipairs({ ally, owner }) do
+      changePresence(room, absent, true)
+      lu.assertEquals(ally:getTableMark(SP.RUNWEI_OWNERS), { owner.id })
+      lu.assertEquals(#SP.runweiSources(room, ally), 0)
+      lu.assertFalse(ally:hasSkill(SP.RUNWEI_MARK_ATTACHED, true, true))
+      changePresence(room, absent, false)
+      lu.assertEquals(table.map(SP.runweiSources(room, ally), Util.IdMapper), { owner.id })
+      lu.assertTrue(ally:hasSkill(SP.RUNWEI_MARK_ATTACHED, true, true))
+    end
+    room:setCurrent(ally)
+    ally.phase = Player.Play
+    local before = ally:getHandcardNum()
+    local reply = FkTest.ReplyUseSkill(SP.RUNWEI_MARK_ATTACHED, {}, {})
+    reply.interaction_data = "qiao_runwei_yinyang_draw"
+    room:handleUseCardReply(ally, reply)
+    lu.assertEquals({ ally:getHandcardNum(), owner:getMark("@!!yinyangfish") }, { before + 1, 0 })
+  end)
+end
+
+function suite:testRunweiExpiresWhileRecipientIsAbsent()
+  scenario(function(room, owner, ally)
+    grantRunwei(room, owner, ally)
+    changePresence(room, ally, true)
+    room.logic:trigger(fk.TurnStart, owner, { who = owner })
+    changePresence(room, ally, false)
+    lu.assertEquals(ally:getTableMark(SP.RUNWEI_OWNERS), {})
+    lu.assertFalse(ally:hasSkill(SP.RUNWEI_MARK_ATTACHED, true, true))
+  end)
+end
+
+function suite:testStandardRoomDoesNotInstallSPDeclarationListener()
+  local room = rooms.createRoom { mode = "aaa_role_mode", realSelection = true,
+    settings = { generalNum = 2, enableDeputy = false } }
+  local player, count = room.players[1], nil
+  FkTest.runInRoom(function()
+    room.logic:trigger(fk.AfterCardUseDeclared, player, { from = player, card = Fk:cloneCard("slash") })
+    count = player:getMark(SP.TURN_USE_COUNT)
+  end)
+  lu.assertFalse(room:hasSkill("qiao__sp_rules"))
+  lu.assertEquals(count, 0)
+end
+
+function suite:testHanjinRoomInstallsSPDeclarationListenerOnce()
+  scenario(function(room, owner, ally)
+    lu.assertTrue(room:hasSkill("qiao__sp_rules"))
+    local n = owner:getMark(SP.TURN_USE_COUNT)
+    room.logic:trigger(fk.AfterCardUseDeclared, owner, { from = owner, card = Fk:cloneCard("slash") })
+    lu.assertEquals(owner:getMark(SP.TURN_USE_COUNT), n + 1)
+    lu.assertEquals(ally:getMark(SP.TURN_USE_COUNT), 0)
   end)
 end
 

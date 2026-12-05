@@ -378,6 +378,7 @@ end
 function A.lockIgnoreTimes(room, use)
   A.consumeBolu(room, use)
   local data = extra(use)
+  local declinedQuezu = false
   data.qiao_ignore_times_locked = true
   data.qiao_adaptation_locked = data.qiao_adaptation_locked or {}
   local tokens = data.qiao_adaptation_ignores or {}
@@ -406,6 +407,8 @@ function A.lockIgnoreTimes(room, use)
           room:useSkill(use.from, Fk.skills[QUEZU], Util.DummyFunc)
           satisfied = true
           quezuCond = qc
+        elseif qc ~= nil then
+          declinedQuezu = true
         end
       end
       data.qiao_adaptation_locked[entry.id] = {
@@ -414,7 +417,7 @@ function A.lockIgnoreTimes(room, use)
       if satisfied then use.extraUse = true end
     end
   end
-  return data.qiao_adaptation_locked
+  return data.qiao_adaptation_locked, declinedQuezu
 end
 
 function A.registerEffect(name, spec)
