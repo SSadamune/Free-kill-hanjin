@@ -166,17 +166,7 @@ local function replyVirtualSlash(target)
 end
 
 local function chooseRendeSlash(current, player, victim, params)
-  local reply
-  client_room.run(current, function(clients)
-    local players = {}
-    for _, client in ipairs(clients) do players[client.id] = client end
-    for _, server in ipairs(current.players) do
-      players[server.id].next = players[server.next.id]
-    end
-    local handler = ClientInstance.request_handlers.AskForUseActiveSkill:new(players[player.id], {
-      params.skill_name, params.prompt or "", params.cancelable, params.extra_data,
-    })
-    handler:setup()
+  local reply = client_room.confirmSelection(current, player, params, {}, { victim }, function(handler)
     lu.assertEquals(handler.class.name, "QiaoActiveSkill")
     lu.assertIsTrue(handler.extra_data.bypass_times)
     lu.assertEquals(handler.player:usedCardTimes("slash", Player.HistoryPhase), 1)
@@ -202,25 +192,12 @@ local function chooseRendeSlash(current, player, victim, params)
     lu.assertEquals(card.trueName, "slash")
     lu.assertEquals(card.skillName, RENDE)
 
-    -- 真实目标点击与确认按钮；目标可用性同样来自请求 extra_data。
+    -- confirmSelection 随后点击该目标并确认，回包交给原请求。
     lu.assertIsTrue(handler:targetValidity(victim.id))
-    handler:update("Photo", victim.id, "click", { selected = true })
-    lu.assertIsTrue(handler:feasible())
-    lu.assertIsTrue(handler.scene:getAllItems("Button")["OK"].enabled)
-
-    local ui = ClientInstance.client._ui
-    local savedCB = ui.cb
-    ui.cb = function(command, data)
-      if command == "ReplyToServer" then reply = data end
-    end
-    local ok, err = pcall(handler.doOKButton, handler)
-    ui.cb = savedCB
-    assert(ok, err)
-    lu.assertNotNil(reply)
-    lu.assertEquals(reply.interaction_data, "qiao__slash")
-    lu.assertEquals(reply.targets, { victim.id })
-    lu.assertEquals(reply.card.skill, "virtual_viewas")
   end)
+  lu.assertEquals(reply.interaction_data, "qiao__slash")
+  lu.assertEquals(reply.targets, { victim.id })
+  lu.assertEquals(reply.card.skill, "virtual_viewas")
   return reply
 end
 
