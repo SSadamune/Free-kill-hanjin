@@ -703,6 +703,68 @@ function T:testSizhenJinkResponseAllowsDistantSlashAtPhaseEnd()
   end)
 end
 
+function T:testSizhenRequestKeepsTianyiStatusAndOrdinarySlashCounts()
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local policy = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+  local skill, tianyi = id("wei034_1"), "qiao_wu012_tianyi_win-turn"
+  run(function(room, taishi, cao, victim)
+    fixture.installDualGenerals(room, taishi, {
+      main = "qiao_heg__wu012", deputy = "qiao_test__wu_2", kingdom = "wu",
+    })
+    fixture.installDualGenerals(room, cao, {
+      main = "qiao_test__wei_1", deputy = "qiao_heg__wei034", kingdom = "wei",
+    })
+    room:setPlayerMark(taishi, tianyi, 1)
+    local jink = card(room, cao, "qiao__jink")
+    local slash = card(room, taishi, "qiao__slash")
+    room:throwCard(victim:getCardIds("h"), "test", victim, victim)
+    FkTest.setNextReplies(cao, { FkTest.ReplyCard(jink, {}) })
+    room:useCard(room:handleUseCardReply(taishi, { card = slash.id, targets = { cao.id } }))
+    lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+
+    local asked, hp = false, victim.hp
+    fixture.withSkillRequests(room, "virtual_viewas", {
+      askToUseActiveSkill = function(self, player, params, original)
+        if params.extra_data.skillName ~= skill then return original(self, player, params) end
+        lu.assertIs(player, cao)
+        lu.assertTrue(params.extra_data.bypass_times)
+        clientRoom.run(room, function(players)
+          local active, requester = players[taishi.seat], players[cao.seat]
+          local board = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+          board.players = players
+          local handler = board.request_handlers.AskForUseActiveSkill:new(requester, {
+            params.skill_name, params.prompt, params.cancelable, params.extra_data,
+          })
+          -- 模拟询问已到达、标记通知尚未到达。
+          requester:setMark(policy.POLICY_MARK, 0)
+          local previous = ClientInstance.current_request_handler
+          ClientInstance.current_request_handler = handler
+          local ok, err = pcall(function()
+            local virtual = Fk:cloneCard("qiao__slash")
+            lu.assertEquals(policy.activePolicy(Fk:currentRoom(), requester, virtual).kind, policy.KIND_BYPASS_DISTANCE)
+            lu.assertNil(policy.activePolicy(Fk:currentRoom(), active, virtual))
+            local state = table.find(board:skillStates(active.id), function(entry) return entry.id == tianyi end)
+            lu.assertEquals(state.value, "胜·剩1")
+          end)
+          ClientInstance.current_request_handler = previous
+          assert(ok, err)
+        end)
+        asked = true
+        FkTest.setNextReplies(cao, { FkTest.ReplyUseSkill("virtual_viewas", { victim }, {}) })
+        return original(self, player, params)
+      end,
+    }, function()
+      room.logic:trigger(fk.EventPhaseEnd, taishi, PhaseData:new { who = taishi, phase = Player.Play })
+    end)
+    lu.assertTrue(asked)
+    lu.assertEquals(victim.hp, hp - 1)
+    for _, scope in ipairs({ Player.HistoryPhase, Player.HistoryTurn }) do
+      lu.assertEquals(taishi:usedCardTimes("slash", scope), 1)
+      lu.assertEquals(cao:usedCardTimes("slash", scope), 0)
+    end
+  end)
+end
+
 function T:testSuweiJudgesTwiceUsesTwoColorsAgainstDistantCurrentPlayer()
   run(function(room, p, _, _, current)
     local name = "qiao__retinue_skill_suwei_zhongjun"
