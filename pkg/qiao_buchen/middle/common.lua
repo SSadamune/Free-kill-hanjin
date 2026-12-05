@@ -57,11 +57,14 @@ end
 
 function M.dyingAid(p, dying, name)
   p:drawCards(4, name)
-  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, "effect", 4)
+  -- 只选牌，移牌前读取当前有效花色；牌离区后会恢复印刷花色。
+  local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, "effect", 4, nil, nil, true)
+  if #ids == 0 then return end
   local suits = {}
   for _, id in ipairs(ids) do
     table.insertIfNeed(suits, Fk:getCardById(id).suit)
   end
+  p.room:throwCard(ids, name, p, p)
   if #suits == 4 and not table.contains(suits, Card.NoSuit) and M.present(dying) and M.present(p) then
     local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
     C.useVirtualCard(p.room, p, "qiao__peach", nil, { dying }, name, true, nil, C.explicit({}))
