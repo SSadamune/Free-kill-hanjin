@@ -11,6 +11,7 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
+local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
 
@@ -424,6 +425,7 @@ function M.rescue(ai, data)
     or (id and ai.room:getPlayerById(id))
   if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
   return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
+    or HegemonyMarks.rescue(ai, target)
     or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or "",
     target == ai.player and Health.recovery(ai, target, 1)
 end

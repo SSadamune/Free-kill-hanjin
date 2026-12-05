@@ -29,6 +29,7 @@ local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_trigge
 local Buchen = require "packages.qiao.pkg.qiao_mode.ai.buchen"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local BuchenBanner = require "packages.qiao.pkg.qiao_mode.ai.buchen_banner"
+local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
@@ -685,6 +686,8 @@ function M.play(ai, stage)
     local reply = ShiVector.consumeEdict(ai)
     if reply then return reply end
   end
+  local marker = HegemonyMarks.play(ai, stage)
+  if marker then return marker end
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
   for _, button in ipairs(buttons) do
