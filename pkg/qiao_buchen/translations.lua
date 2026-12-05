@@ -404,7 +404,7 @@ return {
   ["#qiao_guanwei-phase"] = "观微：选择让 %dest 额外执行的阶段",
   ["#qiao_jingde-reveal"] = "靖德：明置自己或伤害来源的一张武将牌，使此次伤害减一",
   ["#qiao_pofu-choice"] = "破伏：获得被你响应的牌，或对当前回合角色 %dest 造成1点伤害",
-  ["#qiao_shanzhuan-choice"] = "擅专：将〖念增〗所选条件改为“唯一最多”，并令 %dest 此判定阶段视为有对应的延时锦囊牌",
+  ["#qiao_shanzhuan-choice"] = "选择修改一项「念增」条件，令其结算延时锦囊",
   ["#qiao_weigu-choice"] = "维谷：摸一张牌并展示，或弃置一张牌。本回合你和对方均不能再使用该花色的牌",
   ["#qiao_yongyi-choice"] = "雍仪：失去1点体力，或让 %dest 暗置你的一张武将牌且本回合不能再明置",
   ["#qiao_yongyi-hide"] = "雍仪：暗置 %dest 的哪张武将牌？此武将牌本回合不能再明置",

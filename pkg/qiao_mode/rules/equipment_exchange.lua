@@ -129,9 +129,9 @@ end
 function M.installServer(logic)
   local trigger = logic.trigger
   function logic:trigger(event, target, data, refreshOnly)
+    if event == fk.BeforeCardsMove then Placement.prepareUse(self.room, data) end
     local broken, detail = trigger(self, event, target, data, refreshOnly)
     local room = self.room
-    if event == fk.BeforeCardsMove then Placement.checkReplacement(room, data) end
     local cards = incomingExchanges[room]
     if event == fk.BeforeCardsMove and cards then
       -- 等普通触发和所有延后 refresh 完成。接下来引擎才会应用这一批移动。
@@ -148,6 +148,7 @@ function M.installServer(logic)
         return not canReceive(to, info.virtualEquip or Fk:getCardById(info.cardId), nil, reserved[to])
       end)
     end
+    if event == fk.BeforeCardsMove then Placement.checkArrivals(room, data) end
     return broken, detail
   end
 end

@@ -86,6 +86,34 @@ function Testqiao_em_shu001_liubei:testTianyiSplitsOnlyDragonPhoenixMove()
   lu.assertEquals(room:getCardArea(jink), Card.DiscardPile)
 end
 
+
+function Testqiao_em_shu001_liubei:testTianyueRedirectsNormalEquipmentUse()
+  local room, lord, other = FkTest.room, p(1), p(2)
+  local dragon = give(other, "qiao__dragon_phoenix", Card.Spade, 2)
+  inRoom(function()
+    room:handleAddLoseSkills(lord, TIANYI, nil, false, true)
+    room:useCard { from = other, tos = { other }, card = Fk:getCardById(dragon) }
+  end)
+  lu.assertEquals(room:getCardArea(dragon), Card.PlayerHand)
+  lu.assertIs(room:getCardOwner(dragon), lord)
+end
+
+function Testqiao_em_shu001_liubei:testTianyueRedirectsExchangedEquipment()
+  local room, lord, owner, recipient, chooser = FkTest.room, p(1), p(2), p(3), p(4)
+  local dragon = give(owner, "qiao__dragon_phoenix")
+  local otherWeapon = give(recipient, "qiao__crossbow")
+  inRoom(function()
+    room:useCard { from = owner, tos = { owner }, card = Fk:getCardById(dragon) }
+    room:useCard { from = recipient, tos = { recipient }, card = Fk:getCardById(otherWeapon) }
+    room:handleAddLoseSkills(lord, TIANYI, nil, false, true)
+    room:swapAllCards(chooser, { owner, recipient }, "test", "e")
+  end)
+  lu.assertEquals(room:getCardArea(dragon), Card.PlayerHand)
+  lu.assertIs(room:getCardOwner(dragon), lord)
+  lu.assertEquals(room:getCardArea(otherWeapon), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(otherWeapon), owner)
+end
+
 local function checkMixedDiscard(beiFirst)
   local room, other = FkTest.room, p(3)
   local bei, xie = p(beiFirst and 1 or 2), p(beiFirst and 2 or 1)

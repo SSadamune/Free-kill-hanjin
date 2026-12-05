@@ -14,6 +14,7 @@ local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
 local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
 local ZANSHI_SKILL = "qiao__skill_em_am_wei002_jin009_2"
@@ -244,6 +245,7 @@ local watched = {
   [Pojun.CARDS] = true,
   [Duanchang.DISPLAY_MARK] = true,
   [Duanchang.PRIVATE_MARK] = true,
+  [Han.STATUS_MARK] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
 }
@@ -383,6 +385,14 @@ function M.forPlayer(player, own)
   end
   appendZhoujun(states, player)
   appendDuanchang(states, player, own)
+  for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
+    local name = Fk:translate(skill)
+    table.insert(states, {
+      id = Han.STATUS_MARK,
+      title = name .. "·中平",
+      description = ("因宇内曲衡铨，获得%s。\n%s"):format(name, Fk:getDescription(skill)),
+    })
+  end
 
   local banned = {}
   for index, mark in ipairs(fuli) do

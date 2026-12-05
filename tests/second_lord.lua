@@ -227,6 +227,10 @@ function Testsecond_lord:testFirstOrdinaryAscensionOccupiesFactionSlot()
   lu.assertTrue(first:hasSkill(content.skills.monarch))
   lu.assertFalse(first:hasSkill(content.skills.normal))
   lu.assertTrue(A.has_lord(room(), "wei"))
+  lu.assertEquals(first.deputyGeneral, "anjiang")
+  lu.assertEquals(first:getMark("@!!vanguard"), 1, "仅升变主将也应领取首亮先驱")
+  FkTest.runInRoom(function() first:revealGeneral(true) end)
+  lu.assertEquals(first:getMark("@!!vanguard"), 1, "随后明置副将不重复领取")
 
   -- The second candidate of the same faction must not be offered a normal
   -- ascension once the slot is occupied.
@@ -555,9 +559,11 @@ function Testsecond_lord:testSpentMarksAreNotGrantedAgainWhenAlreadyRevealed()
 end
 function Testsecond_lord:testNoSuccessorConvertsFactionAndKeepsExistingWild()
   local lord, hiddenAlly, revealedAlly, wildAlly = player(1), player(2), player(3), player(4)
+  local hiddenRole
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
     hidden(hiddenAlly, G.wei_normal.name, "qiao_test__qun_1", "wei")
+    hiddenRole = hiddenAlly.role
     revealed(revealedAlly, G.wei_normal2.name, G.wei_deputy.name, "wei")
     revealed(wildAlly, "qiao_test__wild_1", "qiao_test__qun_2", "wild")
     room():setPlayerMark(wildAlly, "__heg_wild", 1)
@@ -568,14 +574,59 @@ function Testsecond_lord:testNoSuccessorConvertsFactionAndKeepsExistingWild()
   FkTest.runInRoom(function() room():killPlayer { who = lord } end)
 
   lu.assertFalse(A.has_lord(room(), "wei"))
-  lu.assertEquals(hiddenAlly:getMark("__heg_kingdom"), "wild")
+  lu.assertEquals(hiddenAlly:getMark("__heg_kingdom"), "wei")
   lu.assertEquals(hiddenAlly.kingdom, "unknown")
-  lu.assertEquals(hiddenAlly.role, "wild")
+  lu.assertEquals(hiddenAlly.role, hiddenRole)
   lu.assertEquals(revealedAlly.kingdom, "wild")
   -- An already-wild character must not be restored by a successor or by the
   -- lord's death conversion.
   lu.assertEquals(wildAlly.kingdom, "wild")
   lu.assertEquals(wildAlly:getMark("__heg_wild"), 1)
+  FkTest.runInRoom(function() room():killPlayer { who = hiddenAlly } end)
+  lu.assertEquals(hiddenAlly.kingdom, "wei", "此前君主死亡不应使此时才确定势力的角色转野")
+end
+
+local function checkDeathRewardBeforeConversion(friendly)
+  local lord, ally, killer = player(1), player(2), player(3)
+  local startingHand
+  FkTest.runInRoom(function()
+    revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
+    revealed(ally, "qiao_test__wei_3", G.wei_deputy.name, "wei")
+    local kingdom = friendly and "wei" or "shu"
+    revealed(killer, "qiao_test__" .. kingdom .. "_4", "qiao_test__qun_4", kingdom)
+    room():setCurrent(killer)
+    killer:drawCards(2, "test")
+    startingHand = killer:getHandcardNum()
+    room():killPlayer { who = lord, killer = killer }
+  end)
+  lu.assertEquals(ally.kingdom, "wild")
+  lu.assertEquals(killer:getHandcardNum(), friendly and 0 or startingHand + 2)
+  lu.assertEquals(killer.kingdom, friendly and "wild" or "shu")
+end
+
+function Testsecond_lord:testKillingEnemyLordCountsAlliesBeforeConversion()
+  checkDeathRewardBeforeConversion(false)
+end
+
+function Testsecond_lord:testKillingOwnLordPunishesBeforeConversion()
+  checkDeathRewardBeforeConversion(true)
+end
+
+function Testsecond_lord:testLoneLordDeathDoesNotDelayOrdinaryGameOver()
+  local lord, killer, deadAlly = player(1), player(2), player(3)
+  local startingHand
+  FkTest.runInRoom(function()
+    revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
+    revealed(killer, "qiao_test__shu_2", "qiao_test__qun_2", "shu")
+    markDead(deadAlly, "wei")
+    for index = 4, 8 do markDead(player(index), "qun") end
+    room():setCurrent(killer)
+    startingHand = killer:getHandcardNum()
+    room():killPlayer { who = lord, killer = killer }
+  end)
+  lu.assertTrue(room().game_finished)
+  lu.assertEquals(deadAlly.kingdom, "wei")
+  lu.assertEquals(killer:getHandcardNum(), startingHand)
 end
 
 function Testsecond_lord:testOverpopulatedCandidateIsNotAsked()
@@ -595,7 +646,7 @@ function Testsecond_lord:testOverpopulatedCandidateIsNotAsked()
   for _, ally in ipairs(allies) do FkTest.setNextReplies(ally, { { "Cancel" } }) end
   FkTest.runInRoom(function() room():killPlayer { who = lord } end)
   lu.assertNotEquals(candidate.general, G.wei_monarch.name)
-  lu.assertEquals(candidate:getMark("__heg_kingdom"), "wild")
+  lu.assertEquals(candidate:getMark("__heg_kingdom"), "wei")
 end
 
 function Testsecond_lord:testAlreadyWildCandidateCannotSucceed()
@@ -756,7 +807,7 @@ function Testsecond_lord:testProhibitRevealBlocksSuccession()
   FkTest.setNextReplies(candidate, { { A.ASCEND_ACCEPT } })
   FkTest.runInRoom(function() room():killPlayer { who = lord } end)
   lu.assertEquals(candidate.general, "anjiang")
-  lu.assertEquals(candidate:getMark("__heg_kingdom"), "wild")
+  lu.assertEquals(candidate:getMark("__heg_kingdom"), "wei")
 end
 
 function Testsecond_lord:testUnifiedVersionRegistryQueries()
@@ -1127,7 +1178,7 @@ function Testsecond_lord:testSuccessionWithoutAllowedTargetKeepsWildFallback()
 
   lu.assertEquals(#prompts.succession, 0)
   lu.assertEquals(candidate.general, "anjiang")
-  lu.assertEquals(candidate:getMark("__heg_kingdom"), "wild")
+  lu.assertEquals(candidate:getMark("__heg_kingdom"), "wei")
   lu.assertEquals(removedShown.kingdom, "wei")
   FkTest.runInRoom(function() room().logic:trigger(fk.TurnEnd, candidate, TurnData:new(candidate, "game_rule")) end)
   lu.assertFalse(removedShown:isRemoved())
