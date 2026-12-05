@@ -31,17 +31,20 @@ local function lordFor(player)
   return nil
 end
 
-local function available(player)
+local function available()
   local result = {}
   for _, name in ipairs(CHOICES) do
     local shown = false
-    for _, p in ipairs((player.room or Fk:currentRoom()):getPresentPlayers()) do
+    for _, p in ipairs(Fk:currentRoom():getPresentPlayers()) do
       if p:hasShownSkill(name) then shown = true break end
     end
     if not shown then table.insert(result, name) end
   end
   return result
 end
+
+skill.qiaoLordFor = lordFor
+skill.qiaoAvailable = available
 
 local function ensureRule(room)
   local rule = Fk.skills[RULE]
@@ -70,7 +73,7 @@ skill:addEffect("active", {
     if player == nil or lord == nil or #cards ~= 2 then return end
     room:obtainCard(lord, cards, false, fk.ReasonGive, player, skill.name)
     if player.dead then return end
-    local choices = available(player)
+    local choices = available()
     if #choices == 0 then return end
     local chosen = room:askToChoice(player, {
       choices = choices,

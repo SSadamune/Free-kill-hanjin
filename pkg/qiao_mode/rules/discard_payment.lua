@@ -261,11 +261,16 @@ local function askForPlan(room, player, params, plan)
   local needsFilter = limits.distinct_types or (limits.hand_cap and #limits.hand > limits.hand_cap
     and limits.max > limits.hand_cap)
   if not needsFilter then
+    local prompt = params.prompt
+    if not prompt and params.skill_name == "phase_discard" then
+      prompt = string.format("#AskForDiscard:::%d:%d", limits.max, limits.min)
+    end
     return room:askToChooseCards(player, {target = player, flag = {card_data = groups},
       min = limits.min, max = limits.max, cancelable = cancelable,
-      skill_name = params.skill_name, prompt = params.prompt})
+      skill_name = params.skill_name, prompt = prompt})
   end
   limits.prompt = params.prompt or string.format("#AskForDiscard:::%d:%d", limits.max, limits.min)
+  limits.skillName = params.skill_name
   limits.fallback = cancelable and {} or minimumSelection(plan)
   return room:askToPoxi(player, {poxi_type = selector, data = groups, extra_data = limits,
     skill_name = params.skill_name, cancelable = cancelable})

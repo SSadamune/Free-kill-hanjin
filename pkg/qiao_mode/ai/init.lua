@@ -18,6 +18,7 @@ local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -121,7 +122,7 @@ function Robot:handlePlayCard()
     end
   end
   return Cards.recast(self) or Skills.play(self, "recast") or Skills.play(self, "last")
-    or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self)
+    or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self) or ViewAs.play(self, "last")
 end
 
 function Robot:handleAskForSkillInvoke(data)
@@ -233,7 +234,7 @@ function Robot:handleAskForResponseCard(data)
 end
 
 function Robot:handleAskForCardsAndChoice(data)
-  return BuchenResponse.cardsAndChoice(self, data)
+  return BuchenResponse.cardsAndChoice(self, data) or LordFlags.cardsAndChoice(self, data)
 end
 
 function Robot:handleCustomDialog(data)
