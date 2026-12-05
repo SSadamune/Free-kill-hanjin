@@ -58,7 +58,7 @@ return function(suite, scenario, give, fixture)
       for name in pairs(C.retinues) do
         if name:startsWith("qiao_heg__") then table.insert(approved, name) end
       end
-      lu.assertEquals(#approved, 26)
+      lu.assertEquals(#approved, 27)
       for _, general in ipairs(approved) do
         local pick, value = Retinue.best(player.ai, { general })
         lu.assertEquals(pick, general, general)

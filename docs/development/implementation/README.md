@@ -19,6 +19,7 @@
 - **君临天下**　[阵包](generals/zhen.md) · [势包](generals/shi.md) · [变包](generals/bian.md) · [权包](generals/quan.md) · [矢包](generals/shi-vector.md) · [弩包](generals/nu.md) · [发包](generals/fa.md) · [不臣篇](generals/buchen.md)
 - [翼从专属技能](generals/retinues.md)
 - [纵横捭阖](generals/zongheng.md)
+- [SP 武将](generals/sp.md)
 
 <a id="效果分类"></a>
 

@@ -47,8 +47,19 @@ function M.registerCommander(general, spec)
   assert(type(general) == "string" and Fk.generals[general], "Unknown commander general: " .. tostring(general))
   assert(not M.retinues[general], "A commander cannot also be a retinue: " .. general)
   assert(type(spec) == "table", "Commander spec must be a table")
-  assert(type(spec.card) == "string" and spec.card ~= "",
-    "Commander must mark a card type: " .. tostring(spec.card))
+  local cards = {}
+  if type(spec.cards) == "table" and #spec.cards > 0 then
+    for _, cardName in ipairs(spec.cards) do
+      assert(type(cardName) == "string" and cardName ~= "",
+        "Commander must mark a card type: " .. tostring(cardName))
+      table.insertIfNeed(cards, cardName)
+    end
+  else
+    assert(type(spec.card) == "string" and spec.card ~= "",
+      "Commander must mark a card type: " .. tostring(spec.card))
+    table.insert(cards, spec.card)
+  end
+  local primaryCard = spec.card or cards[1]
   assert(type(spec.retinues) == "table" and #spec.retinues > 0,
     "Commander must provide at least one retinue")
   local retinues = {}
@@ -56,10 +67,11 @@ function M.registerCommander(general, spec)
     assert(M.retinues[name], "Unknown retinue general: " .. tostring(name))
     table.insertIfNeed(retinues, name)
   end
-  local card_text = spec.card_text or translate(spec.card)
+  local card_text = spec.card_text or table.concat(table.map(cards, translate), "/")
   local data = {
     general = general,
-    card = spec.card,
+    card = primaryCard,
+    cards = cards,
     suit = spec.suit,
     bypass_distances = spec.bypass_distances == true,
     adaptation = table.clone(spec.adaptation or {}),
@@ -113,6 +125,31 @@ end
 
 function M.isCommander(name)
   return type(name) == "string" and M.commanders[name] ~= nil
+end
+
+function M.sourceCards(spec)
+  if spec == nil then return {} end
+  if type(spec.cards) == "table" and #spec.cards > 0 then return spec.cards end
+  if type(spec.card) == "string" and spec.card ~= "" then return { spec.card } end
+  return {}
+end
+
+function M.sourceAcceptsCard(spec, cardName)
+  return type(cardName) == "string" and table.contains(M.sourceCards(spec), cardName)
+end
+
+function M.parseEntryKey(entryKey)
+  if type(entryKey) ~= "string" or entryKey == "" then return nil, nil end
+  local direct = M.commanders[entryKey]
+  if direct ~= nil then return entryKey, direct.card end
+  local general, cardName = entryKey:match("^([^|]+)|(.+)$")
+  if general ~= nil and cardName ~= nil then
+    local spec = M.commanders[general]
+    if spec ~= nil and M.sourceAcceptsCard(spec, cardName) then
+      return general, cardName
+    end
+  end
+  return nil, nil
 end
 
 --- 偏将（限一翼从）的全场唯一取得记录。返回 偏将名 -> 取得者信息。
@@ -256,6 +293,7 @@ function M.ensureSource(room, general)
     source = {
       general = general,
       card = spec.card,
+      cards = table.simpleClone(M.sourceCards(spec)),
       retinues = table.simpleClone(spec.retinues),
       limited = spec.limited == true,
       factions = {},
@@ -424,19 +462,29 @@ end
 -- Public, room-specific source data is synchronized by refreshAvailability.
 -- Client descriptions never inspect server-only source tags.
 function M.describeSource(key, retinues, active, lang, abilityOnly)
-  local spec = M.commanders[key]
+  local general = M.parseEntryKey(key) or key
+  local spec = M.commanders[general]
   if spec == nil then return "" end
-  local name = Fk:translate(key, lang)
-  local card = spec.card_text or Fk:translate(spec.card, lang)
+  local name = Fk:translate(general, lang)
+  local cards = M.sourceCards(spec)
+  local cardPhrase
+  if #cards > 1 then
+    local labels = table.map(cards, function(cardName)
+      return "【" .. Fk:translate(cardName, lang) .. "】"
+    end)
+    cardPhrase = table.concat(labels, "或")
+  else
+    cardPhrase = "【" .. (spec.card_text or Fk:translate(spec.card, lang)) .. "】"
+  end
   if abilityOnly then
-    return "移除一张不为" .. name .. "的武将牌，视为使用【" .. card .. "】。"
+    return "移除一张不为" .. name .. "的武将牌，视为使用" .. cardPhrase .. "。"
   end
   local text = name .. "："
   if active ~= false then
-    text = text .. "若你没有士兵，你可以移除一张不为" .. name .. "的武将牌，视为使用【" .. card .. "】。"
+    text = text .. "若你没有士兵，你可以移除一张不为" .. name .. "的武将牌，视为使用" .. cardPhrase .. "。"
     if spec.limited then text = text .. "此统领能力每局所有角色合计限一次。" end
   else
-    text = text .. "当前不能借助" .. name .. "的统领能力使用【" .. card .. "】。"
+    text = text .. "当前不能借助" .. name .. "的统领能力使用" .. cardPhrase .. "。"
   end
   local names = table.map(retinues or {}, function(id) return "「" .. Fk:translate(id, lang) .. "」" end)
   if #names == 1 then
@@ -505,11 +553,15 @@ local function sourceHasCostForUI(player, key)
   return M.commanders[key] ~= nil
 end
 
-function M.abilityLabel(key)
-  local spec = M.commanders[key]
-  if spec == nil then return key end
-  local label = Fk:translate(key) .. "·" .. (spec.card_text or Fk:translate(spec.card))
-  if M.isLimitedSource({ general = key }) then label = label .. "（限一）" end
+function M.abilityLabel(entryKey)
+  local general, cardName = M.parseEntryKey(entryKey)
+  local spec = general and M.commanders[general] or nil
+  if spec == nil then return entryKey end
+  local cardLabel = #M.sourceCards(spec) > 1
+    and Fk:translate(cardName)
+    or (spec.card_text or Fk:translate(spec.card))
+  local label = Fk:translate(general) .. "·" .. cardLabel
+  if M.isLimitedSource({ general = general }) then label = label .. "（限一）" end
   return label
 end
 
@@ -523,15 +575,20 @@ function M.availableSourceEntries(player, mode)
   local entries = {}
   for _, key in ipairs(M.markSources(player)) do
     local spec = M.commanders[key]
-    if spec ~= nil and Fk.all_card_types[spec.card] ~= nil
-      and sourceHasCostForUI(player, key) then
-      local card = M.viewAsCardForClient(player, key)
-      if sourceCardUsable(player, card, mode) then
-        table.insert(entries, {
-          key = key,
-          label = M.abilityLabel(key),
-          limited = M.isLimitedSource({ general = key }),
-        })
+    if spec ~= nil and sourceHasCostForUI(player, key) then
+      local cards = M.sourceCards(spec)
+      for _, cardName in ipairs(cards) do
+        if Fk.all_card_types[cardName] ~= nil then
+          local entryKey = #cards > 1 and (key .. "|" .. cardName) or key
+          local card = M.viewAsCardForClient(player, entryKey)
+          if sourceCardUsable(player, card, mode) then
+            table.insert(entries, {
+              key = entryKey,
+              label = M.abilityLabel(entryKey),
+              limited = M.isLimitedSource({ general = key }),
+            })
+          end
+        end
       end
     end
   end
@@ -548,12 +605,13 @@ end
 --- 来源标记在 UI 中隐藏，但 Player:getMark 仍保留列表。不能读取服务端房间
 --- tag。服务端会在 before_use 中重新核验。
 function M.viewAsCardForClient(player, sourceKey)
-  local spec = M.commanders[sourceKey]
-  if spec == nil or Fk.all_card_types[spec.card] == nil then return nil end
-  local card = Fk:cloneCard(spec.card, spec.suit)
+  local general, cardName = M.parseEntryKey(sourceKey)
+  local spec = general and M.commanders[general] or nil
+  if spec == nil or cardName == nil or Fk.all_card_types[cardName] == nil then return nil end
+  local card = Fk:cloneCard(cardName, spec.suit)
   if #spec.adaptation > 0 then Adaptation.setCardEntries(card, spec.adaptation) end
   card.skillName = M.ABILITY_SKILL
-  card:setMark(M.CARD_SOURCE_MARK, sourceKey)
+  card:setMark(M.CARD_SOURCE_MARK, general)
   return card
 end
 
@@ -716,7 +774,8 @@ function M.flushConversions(room)
 end
 
 function M.buildViewAsCard(player, sourceKey)
-  local source = M.source(player.room, sourceKey)
+  local general = M.parseEntryKey(sourceKey)
+  local source = general and M.source(player.room, general) or nil
   if source == nil or not M.sourceAuthorizedFor(player.room, source, player) then return nil end
   if M.hasSoldier(player) then return nil end
   return M.viewAsCardForClient(player, sourceKey)

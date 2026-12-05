@@ -152,7 +152,9 @@ QtObject {
   }
 
   function yingqiCaption(status) {
-    return status ? Lua.tr("qiao_selection_can_yingqi") : "";
+    if (!status) return "";
+    if (status === "jinqi") return Lua.tr("qiao_selection_can_jinqi");
+    return Lua.tr("qiao_selection_can_yingqi");
   }
 
   function loyaltyList(value) {

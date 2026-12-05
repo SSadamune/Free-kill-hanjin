@@ -122,6 +122,7 @@ Fk:loadTranslationTable {
   ["qiao_selection_can_pledge_loyalty"] = "可效忠升变",
   ["qiao_selection_pledge_loyalty"] = "效忠",
   ["qiao_selection_can_yingqi"] = "可应期",
+  ["qiao_selection_can_jinqi"] = "可金契",
   ["qiao_lord_ascension"] = "君主升变",
   ["qiao_lord_ascension_enabled"] = "开启",
   ["qiao_lord_ascension_disabled"] = "禁用",

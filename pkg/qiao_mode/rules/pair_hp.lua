@@ -17,6 +17,12 @@ M.YINGQI_SKILLS = {
 --- 应期的半格修正值：☯️+2。
 M.YINGQI_HALF = 2
 
+--- 金契（SHUXXX 夏侯岚锁定技：若配将为女性，☯️+2）。
+M.JINQI_SKILLS = {
+  ["qiao__skill_shuxxx_2"] = true,
+}
+M.JINQI_HALF = 2
+
 local function skillList(general)
   if type(general.getSkillNameList) == "function" then
     return general:getSkillNameList()
@@ -34,6 +40,25 @@ function M.has_yingqi(generalName)
     if M.YINGQI_SKILLS[name] then return true end
   end
   return false
+end
+
+---@param generalName string?
+---@return boolean
+function M.has_jinqi(generalName)
+  if type(generalName) ~= "string" or generalName == "" then return false end
+  local general = Fk.generals[generalName]
+  if general == nil then return false end
+  for _, name in ipairs(skillList(general)) do
+    if M.JINQI_SKILLS[name] then return true end
+  end
+  return false
+end
+
+---@param generalName string|table?
+---@return boolean
+function M.is_female(generalName)
+  local general = type(generalName) == "table" and generalName or Fk.generals[generalName]
+  return general ~= nil and general.gender == General.Female
 end
 
 --- 一个位置（主将或副将）的体力贡献，单位半格。
@@ -87,19 +112,27 @@ function M.yingqiBonus(general, partner, room)
   return M.has_yingqi(general) and M.qualifies(partner, room) and M.YINGQI_HALF or 0
 end
 
---- 只计算开局应期修正。
+function M.jinqiBonus(general, partner)
+  return M.has_jinqi(general) and M.is_female(partner) and M.JINQI_HALF or 0
+end
+
+function M.pairFishBonus(general, partner, room)
+  return M.yingqiBonus(general, partner, room) + M.jinqiBonus(general, partner)
+end
+
+--- 只计算开局应期／金契修正。
 ---@param main string?
 ---@param deputy string?
 ---@return integer
 function M.yinyang(main, deputy, room)
-  return M.yingqiBonus(main, deputy, room) + M.yingqiBonus(deputy, main, room)
+  return M.pairFishBonus(main, deputy, room) + M.pairFishBonus(deputy, main, room)
 end
 
 local function opening_fish(main, deputy, room)
   local a = position_half(main, "mainMaxHpAdjustedValue")
   local b = position_half(deputy, "deputyMaxHpAdjustedValue")
   if a == nil or b == nil then return a, b end
-  return a + M.yingqiBonus(main, deputy, room), b + M.yingqiBonus(deputy, main, room)
+  return a + M.pairFishBonus(main, deputy, room), b + M.pairFishBonus(deputy, main, room)
 end
 
 --- 服务端读取本局武将牌的单独阴阳鱼数。无房间数据时可读取印刷值。

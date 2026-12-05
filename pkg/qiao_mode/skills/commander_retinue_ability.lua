@@ -14,11 +14,12 @@ skill:addEffect("viewas", {
   pattern = ".",
   prompt = function(self, player)
     local key = self.interaction and self.interaction.data
-    if type(key) ~= "string" or C.commanders[key] == nil then
+    local general = C.parseEntryKey(key)
+    if general == nil then
       local entries = C.availableSourceEntries(player)
-      key = entries[1] and entries[1].key
+      general = entries[1] and C.parseEntryKey(entries[1].key)
     end
-    return C.description(player, key, nil, true)
+    return C.description(player, general, nil, true)
   end,
   card_filter = Util.FalseFunc,
   interaction = function(self, player)
@@ -40,7 +41,7 @@ skill:addEffect("viewas", {
   end,
   view_as = function(self, player, cards)
     local key = self.interaction and self.interaction.data
-    if type(key) ~= "string" or key == "" or C.commanders[key] == nil then
+    if C.parseEntryKey(key) == nil then
       -- The first entry is the default even when several sources exist; the
       -- client may not have synchronized interaction.data yet on first paint.
       if player == nil or type(player.getMark) ~= "function" then return nil end
@@ -66,7 +67,7 @@ skill:addEffect("viewas", {
     local key = use.card and use.card:getMark(C.CARD_SOURCE_MARK)
     if type(key) ~= "string" or key == "" then return skill.name end
     local spec = C.commanders[key]
-    if spec == nil or use.card.name ~= spec.card then return skill.name end
+    if spec == nil or not C.sourceAcceptsCard(spec, use.card.name) then return skill.name end
     local room = player.room
     local source = C.source(room, key)
     if source == nil or not C.sourceAuthorizedFor(room, source, player) then
@@ -102,7 +103,7 @@ skill:addEffect("targetmod", {
     if card == nil or card.trueName ~= "slash" then return false end
     if not table.contains(card.skillNames, C.ABILITY_SKILL) then return false end
     local source = C.commanders[card:getMark(C.CARD_SOURCE_MARK)]
-    return source ~= nil and source.card == card.name and source.bypass_distances == true
+    return source ~= nil and C.sourceAcceptsCard(source, card.name) and source.bypass_distances == true
   end,
 })
 

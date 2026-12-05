@@ -54,6 +54,10 @@ local PROHIBIT_NAME_SOURCES = {
 
 -- 仅在实际禁止效果命中后取显示名。直接注册的装备效果也携带自己的骨架。
 function M.prohibitionSource(effect, player)
+  local SP = require "packages.qiao.pkg.qiao_sp.common"
+  if SP.PROHIBIT_SOURCES[effect.name] then
+    return SP.PROHIBIT_SOURCES[effect.name]
+  end
   local skeleton = effect:getSkeleton()
   local name = skeleton and skeleton.name or effect.name
   if name == Manoeuvre.rule then
@@ -167,6 +171,29 @@ function M.register(retinues)
     end
     if name == "qiao__skill_wu019_2" then
       return (text:gsub("<孤军→获得或消耗一枚阴阳鱼标记>", "&lt;孤军→获得或消耗一枚阴阳鱼标记&gt;"))
+    end
+    if name == "qiao__skill_wu061_1" then
+      return (text:gsub("<孤军>", "&lt;孤军&gt;"))
+    end
+    if name == "qiao__skill_jin043_2" then
+      return (text:gsub("<助战→执行两项>", "&lt;助战→执行两项&gt;"))
+    end
+    if name == "qiao__skill_shu039_1" then
+      return (text:gsub("<残躯→伤害%+1>", "&lt;残躯→伤害+1&gt;"))
+    end
+    if name == "qiao__skill_shu039_2" then
+      return (text:gsub("<残躯>", "&lt;残躯&gt;"))
+    end
+    if name == "qiao__skill_shu042_1" then
+      text = text:gsub("<助战→需先弃置一张基本牌才能响应>", "&lt;助战→需先弃置一张基本牌才能响应&gt;")
+      return (text:gsub("<助战>", "&lt;助战&gt;"))
+    end
+    if name == "qiao__skill_shu042_2" then
+      return (text:gsub("<助战>", "&lt;助战&gt;"))
+    end
+    if name == "qiao__skill_jin046_1" then
+      text = text:gsub("<富甲>", "&lt;富甲&gt;")
+      return (text:gsub("<空巢>", "&lt;空巢&gt;"))
     end
     return text
   end

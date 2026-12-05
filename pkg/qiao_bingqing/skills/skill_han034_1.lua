@@ -2,20 +2,31 @@ local Qun = require "packages.qiao.pkg.qiao_generals.util.qun_control"
 local SharedDiscard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_han034_1" }
 skill.qiaoImplemented = true
+local function payment()
+  return { skill_name = skill.name, discard_mode = "cost", include_equip = false, min_num = 2, max_num = 2 }
+end
 local function eligible(data)
-  return data.from and not data.from.dead and SharedDiscard.check(data.from, {skill_name = skill.name, discard_mode = "cost", min_num = 2}).executable
+  return data.from and not data.from.dead and SharedDiscard.check(data.from, payment()).executable
 end
 local function damageEffect(outgoing)
   return {
     can_trigger = function(self, event, target, p, data)
-      return target == p and p:hasSkill(skill.name) and (outgoing or data.from ~= p) and eligible(data)
+      -- 受到他人伤害时仅明置生效，避免敌方借暗置赵忠弃牌加伤。
+      local has = outgoing and p:hasSkill(skill.name) or p:hasShownSkill(skill.name)
+      return target == p and has and (outgoing or data.from ~= p) and eligible(data)
     end,
     on_cost = function(self, event, target, p, data)
       local ids = p.room:askToDiscard(data.from, { min_num = 2, max_num = 2, discard_mode = "cost", include_equip = false,
-        skill_name = skill.name, cancelable = true, prompt = "#qiao-huozhong::" .. data.to.id })
-      return #ids == 2
+        skill_name = skill.name, cancelable = true, prompt = "#qiao-huozhong::" .. data.to.id, skip = true })
+      if #ids == 2 then
+        event:setCostData(self, { cards = ids })
+        return true
+      end
+      return false
     end,
     on_use = function(self, event, target, p, data)
+      local cost = event:getCostData(self) or {}
+      if not SharedDiscard.payDiscardCost(data.from, cost.cards or {}, payment()) then return end
       data:changeDamage(1)
       data.extra_data = data.extra_data or {}
       data.extra_data.qiao_huozhong = data.extra_data.qiao_huozhong or {}

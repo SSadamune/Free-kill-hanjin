@@ -505,6 +505,19 @@ local SPECS = {
   ["qiao_heg__retinue_wunan_jun"] = {
     value = wunanValue,
   },
+  -- 白毦兵：可将一张普通锦囊牌当【杀】使用，命中后视为再使用该锦囊且目标 +X（X 为白毦兵数量）。
+  ["qiao_heg__retinue_baierbing"] = {
+    value = function(b, info)
+      if #b.enemies == 0 then return 0 end
+      local tricks = 0
+      for _, id in ipairs(b.player:getCardIds("h")) do
+        local c = Fk:getCardById(id)
+        if c and c:isCommonTrick() then tricks = tricks + 1 end
+      end
+      local copies = effective(info.self + 1)
+      return (b.damage * 0.7 + b.card * 0.4 * copies) * math.min(1.5, 0.5 + tricks * 0.5) * SELF_TURN
+    end,
+  },
 }
 
 local function scoreOne(b, spec, info, skill)
