@@ -256,5 +256,13 @@
       "zongheng_duanwei",
       "zongheng_generals"
     ]
+  },
+  {
+    "name": "sp",
+    "expected_seconds": 25,
+    "timeout_seconds": 40,
+    "suites": [
+      "sp_batch01"
+    ]
   }
 ]

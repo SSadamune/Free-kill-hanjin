@@ -168,6 +168,9 @@ function M.register(retinues)
     if name == "qiao__skill_wu019_2" then
       return (text:gsub("<孤军→获得或消耗一枚阴阳鱼标记>", "&lt;孤军→获得或消耗一枚阴阳鱼标记&gt;"))
     end
+    if name == "qiao__skill_wu061_1" then
+      return (text:gsub("<孤军>", "&lt;孤军&gt;"))
+    end
     return text
   end
 

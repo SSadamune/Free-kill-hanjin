@@ -2,6 +2,8 @@
 
 ## 伤害、体力与死亡
 
+[鸩毒](generals/sp/han040.md#han040-1) · [祸众](generals/sp/han034.md#han034-1) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1)
+
 [伤怜](generals/fa/han064.md) · [仇海](generals/fa/wu045.md) · [黄初](generals/fa/em_wei014.md) · [失鹿](generals/fa/em-jin040.md)
 
 [穷竭](generals/zongheng/han027.md#han027-2) · [激词](generals/zongheng/wei058.md#wei058-2) · [望归](generals/zongheng/wei084.md#wei084-1) · [玉碎](generals/zongheng/wu089.md#wu089-1) · [暗涌](generals/zongheng/qun078.md#qun078-2) · [三窟](generals/zongheng/jin042.md#jin042-2) · [飞渡](generals/zongheng/jin045.md#jin045-2)
@@ -17,6 +19,8 @@
 [杀绝](generals/zhen/qun081.md#qun081-2) · [鼎沸](generals/nu/em-jin001.md#em-jin001-3) · [夷灭](generals/standard/jin002.md#jin002-2) · [悖弑](generals/standard/jin004.md#jin004-2) · [顺流](generals/standard/jin005.md#jin005-2) · [扼绝](generals/standard/jin010.md#jin010-2) · [乘流](generals/standard/jin013.md#jin013-1) · [锥形](generals/zhen/jin023.md#jin023-2) · [曲阿小将](generals/standard/retinue-quaxiaojiang.md#quaxiaojiang) · [青州精锐](generals/shi/retinue-qingzhou-jingrui.md#qingzhou-jingrui)
 
 ## 牌资源与授技
+
+[戚乱](generals/sp/han040.md#han040-2) · [耀武](generals/sp/qun019.md#qun019-2) · [独进](generals/sp/wu061.md#wu061-1) · [屯储](generals/sp/shu060.md#shu060-1) · [输粮](generals/sp/shu060.md#shu060-2) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1)
 
 [残蚀](generals/fa/wu045.md) · [中平、宫市、革制](generals/fa/em_han003.md) · [平明、义兴](generals/fa/em_shu013.md) · [世资、军势](generals/fa/em-qun004.md) · [攒势](generals/fa/em-am-wei002-jin009.md)
 
@@ -46,6 +50,8 @@
 
 ## 转化与生成用牌
 
+[鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1)
+
 [陷嗣](generals/fa/shu030.md) · [号角与八方讨贼檄](generals/fa/em-qun004.md)
 
 [纯质](generals/fa/jin040.md#jin040-1) · [凌夺](generals/fa/jin040.md#jin040-2)
@@ -62,6 +68,8 @@
 
 ## 用牌目标与距离
 
+[屯储](generals/sp/shu060.md#shu060-1)
+
 [内伐](generals/fa/qun233.md) · [破浪](generals/fa/em-wu010.md)
 
 [御严](generals/zongheng/shu078.md#shu078-2) · [狂才](generals/zongheng/qun060.md#qun060-1) · [舌剑](generals/zongheng/qun060.md#qun060-2) · [计战](generals/zongheng/jin045.md#jin045-1) · [飞渡](generals/zongheng/jin045.md#jin045-2)
@@ -75,6 +83,8 @@
 [穿心](generals/shi/qun024.md#qun024-1) · [龙飞](generals/shi/qun024.md#qun024-2) · [挟征](generals/standard/jin003.md#jin003-2) · [慈威](generals/standard/jin012.md#jin012-1) · [克清](generals/standard/jin013.md#jin013-2) · [前驱](generals/standard/jin015.md#jin015-1) · [总戎](generals/shi/jin017.md#jin017-1) · [烈戎](generals/shi/jin022b.md#jin022b-1) · [锋械](generals/zhen/jin023.md#jin023-1) · [牛金](generals/standard/retinue-niujin.md#niujin) · [周仓](generals/standard/retinue-zhoucang.md#zhoucang) · [西凉精骑](generals/standard/retinue-xiliang-jingqi.md#xiliang-jingqi)
 
 ## 阶段与回合流程
+
+[当先](generals/sp/shu027.md#shu027-1)
 
 [延熙](generals/fa/em_shu013.md) · [沉吟、换斗](generals/fa/em_wei014.md) · [永宁、历劫](generals/fa/em-jin040.md) · [嘉平、制变](generals/fa/em-am-wei002-jin009.md)
 
