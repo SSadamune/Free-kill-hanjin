@@ -1,6 +1,9 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local data = require "packages.qiao.pkg.qiao_sp.data"
+
+SP.installArrayRules()
 
 local package = Package:new("qiao_sp", Package.GeneralPack)
 package.extensionName = "qiao"

@@ -246,6 +246,18 @@ local entries = {
     return "本出牌阶段不能再使用手牌。", "不能使用手牌"
   end },
   { "qiao_sp_xiongling", "qiao__skill_qun209_2", "受到火焰伤害+1；每张【南蛮入侵】首次造成伤害后，你与伤害来源各摸一张牌，直到你的下回合开始。" },
+  { "qiao_sp_chonge", "qiao__skill_wei067_2", "处于满足〖冲轭〗条件的队列中，跳过弃牌阶段。" },
+  { "qiao_sp_liantun", "qiao__skill_han070_2", function(value)
+    if type(value) ~= "table" or (value.display or 0) <= 0 then return end
+    local parts = {}
+    if (value.hand or 0) > 0 then
+      table.insert(parts, ("手牌上限+%d"):format(value.hand))
+    end
+    if (value.atk or 0) > 0 then
+      table.insert(parts, ("小势力攻击范围+%d，且小势力角色在阵法中视为同势力"):format(value.atk))
+    end
+    return ("因〖连屯〗，%s。"):format(table.concat(parts, "；")), "+" .. value.display
+  end },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)

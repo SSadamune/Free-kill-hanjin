@@ -50,6 +50,9 @@ M.WAS_TARGETED_TURN = "qiao_sp_was_targeted-turn"
 M.WAS_DAMAGED_TURN = "qiao_sp_was_damaged-turn"
 M.QINGJIE_TARGET = "qiao_sp_qingjie_target-phase"
 M.HEYI_BORROWING_MARK = "qiao_sp_heyi_borrowing-phase"
+M.CHONGE_MARK = "qiao_sp_chonge"
+M.LIANTUN_MARK = "qiao_sp_liantun"
+M.SHUAIRAN_SIZE = "qiao_sp_shuairan_size"
 M.PROHIBIT_SOURCES = {}
 
 function M.present(player)
@@ -384,6 +387,286 @@ end
 
 function M.isGujun(room, player)
   return Adaptation.conditionSatisfied(room, player, "gujun")
+end
+
+--- 检查场上是否存在存活、未移出、已明置且有效且当前为小势力的桥瑁〖连屯〗持有者。
+function M.hasSmallLiantunHolder(room)
+  if room == nil then return false end
+  local H = require "packages.hegemony.util"
+  local sk = Fk.skills["qiao__skill_han070_2"]
+  for _, p in ipairs(room:getPresentPlayers()) do
+    if p:hasShownSkill("qiao__skill_han070_2")
+      and (sk == nil or sk:isEffectable(p))
+      and H.isSmallKingdomPlayer(p) then
+      return true
+    end
+  end
+  return false
+end
+
+--- 阵法专用同势力判定：仅在队列与围攻关系中生效，不改写 H.compareKingdomWith。
+function M.sameKingdomInArray(room, a, b)
+  if a == nil or b == nil then return false end
+  local H = require "packages.hegemony.util"
+  if H.compareKingdomWith(a, b) then return true end
+  if a == b or not M.present(a) or not M.present(b) then return false end
+  if a.kingdom == "unknown" or b.kingdom == "unknown" then return false end
+  if not M.hasSmallLiantunHolder(room) then return false end
+  return H.isSmallKingdomPlayer(a) and H.isSmallKingdomPlayer(b)
+end
+
+local arrayRulesInstalled = false
+
+--- 安装桥瑁〖连屯〗的汉晋阵法队列/围攻适配（服务端与客户端两端幂等安装）。
+function M.installArrayRules()
+  if arrayRulesInstalled then return end
+  arrayRulesInstalled = true
+  local H = require "packages.hegemony.util"
+  local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+
+  local origFormation = H.getFormationRelation
+  local origSiege = H.inSiegeRelation
+
+  H.getFormationRelation = function(player)
+    local room = Fk:currentRoom()
+    if player == nil or room == nil or not Modes.inRoom(room) then
+      return origFormation(player)
+    end
+    if not M.hasSmallLiantunHolder(room) then
+      return origFormation(player)
+    end
+    if player:isRemoved() or player.dead or player.kingdom == "unknown" then return {} end
+    local players = {}
+    local p = player
+    while true do
+      p = p:getNextAlive(false)
+      if p == nil or p == player then break end
+      if M.sameKingdomInArray(room, p, player) then
+        table.insertIfNeed(players, p)
+      else
+        break
+      end
+    end
+    p = player
+    while true do
+      p = p:getLastAlive(false)
+      if p == nil or p == player then break end
+      if M.sameKingdomInArray(room, p, player) then
+        table.insertIfNeed(players, p)
+      else
+        break
+      end
+    end
+    return players
+  end
+
+  H.inSiegeRelation = function(player, target, victim)
+    local room = Fk:currentRoom()
+    if room == nil or not Modes.inRoom(room) or not M.hasSmallLiantunHolder(room) then
+      return origSiege(player, target, victim)
+    end
+    if player == nil or target == nil or victim == nil then return false end
+    if player:isRemoved() or target:isRemoved() or victim:isRemoved() then return false end
+    if player.dead or target.dead or victim.dead or victim.kingdom == "unknown" then return false end
+    if M.sameKingdomInArray(room, player, victim)
+      or not M.sameKingdomInArray(room, player, target) then
+      return false
+    end
+    if player == target then
+      local nxt = player:getNextAlive(false)
+      local nxt2 = player:getNextAlive(false, 2)
+      local lst = player:getLastAlive(false)
+      local lst2 = player:getLastAlive(false, 2)
+      return (nxt == victim and nxt2 ~= nil and nxt2 ~= player and M.sameKingdomInArray(room, nxt2, player))
+        or (lst == victim and lst2 ~= nil and lst2 ~= player and M.sameKingdomInArray(room, lst2, player))
+    else
+      return (player:getNextAlive(false) == victim and victim:getNextAlive(false) == target)
+        or (victim:getNextAlive(false) == player and target:getNextAlive(false) == victim)
+    end
+  end
+end
+
+--- 计算角色当前所在阵法（队列与围攻并集）的角色数，至少为 1。
+function M.liantunArraySize(room, player)
+  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+    return 1
+  end
+  local H = require "packages.hegemony.util"
+  local members = {}
+  local function add(p)
+    if p and M.present(p) then
+      members[p.id] = true
+    end
+  end
+  local formation = H.getFormationRelation(player)
+  if #formation > 0 then
+    add(player)
+    for _, p in ipairs(formation) do add(p) end
+  end
+  local nxt = player:getNextAlive(false)
+  local lst = player:getLastAlive(false)
+  if nxt and lst and nxt ~= player and lst ~= player and nxt ~= lst then
+    -- 桥瑁为被围攻角色
+    if H.inSiegeRelation(lst, nxt, player) then
+      add(lst); add(player); add(nxt)
+    end
+    -- 桥瑁为顺时针/逆时针一侧的围攻角色
+    local nxt2 = nxt:getNextAlive(false)
+    if nxt2 and nxt2 ~= player and nxt2 ~= nxt and H.inSiegeRelation(player, nxt2, nxt) then
+      add(player); add(nxt); add(nxt2)
+    end
+    local lst2 = lst:getLastAlive(false)
+    if lst2 and lst2 ~= player and lst2 ~= lst and H.inSiegeRelation(lst2, player, lst) then
+      add(lst2); add(player); add(lst)
+    end
+  end
+  local count = 0
+  for _ in pairs(members) do count = count + 1 end
+  return math.max(1, count)
+end
+
+--- 计算角色因场上小势力桥瑁〖连屯〗获得的攻击范围加值。
+function M.liantunAttackRangeBonus(room, player)
+  if room == nil or player == nil or not M.present(player) then return 0 end
+  local H = require "packages.hegemony.util"
+  if not H.isSmallKingdomPlayer(player) then return 0 end
+  local sk = Fk.skills["qiao__skill_han070_2"]
+  local bonus = 0
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    if owner:hasShownSkill("qiao__skill_han070_2")
+      and (sk == nil or sk:isEffectable(owner))
+      and H.isSmallKingdomPlayer(owner) then
+      bonus = bonus + M.liantunArraySize(room, owner)
+    end
+  end
+  return bonus
+end
+
+--- 同步桥瑁〖连屯〗的公开状态标记（桥瑁本人始终显示，桥瑁为小势力时所有小势力角色均显示）。
+function M.syncLiantun(room)
+  if room == nil or room:getTag("qiao_sp_syncing_liantun") then return end
+  local H = require "packages.hegemony.util"
+  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local sk = Fk.skills["qiao__skill_han070_2"]
+  room:setTag("qiao_sp_syncing_liantun", true)
+  local ok, err = pcall(function()
+    local smallTotal = 0
+    local holderBonus = {}
+    for _, owner in ipairs(room:getPresentPlayers()) do
+      if owner:hasShownSkill("qiao__skill_han070_2") and (sk == nil or sk:isEffectable(owner)) then
+        local x = M.liantunArraySize(room, owner)
+        holderBonus[owner.id] = x
+        if H.isSmallKingdomPlayer(owner) then
+          smallTotal = smallTotal + x
+        end
+      end
+    end
+    for _, p in ipairs(room.players) do
+      local val = 0
+      if M.present(p) then
+        local ownHand = holderBonus[p.id] or 0
+        local atk = H.isSmallKingdomPlayer(p) and smallTotal or 0
+        if atk > 0 or ownHand > 0 then
+          val = { hand = ownHand, atk = atk, display = atk > 0 and atk or ownHand }
+        end
+      end
+      PublicState.setPlayerMark(room, p, M.LIANTUN_MARK, val)
+    end
+  end)
+  room:setTag("qiao_sp_syncing_liantun", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 检查角色当前是否处于满足郝昭〖冲轭〗条件的队列中（队列内最大最小手牌数差值 < 3）。
+function M.chongeActiveFor(room, player)
+  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+    return false
+  end
+  local H = require "packages.hegemony.util"
+  local sk = Fk.skills["qiao__skill_wei067_2"]
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    if owner:hasShownSkill("qiao__skill_wei067_2")
+      and (sk == nil or sk:isEffectable(owner))
+      and H.inFormationRelation(owner, player) then
+      local members = H.getFormationRelation(owner)
+      table.insert(members, owner)
+      local minH, maxH = math.huge, -1
+      for _, m in ipairs(members) do
+        local h = m:getHandcardNum()
+        if h < minH then minH = h end
+        if h > maxH then maxH = h end
+      end
+      if maxH >= 0 and (maxH - minH) < 3 then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+--- 同步郝昭〖冲轭〗的队列公开状态标记。
+function M.syncChonge(room)
+  if room == nil or room:getTag("qiao_sp_syncing_chonge") then return end
+  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  room:setTag("qiao_sp_syncing_chonge", true)
+  local ok, err = pcall(function()
+    for _, p in ipairs(room.players) do
+      local active = M.chongeActiveFor(room, p)
+      PublicState.setPlayerMark(room, p, M.CHONGE_MARK, active and 1 or 0)
+    end
+  end)
+  room:setTag("qiao_sp_syncing_chonge", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 统一执行“本回合移出游戏”（遵循汉晋 FAQ：防止当前回合角色或濒死角色被移出）。
+function M.removePlayerThisTurn(room, target)
+  if room == nil or target == nil or target.dead or target:isRemoved() then return false end
+  if target == room.current or target.hp < 1 then
+    room:sendLog {
+      type = "#qiao__lure_tiger-prevent",
+      to = { target.id },
+      toast = true,
+    }
+    return false
+  end
+  local H = require "packages.hegemony.util"
+  room:setPlayerMark(target, MarkEnum.PlayerRemoved .. "-turn", 1)
+  room:setPlayerMark(target, "@@lure_tiger-turn", 1)
+  room.logic:trigger(H.PlayerRemoved, target, { who = target })
+  return true
+end
+
+--- 统计当前在场已确定势力数（含自身暗将预测；每个独立野心家单独计，君主野整合为一，至少为 1）。
+function M.factionCount(player)
+  local room = Fk:currentRoom()
+  if room == nil then return 1 end
+  local H = require "packages.hegemony.util"
+  local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+  local ownKey
+  if player.kingdom ~= "unknown" then
+    ownKey = H.getKingdom(player)
+  else
+    local mk = player:getMark("__heg_kingdom")
+    if player:getMark("__heg_wild") == 1 then
+      ownKey = "qiao_independent_wild_" .. player.id
+    elseif type(mk) == "string" and mk ~= "" and mk ~= "unknown" then
+      if Ascension.population_blocks(room, player, mk) and not Ascension.has_lord(room, mk) then
+        ownKey = "qiao_independent_wild_" .. player.id
+      else
+        ownKey = mk
+      end
+    end
+  end
+  local seen, count = {}, 0
+  for _, p in ipairs(room:getPresentPlayers()) do
+    local key = (p == player) and ownKey or (p.kingdom ~= "unknown" and H.getKingdom(p) or nil)
+    if key ~= nil and key ~= "" and key ~= "unknown" and not seen[key] then
+      seen[key] = true
+      count = count + 1
+    end
+  end
+  return math.max(1, count)
 end
 
 -- 首次明置窗口：在 fk.GeneralShown 完成原有触发（含溢出转野）后立即锁定该武将牌的

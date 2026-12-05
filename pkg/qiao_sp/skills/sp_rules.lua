@@ -29,6 +29,8 @@ CardSkills.addChangeListener(function(room)
     SP.syncGongfen(room)
     SP.syncVirtualEquips(room)
     SP.syncJiebing(room)
+    SP.syncChonge(room)
+    SP.syncLiantun(room)
   end
 end)
 
@@ -94,6 +96,8 @@ skill:addEffect(fk.AfterCardsMove, {
     SP.syncLiuxi(room)
     SP.syncVirtualEquips(room)
     SP.syncJiebing(room)
+    SP.syncChonge(room)
+    SP.syncLiantun(room)
   end,
 })
 
@@ -342,7 +346,7 @@ skill:addEffect(fk.DamageCaused, {
   end,
 })
 
--- 任恺〖勤恪〗手牌上限 +X 与朱治〖安国〗防具手牌上限 +2。
+-- 任恺〖勤恪〗手牌上限 +X、朱治〖安国〗防具手牌上限 +2 与桥瑁〖连屯〗手牌上限 +X。
 skill:addEffect("maxcards", {
   correct_func = function(self, player)
     local bonus = player:getMark(SP.QINKE_MARK) or 0
@@ -350,6 +354,11 @@ skill:addEffect("maxcards", {
     if room then
       local _, _, anguoHand = SP.anguoEffectsFor(room, player, false)
       bonus = bonus + anguoHand
+      local ltSk = Fk.skills["qiao__skill_han070_2"]
+      if SP.present(player) and player:hasShownSkill("qiao__skill_han070_2")
+        and (ltSk == nil or ltSk:isEffectable(player)) then
+        bonus = bonus + SP.liantunArraySize(room, player)
+      end
     end
     return bonus
   end,
@@ -377,8 +386,14 @@ skill:addEffect("targetmod", {
   end,
 })
 
--- 朱治〖安国〗：同势力装备区无武器牌的角色继承朱治武器牌的攻击范围。
+-- 朱治〖安国〗：同势力装备区无武器牌的角色继承朱治武器牌的攻击范围；
+-- 桥瑁〖连屯〗：小势力桥瑁令所有小势力角色攻击范围 +X。
 skill:addEffect("atkrange", {
+  correct_func = function(self, from, to)
+    local room = Fk:currentRoom()
+    if not room then return 0 end
+    return SP.liantunAttackRangeBonus(room, from)
+  end,
   virtual_weapon_func = function(self, player)
     local room = Fk:currentRoom()
     if not room or #player:getEquipments(Card.SubtypeWeapon) > 0 then return end
@@ -454,6 +469,8 @@ for _, evt in ipairs({
       SP.syncGongfen(player.room)
       SP.syncVirtualEquips(player.room)
       SP.syncJiebing(player.room)
+      SP.syncChonge(player.room)
+      SP.syncLiantun(player.room)
     end,
   })
 end
@@ -1047,6 +1064,130 @@ skill:addEffect(fk.Damaged, {
           room:setPlayerMark(p, "qiao_sp_ally_damaged-round", eventId)
         end
       end
+    end
+  end,
+})
+
+-- 郝昭〖冲轭〗：处于满足条件队列中的角色进入弃牌阶段前跳过该阶段。
+skill:addEffect(fk.EventPhaseChanging, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.phase == Player.Discard
+      and not data.skipped and SP.present(player)
+      and SP.chongeActiveFor(player.room, player)
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    data.skipped = true
+  end,
+})
+
+-- 桥瑁〖盼义〗：累计三张牌实际指定各角色的次数。
+skill:addEffect(fk.TargetSpecified, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.to ~= nil
+      and data.use ~= nil and data.use.extra_data ~= nil
+      and type(data.use.extra_data.qiao_panyi_counts) == "table"
+  end,
+  on_refresh = function(self, event, target, player, data)
+    local counts = data.use.extra_data.qiao_panyi_counts
+    counts[data.to.id] = (counts[data.to.id] or 0) + 1
+  end,
+})
+
+-- 毌丘俭〖鸿举〗：在 BeforeCardUseEffect 按选定顺序重排结算次序（不被 onAim 的 sortByAction 覆盖）。
+skill:addEffect(fk.BeforeCardUseEffect, {
+  global = true,
+  is_delay_effect = true,
+  can_refresh = function(self, event, target, player, data)
+    local order = data and data.extra_data and data.extra_data.qiao_hongju_order
+    return type(order) == "table" and #order > 0 and not data.extra_data.qiao_hongju_ordered
+  end,
+  on_refresh = function(self, event, target, player, data)
+    data.extra_data.qiao_hongju_ordered = true
+    local order = data.extra_data.qiao_hongju_order
+    local room = data.from and data.from.room
+    if not room then return end
+    local ordered, subTos, usedIdx = {}, {}, {}
+    for _, pid in ipairs(order) do
+      for idx, p in ipairs(data.tos or {}) do
+        if not usedIdx[idx] and p.id == pid then
+          usedIdx[idx] = true
+          table.insert(ordered, p)
+          table.insert(subTos, (data.subTos and data.subTos[idx]) or {})
+          break
+        end
+      end
+    end
+    for idx, p in ipairs(data.tos or {}) do
+      if not usedIdx[idx] then
+        table.insert(ordered, p)
+        table.insert(subTos, (data.subTos and data.subTos[idx]) or {})
+      end
+    end
+    data.tos = ordered
+    data.subTos = subTos
+  end,
+})
+
+-- 毌丘俭〖鸿举〗：此【杀】被目标抵消后，可令其本回合移出游戏。
+skill:addEffect(fk.CardEffectCancelledOut, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    if not SP.present(player) or data == nil or data.to == nil or not SP.present(data.to) then
+      return false
+    end
+    local use = data.use
+    return use ~= nil and use.extra_data ~= nil
+      and use.extra_data.qiao_hongju_user == player.id
+      and data.card ~= nil and data.card.trueName == "slash"
+  end,
+  on_cost = function(self, event, target, player, data)
+    return player.room:askToSkillInvoke(player, {
+      skill_name = "qiao__skill_wei068_2",
+      prompt = "#qiao__skill_wei068_2-remove:" .. data.to.id,
+    })
+  end,
+  on_use = function(self, event, target, player, data)
+    SP.removePlayerThisTurn(player.room, data.to)
+  end,
+})
+
+-- 傅燮〖壮节〗：自身明置阵亡时兜底改写击杀奖惩（防止已离场受害者未被普通触发遍历）。
+skill:addEffect(fk.Death, {
+  global = true,
+  priority = 90,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    if data == nil or data.killer == nil or (data.extra_data and data.extra_data.qiao_zhuangjie_done) then
+      return false
+    end
+    local room = player.room
+    if player ~= room.alive_players[1] then return false end
+    if target == nil or target.kingdom == "unknown" then return false end
+    return target:hasShownSkill("qiao__skill_han050_2", false, true)
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    data.extra_data = data.extra_data or {}
+    data.extra_data.ignorePunishment = true
+    data.extra_data.qiao_zhuangjie_done = true
+    local killer = data.killer
+    if killer and not killer.dead and not killer:isRemoved()
+      and SharedDiscard.discardableCount(killer, { include_equip = false, skill_name = "qiao__skill_han050_2" }) > 0 then
+      room:askToDiscard(killer, {
+        min_num = 1,
+        max_num = 1,
+        include_equip = false,
+        discard_mode = "effect",
+        skill_name = "qiao__skill_han050_2",
+        cancelable = false,
+        prompt = "#qiao__skill_han050_2-discard",
+      })
     end
   end,
 })
