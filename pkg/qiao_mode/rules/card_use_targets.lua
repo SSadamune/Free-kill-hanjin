@@ -148,9 +148,10 @@ function M.activePolicy(room, player, card)
   end
   -- Client target validation can run before the mark notification has been
   -- processed.  The request's extra_data is the same server-authored strategy,
-  -- so use it as a client-side fallback.
-  if ClientInstance ~= nil and ClientInstance.current_request_handler ~= nil then
-    local extra = ClientInstance.current_request_handler.extra_data
+  -- so use it as a fallback for the player who owns the request.
+  local request = ClientInstance and ClientInstance.current_request_handler
+  if request and request.player == player then
+    local extra = request.extra_data
     local rec = extra and extra.qiao_use_targets
     if type(rec) == "table" and nameMatches(rec, card) then return rec end
   end
@@ -442,6 +443,10 @@ local function proxyFor(original)
 
   function proxy:canUse(player, card, extra_data)
     return originalCanUse(original, player, card, extra_data)
+  end
+
+  function proxy:getMaxUseTime(player, scope, card, to)
+    return original:getMaxUseTime(player, scope, card, to)
   end
 
   function proxy:fixTargets(player, selected_cards, card, extra_data)

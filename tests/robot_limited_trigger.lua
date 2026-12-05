@@ -241,8 +241,12 @@ function Testqiao_robot_limited_trigger:testZongziControlsEnemyTurnWithControlle
   end)
 end
 
-function Testqiao_robot_limited_trigger:testTanpiUsesTheFixedAreaAgainstEnemiesWithNoJinks()
-  scenario(function(room, player, _, enemy)
+local function checkTanpi(clientIsTarget)
+  scenario(function(room)
+    local client = room:getPlayerById(ClientInstance.client:getSelf():getId())
+    local other = table.find(room.players, function(p) return p ~= client end)
+    local player = clientIsTarget and other or client
+    local enemy = clientIsTarget and client or other
     local skill = "qiao__skill_jin039_2"
     for _, actor in ipairs(room.players) do
       if actor ~= player then
@@ -261,15 +265,40 @@ function Testqiao_robot_limited_trigger:testTanpiUsesTheFixedAreaAgainstEnemiesW
     local hpBefore = player.hp
     local turn = GameEvent.Turn:create(TurnData:new(enemy, "game_rule", {}))
     function turn:main()
-      room:damage { from = room.players[4], to = player, damage = 1 }
+      room:damage { from = enemy, to = player, damage = 1 }
       room.logic:trigger(fk.TurnEnd, enemy, TurnData:new(enemy, "game_rule", {}))
     end
-    turn:exec()
+    local received = {}
+    local callbacks = ClientInstance.callbacks
+    local original = callbacks.AskForUseActiveSkill
+    callbacks.AskForUseActiveSkill = function(self, data)
+      if data[1] == "virtual_viewas" and data[4].skillName == skill then
+        local id = data[4].subcards[1]
+        table.insert(received, id)
+        -- Report a misrouted request in the assertion below, before the native
+        -- handler tries to build a virtual card with an unknown material.
+        if not Fk:getCardById(id) then return end
+      end
+      return (original or fk.client_callback.AskForUseActiveSkill)(self, data)
+    end
+    local completed, err = xpcall(function() turn:exec() end, debug.traceback)
+    callbacks.AskForUseActiveSkill = original
+    assert(completed, err)
 
+    lu.assertEquals(received, clientIsTarget and { material.id } or {})
+    if clientIsTarget then lu.assertNotNil(ClientInstance.printed_cards[material.id]) end
     lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryGame), 1)
     lu.assertEquals(room:getCardArea(material.id), Card.DiscardPile)
     lu.assertTrue(player.hp < hpBefore)
   end)
+end
+
+function Testqiao_robot_limited_trigger:testTanpiUsesTheFixedAreaAgainstEnemiesWithNoJinks()
+  checkTanpi(false)
+end
+
+function Testqiao_robot_limited_trigger:testTanpiOnlineTargetReceivesPrintedMaterial()
+  checkTanpi(true)
 end
 
 function Testqiao_robot_limited_trigger:testTanpiRetainsWhenTheAreaWouldHurtAllies()

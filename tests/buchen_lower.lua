@@ -436,6 +436,97 @@ function Testqiao_buchen_lower:testHuomaiCancelsSlashAndRemovesOneDisasterPerRec
   lu.assertStrContains(prompts[2], "移入弃牌堆")
 end
 
+function Testqiao_buchen_lower:testZhusaiPolicyMarkKeepsXueluStatusAndOrdinarySlashCounts()
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local policy = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+  local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+  local zhusai, xuelu, mark = "qiao__skill_qunhan026_1", "qiao__skill_hanwei031_1", "qiao_xuelu-turn"
+  local completed = false
+  play("hanwei031", function(room, actor, damaged, defender)
+    T.installDualGenerals(room, actor, {
+      main = "qiao_heg__qunhan026", deputy = "qiao_heg__hanwei031", kingdom = "han",
+    })
+    local payment = give(room, actor, "jink")
+    local slash = give(room, actor, "thunder__slash", Card.Spade)
+    local defense = give(room, defender, "jink")
+    T.withSkillRequests(room, xuelu, {
+      askToDiscard = function()
+        room:throwCard(payment.id, xuelu, actor, actor)
+        return { payment.id }
+      end,
+    }, function()
+      room.logic:trigger(fk.CardUseFinished, actor, { from = actor, tos = {}, card = Fk:cloneCard("qiao__duel") })
+    end)
+    lu.assertEquals(actor:getMark(mark), 1)
+
+    local added, cleared = false, false
+    local broadcast = room.doBroadcastNotify
+    function room:doBroadcastNotify(command, data, ...)
+      if command == "SetPlayerMark" and data[1] == actor.id and data[2] == policy.POLICY_MARK then
+        clientRoom.run(self, function(players)
+          local source = players[actor.seat]
+          local board = QiaoClient:new(ClientInstance.client)
+          board.players = players
+          local previous = ClientInstance.current_request_handler
+          ClientInstance.current_request_handler = nil
+          local ok, err = pcall(function()
+            board.client = { notifyUI = function(_, notification)
+              if notification ~= "QiaoSkillStatusChanged" then return end
+              local virtual = Fk:cloneCard("qiao__slash")
+              local temporary = policy.activePolicy(Fk:currentRoom(), source, virtual)
+              local state = table.find(board:skillStates(source.id), function(entry) return entry.id == mark end)
+              lu.assertEquals(state.value, "剩1")
+              lu.assertStrContains(state.description, "已用1／上限2")
+              if type(data[3]) == "table" then
+                lu.assertEquals(temporary.kind, policy.KIND_EXPLICIT)
+                local proxy = virtual:getSkill(source)
+                lu.assertNotIs(proxy, virtual.skill)
+                lu.assertEquals(proxy:getMaxUseTime(source, Player.HistoryPhase, virtual), 2)
+                added = true
+              else
+                lu.assertNil(temporary)
+                cleared = true
+              end
+            end }
+            -- 确保代理来自这次客户端通知，而非复制出的服务端标记。
+            source:setMark(policy.POLICY_MARK, 0)
+            board:handleSetPlayerMark(table.simpleClone(data))
+          end)
+          ClientInstance.current_request_handler = previous
+          assert(ok, err)
+        end)
+      end
+      return broadcast(self, command, data, ...)
+    end
+
+    local hp = damaged.hp
+    T.withSkillRequests(room, zhusai, {
+      askToSkillInvoke = function() return true end,
+      askToChoice = function(_, player)
+        lu.assertIs(player, damaged)
+        return "qiao_zhusai_attack"
+      end,
+      askToChoosePlayers = function(_, player, params)
+        lu.assertIs(player, actor)
+        lu.assertTrue(table.contains(params.targets, defender))
+        return { defender }
+      end,
+    }, function()
+      FkTest.setNextReplies(damaged, { "__cancel" })
+      FkTest.setNextReplies(defender, { FkTest.ReplyCard(defense, {}) })
+      room:useCard(room:handleUseCardReply(actor, { card = slash.id, targets = { damaged.id } }))
+    end)
+    room.doBroadcastNotify = broadcast
+    lu.assertTrue(added and cleared)
+    lu.assertEquals(damaged.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(defense.id), Card.DiscardPile)
+    lu.assertEquals(actor:usedCardTimes("slash", Player.HistoryPhase), 1)
+    lu.assertEquals(actor:usedCardTimes("slash", Player.HistoryTurn), 1)
+    completed = true
+  end)
+  lu.assertTrue(completed, "逐塞的标记刷新和用牌结算应运行到最后一个断言")
+end
+
 function Testqiao_buchen_lower:testXueluAndZhaxiangDisplayRemainingSlashTimesAcrossUsesAndTurnEnd()
   play("hanwei031", function(room, p, target)
     local client_room = __dofile("../../../tests/support/client_room.lua")

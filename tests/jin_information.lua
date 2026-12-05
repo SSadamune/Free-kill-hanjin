@@ -14,8 +14,8 @@ local function inRoom(fn)
   return result
 end
 
-local function prepare(main)
-  local room = support.initQiaoRoom()
+local function prepare(main, openRoom)
+  local room = (openRoom or support.initQiaoRoom)()
   inRoom(function()
     skill_test.installBlankGenerals(room, { "jin", "shu", "wei" })
     for _, q in ipairs(room.players) do
@@ -94,7 +94,7 @@ function Testqiao_jin_information:testSnatchTakesOpenHandCardAfterZhaoranSkillLo
 end
 
 function Testqiao_jin_information:testShirenHiddenPickThenDeclareAndRevealOne()
-  local room = prepare("qiao_heg__jin007")
+  local room = prepare("qiao_heg__jin007", support.initQiaoRoomWithClientFirst)
   local p, p2, p3, p4 = table.unpack(room.players, 1, 4)
   local c2 = give(room, p2, { { "jink", Card.Heart, 4 } })[1]
   local c3 = give(room, p3, { { "peach", Card.Heart, 5 } })[1]

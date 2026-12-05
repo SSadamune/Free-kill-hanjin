@@ -62,7 +62,8 @@
     "suites": [
       "robot_ai",
       "robot_limited_play",
-      "robot_limited_trigger"
+      "robot_limited_trigger",
+      "robot_hegemony_resources"
     ]
   },
   {

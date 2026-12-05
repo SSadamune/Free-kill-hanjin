@@ -2,6 +2,7 @@
 -- 是否交一张自己的手牌或装备；准备阶段可建立本回合摸牌/出杀/手牌上限修正。
 -- 准备阶段的修正由独立房间触发器保留，失去装备后仍持续到本回合结束。
 local Heg = require "packages.hegemony.util"
+local SlashUseTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 
 local skill = fk.CreateSkill {
   name = "qiao__zhoujun_lingbingyin_skill",
@@ -75,16 +76,10 @@ local function addMark(player, mark, value)
   player.room:setPlayerMark(player, mark, value)
 end
 
-local function slashLimit(player)
-  local slash = Fk:cloneCard("qiao__slash")
-  local maxUse = slash:getSkill(player):getMaxUseTime(player, Player.HistoryPhase, slash)
-  return math.max(0, maxUse or 1)
-end
-
 --- 引擎只在 DrawNCards 事件内暴露本次额定摸牌数；准备阶段没有公共 getter。
 --- 当前基数取游戏流程默认 2，其他效果在摸牌事件内的特别修正无法提前得知。
 local function currentValues(player)
-  return { draw = 2, slash = slashLimit(player), hand = player:getMaxCards() }
+  return { draw = 2, slash = math.max(0, SlashUseTiming.regularLimit(player)), hand = player:getMaxCards() }
 end
 
 --- 生成准备阶段可选的增减组合，扣减不得超过对应基数。

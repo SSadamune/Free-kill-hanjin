@@ -2,6 +2,12 @@ local ReqResponseCard = require "ltk.core.request_type.response_card"
 -- 引擎按类名区分使用和打出，与汉晋的 ReqUseCard 处理器一样保留原名。
 local QiaoResponseCard = ReqResponseCard:subclass(ReqResponseCard.name)
 
+function QiaoResponseCard:skillButtonValidity(name)
+  -- 珠联璧合和野心家只能当【桃】使用。
+  if name == "companion_skill&" or name == "wild_skill&" then return false end
+  return ReqResponseCard.skillButtonValidity(self, name)
+end
+
 function QiaoResponseCard:expandPiles()
   ReqResponseCard.expandPiles(self)
   if self.skill_name then return end

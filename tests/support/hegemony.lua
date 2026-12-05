@@ -13,6 +13,14 @@ local pairsForSeats = {
   { "hs__yuanshao", "hs__yanliangwenchou" },
 }
 
+-- The native backend dispatches requests on the online controller's own socket.
+-- FkTest also puts reply queues on other seats, which share no such client.
+local function sendSingleClientRequest(controller, ...)
+  if controller:getId() == ClientInstance.client:getSelf():getId() and controller:getState() == fk.Player_Online then
+    return fk.ServerPlayer.doRequest(controller, ...)
+  end
+end
+
 local function useBlankOpening(logic, kingdoms)
   local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
   local choose = logic.chooseGenerals
@@ -68,6 +76,9 @@ function M.createRoom(options)
   function backend:getSessionData() return self._session_data or "{}" end
   function backend:setSessionData(data) self._session_data = data end
   backend:getOwner()._fake_router = ClientInstance.client
+  for _, controller in fk.qlist(backend:getPlayers()) do
+    if controller.doRequest == fk.ServerPlayer.doRequest then controller.doRequest = sendSingleClientRequest end
+  end
   backend._settings = cbor.encode {
     gameMode = modeName, generalNum = 5, generalTimeout = 1, luckTime = 0,
     disabledPack = {}, disabledGenerals = {}, enableFreeAssign = false,
@@ -111,6 +122,21 @@ end
 
 function M.initRoom() return M.createRoom() end
 function M.initQiaoRoom() return M.createRoom { mode = "qiao_heg_mode", realSelection = true } end
+
+-- Tests reading the live client handler must assign the acting general to its seat.
+function M.initQiaoRoomWithClientFirst()
+  return M.createRoom { mode = "qiao_heg_mode", realSelection = true, configure = function(room)
+    local shuffle = room.shuffleTable
+    function room:shuffleTable(list)
+      shuffle(self, list)
+      if list == self.players then
+        local client = self:getPlayerById(ClientInstance.client:getSelf():getId())
+        local seat = table.indexOf(list, client)
+        list[1], list[seat] = client, list[1]
+      end
+    end
+  end }
+end
 
 --- Start a real HanJin room with known blank pairs when the test starts after selection.
 --- Supply one kingdom for each seat. Keep every faction available so the normal

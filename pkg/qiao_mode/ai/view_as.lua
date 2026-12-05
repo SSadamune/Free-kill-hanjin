@@ -11,6 +11,9 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
+local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local Tianbing = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+local Bafang = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
 
@@ -22,6 +25,12 @@ local spear = "qiao__spear_skill"
 local cup = "qiao__xuehai_mowangzun_skill"
 local weijing = "qiao__skill_weijin069_1"
 local zhongqin = "qiao__skill_shuwei052_2"
+
+local function scoredTargets(ai, card, score, limit)
+  local fixed = card:getFixedTargets(ai.player, ai.handler.extra_data)
+  if fixed and (#fixed == 0 or not table.every(fixed, function(target) return score(target) ~= nil end)) then return "" end
+  return Requests.targets(ai, score, limit)
+end
 
 local function targetedReply(ai, card, cost, skill)
   local function score(target)
@@ -37,12 +46,10 @@ local function targetedReply(ai, card, cost, skill)
     end
     return value
   end
-  local fixed = card:getFixedTargets(ai.player, ai.handler.extra_data)
-  if fixed and (#fixed == 0 or not table.every(fixed, function(target) return score(target) ~= nil end)) then return "" end
   local targetLimit = card.trueName == "slash" and ai.player:getMark("qiao_wu012_tianyi_win-turn") > 0 and 2 or 1
   if skill == tieji then targetLimit = 2 end
   if card.trueName == "iron_chain" then targetLimit = 2 end
-  return Requests.targets(ai, score, targetLimit)
+  return scoredTargets(ai, card, score, targetLimit)
 end
 
 local function convert(ai, result, budget, useTarget, cuipoIndex)
@@ -288,6 +295,90 @@ function M.fiveElements(ai)
   return best
 end
 
+local function tianbing(ai, useTarget, cuipoIndex)
+  if not table.contains(ai:getEnabledSkills(), Tianbing.ENTRY) then return end
+  ai:selectSkill(Tianbing.ENTRY, true)
+  local best, value
+  local cost = Income.unknown(ai, ai.player) * (Tianbing.total(ai.room) > 1 and 0.5 or 0.8)
+  for _, id in ipairs(ai:getEnabledCards()) do
+    ai:selectCard(id, true)
+    local card = ai.handler:getUsingCard()
+    if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
+      if not useTarget then
+        local result = Requests.reply(ai)
+        if result ~= "" then return result end
+      else
+        local function score(to)
+          local gain = Cards.slashPlayValue(ai, card, to)
+          if gain and gain > cost then return gain - cost end
+        end
+        local result = scoredTargets(ai, card, score)
+        if result ~= "" then
+          local gain = 0
+          local targets = ai:getSelectedTargets()
+          if #targets == 0 then targets = card:getFixedTargets(ai.player, ai.handler.extra_data) or {} end
+          for _, to in ipairs(targets) do gain = gain + (score(to) or 0) end
+          if not value or gain > value then best, value = result, gain end
+        end
+      end
+    end
+    ai:unSelectAllTargets()
+    ai:selectCard(id, false)
+  end
+  ai:unSelectAll()
+  return best
+end
+
+local bafangStage = { damage = 1, support = 2, last = 3 }
+
+local function bafang(ai, stage)
+  local index = bafangStage[stage]
+  if not index or not table.contains(ai:getEnabledSkills(), Bafang.entry) then return end
+  local player, name = ai.player, Bafang.results[index]
+  ai:selectSkill(Bafang.entry, true)
+  local item = ai.handler.scene:getAllItems("Interaction")["1"]
+  if item and table.contains(item.spec.choices, name) then
+    ai.handler:updateInteraction(name)
+    if Cost.select(ai, index) then
+      local material, cost, hand = ai:getSelectedCards(), 0, player:getHandcardNum()
+      for _, id in ipairs(material) do
+        cost = cost + Cost.value(ai, id)
+        if ai.room:getCardArea(id) == Card.PlayerHand then hand = hand - 1 end
+      end
+      local card = ai.handler:getUsingCard()
+      local function score(to)
+        if not card then return end
+        if index == 1 and Cards.priority(ai, card) then
+          local gain = Cards.scoreTarget(ai, card, to)
+          if gain and gain > cost then return gain - cost end
+        elseif index == 2 then
+          local big = Heg.isBigKingdomPlayer(to)
+          local gain = 0
+          for _, target in ipairs(ai.room:getPresentPlayers()) do
+            local sameGroup = big and Heg.isBigKingdomPlayer(target) or not big and Heg.isSmallKingdomPlayer(target)
+            if sameGroup and target.chained and not player:isProhibited(target, card) then
+              local value = Income.unknown(ai, target)
+              gain = gain + (ai:isFriend(target) and value or -value)
+            end
+          end
+          if gain > cost then return gain - cost end
+        elseif index == 3 and to == player and player.faceup and hand <= player:getMaxCards() then
+          local _, price = Requests.bestCard(player:getCardIds("h"), function(id)
+            if not table.contains(material, id) and not player:prohibitDiscard(id) then return -Cost.value(ai, id) end
+          end)
+          local gain = 4 * Income.unknown(ai, player)
+          if price and gain + price > cost then return gain + price - cost end
+        end
+      end
+      if card then
+        local result = scoredTargets(ai, card, score)
+        if result ~= "" then return result end
+      end
+    end
+  end
+  ai:unSelectAll()
+end
+
 function M.play(ai, stage, cuipoIndex)
   if stage == "disrupt" then return convert(ai, "dismantlement", 7, true, cuipoIndex) end
   if stage == "damage" then
@@ -297,17 +388,21 @@ function M.play(ai, stage, cuipoIndex)
       or convert(ai, "duel", budget, true, cuipoIndex)
       or convert(ai, "unexpectation", budget, true, cuipoIndex)
       or convert(ai, "fire_attack", Health.damage(ai, 1 / 3), true, cuipoIndex)
-      or luanji(ai, cuipoIndex) or spearSlash(ai, true, nil, cuipoIndex)
+      or tianbing(ai, true, cuipoIndex) or luanji(ai, cuipoIndex) or spearSlash(ai, true, nil, cuipoIndex)
+      or (not cuipoIndex and bafang(ai, stage))
   end
-  if stage == "support" then return convert(ai, "iron_chain", 2, true, cuipoIndex) end
+  if stage == "support" then
+    return convert(ai, "iron_chain", 2, true, cuipoIndex) or (not cuipoIndex and bafang(ai, stage))
+  end
   if stage == "setup" and Health.canRecover(ai.player) then
     return convert(ai, "peach", Health.recovery(ai, ai.player, 1), false, cuipoIndex)
   end
   if stage == "delayed" then return convert(ai, "supply_shortage", nil, true, cuipoIndex) end
+  if stage == "last" then return bafang(ai, stage) end
 end
 
 function M.slash(ai)
-  return convert(ai, "slash", Health.damage(ai, 0.5), true) or ironSpine(ai) or spearSlash(ai, true)
+  return convert(ai, "slash", Health.damage(ai, 0.5), true) or tianbing(ai, true) or ironSpine(ai) or spearSlash(ai, true)
 end
 
 function M.wine(ai) return wine(ai, false) end
@@ -330,6 +425,7 @@ end
 function M.response(ai, pattern)
   local budget = Health.baseUnit(ai) * (ai.player.hp <= 1 and 1 or 2 / 3)
   return Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
+    or (pattern == "slash" and tianbing(ai, false))
     or (pattern == "slash" and spearSlash(ai, false, budget))
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget))
 end
@@ -424,6 +520,7 @@ function M.rescue(ai, data)
     or (id and ai.room:getPlayerById(id))
   if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
   return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
+    or HegemonyMarks.rescue(ai, target)
     or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or "",
     target == ai.player and Health.recovery(ai, target, 1)
 end

@@ -17,6 +17,8 @@ local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
+local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -120,11 +122,12 @@ function Robot:handlePlayCard()
     end
   end
   return Cards.recast(self) or Skills.play(self, "recast") or Skills.play(self, "last")
-    or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self)
+    or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self) or ViewAs.play(self, "last")
 end
 
 function Robot:handleAskForSkillInvoke(data)
   local invoke = Commander.chuanxinInvoke(self, data)
+  if invoke == nil then invoke = HegemonyMarks.invoke(self, (data[2] or ""):split(":")[1]) end
   if invoke == nil then invoke = Skills.invoke(self, data) end
   if invoke ~= nil then return invoke and "1" or "" end
   return SmartAI.handleAskForSkillInvoke(self, data)
@@ -231,7 +234,7 @@ function Robot:handleAskForResponseCard(data)
 end
 
 function Robot:handleAskForCardsAndChoice(data)
-  return BuchenResponse.cardsAndChoice(self, data)
+  return BuchenResponse.cardsAndChoice(self, data) or LordFlags.cardsAndChoice(self, data)
 end
 
 function Robot:handleCustomDialog(data)
@@ -314,6 +317,7 @@ end
 local M = {}
 
 function M.install(room)
+  HegemonyMarks.install(room)
   for _, player in ipairs(room.players) do
     player.ai = Robot:new(player)
     player.ai.room = room

@@ -72,8 +72,8 @@ local function install(room, player, main, deputy, kingdom)
   end)
 end
 
-local function prepare()
-  local room = support.initQiaoRoom()
+local function prepare(openRoom)
+  local room = (openRoom or support.initQiaoRoom)()
   inRoom(function() skill_test.installBlankGenerals(room, { "jin", "jin", "wei" }) end)
   resetCards(room)
   return room
@@ -265,7 +265,7 @@ end
 -- 恤下 ---------------------------------------------------------------------
 
 function Testqiao_jin_resources:testXuxiaGivesTwoThenDrawsTwo()
-  local room = prepare()
+  local room = prepare(support.initQiaoRoomWithClientFirst)
   local p, target = p1(), p2()
   install(room, p, "qiao_heg__jin007")
   inRoom(function() target:hideGeneral(true) end)
