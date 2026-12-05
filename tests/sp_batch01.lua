@@ -102,7 +102,7 @@ Testqiao_sp_batch01 = {
 function Testqiao_sp_batch01:testBatch01MetadataCompanionsGuestsAndBadges()
   local ClientUtil = require "ltk.client.util"
   local listed = ClientUtil:getGenerals("qiao_sp")
-  lu.assertEquals(#listed, 8)
+  lu.assertEquals(#listed, #spData.generals)
   lu.assertEquals(Fk:translate("qiao_sp", "zh_CN"), "SP")
 
   local expectedBadges = {

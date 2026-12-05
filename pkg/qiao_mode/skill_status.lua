@@ -177,6 +177,8 @@ local entries = {
   { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "次数") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
+  { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("本回合手牌上限%s。") },
+  { "qiao_sp_qianya", "qiao__skill_shu050_2", "【杀】和锦囊牌对你无效，直到你的下回合开始。" },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)

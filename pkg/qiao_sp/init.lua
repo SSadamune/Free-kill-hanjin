@@ -35,6 +35,30 @@ for _, g in ipairs(data.generals) do
   end
 end
 
+Fk:addPostLoadFunc(function()
+  -- 客将珠联随本局替换状态判定（与兵情篇共用口径）。
+  for _, entry in ipairs(data.generals) do
+    local owner = Fk.generals["qiao_heg__" .. entry.code]
+    for _, partnerId in ipairs(entry.guestCompanions or {}) do
+      local partner = Fk.generals[partnerId]
+      if owner and partner then
+        local function paired(a, b)
+          if not ((a == owner and b == partner) or (a == partner and b == owner)) then return false end
+          local room = Fk:currentRoom()
+          if not room or not room.getBanner or not Guest.replacementEnabled(room) then return false end
+          local allowed = room:getBanner("all_kingdoms")
+          if type(allowed) ~= "table" or #allowed == 0 then return false end
+          local first = Guest.resolve(owner.name, allowed, true)
+          local second = Guest.resolve(partner.name, allowed, true)
+          return first and second and (first.guest or second.guest) or false
+        end
+        owner:addCompanionRule(paired)
+        partner:addCompanionRule(paired)
+      end
+    end
+  end
+end)
+
 Fk:loadTranslationTable(translations)
 
 return package

@@ -2,7 +2,7 @@
 
 ## 伤害、体力与死亡
 
-[鸩毒](generals/sp/han040.md#han040-1) · [祸众](generals/sp/han034.md#han034-1) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1)
+[鸩毒](generals/sp/han040.md#han040-1) · [祸众](generals/sp/han034.md#han034-1) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [说善](generals/sp/wu015b.md#wu015b-1) · [盗书](generals/sp/wei075.md#wei075-1) · [名士](generals/sp/han035.md#han035-1) · [虚仪](generals/sp/jin019.md#jin019-2)
 
 [伤怜](generals/fa/han064.md) · [仇海](generals/fa/wu045.md) · [黄初](generals/fa/em_wei014.md) · [失鹿](generals/fa/em-jin040.md)
 
@@ -20,7 +20,7 @@
 
 ## 牌资源与授技
 
-[戚乱](generals/sp/han040.md#han040-2) · [耀武](generals/sp/qun019.md#qun019-2) · [独进](generals/sp/wu061.md#wu061-1) · [屯储](generals/sp/shu060.md#shu060-1) · [输粮](generals/sp/shu060.md#shu060-2) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1)
+[戚乱](generals/sp/han040.md#han040-2) · [耀武](generals/sp/qun019.md#qun019-2) · [独进](generals/sp/wu061.md#wu061-1) · [屯储](generals/sp/shu060.md#shu060-1) · [输粮](generals/sp/shu060.md#shu060-2) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [柔服](generals/sp/wu015b.md#wu015b-2) · [雅俊](generals/sp/wei021a.md#wei021a-1) · [代行](generals/sp/wei021a.md#wei021a-2) · [亿亿](generals/sp/jin025.md#jin025-1) · [礼让](generals/sp/han035.md#han035-2) · [明礼](generals/sp/jin019.md#jin019-1)
 
 [残蚀](generals/fa/wu045.md) · [中平、宫市、革制](generals/fa/em_han003.md) · [平明、义兴](generals/fa/em_shu013.md) · [世资、军势](generals/fa/em-qun004.md) · [攒势](generals/fa/em-am-wei002-jin009.md)
 
@@ -50,7 +50,7 @@
 
 ## 转化与生成用牌
 
-[鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1)
+[鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1) · [说盟](generals/sp/shu050.md#shu050-1)
 
 [陷嗣](generals/fa/shu030.md) · [号角与八方讨贼檄](generals/fa/em-qun004.md)
 
@@ -68,7 +68,7 @@
 
 ## 用牌目标与距离
 
-[屯储](generals/sp/shu060.md#shu060-1)
+[屯储](generals/sp/shu060.md#shu060-1) · [谦雅](generals/sp/shu050.md#shu050-2)
 
 [内伐](generals/fa/qun233.md) · [破浪](generals/fa/em-wu010.md)
 
@@ -84,13 +84,15 @@
 
 ## 阶段与回合流程
 
-[当先](generals/sp/shu027.md#shu027-1)
+[当先](generals/sp/shu027.md#shu027-1) · [月评](generals/sp/han028.md#han028-1) · [戴罪](generals/sp/wei075.md#wei075-2)
 
 [延熙](generals/fa/em_shu013.md) · [沉吟、换斗](generals/fa/em_wei014.md) · [永宁、历劫](generals/fa/em-jin040.md) · [嘉平、制变](generals/fa/em-am-wei002-jin009.md)
 
 [威屯](generals/standard/han016a.md#han016a-2) · [神速](generals/standard/wei008.md#wei008-1) · [巧变](generals/standard/wei009.md#wei009-1) · [放权](generals/standard/shu013.md#shu013-2) · [崩坏](generals/shi/qun006.md#qun006-benghuai) · [採幸](generals/nu/em-jin001.md#em-jin001-2) · [诸王敕封册与赐](generals/nu/em-jin001.md#em-jin001-banner) · [夺气](generals/standard/jin014.md#jin014-2) · [遄征](generals/shi/jin017.md#jin017-2)
 
 ## 拼点
+
+[说善](generals/sp/wu015b.md#wu015b-1) · [雅俊](generals/sp/wei021a.md#wei021a-1) · [月评](generals/sp/han028.md#han028-1) · [声威](generals/sp/han028.md#han028-2) · [说盟](generals/sp/shu050.md#shu050-1)
 
 [近宠](generals/fa/han064.md) · [扫箨、争竞](generals/fa/em-wu010.md)
 
