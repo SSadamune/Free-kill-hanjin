@@ -362,6 +362,35 @@ function Testqiao_buchen_middle:testGongqinCountsSuitsOfDiscardActionIncludingVo
   end)
 end
 
+function Testqiao_buchen_middle:testJiecaoGongqinCountsEffectiveSuitsAtDiscard()
+  play("jinhan092",function(room,p,other)
+    T.installDualGenerals(room,other,{main="qiao_heg__wu011",deputy="qiao_test__wu_2",kingdom="wu"})
+    room:throwCard(other:getCardIds("he"),"test",other,other)
+    -- 刘氏先用【桃】救小乔，记入〖结草〗名单。
+    other.hp=0
+    local peach=give(room,p,"peach",Card.Heart)
+    room:useCard{from=p,tos={other},card=peach}
+    lu.assertEquals(other.hp,1)
+    lu.assertTrue(table.contains(p:getTableMark("qiao_peach_recipients"),other.id))
+    -- 小乔摸四张后弃印刷黑红梅方各一张；〖红颜〗使黑桃在弃置动作时视为红桃。
+    local ids={}
+    for _,suit in ipairs({Card.Spade,Card.Heart,Card.Club,Card.Diamond}) do
+      table.insert(ids,give(room,other,"jink",suit).id)
+    end
+    p.hp=0
+    FkTest.setNextReplies(other,{FkTest.ReplyDiscard(ids)})
+    T.withSkillRequests(room,"qiao__skill_jinhan092_2",{
+      askToSkillInvoke=function() return true end,
+    },function()
+      room.logic:trigger(fk.EnterDying,p,{who=p})
+    end)
+    -- 有效花色只有红桃、梅花、方块三种，不产生【桃】，刘氏仍为 0 血。
+    lu.assertEquals(p.hp,0)
+    lu.assertFalse(table.contains(other:getTableMark("qiao_peach_recipients"),p.id))
+    for _,id in ipairs(ids) do lu.assertEquals(room:getCardArea(id),Card.DiscardPile) end
+  end)
+end
+
 function Testqiao_buchen_middle:testHengziCannotRemoveCurrentPlayer()
   play("shuqun038",function(room,p,other)
     local to=p
