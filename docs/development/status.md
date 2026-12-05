@@ -4,7 +4,7 @@
 
 ## 当前验收基线
 
-- **SP 武将整包（第 01–08 批，2026-12-05，全量与打包验收完成，待 Codex 审核）**。正式分包 `qiao_sp` 已完整接入全部 60 名武将、107 项牌面技能、3 条统领来源与 1 项新翼从「白毦兵」，全部 88 张普通／翼从／客将立绘完成迁名，并在 `retinue_value.lua` 补齐「白毦兵」基础估值与同步 `tests/robot_commander.lua` 27 种翼从断言。1,214 个 Lua 文件语法全通；全仓库 17 个默认测试组（含 `sp` 69/69、`robot` 复测 276/276）共 **2,238/2,238** 全部通过，`smoke` **4/4** 通过；正式安装包 1,741 个文件与工作区逐字节一致（`verify_image_assets.py --release` 通过）。禁用提示统一口径、张温〖合异〗暂定界面、SP 武将专属机器人策略、真人客户端图鉴与联机重连待后续复检与验收。[SP 逐将实现](implementation/generals/sp.md) · [第 01 批回归](../../tests/sp_batch01.lua) · [第 02 批回归](../../tests/sp_batch02.lua) · [第 03 批回归](../../tests/sp_batch03.lua) · [第 04 批回归](../../tests/sp_batch04.lua) · [第 05 批回归](../../tests/sp_batch05.lua) · [第 06 批回归](../../tests/sp_batch06.lua) · [第 07 批回归](../../tests/sp_batch07.lua) · [第 08 批回归](../../tests/sp_batch08.lua)
+- **SP 武将整包（第 01–08 批，2026-12-05）**。正式分包收录 60 名武将、107 项牌面技能、3 条统领来源与新翼从「白毦兵」，88 张普通、翼从和客将立绘已迁名。首轮审阅的九处问题已修复，新增 12 项原生交互回归。17 个默认组共 **2,350/2,350** 通过，其中 SP 81/81、机器人 276/276。冒烟测试 4/4，1,215 个 Lua 文件通过语法检查，安装包的 1,741 个文件与工作树逐字节一致。张温〖合异〗选单仍暂定，真人客户端与联机重连待验收。[SP 逐将实现与待审项](implementation/generals/sp.md) · [新增原生回归](../../tests/sp_skill_interactions.lua)
 
 - **大旗代弃复检（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按执行弃置动作时的对象牌计算张数或花色。【固国安邦】移出游戏仍计入对应后效。小乔通过〖结草〗发动〖躬亲〗时，按离手前受〖红颜〗影响的有效花色判断能否使用【桃】。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
 
