@@ -1,6 +1,9 @@
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 
-local skill = fk.CreateSkill { name = "qiao__skill_shuxxx_1" }
+local skill = fk.CreateSkill { name = "qiao__skill_shuxxx_1", derived_piles = SP.LANQIE_PILE }
+skill.qiao_exchange_marks = { SP.LANQIE_INVALID }
+Markers.register(skill.name, SP.LANQIE_PILE)
 
 local function collectDiscardedBy(room, player, data)
   local ids = {}
@@ -57,7 +60,8 @@ skill:addEffect(fk.AfterCardsMove, {
       return room:getCardArea(id) == Card.DiscardPile
     end)
     if #still > 0 and SP.present(player) then
-      player:addToPile(SP.LANQIE_PILE, still, true, skill.name)
+      local source = Markers.chooseForSkill(player, self, skill.name)
+      if source then Markers.put(player, source, skill.name, still, true) end
     end
   end,
 })

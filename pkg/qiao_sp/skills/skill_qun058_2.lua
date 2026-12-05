@@ -7,6 +7,7 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_qun058_2",
 }
 skill.qiaoImplemented = true
+skill.qiao_exchange_marks = { SP.GUISHU_LAST }
 
 local CARD_NAMES = { "qiao__befriend_attacking", "qiao__known_both" }
 

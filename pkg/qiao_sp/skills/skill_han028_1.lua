@@ -9,6 +9,7 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_han028_1",
 }
 skill.qiaoImplemented = true
+skill.qiao_exchange_marks = { CHOSEN_MARK }
 
 skill:addEffect(fk.RoundEnd, {
   global = true,
