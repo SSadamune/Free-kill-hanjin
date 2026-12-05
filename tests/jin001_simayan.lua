@@ -113,7 +113,7 @@ local function installJinDeputy(room)
 end
 
 local function prepare()
-  initializeGenerals(support.initQiaoRoom())
+  initializeGenerals(support.initQiaoRoomWithClientFirst())
   return FkTest.room
 end
 
