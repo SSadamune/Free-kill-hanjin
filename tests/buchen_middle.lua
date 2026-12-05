@@ -341,7 +341,7 @@ function Testqiao_buchen_middle:testGongqinDiscardsFourDistinctSuitsForPeach()
   end)
 end
 
-function Testqiao_buchen_middle:testGongqinCountsOnlyCardsActuallyInDiscardPile()
+function Testqiao_buchen_middle:testGongqinCountsSuitsOfDiscardActionIncludingVoidedCard()
   play("jinhan092",function(room,p,other)
     local ids={give(room,p,"strengthen_state",Card.Heart).id}
     for _,suit in ipairs({Card.Spade,Card.Club,Card.Diamond}) do
@@ -354,11 +354,11 @@ function Testqiao_buchen_middle:testGongqinCountsOnlyCardsActuallyInDiscardPile(
     },function()
       room.logic:trigger(fk.EnterDying,other,{who=other})
     end)
-    -- 【固国安邦】被移出游戏，实际只有三种花色进入弃牌堆，不产生【桃】。
+    -- 红桃【固国安邦】移出游戏，仍是本次弃置的第四种花色。
     lu.assertEquals(room:getCardArea(ids[1]),Card.Void)
     for i=2,#ids do lu.assertEquals(room:getCardArea(ids[i]),Card.DiscardPile) end
-    lu.assertEquals(other.hp,0)
-    lu.assertFalse(table.contains(p:getTableMark("qiao_peach_recipients") or {},other.id))
+    lu.assertEquals(other.hp,1)
+    lu.assertTrue(table.contains(p:getTableMark("qiao_peach_recipients"),other.id))
   end)
 end
 

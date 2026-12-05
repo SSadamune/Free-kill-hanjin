@@ -147,7 +147,7 @@ function Testqiao_han011:testAiwuTotalLessThanThreeDoesNotHeal()
   lu.assertEquals(p1():usedSkillTimes(AY, Player.HistoryTurn), 1)
 end
 
-function Testqiao_han011:testAiwuVoidedCostKeepsUseButDoesNotHeal()
+function Testqiao_han011:testAiwuCountsVoidedDiscardTowardHealing()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
@@ -167,13 +167,13 @@ function Testqiao_han011:testAiwuVoidedCostKeepsUseButDoesNotHeal()
   FkTest.setNextReplies(p3(), { FkTest.ReplyDiscard({ theirs[1] }) })
   inRoom(function() room:damage { from = p2(), to = p3(), damage = 1 } end)
 
-  -- 唐姬的发动照常计次，但【固国安邦】移出游戏，实际只有两张入弃牌堆。
+  -- 唐姬与伤者分别弃置两张和一张，移出游戏的【固国安邦】也计入三张。
   lu.assertEquals(p1():usedSkillTimes(AY, Player.HistoryTurn), 1)
   lu.assertEquals(room:getCardArea(mine[1]), Card.Void)
   lu.assertEquals(room:getCardArea(mine[2]), Card.DiscardPile)
   lu.assertEquals(room:getCardArea(theirs[1]), Card.DiscardPile)
-  lu.assertEquals(p1().hp, 3)
-  lu.assertEquals(p3().hp, 2)
+  lu.assertEquals(p1().hp, 4)
+  lu.assertEquals(p3().hp, 3)
 end
 
 function Testqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()

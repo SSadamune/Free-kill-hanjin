@@ -40,7 +40,7 @@ skill:addEffect("viewas", {
   end,
   enabled_at_response = function(self, player, responding)
     if responding then return false end
-    local handler = ClientInstance and ClientInstance.current_request_handler
+    local handler = Fk:currentRoom().current_request_handler
     return canDrink(player, makeWine(), handler and handler.extra_data)
   end,
   on_use = function(self, room, effect, wine, params)
