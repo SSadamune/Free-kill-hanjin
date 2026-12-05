@@ -10,6 +10,7 @@ local skill = fk.CreateSkill {
 local function availableChoices(player)
   local choices = {}
   if SharedDiscard.discardableCount(player, {
+    discard_mode = "effect",
     include_equip = true,
     skill_name = skill.name,
   }) > 0 then
@@ -21,7 +22,6 @@ local function availableChoices(player)
   return choices
 end
 
--- 失去最后一枚国战标记后摸一张牌由 common.lua 的 SP.installHegMarkHooks() 统一拦截。
 skill:addEffect(fk.EventPhaseStart, {
   anim_type = "drawcard",
   can_trigger = function(self, event, target, player, data)
@@ -57,6 +57,16 @@ skill:addEffect(fk.EventPhaseStart, {
         H.addHegMark(player, "companion", 1)
       end
     end
+  end,
+})
+
+skill:addEffect(SP.LastHegMarkLost, {
+  anim_type = "drawcard",
+  can_trigger = function(self, event, target, player)
+    return target == player and SP.present(player) and player:hasSkill(skill.name)
+  end,
+  on_use = function(self, event, target, player)
+    player:drawCards(1, skill.name)
   end,
 })
 

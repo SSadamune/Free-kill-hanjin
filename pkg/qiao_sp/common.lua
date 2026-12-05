@@ -812,6 +812,7 @@ function M.availableHegMarks(player)
 end
 
 local hegMarkHookInstalled = false
+M.LastHegMarkLost = TriggerEvent:subclass("QiaoLastHegMarkLost")
 
 --- 安装国战标记移除监听：陆郁生〖霜怀〗在失去最后一枚国战标记后摸一张牌。
 function M.installHegMarkHooks()
@@ -825,11 +826,7 @@ function M.installHegMarkHooks()
     local before = inQiao and M.totalHegMarks(player) or 0
     local ret = origRemove(room, player, markName, number)
     if inQiao and before > 0 and M.totalHegMarks(player) == 0 then
-      local sk = Fk.skills["qiao__skill_wu078_2"]
-      if M.present(player) and player:hasShownSkill("qiao__skill_wu078_2")
-        and (sk == nil or sk:isEffectable(player)) then
-        player:drawCards(1, "qiao__skill_wu078_2")
-      end
+      room.logic:trigger(M.LastHegMarkLost, player, {})
     end
     return ret
   end

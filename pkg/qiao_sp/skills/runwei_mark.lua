@@ -78,6 +78,10 @@ skill:addEffect("viewas", {
     end
   end,
   card_filter = Util.FalseFunc,
+  feasible = function(self, player, targets, cards)
+    return #targets == 0 and #cards == 0 and not Fk.currentResponsePattern
+      and table.contains(playActions(Fk:currentRoom(), player), self.interaction.data)
+  end,
   view_as = function(self, player, cards)
     if Fk.currentResponsePattern then
       local peach = Fk:cloneCard("qiao__peach")
@@ -87,7 +91,8 @@ skill:addEffect("viewas", {
   end,
   on_use = function(self, room, effect, card, params)
     local player = effect.from
-    local choice = effect.interaction_data
+    local choice = not params and effect.interaction_data or nil
+    if not params and not table.contains(playActions(room, player), choice) then return skill.name end
     if choice == "qiao_runwei_yinyang_draw" then
       if not consumeOne(room, player, { "yinyangfish", "wild" }) then return end
       if SP.present(player) then
