@@ -376,7 +376,6 @@ end
 -- create the exemption. A token can enable this entry only when it explicitly
 -- names the entry and is granted before this point.
 function A.lockIgnoreTimes(room, use)
-  A.consumeBolu(room, use)
   local data = extra(use)
   local declinedQuezu = false
   data.qiao_ignore_times_locked = true
@@ -510,6 +509,7 @@ end
 
 function A.prepare(room, use)
   if states[use] then return states[use].result end
+  -- PreCardUse 可以按拨律条件检查次数，也可能取消用牌。实际声明后才消耗标记。
   A.consumeBolu(room, use)
   local entries = A.effectiveEntries(use.card, use, use.from)
   local timing = Config.adaptation_condition_timing
