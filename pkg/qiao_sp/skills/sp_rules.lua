@@ -28,6 +28,7 @@ CardSkills.addChangeListener(function(room)
     SP.syncLiuxi(room)
     SP.syncGongfen(room)
     SP.syncVirtualEquips(room)
+    SP.syncJiebing(room)
   end
 end)
 
@@ -70,7 +71,8 @@ skill:addEffect(fk.AfterCardsMove, {
       for who in pairs(lost) do
         room:addPlayerMark(who, SP.LOST_COUNT_MARK, 1)
       end
-      -- 蒋琬〖备武〗：记录本回合置入装备区的实体牌 ID。
+      -- 蒋琬〖备武〗：记录本回合置入装备区的实体牌 ID；
+      -- 吴匡〖卫宫〗：记录本回合置入弃牌堆的牌类别（基本/锦囊/装备）。
       for _, move in ipairs(data) do
         if move.to and move.toArea == Card.PlayerEquip then
           for _, info in ipairs(move.moveInfo or {}) do
@@ -79,10 +81,19 @@ skill:addEffect(fk.AfterCardsMove, {
             end
           end
         end
+        if move.toArea == Card.DiscardPile then
+          for _, info in ipairs(move.moveInfo or {}) do
+            local card = info.cardId and Fk:getCardById(info.cardId, true) or nil
+            if card and (card.type == Card.TypeBasic or card.type == Card.TypeTrick or card.type == Card.TypeEquip) then
+              room:addTableMarkIfNeed(room.current, SP.DISCARD_TYPES_MARK, card.type)
+            end
+          end
+        end
       end
     end
     SP.syncLiuxi(room)
     SP.syncVirtualEquips(room)
+    SP.syncJiebing(room)
   end,
 })
 
@@ -344,7 +355,8 @@ skill:addEffect("maxcards", {
   end,
 })
 
--- 朱治〖安国〗：同势力装备区有武器牌的角色出牌阶段使用【杀】次数 +1。
+-- 朱治〖安国〗：同势力装备区有武器牌的角色出牌阶段使用【杀】次数 +1；
+-- 骆俊〖皆兵〗：以此法转化的【杀】无距离限制。
 skill:addEffect("targetmod", {
   residue_func = function(self, player, card_skill, scope, card, to)
     if scope == Player.HistoryPhase
@@ -355,6 +367,12 @@ skill:addEffect("targetmod", {
         local _, slashBonus = SP.anguoEffectsFor(room, player, false)
         if slashBonus > 0 then return slashBonus end
       end
+    end
+  end,
+  bypass_distances = function(self, player, card_skill, card, to)
+    if card ~= nil and card.trueName == "slash" and type(card.skillNames) == "table" then
+      return table.contains(card.skillNames, "qiao__skill_han016b_2")
+        or table.contains(card.skillNames, SP.JIEBING_ATTACHED)
     end
   end,
 })
@@ -435,6 +453,7 @@ for _, evt in ipairs({
       SP.syncLiuxi(player.room)
       SP.syncGongfen(player.room)
       SP.syncVirtualEquips(player.room)
+      SP.syncJiebing(player.room)
     end,
   })
 end
@@ -595,14 +614,183 @@ skill:addEffect(fk.PreCardEffect, {
   end,
 })
 
--- 胡烈〖惠化〗：记录本回合曾成为各角色使用牌目标的在场角色（含后来无效的牌）。
+-- 胡烈〖惠化〗与司马伷〖宿望〗：记录本回合曾成为各角色使用牌目标的在场角色（含后来无效的牌）。
 skill:addEffect(fk.TargetConfirmed, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    return target == player and data ~= nil and data.from ~= nil
+    return target == player and data ~= nil
   end,
   on_refresh = function(self, event, target, player, data)
-    player.room:addTableMarkIfNeed(data.from, SP.TARGETED_IDS, target.id)
+    if data.from ~= nil then
+      player.room:addTableMarkIfNeed(data.from, SP.TARGETED_IDS, target.id)
+    end
+    player.room:setPlayerMark(target, SP.WAS_TARGETED_TURN, 1)
+  end,
+})
+
+-- 吕玲绮〖戟舞〗：追加目标后的【杀】询问【闪】时，目标可令其余目标依次选择是否打出【闪】视为由其使用。
+skill:addEffect(fk.AskForCardUse, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    if target ~= player or data == nil or data.result ~= nil or not SP.present(player) then
+      return false
+    end
+    local eff = data.eventData
+    local use = eff and eff.use
+    if not (use and use.extra_data and use.extra_data.qiao_jiwu_active == true) then
+      return false
+    end
+    if not (eff.card and eff.card.trueName == "slash") then return false end
+    if not (data.pattern and Exppattern:Parse(data.pattern):match(Fk:cloneCard("qiao__jink"))) then
+      return false
+    end
+    if player:prohibitUse(Fk:cloneCard("qiao__jink")) then return false end
+    for _, to in ipairs(use.tos or {}) do
+      if to ~= player and SP.present(to) then
+        return true
+      end
+    end
+    return false
+  end,
+  on_cost = function(self, event, target, player, data)
+    return player.room:askToSkillInvoke(player, {
+      skill_name = "qiao__skill_qun089_1",
+      prompt = "#qiao__skill_qun089_1-help",
+    })
+  end,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local eff = data.eventData
+    local use = eff and eff.use
+    if not use then return end
+    local helpers = {}
+    for _, to in ipairs(use.tos or {}) do
+      if to ~= player and SP.present(to) then
+        table.insertIfNeed(helpers, to)
+      end
+    end
+    room:sortByAction(helpers)
+    for _, helper in ipairs(helpers) do
+      if SP.present(helper) then
+        local respond = room:askToResponse(helper, {
+          skill_name = "qiao__skill_qun089_1",
+          pattern = "jink",
+          prompt = "#qiao__skill_qun089_1-jink:" .. player.id,
+          cancelable = true,
+          event_data = eff,
+        })
+        if respond then
+          room:responseCard(respond)
+          local jink = Fk:cloneCard("qiao__jink")
+          jink.skillName = "qiao__skill_qun089_1"
+          data.result = {
+            from = player,
+            card = jink,
+            tos = {},
+          }
+          return true
+        end
+      end
+    end
+  end,
+})
+
+-- 司马伷〖避锋〗：记录响应某张使用牌的所有角色 ID。
+local function recordResponder(data)
+  if data == nil or data.from == nil or data.responseToEvent == nil then return end
+  local parentUse = data.responseToEvent.use
+  if parentUse == nil then return end
+  parentUse.extra_data = parentUse.extra_data or {}
+  parentUse.extra_data.qiao_responders = parentUse.extra_data.qiao_responders or {}
+  table.insertIfNeed(parentUse.extra_data.qiao_responders, data.from.id)
+end
+
+skill:addEffect(fk.CardUsing, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.responseToEvent ~= nil
+  end,
+  on_refresh = function(self, event, target, player, data)
+    recordResponder(data)
+  end,
+})
+
+skill:addEffect(fk.CardResponding, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.responseToEvent ~= nil
+  end,
+  on_refresh = function(self, event, target, player, data)
+    recordResponder(data)
+  end,
+})
+
+-- 司马伷〖避锋〗：结算后按是否有其他角色响应过此牌，摸两张或失去1点体力。
+skill:addEffect(fk.CardUseFinished, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.extra_data ~= nil
+      and type(data.extra_data.qiao_bifeng_users) == "table"
+      and #data.extra_data.qiao_bifeng_users > 0
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local users = data.extra_data.qiao_bifeng_users
+    local responders = data.extra_data.qiao_responders or {}
+    for _, uid in ipairs(users) do
+      local u = room:getPlayerById(uid)
+      if u and SP.present(u) then
+        local otherResponded = false
+        for _, rid in ipairs(responders) do
+          if rid ~= uid then
+            otherResponded = true
+            break
+          end
+        end
+        if otherResponded then
+          u:drawCards(2, "qiao__skill_jin033_1")
+        else
+          room:loseHp(u, 1, "qiao__skill_jin033_1")
+        end
+      end
+    end
+  end,
+})
+
+-- 张燕〖轻劫〗：出牌阶段使用牌指定已登记目标为唯一目标后，若牌数小于其则获得其一张牌。
+skill:addEffect(fk.TargetSpecified, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    if target ~= player or player.phase ~= Player.Play or not SP.present(player) then
+      return false
+    end
+    if data == nil or not data.firstTarget or data.use == nil or #(data.use.tos or {}) ~= 1 then
+      return false
+    end
+    local to = data.to
+    if not to or not SP.present(to) then return false end
+    if not table.contains(player:getTableMark(SP.QINGJIE_TARGET), to.id) then return false end
+    return #player:getCardIds("he") < #to:getCardIds("he")
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local to = data.to
+    if not SP.present(player) or not SP.present(to) then return end
+    if #player:getCardIds("he") >= #to:getCardIds("he") then return end
+    local cid = room:askToChooseCard(player, {
+      target = to,
+      flag = "he",
+      skill_name = "qiao__skill_qun174_1",
+      prompt = "#qiao__skill_qun174_1-prey:" .. to.id,
+    })
+    if cid then
+      room:obtainCard(player, cid, false, fk.ReasonPrey, player, "qiao__skill_qun174_1")
+    end
   end,
 })
 
@@ -853,6 +1041,7 @@ skill:addEffect(fk.Damaged, {
     local dmgEvent = room.logic:getCurrentEvent():findParent(GameEvent.Damage, true)
     local eventId = dmgEvent and dmgEvent.id or room.logic.current_event_id
     if (data.damage or 0) > 0 and eventId then
+      room:setPlayerMark(target, SP.WAS_DAMAGED_TURN, 1)
       for _, p in ipairs(room:getPresentPlayers()) do
         if p:getMark("qiao_sp_ally_damaged-round") == 0 and H.compareKingdomWith(p, target) then
           room:setPlayerMark(p, "qiao_sp_ally_damaged-round", eventId)

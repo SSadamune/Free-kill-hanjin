@@ -21,7 +21,12 @@ end
 local function canSelect(player, id, selected)
   if #selected >= 3 then return false end
   if table.contains(player:getCardIds(Player.Hand), id) then
-    return Yuan.marked(player, id)
+    if Yuan.marked(player, id) then return true end
+    if player:hasShownSkill("qiao__skill_wu054_2") then
+      local card = Fk:getCardById(id)
+      if card and card.color == Card.Red then return true end
+    end
+    return false
   end
   -- 装备区的授权来自这张武器本身，实体牌标记是手牌合纵的通用条件。
   return id == shenshouId(player) and player:getMark(ACTIVE) == 0
@@ -57,7 +62,8 @@ skill:addEffect("active", {
     local target = effect.tos and effect.tos[1]
     local cards = effect.cards or {}
     if player == nil or target == nil or player.dead or player:isRemoved() or target.dead or target:isRemoved()
-      or player:usedSkillTimes(skill.name, Player.HistoryPhase) > 1
+      or (player:usedSkillTimes(skill.name, Player.HistoryPhase) > 1
+        and player:getMark("qiao_sp_heyi_borrowing-phase") == 0)
       or #cards < 1 or #cards > 3 then return end
     local sameQun = Yuan.canAlly(player, target)
     if not (sameQun or Heg.canAlliance(player, target)) or target:isHandAreaSealed() then return end
@@ -82,6 +88,10 @@ skill:addEffect("active", {
       skill.name, nil, true, player.id)
     if not player.dead then
       local n = draw and #cards or 0
+      if player:hasShownSkill("qiao__skill_wu054_2")
+        and Heg.compareKingdomWith(target, player, true) then
+        n = n + 1
+      end
       if shizi and (Yuan.received(room, target, { sizhao }, fk.ReasonGive, before, player) > 0
         or (fromShizi and Yuan.lostWeapon(room, player, sizhao, before))) then n = n + 1 end
       if n > 0 then

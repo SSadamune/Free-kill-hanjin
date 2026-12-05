@@ -43,6 +43,13 @@ M.ANGUO_GRANTS = "qiao_sp_anguo_grants"
 M.ANGUO_STATE = "qiao_sp_anguo_state"
 M.EQUIPPED_THIS_TURN = "qiao_sp_equipped_ids-turn"
 M.GUISHU_LAST = "qiao_sp_guishu_last-turn"
+M.MINZE_TWICE = "qiao_sp_minze_twice-phase"
+M.JIEBING_ATTACHED = "qiao__jiebing_other&"
+M.DISCARD_TYPES_MARK = "qiao_sp_discard_types-turn"
+M.WAS_TARGETED_TURN = "qiao_sp_was_targeted-turn"
+M.WAS_DAMAGED_TURN = "qiao_sp_was_damaged-turn"
+M.QINGJIE_TARGET = "qiao_sp_qingjie_target-phase"
+M.HEYI_BORROWING_MARK = "qiao_sp_heyi_borrowing-phase"
 M.PROHIBIT_SOURCES = {}
 
 function M.present(player)
@@ -291,6 +298,50 @@ function M.syncVirtualEquips(room)
   end)
   room:setTag("qiao_sp_syncing_vequip", nil)
   if not ok then error(err, 0) end
+end
+
+--- 检查角色是否有同势力其他已明置且有效的骆俊〖皆兵〗提供者。
+function M.hasOtherJiebingProvider(room, player)
+  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+    return false
+  end
+  local H = require "packages.hegemony.util"
+  local sk = Fk.skills["qiao__skill_han016b_2"]
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    if owner ~= player and owner:hasShownSkill("qiao__skill_han016b_2")
+      and (sk == nil or sk:isEffectable(owner))
+      and H.compareKingdomWith(owner, player) then
+      return true
+    end
+  end
+  return false
+end
+
+--- 同步骆俊〖皆兵〗同势力附着技（自身已有明置〖皆兵〗时不重复挂载）。
+function M.syncJiebing(room)
+  if room == nil or room:getTag("qiao_sp_syncing_jiebing") then return end
+  room:setTag("qiao_sp_syncing_jiebing", true)
+  local ok, err = pcall(function()
+    for _, p in ipairs(room.players) do
+      local want = M.present(p)
+        and not p:hasShownSkill("qiao__skill_han016b_2")
+        and M.hasOtherJiebingProvider(room, p)
+      local attached = p:hasSkill(M.JIEBING_ATTACHED, true, true)
+      if want and not attached then
+        room:handleAddLoseSkills(p, M.JIEBING_ATTACHED, nil, false, true)
+      elseif attached and not want then
+        room:handleAddLoseSkills(p, "-" .. M.JIEBING_ATTACHED, nil, false, true)
+      end
+    end
+  end)
+  room:setTag("qiao_sp_syncing_jiebing", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 返回本回合置入弃牌堆的牌类别数（基本/锦囊/装备）。
+function M.discardTypesCount(room)
+  if room == nil or room.current == nil then return 0 end
+  return #room.current:getTableMark(M.DISCARD_TYPES_MARK)
 end
 
 --- 检查角色的攻击范围是否已包含所有在场的其他势力角色（含未确定势力角色）。

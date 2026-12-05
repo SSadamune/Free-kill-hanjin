@@ -758,6 +758,13 @@ function QiaoClient:cardDisplayMarks(id)
   end
   if Cards.isHeji(card) and not Cards.hasAllianceMark(card) then
     table.insert(marks, { k = Cards.ALLIANCE_PUBLIC, v = 1 })
+  elseif not Cards.hasAllianceMark(card) and not Cards.isHeji(card)
+    and Self and Self:hasShownSkill("qiao__skill_wu054_2")
+    and table.contains(Self:getCardIds(Player.Hand), id) then
+    local viewCard = Fk:getCardById(id)
+    if viewCard and viewCard.color == Card.Red then
+      table.insert(marks, { k = Cards.ALLIANCE_PUBLIC, v = 1 })
+    end
   end
   return marks
 end
