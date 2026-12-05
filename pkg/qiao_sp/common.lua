@@ -27,6 +27,15 @@ M.TONGXING_MARK = "qiao_sp_tongxing"
 M.MIBEI_CARD_MARK = "@@qiao_sp_mibei-inhand-turn"
 M.MIBEI_IDS_MARK = "qiao_sp_mibei_cards-turn"
 M.TIAN_PILE = "qiao_sp_tian"
+M.GONGFEN_MARK = "qiao_sp_gongfen"
+M.ZXC_SLASH_SPENT = "qiao_sp_zxc_slash_spent-turn"
+M.TARGETED_IDS = "qiao_sp_targeted_ids-turn"
+M.XIANGBEI_MARK = "qiao_sp_xiangbei"
+M.TANFENG_HIT_MARK = "qiao_sp_tanfeng_hit-turn"
+M.TANFENG_LIMIT_MARK = "qiao_sp_tanfeng_limit-turn"
+M.GUANCHAO_MARK = "qiao_sp_guanchao-phase"
+M.JILEI_MARK = "qiao_sp_jilei-turn"
+M.PROHIBIT_SOURCES = {}
 
 function M.present(player)
   return RemovedTargets.isPresent(player)
@@ -139,6 +148,58 @@ function M.suxingGeCards(room, player)
     end
   end
   return ids
+end
+
+--- 检查关银屏〖共愤〗对某名已明置持有者是否满足“同势力已损体力之和 > 同势力人数”。
+function M.gongfenConditionMet(room, owner)
+  if room == nil or owner == nil or not M.present(owner) then return false end
+  if owner.kingdom == "unknown" then return false end
+  local H = require "packages.hegemony.util"
+  local lost, count = 0, 0
+  for _, p in ipairs(room:getPresentPlayers()) do
+    if H.compareKingdomWith(owner, p) then
+      count = count + 1
+      lost = lost + math.max(0, (p.maxHp or 0) - (p.hp or 0))
+    end
+  end
+  return count > 0 and lost > count
+end
+
+--- 检查某名角色是否因同势力明置且有效的关银屏〖共愤〗而满足残躯。
+function M.gongfenActiveFor(room, player)
+  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+    return false
+  end
+  local H = require "packages.hegemony.util"
+  local sk = Fk.skills["qiao__skill_shu039_2"]
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    if owner:hasShownSkill("qiao__skill_shu039_2")
+      and (sk == nil or sk:isEffectable(owner))
+      and H.compareKingdomWith(owner, player)
+      and M.gongfenConditionMet(room, owner) then
+      return true
+    end
+  end
+  return false
+end
+
+--- 同步所有关银屏身上的「共愤」公开状态标记。
+function M.syncGongfen(room)
+  if room == nil or room:getTag("qiao_sp_syncing_gongfen") then return end
+  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local sk = Fk.skills["qiao__skill_shu039_2"]
+  room:setTag("qiao_sp_syncing_gongfen", true)
+  local ok, err = pcall(function()
+    for _, p in ipairs(room.players) do
+      local active = M.present(p)
+        and p:hasShownSkill("qiao__skill_shu039_2")
+        and (sk == nil or sk:isEffectable(p))
+        and M.gongfenConditionMet(room, p)
+      PublicState.setPlayerMark(room, p, M.GONGFEN_MARK, active and 1 or 0)
+    end
+  end)
+  room:setTag("qiao_sp_syncing_gongfen", nil)
+  if not ok then error(err, 0) end
 end
 
 --- 检查角色的攻击范围是否已包含所有在场的其他势力角色（含未确定势力角色）。

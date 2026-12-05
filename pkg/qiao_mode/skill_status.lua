@@ -206,6 +206,42 @@ local entries = {
       return ("计算与其他角色的距离-%d，直到你的下回合开始。"):format(value), "-" .. value
     end
   end },
+  { "qiao_sp_gongfen", "qiao__skill_shu039_2", function(value, player)
+    local sk = Fk.skills["qiao__skill_shu039_2"]
+    local room = Fk:currentRoom()
+    if value <= 0 or not player or not player:hasShownSkill("qiao__skill_shu039_2")
+      or (sk and not sk:isEffectable(player)) or not room then
+      return
+    end
+    local SP = require "packages.qiao.pkg.qiao_sp.common"
+    if not SP.gongfenConditionMet(room, player) then return end
+    return "与你势力相同的角色已损失体力值之和大于人数，这些角色均能触发残躯。"
+  end },
+  { "qiao_sp_guanchao-phase", "qiao__skill_wu052_1", function(value)
+    if type(value) ~= "table" or not value.dir then return end
+    local dirText = value.dir == "inc" and "递增" or "递减"
+    local suffix = value.locked and "-" or (value.lastStr or "")
+    local badge = dirText .. suffix
+    if value.locked then
+      return ("本出牌阶段已选%s并以无点数牌起手，后续无法再使用牌。"):format(dirText), badge
+    elseif value.lastStr then
+      return ("本出牌阶段须按点数严格%s使用牌（上一张点数：%s），使用牌时摸一张牌。"):format(dirText, value.lastStr), badge
+    end
+    return ("本出牌阶段须按点数严格%s使用牌，使用牌时摸一张牌。"):format(dirText), badge
+  end },
+  { "qiao_sp_jilei-turn", "qiao__skill_wei042_2", function(value)
+    if type(value) ~= "table" or #value == 0 then return end
+    local labels = { basic = "基本", trick = "锦囊", equip = "装备" }
+    local names = {}
+    for _, key in ipairs({ "basic", "trick", "equip" }) do
+      if table.contains(value, key) then
+        table.insert(names, labels[key])
+      end
+    end
+    if #names == 0 then return end
+    local text = table.concat(names, " ")
+    return ("本回合不能使用或打出%s手牌。"):format(table.concat(names, "、")), text
+  end },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)

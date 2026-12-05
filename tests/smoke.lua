@@ -67,7 +67,7 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
     lu.assertEquals(#ClientUtil:getGenerals(name), #pack.generals)
   end
   lu.assertEquals(#ClientUtil:getGenerals("qiao_zongheng"), 12)
-  lu.assertEquals(#ClientUtil:getGenerals("qiao_sp"), 24)
+  lu.assertEquals(#ClientUtil:getGenerals("qiao_sp"), 32)
   lu.assertTrue(table.contains(ClientUtil:getGenerals("qiao_buchen"), "qiao_heg__wuhan030"))
   local bingqing = assert(Fk.packages.qiao_bingqing)
   lu.assertEquals(bingqing.type, Package.GeneralPack)

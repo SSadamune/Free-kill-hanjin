@@ -2,7 +2,7 @@
 
 ## 伤害、体力与死亡
 
-[鸩毒](generals/sp/han040.md#han040-1) · [祸众](generals/sp/han034.md#han034-1) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [说善](generals/sp/wu015b.md#wu015b-1) · [盗书](generals/sp/wei075.md#wei075-1) · [名士](generals/sp/han035.md#han035-1) · [虚仪](generals/sp/jin019.md#jin019-2) · [凌人](generals/sp/wei070.md#wei070-2) · [快剑](generals/sp/jin088.md#jin088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [兴火](generals/sp/wu088.md#wu088-3)
+[鸩毒](generals/sp/han040.md#han040-1) · [祸众](generals/sp/han034.md#han034-1) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [说善](generals/sp/wu015b.md#wu015b-1) · [盗书](generals/sp/wei075.md#wei075-1) · [名士](generals/sp/han035.md#han035-1) · [虚仪](generals/sp/jin019.md#jin019-2) · [凌人](generals/sp/wei070.md#wei070-2) · [快剑](generals/sp/jin088.md#jin088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [兴火](generals/sp/wu088.md#wu088-3) · [血祭](generals/sp/shu039.md#shu039-1) · [臧否](generals/sp/wei043.md#wei043-1) · [刀笔](generals/sp/wei043.md#wei043-2)
 
 [伤怜](generals/fa/han064.md) · [仇海](generals/fa/wu045.md) · [黄初](generals/fa/em_wei014.md) · [失鹿](generals/fa/em-jin040.md)
 
@@ -20,7 +20,7 @@
 
 ## 牌资源与授技
 
-[戚乱](generals/sp/han040.md#han040-2) · [耀武](generals/sp/qun019.md#qun019-2) · [独进](generals/sp/wu061.md#wu061-1) · [屯储](generals/sp/shu060.md#shu060-1) · [输粮](generals/sp/shu060.md#shu060-2) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [柔服](generals/sp/wu015b.md#wu015b-2) · [雅俊](generals/sp/wei021a.md#wei021a-1) · [代行](generals/sp/wei021a.md#wei021a-2) · [亿亿](generals/sp/jin025.md#jin025-1) · [礼让](generals/sp/han035.md#han035-2) · [明礼](generals/sp/jin019.md#jin019-1) · [待旦](generals/sp/han088.md#han088-1) · [伏间](generals/sp/wei070.md#wei070-1) · [齐眉](generals/sp/jin088.md#jin088-1) · [勤恪](generals/sp/jin035.md#jin035-1) · [逐寇](generals/sp/wu088.md#wu088-1) · [断念](generals/sp/wu088.md#wu088-2) · [秘备](generals/sp/wei094.md#wei094-1) · [资粮](generals/sp/jin043.md#jin043-3)
+[戚乱](generals/sp/han040.md#han040-2) · [耀武](generals/sp/qun019.md#qun019-2) · [独进](generals/sp/wu061.md#wu061-1) · [屯储](generals/sp/shu060.md#shu060-1) · [输粮](generals/sp/shu060.md#shu060-2) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [柔服](generals/sp/wu015b.md#wu015b-2) · [雅俊](generals/sp/wei021a.md#wei021a-1) · [代行](generals/sp/wei021a.md#wei021a-2) · [亿亿](generals/sp/jin025.md#jin025-1) · [礼让](generals/sp/han035.md#han035-2) · [明礼](generals/sp/jin019.md#jin019-1) · [待旦](generals/sp/han088.md#han088-1) · [伏间](generals/sp/wei070.md#wei070-1) · [齐眉](generals/sp/jin088.md#jin088-1) · [勤恪](generals/sp/jin035.md#jin035-1) · [逐寇](generals/sp/wu088.md#wu088-1) · [断念](generals/sp/wu088.md#wu088-2) · [秘备](generals/sp/wei094.md#wei094-1) · [资粮](generals/sp/jin043.md#jin043-3) · [翊善](generals/sp/shu042.md#shu042-2) · [惠化](generals/sp/jin022a.md#jin022a-2) · [襄北](generals/sp/jin046.md#jin046-2) · [观潮](generals/sp/wu052.md#wu052-1) · [逊贤](generals/sp/wu052.md#wu052-2) · [臧否](generals/sp/wei043.md#wei043-1)
 
 [残蚀](generals/fa/wu045.md) · [中平、宫市、革制](generals/fa/em_han003.md) · [平明、义兴](generals/fa/em_shu013.md) · [世资、军势](generals/fa/em-qun004.md) · [攒势](generals/fa/em-am-wei002-jin009.md)
 
@@ -50,7 +50,7 @@
 
 ## 转化与生成用牌
 
-[鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1) · [说盟](generals/sp/shu050.md#shu050-1) · [夙兴](generals/sp/han088.md#han088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [急袭](generals/sp/jin043.md#jin043-2)
+[鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1) · [说盟](generals/sp/shu050.md#shu050-1) · [夙兴](generals/sp/han088.md#han088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [急袭](generals/sp/jin043.md#jin043-2) · [探锋](generals/sp/wei163.md#wei163-1) · [揣合](generals/sp/wei042.md#wei042-1)
 
 [陷嗣](generals/fa/shu030.md) · [号角与八方讨贼檄](generals/fa/em-qun004.md)
 
@@ -68,7 +68,7 @@
 
 ## 用牌目标与距离
 
-[屯储](generals/sp/shu060.md#shu060-1) · [谦雅](generals/sp/shu050.md#shu050-2) · [夙兴](generals/sp/han088.md#han088-2) · [图国](generals/sp/jin044.md#jin044-1) · [通形](generals/sp/jin044.md#jin044-2) · [秘备](generals/sp/wei094.md#wei094-1) · [屯田](generals/sp/jin043.md#jin043-1)
+[屯储](generals/sp/shu060.md#shu060-1) · [谦雅](generals/sp/shu050.md#shu050-2) · [夙兴](generals/sp/han088.md#han088-2) · [图国](generals/sp/jin044.md#jin044-1) · [通形](generals/sp/jin044.md#jin044-2) · [秘备](generals/sp/wei094.md#wei094-1) · [屯田](generals/sp/jin043.md#jin043-1) · [共愤](generals/sp/shu039.md#shu039-2) · [掠阵](generals/sp/shu042.md#shu042-1) · [弭乱](generals/sp/jin022a.md#jin022a-1) · [阙足](generals/sp/jin046.md#jin046-1) · [探锋](generals/sp/wei163.md#wei163-1) · [观潮](generals/sp/wu052.md#wu052-1) · [鸡肋](generals/sp/wei042.md#wei042-2)
 
 [内伐](generals/fa/qun233.md) · [破浪](generals/fa/em-wu010.md)
 

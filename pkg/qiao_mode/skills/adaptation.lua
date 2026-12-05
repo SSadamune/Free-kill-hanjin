@@ -50,6 +50,7 @@ local translations = {
   ["qiao_adaptation_ignore_times"] = "无视次数",
   ["qiao_adaptation_thunder_damage"] = "改为雷电伤害",
   ["qiao_adaptation_discard_target_equip"] = "弃置目标装备区里的一张牌",
+  ["qiao_adaptation_discard_basic_to_respond"] = "需先弃置一张基本牌才能响应",
   ["#qiao_adaptation_discard_equip"] = "应变：弃置目标角色装备区里的一张牌",
   ["#qiao_adaptation_support"] = "助战：你可以弃置一张%arg手牌，助战 %src 的应变牌",
   ["#qiao_adaptation_ignore"] = "选择本次无视的一项应变条件",

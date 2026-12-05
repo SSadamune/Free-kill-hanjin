@@ -8,8 +8,12 @@
 -- 7. 曹婴〖凌人〗单目标加伤、周夷〖兴火〗火焰伤害+1、任恺〖勤恪〗手牌上限、裴秀〖通形〗距离减值与清零
 -- 8. 司马萱〖齐眉〗配对与手牌/体力追平摸牌、〖快剑〗阶段末后效
 -- 9. 王凌〖秘备〗标记实体牌使用时弃手牌多结算一次
+-- 10. 关银屏〖共愤〗同步、张星彩〖掠阵〗首杀/弃基本响应、胡烈〖惠化〗目标记录、
+--     唐彬〖襄北〗替换摸牌、夏侯尚〖探锋〗多展示与限制、严畯〖观潮〗与杨修〖鸡肋〗
 local H = require "packages.hegemony.util"
+local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local SharedDiscard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -21,6 +25,7 @@ CardSkills.addChangeListener(function(room)
   if room and room:hasSkill(skill.name) then
     SP.syncDaixing(room)
     SP.syncLiuxi(room)
+    SP.syncGongfen(room)
   end
 end)
 
@@ -326,7 +331,7 @@ skill:addEffect("distance", {
   end,
 })
 
--- 崔琰〖代行〗与刘曦状态同步监听。
+-- 崔琰〖代行〗、刘曦、关银屏〖共愤〗状态同步监听。
 for _, evt in ipairs({
   fk.GeneralShown,
   fk.GeneralHidden,
@@ -335,6 +340,8 @@ for _, evt in ipairs({
   fk.Death,
   fk.TurnStart,
   fk.EventPhaseStart,
+  fk.HpChanged,
+  fk.MaxHpChanged,
 }) do
   skill:addEffect(evt, {
     global = true,
@@ -344,9 +351,321 @@ for _, evt in ipairs({
     on_refresh = function(self, event, target, player)
       SP.syncDaixing(player.room)
       SP.syncLiuxi(player.room)
+      SP.syncGongfen(player.room)
     end,
   })
 end
+
+-- 张星彩〖掠阵〗：记录每名角色本回合已使用/助战过【杀】，并在队友黑【杀】获张星彩首次助战时退回计次；
+-- 同时为严畯〖观潮〗在宣告用牌时更新上一张点数或无点数锁定。
+skill:addEffect(fk.AfterCardUseDeclared, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.card ~= nil
+  end,
+  on_refresh = function(self, event, target, player, data)
+    local room = player.room
+    if data.card.trueName == "slash" then
+      room:setPlayerMark(player, SP.ZXC_SLASH_SPENT, 1)
+    end
+    local gc = player:getMark(SP.GUANCHAO_MARK)
+    if player.phase == Player.Play and type(gc) == "table" and gc.dir then
+      local nextState = table.simpleClone(gc)
+      if data.card.number and data.card.number > 0 then
+        nextState.last = data.card.number
+        nextState.lastStr = data.card:getNumberStr()
+      else
+        nextState.locked = true
+        nextState.last = nil
+        nextState.lastStr = "-"
+      end
+      PublicState.setPlayerMark(room, player, SP.GUANCHAO_MARK, nextState)
+    end
+  end,
+})
+
+skill:addEffect(Adaptation.SupportFinished, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    local sup = data and data.entry and data.entry.support
+    return sup ~= nil and sup.player == player.id and data.use ~= nil
+      and data.use.card ~= nil and data.use.card.trueName == "slash"
+  end,
+  on_refresh = function(self, event, target, player, data)
+    local room = player.room
+    local firstSlash = player:getMark(SP.ZXC_SLASH_SPENT) == 0
+    room:setPlayerMark(player, SP.ZXC_SLASH_SPENT, 1)
+    local use = data.use
+    if firstSlash and player:hasShownSkill("qiao__skill_shu042_1")
+      and use.card.color == Card.Black and use.from ~= nil
+      and H.compareKingdomWith(player, use.from) and not use.extraUse then
+      use.extraUse = true
+      if use.from:usedCardTimes("slash", Player.HistoryPhase) > 0 then
+        use.from:addCardUseHistory("slash", -1)
+      end
+    end
+  end,
+})
+
+-- 张星彩〖掠阵〗：<助战→需先弃置一张基本牌才能响应>（优先于闪询问，晚于仁王盾等无效判定）。
+skill:addEffect(fk.PreCardEffect, {
+  global = true,
+  priority = -10,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return data ~= nil and data.to == player and not data:isNullified()
+      and not data.disresponsive and SP.present(player)
+      and data.card ~= nil and data.card.trueName == "slash"
+      and data.use ~= nil and data.use.extra_data ~= nil
+      and data.use.extra_data.qiao_luezhen_discard_basic == true
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local check = SharedDiscard.check(player, {
+      skill_name = "qiao__skill_shu042_1",
+      discard_mode = "cost",
+      include_equip = false,
+      pattern = ".|.|.|.|.|basic",
+      min_num = 1,
+      max_num = 1,
+    })
+    if not check.executable then
+      data.disresponsive = true
+      return
+    end
+    local ids = room:askToDiscard(player, {
+      min_num = 1,
+      max_num = 1,
+      include_equip = false,
+      discard_mode = "cost",
+      pattern = ".|.|.|.|.|basic",
+      skill_name = "qiao__skill_shu042_1",
+      cancelable = true,
+      prompt = "#qiao__skill_shu042_1-discard",
+    })
+    if not ids or #ids == 0 then
+      data.disresponsive = true
+    end
+  end,
+})
+
+-- 胡烈〖惠化〗：记录本回合曾成为各角色使用牌目标的在场角色（含后来无效的牌）。
+skill:addEffect(fk.TargetConfirmed, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.from ~= nil
+  end,
+  on_refresh = function(self, event, target, player, data)
+    player.room:addTableMarkIfNeed(data.from, SP.TARGETED_IDS, target.id)
+  end,
+})
+
+-- 唐彬〖襄北〗：下个摸牌阶段改为亮出牌堆顶两张牌并可依次使用其中的牌。
+skill:addEffect(fk.EventPhaseStart, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data ~= nil and player.phase == Player.Draw
+      and not data.phase_end and player:getMark(SP.XIANGBEI_MARK) > 0 and SP.present(player)
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    data.phase_end = true
+    room:setPlayerMark(player, SP.XIANGBEI_MARK, 0)
+    local ids = room:getNCards(2)
+    if #ids == 0 then return end
+    room:turnOverCardsFromDrawPile(player, ids, "qiao__skill_jin046_2")
+    while SP.present(player) do
+      local remain = table.filter(ids, function(id)
+        return room:getCardArea(id) == Card.Processing
+      end)
+      if #remain == 0 then break end
+      local use = room:askToUseRealCard(player, {
+        pattern = remain,
+        skill_name = "qiao__skill_jin046_2",
+        prompt = "#qiao__skill_jin046_2-use",
+        expand_pile = remain,
+        cancelable = true,
+        extra_data = { bypass_times = true },
+      })
+      if not use then break end
+    end
+    room:cleanProcessingArea(ids, "qiao__skill_jin046_2")
+  end,
+})
+
+-- 夏侯尚〖探锋〗：【火攻】生效时允许目标多展示任意张手牌，并汇总全部展示牌花色供弃置。
+skill:addEffect(fk.BeforeCardEffect, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return data ~= nil and data.to == player and data.use ~= nil
+      and data.use.extra_data ~= nil and data.use.extra_data.qiao_tanfeng == true
+  end,
+  on_refresh = function(self, event, target, player, data)
+    data.extra_data = data.extra_data or {}
+    data.extra_data.extra_effect = data.extra_data.extra_effect or {}
+    data.extra_data.extra_effect.qiao_tanfeng = function(room, effect, showCard, params)
+      local shown = { showCard.id }
+      local to = effect.to
+      local rest = table.filter(to:getCardIds("h"), function(id) return id ~= showCard.id end)
+      if #rest > 0 and SP.present(to) then
+        local extraShown = room:askToCards(to, {
+          min_num = 1,
+          max_num = #rest,
+          include_equip = false,
+          pattern = tostring(Exppattern { id = rest }),
+          skill_name = "qiao__skill_wei163_1",
+          cancelable = true,
+          prompt = "#qiao__skill_wei163_1-extra_show:" .. effect.from.id,
+        })
+        if extraShown and #extraShown > 0 then
+          local legal = table.filter(extraShown, function(id)
+            return table.contains(rest, id)
+          end)
+          if #legal > 0 then
+            to:showCards(legal)
+            for _, cid in ipairs(legal) do
+              table.insertIfNeed(shown, cid)
+            end
+          end
+        end
+      end
+      effect.extra_data.fire_attack_show = table.simpleClone(shown)
+      data.use.extra_data.qiao_tanfeng_shown = data.use.extra_data.qiao_tanfeng_shown or {}
+      data.use.extra_data.qiao_tanfeng_shown[to.id] = table.simpleClone(shown)
+      local suits = {}
+      for _, cid in ipairs(shown) do
+        local suitStr = Fk:getCardById(cid):getSuitString()
+        if suitStr ~= "nosuit" then
+          table.insertIfNeed(suits, suitStr)
+        end
+      end
+      params.pattern = #suits > 0 and (".|.|" .. table.concat(suits, ",")) or "false"
+      params.prompt = "#fire_attack-discard:" .. to.id .. "::" .. table.concat(suits, ",")
+      return params
+    end
+  end,
+})
+
+-- 夏侯尚〖探锋〗：结算完毕按是否造伤复原技能或限制目标本回合只能使用/打出此次展示的牌。
+skill:addEffect(fk.CardUseFinished, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.extra_data ~= nil
+      and data.extra_data.qiao_tanfeng == true
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local user = room:getPlayerById(data.extra_data.qiao_tanfeng_user or player.id)
+    local shownMap = data.extra_data.qiao_tanfeng_shown or {}
+    local refreshed = false
+    for _, to in ipairs(data.tos or {}) do
+      if data.damageDealt and (data.damageDealt[to] or 0) > 0 then
+        if user then
+          room:addTableMarkIfNeed(user, SP.TANFENG_HIT_MARK, to.id)
+        end
+        refreshed = true
+      elseif not to.dead then
+        local shown = shownMap[to.id] or {}
+        local limits = table.simpleClone(to:getTableMark(SP.TANFENG_LIMIT_MARK))
+        table.insert(limits, { ids = table.simpleClone(shown) })
+        room:setPlayerMark(to, SP.TANFENG_LIMIT_MARK, limits)
+      end
+    end
+    if refreshed and user and not user.dead then
+      user:setSkillUseHistory("qiao__skill_wei163_1", 0, Player.HistoryTurn)
+    end
+  end,
+})
+
+-- 严畯〖观潮〗：出牌阶段选定规律后，使用牌时摸一张牌。
+skill:addEffect(fk.CardUsing, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and player.phase == Player.Play and SP.present(player)
+      and type(player:getMark(SP.GUANCHAO_MARK)) == "table"
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    player:drawCards(1, "qiao__skill_wu052_1")
+  end,
+})
+
+-- 三个房间级禁牌效果（分别标注来源技能以便客户端手牌提示准确显示）：
+-- 1. 夏侯尚〖探锋〗：本回合只能使用或打出此次展示的牌（空列表禁止一切使用/打出）。
+local function tanfengProhibits(player, card)
+  if player == nil or card == nil then return false end
+  local limits = player:getTableMark(SP.TANFENG_LIMIT_MARK)
+  if #limits == 0 then return false end
+  local ids = Card:getIdList(card)
+  for _, lim in ipairs(limits) do
+    local allowed = type(lim) == "table" and lim.ids or {}
+    if #allowed == 0 or #ids == 0 then return true end
+    for _, cid in ipairs(ids) do
+      if not table.contains(allowed, cid) then return true end
+    end
+  end
+  return false
+end
+
+local function addSourceProhibit(sourceSkill, spec)
+  skill:addEffect("prohibit", spec)
+  local idx = #skill.effect_spec_list
+  SP.PROHIBIT_SOURCES[string.format("#%s_%d_prohibit", skill.name, idx)] = sourceSkill
+end
+
+addSourceProhibit("qiao__skill_wei163_1", {
+  prohibit_use = function(self, player, card)
+    return tanfengProhibits(player, card)
+  end,
+  prohibit_response = function(self, player, card)
+    return tanfengProhibits(player, card)
+  end,
+})
+
+-- 2. 严畯〖观潮〗：出牌阶段须按严格递增或严格递减使用牌（无点数起手后本阶段禁再使用）。
+addSourceProhibit("qiao__skill_wu052_1", {
+  prohibit_use = function(self, player, card)
+    if player == nil or card == nil or player.phase ~= Player.Play then return false end
+    local state = player:getMark(SP.GUANCHAO_MARK)
+    if type(state) ~= "table" or not state.dir then return false end
+    if state.locked then return true end
+    if state.last == nil then return false end
+    if not card.number or card.number <= 0 then return true end
+    if state.dir == "inc" then return card.number <= state.last end
+    if state.dir == "dec" then return card.number >= state.last end
+    return false
+  end,
+})
+
+-- 3. 杨修〖鸡肋〗：本回合不能使用或打出指定类别的手牌（不限制弃置）。
+local function jileiProhibits(player, card)
+  if player == nil or card == nil then return false end
+  local types = player:getTableMark(SP.JILEI_MARK)
+  if #types == 0 then return false end
+  if not table.contains(types, card:getTypeString()) then return false end
+  local ids = card:isVirtual() and card.subcards or { card.id }
+  if #ids == 0 then return false end
+  local hand = player:getCardIds("h")
+  for _, cid in ipairs(ids) do
+    if not table.contains(hand, cid) then return false end
+  end
+  return true
+end
+
+addSourceProhibit("qiao__skill_wei042_2", {
+  prohibit_use = function(self, player, card)
+    return jileiProhibits(player, card)
+  end,
+  prohibit_response = function(self, player, card)
+    return jileiProhibits(player, card)
+  end,
+})
 
 skill:addEffect(fk.Death, {
   global = true,
