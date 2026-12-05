@@ -2,7 +2,7 @@
 
 SP 武将统一登记在正式扩展包 [`qiao_sp`](../../../../pkg/qiao_sp/init.lua)（分包名「SP」），实体卡角标分为「分璧」「稗说」「别册」「总集」「樽酒」五类。规则图纸依据 PR #106（提交 `755dfb60`，`docs/rules/sp-generals.md` 及对应逐将页）。
 
-当前已完成**第 01–02 批**（16 将，26 项牌面技能，其中赵忠〖祸众〗复用兵情篇发包既有实现）：
+当前已完成**第 01–03 批**（24 将，43 项牌面技能，其中赵忠〖祸众〗复用兵情篇发包既有实现）：
 
 | 编号 | 武将 | 角标 | 技能 |
 | --- | --- | --- | --- |
@@ -22,15 +22,23 @@ SP 武将统一登记在正式扩展包 [`qiao_sp`](../../../../pkg/qiao_sp/init
 | JIN025 | [石崇](sp/jin025.md) | 樽酒 | [亿亿](sp/jin025.md#jin025-1) |
 | HAN035 | [孔融](sp/han035.md) | 总集 | [名士](sp/han035.md#han035-1)、[礼让](sp/han035.md#han035-2) |
 | JIN019 | [荀顗](sp/jin019.md) | 总集 | [明礼](sp/jin019.md#jin019-1)、[虚仪](sp/jin019.md#jin019-2) |
+| HAN088 | [刘曦](sp/han088.md) | 稗说 | [待旦](sp/han088.md#han088-1)、[夙兴](sp/han088.md#han088-2) |
+| WEI070 | [曹婴](sp/wei070.md) | 稗说 | [伏间](sp/wei070.md#wei070-1)、[凌人](sp/wei070.md#wei070-2) |
+| JIN088 | [司马萱](sp/jin088.md) | 稗说 | [齐眉](sp/jin088.md#jin088-1)、[快剑](sp/jin088.md#jin088-2) |
+| JIN035 | [任恺](sp/jin035.md) | 樽酒 | [勤恪](sp/jin035.md#jin035-1)、[朋争](sp/jin035.md#jin035-2) |
+| WU088 | [周夷](sp/wu088.md) | 稗说 | [逐寇](sp/wu088.md#wu088-1)、[断念](sp/wu088.md#wu088-2)、[兴火](sp/wu088.md#wu088-3) |
+| JIN044 | [裴秀](sp/jin044.md) | 别册 | [图国](sp/jin044.md#jin044-1)、[通形](sp/jin044.md#jin044-2) |
+| WEI094 | [王凌](sp/wei094.md) | 别册 | [秘备](sp/wei094.md#wei094-1) |
+| JIN043 | [邓艾](sp/jin043.md) | 总集 | [屯田](sp/jin043.md#jin043-1)、[急袭](sp/jin043.md#jin043-2)、[资粮](sp/jin043.md#jin043-3) |
 
 ## 分包公共接线
 
 - **包登记与白名单**：根目录 [`init.lua`](../../../../init.lua) 加载 `packages.qiao.pkg.qiao_sp`，[`pkg/qiao_mode/mode.lua`](../../../../pkg/qiao_mode/mode.lua) 将 `qiao_sp` 纳入模式白名单，并在对局开局安装首次明置追踪器和模式级规则技能 `qiao__sp_rules`。
 - **公共辅助**：[`pkg/qiao_sp/common.lua`](../../../../pkg/qiao_sp/common.lua) 提供按房间隔离的武将牌首次明置窗口 `firstReveal`（在 `fk.GeneralShown` 溢出转野后锁定资格、在 `fk.GeneralRevealed` 以优先级 1 先于天然阴阳鱼消费一次）、装备区实体牌副类别计数 `equipSubtypeCount`（双副类别坐骑同时计入进攻与防御坐骑）、`<孤军>` 复用查询 `isGujun`（转调 `adaptation.lua`）与在场查询 `present`（转调 `removed_targets.lua`）。
-- **模式级监听与状态栏**：[`pkg/qiao_sp/skills/sp_rules.lua`](../../../../pkg/qiao_sp/skills/sp_rules.lua) 统一维护每回合失牌计次、崔琰〖代行〗动态独立来源〖奸雄〗、许劭〖月评〗下轮额定回合重排、孙乾〖谦雅〗无效与下回合清除及荀顗〖虚仪〗本轮首次同势力受伤记录；[`pkg/qiao_mode/skill_status.lua`](../../../../pkg/qiao_mode/skill_status.lua) 接入「雅俊 +X／-1」与「谦雅」状态标签。
-- **素材与界面**：第 01–02 批共 16 张普通立绘与 7 张客将立绘已由 `qiao__` 迁名为 `qiao_heg__`。[`pkg/qiao_sp/init.lua`](../../../../pkg/qiao_sp/init.lua) 支持 `guestCompanions` 客将珠联登记（孔融↔太史慈），[`skill_source_labels.lua`](../../../../pkg/qiao_mode/rules/skill_source_labels.lua) 对〖独进〗的 `<孤军>` 做富文本转义。
+- **模式级监听与状态栏**：[`pkg/qiao_sp/skills/sp_rules.lua`](../../../../pkg/qiao_sp/skills/sp_rules.lua) 统一维护每回合失牌计次、崔琰〖代行〗动态独立来源〖奸雄〗、许劭〖月评〗下轮额定回合重排、孙乾〖谦雅〗无效与下回合清除、荀顗〖虚仪〗本轮首次同势力受伤记录、刘曦〖待旦〗/〖夙兴〗花色与同势力附着技同步、曹婴〖凌人〗单目标加伤、司马萱〖齐眉〗配对触发与〖快剑〗阶段末后效、任恺〖勤恪〗手牌上限、周夷〖兴火〗持久火伤、裴秀〖通形〗减距与王凌〖秘备〗实体牌加结算；[`pkg/qiao_mode/skill_status.lua`](../../../../pkg/qiao_mode/skill_status.lua) 接入「雅俊」「谦雅」「戈」「夙兴」「齐眉」「快剑」「勤恪」「兴火」「通形」与〖逐寇〗用牌计数。
+- **素材与界面**：第 01–03 批共 24 张普通立绘与 11 张客将立绘已由 `qiao__` 迁名为 `qiao_heg__`。[`pkg/qiao_sp/init.lua`](../../../../pkg/qiao_sp/init.lua) 支持 `guestCompanions` 客将珠联（孔融↔太史慈、周夷↔赵云）与 `mainHpAdjust`/`deputyHpAdjust` 配将体力修正（晋邓艾主将 `☯️-1`），[`skill_source_labels.lua`](../../../../pkg/qiao_mode/rules/skill_source_labels.lua) 对〖独进〗的 `<孤军>` 与〖急袭〗的 `<助战→执行两项>` 做富文本转义。
 
 ## 验证与未完成项
 
-- 原生定向套件 [`tests/sp_batch01.lua`](../../../../tests/sp_batch01.lua)（10/10）与 [`tests/sp_batch02.lua`](../../../../tests/sp_batch02.lua)（9/9）合计 `sp` 组 19/19 通过，同步跑通 `smoke`、`client`、`mode` 及相关联动回归（`fa_lords_wqj`、`zongheng_generals`、`nu_generals`）。
+- 原生定向套件 [`tests/sp_batch01.lua`](../../../../tests/sp_batch01.lua)（10/10）、[`tests/sp_batch02.lua`](../../../../tests/sp_batch02.lua)（9/9）与 [`tests/sp_batch03.lua`](../../../../tests/sp_batch03.lua)（9/9）合计 `sp` 组 28/28 通过，同步跑通 `smoke`、`client`、`mode` 及相关联动回归。
 - 专门的机器人策略扩展暂未新增（基本选牌、选人、响应与取消走原生请求）；李丰〖屯储〗牌面禁用提示沿用项目统一 `ProhibitSkill` 格式「屯储禁使用」（与图纸文字「屯储不能使用」的差异待复检确认）。真人客户端图鉴、立绘与联机重连验收见[开发状态](../../status.md#当前验收基线)。

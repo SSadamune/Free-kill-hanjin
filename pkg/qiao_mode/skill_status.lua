@@ -39,13 +39,14 @@ M.luoyiCount = "qiao_wei005_luoyi_activations-turn"
 M.tianshuLast = "qiao_tianshu_last"
 local jiliSkills = { "qiao__skill_shu020_1", "ld__jilis" }
 local cuipo, jingce, tianshu = "qiao__skill_han014_1", "qiao__skill_wei032_1", "qiao__skill_jin076_2"
+local zhukou = "qiao__skill_wu088_1"
 local suwei = "qiao__retinue_skill_suwei_zhongjun"
 local tushe = "qiao__skill_am_qunhan068_2"
 
 function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
-    or skillName == suwei or skillName == tushe
+    or skillName == zhukou or skillName == suwei or skillName == tushe
 end
 
 local function bonus(description, prefix)
@@ -179,6 +180,32 @@ local entries = {
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
   { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("本回合手牌上限%s。") },
   { "qiao_sp_qianya", "qiao__skill_shu050_2", "【杀】和锦囊牌对你无效，直到你的下回合开始。" },
+  { "qiao_sp_ge_suits", "qiao_sp_ge", function(value)
+    if type(value) ~= "table" or (value.count or 0) <= 0 then return end
+    local symbols = Deck.suitSymbols(value.suits or {})
+    local text = symbols ~= "" and (value.count .. " " .. symbols) or tostring(value.count)
+    return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
+  end },
+  { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
+  { "qiao_sp_qimei_partner", "qiao__skill_jin088_1", function()
+    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
+  end },
+  { "qiao_sp_qimei_owner", "qiao__skill_jin088_1", function()
+    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
+  end },
+  { "qiao_sp_kuaijian-phase", "qiao__skill_jin088_2", function(value)
+    if value == 1 then return "本出牌阶段结束时失去1点体力。", "失去体力" end
+    if value == 2 then return "本出牌阶段结束时弃置两张牌。", "弃置两张" end
+  end },
+  { "qiao_sp_qinke-turn", "qiao__skill_jin035_1", bonus("本回合手牌上限%s。") },
+  { "qiao_sp_xinghuo", "qiao__skill_wu088_3", function(value)
+    return ("本局造成的火焰伤害+%d。"):format(value), value > 1 and ("+" .. value) or nil
+  end },
+  { "qiao_sp_tongxing", "qiao__skill_jin044_2", function(value)
+    if value > 0 then
+      return ("计算与其他角色的距离-%d，直到你的下回合开始。"):format(value), "-" .. value
+    end
+  end },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
@@ -250,6 +277,7 @@ local watched = {
   [Han.STATUS_MARK] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
+  ["qiao_sp_zhukou_done-turn"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -302,7 +330,8 @@ local function appendCardCount(states, player, own)
   local jili = table.find(jiliSkills, function(name)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
-  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei)
+  local showZhukou = player:hasShownSkill(zhukou) and player:getMark("qiao_sp_zhukou_done-turn") == 0
+  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou
   local showTotal = jili or player:hasShownSkill(jingce)
   local showPhaseUse = player.phase == Player.Play
     and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
@@ -315,6 +344,9 @@ local function appendCardCount(states, player, own)
   end
   if showUse then table.insert(details, ("本回合已使用%d张牌。"):format(used)) end
   if showTotal then table.insert(details, ("本回合已使用或打出%d张牌。"):format(total)) end
+  if showZhukou then
+    table.insert(details, ("〖逐寇〗本回合首次造成伤害后可摸至多%d张牌。"):format(math.min(5, used)))
+  end
   if showPhaseUse then
     table.insert(details, "〖图射〗于出牌阶段使用第X张牌指定目标后判定，X为此牌的目标角色数。")
   end

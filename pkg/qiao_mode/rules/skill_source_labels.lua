@@ -171,6 +171,9 @@ function M.register(retinues)
     if name == "qiao__skill_wu061_1" then
       return (text:gsub("<孤军>", "&lt;孤军&gt;"))
     end
+    if name == "qiao__skill_jin043_2" then
+      return (text:gsub("<助战→执行两项>", "&lt;助战→执行两项&gt;"))
+    end
     return text
   end
 

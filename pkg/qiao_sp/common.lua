@@ -10,6 +10,23 @@ M.YAJUN_MARK = "qiao_sp_yajun-turn"
 M.QIANYA_MARK = "qiao_sp_qianya"
 M.DAIXING_SOURCE = "#qiao_sp_daixing_source"
 M.YUEPING_NEXT_TAG = "qiao_sp_yueping_next_round"
+M.GE_PILE = "qiao_sp_ge"
+M.GE_SUITS_MARK = "qiao_sp_ge_suits"
+M.SUXING_BONUS_MARK = "qiao_sp_suxing_bonus"
+M.SUXING_ATTACHED = "qiao__suxing_other&"
+M.DIE_PILE = "$qiao_sp_die"
+M.QIMEI_PARTNER = "qiao_sp_qimei_partner"
+M.QIMEI_OWNER = "qiao_sp_qimei_owner"
+M.QIMEI_HAND_DONE = "qiao_sp_qimei_hand-turn"
+M.QIMEI_HP_DONE = "qiao_sp_qimei_hp-turn"
+M.KUAIJIAN_MARK = "qiao_sp_kuaijian-phase"
+M.QINKE_MARK = "qiao_sp_qinke-turn"
+M.ZHUKOU_DONE = "qiao_sp_zhukou_done-turn"
+M.XINGHUO_MARK = "qiao_sp_xinghuo"
+M.TONGXING_MARK = "qiao_sp_tongxing"
+M.MIBEI_CARD_MARK = "@@qiao_sp_mibei-inhand-turn"
+M.MIBEI_IDS_MARK = "qiao_sp_mibei_cards-turn"
+M.TIAN_PILE = "qiao_sp_tian"
 
 function M.present(player)
   return RemovedTargets.isPresent(player)
@@ -54,6 +71,88 @@ function M.syncDaixing(room)
   end)
   room:setTag("qiao_sp_syncing_daixing", nil)
   if not ok then error(err, 0) end
+end
+
+--- 同步刘曦的“戈”花色标记、全队「夙兴 +X」公开标记及同势力附着技。
+function M.syncLiuxi(room)
+  if room == nil or room:getTag("qiao_sp_syncing_liuxi") then return end
+  local H = require "packages.hegemony.util"
+  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  room:setTag("qiao_sp_syncing_liuxi", true)
+  local ok, err = pcall(function()
+    local providers = {}
+    for _, p in ipairs(room.players) do
+      local ge = p:getPile(M.GE_PILE)
+      if #ge > 0 and M.present(p) then
+        local suits = {}
+        for _, cid in ipairs(ge) do
+          local card = Fk:getCardById(cid, true)
+          if card and card.suit ~= Card.NoSuit then
+            table.insertIfNeed(suits, card.suit)
+          end
+        end
+        PublicState.setPlayerMark(room, p, M.GE_SUITS_MARK, { count = #ge, suits = suits })
+      else
+        PublicState.setPlayerMark(room, p, M.GE_SUITS_MARK, 0)
+      end
+      if M.present(p) and p:hasShownSkill("qiao__skill_han088_2") then
+        table.insert(providers, p)
+      end
+    end
+    for _, p in ipairs(room.players) do
+      local bonus = 0
+      local hasOtherProvider = false
+      if M.present(p) then
+        for _, owner in ipairs(providers) do
+          if H.compareKingdomWith(owner, p) then
+            local n = #owner:getPile(M.GE_PILE)
+            bonus = bonus + n
+            if owner ~= p and n > 0 then
+              hasOtherProvider = true
+            end
+          end
+        end
+      end
+      PublicState.setPlayerMark(room, p, M.SUXING_BONUS_MARK, bonus)
+      local attached = p:hasSkill(M.SUXING_ATTACHED, true, true)
+      if hasOtherProvider and not attached then
+        room:handleAddLoseSkills(p, M.SUXING_ATTACHED, nil, false, true)
+      elseif attached and not hasOtherProvider then
+        room:handleAddLoseSkills(p, "-" .. M.SUXING_ATTACHED, nil, false, true)
+      end
+    end
+  end)
+  room:setTag("qiao_sp_syncing_liuxi", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 返回该角色通过刘曦〖夙兴〗可用的所有“戈”牌 ID（支持本人和同势力角色）。
+function M.suxingGeCards(room, player)
+  if room == nil or player == nil or not M.present(player) then return {} end
+  local H = require "packages.hegemony.util"
+  local ids = {}
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    if owner:hasShownSkill("qiao__skill_han088_2") and H.compareKingdomWith(owner, player) then
+      for _, cid in ipairs(owner:getPile(M.GE_PILE)) do
+        table.insertIfNeed(ids, cid)
+      end
+    end
+  end
+  return ids
+end
+
+--- 检查角色的攻击范围是否已包含所有在场的其他势力角色（含未确定势力角色）。
+function M.coversAllOtherFactions(room, player)
+  if room == nil or player == nil or not M.present(player) then return false end
+  local H = require "packages.hegemony.util"
+  for _, other in ipairs(room:getPresentPlayers()) do
+    if other ~= player and not H.compareKingdomWith(player, other) then
+      if not player:inMyAttackRange(other) then
+        return false
+      end
+    end
+  end
+  return true
 end
 
 --- 统计角色装备区实体牌覆盖的不同副类别数（双副类别坐骑同时计进攻、防御坐骑）。

@@ -21,6 +21,8 @@ for _, g in ipairs(data.generals) do
   local general = General:new(package, id, g.kingdom, g.hp, nil, gender)
   general.trueName = g.name
   general.prefix = assert(g.prefix, "Missing SP corner badge prefix for " .. tostring(g.code))
+  general.mainMaxHpAdjustedValue = g.mainHpAdjust or 0
+  general.deputyMaxHpAdjustedValue = g.deputyHpAdjust or 0
   translations[id] = g.displayName or g.name
   translations["#" .. id] = g.title
   if g.guests and #g.guests > 0 then
