@@ -87,12 +87,14 @@ local function hideCandidates(room, target)
       and not Exchange.isSoldier(name) then
       local choices = pool(room, name, target, isDeputy)
       if #choices > 0 then
-        result[#result + 1] = { isDeputy = isDeputy, general = name }
+        result[#result + 1] = { isDeputy = isDeputy, general = name, skills = choices }
       end
     end
   end
   return result
 end
+
+skill.qiaoHideCandidates = hideCandidates
 
 local function chooseCandidate(room, target, list)
   local choices = table.map(list, function(candidate) return candidate.isDeputy and "d" or "m" end)

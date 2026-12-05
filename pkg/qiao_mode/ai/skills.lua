@@ -29,6 +29,8 @@ local ZonghengTriggers = require "packages.qiao.pkg.qiao_mode.ai.zongheng_trigge
 local Buchen = require "packages.qiao.pkg.qiao_mode.ai.buchen"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local BuchenBanner = require "packages.qiao.pkg.qiao_mode.ai.buchen_banner"
+local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
@@ -105,6 +107,8 @@ function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
   local fields = prompt:split(":")
   local key, player = fields[1] or "", ai.player
+  local flag = LordFlags.invoke(ai, key, M.promptTarget(ai, fields, 3))
+  if flag ~= nil then return flag end
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
   if key == "#qiao__skill_wei002_1-invoke" then
     local source = M.promptTarget(ai, fields, 2)
@@ -241,6 +245,7 @@ function M.active(ai, data)
   if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra) end
   if pack == nil then pack = BuchenResponse.active(ai, skill, key, extra) end
   if pack == nil then pack = BuchenBanner.active(ai, key, extra) end
+  if pack == nil then pack = LordFlags.active(ai, key) end
   if pack ~= nil then return pack end
   local expansion = Expansion.active(ai, key, fields)
   if expansion ~= nil then return expansion end
@@ -685,6 +690,10 @@ function M.play(ai, stage)
     local reply = ShiVector.consumeEdict(ai)
     if reply then return reply end
   end
+  local marker = HegemonyMarks.play(ai, stage)
+  if marker then return marker end
+  local flag = LordFlags.play(ai, stage)
+  if flag then return flag end
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
   for _, button in ipairs(buttons) do
@@ -762,7 +771,7 @@ function M.chosen(ai, data)
   if target then
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
       or Zongheng.chosen(ai, key, fields, target, areas) or ZonghengTriggers.chosen(ai, key, fields, target, areas)
-      or Buchen.chosen(ai, key, fields, target, areas)
+      or Buchen.chosen(ai, key, fields, target, areas) or LordFlags.chosen(ai, key, target, areas)
     if pack then return pack end
   end
   if key == "#qiao__skill_wu022_1-card" and type(areas) == "string" and target then
@@ -848,7 +857,7 @@ function M.poxi(ai, data)
   if limited ~= nil then return limited end
   local retinue = StandardRetinue.poxi(ai, data)
   if retinue ~= nil then return retinue end
-  return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data) or BuchenBanner.poxi(ai, data)
+  return Zongheng.poxi(ai, data) or Buchen.poxi(ai, data) or BuchenBanner.poxi(ai, data) or LordFlags.poxi(ai, data)
 end
 
 function M.choice(ai, data)
@@ -891,6 +900,7 @@ function M.choice(ai, data)
     or Buchen.choice(ai, skillName, choices, fields[1])
     or BuchenResponse.choice(ai, skillName, choices)
     or BuchenBanner.choice(ai, skillName, choices)
+    or LordFlags.choice(ai, skillName, choices, fields[1])
     or Command.issueChoice(ai, skillName, choices) or Triggers.choice(ai, choices, fields)
     or Expansion.choice(ai, choices, fields)
   if fields[1] == "#qiao__skill_shu008_1-choice" or fields[1] == "#qiao__skill_shu013_1-choice" then

@@ -23,7 +23,8 @@ skill:addEffect(fk.Damage,{
     local equip, to, room = event:getCostData(self).equip, data.to, p.room
     local who, area = equip and from or p, equip and "e" or "h"
     if #to:getCardIds(area) == 0 then return end
-    local id = room:askToChooseCard(who, {target = to, flag = area, skill_name = skill.name})
+    local id = room:askToChooseCard(who, {target = to, flag = area, skill_name = skill.name,
+      prompt = "#qiao-jinglan-card:" .. to.id})
     if not table.contains(to:getCardIds(area),id) then return end
     if equip then p:addToPile(W.pile,id,true,skill.name)
     else
@@ -65,5 +66,6 @@ Fk:loadTranslationTable{
   [W.pile] = "薪",
   ["#qiao-jinglan-xin"] = "惊澜开江棹：是否将 %dest 装备区一张牌置为薪？",
   ["#qiao-jinglan-hand"] = "惊澜开江棹：是否获得 %dest 一张手牌？",
+  ["#qiao-jinglan-card"] = "惊澜开江棹：选择 %src 的一张牌",
 }
 return skill

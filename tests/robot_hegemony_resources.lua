@@ -1,0 +1,263 @@
+local support = __dofile("../../../tests/support/hegemony.lua")
+local skillTest = __dofile("../../../tests/support/skill_test.lua")
+local Heg = require "packages.hegemony.util"
+local Qun = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+local Wei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
+local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
+local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+local Bafang = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
+local CardRules = require "packages.qiao.pkg.qiao_mode.rules.cards"
+
+Testqiao_robot_hegemony_resources = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+
+local function scenario(fn, kingdoms)
+  local ok, err
+  FkTest.runInRoom(function()
+    ok, err = xpcall(function()
+      local room = FkTest.room
+      skillTest.installBlankGenerals(room, kingdoms or { "wei", "wei", "shu", "wu", "qun", "jin", "han", "shu" })
+      for _, player in ipairs(room.players) do
+        player.ai.personality = nil
+        local hand = player:getCardIds("h")
+        if #hand > 0 then room:throwCard(hand, "test", player, player) end
+      end
+      local player = room.players[1]
+      player.serverplayer:setState(fk.Player_Robot)
+      room.current = player
+      room:setPlayerProperty(player, "phase", Player.Play)
+      fn(room, table.unpack(room.players, 1, 3))
+    end, debug.traceback)
+  end)
+  assert(ok, err or "Robot resource scenario did not reach its assertions")
+end
+
+local function give(room, player, name, suit)
+  local card = room:printCard(name, suit or Card.Heart, 5)
+  room:obtainCard(player, card, true)
+  return card.id
+end
+
+local function play(room, player, skill, option)
+  local response = Request:new(player, "PlayCard"):getResult(player)
+  lu.assertEquals(response.card.skill, skill)
+  lu.assertEquals(response.interaction_data, option)
+  room:handleUseCardReply(player, response)
+  return response
+end
+
+function Testqiao_robot_hegemony_resources:testVanguardAndWildChoosePresentHiddenTarget()
+  scenario(function(room, player, _, enemy)
+    enemy:hideGeneral(true)
+    for _, mark in ipairs({ "vanguard", "wild" }) do
+      Heg.addHegMark(player, mark)
+      local response = play(room, player, mark .. "_skill&", mark == "wild" and "wild_vanguard" or nil)
+      lu.assertEquals(response.targets, { enemy.id })
+      lu.assertEquals(player:getMark("@!!" .. mark), 0)
+      lu.assertEquals(player:getHandcardNum(), 4)
+      room:throwCard(player:getCardIds("h"), "test", player, player)
+    end
+  end)
+end
+
+function Testqiao_robot_hegemony_resources:testCompanionDrawAndFishDrawThroughPlayCard()
+  scenario(function(room, player)
+    Heg.addHegMark(player, "companion")
+    play(room, player, "companion_skill&", "draw2")
+    lu.assertEquals(player:getMark("@!!companion"), 0)
+    lu.assertEquals(player:getHandcardNum(), 2)
+    Heg.addHegMark(player, "yinyangfish")
+    play(room, player, "yinyangfish_skill&")
+    lu.assertEquals(player:getMark("@!!yinyangfish"), 0)
+    lu.assertEquals(player:getHandcardNum(), 3)
+  end)
+end
+
+function Testqiao_robot_hegemony_resources:testDiscardKeepsMarkersUntilThereAreUsefulCardsToSave()
+  scenario(function(room, player)
+    Heg.addHegMark(player, "yinyangfish")
+    Heg.addHegMark(player, "wild")
+    room:setPlayerProperty(player, "phase", Player.Discard)
+    local phase = { who = player, phase = Player.Discard }
+    room.logic:trigger(fk.EventPhaseStart, player, phase)
+    lu.assertEquals(player:getMark("@!!yinyangfish"), 1)
+    lu.assertEquals(player:getMark("@!!wild"), 1)
+    local limit = player:getMaxCards()
+    for _ = 1, limit + 2 do give(room, player, "qiao__peach") end
+    room.logic:trigger(fk.EventPhaseStart, player, phase)
+    lu.assertEquals(player:getMark("@!!yinyangfish"), 0)
+    lu.assertEquals(player:getMark("@!!wild"), 1)
+    lu.assertEquals(player:getMaxCards(), limit + 2)
+    for _ = 1, 2 do give(room, player, "qiao__peach") end
+    room.logic:trigger(fk.EventPhaseStart, player, phase)
+    lu.assertEquals(player:getMark("@!!wild"), 0)
+    lu.assertEquals(player:getMaxCards(), limit + 4)
+  end)
+end
+
+function Testqiao_robot_hegemony_resources:testMarkerPeachHealsDuringPlay()
+  scenario(function(room, player)
+    room:setPlayerProperty(player, "hp", 1)
+    Heg.addHegMark(player, "companion")
+    play(room, player, "companion_skill&", "companion_peach")
+    lu.assertEquals(player.hp, 2)
+    lu.assertEquals(player:getMark("@!!companion"), 0)
+  end)
+end
+
+function Testqiao_robot_hegemony_resources:testMarkerPeachSavesAllyAndRefusesEnemy()
+  scenario(function(room, player, ally, enemy)
+    for _, mark in ipairs({ "companion", "wild" }) do
+      Heg.addHegMark(player, mark)
+      room:setPlayerProperty(enemy, "hp", 0)
+      local request = { skill_name = "peach", pattern = "peach", prompt = "#AskForPeaches:" .. enemy.id,
+        extra_data = { analepticRecover = true, must_targets = { enemy.id }, fix_targets = { enemy.id } } }
+      lu.assertNil(room:askToUseCard(player, request))
+      lu.assertEquals(player:getMark("@!!" .. mark), 1)
+      room:setPlayerProperty(ally, "hp", 0)
+      room:enterDying { who = ally }
+      lu.assertEquals(ally.hp, 1)
+      lu.assertEquals(player:getMark("@!!" .. mark), 0)
+    end
+  end)
+end
+
+local function installLord(room, lord, kingdom, name)
+  skillTest.installDualGenerals(room, lord, {
+    main = name, deputy = "qiao_test__" .. kingdom .. "_2", kingdom = kingdom,
+  })
+end
+
+local function prepare(room, player, duringTurn)
+  local turn = GameEvent.Turn:create(TurnData:new(player, "game_rule"))
+  function turn:main()
+    room:setPlayerProperty(player, "phase", Player.Start)
+    room.logic:trigger(fk.EventPhaseStart, player, PhaseData:new { who = player, phase = Player.Start })
+    if duringTurn then duringTurn() end
+  end
+  turn:exec()
+end
+
+function Testqiao_robot_hegemony_resources:testShuFlagPaysForAnAttackSkillAndKeepsItsSlash()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "shu", "qiao_heg__em_shu001")
+    local first = give(room, player, "qiao__lure_tiger")
+    local second = give(room, player, "qiao__lightning")
+    local slash = give(room, player, "qiao__slash")
+    room:setPlayerMark(enemy, MarkEnum.BypassDistancesLimitTo, 1)
+    local response = play(room, player, "qiao__skill_em_shu001_flag")
+    lu.assertItemsEquals(response.card.subcards, { first, second })
+    lu.assertEquals(room:getCardOwner(first).id, lord.id)
+    lu.assertEquals(room:getCardOwner(second).id, lord.id)
+    lu.assertEquals(room:getCardOwner(slash).id, player.id)
+    lu.assertTrue(player:hasSkill("qiao__skill_shu008_1"))
+  end, { "shu", "shu", "wei", "wu", "qun", "jin", "han", "wu" })
+end
+
+function Testqiao_robot_hegemony_resources:testWeiFlagHidesAndBorrowsOnlyWhenWorthThePayment()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wei", "qiao_heg__em_wei001")
+    local saved = give(room, player, "qiao__peach")
+    prepare(room, player)
+    lu.assertEquals(room:getCardArea(saved), Card.PlayerHand)
+    lu.assertNotEquals(player.deputyGeneral, "anjiang")
+    local cheap = give(room, player, "qiao__lure_tiger")
+    prepare(room, player)
+    lu.assertEquals(room:getCardArea(cheap), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(saved), Card.PlayerHand)
+    lu.assertTrue(player.general == "anjiang" or player.deputyGeneral == "anjiang")
+    local pools = Fk.skills[Wei.BANNER]:getSkeleton().qiaoPools
+    lu.assertTrue(table.find(table.connect(pools.low, pools.high), function(name)
+      return player:hasSkill(name)
+    end) ~= nil)
+  end)
+end
+
+function Testqiao_robot_hegemony_resources:testWuAllyContributesFenghuoAndAcceptsPreparationSkill()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "qiao_heg__em_wu001")
+    local first = give(room, player, "qiao__crossbow")
+    room:moveCardTo(first, Card.PlayerEquip, player, fk.ReasonJustMove)
+    local extra = give(room, player, "qiao__crossbow")
+    local response = play(room, player, Wu.ENTRY)
+    lu.assertEquals(response.card.subcards, { extra })
+    lu.assertEquals(lord:getPile(Wu.PILE), { extra })
+    lu.assertEquals(room:getCardArea(first), Card.PlayerEquip)
+    prepare(room, player, function() lu.assertTrue(player:hasSkill(Wu.YINGZI)) end)
+    lu.assertFalse(player:hasSkill(Wu.YINGZI))
+  end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
+end
+
+function Testqiao_robot_hegemony_resources:testWuAllyUsesBorrowedGongxinOnKnownCandidates()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wu", "qiao_heg__em_wu001")
+    for _ = 1, 3 do
+      lord:addToPile(Wu.PILE, give(room, lord, "qiao__crossbow"), true, Wu.FLAG)
+    end
+    room:handleAddLoseSkills(player, { Wu.YINGZI, Wu.HAOSHI }, nil, false, true)
+    local heart = give(room, enemy, "qiao__peach")
+    local spade = give(room, enemy, "qiao__slash", Card.Spade)
+    prepare(room, player, function()
+      lu.assertTrue(player:hasSkill(Wu.GONGXIN))
+      room:setPlayerProperty(player, "phase", Player.Play)
+      play(room, player, Wu.GONGXIN)
+    end)
+    lu.assertEquals(room:getCardArea(heart), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(spade), Card.PlayerHand)
+  end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
+end
+
+function Testqiao_robot_hegemony_resources:testTianbingIsUsedAndRespondsFromTheAlliedFlag()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "qun", "qiao_heg__em_qun010")
+    local first = give(room, lord, "qiao__jink")
+    local second = give(room, lord, "qiao__jink")
+    Qun.add(lord, { first, second })
+    room:setPlayerMark(enemy, MarkEnum.BypassDistancesLimitTo, 1)
+    local hp = enemy.hp
+    local use = play(room, player, Qun.ENTRY)
+    lu.assertEquals(use.targets, { enemy.id })
+    lu.assertEquals(enemy.hp, hp - 1)
+    lu.assertEquals(Qun.count(lord), 1)
+    local response = room:askToResponse(player, { pattern = "slash", skill_name = "duel_skill" })
+    lu.assertNotNil(response)
+    lu.assertEquals(response.card.name, "qiao__thunder__slash")
+    room:responseCard(response)
+    lu.assertEquals(Qun.count(lord), 0)
+  end, { "qun", "qun", "wei", "wu", "wu", "jin", "han", "shu" })
+end
+
+function Testqiao_robot_hegemony_resources:testBafangUsesMarkedCardsToDrawForChainedAllies()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "qun", "qiao_heg__em_qun004")
+    local first = give(room, player, "qiao__lightning")
+    local second = give(room, player, "qiao__lure_tiger")
+    for _, id in ipairs({ first, second }) do room:setCardMark(Fk:getCardById(id), CardRules.ALLIANCE_PUBLIC, 1) end
+    player:setChainState(true)
+    lord:setChainState(true)
+    play(room, player, Bafang.entry, Bafang.results[2])
+    lu.assertEquals(player:getMark("qiao_bafang_2-turn"), 1)
+    lu.assertEquals(room:getCardArea(first), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(second), Card.DiscardPile)
+    lu.assertEquals(player:getHandcardNum(), 1)
+    lu.assertEquals(lord:getHandcardNum(), 1)
+  end, { "qun", "qun", "wei", "qun", "wu", "jin", "han", "shu" })
+end
+
+function Testqiao_robot_hegemony_resources:testJinglanTakesEnemyEquipmentAndUsesTheFlagInDiscard()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wu", "qiao_heg__em_wu010")
+    local armor = give(room, enemy, "qiao__vine")
+    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonJustMove)
+    room:damage { from = player, to = enemy, damage = 1 }
+    lu.assertEquals(lord:getPile(Sun.pile), { armor })
+    local limit = player:getMaxCards()
+    for _ = 1, limit do give(room, player, "qiao__jink") end
+    local valuable = give(room, player, "qiao__peach")
+    GameEvent.Phase:create(PhaseData:new { who = player, phase = Player.Discard, reason = "game_rule" }):exec()
+    lu.assertEquals(room:getCardArea(valuable), Card.PlayerHand)
+    lu.assertEquals(room:getCardArea(armor), Card.DiscardPile)
+    lu.assertEquals(player:getHandcardNum(), limit + 3)
+  end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
+end
+
+return { name = "qiao_robot_hegemony_resources" }

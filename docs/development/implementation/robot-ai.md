@@ -67,6 +67,14 @@
 
 机器人在出牌阶段的支援步骤检查明置武将牌提供的阵法。队列与围攻同时可选时，两者各占一个方向，按原生选项顺序发动。响应席位从自己的询问中选可明置的位置，优先单亮副将。野心家主将暗置时也可亮合法副将；势力不符或禁止亮将时选择取消。[阵法策略](../../../pkg/qiao_mode/ai/array_summon.lua) · [阵法召唤结算](mode-rules.md#阵法召唤)
 
+## 国战标记与己方君主大旗
+
+- 先驱按补牌张数安排使用，并从原生目标中选择仍在场的暗将。阵法召唤可用时先召唤，再决定是否消耗标记补牌。阴阳鱼在手牌有空间时摸牌，弃牌阶段比较能保住的手牌价值。珠联璧合和野心家比较补牌与保留【桃】的价值，也能在合法的求桃请求中救自己或确定队友。出牌阶段的直接选项使用面板刷新后的候选，求桃从服务端当前请求读取牌型与固定目标。[标记策略](../../../pkg/qiao_mode/ai/hegemony_marks.lua)
+- 【霸者求贤状】衡量临时技能、弃牌和暗置武将牌的代价。【六师率义旗】在进攻前比较两张交牌与当前可兑现的借技收益。【缘江烽火图】选择进献装备和准备阶段授技，〖攻心〗只从实际获准观看的牌中选红桃处理。【惊澜开江棹】从敌方取得装备或手牌，弃牌阶段可优先用「薪」代弃。[大旗策略](../../../pkg/qiao_mode/ai/lord_flags.lua)
+- 【黄巾天兵符】可补充「天兵」或移去一张防止失去体力，同势力机器人可将旗牌当雷【杀】使用或打出。【八方讨贼檄】按实际材料、敌我收益和额外回合费用比较三种转化。[大旗转化](../../../pkg/qiao_mode/ai/view_as.lua)
+
+原生联合定向 25/25，覆盖 12 项标记与大旗回归和 13 项阵法召唤回归。新增用例走实际出牌、弃牌阶段、濒死、临时技能授予和失效，以及旗牌的使用、打出、移牌和代弃。正式安装包已检查策略文件、请求处理和分派入口。[标记与大旗回归](../../../tests/robot_hegemony_resources.lua) · [阵法召唤回归](../../../tests/array_summon.lua)
+
 ## 随机性格
 
 进房开局为每个席位随机分配激进型、保守型、辅助型或刷牌型，每局保持一致。真人转入托管时沿用该席位在这局分到的性格。性格使用独立随机序列，牌堆、选将和其他房间规则沿用原生随机流程。
@@ -1346,13 +1354,15 @@
 | 〖八阵兵〗给予目标的转化、〖连环〗的重铸 | 专门／通用 | 目标可以把【杀】当【无懈可击】，进入实际无懈威胁判断；〖连环〗的重铸按钮按材料价值决定。[响应](../../../pkg/qiao_mode/ai/view_as.lua) · [〖连环〗重铸](../../../pkg/qiao_mode/ai/play_policies.lua) |
 | 其他角色获得的〖畜鸣〗 `qiao__chuming_other&`、〖醇义〗 `qiao__chunyi_other&` | 专门 | 〖畜鸣〗比较交【杀】的代价、可拆牌与【借刀杀人】次目标。〖醇义〗使用【酒】时优先消耗低体力上限的「赐」，濒死时也会动用其他合法标记。[〖畜鸣〗](../../../pkg/qiao_mode/ai/shi_vector.lua) · [〖醇义〗](../../../pkg/qiao_mode/ai/view_as.lua) |
 | 其他角色获得的〖恃力〗 `qiao__buchen_shili&`、〖归信〗 `qiao__buchen_guixin&` | 专门 | 前者选择拼点对象及拼点牌，后者决定是否将【杀】当【远交近攻】并选受益目标和阎柔。[不臣附属技](../../../pkg/qiao_mode/ai/buchen.lua) |
-| 缘江烽火图所授〖攻心〗 `qiao__gongxin` | 待补 | 可以观看他人手牌、展示一张红桃牌并弃置或置顶。尚无该入口的主动选人和红桃牌处置策略。[〖攻心〗请求](../../../pkg/qiao_generals/skills/qiao_gongxin.lua) |
+| 缘江烽火图所授〖攻心〗 `qiao__gongxin` | 专门 | 选有手牌的确定敌人，并从私密面板的合法红桃候选中选牌弃置或置顶。[〖攻心〗请求](../../../pkg/qiao_generals/skills/qiao_gongxin.lua) |
 | 〖鹤翼〗所授〖飞影〗 `qiao__feiying` | 自动 | 与持有者的距离依有效来源数自动修正，后续用牌遵循引擎算出的距离。[距离修正](../../../pkg/qiao_generals/skills/feiying.lua) |
 | 君刘协的诏书 `qiao__skill_em_han001_banner`、`qiao__skill_em_han001_consume` | 专门 | 优先放入缺少的花色。齐四花色后消耗诏书并选择势力锦囊。[诏书](../../../pkg/qiao_mode/ai/shi_vector.lua) |
 | 君司马炎的诸王敕封册 `qiao__skill_em_jin001_banner`、`qiao__skill_em_jin001_consume` | 部分 | 按敌友、阶段和现有「赐」决定授予或转移，也会消耗「赐」摸至四张或提高手牌上限。消耗「赐」变更武将牌缺少主动策略。[敕封册与赐](../../../pkg/qiao_mode/ai/nu.lua) |
-| 君曹操的霸者求贤状 `qiao__skill_em_wei001_banner`、君刘备的六师率义旗 `qiao__skill_em_shu001_flag` | 待补 | 为求贤弃牌暗置、选技能，以及为率义旗交两牌借技，均缺少专项比较。借到的具名技能沿用该技能已有的策略。[求贤](../../../pkg/qiao_generals/skills/skill_em_wei001_banner.lua) · [借技](../../../pkg/qiao_generals/skills/skill_em_shu001_flag.lua) |
-| 君张角的黄巾天兵符 `qiao__em_qun010_banner`、`qiao__skill_em_qun010_tianbing` | 待补 | 规则提供以「天兵」转雷【杀】的入口，主动出牌和响应未接入统筹「天兵」材料价值的分派。[天兵](../../../pkg/qiao_generals/skills/skill_em_qun010_tianbing.lua) · [转化入口](../../../pkg/qiao_mode/ai/view_as.lua) |
-| 君孙权的缘江烽火图 `qiao__skill_em_wu001_flag`、`qiao__skill_em_wu001_flag_entry` | 部分 | 减伤计入伤害估值，进献装备、选择授技及统筹烽火图上的装备尚缺专项判断。[烽火图](../../../pkg/qiao_generals/util/zhen_shi_lord_wu.lua) · [伤害估值](../../../pkg/qiao_mode/ai/damage.lua) |
+| 君曹操的霸者求贤状 `qiao__skill_em_wei001_banner`、君刘备的六师率义旗 `qiao__skill_em_shu001_flag` | 专门 | 比较临时技能、弃牌暗置和交牌成本。借到的技能沿用该技能已有的策略。[求贤](../../../pkg/qiao_generals/skills/skill_em_wei001_banner.lua) · [借技](../../../pkg/qiao_generals/skills/skill_em_shu001_flag.lua) |
+| 君张角的黄巾天兵符 `qiao__em_qun010_banner`、`qiao__skill_em_qun010_tianbing` | 专门 | 「天兵」可用于防止失去体力或作为雷【杀】使用、打出。[天兵](../../../pkg/qiao_generals/skills/skill_em_qun010_tianbing.lua) · [转化入口](../../../pkg/qiao_mode/ai/view_as.lua) |
+| 君孙权的缘江烽火图 `qiao__skill_em_wu001_flag`、`qiao__skill_em_wu001_flag_entry` | 专门 | 比较进献装备与旗堆收益，按当前回合的可用阶段选择授技。减伤计入伤害估值。[烽火图](../../../pkg/qiao_generals/util/zhen_shi_lord_wu.lua) · [伤害估值](../../../pkg/qiao_mode/ai/damage.lua) |
+| 君孙策的惊澜开江棹 `qiao__skill_em_wu010_1` | 部分 | 选择敌方牌，并在弃牌阶段优先考虑用「薪」代弃。其他代弃窗口沿用各自请求的策略。[惊澜开江棹](generals/fa/em-wu010.md) |
+| 君袁绍的八方讨贼檄 `qiao__bafang_convert` | 专门 | 从合法材料及目标评估三种转化的预期收益，合纵沿用通用策略。[转化入口](../../../pkg/qiao_mode/ai/view_as.lua) |
 | 君董卓的魔军洗劫令及所授〖焚城〗、〖乱武〗 | 专门 | 公开装备与暗手牌分别计价；比较「奇珍」、移副将及两种效果费用。关联技能 ID 也列在不臣中篇。[君董卓策略](../../../pkg/qiao_mode/ai/buchen_banner.lua) |
 | 〖合纵〗、军令、应变和冰伤 | 专门 | 对实际接牌者的收益、发令与执行代价、响应助战的材料和应变增减目标分别估值；冰冻另比较拆牌与伤害。[合纵](../../../pkg/qiao_mode/ai/skills.lua) · [军令](../../../pkg/qiao_mode/ai/command.lua) · [应变](../../../pkg/qiao_mode/ai/adaptation.lua) |
 | 国战暗将及效忠、通用操作 | 专门／通用 | 普通国战、斗地主、2v2 和人机对抗按公开局面推断未知目标；技能结算中的选人、选牌、打出、拼点和移牌分别进入对应的原生请求。依法必须自动执行的效果不需要发动判断。[暗将推断](../../../pkg/qiao_mode/ai/hidden_targets.lua) · [原生请求分派](../../../pkg/qiao_mode/ai/init.lua) |
