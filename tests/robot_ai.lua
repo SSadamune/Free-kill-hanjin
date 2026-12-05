@@ -4633,6 +4633,7 @@ local function saveWithEquippedSpade(selfResponse)
     local spade = give(room, helper, "qiao__chixiao_sword", 6, Card.Spade)
     room:moveCardTo(pot, Card.PlayerEquip, owner, fk.ReasonPut)
     room:moveCardTo(spade, Card.PlayerEquip, helper, fk.ReasonPut)
+    owner:addCardUseHistory("analeptic", 1)
     room:setPlayerProperty(owner, "hp", 0)
     room:setPlayerProperty(owner, "dying", true)
     local use = room:askToUseCard(owner, {
