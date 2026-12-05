@@ -123,6 +123,21 @@ end
 function M.initRoom() return M.createRoom() end
 function M.initQiaoRoom() return M.createRoom { mode = "qiao_heg_mode", realSelection = true } end
 
+-- Tests reading the live client handler must assign the acting general to its seat.
+function M.initQiaoRoomWithClientFirst()
+  return M.createRoom { mode = "qiao_heg_mode", realSelection = true, configure = function(room)
+    local shuffle = room.shuffleTable
+    function room:shuffleTable(list)
+      shuffle(self, list)
+      if list == self.players then
+        local client = self:getPlayerById(ClientInstance.client:getSelf():getId())
+        local seat = table.indexOf(list, client)
+        list[1], list[seat] = client, list[1]
+      end
+    end
+  end }
+end
+
 --- Start a real HanJin room with known blank pairs when the test starts after selection.
 --- Supply one kingdom for each seat. Only the opening replies are substituted.
 function M.initBlankQiaoRoom(kingdoms)
