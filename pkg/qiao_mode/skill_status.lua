@@ -242,6 +242,10 @@ local entries = {
     local text = table.concat(names, " ")
     return ("本回合不能使用或打出%s手牌。"):format(table.concat(names, "、")), text
   end },
+  { "qiao_sp_wanglie_ban-phase", "qiao__skill_shu067_1", function()
+    return "本出牌阶段不能再使用手牌。", "不能使用手牌"
+  end },
+  { "qiao_sp_xiongling", "qiao__skill_qun209_2", "受到火焰伤害+1；每张【南蛮入侵】首次造成伤害后，你与伤害来源各摸一张牌，直到你的下回合开始。" },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
@@ -314,6 +318,7 @@ local watched = {
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
   ["qiao_sp_zhukou_done-turn"] = true,
+  ["qiao_sp_anguo_state"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -404,6 +409,27 @@ local function appendCardCount(states, player, own)
   append(states, "card_count", "qiao_skill_status_card_count", table.concat(details, "\n"), value)
 end
 
+local function appendAnguo(states, player)
+  local state = player:getMark("qiao_sp_anguo_state")
+  if type(state) ~= "table" then return end
+  if (state.slash or 0) > 0 then
+    append(states, "qiao_sp_anguo_slash", "qiao__skill_wu037_1",
+      ("因同势力〖安国〗且装备区有武器牌，出牌阶段使用【杀】次数+%d。"):format(state.slash),
+      "次数+" .. state.slash)
+  end
+  if (state.maxcards or 0) > 0 then
+    append(states, "qiao_sp_anguo_maxcards", "qiao__skill_wu037_1",
+      ("因同势力〖安国〗且装备区有防具牌，手牌上限+%d。"):format(state.maxcards),
+      "上限+" .. state.maxcards)
+  end
+  for _, cardName in ipairs(state.equips or {}) do
+    local label = Fk:translate(cardName)
+    append(states, "qiao_sp_anguo_equip_" .. cardName, "qiao__skill_wu037_1",
+      ("因同势力〖安国〗，视为装备着【%s】。"):format(label),
+      label)
+  end
+end
+
 function M.forPlayer(player, own)
   local states = {}
   if not player or player.dead then return states end
@@ -454,6 +480,7 @@ function M.forPlayer(player, own)
     end
   end
   appendZhoujun(states, player)
+  appendAnguo(states, player)
   appendDuanchang(states, player, own)
   for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
     local name = Fk:translate(skill)

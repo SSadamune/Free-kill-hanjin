@@ -15,6 +15,7 @@ local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local SharedDiscard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+local VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
 local skill = fk.CreateSkill {
@@ -26,6 +27,7 @@ CardSkills.addChangeListener(function(room)
     SP.syncDaixing(room)
     SP.syncLiuxi(room)
     SP.syncGongfen(room)
+    SP.syncVirtualEquips(room)
   end
 end)
 
@@ -68,8 +70,19 @@ skill:addEffect(fk.AfterCardsMove, {
       for who in pairs(lost) do
         room:addPlayerMark(who, SP.LOST_COUNT_MARK, 1)
       end
+      -- 蒋琬〖备武〗：记录本回合置入装备区的实体牌 ID。
+      for _, move in ipairs(data) do
+        if move.to and move.toArea == Card.PlayerEquip then
+          for _, info in ipairs(move.moveInfo or {}) do
+            if info.cardId then
+              room:addTableMarkIfNeed(move.to, SP.EQUIPPED_THIS_TURN, info.cardId)
+            end
+          end
+        end
+      end
     end
     SP.syncLiuxi(room)
+    SP.syncVirtualEquips(room)
   end,
 })
 
@@ -224,6 +237,9 @@ skill:addEffect(fk.TurnStart, {
     if player:getMark(SP.TONGXING_MARK) > 0 then
       room:setPlayerMark(player, SP.TONGXING_MARK, 0)
     end
+    if player:getMark(SP.XIONGLING_MARK) > 0 then
+      room:setPlayerMark(player, SP.XIONGLING_MARK, 0)
+    end
   end,
 })
 
@@ -315,10 +331,74 @@ skill:addEffect(fk.DamageCaused, {
   end,
 })
 
--- 任恺〖勤恪〗手牌上限 +X（挂在当前回合角色身上）与裴秀〖通形〗距离 -X。
+-- 任恺〖勤恪〗手牌上限 +X 与朱治〖安国〗防具手牌上限 +2。
 skill:addEffect("maxcards", {
   correct_func = function(self, player)
-    return player:getMark(SP.QINKE_MARK)
+    local bonus = player:getMark(SP.QINKE_MARK) or 0
+    local room = Fk:currentRoom()
+    if room then
+      local _, _, anguoHand = SP.anguoEffectsFor(room, player, false)
+      bonus = bonus + anguoHand
+    end
+    return bonus
+  end,
+})
+
+-- 朱治〖安国〗：同势力装备区有武器牌的角色出牌阶段使用【杀】次数 +1。
+skill:addEffect("targetmod", {
+  residue_func = function(self, player, card_skill, scope, card, to)
+    if scope == Player.HistoryPhase
+      and ((card ~= nil and card.trueName == "slash")
+        or (card_skill ~= nil and (card_skill.trueName == "slash_skill" or card_skill.name == "slash_skill"))) then
+      local room = Fk:currentRoom()
+      if room then
+        local _, slashBonus = SP.anguoEffectsFor(room, player, false)
+        if slashBonus > 0 then return slashBonus end
+      end
+    end
+  end,
+})
+
+-- 朱治〖安国〗：同势力装备区无武器牌的角色继承朱治武器牌的攻击范围。
+skill:addEffect("atkrange", {
+  virtual_weapon_func = function(self, player)
+    local room = Fk:currentRoom()
+    if not room or #player:getEquipments(Card.SubtypeWeapon) > 0 then return end
+    local cards = SP.anguoEffectsFor(room, player, false)
+    local best = 0
+    for _, card in ipairs(cards) do
+      if card.sub_type == Card.SubtypeWeapon then
+        local r = card:getAttackRange(player)
+        if r and r > best then best = r end
+      end
+    end
+    if best > 0 then return best end
+  end,
+})
+
+-- 兀突骨〖蛮甲〗与朱治〖安国〗视为装备技能的动态失效同步。
+skill:addEffect("invalidity", {
+  recheck_invalidity = true,
+  invalidity_func = function(self, player, checked)
+    local skel = checked and checked:getSkeleton()
+    if not skel then return false end
+    local name = skel.name
+    local fromManjia = table.contains(player:getTableMark(SP.MANJIA_GRANTS), name)
+    local fromAnguo = table.contains(player:getTableMark(SP.ANGUO_GRANTS), name)
+    if not fromManjia and not fromAnguo then return false end
+    local physical = VirtualEquip.cardsInEquipZone(player, player:getCardIds("e"))
+    if table.contains(VirtualEquip.skillNames(physical, player), name) then return false end
+    if fromManjia and name == "qiao__vine_skill"
+      and player:hasShownSkill("qiao__skill_qun047_1")
+      and #player:getEquipments(Card.SubtypeArmor) == 0 then
+      return false
+    end
+    local room = Fk:currentRoom()
+    if fromAnguo and room then
+      local cards = SP.anguoEffectsFor(room, player, false)
+      if table.contains(VirtualEquip.skillNames(cards, player), name) then return false end
+    end
+    return true
   end,
 })
 
@@ -331,10 +411,11 @@ skill:addEffect("distance", {
   end,
 })
 
--- 崔琰〖代行〗、刘曦、关银屏〖共愤〗状态同步监听。
+-- 崔琰〖代行〗、刘曦、关银屏〖共愤〗与视为装备状态同步监听。
 for _, evt in ipairs({
   fk.GeneralShown,
   fk.GeneralHidden,
+  fk.AfterPropertyChange,
   fk.EventAcquireSkill,
   fk.EventLoseSkill,
   fk.Death,
@@ -342,6 +423,7 @@ for _, evt in ipairs({
   fk.EventPhaseStart,
   fk.HpChanged,
   fk.MaxHpChanged,
+  H.PlayerRemoved,
 }) do
   skill:addEffect(evt, {
     global = true,
@@ -352,9 +434,71 @@ for _, evt in ipairs({
       SP.syncDaixing(player.room)
       SP.syncLiuxi(player.room)
       SP.syncGongfen(player.room)
+      SP.syncVirtualEquips(player.room)
     end,
   })
 end
+
+-- 木鹿大王〖凶铃〗：受火焰伤害 +1。
+skill:addEffect(fk.DamageInflicted, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data ~= nil and data.damageType == fk.FireDamage
+      and player:getMark(SP.XIONGLING_MARK) > 0 and SP.present(player)
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    data:changeDamage(1)
+  end,
+})
+
+-- 木鹿大王〖凶铃〗：每张【南蛮入侵】首次造成伤害后，木鹿大王与实际伤害来源各摸一张牌。
+skill:addEffect(fk.Damaged, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    if data == nil or (data.damage or 0) <= 0 or data.chain
+      or player:getMark(SP.XIONGLING_MARK) <= 0 or not SP.present(player) then
+      return false
+    end
+    local room = player.room
+    local useEvt = room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)
+    local isSavage = (useEvt and useEvt.data and useEvt.data.card and useEvt.data.card.trueName == "savage_assault")
+      or (data.card and data.card.trueName == "savage_assault")
+    if not isSavage then return false end
+    local dmgEvt = room.logic:getCurrentEvent():findParent(GameEvent.Damage, true)
+    local dmgId = dmgEvt and dmgEvt.id or room.logic.current_event_id
+    if useEvt ~= nil then
+      local map = room:getTag("qiao_sp_xiongling_first_dmg") or {}
+      local firstId = map[useEvt.id]
+      if firstId ~= nil and firstId ~= dmgId then return false end
+    end
+    return true
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local useEvt = room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)
+    local dmgEvt = room.logic:getCurrentEvent():findParent(GameEvent.Damage, true)
+    local dmgId = dmgEvt and dmgEvt.id or room.logic.current_event_id
+    if useEvt ~= nil then
+      local map = room:getTag("qiao_sp_xiongling_first_dmg") or {}
+      if map[useEvt.id] == nil then
+        map[useEvt.id] = dmgId
+        room:setTag("qiao_sp_xiongling_first_dmg", map)
+      elseif map[useEvt.id] ~= dmgId then
+        return
+      end
+    end
+    if SP.present(player) then
+      player:drawCards(1, "qiao__skill_qun209_2")
+    end
+    if data.from and SP.present(data.from) then
+      data.from:drawCards(1, "qiao__skill_qun209_2")
+    end
+  end,
+})
 
 -- 张星彩〖掠阵〗：记录每名角色本回合已使用/助战过【杀】，并在队友黑【杀】获张星彩首次助战时退回计次；
 -- 同时为严畯〖观潮〗在宣告用牌时更新上一张点数或无点数锁定。
@@ -365,6 +509,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   end,
   on_refresh = function(self, event, target, player, data)
     local room = player.room
+    room:addPlayerMark(player, SP.TURN_USE_COUNT, 1)
     if data.card.trueName == "slash" then
       room:setPlayerMark(player, SP.ZXC_SLASH_SPENT, 1)
     end
@@ -664,6 +809,21 @@ addSourceProhibit("qiao__skill_wei042_2", {
   end,
   prohibit_response = function(self, player, card)
     return jileiProhibits(player, card)
+  end,
+})
+
+-- 4. 陈到〖往烈〗：本出牌阶段不能再使用手牌（含以手牌为材料的转化牌，不含无手牌材料的虚拟牌）。
+addSourceProhibit("qiao__skill_shu067_1", {
+  prohibit_use = function(self, player, card)
+    if player == nil or card == nil or player.phase ~= Player.Play then return false end
+    if player:getMark(SP.WANGLIE_BAN_MARK) <= 0 then return false end
+    local ids = card:isVirtual() and card.subcards or { card.id }
+    if #ids == 0 then return false end
+    local hand = player:getCardIds("h")
+    for _, cid in ipairs(ids) do
+      if table.contains(hand, cid) then return true end
+    end
+    return false
   end,
 })
 

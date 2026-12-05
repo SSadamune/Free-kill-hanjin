@@ -35,6 +35,14 @@ M.TANFENG_HIT_MARK = "qiao_sp_tanfeng_hit-turn"
 M.TANFENG_LIMIT_MARK = "qiao_sp_tanfeng_limit-turn"
 M.GUANCHAO_MARK = "qiao_sp_guanchao-phase"
 M.JILEI_MARK = "qiao_sp_jilei-turn"
+M.TURN_USE_COUNT = "qiao_sp_turn_use_count-turn"
+M.WANGLIE_BAN_MARK = "qiao_sp_wanglie_ban-phase"
+M.XIONGLING_MARK = "qiao_sp_xiongling"
+M.MANJIA_GRANTS = "qiao_sp_manjia_grants"
+M.ANGUO_GRANTS = "qiao_sp_anguo_grants"
+M.ANGUO_STATE = "qiao_sp_anguo_state"
+M.EQUIPPED_THIS_TURN = "qiao_sp_equipped_ids-turn"
+M.GUISHU_LAST = "qiao_sp_guishu_last-turn"
 M.PROHIBIT_SOURCES = {}
 
 function M.present(player)
@@ -199,6 +207,89 @@ function M.syncGongfen(room)
     end
   end)
   room:setTag("qiao_sp_syncing_gongfen", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 计算角色当前通过朱治〖安国〗获得的视为装备牌、出杀次数加值与手牌上限加值。
+--- raw 为 true 时仅检查明置（含临时失效，用于保留技能骨架）；为 false 时检查实际生效。
+function M.anguoEffectsFor(room, player, raw)
+  local cards, slashBonus, handBonus = {}, 0, 0
+  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+    return cards, slashBonus, handBonus
+  end
+  local H = require "packages.hegemony.util"
+  local sk = Fk.skills["qiao__skill_wu037_1"]
+  local hasWeapon = #player:getEquipments(Card.SubtypeWeapon) > 0
+  local hasArmor = #player:getEquipments(Card.SubtypeArmor) > 0
+  local seenCardIds = {}
+  local function addCard(owner, cid)
+    if not seenCardIds[cid] then
+      seenCardIds[cid] = true
+      local card = owner:getVirtualEquip(cid) or Fk:getCardById(cid)
+      if card then table.insert(cards, card) end
+    end
+  end
+  for _, owner in ipairs(room:getPresentPlayers()) do
+    local shown = owner:hasShownSkill("qiao__skill_wu037_1", raw)
+    if shown and (raw or sk == nil or sk:isEffectable(owner))
+      and H.compareKingdomWith(owner, player) then
+      if hasWeapon then
+        slashBonus = slashBonus + 1
+      else
+        for _, cid in ipairs(owner:getEquipments(Card.SubtypeWeapon)) do
+          addCard(owner, cid)
+        end
+      end
+      if hasArmor then
+        handBonus = handBonus + 2
+      else
+        for _, cid in ipairs(owner:getEquipments(Card.SubtypeArmor)) do
+          addCard(owner, cid)
+        end
+      end
+    end
+  end
+  return cards, slashBonus, handBonus
+end
+
+--- 同步兀突骨〖蛮甲〗与朱治〖安国〗的视为装备技能及公开状态标记。
+function M.syncVirtualEquips(room)
+  if room == nil or room:getTag("qiao_sp_syncing_vequip") then return end
+  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment"
+  room:setTag("qiao_sp_syncing_vequip", true)
+  local ok, err = pcall(function()
+    local physicalAll = function(who) return who:getCardIds("e") end
+    for _, p in ipairs(room.players) do
+      local manjiaSkills = {}
+      if M.present(p) and p:hasShownSkill("qiao__skill_qun047_1", true)
+        and #p:getEquipments(Card.SubtypeArmor) == 0 then
+        manjiaSkills = { "qiao__vine_skill" }
+      end
+      local anguoCardsRaw = M.anguoEffectsFor(room, p, true)
+      local anguoSkills = VirtualEquip.skillNames(anguoCardsRaw, p)
+      VirtualEquip.syncSkills(p, "qiao__skill_qun047_1", M.MANJIA_GRANTS, manjiaSkills, physicalAll)
+      VirtualEquip.syncSkills(p, "qiao__skill_wu037_1", M.ANGUO_GRANTS, anguoSkills, physicalAll)
+      -- 两项视为装备若曾共享同名技能，撤回一方后再次核对另一方，避免误删。
+      VirtualEquip.syncSkills(p, "qiao__skill_qun047_1", M.MANJIA_GRANTS, manjiaSkills, physicalAll)
+
+      local anguoCardsEff, slashBonus, handBonus = M.anguoEffectsFor(room, p, false)
+      local equipNames = {}
+      for _, card in ipairs(anguoCardsEff) do
+        table.insertIfNeed(equipNames, card.name)
+      end
+      if slashBonus > 0 or handBonus > 0 or #equipNames > 0 then
+        PublicState.setPlayerMark(room, p, M.ANGUO_STATE, {
+          slash = slashBonus,
+          maxcards = handBonus,
+          equips = equipNames,
+        })
+      else
+        PublicState.setPlayerMark(room, p, M.ANGUO_STATE, 0)
+      end
+    end
+  end)
+  room:setTag("qiao_sp_syncing_vequip", nil)
   if not ok then error(err, 0) end
 end
 

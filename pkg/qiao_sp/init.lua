@@ -37,7 +37,31 @@ for _, g in ipairs(data.generals) do
   end
 end
 
+for _, r in ipairs(data.retinues or {}) do
+  translations[r.id] = r.name
+  translations[r.skill.id] = r.skill.name
+  translations[":" .. r.skill.id] = r.skill.text
+  local retinueGeneral = General:new(package, r.id, "unknown", 4)
+  retinueGeneral.trueName = r.name
+  retinueGeneral.prefix = r.prefix
+  retinueGeneral:addSkill(r.skill.id)
+end
+
 Fk:addPostLoadFunc(function()
+  local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+  local RetinueSources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
+  local SkillSourceLabels = require "packages.qiao.pkg.qiao_mode.rules.skill_source_labels"
+  for _, r in ipairs(data.retinues or {}) do
+    Commander.registerRetinue(r.id, { name = r.name, limited = r.limited == true })
+    RetinueSources.registerRetinue(r.id, r.skill.id)
+    SkillSourceLabels.decorate(r.skill.id, SkillSourceLabels.LABELS.RETINUE)
+  end
+  for _, entry in ipairs(data.generals) do
+    local c = entry.commander
+    if c then
+      Commander.registerCommander("qiao_heg__" .. entry.code, c)
+    end
+  end
   -- 客将珠联随本局替换状态判定（与兵情篇共用口径）。
   for _, entry in ipairs(data.generals) do
     local owner = Fk.generals["qiao_heg__" .. entry.code]
