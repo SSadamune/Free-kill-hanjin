@@ -4,6 +4,7 @@ local SP = require "packages.qiao.pkg.qiao_sp.common"
 local data = require "packages.qiao.pkg.qiao_sp.data"
 
 SP.installArrayRules()
+SP.installHegMarkHooks()
 
 local package = Package:new("qiao_sp", Package.GeneralPack)
 package.extensionName = "qiao"

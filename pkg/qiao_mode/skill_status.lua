@@ -258,6 +258,10 @@ local entries = {
     end
     return ("因〖连屯〗，%s。"):format(table.concat(parts, "；")), "+" .. value.display
   end },
+  { "qiao_sp_runwei_owners", "qiao__skill_wu078_1", function(value)
+    if type(value) ~= "table" or #value == 0 then return end
+    return "可消耗授权者持有的国战标记，或将其一枚国战标记当【杀】或【闪】使用或打出，直到授权者下回合开始。"
+  end },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)

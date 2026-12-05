@@ -68,7 +68,7 @@
 
 ## 用牌目标与距离
 
-[屯储](generals/sp/shu060.md#shu060-1) · [谦雅](generals/sp/shu050.md#shu050-2) · [夙兴](generals/sp/han088.md#han088-2) · [图国](generals/sp/jin044.md#jin044-1) · [通形](generals/sp/jin044.md#jin044-2) · [秘备](generals/sp/wei094.md#wei094-1) · [屯田](generals/sp/jin043.md#jin043-1) · [共愤](generals/sp/shu039.md#shu039-2) · [掠阵](generals/sp/shu042.md#shu042-1) · [弭乱](generals/sp/jin022a.md#jin022a-1) · [阙足](generals/sp/jin046.md#jin046-1) · [探锋](generals/sp/wei163.md#wei163-1) · [观潮](generals/sp/wu052.md#wu052-1) · [鸡肋](generals/sp/wei042.md#wei042-2) · [往烈](generals/sp/shu067.md#shu067-1) · [安国](generals/sp/wu037.md#wu037-1) · [皆兵](generals/sp/han016b.md#han016b-2) · [戟舞](generals/sp/qun089.md#qun089-1) · [虓姬](generals/sp/qun089.md#qun089-2) · [避锋](generals/sp/jin033.md#jin033-1) · [扫狄](generals/sp/wei085.md#wei085-1) · [连屯](generals/sp/han070.md#han070-2) · [鸿举](generals/sp/wei068.md#wei068-2)
+[屯储](generals/sp/shu060.md#shu060-1) · [谦雅](generals/sp/shu050.md#shu050-2) · [夙兴](generals/sp/han088.md#han088-2) · [图国](generals/sp/jin044.md#jin044-1) · [通形](generals/sp/jin044.md#jin044-2) · [秘备](generals/sp/wei094.md#wei094-1) · [屯田](generals/sp/jin043.md#jin043-1) · [共愤](generals/sp/shu039.md#shu039-2) · [掠阵](generals/sp/shu042.md#shu042-1) · [弭乱](generals/sp/jin022a.md#jin022a-1) · [阙足](generals/sp/jin046.md#jin046-1) · [探锋](generals/sp/wei163.md#wei163-1) · [观潮](generals/sp/wu052.md#wu052-1) · [鸡肋](generals/sp/wei042.md#wei042-2) · [往烈](generals/sp/shu067.md#shu067-1) · [安国](generals/sp/wu037.md#wu037-1) · [皆兵](generals/sp/han016b.md#han016b-2) · [戟舞](generals/sp/qun089.md#qun089-1) · [虓姬](generals/sp/qun089.md#qun089-2) · [避锋](generals/sp/jin033.md#jin033-1) · [扫狄](generals/sp/wei085.md#wei085-1) · [连屯](generals/sp/han070.md#han070-2) · [鸿举](generals/sp/wei068.md#wei068-2) · [岚切](generals/sp/shuxxx.md#shuxxx-1) · [润微](generals/sp/wu078.md#wu078-1) · [霜怀](generals/sp/wu078.md#wu078-2) · [黠策](generals/sp/jin058.md#jin058-1) · [绝途](generals/sp/shu085b.md#shu085b-1)
 
 [内伐](generals/fa/qun233.md) · [破浪](generals/fa/em-wu010.md)
 
@@ -84,7 +84,7 @@
 
 ## 阶段与回合流程
 
-[当先](generals/sp/shu027.md#shu027-1) · [月评](generals/sp/han028.md#han028-1) · [戴罪](generals/sp/wei075.md#wei075-2) · [冲轭](generals/sp/wei067.md#wei067-2) · [灼峙](generals/sp/han050.md#han050-1)
+[当先](generals/sp/shu027.md#shu027-1) · [月评](generals/sp/han028.md#han028-1) · [戴罪](generals/sp/wei075.md#wei075-2) · [冲轭](generals/sp/wei067.md#wei067-2) · [灼峙](generals/sp/han050.md#han050-1) · [罪论](generals/sp/shu068.md#shu068-2) · [养名](generals/sp/wu035.md#wu035-1)
 
 [延熙](generals/fa/em_shu013.md) · [沉吟、换斗](generals/fa/em_wei014.md) · [永宁、历劫](generals/fa/em-jin040.md) · [嘉平、制变](generals/fa/em-am-wei002-jin009.md)
 
@@ -112,4 +112,4 @@
 
 ## 配将体力
 
-[应期](generals/standard/wei002.md#wei002-3) · [急袭](generals/sp/jin043.md#jin043-2)
+[应期](generals/standard/wei002.md#wei002-3) · [急袭](generals/sp/jin043.md#jin043-2) · [金契](generals/sp/shuxxx.md#shuxxx-2)

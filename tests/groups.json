@@ -259,8 +259,8 @@
   },
   {
     "name": "sp",
-    "expected_seconds": 75,
-    "timeout_seconds": 125,
+    "expected_seconds": 85,
+    "timeout_seconds": 140,
     "suites": [
       "sp_batch01",
       "sp_batch02",
@@ -268,7 +268,8 @@
       "sp_batch04",
       "sp_batch05",
       "sp_batch06",
-      "sp_batch07"
+      "sp_batch07",
+      "sp_batch08"
     ]
   }
 ]

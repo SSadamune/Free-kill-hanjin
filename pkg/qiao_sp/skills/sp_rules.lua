@@ -31,6 +31,7 @@ CardSkills.addChangeListener(function(room)
     SP.syncJiebing(room)
     SP.syncChonge(room)
     SP.syncLiantun(room)
+    SP.syncRunwei(room)
   end
 end)
 
@@ -255,6 +256,7 @@ skill:addEffect(fk.TurnStart, {
     if player:getMark(SP.XIONGLING_MARK) > 0 then
       room:setPlayerMark(player, SP.XIONGLING_MARK, 0)
     end
+    SP.clearRunweiFromOwner(room, player)
   end,
 })
 
@@ -371,11 +373,13 @@ skill:addEffect("targetmod", {
     if scope == Player.HistoryPhase
       and ((card ~= nil and card.trueName == "slash")
         or (card_skill ~= nil and (card_skill.trueName == "slash_skill" or card_skill.name == "slash_skill"))) then
+      local delta = -(player:getMark(SP.XIACE_MINUS_MARK) or 0)
       local room = Fk:currentRoom()
       if room then
         local _, slashBonus = SP.anguoEffectsFor(room, player, false)
-        if slashBonus > 0 then return slashBonus end
+        delta = delta + slashBonus
       end
+      if delta ~= 0 then return delta end
     end
   end,
   bypass_distances = function(self, player, card_skill, card, to)
@@ -409,13 +413,16 @@ skill:addEffect("atkrange", {
   end,
 })
 
--- 兀突骨〖蛮甲〗与朱治〖安国〗视为装备技能的动态失效同步。
+-- 兀突骨〖蛮甲〗、朱治〖安国〗视为装备技能及夏侯岚〖岚切〗本轮失效。
 skill:addEffect("invalidity", {
   recheck_invalidity = true,
   invalidity_func = function(self, player, checked)
     local skel = checked and checked:getSkeleton()
     if not skel then return false end
     local name = skel.name
+    if name == "qiao__skill_shuxxx_1" and player:getMark(SP.LANQIE_INVALID) > 0 then
+      return true
+    end
     local fromManjia = table.contains(player:getTableMark(SP.MANJIA_GRANTS), name)
     local fromAnguo = table.contains(player:getTableMark(SP.ANGUO_GRANTS), name)
     if not fromManjia and not fromAnguo then return false end
@@ -471,6 +478,7 @@ for _, evt in ipairs({
       SP.syncJiebing(player.room)
       SP.syncChonge(player.room)
       SP.syncLiantun(player.room)
+      SP.syncRunwei(player.room)
     end,
   })
 end
@@ -1044,6 +1052,7 @@ skill:addEffect(fk.Death, {
       local owner = player.room:getPlayerById(ownerId)
       if owner then clearQimeiPair(player.room, owner) end
     end
+    SP.clearRunweiFromOwner(player.room, player)
   end,
 })
 
@@ -1083,17 +1092,77 @@ skill:addEffect(fk.EventPhaseChanging, {
   end,
 })
 
--- 桥瑁〖盼义〗：累计三张牌实际指定各角色的次数。
+-- 桥瑁〖盼义〗与诸葛瞻〖罪论〗：累计／记录实际指定过的目标。
 skill:addEffect(fk.TargetSpecified, {
   global = true,
   can_refresh = function(self, event, target, player, data)
     return target == player and data ~= nil and data.to ~= nil
       and data.use ~= nil and data.use.extra_data ~= nil
-      and type(data.use.extra_data.qiao_panyi_counts) == "table"
+      and (type(data.use.extra_data.qiao_panyi_counts) == "table"
+        or type(data.use.extra_data.qiao_zuilun_targets) == "table")
   end,
   on_refresh = function(self, event, target, player, data)
     local counts = data.use.extra_data.qiao_panyi_counts
-    counts[data.to.id] = (counts[data.to.id] or 0) + 1
+    if type(counts) == "table" then
+      counts[data.to.id] = (counts[data.to.id] or 0) + 1
+    end
+    local zuilun = data.use.extra_data.qiao_zuilun_targets
+    if type(zuilun) == "table" then
+      zuilun[data.to.id] = true
+    end
+  end,
+})
+
+-- 全琮〖养名〗：【以逸待劳】对每个目标生效前记录其手牌数是否未超过手牌上限。
+skill:addEffect(fk.BeforeCardEffect, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return data ~= nil and data.to == player and data.use ~= nil
+      and data.use.extra_data ~= nil and data.use.extra_data.qiao_yangming == true
+  end,
+  on_refresh = function(self, event, target, player, data)
+    data.extra_data = data.extra_data or {}
+    data.extra_data.qiao_ym_under = (player:getHandcardNum() <= player:getMaxCards())
+  end,
+})
+
+-- 全琮〖养名〗：目标角色因【以逸待劳】摸牌后从未超上限变成超过上限，立即结束此牌结算和此阶段。
+skill:addEffect(fk.AfterCardsMove, {
+  global = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    if player == nil or not SP.present(player) or type(data) ~= "table" then return false end
+    local room = player.room
+    local effEvt = room.logic:getCurrentEvent():findParent(GameEvent.CardEffect, true)
+    if not effEvt or not effEvt.data or effEvt.data.to ~= player then return false end
+    local use = effEvt.data.use
+    if not (use and use.extra_data and use.extra_data.qiao_yangming == true) then return false end
+    if not (effEvt.data.extra_data and effEvt.data.extra_data.qiao_ym_under == true) then return false end
+    if effEvt.data.extra_data.qiao_ym_done then return false end
+    local drew = false
+    for _, move in ipairs(data) do
+      if move.to == player and move.toArea == Card.PlayerHand and move.moveReason == fk.ReasonDraw then
+        drew = true
+        break
+      end
+    end
+    return drew and player:getHandcardNum() > player:getMaxCards()
+  end,
+  on_cost = Util.TrueFunc,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local effEvt = room.logic:getCurrentEvent():findParent(GameEvent.CardEffect, true)
+    if effEvt and effEvt.data and effEvt.data.extra_data then
+      effEvt.data.extra_data.qiao_ym_done = true
+    end
+    local phaseEvt = room.logic:getCurrentEvent():findParent(GameEvent.Phase, true)
+    if phaseEvt and phaseEvt.data then
+      phaseEvt.data.phase_end = true
+    end
+    local useEvt = room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)
+    if useEvt then
+      useEvt:shutdown()
+    end
   end,
 })
 

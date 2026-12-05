@@ -3,6 +3,36 @@ local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 
+local _H, _PublicState, _VirtualEquip, _Ascension, _CardSkills, _Versions, _Modes
+local function heg()
+  if not _H then _H = require "packages.hegemony.util" end
+  return _H
+end
+local function publicState()
+  if not _PublicState then _PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state" end
+  return _PublicState
+end
+local function virtualEquip()
+  if not _VirtualEquip then _VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment" end
+  return _VirtualEquip
+end
+local function ascension()
+  if not _Ascension then _Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension" end
+  return _Ascension
+end
+local function cardSkills()
+  if not _CardSkills then _CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills" end
+  return _CardSkills
+end
+local function versions()
+  if not _Versions then _Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions" end
+  return _Versions
+end
+local function modes()
+  if not _Modes then _Modes = require "packages.qiao.pkg.qiao_mode.modes" end
+  return _Modes
+end
+
 local M = {}
 
 M.LOST_COUNT_MARK = "qiao_sp_lost_count-turn"
@@ -53,6 +83,14 @@ M.HEYI_BORROWING_MARK = "qiao_sp_heyi_borrowing-phase"
 M.CHONGE_MARK = "qiao_sp_chonge"
 M.LIANTUN_MARK = "qiao_sp_liantun"
 M.SHUAIRAN_SIZE = "qiao_sp_shuairan_size"
+M.LANQIE_PILE = "qiao_sp_lanqie"
+M.LANQIE_INVALID = "qiao_sp_lanqie_invalid-round"
+M.RUNWEI_OWNERS = "qiao_sp_runwei_owners"
+M.RUNWEI_SLASH_ATTACHED = "qiao__runwei_other&"
+M.RUNWEI_MARK_ATTACHED = "qiao__runwei_mark&"
+M.XIACE_MINUS_MARK = "qiao_sp_xiace_minus-turn"
+M.JUETU_BR_KEY = "qiao_sp_juetu_battle_royal"
+M.HEG_MARKS = { "yinyangfish", "companion", "vanguard", "wild" }
 M.PROHIBIT_SOURCES = {}
 
 function M.present(player)
@@ -65,8 +103,16 @@ function M.syncDaixing(room)
   local jianxiong = Fk.skills["qiao__skill_wei001_1"]
   local source = Fk.skills[M.DAIXING_SOURCE]
   if not jianxiong or not source then return end
-  local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-  local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+  local active = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_wei021a_2", true) or p.derivative_skills[source] ~= nil then
+      active = true
+      break
+    end
+  end
+  if not active then return end
+  local Ascension = ascension()
+  local CardSkills = cardSkills()
   room:setTag("qiao_sp_syncing_daixing", true)
   local ok, err = pcall(function()
     local desired = {}
@@ -103,8 +149,20 @@ end
 --- 同步刘曦的“戈”花色标记、全队「夙兴 +X」公开标记及同势力附着技。
 function M.syncLiuxi(room)
   if room == nil or room:getTag("qiao_sp_syncing_liuxi") then return end
-  local H = require "packages.hegemony.util"
-  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local active = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_han088_2", true)
+      or #p:getPile(M.GE_PILE) > 0
+      or p:getMark(M.GE_SUITS_MARK) ~= 0
+      or p:getMark(M.SUXING_BONUS_MARK) ~= 0
+      or p:hasSkill(M.SUXING_ATTACHED, true, true) then
+      active = true
+      break
+    end
+  end
+  if not active then return end
+  local H = heg()
+  local PublicState = publicState()
   room:setTag("qiao_sp_syncing_liuxi", true)
   local ok, err = pcall(function()
     local providers = {}
@@ -119,7 +177,7 @@ function M.syncLiuxi(room)
           end
         end
         PublicState.setPlayerMark(room, p, M.GE_SUITS_MARK, { count = #ge, suits = suits })
-      else
+      elseif p:getMark(M.GE_SUITS_MARK) ~= 0 then
         PublicState.setPlayerMark(room, p, M.GE_SUITS_MARK, 0)
       end
       if M.present(p) and p:hasShownSkill("qiao__skill_han088_2") then
@@ -140,7 +198,9 @@ function M.syncLiuxi(room)
           end
         end
       end
-      PublicState.setPlayerMark(room, p, M.SUXING_BONUS_MARK, bonus)
+      if bonus ~= 0 or p:getMark(M.SUXING_BONUS_MARK) ~= 0 then
+        PublicState.setPlayerMark(room, p, M.SUXING_BONUS_MARK, bonus)
+      end
       local attached = p:hasSkill(M.SUXING_ATTACHED, true, true)
       if hasOtherProvider and not attached then
         room:handleAddLoseSkills(p, M.SUXING_ATTACHED, nil, false, true)
@@ -156,10 +216,10 @@ end
 --- 返回该角色通过刘曦〖夙兴〗可用的所有“戈”牌 ID（支持本人和同势力角色）。
 function M.suxingGeCards(room, player)
   if room == nil or player == nil or not M.present(player) then return {} end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local ids = {}
-  for _, owner in ipairs(room:getPresentPlayers()) do
-    if owner:hasShownSkill("qiao__skill_han088_2") and H.compareKingdomWith(owner, player) then
+  for _, owner in ipairs(room.players) do
+    if owner:hasShownSkill("qiao__skill_han088_2") and M.present(owner) and H.compareKingdomWith(owner, player) then
       for _, cid in ipairs(owner:getPile(M.GE_PILE)) do
         table.insertIfNeed(ids, cid)
       end
@@ -172,10 +232,10 @@ end
 function M.gongfenConditionMet(room, owner)
   if room == nil or owner == nil or not M.present(owner) then return false end
   if owner.kingdom == "unknown" then return false end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local lost, count = 0, 0
-  for _, p in ipairs(room:getPresentPlayers()) do
-    if H.compareKingdomWith(owner, p) then
+  for _, p in ipairs(room.players) do
+    if M.present(p) and H.compareKingdomWith(owner, p) then
       count = count + 1
       lost = lost + math.max(0, (p.maxHp or 0) - (p.hp or 0))
     end
@@ -188,10 +248,10 @@ function M.gongfenActiveFor(room, player)
   if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
     return false
   end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local sk = Fk.skills["qiao__skill_shu039_2"]
-  for _, owner in ipairs(room:getPresentPlayers()) do
-    if owner:hasShownSkill("qiao__skill_shu039_2")
+  for _, owner in ipairs(room.players) do
+    if owner:hasShownSkill("qiao__skill_shu039_2") and M.present(owner)
       and (sk == nil or sk:isEffectable(owner))
       and H.compareKingdomWith(owner, player)
       and M.gongfenConditionMet(room, owner) then
@@ -204,7 +264,15 @@ end
 --- 同步所有关银屏身上的「共愤」公开状态标记。
 function M.syncGongfen(room)
   if room == nil or room:getTag("qiao_sp_syncing_gongfen") then return end
-  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local activeAny = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_shu039_2", true) or p:getMark(M.GONGFEN_MARK) ~= 0 then
+      activeAny = true
+      break
+    end
+  end
+  if not activeAny then return end
+  local PublicState = publicState()
   local sk = Fk.skills["qiao__skill_shu039_2"]
   room:setTag("qiao_sp_syncing_gongfen", true)
   local ok, err = pcall(function()
@@ -213,7 +281,10 @@ function M.syncGongfen(room)
         and p:hasShownSkill("qiao__skill_shu039_2")
         and (sk == nil or sk:isEffectable(p))
         and M.gongfenConditionMet(room, p)
-      PublicState.setPlayerMark(room, p, M.GONGFEN_MARK, active and 1 or 0)
+      local desired = active and 1 or 0
+      if p:getMark(M.GONGFEN_MARK) ~= desired then
+        PublicState.setPlayerMark(room, p, M.GONGFEN_MARK, desired)
+      end
     end
   end)
   room:setTag("qiao_sp_syncing_gongfen", nil)
@@ -224,37 +295,41 @@ end
 --- raw 为 true 时仅检查明置（含临时失效，用于保留技能骨架）；为 false 时检查实际生效。
 function M.anguoEffectsFor(room, player, raw)
   local cards, slashBonus, handBonus = {}, 0, 0
-  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+  if room == nil or player == nil or player.kingdom == "unknown" or not M.present(player) then
     return cards, slashBonus, handBonus
   end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local sk = Fk.skills["qiao__skill_wu037_1"]
-  local hasWeapon = #player:getEquipments(Card.SubtypeWeapon) > 0
-  local hasArmor = #player:getEquipments(Card.SubtypeArmor) > 0
-  local seenCardIds = {}
-  local function addCard(owner, cid)
-    if not seenCardIds[cid] then
-      seenCardIds[cid] = true
-      local card = owner:getVirtualEquip(cid) or Fk:getCardById(cid)
-      if card then table.insert(cards, card) end
-    end
-  end
-  for _, owner in ipairs(room:getPresentPlayers()) do
-    local shown = owner:hasShownSkill("qiao__skill_wu037_1", raw)
-    if shown and (raw or sk == nil or sk:isEffectable(owner))
+  local hasWeapon, hasArmor, seenCardIds
+  for _, owner in ipairs(room.players) do
+    if owner:hasShownSkill("qiao__skill_wu037_1", raw) and M.present(owner)
+      and (raw or sk == nil or sk:isEffectable(owner))
       and H.compareKingdomWith(owner, player) then
+      if hasWeapon == nil then
+        hasWeapon = #player:getEquipments(Card.SubtypeWeapon) > 0
+        hasArmor = #player:getEquipments(Card.SubtypeArmor) > 0
+        seenCardIds = {}
+      end
       if hasWeapon then
         slashBonus = slashBonus + 1
       else
         for _, cid in ipairs(owner:getEquipments(Card.SubtypeWeapon)) do
-          addCard(owner, cid)
+          if not seenCardIds[cid] then
+            seenCardIds[cid] = true
+            local card = owner:getVirtualEquip(cid) or Fk:getCardById(cid)
+            if card then table.insert(cards, card) end
+          end
         end
       end
       if hasArmor then
         handBonus = handBonus + 2
       else
         for _, cid in ipairs(owner:getEquipments(Card.SubtypeArmor)) do
-          addCard(owner, cid)
+          if not seenCardIds[cid] then
+            seenCardIds[cid] = true
+            local card = owner:getVirtualEquip(cid) or Fk:getCardById(cid)
+            if card then table.insert(cards, card) end
+          end
         end
       end
     end
@@ -265,8 +340,20 @@ end
 --- 同步兀突骨〖蛮甲〗与朱治〖安国〗的视为装备技能及公开状态标记。
 function M.syncVirtualEquips(room)
   if room == nil or room:getTag("qiao_sp_syncing_vequip") then return end
-  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
-  local VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment"
+  local active = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_qun047_1", true)
+      or p:hasShownSkill("qiao__skill_wu037_1", true)
+      or p:getMark(M.MANJIA_GRANTS) ~= 0
+      or p:getMark(M.ANGUO_GRANTS) ~= 0
+      or p:getMark(M.ANGUO_STATE) ~= 0 then
+      active = true
+      break
+    end
+  end
+  if not active then return end
+  local PublicState = publicState()
+  local VirtualEquip = virtualEquip()
   room:setTag("qiao_sp_syncing_vequip", true)
   local ok, err = pcall(function()
     local physicalAll = function(who) return who:getCardIds("e") end
@@ -294,7 +381,7 @@ function M.syncVirtualEquips(room)
           maxcards = handBonus,
           equips = equipNames,
         })
-      else
+      elseif p:getMark(M.ANGUO_STATE) ~= 0 then
         PublicState.setPlayerMark(room, p, M.ANGUO_STATE, 0)
       end
     end
@@ -305,13 +392,13 @@ end
 
 --- 检查角色是否有同势力其他已明置且有效的骆俊〖皆兵〗提供者。
 function M.hasOtherJiebingProvider(room, player)
-  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+  if room == nil or player == nil or player.kingdom == "unknown" or not M.present(player) then
     return false
   end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local sk = Fk.skills["qiao__skill_han016b_2"]
-  for _, owner in ipairs(room:getPresentPlayers()) do
-    if owner ~= player and owner:hasShownSkill("qiao__skill_han016b_2")
+  for _, owner in ipairs(room.players) do
+    if owner ~= player and owner:hasShownSkill("qiao__skill_han016b_2") and M.present(owner)
       and (sk == nil or sk:isEffectable(owner))
       and H.compareKingdomWith(owner, player) then
       return true
@@ -323,6 +410,14 @@ end
 --- 同步骆俊〖皆兵〗同势力附着技（自身已有明置〖皆兵〗时不重复挂载）。
 function M.syncJiebing(room)
   if room == nil or room:getTag("qiao_sp_syncing_jiebing") then return end
+  local active = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_han016b_2", true) or p:hasSkill(M.JIEBING_ATTACHED, true, true) then
+      active = true
+      break
+    end
+  end
+  if not active then return end
   room:setTag("qiao_sp_syncing_jiebing", true)
   local ok, err = pcall(function()
     for _, p in ipairs(room.players) do
@@ -392,10 +487,10 @@ end
 --- 检查场上是否存在存活、未移出、已明置且有效且当前为小势力的桥瑁〖连屯〗持有者。
 function M.hasSmallLiantunHolder(room)
   if room == nil then return false end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local sk = Fk.skills["qiao__skill_han070_2"]
-  for _, p in ipairs(room:getPresentPlayers()) do
-    if p:hasShownSkill("qiao__skill_han070_2")
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_han070_2") and M.present(p)
       and (sk == nil or sk:isEffectable(p))
       and H.isSmallKingdomPlayer(p) then
       return true
@@ -527,16 +622,20 @@ end
 
 --- 计算角色因场上小势力桥瑁〖连屯〗获得的攻击范围加值。
 function M.liantunAttackRangeBonus(room, player)
-  if room == nil or player == nil or not M.present(player) then return 0 end
-  local H = require "packages.hegemony.util"
-  if not H.isSmallKingdomPlayer(player) then return 0 end
+  if room == nil or player == nil or player.kingdom == "unknown" or not M.present(player) then return 0 end
   local sk = Fk.skills["qiao__skill_han070_2"]
+  local H
   local bonus = 0
-  for _, owner in ipairs(room:getPresentPlayers()) do
-    if owner:hasShownSkill("qiao__skill_han070_2")
-      and (sk == nil or sk:isEffectable(owner))
-      and H.isSmallKingdomPlayer(owner) then
-      bonus = bonus + M.liantunArraySize(room, owner)
+  for _, owner in ipairs(room.players) do
+    if owner:hasShownSkill("qiao__skill_han070_2") and M.present(owner)
+      and (sk == nil or sk:isEffectable(owner)) then
+      if not H then
+        H = heg()
+        if not H.isSmallKingdomPlayer(player) then return 0 end
+      end
+      if H.isSmallKingdomPlayer(owner) then
+        bonus = bonus + M.liantunArraySize(room, owner)
+      end
     end
   end
   return bonus
@@ -545,15 +644,23 @@ end
 --- 同步桥瑁〖连屯〗的公开状态标记（桥瑁本人始终显示，桥瑁为小势力时所有小势力角色均显示）。
 function M.syncLiantun(room)
   if room == nil or room:getTag("qiao_sp_syncing_liantun") then return end
-  local H = require "packages.hegemony.util"
-  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local active = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_han070_2", true) or p:getMark(M.LIANTUN_MARK) ~= 0 then
+      active = true
+      break
+    end
+  end
+  if not active then return end
+  local H = heg()
+  local PublicState = publicState()
   local sk = Fk.skills["qiao__skill_han070_2"]
   room:setTag("qiao_sp_syncing_liantun", true)
   local ok, err = pcall(function()
     local smallTotal = 0
     local holderBonus = {}
-    for _, owner in ipairs(room:getPresentPlayers()) do
-      if owner:hasShownSkill("qiao__skill_han070_2") and (sk == nil or sk:isEffectable(owner)) then
+    for _, owner in ipairs(room.players) do
+      if M.present(owner) and owner:hasShownSkill("qiao__skill_han070_2") and (sk == nil or sk:isEffectable(owner)) then
         local x = M.liantunArraySize(room, owner)
         holderBonus[owner.id] = x
         if H.isSmallKingdomPlayer(owner) then
@@ -570,7 +677,9 @@ function M.syncLiantun(room)
           val = { hand = ownHand, atk = atk, display = atk > 0 and atk or ownHand }
         end
       end
-      PublicState.setPlayerMark(room, p, M.LIANTUN_MARK, val)
+      if val ~= 0 or p:getMark(M.LIANTUN_MARK) ~= 0 then
+        PublicState.setPlayerMark(room, p, M.LIANTUN_MARK, val)
+      end
     end
   end)
   room:setTag("qiao_sp_syncing_liantun", nil)
@@ -579,13 +688,13 @@ end
 
 --- 检查角色当前是否处于满足郝昭〖冲轭〗条件的队列中（队列内最大最小手牌数差值 < 3）。
 function M.chongeActiveFor(room, player)
-  if room == nil or player == nil or not M.present(player) or player.kingdom == "unknown" then
+  if room == nil or player == nil or player.kingdom == "unknown" or not M.present(player) then
     return false
   end
-  local H = require "packages.hegemony.util"
+  local H = heg()
   local sk = Fk.skills["qiao__skill_wei067_2"]
-  for _, owner in ipairs(room:getPresentPlayers()) do
-    if owner:hasShownSkill("qiao__skill_wei067_2")
+  for _, owner in ipairs(room.players) do
+    if owner:hasShownSkill("qiao__skill_wei067_2") and M.present(owner)
       and (sk == nil or sk:isEffectable(owner))
       and H.inFormationRelation(owner, player) then
       local members = H.getFormationRelation(owner)
@@ -607,12 +716,23 @@ end
 --- 同步郝昭〖冲轭〗的队列公开状态标记。
 function M.syncChonge(room)
   if room == nil or room:getTag("qiao_sp_syncing_chonge") then return end
-  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local activeAny = false
+  for _, p in ipairs(room.players) do
+    if p:hasShownSkill("qiao__skill_wei067_2", true) or p:getMark(M.CHONGE_MARK) ~= 0 then
+      activeAny = true
+      break
+    end
+  end
+  if not activeAny then return end
+  local PublicState = publicState()
   room:setTag("qiao_sp_syncing_chonge", true)
   local ok, err = pcall(function()
     for _, p in ipairs(room.players) do
       local active = M.chongeActiveFor(room, p)
-      PublicState.setPlayerMark(room, p, M.CHONGE_MARK, active and 1 or 0)
+      local desired = active and 1 or 0
+      if p:getMark(M.CHONGE_MARK) ~= desired then
+        PublicState.setPlayerMark(room, p, M.CHONGE_MARK, desired)
+      end
     end
   end)
   room:setTag("qiao_sp_syncing_chonge", nil)
@@ -667,6 +787,174 @@ function M.factionCount(player)
     end
   end
   return math.max(1, count)
+end
+
+--- 统计角色当前持有的全部国战标记总数（阴阳鱼、珠联璧合、先驱、野心家）。
+function M.totalHegMarks(player)
+  if player == nil then return 0 end
+  local total = 0
+  for _, kind in ipairs(M.HEG_MARKS) do
+    total = total + (player:getMark("@!!" .. kind) or 0)
+  end
+  return total
+end
+
+--- 返回该角色当前持有的非零国战标记种类列表。
+function M.availableHegMarks(player)
+  local list = {}
+  if player == nil or not M.present(player) then return list end
+  for _, kind in ipairs(M.HEG_MARKS) do
+    if (player:getMark("@!!" .. kind) or 0) > 0 then
+      table.insert(list, kind)
+    end
+  end
+  return list
+end
+
+local hegMarkHookInstalled = false
+
+--- 安装国战标记移除监听：陆郁生〖霜怀〗在失去最后一枚国战标记后摸一张牌。
+function M.installHegMarkHooks()
+  if hegMarkHookInstalled then return end
+  hegMarkHookInstalled = true
+  local H = require "packages.hegemony.util"
+  local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+  local origRemove = H.removeHegMark
+  H.removeHegMark = function(room, player, markName, number)
+    local inQiao = room ~= nil and Modes.inRoom(room)
+    local before = inQiao and M.totalHegMarks(player) or 0
+    local ret = origRemove(room, player, markName, number)
+    if inQiao and before > 0 and M.totalHegMarks(player) == 0 then
+      local sk = Fk.skills["qiao__skill_wu078_2"]
+      if M.present(player) and player:hasShownSkill("qiao__skill_wu078_2")
+        and (sk == nil or sk:isEffectable(player)) then
+        player:drawCards(1, "qiao__skill_wu078_2")
+      end
+    end
+    return ret
+  end
+end
+
+--- 返回当前向 player 授予〖润微〗权限且仍在场的授权者列表。
+function M.runweiSources(room, player)
+  if room == nil or player == nil or not M.present(player) then return {} end
+  local owners = player:getTableMark(M.RUNWEI_OWNERS)
+  local result = {}
+  for _, oid in ipairs(owners) do
+    local owner = room:getPlayerById(oid)
+    if owner and M.present(owner) then
+      table.insert(result, owner)
+    end
+  end
+  return result
+end
+
+--- 同步所有角色因陆郁生〖润微〗挂载的附着技能。
+function M.syncRunwei(room)
+  if room == nil or room:getTag("qiao_sp_syncing_runwei") then return end
+  local active = false
+  for _, p in ipairs(room.players) do
+    if p:getMark(M.RUNWEI_OWNERS) ~= 0
+      or p:hasSkill(M.RUNWEI_SLASH_ATTACHED, true, true)
+      or p:hasSkill(M.RUNWEI_MARK_ATTACHED, true, true) then
+      active = true
+      break
+    end
+  end
+  if not active then return end
+  local PublicState = publicState()
+  room:setTag("qiao_sp_syncing_runwei", true)
+  local ok, err = pcall(function()
+    for _, p in ipairs(room.players) do
+      local raw = p:getTableMark(M.RUNWEI_OWNERS)
+      local kept = {}
+      local hasOtherOwner = false
+      if M.present(p) then
+        for _, oid in ipairs(raw) do
+          local owner = room:getPlayerById(oid)
+          if owner and not owner.dead then
+            table.insertIfNeed(kept, oid)
+            if owner ~= p then hasOtherOwner = true end
+          end
+        end
+      end
+      if #kept ~= #raw then
+        PublicState.setPlayerMark(room, p, M.RUNWEI_OWNERS, #kept > 0 and kept or 0)
+      end
+      local wantSlash = M.present(p) and #kept > 0
+      local hasSlash = p:hasSkill(M.RUNWEI_SLASH_ATTACHED, true, true)
+      if wantSlash and not hasSlash then
+        room:handleAddLoseSkills(p, M.RUNWEI_SLASH_ATTACHED, nil, false, true)
+      elseif hasSlash and not wantSlash then
+        room:handleAddLoseSkills(p, "-" .. M.RUNWEI_SLASH_ATTACHED, nil, false, true)
+      end
+      local wantMark = M.present(p) and hasOtherOwner
+      local hasMark = p:hasSkill(M.RUNWEI_MARK_ATTACHED, true, true)
+      if wantMark and not hasMark then
+        room:handleAddLoseSkills(p, M.RUNWEI_MARK_ATTACHED, nil, false, true)
+      elseif hasMark and not wantMark then
+        room:handleAddLoseSkills(p, "-" .. M.RUNWEI_MARK_ATTACHED, nil, false, true)
+      end
+    end
+  end)
+  room:setTag("qiao_sp_syncing_runwei", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 清除某名陆郁生发出的全部〖润微〗授权（于其下回合开始或死亡时调用）。
+function M.clearRunweiFromOwner(room, owner)
+  if room == nil or owner == nil then return end
+  local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+  local changed = false
+  for _, p in ipairs(room.players) do
+    local list = table.simpleClone(p:getTableMark(M.RUNWEI_OWNERS))
+    if table.removeOne(list, owner.id) then
+      PublicState.setPlayerMark(room, p, M.RUNWEI_OWNERS, #list > 0 and list or 0)
+      changed = true
+    end
+  end
+  if changed then
+    M.syncRunwei(room)
+  end
+end
+
+--- 检查两名角色是否满足柏灵筠〖离梦〗的“同势力且各自拥有相互珠联璧合的明置武将牌”。
+--- 君主与其同势力的任意明置武将牌天然构成珠联璧合；仅持有珠联璧合标记或客将跨势力上场不满足。
+function M.areLimengPair(room, a, b)
+  if a == nil or b == nil or a == b then return false end
+  if not M.present(a) or not M.present(b) then return false end
+  if a.kingdom == "unknown" or b.kingdom == "unknown" then return false end
+  local H = require "packages.hegemony.util"
+  if not H.compareKingdomWith(a, b) then return false end
+  local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+  local function shownCards(p)
+    local out = {}
+    for _, deputy in ipairs({ false, true }) do
+      local name = Exchange.publicGeneral(p, deputy)
+      if name ~= "" and name ~= "anjiang" and not Exchange.isSoldier(name) and Fk.generals[name] then
+        table.insert(out, name)
+      end
+    end
+    return out
+  end
+  local ga, gb = shownCards(a), shownCards(b)
+  if #ga == 0 or #gb == 0 then return false end
+  for _, na in ipairs(ga) do
+    if Versions.is_lord(na) or Exchange.isLordGeneral(na) then return true end
+  end
+  for _, nb in ipairs(gb) do
+    if Versions.is_lord(nb) or Exchange.isLordGeneral(nb) then return true end
+  end
+  for _, na in ipairs(ga) do
+    local genA = Fk.generals[na]
+    for _, nb in ipairs(gb) do
+      local genB = Fk.generals[nb]
+      if genA:isCompanionWith(genB) or genB:isCompanionWith(genA) then
+        return true
+      end
+    end
+  end
+  return false
 end
 
 -- 首次明置窗口：在 fk.GeneralShown 完成原有触发（含溢出转野）后立即锁定该武将牌的
