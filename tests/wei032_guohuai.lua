@@ -2,6 +2,8 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_wei"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
 local JINGCE = "qiao__skill_wei032_1"
 local PIGONG = "qiao__skill_wei032_2"
@@ -111,9 +113,10 @@ function Testqiao_wei032_guohuai:testPingYuHasUseAndResponseRequestEntries()
   end)
 end
 
-function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
+local function checkPingYuAgainstSlash(fromMark)
   local room, guohuai, target, source = FkTest.room, p(1), p(2), p(3)
-  local jink = give(guohuai, "qiao__jink", Card.Heart, 2)
+  local jink
+  if not fromMark then jink = give(guohuai, "qiao__jink", Card.Heart, 2) end
   local slash = give(source, "qiao__slash", Card.Spade, 3)
   local requested = 0
   inRoom(function()
@@ -124,6 +127,7 @@ function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
     room:setPlayerProperty(target, "kingdom", "han"); target.kingdom = "han"
     room.current = source
     target.hp = target.maxHp
+    if fromMark then Dianhou.grant(room, guohuai) end
   end)
 
   skill_test.withSkillRequests(room, PINGYU, {
@@ -136,7 +140,12 @@ function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
       return original(self, who, params)
     end,
     askToResponse = function(self, who, params, original)
-      if params.skill_name ~= PINGYU then return original(self, who, params) end
+      if fromMark then
+        FkTest.setNextReplies(who, { {
+          card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "qiao__jink",
+        } })
+        return original(self, who, params)
+      end
       return { from = who, card = Fk:getCardById(jink), extra_data = {} }
     end,
   }, function()
@@ -148,9 +157,30 @@ function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
   end)
 
   lu.assertEquals(requested, 1, "真实杀请求应先让目标选择请求郭淮")
-  lu.assertEquals(room:getCardArea(jink), Card.DiscardPile, "实际打出的是郭淮的闪")
   lu.assertEquals(target.hp, target.maxHp, "郭淮的闪应抵消原杀，请求者不掉血")
-  lu.assertFalse(table.contains(guohuai:getCardIds(Player.Hand), jink))
+  if not fromMark then
+    lu.assertEquals(room:getCardArea(jink), Card.DiscardPile, "实际打出的是郭淮的闪")
+    lu.assertFalse(table.contains(guohuai:getCardIds(Player.Hand), jink))
+  else
+    local responses = room.logic:getEventsOfScope(GameEvent.RespondCard, 2, function(event)
+      return event.data.from == guohuai and event.data.card.trueName == "jink"
+    end, Player.HistoryGame)
+    local uses = room.logic:getEventsOfScope(GameEvent.UseCard, 2, function(event)
+      return event.data.from == target and event.data.card.trueName == "jink"
+    end, Player.HistoryGame)
+    lu.assertEquals({ #responses, #uses }, { 1, 1 })
+    lu.assertEquals(guohuai:getMark(Dianhou.mark), 0)
+    lu.assertEquals(MarkCards.availableMark(room, responses[1].data.card), Dianhou.kind)
+    lu.assertEquals(MarkCards.availableMark(room, uses[1].data.card), Dianhou.kind)
+  end
+end
+
+function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
+  checkPingYuAgainstSlash(false)
+end
+
+function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisDianhouJink()
+  checkPingYuAgainstSlash(true)
 end
 
 function Testqiao_wei032_guohuai:testJingceChecksEveryTurnAndOnlyAsksWhenEligible()

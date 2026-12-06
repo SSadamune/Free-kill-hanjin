@@ -32,6 +32,13 @@ function M.availableMark(room, card)
   return entry and entry.kind
 end
 
+--- Preserve the same spent mark when an effect passes this card to another use.
+function M.inherit(room, source, card)
+  if not getConversion(room, source) or not card:isRuleVirtual() then return false end
+  card[conversionKey] = source[conversionKey]
+  return true
+end
+
 --- Return the eligible physical components for a normal card acquisition.
 function M.materials(room, card, areas, requireAll)
   if not card then return {} end

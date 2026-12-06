@@ -3,6 +3,7 @@
 -- 实际打出一张【闪】，该牌视为请求者使用。使用与打出的请求分别走
 -- AskForCardUse / AskForCardResponse，不把郭淮变成原杀的直接目标。
 local H = require "packages.hegemony.util"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei032_3",
@@ -21,8 +22,7 @@ local function canOffer(target, player)
     and H.compareKingdomWith(target, player)
 end
 
---- 郭淮先实际打出闪，再把处理区中的实体材料组成一张由请求者使用的闪。
---- 与虎驾同一材料生命周期：先 responseCard，再 clone + addSubcards(Processing)。
+--- 郭淮先实际打出闪，请求者的闪沿用处理区实体材料或已支付的国战标记。
 ---@param room Room
 ---@param target ServerPlayer
 ---@param player ServerPlayer
@@ -36,17 +36,19 @@ local function playJinkFor(room, target, player, prompt, for_use)
     prompt = prompt,
     cancelable = true,
   })
-  if response == nil or response.card == nil or #Card:getIdList(response.card) == 0 then
-    return nil
-  end
-  -- 先由郭淮真实打出；原始材料不直接弃置，转为请求者的使用材料。
-  response.skipDrop = true
-  room:responseCard(response)
-  local ids = room:getSubcardsByRule(response.card, { Card.Processing })
-  if #ids == 0 then return nil end
+  if response == nil or response.card == nil then return end
   local card = Fk:cloneCard("jink")
   card.skillName = skill.name
-  card:addSubcards(ids)
+  local fromMark = MarkCards.inherit(room, response.card, card)
+  if not fromMark and #Card:getIdList(response.card) == 0 then return end
+
+  response.skipDrop = true
+  room:responseCard(response)
+  if not fromMark then
+    local ids = room:getSubcardsByRule(response.card, { Card.Processing })
+    if #ids == 0 then return end
+    card:addSubcards(ids)
+  end
   local result = { from = target, card = card, extra_data = {} }
   result.extra_data.qiao_pingyu_user = target.id
   result.extra_data.qiao_pingyu_responder = player.id
