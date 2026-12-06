@@ -31,6 +31,7 @@ local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Heg = require "packages.hegemony.util"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 local function checkSelectedTargets(request, targetValidity)
@@ -534,6 +535,21 @@ end
 function QiaoClient:showSelectionSeats()
   return self.settings ~= nil and (Modes.isLocked(self:getSettings("gameMode"))
     or self:getBanner("qiao_selection_finished") == true or (self:getBanner("RoundCount") or 0) > 0)
+end
+
+--- 战绩与原生总结按座次对齐，包含已死亡的角色。
+function QiaoClient:gameOverFactions()
+  local factions = {}
+  for _, player in ipairs(self.players) do
+    if player.seat > 0 then
+      local kingdom = Heg.getKingdom(player)
+      if player.kingdom == "wild" and not table.contains(Heg.wildKingdoms, kingdom) then
+        kingdom = "qiao_game_over_wild"
+      end
+      factions[tostring(player.seat)] = kingdom ~= "" and kingdom or "unknown"
+    end
+  end
+  return factions
 end
 
 function QiaoClient:guestIllustrationsEnabled()
