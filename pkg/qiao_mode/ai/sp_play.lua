@@ -7,6 +7,8 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
 local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.sp_view_as"
+local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+local Draft = require "packages.qiao.pkg.qiao_mode.rules.selection"
 local Heg = require "packages.hegemony.util"
 
 local M = {}
@@ -66,7 +68,6 @@ function policies.han050_1(ai)
 end
 
 function policies.qun019_1(ai)
-  local duel = Fk:cloneCard("qiao__duel")
   local slashes = #table.filter(ai.player:getHandlyIds(), function(id)
     return Fk:getCardById(id).trueName == "slash"
   end)
@@ -75,7 +76,6 @@ function policies.qun019_1(ai)
     local chance = 0.75 ^ math.max(0, to:getHandcardNum() - slashes)
     local gain = V.damage(ai, to, ai.player) + V.draw(ai, ai.player)
     local risk = -V.damage(ai, ai.player, to) + V.draw(ai, ai.player, 0.3)
-    if ai.player:isProhibited(to, duel) or to:isProhibited(ai.player, duel) then return end
     return chance * gain - (1 - chance) * risk
   end)
 end
@@ -293,6 +293,24 @@ end
 function M.borrowedRequest(ai, button)
   if button == alliance then return M.alliance(ai) or "" end
   return M.selected(ai, button) or ViewAs.selected(ai, button)
+end
+
+function M.generalPair(component)
+  if not component or (component.url ~= Draft.choose_url and component.url ~= Draft.redraw_url) then return end
+  local prop = component.model and component.model.prop
+  local bonuses = prop and prop.extraData and prop.extraData.yingqiBonuses
+  if not bonuses then return end
+  local best, score
+  for _, main in ipairs(prop.generals or {}) do
+    for _, deputy in ipairs(prop.generals or {}) do
+      local bonus = bonuses[main] and bonuses[main][deputy]
+      if bonus and PairHp.jinqiBonus(main, deputy) + PairHp.jinqiBonus(deputy, main) > 0 then
+        local hp = PairHp.base_half_hp(main, deputy) + bonus
+        if not score or hp > score then best, score = { main, deputy }, hp end
+      end
+    end
+  end
+  return best
 end
 
 function M.play(ai, name, stage)

@@ -272,4 +272,31 @@ return function(suite, scenario, give, fixture)
       lu.assertEquals(player:getHandcardNum(), 2)
     end)
   end
+
+  function suite:testSpLiuzhuDeclinesTakingAnUnhelpfulJudgmentCard()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      local name = "qiao__skill_shu018a_2"
+      giveSkill(room, player, name)
+      local lightning = give(room, enemy, "qiao__lightning", 3, Card.Spade)
+      room:useCard { from = enemy, tos = { enemy }, card = lightning }
+      room.current = enemy
+      room:setPlayerProperty(enemy, "phase", Player.Finish)
+      room:setPlayerMark(enemy, Common.TARGETED_IDS, { player.id })
+      room.logic:trigger(fk.EventPhaseStart, enemy, { phase = Player.Finish })
+      lu.assertEquals(player:usedSkillTimes(name, Player.HistoryTurn), 0)
+      lu.assertEquals(room:getCardArea(lightning.id), Card.PlayerJudge)
+      lu.assertEquals(room:getCardOwner(lightning.id).id, enemy.id)
+    end)
+  end
+
+  function suite:testSpJinqiChoosesALegalFemalePartnerFromTheNativeSelection()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+      local lan, male, female = "qiao_heg__shuxxx", "qiao_test__shu_2", "qiao_heg__shu042"
+      local pairs = selection.choose(room, { player }, { [player] = { lan, male, female } }, { [player] = "shu" })
+      lu.assertItemsEquals(pairs[player], { lan, female })
+    end)
+  end
 end

@@ -20,6 +20,7 @@ local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
 local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
+local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -255,6 +256,8 @@ end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
+  local pair = SpPlay.generalPair(component)
+  if pair then return pair end
   if component and component.url == "packages/qiao/pkg/qiao_mode/qml/ZhoujunValueBox.qml" then
     if component.prop.prompt == "#qiao__skill_wu019_1-alloc" then return Expansion.jueyanAllocation(self, component.prop) end
     return Slash.sealOption(self, component.prop, Cards.safeDamage)

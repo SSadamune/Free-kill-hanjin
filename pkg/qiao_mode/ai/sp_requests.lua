@@ -37,6 +37,15 @@ local function support(ai, to)
   return V.help(ai, to)
 end
 
+local function moveToMe(ai, owner, id)
+  local card = owner:getVirtualEquip(id) or Fk:getCardById(id)
+  if card.type == Card.TypeEquip then
+    local loss = ai:isEnemy(owner) and V.remove(ai, owner, { card_data = { { "$Equip", { id } } } }, false) or 0
+    return Cost.gainValue(ai, ai.player, card) + loss
+  end
+  return (Removal.judgeValue(ai, owner, card) or 0) - (Removal.judgeValue(ai, ai.player, card) or 0)
+end
+
 targetPolicies["han070_1-fight"] = function(ai, to) return Play.factionCard(ai, "qiao__fight_together", to) end
 targetPolicies["han070_1-feast"] = function(ai, to) return Play.factionCard(ai, "qiao__alliance_feast", to) end
 targetPolicies["han070_1-slash"] = slash
@@ -70,11 +79,7 @@ end
 targetPolicies["shu018a_2-owner"] = function(ai, to)
   local best = 0
   for _, id in ipairs(to:getCardIds("ej")) do
-    local card = to:getVirtualEquip(id) or Fk:getCardById(id)
-    local value = card.type == Card.TypeEquip and Cost.gainValue(ai, ai.player, card)
-      or -Removal.judgeValue(ai, ai.player, card)
-    if ai:isEnemy(to) then value = value + V.remove(ai, to, "ej", false) * 0.4 end
-    best = math.max(best, value)
+    if to:canMoveCardInBoardTo(ai.player, id) then best = math.max(best, moveToMe(ai, to, id)) end
   end
   return best
 end
@@ -255,19 +260,26 @@ local function chooseTargets(ai, policy, fields, extra, cancelable)
   return Requests.reply(ai)
 end
 
-local function doubleTarget(ai, fields)
+local function doubleTarget(ai)
   if not Cost.discard(ai, 1) then return "" end
-  local gain = 0
-  for _ = 1, 2 do
-    local target, value = Cards.bestTarget(ai, function(to)
-      if ai:isEnemy(to) then return V.damage(ai, to) end
+  local best, score = "", Cost.value(ai, ai:getSelectedCards()[1])
+  for _, first in ipairs(ai:getEnabledTargets()) do
+    ai:selectTarget(first, true)
+    local other, value = Cards.bestTarget(ai, function(second)
+      if ai:isEnemy(first) and ai:isEnemy(second) then
+        local firstHit = Damage.assess(ai, second, 1, fk.NormalDamage, { source = first })
+        local secondHit = firstHit.enemyDying == 0 and V.damage(ai, first, second) or 0
+        return firstHit.balance + secondHit
+      end
     end)
-    if not target then return "" end
-    ai:selectTarget(target, true)
-    gain = gain + value
+    if other and value > score then
+      ai:selectTarget(other, true)
+      local reply = Requests.reply(ai)
+      if type(reply) == "table" then best, score = reply, value end
+    end
+    ai:unSelectAllTargets()
   end
-  if gain > Cost.value(ai, ai:getSelectedCards()[1]) then return Requests.reply(ai) end
-  return ""
+  return best
 end
 
 local function saodi(ai, fields, extra)
@@ -335,7 +347,7 @@ function M.active(ai, skill, key, fields, extra, cancelable)
     return selectOne(ai, V.pindianCard(ai, ai:getEnabledCards(), low))
   end
   if request == "wei085_1-choose" then return saodi(ai, fields, extra) end
-  if request == "jin058_2-ask" then return doubleTarget(ai, fields) end
+  if request == "jin058_2-ask" then return doubleTarget(ai) end
   if request == "qun094_2-give" then return xunren(ai, fields) end
   if request == "shu060_2-invoke" then
     if not Cost.select(ai, extra.max_c_num or 1) then return "" end
@@ -624,9 +636,8 @@ function M.poxi(ai, data)
     else
       id = Requests.bestCard(Requests.publicCards(candidates), function(cid)
         if cid < 0 or table.contains(ids, cid) then return end
-        local card = target:getVirtualEquip(cid) or Fk:getCardById(cid)
-        if card.type == Card.TypeEquip then return Cost.gainValue(ai, ai.player, card) end
-        return -Removal.judgeValue(ai, ai.player, card)
+        local value = moveToMe(ai, target, cid)
+        if value > 0 or not data.cancelable then return value end
       end)
     end
     if not id then break end

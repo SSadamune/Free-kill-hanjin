@@ -90,7 +90,7 @@ local names = {
 local damageNames = {
   "qiao__slash", "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash",
   "qiao__duel", "qiao__fire_attack", "qiao__archery_attack", "qiao__savage_assault",
-  "qiao__drowning", "qiao__unexpectation", "qiao__burning_camps",
+  "qiao__drowning", "qiao__unexpectation", "qiao__burning_camps", "qiao__collateral",
 }
 names[suxing], names[SP.SUXING_ATTACHED] = damageNames, damageNames
 
@@ -134,6 +134,13 @@ local function evaluate(ai, button, pattern, stage, budget)
   local reply, gain
   if budget then
     if budget > cost then reply, gain = Requests.reply(ai), budget - cost end
+  elseif card.trueName == "collateral" then
+    if Cards.selectCollateral(ai) then
+      local holder, victim = table.unpack(ai:getSelectedTargets())
+      local slash = Fk:cloneCard("qiao__slash")
+      gain = victim and Cards.attackValue(ai, slash, victim, nil, holder)
+      if gain and gain > cost then reply = Requests.reply(ai) end
+    end
   else
     reply, gain = V.selectCardTargets(ai, card, 1, cost)
   end
