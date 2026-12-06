@@ -217,10 +217,10 @@ function Testqiao_sp_batch06:testHan029WukuangWeigongAndLianzhu()
     enemy.hp = 4
 
     -- 询问顺序：
-    -- allyA 取消闪受伤 -> 吴匡确认发动〖卫宫〗 -> 按行动顺序从 enemy(不参与) -> wukuang(无牌跳过) -> allyA(X=1，选黑装备)
+    -- allyA 取消闪受伤 -> 按行动顺序从 enemy(不参与) -> wukuang(无牌跳过) -> allyA(X=1，选黑装备)
     -- -> enemy 出 eJink1 闪掉（此时弃牌堆变 3 类：trick+equip+basic） -> allyB(X=3，选红红黑) -> enemy 出 eJink2 闪掉
     -- -> 吴匡触发〖联诛〗确认发动 -> enemy 无闪受 1 点火伤！
-    FkTest.setNextReplies(wukuang, { "1", "1" })
+    FkTest.setNextReplies(wukuang, { "1" }) -- 只确认〖联诛〗
     FkTest.setNextReplies(allyA, { "", pickHand({ eqBlack.id }) })
     FkTest.setNextReplies(allyB, { pickHand({ b1.id, b2.id, b3.id }) })
     FkTest.setNextReplies(enemy, {
@@ -243,17 +243,169 @@ function Testqiao_sp_batch06:testHan029WukuangWeigongAndLianzhu()
     room:moveCardTo(trick, Card.DiscardPile, nil, fk.ReasonDiscard, "test")
     local wCard = give(wukuang, "qiao__slash", Card.Spade, 3)
     local aCard = give(allyA, "qiao__slash", Card.Spade, 4)
+    give(allyA, "qiao__slash", Card.Spade, 5) -- 入堆类别变成两种后，甲仍然付得起
     local eSlash = give(enemy, "qiao__slash", Card.Heart, 5)
     local enemyHp = enemy.hp
 
-    FkTest.setNextReplies(wukuang, { "1", pickHand({ wCard.id }) })
+    FkTest.setNextReplies(wukuang, { pickHand({ wCard.id }) })
     FkTest.setNextReplies(allyA, { "" })
     FkTest.setNextReplies(enemy, { "" })
 
-    room:useCard { from = enemy, tos = { allyA }, card = eSlash }
+    local asked = {}
+    skill_test.withSkillRequests(room, "qiao__skill_han029_1", {
+      askToCards = function(r, who, params, ask)
+        table.insert(asked, who.id)
+        return ask(r, who, params)
+      end,
+    }, function() room:useCard { from = enemy, tos = { allyA }, card = eSlash } end)
     lu.assertEquals(enemy.hp, enemyHp - 1)
+    lu.assertEquals(asked, {wukuang.id})
     -- allyA 未被消耗手牌（已提前中止询问）。
     lu.assertTrue(table.contains(allyA:getCardIds("h"), aCard.id))
+  end)
+end
+
+local WEIGONG = "qiao__skill_han029_1"
+
+local function hiddenWeigongScenario(action)
+  inRoom(function()
+    local room = FkTest.room
+    local source, earlier, owner, later = table.unpack(room.players, 1, 4)
+    skill_test.installBlankGenerals(room, {"wei", "han", "han", "han", "wu", "qun", "jin", "shu"})
+    skill_test.installDualGenerals(room, owner, {
+      main = "qiao_test__han_1", deputy = "qiao_heg__han029", kingdom = "han",
+    })
+    for _, p in ipairs(room.players) do clearCards(p) end
+    owner:hideGeneral(true)
+    owner:prelightSkill(WEIGONG, true)
+    room:setCurrent(source)
+    room:setPlayerMark(source, SP.DISCARD_TYPES_MARK, 0)
+    room:moveCardTo(give(source, "qiao__duel"), Card.DiscardPile, nil, fk.ReasonDiscard, "test")
+    lu.assertEquals(SP.discardTypesCount(room), 1)
+    action(room, source, earlier, owner, later)
+  end)
+end
+
+local function attackAndWatchWeigong(room, source, target, choose)
+  local asked = {}
+  skill_test.withSkillRequests(room, WEIGONG, {
+    askToSkillInvoke = function() error("〖卫宫〗不能先问吴匡是否授权反击") end,
+    askToCards = function(r, who, params, ask)
+      table.insert(asked, who.id)
+      local ids = choose(who, params.min_num)
+      FkTest.setNextReplies(who, {ids and pickHand(ids) or ""})
+      return ask(r, who, params)
+    end,
+  }, function()
+    room:useCard { from = source, tos = {target}, card = give(source, "qiao__slash") }
+  end)
+  return asked
+end
+
+function Testqiao_sp_batch06:testHiddenWeigongCannotRevealOnAllysCards()
+  hiddenWeigongScenario(function(room, source, earlier, owner, later)
+    give(earlier, "qiao__crossbow")
+    give(later, "qiao__crossbow")
+    local asked = attackAndWatchWeigong(room, source, earlier, function() end)
+    lu.assertEquals(asked, {})
+    lu.assertEquals(owner.deputyGeneral, "anjiang")
+  end)
+end
+
+function Testqiao_sp_batch06:testHiddenWeigongOwnerDeclines()
+  hiddenWeigongScenario(function(room, source, earlier, owner, later)
+    local cost = give(owner, "qiao__crossbow")
+    give(later, "qiao__crossbow")
+    local asked = attackAndWatchWeigong(room, source, earlier, function() end)
+    lu.assertEquals(asked, {owner.id})
+    lu.assertEquals(room:getCardArea(cost.id), Card.PlayerHand)
+    lu.assertEquals(owner.deputyGeneral, "anjiang")
+    lu.assertEquals(owner:usedSkillTimes(WEIGONG), 0)
+  end)
+end
+
+function Testqiao_sp_batch06:testHiddenWeigongCannotUseProhibitedSuit()
+  hiddenWeigongScenario(function(room, source, earlier, owner, later)
+    local cost = give(owner, "qiao__crossbow", Card.Spade)
+    give(later, "qiao__crossbow")
+    local suitMark = require("packages.qiao.pkg.qiao_mode.skill_status").fuliSuitMark
+    room:setPlayerMark(owner, suitMark(Card.Spade), 1)
+    local asked = attackAndWatchWeigong(room, source, earlier, function() return {cost.id} end)
+    lu.assertEquals(asked, {})
+    lu.assertEquals(room:getCardArea(cost.id), Card.PlayerHand)
+    lu.assertEquals(owner.deputyGeneral, "anjiang")
+  end)
+end
+
+function Testqiao_sp_batch06:testHiddenWeigongCancelledBeforeDeclaration()
+  hiddenWeigongScenario(function(room, source, earlier, owner, later)
+    local cost = give(owner, "qiao__crossbow")
+    give(later, "qiao__crossbow")
+    local stopped = 0
+    local cancel = fk.CreateSkill {name = "#qiao_test_cancel_weigong"}
+    cancel:addEffect(fk.PreCardUse, {
+      global = true, priority = 10,
+      can_trigger = function(self, event, target, player, data)
+        return target == owner and player == owner and table.contains(data.card.skillNames, WEIGONG)
+      end,
+      on_trigger = function()
+        stopped = stopped + 1
+        return true
+      end,
+    })
+    local blocker = cancel:createSkill()
+    Fk.skills[blocker.name] = blocker
+    room:addSkill(blocker)
+    local asked = attackAndWatchWeigong(room, source, earlier, function() return {cost.id} end)
+    Fk.skills[blocker.name] = nil
+    lu.assertEquals(stopped, 1)
+    lu.assertEquals(asked, {owner.id})
+    lu.assertEquals(room:getCardArea(cost.id), Card.PlayerHand)
+    lu.assertEquals(owner.deputyGeneral, "anjiang")
+    lu.assertEquals(owner:usedSkillTimes(WEIGONG), 0)
+  end)
+end
+
+function Testqiao_sp_batch06:testWeigongRevealsOnOwnSlashAndContinuesInOrder()
+  hiddenWeigongScenario(function(room, source, earlier, owner, later)
+    give(earlier, "qiao__crossbow")
+    local own = give(owner, "qiao__crossbow")
+    local laterCards = {}
+    for i = 1, 3 do laterCards[i] = give(later, "qiao__slash").id end
+    local jink = give(source, "qiao__jink")
+    FkTest.setNextReplies(source, {FkTest.ReplyCard(jink, {}), ""})
+    local hp = source.hp
+    local asked = attackAndWatchWeigong(room, source, earlier, function(who, x)
+      if who == owner then
+        lu.assertFalse(owner:hasShownSkill(WEIGONG))
+        lu.assertEquals(x, 1)
+        return {own.id}
+      end
+      lu.assertIs(who, later)
+      lu.assertTrue(owner:hasShownSkill(WEIGONG))
+      lu.assertEquals(x, 3)
+      return laterCards
+    end)
+    lu.assertEquals(asked, {owner.id, later.id})
+    lu.assertEquals(room:getCardArea(own.id), Card.DiscardPile)
+    lu.assertEquals(source.hp, hp - 1)
+    lu.assertEquals(owner:usedSkillTimes(WEIGONG), 1)
+  end)
+end
+
+function Testqiao_sp_batch06:testShownWeigongAlliesChooseWithoutOwnerPermission()
+  hiddenWeigongScenario(function(room, source, earlier, owner, later)
+    owner:revealGeneral(true)
+    give(earlier, "qiao__crossbow")
+    give(owner, "qiao__crossbow")
+    local cost = give(later, "qiao__crossbow")
+    local hp = source.hp
+    local asked = attackAndWatchWeigong(room, source, earlier, function(who)
+      if who == later then return {cost.id} end
+    end)
+    lu.assertEquals(asked, {earlier.id, owner.id, later.id})
+    lu.assertEquals(source.hp, hp - 1)
+    lu.assertEquals(owner:usedSkillTimes(WEIGONG), 1)
   end)
 end
 
