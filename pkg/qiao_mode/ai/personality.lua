@@ -65,7 +65,8 @@ end
 function M.robotName(preferences)
   local digits = {}
   for i, axis in ipairs(axes) do
-    digits[i] = math.floor((preferences[axis] + 1) * 4.5 + 0.5)
+    local digit = math.floor((preferences[axis] + 1) * 7.5 + 0.5)
+    digits[i] = string.format("%x", digit)
   end
   return "人工智障" .. table.concat(digits) .. "号"
 end

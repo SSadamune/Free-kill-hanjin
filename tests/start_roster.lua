@@ -89,7 +89,14 @@ Teststart_roster = {}
 function Teststart_roster:testRobotNameEncodesTheFiveAxesInOrder()
   lu.assertEquals(Personality.robotName {
     tactics = -1, cooperation = 0.75, strategy = 0, risk = -0.5, humanAttitude = 1,
-  }, "人工智障08529号")
+  }, "人工智障0d84f号")
+
+  for index, digit in ipairs({ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }) do
+    local value = 2 * (index - 1) / 15 - 1
+    lu.assertEquals(Personality.robotName {
+      tactics = value, cooperation = value, strategy = value, risk = value, humanAttitude = value,
+    }, "人工智障" .. string.rep(digit, 5) .. "号")
+  end
 end
 
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
