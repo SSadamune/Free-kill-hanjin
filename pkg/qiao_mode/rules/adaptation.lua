@@ -3,6 +3,7 @@
 local A = {}
 local Config = require "packages.qiao.pkg.qiao_mode.rules.config"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local states = setmetatable({}, { __mode = "k" })
 local supportContexts = setmetatable({}, { __mode = "k" })
 local conditions = { "fujia", "canqu", "zhuzhan", "kongchao", "gujun" }
@@ -21,10 +22,24 @@ function A.setCardEntries(card, entries)
 end
 
 function A.addEntry(use, entry)
-  assert(not states[use], "Add adaptation entries before condition detection")
+  local state = states[use]
+  assert(state == nil or not state.resolving, "Add adaptation entries before condition detection")
   local data = extra(use)
   data.qiao_adaptation_entries = data.qiao_adaptation_entries or {}
-  table.insert(data.qiao_adaptation_entries, table.clone(entry))
+  local cloned = table.clone(entry)
+  table.insert(data.qiao_adaptation_entries, cloned)
+  if state ~= nil then
+    local copy = table.clone(cloned)
+    copy.id = copy.id or ("use:" .. #data.qiao_adaptation_entries)
+    local override = data.qiao_bolu_override
+    if override ~= nil and table.contains(conditions, override) then
+      copy.condition = override
+    end
+    assert(table.contains(conditions, copy.condition), "Unknown adaptation condition: " .. tostring(copy.condition))
+    assert(effects[copy.effect], "Unimplemented adaptation effect: " .. tostring(copy.effect))
+    table.insert(state.entries, copy)
+    state.result.is_adaptation_card = true
+  end
 end
 
 function A.getEntries(card, use)
@@ -257,7 +272,9 @@ function A.conditionSatisfied(room, player, condition)
       return player:getHandcardNum() >= p:getHandcardNum()
     end)
   elseif condition == "canqu" then
-    return player.hp == 1
+    if player.hp == 1 then return true end
+    local SP = require "packages.qiao.pkg.qiao_sp.common"
+    return SP.gongfenActiveFor(room, player)
   elseif condition == "kongchao" then
     return player:isKongcheng()
   elseif condition == "gujun" then
@@ -327,25 +344,66 @@ function A.consumeBolu(room, use)
   return override
 end
 
--- Side-effect-free bypass query used by the card's card-skill while the player
--- is still selecting the card and its target. It only answers "may this use
--- exceed the limit"; it does not lock, spend a token or resolve any effect.
+local QUEZU = "qiao__skill_jin046_1"
+
+local function quezuCondition(room, player, natural)
+  if player == nil or not player:isAlive() or player:isRemoved() then return nil end
+  local fujia = natural and natural.fujia or A.conditionSatisfied(room, player, "fujia")
+  if fujia then return "fujia" end
+  local kongchao = natural and natural.kongchao or A.conditionSatisfied(room, player, "kongchao")
+  if kongchao then return "kongchao" end
+  return nil
+end
+
+local function assignedIgnore(tokens, entry)
+  return table.find(tokens, function(t)
+    return not t.spent and (t.entry_id or t.chosen_id) == entry.id
+  end)
+end
+
+-- Read-only during selection. Report Quezu as the source only after checking
+-- every ignore_times entry for an independent exemption.
 function A.ignoreTimesCandidate(room, player, card, use)
+  local tokens = use and (use.extra_data or {}).qiao_adaptation_ignores or {}
+  local candidate
   for _, entry in ipairs(A.effectiveEntries(card, use, player)) do
-    if entry.effect == "ignore_times" and A.conditionSatisfied(room, player, entry.condition) then
-      return true, entry
+    if entry.effect == "ignore_times" then
+      if A.conditionSatisfied(room, player, entry.condition) or assignedIgnore(tokens, entry) then
+        return true, entry
+      end
+      candidate = candidate or entry
     end
   end
+  if candidate and player and player:hasShownSkill(QUEZU) and quezuCondition(room, player) then
+    return true, candidate, QUEZU
+  end
   return false
+end
+
+-- 雷【杀】只对首目标检查次数，后续目标沿用本次出牌资格。
+local function exceedsSlashLimit(use)
+  local player, card = use.from, use.card
+  local target = use.tos and use.tos[1]
+  return target and player.phase == Player.Play and card.trueName == "slash"
+    and not (use.extraUse or SlashTiming.requestBypassesTimes(use.extra_data)
+      or (use.extra_data or {}).extraUse or use.responseToEvent)
+    and not card.skill:withinTimesLimit(player, Player.HistoryPhase, card, "slash", target)
+end
+
+-- 选牌提示和记次前的确认使用同一判定。自然应变或已指定条目的令牌也能独立放行。
+function A.requiredQuezuEntry(room, use)
+  if not use.from:hasShownSkill(QUEZU) or not exceedsSlashLimit(use) then return end
+  local _, entry, source = A.ignoreTimesCandidate(room, use.from, use.card, use)
+  if source == QUEZU then return entry.id end
 end
 
 -- Called once at PreCardUse, before UseCard:main records the use in history.
 -- The result is fixed for this use: later condition changes cannot undo or
 -- create the exemption. A token can enable this entry only when it explicitly
 -- names the entry and is granted before this point.
-function A.lockIgnoreTimes(room, use)
-  A.consumeBolu(room, use)
+function A.lockIgnoreTimes(room, use, confirmedEntryId)
   local data = extra(use)
+  local declinedQuezu = false
   data.qiao_ignore_times_locked = true
   data.qiao_adaptation_locked = data.qiao_adaptation_locked or {}
   local tokens = data.qiao_adaptation_ignores or {}
@@ -353,10 +411,9 @@ function A.lockIgnoreTimes(room, use)
     if entry.effect == "ignore_times" and not data.qiao_adaptation_locked[entry.id] then
       local satisfied = A.conditionSatisfied(room, use.from, entry.condition)
       local ignoredBy
+      local quezuCond
       if not satisfied then
-        local token = table.find(tokens, function(t)
-          return not t.spent and (t.entry_id or t.chosen_id) == entry.id
-        end)
+        local token = assignedIgnore(tokens, entry)
         if token then
           token.spent = true
           token.chosen_id = entry.id
@@ -364,11 +421,26 @@ function A.lockIgnoreTimes(room, use)
           satisfied = true
         end
       end
-      data.qiao_adaptation_locked[entry.id] = { satisfied = satisfied, ignored_by = ignoredBy }
+      if not satisfied and use.from ~= nil and use.from:hasSkill(QUEZU) then
+        local qc = quezuCondition(room, use.from)
+        if qc ~= nil and (entry.id == confirmedEntryId or room:askToSkillInvoke(use.from, {
+          skill_name = QUEZU,
+          prompt = "#qiao__skill_jin046_1-invoke:::qiao_condition_" .. qc .. ":qiao_adaptation_" .. entry.effect,
+        })) then
+          room:useSkill(use.from, Fk.skills[QUEZU], Util.DummyFunc)
+          satisfied = true
+          quezuCond = qc
+        elseif qc ~= nil then
+          declinedQuezu = true
+        end
+      end
+      data.qiao_adaptation_locked[entry.id] = {
+        satisfied = satisfied, ignored_by = ignoredBy, quezu = quezuCond,
+      }
       if satisfied then use.extraUse = true end
     end
   end
-  return data.qiao_adaptation_locked
+  return data.qiao_adaptation_locked, declinedQuezu and exceedsSlashLimit(use)
 end
 
 function A.registerEffect(name, spec)
@@ -461,6 +533,7 @@ end
 
 function A.prepare(room, use)
   if states[use] then return states[use].result end
+  -- PreCardUse 可以按拨律条件检查次数，也可能取消用牌。实际声明后才消耗标记。
   A.consumeBolu(room, use)
   local entries = A.effectiveEntries(use.card, use, use.from)
   local timing = Config.adaptation_condition_timing
@@ -555,10 +628,22 @@ function A.resolve(room, use)
         -- second exemption after the fact.
         entry.satisfied = locked.satisfied == true
         entry.ignored_by = locked.ignored_by
+        entry.quezu = locked.quezu
       else
         local natural = state.snapshot or A.snapshot(room, use)
         entry.satisfied = natural[entry.condition] == true
         if not entry.satisfied then entry.satisfied = tryIgnore(room, use, state, entry, natural) end
+        if not entry.satisfied and use.from ~= nil and use.from:hasSkill(QUEZU) then
+          local qc = quezuCondition(room, use.from, natural)
+          if qc ~= nil and room:askToSkillInvoke(use.from, {
+            skill_name = QUEZU,
+            prompt = "#qiao__skill_jin046_1-invoke:::qiao_condition_" .. qc .. ":qiao_adaptation_" .. entry.effect,
+          }) then
+            room:useSkill(use.from, Fk.skills[QUEZU], Util.DummyFunc)
+            entry.satisfied = true
+            entry.quezu = qc
+          end
+        end
         if entry.condition == "zhuzhan" and not entry.satisfied then
           entry.satisfied, entry.support = A.askForSupport(room, use, entry)
         elseif not entry.satisfied and use.card.type == Card.TypeTrick
@@ -577,7 +662,7 @@ function A.resolve(room, use)
       end
       local record = { id = entry.id, condition = entry.condition, effect = entry.effect,
         satisfied = entry.satisfied == true, triggered = applied, ignored_by = entry.ignored_by, support = entry.support,
-        locked = entry.locked == true }
+        locked = entry.locked == true, quezu = entry.quezu }
       table.insert(state.result.entries, record)
       if applied then
         state.result.triggered = true
@@ -586,7 +671,7 @@ function A.resolve(room, use)
         -- Name the concrete condition in the center popup. This is the only
         -- success notice; the triggering skill effects are muted so preparing
         -- a use or a failed condition cannot show the generic "汉晋应变" text.
-        local conditionText = Fk:translate("qiao_condition_" .. entry.condition)
+        local conditionText = Fk:translate("qiao_condition_" .. (entry.quezu or entry.condition))
         local effectText = Fk:translate("qiao_adaptation_" .. entry.effect)
         room:sendLog {
           type = "#InvokeSkillQiaoAdaptation",
@@ -667,6 +752,11 @@ A.registerEffect("discard_target_equip", { apply = function(room, use)
       end
     end
   end
+end })
+
+-- 掠阵：目标须先弃置一张基本牌才能响应此【杀】。
+A.registerEffect("discard_basic_to_respond", { apply = function(room, use)
+  extra(use).qiao_luezhen_discard_basic = true
 end })
 
 return A

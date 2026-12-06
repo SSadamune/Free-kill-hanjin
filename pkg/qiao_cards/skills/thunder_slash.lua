@@ -11,7 +11,13 @@ local function ignoreTimes(player, card, extra_data)
 end
 
 skill:addEffect("cardskill", {
-  prompt = function(self, player, selected_cards)
+  prompt = function(self, player, selected_cards, targets, extra_data)
+    local selected = selected_cards and #selected_cards == 1 and Fk:getCardById(selected_cards[1])
+    if selected and selected.name == "qiao__thunder__slash" and A.requiredQuezuEntry(Fk:currentRoom(), {
+      from = player, card = selected, tos = targets, extra_data = extra_data,
+    }) then
+      return "#qiao__thunder_slash_skill_quezu"
+    end
     local card = Fk:cloneCard("qiao__thunder__slash")
     card:addSubcards(selected_cards)
     local max_num = self:getMaxTargetNum(player, card)

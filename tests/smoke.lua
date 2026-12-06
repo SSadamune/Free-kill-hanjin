@@ -18,6 +18,7 @@ function Testqiao_smoke:testExtensionLoaded()
     qiao_buchen = "君临天下·不臣篇",
     qiao_bingqing = "君临天下·兵情篇",
     qiao_zongheng = "纵横捭阖",
+    qiao_sp = "SP",
     qiao_cards = "国战平行时空",
   }
   for key, expected in pairs(names) do
@@ -50,10 +51,11 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
     "qiao_bingqing",
     "qiao_buchen",
     "qiao_zongheng",
+    "qiao_sp",
   }
   lu.assertEquals(#visible, #expected)
   for i, name in ipairs(expected) do lu.assertEquals(visible[i], name) end
-  for _, name in ipairs({ "qiao_buchen", "qiao_zongheng" }) do
+  for _, name in ipairs({ "qiao_buchen", "qiao_zongheng", "qiao_sp" }) do
     local pack = assert(Fk.packages[name], "missing general pack " .. name)
     lu.assertEquals(pack.type, Package.GeneralPack)
     lu.assertEquals(pack.extensionName, "qiao")
@@ -65,6 +67,7 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
     lu.assertEquals(#ClientUtil:getGenerals(name), #pack.generals)
   end
   lu.assertEquals(#ClientUtil:getGenerals("qiao_zongheng"), 12)
+  lu.assertEquals(#ClientUtil:getGenerals("qiao_sp"), 61)
   lu.assertTrue(table.contains(ClientUtil:getGenerals("qiao_buchen"), "qiao_heg__wuhan030"))
   local bingqing = assert(Fk.packages.qiao_bingqing)
   lu.assertEquals(bingqing.type, Package.GeneralPack)

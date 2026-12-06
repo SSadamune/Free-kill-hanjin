@@ -264,7 +264,8 @@ end
 -- Get a native, payable selection. Score the complete list, including the two
 -- distinct roles of Collateral. Cost validation is shared with before_use.
 local function sourceReply(ai, entry, card, price, reward, responseValue, baseline)
-  local source = C.source(ai.room, entry.key)
+  local general = C.parseEntryKey(entry.key)
+  local source = general and C.source(ai.room, general) or nil
   if not source or not C.sourceAuthorizedFor(ai.room, source, ai.player) then return end
   local costs = C.costCandidates(ai.player, source)
   local best, bestScore
@@ -330,7 +331,9 @@ function M.use(ai, stage, responseValue, ordinarySlash)
   if not C.hasAvailableMark(ai.player) or not table.contains(ai:getEnabledSkills(), C.ABILITY_SKILL) then return end
   local entries = C.availableSourceEntries(ai.player)
   local matching = table.filter(entries, function(entry)
-    local name = Fk.all_card_types[C.commanders[entry.key].card].trueName
+    local _, cardName = C.parseEntryKey(entry.key)
+    local proto = cardName and Fk.all_card_types[cardName] or nil
+    local name = proto and proto.trueName or nil
     return not stage or stages[name] == stage
   end)
   if #matching == 0 then return end
@@ -351,9 +354,10 @@ function M.use(ai, stage, responseValue, ordinarySlash)
   local best, score
   ai:selectSkill(C.ABILITY_SKILL, true)
   for _, entry in ipairs(matching) do
+    local general = C.parseEntryKey(entry.key)
     ai.handler:updateInteraction(entry.key)
     local card = ai.handler:getUsingCard()
-    if card and card:getMark(C.CARD_SOURCE_MARK) == entry.key then
+    if card and card:getMark(C.CARD_SOURCE_MARK) == general then
       local reply, net = sourceReply(ai, entry, card, prices, reward, responseValue,
         ordinarySlash and card.trueName ~= "analeptic" and ordinarySlash or nil)
       if net and (not score or net > score) then best, score = reply, net end

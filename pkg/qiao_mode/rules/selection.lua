@@ -241,12 +241,14 @@ local function pairLegalKingdoms(room, main, deputy, kingdom, freeAssign)
   return Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom })
 end
 
----Determine whether pairing (main, deputy) triggers 〖应期〗 during selection.
----Returns "multi", "guest", "conditional", or nil.
+---Determine whether pairing (main, deputy) triggers 〖应期〗 or 〖金契〗 during selection.
+---Returns "multi", "guest", "conditional", "jinqi", or nil.
 function M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
   local mainHas = PairHp.has_yingqi(main)
   local deputyHas = PairHp.has_yingqi(deputy)
-  if not mainHas and not deputyHas then return nil end
+  local mainJinqi = PairHp.has_jinqi(main)
+  local deputyJinqi = PairHp.has_jinqi(deputy)
+  if not mainHas and not deputyHas and not mainJinqi and not deputyJinqi then return nil end
   local legal = pairLegalKingdoms(room, main, deputy, kingdom, freeAssign)
   if #legal == 0 then return nil end
 
@@ -261,9 +263,14 @@ function M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
       if not (mainMulti or deputyMulti) then allMulti = false end
     end
   end
-  if matched == 0 then return nil end
-  if matched < #legal then return "conditional" end
-  return allMulti and "multi" or "guest"
+  if matched > 0 then
+    if matched < #legal then return "conditional" end
+    return allMulti and "multi" or "guest"
+  end
+  if (mainJinqi and PairHp.is_female(deputy)) or (deputyJinqi and PairHp.is_female(main)) then
+    return "jinqi"
+  end
+  return nil
 end
 
 function M.yingqiPairs(room, names, kingdom, freeAssign)
@@ -274,7 +281,9 @@ function M.yingqiPairs(room, names, kingdom, freeAssign)
       if validFreeGeneral(name) then table.insert(pool, name) end
     end
   end
-  local holders = table.filter(pool, PairHp.has_yingqi)
+  local holders = table.filter(pool, function(name)
+    return PairHp.has_yingqi(name) or PairHp.has_jinqi(name)
+  end)
   if #holders == 0 then return {}, {} end
   local pairsMap, bonuses = {}, {}
   local function record(main, deputy)
@@ -282,7 +291,7 @@ function M.yingqiPairs(room, names, kingdom, freeAssign)
     if status then
       pairsMap[main] = pairsMap[main] or {}
       pairsMap[main][deputy] = status
-      local bonus = PairHp.yingqiBonus(main, deputy, room)
+      local bonus = PairHp.pairFishBonus(main, deputy, room)
       if bonus > 0 then
         bonuses[main] = bonuses[main] or {}
         bonuses[main][deputy] = bonus

@@ -1,4 +1,5 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 
 -- The exchange rule needs to know which general card produced each skill use,
@@ -20,6 +21,11 @@ skill:addEffect(fk.SkillEffect, {
   end,
   on_trigger = function(self, event, target, player, data)
     Exchange.recordSkillEffect(player, data)
+    local donor = ActiveSkillLimits.takePhaseDonor(player, data.skill)
+    if donor then
+      Exchange.adjustPhaseSkillUses(player, data.skill.name, -1)
+      Exchange.adjustPhaseSkillUses(player, donor, 1)
+    end
   end,
 })
 

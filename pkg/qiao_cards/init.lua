@@ -886,6 +886,7 @@ local translations = {
   ["qiao__thunder_slash_skill"] = "雷杀",
   ["#qiao__thunder_slash_skill"] = "选择攻击范围内的一名角色，对其造成1点雷电伤害",
   ["#qiao__thunder_slash_skill_multi"] = "选择攻击范围内的至多%arg名角色，对这些角色各造成1点雷电伤害",
+  ["#qiao__thunder_slash_skill_quezu"] = "确认使用此雷【杀】将发动〖阙足〗，本次不计入出杀次数",
 }
 for _, cardType in ipairs(CardData.types) do
   translations[cardType.id] = cardType.display

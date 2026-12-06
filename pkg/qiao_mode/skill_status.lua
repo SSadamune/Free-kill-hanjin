@@ -39,13 +39,14 @@ M.luoyiCount = "qiao_wei005_luoyi_activations-turn"
 M.tianshuLast = "qiao_tianshu_last"
 local jiliSkills = { "qiao__skill_shu020_1", "ld__jilis" }
 local cuipo, jingce, tianshu = "qiao__skill_han014_1", "qiao__skill_wei032_1", "qiao__skill_jin076_2"
+local zhukou = "qiao__skill_wu088_1"
 local suwei = "qiao__retinue_skill_suwei_zhongjun"
 local tushe = "qiao__skill_am_qunhan068_2"
 
 function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
-    or skillName == suwei or skillName == tushe
+    or skillName == zhukou or skillName == suwei or skillName == tushe
 end
 
 local function bonus(description, prefix)
@@ -177,6 +178,90 @@ local entries = {
   { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "次数") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
+  { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("本回合手牌上限%s。") },
+  { "qiao_sp_qianya", "qiao__skill_shu050_2", "【杀】和锦囊牌对你无效，直到你的下回合开始。" },
+  { "qiao_sp_ge_suits", "qiao_sp_ge", function(value)
+    if type(value) ~= "table" or (value.count or 0) <= 0 then return end
+    local symbols = Deck.suitSymbols(value.suits or {})
+    local text = symbols ~= "" and (value.count .. " " .. symbols) or tostring(value.count)
+    return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
+  end },
+  { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
+  { "qiao_sp_qimei_partner", "qiao__skill_jin088_1", function()
+    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
+  end },
+  { "qiao_sp_qimei_owner", "qiao__skill_jin088_1", function()
+    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
+  end },
+  { "qiao_sp_kuaijian-phase", "qiao__skill_jin088_2", function(value)
+    if value == 1 then return "本出牌阶段结束时失去1点体力。", "失去体力" end
+    if value == 2 then return "本出牌阶段结束时弃置两张牌。", "弃置两张" end
+  end },
+  { "qiao_sp_qinke-turn", "qiao__skill_jin035_1", bonus("本回合手牌上限%s。") },
+  { "qiao_sp_xinghuo", "qiao__skill_wu088_3", function(value)
+    return ("本局造成的火焰伤害+%d。"):format(value), value > 1 and ("+" .. value) or nil
+  end },
+  { "qiao_sp_tongxing", "qiao__skill_jin044_2", function(value)
+    if value > 0 then
+      return ("计算与其他角色的距离-%d，直到你的下回合开始。"):format(value), "-" .. value
+    end
+  end },
+  { "qiao_sp_gongfen", "qiao__skill_shu039_2", function(value, player)
+    local sk = Fk.skills["qiao__skill_shu039_2"]
+    local room = Fk:currentRoom()
+    if value <= 0 or not player or not player:hasShownSkill("qiao__skill_shu039_2")
+      or (sk and not sk:isEffectable(player)) or not room then
+      return
+    end
+    local SP = require "packages.qiao.pkg.qiao_sp.common"
+    if not SP.gongfenConditionMet(room, player) then return end
+    return "与你势力相同的角色已损失体力值之和大于人数，这些角色均能触发残躯。"
+  end },
+  { "qiao_sp_guanchao-phase", "qiao__skill_wu052_1", function(value)
+    if type(value) ~= "table" or not value.dir then return end
+    local dirText = value.dir == "inc" and "递增" or "递减"
+    local suffix = value.locked and "-" or (value.lastStr or "")
+    local badge = dirText .. suffix
+    if value.locked then
+      return ("本出牌阶段已选%s并以无点数牌起手，后续无法再使用牌。"):format(dirText), badge
+    elseif value.lastStr then
+      return ("本出牌阶段须按点数严格%s使用牌（上一张点数：%s），使用牌时摸一张牌。"):format(dirText, value.lastStr), badge
+    end
+    return ("本出牌阶段须按点数严格%s使用牌，使用牌时摸一张牌。"):format(dirText), badge
+  end },
+  { "qiao_sp_jilei-turn", "qiao__skill_wei042_2", function(value)
+    if type(value) ~= "table" or #value == 0 then return end
+    local labels = { basic = "基本", trick = "锦囊", equip = "装备" }
+    local names = {}
+    for _, key in ipairs({ "basic", "trick", "equip" }) do
+      if table.contains(value, key) then
+        table.insert(names, labels[key])
+      end
+    end
+    if #names == 0 then return end
+    local text = table.concat(names, " ")
+    return ("本回合不能使用或打出%s手牌。"):format(table.concat(names, "、")), text
+  end },
+  { "qiao_sp_wanglie_ban-phase", "qiao__skill_shu067_1", function()
+    return "本出牌阶段不能再使用手牌。", "不能使用手牌"
+  end },
+  { "qiao_sp_xiongling", "qiao__skill_qun209_2", "受到火焰伤害+1；每张【南蛮入侵】首次造成伤害后，你与伤害来源各摸一张牌，直到你的下回合开始。" },
+  { "qiao_sp_chonge", "qiao__skill_wei067_2", "处于满足〖冲轭〗条件的队列中，跳过弃牌阶段。" },
+  { "qiao_sp_liantun", "qiao__skill_han070_2", function(value)
+    if type(value) ~= "table" or (value.display or 0) <= 0 then return end
+    local parts = {}
+    if (value.hand or 0) > 0 then
+      table.insert(parts, ("手牌上限+%d"):format(value.hand))
+    end
+    if (value.atk or 0) > 0 then
+      table.insert(parts, ("小势力攻击范围+%d，且小势力角色在阵法中视为同势力"):format(value.atk))
+    end
+    return ("因〖连屯〗，%s。"):format(table.concat(parts, "；")), "+" .. value.display
+  end },
+  { "qiao_sp_runwei_owners", "qiao__skill_wu078_1", function(value)
+    if type(value) ~= "table" or #value == 0 then return end
+    return "可消耗授权者持有的国战标记，或将其一枚国战标记当【杀】或【闪】使用或打出，直到授权者下回合开始。"
+  end },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
       return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
@@ -248,6 +333,8 @@ local watched = {
   [Han.STATUS_MARK] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
+  ["qiao_sp_zhukou_done-turn"] = true,
+  ["qiao_sp_anguo_state"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -300,7 +387,8 @@ local function appendCardCount(states, player, own)
   local jili = table.find(jiliSkills, function(name)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
-  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei)
+  local showZhukou = player:hasShownSkill(zhukou) and player:getMark("qiao_sp_zhukou_done-turn") == 0
+  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou
   local showTotal = jili or player:hasShownSkill(jingce)
   local showPhaseUse = player.phase == Player.Play
     and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
@@ -313,6 +401,9 @@ local function appendCardCount(states, player, own)
   end
   if showUse then table.insert(details, ("本回合已使用%d张牌。"):format(used)) end
   if showTotal then table.insert(details, ("本回合已使用或打出%d张牌。"):format(total)) end
+  if showZhukou then
+    table.insert(details, ("〖逐寇〗本回合首次造成伤害后可摸至多%d张牌。"):format(math.min(5, used)))
+  end
   if showPhaseUse then
     table.insert(details, "〖图射〗于出牌阶段使用第X张牌指定目标后判定，X为此牌的目标角色数。")
   end
@@ -332,6 +423,27 @@ local function appendCardCount(states, player, own)
     if showPhaseUse then value = ("阶段%d／%s"):format(phaseUsed, value) end
   end
   append(states, "card_count", "qiao_skill_status_card_count", table.concat(details, "\n"), value)
+end
+
+local function appendAnguo(states, player)
+  local state = player:getMark("qiao_sp_anguo_state")
+  if type(state) ~= "table" then return end
+  if (state.slash or 0) > 0 then
+    append(states, "qiao_sp_anguo_slash", "qiao__skill_wu037_1",
+      ("因同势力〖安国〗且装备区有武器牌，出牌阶段使用【杀】次数+%d。"):format(state.slash),
+      "次数+" .. state.slash)
+  end
+  if (state.maxcards or 0) > 0 then
+    append(states, "qiao_sp_anguo_maxcards", "qiao__skill_wu037_1",
+      ("因同势力〖安国〗且装备区有防具牌，手牌上限+%d。"):format(state.maxcards),
+      "上限+" .. state.maxcards)
+  end
+  for _, cardName in ipairs(state.equips or {}) do
+    local label = Fk:translate(cardName)
+    append(states, "qiao_sp_anguo_equip_" .. cardName, "qiao__skill_wu037_1",
+      ("因同势力〖安国〗，视为装备着【%s】。"):format(label),
+      label)
+  end
 end
 
 function M.forPlayer(player, own)
@@ -384,6 +496,7 @@ function M.forPlayer(player, own)
     end
   end
   appendZhoujun(states, player)
+  appendAnguo(states, player)
   appendDuanchang(states, player, own)
   for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
     local name = Fk:translate(skill)

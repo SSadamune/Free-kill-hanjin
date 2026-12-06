@@ -1,0 +1,45 @@
+-- SHU067 陈到 · 往烈
+-- 你每回合使用第一张牌无距离限制。当你于出牌阶段使用【杀】或普通锦囊牌时，
+-- 你可以令此牌不能被响应且你此阶段不能再使用手牌。
+local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
+
+local skill = fk.CreateSkill {
+  name = "qiao__skill_shu067_1",
+}
+skill.qiaoImplemented = true
+
+skill:addEffect("targetmod", {
+  bypass_distances = function(self, player, card_skill, card, to)
+    if player == nil or not player:hasSkill(skill.name) then return false end
+    return (player:getMark(SP.TURN_USE_COUNT) or 0) == 0
+  end,
+})
+
+skill:addEffect(fk.CardUsing, {
+  anim_type = "offensive",
+  can_trigger = function(self, event, target, player, data)
+    if target ~= player or player.phase ~= Player.Play or not player:hasSkill(skill.name) then
+      return false
+    end
+    if not SP.present(player) or data == nil or data.card == nil then return false end
+    return data.card.trueName == "slash" or data.card:isCommonTrick()
+  end,
+  on_cost = function(self, event, target, player, data)
+    return player.room:askToSkillInvoke(player, {
+      skill_name = skill.name,
+      prompt = "#qiao__skill_shu067_1-invoke:::" .. data.card:toLogString(),
+    })
+  end,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    data.disresponsiveList = table.simpleClone(room.players)
+    PublicState.setPlayerMark(room, player, SP.WANGLIE_BAN_MARK, 1)
+  end,
+})
+
+Fk:loadTranslationTable {
+  ["#qiao__skill_shu067_1-invoke"] = "往烈：你可以令此 %arg 不能被响应，且你本出牌阶段不能再使用手牌",
+}
+
+return skill

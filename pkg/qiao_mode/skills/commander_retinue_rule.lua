@@ -60,7 +60,7 @@ local function pendingAbilitySource(room, use)
   local key = use.card:getMark(C.CARD_SOURCE_MARK)
   if type(key) ~= "string" or key == "" then return nil end
   local source = C.source(room, key)
-  if source == nil or use.card.name ~= source.card then return nil end
+  if source == nil or not C.sourceAcceptsCard(source, use.card.name) then return nil end
   if not C.abilityReserved(room, key) then return nil end
   return source, key
 end
