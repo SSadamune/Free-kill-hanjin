@@ -22,17 +22,15 @@ Controls.AbstractButton {
   }
 
   background: Rectangle {
-    radius: 4
-    color: button.down ? "#383020" : "#59432b"
-    border.color: button.hovered || button.visualFocus ? "#fff0b4" : "#cfaa64"
+    radius: width / 2
+    color: "transparent"
+    border.color: "#fff0b4"
+    visible: button.hovered || button.visualFocus
   }
-  contentItem: Text {
-    text: button.text
-    font.family: Config.libianName
-    font.pixelSize: 17
-    color: "#ffdf99"
-    horizontalAlignment: Text.AlignHCenter
-    verticalAlignment: Text.AlignVCenter
+  contentItem: Image {
+    source: SkinBank.getMarkPic("qiao_ci")
+    fillMode: Image.PreserveAspectFit
+    opacity: button.down ? 0.8 : 1
   }
   Text {
     anchors.right: parent.right
