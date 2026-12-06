@@ -1,0 +1,150 @@
+local Common = require "packages.qiao.pkg.qiao_sp.common"
+
+return function(suite, scenario, give, fixture)
+  local function giveSkill(room, player, name)
+    room:handleAddLoseSkills(player, name, nil, false, true)
+  end
+
+  local function clearMarks(room, player)
+    for _, mark in ipairs({ "vanguard", "companion", "yinyangfish", "wild" }) do
+      room:setPlayerMark(player, "@!!" .. mark, 0)
+    end
+  end
+
+  local function setup(room, player, enemy)
+    for _, p in ipairs(room.players) do
+      p:throwAllCards("hej")
+      clearMarks(room, p)
+      room:setPlayerProperty(p, "kingdom", p == enemy and "shu" or "wei")
+      p.ai.personality = nil
+    end
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(enemy, "shield", 0)
+  end
+
+  local function play(room, player)
+    local reply = Request:new(player, "PlayCard"):getResult(player)
+    if type(reply) == "table" then
+      local use = room:handleUseCardReply(player, reply)
+      if type(use) == "table" then room:useCard(use) end
+    end
+    return reply
+  end
+
+  function suite:testSpDanshouUsesDamageWhenThreeDiscardsPayOff()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      local name = "qiao__skill_wu031_1"
+      giveSkill(room, player, name)
+      give(room, player, "qiao__lure_tiger", 2)
+      give(room, player, "qiao__lure_tiger", 3)
+      give(room, player, "qiao__lure_tiger", 4)
+      room:setPlayerMark(player, Common.LOST_COUNT_MARK, 2)
+      room:setPlayerProperty(enemy, "hp", 1)
+      room:setPlayerProperty(room.players[5], "kingdom", "jin")
+      local reply = play(room, player)
+      lu.assertEquals(reply.card.skill, name)
+      lu.assertEquals(reply.targets, { enemy.id })
+      lu.assertEquals(player:usedSkillTimes(name, Player.HistoryPhase), 1)
+      lu.assertTrue(enemy.dead)
+    end)
+  end
+
+
+
+
+
+
+
+  function suite:testSpYufuConsumesAnEnemyFieldCardAndActuallyHeals()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      giveSkill(room, player, "qiao__skill_han056_1")
+      room:setPlayerProperty(player, "hp", player.maxHp - 1)
+      local weapon = room:printCard("qiao__qinggang_sword", Card.Spade, 8)
+      room:useCard { from = enemy, tos = { enemy }, card = weapon }
+      local reply = play(room, player)
+      lu.assertEquals(reply.card.skill, "qiao__skill_han056_1")
+      lu.assertEquals(reply.card.subcards, { weapon.id })
+      lu.assertEquals(player.hp, player.maxHp)
+      lu.assertEquals(room:getCardArea(weapon.id), Card.DiscardPile)
+    end)
+  end
+
+  function suite:testSpBaierbingReplaysTheConvertedTrickAfterSlashDamage()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      local name = "qiao__retinue_skill_baierbing"
+      giveSkill(room, player, name)
+      local trick = give(room, player, "qiao__dismantlement", 6, Card.Spade)
+      give(room, enemy, "qiao__peach", 2, Card.Heart)
+      -- Make the normal Trick give way to the same effect plus damage.
+      local request = Request:new(player, "AskForUseCard")
+      request:setData(player, { name, "slash", "", true, { bypass_times = true } })
+      local reply = request:getResult(player)
+      lu.assertEquals(reply.card.skill, name)
+      lu.assertEquals(reply.card.subcards, { trick.id })
+      local hp = enemy.hp
+      local use = room:handleUseCardReply(player, reply)
+      if use and use.card then room:useCard(use) end
+      lu.assertEquals(enemy.hp, hp - 1)
+      lu.assertEquals(enemy:getHandcardNum(), 0)
+    end)
+  end
+
+  function suite:testSpXunrenPaysTwoCheapCardsToAnAllyToDodge()
+    scenario(function(room, player, enemy, ally)
+      setup(room, player, enemy)
+      giveSkill(room, player, "qiao__skill_qun094_2")
+      give(room, player, "qiao__lure_tiger", 3)
+      give(room, player, "qiao__lure_tiger", 5)
+      room.current = enemy
+      room:setPlayerProperty(player, "phase", Player.NotActive)
+      room:setPlayerProperty(enemy, "phase", Player.Play)
+      local hp = player.hp
+      room:useCard { from = enemy, tos = { player }, card = give(room, enemy, "qiao__slash", 9, Card.Spade) }
+      lu.assertEquals(player.hp, hp)
+      lu.assertEquals(player:getHandcardNum(), 0)
+      lu.assertEquals(player:usedSkillTimes("qiao__skill_qun094_2", Player.HistoryTurn), 1)
+      local recipients = table.filter(room:getPresentPlayers(), function(p)
+        return p ~= player and p:getHandcardNum() == 2
+      end)
+      lu.assertEquals(#recipients, 1)
+      lu.assertTrue(player.ai:isFriend(recipients[1]))
+    end)
+  end
+
+  function suite:testSpRunweiConsumesTheAuthorizingAllysMarkForSlash()
+    scenario(function(room, player, enemy, owner)
+      setup(room, player, enemy)
+      giveSkill(room, owner, "qiao__skill_wu078_1")
+      room:setPlayerMark(owner, "@!!yinyangfish", 1)
+      room:setPlayerMark(player, Common.RUNWEI_OWNERS, { owner.id })
+      Common.syncRunwei(room)
+      local hp = enemy.hp
+      local use = room:askToUseCard(player, { skill_name = "test_sp", pattern = "slash" })
+      lu.assertNotNil(use)
+      lu.assertEquals(use.card.skillName, Common.RUNWEI_SLASH_ATTACHED)
+      room:useCard(use)
+      lu.assertEquals(owner:getMark("@!!yinyangfish"), 0)
+      lu.assertEquals(enemy.hp, hp - 1)
+    end)
+  end
+
+  function suite:testSpHeyiBorrowsAnUnusedActionForASecondAlliance()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      fixture.installDualGenerals(room, player, { main = "qiao_heg__wu054", deputy = "qiao_test__wu_2", kingdom = "wu" })
+      for _, p in ipairs(room:getOtherPlayers(enemy)) do room:setPlayerProperty(p, "kingdom", "wu") end
+      giveSkill(room, player, "qiao__skill_shu050_1")
+      local material = give(room, player, "qiao__lure_tiger", 3, Card.Heart)
+      player:setSkillUseHistory("qiao__alliance", 1, Player.HistoryPhase)
+      local reply = play(room, player)
+      lu.assertEquals(reply.card.skill, "qiao__skill_wu054_1")
+      local owner = room:getCardOwner(material.id)
+      lu.assertEquals(owner and owner.id, enemy.id)
+      lu.assertEquals(player:usedSkillTimes("qiao__skill_shu050_1", Player.HistoryPhase), 1)
+      lu.assertEquals(player:getHandcardNum(), 2)
+    end)
+  end
+end

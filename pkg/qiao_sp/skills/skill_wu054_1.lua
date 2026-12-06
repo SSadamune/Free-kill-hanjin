@@ -109,6 +109,8 @@ local function availableOptions(player)
   return canBorrowAlliance, donors, reusables
 end
 
+skill.qiaoBorrowOptions = availableOptions
+
 skill:addEffect("active", {
   anim_type = "support",
   prompt = "#qiao__skill_wu054_1-prompt",

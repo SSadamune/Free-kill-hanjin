@@ -220,6 +220,14 @@ function Robot:handleAskForUseCard(data)
 end
 
 function Robot:handleAskForResponseCard(data)
+  local helper = (data[3] or ""):match("^#qiao__skill_qun089_1%-jink:([%-0-9]+)")
+  if helper then
+    local target = self.room:getPlayerById(tonumber(helper))
+    if not self:isFriend(target) then return "" end
+    local effect = Damage.effect(self, target)
+    if effect and Damage.incoming(self, effect, target).balance >= 0 then return "" end
+    return ViewAs.response(self, "jink") or ""
+  end
   if data[1] == "qiao__xuehai_mowangzun_skill" and data[3]
     and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then

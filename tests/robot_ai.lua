@@ -56,6 +56,7 @@ end
 __dofile("../../../tests/robot_commander.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_retinue_standard.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenario, give, skillTest)
+__dofile("../../../tests/robot_sp.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 
 function Testqiao_robot_ai:testXiongyiWaitsForAlliesButSavesALoneWoundedPlayer()
   scenario(function(room, player, enemy)
