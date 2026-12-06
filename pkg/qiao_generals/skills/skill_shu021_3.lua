@@ -1,6 +1,6 @@
 -- SHU021 糜夫人 · 存嗣
 -- 每轮各限一次：回合内使用【杀】后，或回合外使用【桃】后，可以获得该牌。
--- 只取仍在处理区的实体材料；纯虚拟牌无实体材料时不复制生成。
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu021_3",
 }
@@ -16,13 +16,6 @@ end
 -- mark 默认 0 与首轮 RoundCount 0 不能相等，使用 +1 哨兵。
 local function roundMark(player)
   return roundNo(player) + 1
-end
-
-local function processingIds(room, card)
-  if card == nil then return {} end
-  return table.filter(Card:getIdList(card), function(id)
-    return room:getCardArea(id) == Card.Processing
-  end)
 end
 
 local function branchFor(player, card)
@@ -41,7 +34,7 @@ skill:addEffect(fk.CardUseFinished, {
     local branch, mark = branchFor(player, data.card)
     if branch == nil then return false end
     if player:getMark(mark) == roundMark(player) then return false end
-    return #processingIds(player.room, data.card) > 0
+    return MarkCards.canObtain(player.room, data.card)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -53,12 +46,9 @@ skill:addEffect(fk.CardUseFinished, {
     local room = player.room
     local branch, mark = branchFor(player, data.card)
     if branch == nil then return end
-    local ids = processingIds(room, data.card)
-    if #ids == 0 then return end
+    if not MarkCards.canObtain(room, data.card) then return end
     room:setPlayerMark(player, mark, roundMark(player))
-    local card = Fk:cloneCard(data.card.name, data.card.suit, data.card.number)
-    card:addSubcards(ids)
-    room:obtainCard(player, card, true, fk.ReasonPrey, player, skill.name)
+    MarkCards.obtain(room, player, data.card, { reason = fk.ReasonPrey, proposer = player, skillName = skill.name })
   end,
 })
 

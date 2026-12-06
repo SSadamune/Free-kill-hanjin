@@ -3,11 +3,12 @@
 -- 规则基线：docs/rules/standard-generals.md 群区 QUN008、群包审阅
 -- docs/development/implementation/generals/qun-standard.md。
 -- 使用【杀】指定一个目标后，弃置该目标一张手牌或装备牌：
---   * 弃置的是基本牌：该目标获得本次【杀】可获得的实体牌。只移动真实
---     实体牌（转化牌的 subcards 由 obtainCard 处理），不终止已声明的用牌，
+--   * 弃置的是基本牌：该目标获得本次【杀】可获得的材料或其国战标记。
+--     取得材料不终止已声明的用牌，
 --     后续目标仍照常结算。
 --   * 弃置的不是基本牌：仅该目标不能响应此【杀】，其他目标不受影响。
 -- 「不能被其响应」使用与锁定烈勇相同的 AimData:setDisresponsive 接口。
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun008_2",
 }
@@ -56,10 +57,7 @@ skill:addEffect(fk.TargetSpecified, {
     local isBasic = card.type == Card.TypeBasic
     room:throwCard({ id }, skill.name, to, player)
     if isBasic then
-      -- 其获得此【杀】：移动本次使用可获得的实体牌，不改变本次用牌的结算。
-      if data.card ~= nil and not to.dead then
-        room:obtainCard(to, data.card, true, fk.ReasonJustMove, player, skill.name)
-      end
+      MarkCards.obtain(room, to, data.card, { areas = {}, proposer = player, skillName = skill.name })
     else
       data:setDisresponsive(to)
     end

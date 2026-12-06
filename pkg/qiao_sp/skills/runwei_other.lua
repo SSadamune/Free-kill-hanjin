@@ -1,5 +1,6 @@
 local H = require "packages.hegemony.util"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
 local skill = fk.CreateSkill { name = "qiao__runwei_other&" }
 
@@ -71,6 +72,7 @@ skill:addEffect("viewas", {
     local picked = pickEntry(room, player, entries)
     if not picked then return skill.name end
     H.removeHegMark(room, picked.owner, picked.kind, 1)
+    if picked.kind == "dianhou" then MarkCards.record(room, use.card, picked.kind) end
   end,
   enabled_at_play = function(self, player)
     local room = Fk:currentRoom()

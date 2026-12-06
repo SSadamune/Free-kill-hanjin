@@ -5,6 +5,8 @@ skill.qiaoImplemented = true
 
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
+local areas = { Card.DiscardPile, Card.Processing }
 
 local function triggerEach(self, event, target, player, data)
   if #R.instancesForSkill(player, skill.name) == 0 then
@@ -18,13 +20,12 @@ Fk:loadTranslationTable {
   [":qiao__retinue_skill_zhoucang"] = "当你使用【杀】后，你可以将此【杀】或目标角色使用的【闪】交给另一名其他角色，若其以此法获得红色牌，其可以对你攻击范围内的一名角色使用一张【杀】。",
   ["#qiao__retinue_skill_zhoucang-give"] = "周仓：选择本次的【杀】或【闪】及收牌角色",
   ["#qiao__retinue_skill_zhoucang-use"] = "周仓：是否对你攻击范围内的一名角色使用【杀】？",
+  ["#qiao__retinue_skill_zhoucang-kind"] = "周仓：选择要交给其他角色的牌或标记",
+  ["#qiao__retinue_skill_zhoucang-recipient"] = "周仓：选择获得殿后标记的角色",
+  ["qiao_zhoucang_materials"] = "【杀】或【闪】的实体牌",
+  ["qiao_zhoucang_mark_slash"] = "【杀】对应的殿后标记",
+  ["qiao_zhoucang_mark_jink"] = "【闪】对应的殿后标记",
 }
-
-local function availableId(room, id)
-  if id == nil then return false end
-  local area = room:getCardArea(id)
-  return area == Card.DiscardPile or area == Card.Processing
-end
 
 skill:addEffect(fk.CardUseFinished, {
   anim_type = "support",
@@ -35,15 +36,20 @@ skill:addEffect(fk.CardUseFinished, {
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local ids, groups = {}, {}
+    local ids, groups, marks, choices = {}, {}, {}, {}
     local function addCard(card)
-      local components = Card:getIdList(card)
-      if #components == 0 then return end
-      if not table.every(components, function(id) return availableId(room, id) end) then return end
-      for _, id in ipairs(components) do
+      if MarkCards.availableMark(room, card) then
+        local key = "qiao_zhoucang_mark_" .. card.trueName
+        if not marks[key] then
+          table.insert(choices, key)
+          marks[key] = card
+        end
+        return
+      end
+      for _, id in ipairs(MarkCards.materials(room, card, areas, true)) do
         if groups[id] == nil then
           table.insert(ids, id)
-          groups[id] = components
+          groups[id] = card
         end
       end
     end
@@ -51,7 +57,8 @@ skill:addEffect(fk.CardUseFinished, {
     for _, card in ipairs(data.cardsResponded or {}) do
       if card.trueName == "jink" then addCard(card) end
     end
-    if #ids == 0 then return false end
+    if #ids > 0 then table.insert(choices, "qiao_zhoucang_materials") end
+    if #choices == 0 then return false end
     local targets = {}
     for _, p in ipairs(room:getPresentPlayers()) do
       if p ~= player and not table.contains(data.tos, p) and not p:isRemoved() then
@@ -59,6 +66,23 @@ skill:addEffect(fk.CardUseFinished, {
       end
     end
     if #targets == 0 then return false end
+    local choice = choices[1]
+    if #choices > 1 then
+      table.insert(choices, "Cancel")
+      choice = room:askToChoice(player, {
+        choices = choices, skill_name = skill.name, prompt = "#qiao__retinue_skill_zhoucang-kind",
+      })
+    end
+    if marks[choice] then
+      local tos = room:askToChoosePlayers(player, {
+        targets = targets, min_num = 1, max_num = 1, cancelable = true,
+        skill_name = skill.name, prompt = "#qiao__retinue_skill_zhoucang-recipient",
+      })
+      if #tos ~= 1 or not table.contains(targets, tos[1]) then return false end
+      event:setCostData(self, { card = marks[choice], to = tos[1] })
+      return true
+    end
+    if choice ~= "qiao_zhoucang_materials" then return false end
     local tos, cards = room:askToChooseCardsAndPlayers(player, {
       min_num = 1,
       max_num = 1,
@@ -74,19 +98,19 @@ skill:addEffect(fk.CardUseFinished, {
     if #tos ~= 1 or #cards ~= 1 or not table.contains(targets, tos[1]) or groups[cards[1]] == nil then
       return false
     end
-    event:setCostData(self, { cards = groups[cards[1]], to = tos[1] })
+    event:setCostData(self, { card = groups[cards[1]], to = tos[1] })
     return true
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
     local cost = event:getCostData(self)
     local to = cost.to
-    local cards = cost.cards or {}
-    if to == nil or to.dead or #cards == 0 then return end
-    if not table.every(cards, function(id) return availableId(room, id) end) then return end
-    local red = table.find(cards, function(id) return Fk:getCardById(id).color == Card.Red end)
-    room:obtainCard(to, cards, true, fk.ReasonGive, player)
-    if red == nil or to.dead then return end
+    local obtained, cards = MarkCards.obtain(room, to, cost.card, {
+      areas = areas, requireAll = true, reason = fk.ReasonGive, proposer = player,
+    })
+    if not obtained or to.dead or not table.find(cards, function(id)
+      return room:getCardOwner(id) == to and Fk:getCardById(id).color == Card.Red
+    end) then return end
     local policy = C.explicit({ other_roles = true, in_attack_range_of = player.id },
       { min_targets = 1, max_targets = 1 })
     local use = C.askToUseCard(room, to, {

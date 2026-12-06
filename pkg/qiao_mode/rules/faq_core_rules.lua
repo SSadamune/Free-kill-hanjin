@@ -358,6 +358,7 @@ end
 function M.install()
   if M._installed then return end
   M._installed = true
+  require("packages.qiao.pkg.qiao_mode.rules.heg_mark_cards").installCompanion()
   installYinyangCap()
   installVanguardTargets()
   local compareExpected = H.compareExpectedKingdomWith

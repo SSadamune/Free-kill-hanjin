@@ -1,6 +1,7 @@
 -- 蜀势力翼从：白马义从、象兵、周仓、西凉精骑。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 
 local BAIMA = "qiao__retinue_skill_baima_yicong"
 local XIANGBING = "qiao__retinue_skill_xiangbing"
@@ -182,6 +183,29 @@ function Testqiao_shu_retinues:testZhoucangRedSlashLetsThirdPlayerUseOwnSlashInZ
   lu.assertEquals(p1:usedCardTimes("slash", Player.HistoryPhase), 0)
 
 
+end
+
+function Testqiao_shu_retinues:testZhoucangGivesDianhouFromDodgingSlash()
+  local user, defender, recipient = p(1), p(2), p(3)
+  grant(user, ZHOUCANG)
+  for _, player in ipairs({ user, defender, recipient }) do clearCards(player) end
+  local slash = give(user, "qiao__slash", Card.Heart, 5)
+  local hp = defender.hp
+  FkTest.setNextReplies(defender, { {
+    card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "qiao__jink",
+  } })
+  FkTest.setNextReplies(user, { { "qiao_zhoucang_mark_jink" }, FkTest.ReplyChoosePlayer({ recipient }) })
+  inRoom(function()
+    room():setCurrent(user)
+    user.phase = Player.Play
+    Dianhou.grant(room(), defender)
+    room():useCard { from = user, tos = { defender }, card = Fk:getCardById(slash) }
+  end)
+  lu.assertEquals(defender.hp, hp)
+  lu.assertEquals(defender:getMark(Dianhou.mark), 0)
+  lu.assertEquals(recipient:getMark(Dianhou.mark), 1)
+  lu.assertEquals(recipient:getHandcardNum(), 0)
+  lu.assertEquals(room():getCardArea(slash), Card.DiscardPile)
 end
 
 -- 西凉精骑主流程：结束阶段真实使用手牌【杀】，目标相邻（在目标自身攻击范围内

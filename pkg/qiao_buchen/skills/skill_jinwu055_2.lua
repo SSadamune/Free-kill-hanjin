@@ -1,3 +1,4 @@
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 local skill = fk.CreateSkill { name = "qiao__skill_jinwu055_2" }
 skill.qiaoImplemented = true
 local names = {jink = "qiao__nullification", nullification = "qiao__jink"}
@@ -29,13 +30,13 @@ skill:addEffect(fk.CardUseFinished, {
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, p, data)
     local room, current = p.room, p.room.current
-    local ids = room:getSubcardsByRule(data.responseToEvent.card, {Card.Processing})
+    local card = data.responseToEvent.card
     local choices = {}
-    if #ids > 0 then table.insert(choices, "prey") end
+    if MarkCards.canObtain(room, card) then table.insert(choices, "prey") end
     if current and not current.dead then table.insert(choices, "damage") end
     if #choices == 0 then return end
     local choice = #choices == 1 and choices[1] or room:askToChoice(p, {choices = choices, skill_name = skill.name, prompt = "#qiao_pofu-choice::" .. current.id})
-    if choice == "prey" then room:obtainCard(p, ids, true, fk.ReasonPrey, p, skill.name)
+    if choice == "prey" then MarkCards.obtain(room, p, card, { reason = fk.ReasonPrey, proposer = p, skillName = skill.name })
     else room:damage {from = p, to = current, damage = 1, skillName = skill.name} end
   end,
 })

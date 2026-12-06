@@ -61,6 +61,8 @@ local function canOfferDiscard(player, pattern)
   return not player:isKongcheng() or Discard.discardableCount(player, {include_equip = true, pattern = pattern, skill_name = skill.name}) > 0
 end
 
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
+
 skill:addEffect(fk.TargetConfirming, {
   anim_type = "defensive",
   can_trigger = function(self, event, target, player, data)
@@ -96,16 +98,7 @@ skill:addEffect(fk.TargetConfirming, {
     if source == nil or use.card == nil then return end
     data:cancelTarget(player)
 
-    local ids = room:getSubcardsByRule(use.card, { Card.Processing })
-    if #ids > 0 then
-      local got = {}
-      for _, id in ipairs(ids) do
-        if room:getCardArea(id) == Card.Processing then table.insert(got, id) end
-      end
-      if #got > 0 then
-        room:obtainCard(player, got, true, fk.ReasonPrey, source, skill.name)
-      end
-    end
+    MarkCards.obtain(room, player, use.card, { reason = fk.ReasonPrey, proposer = source, skillName = skill.name })
     if player.dead then return end
 
     ensureDamageProbe(room)

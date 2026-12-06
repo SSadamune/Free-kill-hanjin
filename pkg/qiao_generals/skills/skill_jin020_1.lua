@@ -5,20 +5,14 @@ local H = require "packages.hegemony.util"
 local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin020_1",
 }
 skill.qiaoImplemented = true
 
-local function obtainIds(room, card)
-  if card == nil then return {} end
-  local ids = room:getSubcardsByRule(card, { Card.Processing })
-  if #ids == 0 then
-    ids = room:getSubcardsByRule(card, { Card.DiscardPile })
-  end
-  return ids
-end
+local discarded = { Card.DiscardPile }
 
 skill:addEffect(fk.CardUseFinished, {
   anim_type = "support",
@@ -29,7 +23,8 @@ skill:addEffect(fk.CardUseFinished, {
     if player:usedSkillTimes(skill.name, Player.HistoryTurn) > 0 then return false end
     if not H.compareKingdomWith(target, player) then return false end
     if data == nil or not A.isAdaptationCard(data.card, data) then return false end
-    return #obtainIds(player.room, data.card) > 0
+    return MarkCards.canObtain(player.room, data.card)
+      or MarkCards.canObtain(player.room, data.card, { areas = discarded })
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(target, {
@@ -39,12 +34,9 @@ skill:addEffect(fk.CardUseFinished, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local ids = obtainIds(room, data.card)
-    if #ids == 0 then return end
-    room:obtainCard(player, ids, true, fk.ReasonJustMove, target, skill.name)
-    local obtained = table.find(ids, function(id)
-      return room:getCardOwner(id) == player
-    end) ~= nil
+    local areas
+    if not MarkCards.canObtain(room, data.card) then areas = discarded end
+    local obtained = MarkCards.obtain(room, player, data.card, { areas = areas, proposer = target, skillName = skill.name })
     if not obtained then return end
 
     local result = A.getResult(data)

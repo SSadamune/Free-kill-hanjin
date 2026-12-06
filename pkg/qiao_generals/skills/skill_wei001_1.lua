@@ -2,9 +2,9 @@
 --
 -- 当你受到伤害后，你可以摸一张牌，然后你可以弃置一张牌，获得造成此伤害的牌。
 -- 先摸后弃：摸一张是发动后的固定步骤；获得伤害牌是第二个可选项，须实际弃足
--- 一张合法牌（手牌或装备区，不含判定区），且伤害牌对应的实体牌仍在处理区。
--- 没有可弃的牌时只保留摸牌，不能零弃牌取得伤害牌；伤害牌已离开处理区
--- （例如被移走或本身没有实体牌）时不能再获得。
+-- 一张合法牌（手牌或装备区，不含判定区），且伤害牌或其国战标记仍可取得。
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
+local obtainOptions = { requireAll = true, skillName = "qiao__skill_wei001_1" }
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei001_1",
 }
@@ -24,8 +24,7 @@ skill:addEffect(fk.Damaged, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     player:drawCards(1, skill.name)
-    if player.dead or data.card == nil then return end
-    if room:getCardArea(data.card) ~= Card.Processing then return end
+    if player.dead or not MarkCards.canObtain(room, data.card, obtainOptions) then return end
 
     -- 第二次“可以”：足额弃一张牌是取得伤害牌的可选消耗。
     local cards = room:askToDiscard(player, {
@@ -36,9 +35,8 @@ skill:addEffect(fk.Damaged, {
       prompt = "#qiao__skill_wei001_1-discard",
       cancelable = true,
     })
-    if #cards == 0 or player.dead then return end
-    if room:getCardArea(data.card) ~= Card.Processing then return end
-    room:obtainCard(player, data.card, true, fk.ReasonJustMove, player, skill.name)
+    if #cards == 0 then return end
+    MarkCards.obtain(room, player, data.card, obtainOptions)
   end,
 })
 

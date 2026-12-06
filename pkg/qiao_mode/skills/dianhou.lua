@@ -1,5 +1,6 @@
 local H = require "packages.hegemony.util"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
 local skill = fk.CreateSkill { name = Dianhou.skill }
 local names = { "qiao__slash", "qiao__jink" }
@@ -41,9 +42,10 @@ skill:addEffect("viewas", {
     end
     return ViewAsSkill.onUse(self, room, effect, card, params)
   end,
-  before_use = function(self, player)
+  before_use = function(self, player, use)
     if player:getMark(Dianhou.mark) == 0 then return skill.name end
     H.removeHegMark(player.room, player, Dianhou.kind, 1)
+    MarkCards.record(player.room, use.card, Dianhou.kind)
   end,
   enabled_at_play = function(self, player) return #choices(player) > 0 end,
   enabled_at_response = function(self, player) return #choices(player) > 0 end,

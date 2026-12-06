@@ -101,14 +101,21 @@ singletons = {
       ];
       if (!locked) {
         const key = "qiao_lord_ascension_policy";
-        const policies = ["qiao_lord_ascension_enabled", "qiao_lord_ascension_disabled", "qiao_lord_ascension_by_bans"];
+        const policies = ["qiao_lord_ascension_enabled", "qiao_lord_ascension_first_only",
+          "qiao_lord_ascension_disabled", "qiao_lord_ascension_by_bans"];
         const free = mode === "qiao_free_mode";
-        const value = cfg._mode[key] ?? (free ? policies[2] : true);
+        const value = cfg._mode[key] ?? (free ? policies[3] : true);
         const row = { _qml: free ? { ext: "ModeChoiceRow" } : { name: "SwitchRow" }, _settingsKey: key,
           _children: [], title: "qiao_lord_ascension", value };
         if (free) row.model = policies;
-        else row.subTitle = "help: " + policies[value ? 0 : 1];
+        else row.subTitle = "help: " + policies[value ? 0 : 2];
         group._children.push(row);
+        if (free) {
+          const key = "qiao_late_seat_compensation";
+          const model = ["qiao_late_seat_none", "qiao_late_seat_luck_card", "qiao_late_seat_dianhou"];
+          group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
+            _children: [], title: key, model, value: cfg._mode[key] ?? model[0] });
+        }
       }
       const ruleSwitches = [];
       for (const [key, defaultValue, offHelp] of [
@@ -314,8 +321,23 @@ ApplicationWindow {
           check(choices.displayText === "开启" && ascension.subTitle === "启用君主升变规则",
             "free mode should describe enabling ascension");
           choices.activated(1);
+          check(choices.displayText === "仅开启初代君主" && ascension.subTitle === "每势力仅编号最小的君主可升变",
+            "free mode should describe the first-lord policy");
+          choices.activated(2);
           check(choices.displayText === "禁用" && ascension.subTitle === "禁用君主升变规则",
             "free mode should describe disabling ascension");
+          const compensation = find(createRoom, item => item.title === "后置位补偿");
+          const seatChoices = compensation.suffixLoader.item;
+          check(seatChoices.displayText === "无" && compensation.subTitle === "", "seat compensation defaults to none");
+          seatChoices.activated(1);
+          check(seatChoices.displayText === "手气卡" &&
+            compensation.subTitle === "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 次手气卡。",
+            "seat compensation should describe the luck-card choice");
+          seatChoices.activated(2);
+          check(seatChoices.displayText === "殿后标记" &&
+            compensation.subTitle === "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 枚殿后标记。" &&
+            Db.getModeSettings("lunarltk:qiao_free_mode").qiao_late_seat_compensation === "qiao_late_seat_dianhou",
+            "seat compensation should describe and save the Dianhou choice");
           const luck = find(createRoom, item => item.title === "Luck Card Times");
           check(luck?.parent === offers.parent.parent && luck.value === 1,
             "free mode should display the effective shared luck setting in game properties");

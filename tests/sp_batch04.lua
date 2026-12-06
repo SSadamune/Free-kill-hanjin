@@ -825,6 +825,20 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
       room:throwCard({ yjDrop.id }, "test", yj, yj)
     end)
     lu.assertFalse(discardAsked, "弃置入弃牌堆不触发逊贤")
+
+    local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+    Dianhou.grant(room, yj)
+    skill_test.withSkillRequests(room, XUNXIAN, {
+      askToChoosePlayers = function() return { b } end,
+    }, function()
+      local slash = give(a, "qiao__slash", Card.Spade, 9)
+      FkTest.setNextReplies(yj, { {
+        card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "qiao__jink",
+      } })
+      room:useCard { from = a, tos = { yj }, card = slash, extraUse = true }
+    end)
+    lu.assertEquals(yj:getMark(Dianhou.mark), 0)
+    lu.assertEquals(b:getMark(Dianhou.mark), 1)
   end)
 end
 

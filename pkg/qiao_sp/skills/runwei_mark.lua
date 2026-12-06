@@ -1,5 +1,6 @@
 local H = require "packages.hegemony.util"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
 local skill = fk.CreateSkill { name = "qiao__runwei_mark&" }
 
@@ -136,9 +137,11 @@ skill:addEffect("viewas", {
       H.viewGeneral(player, target, skill.name, pos == "known_both_main", pos == "known_both_deputy")
     else
       -- 出牌阶段选视为使用【桃】，或响应求【桃】窗口
-      if not consumeOne(room, player, { "companion", "wild" }) then return skill.name end
+      local spent = consumeOne(room, player, { "companion", "wild" })
+      if not spent then return skill.name end
       local peach = Fk:cloneCard("qiao__peach")
       peach.skillName = skill.name
+      MarkCards.record(room, peach, spent.kind)
       return {
         from = player,
         tos = (#(effect.tos or {}) > 0) and effect.tos or { player },

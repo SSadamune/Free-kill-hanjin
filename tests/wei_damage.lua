@@ -6,6 +6,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 
 local JIANXIONG = "qiao__skill_wei001_1"
 local LANGGU = "qiao__skill_wei002_1"
@@ -144,6 +145,27 @@ function Testqiao_wei_damage:testJianxiongDrawThenDiscardForDamageCard()
   -- 摸到一张 + 获得的伤害牌，弃掉原手牌后共两张。
   lu.assertEquals(#p(1):getCardIds(Player.Hand), 2)
   lu.assertEquals(p(1):usedSkillTimes(JIANXIONG, Player.HistoryGame), 1)
+end
+
+function Testqiao_wei_damage:testJianxiongReceivesDianhouFromConvertedSlash()
+  local room, cao, source = FkTest.room, p(1), p(2)
+  local discard = setHand(room, cao, { { "qiao__peach" } })[1]
+  setHand(room, source, {})
+  grant(cao, JIANXIONG)
+  FkTest.setNextReplies(cao, { "__cancel", "1", FkTest.ReplyDiscard({ discard }) })
+  inRoom(function()
+    room:setCurrent(source)
+    source.phase = Player.Play
+    Dianhou.grant(room, source)
+    room:handleUseCardReply(source, {
+      card = { skill = Dianhou.skill, subcards = {} }, targets = { cao.id }, interaction_data = "qiao__slash",
+    })
+  end)
+  lu.assertEquals(room:getCardArea(discard), Card.DiscardPile)
+  lu.assertEquals(cao:getHandcardNum(), 1)
+  lu.assertEquals(source:getMark(Dianhou.mark), 0)
+  lu.assertEquals(cao:getMark(Dianhou.mark), 1)
+  lu.assertTrue(cao:hasSkill(Dianhou.skill))
 end
 
 -- 狼顾：获得来源的一张牌 ---------------------------------------------------
