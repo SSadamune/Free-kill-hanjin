@@ -362,6 +362,37 @@ function Testqiao_buchen_middle:testGongqinCountsSuitsOfDiscardActionIncludingVo
   end)
 end
 
+function Testqiao_buchen_middle:testHiddenJiecaoKeepsPeachHistoryWithoutOfferingAid()
+  local skill = "qiao__skill_jinhan092_2"
+  local asked = {}
+  local shown, savedId
+  play("jinhan092", function(room, owner, saved)
+    savedId = saved.id
+    owner:hideGeneral(false)
+    owner:prelightSkill(skill, true)
+    lu.assertFalse(owner:hasSkill(skill), "客户端的预亮请求不能启用暗置的结草")
+    saved.hp = 0
+    room:useCard { from = owner, tos = { saved }, card = give(room, owner, "peach", Card.Heart) }
+    lu.assertEquals(saved.hp, 1)
+    lu.assertTrue(table.contains(owner:getTableMark("qiao_peach_recipients"), saved.id))
+    T.withSkillRequests(room, skill, {
+      askToSkillInvoke = function(_, who)
+        table.insert(asked, { who.id, owner:hasShownSkill(skill) })
+        return false
+      end,
+    }, function()
+      -- 各触发一次濒死时机，验证明置后仍可使用暗置期间的桃目标记录。
+      owner.hp = 0
+      room.logic:trigger(fk.EnterDying, owner, { who = owner })
+      shown = owner:hasShownSkill(skill)
+      owner:revealGeneral(false, true)
+      room.logic:trigger(fk.EnterDying, owner, { who = owner })
+    end)
+  end)
+  lu.assertFalse(shown)
+  lu.assertEquals(asked, { { savedId, true } }, "只在刘氏明置后询问曾获桃者")
+end
+
 function Testqiao_buchen_middle:testJiecaoGongqinCountsEffectiveSuitsAtDiscard()
   play("jinhan092",function(room,p,other)
     T.installDualGenerals(room,other,{main="qiao_heg__wu011",deputy="qiao_test__wu_2",kingdom="wu"})

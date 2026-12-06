@@ -59,9 +59,10 @@ skill:addEffect(fk.Death, {
   global = true,
   anim_type = "support",
   can_trigger = function(self, event, target, player, data)
-    local ok = player:hasSkill(skill.name, false, true) and sameKingdom(player, target)
+    return player:hasSkill(skill.name, false, true)
+      and (target == player or player:hasShownSkill(skill.name))
+      and sameKingdom(player, target)
       and #candidates(target, player) > 0
-    return ok
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

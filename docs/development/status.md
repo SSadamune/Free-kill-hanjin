@@ -4,6 +4,10 @@
 
 ## 当前验收基线
 
+- **基础反馈 233（2026-12-06）**。唐姬暗置时，同势力队友死亡不会收到〖诀别〗询问。吕范暗置时，队友首次装备不会触发〖调度〗，该次入栏仍计入本回合历史。两项异常在修复前均由原生回归复现，修复后两个专项 23/23 通过。[唐姬](implementation/generals/standard/han011.md#han011-2) · [吕范](implementation/generals/bian/wu022.md#wu022-1)
+
+- **基础 233 横查（2026-12-06）**。张华、荀勖暗置时，同势力队友摸牌或使用应变牌分别不会收到〖复礼〗、〖应政〗询问。吕布暗置时，其他角色不能在自己的回合为吕布的【决斗】追加目标。刘氏暗置进入濒死时，曾获其【桃】的角色不会收到〖结草〗询问，明置后仍可使用此前的用牌记录。四处均在原生房间复现。合并验证上述六项本地修复，全量回归 16 组、2,275 个用例全部通过。[张华](implementation/generals/standard/jin016.md) · [荀勖](implementation/generals/bian/jin020.md) · [吕布](implementation/generals/standard/qun002.md) · [刘氏](implementation/generals/buchen/jinhan092.md)
+
 - **大旗代弃复检（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按执行弃置动作时的对象牌计算张数或花色。【固国安邦】移出游戏仍计入对应后效。小乔通过〖结草〗发动〖躬亲〗时，按离手前受〖红颜〗影响的有效花色判断能否使用【桃】。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
 
 - **大旗代弃按两类处理（#112）**。消耗弃可用合格的“薪”或回合外获授权的“奇珍”补足；效果弃按实际牌区约束张数。审阅后补齐〖奋迅〗、〖潜袭〗、〖进趋〗和〖奋命〗，〖天命〗改走公共效果弃。六套定向回归 181/181 通过，含空手群角色在真实【杀】结算中以“奇珍”打出【闪】。前一版全量 2,156/2,157，本轮已复测唯一失败的〖天命〗异常回包。安装包 1,610 个文件与本轮程序一致。[实现与验收](implementation/generals/fa/em-wu010.md) · [原生回归](../../tests/fa_lords_wqj.lua)

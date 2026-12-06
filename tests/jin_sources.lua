@@ -273,6 +273,32 @@ function Testqiao_jin_sources:testShangshiDrawsToLostHpAtAnotherFinishPhase()
   lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 1)
 end
 
+function Testqiao_jin_sources:testHiddenFuliCannotOfferExtraDrawToAlly()
+  local room = prepare("qiao_heg__jin016")
+  local owner, ally = p1(), p2()
+  local asked = {}
+  inRoom(function()
+    owner:hideGeneral(false)
+    owner:prelightSkill(FULI, true)
+    lu.assertTrue(owner:hasSkill(FULI))
+    lu.assertFalse(owner:hasShownSkill(FULI))
+    skill_test.withSkillRequests(room, FULI, {
+      askToSkillInvoke = function(_, who)
+        table.insert(asked, who.id)
+        return false
+      end,
+    }, function()
+      for _, drawer in ipairs({ ally, owner }) do
+        room:setCurrent(drawer)
+        GameEvent.Phase:create(PhaseData:new { who = drawer, phase = Player.Draw }):exec()
+      end
+    end)
+  end)
+  lu.assertEquals(asked, { owner.id }, "暗置时只有张华本人摸牌能收到复礼询问")
+  lu.assertEquals(ally:getHandcardNum(), 2)
+  lu.assertEquals(owner.general, "anjiang")
+end
+
 function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
   local room = prepare("qiao_heg__jin016")
   local zhangHua, drawer = p1(), p2()

@@ -292,6 +292,46 @@ function Testqiao_qun_cards:testXiaomengCurrentTurnAddsDifferentKingdomToConvert
   lu.assertEquals(p2.hp, p2.maxHp)
 end
 
+function Testqiao_qun_cards:testHiddenXiaomengDuringAnotherPlayersFengwu()
+  local r, owner, active, victim = room(), p(1), p(2), p(3)
+  local asked = {}
+  inRoom(function()
+    skill_test.installDualGenerals(r, owner, {
+      main = "qiao_heg__qun002", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    skill_test.installDualGenerals(r, active, {
+      main = "qiao_heg__jin016", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    owner:hideGeneral(false)
+    owner:prelightSkill(XIAOMENG, true)
+    r:setCurrent(active)
+    active.phase = Player.Play
+  end)
+  clearCards(victim)
+  local hp = victim.hp
+  local duel = give(owner, "qiao__duel")
+  local ownDuel = give(owner, "qiao__duel")
+  FkTest.setNextReplies(owner, { FkTest.ReplyCard(Fk:getCardById(duel), { victim }) })
+  skill_test.withSkillRequests(r, XIAOMENG, {
+    askToChoosePlayers = function(_, who)
+      table.insert(asked, who.id)
+      return {}
+    end,
+  }, function()
+    inRoom(function()
+      r:handleUseCardReply(active, FkTest.ReplyUseSkill("qiao__skill_jin016_2", { owner }, {}))
+      r:setCurrent(owner)
+      owner.phase = Player.Play
+      r:useCard { from = owner, tos = { victim }, card = Fk:getCardById(ownDuel) }
+    end)
+  end)
+  lu.assertEquals(r:getCardArea(duel), Card.DiscardPile)
+  lu.assertEquals(r:getCardArea(ownDuel), Card.DiscardPile)
+  lu.assertEquals(victim.hp, hp - 2)
+  lu.assertEquals(asked, { owner.id }, "吕布暗置时，只有在本人回合才能为决斗追加目标")
+  lu.assertEquals(owner.general, "anjiang")
+end
+
 function Testqiao_qun_cards:testXiaomengWithPhysicalHandDuelAndPublicDifferentKingdom()
   local user, original, extra, hidden = p(1), p(2), p(3), p(4)
   inRoom(function()

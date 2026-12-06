@@ -23,6 +23,7 @@ skill:addEffect(fk.DrawNCards, {
   can_trigger = function(self, event, target, player, data)
     return target ~= nil and not target.dead and not player.dead
       and player:hasSkill(skill.name)
+      and (target == player or player:hasShownSkill(skill.name))
       and target.kingdom ~= "unknown"
       and B.sameKingdom(target, player)
       and data ~= nil and data.n ~= nil

@@ -25,6 +25,7 @@ skill:addEffect(fk.CardUseFinished, {
   can_trigger = function(self, event, target, player, data)
     if target == nil or target ~= player.room.current then return false end
     if player.dead or player:isRemoved() or not player:hasSkill(skill.name) then return false end
+    if target ~= player and not player:hasShownSkill(skill.name) then return false end
     if player:usedSkillTimes(skill.name, Player.HistoryTurn) > 0 then return false end
     if not H.compareKingdomWith(target, player) then return false end
     if data == nil or not A.isAdaptationCard(data.card, data) then return false end

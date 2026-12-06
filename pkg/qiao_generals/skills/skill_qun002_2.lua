@@ -24,6 +24,7 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
     return data.from == player and data.card.trueName == "duel" and player:hasSkill(skill.name)
       and player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
       and canChoose(player.room.current)
+      and (player.room.current == player or player:hasShownSkill(skill.name))
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
