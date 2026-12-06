@@ -51,22 +51,25 @@ local function targetBounds(request, skill, response)
   return skill:getMinTargetNum(player) or 0, skill:getMaxTargetNum(player, card) or 0
 end
 
+local function directOption(request)
+  local item = request.scene:getAllItems("Interaction")["1"]
+  if item and item.spec.type == "optionbox" and item.spec.direct_send then return item end
+end
+
 local function pendingChoice(request, skill, minCards)
   if not skill or not skill.interaction or skill.interaction.data ~= nil then return false end
   if skill.name == "virtual_viewas" then return minCards > 0 end
-  local item = request.scene:getAllItems("Interaction")["1"]
-  return item and item.spec.type == "optionbox" and item.spec.direct_send
+  return directOption(request) ~= nil
 end
 
 local function canContinue(request)
   if request:feasible() then return true end
   local skill = Fk.skills[request.skill_name]
-  local item = request.scene:getAllItems("Interaction")["1"]
+  local item = directOption(request)
   -- Option-only view-as effects use the native direct-send list to determine
   -- which choices can be submitted from the current selection.
   return skill and skill:isInstanceOf(ViewAsSkill) and not request:getUsingCard()
-    and item and item.spec.type == "optionbox" and item.spec.direct_send
-    and table.contains(item.refresh_data or item.spec.options, skill.interaction.data)
+    and item and table.contains(item.refresh_data or item.spec.options, skill.interaction.data)
 end
 
 local function cardIds(request)
@@ -340,6 +343,17 @@ function M.install(class, options)
       data.autoTarget = false
     end
     local result = update(self, element, id, action, data)
+    if element == "Interaction" and action == "finish" and #self.selected_targets > 0 and directOption(self) then
+      local _, max = targetBounds(self, Fk.skills[self.skill_name], options.response)
+      if max == 0 then
+        self.selected_targets = {}
+        self.scene:unselectAllTargets()
+        self:updateUnselectedTargets()
+        self:refreshInteraction()
+        self:updateButtons()
+        self:updatePrompt()
+      end
+    end
     if element == "SpecialSkills" or (element == "Interaction" and action ~= "finish")
       or ((element == "CardItem" or element == "Photo") and data.selected) then
       fill(self, options.response, false, element)

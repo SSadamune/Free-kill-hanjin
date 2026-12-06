@@ -314,14 +314,18 @@ local function installVanguardTargets()
 
   local wild = Fk.skills["wild_skill&"]
   local minTargets, maxTargets = wild.min_target_num, wild.max_target_num
+  local function choosingVanguard(skill)
+    local choice = skill.interaction and skill.interaction.data
+    return choice == nil or choice == "wild_vanguard"
+  end
   wild.min_target_num = function(self, player)
     local room = Fk:currentRoom()
     if not Modes.inRoom(room) or Fk.currentResponsePattern then return minTargets end
-    return hasVanguardTarget(room, player) and 1 or 0
+    return choosingVanguard(self) and hasVanguardTarget(room, player) and 1 or 0
   end
-  wild.max_target_num = function()
+  wild.max_target_num = function(self)
     if not Modes.inRoom(Fk:currentRoom()) or Fk.currentResponsePattern then return maxTargets end
-    return 1
+    return choosingVanguard(self) and 1 or 0
   end
   local refresh = wild.refresh_interaction
   wild.refresh_interaction = function(self, player, cards, targets, ...)

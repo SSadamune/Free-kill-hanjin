@@ -609,4 +609,41 @@ function Testfaq_core_rules:testCompanionDirectOptionConfirmsWithoutCardOrTarget
   end)
 end
 
+function Testfaq_core_rules:testWildPeachDoesNotUseThePrefilledVanguardTarget()
+  local room = support.initQiaoRoom()
+  local owner, hidden = room.players[1], room.players[2]
+  FkTest.runInRoom(function()
+    skillTest.installBlankGenerals(room, {"wei", "shu", "wu", "qun"})
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    room:setPlayerProperty(owner, "hp", owner.maxHp - 1)
+    hidden:hideGeneral(true)
+    H.addHegMark(owner, "wild")
+    local reply
+    clientRoom.run(room, function(players)
+      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local handler = client.request_handlers.PlayCard:new(players[1])
+      handler:setup()
+      handler:update("SkillButton", "wild_skill&", "click", { selected = true })
+      lu.assertEquals(handler.selected_targets, { hidden.id })
+      handler:update("Interaction", "1", "finish", "companion_peach")
+      lu.assertEquals(handler.selected_targets, {})
+      local notify = ClientInstance.notifyUI
+      ClientInstance.notifyUI = function(_, command, data)
+        if command == "ReplyToServer" then reply = data end
+      end
+      local ok, err = pcall(handler.update, handler, "Button", "OK", "click", {})
+      ClientInstance.notifyUI = notify
+      if not ok then error(err, 0) end
+      handler:_finish()
+    end)
+    lu.assertNotNil(reply)
+    lu.assertEquals(reply.targets, {})
+    lu.assertEquals(reply.interaction_data, "companion_peach")
+    room:handleUseCardReply(owner, reply)
+    lu.assertEquals(owner.hp, owner.maxHp)
+    lu.assertEquals(owner:getMark("@!!wild"), 0)
+  end)
+end
+
 return { name = "faq_core_rules" }
