@@ -66,6 +66,9 @@ local QiaoPlayCard = ReqPlayCard:subclass("QiaoPlayCard")
 -- 锁定本体按 class.name 识别「使用牌」请求，例如禁止用牌的界面提示。
 local QiaoUseCard = ReqUseCard:subclass(ReqUseCard.name)
 local QiaoActiveSkill = ReqActiveSkill:subclass("QiaoActiveSkill")
+-- The server's AI uses the shared equipment-response handler as well.
+local ResponseCard = require "packages.qiao.pkg.qiao_mode.response_card"
+local QiaoResponseCard = ResponseCard:subclass(ReqResponseCard.name)
 
 function QiaoPlayCard:targetValidity(pid)
   return checkCommanderCost(self, ReqPlayCard.targetValidity, function() return ReqPlayCard.targetValidity(self, pid) end)
@@ -390,6 +393,7 @@ end
 Selection.install(QiaoPlayCard, {})
 Selection.install(QiaoUseCard, { cardRequest = true })
 Selection.install(QiaoActiveSkill, {})
+Selection.install(QiaoResponseCard, { cardRequest = true, response = true })
 
 local roomSummaryInstalled = false
 local function installRoomSummary()
@@ -452,7 +456,7 @@ function QiaoClient:initialize(client)
   self:addCallback("QiaoStartRoster", self.syncStartRoster)
   self:addRequestHandler("PlayCard", QiaoPlayCard)
   self:addRequestHandler("AskForUseCard", QiaoUseCard)
-  self:addRequestHandler("AskForResponseCard", require "packages.qiao.pkg.qiao_mode.response_card")
+  self:addRequestHandler("AskForResponseCard", QiaoResponseCard)
   self:addRequestHandler("AskForUseActiveSkill", QiaoActiveSkill)
 end
 

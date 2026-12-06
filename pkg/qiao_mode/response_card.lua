@@ -21,6 +21,4 @@ function QiaoResponseCard:expandPiles()
   if #equips > 0 then self:expandPile("_extra", equips, "$Equip") end
 end
 
-require("packages.qiao.pkg.qiao_mode.request_selection").install(QiaoResponseCard, { cardRequest = true, response = true })
-
 return QiaoResponseCard
