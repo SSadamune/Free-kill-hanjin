@@ -9,7 +9,7 @@ local function scenario(fn)
     local room = FkTest.room
     T.installBlankGenerals(room, { "han", "han", "wei", "wu", "qun", "jin", "shu", "qun" })
     for _, actor in ipairs(room.players) do
-      actor.ai.personality = nil
+      actor.ai.personalityAxes = nil
       local hand = actor:getCardIds("h")
       if #hand > 0 then room:throwCard(hand, "test", actor, actor) end
     end

@@ -9,6 +9,7 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local BronzeSparrow = require "packages.qiao.pkg.qiao_cards.skills.bronze_sparrow"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
@@ -113,6 +114,7 @@ function M.support(ai, extra)
   if temporary and (ai:attitude(use.from) <= 0 or not use.from.ai or not use.from.ai.hostileScore) then return end
   local value = benefit(ai, use, entry, temporary)
   if not value or (temporary and value < 1.25 * Health.baseUnit(ai)) then return end
+  if entry.effect ~= "draw" then value = value * Diplomacy.supportWeight(ai, use.from, temporary) end
   value = ai:supportScore(use.from, value)
 
   local lowReserve = ai.player.hp <= 1 or ai.player:getHandcardNum() <= 2

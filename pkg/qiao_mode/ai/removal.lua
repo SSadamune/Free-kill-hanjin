@@ -14,9 +14,15 @@ function M.isCard(card)
   return removal[card.name]
 end
 
+local function lossValue(ai, target, value)
+  return ai:isEnemy(target) and value * (1 + Personality.resourcePressure(ai)) or value
+end
+
 function M.handLoss(ai, target, size)
   size = size or target:getHandcardNum()
-  return size > 0 and Income.unknown(ai, target) + 1.5 / size - Income.handChange(ai, target, -1, size) or 0
+  if size <= 0 then return 0 end
+  return lossValue(ai, target,
+    Income.unknown(ai, target) + 1.5 / size - Income.handChange(ai, target, -1, size))
 end
 
 function M.handPressure(ai, target)
@@ -61,7 +67,9 @@ local function equipmentLoss(ai, target, card, id)
   local score = card.sub_type == Card.SubtypeArmor and 7
     or card.sub_type == Card.SubtypeDefensiveRide and 5.5
     or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
-  return score - Income.equipmentLossDraw(ai, target) + Protection.equipmentLoss(ai, target, id)
+  local rebound = Income.equipmentLossDraw(ai, target)
+  if ai:isEnemy(target) then rebound = Personality.skillValue(ai, rebound, true) end
+  return score - rebound + Protection.equipmentLoss(ai, target, id)
 end
 
 function M.discardLoss(ai, target, count, excluded)
@@ -106,7 +114,7 @@ function M.maxLoss(ai, target, obtains)
   for _, id in ipairs(target:getCardIds("h")) do
     if target == ai.player or ai.player:cardVisible(id, nil, true) then
       if obtains or not target:prohibitDiscard(id) then
-        offer(Cost.gainValue(ai, target, Fk:getCardById(id)) - Income.handChange(ai, target, -1))
+        offer(lossValue(ai, target, Cost.gainValue(ai, target, Fk:getCardById(id)) - Income.handChange(ai, target, -1)))
       end
     else
       offer(M.handLoss(ai, target))
@@ -114,7 +122,7 @@ function M.maxLoss(ai, target, obtains)
   end
   for _, id in ipairs(target:getCardIds("e")) do
     if obtains or not target:prohibitDiscard(id) then
-      offer(equipmentLoss(ai, target, target:getVirtualEquip(id) or Fk:getCardById(id), id))
+      offer(lossValue(ai, target, equipmentLoss(ai, target, target:getVirtualEquip(id) or Fk:getCardById(id), id)))
     end
   end
   return loss
@@ -178,7 +186,7 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
           local card = Fk:getCardById(id)
           local refund = refundSpade and card.suit == Card.Spade and Income.unknown(ai, target) or 0
           local handCount = #hand - (table.contains(hand, skipped) and 1 or 0)
-          offer(id, Cost.gainValue(ai, target, card) - refund - Income.handChange(ai, target, -1, handCount)
+          offer(id, lossValue(ai, target, Cost.gainValue(ai, target, card) - refund - Income.handChange(ai, target, -1, handCount))
             + (obtains and Income.received(ai, ai.player, Cost.gainValue(ai, ai.player, card), 1) or 0))
         else
           table.insert(hidden, id)
@@ -197,14 +205,14 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
       if obtains or not target:prohibitDiscard(id) then
         local card = target:getVirtualEquip(id) or Fk:getCardById(id)
         if WonderMap.matches(card) then
-          local loss = equipmentLoss(ai, target, card, id)
+          local loss = lossValue(ai, target, equipmentLoss(ai, target, card, id))
           local score = (enemy and loss or -loss) + (obtains and WonderMap.acquisitionValue(ai, ai.player) or 0)
           if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
           if score > 0 then offer(id, score) end
         elseif enemy then
           local score = equipmentLoss(ai, target, card, id)
           if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
-          offer(id, score + (obtains and Cost.gainValue(ai, ai.player, card) or 0))
+          offer(id, lossValue(ai, target, score) + (obtains and Cost.gainValue(ai, ai.player, card) or 0))
         end
       end
     end

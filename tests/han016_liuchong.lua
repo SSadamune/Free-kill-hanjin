@@ -225,7 +225,7 @@ function Testqiao_han016:testRobotWeitunSpendsForAlliesAndKeepsItsUseWhenAlone()
   local room, player = FkTest.room, p1()
   local finished = inRoom(function()
     player.serverplayer:setState(fk.Player_Robot)
-    player.ai.personality = nil
+    player.ai.personalityAxes = nil
     for _, p in ipairs(room.players) do
       local hand = p:getCardIds("h")
       if #hand > 0 then room:throwCard(hand, "test", p, p) end

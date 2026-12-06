@@ -18,7 +18,7 @@ local function scenario(fn, kingdoms)
       local room = FkTest.room
       skillTest.installBlankGenerals(room, kingdoms or { "wei", "wei", "shu", "wu", "qun", "jin", "han", "shu" })
       for _, player in ipairs(room.players) do
-        player.ai.personality = nil
+        player.ai.personalityAxes = nil
         local hand = player:getCardIds("h")
         if #hand > 0 then room:throwCard(hand, "test", player, player) end
       end

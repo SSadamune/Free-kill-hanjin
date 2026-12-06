@@ -10,6 +10,7 @@ local AttackSkills = require "packages.qiao.pkg.qiao_mode.ai.attack_skills"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 local play = {}
@@ -89,7 +90,7 @@ function play.qiao__skill_wei012_1(ai)
   if not weapon and player.hp < 3 then return end
   ai.handler:updateInteraction((weapon and not combo) and "#qiao__skill_wei012_1-discard" or "#qiao__skill_wei012_1-hp")
   local cost = weapon and not combo and Cost.value(ai, weapon)
-    or Health.damage(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
+    or Health.selfLoss(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
   return Request.targets(ai, function(target)
     local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = player })
     if value and value > cost then return ai:hostileScore(target, value - cost) end
@@ -358,7 +359,7 @@ function M.alliance(ai, cooperation)
       local opening = -Income.handChange(ai, target, 1)
       if cost > (cooperation and 3 or 1) + math.max(0, opening) then return end
       if cooperation and attitude <= 0 and opening <= 0 then return end
-      local benefit = cooperation and (2.5 + 2.5 * attitude) or 1.25
+      local benefit = cooperation and (2.5 + 2.5 * attitude * Diplomacy.supportWeight(ai, target, true)) or 1.25
       benefit = benefit + opening
       if benefit > cost then return benefit - cost + 10 * attitude end
     end)

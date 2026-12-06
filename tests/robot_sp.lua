@@ -19,7 +19,7 @@ return function(suite, scenario, give, fixture)
       p:throwAllCards("hej")
       clearMarks(room, p)
       room:setPlayerProperty(p, "kingdom", p == enemy and "shu" or "wei")
-      p.ai.personality = nil
+      p.ai.personalityAxes = nil
     end
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(enemy, "shield", 0)
@@ -95,7 +95,7 @@ return function(suite, scenario, give, fixture)
       lu.assertFalse(player:inMyAttackRange(enemy))
       local weapon = give(room, player, "qiao__kylin_bow", 8, Card.Spade)
       local duel = give(room, player, "qiao__duel", 10, Card.Club)
-      player.ai.personality = "aggressive"
+      player.ai.personalityAxes = { tactics = 1 }
       lu.assertEquals(play(room, player).card, weapon.id)
       lu.assertTrue(player:inMyAttackRange(enemy))
       local hit = play(room, player)

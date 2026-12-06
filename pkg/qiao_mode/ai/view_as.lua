@@ -440,7 +440,7 @@ function M.previewAnswer(ai, name, command, data, excluded)
   local previousHandler, previousPattern = room.current_request_handler, Fk.currentResponsePattern
   local probe = ai.class:new(ai.player)
   probe.room, probe.command, probe.data = room, command, request
-  probe.personality = ai.personality
+  probe.personalityAxes = ai.personalityAxes
   probe.mem = {}
   if excluded then
     local enabled = probe.getEnabledCards

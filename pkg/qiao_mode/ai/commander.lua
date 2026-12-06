@@ -240,7 +240,7 @@ local function targetValue(ai, card, target)
     if ai:isEnemy(target) then return StandardRetinue.duelValue(ai, target) end
     local own = #table.filter(ai.player:getHandlyIds(), function(id) return Fk:getCardById(id).trueName == "slash" end)
     local chance = 0.8 ^ math.max(0, target:getHandcardNum() - own)
-    return Personality.binaryValue(ai, chance, value, -Health.damage(ai, 1))
+    return Personality.binaryValue(ai, chance, value, -Health.selfLoss(ai, 1))
   end
   if name == "drowning" then
     local gear = 0

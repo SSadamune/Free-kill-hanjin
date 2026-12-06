@@ -53,17 +53,11 @@ function Robot:attitude(target)
 end
 
 function Robot:hostileScore(target, tactical)
-  local score = Diplomacy.hostileScore(self, target, tactical)
-  if score and self.personality == "aggressive" and target.hp + target.shield <= 2 then
-    return score + 1
-  end
-  return score
+  return Diplomacy.hostileScore(self, target, tactical)
 end
 
 function Robot:supportScore(target, tactical)
-  if not self:isFriend(target) then return tactical end
-  local bonus = self.personality == "supportive" and target ~= self.player and 0.5 or 0
-  return tactical + Diplomacy.humanBonus(self, target, 0.15) + bonus
+  return Diplomacy.supportScore(self, target, tactical)
 end
 
 function Robot:makeReply()

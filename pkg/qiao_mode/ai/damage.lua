@@ -5,6 +5,8 @@ local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Zouyu = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
@@ -79,20 +81,21 @@ local function summarize(ai, hits, partner, forced)
   local result = { friends = 0, enemies = 0, unknown = 0, enemyDying = 0, unsafe = false, balance = 0 }
   for player, hit in pairs(hits) do
     if hit.damage > 0 or hit.hpLoss > 0 then
-      local harm, dying = Health.harm(ai, player, hit.damage, hit.hpLoss)
-      local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage, hit.card) or 0
       -- A hidden target is evaluated once as an enemy and once as a friend.
       -- The caller combines those two real outcomes with the public
       -- probability and the seat's risk preference. Other hits keep using
       -- only confirmed relations.
       local side = forced and forced.player == player and forced.side or nil
-      if side == "friend" or (not side and (ai:isFriend(player)
-        or (partner and partner:isFriend(player)))) then
+      local friendly = side == "friend" or (not side and (ai:isFriend(player) or (partner and partner:isFriend(player))))
+      local enemy = side == "enemy" or (not side and ai:isEnemy(player) and (not partner or partner:isEnemy(player)))
+      local harm, dying = Health.harm(ai, player, hit.damage, hit.hpLoss, not not enemy)
+      local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage, hit.card,
+        friendly and 1 or (enemy and -1 or 0)) or 0
+      if friendly then
         result.friends = result.friends + 1
         result.unsafe = result.unsafe or dying
-        result.balance = result.balance - harm + reaction
-      elseif side == "enemy" or (not side and ai:isEnemy(player)
-        and (not partner or partner:isEnemy(player))) then
+        result.balance = result.balance - harm * Diplomacy.supportWeight(ai, player, partner ~= nil) + reaction
+      elseif enemy then
         result.enemies = result.enemies + 1
         if dying then result.enemyDying = result.enemyDying + 1 end
         result.balance = result.balance + harm - reaction
@@ -165,8 +168,8 @@ local function damageFollowups(ai, source, hits)
   for amount = 1, math.min(source:getLostHp(), triggers) do
     value = math.max(value, Health.recovery(ai, source, amount) + draw * (triggers - amount))
   end
-  if ai:isFriend(source) then return value + sharedDraw end
-  if ai:isEnemy(source) then return -value - sharedDraw end
+  if ai:isFriend(source) then return Personality.skillValue(ai, value + sharedDraw, false) end
+  if ai:isEnemy(source) then return -Personality.skillValue(ai, value + sharedDraw, true) end
   return 0
 end
 
@@ -175,8 +178,8 @@ local function spFollowups(ai, hits)
   for target, hit in pairs(hits) do
     if hit.damage > 0 and Protection.visible(ai, target, "qiao__skill_qun019_2") then
       local recipient = hit.card and hit.card.color == Card.Red and hit.source or target
-      if ai:isFriend(recipient) then value = value + Income.unknown(ai, recipient) end
-      if ai:isEnemy(recipient) then value = value - Income.unknown(ai, recipient) end
+      if ai:isFriend(recipient) then value = value + Personality.skillValue(ai, Income.unknown(ai, recipient), false) end
+      if ai:isEnemy(recipient) then value = value - Personality.skillValue(ai, Income.unknown(ai, recipient), true) end
     end
   end
   return value

@@ -14,6 +14,7 @@ local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
@@ -79,7 +80,7 @@ function M.damageOutcome(ai, card, target, use, source, bonus, nature)
     end
     local risk = Protection.tianxiangChance(ai, target, source)
     if risk > 0 then
-      result.balance = Personality.binaryValue(ai, 1 - risk, result.balance, -Health.damage(ai, 0.55))
+      result.balance = Personality.binaryValue(ai, 1 - risk, result.balance, -Health.selfLoss(ai, 0.55))
     end
   end
   return result
@@ -195,7 +196,7 @@ function M.scoreTarget(ai, card, target, use)
       if value > 0 then return ai:hostileScore(target, value) end
       return
     end
-    return ai:hostileScore(target, target:getHandcardNum())
+    return ai:hostileScore(target, target:getHandcardNum() * (1 + Personality.resourcePressure(ai)))
   elseif name == "qiao__restore_heartland" then
     if ai:isFriend(target) then
       local boosted = FactionTricks.isConfirmedKingdom(ai.player, "shu")
@@ -563,7 +564,8 @@ local function playSelected(ai, card)
   elseif name == "qiao__befriend_attacking" then
     return selectTargets(ai, function(target)
       if not ai:isEnemy(target) then return end
-      local value = Income.drawValue(ai, ai.player, 3) - Income.drawValue(ai, target, 1)
+      local cooperation = ai:attitude(target) > 0 and Diplomacy.supportWeight(ai, target, true) or 0
+      local value = Income.drawValue(ai, ai.player, 3) - (1 - cooperation) * Income.drawValue(ai, target, 1)
       if value > 0 then return value end
     end)
   elseif name == "qiao__collateral" then
