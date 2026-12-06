@@ -111,6 +111,8 @@ Fk:loadTranslationTable {
   ["help: qiao_kingdom_limit"] = "每局从上述势力中随机选择，其余禁用",
   ["qiao_offer_count"] = "选将数目",
   ["qiao_rule_settings"] = "国战模式规则",
+  ["qiao_basic_rules"] = "基础规则",
+  ["qiao_additional_rules"] = "附加规则",
   [Modes.sameConvertSetting] = "开启同名替换",
   ["help: " .. Modes.sameConvertSetting] = "同名武将牌共用一个发将牌位，选将时可替换为合法的同名版本。",
   ["qiao_wild_count"] = "野心家专属武将数量",

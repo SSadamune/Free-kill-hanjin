@@ -204,9 +204,9 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
     local data = W.toQmlData(mode.ui_settings, config)
     lu.assertStrContains(data[1]._qml.url, "/ModeIntro.qml")
     lu.assertEquals(data[1].description, Fk:translate(":" .. mode.name))
-    lu.assertEquals(data[2].title, "qiao_rule_settings")
+    lu.assertEquals(data[2].title, mode.name == "qiao_free_mode" and "qiao_basic_rules" or "qiao_rule_settings")
     for _, group in ipairs(data) do
-      if group.title then groups[group.title] = true end
+      if group.title then groups[group.title] = group._children end
       for _, item in ipairs(group._children) do rows[item._settingsKey] = item end
     end
     local candidates = rows.qiao_candidate_summary._children
@@ -225,8 +225,13 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   local freeGroups, free = preferences(modes.qiao_free_mode)
   for _, group in ipairs({ "hegemony_additional_rule", "hegemony_special_rule" }) do
     lu.assertNil(collectionGroups[group])
-    lu.assertTrue(freeGroups[group])
+    lu.assertNil(freeGroups[group])
   end
+  lu.assertEquals(Fk:translate("qiao_basic_rules"), "基础规则")
+  lu.assertEquals(Fk:translate("qiao_additional_rules"), "附加规则")
+  lu.assertEquals(table.map(freeGroups.qiao_additional_rules, function(item) return item._settingsKey end), {
+    "watchNextDeputy", "enterBattleRoyalOnFirstShuffle", "revealAllOnStart", "qiao_wolves", Modes.sameConvertSetting,
+  })
   lu.assertEquals(table.map(collection.qiao_candidate_summary._children, function(item)
     return item._settingsKey
   end), { "qiao_candidate_han", "qiao_candidate_jin" })

@@ -454,15 +454,33 @@ function M.create(base, name)
     return logic
   end
 
+  local function modeOf(uiSettings)
+    return (uiSettings and uiSettings._mode) or {}
+  end
+
   local settings = collection and {} or table.clone(base.ui_settings)
   for _, group in ipairs(settings) do
     group._children = table.filter(group._children, function(item)
       return item._settingsKey ~= "notBanToFourKingdoms" and item._settingsKey ~= "old_battle_royal"
     end)
   end
-
-  local function modeOf(uiSettings)
-    return (uiSettings and uiSettings._mode) or {}
+  if name == Modes.free then
+    local additional = table.find(settings, function(group) return group.title == "hegemony_additional_rule" end)
+    local special = table.find(settings, function(group) return group.title == "hegemony_special_rule" end)
+    local merged = { title = "qiao_additional_rules" }
+    table.insertTable(merged, additional._children)
+    table.insertTable(merged, special._children)
+    table.insert(merged, W.SwitchRow {
+      _settingsKey = Variants.key, title = "qiao_wolves",
+      value = function(settings) return modeOf(settings)[Variants.key] == true end,
+    })
+    table.insert(merged, W.SwitchRow {
+      _settingsKey = Modes.sameConvertSetting, title = Modes.sameConvertSetting,
+      subTitle = "help: " .. Modes.sameConvertSetting,
+      value = function(settings) return Modes.sameConvertEnabled(name, modeOf(settings)) end,
+    })
+    settings[table.indexOf(settings, additional)] = W.PreferenceGroup(merged)
+    table.removeOne(settings, special)
   end
   local function uiKingdomLimit(settings)
     local mode = modeOf(settings)
@@ -557,14 +575,7 @@ function M.create(base, name)
     },
   }
   selectionSettings._qml = M.gamePropertiesQml
-  local ruleSettings = { title = "qiao_rule_settings" }
-  if name == Modes.free then
-    table.insert(ruleSettings, W.SwitchRow {
-      _settingsKey = Modes.sameConvertSetting, title = Modes.sameConvertSetting,
-      subTitle = "help: " .. Modes.sameConvertSetting,
-      value = function(settings) return Modes.sameConvertEnabled(name, modeOf(settings)) end,
-    })
-  end
+  local ruleSettings = { title = name == Modes.free and "qiao_basic_rules" or "qiao_rule_settings" }
   if not locked then
     local function lordPolicy(settings)
       return Ascension.lord_policy(name, modeOf(settings)[Ascension.lordSetting])
@@ -602,11 +613,7 @@ function M.create(base, name)
       value = function(settings) return modeOf(settings)[BattleRoyal.settingKey] == true end,
     })
   elseif not collection then
-    table.insert(ruleSettings, 1, W.SwitchRow {
-      _settingsKey = Variants.key, title = "qiao_wolves",
-      value = function(settings) return modeOf(settings)[Variants.key] == true end,
-    })
-    table.insert(ruleSettings, 2, W.ComboRow {
+    table.insert(ruleSettings, 1, W.ComboRow {
       _settingsKey = FaqRules.seatLuckSetting, title = FaqRules.seatLuckSetting,
       model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard },
       value = function(settings)
