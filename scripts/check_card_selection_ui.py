@@ -48,10 +48,12 @@ def run(archive):
         """)
         ltk.write_text(text, encoding="utf-8")
         lua = work / "Fk/Lua.qml"
-        lua.write_text(lua.read_text(encoding="utf-8").replace("function tr", """
+        lua.write_text(lua.read_text(encoding="utf-8").replace("function tr(text) { return text; }", """
           function fn(name) { return (ids, choice, extra) => ids.includes(2); }
-          function tr"""), encoding="utf-8")
-        for filename in ("CardSelectionState.qml", "QiaoCardSelectionBox.qml"):
+          function tr(text) {
+            return ({qiao_choose_more_cards: "需要再选择%arg张牌", qiao_choose_more_targets: "再选择%arg个角色"})[text] ?? text;
+          }"""), encoding="utf-8")
+        for filename in ("CardSelectionState.qml", "QiaoCardSelectionBox.qml", "SelectionHint.qml"):
             relative = f"pkg/qiao_mode/qml/{filename}"
             (work / filename).write_bytes(archive.read(f"qiao/{relative}") if archive else (ROOT / relative).read_bytes())
         warnings = []
@@ -64,6 +66,11 @@ def run(archive):
             visible: true; width: 850; height: 600
             property var selection
             Component.onCompleted: Ltk.roomScene = contentItem
+            SelectionHint {
+              objectName: "testTargetHint"
+              anchors.top: parent.top
+              targets: 2
+            }
             function open(spec) {
               selection?.destroy();
               Ltk.answer = null;
@@ -101,9 +108,16 @@ def run(archive):
         def reply():
             return json.loads(js("JSON.stringify(Ltk.answer)"))
 
+        target_hint = visible("testTargetHint")
+        assert target_hint.property("text") == "再选择2个角色" and target_hint.property("color").name() == "#ff5353"
+
         open_box(kind="card", groups=[["Hand", [1, 2]]], visibility={"1": False}, minimum=1, maximum=1)
-        assert selected() == [1] and reply() is None, (selected(), reply(), warnings)
+        assert selected() == [] and reply() is None, (selected(), reply(), warnings)
+        hint = visible("qiaoPopupSelectionHint")
+        assert hint.property("text") == "需要再选择1张牌" and hint.property("color").name() == "#ff5353"
         assert not visible("qiaoSelectCard-1").property("known")
+        click("qiaoSelectCard-1")
+        assert selected() == [1] and not hint.isVisible()
         click("qiaoSelectCard-2")
         assert selected() == [2]
         click("qiaoSelectCard-2")
@@ -115,17 +129,27 @@ def run(archive):
         assert reply() == 1
 
         open_box(kind="poxi", poxiType="test", groups=[["Hand", [1, 2, 3]]], minimum=2, maximum=3,
+                 extra={"min": 2, "max": 3, "disabled": []})
+        assert selected() == [] and visible("qiaoPopupSelectionHint").property("text") == "需要再选择2张牌"
+        click("qiaoSelectCard-1")
+        assert selected() == [1] and visible("qiaoPopupSelectionHint").property("text") == "需要再选择1张牌"
+        click("qiaoSelectCard-3")
+        click("qiaoSelectAction-0")
+        assert reply() == [1, 3]
+
+        open_box(kind="poxi", poxiType="test", groups=[["Hand", [1, 2, 3]]], minimum=2, maximum=3,
                  extra={"min": 2, "max": 3, "disabled": [2]})
         assert selected() == [1, 3] and js("selection.canConfirm")
         click("qiaoSelectAction-0")
         assert reply() == [1, 3]
         open_box(kind="poxi", poxiType="test", groups=[["Hand", [1, 2]]], minimum=2, maximum=2,
                  extra={"min": 2, "max": 2, "disabled": [2]})
-        assert selected() == [] and not js("selection.canConfirm")
+        assert selected() == [1] and not js("selection.canConfirm")
+        assert visible("qiaoPopupSelectionHint").property("text") == "需要再选择1张牌"
 
         open_box(kind="choice", groups=[["", [1, 2, 3]]], minimum=1, maximum=1,
                  choices=["first", "second"], filterSkill="test", disabledCards=[1])
-        assert selected() == [2]
+        assert selected() == []
         click("qiaoSelectCard-3")
         click("qiaoSelectAction-1")
         assert reply() is None
@@ -134,14 +158,14 @@ def run(archive):
 
         open_box(kind="board", groups=[["", [1]], ["", [2]]], board={"1": 0, "2": 1}, players=[10, 11],
                  minimum=1, maximum=1)
-        assert selected() == [1]
+        assert selected() == []
         click("qiaoSelectCard-2")
         assert selected() == [2]
         click("qiaoSelectAction-0")
         assert reply() == {"cardId": 2, "pos": 1}
 
         open_box(kind="ag", groups=[["", [1, 2]]], minimum=1, maximum=1, cancelable=True)
-        assert selected() == [1]
+        assert selected() == []
         click("qiaoSelectCard-2")
         click("qiaoSelectAction-0")
         assert reply() == 2

@@ -34,7 +34,6 @@ ColumnLayout {
     candidates: Array.from(root.cardNames)
     minimum: root.mode === "consume" || root.mode === "remove" ? 1 : 0
     maximum: 1
-    independent: true
     filter: name => root.mode === "remove" || (root.mode === "consume" && (root.actionsByCard?.[name]?.length ?? 0) > 0)
   }
 
@@ -42,7 +41,7 @@ ColumnLayout {
     if (!cardNames.includes(inspectedCi)) inspectedCi = "";
     if (cardNames.includes(selectedCi) && cardSelection.filter(selectedCi, [])) return;
     cardSelection.selected = [];
-    cardSelection.preselect();
+    cardSelection.selectRequired();
     if (!inspectedCi) inspectedCi = selectedCi;
   }
 
@@ -72,6 +71,11 @@ ColumnLayout {
     glow.color: "black"
     glow.spread: 0.3
     glow.radius: 5
+  }
+
+  SelectionHint {
+    Layout.alignment: Qt.AlignHCenter
+    cards: Math.max(0, cardSelection.minimum - cardSelection.selected.length)
   }
 
   Flickable {

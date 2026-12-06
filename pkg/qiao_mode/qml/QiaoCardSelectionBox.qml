@@ -19,7 +19,6 @@ GraphicsBox {
   property var visibility: ({})
   property int minimum: 0
   property int maximum: candidates.length
-  property int initialCount: minimum
   property var choices: ["OK"]
   property var cancelChoices: []
   property var disabledCards: []
@@ -45,20 +44,28 @@ GraphicsBox {
     ? Ltk.processPrompt(Ltk.poxiPrompt(poxiType, groups, extra, selectedIds))
     : Ltk.processPrompt(prompt || "$ChooseCard")
   width: Math.min(770, Math.max(280, (roomScene?.width ?? 800) - 24))
-  height: 98 + Math.min(rows.implicitHeight, Math.max(132, (roomScene?.height ?? 550) - 160))
+  height: 98 + (minimum > 0 ? selectionHint.implicitHeight + 4 : 0)
+    + Math.min(rows.implicitHeight, Math.max(132, (roomScene?.height ?? 550) - 160))
 
   CardSelectionState {
     id: selection
     candidates: root.candidates
     minimum: root.minimum
     maximum: root.maximum
-    independent: root.kind !== "poxi" || root.poxiType === "AskForCardsChosen"
     filter: (id, prefix) => !root.disabledCards.includes(id)
       && (root.kind !== "poxi" || Ltk.poxiFilter(root.poxiType, id, prefix, root.groups, root.extra))
     feasible: ids => root.kind !== "poxi" || Ltk.poxiFeasible(root.poxiType, ids, root.groups, root.extra)
   }
 
-  Component.onCompleted: selection.preselect(initialCount)
+  Component.onCompleted: selection.selectRequired()
+
+  SelectionHint {
+    id: selectionHint
+    objectName: "qiaoPopupSelectionHint"
+    cards: Math.max(0, root.minimum - root.selectedIds.length)
+    anchors.top: root.title.bottom
+    anchors.horizontalCenter: parent.horizontalCenter
+  }
 
   function rowCards(index) {
     if (kind !== "board" || !selectedIds.length) return groups[index][1];
@@ -83,7 +90,7 @@ GraphicsBox {
   }
 
   Flickable {
-    anchors.top: root.title.bottom
+    anchors.top: root.minimum > 0 ? selectionHint.bottom : root.title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: actions.top

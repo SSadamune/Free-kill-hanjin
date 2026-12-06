@@ -6,7 +6,6 @@ QtObject {
   property var candidates: []
   property int minimum: 0
   property int maximum: candidates.length
-  property bool independent: false
   property var filter: (id, prefix) => true
   property var feasible: ids => true
   property var selected: []
@@ -23,6 +22,16 @@ QtObject {
     return prefix.length < maximum && filter(id, prefix);
   }
 
+  function selectRequired() {
+    let ids = [...selected];
+    while (ids.length < minimum && !accepts(ids)) {
+      const available = candidates.filter(id => !ids.includes(id) && filter(id, ids));
+      if (available.length === 0 || available.length > minimum - ids.length) break;
+      ids = [...ids, available[0]];
+    }
+    if (ids.length !== selected.length) selected = ids;
+  }
+
   function toggle(id) {
     if (!canToggle(id)) return;
     if (selected.includes(id)) {
@@ -33,33 +42,7 @@ QtObject {
       selected = kept;
     } else {
       selected = maximum === 1 ? [id] : [...selected, id];
-    }
-  }
-
-  function preselect(count = minimum) {
-    if (independent) {
-      const ids = candidates.filter(id => filter(id, [])).slice(0, count);
-      if (ids.length === count && accepts(ids)) selected = ids;
-      return;
-    }
-    // Try the minimum first. Positional filters may require a different prefix.
-    function find(prefix, size) {
-      if (prefix.length === size) return accepts(prefix) ? prefix : null;
-      for (const id of candidates) {
-        if (prefix.includes(id) || !filter(id, prefix)) continue;
-        const result = find([...prefix, id], size);
-        if (result) return result;
-      }
-      return null;
-    }
-    const limit = Math.min(maximum, candidates.length);
-    if (limit > 0 && !accepts([]) && !candidates.some(id => filter(id, []))) return;
-    for (let size = count; size <= limit; ++size) {
-      const result = find([], size);
-      if (result) {
-        selected = result;
-        return;
-      }
+      selectRequired();
     }
   }
 
