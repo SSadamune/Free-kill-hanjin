@@ -26,7 +26,7 @@ QUN008、QUN013、QUN027 的马术与 SHU006 马超共用 `qiao__skill_shu006_1`
 
 ## 测试入口与当前状态
 
-按技能检索真实回归入口。整包测试、历史命令与当时的环境见[共享验证证据的群包历史验收](verification-evidence.md#qun-standard)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
+按技能检索真实回归入口。整包验收见[共享验证证据的群包验收](verification-evidence.md#qun-standard)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
 
 群包专项统一从 [qun_standard.lua](../../../../tests/qun_standard.lua) 进入，单技能回归见各条目的证据。
 

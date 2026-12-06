@@ -43,7 +43,7 @@ HAN016A 的牌面编号保留 `A`，运行时 id 仍为 `qiao_heg__han016`，避
 
 ## 4. 验证
 
-按技能检索真实回归入口。整包测试、历史命令与当时的环境见[共享验证证据的汉区汇总](verification-evidence.md#han-run-summary)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
+按技能检索真实回归入口。整包验收见[共享验证证据的汉区汇总](verification-evidence.md#han-run-summary)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
 
 <a id="han-standard-boundary"></a>
 

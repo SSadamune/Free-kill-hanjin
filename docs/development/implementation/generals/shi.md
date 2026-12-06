@@ -1,6 +1,6 @@
 # 势包
 
-正式登记 12 张普通武将与 1 张君主版。两包在程序中共用 `qiao_zhenshi` 加载包，此索引按卡面包别编排。见[逐将规则](../../../rules/zhen-shi-generals.md)与[分批验证](verification-evidence.md#阵包与势包分批验证)。
+正式登记 12 张普通武将与 1 张君主版。两包在程序中共用 `qiao_zhenshi` 加载包，此索引按卡面包别编排。见[逐将规则](../../../rules/zhen-shi-generals.md)与[集成验证](verification-evidence.md#阵包与势包分批验证)。
 
 ## 逐将检索
 

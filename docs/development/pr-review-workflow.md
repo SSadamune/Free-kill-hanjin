@@ -19,15 +19,14 @@
 
 - 使用「**Codex 自动回复**」开头，列作者实际要处理的事项、具体场景和依据。常规合并冲突、静态检查通过、已确认维持原状的内容通常省略。若用户要求暂缓，说明待确认的行为和已同意的公共实现方向。
 - 涉及规则差异时链接对应条文和已确认项目裁定。按实际影响提醒作者同步实现、相关回归和对应文档。多份 PR 改同一行为时说明各自应改范围及哪个提交已进入目标分支。修改原评论时按用户指定的提交范围和功能归纳。
-- 本仓库曾出现连接器读成功但写入 `403`，本机 `gh` 在获准环境中能够发布。沙箱内 `gh auth status` 的无效 token 提示曾与实际网络访问失败同时出现。按 [GitHub 发布参考](../../.agents/skills/pr-review/references/github-feedback.md)区分错误并选择通道。发布后回读并给出评论链接。用户接管或渠道受阻时，交付完整 Markdown 草稿和发布状态。
+- PR 正文及项目文档按[记录粒度](README.md#记录粒度)原位更新为最终结论。审阅交流可追踪待处理问题和证据；长期记录以合入前后的行为变化及最终验收为准。
+- 发布渠道出错时，按 [GitHub 发布参考](../../.agents/skills/pr-review/references/github-feedback.md)区分权限和网络问题，并使用可用渠道。发布后回读并提供链接。无法发布时交付完整 Markdown 草稿和当前发布状态。
 
 ## 近期复盘
 
 | 案例 | 对审阅流程的影响 |
 | --- | --- |
-| [#11 素材导入](https://github.com/SSadamune/Free-kill-hanjin/pull/11)、[#45 房间设置](https://github.com/SSadamune/Free-kill-hanjin/pull/45) | #11 通过文件清单与测试记录发现构建证据属于旧版本，省去了读取图片内容。#45 用有无联动开关的两种设置表覆盖差异，按用户要求停掉额外的全量测试。 |
+| [#11 素材导入](https://github.com/SSadamune/Free-kill-hanjin/pull/11)、[#45 房间设置](https://github.com/SSadamune/Free-kill-hanjin/pull/45) | #11 通过文件清单与测试记录发现构建证据属于旧版本，省去了读取图片内容。#45 用有无联动开关的两种设置表覆盖差异。 |
 | [#22 加载回调](https://github.com/SSadamune/Free-kill-hanjin/pull/22#issuecomment-7008759995)、[#34 阵法召唤](https://github.com/SSadamune/Free-kill-hanjin/pull/34#issuecomment-7060657561) | 分别追到锁定引擎的异常恢复和客户端标题显示。区分模拟回调、离屏 Qt 与真实对局。阵法两侧重合时的询问次数经用户确认后才定性。 |
-| [#38 结算修订](https://github.com/SSadamune/Free-kill-hanjin/pull/38#issuecomment-7079279936)、[#47 通用消耗](https://github.com/SSadamune/Free-kill-hanjin/pull/47#issuecomment-7080477190) | 根据用户裁定撤回【奇策】限制外部追加目标的意见。【转蓬】复检用【玉玺】揭示了【赤霄剑】特例，修复方向应体现通用消耗裁定。 |
+| [#38 结算修订](https://github.com/SSadamune/Free-kill-hanjin/pull/38#issuecomment-7079279936)、[#47 通用消耗](https://github.com/SSadamune/Free-kill-hanjin/pull/47#issuecomment-7080477190) | 〖奇策〗按裁定允许符合规则的外部追加目标。【转蓬】复检用【玉玺】揭示了【赤霄剑】特例，修复方向应体现通用消耗裁定。 |
 | [#35 逐将规则](https://github.com/SSadamune/Free-kill-hanjin/pull/35)、[#40 FAQ](https://github.com/SSadamune/Free-kill-hanjin/pull/40)、[#43 牌类标记](https://github.com/SSadamune/Free-kill-hanjin/pull/43#issuecomment-7091804767) | 分清武将弃牌堆、禁用列表与弃牌堆，并核实通用移除、变更和客将重抽各走哪条路径。规则分歧要给准确原文。共享机制需求未明时，可以先说明暂缓和日后统一处理的范围。 |
-| [#36 正式审阅](https://github.com/SSadamune/Free-kill-hanjin/pull/36#pullrequestreview-6015846630)、[#37 原评论](https://github.com/SSadamune/Free-kill-hanjin/pull/37#issuecomment-7066880438) | #36 的连接器拒绝写入，本机 `gh` 发布成功。正式审阅正文随后删掉了常规冲突、静态检查及不必要的旧意见。#37 按用户指定的提交范围，在原评论中按功能综合实际修复。 |
-| [#35 评论草稿](https://github.com/SSadamune/Free-kill-hanjin/pull/35) | 连接器无法写入，浏览器尝试多次后只留下草稿。用户接手并要求一键复制全文。遇到同类阻塞时及时切换到可用通道，或一次交付完整正文及真实发布状态。 |

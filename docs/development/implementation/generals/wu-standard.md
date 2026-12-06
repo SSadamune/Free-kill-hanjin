@@ -38,11 +38,10 @@
 - [standard.lua](../../../../pkg/qiao_generals/data/standard.lua)：吴区 15 个主称号、27 条天生技能原文与标准表核对一致；多称号只取首项。涉猎仍为后天相关技能，`M.skillCount = 160` 原口径不变；其他 75 张武将数据块未改。
 - 技能骨架均显式 `qiaoImplemented = true`；[init.lua](../../../../pkg/qiao_generals/init.lua) 既有加载断言确认有实际 effect。技能独立注册，仅用于汉晋模式。
 - [mode.lua](../../../../pkg/qiao_mode/mode.lua) 在启动时安装公开历史、奋迅距离、诈降／天义／好施持续效果及缔盟到期辅助；对应文件在 `pkg/qiao_mode/skills/wu_*.lua`，公开事实层在 `rules/wu_history.lua`。客户端读取同步状态，不读取服务端事件树；涉猎整理规则随共享工具在正式扩展注册。
-- 初始开发前先由 Codex 整理规则要点、公共接口方向及少量核心验收，DSH 分批实现并依审阅修正；采用按风险分层的验证，不将规则场景逐项变成新增测试义务。
 
 ## 4. 验证
 
-按技能检索真实回归入口。整包测试、历史命令与当时的环境见[共享验证证据的吴区](verification-evidence.md#吴区)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
+按技能检索真实回归入口。整包验收见[共享验证证据的吴区](verification-evidence.md#吴区)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
 
 <a id="wu-standard-boundary"></a>
 

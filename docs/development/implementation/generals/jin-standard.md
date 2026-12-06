@@ -38,9 +38,9 @@
 
 ## 4. 验证
 
-[实装前审阅快照](verification-evidence.md#2026-11-15-晋标准包规则与实现路径审阅)保留当时的来源差异和接口考察。
+[晋标准包的规则来源](verification-evidence.md#2026-11-15-晋标准包规则与实现路径审阅)汇总采用的外部来源及尚待确认的裁定。
 
-按技能检索真实回归入口。整包测试、历史命令与当时的环境见[共享验证证据的晋包最终验收](verification-evidence.md#jin-standard)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
+按技能检索真实回归入口。整包验收见[共享验证证据的晋包最终验收](verification-evidence.md#jin-standard)。当前验收及共通的人工待办见[开发状态](../../status.md#当前验收基线)。
 
 普通司马炎的垂统、兴图分别见[垂统](standard/jin001.md#jin001-1)与[兴图](standard/jin001.md#jin001-2)。君主版的实装与回归见[弩包君司马炎](nu/em-jin001.md)。
 
