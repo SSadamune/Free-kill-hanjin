@@ -49,12 +49,13 @@ QtObject {
   function hasTranslate(text) { return true }
   function ev(code) {
     if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())') {
-      const generals = ["qiao_heg__qunhan026", "qiao_heg__han055"].map(id =>
+      const generals = ["qiao_heg__qunhan026", "qiao_heg__han055", "qiao_heg__qun001", "qiao_heg__wei013"].map(id =>
         ({ id, title: id, page: "general", commander: { card: "card", label: "card", retinues: [] } }));
       return JSON.stringify({ skills: [], cards: {}, generals });
     }
     if (code === 'require("packages.qiao.pkg.qiao_mode.rules.guest_factions").guests')
-      return { qiao_heg__han055: ["qun", "shu"] };
+      return { qiao_heg__han055: ["qun", "shu"], qiao_heg__qun001: ["wei", "shu", "wu", "han"],
+        qiao_heg__wei013: ["han"] };
     if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.general_overview").zhenshiRanks())')
       return "{}";
     if (code.startsWith("Fk.generals[") && code.endsWith(".qiaoKingdoms)")) {
@@ -85,7 +86,7 @@ QtObject {
   readonly property url magatamaDir: "__CARD_DIR__../../photo/magatama/"
   function getGeneralPicture(name) { return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg" }
   function getGeneralExtraPic(name, dir) {
-    if (dir === "guest/" && ["qiao_heg__qun012", "qiao_heg__han014", "qiao_heg__han055"].includes(name))
+    if (dir === "guest/" && ["qiao_heg__qun012", "qiao_heg__han014", "qiao_heg__han055", "qiao_heg__qun001"].includes(name))
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
@@ -134,6 +135,8 @@ QtObject {
     if (name === "qiao_heg__hanjin058") return { kingdom: "han", subkingdom: "jin" };
     if (name === "qiao_heg__qunhan026") return { extension: "qiao", kingdom: "qun", subkingdom: "han" };
     if (name === "qiao_heg__han055") return { extension: "qiao", kingdom: "han", subkingdom: "" };
+    if (name === "qiao_heg__qun001") return { extension: "qiao", kingdom: "qun", subkingdom: "" };
+    if (name === "qiao_heg__wei013") return { extension: "qiao", kingdom: "wei", subkingdom: "" };
     if (name === "qiao_heg__am_qunweiwu035") return { kingdom: "wild", subkingdom: "" };
     const kingdoms = { qiao_heg__qun012: "qun", qiao_heg__han014: "han" };
     return { kingdom: kingdoms[name] ?? "jin", subkingdom: "" };
@@ -253,9 +256,9 @@ import LunarLtk.Components
 Item {
   id: catalog
   property int stat: 0
-  property var generals: ["qiao_heg__qunhan026", "qiao_heg__han055"]
+  property var generals: ["qiao_heg__qunhan026", "qiao_heg__han055", "qiao_heg__qun001", "qiao_heg__wei013"]
   GridView {
-    width: 250; height: 150; cellWidth: 100; cellHeight: 140
+    width: 450; height: 150; cellWidth: 100; cellHeight: 140
     model: catalog.generals
     delegate: GeneralCardItem {
       required property string modelData
@@ -324,7 +327,7 @@ Window {
   function overviewLinkTitle(name, showGuests) {
     const overview = overviewLoader.item;
     const toggle = find(overview.toolbarRow, child => child.text === "qiao_guest_illustrations");
-    toggle.checked = showGuests;
+    if (toggle.checked !== showGuests) toggle.click();
     overview.detailPage.general = name;
     const pane = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferencePane");
     pane.reset();
@@ -386,11 +389,19 @@ Window {
 
   function detailBorder() { return cardBorder(playerDetails); }
 
-  function overviewBorders(name) {
+  function overviewAppearance(name) {
+    function rendered(card) {
+      const border = find(card, child => child instanceof Qiao.GuestFactionBorder && child.visible);
+      const badges = find(card, child => child instanceof Qiao.GuestFactionBadges && child.visible);
+      const labels = badges?.clustered
+        ? badges.children.filter(child => child instanceof Image).map(child => String(child.source).split("/").pop())
+        : [card.dataModel.kingdom, card.dataModel.subkingdom].filter(Boolean);
+      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/guest/")];
+    }
     const overview = overviewLoader.item;
     const card = find(overview.detailPage, child => child.objectName === "catalogDetailCard");
     const tile = find(overview.standardGrid, child => child instanceof GeneralCardItem && child.dataModel.name === name);
-    return [cardBorder(card), cardBorder(tile), String(card.cardFrontSource).includes("/guest/")];
+    return [rendered(card), rendered(tile)];
   }
 
   function detailColors() {
@@ -735,13 +746,20 @@ def main():
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
         scene.openOverview()
-        for name, printed in (("qiao_heg__qunhan026", ["qun", "han"]), ("qiao_heg__han055", ["han"])):
-            for show_guests in (False, True):
+        colors = {"qun": "#92959a", "han": "#aa832e", "shu": "#c34f37", "wei": "#477cbd", "wu": "#448b50"}
+        for name, printed, guests, has_guest_art in (
+            ("qiao_heg__qunhan026", ["qun", "han"], [], False),
+            ("qiao_heg__han055", ["han"], ["qun", "shu"], True),
+            ("qiao_heg__qun001", ["qun"], ["wei", "shu", "wu", "han"], True),
+            ("qiao_heg__wei013", ["wei"], ["han"], False),  # Simulate missing guest artwork.
+        ):
+            for show_guests in (False, True, False):
                 title = scene.overviewLinkTitle(name, show_guests)
-                expected_art = show_guests and name == "qiao_heg__han055"
-                if (not title.startswith("／".join(printed) + " ")
-                        or scene.overviewBorders(name).toVariant() != [printed, printed, expected_art]):
-                    fail(f"Wrong catalog border or title for {name}, guest preview={show_guests}: {title!r}")
+                expected = guests if show_guests and guests else printed
+                expected_card = [expected, [colors[faction] for faction in expected], show_guests and has_guest_art]
+                cards = scene.overviewAppearance(name).toVariant()
+                if not title.startswith("／".join(expected) + " ") or cards != [expected_card, expected_card]:
+                    fail(f"Wrong catalog appearance for {name}, guest preview={show_guests}: {title!r}, {cards!r}")
 
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")
@@ -749,7 +767,8 @@ def main():
         print("PASS: disabling guest replacements restores the ordinary portrait and faction")
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
-        print("PASS: printed catalog borders, room bans, active and inactive guests, wild purple and empty borders")
+        print("PASS: catalog faction labels, colors and titles follow the guest toggle and artwork fallback")
+        print("PASS: room bans, active and inactive guests, wild purple and empty borders")
         print("PASS: native Huyan card keeps three visible health halves across faction bans and restoration")
     finally:
         engine.deleteLater()
