@@ -18,6 +18,7 @@ local PEACH = "qiao__peach"
 local ANALEPTIC = "qiao__analeptic"
 
 skill:addEffect("viewas", {
+  card_num = 1,
   anim_type = "defensive",
   pattern = "slash,jink,peach,analeptic|.|.|.|" .. table.concat({ SLASH, JINK, PEACH, ANALEPTIC }, ","),
   prompt = "#qiao__skill_shu005_1-prompt",

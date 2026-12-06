@@ -282,17 +282,18 @@ local function qianquReply(room, player, params, slash, target)
     local ok, err = pcall(function()
       handler:setup()
       local buttons = handler.scene:getAllItems("Button")
-      lu.assertFalse(buttons.OK.enabled)
       if slash then
-        lu.assertTrue(handler:cardValidity(slash))
-        if not handler.selected_card then
-          handler:update("CardItem", slash, "click", { selected = true })
-        end
+        lu.assertEquals(handler.selected_card.id, slash)
+        lu.assertEquals(#handler.selected_targets, 1)
+        lu.assertTrue(buttons.OK.enabled)
         lu.assertTrue(handler:targetValidity(target.id))
         handler:update("Photo", target.id, "click", { selected = true })
         lu.assertTrue(buttons.OK.enabled)
         handler:update("Button", "OK", "click", {})
       else
+        lu.assertNil(handler.selected_card)
+        lu.assertEquals(handler.selected_targets, {})
+        lu.assertFalse(buttons.OK.enabled)
         for _, id in ipairs(player:getCardIds("h")) do lu.assertFalse(handler:cardValidity(id)) end
         lu.assertFalse(handler:targetValidity(target.id))
         lu.assertTrue(buttons.Cancel.enabled)
