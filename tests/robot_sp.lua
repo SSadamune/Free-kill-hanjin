@@ -9,8 +9,8 @@ return function(suite, scenario, give, fixture)
   end
 
   local function clearMarks(room, player)
-    for _, mark in ipairs({ "vanguard", "companion", "yinyangfish", "wild" }) do
-      room:setPlayerMark(player, "@!!" .. mark, 0)
+    for _, mark in ipairs(Common.HEG_MARKS) do
+      room:setPlayerMark(player, Common.hegMarkKey(mark), 0)
     end
   end
 
@@ -239,21 +239,98 @@ return function(suite, scenario, give, fixture)
     end)
   end
 
-  function suite:testSpRunweiConsumesTheAuthorizingAllysMarkForSlash()
+  function suite:testSpXunrenPaysAnEnemyToAvoidLethalDamageWithoutAllies()
+    scenario(function(room, player, enemy)
+      setup(room, player, enemy)
+      local skill = "qiao__skill_qun094_2"
+      giveSkill(room, player, skill)
+      for _, other in ipairs(room:getOtherPlayers(player)) do
+        room:setPlayerProperty(other, "kingdom", other == enemy and "shu" or "wu")
+        lu.assertTrue(player.ai:isEnemy(other))
+      end
+      room:setPlayerProperty(player, "hp", 1)
+      room:setPlayerProperty(player, "shield", 0)
+      room:setPlayerProperty(player, "phase", Player.NotActive)
+      room:setPlayerProperty(enemy, "phase", Player.Play)
+      room.current = enemy
+      local first = give(room, player, "qiao__lure_tiger", 3)
+      local second = give(room, player, "qiao__lure_tiger", 5)
+      room:useCard { from = enemy, tos = { player }, card = give(room, enemy, "qiao__slash", 9, Card.Spade) }
+      lu.assertEquals(player.hp, 1)
+      lu.assertEquals(player:usedSkillTimes(skill, Player.HistoryTurn), 1)
+      local receiver = room:getCardOwner(first.id)
+      lu.assertNotNil(receiver)
+      lu.assertTrue(player.ai:isEnemy(receiver))
+      lu.assertIs(room:getCardOwner(second.id), receiver)
+    end)
+  end
+
+  function suite:testSpShuoshanWinsToRefillAnAlly()
+    scenario(function(room, player, enemy, ally)
+      setup(room, player, enemy)
+      local skill = "qiao__skill_wu015b_1"
+      giveSkill(room, player, skill)
+      room:setPlayerProperty(player, "hp", player.maxHp)
+      local ace = give(room, player, "qiao__jink", 1)
+      for _ = 1, 3 do give(room, player, "qiao__jink", 13) end
+      give(room, ally, "qiao__jink", 7)
+      local reply = play(room, player)
+      lu.assertEquals(reply.card.skill, skill)
+      lu.assertEquals(reply.targets, { ally.id })
+      lu.assertIs(room:getCardOwner(ace.id), player)
+      lu.assertEquals(ally:getHandcardNum(), 3)
+    end)
+  end
+
+  function suite:testSpShuoshanLosesToRefillItself()
+    scenario(function(room, player, enemy, ally)
+      setup(room, player, enemy)
+      local skill = "qiao__skill_wu015b_1"
+      giveSkill(room, player, skill)
+      room:setPlayerProperty(player, "hp", player.maxHp)
+      local king = give(room, player, "qiao__jink", 13)
+      give(room, player, "qiao__jink", 1)
+      for _ = 1, 4 do give(room, ally, "qiao__jink", 7) end
+      local reply = play(room, player)
+      lu.assertEquals(reply.card.skill, skill)
+      lu.assertEquals(reply.targets, { ally.id })
+      lu.assertIs(room:getCardOwner(king.id), player)
+      lu.assertEquals(player:getHandcardNum(), 3)
+    end)
+  end
+
+  local function runweiSlash(mark)
     scenario(function(room, player, enemy, owner)
       setup(room, player, enemy)
       giveSkill(room, owner, "qiao__skill_wu078_1")
-      room:setPlayerMark(owner, "@!!yinyangfish", 1)
+      local key = Common.hegMarkKey(mark)
+      room:setPlayerMark(owner, key, 1)
       room:setPlayerMark(player, Common.RUNWEI_OWNERS, { owner.id })
       Common.syncRunwei(room)
+      lu.assertEquals(Common.availableHegMarks(owner), { mark })
       local hp = enemy.hp
-      local use = room:askToUseCard(player, { skill_name = "test_sp", pattern = "slash" })
+      -- The embedded test client shares the engine's response-pattern lookup.
+      local previous = ClientInstance.current_request_handler
+      ClientInstance.current_request_handler = room.request_handlers.AskForUseCard:new(player, {
+        "test_sp", "slash", "", true, { bypass_times = true },
+      })
+      local ok, use = pcall(room.askToUseCard, room, player, { skill_name = "test_sp", pattern = "slash" })
+      ClientInstance.current_request_handler = previous
+      assert(ok, use)
       lu.assertNotNil(use)
       lu.assertEquals(use.card.skillName, Common.RUNWEI_SLASH_ATTACHED)
       room:useCard(use)
-      lu.assertEquals(owner:getMark("@!!yinyangfish"), 0)
+      lu.assertEquals(owner:getMark(key), 0)
       lu.assertEquals(enemy.hp, hp - 1)
     end)
+  end
+
+  function suite:testSpRunweiConsumesTheAuthorizingAllysMarkForSlash()
+    runweiSlash("yinyangfish")
+  end
+
+  function suite:testSpRunweiConsumesDianhouWhenItIsTheOnlyMark()
+    runweiSlash("dianhou")
   end
 
   function suite:testSpHeyiBorrowsAnUnusedActionForASecondAlliance()

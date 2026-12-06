@@ -90,13 +90,10 @@ function policies.shu050_1(ai)
 end
 
 function policies.wu015b_1(ai)
+  local ids = ai.player:getCardIds("h")
   return targets(ai, function(to)
-    local draw = math.max(0, math.min(5, to:getHandcardNum() - 1) - (ai.player:getHandcardNum() - 1))
-    local lose = draw > 0 and V.draw(ai, ai.player, draw) or Health.recovery(ai, ai.player, 1)
-    local win, cost = V.winPindian(ai, to)
-    local otherDraw = math.max(0, math.min(5, ai.player:getHandcardNum() - 1) - (to:getHandcardNum() - 1))
-    local help = otherDraw > 0 and V.draw(ai, to, otherDraw) or V.side(ai, to) * Health.recovery(ai, to, 1)
-    return (1 - win) * lose + win * help - 0.5 * (cost or 0)
+    local _, score = V.shuoshanPindian(ai, to, ids)
+    return score
   end)
 end
 

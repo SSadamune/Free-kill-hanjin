@@ -108,10 +108,10 @@ function M.selectCardTargets(ai, card, limit, minimum)
   ai:unSelectAllTargets()
 end
 
-function M.pindianCard(ai, ids, preferLow)
+function M.pindianCard(ai, ids)
   return Requests.bestCard(ids, function(id)
     local card = Fk:getCardById(id)
-    return (preferLow and -1 or 1) * card.number - 0.45 * Cost.value(ai, id)
+    return card.number - 0.45 * Cost.value(ai, id)
   end)
 end
 
@@ -120,6 +120,36 @@ function M.winPindian(ai, target)
   if not id or not target or target:isKongcheng() then return 0 end
   local number = Fk:getCardById(id).number
   return ((number - 1) / 13) ^ math.min(4, target:getHandcardNum()), Cost.value(ai, id)
+end
+
+local function shuoshanConsolation(ai, loser, loserHand, winnerHand)
+  local cards = math.min(5, winnerHand) - loserHand
+  if cards <= 0 then return Health.recovery(ai, loser, 1) end
+  return cards * Income.unknown(ai, loser) + Income.handChange(ai, loser, cards, loserHand)
+end
+
+function M.shuoshanPindian(ai, other, ids)
+  local player = ai.player
+  local ownHand, otherHand = player:getHandcardNum() - 1, other:getHandcardNum() - 1
+  local side = M.side(ai, other)
+  local win = side * shuoshanConsolation(ai, other, otherHand, ownHand)
+  local lose = shuoshanConsolation(ai, player, ownHand, otherHand)
+  local tie = Health.recovery(ai, player, 1) + side * Health.recovery(ai, other, 1)
+
+  -- Estimate unrevealed ranks from the public hand count. An ally can aim for
+  -- the same result, while other opponents are assumed to favor higher ranks.
+  local n = math.max(1, math.min(4, otherHand + 1))
+  local function atMost(rank)
+    local fraction = rank / 13
+    if side > 0 and win > lose then return 1 - (1 - fraction) ^ n end
+    return fraction ^ n
+  end
+  return Requests.bestCard(ids, function(id)
+    local number = Fk:getCardById(id).number
+    local winChance, avoidLoss = atMost(number - 1), atMost(number)
+    return winChance * win + (avoidLoss - winChance) * tie + (1 - avoidLoss) * lose
+      - 0.5 * Cost.value(ai, id)
+  end)
 end
 
 return M

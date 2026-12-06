@@ -51,7 +51,7 @@ local function cheapestMark(ai, kinds, excludeSelf)
   for _, owner in ipairs(SP.runweiSources(ai.room, ai.player)) do
     if not excludeSelf or owner ~= ai.player then
       for _, kind in ipairs(SP.availableHegMarks(owner)) do
-        if table.contains(kinds, kind) then
+        if not kinds or table.contains(kinds, kind) then
           best = math.min(best or math.huge, markCost(ai, kind, owner))
         end
       end
@@ -94,10 +94,8 @@ local damageNames = {
 }
 names[suxing], names[SP.SUXING_ATTACHED] = damageNames, damageNames
 
-local allMarks = { "yinyangfish", "companion", "vanguard", "wild" }
-
 local function valueOfMaterials(ai, button, card)
-  if button == runweiSlash then return cheapestMark(ai, allMarks, false) end
+  if button == runweiSlash then return cheapestMark(ai) end
   if button == runweiMark then return cheapestMark(ai, { "companion", "wild" }, true) end
   local cost = 0
   for _, id in ipairs(card.subcards) do

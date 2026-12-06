@@ -299,7 +299,7 @@ local function saodi(ai, fields, extra)
   return Requests.reply(ai)
 end
 
-local function xunren(ai, fields)
+local function xunren(ai)
   local data, event = V.trigger(ai, "qiao__skill_qun094_2")
   if not data or not data.pattern then return "" end
   local pattern = Exppattern:Parse(data.pattern)
@@ -318,8 +318,19 @@ local function xunren(ai, fields)
     end))
     budget = value or 0
   end
-  if budget <= 0 or not Cost.select(ai, 2, budget + V.draw(ai, ai.player, 0.55)) then return "" end
-  return chooseTargets(ai, support, fields, {}, true)
+  if budget <= 0 or not Cost.select(ai, 2) then return "" end
+
+  local cards = ai:getSelectedCards()
+  for _, id in ipairs(cards) do
+    budget = budget - Cost.value(ai, id)
+  end
+  return Requests.targets(ai, V.positive(function(to)
+    local gift = 0
+    for _, id in ipairs(cards) do
+      gift = gift + Cost.gainValue(ai, to, Fk:getCardById(id))
+    end
+    return budget + V.side(ai, to) * Income.received(ai, to, gift, #cards)
+  end))
 end
 
 function M.active(ai, skill, key, fields, extra, cancelable)
@@ -341,14 +352,17 @@ function M.active(ai, skill, key, fields, extra, cancelable)
     return chooseTargets(ai, function(_, to) return to.kingdom == "unknown" and 2 or 1 end, fields, extra, false)
   end
   if key == "#askForPindian" and pindian[extra.reason] then
-    local pd = V.event(ai, GameEvent.Pindian)
-    local low = extra.reason == "qiao__skill_wu015b_1" and pd
-      and (pd.from == ai.player or ai:isFriend(pd.from))
-    return selectOne(ai, V.pindianCard(ai, ai:getEnabledCards(), low))
+    local ids = ai:getEnabledCards()
+    if extra.reason == "qiao__skill_wu015b_1" then
+      local pd = V.event(ai, GameEvent.Pindian)
+      local other = pd and (pd.from == ai.player and pd.tos[1] or pd.from)
+      if other then return selectOne(ai, V.shuoshanPindian(ai, other, ids)) end
+    end
+    return selectOne(ai, V.pindianCard(ai, ids))
   end
   if request == "wei085_1-choose" then return saodi(ai, fields, extra) end
   if request == "jin058_2-ask" then return doubleTarget(ai) end
-  if request == "qun094_2-give" then return xunren(ai, fields) end
+  if request == "qun094_2-give" then return xunren(ai) end
   if request == "shu060_2-invoke" then
     if not Cost.select(ai, extra.max_c_num or 1) then return "" end
     return chooseTargets(ai, support, fields, extra, true)

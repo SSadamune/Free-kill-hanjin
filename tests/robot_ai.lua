@@ -2789,16 +2789,19 @@ function Testqiao_robot_ai:testStrategyAxisValuesEnemyReactionsAndChangesNativeJ
     room:setPlayerProperty(player, "shield", 0)
     local jink = give(room, player, "qiao__jink")
     local function slash()
-      room:useCard { from = enemy, tos = { player }, card = give(room, enemy, "qiao__slash"), extraUse = true }
+      local responses = {}
+      room:useCard {
+        from = enemy, tos = { player }, card = give(room, enemy, "qiao__slash"),
+        extraUse = true, cardsResponded = responses,
+      }
+      return table.map(responses, function(card) return card:getEffectiveId() end)
     end
-    slash()
+    lu.assertEquals(slash(), { jink.id })
     lu.assertEquals(player.hp, 3)
-    lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
     room:obtainCard(player, jink, true)
     ai.personalityAxes = { strategy = -1 }
-    slash()
+    lu.assertEquals(slash(), {})
     lu.assertEquals(player.hp, 2)
-    lu.assertEquals(room:getCardArea(jink.id), Card.PlayerHand)
   end)
 end
 
