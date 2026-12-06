@@ -83,12 +83,13 @@ skill:addEffect(fk.AfterCardUseDeclared, {
 })
 
 -- 兜底：询问返回的 use 若最终没有进入 room:useCard，临时占用不应跨回合。
+-- 回合开始先清理记录，避免把后台维护交给玩家排序或拖进额外阶段。
 skill:addEffect(fk.TurnStart, {
   global = true,
-  can_trigger = function(self, event, target, player)
+  can_refresh = function(self, event, target, player)
     return target == player
   end,
-  on_trigger = function(self, event, target, player)
+  on_refresh = function(self, event, target, player)
     C.clearReservations(player.room)
   end,
 })

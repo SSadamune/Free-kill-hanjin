@@ -107,6 +107,8 @@ C.registerCommander("qiao__somecommander", {
 
 ## 自动化验收
 
+上一回合遗留的统领能力占用在 `fk.TurnStart` 的刷新阶段释放，此时尚未处理武将技能。[廖化回归](../../../tests/sp_batch01.lua)通过完整回合检查发动顺序请求，并确认〖当先〗的额外出牌阶段开始前占用已释放。[优先级确定原则](../../../rulebook/definitions/settlement-principles.md#优先级确定原则)
+
 统领专项可运行 `python scripts/test.py --file tests/commander_retinue.lua`，也已纳入默认全量测试。专项用测试武将验证状态变化，并用正式王平和刘禅验证从君主阵亡、转野到移将用【杀】的完整流程。[王平的实装与回归](generals/quan/shu023.md#统领与无当飞军)
 
 机器人从当前请求能形成的来源中选择。确定目标后，它检查至少有一张武将牌能在失去自身技能后支付这次用牌，并比较保留武将牌、使用现有牌和取得可选翼从的收益。选择移将位置和士兵转换分别使用各自请求的最新候选。具体取舍见[统领能力与翼从选择](robot-ai.md#统领能力与翼从选择)。

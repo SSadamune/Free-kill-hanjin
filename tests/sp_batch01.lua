@@ -7,6 +7,7 @@ local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 local Heg = require "packages.hegemony.util"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local spData = require "packages.qiao.pkg.qiao_sp.data"
 
@@ -606,7 +607,10 @@ function Testqiao_sp_batch01:testShu027LiaohuaFirstRevealOrderAndExtraPlayPhase(
     lu.assertEquals(p1:getMark("@!!vanguard"), 1, "暗置再明置不得多发先驱")
 
     -- 2. 廖化正常回合：准备阶段前有一个额外出牌阶段，原出牌阶段照常进行
-    local phases = {}
+    local phases, turnStartChoices = {}, {}
+    local source = Commander.ensureSource(room, "qiao_heg__shu002")
+    lu.assertTrue(Commander.reserveAbility(room, source, p1))
+    local reservedAtExtraPhase
     local phaseSpy = fk.CreateSkill { name = "#test_sp_liaohua_phases" }
     phaseSpy:addEffect(fk.EventPhaseStart, {
       global = true,
@@ -614,6 +618,9 @@ function Testqiao_sp_batch01:testShu027LiaohuaFirstRevealOrderAndExtraPlayPhase(
         return target == p1 and player == p1
       end,
       on_refresh = function(self, event, target, player, data)
+        if #phases == 0 then
+          reservedAtExtraPhase = Commander.abilityReserved(room, source.general)
+        end
         table.insert(phases, data.phase)
       end,
     })
@@ -621,7 +628,18 @@ function Testqiao_sp_batch01:testShu027LiaohuaFirstRevealOrderAndExtraPlayPhase(
     Fk.skills[spyInst.name] = spyInst
     room:addSkill(spyInst)
 
-    GameEvent.Turn:create(TurnData:new(p1, "game_rule")):exec()
+    skill_test.withSkillRequests(room, "trigger", {
+      askToChoices = function(self, player, params, original)
+        if player == p1 and #phases == 0 then
+          table.insert(turnStartChoices, table.simpleClone(params.choices))
+        end
+        return original(self, player, params)
+      end,
+    }, function()
+      GameEvent.Turn:create(TurnData:new(p1, "game_rule")):exec()
+    end)
+    lu.assertEquals(turnStartChoices, {}, "统领占用清理不应与当先一起弹出发动选择")
+    lu.assertFalse(reservedAtExtraPhase, "额外出牌阶段开始前应已清理上一回合的占用")
     lu.assertEquals(phases, {
       Player.Play,
       Player.Start,
