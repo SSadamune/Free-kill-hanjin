@@ -344,8 +344,8 @@ local function ascensionHints(room, names, freeAssign)
         local original = Guest.resolve(name, allowed, Guest.replacementEnabled(room))
         factions = original and original.kingdoms or {}
       end
-      if Ascension.allows_lord_ascension(room, lord) and table.find(factions, function(kingdom)
-        return table.contains(allowed, kingdom)
+      if table.find(factions, function(kingdom)
+        return table.contains(allowed, kingdom) and Ascension.allows_lord_ascension(room, lord, kingdom)
       end) then hints[name] = true end
     end
   end

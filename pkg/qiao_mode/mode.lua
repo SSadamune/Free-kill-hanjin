@@ -592,7 +592,7 @@ function M.create(base, name)
     else
       local row = W.ComboRow {
         _settingsKey = Ascension.lordSetting, title = "qiao_lord_ascension",
-        model = { Ascension.lordEnabled, Ascension.lordDisabled, Ascension.lordByBanScheme },
+        model = { Ascension.lordEnabled, Ascension.lordFirstOnly, Ascension.lordDisabled, Ascension.lordByBanScheme },
         value = lordPolicy,
       }
       row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }

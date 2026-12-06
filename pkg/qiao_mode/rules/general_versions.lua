@@ -18,6 +18,7 @@ M.MIN_WILD_PLAYERS = 5
 M.families = {}
 M.lords = {} -- lord -> { normal = name, kingdoms = { ... } }
 M.loyalties = {} -- loyalty version name -> { normal = name, name = version }
+local firstLords = {}
 
 local function assertGeneral(name, role)
   assert(type(name) == "string" and name ~= "", "A " .. role .. " general needs a name")
@@ -63,6 +64,16 @@ function M.register(spec)
       end
       M.lords[spec.lord] = { normal = normal, kingdoms = kingdoms, wildLord = spec.wildLord,
         lordSkill = spec.lordSkill }
+      -- 正式常规君主的程序 ID 包含其牌面编号。野君使用独立的双编号。
+      local number = tonumber(spec.lord:match("^qiao_heg__em_%l+(%d+)$"))
+      if number and not spec.wildLord then
+        for _, kingdom in ipairs(kingdoms) do
+          local first = firstLords[kingdom]
+          if not first or number < first.number then
+            firstLords[kingdom] = { name = spec.lord, number = number }
+          end
+        end
+      end
       lord:addCompanionRule(function(self, other)
         return M.lord_companion(self, other, Fk:currentRoom())
       end)
@@ -129,6 +140,11 @@ end
 
 function M.lord_is_for(name, kingdom)
   return table.contains(M.lord_kingdoms(name), kingdom)
+end
+
+function M.first_lord(kingdom)
+  local first = firstLords[kingdom]
+  return first and first.name
 end
 
 --- 君主与所属势力的武将成对。房间内采用本局可用的主客势力。

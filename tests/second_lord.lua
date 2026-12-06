@@ -1196,6 +1196,7 @@ function Testsecond_lord:testLordPolicyControlsHintsAndActualFirstTurnAscension(
     { Modes.collection, true, true, true },
     { Modes.collection, false, false, false },
     { Modes.free, A.lordEnabled, true, true },
+    { Modes.free, A.lordFirstOnly, true, true },
     { Modes.free, A.lordDisabled, false, false },
     { Modes.free, A.lordByBanScheme, true, false },
   } do
@@ -1214,6 +1215,33 @@ function Testsecond_lord:testLordPolicyControlsHintsAndActualFirstTurnAscension(
     lu.assertEquals(#prompts.convert, allowed and 1 or 0)
     lu.assertEquals(p.general, allowed and lord or "anjiang")
   end
+end
+
+function Testsecond_lord:testFirstLordPolicyUsesPrintedNumbersAndBlocksLaterSuccession()
+  freshRoom({ _mode = { [A.lordSetting] = A.lordFirstOnly } }, Modes.free)
+  local departed, candidate = player(1), player(2)
+  local zhangjiao, yuanshao, dongzhuo = "qiao_heg__qun010", "qiao_heg__qun004", "qiao_heg__qun006"
+  local deputy = "qiao_test__qun_1"
+  FkTest.runInRoom(function()
+    for kingdom, code in pairs({ wei = "wei001", shu = "shu001", wu = "wu001",
+      qun = "qun004", han = "han001", jin = "jin001" }) do
+      lu.assertEquals(V.first_lord(kingdom), "qiao_heg__em_" .. code)
+    end
+    lu.assertFalse(A.allows_lord_ascension(room(), "qiao_heg__em_am_wei002_jin009", "wei"))
+    room():setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
+    local offers = { zhangjiao, yuanshao, dongzhuo, deputy }
+    local hints = Selection.askData(room(), offers).component.model.prop.extraData.ascensions
+    lu.assertEquals(hints[yuanshao], true)
+    lu.assertNil(hints[zhangjiao])
+    lu.assertNil(hints[dongzhuo])
+    revealed(departed, V.lord_version(yuanshao), deputy, "qun")
+    hidden(candidate, dongzhuo, deputy, "qun")
+    room():setCurrent(candidate)
+  end)
+  local prompts = captureAscensionPrompts()
+  FkTest.runInRoom(function() room():killPlayer { who = departed } end)
+  lu.assertEquals(prompts.succession, {})
+  lu.assertEquals(candidate.general, "anjiang")
 end
 
 function Testsecond_lord:testEnabledLordPolicyAllowsBannedTargetToInherit()

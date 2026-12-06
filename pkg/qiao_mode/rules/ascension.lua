@@ -31,6 +31,7 @@ M.YINYANG_MARK = "qiao_ascension_yinyang"
 M.LORD_DEATH_MARK = "qiao_lord_death_done"
 M.lordSetting = "qiao_lord_ascension_policy"
 M.lordEnabled = "qiao_lord_ascension_enabled"
+M.lordFirstOnly = "qiao_lord_ascension_first_only"
 M.lordDisabled = "qiao_lord_ascension_disabled"
 M.lordByBanScheme = "qiao_lord_ascension_by_bans"
 
@@ -69,16 +70,19 @@ function M.lord_policy(mode, value)
   if mode == Modes.collection then
     return value == false and M.lordDisabled or M.lordEnabled
   end
-  if mode == Modes.free and (value == M.lordEnabled or value == M.lordDisabled) then
+  if mode == Modes.free and (value == M.lordEnabled or value == M.lordFirstOnly or value == M.lordDisabled) then
     return value
   end
   return M.lordByBanScheme
 end
 
-function M.allows_lord_ascension(room, name)
+function M.allows_lord_ascension(room, name, kingdom)
   if not FaqRules.allows_lord_ascension(room) or not Versions.is_lord(name) then return false end
   if name == WildLord.general and Locked.isHumanVsAI(room) then return false end
   local policy = M.lord_policy(room:getSettings("gameMode"), room:getSettings(M.lordSetting))
+  if policy == M.lordFirstOnly then
+    return Versions.first_lord(kingdom) == name
+  end
   return policy == M.lordEnabled or (policy == M.lordByBanScheme and RoomBans.allows(room, name))
 end
 
@@ -131,7 +135,7 @@ function M.lord_candidate(room, player, deadKingdom)
   if main == nil then return nil end
   if player.general ~= "anjiang" and Versions.is_lord(main) then return nil end
   local lord = Versions.lord_version(main)
-  if not M.allows_lord_ascension(room, lord) or not Versions.lord_is_for(lord, deadKingdom) then return nil end
+  if not M.allows_lord_ascension(room, lord, deadKingdom) or not Versions.lord_is_for(lord, deadKingdom) then return nil end
   if lord == WildLord.general and (WildLord.taken(room) or WildLord.originKingdom(room, player, main) ~= deadKingdom) then return nil end
   if player.kingdom == "wild" then return nil end
   if not isUnknown(player.kingdom) and player.kingdom ~= deadKingdom then return nil end
@@ -216,7 +220,7 @@ function M.ascend(room, player, newMain, kingdom, options)
   if options.kind == "loyalty" and not canPledgeTo(player, kingdom) then return false end
   -- 防御性复核：提供选项前各入口已过滤；询问期间到提交前若目标被禁或人数不符则不执行。
   if becomesLord then
-    if not M.allows_lord_ascension(room, newMain) then return false end
+    if not M.allows_lord_ascension(room, newMain, kingdom) then return false end
   elseif not RoomBans.allows(room, newMain) then
     return false
   end
@@ -501,15 +505,17 @@ local function turnAscensionCandidates(room, player)
   local main = M.actual_main(player)
   if main == nil or Fk.generals[main] == nil or Fk.generals[main].kingdom == "wild" then return end
   local lord = Versions.lord_version(main)
-  if player:prohibitReveal() or not M.allows_lord_ascension(room, lord) then return end
+  if player:prohibitReveal() or not Versions.is_lord(lord) then return end
   local allowed = room:getBanner("all_kingdoms") or {}
   if lord == WildLord.general then
     local kingdom = WildLord.originKingdom(room, player, main)
-    if not WildLord.taken(room) and table.contains(allowed, kingdom) then return lord, { kingdom } end
+    if not WildLord.taken(room) and table.contains(allowed, kingdom)
+      and M.allows_lord_ascension(room, lord, kingdom) then return lord, { kingdom } end
     return
   end
   local kingdoms = table.filter(Versions.lord_kingdoms(lord), function(kingdom)
     return table.contains(allowed, kingdom)
+      and M.allows_lord_ascension(room, lord, kingdom)
       and not M.has_lord(room, kingdom)
       and not M.population_blocks(room, player, kingdom)
   end)
