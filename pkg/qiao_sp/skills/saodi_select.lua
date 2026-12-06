@@ -3,9 +3,8 @@ local skill = fk.CreateSkill {
   name = "#qiao__skill_wei085_1_select",
 }
 
-local function candidatePaths(extra)
-  if type(extra) ~= "table" then return {}, {} end
-  return extra.cw or {}, extra.ccw or {}
+local function candidatePaths(self)
+  return self.cw or {}, self.ccw or {}
 end
 
 skill:addEffect("active", {
@@ -13,12 +12,12 @@ skill:addEffect("active", {
   max_card_num = 0,
   min_target_num = 1,
   max_target_num = function(self, player)
-    local cw, ccw = candidatePaths(self.extra_data)
+    local cw, ccw = candidatePaths(self)
     return math.max(#cw, #ccw)
   end,
   card_filter = Util.FalseFunc,
   target_filter = function(self, player, to_select, selected)
-    local cw, ccw = candidatePaths(self.extra_data)
+    local cw, ccw = candidatePaths(self)
     local inCw = table.contains(cw, to_select.id)
     local inCcw = table.contains(ccw, to_select.id)
     if not inCw and not inCcw then return false end

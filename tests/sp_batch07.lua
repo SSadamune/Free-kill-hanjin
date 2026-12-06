@@ -1,6 +1,7 @@
 -- SP 第 07 批定向回归：阵法队列、势力和座次变化（7 将，14 项牌面技能）。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
+local client_room = __dofile("../../../tests/support/client_room.lua")
 local H = require "packages.hegemony.util"
 local ArraySummon = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
@@ -121,21 +122,25 @@ function Testqiao_sp_batch07:testWei085TianyuSaodiAndYuanzhen()
     equip(ty, "qiao__qinggang_sword")
     equip(ty, "qiao__chitu")
     local slash = give(ty, "qiao__slash", Card.Spade, 7)
-    -- 校验扫狄选路约束：不能同时选顺时针的甲与逆时针的丁。
-    local sel = Fk.skills["#qiao__skill_wei085_1_select"]
-    sel.extra_data = { cw = { a.id, b.id }, ccw = { e.id, d.id } }
-    lu.assertTrue(sel:targetFilter(ty, a, {}, {}))
-    lu.assertTrue(sel:targetFilter(ty, b, { a }, {}))
-    lu.assertFalse(sel:targetFilter(ty, d, { a }, {}))
-    sel.extra_data = nil
-
     -- 实战发动扫狄：原本对丙用【杀】，选择顺时针路径上的甲、乙同时成为目标。
-    FkTest.setNextReplies(ty, { replyActive("#qiao__skill_wei085_1_select", {}, { a.id, b.id }) })
     FkTest.setNextReplies(a, { "__cancel" })
     FkTest.setNextReplies(b, { "__cancel" })
     FkTest.setNextReplies(c, { "__cancel" })
     local hpA, hpB, hpC, hpD = a.hp, b.hp, c.hp, d.hp
-    room:useCard { from = ty, tos = { c }, card = slash }
+    skill_test.withSkillRequests(room, "#qiao__skill_wei085_1_select", {
+      askToUseActiveSkill = function(self, who, params, ask)
+        local reply = client_room.confirmSelection(self, who, params, {}, { a, b }, function(handler)
+          lu.assertTrue(handler:targetValidity(d.id))
+          handler:update("Photo", a.id, "click", { selected = true })
+          lu.assertTrue(handler:targetValidity(b.id))
+          lu.assertFalse(handler:targetValidity(d.id))
+        end)
+        FkTest.setNextReplies(who, { reply })
+        return ask(self, who, params)
+      end,
+    }, function()
+      room:useCard { from = ty, tos = { c }, card = slash }
+    end)
     lu.assertEquals(a.hp, hpA - 1)
     lu.assertEquals(b.hp, hpB - 1)
     lu.assertEquals(c.hp, hpC - 1)
@@ -174,6 +179,43 @@ function Testqiao_sp_batch07:testWei085TianyuSaodiAndYuanzhen()
     FkTest.setNextReplies(enemy, { "__cancel" })
     room:useCard { from = enemy, tos = { tianyu }, card = slash }
     lu.assertEquals(enemy.hp, hpEnemy - 1)
+  end)
+end
+
+function Testqiao_sp_batch07:testWei085SaodiClientAddsDuelTargetsOnShortestPath()
+  local room = FkTest.room
+  local players = room.players
+  local ty, first, second, original = players[2], players[4], players[5], players[6]
+  local selector = "#qiao__skill_wei085_1_select"
+  inRoom(function()
+    skill_test.installDualGenerals(room, ty, { main = "qiao_heg__wei085", deputy = "qiao_test__wei_2", kingdom = "wei" })
+    room:killPlayer { who = players[3] }
+    room:setCurrent(ty)
+    ty.phase = Player.Play
+    for _, p in ipairs(room.alive_players) do clearCards(p) end
+    local duel = give(ty, "qiao__duel", Card.Spade, 1)
+    local hpFirst, hpSecond, hpOriginal, hpLongerPath = first.hp, second.hp, original.hp, players[1].hp
+    skill_test.withSkillRequests(room, selector, {
+      askToUseActiveSkill = function(self, who, params, ask)
+        local reply = client_room.confirmSelection(self, who, params, {}, { first, second }, function(handler)
+          local photos = handler.scene:getAllItems("Photo")
+          lu.assertTrue(photos[first.id].enabled, "4 号应可追加为【决斗】目标")
+          lu.assertTrue(photos[second.id].enabled, "5 号应可追加为【决斗】目标")
+          for _, seat in ipairs({ 1, 2, 3, 6, 7, 8 }) do
+            lu.assertFalse(handler:targetValidity(players[seat].id))
+          end
+          lu.assertEquals(Fk.skills[selector]:getMaxTargetNum(handler.player), 2)
+        end)
+        FkTest.setNextReplies(who, { reply })
+        return ask(self, who, params)
+      end,
+    }, function()
+      room:useCard { from = ty, tos = { original }, card = duel }
+    end)
+    lu.assertEquals(first.hp, hpFirst - 1)
+    lu.assertEquals(second.hp, hpSecond - 1)
+    lu.assertEquals(original.hp, hpOriginal - 1)
+    lu.assertEquals(players[1].hp, hpLongerPath)
   end)
 end
 
