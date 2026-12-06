@@ -870,11 +870,23 @@ function Testqiao_sp_batch01:testWu031ZhuranDanshouCountsLossEventsAcrossAllFour
         seenPrompt = handler.change._prompt
         lu.assertFalse(handler:targetValidity(far.id), "攻击范围外的角色不可选")
         lu.assertTrue(handler:targetValidity(near.id))
-        for _, cid in ipairs(cardsToPick) do
-          lu.assertTrue(handler:cardValidity(cid))
-          handler:update("CardItem", cid, "click", { selected = true })
+        -- 保留预选中属于本场景的费用，改选其余费用。
+        for _, cid in ipairs(table.simpleClone(handler.pendings)) do
+          if not table.contains(cardsToPick, cid) then
+            handler:update("CardItem", cid, "click", { selected = false })
+          end
         end
-        handler:update("Photo", near.id, "click", { selected = true })
+        for _, cid in ipairs(cardsToPick) do
+          if not table.contains(handler.pendings, cid) then
+            lu.assertTrue(handler:cardValidity(cid))
+            handler:update("CardItem", cid, "click", { selected = true })
+          end
+        end
+        if not table.contains(handler.selected_targets, near.id) then
+          handler:update("Photo", near.id, "click", { selected = true })
+        end
+        lu.assertItemsEquals(handler.pendings, cardsToPick)
+        lu.assertEquals(handler.selected_targets, { near.id })
         lu.assertTrue(handler:feasible())
         handler:update("Button", "OK", "click", {})
         handler:_finish()
