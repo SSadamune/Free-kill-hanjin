@@ -5,6 +5,7 @@
 --   * 在回合结束时逐条结算泰然的记录，先回复该次失去的体力，再按该次实际
 --     弃牌数摸牌。每条记录分别结算，不合并为一个总值。
 local R = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill {
   name = R.RULE_SKILL,
@@ -41,29 +42,29 @@ skill:addEffect(fk.HpChanged, {
   end,
 })
 
-skill:addEffect(fk.TurnEnd, {
+Selection.addNamedTrigger(skill, fk.TurnEnd, "泰然：回复体力并摸牌", {
   global = true,
-  can_refresh = function(self, event, target, player)
-    return target ~= nil and not target.dead and #R.tairanRecords(target) > 0
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, player)
+    return target == player and not player.dead and #R.tairanRecords(player) > 0
   end,
-  on_refresh = function(self, event, target, player)
-    local room = target.room
-    local records = R.tairanRecords(target)
-    for _, record in ipairs(records) do
-      if target.dead then break end
-      if (record.hp or 0) > 0 then
-        room:recover {
-          who = target,
-          num = record.hp,
-          recoverBy = target,
-          skillName = R.RULE_SKILL,
-        }
-      end
-      if not target.dead and (record.cards or 0) > 0 then
-        target:drawCards(record.cards, R.RULE_SKILL)
-      end
+  trigger_times = function(self, event, target, player)
+    return #R.tairanRecords(player) + (event.invoked_times[self.name] or 0)
+  end,
+  on_trigger = function(self, event, target, player)
+    local room = player.room
+    local record = R.takeTairanRecord(room, player)
+    if (record.hp or 0) > 0 then
+      room:recover {
+        who = player,
+        num = record.hp,
+        recoverBy = player,
+        skillName = R.RULE_SKILL,
+      }
     end
-    R.clearTairanRecords(room, target)
+    if not player.dead and (record.cards or 0) > 0 then
+      player:drawCards(record.cards, R.RULE_SKILL)
+    end
   end,
 })
 

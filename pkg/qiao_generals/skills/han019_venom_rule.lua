@@ -7,6 +7,12 @@ local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local PENDING = "qiao_han019_venom_pending"
 local skill = fk.CreateSkill { name = "qiao__han019_venom_rule" }
 
+local function pendingFor(player)
+  return table.filter(player.room:getTag(PENDING) or {}, function(entry)
+    return entry.target == player.id
+  end)
+end
+
 ---@param room Room
 ---@param source string
 ---@return ServerPlayer?, boolean?
@@ -25,24 +31,38 @@ end
 
 skill:addEffect(fk.TurnEnd, {
   global = true,
-  can_refresh = function(self, event, target, player)
-    return player ~= nil and #(player.room:getTag(PENDING) or {}) > 0
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, player)
+    return not player.dead and #pendingFor(player) > 0
   end,
-  on_refresh = function(self, event, target, player)
+  trigger_times = function(self, event, target, player)
+    return #pendingFor(player) + (event.invoked_times[self.name] or 0)
+  end,
+  on_trigger = function(self, event, target, player)
     local room = player.room
-    local list = room:getTag(PENDING) or {}
-    room:setTag(PENDING, {})
-    for _, entry in ipairs(list) do
-      local targetPlayer = room:getPlayerById(entry.target)
-      if targetPlayer ~= nil and not targetPlayer.dead then
-        room:loseHp(targetPlayer, 1, "qiao__skill_han019_2")
-        if targetPlayer:isAlive() then
-          local owner, isDeputy = locateSource(room, entry.source)
-          if owner ~= nil then H.removeGeneral(owner, isDeputy) end
-        end
-      end
+    local list = room:getTag(PENDING)
+    local entry = table.find(list, function(item) return item.target == player.id end)
+    table.removeOne(list, entry)
+    room:setTag(PENDING, list)
+    room:loseHp(player, 1, "qiao__skill_han019_2")
+    if player:isAlive() then
+      local owner, isDeputy = locateSource(room, entry.source)
+      if owner ~= nil then H.removeGeneral(owner, isDeputy) end
     end
   end,
 })
+
+skill:addEffect(fk.TurnEnd, {
+  global = true,
+  late_refresh = true,
+  can_refresh = function(self, event, target, player)
+    return target == player and #(player.room:getTag(PENDING) or {}) > 0
+  end,
+  on_refresh = function(self, event, target, player)
+    player.room:setTag(PENDING, {})
+  end,
+})
+
+Fk:loadTranslationTable { [skill.name] = "蛊毒：失去体力" }
 
 return skill

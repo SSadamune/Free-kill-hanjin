@@ -82,11 +82,11 @@ function M.tairanRecords(player)
   return player:getTableMark(M.TAIRAN_RECORD)
 end
 
----@param room Room
----@param player Player
-function M.clearTairanRecords(room, player)
-  if room == nil or player == nil then return end
-  room:setPlayerMark(player, M.TAIRAN_RECORD, {})
+function M.takeTairanRecord(room, player)
+  local records = M.tairanRecords(player)
+  local record = table.remove(records, 1)
+  room:setPlayerMark(player, M.TAIRAN_RECORD, records)
+  return record
 end
 
 return M

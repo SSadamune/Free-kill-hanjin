@@ -82,7 +82,17 @@ end
 
 function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemovesCard()
   local room, player, target = FkTest.room, p(1), p(2)
-  inRoom(function() target.hp = 2; player.phase = Player.Finish end)
+  local jingce = "qiao__skill_wei032_1"
+  local choices, hpAtJingce
+  inRoom(function()
+    room.current = player
+    target.hp = 2
+    player.phase = Player.Finish
+    room:handleAddLoseSkills(target, jingce, nil, false, true)
+    for _ = 1, 2 do
+      room.logic:trigger(fk.AfterCardUseDeclared, target, { card = Fk:cloneCard("qiao__slash") })
+    end
+  end)
   skill_test.withSkillRequests(room, GUDU, {
     askToSkillInvoke = function(self, who, params, original)
       if params.skill_name == GUDU then return true end
@@ -91,9 +101,26 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
   }, function()
     inRoom(function()
       room:recover { who = target, num = 1, recoverBy = target, skillName = "test" }
-      room.logic:trigger(fk.TurnEnd, player, TurnData:new(player, "game_rule", { Player.Start }))
+      skill_test.withSkillRequests(room, "trigger", {
+        askToChoices = function(self, who, params)
+          lu.assertIs(who, target)
+          choices = table.map(params.choices, function(choice) return Fk:translate(choice) end)
+          return { assert(table.find(params.choices, function(choice) return Fk:translate(choice) == "精策" end)) }
+        end,
+      }, function()
+        skill_test.withSkillRequests(room, jingce, {
+          askToSkillInvoke = function()
+            hpAtJingce = target.hp
+            return true
+          end,
+        }, function()
+          room.logic:trigger(fk.TurnEnd, player, TurnData:new(player, "game_rule", { Player.Start }))
+        end)
+      end)
     end)
   end)
+  lu.assertItemsEquals(choices, { "蛊毒：失去体力", "精策" })
+  lu.assertEquals(hpAtJingce, 2, "受蛊毒的角色可以先结算自己的精策")
   lu.assertEquals(target.hp, 1)
   local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
   lu.assertTrue((Exchange.actualGeneral(player, false) or ""):startsWith("blank_"))

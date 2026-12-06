@@ -178,13 +178,40 @@ function Testqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLo
   lu.assertEquals(p.hp, p.maxHp - 2)
 
   -- 后续不得依赖当前仍有泰然。
+  local jingce = "qiao__skill_wei032_1"
   inRoom(function()
     room:handleAddLoseSkills(p, "-" .. TAIRAN, nil, false, true)
+    room:handleAddLoseSkills(p, jingce, nil, false, true)
+    for _ = 1, p.hp + 1 do
+      room.logic:trigger(fk.AfterCardUseDeclared, p, { card = Fk:cloneCard("qiao__slash") })
+    end
   end)
   lu.assertFalse(p:hasSkill(TAIRAN))
-  triggerTurnEnd(room, p)
+  local orderRequests, recordsAtJingce = 0, nil
+  skill_test.withSkillRequests(room, "trigger", {
+    askToChoices = function(self, who, params)
+      lu.assertIs(who, p)
+      orderRequests = orderRequests + 1
+      local tairan = assert(table.find(params.choices, function(choice)
+        return choice:find(R.RULE_SKILL, 1, true) ~= nil
+      end))
+      local jingceChoice = assert(table.find(params.choices, function(choice)
+        return Fk:translate(choice) == "精策"
+      end))
+      return { orderRequests == 1 and tairan or jingceChoice }
+    end,
+  }, function()
+    skill_test.withSkillRequests(room, jingce, {
+      askToSkillInvoke = function()
+        recordsAtJingce = #R.tairanRecords(p)
+        return true
+      end,
+    }, function() triggerTurnEnd(room, p) end)
+  end)
+  lu.assertEquals(orderRequests, 2)
+  lu.assertEquals(recordsAtJingce, 1, "可以在两次泰然后续之间发动精策")
   lu.assertEquals(p.hp, p.maxHp)
-  lu.assertEquals(#p:getCardIds("h"), 2)
+  lu.assertEquals(#p:getCardIds("h"), 4)
 end
 
 function Testqiao_jin_resources:testTairanRecordsActualLossBeforeRescue()

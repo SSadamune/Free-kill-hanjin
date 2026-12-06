@@ -84,6 +84,13 @@ function Testqiao_wu020_xusheng:testYichengDrawsThenDelayedDiscard()
   end)
   lu.assertEquals(choices, { { DELAY }, { DELAY, USE_EQUIP } })
   lu.assertTrue(table.contains(ally:getCardIds("h"), spare))
+  local jingce = "qiao__skill_wei032_1"
+  local orderChoices, heldSpareAtJingce
+  inRoom(function()
+    room:handleAddLoseSkills(ally, jingce, nil, false, true)
+    ally.hp = 1
+    room.logic:trigger(fk.AfterCardUseDeclared, ally, { card = Fk:cloneCard("qiao__slash") })
+  end)
   skill_test.withSkillRequests(room, "qiao__wu020_yicheng_rule", {
     askToDiscard = function(self, who, params, original)
       if params.skill_name == "qiao__wu020_yicheng_rule" then
@@ -93,10 +100,27 @@ function Testqiao_wu020_xusheng:testYichengDrawsThenDelayedDiscard()
       return original(self, who, params)
     end,
   }, function()
-    inRoom(function()
-      room.logic:trigger(fk.TurnEnd, source, TurnData:new(source, "game_rule", { Player.Start }))
+    skill_test.withSkillRequests(room, "trigger", {
+      askToChoices = function(self, who, params)
+        lu.assertIs(who, ally)
+        orderChoices = table.map(params.choices, function(choice) return Fk:translate(choice) end)
+        return { assert(table.find(params.choices, function(choice) return Fk:translate(choice) == "精策" end)) }
+      end,
+    }, function()
+      skill_test.withSkillRequests(room, jingce, {
+        askToSkillInvoke = function()
+          heldSpareAtJingce = table.contains(ally:getCardIds("h"), spare)
+          return true
+        end,
+      }, function()
+        inRoom(function()
+          room.logic:trigger(fk.TurnEnd, source, TurnData:new(source, "game_rule", { Player.Start }))
+        end)
+      end)
     end)
   end)
+  lu.assertItemsEquals(orderChoices, { "疑城：弃牌", "精策" })
+  lu.assertTrue(heldSpareAtJingce, "受疑城的角色可以先结算自己的精策")
   lu.assertFalse(table.contains(ally:getCardIds("h"), spare))
 end
 
