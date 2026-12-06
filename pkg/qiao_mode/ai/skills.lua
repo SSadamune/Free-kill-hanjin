@@ -46,6 +46,8 @@ local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 
 -- A second general can supply its own use of the same limited skill. Look up
@@ -594,10 +596,16 @@ function M.active(ai, data)
       if budget <= 0 then return "" end
     elseif key == "#qiao__skill_wei009_1-discard-judge" then
       local player = ai.player
-      if not table.find(player:getCardIds("j"), function(id)
-        return Board.harmfulDelay(player:getVirtualEquip(id) or Fk:getCardById(id))
-      end) then return "" end
-      budget = 2
+      budget = 0
+      for _, id in ipairs(player:getCardIds("j")) do
+        local card = player:getVirtualEquip(id) or Fk:getCardById(id)
+        if Board.harmfulDelay(card) then
+          budget = math.max(budget, 2 * Delayed.phaseWeight(ai, player))
+        elseif card.trueName == "lightning" and Delayed.hasJuxian(ai, player) then
+          budget = math.max(budget, Removal.judgeValue(ai, player, card) or 0)
+        end
+      end
+      if budget <= 0 then return "" end
     elseif key == "#qiao__skill_wei009_1-discard-discard" then
       if ai.player:getHandcardNum() - ai.player:getMaxCards() < 3 then return "" end
       return Cost.select(ai, 1, 2, function(id)

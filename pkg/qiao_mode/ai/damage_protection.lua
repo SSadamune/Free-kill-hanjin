@@ -18,8 +18,15 @@ function M.hidden(player)
   return player and (player.general == "anjiang" or player.deputyGeneral == "anjiang")
 end
 
-function M.cardImmune(target, card)
-  return target:getMark(SP.QIANYA_MARK) > 0 and (card.trueName == "slash" or card.type == Card.TypeTrick)
+function M.youyouCancels(ai, target, card)
+  return card.type == Card.TypeTrick and ai.room.current ~= target
+    and target:getMark("qiao_youyou_targets-turn") == 1
+    and M.visible(ai, target, "qiao__skill_jinqun080_1")
+end
+
+function M.cardImmune(ai, target, card)
+  return M.youyouCancels(ai, target, card)
+    or (target:getMark(SP.QIANYA_MARK) > 0 and (card.trueName == "slash" or card.type == Card.TypeTrick))
 end
 
 function M.sourceBlocked(ai, source)
@@ -140,7 +147,7 @@ local function attackPressure(ai, target)
   if source ~= target and ai.room.current == source and source.phase == Player.Play and ai:isEnemy(target) then
     local attack = table.find(source:getHandlyIds(), function(id)
       local card = Fk:getCardById(id)
-      return card.is_damage_card and not M.cardImmune(target, card) and source:canUseTo(card, target)
+      return card.is_damage_card and not M.cardImmune(ai, target, card) and source:canUseTo(card, target)
     end)
     if attack then
       local survival = math.min(1, 0.9 ^ math.max(0, target:getHandcardNum() - 1))

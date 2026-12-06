@@ -36,9 +36,16 @@ end
 
 local function value(ai, data, suit, number)
   local friendly, hostile = ai:isFriend(data.who), ai:isEnemy(data.who)
-  if data.reason == "lightning_skill" or data.reason == "qiao__lightning_skill" then
+  local effect = Damage.effect(ai, data.who)
+  local card = effect and effect.card
+  local delayed = card and card.sub_type == Card.SubtypeDelayedTrick
+    and (data.reason == card.name or data.reason == card.trueName)
+  local reason = delayed and card.trueName .. "_skill" or data.reason
+  local reversed = delayed and table.contains(data.pattern["else"] or {}, "good") or false
+  if reason == "lightning_skill" or reason == "qiao__lightning_skill" then
     if not friendly and not hostile and not data.who.chained then return end
-    if suit ~= Card.Spade or number < 2 or number > 9 then return 0 end
+    local hit = suit == Card.Spade and number >= 2 and number <= 9
+    if hit == reversed then return 0 end
     return Damage.value(Damage.assess(ai, data.who, 3, fk.ThunderDamage))
   end
   if not friendly and not hostile then return end
@@ -51,8 +58,8 @@ local function value(ai, data, suit, number)
     end
     return
   end
-  local success = good(data.reason, suit, number)
-  if success ~= nil then return success == friendly and 1 or 0 end
+  local success = good(reason, suit, number)
+  if success ~= nil then return (success ~= reversed) == friendly and 1 or 0 end
 end
 
 function M.choose(ai, ghost)

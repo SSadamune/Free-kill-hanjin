@@ -5,6 +5,8 @@ local Heg = require "packages.hegemony.util"
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 
 local function visibleSkill(ai, player, name)
@@ -37,8 +39,7 @@ function M.unknown(ai, player)
       value = value + (side == 0 and bonus or Personality.skillValue(ai, bonus, side < 0))
     end
   end
-  if player:hasDelayedTrick("qiao__indulgence") or player:hasDelayedTrick("indulgence") then value = value * 0.25 end
-  return value * Diplomacy.supportWeight(ai, player)
+  return value * Delayed.playReadiness(ai, player) * Diplomacy.supportWeight(ai, player)
 end
 
 function M.handChange(ai, player, delta, before)
@@ -82,7 +83,7 @@ function M.blockDraw(ai, player)
     local base = math.min(count, 2)
     count = (base + Personality.skillValue(ai, count - base, true)) * (1 + Personality.resourcePressure(ai))
   end
-  return Personality.expectedValue(ai, 0.75 * count * M.unknown(ai, player))
+  return Personality.expectedValue(ai, 0.75 * count * M.unknown(ai, player) * Delayed.phaseWeight(ai, player))
 end
 
 return M

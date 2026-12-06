@@ -10,6 +10,8 @@ local Factions = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local Vine = require "packages.qiao.pkg.qiao_cards.skills.vine"
 local Heg = require "packages.hegemony.util"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 M.minimumThreat = 3
 
@@ -103,11 +105,14 @@ local function effectThreat(ai, effect, defenseCost, uncertain)
   local draw = Income.unknown(ai, target)
   if name == "lightning" then
     local hongyan = "qiao__skill_wu011_2"
-    if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then return 0 end
     local projected = Damage.assess(ai, target, 3, fk.ThunderDamage, { card = card })
-    return uncertain(8 / 52, damageThreat(ai, projected, target))
+    local harm = damageThreat(ai, projected, target)
+    if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then
+      return Delayed.hasJuxian(ai, target) and harm or 0
+    end
+    return uncertain(8 / 52, harm) * Delayed.lightningWeight(ai, target)
   elseif name == "indulgence" then
-    return uncertain(0.75, side * (2 + math.min(hand, 6) + 1.5 * draw))
+    return uncertain(0.75, side * (2 + math.min(hand, 6) + 1.5 * draw)) * Delayed.phaseWeight(ai, target)
   elseif name == "supply_shortage" then
     return side * Income.blockDraw(ai, target)
   elseif Removal.isCard(card) or name == "dismantlement" or name == "snatch" then

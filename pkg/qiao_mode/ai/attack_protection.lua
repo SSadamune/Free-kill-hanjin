@@ -28,7 +28,7 @@ local function attacks(ai)
 end
 
 local function forecast(ai, card, target, options)
-  if Protection.cardImmune(target, card) or Defense.armorBlocks(ai.player, card, target) then return 0 end
+  if Protection.cardImmune(ai, target, card) or Defense.armorBlocks(ai.player, card, target) then return 0 end
   options.source, options.card = ai.player, card
   options.ignoreTargetArmor = Defense.ignoresArmor(ai.player, card)
   local outcome = Damage.assess(ai, target, Damage.cardAmount(card, nil, ai.player), Damage.cardNature(card), options)

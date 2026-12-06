@@ -18,6 +18,8 @@
 
 〖据险〗会反转刘焉场上所有延时锦囊牌的判定生效条件，且每当延时锦囊牌对刘焉结算完毕后，刘焉可选择摸一张牌，或弃置一张牌并对一名其他角色造成 1 点伤害。 接线入口为 `fk.StartJudge`、`fk.CardEffectFinished`。 [qiao__skill_qunhan068_2](../../../../../pkg/qiao_buchen/skills/skill_qunhan068_2.lua)
 
+机器人将〖据险〗角色所受【兵粮寸断】与【乐不思蜀】的负面估值降至 20%，将【闪电】的负面估值提高至 7 倍。[机器人策略与验证](../../robot-ai.md#据险求安与悠悠)
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/qun-han068-liuyan.md#验收场景)

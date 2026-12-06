@@ -196,7 +196,7 @@ local function zhoutingUse(ai, extra)
   if not Cards.isHarmful(card) then return end
   ai:selectCard(id, true)
   if card.name == "qiao__collateral" then
-    if Cards.selectCollateral(ai) then return Requests.reply(ai) end
+    if Cards.selectCollateral(ai, card) then return Requests.reply(ai) end
     return ""
   end
   if card.trueName == "archery_attack" or card.trueName == "savage_assault" then

@@ -10,6 +10,7 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local H = require "packages.hegemony.util"
+local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local SunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
 
 local M = {}
@@ -392,7 +393,43 @@ function M.active(ai, skill, key, fields, extra)
   end
 end
 
+local qiuan, liangfan = "qiao__skill_weishu079_1", "qiao__skill_weishu079_2"
+
+local function canCollectLetter(player)
+  if Cost.effectable(player, liangfan) then return true end
+  local position = CardSkills.revealPosition(player, liangfan)
+  return position ~= nil and not player:prohibitReveal(position) and Fk.skills[liangfan]:isEffectable(player)
+end
+
+local function invokeQiuan(ai)
+  local player = ai.player
+  local frame = Selection.currentCost(player)
+  if not frame or not frame.event:isInstanceOf(fk.DamageInflicted) or frame.target ~= player then return false end
+  local damage = frame.data
+  if damage.prevented or damage.damage <= 0 or not damage.card then return false end
+
+  local outcome = Damage.assess(ai, player, damage.damage, damage.damageType, {
+    source = damage.from, card = damage.card, alreadyChained = damage.chain, resolvedAmount = true,
+  })
+  local _, dyingNow = Health.harm(ai, player, outcome.direct, outcome.directHpLoss)
+  if dyingNow then return true end
+
+  local gain, payment = 0, 0
+  if canCollectLetter(player) then
+    local dyingLater
+    payment, dyingLater = Health.harm(ai, player, 0, 1)
+    if dyingLater then return false end
+    local ids = Card:getIdList(damage.card)
+    for _, id in ipairs(ids) do
+      gain = gain + Cost.gainValue(ai, player, Fk:getCardById(id, true))
+    end
+    gain = Income.received(ai, player, gain, #ids)
+  end
+  return gain - payment > Damage.value(outcome)
+end
+
 function M.invoke(ai, name, key, fields)
+  if name == qiuan then return invokeQiuan(ai) end
   local id = tonumber(fields[3])
   local target = id and ai.room:getPlayerById(id)
   local player = ai.player

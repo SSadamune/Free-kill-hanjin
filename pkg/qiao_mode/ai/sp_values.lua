@@ -7,6 +7,8 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
+
 local M = { side = Diplomacy.sideValue }
 
 function M.player(ai, fields, index)
@@ -45,6 +47,7 @@ function M.remove(ai, target, flags, obtain)
 end
 
 function M.card(ai, card, target, use)
+  if Protection.youyouCancels(ai, target, card) then return M.draw(ai, target) end
   local name = card.trueName
   if name == "peach" or name == "god_salvation" then
     return M.side(ai, target) * Health.recovery(ai, target, 1)

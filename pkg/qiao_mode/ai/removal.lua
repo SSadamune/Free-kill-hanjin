@@ -1,10 +1,13 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
+local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
+
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
 
 local M = {}
 
@@ -57,9 +60,19 @@ function M.judgeValue(ai, owner, card)
   local name = card.trueName
   local ally = ai:isFriend(owner)
   if ally and (name == "indulgence" or name == "supply_shortage") then
-    return name == "indulgence" and 8 or Income.blockDraw(ai, owner)
+    return name == "indulgence" and 8 * Delayed.phaseWeight(ai, owner) or Income.blockDraw(ai, owner)
   end
-  if name == "lightning" and (ally or ai:isEnemy(owner)) and enemyRetrial(ai) then return 7.5 end
+  if name == "lightning" then
+    if Delayed.hasJuxian(ai, owner) then
+      if ally then
+        local outcome = Damage.assess(ai, owner, 3, fk.ThunderDamage, { card = card })
+        local harm = math.max(0, -outcome.balance)
+        return Personality.binaryValue(ai, 8 / 52, harm) * Delayed.lightningWeight(ai, owner)
+      end
+      return
+    end
+    if (ally or ai:isEnemy(owner)) and enemyRetrial(ai) then return 7.5 end
+  end
 end
 
 local function equipmentLoss(ai, target, card, id)

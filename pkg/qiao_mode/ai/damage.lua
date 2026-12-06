@@ -217,12 +217,19 @@ function M.group(ai, card, targets)
   local options = { source = source, card = card }
   local ordered = table.simpleClone(targets)
   ai.room:sortByAction(ordered)
+  local youyouDraw = 0
+  for _, target in ipairs(ordered) do
+    if Protection.youyouCancels(ai, target, card) then
+      if chained then chained[target] = nil end
+      youyouDraw = youyouDraw + Diplomacy.sideValue(ai, target) * Income.drawValue(ai, target, 1)
+    end
+  end
   for _, target in ipairs(ordered) do
     local vine = nature == fk.NormalDamage and (card.trueName == "archery_attack" or card.trueName == "savage_assault")
       and Cost.effectable(target, "qiao__vine_skill")
     local immune = card.trueName == "savage_assault" and (Cost.effectable(target, "qiao__skill_shu014_1")
       or Cost.effectable(target, "qiao__skill_shu015_1"))
-    if not vine and not immune and not Protection.cardImmune(target, card) then
+    if not vine and not immune and not Protection.cardImmune(ai, target, card) then
       local direct = modifiedAmount(ai, hits, target, amount, nature, options)
       addHit(hits, target, direct, nil, source, card)
       if chained then spread(ai, hits, chained, target, direct, nature, options) end
@@ -230,7 +237,7 @@ function M.group(ai, card, targets)
   end
   local followupValue = damageFollowups(ai, source, hits)
   local result = summarize(ai, hits)
-  result.balance = result.balance + followupValue + spFollowups(ai, hits)
+  result.balance = result.balance + followupValue + spFollowups(ai, hits) + youyouDraw
   return result
 end
 

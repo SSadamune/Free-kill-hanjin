@@ -15,6 +15,8 @@ local Tianxiang = require "packages.qiao.pkg.qiao_generals.skills.skill_wu011_1"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Heg = require "packages.hegemony.util"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 
 function M.beigeValue(ai, damage, payment)
@@ -31,9 +33,7 @@ function M.beigeValue(ai, damage, payment)
       local hand = source:getHandcardNum()
       if excluded and ai.room:getCardArea(excluded) == Card.PlayerHand then hand = hand - 1 end
       local play = 2 + 0.5 * math.min(4, hand)
-      if source:hasDelayedTrick("qiao__indulgence") or source:hasDelayedTrick("indulgence") then
-        play = 0.25 * play
-      end
+      play = play * Delayed.playReadiness(ai, source)
       spade = -sourceSide * (Income.drawPhaseCount(ai, source) * Income.unknown(ai, source) + play)
     end
   end

@@ -9,6 +9,8 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Targets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 local lieshi, gushe, weimeng = "qiao__skill_han027_1", "qiao__skill_wei058_1", "qiao__skill_shu074_2"
 local boyan, fenglue, cihuang = "qiao__skill_wu089_2", "qiao__skill_qun078_1", "qiao__skill_jin042_1"
@@ -150,8 +152,7 @@ function M.active(ai, key, fields, extra)
       if ai:isFriend(to) then
         local name = base(fields[4] or "")
         local readiness = pindian[name] and math.min(3, to:getHandcardNum()) or math.min(3, to.maxHp)
-        if to:hasDelayedTrick("qiao__indulgence") then readiness = readiness * 0.25 end
-        return ai:supportScore(to, 1 + readiness)
+        return ai:supportScore(to, 1 + readiness * Delayed.playReadiness(ai, to))
       end
     end)
   elseif key == "#qiao-lieshi" or key == "#qiao_lieshi-heart" then

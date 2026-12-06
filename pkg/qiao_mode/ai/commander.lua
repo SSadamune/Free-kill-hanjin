@@ -5,6 +5,8 @@ local RoleSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
@@ -213,6 +215,9 @@ local function fireAttack(ai, target, harm)
 end
 
 local function targetValue(ai, card, target)
+  if Protection.youyouCancels(ai, target, card) then
+    return Diplomacy.sideValue(ai, target) * Income.drawValue(ai, target, 1)
+  end
   local name = card.trueName
   if name == "slash" then return Cards.slashPlayValue(ai, card, target) end
   if name == "lure_tiger" then return Zongheng.lureValue(ai, target) end

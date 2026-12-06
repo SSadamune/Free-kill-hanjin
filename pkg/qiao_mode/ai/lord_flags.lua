@@ -12,6 +12,8 @@ local Qun = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
 local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local Shu = require "packages.qiao.pkg.qiao_bingqing.fa_shu"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 local shuFlag = "qiao__skill_em_shu001_flag"
 
@@ -71,7 +73,7 @@ local function weiSkill(ai, choices)
   end)
   local values = {
     qiao__skill_wei004_1 = enemiesWithHand >= 2 and draw * 1.4 or 0, -- 突袭
-    qiao__skill_wei009_1 = draw * (player:hasDelayedTrick("qiao__indulgence") and 1.75 or 0.45), -- 巧变
+    qiao__skill_wei009_1 = draw * (0.45 + (1 - Delayed.playReadiness(ai, player)) * (1.3 / 0.75)), -- 巧变
     qiao__skill_wei010_1 = enemiesWithHand > 0 and draw * 0.85 or 0, -- 断粮
     qiao__skill_wei016_1 = enemiesWithHand > 0 and draw * 0.85 or 0, -- 骁果
     qiao__skill_wei024_1 = draw * 0.6, -- 常令

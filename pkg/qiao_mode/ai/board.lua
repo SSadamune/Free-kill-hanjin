@@ -1,6 +1,8 @@
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {}
 
 function M.harmfulDelay(card)
@@ -22,7 +24,10 @@ local function moveScore(ai, from, to, id)
     local gain = WonderMap.placementValue(ai, to)
     return (ai:isEnemy(from) and loss or -loss) + (ai:isFriend(to) and gain or -gain)
   end
-  if area == Card.PlayerJudge and ai:isFriend(from) and (not to or ai:isEnemy(to)) and M.harmfulDelay(card) then return 4 end
+  if area == Card.PlayerJudge and ai:isFriend(from) and (not to or ai:isEnemy(to)) and M.harmfulDelay(card) then
+    local relief = Delayed.phaseWeight(ai, from)
+    return to and 2 * (relief + Delayed.phaseWeight(ai, to)) or 4 * relief
+  end
   if area == Card.PlayerEquip and ai:isEnemy(from) and (not to or ai:isFriend(to))
     and not from:hasSkill("qiao__skill_wu008_2") then
     return M.equipScore(card)

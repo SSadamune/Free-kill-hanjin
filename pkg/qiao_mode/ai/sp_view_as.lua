@@ -133,7 +133,7 @@ local function evaluate(ai, button, pattern, stage, budget)
   if budget then
     if budget > cost then reply, gain = Requests.reply(ai), budget - cost end
   elseif card.trueName == "collateral" then
-    if Cards.selectCollateral(ai) then
+    if Cards.selectCollateral(ai, card) then
       local holder, victim = table.unpack(ai:getSelectedTargets())
       local slash = Fk:cloneCard("qiao__slash")
       gain = victim and Cards.attackValue(ai, slash, victim, nil, holder)
@@ -268,7 +268,7 @@ function M.nativeCard(ai, skill, extra)
         local cost = 0
         for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id) end
         if card.trueName == "collateral" then
-          local reply = Cards.selectCollateral(ai)
+          local reply = Cards.selectCollateral(ai, card)
           if reply then return Requests.reply(ai) end
         else
           local reply, gain = V.selectCardTargets(ai, card, card.skill:getMaxTargetNum(ai.player, card), cost)

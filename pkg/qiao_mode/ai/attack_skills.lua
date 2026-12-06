@@ -8,6 +8,8 @@ local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local CardTargets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
 
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+
 local M = {
   driveTiger = "qiao__skill_wei013_1",
   fenyue = "qiao__skill_han013_1",
@@ -39,9 +41,11 @@ function M.shensu(ai, prompt, extra)
     cost = 6
     for _, id in ipairs(player:getCardIds("j")) do
       local name = Fk:getCardById(id).trueName
-      if name == "indulgence" then cost = cost - 3 end
-      if name == "supply_shortage" then cost = cost - 4 end
-      if name == "lightning" then cost = cost + Personality.binaryValue(ai, 1 / 8, -Health.selfLoss(ai, 3)) end
+      if name == "indulgence" then cost = cost - 3 * Delayed.phaseWeight(ai, player) end
+      if name == "supply_shortage" then cost = cost - 4 * Delayed.phaseWeight(ai, player) end
+      if name == "lightning" then
+        cost = cost + Personality.binaryValue(ai, 1 / 8, -Health.selfLoss(ai, 3)) * Delayed.lightningWeight(ai, player)
+      end
     end
   elseif prompt == "#qiao__skill_wei008_1-play" then
     local id, price = Cost.cheapest(ai)

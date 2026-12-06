@@ -271,6 +271,159 @@ function Testqiao_robot_ai:testChumingChoosesCollateralThroughOwnPlayCard()
   end)
 end
 
+function Testqiao_robot_ai:testJuxianReducesDelayHarmAndChangesNativeIndulgenceTarget()
+  scenario(function(room, player, enemy, ally)
+    local secondEnemy = room.players[5]
+    local skill = "qiao__skill_qunhan068_2"
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, target in ipairs(room:getOtherPlayers(player)) do
+      if target ~= enemy and target ~= secondEnemy then room:setPlayerProperty(target, "kingdom", "wei") end
+    end
+    for _, target in ipairs({ enemy, secondEnemy }) do
+      local hand = target:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", target, target) end
+      for _ = 1, target == enemy and 4 or 2 do give(room, target, "qiao__jink") end
+    end
+    local indulgence = give(room, player, "qiao__indulgence")
+    local function action()
+      return Request:new(player, "PlayCard"):getResult(player)
+    end
+    lu.assertEquals(action().targets, { enemy.id })
+    room:handleAddLoseSkills(enemy, skill, nil, false, true)
+    lu.assertTrue(enemy:hasShownSkill(skill))
+    local use = action()
+    lu.assertEquals(use.card, indulgence.id)
+    lu.assertEquals(use.targets, { secondEnemy.id })
+    room:useCard(room:handleUseCardReply(player, use))
+    lu.assertTrue(table.contains(secondEnemy:getCardIds("j"), indulgence.id))
+
+    room:setPlayerProperty(ally, "hp", 4)
+    local effects, baseline = {}, {}
+    for _, name in ipairs({ "indulgence", "supply_shortage", "lightning" }) do
+      effects[name] = CardEffectData:new { from = enemy, to = ally, card = Fk:cloneCard("qiao__" .. name) }
+      baseline[name] = Nullification.threat(player.ai, effects[name])
+      lu.assertTrue(baseline[name] > 0)
+    end
+    room:handleAddLoseSkills(ally, skill, nil, false, true)
+    for name, effect in pairs(effects) do
+      local weight = name == "lightning" and 7 or 0.2
+      lu.assertAlmostEquals(Nullification.threat(player.ai, effect), baseline[name] * weight, 1e-8)
+    end
+  end)
+end
+
+function Testqiao_robot_ai:testQiuanComparesImmediateDamageWithDeferredLiangfanLoss()
+  scenario(function(room, player, enemy)
+    skillTest.installDualGenerals(room, player, {
+      main = "qiao_heg__weishu079", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(player, "hp", 3)
+    room:setPlayerProperty(player, "shield", 0)
+    local function hit(bonus)
+      local slash = give(room, enemy, "qiao__slash")
+      room:useCard { from = enemy, tos = { player }, card = slash, additionalDamage = bonus }
+      return slash
+    end
+
+    local letter = hit(1)
+    lu.assertEquals(player.hp, 3)
+    lu.assertEquals(player:getPile("qiao_mengda_letter"), { letter.id })
+    room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
+    lu.assertEquals(player.hp, 2)
+    lu.assertTrue(table.contains(player:getCardIds("h"), letter.id))
+    lu.assertEquals(player:getPile("qiao_mengda_letter"), {})
+
+    room:setPlayerProperty(player, "hp", 1)
+    room:setPlayerProperty(player, "shield", 1)
+    local blocked = hit(0)
+    lu.assertEquals(player.hp, 1)
+    lu.assertEquals(player.shield, 0)
+    lu.assertEquals(room:getCardArea(blocked.id), Card.DiscardPile)
+
+    local lethal = hit(0)
+    lu.assertEquals(player.hp, 1)
+    lu.assertEquals(player:getPile("qiao_mengda_letter"), { lethal.id })
+  end)
+end
+
+function Testqiao_robot_ai:testYouyouOpponentUsesSlashAfterAFirstTrick()
+  scenario(function(room, player, enemy)
+    local skill = "qiao__skill_jinqun080_1"
+    skillTest.installDualGenerals(room, enemy, {
+      main = "qiao_heg__jinqun080", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    lu.assertTrue(enemy:hasShownSkill(skill))
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, target in ipairs(room:getOtherPlayers(player)) do
+      if target ~= enemy then room:setPlayerProperty(target, "kingdom", "wei") end
+    end
+    give(room, enemy, "qiao__lightning")
+    give(room, enemy, "qiao__lightning")
+    local trick = give(room, player, "qiao__dismantlement")
+    local function action()
+      return Request:new(player, "PlayCard"):getResult(player)
+    end
+    local response = action()
+    lu.assertEquals(response.card, trick.id)
+    lu.assertEquals(response.targets, { enemy.id })
+    room:useCard(room:handleUseCardReply(player, response))
+    lu.assertEquals(enemy:getMark("qiao_youyou_targets-turn"), 1)
+
+    local second = give(room, player, "qiao__dismantlement")
+    lu.assertEquals(action(), "")
+    local slash = give(room, player, "qiao__slash")
+    response = action()
+    lu.assertEquals(response.card, slash.id)
+    lu.assertEquals(response.targets, { enemy.id })
+    room:useCard(room:handleUseCardReply(player, response))
+    lu.assertFalse(enemy:isRemoved())
+    lu.assertEquals(enemy:getMark("qiao_youyou_targets-turn"), 1)
+    lu.assertIs(room:getCardOwner(second.id), player)
+  end)
+end
+
+function Testqiao_robot_ai:testYouyouDoesNotVetoAreaTrickWithOtherProfitableTargets()
+  scenario(function(room, player, enemy, other)
+    skillTest.installDualGenerals(room, enemy, {
+      main = "qiao_heg__jinqun080", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, target in ipairs(room:getOtherPlayers(player)) do
+      if target ~= enemy then room:setPlayerProperty(target, "kingdom", "shu") end
+      local hand = target:getCardIds("h")
+      if #hand > 0 then room:throwCard(hand, "test", target, target) end
+      room:setPlayerProperty(target, "hp", 3)
+      room:setPlayerProperty(target, "shield", 0)
+    end
+    local trick = give(room, player, "qiao__indulgence")
+    room:useCard { from = player, tos = { enemy }, card = trick }
+    lu.assertEquals(enemy:getMark("qiao_youyou_targets-turn"), 1)
+
+    local area = give(room, player, "qiao__archery_attack")
+    local response = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(response.card, area.id)
+    room:useCard(room:handleUseCardReply(player, response))
+    lu.assertEquals(enemy.hp, 3)
+    lu.assertEquals(enemy:getHandcardNum(), 1)
+    lu.assertTrue(enemy:isRemoved())
+    lu.assertEquals(other.hp, 2)
+  end)
+end
+
+function Testqiao_robot_ai:testJuxianRetrialUsesTheReversedResult()
+  scenario(function(room, player, _, ally)
+    local delayed = require "packages.qiao.pkg.qiao_buchen.delayed"
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_wei002_2", nil, false, true)
+    room:handleAddLoseSkills(ally, "qiao__skill_qunhan068_2", nil, false, true)
+    local retrial = give(room, player, "qiao__lightning", 5, Card.Spade)
+    room:moveCardTo(room:printCard("qiao__slash", Card.Heart, 3), Card.DrawPile)
+    delayed.resolve(room, ally, "indulgence")
+    lu.assertEquals(room:getCardArea(retrial.id), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_robot_ai:testHiddenLuXunRevealsToCancelFirstIndulgence()
   scenario(function(room, source, target)
     local qianxun = "qiao__skill_wu007_1"
