@@ -3,6 +3,7 @@ local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local M = {}
+local conversionKey = {}
 local conversions = setmetatable({}, { __mode = "k" })
 local processing = { Card.Processing }
 local grants = {
@@ -13,13 +14,22 @@ local grants = {
 --- Record the mark actually spent on this server card instance.
 function M.record(room, card, kind)
   if Modes.inRoom(room) and card and card:isVirtual() and #Card:getIdList(card) == 0 and grants[kind] then
-    conversions[card] = { room = room, kind = kind }
+    -- The engine's changeCard preserves custom fields on the replacement card.
+    -- Keep the room and claim state server-side, keyed by the shared token.
+    local token = {}
+    card[conversionKey] = token
+    conversions[token] = { room = room, kind = kind }
   end
 end
 
+local function getConversion(room, card)
+  local entry = card and conversions[card[conversionKey]]
+  if entry and entry.room == room and not entry.claimed then return entry end
+end
+
 function M.availableMark(room, card)
-  local entry = conversions[card]
-  if entry and entry.room == room and not entry.claimed then return entry.kind end
+  local entry = getConversion(room, card)
+  return entry and entry.kind
 end
 
 --- Return the eligible physical components for a normal card acquisition.
@@ -40,11 +50,11 @@ end
 --- Returns success and the physical IDs, which are empty for a mark transfer.
 function M.obtain(room, player, card, options)
   if not player or player.dead then return false, {} end
-  local kind = M.availableMark(room, card)
-  if kind then
+  local entry = getConversion(room, card)
+  if entry then
     -- Reserve it before grant-triggered events can attempt to recover it again.
-    conversions[card].claimed = true
-    grants[kind](room, player)
+    entry.claimed = true
+    grants[entry.kind](room, player)
     return true, {}
   end
   options = options or {}
