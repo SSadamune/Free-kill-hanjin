@@ -67,6 +67,13 @@ Room {
   property int discardCount: 0
   property bool showSeats: false
 
+  Binding {
+    target: room.agItem
+    property: "visible"
+    when: room.agItem !== null && room.popupItem?.kind === "ag"
+    value: false
+  }
+
   function refreshSeatVisibility() {
     showSeats = !!Lua.ev("ClientInstance:showSelectionSeats()");
   }

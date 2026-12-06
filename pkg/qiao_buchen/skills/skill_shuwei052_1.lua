@@ -36,6 +36,7 @@ skill:addEffect(fk.EventPhaseStart, {
       poxi_type = "qiao_jianshu",
       skill_name = skill.name,
       data = { { "qiao_jianshu_top", top }, { "qiao_jianshu_bottom", bottom } },
+      extra_data = { min = 1, max = 1 },
       cancelable = false,
     })
     if #chosen ~= 1 then

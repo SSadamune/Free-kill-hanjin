@@ -10,6 +10,7 @@ local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_target
 local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
 local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local Selection = require "packages.qiao.pkg.qiao_mode.request_selection"
+local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_dialog"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
@@ -839,6 +840,14 @@ function QiaoClient:notifyUI(command, data)
         prop = { choices = data[1], allChoices = data[2], prompt = data[6] },
       },
     })
+  end
+  if self.settings and Modes.inRoom(self) then
+    local selection = CardSelectionDialog.properties(command, data)
+    if selection then
+      return BaseClient.notifyUI(self, "CustomDialog", {
+        component = { url = "packages/qiao/pkg/qiao_mode/qml/QiaoCardSelectionBox.qml", prop = selection },
+      })
+    end
   end
   if (command == "AddSkill" or command == "LoseSkill") and data[3]
     and isQiaoMode() and not SkillPrelight.canPrelight(data[2]) then

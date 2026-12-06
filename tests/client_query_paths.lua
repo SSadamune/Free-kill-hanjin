@@ -610,4 +610,35 @@ function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHis
   end)
 end
 
+function Testqiao_client_query_paths:testCardSelectionPopupsReceiveNativeRequestData()
+  client_room.run(room(), function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.settings = { gameMode = "qiao_heg_mode" }
+    local captured, command
+    local baseNotify = client.client.notifyUI
+    client.client.notifyUI = function(_, name, data) command, captured = name, data end
+    local ok, err = pcall(function()
+      client:askForCardChosen({ players[2], {
+        card_data = { { "$Hand", { 12, 13 } } }, visible_data = { ["12"] = false },
+      }, "$ChooseCard" })
+      lu.assertEquals(command, "CustomDialog")
+      lu.assertStrContains(captured.component.url, "/QiaoCardSelectionBox.qml")
+      local prop = captured.component.prop
+      lu.assertEquals(prop.groups, { { "$Hand", { 13, 12 } } })
+      lu.assertFalse(prop.visibility["12"])
+      lu.assertEquals({ prop.minimum, prop.maximum }, { 1, 1 })
+
+      client:notifyUI("AskForCardsAndChoice", { cards = { 12, 13 }, disabled = { 12 }, min = 1,
+        max = 1, choices = { "OK" }, cancel_choices = { "Cancel" } })
+      lu.assertEquals(command, "CustomDialog")
+      prop = captured.component.prop
+      lu.assertEquals(prop.groups, { { "", { 12, 13 } } })
+      lu.assertEquals(prop.disabledCards, { 12 })
+      lu.assertEquals(prop.cancelChoices, { "Cancel" })
+    end)
+    client.client.notifyUI = baseNotify
+    if not ok then error(err, 0) end
+  end)
+end
+
 return { name = "qiao_client_query_paths" }

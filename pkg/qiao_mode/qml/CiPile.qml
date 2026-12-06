@@ -20,7 +20,7 @@ ColumnLayout {
   property var groups: ({})
   property var groupOrder: []
   property var actionsByCard: ({})
-  property string selectedCi: ""
+  readonly property string selectedCi: cardSelection.selected[0] ?? ""
   property string selectedKingdom: ""
   property string inspectedCi: ""
   readonly property var selectedNames: mode === "give" ? (groups[selectedKingdom] ?? []) : [selectedCi]
@@ -29,13 +29,28 @@ ColumnLayout {
   signal submitted(var choice)
   signal canceled()
 
-  onCardNamesChanged: {
-    if (!cardNames.includes(inspectedCi)) inspectedCi = "";
-    if (!cardNames.includes(selectedCi)) selectedCi = "";
+  CardSelectionState {
+    id: cardSelection
+    candidates: Array.from(root.cardNames)
+    minimum: root.mode === "consume" || root.mode === "remove" ? 1 : 0
+    maximum: 1
+    independent: true
+    filter: name => root.mode === "remove" || (root.mode === "consume" && (root.actionsByCard[name]?.length ?? 0) > 0)
   }
 
+  function refreshSelection() {
+    if (!cardNames.includes(inspectedCi)) inspectedCi = "";
+    if (cardNames.includes(selectedCi) && cardSelection.filter(selectedCi, [])) return;
+    cardSelection.selected = [];
+    cardSelection.preselect();
+    if (!inspectedCi) inspectedCi = selectedCi;
+  }
+
+  onCardNamesChanged: Qt.callLater(refreshSelection)
+  onActionsByCardChanged: Qt.callLater(refreshSelection)
+  Component.onCompleted: refreshSelection()
+
   function inspect(name) {
-    if (mode === "consume" || mode === "remove") selectedCi = name;
     if (inspectedCi === name) details.reset();
     inspectedCi = name;
     detailViewport.contentY = 0;
@@ -95,7 +110,10 @@ ColumnLayout {
         z: index
         autoBack: false
         generalName: modelData
-        onClicked: root.inspect(modelData)
+        onClicked: {
+          if (root.mode === "consume" || root.mode === "remove") cardSelection.toggle(modelData);
+          root.inspect(modelData);
+        }
         onRightClicked: root.inspect(modelData)
         // Match the hit region to the part left visible by the card on its right.
         containmentMask: Item {
