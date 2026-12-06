@@ -137,7 +137,7 @@ local function initializeGenerals(room)
 end
 
 local function prepare()
-  local room = support.initQiaoRoom()
+  local room = support.initQiaoRoomWithClientFirst()
   initializeGenerals(room)
   return room
 end
@@ -252,11 +252,14 @@ function Testqiao_wei_support:testTuxiStateClientEntriesAndHandHint()
   inRoom(function()
     extra = room:printCard("qiao__slash", Card.Spade, 9)
     room:obtainCard(p1, extra, false, fk.ReasonJustMove)
+    room:setCurrent(p1)
+    room:setPlayerProperty(p1, "phase", Player.Play)
   end)
   lu.assertEquals(markOf(extra.id), 0, "其他手牌不应有提示")
 
   local got = {}
   FkTest.runInClient(function()
+    lu.assertEquals(Self.id, p1.id, "真实客户端应在突袭发动者的座位")
     -- 测试后端不重放增量通知；按真实公开数据补客户端手牌、来源 mark 与新增技能。
     Self.player_cards[Player.Hand] = table.simpleClone(p1:getCardIds(Player.Hand))
     Self.mark[O.SOURCE_MARK] = p1:getMark(O.SOURCE_MARK)
@@ -265,6 +268,8 @@ function Testqiao_wei_support:testTuxiStateClientEntriesAndHandHint()
 
     local handler = qiaoPlayCardClass():new(Self)
     handler.extra_data = handler.extra_data or {}
+    ClientInstance.current_request_handler = handler
+    Fk.currentResponsePattern = nil
     got.playButton = handler:skillButtonValidity(TUXI_STATE)
     handler:selectSkill(TUXI_STATE, { selected = true })
     got.playMaterial = handler:cardValidity(c2)
