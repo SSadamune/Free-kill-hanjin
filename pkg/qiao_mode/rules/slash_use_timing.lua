@@ -31,8 +31,12 @@ function M.applyEffectUse(use)
   return use
 end
 
+function M.requestBypassesTimes(extra)
+  return extra and (extra.bypass_times or extra[EFFECT_REQUEST])
+end
+
 local function slashRequestData(extra)
-  if extra and extra[EFFECT_REQUEST] and not extra.bypass_times then
+  if M.requestBypassesTimes(extra) and not extra.bypass_times then
     return M.effectTargetData(extra)
   end
   return extra

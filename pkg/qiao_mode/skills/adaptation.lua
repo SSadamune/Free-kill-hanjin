@@ -18,15 +18,9 @@ skill:addEffect(fk.PreCardUse, {
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
-    local _, declined = A.lockIgnoreTimes(player.room, data)
-    local card = data.card
-    if not declined or data.extraUse or data.extra_data.bypass_times or data.responseToEvent
-      or player.phase ~= Player.Play or card.trueName ~= "slash" then return end
-    -- 选牌时允许预选〖阙足〗。拒绝后仍按原生目标修正及次数检查这张【杀】。
-    if card.skill:withinTimesLimit(player, Player.HistoryPhase, card, "slash") then return end
-    return not table.find(data.tos, function(to)
-      return card.skill:withinTimesLimit(player, Player.HistoryPhase, card, "slash", to)
-    end)
+    local required = A.requiredQuezuEntry(player.room, data)
+    local _, cancel = A.lockIgnoreTimes(player.room, data, required)
+    return cancel
   end,
 })
 skill:addEffect(fk.AfterCardUseDeclared, {

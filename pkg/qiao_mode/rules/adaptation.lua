@@ -3,6 +3,7 @@
 local A = {}
 local Config = require "packages.qiao.pkg.qiao_mode.rules.config"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local states = setmetatable({}, { __mode = "k" })
 local supportContexts = setmetatable({}, { __mode = "k" })
 local conditions = { "fujia", "canqu", "zhuzhan", "kongchao", "gujun" }
@@ -354,28 +355,53 @@ local function quezuCondition(room, player, natural)
   return nil
 end
 
--- Side-effect-free bypass query used by the card's card-skill while the player
--- is still selecting the card and its target. It only answers "may this use
--- exceed the limit"; it does not lock, spend a token or resolve any effect.
+local function assignedIgnore(tokens, entry)
+  return table.find(tokens, function(t)
+    return not t.spent and (t.entry_id or t.chosen_id) == entry.id
+  end)
+end
+
+-- Read-only during selection. Report Quezu as the source only after checking
+-- every ignore_times entry for an independent exemption.
 function A.ignoreTimesCandidate(room, player, card, use)
+  local tokens = use and (use.extra_data or {}).qiao_adaptation_ignores or {}
+  local candidate
   for _, entry in ipairs(A.effectiveEntries(card, use, player)) do
     if entry.effect == "ignore_times" then
-      if A.conditionSatisfied(room, player, entry.condition) then
+      if A.conditionSatisfied(room, player, entry.condition) or assignedIgnore(tokens, entry) then
         return true, entry
       end
-      if player ~= nil and player:hasShownSkill(QUEZU) and quezuCondition(room, player) ~= nil then
-        return true, entry
-      end
+      candidate = candidate or entry
     end
   end
+  if candidate and player and player:hasShownSkill(QUEZU) and quezuCondition(room, player) then
+    return true, candidate, QUEZU
+  end
   return false
+end
+
+-- 雷【杀】只对首目标检查次数，后续目标沿用本次出牌资格。
+local function exceedsSlashLimit(use)
+  local player, card = use.from, use.card
+  local target = use.tos and use.tos[1]
+  return target and player.phase == Player.Play and card.trueName == "slash"
+    and not (use.extraUse or SlashTiming.requestBypassesTimes(use.extra_data)
+      or (use.extra_data or {}).extraUse or use.responseToEvent)
+    and not card.skill:withinTimesLimit(player, Player.HistoryPhase, card, "slash", target)
+end
+
+-- 选牌提示和记次前的确认使用同一判定。自然应变或已指定条目的令牌也能独立放行。
+function A.requiredQuezuEntry(room, use)
+  if not use.from:hasShownSkill(QUEZU) or not exceedsSlashLimit(use) then return end
+  local _, entry, source = A.ignoreTimesCandidate(room, use.from, use.card, use)
+  if source == QUEZU then return entry.id end
 end
 
 -- Called once at PreCardUse, before UseCard:main records the use in history.
 -- The result is fixed for this use: later condition changes cannot undo or
 -- create the exemption. A token can enable this entry only when it explicitly
 -- names the entry and is granted before this point.
-function A.lockIgnoreTimes(room, use)
+function A.lockIgnoreTimes(room, use, confirmedEntryId)
   local data = extra(use)
   local declinedQuezu = false
   data.qiao_ignore_times_locked = true
@@ -387,9 +413,7 @@ function A.lockIgnoreTimes(room, use)
       local ignoredBy
       local quezuCond
       if not satisfied then
-        local token = table.find(tokens, function(t)
-          return not t.spent and (t.entry_id or t.chosen_id) == entry.id
-        end)
+        local token = assignedIgnore(tokens, entry)
         if token then
           token.spent = true
           token.chosen_id = entry.id
@@ -399,10 +423,10 @@ function A.lockIgnoreTimes(room, use)
       end
       if not satisfied and use.from ~= nil and use.from:hasSkill(QUEZU) then
         local qc = quezuCondition(room, use.from)
-        if qc ~= nil and room:askToSkillInvoke(use.from, {
+        if qc ~= nil and (entry.id == confirmedEntryId or room:askToSkillInvoke(use.from, {
           skill_name = QUEZU,
           prompt = "#qiao__skill_jin046_1-invoke:::qiao_condition_" .. qc .. ":qiao_adaptation_" .. entry.effect,
-        }) then
+        })) then
           room:useSkill(use.from, Fk.skills[QUEZU], Util.DummyFunc)
           satisfied = true
           quezuCond = qc
@@ -416,7 +440,7 @@ function A.lockIgnoreTimes(room, use)
       if satisfied then use.extraUse = true end
     end
   end
-  return data.qiao_adaptation_locked, declinedQuezu
+  return data.qiao_adaptation_locked, declinedQuezu and exceedsSlashLimit(use)
 end
 
 function A.registerEffect(name, spec)

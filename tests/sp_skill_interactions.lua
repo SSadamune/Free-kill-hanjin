@@ -365,7 +365,7 @@ function suite:testPreventedFireSlashDoesNotSpendFirstDamageForZhukou()
   end)
 end
 
-local function selectSlash(room, owner, target, id)
+local function selectSlash(room, owner, target, id, expectsQuezuPrompt)
   local reply
   clientRoom.run(room, function(clients)
     local request = ReqPlay:new(clients[owner.seat])
@@ -373,9 +373,22 @@ local function selectSlash(room, owner, target, id)
     lu.assertTrue(request:cardValidity(id))
     request:selectCard(id, { selected = true })
     request:selectTarget(target.id, { selected = true })
+    if expectsQuezuPrompt ~= nil then
+      request.change = {}
+      request:updatePrompt()
+      lu.assertEquals(request.prompt == "#qiao__thunder_slash_skill_quezu", expectsQuezuPrompt)
+    end
     reply = confirm(request)
   end)
   return room:handleUseCardReply(owner, reply, nil)
+end
+
+local function giveGujunSlash(room, owner)
+  local card = assert(table.find(Fk.cards, function(c)
+    return c.name == "qiao__thunder__slash" and c.suit == Card.Spade and c.number == 9
+  end))
+  room:obtainCard(owner, card.id, false, fk.ReasonJustMove)
+  return card.id
 end
 
 local function playQuezuSlash(previousUses, accept, targetBypass)
@@ -384,41 +397,38 @@ local function playQuezuSlash(previousUses, accept, targetBypass)
     room:setCurrent(owner)
     owner.phase = Player.Play
     for _, p in ipairs(room.players) do clearCards(room, p) end
-    local id = give(room, owner, "qiao__thunder__slash", Card.Spade)
-    local card = Fk:getCardById(id)
+    local id = giveGujunSlash(room, owner)
     local adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-    adaptation.setCardEntries(card, { { condition = "gujun", effect = "ignore_times" } })
     lu.assertFalse(adaptation.conditionSatisfied(room, owner, "gujun"))
     lu.assertTrue(adaptation.conditionSatisfied(room, owner, "fujia"))
     if previousUses > 0 then owner:addCardUseHistory("slash", previousUses) end
     if targetBypass then room:setPlayerMark(target, MarkEnum.BypassTimesLimitTo, 1) end
     local hp, prompts = target.hp, 0
+    local required = previousUses == 1 and not targetBypass
+    local invoked = required or accept
     FkTest.setNextReplies(target, { "__cancel" })
     fixture.withSkillRequests(room, "qiao__skill_jin046_1", {
       askToSkillInvoke = function() prompts = prompts + 1; return accept end,
-    }, function() room:useCard(selectSlash(room, owner, target, id)) end)
-    local used = accept or previousUses == 0 or targetBypass
-    lu.assertEquals(prompts, 1)
-    lu.assertEquals(target.hp, used and hp - 1 or hp)
-    lu.assertEquals(room:getCardArea(id), used and Card.DiscardPile or Card.PlayerHand)
-    lu.assertEquals(owner:usedCardTimes("slash", Player.HistoryPhase), previousUses + (used and not accept and 1 or 0))
+    }, function() room:useCard(selectSlash(room, owner, target, id, required)) end)
+    lu.assertEquals(prompts, required and 0 or 1)
+    lu.assertEquals(owner:usedSkillTimes("qiao__skill_jin046_1", Player.HistoryTurn), invoked and 1 or 0)
+    lu.assertEquals(target.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(id), Card.DiscardPile)
+    lu.assertEquals(owner:usedCardTimes("slash", Player.HistoryPhase), previousUses + (invoked and 0 or 1))
   end)
 end
 
-function suite:testQuezuRefusalRetainsOverLimitSlash()
+function suite:testOverLimitSlashConfirmsQuezuWithoutAnotherQuestion()
   playQuezuSlash(1, false)
 end
 
-function suite:testQuezuCancelledSlashKeepsBoluUntilNextDeclaredAdaptation()
+local function playBoluSlash(tangHp, spentSlash)
   scenario(function(room, tang, target, xun)
     local adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
     install(room, tang, "jin046", "jin")
     install(room, xun, "jin020", "jin")
     for _, player in ipairs(room.players) do clearCards(room, player) end
-    local thunder = assert(table.find(Fk.cards, function(card)
-      return card.name == "qiao__thunder__slash" and card.suit == Card.Spade and card.number == 9
-    end))
-    room:obtainCard(tang, thunder.id, false, fk.ReasonJustMove)
+    local thunder = giveGujunSlash(room, tang)
     local slash = give(room, tang, "qiao__slash", Card.Club)
     local heart = give(room, xun, "qiao__jink", Card.Heart)
     room:setCurrent(xun)
@@ -429,37 +439,64 @@ function suite:testQuezuCancelledSlashKeepsBoluUntilNextDeclaredAdaptation()
     xun.phase = Player.NotActive
     room:setCurrent(tang)
     tang.phase = Player.Play
-    FkTest.setNextReplies(target, { "__cancel" })
-    room:useCard(selectSlash(room, tang, target, slash))
-    lu.assertEquals(tang:usedCardTimes("slash", Player.HistoryPhase), 1)
+    room:setPlayerProperty(tang, "hp", tangHp)
+    if spentSlash then
+      FkTest.setNextReplies(target, { "__cancel" })
+      room:useCard(selectSlash(room, tang, target, slash))
+    end
     lu.assertEquals(adaptation.boluCondition(tang), "canqu")
     lu.assertFalse(adaptation.conditionSatisfied(room, tang, "gujun"))
-    lu.assertFalse(adaptation.conditionSatisfied(room, tang, "canqu"))
+    lu.assertEquals(adaptation.conditionSatisfied(room, tang, "canqu"), tangHp == 1)
     lu.assertTrue(adaptation.conditionSatisfied(room, tang, "fujia"))
 
     local hp, prompts = target.hp, 0
-    fixture.withSkillRequests(room, "qiao__skill_jin046_1", {
-      askToSkillInvoke = function() prompts = prompts + 1; return false end,
+    local required = spentSlash and tangHp > 1
+    if required then
+      clientRoom.run(room, function(clients)
+        local request = ReqPlay:new(clients[tang.seat])
+        request:setup()
+        request:selectCard(thunder, { selected = true })
+        request:selectTarget(target.id, { selected = true })
+        lu.assertTrue(request:feasible())
+        request:selectCard(thunder, { selected = false })
+        lu.assertFalse(request:feasible())
+        request:_finish()
+      end)
+      lu.assertEquals(room:getCardArea(thunder), Card.PlayerHand)
+      lu.assertEquals(tang:usedSkillTimes("qiao__skill_jin046_1", Player.HistoryTurn), 0)
+      lu.assertEquals(adaptation.boluCondition(tang), "canqu")
+    end
+    FkTest.setNextReplies(target, { "__cancel" })
+    fixture.withSkillRequests(room, "qiao__skill_jin020_1", {
+      askToSkillInvoke = function() return false end,
     }, function()
-      room:useCard(selectSlash(room, tang, target, thunder.id))
-      lu.assertEquals(prompts, 1)
-      lu.assertEquals(room:getCardArea(thunder.id), Card.PlayerHand)
-      lu.assertEquals(target.hp, hp)
-      lu.assertEquals(tang:usedCardTimes("slash", Player.HistoryPhase), 1)
-      lu.assertEquals(adaptation.boluCondition(tang), "canqu", "拒绝阙足取消超限出杀时须保留拨律")
-
-      room:setPlayerProperty(tang, "hp", 1)
-      FkTest.setNextReplies(target, { "__cancel" })
-      fixture.withSkillRequests(room, "qiao__skill_jin020_1", {
-        askToSkillInvoke = function() return false end,
-      }, function() room:useCard(selectSlash(room, tang, target, thunder.id)) end)
-      lu.assertEquals(prompts, 1, "拨律覆写的残躯自然满足，无须再发动阙足")
-      lu.assertEquals(target.hp, hp - 1)
-      lu.assertEquals(room:getCardArea(thunder.id), Card.DiscardPile)
-      lu.assertEquals(tang:usedCardTimes("slash", Player.HistoryPhase), 1)
-      lu.assertNil(adaptation.boluCondition(tang))
+      fixture.withSkillRequests(room, "qiao__skill_jin046_1", {
+        askToSkillInvoke = function() prompts = prompts + 1; return false end,
+      }, function()
+        local use = selectSlash(room, tang, target, thunder, required)
+        lu.assertEquals(adaptation.boluCondition(tang), "canqu")
+        room:useCard(use)
+      end)
     end)
+    lu.assertEquals(prompts, (not spentSlash and tangHp > 1) and 1 or 0)
+    lu.assertEquals(tang:usedSkillTimes("qiao__skill_jin046_1", Player.HistoryTurn), required and 1 or 0)
+    lu.assertEquals(target.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(thunder), Card.DiscardPile)
+    lu.assertEquals(tang:usedCardTimes("slash", Player.HistoryPhase), 1)
+    lu.assertNil(adaptation.boluCondition(tang))
   end)
+end
+
+function suite:testBoluOverLimitSlashConfirmsQuezu()
+  playBoluSlash(2, true)
+end
+
+function suite:testBoluNaturalCanquBypassesWithoutQuezu()
+  playBoluSlash(1, true)
+end
+
+function suite:testBoluOrdinarySlashCanDeclineQuezu()
+  playBoluSlash(2, false)
 end
 
 function suite:testQuezuRefusalPreservesOrdinarySlash()
@@ -470,8 +507,8 @@ function suite:testQuezuRefusalPreservesTargetBypass()
   playQuezuSlash(1, false, true)
 end
 
-function suite:testQuezuAcceptanceGrantsExtraSlash()
-  playQuezuSlash(1, true)
+function suite:testQuezuAcceptancePreservesOrdinarySlashQuota()
+  playQuezuSlash(0, true)
 end
 
 local HEYI, ZHIHENG, ALLIANCE = "qiao__skill_wu054_1", "qiao__skill_wu001_1", "qiao__alliance"
