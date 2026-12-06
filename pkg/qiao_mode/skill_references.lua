@@ -7,6 +7,7 @@ local Flags = require "packages.qiao.pkg.qiao_mode.rules.lord_flag_display"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Qun = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 
 -- The titles without a skill skeleton describe rules that already have a
 -- client-facing meaning. Descriptions keyed here reuse the installed text.
@@ -15,7 +16,7 @@ local terms = {
   ["阴阳鱼"] = { key = ":@!!yinyangfish" },
   ["珠联璧合"] = { key = ":@!!companion" },
   ["野心家"] = { key = ":@!!wild" },
-  ["殿后"] = { key = ":@qiao_dianhou" },
+  ["殿后"] = { key = ":" .. Dianhou.mark },
   ["创"] = { text = "因“不屈”置于武将牌上的牌。每种花色保留一张，同花色的其余“创”按“不屈”的效果移去。" },
   ["合"] = { text = "带有此标记的牌可用于“合纵”。", bare = false },
   ["烽火"] = { text = "以“缘江烽火图”置于旗上的牌，称为“烽火”。旗上的烽火可用于执行该旗的效果。", bare = true },

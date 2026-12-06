@@ -1,6 +1,6 @@
 local M = {
   kind = "dianhou",
-  mark = "@qiao_dianhou",
+  mark = "@!!qiao_dianhou",
   skill = "qiao_dianhou&",
 }
 
