@@ -134,12 +134,15 @@ def run(archive):
         click("qiaoSelectCard-1")
         assert selected() == [1] and visible("qiaoPopupSelectionHint").property("text") == "需要再选择1张牌"
         click("qiaoSelectCard-3")
+        assert js("selection.canConfirm") and not js("selection.children.some(item => item.objectName === 'qiaoPopupSelectionHint' && item.visible)")
+        click("qiaoSelectCard-2")
         click("qiaoSelectAction-0")
-        assert reply() == [1, 3]
+        assert reply() == [1, 3, 2]
 
         open_box(kind="poxi", poxiType="test", groups=[["Hand", [1, 2, 3]]], minimum=2, maximum=3,
                  extra={"min": 2, "max": 3, "disabled": [2]})
         assert selected() == [1, 3] and js("selection.canConfirm")
+        assert not js("selection.children.some(item => item.objectName === 'qiaoPopupSelectionHint' && item.visible)")
         click("qiaoSelectAction-0")
         assert reply() == [1, 3]
         open_box(kind="poxi", poxiType="test", groups=[["Hand", [1, 2]]], minimum=2, maximum=2,
@@ -169,6 +172,14 @@ def run(archive):
         click("qiaoSelectCard-2")
         click("qiaoSelectAction-0")
         assert reply() == 2
+
+        js("width = 320")
+        open_box(kind="card", prompt="选择一张牌并核对这条提示是否能够完整换行" * 5,
+                 groups=[["Hand", [1, 2]]], minimum=1, maximum=1)
+        hint = visible("qiaoPopupSelectionHint")
+        assert hint.x() >= 0 and hint.x() + hint.width() <= js("selection.width")
+        assert hint.y() + hint.height() < js("selection.title.y")
+        assert js("selection.title.lineCount > 1 && selection.title.paintedWidth <= selection.title.width")
         assert not warnings, warnings
         window.close()
         app.processEvents()

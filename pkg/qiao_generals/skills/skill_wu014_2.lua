@@ -42,6 +42,13 @@ local function handGap(a, b)
   return math.abs(a:getHandcardNum() - b:getHandcardNum())
 end
 
+skill.qiaoSelectionCardMinimum = function(_, targets)
+  if #targets ~= 2 then return 0 end
+  local room = Fk:currentRoom()
+  local first, second = room:getPlayerById(targets[1]), room:getPlayerById(targets[2])
+  return first and second and handGap(first, second) or 0
+end
+
 local function canPay(a, b, minCards, maxCards)
   local diff = handGap(a, b)
   return a ~= b and diff >= minCards and diff <= maxCards

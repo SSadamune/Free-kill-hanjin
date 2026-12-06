@@ -243,8 +243,57 @@ function Testqiao_client_query_paths:testIronChainLeavesBothTargetsForThePlayerT
     lu.assertEquals(handler.selected_targets, { sixth.id })
     lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
     lu.assertTrue(handler:feasible())
+    local photos = handler.scene:getAllItems("Photo")
+    lu.assertTrue(photos[me.id].enabled)
+    lu.assertFalse(photos[me.id].selected)
     handler:update("Photo", me.id, "click", { selected = true, autoTarget = true })
     lu.assertEquals(handler.selected_targets, { sixth.id, me.id })
+    lu.assertTrue(handler:feasible())
+    lu.assertFalse(photos[client.players[2].id].enabled)
+  end)
+end
+
+function Testqiao_client_query_paths:testDimengUpdatesCardHintWhenTheTargetPairChanges()
+  local server = room()
+  local player = server.players[1]
+  local name = "qiao__skill_wu014_2"
+  run(function() server:handleAddLoseSkills(player, name, nil, false, true) end)
+  local cost
+  for number = 1, 4 do
+    cost = give(player, "qiao__jink", Card.Heart, number)
+  end
+  for index, count in ipairs({ 1, 3, 4, 1 }) do
+    for number = 1, count do
+      give(server.players[index + 1], "qiao__jink", Card.Club, number)
+    end
+  end
+
+  withCardWatermarks(server, function(request, _, client)
+    local handler = request("PlayCard")
+    local first, second, third, equal = table.unpack(client.players, 2, 5)
+    local function select(target, selected)
+      handler:update("Photo", target.id, "click", { selected = selected })
+    end
+    local function missing(cards, targets)
+      lu.assertEquals(handler.change.qiaoSelectionMissing, { cards, targets })
+    end
+    handler:update("SkillButton", name, "click", { selected = true })
+    missing(0, 2)
+    select(first, true)
+    missing(0, 1)
+    select(second, true)
+    missing(2, 0)
+    handler:update("CardItem", cost.id, "click", { selected = true })
+    missing(1, 0)
+    select(second, false)
+    missing(0, 1)
+    select(third, true)
+    missing(2, 0)
+    select(third, false)
+    handler:update("CardItem", cost.id, "click", { selected = false })
+    select(equal, true)
+    missing(0, 0)
+    lu.assertEquals(handler.pendings, {})
     lu.assertTrue(handler:feasible())
   end)
 end

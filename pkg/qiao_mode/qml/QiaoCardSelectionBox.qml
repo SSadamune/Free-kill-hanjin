@@ -43,9 +43,13 @@ GraphicsBox {
   title.text: kind === "poxi"
     ? Ltk.processPrompt(Ltk.poxiPrompt(poxiType, groups, extra, selectedIds))
     : Ltk.processPrompt(prompt || "$ChooseCard")
+  title.width: width - 24
+  title.wrapMode: Text.Wrap
+  title.anchors.topMargin: 4 + selectionHintRow
+  readonly property real selectionHintRow: minimum > 0 ? selectionHint.implicitHeight + 4 : 0
   width: Math.min(770, Math.max(280, (roomScene?.width ?? 800) - 24))
-  height: 98 + (minimum > 0 ? selectionHint.implicitHeight + 4 : 0)
-    + Math.min(rows.implicitHeight, Math.max(132, (roomScene?.height ?? 550) - 160))
+  height: 74 + title.implicitHeight + selectionHintRow
+    + Math.min(rows.implicitHeight, Math.max(132, (roomScene?.height ?? 550) - 136 - title.implicitHeight - selectionHintRow))
 
   CardSelectionState {
     id: selection
@@ -63,7 +67,9 @@ GraphicsBox {
     id: selectionHint
     objectName: "qiaoPopupSelectionHint"
     cards: Math.max(0, root.minimum - root.selectedIds.length)
-    anchors.top: root.title.bottom
+    width: root.width - 24
+    anchors.top: parent.top
+    anchors.topMargin: 4
     anchors.horizontalCenter: parent.horizontalCenter
   }
 
@@ -90,7 +96,7 @@ GraphicsBox {
   }
 
   Flickable {
-    anchors.top: root.minimum > 0 ? selectionHint.bottom : root.title.bottom
+    anchors.top: root.title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: actions.top

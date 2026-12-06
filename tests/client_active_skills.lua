@@ -234,13 +234,17 @@ function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSe
     skill_name = "choose_players_skill", cancelable = true,
     extra_data = { targets = { first.id, second.id, third.id }, pattern = "", min_num = 2, num = 3 },
   }
-  client_room.confirmSelection(room, player, params, {}, { first, second }, function(handler)
+  client_room.confirmSelection(room, player, params, {}, { first, second, third }, function(handler)
     lu.assertEquals(handler.selected_targets, {})
     lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 2 })
     handler:update("Photo", first.id, "click", { selected = true })
     lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
     handler:update("Photo", second.id, "click", { selected = true })
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
     lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
+    lu.assertTrue(handler.scene:getAllItems("Photo")[third.id].enabled)
+    handler:update("Photo", third.id, "click", { selected = true })
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
   end)
   params.extra_data.targets = { first.id, second.id }
   client_room.confirmSelection(room, player, params, {}, { first, second }, function(handler)

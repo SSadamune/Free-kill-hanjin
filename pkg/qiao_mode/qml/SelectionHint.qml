@@ -15,5 +15,7 @@ Text {
   style: Text.Outline
   styleColor: "#321515"
   horizontalAlignment: Text.AlignHCenter
+  textFormat: Text.PlainText
+  wrapMode: Text.Wrap
   visible: text !== ""
 }

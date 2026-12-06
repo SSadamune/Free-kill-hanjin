@@ -122,10 +122,20 @@ Room {
     id: selectionHint
     objectName: "qiaoRoomSelectionHint"
     parent: room.progress.parent
-    anchors.bottom: room.progress.top
-    anchors.bottomMargin: 9
+    width: Math.max(0, room.width - 24)
+    anchors.bottom: room.progress.bottom
+    anchors.bottomMargin: Math.max(room.progress.height, nativeSelectionPrompt.implicitHeight) + 6
     anchors.horizontalCenter: room.progress.horizontalCenter
+    z: 1
     visible: room.progress.visible && !room.popupItem && text !== ""
+  }
+  Text {
+    id: nativeSelectionPrompt
+    visible: false
+    text: room.dataModel.promptText
+    textFormat: Text.RichText
+    font.pixelSize: 16
+    font.family: Config.libianName
   }
   Binding {
     target: room.okButton
