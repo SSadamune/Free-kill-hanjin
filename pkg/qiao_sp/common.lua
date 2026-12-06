@@ -3,6 +3,7 @@ local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 
 local _H, _PublicState, _VirtualEquip, _Ascension, _CardSkills, _Versions, _Modes
 local function heg()
@@ -800,7 +801,7 @@ end
 --- 统计角色当前持有的全部国战标记总数。
 function M.totalHegMarks(player)
   if player == nil then return 0 end
-  local total = 0
+  local total = #Ci.cards(player)
   for _, kind in ipairs(M.HEG_MARKS) do
     total = total + (player:getMark(M.hegMarkKey(kind)) or 0)
   end

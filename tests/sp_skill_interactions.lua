@@ -3,6 +3,8 @@ local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
 local H = require "packages.hegemony.util"
+local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Wood = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
@@ -141,6 +143,23 @@ end
 
 function suite:testPrelitShuanghuaiMayDeclineRevealing()
   spendLastFishWithPrelitShuanghuai(false)
+end
+
+function suite:testShuanghuaiDoesNotDrawWhenDianhouExpiresButCiRemains()
+  scenario(function(room, owner)
+    install(room, owner, "wu078", "wu")
+    for _, kind in ipairs(SP.HEG_MARKS) do room:setPlayerMark(owner, SP.hegMarkKey(kind), 0) end
+    Ci.save(room, owner, { "qiao_heg__jin004" })
+    Dianhou.grant(room, owner)
+    local hand = owner:getHandcardNum()
+
+    room.logic:trigger(fk.TurnStart, owner, TurnData:new(owner, "game_rule", {}))
+
+    lu.assertEquals(owner:getMark(Dianhou.mark), 0)
+    lu.assertEquals(Ci.cards(owner), { "qiao_heg__jin004" })
+    lu.assertEquals(owner:getHandcardNum(), hand)
+    lu.assertEquals(SP.totalHegMarks(owner), 1)
+  end)
 end
 
 function suite:testEmptyHandCannotUseWoodForShuanghuaiEffectDiscard()
