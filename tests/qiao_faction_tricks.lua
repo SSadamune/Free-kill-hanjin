@@ -688,11 +688,7 @@ function Testqiao_faction_tricks:testCommandWorldTargetRuleAndParticipantChains(
           lu.assertEquals(#interaction.spec.all_options, 2)
           lu.assertTrue(handler.scene:getAllItems("Button").Cancel.enabled)
           if who == nonWei then
-            local prefilled = handler.pendings[1]
-            lu.assertEquals(#handler.pendings, 1)
-            lu.assertTrue(handler:cardValidity(prefilled))
-            lu.assertEquals(interaction.refresh_data, { choice, "command_world_target" })
-            handler:update("CardItem", prefilled, "click", { selected = false })
+            lu.assertEquals(handler.pendings, {})
             lu.assertEquals(interaction.refresh_data, { "command_world_target" })
             lu.assertTrue(handler:cardValidity(material))
             handler:update("CardItem", material, "click", { selected = true })

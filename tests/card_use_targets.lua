@@ -1178,6 +1178,10 @@ local function checkSeparateExtraTarget(extraSkill, policyFor, restricted)
           lu.assertEquals(photos[alternate.id].enabled, not not restricted)
           lu.assertFalse(photos[extra.id].enabled)
           handler:update("Photo", extra.id, "click", { selected = true })
+          if restricted then
+            lu.assertEquals(handler.selected_targets, {})
+            handler:update("Photo", first.id, "click", { selected = true })
+          end
           lu.assertEquals(handler.selected_targets, { first.id })
 
           -- An invalid target can survive a state change even when ordinary

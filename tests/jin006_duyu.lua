@@ -176,17 +176,23 @@ local function checkPozhuUse(withNullification)
     lu.assertTrue(handler:skillButtonValidity(POZHU))
     handler:selectSkill(POZHU, { selected = true })
     lu.assertTrue(handler:cardValidity(material))
-    lu.assertEquals(handler.pendings, { material })
-    lu.assertEquals(handler.selected_targets, { target.id })
-    handler:update("Photo", target.id, "click", { selected = false })
+    lu.assertEquals(handler.pendings, withNullification and {} or { material })
+    if #handler.selected_targets > 0 then
+      lu.assertEquals(handler.selected_targets, { target.id })
+      handler:update("Photo", target.id, "click", { selected = false })
+    end
     lu.assertFalse(handler:feasible())
     handler:doCancelButton()
     lu.assertEquals(me:usedSkillTimes(POZHU, Player.HistoryPhase), 0)
     handler:selectSkill(POZHU, { selected = true })
-    handler:selectCard(material, { selected = true })
+    if not table.contains(handler.pendings, material) then
+      handler:update("CardItem", material, "click", { selected = true })
+    end
     lu.assertFalse(handler:targetValidity(me.id))
     lu.assertTrue(handler:targetValidity(target.id))
-    handler:update("Photo", target.id, "click", { selected = true })
+    if not table.contains(handler.selected_targets, target.id) then
+      handler:update("Photo", target.id, "click", { selected = true })
+    end
     lu.assertTrue(handler:feasible())
     local notify = ClientInstance.notifyUI
     ClientInstance.notifyUI = function(_, command, data)

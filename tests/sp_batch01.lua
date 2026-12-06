@@ -870,7 +870,7 @@ function Testqiao_sp_batch01:testWu031ZhuranDanshouCountsLossEventsAcrossAllFour
         seenPrompt = handler.change._prompt
         lu.assertFalse(handler:targetValidity(far.id), "攻击范围外的角色不可选")
         lu.assertTrue(handler:targetValidity(near.id))
-        -- 保留预选中属于本场景的费用，改选其余费用。
+        -- 若候选数达到自动选择条件，只保留本用例指定的费用。
         for _, cid in ipairs(table.simpleClone(handler.pendings)) do
           if not table.contains(cardsToPick, cid) then
             handler:update("CardItem", cid, "click", { selected = false })

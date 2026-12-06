@@ -735,7 +735,11 @@ function LtkUI:getTargetTip(id)
   return tips
 end
 
-Fk:loadTranslationTable { qiao_can_trigger_on_target = "可%arg" }
+Fk:loadTranslationTable {
+  qiao_can_trigger_on_target = "可%arg",
+  qiao_choose_more_cards = "需要再选择%arg张牌",
+  qiao_choose_more_targets = "再选择%arg个角色",
+}
 
 -- 原生水印依赖请求类名；汉晋子类按实际操作和执行者查询同一组禁止技。
 local function cardProhibitReason(player, card, method, suffix)
@@ -828,6 +832,11 @@ function QiaoClient:parseMsg(msg, nocolor, visible_data)
 end
 
 function QiaoClient:notifyUI(command, data)
+  if command == "UpdateRequestUI" and data._type == "Room" then
+    BaseClient.notifyUI(self, "QiaoSelectionHint", data.qiaoSelectionMissing or { 0, 0 })
+  elseif command == "CancelRequest" or command == "GameOver" or command == "ChangeSelf" then
+    BaseClient.notifyUI(self, "QiaoSelectionHint", { 0, 0 })
+  end
   if self.settings and Modes.isLocked(self:getSettings("gameMode")) then
     if command == "CustomDialog" then
       local model = data.component and data.component.model

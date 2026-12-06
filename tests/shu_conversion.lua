@@ -501,6 +501,8 @@ function Testqiao_shu_conversion:testLongdanFourConversionsAndRealJinkResponse()
     local client = board.client_klass:new(ClientInstance.client)
     local handler = client.request_handlers.AskForUseCard:new(clients[1], { nil, "jink", "", true, {} })
     local previous, notify = Fk.currentResponsePattern, ClientInstance.notifyUI
+    local previousHandler = ClientInstance.current_request_handler
+    ClientInstance.current_request_handler = handler
     Fk.currentResponsePattern = "jink"
     ClientInstance.notifyUI = function(_, command, data)
       if command == "ReplyToServer" then reply = data end
@@ -509,8 +511,9 @@ function Testqiao_shu_conversion:testLongdanFourConversionsAndRealJinkResponse()
       handler:setup()
       lu.assertTrue(handler:skillButtonValidity(LONGDAN))
       handler:selectSkill(LONGDAN, { selected = true })
-      lu.assertEquals(handler.pendings, { slash })
-      lu.assertTrue(handler:feasible())
+      lu.assertEquals(handler.pendings, {})
+      lu.assertFalse(handler:feasible())
+      handler:update("CardItem", slash, "click", { selected = true })
       lu.assertTrue(handler:cardValidity(otherSlash))
       handler:update("CardItem", otherSlash, "click", { selected = true })
       lu.assertEquals(handler.pendings, { otherSlash })
@@ -519,6 +522,7 @@ function Testqiao_shu_conversion:testLongdanFourConversionsAndRealJinkResponse()
       handler:_finish()
     end)
     Fk.currentResponsePattern, ClientInstance.notifyUI = previous, notify
+    ClientInstance.current_request_handler = previousHandler
     if not ok then error(err, 0) end
   end)
   lu.assertNotNil(reply)

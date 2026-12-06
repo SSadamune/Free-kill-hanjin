@@ -118,6 +118,15 @@ Room {
     return (fields[0] === "#qiao_adaptation_support" || fields[0] === "#qiao_jiezhao-support") && fields[4]
       ? Lua.tr("qiao_condition_zhuzhan") + "→" + Lua.tr(fields[4]) : "";
   }
+  SelectionHint {
+    id: selectionHint
+    objectName: "qiaoRoomSelectionHint"
+    parent: room.progress.parent
+    anchors.bottom: room.progress.top
+    anchors.bottomMargin: 9
+    anchors.horizontalCenter: room.progress.horizontalCenter
+    visible: room.progress.visible && !room.popupItem && text !== ""
+  }
   Binding {
     target: room.okButton
     property: "text"
@@ -734,6 +743,10 @@ Room {
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoNewGame", resetLocalKingdomGuesses);
     addCallback("QiaoSelectionFinished", refreshSeatVisibility);
+    addCallback("QiaoSelectionHint", (_, data) => {
+      selectionHint.cards = data[0];
+      selectionHint.targets = data[1];
+    });
     addCallback("QiaoSkillStatusChanged", () => { ++room.skillStatusRevision; });
     addCallback("QiaoPindianStart", () => {
       pindianDisplay.clear();

@@ -162,8 +162,7 @@ function Testqiao_client_active_skills:testTargetOnlySkillsKeepHandCardsUnselect
 
       if name == "qiao__skill_jin006_1" or name == "qiao__skill_jin016_2" then
         local multi = name == "qiao__skill_jin016_2"
-        lu.assertEquals(handler.selected_targets, { me.id })
-        if multi then handler:update("Photo", me.id, "click", { selected = false }) end
+        lu.assertEquals(handler.selected_targets, {})
         handler:update("Photo", first.id, "click", { selected = true })
         handler:update("Photo", second.id, "click", { selected = true })
         lu.assertEquals(handler.selected_targets, multi and { first.id, second.id } or { second.id })
@@ -186,8 +185,10 @@ function Testqiao_client_active_skills:testSingleTargetNativePromptUsesTheSameRe
       pattern = "", min_num = 1, num = 1,
     },
   }, {}, { second }, function(handler)
-    lu.assertEquals(handler.selected_targets, { first.id })
-    lu.assertTrue(handler:feasible())
+    lu.assertEquals(handler.selected_targets, {})
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+    lu.assertFalse(handler:feasible())
+    handler:update("Photo", first.id, "click", { selected = true })
     handler:update("Photo", second.id, "click", { selected = true })
     lu.assertFalse(handler.scene:getAllItems("Photo")[first.id].selected)
     lu.assertTrue(handler:feasible())
@@ -198,7 +199,7 @@ function Testqiao_client_active_skills:testSingleTargetNativePromptUsesTheSameRe
   end)
 end
 
-function Testqiao_client_active_skills:testNativeCardSelectionPrefillsMinimumAndAllowsSingleReplacement()
+function Testqiao_client_active_skills:testNativeCardSelectionShowsRemainingAndAllowsSingleReplacement()
   local room, player = FkTest.room, FkTest.room.players[1]
   local hand = player:getCardIds("h")
   local params = {
@@ -207,8 +208,10 @@ function Testqiao_client_active_skills:testNativeCardSelectionPrefillsMinimumAnd
   }
   client_room.confirmSelection(room, player, params, { hand[2] }, {}, function(handler)
     local cards = handler.scene:getAllItems("CardItem")
-    lu.assertEquals(handler.pendings, { hand[1] })
+    lu.assertEquals(handler.pendings, {})
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 1, 0 })
     lu.assertTrue(cards[hand[2]].enabled)
+    handler:update("CardItem", hand[1], "click", { selected = true })
     handler:update("CardItem", hand[2], "click", { selected = true })
     lu.assertFalse(cards[hand[1]].selected)
     lu.assertTrue(cards[hand[2]].selected)
@@ -216,7 +219,11 @@ function Testqiao_client_active_skills:testNativeCardSelectionPrefillsMinimumAnd
 
   params.extra_data.min_num, params.extra_data.num = 2, 3
   client_room.confirmSelection(room, player, params, { hand[1], hand[2] }, {}, function(handler)
-    lu.assertEquals(handler.pendings, { hand[1], hand[2] })
+    lu.assertEquals(handler.pendings, {})
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 2, 0 })
+    handler:update("CardItem", hand[1], "click", { selected = true })
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 1, 0 })
+    handler:update("CardItem", hand[2], "click", { selected = true })
     lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
   end)
 end
@@ -228,8 +235,17 @@ function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSe
     extra_data = { targets = { first.id, second.id, third.id }, pattern = "", min_num = 2, num = 3 },
   }
   client_room.confirmSelection(room, player, params, {}, { first, second }, function(handler)
-    lu.assertEquals(handler.selected_targets, { first.id, second.id })
+    lu.assertEquals(handler.selected_targets, {})
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 2 })
+    handler:update("Photo", first.id, "click", { selected = true })
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+    handler:update("Photo", second.id, "click", { selected = true })
     lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
+  end)
+  params.extra_data.targets = { first.id, second.id }
+  client_room.confirmSelection(room, player, params, {}, { first, second }, function(handler)
+    lu.assertItemsEquals(handler.selected_targets, { first.id, second.id })
+    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
   end)
   params.extra_data.targets = { first.id }
   client_room.run(room, function(clients)
@@ -242,7 +258,8 @@ function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSe
     })
     local ok, err = pcall(function()
       handler:setup()
-      lu.assertEquals(handler.selected_targets, {})
+      lu.assertEquals(handler.selected_targets, { first.id })
+      lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
       lu.assertFalse(handler.scene:getAllItems("Button").OK.enabled)
       lu.assertFalse(handler:update("Button", "OK", "click", {}))
       handler:_finish()
@@ -379,9 +396,9 @@ function Testqiao_client_active_skills:testQiaoPlayCardBlocksExhaustedDeclaratio
     local clientTarget = clients[2]
     lu.assertTrue(handler:targetValidity(clientTarget.id), "合法目标应可点击")
     handler:selectTarget(clientTarget.id, { selected = true })
-    local card = handler.pendings[1]
+    local card = table.find(me:getCardIds("h"), function(id) return handler:cardValidity(id) end)
     lu.assertNotNil(card)
-    handler:update("CardItem", card, "click", { selected = false })
+    lu.assertEquals(handler.pendings, {})
     lu.assertFalse(handler:feasible(), "只选择目标时还不能确认")
     lu.assertTrue(handler:cardValidity(card))
     handler:selectCard(card, { selected = true })
@@ -521,7 +538,8 @@ function Testqiao_client_active_skills:testDaoyunSelectsCardsAndTargetInOneReque
     lu.assertFalse(handler:targetValidity(clients[2].id), "距离为1的角色不能成为导运目标")
     lu.assertTrue(handler:targetValidity(clients[3].id), "距离为2的不同势力角色应可选")
     local card = clientMe:getCardIds(Player.Hand)[1]
-    lu.assertEquals(handler.selected_targets, { clients[3].id })
+    lu.assertEquals(handler.selected_targets, {})
+    handler:update("Photo", clients[3].id, "click", { selected = true })
     lu.assertEquals(handler.pendings, { card })
     handler:update("CardItem", card, "click", { selected = false })
     lu.assertFalse(handler:feasible(), "只选目标、未选牌时不能确认")

@@ -6,6 +6,11 @@ local payment = { include_equip = true, skill_name = skill.name }
 
 local function price(p, to) return p:distanceTo(to) - 1 end
 
+skill.qiaoSelectionCardMinimum = function(player, targets)
+  local target = #targets == 1 and Fk:currentRoom():getPlayerById(targets[1])
+  return target and price(player, target) or 0
+end
+
 local function legalTarget(player, to)
   if to == nil or to == player or to.dead or to:isRemoved() then return false end
   local n = price(player, to)

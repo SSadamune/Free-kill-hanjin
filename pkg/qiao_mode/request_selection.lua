@@ -20,7 +20,7 @@ end
 
 local function cardBounds(request, skill)
   if request.sub_selection_flag then
-    if skill.subCardFilter == ViewAsSkill.subCardFilter or not skill.subCardFilter then return 1, 1 end
+    if not skill or skill.subCardFilter == ViewAsSkill.subCardFilter or not skill.subCardFilter then return 1, 1 end
     return 1, #request.sub_cards
   end
   if request.selected_card or not skill then return 0, 0 end
@@ -124,12 +124,6 @@ local function directOption(request)
   if item and item.spec.type == "optionbox" and item.spec.direct_send then return item end
 end
 
-local function pendingChoice(request, skill, minCards)
-  if not skill or not skill.interaction or skill.interaction.data ~= nil then return false end
-  if skill.name == "virtual_viewas" then return minCards > 0 end
-  return directOption(request) ~= nil
-end
-
 local function canContinue(request)
   if request:feasible() then return true end
   local skill = Fk.skills[request.skill_name]
@@ -140,182 +134,81 @@ local function canContinue(request)
     and item and table.contains(item.refresh_data or item.spec.options, skill.interaction.data)
 end
 
-local function cardIds(request)
-  local items = request.scene:getAllItems("CardItem")
-  local shown = request.change and request.change.visible_cards
-  if not shown or #shown == 0 then shown = request.visible_pile end
-  if shown and #shown > 0 then return table.filter(shown, function(id) return items[id] ~= nil end) end
+local function selectionMissing(request, options)
+  if request.finished or request:feasible() then return 0, 0 end
 
-  local ids, other = {}, {}
-  for _, id in ipairs(request.player:getCardIds("h")) do
-    if items[id] then table.insert(ids, id) end
-  end
-  for id in pairs(items) do
-    if not table.contains(ids, id) then table.insert(other, id) end
-  end
-  table.sort(other)
-  table.insertTable(ids, other)
-  return ids
-end
-
-local function physicalCardState(request, card)
-  local state = { selected_card = card }
-  -- This is the same default use method chosen by ReqResponseCard:selectCard.
-  for _, name in ipairs(card.special_skills or {}) do
-    local skill = Fk.skills[name]
-    if skill:isInstanceOf(ViewAsSkill) and table.contains(request.player:getHandlyIds(), card.id)
-      and skill:enabledAtResponse(request.player, true) then
-      state.skill_name = name
-      state.pendings = Card:getIdList(card)
-      break
-    end
-  end
-  return state
-end
-
-local function preselection(request, skill, response, plainCard, edited)
-  local cards = table.simpleClone(request.pendings or {})
-  local targets = table.simpleClone(request.selected_targets)
-  local subCards = table.simpleClone(request.sub_pendings or {})
-  local availableCards, availableTargets = cardIds(request), request.scene:getAllItems("Photo")
-  local minCards, maxCards = cardBounds(request, skill)
-  if edited == "CardItem" then maxCards = #cards end
-  if skill and skill.name == "#qiao__command_world_choice" and skill.interaction.data == nil then minCards = 1 end
-  if minCards > #availableCards then return end
-  if skill and (skill.name == "choose_cards_skill" or skill.name == "discard_skill") and #cards == 0 then
-    -- These filters use only the candidate and the count. Reject insufficient
-    -- requests without searching permutations of the same set of cards.
-    availableCards = table.filter(availableCards, function(id) return request:cardValidity(id) end)
-    if #availableCards < minCards then return end
-  end
-  local optionStep = pendingChoice(request, skill, minCards)
-  local extra = request.extra_data
-  local equal = skill and (skill.name == "ex__choose_skill" and extra and extra.equal
-    or skill.name == "qiao__skill_jin011_1")
-  local custom = skill and (skill:isInstanceOf(ViewAsSkill) or skill.feasible ~= ActiveSkill.feasible)
-  local function validCards()
-    local prefix, subPrefix = {}, {}
-    return withState(request, { pendings = prefix, sub_pendings = subPrefix }, function()
-      for index, id in ipairs(cards) do
-        if not request:cardValidity(id) then return false end
-        table.insert(prefix, id)
-        subPrefix[index] = subCards[index]
-      end
-      return true
-    end)
-  end
-
-  -- Probe the live filters on temporary selections. The scene changes only after
-  -- a complete combination is found, including pairs with a restricted second target.
-  local mayExtend
-  local function search(extraSlots)
-    local minTargets, maxTargets = targetBounds(request, skill, response)
-    if edited == "Photo" then maxTargets = #targets end
-    local needCards, needTargets = minCards, minTargets
-    if equal then needCards, needTargets = math.max(needCards, #targets), math.max(needTargets, #cards) end
-    if #cards >= needCards and #targets >= needTargets
-      and (optionStep or request:feasible()) and validCards()
-      and validTargetList(request, targets, request.targetValidity) then return true end
-
-    local function addCard(slots)
-      for _, id in ipairs(availableCards) do
-        if not table.contains(cards, id) and request:cardValidity(id) then
-          table.insert(cards, id)
-          if request.sub_selection_flag then
-            subCards[#cards] = table.find(request.sub_cards, function(card) return card.virt_id == id or card.id == id end)
-          end
-          if search(slots) then return true end
-          subCards[#cards] = nil
-          table.remove(cards)
-        end
-      end
-    end
-
-    if #cards < maxCards and #cards < needCards and addCard(extraSlots) then return true end
-    local targetSlots = #targets < needTargets and extraSlots or extraSlots - 1
-    if #targets < maxTargets then
-      for _, player in ipairs(request.room.alive_players) do
-        local id = player.id
-        if availableTargets[id] and not table.contains(targets, id) and request:targetValidity(id) then
-          if targetSlots >= 0 then
-            table.insert(targets, id)
-            if search(targetSlots) then return true end
-            table.remove(targets)
-          else
-            mayExtend = true
-            break
-          end
-        end
-      end
-    end
-    if #cards >= needCards and #cards < maxCards then
-      if extraSlots > 0 then return addCard(extraSlots - 1) end
-      for _, id in ipairs(availableCards) do
-        if not table.contains(cards, id) and request:cardValidity(id) then
-          mayExtend = true
-          break
-        end
-      end
-    end
-    return false
-  end
-
-  return withState(request, { pendings = cards, selected_targets = targets, sub_pendings = subCards }, function()
-    -- Native fixed-card/target selectors stop at their declared minima. Custom
-    -- feasibility may require another object (for example an exact point sum).
-    local function findSelection()
-      local slots = 0
-      local dynamic = custom or request.selected_card ~= nil
-      repeat
-        mayExtend = false
-        if search(slots) then return { cards = cards, targets = targets, subCards = subCards } end
-        slots = slots + 1
-      until not dynamic or not mayExtend
-    end
-    if not plainCard then return findSelection() end
-    for _, id in ipairs(availableCards) do
-      if request:cardValidity(id) then
-        local card = Fk:getCardById(id)
-        local selection = withState(request, physicalCardState(request, card), findSelection)
-        if selection then
-          selection.card = id
-          return selection
-        end
-      end
-    end
-  end)
-end
-
-local function fill(request, response, plainCard, edited)
-  if not Modes.inRoom(request.room) or request.finished or request:feasible() then return end
   local skill = Fk.skills[request.skill_name]
-  if not (plainCard or skill or request.selected_card) then return end
-  local selection = preselection(request, skill, response, plainCard, edited)
-  if not selection then return end
-  if selection.card then request:selectCard(selection.card, { selected = true }) end
-  if not request.selected_card then request.pendings = selection.cards end
-  request.sub_pendings = selection.subCards
-  request.selected_targets = selection.targets
-  local scene = request.scene
-  for id in pairs(scene:getAllItems("Photo")) do
-    scene:update("Photo", id, { selected = table.contains(selection.targets, id) })
+  local minCards = cardBounds(request, skill)
+  local cards = request.sub_selection_flag and request.sub_pendings or request.pendings
+  local targets = request.selected_targets
+  local skeleton = skill and skill:getSkeleton()
+  if not request.sub_selection_flag and skeleton and skeleton.qiaoSelectionCardMinimum then
+    minCards = skeleton.qiaoSelectionCardMinimum(request.player, targets)
   end
-  if not request.selected_card then
-    for id in pairs(scene:getAllItems("CardItem")) do
-      scene:update("CardItem", id, { selected = table.contains(selection.cards, id) })
+  if options.cardRequest and not (skill or request.selected_card) then minCards = 1 end
+  local missingCards = math.max(0, (minCards or 0) - #(cards or {}))
+
+  local minTargets, maxTargets = targetBounds(request, skill, options.response)
+  local card = usingCard(request, skill)
+  if skill and (skill.name == "qiao__skill_jin011_1"
+    or skill.name == "ex__choose_skill" and request.extra_data and request.extra_data.equal) then
+    missingCards = math.max(missingCards, #targets - #(cards or {}))
+    minTargets = math.max(minTargets, #(cards or {}))
+  end
+  if maxTargets > 0 and card then
+    local extra = request.extra_data
+    local policy = CardTargets.activePolicy(request.room, cardUser(request), card)
+    minTargets = math.max(minTargets, #(extra and extra.must_targets or {}),
+      #(policy and policy.fixed_targets or {}), extra and extra.include_targets and 1 or 0)
+  end
+  local missingTargets = math.max(0, minTargets - #targets)
+  -- Some cards require a second role only after the first role is identified.
+  if card and #targets > 0 and #targets < maxTargets and missingTargets == 0
+    and missingCards == 0 and table.find(request.room.alive_players, function(player)
+      return not table.contains(targets, player.id) and request:targetValidity(player.id)
+    end) then
+    missingTargets = 1
+  end
+  return missingCards, missingTargets
+end
+
+local function requiredCandidate(request, element, missing, tried)
+  if missing <= 0 then return end
+  local ids = {}
+  for id, item in pairs(request.scene:getAllItems(element)) do
+    if item.enabled and not item.selected then
+      table.insert(ids, id)
+      if #ids > missing then return end
     end
   end
-  request:updateUnselectedCards()
-  request:updateUnselectedTargets()
-  request:refreshInteraction()
-  request:updateButtons()
-  request:updatePrompt()
+  table.sort(ids)
+  return table.find(ids, function(id) return not tried[id] end)
 end
 
 function M.install(class, options)
-  local setup, update = class.setup, class.update
+  local setup, update, updateButtons = class.setup, class.update, class.updateButtons
   local selectSkill, selectCard, selectTarget = class.selectSkill, class.selectCard, class.selectTarget
   local cardValidity, targetValidity, feasible = class.cardValidity, class.targetValidity, class.feasible
+
+  local function selectRequired(request)
+    if request.qiaoSelectingRequired or not Modes.inRoom(request.room) then return end
+    request.qiaoSelectingRequired = true
+    local triedCards, triedTargets = {}, {}
+    while not request.finished do
+      local missingCards, missingTargets = selectionMissing(request, options)
+      local card = requiredCandidate(request, "CardItem", missingCards, triedCards)
+      if card then
+        triedCards[card] = true
+        update(request, "CardItem", card, "click", { selected = true })
+      else
+        local target = requiredCandidate(request, "Photo", missingTargets, triedTargets)
+        if not target then break end
+        triedTargets[target] = true
+        update(request, "Photo", target, "click", { selected = true })
+      end
+    end
+    request.qiaoSelectingRequired = nil
+  end
 
   local function allowsTarget(request, id)
     if options.response then return targetValidity(request, id) end
@@ -332,14 +225,20 @@ function M.install(class, options)
   end
 
   function class:setup(ignoreInteraction, data)
-    local inRoom = Modes.inRoom(self.room)
-    local initial = not self.qiaoSelectionSetup
-    local result = setup(self, ignoreInteraction, not inRoom and data or nil)
+    if not Modes.inRoom(self.room) then return setup(self, ignoreInteraction, data) end
+    local firstSetup = not self.qiaoSelectionSetup
+    local result = setup(self, ignoreInteraction)
     self.qiaoSelectionSetup = true
-    if inRoom and (initial or self.skill_name or self.sub_selection_flag) then
-      fill(self, options.response, initial and options.cardRequest and not self.skill_name)
-    end
+    if firstSetup or self.sub_selection_flag then selectRequired(self) end
     return result
+  end
+
+  function class:updateButtons()
+    updateButtons(self)
+    if self.change and Modes.inRoom(self.room) then
+      local cards, targets = selectionMissing(self, options)
+      self.change.qiaoSelectionMissing = { cards, targets }
+    end
   end
 
   function class:cardValidity(id)
@@ -399,7 +298,7 @@ function M.install(class, options)
   if selectSkill then
     function class:selectSkill(name, data)
       local result = selectSkill(self, name, data)
-      if data.selected then fill(self, options.response) end
+      if data.selected then selectRequired(self) end
       return result
     end
   end
@@ -432,7 +331,7 @@ function M.install(class, options)
     end
     if element == "SpecialSkills" or (element == "Interaction" and action ~= "finish")
       or ((element == "CardItem" or element == "Photo") and data.selected) then
-      fill(self, options.response, false, element)
+      selectRequired(self)
     end
     return result
   end
