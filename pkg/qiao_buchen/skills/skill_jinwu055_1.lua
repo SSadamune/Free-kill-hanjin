@@ -1,9 +1,5 @@
 local skill = fk.CreateSkill { name = "qiao__skill_jinwu055_1" }
 skill.qiaoImplemented = true
-skill.qiaoTargetRoles = function(player, targets, index)
-  local initiator = targets[2] == player.id and 2 or 1
-  return index == initiator and "qiao_target_pindian_initiator" or "qiao_target_pindian_opponent"
-end
 skill:addEffect("active", {
   prompt = "#qiao_luyi-activate",
   card_num = 1, target_num = 2, max_phase_use_time = 1,

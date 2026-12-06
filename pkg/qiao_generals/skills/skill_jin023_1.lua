@@ -9,10 +9,6 @@ local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin023_1",
 }
-skill.qiaoTargetRoles = function(player, targets, index)
-  if #targets == 2 and targets[3 - index] == player.id then return "qiao_target_swap_equipment_slash" end
-  if table.contains(targets, player.id) then return "qiao_target_swap_equipment" end
-end
 skill.qiaoImplemented = true
 
 local SLASH = "qiao__slash"

@@ -44,10 +44,6 @@ Fk:loadTranslationTable {
   qiao_target_collateral_victim = "人被杀",
   qiao_target_slash_victim = "被杀",
   qiao_target_ordered_slash = "使用杀",
-  qiao_target_pindian_initiator = "发起拼点",
-  qiao_target_pindian_opponent = "接受拼点",
-  qiao_target_swap_equipment = "交换装备",
-  qiao_target_swap_equipment_slash = "换装备，可被用杀",
 }
 
 return M

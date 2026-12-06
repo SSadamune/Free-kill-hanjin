@@ -179,6 +179,52 @@ function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsA
   end)
 end
 
+function Testqiao_client_query_paths:testLuyiSelectedTargetsHaveNoRoleWatermark()
+  local server = room()
+  local me, first, second = table.unpack(server.players, 1, 3)
+  local card = give(me, "qiao__iron_chain", Card.Club, 13)
+  give(first, "qiao__jink", Card.Heart, 2)
+  give(second, "qiao__jink", Card.Heart, 3)
+  withCardWatermarks(server, function(request, _, client)
+    local handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_jinwu055_1", { selected = true })
+    if not table.contains(handler.pendings, card.id) then
+      handler:update("CardItem", card.id, "click", { selected = true })
+    end
+    for _, id in ipairs({ first.id, second.id }) do
+      if not table.contains(handler.selected_targets, id) then
+        handler:update("Photo", id, "click", { selected = true })
+      end
+      lu.assertEquals(targetLabels(client:getPlayerById(id)), {})
+    end
+    lu.assertItemsEquals(handler.selected_targets, { first.id, second.id })
+    lu.assertTrue(handler:feasible())
+  end)
+end
+
+function Testqiao_client_query_paths:testFengxieSelectedTargetsHaveNoRoleWatermark()
+  local server = room()
+  local me, other = table.unpack(server.players, 1, 2)
+  local sword = give(me, "qiao__qinggang_sword", Card.Spade, 6)
+  local weapon = give(other, "qiao__crossbow", Card.Club, 1)
+  run(function()
+    server:moveCardTo(sword, Card.PlayerEquip, me, fk.ReasonPut, "test", nil, true)
+    server:moveCardTo(weapon, Card.PlayerEquip, other, fk.ReasonPut, "test", nil, true)
+  end)
+  withCardWatermarks(server, function(request, _, client)
+    local handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_jin023_1", { selected = true })
+    for _, id in ipairs({ me.id, other.id }) do
+      if not table.contains(handler.selected_targets, id) then
+        handler:update("Photo", id, "click", { selected = true })
+      end
+      lu.assertEquals(targetLabels(client:getPlayerById(id)), {})
+    end
+    lu.assertItemsEquals(handler.selected_targets, { me.id, other.id })
+    lu.assertTrue(handler:feasible())
+  end)
+end
+
 function Testqiao_client_query_paths:testCollateralPrefillsTheWeaponHolderAndSlashTarget()
   local server = room()
   local me, holder = table.unpack(server.players, 1, 2)
