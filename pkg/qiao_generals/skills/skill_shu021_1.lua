@@ -7,14 +7,14 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local GENERAL = "qiao_heg__shu021"
 local Reveal = require "packages.qiao.pkg.qiao_generals.util.mifuren_reveal"
 skill:addEffect(fk.GeneralRevealed, {
   global = true,
-  can_refresh = function(self, event, target, player, data)
-    return target == player and data and (data.m == GENERAL or data.d == GENERAL)
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, player)
+    return target == player and Reveal.available(player)
   end,
-  on_refresh = function(self, event, target, player)
+  on_trigger = function(self, event, target, player)
     if Reveal.take(player) then player:drawCards(2, skill.name) end
   end,
 })

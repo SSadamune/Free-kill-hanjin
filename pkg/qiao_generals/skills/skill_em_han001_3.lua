@@ -128,19 +128,20 @@ skill:addEffect(fk.BeforeCardsMove, {
 
 skill:addEffect(fk.AfterCardsMove, {
   global = true,
-  can_refresh = function(self, event, target, player, data)
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, player, data)
     if player == nil or player.dead or player:getMark(GUARD) > 0 then return false end
     for _, move in ipairs(data or {}) do
       if move.to == player and move.toArea == Card.PlayerSpecial
         and move.specialName == P.PILE and move.skillName == skill.name then
         for _, info in ipairs(move.moveInfo or {}) do
-          if isTargetCard(info.cardId) then return true end
+          if info.fromArea == Card.PlayerEquip and isTargetCard(info.cardId) then return true end
         end
       end
     end
     return false
   end,
-  on_refresh = function(self, event, target, player, data)
+  on_trigger = function(self, event, target, player, data)
     local count = 0
     for _, move in ipairs(data or {}) do
       if move.to == player and move.toArea == Card.PlayerSpecial

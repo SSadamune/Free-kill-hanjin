@@ -34,6 +34,8 @@
 
 ## 天授
 
+被改移的牌实际从装备区置于「诏书」后，摸牌按武将技能优先级结算。同批装备改移仍沿用原有的移牌流程。[君刘协专项](../../../../../tests/em_han001_liuxie.lua)
+
 - **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `qiao__skill_em_han001_3`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_han001_3.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L148)。

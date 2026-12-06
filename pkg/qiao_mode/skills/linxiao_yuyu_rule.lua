@@ -1,9 +1,9 @@
 -- 临筱玉舆进出装备区后由当前回合角色受益。替换须在同一个 MoveCards 事件
 -- 关联进入的坐骑和离开的坐骑，主动置入由双栏规则记录导致替换的牌。
-local skill = fk.CreateSkill { name = "qiao__linxiao_yuyu_rule" }
 local Placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
 local CARD = "qiao__linxiao_yuyu"
 local DUAL_RULE = "qiao__dual_mount_rule"
+local skill = fk.CreateSkill { name = "qiao__linxiao_yuyu_rule", attached_equip = CARD }
 
 local function cardOf(info)
   return info.beforeCard or Fk:getCardById(info.cardId)
@@ -65,24 +65,21 @@ end
 
 skill:addEffect(fk.AfterCardsMove, {
   global = true,
-  can_refresh = function(self, event, target, player, data)
-    local room = Fk:currentRoom()
-    if room:getTag("qiao_linxiao_after") == event.id then return false end
-    return hasLinMove(data)
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, player, data)
+    return player == player.room.current and not player.dead and hasLinMove(data)
   end,
-  on_refresh = function(self, event, target, player, data)
-    local room = Fk:currentRoom()
-    if room:getTag("qiao_linxiao_after") == event.id then return end
-    room:setTag("qiao_linxiao_after", event.id)
-    local current = room.current or room:getCurrent()
-    if current == nil or current.dead then return end
+  on_trigger = function(self, event, target, player, data)
+    local room = player.room
     if replacesLinxiao(data) then
-      room:recover { who = current, num = 1, recoverBy = current,
+      room:recover { who = player, num = 1, recoverBy = player,
         skillName = "qiao__linxiao_yuyu_skill" }
     else
-      current:drawCards(1, "qiao__linxiao_yuyu_skill")
+      player:drawCards(1, "qiao__linxiao_yuyu_skill")
     end
   end,
 })
+
+Fk:loadTranslationTable { [skill.name] = "临筱玉舆" }
 
 return skill

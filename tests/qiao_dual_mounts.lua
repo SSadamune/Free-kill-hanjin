@@ -220,6 +220,27 @@ function Testqiao_dual_mounts:testNormalMountReplacingLinxiaoRecoversOnce()
   end)
 end
 
+function Testqiao_dual_mounts:testLinxiaoLeavingSettlesAfterXiaoji()
+  local room, current = FkTest.room, p(1)
+  local lin = place(current, LIN, Card.Spade, 5)
+  local xiaoji = "qiao__skill_wu008_2"
+  local handAtXiaoji
+  inRoom(function()
+    room:handleAddLoseSkills(current, xiaoji, nil, false, true)
+    local before = current:getHandcardNum()
+    skill_test.withSkillRequests(room, xiaoji, {
+      askToSkillInvoke = function()
+        handAtXiaoji = current:getHandcardNum()
+        return true
+      end,
+    }, function()
+      room:moveCardTo(lin.id, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, "test", nil, true, current)
+    end)
+    lu.assertEquals(handAtXiaoji, before, "先询问枭姬，再结算临筱玉舆")
+    lu.assertEquals(current:getHandcardNum(), before + 2)
+  end)
+end
+
 function Testqiao_dual_mounts:testSixDragonsDynamicXAndHiddenHolder()
   local room, user, other, ally = FkTest.room, p(1), p(2), p(3)
   local six = place(user, SIX, Card.Heart, 13)
