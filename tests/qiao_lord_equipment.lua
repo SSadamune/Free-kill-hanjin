@@ -403,7 +403,29 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
       "test", nil, true, owner)
     lu.assertEquals(owner:getMaxCards(), math.max(owner.hp - 1, 0),
       "失去装备后已建立的当回合修正仍保留")
-    room.logic:trigger(fk.TurnEnd, owner, {})
+
+    local jingce = "qiao__skill_wei032_1"
+    room:handleAddLoseSkills(owner, jingce, nil, false, true)
+    room.current = owner
+    owner.hp = 1
+    local choices, handLimitAtJingce = {}, nil
+    skill_test.withSkillRequests(room, "trigger", {
+      askToChoices = function(self, player, params, original)
+        if player == owner then table.insert(choices, table.simpleClone(params.choices)) end
+        return original(self, player, params)
+      end,
+    }, function()
+      skill_test.withSkillRequests(room, jingce, {
+        askToSkillInvoke = function()
+          handLimitAtJingce = owner:getMaxCards()
+          return true
+        end,
+      }, function()
+        room.logic:trigger(fk.TurnEnd, owner, TurnData:new(owner, "game_rule"))
+      end)
+    end)
+    lu.assertEquals(choices, {}, "领兵印的到期清理不应与精策一起弹出发动选择")
+    lu.assertEquals(handLimitAtJingce, 0, "精策触发时领兵印的修正仍有效")
     lu.assertEquals(owner:getMaxCards(), math.max(owner.hp, 0), "回合结束清除修正")
     lu.assertEquals(Fk.skills["slash_skill"]:getMaxUseTime(
       owner, Player.HistoryPhase, Fk:cloneCard("slash")), 1, "回合结束恢复出杀次数")

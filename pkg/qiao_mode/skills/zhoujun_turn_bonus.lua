@@ -47,15 +47,15 @@ skill:addEffect("targetmod", {
 
 skill:addEffect(fk.TurnEnd, {
   global = true,
-  can_trigger = function(self, event, target, player, data)
-    return target ~= nil and (target:getMark(DRAW) ~= 0
+  late_refresh = true,
+  can_refresh = function(self, event, target, player)
+    return target == player and (target:getMark(DRAW) ~= 0
       or target:getMark(SLASH) ~= 0 or target:getMark(HAND) ~= 0)
   end,
-  on_cost = Util.TrueFunc,
-  on_use = function(self, event, target, player, data)
-    local room = Fk:currentRoom()
+  on_refresh = function(self, event, target, player)
+    local room = player.room
     for _, mark in ipairs({ DRAW, SLASH, HAND }) do
-      room:setPlayerMark(target, mark, 0)
+      room:setPlayerMark(player, mark, 0)
     end
   end,
 })
