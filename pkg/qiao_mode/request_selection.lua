@@ -51,10 +51,22 @@ local function targetBounds(request, skill, response)
   return skill:getMinTargetNum(player) or 0, skill:getMaxTargetNum(player, card) or 0
 end
 
-local function pendingMaterials(request, skill, minCards)
+local function pendingChoice(request, skill, minCards)
   if not skill or not skill.interaction or skill.interaction.data ~= nil then return false end
   if skill.name == "virtual_viewas" then return minCards > 0 end
-  return skill.name == "#qiao__command_world_choice" and minCards == 1
+  local item = request.scene:getAllItems("Interaction")["1"]
+  return item and item.spec.type == "optionbox" and item.spec.direct_send
+end
+
+local function canContinue(request)
+  if request:feasible() then return true end
+  local skill = Fk.skills[request.skill_name]
+  local item = request.scene:getAllItems("Interaction")["1"]
+  -- Option-only view-as effects use the native direct-send list to determine
+  -- which choices can be submitted from the current selection.
+  return skill and skill:isInstanceOf(ViewAsSkill) and not request:getUsingCard()
+    and item and item.spec.type == "optionbox" and item.spec.direct_send
+    and table.contains(item.refresh_data or item.spec.options, skill.interaction.data)
 end
 
 local function cardIds(request)
@@ -105,7 +117,7 @@ local function preselection(request, skill, response, plainCard, edited)
     availableCards = table.filter(availableCards, function(id) return request:cardValidity(id) end)
     if #availableCards < minCards then return end
   end
-  local materialStep = pendingMaterials(request, skill, minCards)
+  local optionStep = pendingChoice(request, skill, minCards)
   local extra = request.extra_data
   local equal = skill and (skill.name == "ex__choose_skill" and extra and extra.equal
     or skill.name == "qiao__skill_jin011_1")
@@ -141,7 +153,7 @@ local function preselection(request, skill, response, plainCard, edited)
     local needCards, needTargets = minCards, minTargets
     if equal then needCards, needTargets = math.max(needCards, #targets), math.max(needTargets, #cards) end
     if #cards >= needCards and #targets >= needTargets
-      and (materialStep or request:feasible()) and validCards() and validTargets() then return true end
+      and (optionStep or request:feasible()) and validCards() and validTargets() then return true end
 
     local function addCard(slots)
       for _, id in ipairs(availableCards) do
@@ -318,7 +330,7 @@ function M.install(class, options)
 
   function class:update(element, id, action, data)
     if not Modes.inRoom(self.room) then return update(self, element, id, action, data) end
-    if element == "Button" and id == "OK" and not self:feasible() then return false end
+    if element == "Button" and id == "OK" and not canContinue(self) then return false end
     if element == "CardItem" or element == "Photo" then
       local item = self.scene:getAllItems(element)[id]
       if not item or (data.selected and not item.enabled and not item.selected) then return false end

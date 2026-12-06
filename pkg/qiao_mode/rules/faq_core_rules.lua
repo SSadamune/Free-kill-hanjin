@@ -313,13 +313,26 @@ local function installVanguardTargets()
   end
 
   local wild = Fk.skills["wild_skill&"]
+  local minTargets, maxTargets = wild.min_target_num, wild.max_target_num
+  wild.min_target_num = function(self, player)
+    local room = Fk:currentRoom()
+    if not Modes.inRoom(room) or Fk.currentResponsePattern then return minTargets end
+    return hasVanguardTarget(room, player) and 1 or 0
+  end
+  wild.max_target_num = function()
+    if not Modes.inRoom(Fk:currentRoom()) or Fk.currentResponsePattern then return maxTargets end
+    return 1
+  end
   local refresh = wild.refresh_interaction
   wild.refresh_interaction = function(self, player, cards, targets, ...)
     local choices = refresh(self, player, cards, targets, ...)
     local room = Fk:currentRoom()
-    -- 9527 的出牌窗口允许先看见野心家的先驱选项，再选择要观看的角色。
-    if Modes.inRoom(room) and not Fk.currentResponsePattern and not table.contains(choices, "wild_vanguard") then
-      table.insert(choices, "wild_vanguard")
+    if Modes.inRoom(room) and not Fk.currentResponsePattern then
+      if #targets > 0 or not hasVanguardTarget(room, player) then
+        table.insertIfNeed(choices, "wild_vanguard")
+      else
+        table.removeOne(choices, "wild_vanguard")
+      end
     end
     return choices
   end

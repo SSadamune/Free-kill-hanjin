@@ -462,9 +462,15 @@ local function useVanguard(room, owner, target, mark, canView)
       return table.contains(item.refresh_data or item.spec.options, "wild_vanguard")
     end
     if mark == "wild" then
-      lu.assertTrue(wildEnabled(), "选择观看目标之前也应显示先驱")
+      lu.assertTrue(wildEnabled(), "有合法目标时预选后可直接点先驱")
+      if canView then
+        lu.assertEquals(handler.selected_targets, { target.id })
+        handler:update("Photo", target.id, "click", { selected = false })
+        lu.assertFalse(wildEnabled(), "取消观看目标后，先驱选项应置灰")
+      end
     else
-      lu.assertEquals(handler:feasible(), not canView)
+      lu.assertEquals(handler.selected_targets, canView and { target.id } or {})
+      lu.assertTrue(handler:feasible())
     end
     if canView then handler:update("Photo", target.id, "click", { selected = true }) end
     if mark == "wild" then
@@ -479,6 +485,7 @@ local function useVanguard(room, owner, target, mark, canView)
     ClientInstance.notifyUI = notify
     if not ok then error(err) end
   end)
+  lu.assertNotNil(reply)
   lu.assertEquals(reply.targets, canView and { target.id } or {})
   local before = owner:getMark("@!!" .. mark)
   room:handleUseCardReply(owner, reply)
@@ -556,15 +563,49 @@ function Testfaq_core_rules:testWildMarkerCanUseVanguardAfterRealVanguard()
     H.addHegMark(p1, "wild", 1)
     local wild = assert(Fk.skills["wild_skill&"])
     local choices = wild:refresh_interaction(p1, {}, {}, {})
-    lu.assertTrue(table.contains(choices, "wild_vanguard"),
-      "有暗置角色且未选目标时，野心家仍应能选择执行先驱")
+    lu.assertFalse(table.contains(choices, "wild_vanguard"), "取消暗置目标后不能确认先驱")
+    lu.assertTrue(table.contains(choices, "draw2"), "可以放弃观看，改选珠联璧合")
 
     -- 模拟已使用一枚真正的先驱标记：消耗后再次检查野心家转换。
     H.addHegMark(p1, "vanguard", 1)
     H.removeHegMark(room, p1, "vanguard", 1)
-    choices = wild:refresh_interaction(p1, {}, {}, {})
+    choices = wild:refresh_interaction(p1, {}, { room.players[2] }, {})
     lu.assertTrue(table.contains(choices, "wild_vanguard"),
       "使用过先驱标记后，野心家仍应能转化执行先驱")
+  end)
+end
+
+function Testfaq_core_rules:testCompanionDirectOptionConfirmsWithoutCardOrTarget()
+  local room = support.initQiaoRoom()
+  local owner = room.players[1]
+  FkTest.runInRoom(function()
+    skillTest.installBlankGenerals(room, {"wei", "shu", "wu", "qun"})
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    H.addHegMark(owner, "companion")
+    local before = owner:getHandcardNum()
+    local reply
+    clientRoom.run(room, function(players)
+      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local handler = client.request_handlers.PlayCard:new(players[1])
+      handler:setup()
+      handler:update("SkillButton", "companion_skill&", "click", { selected = true })
+      lu.assertFalse(handler:update("Button", "OK", "click", {}))
+      handler:update("Interaction", "1", "finish", "draw2")
+      local notify = ClientInstance.notifyUI
+      ClientInstance.notifyUI = function(_, command, data)
+        if command == "ReplyToServer" then reply = data end
+      end
+      local ok, err = pcall(handler.update, handler, "Button", "OK", "click", {})
+      ClientInstance.notifyUI = notify
+      if not ok then error(err, 0) end
+      handler:_finish()
+    end)
+    lu.assertNotNil(reply)
+    lu.assertEquals(reply.interaction_data, "draw2")
+    room:handleUseCardReply(owner, reply)
+    lu.assertEquals(owner:getHandcardNum(), before + 2)
+    lu.assertEquals(owner:getMark("@!!companion"), 0)
   end)
 end
 
