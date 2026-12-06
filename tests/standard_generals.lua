@@ -3,12 +3,13 @@
 -- These tests read the same generated data that the release package uses. They
 -- never substitute tests/support/qiao_content.lua for formal content: the
 -- normal room test disables every other general pack, so the pool contains only
--- the 90 formal cards (minus default same-name collapse).
+-- the 90 formal cards, with the normal room's faction and version filters.
 local support = __dofile("../../../tests/support/hegemony.lua")
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local Data = require "packages.qiao.pkg.qiao_generals.data.standard"
 local Han = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
@@ -392,19 +393,42 @@ function Teststandard_generals:testPairHpYingqiContribution()
   lu.assertEquals(PairHp.max_hp("qiao_heg__wei002", "qiao_heg__wei003"), 3)
 end
 
-function Teststandard_generals:testSameNameConversionAndCompanions()
+function Teststandard_generals:testDefaultSelectionKeepsDistinctSameNameVersions()
+  local room = create {
+    formalOnly = true,
+    settings = { qiao_wild_count = 0, qiao_faction_ban_enabled = false },
+  }
+  local offered, replacement, deputy = "qiao_heg__shu004", "qiao_heg__shu011", "qiao_heg__shu001"
+  local offers = { offered, deputy }
+  lu.assertTrue(room:getSettings("disableSameConvert"))
+  lu.assertTrue(inGame(room, offered))
+  lu.assertTrue(inGame(room, replacement))
+  lu.assertTrue(Selection.canPair(room, offered, replacement))
+  lu.assertFalse(Selection.offered(room, offers, replacement))
+  local model = Selection.askData(room, offers).component.model.prop
+  lu.assertTrue(model.convertDisabled)
+  lu.assertNil(model.extraData.pairing[replacement])
+  local result = assert(Selection.validate(room, offers, { replacement, deputy }))
+  lu.assertTrue(result.fallback)
+  lu.assertEquals(result.main, offered)
+end
+
+function Teststandard_generals:testOptInSameNameConversionAndCompanions()
   local companionRows = 0
   for _, data in ipairs(Data.generals) do
     if data.companionText ~= "—" then companionRows = companionRows + 1 end
   end
   lu.assertEquals(companionRows, 47)
   local room = create {
+    mode = Modes.free,
     formalOnly = true,
     settings = {
       qiao_wild_count = 0,
-      qiao_faction_ban_enabled = false,
+      _mode = { [Modes.sameConvertSetting] = true, [Ban.limitKey] = 6 },
     },
   }
+  lu.assertFalse(room:getSettings("disableSameConvert"))
+  lu.assertNotEquals(inGame(room, "qiao_heg__shu004"), inGame(room, "qiao_heg__shu011"))
   lu.assertTrue(table.contains(Fk:getSameGenerals("qiao_heg__wei002"), "qiao_heg__jin009"))
   lu.assertTrue(table.contains(Fk:getSameGenerals("qiao_heg__shu004"), "qiao_heg__shu011"))
   lu.assertFalse(Selection.canPair(room, "qiao_heg__wei002", "qiao_heg__jin009"))
@@ -412,9 +436,12 @@ function Teststandard_generals:testSameNameConversionAndCompanions()
 
   -- A printed 司马懿 card may be replaced by the other printed version during
   -- final selection, while the two-card pair itself remains legal.
-  lu.assertTrue(Selection.offered(room, { "qiao_heg__wei002" }, "qiao_heg__jin009"))
-  local valid = assert(Selection.validate(room, { "qiao_heg__wei002", "qiao_heg__jin003" },
-    { "qiao_heg__jin009", "qiao_heg__jin003" }))
+  local offers = { "qiao_heg__wei002", "qiao_heg__jin003" }
+  lu.assertTrue(Selection.offered(room, offers, "qiao_heg__jin009"))
+  local model = Selection.askData(room, offers).component.model.prop
+  lu.assertFalse(model.convertDisabled)
+  lu.assertNotNil(model.extraData.pairing.qiao_heg__jin009)
+  local valid = assert(Selection.validate(room, offers, { "qiao_heg__jin009", "qiao_heg__jin003" }))
   lu.assertEquals(valid.main, "qiao_heg__jin009")
   lu.assertEquals(valid.deputy, "qiao_heg__jin003")
   lu.assertFalse(valid.fallback)

@@ -262,9 +262,10 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
 end
 
 function Testqiao_rules:testHanjinGameSettingsExcludeUnusedRoomSummaryRows()
-  local function rows(mode, isBoardGame)
+  local function rows(mode, isBoardGame, sameConvert)
     local settings = {
-      gameMode = mode, timeout = 40, _mode = { qiao_offer_count = 5, generalTimeout = 45 },
+      gameMode = mode, timeout = 40,
+      _mode = { qiao_offer_count = 5, generalTimeout = 45, [Modes.sameConvertSetting] = sameConvert },
       _game = { generalNum = 3, generalTimeout = 10, timeoutAsGeneralTimeout = true,
         luckTime = 3, enableDeputy = true, enableFreeAssign = true },
     }
@@ -293,17 +294,41 @@ function Testqiao_rules:testHanjinGameSettingsExcludeUnusedRoomSummaryRows()
     lu.assertEquals(game.luckTime ~= nil, mode == "qiao_free_mode", mode)
     lu.assertEquals(game.enableFreeAssign ~= nil, not Modes.isLocked(mode), mode)
     lu.assertNil(game.disableSameConvert, mode)
+    lu.assertNil(game[Modes.sameConvertSetting], mode)
     lu.assertNotNil(game.enableObserverViewCard, mode)
     lu.assertNotNil(modeSettings.qiao_offer_count, mode)
     lu.assertEquals(modeSettings.generalTimeout.value, 45, mode)
     lu.assertEquals(modeSettings[Ascension.lordSetting] ~= nil, not Modes.isLocked(mode), mode)
+    lu.assertEquals(modeSettings[Modes.sameConvertSetting] ~= nil, mode == Modes.free, mode)
   end
+  local sameConvert = rows(Modes.free, false)[Modes.sameConvertSetting]
+  lu.assertEquals(sameConvert._qml.name, "SwitchRow")
+  lu.assertEquals(Fk:translate(sameConvert.title), "开启同名替换")
+  lu.assertFalse(sameConvert.value)
+  lu.assertTrue(rows(Modes.free, false, true)[Modes.sameConvertSetting].value)
+
   local upstream = rows("new_heg_mode", true)
   lu.assertNotNil(upstream.generalNum)
   lu.assertNotNil(upstream.generalTimeout)
   lu.assertNotNil(upstream.enableDeputy)
   lu.assertNotNil(upstream.luckTime)
   lu.assertNotNil(upstream.enableFreeAssign)
+  lu.assertNotNil(upstream.disableSameConvert)
+end
+
+function Testqiao_rules:testClientSameNameConversionReadsOnlyTheFreeModeSwitch()
+  local client = Fk:getBoardGame(Modes.free).client_klass:new(ClientInstance.client)
+  for _, mode in ipairs(Modes.names) do
+    client.settings = { gameMode = mode, _game = { disableSameConvert = false } }
+    lu.assertTrue(client:getSettings("disableSameConvert"), mode)
+    client.settings._mode = { [Modes.sameConvertSetting] = true }
+    client.settings._game.disableSameConvert = true
+    lu.assertEquals(client:getSettings("disableSameConvert"), mode ~= Modes.free, mode)
+  end
+  client.settings.gameMode = "new_heg_mode"
+  lu.assertTrue(client:getSettings("disableSameConvert"))
+  client.settings._game.disableSameConvert = false
+  lu.assertFalse(client:getSettings("disableSameConvert"))
 end
 
 function Testqiao_rules:testRoomSummaryOmitsSettingsThatCannotApply()

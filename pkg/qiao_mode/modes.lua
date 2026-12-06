@@ -9,6 +9,11 @@ local M = {
 
 M.lockedModes = { M.landlord, M.twoVsTwo, M.humanVsAI }
 M.names = { M.collection, M.free, M.locked, table.unpack(M.lockedModes) }
+M.sameConvertSetting = "qiao_enable_same_convert"
+
+function M.sameConvertEnabled(name, modeSettings)
+  return name == M.free and modeSettings ~= nil and modeSettings[M.sameConvertSetting] == true
+end
 
 function M.isLocked(name)
   return name == M.locked or table.contains(M.lockedModes, name)

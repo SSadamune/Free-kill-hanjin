@@ -1,4 +1,5 @@
 local Session = require "packages.qiao.pkg.qiao_mode.rules.session"
+local AbstractRoom = require "ltk.core.room.abstract_room"
 local SlashUseTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local EquipmentExchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -36,6 +37,15 @@ M.gamePropertiesQml = { url = "packages/qiao/pkg/qiao_mode/qml/GameProperties.qm
 
 -- 大小势力/玉玺公共查询：服务器与客户端都只在本模式安装。
 function M.installRules()
+  local getSettings = AbstractRoom.getSettings
+  -- 原生将池在模式逻辑启动前构建，客户端的同名替换入口也读同一个键。
+  function AbstractRoom:getSettings(key)
+    if key == "disableSameConvert" then
+      local mode = getSettings(self, "gameMode")
+      if Modes.isHanjin(mode) then return not Modes.sameConvertEnabled(mode, self.settings._mode) end
+    end
+    return getSettings(self, key)
+  end
   SkillPrelight.installRevealQuery()
   BattleRoyal.install()
   KingdomSize.install()
@@ -87,7 +97,7 @@ local function canDealLocked(name, settings, getSetting, config, rule)
   local plan = Versions.planPool(settings.playerNum, names, nil, 0, function() return {} end, getGeneral,
     { candidates = config.candidates, limit = #config.candidates, guestReplacement = guestReplacement })
   plan.kept = table.filter(plan.kept, allowed)
-  return Locked.canDeal(plan, settings.playerNum, getSetting("disableSameConvert"), guestReplacement, rule,
+  return Locked.canDeal(plan, settings.playerNum, not Modes.sameConvertEnabled(name, settings._mode), guestReplacement, rule,
     getSetting(Locked.extraOffersKey))
 end
 
@@ -548,6 +558,13 @@ function M.create(base, name)
   }
   selectionSettings._qml = M.gamePropertiesQml
   local ruleSettings = { title = "qiao_rule_settings" }
+  if name == Modes.free then
+    table.insert(ruleSettings, W.SwitchRow {
+      _settingsKey = Modes.sameConvertSetting, title = Modes.sameConvertSetting,
+      subTitle = "help: " .. Modes.sameConvertSetting,
+      value = function(settings) return Modes.sameConvertEnabled(name, modeOf(settings)) end,
+    })
+  end
   if not locked then
     local function lordPolicy(settings)
       return Ascension.lord_policy(name, modeOf(settings)[Ascension.lordSetting])

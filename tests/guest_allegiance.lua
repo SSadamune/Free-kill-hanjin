@@ -4,6 +4,7 @@ local Pool = require "packages.qiao.pkg.qiao_mode.rules.general_pool"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
@@ -389,7 +390,7 @@ function Testqiao_guest_allegiance:testFivePlayersCapKeepsOnlySelectedOriginals(
 end
 
 function Testqiao_guest_allegiance:testBannedOriginalCannotReturnBySameName()
-  local room = create { settings = { qiao_wild_count = 0, disableSameConvert = true } }
+  local room = create { settings = { qiao_wild_count = 0 } }
   local original = "qiao_test__wild__same"
   local version = "qiao_test__loyal__same"
   local function inGame(name)
@@ -1012,7 +1013,7 @@ function Testqiao_guest_allegiance:testBuchenVersionsSurviveNativeSameNameSelect
     for i = 1, count do seats[i] = i end
     local backend = FkTest.createFakeRoom(seats)
     backend._settings = cbor.encode {
-      gameMode = "qiao_heg_mode", disableSameConvert = separate,
+      gameMode = Modes.free, _mode = { [Modes.sameConvertSetting] = not separate },
       disabledGenerals = bans or {}, disabledPack = bannedPack and { "qiao_buchen" } or {},
     }
     local room = Room:new(backend)

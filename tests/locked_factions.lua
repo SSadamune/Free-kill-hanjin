@@ -102,7 +102,7 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     lu.assertFalse(props.extraData.freeAssign)
     lu.assertEquals(props.extraData.guests, {})
     lu.assertEquals(props.extraData.guestIllustrations, Guest.replacementEnabled(room))
-    lu.assertFalse(props.convertDisabled)
+    lu.assertTrue(props.convertDisabled)
     local rule = Fk.choose_general_rule.qiao_heg_pair
     lu.assertTrue(rule.feasible(defaults[player.id], props.generals, props.extraData))
     lu.assertEquals(player.general, "anjiang")

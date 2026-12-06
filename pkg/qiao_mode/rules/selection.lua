@@ -76,7 +76,7 @@ function M.decode(reply)
 end
 
 ---Whether a pair is legal for this room: different cards, different true names
----unless same-name conversion is enabled, and a non-empty faction intersection.
+---when same-name conversion is enabled, and a non-empty faction intersection.
 local function dealableGeneral(name)
   return Fk.generals[name] ~= nil and not Commander.isSoldier(name) and not Versions.is_lord(name)
 end
