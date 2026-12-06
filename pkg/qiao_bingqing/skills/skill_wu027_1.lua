@@ -2,6 +2,7 @@ local S = require "packages.qiao.pkg.qiao_bingqing.shi"
 local H = require "packages.hegemony.util"
 local skill = fk.CreateSkill { name = "qiao__skill_wu027_1" }
 skill:addEffect("viewas", {
+  card_num = 2,
   pattern = "slash",
   card_filter = function(self, p, id, selected)
     return #selected < 2 and table.contains(p:getCardIds("he"), id)

@@ -16,6 +16,7 @@ local function isMaterial(id)
 end
 
 skill:addEffect("viewas", {
+  card_num = 1,
   pattern = "iron_chain|.|.|.|" .. CHAIN,
   prompt = "#qiao__skill_jin017_3-prompt",
   include_equip = true,

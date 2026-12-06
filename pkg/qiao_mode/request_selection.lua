@@ -75,6 +75,21 @@ local function cardIds(request)
   return ids
 end
 
+local function physicalCardState(request, card)
+  local state = { selected_card = card }
+  -- This is the same default use method chosen by ReqResponseCard:selectCard.
+  for _, name in ipairs(card.special_skills or {}) do
+    local skill = Fk.skills[name]
+    if skill:isInstanceOf(ViewAsSkill) and table.contains(request.player:getHandlyIds(), card.id)
+      and skill:enabledAtResponse(request.player, true) then
+      state.skill_name = name
+      state.pendings = Card:getIdList(card)
+      break
+    end
+  end
+  return state
+end
+
 local function preselection(request, skill, response, plainCard, edited)
   local cards = table.simpleClone(request.pendings or {})
   local targets = table.simpleClone(request.selected_targets)
@@ -83,6 +98,13 @@ local function preselection(request, skill, response, plainCard, edited)
   local minCards, maxCards = cardBounds(request, skill)
   if edited == "CardItem" then maxCards = #cards end
   if skill and skill.name == "#qiao__command_world_choice" and skill.interaction.data == nil then minCards = 1 end
+  if minCards > #availableCards then return end
+  if skill and (skill.name == "choose_cards_skill" or skill.name == "discard_skill") and #cards == 0 then
+    -- These filters use only the candidate and the count. Reject insufficient
+    -- requests without searching permutations of the same set of cards.
+    availableCards = table.filter(availableCards, function(id) return request:cardValidity(id) end)
+    if #availableCards < minCards then return end
+  end
   local materialStep = pendingMaterials(request, skill, minCards)
   local extra = request.extra_data
   local equal = skill and (skill.name == "ex__choose_skill" and extra and extra.equal
@@ -180,7 +202,7 @@ local function preselection(request, skill, response, plainCard, edited)
     for _, id in ipairs(availableCards) do
       if request:cardValidity(id) then
         local card = Fk:getCardById(id)
-        local selection = withState(request, { selected_card = card }, findSelection)
+        local selection = withState(request, physicalCardState(request, card), findSelection)
         if selection then
           selection.card = id
           return selection
@@ -226,7 +248,7 @@ function M.install(class, options)
     local initial = not self.qiaoSelectionSetup
     local result = setup(self, ignoreInteraction, not inRoom and data or nil)
     self.qiaoSelectionSetup = true
-    if inRoom and (initial or self.sub_selection_flag) then
+    if inRoom and (initial or self.skill_name or self.sub_selection_flag) then
       fill(self, options.response, initial and options.cardRequest and not self.skill_name)
     end
     return result

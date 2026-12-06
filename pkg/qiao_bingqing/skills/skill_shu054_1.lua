@@ -2,6 +2,7 @@ local skill = fk.CreateSkill { name = "qiao__skill_shu054_1" }
 local used = "qiao_dianjun-turn"
 skill.qiao_exchange_marks = { used }
 skill:addEffect("viewas", {
+  card_num = 1,
   pattern = "slash", handly_pile = false,
   card_filter = function(self, p, id, selected) return #selected == 0 and table.contains(p:getCardIds("h"), id) end,
   view_as = function(self, p, ids)

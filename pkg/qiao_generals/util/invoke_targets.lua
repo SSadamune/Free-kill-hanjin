@@ -1,6 +1,6 @@
 local M = {}
 
--- The target request is the invocation. The client preselects a sole target.
+-- Confirming the target request invokes the skill.
 function M.ask(room, player, params)
   local targets = params.targets
   if #targets == 0 then return {} end

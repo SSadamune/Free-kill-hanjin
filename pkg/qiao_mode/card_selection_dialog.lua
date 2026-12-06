@@ -15,7 +15,8 @@ function M.properties(command, data)
     end
     return { kind = "card", groups = groups, prompt = data.prompt, visibility = visibility, minimum = 1, maximum = 1 }
   elseif command == "AskForAG" then
-    return { kind = "ag", groups = { { "", data[1] } }, minimum = 1, maximum = 1, cancelable = data[2] }
+    return { kind = "ag", groups = { { "", data[1] } }, prompt = "Please choose cards",
+      minimum = 1, maximum = 1, cancelable = data[2] }
   elseif command == "AskForPoxi" then
     local extra = data.extra_data or {}
     return { kind = "poxi", groups = data.data, visibility = extra.visible_data,

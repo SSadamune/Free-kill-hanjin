@@ -492,9 +492,9 @@ function Testqiao_wei_support:testFangzhuDiscardsHandAndExpandedEquipment()
         lu.assertStrContains(Fk:translate(params.prompt), "装备牌会在这里展开")
         local reply = clientRoom.confirmSelection(room, who, params, selected, {}, function(handler)
           lu.assertTrue(table.contains(handler.expanded_piles._equip, armor))
-          for _, id in ipairs(cards) do
-            handler:update("CardItem", id, "click", { selected = true })
-          end
+          lu.assertEquals(#handler.pendings, 4)
+          local remove = table.contains(handler.pendings, armor) and armor or handler.pendings[4]
+          handler:update("CardItem", remove, "click", { selected = false })
           lu.assertFalse(handler.scene:getAllItems("Button").OK.enabled)
           lu.assertTrue(handler:cardValidity(armor))
         end)

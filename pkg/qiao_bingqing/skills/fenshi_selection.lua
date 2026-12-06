@@ -5,8 +5,18 @@ local function original(self)
   local data = self._extra_data or {}
   if data.source == S.gifts.han or data.source == S.gifts.wu then return Fk.skills[data.source] end
 end
+
+local function count(self, player, name)
+  local source = original(self)
+  return source and source[name](source, player) or 0
+end
+
 skill:addEffect("active", {
   include_equip = true,
+  min_card_num = function(self, p) return count(self, p, "getMinCardNum") end,
+  max_card_num = function(self, p) return count(self, p, "getMaxCardNum") end,
+  min_target_num = function(self, p) return count(self, p, "getMinTargetNum") end,
+  max_target_num = function(self, p) return count(self, p, "getMaxTargetNum") end,
   card_filter = function(self, p, id, cards, tos)
     local source = original(self)
     return source and id ~= self._extra_data.payment and source:cardFilter(p, id, cards, tos)

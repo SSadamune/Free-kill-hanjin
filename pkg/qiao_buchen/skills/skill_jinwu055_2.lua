@@ -2,6 +2,7 @@ local skill = fk.CreateSkill { name = "qiao__skill_jinwu055_2" }
 skill.qiaoImplemented = true
 local names = {jink = "qiao__nullification", nullification = "qiao__jink"}
 skill:addEffect("viewas", {
+  card_num = 1,
   prompt = "#qiao_pofu-activate",
   pattern = "jink,nullification", include_equip = true, handly_pile = true,
   card_filter = function(self, p, id, selected)

@@ -31,6 +31,7 @@ local function eligibleCards(player)
 end
 
 skill:addEffect("viewas", {
+  card_num = 1,
   anim_type = "offensive",
   pattern = "duel|.|.|.|" .. DUEL,
   prompt = "#qiao__qun_cards_state-prompt",

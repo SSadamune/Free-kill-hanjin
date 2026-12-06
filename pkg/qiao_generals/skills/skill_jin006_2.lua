@@ -15,6 +15,7 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 skill:addEffect("viewas", {
+  card_num = 1,
   pattern = "unexpectation|.|.|.|" .. UNEXPECTATION,
   prompt = "#qiao__skill_jin006_2-prompt",
   include_equip = false,

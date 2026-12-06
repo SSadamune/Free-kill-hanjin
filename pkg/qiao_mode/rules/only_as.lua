@@ -1255,6 +1255,7 @@ end
 function M.addViewAsEffect(skill, definition, prompt)
   defOf(definition).entry_skill = skill.name
   skill:addEffect("viewas", {
+    card_num = 1,
     pattern = ".",
     prompt = prompt,
     handly_pile = true,

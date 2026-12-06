@@ -31,6 +31,7 @@ local function usableHand(player)
 end
 
 skill:addEffect("viewas", {
+  card_num = 2,
   anim_type = "offensive",
   pattern = "archery_attack|.|.|.|" .. ARCHERY,
   prompt = "#qiao__skill_qun004_1-prompt",

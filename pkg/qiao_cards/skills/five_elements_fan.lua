@@ -102,6 +102,7 @@ local function validConversion(player, targetName, cards)
 end
 
 skill:addEffect("viewas", {
+  card_num = 1,
   anim_type = "offensive",
   pattern = "slash|.|.|.|" .. table.concat({
     RESULT_CARDS.fire, RESULT_CARDS.thunder, RESULT_CARDS.ice,

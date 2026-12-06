@@ -66,6 +66,7 @@ local function usableNames()
 end
 
 skill:addEffect("viewas", {
+  card_num = 2,
   anim_type = "defensive",
   pattern = "jink,nullification",
   prompt = "#qiao__skill_wu019_2-prompt",

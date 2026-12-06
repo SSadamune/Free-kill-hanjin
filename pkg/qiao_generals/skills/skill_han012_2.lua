@@ -100,6 +100,8 @@ local function otherTargets(player)
 end
 
 skill:addEffect("viewas", {
+  min_card_num = 3,
+  max_card_num = 4,
   pattern = BASIC_PATTERN,
   include_equip = true,
   prompt = "#qiao__skill_han012_2-prompt",

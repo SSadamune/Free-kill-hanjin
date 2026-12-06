@@ -29,6 +29,7 @@ local function owner(p, cards)
 end
 
 skill:addEffect("viewas", {
+  card_num = 2,
   pattern = "slash", prompt = "#qiao-xiansi-slash",
   expand_pile = function(self, p) return available(p) end,
   card_filter = function(self, p, id, selected)

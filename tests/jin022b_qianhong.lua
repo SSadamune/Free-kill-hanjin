@@ -78,12 +78,12 @@ function Testqiao_jin022b_qianhong:testQinBianConfirmsThroughTheSameCardAndTarge
       local reply = client_room.confirmSelection(room, who, params, { chosen }, { target }, function(handler)
         lu.assertEquals(handler.selected_targets, { target.id })
         lu.assertEquals(handler.scene:getAllItems("Photo")[target.id].selected, true)
-        if confirmed then
-          lu.assertEquals(handler.pendings, { chosen })
-          lu.assertTrue(handler.scene:getAllItems("CardItem")[chosen].selected)
-          lu.assertTrue(handler:feasible())
-          lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
-        else
+        lu.assertEquals(handler.pendings, { chosen })
+        lu.assertTrue(handler.scene:getAllItems("CardItem")[chosen].selected)
+        lu.assertTrue(handler:feasible())
+        lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
+        if not confirmed then
+          handler:update("CardItem", chosen, "click", { selected = false })
           lu.assertEquals(handler.pendings, {})
           lu.assertFalse(handler:feasible())
           lu.assertFalse(handler.scene:getAllItems("Button").OK.enabled)

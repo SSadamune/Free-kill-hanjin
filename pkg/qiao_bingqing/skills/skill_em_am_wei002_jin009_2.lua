@@ -7,6 +7,7 @@ local function available(p)
   return p:hasShownSkill(skill.name) and p:getMark(S.used) < S.limit(p)
 end
 skill:addEffect("viewas", {
+  card_num = 1,
   pattern = ".", expand_pile = function(self, p) return S.window(Fk:currentRoom(), p) end,
   enabled_at_play = function(self, p) return available(p) end,
   enabled_at_response = function(self, p, response) return not response and available(p) end,

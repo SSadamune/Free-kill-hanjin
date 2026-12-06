@@ -23,6 +23,7 @@ local function usable(player)
 end
 
 skill:addEffect("viewas", {
+  card_num = 1,
   -- 请求层的牌名模式：接受一切“使用/打出【杀】”的请求；结果牌仍是正式雷杀。
   pattern = "slash",
   prompt = "#qiao__skill_em_qun010_tianbing-prompt",

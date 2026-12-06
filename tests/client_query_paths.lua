@@ -206,6 +206,30 @@ function Testqiao_client_query_paths:testResponsePrefillsAndReplacesOnlyMatching
   end)
 end
 
+function Testqiao_client_query_paths:testViewAsPrefillsDeclaredMaterialsAndSwitchesSingleMaterial()
+  local server = room()
+  local player = server.players[1]
+  local first = give(player, "qiao__jink", Card.Club, 3)
+  local second = give(player, "qiao__jink", Card.Diamond, 5)
+  give(player, "qiao__jink", Card.Heart, 7)
+  withCardWatermarks(server, function(request)
+    local handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_shu054_1", { selected = true })
+    lu.assertEquals(handler.pendings, { first.id })
+    lu.assertEquals(#handler.selected_targets, 1)
+    handler:update("CardItem", second.id, "click", { selected = true })
+    lu.assertEquals(handler.pendings, { second.id })
+    lu.assertFalse(handler.scene:getAllItems("CardItem")[first.id].selected)
+    lu.assertTrue(handler:feasible())
+
+    handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_wu027_1", { selected = true })
+    lu.assertEquals(handler.pendings, { first.id, second.id })
+    lu.assertEquals(#handler.selected_targets, 1)
+    lu.assertTrue(handler:feasible())
+  end)
+end
+
 function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUseAndResponseRequests()
   local server = room()
   local player = server.players[1]

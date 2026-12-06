@@ -35,7 +35,7 @@ ColumnLayout {
     minimum: root.mode === "consume" || root.mode === "remove" ? 1 : 0
     maximum: 1
     independent: true
-    filter: name => root.mode === "remove" || (root.mode === "consume" && (root.actionsByCard[name]?.length ?? 0) > 0)
+    filter: name => root.mode === "remove" || (root.mode === "consume" && (root.actionsByCard?.[name]?.length ?? 0) > 0)
   }
 
   function refreshSelection() {

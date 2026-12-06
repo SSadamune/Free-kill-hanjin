@@ -26,6 +26,7 @@ local function convert(p, id, name)
 end
 
 skill:addEffect("viewas", {
+  card_num = 1,
   prompt = "#qiao_jizhan-activate",
   pattern = lure .. "," .. arrows, include_equip = true,
   interaction = function(self, p)

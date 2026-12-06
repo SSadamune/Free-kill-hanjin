@@ -685,6 +685,8 @@ function LtkUI:getTargetTip(id)
 
   local photo = handler.scene:getAllItems("Photo")[id]
   if not photo then return tips end
+  local role = TargetRoles.label(handler, id)
+  if not role and not (photo.enabled or photo.selected) then return tips end
   local room = Fk:currentRoom()
   local target, card = room:getPlayerById(id), handler:getUsingCard()
   if not RemovedTargets.isPresent(target) then return tips end
@@ -697,7 +699,7 @@ function LtkUI:getTargetTip(id)
     seen[label] = true
     table.insert(tips, { content = label, type = "warning", qiaoPreview = true })
   end
-  append(TargetRoles.label(handler, id, card))
+  append(role or TargetRoles.label(handler, id, card))
 
   local player = handler.player
   local fixedUser = handler.extra_data and handler.extra_data.fix_user

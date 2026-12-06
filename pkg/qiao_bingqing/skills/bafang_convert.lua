@@ -18,6 +18,7 @@ local function names(p)
   end)
 end
 skill:addEffect("viewas", {
+  card_num = function(self) return math.max(0, table.indexOf(Y.results, self.interaction.data)) end,
   handly_pile = true,
   pattern = "fire_attack,fight_together,threaten_emperor",
   interaction = function(self, p)

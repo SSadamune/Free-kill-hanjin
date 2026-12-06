@@ -9,6 +9,7 @@ skill.qiaoImplemented = true
 
 skill:addEffect("active", {
   prompt = "#qiao__skill_em_wu001_flag_entry-prompt",
+  card_num = 1,
   include_equip = true,
   target_num = 0,
   max_phase_use_time = 1,

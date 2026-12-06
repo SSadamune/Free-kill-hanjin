@@ -16,6 +16,7 @@ local function names(p)
   return choices
 end
 skill:addEffect("viewas", {
+  card_num = 1,
   pattern = "slash,jink",
   interaction = function(self, p)
     local list = names(p)

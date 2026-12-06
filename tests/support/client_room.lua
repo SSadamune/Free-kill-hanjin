@@ -66,12 +66,26 @@ function M.confirmSelection(room, player, params, ids, targets, inspect)
     local ok, err = pcall(function()
       handler:setup()
       if inspect then inspect(handler) end
+      local targetIds = table.map(targets or {}, Util.IdMapper)
+      local function keepPrefix(element, selected, wanted)
+        local matching = 0
+        while selected[matching + 1] and selected[matching + 1] == wanted[matching + 1] do
+          matching = matching + 1
+        end
+        for i = #selected, matching + 1, -1 do
+          local item = handler.scene:getAllItems(element)[selected[i]]
+          if item.selected then handler:update(element, selected[i], "click", { selected = false }) end
+        end
+      end
+      keepPrefix("Photo", handler.selected_targets, targetIds)
+      keepPrefix("CardItem", handler.pendings, ids)
       for _, id in ipairs(ids) do
         if not table.contains(handler.pendings, id) then
           lu.assertTrue(handler:cardValidity(id))
           handler:update("CardItem", id, "click", { selected = true })
         end
       end
+      keepPrefix("Photo", handler.selected_targets, targetIds)
       for _, target in ipairs(targets or {}) do
         if not table.contains(handler.selected_targets, target.id) then
           lu.assertTrue(handler:targetValidity(target.id))
@@ -79,7 +93,7 @@ function M.confirmSelection(room, player, params, ids, targets, inspect)
         end
       end
       lu.assertEquals(handler.pendings, ids)
-      lu.assertEquals(handler.selected_targets, table.map(targets or {}, Util.IdMapper))
+      lu.assertEquals(handler.selected_targets, targetIds)
       lu.assertTrue(handler:feasible())
       handler:update("Button", "OK", "click", {})
       handler:_finish()

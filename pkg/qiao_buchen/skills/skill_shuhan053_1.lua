@@ -3,6 +3,7 @@ local skill = fk.CreateSkill { name = "qiao__skill_shuhan053_1" }
 skill.qiaoImplemented = true
 
 skill:addEffect("viewas", {
+  card_num = 1,
   prompt = "#qiao_xuming-activate",
   pattern = "befriend_attacking",
   card_filter = function(self, p, id, selected)

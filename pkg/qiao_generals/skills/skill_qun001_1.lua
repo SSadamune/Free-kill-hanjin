@@ -65,6 +65,7 @@ local function rescuingCurrentDying(player, use)
 end
 
 skill:addEffect("viewas", {
+  card_num = 1,
   pattern = "peach",
   include_equip = true,
   prompt = "#qiao__skill_qun001_1",
