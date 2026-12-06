@@ -118,8 +118,10 @@ def visible_items(root):
 
 
 def install_card_fixture(engine, directory):
-    """Load the engine's card renderer with an offscreen Lua/model bridge."""
+    """Load the engine's card renderer and return the core QML directory."""
     core = RUNTIME / "packages/freekill-core"
+    if not (core / "LunarLtk/Components/CardItem.qml").is_file():
+        core = RUNTIME
     originals = {
         "LunarLtk/Components": ("CardItem",),
         "LunarLtk/Models": ("CardModel",),
@@ -189,6 +191,7 @@ QtObject {{
     write("Qt5Compat/GraphicalEffects/RectangularGlow.qml",
           "import QtQuick\nItem { property real glowRadius; property real spread; property real cornerRadius; property color color }\n")
     engine.addImportPath(str(directory))
+    return core
 
 
 def run():

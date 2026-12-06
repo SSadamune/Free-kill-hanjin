@@ -3,7 +3,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from check_room_records_ui import ROOT, RUNTIME, install_card_fixture
+from check_room_records_ui import ROOT, install_card_fixture
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
@@ -138,8 +138,7 @@ ApplicationWindow {
 """
 
 
-def room_fixture(directory):
-    core = RUNTIME / "packages/freekill-core"
+def room_fixture(directory, core):
     module = directory / "VisibilityFixture"
     module.mkdir()
     shutil.copyfile(core / "Fk/Widgets/PageBase.qml", module / "PageBase.qml")
@@ -168,8 +167,9 @@ def run():
     warnings = []
     engine.warnings.connect(lambda entries: warnings.extend(entry.toString() for entry in entries))
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as directory:
-        install_card_fixture(engine, Path(directory))
-        source = room_fixture(Path(directory))
+        work = Path(directory)
+        core = install_card_fixture(engine, work)
+        source = room_fixture(work, core)
         url = QUrl.fromLocalFile(str(ROOT / "pkg/qiao_mode/qml/MoveVisibilityCheck.qml"))
         engine.loadData(source.encode(), url)
         assert engine.rootObjects(), warnings

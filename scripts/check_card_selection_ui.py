@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".dev/qml-qt-deps"))
 from check_room_records_ui import (  # noqa: E402
-    ROOT, RUNTIME, QGuiApplication, QQmlApplicationEngine, QQmlExpression,
+    ROOT, QGuiApplication, QQmlApplicationEngine, QQmlExpression,
     QPointF, QTest, Qt, QUrl, install_card_fixture, visible_items,
 )
 
@@ -19,8 +19,7 @@ def run(archive):
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as tmp:
         work = Path(tmp)
         engine = QQmlApplicationEngine()
-        install_card_fixture(engine, work)
-        core = RUNTIME / "packages/freekill-core"
+        core = install_card_fixture(engine, work)
         for module, part in [("LunarLtk/Components", "PoxiLabel"), ("LunarLtk/Pages/Popups", "GraphicsBox"),
                              ("Fk/Components/Common", "MetroButton")]:
             folder = work / module
