@@ -100,6 +100,56 @@ function Testqiao_card_resolution:testRepeatVisitsAllTargetsWithoutRepeatingAimE
   for _, effect in ipairs(effects) do lu.assertIs(effect.use, uses[1]) end
 end
 
+local function assertBurningCampsContinuesAfterUserDies(prepareDeath)
+  local room = FkTest.room
+  local from, first, second = table.unpack(room.players, 1, 3)
+  local fixture = __dofile("../../../tests/support/skill_test.lua")
+  local counts, effects = probe(room, "burning_camps", "qiao__burning_camps", 0)
+  local secondDamage
+  FkTest.runInRoom(function()
+    fixture.installBlankGenerals(room, { "wu", "wei", "wei", "shu", "wu", "qun", "qun", "wei" })
+    for _, player in ipairs(room.players) do
+      room:throwCard(player:getCardIds("h"), "test", player, player)
+    end
+    from.hp, first.hp, second.hp = 1, 3, 3
+    prepareDeath(room, from, first)
+    local card = room:printCard("qiao__burning_camps")
+    room:obtainCard(from, card)
+    room:setCurrent(from)
+    FkTest.setNextReplies(from, { FkTest.ReplyCard(card, {}) })
+    GameEvent.Turn:create(TurnData:new(from, "game_rule", { Player.Play })):exec()
+    local damage = room.logic:getActualDamageEvents(1, function(event)
+      return event.data.to == second and event.data.card == card
+    end, Player.HistoryGame)
+    secondDamage = damage[1] and damage[1].data
+  end)
+  lu.assertTrue(from.dead)
+  lu.assertEquals(first.hp, 2)
+  lu.assertEquals(second.hp, 2)
+  assertSingleUse(counts, 2, 2)
+  lu.assertIs(effects[1].to, first)
+  lu.assertIs(effects[2].to, second)
+  lu.assertNotNil(secondDamage)
+  lu.assertNil(secondDamage.from)
+  lu.assertEquals(secondDamage.damageType, fk.FireDamage)
+end
+
+function Testqiao_card_resolution:testBurningCampsContinuesAfterChainKillsUser()
+  assertBurningCampsContinuesAfterUserDies(function(room, from, first)
+    from:setChainState(true)
+    first:setChainState(true)
+  end)
+end
+
+function Testqiao_card_resolution:testBurningCampsContinuesAfterGanglieKillsUser()
+  assertBurningCampsContinuesAfterUserDies(function(room, from, first)
+    room:handleAddLoseSkills(first, "qiao__skill_wei003_1", nil, false, true)
+    local judgement = room:printCard("qiao__slash", Card.Heart, 2)
+    room:moveCardTo(judgement, Card.DrawPile, nil, fk.ReasonJustMove)
+    FkTest.setNextReplies(first, { "1" })
+  end)
+end
+
 -- Repeating a cancellation cannot cancel the same responding card any further.
 function Testqiao_card_resolution:testToCardCancellationRemainsSingleEffect()
   local room, p = FkTest.room, FkTest.room.players[1]
