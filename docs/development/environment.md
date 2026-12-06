@@ -52,7 +52,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Action play
 
 - 单人启动服务器时，操作时间默认“无限”，可手动改为有限秒数，并免除操作超时踢出惩罚。
 - 补齐 Windows 客户端 Lua 模块加载路径。
-- 创建房间页对空/未注册游戏模式做初始化保护，避免在模式尚未赋值时查询设置；上游正式修复应位于 `Fk/Pages/Lobby/RoomGeneralSettings.qml` 的 `refreshGameMode` 入口，本项只在开发运行时生效。
+- 建房和房间配置共用的模式选择页会先检查上次保存的模式。模式已不可用时，改用当前列表中的第一个模式；列表为空时禁用确认。人数和模式设置只查询初始化后选中的有效模式。离屏回归为 `python scripts/check_locked_factions_ui.py --development`。
 
 计时适配由 `scripts/prepare_runtime.py` 安装，覆盖运行时根目录和 `packages/freekill-core` 中已安装的核心。适配会影响该开发版中的其他游戏模式，关闭游戏后仍保留。重新安装相应核心可恢复官方文件。
 

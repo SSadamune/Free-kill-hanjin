@@ -1,4 +1,4 @@
-"""Apply the local-console timeout compatibility changes to FreeKill v0.5.25."""
+"""Apply the development runtime adjustments to FreeKill v0.5.25."""
 from pathlib import Path
 import re
 
@@ -26,7 +26,21 @@ def replacements():
             ('            serverDialog.show();', '            Config.qiaoConsoleStart = false;\n            serverDialog.show();'),
             ('data.timeout ?? Config.preferredTimeout', 'data.timeout ?? Config.qiaoOperationTimeout'),
         ],
+        'Fk/Pages/Lobby/GameModeSelectPage.qml': [
+            ('    gameMode = Config.preferedMode;', '    const preferred = Config.preferedMode;'),
+            (
+                '    for (const v of modeData) {',
+                '    const registered = Lua.fn(`function(modeName)\n'
+                '      return Fk.game_modes[modeName] ~= nil\n'
+                '    end`)(preferred);\n'
+                '    const selected = registered ? preferred : (modeData[0]?.modes[0]?.name ?? "");\n'
+                '    Config.preferedMode = selected;\n'
+                '    gameMode = selected;\n\n'
+                '    for (const v of modeData) {',
+            ),
+        ],
         'Fk/Pages/Lobby/CreateRoom.qml': [
+            ('        id: okButton\n', '        id: okButton\n        enabled: false\n'),
             ('Config.preferredTimeout', 'Config.qiaoOperationTimeout'),
         ],
         'Fk/Pages/Lobby/RoomGeneralSettings.qml': [
@@ -69,9 +83,11 @@ def apply(runtime=RUNTIME):
     print(f'Console timeout compatibility ready ({len(pending)} files updated)')
 
 
-def prepare_layout(layout):
+def prepare_layout(layout, relative_paths=None):
     pending = {}
     for relative, edits in replacements().items():
+        if relative_paths is not None and relative not in relative_paths:
+            continue
         path = layout / relative
         original = path.read_text(encoding='utf-8')
         updated = original
