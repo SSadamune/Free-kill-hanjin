@@ -122,6 +122,26 @@ function Testqiao_guest_allegiance:testDisplayCardFactionsUsesOnlyAvailableKingd
     "野心家牌仍按野势力绘制，不映射为效忠势力")
 end
 
+function Testqiao_guest_allegiance:testRoomBorderFactionsFollowBansAndReplacement()
+  local client = QiaoClient:new(ClientInstance.client)
+  client.settings = { gameMode = "qiao_heg_mode" }
+  local name = "qiao_heg__hanjin058" -- 呼延氏：主势力汉、晋，客籍蜀、群
+  lu.assertNil(client:displayCardFactions()[name])
+  for _, case in ipairs({
+    { true,  { "han", "jin", "shu", "qun" }, { "han", "jin" } },
+    { true,  { "han", "shu", "qun" },        { "han", "shu", "qun" } },
+    { true,  { "han", "shu" },               { "han", "shu" } },
+    { false, { "han", "shu", "qun" },        { "han" } },
+    { true,  { "shu", "qun" },               { "shu", "qun" } },
+    { false, { "shu", "qun" },               {} },
+    { true,  { "wei", "wu" },                {} },
+  }) do
+    client.settings.qiao_guest_replacement = case[1]
+    client.banners.all_kingdoms = case[2]
+    lu.assertEquals(client:displayCardFactions()[name], case[3])
+  end
+end
+
 function Testqiao_guest_allegiance:testGuestPortraitUsesPublicRoomSetting()
   local client = QiaoClient:new(ClientInstance.client)
   lu.assertFalse(client:guestIllustrationsEnabled())

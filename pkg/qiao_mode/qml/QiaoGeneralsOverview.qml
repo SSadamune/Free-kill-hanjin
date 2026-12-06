@@ -78,8 +78,7 @@ GeneralsOverview {
   GeneralCardPresentation {
     id: guestPresentation
     enabledInContext: overview.showingGuests
-    factions: overview.registeredGuests
-    onlyRegistered: true
+    registeredGuests: overview.registeredGuests
   }
 
   Component {

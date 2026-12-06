@@ -688,12 +688,15 @@ end
 --- 牌面势力字与阴阳鱼只按本局可用势力绘制，不受客将插画开关影响。
 function QiaoClient:displayCardFactions()
   local allowed = self:getBanner("all_kingdoms")
-  if type(allowed) ~= "table" or #allowed == 0 then return {} end
+  if type(allowed) ~= "table" then return {} end
   local result = {}
   local replacement = Guest.replacementEnabled(self)
   for name in pairs(Fk.generals) do
-    local display = Guest.resolvedFactions(Guest.resolve(name, allowed, replacement))
-    if display ~= nil then result[name] = display end
+    local entry = Guest.resolve(name, allowed, replacement)
+    -- 无可用势力的牌传空列表；野心家按印刷的“野”显示，不参与常规势力配对。
+    if not (entry and entry.wild) then
+      result[name] = Guest.resolvedFactions(entry) or {}
+    end
   end
   return result
 end

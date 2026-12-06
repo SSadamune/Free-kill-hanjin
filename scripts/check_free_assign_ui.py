@@ -76,7 +76,7 @@ QtObject {
   readonly property url cardDir: "__CARD_DIR__../"
   function getGeneralPicture(name) { return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg" }
   function getGeneralExtraPic(name, dir) {
-    if (dir === "guest/" && ["qiao_heg__qun012", "qiao_heg__han014"].includes(name))
+    if (dir === "guest/" && ["qiao_heg__qun012", "qiao_heg__han014", "qiao_heg__han055"].includes(name))
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
@@ -237,18 +237,35 @@ Rectangle {
     "LunarLtk/Pages/GeneralsOverview.qml": """import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import LunarLtk
+import LunarLtk.Components
 Item {
+  id: catalog
   property int stat: 0
-  property var generals: []
-  GridView {}
+  property var generals: ["qiao_heg__qunhan026", "qiao_heg__han055"]
+  GridView {
+    width: 250; height: 150; cellWidth: 100; cellHeight: 140
+    model: catalog.generals
+    delegate: GeneralCardItem {
+      required property string modelData
+      dataModel: Ltk.createGeneralCardModel(modelData)
+    }
+  }
   ToolBar { contentItem: Item { RowLayout { ToolButton { text: "Revert Selection" } } } }
   Popup { width: 450; height: 400; contentItem: Item { Loader { source: "GeneralDetailPage.qml" } } }
 }
 """,
     "LunarLtk/Pages/GeneralDetailPage.qml": """import QtQuick
 import QtQuick.Controls
+import LunarLtk
+import LunarLtk.Components
 Item {
+  id: detail
   property string general: "qiao_heg__qunhan026"
+  GeneralCardItem {
+    objectName: "catalogDetailCard"
+    dataModel: Ltk.createGeneralCardModel(detail.general)
+  }
   SwipeView { Loader {} }
 }
 """,
@@ -314,7 +331,6 @@ Window {
       qiao_heg__qun012: ["han", "qun"], qiao_heg__qunweiwu035: ["wei", "wu"],
       qiao_heg__hanjin058: ["han", "shu"],
     })
-    guestFactionMap: ({ qiao_heg__qun012: ["han", "qun"], qiao_heg__hanjin058: ["han", "shu", "qun"] })
   }
 
   Item {
@@ -358,6 +374,26 @@ Window {
   }
 
   function detailBorder() { return cardBorder(playerDetails); }
+
+  function overviewBorders(name) {
+    const overview = overviewLoader.item;
+    const card = find(overview.detailPage, child => child.objectName === "catalogDetailCard");
+    const tile = find(overview.standardGrid, child => child instanceof GeneralCardItem && child.dataModel.name === name);
+    return [cardBorder(card), cardBorder(tile), String(card.cardFrontSource).includes("/guest/")];
+  }
+
+  function detailColors() {
+    const border = find(playerDetails, child => child instanceof Qiao.GuestFactionBorder && child.visible);
+    return border ? Array.from(border.colors) : [];
+  }
+
+  function detailKingdoms() { return [playerDetails.dataModel.kingdom, playerDetails.dataModel.subkingdom]; }
+
+  function setRoomFactions(name, factions, replacement) {
+    presentation.enabledInContext = replacement;
+    presentation.factions = Object.assign({}, presentation.factions, { [name]: factions });
+    changePortraits(name, "anjiang");
+  }
 
   function checkPreviews(on, replaced) {
     const faction = replaced ? "han" : "qun";
@@ -404,7 +440,6 @@ Window {
 
   function allowOriginalFaction() {
     presentation.factions = { qiao_heg__qun012: ["qun"] };
-    presentation.guestFactionMap = {};
   }
 
   function showInfoPopup(component, params) {
@@ -573,13 +608,30 @@ def main():
             fail("An active guest must have a border in just its allowed factions")
         for name, border in (
             ("qiao_heg__hanjin058", ["han", "shu"]),  # Huyan: Jin and Qun banned
-            ("qiao_heg__qunweiwu035", []),            # Loyalty version: no registered guests
+            ("qiao_heg__qunweiwu035", ["wei", "wu"]),  # Ordinary card, Qun banned
             ("qiao_heg__am_qunweiwu035", ["wild"]),   # Original: its own wild border
         ):
             scene.changePortraits(name, "anjiang")
             actual = scene.detailBorder().toVariant()
             if actual != border:
                 fail(f"Wrong detail border for {name}: {actual}, expected {border}")
+        if scene.detailColors().toVariant() != ["#5a2b73"]:
+            fail("The wild-exclusive general must use the dark purple border")
+        huyan = "qiao_heg__hanjin058"
+        # Each snapshot comes from the client resolution exercised in guest_allegiance.lua.
+        for replacement, resolved in (
+            (True, ["han", "jin"]),         # Both printed factions allowed
+            (True, ["han", "shu", "qun"]),  # Jin banned, both guest factions allowed
+            (True, ["han", "shu"]),         # Jin and the guest faction Qun banned
+            (False, ["han"]),               # Same ban, replacement disabled
+            (False, []),                    # Both printed factions banned
+        ):
+            scene.setRoomFactions(huyan, resolved, replacement)
+            if scene.detailBorder().toVariant() != resolved:
+                fail(f"Wrong room border with replacement={replacement}, factions={resolved}")
+            if scene.detailKingdoms().toVariant() != (resolved + ["", ""])[:2]:
+                fail(f"Room faction labels disagree with the border for {resolved}")
+        scene.setRoomFactions(huyan, ["han", "shu"], True)
         scene.changePortraits(cai, "qiao_heg__han014")
         if not scene.checkPreviews(True, True):
             fail("The room previews did not show guest artwork and factions together")
@@ -618,8 +670,8 @@ def main():
 
         scene.allowOriginalFaction()
         check_offer(cai, "qun", "", f"guest/{cai}.jpg", False)
-        if scene.cardBorder(offer).toVariant() or scene.detailBorder().toVariant():
-            fail("A general with inactive guest affiliations kept a guest border on its offer or detail card")
+        if scene.cardBorder(offer).toVariant() != ["qun"] or scene.detailBorder().toVariant() != ["qun"]:
+            fail("The offer and detail must both keep the printed Qun border when guests are inactive")
         if not scene.checkPreviews(True, False):
             fail("Cards with a permitted original faction did not keep their faction with guest artwork")
 
@@ -634,14 +686,13 @@ def main():
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
         scene.openOverview()
-        for name, show_guests, expected in (
-            ("qiao_heg__qunhan026", False, "qun／han"),
-            ("qiao_heg__han055", True, "qun／shu"),
-            ("qiao_heg__han055", False, "han"),
-        ):
-            title = scene.overviewLinkTitle(name, show_guests)
-            if not title.startswith(expected + " "):
-                fail(f"Wrong overview link heading for {name}: {title!r}, expected {expected!r}")
+        for name, printed in (("qiao_heg__qunhan026", ["qun", "han"]), ("qiao_heg__han055", ["han"])):
+            for show_guests in (False, True):
+                title = scene.overviewLinkTitle(name, show_guests)
+                expected_art = show_guests and name == "qiao_heg__han055"
+                if (not title.startswith("／".join(printed) + " ")
+                        or scene.overviewBorders(name).toVariant() != [printed, printed, expected_art]):
+                    fail(f"Wrong catalog border or title for {name}, guest preview={show_guests}: {title!r}")
 
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")
@@ -649,7 +700,7 @@ def main():
         print("PASS: disabling guest replacements restores the ordinary portrait and faction")
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
-        print("PASS: guest borders require active guest factions; overview links follow the catalog faction toggle")
+        print("PASS: printed catalog borders, room bans, active and inactive guests, wild purple and empty borders")
     finally:
         engine.deleteLater()
         app.processEvents()

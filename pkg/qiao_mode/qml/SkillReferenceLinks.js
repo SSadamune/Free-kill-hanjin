@@ -225,8 +225,8 @@ function generalText(catalog, theme, groups, tr, showSummary) {
             : detail.hp / 2;
         }
       }
-      const kingdoms = (factions?.length ? factions : [detail.kingdom]).map(tr).join("／");
-      rows.push(nameText(kingdoms + " " + (title ?? tr(name)) + " " + hp));
+      const kingdoms = (factions ?? [detail.kingdom]).map(tr).join("／");
+      rows.push(nameText([kingdoms, title ?? tr(name), hp].filter(part => part !== "").join(" ")));
     }
     if (detail.headnote) rows.push('<font color="lightslategrey">' + tr(detail.headnote) + "</font>");
     const general = catalog.skills.get(name);

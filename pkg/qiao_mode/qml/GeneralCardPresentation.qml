@@ -10,9 +10,8 @@ import "GuestIllustration.js" as GuestIllustration
 QtObject {
   id: root
   required property bool enabledInContext
-  required property var factions
-  property var guestFactionMap: ({})
-  property bool onlyRegistered: false
+  property var factions: ({})
+  property var registeredGuests: ({})
   property bool inRoom: false
 
   function sanitizeFactions(list) {
@@ -26,26 +25,24 @@ QtObject {
     return result;
   }
 
-  function appearanceFor(name) {
-    const known = name && name !== "anjiang";
-    if (!known) return { guestFactions: [], factions: [] };
-    let display = sanitizeFactions(factions?.[name]);
-    const guestFactions = enabledInContext
-      ? (inRoom ? GuestIllustration.roomFactions(guestFactionMap?.[name]) : display) : [];
-    const picture = GuestIllustration.picture(name,
-      enabledInContext && (!onlyRegistered || guestFactions.length > 0));
-    // 势力字/阴阳鱼颜色始终按本局可用势力绘制；客将插画开关只影响插画和边框。
-    if (!display.length) {
-      const printed = Ltk.getGeneralData(name);
-      const key = JSON.stringify(name);
-      const extra = Lua.ev(`Fk.generals[${key}] and Fk.generals[${key}].qiaoKingdoms and json.encode(Fk.generals[${key}].qiaoKingdoms)`);
-      let parsed = null;
-      if (typeof extra === "string" && extra.length > 0) {
-        try { parsed = JSON.parse(extra); } catch (e) { parsed = null; }
-      }
-      display = sanitizeFactions(Array.isArray(parsed) ? parsed : [printed.kingdom, printed.subkingdom]);
+  function printedFactions(name) {
+    const printed = Ltk.getGeneralData(name);
+    if (printed.kingdom === "wild") return ["wild"];
+    const key = JSON.stringify(name);
+    const extra = Lua.ev(`Fk.generals[${key}] and Fk.generals[${key}].qiaoKingdoms and json.encode(Fk.generals[${key}].qiaoKingdoms)`);
+    let list;
+    if (typeof extra === "string" && extra.length > 0) {
+      try { list = JSON.parse(extra); } catch (e) { list = null; }
     }
-    return { picture, guestFactions, factions: display };
+    return sanitizeFactions(Array.isArray(list) ? list : [printed.kingdom, printed.subkingdom]);
+  }
+
+  function appearanceFor(name) {
+    if (!name || name === "anjiang") return { factions: [] };
+    const resolved = inRoom ? factions?.[name] : undefined;
+    const picture = GuestIllustration.picture(name,
+      enabledInContext && (inRoom || registeredGuests[name]?.length > 0));
+    return { picture, factions: resolved === undefined ? printedFactions(name) : sanitizeFactions(resolved) };
   }
 
   // Core and utility create their delegates dynamically. Attach once at the

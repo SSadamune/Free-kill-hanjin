@@ -18,7 +18,6 @@ Room {
   id: room
   property var mountDistanceLabels: ({})
   property bool guestIllustrations: false
-  property var guestCardFactions: ({})
   property var displayCardFactions: ({})
   property var kingdomGuessOptions: []
   property var localKingdomGuesses: ({})
@@ -27,8 +26,6 @@ Room {
 
   function refreshGeneralCardPresentation() {
     guestIllustrations = !!GuestIllustration.enabledInRoom();
-    guestCardFactions = guestIllustrations
-      ? JSON.parse(Lua.ev("json.encode(ClientInstance:guestCardFactions())") ?? "{}") : {};
     displayCardFactions = JSON.parse(Lua.ev("json.encode(ClientInstance:displayCardFactions())") ?? "{}");
     const options = JSON.parse(Lua.ev("json.encode(ClientInstance:guessableKingdoms())") ?? "[]");
     kingdomGuessOptions = Array.isArray(options) ? options : [];
@@ -436,7 +433,6 @@ Room {
     inRoom: true
     enabledInContext: room.guestIllustrations
     factions: room.displayCardFactions
-    guestFactionMap: room.guestCardFactions
   }
 
   onPopupItemChanged: {
