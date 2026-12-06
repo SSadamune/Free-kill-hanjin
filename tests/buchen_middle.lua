@@ -43,6 +43,56 @@ function Testqiao_buchen_middle:testJusangLowersNumberAndRetrievesOwnCard()
   end)
 end
 
+function Testqiao_buchen_middle:testJusangCanRetrieveOwnSlashBeforeHanzhan()
+  play("hanwu071", function(room, p, other)
+    local jusang, hanzhan = "qiao__skill_hanwu071_1", "qiao__skill_wu012_2"
+    room:handleAddLoseSkills(p, hanzhan, nil, false, true)
+    local a, b = give(room, p, "slash", nil, 9), give(room, other, "slash", nil, 5)
+    local data = { from = other, fromCard = b, tos = { p }, reason = "test", results = { [p] = { toCard = a } } }
+    local labels
+    T.withSkillRequests(room, "trigger", {
+      askToChoices = function(self, who, params)
+        lu.assertIs(who, p)
+        labels = table.map(params.choices, function(choice) return Fk:translate(choice) end)
+        return { assert(table.find(params.choices, function(choice) return Fk:translate(choice) == "居丧" end)) }
+      end,
+    }, function()
+      T.withSkillRequests(room, jusang, { askToSkillInvoke = Util.TrueFunc }, function()
+        T.withSkillRequests(room, hanzhan, { askToSkillInvoke = Util.TrueFunc }, function()
+          room:pindian(data)
+        end)
+      end)
+    end)
+    lu.assertItemsEquals(labels, { "居丧", "酣战" })
+    lu.assertTrue(table.contains(p:getCardIds("h"), a.id))
+    lu.assertTrue(table.contains(p:getCardIds("h"), b.id))
+  end)
+end
+
+function Testqiao_buchen_middle:testXumingDrawsForPlayersBetweenAfterUsingTrick()
+  play("shuhan053", function(room, p, nextPlayer, between)
+    local name = "qiao__skill_shuhan053_1"
+    local material = give(room, p, "dismantlement")
+    local card = Fk.skills[name]:viewAs(p, { material.id })
+    local target = room.players[4]
+    local beforeNext, beforeBetween = nextPlayer:getHandcardNum(), between:getHandcardNum()
+    local asked = 0
+    T.withSkillRequests(room, name, {
+      askToChoosePlayers = function(self, who, params)
+        lu.assertIs(who, p)
+        lu.assertTrue(table.contains(params.targets, nextPlayer))
+        asked = asked + 1
+        return { nextPlayer }
+      end,
+    }, function()
+      room:useCard { from = p, tos = { target }, card = card }
+    end)
+    lu.assertEquals(asked, 1)
+    lu.assertEquals(nextPlayer:getHandcardNum(), beforeNext + 1)
+    lu.assertEquals(between:getHandcardNum(), beforeBetween + 1)
+  end)
+end
+
 function Testqiao_buchen_middle:testQingzhongChoosesSelfAmongTiedMinimum()
   play("weijin069", function(room, p)
     local skill = "qiao__skill_weijin069_2"

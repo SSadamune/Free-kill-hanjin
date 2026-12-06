@@ -782,6 +782,13 @@ function Testqiao_buchen_upper:testZhuhaiRequiresDiscardBeforeTargetCanPlayJink(
       room.logic:trigger(fk.PreCardEffect,to,nextEffect)
       lu.assertFalse(not not nextEffect:isDisresponsive(to))
       lu.assertEquals(prompts,2)
+
+      local sp = require "packages.qiao.pkg.qiao_sp.common"
+      room:setPlayerMark(to, sp.QIANYA_MARK, 1)
+      local nullified = effect()
+      room.logic:trigger(fk.PreCardEffect, to, nullified)
+      lu.assertTrue(nullified:isNullified())
+      lu.assertEquals(prompts, 2, "谦雅已令杀无效时不再询问诛害弃牌")
     end)
   end)
 end

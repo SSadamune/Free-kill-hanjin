@@ -42,12 +42,15 @@ skill:addEffect(fk.TargetConfirmed, {
 skill:addEffect(fk.PreCardEffect, {
   global = true,
   is_delay_effect = true,
-  can_refresh = function(self, event, target, p, data)
+  -- 先处理此杀是否生效，再在响应前判断能否抵消。
+  priority = -10,
+  can_trigger = function(self, event, target, p, data)
     return data.to == p
       and (data.extra_data or {}).qiao_zhuhai == p.id
+      and not data:isNullified()
       and not data.disresponsive and not data.unoffsetable
   end,
-  on_refresh = function(self, event, target, p, data)
+  on_trigger = function(self, event, target, p, data)
     local ids = p.room:askToDiscard(
       p,
       {

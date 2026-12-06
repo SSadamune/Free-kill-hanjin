@@ -19,14 +19,13 @@ skill:addEffect(fk.PindianCardsDisplaying, {
 skill:addEffect(fk.PindianFinished, {
   global = true,
   is_delay_effect = true,
-  can_refresh = function(self, event, target, p, data)
-    return M.present(p) and data.qiao_jusang and data.qiao_jusang[p.id] ~= nil
+  can_trigger = function(self, event, target, p, data)
+    local id = data.qiao_jusang and data.qiao_jusang[p.id]
+    return M.present(p) and id ~= nil and p.room:getCardArea(id) == Card.Processing
   end,
-  on_refresh = function(self, event, target, p, data)
+  on_trigger = function(self, event, target, p, data)
     local id = data.qiao_jusang[p.id]
-    if p.room:getCardArea(id) == Card.Processing then
-      p.room:obtainCard(p, id, true, fk.ReasonPindian, p, skill.name)
-    end
+    p.room:obtainCard(p, id, true, fk.ReasonPindian, p, skill.name)
   end,
 })
 

@@ -43,42 +43,12 @@ local function eligibleTargets(player)
   return ret
 end
 
---- 处理一次已经完成的戡难拼点。只读已建立的拼点数据，不检查技能当前是否
---- 仍在；即使刘繇在拼点途中失技/暗置，赢家取牌与刘繇锁定仍按本次使用结算。
----@param player ServerPlayer
----@param data PindianData
-local function resolvePindian(player, data)
-  if player == nil or data == nil or data.reason ~= skill.name then return end
-  if data.from ~= player or data.tos == nil or #data.tos ~= 1 then return end
-  local room = player.room
-  local opponent = data.tos[1]
-  local result = data.results and data.results[opponent]
-  if result == nil then return end
-  local winner = result.winner
-  if winner == nil then return end
-
-  -- 刘繇赢：本回合不能再发动，与是否取得拼点牌无关。
-  if winner == player then
-    room:addPlayerMark(player, LOCK, 1)
-  end
-
-  local losingCard = (winner == player) and result.toCard or data.fromCard
-  local cid = losingCard and losingCard:getEffectiveId()
-  if cid == nil or room:getCardArea(cid) ~= Card.Processing then return end
-  if winner.dead or winner:isRemoved() then return end
-
-  -- “可以取得并令……”：两个操作按“并”同时执行；拒绝取得或无法取得时，
-  -- 不建立下张【杀】的 +1。
-  local choice = room:askToChoice(winner, {
-    choices = { OPTION_TAKE, OPTION_DECLINE },
-    skill_name = skill.name,
-    prompt = "#qiao__skill_han017_1-take",
-    cancelable = false,
-  })
-  if choice ~= OPTION_TAKE then return end
-  if room:getCardArea(cid) ~= Card.Processing then return end
-  room:obtainCard(winner, cid, true, fk.ReasonPindian, winner, skill.name)
-  room:addPlayerMark(player, NEXT_SLASH, 1)
+local function pindianOutcome(data)
+  if data.reason ~= skill.name or #data.tos ~= 1 then return end
+  local result = data.results[data.tos[1]]
+  if result == nil or result.winner == nil then return end
+  local losingCard = result.winner == data.from and result.toCard or data.fromCard
+  return result.winner, losingCard and losingCard:getEffectiveId()
 end
 
 --- 房间级延迟监听器：模块缓存保证同名技能对象唯一；不检查刘繇当前是否仍
@@ -93,12 +63,28 @@ local function ensureDelaySkill(room)
       global = true,
       is_delay_effect = true,
       can_refresh = function(self, event, target, player, data)
-        return type(data) == "table" and data.reason == skill.name
-          and not data.__qiao_han017_1_resolved
+        return player == data.from and pindianOutcome(data) == player
       end,
-      on_refresh = function(self, event, target, player, data)
-        data.__qiao_han017_1_resolved = true
-        resolvePindian(data.from, data)
+      on_refresh = function(self, event, target, player)
+        player.room:addPlayerMark(player, LOCK, 1)
+      end,
+      can_trigger = function(self, event, target, player, data)
+        local winner, cid = pindianOutcome(data)
+        return winner == player and not player.dead and not player:isRemoved()
+          and cid ~= nil and player.room:getCardArea(cid) == Card.Processing
+      end,
+      on_trigger = function(self, event, target, player, data)
+        local room = player.room
+        local _, cid = pindianOutcome(data)
+        local choice = room:askToChoice(player, {
+          choices = { OPTION_TAKE, OPTION_DECLINE },
+          skill_name = skill.name,
+          prompt = "#qiao__skill_han017_1-take",
+          cancelable = false,
+        })
+        if choice ~= OPTION_TAKE or room:getCardArea(cid) ~= Card.Processing then return end
+        room:obtainCard(player, cid, true, fk.ReasonPindian, player, skill.name)
+        room:addPlayerMark(data.from, NEXT_SLASH, 1)
       end,
     })
     skel:addEffect(fk.AfterCardUseDeclared, {
@@ -122,6 +108,7 @@ local function ensureDelaySkill(room)
     })
     delay_skill = skel:createSkill()
     Fk.skills[DELAY_SKILL_NAME] = delay_skill
+    for _, effect in ipairs(skel.effects) do Fk.skills[effect.name] = effect end
   end
   if not room:hasSkill(DELAY_SKILL_NAME) then
     room:addSkill(delay_skill)
@@ -164,6 +151,7 @@ end)
 
 Fk:loadTranslationTable {
   ["qiao__skill_han017_1"] = "戡难",
+  [DELAY_SKILL_NAME] = "戡难：取得拼点牌",
   [":qiao__skill_han017_1"] = "出牌阶段每名角色限一次，你可以与一名角色拼点：赢的角色可以获得没赢的拼点牌并令你本回合使用下张【杀】伤害+1，若你赢，你本回合不能再发动此技能。",
   ["#qiao__skill_han017_1-prompt"] = "戡难：与一名角色拼点",
   ["#qiao__skill_han017_1-take"] = "戡难：是否取得没赢的拼点牌并令其下张【杀】伤害+1",

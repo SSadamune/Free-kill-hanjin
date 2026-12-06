@@ -91,26 +91,30 @@ skill:addEffect("active", {
   end,
 })
 
+local discard = {
+  min_num = 1,
+  max_num = 1,
+  discard_mode = "effect",
+  include_equip = true,
+  skill_name = skill.name,
+  prompt = "#qiao__skill_han005_1-discard",
+  cancelable = false,
+}
+
 skill:addEffect(fk.CardUsing, {
   global = true,
-  can_refresh = function(self, event, target, player, data)
-    return target == player and data.extra_data and data.extra_data.qiao_mouzhu_source ~= nil
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, player, data)
+    if target ~= player or player.dead or player:isRemoved() then return false end
+    local sourceId = (data.extra_data or {}).qiao_mouzhu_source
+    local source = sourceId and player.room:getPlayerById(sourceId)
+    return source ~= nil
+      and table.find(data.tos, function(to) return H.compareKingdomWith(source, to) end) ~= nil
+      and Discard.discardableCount(player, discard) > 0
   end,
-  on_refresh = function(self, event, target, player, data)
-    local room = player.room
-    local source = room:getPlayerById(data.extra_data.qiao_mouzhu_source)
+  on_trigger = function(self, event, target, player, data)
     data.extra_data.qiao_mouzhu_source = nil
-    if not source or player.dead or player:isRemoved() or Discard.discardableCount(player, {include_equip = true, skill_name = skill.name, discard_mode = "effect"}) == 0 then return end
-    if not table.find(data.tos, function(to) return H.compareKingdomWith(source, to) end) then return end
-    room:askToDiscard(target, {
-      min_num = 1,
-      max_num = 1,
-      discard_mode = "effect",
-      include_equip = true,
-      skill_name = skill.name,
-      prompt = "#qiao__skill_han005_1-discard",
-      cancelable = false,
-    })
+    player.room:askToDiscard(player, table.simpleClone(discard))
   end,
 })
 

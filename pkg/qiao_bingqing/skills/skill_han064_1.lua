@@ -87,13 +87,13 @@ skill:addEffect(fk.PindianCardsDisplaying, {
 
 skill:addEffect(fk.PindianResultConfirmed, {
   global = true, is_delay_effect = true, mute = true,
-  can_refresh = function(self, event, target, p, data)
+  can_trigger = function(self, event, target, p, data)
     if p.dead or not data.winner then return false end
     local pd = p.room.logic:getCurrentEvent():findParent(GameEvent.Pindian, true)
     local watched = pd and (pd.data.qiao_jinchong or {})[p.id]
     return watched and watched[data.winner.id]
   end,
-  on_refresh = function(self, event, target, p)
+  on_trigger = function(self, event, target, p)
     p:drawCards(1, skill.name)
   end,
 })
