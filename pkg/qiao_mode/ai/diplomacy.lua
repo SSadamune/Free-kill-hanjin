@@ -111,12 +111,13 @@ end
 
 local function humanPreference(ai, target, support)
   if not humanSeat(ai, target) then return 0 end
+  local baseline = 0.1
   if Locked.isHumanVsAI(ai.room) then
     if support then return 0.15 end
-    if Control.isRobot(ai.player) then return 0.5 end
+    return Control.isRobot(ai.player) and 0.5 or baseline
   end
   local value = Personality.axis(ai, "humanAttitude") * (support and 1 or -1)
-  return value * (value >= 0 and 0.4 or 0.2)
+  return baseline + 0.3 * value
 end
 
 function M.hostileScore(ai, target, tactical)

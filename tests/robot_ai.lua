@@ -778,15 +778,25 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
       lu.assertEquals(ai:hostileScore(enemy, 0), 0)
       lu.assertAlmostEquals(ai:hostileScore(otherEnemy, 0), expected, 1e-8)
     end
+    local function checkSupportBonus(expected)
+      lu.assertEquals(ai:supportScore(ally, 0), 0)
+      lu.assertAlmostEquals(ai:supportScore(otherAlly, 0), expected, 1e-8)
+    end
+    for _, sample in ipairs({
+      { -1, 0.4, -0.2 }, { -0.5, 0.25, -0.05 }, { 0, 0.1, 0.1 },
+      { 0.5, -0.05, 0.25 }, { 1, -0.2, 0.4 },
+    }) do
+      ai.personalityAxes = { humanAttitude = sample[1] }
+      checkAttackBonus(sample[2])
+      checkSupportBonus(sample[3])
+    end
+
     give(room, player, "qiao__duel")
-    checkAttackBonus(0)
+    ai.personalityAxes = { humanAttitude = 0 }
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { otherEnemy.id })
     ai.personalityAxes = { humanAttitude = -1 }
-    checkAttackBonus(0.4)
-    lu.assertAlmostEquals(ai:supportScore(otherAlly, 0) - ai:supportScore(ally, 0), -0.2, 1e-8)
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { otherEnemy.id })
     ai.personalityAxes = { humanAttitude = 1 }
-    checkAttackBonus(-0.2)
-    lu.assertAlmostEquals(ai:supportScore(otherAlly, 0) - ai:supportScore(ally, 0), 0.4, 1e-8)
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
 
     room:setPlayerProperty(player, "phase", Player.NotActive)
@@ -798,6 +808,8 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
       return table.map(chosen, Util.IdMapper)
     end
     lu.assertEquals(chooseAlly(), { otherAlly.id })
+    ai.personalityAxes = { humanAttitude = 0 }
+    lu.assertEquals(chooseAlly(), { otherAlly.id })
     ai.personalityAxes = { humanAttitude = -1 }
     lu.assertEquals(chooseAlly(), { ally.id })
 
@@ -805,14 +817,17 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     checkAttackBonus(0.4)
     room.settings.gameMode = Modes.locked
     checkAttackBonus(0.5)
+    checkSupportBonus(0.15)
+    ai.personalityAxes = { humanAttitude = 1 }
     otherEnemy.serverplayer:setState(fk.Player_Trust)
     checkAttackBonus(0.5)
-    lu.assertAlmostEquals(ai:supportScore(otherAlly, 0) - ai:supportScore(ally, 0), 0.15, 1e-8)
+    checkSupportBonus(0.15)
     player.serverplayer:setState(fk.Player_Trust)
-    checkAttackBonus(0.4)
+    checkAttackBonus(0.1)
     player.serverplayer:setState(fk.Player_Robot)
     room.settings._mode[Locked.ruleKey] = Locked.twoVsTwo
-    checkAttackBonus(0.4)
+    checkAttackBonus(-0.2)
+    checkSupportBonus(0.4)
   end)
 end
 
