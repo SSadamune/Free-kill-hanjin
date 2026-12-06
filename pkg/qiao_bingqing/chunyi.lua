@@ -1,6 +1,7 @@
 local H = require "packages.hegemony.util"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local S = require "packages.qiao.pkg.qiao_bingqing.shi"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local M = { root = "qiao__skill_wu027_2", attached = "qiao__chunyi_other&" }
 
 local function choices(p)
@@ -8,6 +9,7 @@ local function choices(p)
   for _, name in ipairs({ "yinyangfish", "companion", "vanguard" }) do
     if p:getMark("@!!" .. name) > 0 then table.insert(list, "@!!" .. name) end
   end
+  if p:getMark(Dianhou.mark) > 0 then table.insert(list, Dianhou.mark) end
   table.insertTable(list, Ci.cards(p))
   return list
 end
@@ -55,7 +57,9 @@ function M.addWine(skill)
     before_use = function(self, p, use)
       local chosen = self.interaction.data
       if not available(p) or not table.contains(choices(p), chosen) then return skill.name end
-      if chosen:startsWith("@!!") then
+      if chosen == Dianhou.mark then
+        H.removeHegMark(p.room, p, Dianhou.kind, 1)
+      elseif chosen:startsWith("@!!") then
         H.removeHegMark(p.room, p, chosen:sub(4), 1)
       elseif not Ci.consume(p.room, p, chosen) then
         return skill.name

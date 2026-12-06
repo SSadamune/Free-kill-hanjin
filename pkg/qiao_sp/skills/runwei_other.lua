@@ -25,7 +25,7 @@ local function pickEntry(room, player, entries)
   end
   local choices, map = {}, {}
   for _, entry in ipairs(entries) do
-    local key = singleOwner and ("@!!" .. entry.kind)
+    local key = singleOwner and SP.hegMarkKey(entry.kind)
       or ("qiao_runwei_mark_owner:" .. entry.owner.id .. "::" .. entry.kind)
     table.insert(choices, key)
     map[key] = entry

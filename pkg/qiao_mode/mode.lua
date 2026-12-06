@@ -613,14 +613,15 @@ function M.create(base, name)
       value = function(settings) return modeOf(settings)[BattleRoyal.settingKey] == true end,
     })
   elseif not collection then
-    table.insert(ruleSettings, 1, W.ComboRow {
+    local row = W.ComboRow {
       _settingsKey = FaqRules.seatLuckSetting, title = FaqRules.seatLuckSetting,
-      model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard },
+      model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard, FaqRules.seatDianhou },
       value = function(settings)
-        return modeOf(settings)[FaqRules.seatLuckSetting] == FaqRules.seatLuckCard
-          and FaqRules.seatLuckCard or FaqRules.seatLuckNone
+        return FaqRules.seat_compensation(modeOf(settings)[FaqRules.seatLuckSetting])
       end,
-    })
+    }
+    row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
+    table.insert(ruleSettings, 1, row)
   end
   table.insert(settings, 1, W.PreferenceGroup(ruleSettings))
   table.insert(settings, 2, selectionSettings)

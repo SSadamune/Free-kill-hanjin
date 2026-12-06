@@ -8,16 +8,29 @@
 local H = require "packages.hegemony.util"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local M = {}
 
 M.MAX_KINGDOM_PLAYERS = 4
 M.MIN_LORD_PLAYERS = 5
-M.BONUS_LUCK_MIN_PLAYERS = 7
-M.BONUS_LUCK_MIN_SEAT = 7
+M.MIN_COMPENSATION_SEAT = 7
 M.MAX_YINYANG_FISH = 5
 M.seatLuckSetting = "qiao_late_seat_compensation"
 M.seatLuckNone = "qiao_late_seat_none"
 M.seatLuckCard = "qiao_late_seat_luck_card"
+M.seatDianhou = "qiao_late_seat_dianhou"
+
+function M.seat_compensation(value)
+  if value == M.seatLuckCard or value == M.seatDianhou then return value end
+  return M.seatLuckNone
+end
+
+function M.grant_seat_dianhou(room)
+  if room:getSettings("gameMode") ~= Modes.free or room:getSettings(M.seatLuckSetting) ~= M.seatDianhou then return end
+  for _, player in ipairs(room.players) do
+    if player.seat >= M.MIN_COMPENSATION_SEAT then Dianhou.grant(room, player) end
+  end
+end
 
 local revealWasUnknownDepth = setmetatable({}, { __mode = "k" })
 
@@ -236,7 +249,7 @@ local function installSeatLuckCard()
     data.who = data.who or room.alive_players
     local mode = room:getGameMode()
     local collection = mode.name == Modes.collection or Modes.isLocked(mode.name)
-    local seatLuckEnabled = #room.players >= M.BONUS_LUCK_MIN_PLAYERS
+    local seatLuckEnabled = #room.players >= M.MIN_COMPENSATION_SEAT
       and (collection or room:getSettings(M.seatLuckSetting) == M.seatLuckCard)
     local baseLuck = collection and 0 or math.max(0, room:getSettings("luckTime") or 0)
     local luck_data = {
@@ -255,7 +268,7 @@ local function installSeatLuckCard()
       room.logic:trigger(fk.DrawInitialCards, player, draw_data)
       luck_data[player.id] = draw_data
       local extra = tonumber(draw_data.extra_luck_time) or 0
-      local seatLuck = seatLuckEnabled and player.seat >= M.BONUS_LUCK_MIN_SEAT and 1 or 0
+      local seatLuck = seatLuckEnabled and player.seat >= M.MIN_COMPENSATION_SEAT and 1 or 0
       local totalLuck = baseLuck + seatLuck + math.max(0, extra)
       if player.id < 0 then
         totalLuck = 0

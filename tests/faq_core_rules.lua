@@ -7,6 +7,7 @@ local H = require "packages.hegemony.util"
 local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local support = __dofile("../../../tests/support/hegemony.lua")
 local content = __dofile("../../../tests/support/ascension_content.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
@@ -296,6 +297,91 @@ function Testfaq_core_rules:testFreeModeSeatLuckFollowsRoomSetting()
     lu.assertEquals(compensated[seat], seat == 7 and "#AskForLuckCard:::2" or "#AskForLuckCard:::1")
   end
   lu.assertEquals(prompts(6, 0, FaqRules.seatLuckCard), {})
+end
+
+function Testfaq_core_rules:testGameStartAwardsDianhouOnlyToEligibleSeats()
+  for _, spec in ipairs({
+    { "qiao_free_mode", 8, FaqRules.seatDianhou, { 7, 8 } },
+    { "qiao_free_mode", 6, FaqRules.seatDianhou, {} },
+    { "qiao_free_mode", 7, FaqRules.seatLuckCard, {} },
+    { "qiao_heg_mode", 7, FaqRules.seatDianhou, {} },
+  }) do
+    local mode, count, compensation, expected = table.unpack(spec)
+    local room = createQiaoRoomWithPlayers(count, { _mode = { [FaqRules.seatLuckSetting] = compensation } }, mode)
+    FkTest.runInRoom(function()
+      room.logic:trigger(fk.GameStart, room.players[1], {})
+      for _, player in ipairs(room.players) do
+        local awarded = table.contains(expected, player.seat)
+        lu.assertEquals(player:getMark(Dianhou.mark), awarded and 1 or 0)
+        lu.assertEquals(player:hasSkill(Dianhou.skill), awarded)
+      end
+      if #expected > 0 then
+        room.logic:trigger(fk.TurnStart, room.players[1], {})
+        lu.assertEquals(room.players[7]:getMark(Dianhou.mark), 1)
+        room.logic:trigger(fk.TurnStart, room.players[7], {})
+        lu.assertEquals(room.players[7]:getMark(Dianhou.mark), 0)
+        lu.assertFalse(room.players[7]:hasSkill(Dianhou.skill))
+        lu.assertEquals(room.players[8]:getMark(Dianhou.mark), 1)
+      end
+    end)
+    cleanupRoom()
+  end
+end
+
+function Testfaq_core_rules:testDianhouConvertsThroughUseAndResponseRequests()
+  local room = support.initQiaoRoom()
+  local owner, target = room.players[1], room.players[2]
+  FkTest.runInRoom(function()
+    skillTest.installBlankGenerals(room, { "wei", "shu", "wu", "qun" })
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    Dianhou.grant(room, owner)
+    Dianhou.grant(room, target)
+    clientRoom.run(room, function(players)
+      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local skill = Fk.skills[Dianhou.skill]
+      local function check(player, command, data, name)
+        local handler = client.request_handlers[command]:new(player, data)
+        local previous, pattern = ClientInstance.current_request_handler, Fk.currentResponsePattern
+        ClientInstance.current_request_handler = handler
+        Fk.currentResponsePattern = data and data[2] or nil
+        local ok, err = pcall(function()
+          handler:setup()
+          handler:update("SkillButton", Dianhou.skill, "click", { selected = true })
+          lu.assertEquals(skill.interaction.spec.choices, { name })
+          lu.assertEquals(skill:viewAs(player, {}).name, name)
+          handler:_finish()
+        end)
+        ClientInstance.current_request_handler, Fk.currentResponsePattern = previous, pattern
+        if not ok then error(err, 0) end
+      end
+      check(players[1], "PlayCard", nil, "qiao__slash")
+      check(players[2], "AskForResponseCard", { "", "jink", "", true, {} }, "qiao__jink")
+    end)
+
+    local function reply(name, targets)
+      return { card = { skill = Dianhou.skill, subcards = {} }, targets = targets, interaction_data = name }
+    end
+    FkTest.setNextReplies(target, { reply("qiao__jink", {}) })
+    local hp = target.hp
+    room:handleUseCardReply(owner, reply("qiao__slash", { target.id }))
+    lu.assertEquals(target.hp, hp)
+    lu.assertEquals(owner:getMark(Dianhou.mark), 0)
+    lu.assertEquals(target:getMark(Dianhou.mark), 0)
+
+    Dianhou.grant(room, owner)
+    local wrongCard = room:handleUseCardReply(owner, reply("qiao__jink", {}), { pattern = "slash", is_response = true })
+    lu.assertEquals(wrongCard, Dianhou.skill)
+    lu.assertEquals(owner:getMark(Dianhou.mark), 1)
+    FkTest.setNextReplies(owner, { reply("qiao__slash", {}) })
+    local response = room:askToResponse(owner, { pattern = "slash", cancelable = true })
+    lu.assertNotNil(response)
+    lu.assertEquals(response.card.name, "qiao__slash")
+    lu.assertEquals(response.card:getColorString(), "nocolor")
+    lu.assertEquals(response.card.subcards, {})
+    room:responseCard(response)
+    lu.assertEquals(owner:getMark(Dianhou.mark), 0)
+  end)
 end
 
 function Testfaq_core_rules:testFreeModeUsesTwoRedrawsAndSixPlayerCollectionIgnoresRoomLuck()

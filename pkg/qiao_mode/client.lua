@@ -412,7 +412,7 @@ local function installRoomSummary()
     local hidden = {
       [Ascension.lordSetting] = capacity < FaqRules.MIN_LORD_PLAYERS,
       qiao_wild_count = capacity < Versions.MIN_WILD_PLAYERS,
-      [FaqRules.seatLuckSetting] = capacity < FaqRules.BONUS_LUCK_MIN_PLAYERS,
+      [FaqRules.seatLuckSetting] = capacity < FaqRules.MIN_COMPENSATION_SEAT,
       watchNextDeputy = room:getSettings("revealAllOnStart") == true,
     }
     return table.map(groups, function(group)

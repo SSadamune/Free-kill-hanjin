@@ -2,6 +2,7 @@
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 
 local _H, _PublicState, _VirtualEquip, _Ascension, _CardSkills, _Versions, _Modes
 local function heg()
@@ -89,7 +90,7 @@ M.RUNWEI_SLASH_ATTACHED = "qiao__runwei_other&"
 M.RUNWEI_MARK_ATTACHED = "qiao__runwei_mark&"
 M.XIACE_MINUS_MARK = "qiao_sp_xiace_minus-turn"
 M.JUETU_BR_KEY = "qiao_sp_juetu_battle_royal"
-M.HEG_MARKS = { "yinyangfish", "companion", "vanguard", "wild" }
+M.HEG_MARKS = { "yinyangfish", "companion", "vanguard", "wild", Dianhou.kind }
 M.PROHIBIT_SOURCES = {}
 M.LIMENG_COST = {
   skill_name = "qiao__skill_jin058_2", discard_mode = "cost", include_equip = true,
@@ -792,12 +793,16 @@ function M.factionCount(player)
   return math.max(1, count)
 end
 
---- 统计角色当前持有的全部国战标记总数（阴阳鱼、珠联璧合、先驱、野心家）。
+function M.hegMarkKey(kind)
+  return kind == Dianhou.kind and Dianhou.mark or "@!!" .. kind
+end
+
+--- 统计角色当前持有的全部国战标记总数。
 function M.totalHegMarks(player)
   if player == nil then return 0 end
   local total = 0
   for _, kind in ipairs(M.HEG_MARKS) do
-    total = total + (player:getMark("@!!" .. kind) or 0)
+    total = total + (player:getMark(M.hegMarkKey(kind)) or 0)
   end
   return total
 end
@@ -807,7 +812,7 @@ function M.availableHegMarks(player)
   local list = {}
   if player == nil or not M.present(player) then return list end
   for _, kind in ipairs(M.HEG_MARKS) do
-    if (player:getMark("@!!" .. kind) or 0) > 0 then
+    if (player:getMark(M.hegMarkKey(kind)) or 0) > 0 then
       table.insert(list, kind)
     end
   end
@@ -827,7 +832,12 @@ function M.installHegMarkHooks()
   H.removeHegMark = function(room, player, markName, number)
     local inQiao = room ~= nil and Modes.inRoom(room)
     local before = inQiao and M.totalHegMarks(player) or 0
-    local ret = origRemove(room, player, markName, number)
+    local ret
+    if inQiao and markName == Dianhou.kind then
+      ret = Dianhou.remove(room, player, number)
+    else
+      ret = origRemove(room, player, markName, number)
+    end
     if inQiao and before > 0 and M.totalHegMarks(player) == 0 then
       room.logic:trigger(M.LastHegMarkLost, player, {})
     end

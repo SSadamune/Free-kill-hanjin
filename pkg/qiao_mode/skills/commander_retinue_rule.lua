@@ -1,6 +1,7 @@
 local C = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local H = require "packages.hegemony.util"
 local G = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 
 -- 模式级公共规则。相关规则必须在所有包加载完成后挂到本技能的实际
 -- Skill 对象上；SkillSkeleton 的 related_skills 只是展示用的技能名表，
@@ -15,6 +16,7 @@ skill:addEffect(fk.GameStart, {
   end,
   on_refresh = function(self, event, target, player)
     local room = player.room
+    FaqRules.grant_seat_dianhou(room)
     C.reset(room)
     for _, holder in ipairs(room.alive_players) do C.queueFactionChange(room, holder) end
     C.flushConversions(room)

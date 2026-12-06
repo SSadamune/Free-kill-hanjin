@@ -252,11 +252,17 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   lu.assertNotNil(free.qiao_wolves)
   lu.assertNotNil(free.qiao_kingdom_limit)
   local compensation = free.qiao_late_seat_compensation
-  lu.assertEquals(compensation._qml.name, "TranslatedComboRow")
-  lu.assertEquals(compensation.model, { "qiao_late_seat_none", "qiao_late_seat_luck_card" })
+  lu.assertStrContains(compensation._qml.url, "/ModeChoiceRow.qml")
+  lu.assertEquals(compensation.model, { "qiao_late_seat_none", "qiao_late_seat_luck_card", "qiao_late_seat_dianhou" })
   lu.assertEquals(compensation.value, "qiao_late_seat_none")
   local _, saved = preferences(modes.qiao_free_mode, "qiao_late_seat_luck_card")
   lu.assertEquals(saved.qiao_late_seat_compensation.value, "qiao_late_seat_luck_card")
+  local _, savedDianhou = preferences(modes.qiao_free_mode, "qiao_late_seat_dianhou")
+  lu.assertEquals(savedDianhou.qiao_late_seat_compensation.value, "qiao_late_seat_dianhou")
+  lu.assertEquals(Fk:translate("help: qiao_late_seat_luck_card"),
+    "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 次手气卡。")
+  lu.assertEquals(Fk:translate("help: qiao_late_seat_dianhou"),
+    "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 枚殿后标记。")
   for name, pack in pairs(Fk.packages) do
     -- The ascension fixture is registered only for its collection-mode suites.
     if not pack._ascension_content then
