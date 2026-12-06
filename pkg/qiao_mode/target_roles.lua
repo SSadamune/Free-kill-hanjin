@@ -39,7 +39,8 @@ end
 Fk:loadTranslationTable {
   qiao_target_duel_first = "先出杀",
   qiao_target_duel_second = "后出杀",
-  qiao_target_two_choices = "执行二选一",
+  qiao_target_slash_option_one = "选项一出杀",
+  qiao_target_slash_option_two = "选项二出杀",
   qiao_target_borrowed = "刀被借",
   qiao_target_collateral_victim = "人被杀",
   qiao_target_slash_victim = "被杀",

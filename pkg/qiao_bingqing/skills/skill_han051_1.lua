@@ -1,7 +1,7 @@
 local S = require "packages.qiao.pkg.qiao_bingqing.shi"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local skill = fk.CreateSkill { name = "qiao__skill_han051_1" }
-skill.qiaoTargetRoles = { "qiao_target_two_choices" }
+skill.qiaoTargetRoles = { "qiao_target_slash_option_one", "qiao_target_slash_option_two" }
 local slash = "qiao__slash"
 local function black(id) return Fk:getCardById(id).color == Card.Black end
 skill:addEffect("active", {
