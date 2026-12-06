@@ -45,6 +45,7 @@ local function duelTargets(room, gained)
 end
 
 local SELECT = "#qiao__skill_han006_2_select"
+skill.qiaoTargetRoles = { "qiao_target_duel_second", "qiao_target_duel_first" }
 
 skill:addAuxActiveSkill(SELECT, {
   card_num = 0,

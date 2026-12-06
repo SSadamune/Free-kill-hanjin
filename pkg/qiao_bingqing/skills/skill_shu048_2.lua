@@ -17,7 +17,10 @@ skill:addEffect(fk.TargetConfirming, {
     if not table.contains(current, to) and rule and rule.sub_candidates then
       local eligible = E.subCandidates(p.room, data.use, to)
       event:setCostData(self, { pending = to })
-      if #eligible > 0 then subs = S.pick(p.room, p, eligible, skill.name, true) end
+      local sub = E.askSubTarget(p.room, p, data.card, to, {
+        targets = eligible, skill_name = skill.name, cancelable = true, prompt = "#qiao_bingqing_choose_players:::" .. skill.name,
+      })
+      if sub then subs = { sub } end
       if #subs == 0 and (#eligible > 0 or not rule.allow_no_sub) then return false end
     end
     event:setCostData(self, { to = to, remove = table.contains(current, to), subs = subs })

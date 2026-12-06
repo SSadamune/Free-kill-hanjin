@@ -43,7 +43,9 @@ skill:addEffect("active", {
       C.useVirtualCard(room, p, dismantle.name, nil, { to }, ROOT)
     else
       local eligible = ExtraTargets.subCandidates(room, { from = p, card = collateral }, to)
-      local sub = S.pick(room, p, eligible, ROOT)[1]
+      local sub = ExtraTargets.askSubTarget(room, p, collateral, to, {
+        targets = eligible, skill_name = ROOT, cancelable = false, prompt = "#qiao_bingqing_choose_players:::" .. ROOT,
+      })
       local tos = { to }
       if sub then table.insert(tos, sub) end
       -- 保留汉晋借刀的无懈、出杀和交一张武器，只豁免首目标的武器要求。

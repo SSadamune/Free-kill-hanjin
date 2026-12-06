@@ -15,6 +15,7 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_qun003_1",
 }
 skill.qiaoImplemented = true
+skill.qiaoTargetRoles = { "qiao_target_duel_first", "qiao_target_duel_second" }
 
 local function duelReady(player, to)
   return to ~= nil and to ~= player and to:isAlive() and not to:isRemoved() and to:isMale()
@@ -61,21 +62,12 @@ skill:addEffect("active", {
     -- 显式目标策略：目标是使用者的其他角色；不使用上游牌，也不改写公共验证。
     C.useCard(room, user, use, C.explicit({ other_roles = true }, { names = { "qiao__duel" } }))
   end,
-  target_tip = function(self, player, to_select, selected, selected_cards, card, selectable)
-    if not selectable then return end
-    if #selected == 0 then
-      return "#qiao__skill_qun003_1-first"
-    end
-    return "#qiao__skill_qun003_1-second"
-  end,
 })
 
 Fk:loadTranslationTable {
   ["qiao__skill_qun003_1"] = "离间",
   [":qiao__skill_qun003_1"] = "出牌阶段限一次，你可以弃置一张牌并选择两名其他男性角色，令其中一名角色视为对其中另一名角色使用一张【决斗】（不可被抵消）。",
   ["#qiao__skill_qun003_1"] = "离间：弃置一张牌，选择两名其他男性角色，后选者视为对先选者使用【决斗】",
-  ["#qiao__skill_qun003_1-first"] = "离间：先选择决斗的目标（被决斗者）",
-  ["#qiao__skill_qun003_1-second"] = "离间：选择决斗的使用者",
 }
 
 return skill

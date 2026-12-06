@@ -126,6 +126,86 @@ local function withCardWatermarks(server, fn)
   end)
 end
 
+local function targetLabels(player)
+  local tips = LtkUI:getTargetTip(player.id)
+  return table.map(table.filter(type(tips) == "table" and tips or {}, function(tip) return tip.qiaoPreview end),
+    function(tip) return tip.content end)
+end
+
+function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsAndRemainPrivate()
+  local server = room()
+  local player = server.players[1]
+  give(player, "qiao__jink", Card.Spade, 3)
+  withCardWatermarks(server, function(request, _, client)
+    local me, first, second, third = table.unpack(client.players, 1, 4)
+    for _, p in ipairs({ first, second, third }) do p.gender = General.Male end
+    local handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_qun003_1", { selected = true })
+    lu.assertEquals(handler.selected_targets, { first.id, second.id })
+    lu.assertEquals(targetLabels(first), { "先出杀" })
+    lu.assertEquals(targetLabels(second), { "后出杀" })
+    lu.assertEquals(targetLabels(third), {})
+    handler:update("Photo", first.id, "click", { selected = false })
+    lu.assertEquals(targetLabels(first), {})
+    lu.assertEquals(targetLabels(second), { "先出杀" })
+    handler:update("Photo", third.id, "click", { selected = true })
+    lu.assertEquals(targetLabels(third), { "后出杀" })
+
+    client.observing = true
+    lu.assertEquals(targetLabels(third), {})
+    client.observing, client.replaying = false, true
+    lu.assertEquals(targetLabels(third), {})
+    client.replaying = false
+
+    handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_han051_1", { selected = true })
+    lu.assertEquals(handler.selected_targets, { first.id, me.id })
+    lu.assertEquals(targetLabels(first), { "执行二选一" })
+    lu.assertEquals(targetLabels(me), {})
+    handler:_finish()
+    lu.assertEquals(targetLabels(first), {})
+  end)
+end
+
+function Testqiao_client_query_paths:testCollateralPrefillsTheWeaponHolderAndSlashTarget()
+  local server = room()
+  local me, holder = table.unpack(server.players, 1, 2)
+  local useCard = give(me, "qiao__collateral", Card.Club, 12)
+  local weapon = give(holder, "qiao__qinggang_sword", Card.Spade, 6)
+  run(function()
+    server:moveCardTo(weapon, Card.PlayerEquip, holder, fk.ReasonPut, "test", nil, true)
+  end)
+  withCardWatermarks(server, function(request, _, client)
+    local handler = request("PlayCard")
+    handler:update("CardItem", useCard.id, "click", { selected = true })
+    lu.assertTrue(handler:feasible())
+    lu.assertEquals(#handler.selected_targets, 2)
+    lu.assertEquals(handler.selected_targets[1], holder.id)
+    local victim = client:getPlayerById(handler.selected_targets[2])
+    lu.assertEquals(targetLabels(client.players[2]), { "被借刀" })
+    lu.assertEquals(targetLabels(victim), { "被杀人" })
+  end)
+end
+
+function Testqiao_client_query_paths:testResponsePrefillsAndReplacesOnlyMatchingCards()
+  local server = room()
+  local player = server.players[1]
+  local peach = give(player, "qiao__peach", Card.Heart, 3)
+  local first = give(player, "qiao__jink", Card.Club, 4)
+  local second = give(player, "qiao__jink", Card.Diamond, 5)
+  withCardWatermarks(server, function(request)
+    local handler = request("AskForResponseCard", "jink")
+    lu.assertEquals(handler.selected_card.id, first.id)
+    handler:update("CardItem", peach.id, "click", { selected = true })
+    lu.assertEquals(handler.selected_card.id, first.id)
+    handler:update("CardItem", second.id, "click", { selected = true })
+    lu.assertEquals(handler.selected_card.id, second.id)
+    lu.assertFalse(handler.scene:getAllItems("CardItem")[first.id].selected)
+    handler:update("CardItem", second.id, "click", { selected = false })
+    lu.assertFalse(handler:feasible())
+  end)
+end
+
 function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUseAndResponseRequests()
   local server = room()
   local player = server.players[1]

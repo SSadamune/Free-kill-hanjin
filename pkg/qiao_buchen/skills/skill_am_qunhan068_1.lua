@@ -40,7 +40,9 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
         local rule = E.ruleFor(data.card)
         local subs = rule and rule.sub_candidates and E.subCandidates(room, data, to)
         if subs and #subs > 0 then
-          local sub = B.choose(player, subs, skill.name, "#qiao_jianmu-sub::" .. to.id, true)
+          local sub = E.askSubTarget(room, player, data.card, to, {
+            targets = subs, skill_name = skill.name, cancelable = false, prompt = "#qiao_jianmu-sub::" .. to.id,
+          })
           if sub then data:addTarget(to, {sub}) end
         elseif not subs or rule.allow_no_sub then
           data:addTarget(to)

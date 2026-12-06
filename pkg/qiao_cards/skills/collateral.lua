@@ -11,8 +11,10 @@
 -- covering both the trick's 无懈 window and the inner 【杀】 request, so the
 -- effect data is passed through unchanged.
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 
 local skill = fk.CreateSkill { name = "qiao__collateral_skill" }
+skill.qiaoTargetRoles = TargetRoles.collateral
 
 local function upstream()
   local ret = Fk.skills["collateral_skill"]

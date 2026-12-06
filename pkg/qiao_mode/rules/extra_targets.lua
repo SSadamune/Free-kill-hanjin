@@ -23,6 +23,7 @@
 --     })
 --
 local E = {}
+local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 
 local rules = setmetatable({}, { __mode = "k" })
 
@@ -306,10 +307,15 @@ function E.subTargetLegal(room, use, main, sub, opts)
     opts and opts.extra_data or use.extra_data) == true
 end
 
---- Add one extra target, with an independent attached target when the card
---- declares one.  The request is cancelable and the whole operation is atomic:
---- nothing is written to the use data until both selections have been rechecked
---- against the current game state.
+function E.askSubTarget(room, player, card, main, params)
+  if #params.targets == 0 then return end
+  params.min_num, params.max_num = 1, 1
+  params.extra_data = TargetRoles.extraForCollateral(card, main)
+  local chosen = room:askToChoosePlayers(player, params)
+  return chosen and chosen[1]
+end
+
+--- Add one extra target and its attached target only after both replies are rechecked.
 function E.addTarget(room, use, opts)
   if use == nil or use.from == nil or use.card == nil then return false end
   if use.from.dead then return false end
@@ -326,6 +332,7 @@ function E.addTarget(room, use, opts)
     skill_name = skill_name,
     prompt = prompt,
     cancelable = true,
+    extra_data = TargetRoles.extraForCollateral(use.card),
   })
   local main = chosen and chosen[1]
   if main == nil or use.from.dead or not E.isCandidate(room, use, main, opts) then return false end
@@ -342,13 +349,12 @@ function E.addTarget(room, use, opts)
       end
       return false
     end
-    local subChosen = room:askToChoosePlayers(use.from, {
-      min_num = 1, max_num = 1, targets = subs,
+    local sub = E.askSubTarget(room, use.from, use.card, main, {
+      targets = subs,
       skill_name = skill_name,
       prompt = sub_prompt,
       cancelable = true,
     })
-    local sub = subChosen and subChosen[1]
     if sub == nil or use.from.dead then return false end
     -- Both the main target condition and the attached-target condition may have
     -- changed while the second request was being answered.

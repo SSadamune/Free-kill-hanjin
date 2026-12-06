@@ -11,6 +11,7 @@ local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skil
 local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local Selection = require "packages.qiao.pkg.qiao_mode.request_selection"
 local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_dialog"
+local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
@@ -678,22 +679,30 @@ function LtkUI:getTargetTip(id)
   local tips = getTargetTip(self, id)
   local client = ClientInstance
   local handler = client and client.current_request_handler
-  if not handler or not isQiaoMode() or client.observing or client.replaying
+  if not handler or handler.finished or not isQiaoMode() or client.observing or client.replaying
     or not handler:isInstanceOf(ReqActiveSkill)
     or handler:isInstanceOf(ReqResponseCard) and not handler:isInstanceOf(ReqUseCard) then return tips end
 
-  local player = handler.player
-  local fixedUser = handler.extra_data and handler.extra_data.fix_user
-  if fixedUser and fixedUser ~= player.id then return tips end
   local photo = handler.scene:getAllItems("Photo")[id]
-  if not photo or not (photo.enabled or photo.selected) then return tips end
+  if not photo then return tips end
   local room = Fk:currentRoom()
   local target, card = room:getPlayerById(id), handler:getUsingCard()
-  if not card or not RemovedTargets.isPresent(target) then return tips end
+  if not RemovedTargets.isPresent(target) then return tips end
 
   tips = type(tips) == "table" and tips or {}
   local seen = {}
   for _, tip in ipairs(tips) do seen[tip.content] = true end
+  local function append(label)
+    if not label or seen[label] then return end
+    seen[label] = true
+    table.insert(tips, { content = label, type = "warning", qiaoPreview = true })
+  end
+  append(TargetRoles.label(handler, id, card))
+
+  local player = handler.player
+  local fixedUser = handler.extra_data and handler.extra_data.fix_user
+  if not card or not (photo.enabled or photo.selected) or (fixedUser and fixedUser ~= player.id) then return tips end
+
   local function appendFrom(owner, metadata)
     for _, skill in ipairs(owner:getAllSkills()) do
       local skeleton = skill:getSkeleton()
@@ -702,10 +711,7 @@ function LtkUI:getTargetTip(id)
         local label = Fk:translate("qiao_can_trigger_on_target"):gsub("%%arg", function()
           return Fk:translate(skeleton.name)
         end)
-        if not seen[label] then
-          seen[label] = true
-          table.insert(tips, { content = label, type = "warning", qiaoPreview = true })
-        end
+        append(label)
       end
     end
   end

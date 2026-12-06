@@ -12,6 +12,7 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_jin003_2",
   tags = { Skill.Limited },
 }
+skill.qiaoTargetRoles = { "qiao_target_ordered_slash", "qiao_target_slash_victim" }
 
 skill:addEffect("active", {
   anim_type = "offensive",
