@@ -9,6 +9,7 @@ Item {
   required property var factions
   property Item card: null
   property bool standalone: false
+  property bool hideStockFactions: false
   property real badgeSize: 22
   property int stockRevision: 0
   readonly property var cleanFactions: {
@@ -105,7 +106,8 @@ Item {
       }
       target: stockItem
       property: modelData.property
-      when: armed && badges.clustered && badges.visible && stockFaction
+      when: armed && badges.visible && stockFaction
+        && (badges.clustered || (badges.hideStockFactions && modelData.role === "faction"))
       value: {
         switch (modelData.role) {
           case "faction": return false;

@@ -9,6 +9,8 @@ Item {
   anchors.fill: parent
   readonly property var model: card.dataModel
   readonly property var displayFactions: model?.known ? (appearance?.factions ?? []) : []
+  readonly property bool neutralHealth: inRoom && !!appearance && !!model?.known
+    && !!model.name && model.name !== "anjiang" && displayFactions.length === 0
   readonly property var picture: model?.known ? appearance?.picture : undefined
 
   Binding {
@@ -20,7 +22,8 @@ Item {
     target: root.model
     property: "kingdom"
     when: !!root.model?.known && !!root.appearance
-    value: root.displayFactions[0] ?? ""
+    // 原生牌面按 kingdom 取阴阳鱼贴图。全禁时借用群的灰色资源，势力字单独隐藏。
+    value: root.displayFactions[0] ?? (root.neutralHealth ? "qun" : "")
   }
   Binding {
     target: root.model
@@ -32,6 +35,7 @@ Item {
     card: root.card
     standalone: root.inRoom && !root.model?.detailed
     factions: root.displayFactions
+    hideStockFactions: root.neutralHealth
     visible: !!root.model?.known && (root.model.detailed || standalone)
   }
   Loader {

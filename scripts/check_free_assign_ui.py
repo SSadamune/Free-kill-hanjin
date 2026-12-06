@@ -1,7 +1,7 @@
 """Drive the HanJin free-assignment popup with the runtime model and entry gestures.
 
-The host and card renderer are fixture components. The test opens the real
-extension popup, activates its card delegate and checks the loaded portrait.
+The gesture fixture drives the extension popup. A runtime GeneralCardItem
+also checks the rendered faction labels, border and health images.
 """
 import os
 import shutil
@@ -15,6 +15,9 @@ RUNTIME_ROOT = ROOT / ".dev" / "runtime" / "FreeKill-release"
 RUNTIME_FILES = (
     "Fk/Widgets/TapHandler.qml",
     "Fk/Widgets/PopupItem.qml",
+    "Fk/Components/GameCommon/BasicItem.qml",
+    "Fk/Components/GameCommon/BasicCard.qml",
+    "LunarLtk/Components/Photo/Shield.qml",
     "LunarLtk/Models/GeneralCardModel.qml",
     "LunarLtk/Models/Popups/ChooseGeneralModel.qml",
 )
@@ -30,7 +33,11 @@ from PySide6.QtQuick import QQuickItem  # Registers the QML Item property conver
 from PySide6.QtTest import QTest
 
 FIXTURE_PARTS = {
-    "Fk/qmldir": "module Fk\nimport Fk.Base auto\n",
+    "Fk/qmldir": "module Fk\nimport Fk.Base auto\nMediaArea 1.0 MediaArea.qml\n"
+                 "singleton Backend 1.0 Backend.qml\n",
+    "Fk/MediaArea.qml": "import QtQuick\nImage { property bool pause: true }\n",
+    "Fk/Backend.qml": "pragma Singleton\nimport QtQuick\nQtObject { function exists(path) { return false } }\n",
+    "Fk/Components/GameCommon/qmldir": "BasicItem 1.0 BasicItem.qml\nBasicCard 1.0 BasicCard.qml\n",
     "Fk/Base/qmldir": "module Fk.Base\nsingleton Lua 1.0 Lua.qml\n"
                       "singleton Config 1.0 Config.qml\nsingleton SkinBank 1.0 SkinBank.qml\n",
     "Fk/Base/Lua.qml": """pragma Singleton
@@ -65,6 +72,7 @@ QtObject {
   property bool banChangeSkin: false
   property string libianName: "Arial"
   property var enabledSkins: ({})
+  property var favoriteGenerals: []
   property real winScale: 1
 }
 """,
@@ -74,6 +82,7 @@ QtObject {
   readonly property url generalsDir: "__GENERALS_DIR__"
   readonly property url generalCardDir: "__CARD_DIR__"
   readonly property url cardDir: "__CARD_DIR__../"
+  readonly property url magatamaDir: "__CARD_DIR__../../photo/magatama/"
   function getGeneralPicture(name) { return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg" }
   function getGeneralExtraPic(name, dir) {
     if (dir === "guest/" && ["qiao_heg__qun012", "qiao_heg__han014", "qiao_heg__han055"].includes(name))
@@ -109,7 +118,7 @@ Rectangle {
   MouseArea { anchors.fill: parent; onClicked: parent.clicked() }
 }
 """,
-    "LunarLtk/qmldir": "singleton Ltk 1.0 Ltk.qml\n",
+    "LunarLtk/qmldir": "module LunarLtk\nimport LunarLtk.Models auto\nsingleton Ltk 1.0 Ltk.qml\n",
     "LunarLtk/Ltk.qml": """pragma Singleton
 import QtQuick
 import LunarLtk.Models
@@ -122,6 +131,7 @@ QtObject {
   function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012"] }
   function getSameGenerals(name) { return [] }
   function getGeneralData(name) {
+    if (name === "qiao_heg__hanjin058") return { kingdom: "han", subkingdom: "jin" };
     if (name === "qiao_heg__qunhan026") return { extension: "qiao", kingdom: "qun", subkingdom: "han" };
     if (name === "qiao_heg__han055") return { extension: "qiao", kingdom: "han", subkingdom: "" };
     if (name === "qiao_heg__am_qunweiwu035") return { kingdom: "wild", subkingdom: "" };
@@ -142,6 +152,7 @@ QtObject {
 """,
     "LunarLtk/Models/qmldir": "GeneralCardModel 1.0 GeneralCardModel.qml\n",
     "LunarLtk/Components/qmldir": "GeneralCardItem 1.0 GeneralCardItem.qml\n"
+                                  "NativeGeneralCard 1.0 NativeGeneralCard.qml\n"
                                   "CompactGeneralCardItem 1.0 CompactGeneralCardItem.qml\n"
                                   "CardItem 1.0 CardItem.qml\nPhotoBase 1.0 PhotoBase.qml\nPhoto 1.0 Photo.qml\n",
     "LunarLtk/Components/CompactGeneralCardItem.qml": """import QtQuick
@@ -228,7 +239,7 @@ Rectangle {
   }
 }
 """,
-    "LunarLtk/Components/Photo/qmldir": "SkinMedia 1.0 SkinMedia.qml\n",
+    "LunarLtk/Components/Photo/qmldir": "SkinMedia 1.0 SkinMedia.qml\nShield 1.0 Shield.qml\n",
     "LunarLtk/Components/Photo/SkinMedia.qml": "import QtQuick\nItem {}\n",
     "LunarLtk/Models/Popups/qmldir": "ChooseGeneralModel 1.0 ChooseGeneralModel.qml\n",
     "LunarLtk/Pages/Popups/qmldir": "GraphicsBox 1.0 GraphicsBox.qml\n",
@@ -387,7 +398,30 @@ Window {
     return border ? Array.from(border.colors) : [];
   }
 
-  function detailKingdoms() { return [playerDetails.dataModel.kingdom, playerDetails.dataModel.subkingdom]; }
+  NativeGeneralCard {
+    id: nativeCard
+    dataModel: GeneralCardModel { name: "qiao_heg__hanjin058"; kingdom: "han"; subkingdom: "jin"; hp: 3; maxHp: 3 }
+    Qiao.GuestCardAppearance {
+      card: nativeCard
+      inRoom: true
+      appearance: presentation.appearanceFor(nativeCard.dataModel.name)
+    }
+  }
+
+  function nativeCardState() {
+    const halves = [], labels = [];
+    function scan(item) {
+      if (item instanceof Image) {
+        const res = String(item.source).split("/").pop().replace(/[.]png$/, "");
+        if (/-magatama-[lr]$/.test(res))
+          halves.push([res, item.status === Image.Ready && item.paintedWidth > 0, item.visible && item.opacity > 0]);
+        if (item.visible && /^(han|jin|qun|wei|shu|wu|wild)$/.test(res)) labels.push(res);
+      }
+      for (const child of item.children) scan(child);
+    }
+    scan(nativeCard);
+    return [labels, cardBorder(nativeCard), nativeCard.dataModel.maxHp, halves];
+  }
 
   function setRoomFactions(name, factions, replacement) {
     presentation.enabledInContext = replacement;
@@ -507,6 +541,9 @@ def write_fixture(root):
         path.write_text(text, encoding="utf-8")
     for rel in RUNTIME_FILES:
         shutil.copyfile(RUNTIME_ROOT / rel, imports / rel)
+    # Keep the native health and faction delegates intact beside the gesture fixture.
+    shutil.copyfile(RUNTIME_ROOT / "LunarLtk/Components/GeneralCardItem.qml",
+                    imports / "LunarLtk/Components/NativeGeneralCard.qml")
 
 
 def walk(item):
@@ -624,13 +661,25 @@ def main():
             (True, ["han", "shu", "qun"]),  # Jin banned, both guest factions allowed
             (True, ["han", "shu"]),         # Jin and the guest faction Qun banned
             (False, ["han"]),               # Same ban, replacement disabled
+            (False, ["han", "jin"]),        # Native card before banning both
             (False, []),                    # Both printed factions banned
+            (False, ["han", "jin"]),        # Restore the same card
+            (True, ["qun"]),                # Qun is a real guest faction here
         ):
             scene.setRoomFactions(huyan, resolved, replacement)
             if scene.detailBorder().toVariant() != resolved:
                 fail(f"Wrong room border with replacement={replacement}, factions={resolved}")
-            if scene.detailKingdoms().toVariant() != (resolved + ["", ""])[:2]:
-                fail(f"Room faction labels disagree with the border for {resolved}")
+            QTest.qWait(200)
+            labels, border, max_hp, halves = scene.nativeCardState().toVariant()
+            if labels != resolved or border != resolved or max_hp != 3:
+                fail(f"Native Huyan card has labels={labels}, border={border}, maxHp={max_hp} for {resolved}")
+            left = resolved[0] if resolved else "qun"
+            right = resolved[1] if len(resolved) > 1 else left
+            expected = [f"{left}-magatama-l", f"{right}-magatama-r"] * 2
+            if (sorted(part[0] for part in halves) != sorted(expected)
+                    or not all(part[1] for part in halves)
+                    or sorted(part[0] for part in halves if part[2]) != sorted(expected[:3])):
+                fail(f"Native Huyan card must load four halves and display three for {resolved}: {halves}")
         scene.setRoomFactions(huyan, ["han", "shu"], True)
         scene.changePortraits(cai, "qiao_heg__han014")
         if not scene.checkPreviews(True, True):
@@ -701,6 +750,7 @@ def main():
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
         print("PASS: printed catalog borders, room bans, active and inactive guests, wild purple and empty borders")
+        print("PASS: native Huyan card keeps three visible health halves across faction bans and restoration")
     finally:
         engine.deleteLater()
         app.processEvents()
