@@ -652,6 +652,37 @@ function Testqiao_wu_damage:testTianyiWinEffectSurvivesSkillLoss()
   lu.assertTrue(targetModResidue(room, p(1), card) >= 1)
 end
 
+function Testqiao_wu_damage:testTianyiStacksAcrossPlayPhases()
+  local room, taishi, opponent = FkTest.room, p(1), p(2)
+  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local function state(id)
+    return table.find(status.forPlayer(taishi), function(entry) return entry.id == id end)
+  end
+  grant(taishi, TIANYI)
+  inRoom(function()
+    room:setCurrent(taishi)
+    taishi.phase = Player.Play
+  end)
+  for times = 1, 2 do
+    local mine = setHand(room, taishi, { { "qiao__peach", Card.Heart, 13 } })[1]
+    local theirs = setHand(room, opponent, { { "qiao__jink", Card.Heart, 1 } })[1]
+    FkTest.setNextReplies(taishi, { FkTest.ReplyChooseCards({ mine }) })
+    FkTest.setNextReplies(opponent, { FkTest.ReplyChooseCards({ theirs }) })
+    activate(room, taishi, TIANYI, { opponent }, {})
+    inRoom(function()
+      lu.assertEquals(taishi:getMark(TIANYI_WIN), times)
+      local slash = Fk:cloneCard("qiao__slash")
+      lu.assertEquals(slash.skill:getMaxUseTime(taishi, Player.HistoryPhase, slash), 1 + times)
+      lu.assertEquals(targetModExtra(room, taishi, slash), times)
+      lu.assertEquals(state("slash_count").value, "0/" .. (1 + times))
+      lu.assertEquals(state(TIANYI_WIN).value, times == 1 and "" or tostring(times))
+      lu.assertEquals(state(TIANYI_WIN).description,
+        ("本回合使用【杀】无距离限制，且可多指定%d个目标。"):format(times))
+      room:clearHistory(Player.HistoryPhase)
+    end)
+  end
+end
+
 -- 酣战：点数最大的【杀】并列时全部取得，不自行限“一张”
 function Testqiao_wu_damage:testHanzhanTakesAllTiedHighestSlash()
   local room = FkTest.room
@@ -698,6 +729,12 @@ function Testqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
   lu.assertEquals(p(1):getMark(TIANYI_LOSE), 1)
   inRoom(function()
     lu.assertTrue(p(1):prohibitUse(Fk:cloneCard("qiao__slash")))
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local states = status.forPlayer(p(1))
+    lu.assertNil(table.find(states, function(entry) return entry.id == TIANYI_LOSE end))
+    local slash = table.find(states, function(entry) return entry.id == "slash_count" end)
+    lu.assertEquals(slash.value, "0/0")
+    lu.assertEquals(slash.description, "天义 禁止使用")
   end)
 end
 
