@@ -1,4 +1,6 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
+local client_room = __dofile("../../../tests/support/client_room.lua")
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local O = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local CR = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
@@ -1111,9 +1113,9 @@ function Testqiao_card_use_targets:testAskToUseCardDerivesPatternFromCardNameAli
 end
 
 function Testqiao_card_use_targets:testExplicitFixedTargetRejectsOtherTarget()
-  local p1, p2 = room().players[1], room().players[2]
+  local p1, p2, other = room().players[1], room().players[2], room().players[3]
   local slash = give(p1, "qiao__slash", Card.Spade, 2)
-  FkTest.setNextReplies(p1, { { card = slash.id, targets = { p1.id } } })
+  FkTest.setNextReplies(p1, { { card = slash.id, targets = { other.id } } })
   local use
   run(function()
     use = C.askToUseCard(room(), p1, {
@@ -1128,6 +1130,89 @@ function Testqiao_card_use_targets:testExplicitFixedTargetRejectsOtherTarget()
   end)
   lu.assertNil(use, "固定目标策略必须在返回前拒绝其他目标")
   lu.assertTrue(table.contains(p1:getCardIds("h"), slash.id))
+end
+
+local function checkSeparateExtraTarget(extraSkill, policyFor, restricted)
+  local r = room()
+  local user, first, alternate, extra = r.players[1], r.players[2], r.players[3], r.players[8]
+  local firstHp, extraHp = first.hp, extra.hp
+  setKingdoms({ "wei", "shu", "wei", "shu", "wu", "wu", "qun", "han" })
+  if extraSkill == "#qiao__halberd_active" then
+    equip(user, "qiao__halberd", Card.Diamond, 12)
+  else
+    run(function() r:handleAddLoseSkills(user, "qiao__skill_weiwu080_1") end)
+    give(user, "qiao__jink", Card.Heart, 4)
+  end
+  local slash = give(user, "qiao__slash", Card.Spade, 2)
+  local initialReply, addedReply
+  local function play()
+    run(function()
+      local use = C.askToUseCard(r, user, {
+        names = { slash.name }, policy = policyFor(first),
+        extra_data = restricted and { exclusive_targets = { first.id, alternate.id } } or nil,
+        skill_name = "qiao_test_restricted_slash", cancelable = true,
+      })
+      lu.assertNotNil(use)
+      lu.assertEquals(table.map(use.tos, Util.IdMapper), { first.id })
+      r:useCard(use)
+    end)
+  end
+  FkTest.setNextReplies(first, { "" })
+  FkTest.setNextReplies(extra, { "" })
+  skill_test.withSkillRequests(r, extraSkill, {
+    askToUseActiveSkill = function(self, player, params, original)
+      if extraSkill ~= "choose_players_skill" or params.prompt == "#qiao_guangao-add" then
+        addedReply = client_room.confirmSelection(self, player, params, {}, { extra })
+        FkTest.setNextReplies(player, { addedReply })
+      end
+      return original(self, player, params)
+    end,
+  }, function()
+    skill_test.withSkillRequests(r, "qiao_test_restricted_slash", {
+      askToUseCard = function(self, player, params, original)
+        initialReply = client_room.useCardRequest(self, player, params, function(handler)
+          if not handler.selected_card or handler.selected_card.id ~= slash.id then
+            handler:update("CardItem", slash.id, "click", { selected = true })
+          end
+          local photos, ok = handler.scene:getAllItems("Photo"), handler.scene:getAllItems("Button").OK
+          lu.assertEquals(photos[alternate.id].enabled, not not restricted)
+          lu.assertFalse(photos[extra.id].enabled)
+          handler:update("Photo", extra.id, "click", { selected = true })
+          lu.assertEquals(handler.selected_targets, { first.id })
+
+          -- An invalid target can survive a state change even when ordinary
+          -- clicks are guarded. In that state UI and reply must both refuse it.
+          handler.selected_targets = { extra.id }
+          handler:updateButtons()
+          lu.assertFalse(ok.enabled)
+          lu.assertFalse(handler:update("Button", "OK", "click", {}))
+          handler.selected_targets = { first.id }
+          handler:updateButtons()
+          lu.assertTrue(ok.enabled)
+          handler:update("Button", "OK", "click", {})
+        end)
+        FkTest.setNextReplies(player, { assert(initialReply) })
+        return original(self, player, params)
+      end,
+    }, play)
+  end)
+  lu.assertEquals(initialReply.targets, { first.id })
+  lu.assertNotNil(addedReply, "扩目标效果必须独立询问")
+  lu.assertEquals(addedReply.targets, { extra.id })
+  lu.assertEquals(first.hp, firstHp - 1)
+  lu.assertEquals(extra.hp, extraHp - 1)
+end
+
+function Testqiao_card_use_targets:testFixedInitialSlashCanAddHalberdTarget()
+  checkSeparateExtraTarget("#qiao__halberd_active", function(first)
+    return C.explicit({ other_roles = true }, { fixed_targets = { first } })
+  end)
+end
+
+function Testqiao_card_use_targets:testRestrictedInitialSlashCanAddGuangaoTarget()
+  checkSeparateExtraTarget("choose_players_skill", function()
+    return C.explicit({ other_roles = true })
+  end, true)
 end
 
 function Testqiao_card_use_targets:testPolicyMarkRendersHidden()

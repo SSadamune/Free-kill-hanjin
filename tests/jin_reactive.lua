@@ -178,6 +178,53 @@ function Testqiao_jin_reactive:testBeishiDamagesOriginalUserAvoidsHpLoss()
   lu.assertEquals(p.hp, 4)
 end
 
+function Testqiao_jin_reactive:testBeishiCollateralRequiresLegalSlashVictim()
+  local room = prepare("qiao_heg__jin004")
+  local p, source, victim, distant = room.players[1], room.players[2], room.players[3], room.players[5]
+  local discarded, collateral = table.unpack(give(room, p, {
+    { "jink", Card.Heart, 4 }, { "qiao__collateral", Card.Club, 2 },
+  }))
+  local slash, weapon = table.unpack(give(room, source, {
+    { "slash", Card.Spade, 5 }, { "qiao__crossbow", Card.Club, 1 },
+  }))
+  inRoom(function()
+    p.hp = 4
+    room:moveCardIntoEquip(source, weapon, "test", true, source)
+  end)
+  local replied
+  skill_test.withSkillRequests(room, BEISHI, {
+    askToUseCard = function(self, player, params, original)
+      replied = client_room.useCardRequest(self, player, params, function(handler)
+        if not handler.selected_card or handler.selected_card.id ~= collateral then
+          handler:update("CardItem", collateral, "click", { selected = true })
+        end
+        if #handler.selected_targets == 0 then
+          handler:update("Photo", source.id, "click", { selected = true })
+        end
+        if #handler.selected_targets == 2 then
+          handler:update("Photo", handler.selected_targets[2], "click", { selected = false })
+        end
+        local ok = handler.scene:getAllItems("Button").OK
+        lu.assertEquals(handler.selected_targets, { source.id })
+        lu.assertFalse(handler.scene:getAllItems("Photo")[distant.id].enabled)
+        lu.assertFalse(ok.enabled, "有合法次目标时，单选武器持有者不能确认")
+        handler:update("Photo", victim.id, "click", { selected = true })
+        lu.assertTrue(ok.enabled)
+        handler:update("Button", "OK", "click", {})
+      end)
+      FkTest.setNextReplies(player, { assert(replied) })
+      return original(self, player, params)
+    end,
+  }, function()
+    FkTest.setNextReplies(p, { FkTest.ReplyDiscard({ discarded }) })
+    FkTest.setNextReplies(source, { "" })
+    inRoom(function() room:useCard { from = source, tos = { p }, card = Fk:getCardById(slash) } end)
+  end)
+  lu.assertEquals(replied.targets, { source.id, victim.id })
+  lu.assertTrue(table.contains(p:getCardIds("h"), weapon))
+  lu.assertEquals(p.hp, 3)
+end
+
 function Testqiao_jin_reactive:testBeishiCancelsOnlyTargetAndLosesHpWhenNoDamage()
   local room = prepare("qiao_heg__jin004")
   local p, source = room.players[1], room.players[2]

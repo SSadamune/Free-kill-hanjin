@@ -1,5 +1,7 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+local CardTargets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local ViewAsSkill = require "ltk.core.skill_type.view_as"
 
 local M = {}
@@ -37,18 +39,84 @@ local function cardBounds(request, skill)
   return min or 0, type(max) == "table" and max[2] or max or 0
 end
 
+local function usingCard(request, skill)
+  if not (skill and skill:isInstanceOf(ActiveSkill)) then return request:getUsingCard() end
+end
+
+local function cardUser(request)
+  local fixedUser = request.extra_data and request.extra_data.fix_user
+  return fixedUser and request.room:getPlayerById(fixedUser) or request.player
+end
+
 local function targetBounds(request, skill, response)
   if response then return 0, 0 end
-  local card = request:getUsingCard()
+  local card = usingCard(request, skill)
   local player = request.player
-  if card and not (skill and skill:isInstanceOf(ActiveSkill)) then
-    local fixedUser = request.extra_data and request.extra_data.fix_user
-    if fixedUser then player = request.room:getPlayerById(fixedUser) or player end
-    if card.is_passive or card:getFixedTargets(player, request.extra_data) then return 0, 0 end
+  if card then
+    player = cardUser(request)
+    if card.is_passive then return 0, 0 end
     skill = card:getSkill(player)
+    if skill:getMinTargetNum(player) == 0 and card:getFixedTargets(player, request.extra_data) then
+      return 0, 0
+    end
   end
   if not skill then return 0, 0 end
   return skill:getMinTargetNum(player) or 0, skill:getMaxTargetNum(player, card) or 0
+end
+
+local function validTargetList(request, targets, allows)
+  local prefix = {}
+  return withState(request, { selected_targets = prefix }, function()
+    for _, id in ipairs(targets) do
+      if table.contains(prefix, id) or not allows(request, id) then return false end
+      table.insert(prefix, id)
+    end
+    return true
+  end)
+end
+
+local function cardTargetValidity(request, id, targetValidity)
+  local card = usingCard(request, Fk.skills[request.skill_name])
+  if not card or card.is_passive then return targetValidity(request, id) end
+
+  local target = request.room:getPlayerById(id)
+  if not RemovedTargets.isPresent(target) then return false end
+  local user, selected, extra = cardUser(request), request.selected_targets, request.extra_data
+  if not ExtraTargets.meetsIntrinsicTargetRequirements(user, card, target)
+    or user:isProhibited(target, card) or not CardTargets.selectionTargetAllowed(id, selected, extra) then
+    return false
+  end
+  local policy = CardTargets.activePolicy(request.room, user, card)
+  if policy and policy.fixed_targets and id ~= policy.fixed_targets[#selected + 1] then return false end
+  local fixed = card:getFixedTargets(user, extra)
+  if fixed and (card:getSkill(user):getMinTargetNum(user) == 0 or not table.contains(fixed, target)) then
+    return false
+  end
+  local context = CardTargets.targetFilterContext(selected, extra)
+  if context ~= extra then
+    return withState(request, { extra_data = context }, function() return targetValidity(request, id) end)
+  end
+  return targetValidity(request, id)
+end
+
+local function cardTargetsFeasible(request, card, allows)
+  local user, ids, extra = cardUser(request), request.selected_targets, request.extra_data
+  local policy = CardTargets.activePolicy(request.room, user, card)
+  if policy and policy.fixed_targets and #ids ~= #policy.fixed_targets then return false end
+  if not validTargetList(request, ids, allows) then return false end
+
+  if card:getFixedTargets(user, extra) then
+    if #ids == 0 and not (policy or extra and (extra.fix_targets or extra.exclusive_targets
+      or extra.must_targets or extra.include_targets)) then return true end
+    local expected = table.map(card:getAvailableTargets(user, extra), Util.IdMapper)
+    if #expected == 0 then return false end
+    if #ids == 0 then
+      ids = expected
+    elseif #ids ~= #expected or not table.every(ids, function(id) return table.contains(expected, id) end) then
+      return false
+    end
+  end
+  return CardTargets.selectionRequirementsMet(ids, extra)
 end
 
 local function directOption(request)
@@ -125,16 +193,6 @@ local function preselection(request, skill, response, plainCard, edited)
   local equal = skill and (skill.name == "ex__choose_skill" and extra and extra.equal
     or skill.name == "qiao__skill_jin011_1")
   local custom = skill and (skill:isInstanceOf(ViewAsSkill) or skill.feasible ~= ActiveSkill.feasible)
-  local function validTargets()
-    local prefix = {}
-    return withState(request, { selected_targets = prefix }, function()
-      for _, id in ipairs(targets) do
-        if not request:targetValidity(id) then return false end
-        table.insert(prefix, id)
-      end
-      return true
-    end)
-  end
   local function validCards()
     local prefix, subPrefix = {}, {}
     return withState(request, { pendings = prefix, sub_pendings = subPrefix }, function()
@@ -156,7 +214,8 @@ local function preselection(request, skill, response, plainCard, edited)
     local needCards, needTargets = minCards, minTargets
     if equal then needCards, needTargets = math.max(needCards, #targets), math.max(needTargets, #cards) end
     if #cards >= needCards and #targets >= needTargets
-      and (optionStep or request:feasible()) and validCards() and validTargets() then return true end
+      and (optionStep or request:feasible()) and validCards()
+      and validTargetList(request, targets, request.targetValidity) then return true end
 
     local function addCard(slots)
       for _, id in ipairs(availableCards) do
@@ -256,7 +315,21 @@ end
 function M.install(class, options)
   local setup, update = class.setup, class.update
   local selectSkill, selectCard, selectTarget = class.selectSkill, class.selectCard, class.selectTarget
-  local cardValidity, targetValidity = class.cardValidity, class.targetValidity
+  local cardValidity, targetValidity, feasible = class.cardValidity, class.targetValidity, class.feasible
+
+  local function allowsTarget(request, id)
+    if options.response then return targetValidity(request, id) end
+    return cardTargetValidity(request, id, targetValidity)
+  end
+
+  function class:feasible()
+    if not feasible(self) then return false end
+    if not options.response and Modes.inRoom(self.room) then
+      local card = usingCard(self, Fk.skills[self.skill_name])
+      if card and not card.is_passive then return cardTargetsFeasible(self, card, allowsTarget) end
+    end
+    return true
+  end
 
   function class:setup(ignoreInteraction, data)
     local inRoom = Modes.inRoom(self.room)
@@ -287,9 +360,10 @@ function M.install(class, options)
       if self.selected_targets and #self.selected_targets > 0 then
         local _, max = targetBounds(self, Fk.skills[self.skill_name], options.response)
         if max == 1 then
-          return withState(self, { selected_targets = {} }, function() return targetValidity(self, id) end)
+          return withState(self, { selected_targets = {} }, function() return allowsTarget(self, id) end)
         end
       end
+      return allowsTarget(self, id)
     end
     return targetValidity(self, id)
   end
@@ -312,10 +386,9 @@ function M.install(class, options)
 
   function class:selectTarget(id, data)
     if Modes.inRoom(self.room) and data.selected then
-      if table.contains(self.selected_targets, id) then return end
+      if table.contains(self.selected_targets, id) or not self:targetValidity(id) then return end
       local _, max = targetBounds(self, Fk.skills[self.skill_name], options.response)
       if max == 1 and #self.selected_targets > 0 then
-        if not self:targetValidity(id) then return end
         self.selected_targets = {}
         self.scene:unselectAllTargets()
       end
@@ -333,7 +406,10 @@ function M.install(class, options)
 
   function class:update(element, id, action, data)
     if not Modes.inRoom(self.room) then return update(self, element, id, action, data) end
-    if element == "Button" and id == "OK" and not canContinue(self) then return false end
+    if element == "Button" and id == "OK" and not canContinue(self) then
+      self:updateButtons()
+      return false
+    end
     if element == "CardItem" or element == "Photo" then
       local item = self.scene:getAllItems(element)[id]
       if not item or (data.selected and not item.enabled and not item.selected) then return false end

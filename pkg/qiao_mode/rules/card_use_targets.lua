@@ -163,6 +163,39 @@ function M.topPolicy(room, player)
   return stack[#stack]
 end
 
+local function containsAll(selected, required)
+  return required == nil or table.every(required, function(id) return table.contains(selected, id) end)
+end
+
+-- These restrictions belong to the original card-use request. Extra-target
+-- effects use their own candidate filters after the initial use is declared.
+function M.selectionTargetAllowed(id, selected, extra)
+  if not extra then return true end
+  if extra.fix_targets and not table.contains(extra.fix_targets, id) then return false end
+  if extra.exclusive_targets and not table.contains(extra.exclusive_targets, id) then return false end
+  if not containsAll(selected, extra.must_targets) and not table.contains(extra.must_targets, id) then
+    return false
+  end
+  return not extra.include_targets or table.contains(extra.include_targets, id)
+    or table.hasIntersection(selected, extra.include_targets)
+end
+
+function M.selectionRequirementsMet(selected, extra)
+  return not extra or (containsAll(selected, extra.must_targets)
+    and (not extra.include_targets or table.hasIntersection(selected, extra.include_targets)))
+end
+
+-- The native target filter compares include_targets (IDs) with player
+-- objects. Once the required choice is present, pass only the remaining rules.
+function M.targetFilterContext(selected, extra)
+  if extra and extra.include_targets and table.hasIntersection(selected, extra.include_targets) then
+    local context = table.simpleClone(extra)
+    context.include_targets = nil
+    return context
+  end
+  return extra
+end
+
 --- Server-only trusted view of the currently pushed request policy.  This is
 --- used during before_use, before a use object can carry a server token.
 function M.activePolicyRecord(room, player, card)
@@ -441,6 +474,15 @@ local function proxyFor(original)
     return original:getMaxCardNum(player)
   end
 
+  function proxy:feasible(player, selected, selected_cards, card)
+    local rec = M.activePolicy(Fk:currentRoom(), player, card)
+    if original.feasible ~= CardSkill.feasible and (not rec or rec.kind ~= M.KIND_EXPLICIT)
+      and not original:feasible(player, selected, selected_cards, card) then
+      return false
+    end
+    return CardSkill.feasible(self, player, selected, selected_cards, card)
+  end
+
   function proxy:canUse(player, card, extra_data)
     return originalCanUse(original, player, card, extra_data)
   end
@@ -587,11 +629,20 @@ local function validateSelectionList(room, player, card, tos, extra_data, ignore
   -- candidate list.  The engine fills them when the list is empty; when a list
   -- is supplied it must be exactly the set the engine would use.  This also
   -- keeps a partial forged AOE from looking legal.
-  local fixed = (not ignore_fixed) and card:getFixedTargets(player, extra_data) or nil
+  local fixed = (not ignore_fixed or extra_data and extra_data.fix_targets)
+    and card:getFixedTargets(player, extra_data) or nil
   if fixed ~= nil then
-    if #players == 0 then return true end
     local expected = card:getAvailableTargets(player, extra_data)
+    if #players == 0 then
+      if #expected == 0 or not M.selectionRequirementsMet(targetIds(expected), extra_data) then
+        return false, "fixed-target"
+      end
+      return true
+    end
     if not subset and #players ~= #expected then return false, "fixed-target-count" end
+    if not subset and not M.selectionRequirementsMet(targetIds(players), extra_data) then
+      return false, "required-targets"
+    end
     for _, target in ipairs(players) do
       if not table.contains(expected, target) then return false, "fixed-target" end
     end
@@ -603,15 +654,21 @@ local function validateSelectionList(room, player, card, tos, extra_data, ignore
   if not subset then
     if #players < min_num then return false, "missing-target" end
     if max_num > 0 and #players > max_num then return false, "too-many-targets" end
+    if not M.selectionRequirementsMet(targetIds(players), extra_data) then return false, "required-targets" end
   end
 
-  local selected = {}
+  local selected, selectedIds = {}, {}
   local subcards = Card:getIdList(card)
   for _, target in ipairs(players) do
-    if not targetFilterAllows(card_skill, player, target, selected, subcards, card, extra_data) then
+    if not subset and not M.selectionTargetAllowed(target.id, selectedIds, extra_data) then
+      return false, "restricted-target"
+    end
+    if not targetFilterAllows(card_skill, player, target, selected, subcards, card,
+      M.targetFilterContext(selectedIds, extra_data)) then
       return false, "illegal-target-combination"
     end
     table.insert(selected, target)
+    table.insert(selectedIds, target.id)
   end
   if not subset and not card_skill:feasible(player, selected, subcards, card) then
     return false, "infeasible-targets"
@@ -772,7 +829,7 @@ function M.validateTargets(room, player, use, rec, stage, opts)
   end
   if policy.names == nil then policy.names = { use.card.name } end
   if policy.fixed_targets ~= nil then
-    local targets = use.tos or {}
+    local targets = (stage == "declared" and policy.selection) or use.tos or {}
     if #targets ~= #policy.fixed_targets then return false, "fixed-target-count" end
     for index, target in ipairs(targets) do
       local targetId = type(target) == "table" and target.id or target
@@ -868,6 +925,15 @@ local function forwardParams(room, player, params, rec)
   return ret
 end
 
+local function keepRequestTargetLimits(use, extra)
+  -- The upstream physical/virtual reply drops the request's target fields.
+  -- Keep them on the use for selection and declared-stage validation.
+  use.extra_data = use.extra_data or {}
+  for _, key in ipairs({ "fix_targets", "exclusive_targets", "must_targets", "include_targets" }) do
+    if extra[key] ~= nil then use.extra_data[key] = clone(extra[key]) end
+  end
+end
+
 --- Expand a true name into concrete card names for server-side use validation.
 function M.concreteNames(trueName)
   local names = {}
@@ -893,6 +959,7 @@ function M.askToUseCard(room, player, params)
   M.pop(room, player, rec)
   if not ok then error(use, 0) end
   if use == nil then return nil end
+  keepRequestTargetLimits(use, ask.extra_data)
   SlashUseTiming.applyEffectUse(use)
   M.attachUse(room, use, rec)
   -- Forward the free-use marker independently: opts.not_passive is consumed only
@@ -934,6 +1001,7 @@ function M.selectVirtualCard(room, player, params)
   M.pop(room, player, rec)
   if not ok then error(use, 0) end
   if use == nil or use.card == nil then return nil end
+  keepRequestTargetLimits(use, ask.extra_data)
   SlashUseTiming.applyEffectUse(use)
   M.attachUse(room, use, rec)
   if not M.validateUse(room, player, use, rec, params.context,

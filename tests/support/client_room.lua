@@ -109,4 +109,28 @@ function M.confirmCards(room, player, params, ids)
   return M.confirmSelection(room, player, params, ids)
 end
 
+function M.useCardRequest(room, player, params, interact)
+  local reply
+  M.run(room, function(clients)
+    local board = assert(Fk:getBoardGame(room:getSettings("gameMode")))
+    local client = board.client_klass:new(ClientInstance.client)
+    local handler = client.request_handlers.AskForUseCard:new(clients[player.seat], {
+      params.skill_name, params.pattern, params.prompt, params.cancelable, params.extra_data,
+    })
+    local notify = ClientInstance.notifyUI
+    ClientInstance.notifyUI = function(_, command, data)
+      if command == "ReplyToServer" then reply = data end
+    end
+    local ok, err = pcall(function()
+      handler:setup()
+      handler.change = {}
+      interact(handler)
+    end)
+    handler:_finish()
+    ClientInstance.notifyUI = notify
+    if not ok then error(err, 0) end
+  end)
+  return reply
+end
+
 return M
