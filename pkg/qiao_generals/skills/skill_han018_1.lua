@@ -11,19 +11,16 @@ skill.qiaoImplemented = true
 
 local X_MARK = "qiao__skill_han018_1_x-turn"
 
--- 房间级延迟结算。只有集兵发动/获得后才安装；即使集兵在回合结束前失去，
--- 该独立技能仍能完成 TurnEnd 惩罚。技能对象缓存，不重复 createSkill 同名。
-local helper = fk.CreateSkill {
-  name = "qiao__skill_han018_1_turnend&",
-}
-local helper_skill
+-- 单独登记回合末效果，保留摸牌阶段的发动计数。
+local helper = fk.CreateSkill { name = "qiao__skill_han018_1_turnend" }
+local helperSkill
 
 local function ensureHelper(room)
-  if helper_skill == nil then
-    helper_skill = helper:createSkill()
-    Fk.skills[helper_skill.name] = helper_skill
+  if helperSkill == nil then
+    helperSkill = helper:createSkill()
+    Fk.skills[helperSkill.name] = helperSkill
   end
-  room:addSkill(helper_skill)
+  room:addSkill(helperSkill)
 end
 
 --- 本回合实际由 player 造成的伤害总和。只统计当前 Turn 事件范围内的 Damage。
@@ -38,10 +35,11 @@ local function damageThisTurn(player)
   return total
 end
 
+-- 已建立的回合末效果仍按武将技能排序，即使角色已经失去集兵。
 helper:addEffect(fk.TurnEnd, {
   global = true,
+  is_delay_effect = true,
   anim_type = "negative",
-  priority = 0,
   can_trigger = function(self, event, target, player, data)
     if target ~= player then return false end
     local thresholds = player:getTableMark(X_MARK)
@@ -49,7 +47,6 @@ helper:addEffect(fk.TurnEnd, {
     local damage = damageThisTurn(player)
     return table.find(thresholds, function(x) return damage < x end) ~= nil
   end,
-  on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player)
     local room = player.room
     local thresholds = player:getTableMark(X_MARK)

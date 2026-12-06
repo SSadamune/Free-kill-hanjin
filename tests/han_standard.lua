@@ -1,11 +1,12 @@
 -- HAN002 刘辩（诗怨、毒逝）与 HAN018 蹇硕（集兵）核心行为。
 -- 默认国战套件用例；复用真实汉晋测试房间、真实目标/伤害/回合事件。
 local support = __dofile("../../../tests/support/hegemony.lua")
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
 local SY = "qiao__skill_han002_1"
 local DS = "qiao__skill_han002_2"
 local JB = "qiao__skill_han018_1"
-local JB_END = JB .. "_turnend&"
+local JB_END = JB .. "_turnend"
 
 Testqiao_han_standard = {}
 
@@ -265,6 +266,42 @@ function Testqiao_han_standard:testJibingDeclineDoesNotDrawExtraOrLoseHp()
   end)
   lu.assertEquals(#p2():getCardIds("h"), 2)
   lu.assertEquals(p2().hp, 4)
+end
+
+function Testqiao_han_standard:testJibingCanSettleBeforeJingce()
+  local room, owner = FkTest.room, p2()
+  local jingce = "qiao__skill_wei032_1"
+  local orderLabels, hpAtJingce
+  setHand(room, owner, {})
+  inRoom(function()
+    room.current = owner
+    owner.hp = 2
+    room:handleAddLoseSkills(owner, jingce, nil, false, true)
+    FkTest.setNextReplies(owner, { "1" })
+    room.logic:trigger(fk.DrawNCards, owner, { n = 2 })
+    for _ = 1, 2 do
+      room.logic:trigger(fk.AfterCardUseDeclared, owner, { card = Fk:cloneCard("qiao__slash") })
+    end
+    skill_test.withSkillRequests(room, "trigger", {
+      askToChoices = function(self, who, params)
+        orderLabels = table.map(params.choices, function(choice) return Fk:translate(choice) end)
+        return { assert(table.find(params.choices,
+          function(choice) return Fk:translate(choice) == "集兵" end)) }
+      end,
+    }, function()
+      skill_test.withSkillRequests(room, jingce, {
+        askToSkillInvoke = function()
+          hpAtJingce = owner.hp
+          return true
+        end,
+      }, function()
+        room.logic:trigger(fk.TurnEnd, owner, TurnData:new(owner, "game_rule"))
+      end)
+    end)
+  end)
+  lu.assertItemsEquals(orderLabels, { "集兵", "精策" })
+  lu.assertEquals(hpAtJingce, 1)
+  lu.assertEquals(owner:getHandcardNum(), 1, "先执行集兵失去体力后，精策按新体力摸一张")
 end
 
 function Testqiao_han_standard:testJibingDamageAtLeastXNoHpLoss()

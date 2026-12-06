@@ -1,6 +1,7 @@
 -- 观星、空城与放权已经建立的持续结算，不依赖原技能是否仍在。
 local skill = fk.CreateSkill { name = "qiao__shu_state_rule" }
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local KONG = "@@qiao__skill_shu004_2_kong"
 local GUANX = "qiao__skill_shu004_1_finish-turn"
@@ -29,12 +30,14 @@ skill:addEffect(fk.BeforeDrawCard, {
 })
 
 -- 观星：本次卜算全底后，结束阶段再执行一次；不依赖观星是否仍在。
-skill:addEffect(fk.EventPhaseStart, {
+Selection.addNamedTrigger(skill, fk.EventPhaseStart, "观星：再次卜算", {
   global = true,
-  can_refresh = function(self, event, target, player, data)
+  is_delay_effect = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
     return target == player and data.phase == Player.Finish and player:getMark(GUANX) ~= 0
   end,
-  on_refresh = function(self, event, target, player, data)
+  on_use = function(self, event, target, player, data)
     local room = player.room
     local bonuses = player:getTableMark(GUANX)
     if #bonuses == 0 then bonuses = { 0 } end
@@ -62,24 +65,28 @@ skill:addEffect(fk.TurnEnd, {
 })
 
 
--- 延后结算需要玩家输入，使用模式级延时触发，不在全体刷新遍历中发起请求。
-skill:addEffect(fk.TurnEnd, {
+local function fangquanTargets(player)
+  return table.filter(player.room:getPresentPlayers(), function(p)
+    return p ~= player and not p:isRemoved()
+  end)
+end
+
+-- 与同一角色的其他回合末武将技能一起处理，结算前按当前手牌和角色复核。
+Selection.addNamedTrigger(skill, fk.TurnEnd, "放权：授予额外回合", {
   global = true,
-  priority = -10,
   is_delay_effect = true,
+  mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and player:getMark(FQ) > 0
+      and table.find(player:getCardIds("h"), function(id)
+        return not player:prohibitDiscard(id)
+      end) ~= nil
+      and #fangquanTargets(player) > 0
   end,
   on_trigger = function(self, event, target, player, data)
     local room = player.room
     room:setPlayerMark(player, FQ, 0)
-    if not table.find(player:getCardIds("h"), function(id)
-      return not player:prohibitDiscard(id)
-    end) then return end
-    local candidates = table.filter(room:getPresentPlayers(), function(p)
-      return p ~= player and not p:isRemoved()
-    end)
-    if #candidates == 0 then return end
+    local candidates = fangquanTargets(player)
 
     local skillName = "qiao__skill_shu013_2"
     local targets, cards = room:askToChooseCardsAndPlayers(player, {

@@ -7,6 +7,8 @@ local GUANXING = "qiao__skill_shu004_1"
 local KONGCHENG = "qiao__skill_shu004_2"
 local NIEPAN = "qiao__skill_shu010_2"
 local FANGQUAN = "qiao__skill_shu013_2"
+local BIYUE = "qiao__skill_qun003_2"
+local JINGCE = "qiao__skill_wei032_1"
 local DEFAULT_KINGDOMS = { "shu", "shu", "shu", "shu", "shu", "shu", "shu", "shu" }
 
 local function room() return FkTest.room end
@@ -55,9 +57,11 @@ function Testqiao_shu_phases:testGuanxingAllBottomSchedulesFinishAndSurvivesLoss
   grant(p1, GUANXING)
   clearCards(p1)
   local calls = 0
+  local cardsAtFinishGuanxing
   local old = room().askToGuanxing
   room().askToGuanxing = function(self, who, params)
     calls = calls + 1
+    if calls == 2 then cardsAtFinishGuanxing = who:getHandcardNum() end
     return { {}, params.cards }
   end
   FkTest.setNextReplies(p1, { "1" })
@@ -68,11 +72,26 @@ function Testqiao_shu_phases:testGuanxingAllBottomSchedulesFinishAndSurvivesLoss
   lu.assertEquals(calls, 1)
   lu.assertEquals(p1:getTableMark("qiao__skill_shu004_1_finish-turn"), { 0 })
   revoke(p1, GUANXING)
-  inRoom(function()
-    p1.phase = Player.Finish
-    room().logic:trigger(fk.EventPhaseStart, p1, PhaseData:new { who = p1, reason = "game_rule", phase = Player.Finish })
+  grant(p1, BIYUE)
+  local orderLabels = {}
+  skill_test.withSkillRequests(room(), "trigger", {
+    askToChoices = function(self, who, params)
+      orderLabels = table.map(params.choices, function(choice) return Fk:translate(choice) end)
+      return { assert(table.find(params.choices, function(choice) return Fk:translate(choice) == "闭月" end)) }
+    end,
+  }, function()
+    skill_test.withSkillRequests(room(), BIYUE, {
+      askToSkillInvoke = Util.TrueFunc,
+    }, function()
+      inRoom(function()
+        p1.phase = Player.Finish
+        room().logic:trigger(fk.EventPhaseStart, p1, PhaseData:new { who = p1, reason = "game_rule", phase = Player.Finish })
+      end)
+    end)
   end)
   room().askToGuanxing = old
+  lu.assertItemsEquals(orderLabels, { "闭月", "观星：再次卜算" })
+  lu.assertEquals(cardsAtFinishGuanxing, 2, "可以先结算闭月，再按观星的既有记录卜算")
   lu.assertEquals(calls, 2)
   lu.assertEquals(p1:getMark("qiao__skill_shu004_1_finish-turn"), 0)
 end
@@ -143,6 +162,12 @@ function Testqiao_shu_phases:testFangquanSkipsPlayAndPaysForExtraTurn()
   lu.assertTrue(data.skipped)
   lu.assertEquals(p1:getMark("qiao__skill_shu013_2_turn-turn"), 1)
   revoke(p1, FANGQUAN)
+  grant(p1, JINGCE)
+  inRoom(function()
+    p1.hp = 1
+    room().logic:trigger(fk.AfterCardUseDeclared, p1, { card = Fk:cloneCard("qiao__slash") })
+  end)
+  local orderLabels, handsAtJingce = {}, nil
   skill_test.withSkillRequests(room(), "ex__choose_skill", {
     askToUseActiveSkill = function(self, who, params, original)
       lu.assertEquals(params.extra_data.skillName, FANGQUAN)
@@ -155,9 +180,26 @@ function Testqiao_shu_phases:testFangquanSkipsPlayAndPaysForExtraTurn()
       return original(self, who, params)
     end,
   }, function()
-    inRoom(function() room().logic:trigger(fk.TurnEnd, p1, TurnData:new(p1, "game_rule", {Player.Start})) end)
+    skill_test.withSkillRequests(room(), "trigger", {
+      askToChoices = function(self, who, params)
+        orderLabels = table.map(params.choices, function(choice) return Fk:translate(choice) end)
+        return { assert(table.find(params.choices,
+          function(choice) return Fk:translate(choice) == "放权：授予额外回合" end)) }
+      end,
+    }, function()
+      skill_test.withSkillRequests(room(), JINGCE, {
+        askToSkillInvoke = function()
+          handsAtJingce = p1:getHandcardNum()
+          return true
+        end,
+      }, function()
+        inRoom(function() room().logic:trigger(fk.TurnEnd, p1, TurnData:new(p1, "game_rule", {Player.Start})) end)
+      end)
+    end)
   end)
-  lu.assertEquals(#p1:getCardIds("h"), 0)
+  lu.assertItemsEquals(orderLabels, { "精策", "放权：授予额外回合" })
+  lu.assertEquals(handsAtJingce, 0, "可以先支付放权，再询问精策")
+  lu.assertEquals(#p1:getCardIds("h"), 2)
   lu.assertEquals(#room().extra_turn_list, 1)
   lu.assertIs(room().extra_turn_list[1].who, p2)
   room().extra_turn_list = {} -- 清理已验收的待执行回合，避免夹具结束时启动正常回合。
