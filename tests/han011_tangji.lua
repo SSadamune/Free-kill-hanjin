@@ -1,6 +1,7 @@
 -- HAN011 唐姬：哀舞、诀别。默认国战套件用例（加入 tests/all.lua 后生效）。
 -- 规则依据：docs/rules/standard-generals.md 汉区 HAN011、rulebook/events/death.md。
 local support = __dofile("../../../tests/support/hegemony.lua")
+local fixture = __dofile("../../../tests/support/skill_test.lua")
 
 local AY = "qiao__skill_han011_1"
 local JB = "qiao__skill_han011_2"
@@ -203,6 +204,30 @@ function Testqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()
   local assertMoveViews = __dofile("../../../tests/support/move_visibility.lua")
   assertMoveViews(cards[1], Card.PlayerHand, Card.PlayerHand, { p3(), p1() })
   assertMoveViews(equip, Card.PlayerEquip, Card.PlayerHand, room.players)
+end
+
+function Testqiao_han011:testHiddenJuebieDoesNotAskDyingAlly()
+  local room = FkTest.room
+  local owner, dying = p1(), p2()
+  local asked = 0
+  inRoom(function()
+    owner:hideGeneral(false)
+    owner:prelightSkill(JB, true)
+    lu.assertTrue(owner:hasSkill(JB))
+    lu.assertFalse(owner:hasShownSkill(JB))
+    fixture.withSkillRequests(room, JB, {
+      askToChoosePlayers = function(_, who)
+        lu.assertEquals(who.id, dying.id)
+        asked = asked + 1
+        return {}
+      end,
+    }, function()
+      room:killPlayer { who = dying, extra_data = { ignorePunishment = true } }
+    end)
+  end)
+  lu.assertTrue(dying.dead)
+  lu.assertEquals(asked, 0, "暗置唐姬不能向同势力死者提供诀别选项")
+  lu.assertEquals(owner.general, "anjiang")
 end
 
 function Testqiao_han011:testJuebieOwnerDeathAlsoAppliesAndBeneficiaryDrawsThree()

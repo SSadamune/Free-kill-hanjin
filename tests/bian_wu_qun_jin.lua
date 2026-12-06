@@ -207,6 +207,52 @@ function Testqiao_bian_wu_qun_jin:testWu022DiaoduAndDiancaiZeroDrawStillChanges(
   lu.assertNotEquals(lvfan.deputyGeneral, "qiao_test__wu_2", "典财摸 0 张后仍可执行变更副将")
 end
 
+function Testqiao_bian_wu_qun_jin:testDiaoduHiddenDeputyCannotRevealForAllyEquipment()
+  local room, lvfan, ally, other = FkTest.room, p(1), p(2), p(3)
+  local diaodu = "qiao__skill_wu022_1"
+  local prompts, finished = 0, false
+  inRoom(function()
+    skill_test.installBlankGenerals(room, { "wu", "wu", "wu", "wei" })
+    skill_test.installDualGenerals(room, lvfan, {
+      main = "qiao_test__wu_1", deputy = "qiao_heg__wu022", kingdom = "wu",
+    })
+    lvfan:hideGeneral(true)
+    lvfan:prelightSkill(diaodu, true)
+    lu.assertTrue(lvfan:hasSkill(diaodu))
+    lu.assertFalse(lvfan:hasShownSkill(diaodu))
+    room:setCurrent(ally)
+    local turn = GameEvent.Turn:create(TurnData:new(ally, "game_rule", {}))
+    function turn:main()
+      local before, otherBefore = ally:getHandcardNum(), other:getHandcardNum()
+      local function equip(who, name)
+        room:moveCardIntoEquip(who, room:printCard(name, Card.Spade, 6).id)
+      end
+      equip(ally, "qiao__qinggang_sword")
+      lu.assertEquals(prompts, 0, "队友首次入装备不应询问暗置吕范")
+      lu.assertEquals(lvfan.deputyGeneral, "anjiang")
+      lu.assertEquals(ally:getHandcardNum(), before)
+
+      local ownBefore = lvfan:getHandcardNum()
+      equip(lvfan, "qiao__chitu")
+      lu.assertEquals(lvfan.deputyGeneral, "qiao_heg__wu022", "吕范本人首次入装备仍可预亮发动")
+      lu.assertEquals(lvfan:getHandcardNum(), ownBefore + 1)
+      equip(ally, "qiao__eight_diagram")
+      lu.assertEquals(ally:getHandcardNum(), before, "明置后不补发或重算队友的首次装备")
+      equip(other, "qiao__qinggang_sword")
+      lu.assertEquals(other:getHandcardNum(), otherBefore + 1)
+      finished = true
+    end
+    local drawEffect = Fk.skills[diaodu]:getSkeleton().effects[2]
+    skill_test.withSkillRequests(room, drawEffect.name, {
+      askToSkillInvoke = function()
+        prompts = prompts + 1
+        return true
+      end,
+    }, function() turn:exec() end)
+  end)
+  lu.assertTrue(finished)
+end
+
 -- QUN009 左慈：化形（首次 3 魂、后续 1 魂、移去/额外变副将、旧副将入弃牌堆、私密标记不泄露、交换随牌）
 function Testqiao_bian_wu_qun_jin:testQun009ZuociHuaxingFirstThreeSoulsPrivateAndExchange()
   local room = FkTest.room
@@ -514,6 +560,39 @@ function Testqiao_bian_wu_qun_jin:testJin018HuruSelfDamageAndWuduTurnEndSkip()
 end
 
 -- JIN020 荀勖：拨律（覆写多条目应变条件 + 重复覆盖 + 跨回合消耗）+ 应政（同势力自选交牌 + 触发应变由荀勖令变副将）
+function Testqiao_bian_wu_qun_jin:testHiddenYingzhengOnlyAsksForOwnAdaptationCard()
+  local room, owner, ally, foe = FkTest.room, p(1), p(2), p(3)
+  local skill = "qiao__skill_jin020_1"
+  local asked, resolved = {}, {}
+  inRoom(function()
+    skill_test.installBlankGenerals(room, { "jin", "jin", "wei", "wu" })
+    skill_test.installDualGenerals(room, owner, {
+      main = "qiao_heg__jin020", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    owner:hideGeneral(false)
+    owner:prelightSkill(skill, true)
+    lu.assertFalse(owner:hasShownSkill(skill))
+    skill_test.withSkillRequests(room, skill, {
+      askToSkillInvoke = function(_, who)
+        table.insert(asked, who.id)
+        return false
+      end,
+    }, function()
+      for _, user in ipairs({ ally, owner }) do
+        room:setCurrent(user)
+        local card = room:printCard("qiao__slash", Card.Club, 7)
+        A.setCardEntries(card, { { condition = "kongchao", effect = "draw" } })
+        room:obtainCard(user, card, false, fk.ReasonJustMove)
+        room:useCard { from = user, tos = { foe }, card = card }
+        table.insert(resolved, room:getCardArea(card.id))
+      end
+    end)
+  end)
+  lu.assertEquals(resolved, { Card.DiscardPile, Card.DiscardPile })
+  lu.assertEquals(asked, { owner.id }, "荀勖暗置时，队友用应变牌不能决定交牌")
+  lu.assertEquals(owner.general, "anjiang")
+end
+
 function Testqiao_bian_wu_qun_jin:testJin020YingzhengAndBoluOverrideAllEntries()
   local room = FkTest.room
   local xunxu, ally, foe = p(1), p(2), p(3)

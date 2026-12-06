@@ -100,8 +100,10 @@ local function firstEquipReceiversThisTurn(room, player, data)
   local current = room.logic:getCurrentEvent()
   if current == nil then return {} end
   local receivers = {}
+  local shown = player:hasShownSkill(skill.name)
   for _, move in ipairs(data or {}) do
     if move.to ~= nil and move.toArea == Card.PlayerEquip and #(move.moveInfo or {}) > 0
+      and (move.to == player or shown)
       and RemovedTargets.isPresent(move.to) and H.compareKingdomWith(move.to, player) then
       table.insertIfNeed(receivers, move.to)
     end
