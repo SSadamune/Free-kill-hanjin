@@ -1,7 +1,7 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Cuipo = require "packages.qiao.pkg.qiao_generals.util.cuipo"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
-local WuProtection = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Zouyu = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
@@ -54,20 +54,24 @@ function M.targetBonus(room, use, target)
   return bonus
 end
 
-local function modifiedAmount(hits, player, amount, nature, options)
+local function modifiedAmount(ai, hits, player, amount, nature, options)
   if amount <= 0 then return 0 end
+  options = options or Util.DummyTable
   local ignoreArmor = options and options.ignoreTargetArmor
   if not ignoreArmor and nature ~= fk.NormalDamage and Cost.effectable(player, "qiao__peace_spell_skill") then return 0 end
   if not ignoreArmor and nature == fk.FireDamage and Cost.effectable(player, "qiao__vine_skill") then amount = amount + 1 end
-  local card, source = options and options.card, options and options.source
+  local card, source = options.card, options.source
+  if Protection.sourceBlocked(ai, source) then return 0 end
   local gounan = "@@qiao_skill_han005_2_source-noclear"
   if card and card.name == "qiao__slash" and (player:getMark(gounan) > 0 or (source and source:getMark(gounan) > 0)) then
     amount = amount + 1
   end
   local hit = hits[player]
+  local attempts = hit and hit.attempts or 0
+  if not options.skipWard and Protection.yinbing(ai, player) > attempts then return 0 end
   if not hit or hit.damage == 0 then amount = amount + player:getMark("qiao_skill_han006_1_next_damage-turn") end
-  if WuProtection.pending(player) > (hit and hit.attempts or 0) then amount = amount - 1 end
-  if player:getHandcardNum() == player.hp and Cost.effectable(player, "qiao__skill_wu032_1") then amount = amount - 1 end
+  amount = amount + Protection.addition(ai, player, source, nature, options)
+  amount = amount - Protection.reduction(ai, player, source, attempts, options)
   return math.max(0, amount)
 end
 
@@ -119,12 +123,12 @@ local function chainedPlayers(room)
   return chained
 end
 
-local function spread(hits, chained, origin, amount, nature, options)
+local function spread(ai, hits, chained, origin, amount, nature, options)
   if amount <= 0 or not chained[origin] then return false end
   chained[origin] = nil
   local propagates = false
   for other in pairs(chained) do
-    local damage = modifiedAmount(hits, other, amount, nature)
+    local damage = modifiedAmount(ai, hits, other, amount, nature, { source = options.source, card = options.card })
     addHit(hits, other, damage, nil, options and options.source, options and options.card)
     if damage > 0 then chained[other] = nil end
     propagates = true
@@ -136,6 +140,8 @@ local function damageFollowups(ai, source, hits)
   local kuanggu = source and Cost.effectable(source, "qiao__skill_shu009_1")
   local wangxi = source and Cost.effectable(source, "qiao__skill_wei017_2")
   local triggers, sharedDraw = 0, 0
+  local zhukou = source and Protection.visible(ai, source, "qiao__skill_wu088_1")
+    and source:getMark("qiao_sp_zhukou_done-turn") == 0
   for target, hit in pairs(hits) do
     if hit.damage > 0 then
       if Zouyu.hasPendingLoss(target) and hit.damage < target.hp + target.shield then
@@ -144,6 +150,12 @@ local function damageFollowups(ai, source, hits)
       if kuanggu and source:distanceTo(target) <= 1 then triggers = triggers + 1 end
       if wangxi and hit.damage < target.hp + target.shield then
         sharedDraw = sharedDraw + Reactions.wangxiValue(ai, source, target)
+      end
+      if zhukou then
+        local used = source:getMark("qiao_sp_turn_use_count-turn")
+        if hit.card and ai.room:getCardArea(hit.card) ~= Card.Processing then used = used + 1 end
+        sharedDraw = sharedDraw + math.min(5, used) * Income.unknown(ai, source)
+        zhukou = false
       end
     end
   end
@@ -158,20 +170,32 @@ local function damageFollowups(ai, source, hits)
   return 0
 end
 
+local function spFollowups(ai, hits)
+  local value = 0
+  for target, hit in pairs(hits) do
+    if hit.damage > 0 and Protection.visible(ai, target, "qiao__skill_qun019_2") then
+      local recipient = hit.card and hit.card.color == Card.Red and hit.source or target
+      if ai:isFriend(recipient) then value = value + Income.unknown(ai, recipient) end
+      if ai:isEnemy(recipient) then value = value - Income.unknown(ai, recipient) end
+    end
+  end
+  return value
+end
+
 -- Forecast only the current damage and its first propagation. Equipment and
 -- active modifiers are public. Optional prevention and rescue are uncertain.
 function M.assess(ai, target, amount, nature, options)
   options = options or Util.DummyTable
   local hits = {}
-  local direct = options.resolvedAmount and amount or modifiedAmount(hits, target, amount, nature, options)
+  local direct = options.resolvedAmount and amount or modifiedAmount(ai, hits, target, amount, nature, options)
   addHit(hits, target, direct, nil, options.source, options.card)
   local propagates = false
   if not options.alreadyChained and target.chained and Fk:canChain(nature) then
-    propagates = spread(hits, chainedPlayers(ai.room), target, direct, nature, options)
+    propagates = spread(ai, hits, chainedPlayers(ai.room), target, direct, nature, options)
   end
   local followupValue = damageFollowups(ai, options.source, hits)
   local result = summarize(ai, hits, options.partner, options.forced)
-  result.balance = result.balance + followupValue
+  result.balance = result.balance + followupValue + spFollowups(ai, hits)
   result.direct, result.propagates = direct, propagates
   result.directHpLoss = hits[target].hpLoss
   return result
@@ -195,15 +219,15 @@ function M.group(ai, card, targets)
       and Cost.effectable(target, "qiao__vine_skill")
     local immune = card.trueName == "savage_assault" and (Cost.effectable(target, "qiao__skill_shu014_1")
       or Cost.effectable(target, "qiao__skill_shu015_1"))
-    if not vine and not immune then
-      local direct = modifiedAmount(hits, target, amount, nature, options)
+    if not vine and not immune and not Protection.cardImmune(target, card) then
+      local direct = modifiedAmount(ai, hits, target, amount, nature, options)
       addHit(hits, target, direct, nil, source, card)
-      if chained then spread(hits, chained, target, direct, nature, options) end
+      if chained then spread(ai, hits, chained, target, direct, nature, options) end
     end
   end
   local followupValue = damageFollowups(ai, source, hits)
   local result = summarize(ai, hits)
-  result.balance = result.balance + followupValue
+  result.balance = result.balance + followupValue + spFollowups(ai, hits)
   return result
 end
 

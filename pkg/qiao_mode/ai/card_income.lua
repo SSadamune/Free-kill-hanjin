@@ -2,6 +2,7 @@ local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Heg = require "packages.hegemony.util"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 
 local M = {}
 
@@ -37,10 +38,23 @@ function M.unknown(ai, player)
   return value
 end
 
+function M.handChange(ai, player, delta, before)
+  return Protection.handChange(ai, player, delta, before)
+end
+
+function M.received(ai, player, materialValue, count)
+  if count <= 0 or player:isHandAreaSealed() then return 0 end
+  return materialValue + M.handChange(ai, player, count)
+end
+
+function M.drawValue(ai, player, count)
+  return M.received(ai, player, count * M.unknown(ai, player), count)
+end
+
 function M.equipmentLossDraw(ai, player)
   if not visibleSkill(ai, player, "qiao__skill_wu008_2") then return 0 end
   local count = ai.room.current == player and 1 or 2
-  return count * M.unknown(ai, player)
+  return M.drawValue(ai, player, count)
 end
 
 function M.drawPhaseCount(ai, player)

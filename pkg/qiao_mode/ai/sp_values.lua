@@ -26,11 +26,13 @@ function M.trigger(ai, name)
 end
 
 function M.draw(ai, target, n)
-  return M.side(ai, target) * (n or 1) * Income.unknown(ai, target)
+  return M.side(ai, target) * Income.drawValue(ai, target, n or 1)
 end
 
 function M.help(ai, target)
-  if ai:isFriend(target) then return ai:supportScore(target, Income.unknown(ai, target) + 1 / (1 + target:getHandcardNum())) end
+  if ai:isFriend(target) then
+    return ai:supportScore(target, Income.drawValue(ai, target, 1) + 1 / (1 + target:getHandcardNum()))
+  end
 end
 
 function M.damage(ai, target, source, amount, nature)

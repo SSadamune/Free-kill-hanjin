@@ -41,6 +41,7 @@ local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
 local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
+local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
@@ -883,6 +884,10 @@ function M.choice(ai, data)
   end) then
     local pick = Diplomacy.wildAllegiance(ai, choices)
     return table.contains(choices, pick) and { pick } or {}
+  end
+  if prompt == "#HegRevealGenerals" or prompt == "#QiaoTurnRevealAlso" then
+    local reveal = AttackProtection.reveal(ai, choices, prompt == "#QiaoTurnRevealAlso")
+    if reveal then return { reveal } end
   end
   if prompt == "#qiao__bronze_sparrow-choose" then
     local pick = Adaptation.bronzeSparrow(ai, parentData(ai, GameEvent.UseCard), choices)

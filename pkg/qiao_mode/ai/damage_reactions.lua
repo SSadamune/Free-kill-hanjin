@@ -124,6 +124,12 @@ function M.benefit(ai, player, source, amount, card)
     local extraDraws = math.max(0, lost + damageHp - hand) - math.max(0, lost - hand)
     result = result + 0.5 * extraDraws * Income.unknown(ai, player)
   end
+  -- 伏间 can trade an expendable card for a replacement and leave a 谍
+  -- for a later attack. Only count public evidence of available materials.
+  if canDraw(player) and (player == ai.player or player:hasShownSkill("qiao__skill_wei070_1"))
+    and Cost.effectable(player, "qiao__skill_wei070_1") and not player:isNude() then
+    result = result + 0.3 * Income.unknown(ai, player)
+  end
   local anjing = "qiao__skill_han022_2"
   if Cost.effectable(player, anjing) and player:usedSkillTimes(anjing, Player.HistoryTurn) == 0 then
     for _, other in ipairs(ai.room:getPresentPlayers()) do

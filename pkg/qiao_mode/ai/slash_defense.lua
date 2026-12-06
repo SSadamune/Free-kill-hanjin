@@ -5,6 +5,7 @@ local Vine = require "packages.qiao.pkg.qiao_cards.skills.vine"
 local Zouyu = require "packages.qiao.pkg.qiao_cards.skills.zouyu_fan"
 local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local Heg = require "packages.hegemony.util"
 
 local M = {}
 
@@ -37,6 +38,10 @@ local function forcedOrMoreResponses(source, target, use, ignoredSkill)
   return false, needed
 end
 
+local function extraBasic(use)
+  return use and use.extra_data and use.extra_data.qiao_luezhen_discard_basic == true
+end
+
 function M.jinkArmor(source, card, target, use)
   if card.trueName ~= "slash" or M.ignoresArmor(source, card, use) then return end
   if Zouyu.isAvailable(target) and not target:prohibitUse(Fk:cloneCard("jink")) then return "zouyu" end
@@ -50,11 +55,16 @@ function M.hitFactor(source, card, target, use, ignoredSkill)
   if not armor then return 1 end
   local forced, needed = forcedOrMoreResponses(source, target, use, ignoredSkill)
   if forced or needed > 1 then return 1 end
-  if armor == "zouyu" then return 0.25 end
-  for name in pairs(SkillEffects.retrial) do
-    if Cost.effectable(source, name) then return 1 end
+  local factor = armor == "zouyu" and 0.25 or 0.5
+  if armor == "eight_diagram" then
+    for name in pairs(SkillEffects.retrial) do
+      if Cost.effectable(source, name) then return 1 end
+    end
   end
-  return 0.5
+  if extraBasic(use) then
+    return 1 - (1 - factor) * (1 - 0.48 ^ target:getHandcardNum())
+  end
+  return factor
 end
 
 -- Use only public hand size and enabled conversion skills. Printed HanJin
@@ -63,7 +73,7 @@ function M.handHitChance(source, card, target, use, extraColor, ignoredSkill)
   local hand = target:getHandcardNum()
   if card.trueName ~= "slash" or hand == 0 or target:getMark("@@command4_effect-turn") > 0 then return 1 end
   local forced, needed = forcedOrMoreResponses(source, target, use, ignoredSkill)
-  if forced or hand < needed then return 1 end
+  if forced or hand < needed + (extraBasic(use) and 1 or 0) then return 1 end
 
   local red, black = 0.15, 0
   if BattleRoyal.inBattleRoyal(target.room, target) then red = red + 0.08 end
@@ -79,12 +89,24 @@ function M.handHitChance(source, card, target, use, extraColor, ignoredSkill)
     term = term * (hand - count + 1) / count * responds / (1 - responds)
     chance = chance + term
   end
+  if extraBasic(use) then chance = 1 - (1 - chance) * (1 - 0.48 ^ (hand - needed)) end
   return math.min(1, chance)
 end
 
 function M.hitChance(source, card, target, use, ignoredSkill)
-  return M.hitFactor(source, card, target, use, ignoredSkill)
+  local chance = M.hitFactor(source, card, target, use, ignoredSkill)
     * M.handHitChance(source, card, target, use, nil, ignoredSkill)
+  if card.trueName == "slash" and use and use.extra_data and use.extra_data.qiao_jiwu_active
+    and not forcedOrMoreResponses(source, target, use, ignoredSkill) then
+    local helpers = 0
+    for _, other in ipairs(use.tos or {}) do
+      if other ~= target and not other.dead and not other:isRemoved() and Heg.compareKingdomWith(other, target) then
+        helpers = helpers + other:getHandcardNum()
+      end
+    end
+    chance = chance * 0.9 ^ helpers
+  end
+  return chance
 end
 
 function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)

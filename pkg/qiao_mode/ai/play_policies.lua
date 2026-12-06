@@ -349,14 +349,17 @@ function M.alliance(ai, cooperation)
   -- dashboard omits fake buttons, but its native handler can select it directly.
   handler:selectSkill(name, { selected = true })
   local material, cost = Cost.cheapest(ai, function(id) return ai.room:getCardArea(id) == Card.PlayerHand end)
-  if material and cost <= (cooperation and 3 or 1) then
+  if material then
     ai:selectCard(material, true)
     local reply = Request.targets(ai, function(target)
       if not ai:isEnemy(target) or target:isHandAreaSealed()
         or not Heg.compareKingdomWith(target, ai.player, true) then return end
       local attitude = ai:attitude(target)
-      if cooperation and attitude <= 0 then return end
+      local opening = -Income.handChange(ai, target, 1)
+      if cost > (cooperation and 3 or 1) + math.max(0, opening) then return end
+      if cooperation and attitude <= 0 and opening <= 0 then return end
       local benefit = cooperation and (2.5 + 2.5 * attitude) or 1.25
+      benefit = benefit + opening
       if benefit > cost then return benefit - cost + 10 * attitude end
     end)
     if reply ~= "" then return reply end
@@ -375,7 +378,7 @@ function M.alliance(ai, cooperation)
       ai:selectCard(weapon, true)
       local reply = Request.targets(ai, function(target)
         if not ai:isEnemy(target) or not Heg.compareKingdomWith(target, player, true) then return end
-        local gift = Cost.gainValue(ai, target, Fk:getCardById(weapon, true))
+        local gift = Income.received(ai, target, Cost.gainValue(ai, target, Fk:getCardById(weapon, true)), 1)
         local gain = Income.unknown(ai, player) - gift - 0.5
         if gain > 0 then return gain end
       end)

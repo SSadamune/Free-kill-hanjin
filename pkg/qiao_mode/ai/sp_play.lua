@@ -26,12 +26,14 @@ function policies.han016b_1(ai)
   for i = 1, math.min(2, #ids) do
     ai:selectCard(ids[i], true)
     local reply = targets(ai, function(to)
-      if not ai:isFriend(to) then return end
+      local side = V.side(ai, to)
+      if side == 0 then return end
       local ownHand = player:getHandcardNum()
-      local loss = 0
+      local loss, gift = 0, 0
       for _, id in ipairs(ai:getSelectedCards()) do
         if ai.room:getCardArea(id) == Card.PlayerHand then ownHand = ownHand - 1 end
         loss = loss + Cost.value(ai, id)
+        gift = gift + Cost.gainValue(ai, to, Fk:getCardById(id))
       end
       local minimum = math.huge
       for _, p in ipairs(ai.room:getPresentPlayers()) do
@@ -39,7 +41,10 @@ function policies.han016b_1(ai)
       end
       local draw = to:getHandcardNum() <= math.min(minimum, player:getHandcardNum())
         or ownHand <= minimum
-      return 0.55 * i * Income.unknown(ai, to) + (draw and Income.unknown(ai, player) or 0) - loss
+      local transfer = side * Income.received(ai, to, gift * 0.55, i)
+      local balance = (draw and 1 or 0) + ownHand - player:getHandcardNum()
+      return transfer + (draw and Income.unknown(ai, player) or 0)
+        + Income.handChange(ai, player, balance) - loss
     end)
     if reply ~= "" then return reply end
     ai:unSelectAllTargets()
@@ -48,7 +53,7 @@ end
 
 function policies.han050_1(ai)
   local target, gain = Cards.bestTarget(ai, V.positive(function(to)
-    local value = Damage.enemyValue(ai, to, 1, fk.NormalDamage)
+    local value = Damage.enemyValue(ai, to, 1, fk.NormalDamage, { source = ai.player })
     if value and to.hp + to.shield > 1 then
       -- The victim can end the whole turn. Price the actions still in hand.
       value = value - math.max(Income.unknown(ai, to), 0.75 * ai.player:getHandcardNum())
@@ -137,7 +142,9 @@ function M.factionCard(ai, name, to)
   end
   if name == "qiao__fight_together" and to.chained ~= true and not ai.player.chained then
     local _, damage = Cards.bestCandidate(ai, ai.room:getPresentPlayers(), function(p)
-      if not p.chained and not Heg.compareKingdomWith(to, p) then return Damage.enemyValue(ai, p, 1, fk.NormalDamage) end
+      if not p.chained and not Heg.compareKingdomWith(to, p) then
+        return Damage.enemyValue(ai, p, 1, fk.NormalDamage, { source = ai.player })
+      end
     end)
     sum = sum + 0.6 * (damage or 0)
   end
@@ -184,7 +191,7 @@ function policies.wu031_1(ai)
   local count = skill:getMinCardNum(ai.player)
   local target, gain = Cards.bestTarget(ai, V.positive(function(to)
     if count <= 2 then return V.remove(ai, to, "he", count == 2) end
-    if count == 3 then return Damage.enemyValue(ai, to, 1, fk.NormalDamage) end
+    if count == 3 then return Damage.enemyValue(ai, to, 1, fk.NormalDamage, { source = ai.player }) end
     if ai:isFriend(to) then return V.draw(ai, ai.player, 2) + V.draw(ai, to, 2) end
   end))
   if not target then return end
@@ -213,7 +220,7 @@ local function allianceValue(ai, card, target)
   if not Heg.compareKingdomWith(ai.player, target, true) then return end
   local count = ai.player:hasShownSkill("qiao__skill_wu054_2") and 2 or 1
   local value = V.draw(ai, ai.player, count) - Cost.value(ai, card)
-    - 0.5 * Cost.gainValue(ai, target, Fk:getCardById(card))
+    - Income.received(ai, target, 0.5 * Cost.gainValue(ai, target, Fk:getCardById(card)), 1)
   if value > 0 then return value end
 end
 
