@@ -6,6 +6,7 @@ local Wei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
 local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local Bafang = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
+local Shu = require "packages.qiao.pkg.qiao_bingqing.fa_shu"
 local CardRules = require "packages.qiao.pkg.qiao_mode.rules.cards"
 
 Testqiao_robot_hegemony_resources = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
@@ -151,6 +152,47 @@ function Testqiao_robot_hegemony_resources:testShuFlagPaysForAnAttackSkillAndKee
     lu.assertEquals(room:getCardOwner(slash).id, player.id)
     lu.assertTrue(player:hasSkill("qiao__skill_shu008_1"))
   end, { "shu", "shu", "wei", "wu", "qun", "jin", "han", "wu" })
+end
+
+local function testYanxi(spent, grantAlly)
+  scenario(function(room, lord, ally, enemy)
+    installLord(room, lord, "shu", "qiao_heg__em_shu013")
+    room:setPlayerProperty(lord, "hp", 1)
+    local recipients = grantAlly and { lord, ally } or { lord }
+    for _, player in ipairs(recipients) do
+      lu.assertEquals(player:getMark(Shu.companion), 0)
+      Heg.addHegMark(player, "companion")
+      if spent then Heg.removeHegMark(room, player, "companion") end
+      lu.assertTrue(Shu.hasReceived(player))
+    end
+    Heg.addHegMark(enemy, "companion")
+    lu.assertTrue(lord:hasShownSkill(Shu.yanxi))
+
+    prepare(room, lord)
+
+    lu.assertEquals(lord:hasSkill(Shu.yanxi), not grantAlly)
+    if grantAlly then
+      for _, player in ipairs(recipients) do
+        lu.assertEquals(player:getMark(Shu.companion), spent and 1 or 2)
+      end
+    else
+      lu.assertEquals(lord:getMark(Shu.companion), 0)
+      lu.assertEquals(ally:getMark(Shu.companion), 0)
+    end
+    lu.assertEquals(enemy:getMark(Shu.companion), 1)
+  end, { "shu", "shu", "wei", "wu", "qun", "jin", "han", "wu" })
+end
+
+function Testqiao_robot_hegemony_resources:testYanxiRegrantsHeldCompanionMarks()
+  testYanxi(false, true)
+end
+
+function Testqiao_robot_hegemony_resources:testYanxiRegrantsSpentCompanionMarks()
+  testYanxi(true, true)
+end
+
+function Testqiao_robot_hegemony_resources:testYanxiRequiresTwoEligibleShuRecipients()
+  testYanxi(true, false)
 end
 
 function Testqiao_robot_hegemony_resources:testWeiFlagHidesAndBorrowsOnlyWhenWorthThePayment()

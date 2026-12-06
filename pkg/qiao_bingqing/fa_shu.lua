@@ -24,9 +24,15 @@ function M.offerKeepShu(room, victim, player, hadFlag)
   return true
 end
 
+function M.companionRecipients(room)
+  return table.filter(room:getPresentPlayers(), function(player)
+    return player.kingdom == "shu" and M.hasReceived(player)
+  end)
+end
+
 function M.regrant(room)
-  for _, p in ipairs(room:getPresentPlayers()) do
-    if p.kingdom == "shu" and M.hasReceived(p) then H.addHegMark(p, "companion") end
+  for _, player in ipairs(M.companionRecipients(room)) do
+    H.addHegMark(player, "companion")
   end
 end
 return M

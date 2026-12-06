@@ -10,6 +10,7 @@ local Wei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
 local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Qun = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
 local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+local Shu = require "packages.qiao.pkg.qiao_bingqing.fa_shu"
 
 local M = {}
 local shuFlag = "qiao__skill_em_shu001_flag"
@@ -205,9 +206,7 @@ function M.invoke(ai, key, target)
     end) ~= nil
   end
   if key == "#qiao-yanxi-giveup" then
-    return #table.filter(ai.room:getPresentPlayers(), function(to)
-      return to.kingdom == "shu" and to:getMark("@!!companion") > 0
-    end) >= 2
+    return #Shu.companionRecipients(ai.room) >= 2
   end
 end
 
