@@ -47,6 +47,24 @@ function M.uniformValue(ai, outcomes)
     math.min(table.unpack(outcomes)), math.max(table.unpack(outcomes)))
 end
 
+function M.distributionValue(ai, outcomes, probabilities)
+  local mean, lowest, highest = 0, math.huge, -math.huge
+  for i, probability in ipairs(probabilities) do
+    if probability > 0 then
+      local value = outcomes[i]
+      mean = mean + probability * value
+      lowest = math.min(lowest, value)
+      highest = math.max(highest, value)
+    end
+  end
+  if M.axis(ai, "risk") == 0 or lowest == highest then return mean end
+  local variance = 0
+  for i, probability in ipairs(probabilities) do
+    if probability > 0 then variance = variance + probability * (outcomes[i] - mean) ^ 2 end
+  end
+  return riskAdjusted(ai, mean, math.sqrt(variance), lowest, highest)
+end
+
 function M.assign(room)
   roomSerial = roomSerial + 1
   -- A separate random stream leaves the room's draws and selections alone.

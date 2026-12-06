@@ -7,6 +7,14 @@ local names = { "qiao__slash", "qiao__jink" }
 
 local function choices(player)
   if player:getMark(Dianhou.mark) == 0 then return {} end
+  local request = Dianhou.robotRequest(player)
+  if request and request.pattern then
+    return table.filter(names, function(name)
+      local card = Fk:cloneCard(name)
+      card.skillName = skill.name
+      return request:cardFeasible(card)
+    end)
+  end
   return player:getViewAsCardNames(skill.name, names, {})
 end
 

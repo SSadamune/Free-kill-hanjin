@@ -143,6 +143,7 @@ function Testqiao_robot_limited_play:testXiezhengKeepsLimitedSkillForLowValueHit
   scenario(function(room)
     local p1, _, _, _, p5 = table.unpack(room.players)
     skillTest.installBlankGenerals(room, { "jin", "jin", "jin", "jin", "wei", "jin", "jin", "jin" })
+    p1.ai.personalityAxes = nil
     clearHands(room)
     room:handleAddLoseSkills(p1, XIEZHENG, nil, false, true)
     give(room, p1, "qiao__peach")

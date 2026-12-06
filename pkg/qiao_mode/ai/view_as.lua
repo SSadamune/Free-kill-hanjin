@@ -12,6 +12,7 @@ local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local Tianbing = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
 local Bafang = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
@@ -426,9 +427,35 @@ local function keshou(ai, name, budget)
   ai:unSelectAll()
 end
 
+function M.dianhou(ai, pattern, useTarget)
+  if (pattern ~= "slash" and pattern ~= "jink") or not table.contains(ai:getEnabledSkills(), Dianhou.skill) then return end
+  local player = ai.player
+  local ordinary = ai.command == "PlayCard" and Cards.bestPhysicalSlashValue(ai)
+  local reserveJink = ai.command == "PlayCard" and player:getMark(Dianhou.mark) == 1
+    and player.hp + player.shield <= 2
+    and not table.find(player:getHandlyIds(true), function(id) return Fk:getCardById(id).trueName == "jink" end)
+  ai:selectSkill(Dianhou.skill, true)
+  ai.handler:updateInteraction(pattern == "slash" and "qiao__slash" or "qiao__jink")
+  local card = ai.handler:getUsingCard()
+  local reply
+  if card and card.trueName == pattern then
+    if useTarget then
+      reply = scoredTargets(ai, card, function(target)
+        local value = Cards.slashPlayValue(ai, card, target)
+        if value and (not ordinary or value + 1 >= ordinary)
+          and (not reserveJink or target.hp + target.shield <= 1) then return value end
+      end)
+    else
+      reply = Requests.reply(ai)
+    end
+  end
+  if reply and reply ~= "" then return reply end
+  ai:unSelectAll()
+end
+
 function M.response(ai, pattern)
   local budget = Health.baseUnit(ai) * (ai.player.hp <= 1 and 1 or 2 / 3)
-  return Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
+  return M.dianhou(ai, pattern) or Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
     or (pattern == "slash" and tianbing(ai, false))
     or (pattern == "slash" and spearSlash(ai, false, budget))
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget)) or SpViewAs.answer(ai, pattern, budget)
@@ -448,15 +475,17 @@ function M.previewAnswer(ai, name, command, data, excluded)
       return table.filter(enabled(self, pattern), function(id) return id ~= excluded end)
     end
   end
+  local previousDianhou = Dianhou.swapRobotRequest(probe.player, function() return probe.handler end)
   local ok, reply = pcall(function()
     Fk.currentResponsePattern = data.pattern
     probe.handler = room.request_handlers[command]:new(ai.player, request)
     probe.handler:setup()
     if command == "AskForUseCard" and name == "slash" then
-      return Cards.playEnemySlash(probe) or M.slash(probe)
+      return M.dianhou(probe, "slash", true) or Cards.playEnemySlash(probe) or M.slash(probe)
     end
     return M.response(probe, name)
   end)
+  Dianhou.swapRobotRequest(probe.player, previousDianhou)
   room.current_request_handler, Fk.currentResponsePattern = previousHandler, previousPattern
   if not ok then error(reply, 0) end
   if type(reply) == "table" then return reply end

@@ -4,6 +4,19 @@ local M = {
   skill = "qiao_dianhou&",
 }
 
+local robotRequests = setmetatable({}, { __mode = "k" })
+
+function M.swapRobotRequest(player, readRequest)
+  local previous = robotRequests[player]
+  robotRequests[player] = readRequest
+  return previous
+end
+
+function M.robotRequest(player)
+  local read = robotRequests[player]
+  return read and read()
+end
+
 function M.grant(room, player)
   room:addPlayerMark(player, M.mark, 1)
   room:handleAddLoseSkills(player, M.skill, nil, false, true)

@@ -17,7 +17,7 @@ local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local M = {}
 local tijun, shizhong = "qiao__skill_jin067_1", "qiao__skill_jin067_2"
 local gongqi, chiyuan, shanji = "qiao__skill_wu028_1", "qiao__skill_wu028_2", "qiao__skill_wu048_1"
-local jiefanwei, youque = "qiao__retinue_skill_jiefanwei", "qiao__skill_qun139_2"
+local jiefanwei = "qiao__retinue_skill_jiefanwei"
 
 local function cardFor(ai, id)
   local owner = ai.room:getCardOwner(id)
@@ -276,22 +276,6 @@ function M.active(ai, skill, key, fields, extra)
     if Damage.worth(aftermath) and gain > 0
       and (lethal or aftermath.direct > before.direct and before.enemyDying == 0)
       and Cost.discard(ai, 1, gain) then return Requests.reply(ai) end
-    return ""
-  end
-  if key == "#askForPindian" and extra.reason == youque then
-    local event = ai.room.logic:getCurrentEvent():findParent(GameEvent.Pindian, true)
-    local number = event and event.data.fromCard and event.data.fromCard.number or 0
-    local id = Requests.bestCard(ai:getEnabledCards(), function(i)
-      local point = Fk:getCardById(i).number
-      local lost = 0
-      if point <= number then
-        for _, own in ipairs(ai.player:getCardIds("h")) do
-          if Fk:getCardById(own).number > point and not ai.player:prohibitDiscard(own) then lost = lost + Cost.value(ai, own) end
-        end
-      end
-      return -Cost.value(ai, i) - lost + (point == number and 4 or 0) + (point > number and 1 or 0)
-    end)
-    if id then ai:selectCard(id, true); return Requests.reply(ai) end
     return ""
   end
   if key ~= "#qiao_bingqing_choose_players" then return end

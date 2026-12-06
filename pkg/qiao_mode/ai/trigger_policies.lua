@@ -551,25 +551,6 @@ function M.slashChoice(ai, fields, use)
   return nullify
 end
 
-function M.yingyang(ai, pindian)
-  if not pindian or not pindian.fromCard then return end
-  local player = ai.player
-  local function swing(own, other)
-    return own and other and own.number <= other.number and math.min(13, own.number + 3) >= other.number
-      and (own.number < other.number or own.number < 13)
-  end
-  local useful
-  if pindian.from == player then
-    for target, result in pairs(pindian.results or {}) do
-      if ai:isEnemy(target) and swing(pindian.fromCard, result.toCard) then useful = true end
-    end
-  elseif ai:isEnemy(pindian.from) then
-    local result = pindian.results and pindian.results[player]
-    useful = result and swing(result.toCard, pindian.fromCard)
-  end
-  if useful then return "qiao__skill_wu010_2-plus3" end
-end
-
 function M.shunliuWorth(ai)
   local damage = currentData(ai)
   if not damage or not ai:isEnemy(damage.to) then return false end

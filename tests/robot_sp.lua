@@ -371,6 +371,9 @@ return function(suite, scenario, give, fixture)
     scenario(function(room, player, enemy)
       setup(room, player, enemy)
       local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+      local guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+      room:setBanner("all_kingdoms", { "shu", "wei" })
+      room:setTag(guest.key, {})
       local lan, male, female = "qiao_heg__shuxxx", "qiao_test__shu_2", "qiao_heg__shu042"
       local pairs = selection.choose(room, { player }, { [player] = { lan, male, female } }, { [player] = "shu" })
       lu.assertItemsEquals(pairs[player], { lan, female })

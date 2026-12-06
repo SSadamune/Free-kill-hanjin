@@ -18,6 +18,7 @@ local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
 local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
@@ -65,7 +66,9 @@ function Robot:makeReply()
   local handler, currentSelf = room.current_request_handler, Self
   local skill = self.command == "AskForUseActiveSkill" and Fk.skills[self.data[1]]
   local extra = skill and skill._extra_data
+  local previousDianhou = Dianhou.swapRobotRequest(self.player, function() return self.handler end)
   local ok, reply, timedOut = Deadline.run(SmartAI.makeReply, self)
+  Dianhou.swapRobotRequest(self.player, previousDianhou)
   if ok and not timedOut then return reply end
 
   -- A deadline can unwind the native request setup before its cleanup.
@@ -103,7 +106,8 @@ function Robot:handlePlayCard()
     else
       if stage == "damage" then
         reply = Skills.play(self, "attack_prep") or AttackProtection.prepare(self)
-          or ViewAs.fiveElements(self) or ViewAs.wine(self) or AttackProtection.multiTarget(self)
+          or ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self)
+          or ViewAs.wine(self) or AttackProtection.multiTarget(self)
       end
       reply = reply or Cards.play(self, stage) or (stage == "support" and Cards.placeBreastplate(self))
         or Skills.play(self, stage) or ViewAs.play(self, stage)
@@ -187,7 +191,7 @@ function Robot:handleAskForUseCard(data)
     return Cards.retaliate(self, Skills.retaliationTarget(self))
   end
   if data[2] == "slash" then
-    return ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
+    return ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
       or BuchenResponse.aocai(self) or Commander.use(self, "damage")
   end
   if data[2] == "jink" then

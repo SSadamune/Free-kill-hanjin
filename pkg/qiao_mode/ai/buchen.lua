@@ -378,18 +378,6 @@ function M.active(ai, skill, key, fields, extra)
   elseif skill == "discard_skill" and extra.skillName == wunan then
     local budget = wunanValue(ai)
     return budget and budget > 0 and Cost.discard(ai, extra.min_num or 2, budget) and Requests.reply(ai) or ""
-  elseif key == "#askForPindian" and (extra.reason == pindian or extra.reason == shiliReason) then
-    local current = ai.room.logic:getCurrentEvent()
-    local event = current and current:findParent(GameEvent.Pindian, true)
-    if not event then return end
-    local data = event.data
-    local initiator = data.from == ai.player
-    local target = initiator and data.tos[1] or data.from
-    local id = target and chooseContest(ai, target, ai:getEnabledCards(), extra.reason, initiator)
-    if id then
-      ai:selectCard(id, true)
-      return Requests.reply(ai)
-    end
   end
 end
 

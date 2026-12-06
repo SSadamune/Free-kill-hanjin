@@ -160,27 +160,6 @@ function M.active(ai, key, fields, extra)
     local target = id and ai.room:getPlayerById(id)
     local value = target and slashValue(ai, ai.player, target)
     return value and Cost.select(ai, 1, value) and Requests.reply(ai) or ""
-  elseif key == "#askForPindian" and type(extra.reason) == "string" then
-    local original, variant = base(extra.reason)
-    if not pindian[original] then return end
-    local current = ai.room.logic:getCurrentEvent()
-    local event = current and current:findParent(GameEvent.Pindian, true)
-    if not event then return end
-    local pd, ids = event.data, ai:getEnabledCards()
-    local id
-    if pd.from == ai.player then
-      id = pindianCard(ai, original, variant, pd.tos[1], ids)
-    else
-      id = Requests.bestCard(ids, function(cardId)
-        local number = Fk:getCardById(cardId).number
-        local value = ai:isEnemy(pd.from) and 2 * Income.unknown(ai, ai.player) or 0
-        return number / 13 * value - Cost.value(ai, cardId)
-      end)
-    end
-    if id then
-      ai:selectCard(id, true)
-      return Requests.reply(ai)
-    end
   elseif key == "#qiao_cihuang-use" or key == "#qiao_cihuang-use-variant" then
     local player, options = ai.player, {}
     for _, name in ipairs(extra.choices or {}) do

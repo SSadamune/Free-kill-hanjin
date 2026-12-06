@@ -228,11 +228,6 @@ local mandatoryCards = {
   ["wu031_1-give"] = true, ["wu078_2-discard"] = true,
 }
 
-local pindian = {
-  qiao__skill_han028_1 = true, qiao__skill_qun063_1 = true, qiao__skill_shu050_1 = true,
-  qiao__skill_wei021a_1 = true, qiao__skill_wu015b_1 = true,
-}
-
 local function selectOne(ai, id)
   if not id then return "" end
   ai:selectCard(id, true)
@@ -350,15 +345,6 @@ function M.active(ai, skill, key, fields, extra, cancelable)
   end
   if key == "#qiao__runwei_mark-vanguard" then
     return chooseTargets(ai, function(_, to) return to.kingdom == "unknown" and 2 or 1 end, fields, extra, false)
-  end
-  if key == "#askForPindian" and pindian[extra.reason] then
-    local ids = ai:getEnabledCards()
-    if extra.reason == "qiao__skill_wu015b_1" then
-      local pd = V.event(ai, GameEvent.Pindian)
-      local other = pd and (pd.from == ai.player and pd.tos[1] or pd.from)
-      if other then return selectOne(ai, V.shuoshanPindian(ai, other, ids)) end
-    end
-    return selectOne(ai, V.pindianCard(ai, ids))
   end
   if request == "wei085_1-choose" then return saodi(ai, fields, extra) end
   if request == "jin058_2-ask" then return doubleTarget(ai) end

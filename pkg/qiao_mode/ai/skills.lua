@@ -47,6 +47,7 @@ local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+local Pindian = require "packages.qiao.pkg.qiao_mode.ai.pindian"
 
 local M = {}
 
@@ -116,6 +117,7 @@ function M.invoke(ai, data)
   local flag = LordFlags.invoke(ai, key, M.promptTarget(ai, fields, 3))
   if flag ~= nil then return flag end
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
+  if key == "#qiao-jinchong-view" then return true end
   if key == "#qiao__skill_wei002_1-invoke" then
     local source = M.promptTarget(ai, fields, 2)
     if not source then return false end
@@ -167,6 +169,7 @@ function M.invoke(ai, data)
   local skill = type(name) == "string" and Fk.skills[name]
   local skeleton = skill and skill:getSkeleton()
   local original = skeleton and skeleton.name or name
+  if original == "qiao__skill_hanwu071_1" then return Pindian.jusang(ai) end
   if original == "qiao__zouyu_fan_skill" then return Equipment.fanInvoke(ai, Selection.currentCost(player)) end
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
@@ -214,6 +217,11 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  if key == "#askForPindian" or key == "#qiao_luyi-pindian" then
+    local reply = Pindian.reply(ai, key)
+    if reply ~= nil then return reply end
+  end
+  if key == "#qiao-jinchong-replace" then return Pindian.jinchong(ai, M.promptTarget(ai, fields, 3)) or "" end
   local sp = SpRequests.active(ai, skill, key, fields, extra, cancelable)
   if sp ~= nil then return sp end
   local limited = LimitedPlay.active(ai, skill, key, fields, extra)
@@ -229,16 +237,6 @@ function M.active(ai, data)
       local value = AttackSkills.driveTigerScore(ai, source, target)
       return value or (ai:isFriend(target) and -10 or -1)
     end)
-  end
-  if key == "#askForPindian" and (extra.reason == AttackSkills.driveTiger or extra.reason == AttackSkills.fenyue) then
-    local pindian = parentData(ai, GameEvent.Pindian)
-    if pindian and pindian.from == ai.player then
-      local id = AttackSkills.pindianCard(ai, extra.reason, pindian.tos[1], ai:getEnabledCards())
-      if id then
-        ai:selectCard(id, true)
-        return Requests.reply(ai)
-      end
-    end
   end
   if key == "#qiao__skill_shu019_2-discard" then return Qianxi.discard(ai) end
   if key == "#qiao__skill_shu019_2-target" then
@@ -484,16 +482,6 @@ function M.active(ai, data)
     if key == "#qiao__zhoujun-give" then return Equipment.give(ai, M.promptTarget(ai, fields, 3)) end
     if key == "#double_swords-invoke" then return Equipment.doubleSwords(ai, M.promptTarget(ai, fields, 2)) end
     if key == "#qiao__chixiao_sword-give" then return Equipment.chixiao(ai) end
-    if skill == "choose_cards_skill" and key == "#askForPindian" and extra.reason == "qiao__skill_wu012_1" then
-      local pindian = parentData(ai, GameEvent.Pindian)
-      if pindian and pindian.from == ai.player then
-        local cards = ai:getEnabledCards()
-        local id = Play.tianyiCard(ai, cards, true) or Play.tianyiCard(ai, cards)
-        if not id then return "" end
-        ai:selectCard(id, true)
-        return Requests.reply(ai)
-      end
-    end
     if key == "#qiao__skill_shu007_2-card" then
       local frame = Selection.currentCost(ai.player)
       local best, bestScore
@@ -716,6 +704,10 @@ function M.play(ai, stage)
     local name = limitedPolicyName(button)
     local sp = SpPlay.play(ai, button, stage)
     if sp then return sp end
+    if name == "qiao__skill_em_wu010_3" and stage == "disrupt" then
+      local reply = Pindian.zhengjing(ai)
+      if reply then return reply end
+    end
     if LimitedPlay.playsAt(name, stage) then
       local reply = LimitedPlay.play(ai, name, stage, button)
       if reply then return reply end
@@ -934,7 +926,7 @@ function M.choice(ai, data)
   if fields[1] == "#qiao__skill_shu008_1-choice" or fields[1] == "#qiao__skill_shu013_1-choice" then
     pick = Triggers.slashChoice(ai, fields, parentData(ai, GameEvent.UseCard))
   elseif fields[1] == "#qiao__skill_wu010_2-choice" then
-    pick = Triggers.yingyang(ai, parentData(ai, GameEvent.Pindian))
+    pick = Pindian.yingyang(ai, parentData(ai, GameEvent.Pindian))
   end
   if prompt == "#qiao__skill_han009_1-options" then
     local use = parentData(ai, GameEvent.UseCard)
