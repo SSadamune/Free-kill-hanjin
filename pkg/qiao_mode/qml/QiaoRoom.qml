@@ -22,6 +22,7 @@ Room {
   property var kingdomGuessOptions: []
   property var localKingdomGuesses: ({})
   property int kingdomGuessRevision: 0
+  property var robotNames: ({})
   readonly property alias generalCardPresentation: roomGeneralAppearance
 
   function refreshGeneralCardPresentation() {
@@ -73,6 +74,10 @@ Room {
 
   function refreshSeatVisibility() {
     showSeats = !!Lua.ev("ClientInstance:showSelectionSeats()");
+  }
+
+  function refreshRobotNames() {
+    robotNames = JSON.parse(Lua.ev("json.encode(ClientInstance:robotNames())") ?? "{}");
   }
 
   // 处理区／卜算排列框里的实体牌仍需显示应变与合纵标记。牌面是否可见
@@ -628,6 +633,11 @@ Room {
     EquipSlotLabel {}
   }
 
+  Component {
+    id: robotPersonalityName
+    RobotPersonalityName {}
+  }
+
   // 原生 SetCardMark 更新手牌和处理区。装备槽有自己的 CardModel。
   function setCardMark(sender, data) {
     const [id, mark, value] = data;
@@ -662,6 +672,12 @@ Room {
       const photo = photoModel.get(i).modelData.photoItem;
       if (!photo) continue;
       roomGeneralAppearance.watch(photo);
+      if (!photo.children.some(child => child.objectName === "qiaoRobotPersonalityName")) {
+        robotPersonalityName.createObject(photo, {
+          photo,
+          nickname: Qt.binding(() => room.robotNames[photo.playerid] ?? ""),
+        });
+      }
       if (!photo.children.some(child => child.objectName === "qiaoKingdomGuess")) {
         const badge = kingdomGuess.createObject(photo, {
           photo,
@@ -744,9 +760,11 @@ Room {
   Component.onCompleted: {
     refreshSeatVisibility();
     refreshGeneralCardPresentation();
+    refreshRobotNames();
     roomGeneralAppearance.watch(room);
     addCallback("QiaoMoveCards", (_, data) => CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile));
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
+    addCallback("QiaoRobotNamesChanged", refreshRobotNames);
     addCallback("QiaoNewGame", resetLocalKingdomGuesses);
     addCallback("QiaoSelectionFinished", refreshSeatVisibility);
     addCallback("QiaoSelectionHint", (_, data) => {

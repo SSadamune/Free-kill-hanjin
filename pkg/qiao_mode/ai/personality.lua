@@ -1,6 +1,10 @@
 local M = {}
 
+M.nameBanner = "qiao_robot_names"
+
 local profiles = { "aggressive", "conservative", "supportive", "draw" }
+-- The axis order is the digit order in the displayed name.
+local axes = { "tactics", "cooperation", "strategy", "risk", "humanAttitude" }
 local roomSerial = 0
 
 local riskWeight = { aggressive = 0.2, conservative = -0.2 }
@@ -41,6 +45,22 @@ function M.assign(room)
     state = (48271 * state) % modulus
     player.ai.personality = profiles[state % #profiles + 1]
   end
+  for _, player in ipairs(room.players) do
+    local preferences = {}
+    for _, axis in ipairs(axes) do
+      state = (48271 * state) % modulus
+      preferences[axis] = 2 * (state - 1) / (modulus - 2) - 1
+    end
+    player.ai.personalityAxes = preferences
+  end
+end
+
+function M.robotName(preferences)
+  local digits = {}
+  for i, axis in ipairs(axes) do
+    digits[i] = math.floor((preferences[axis] + 1) * 4.5 + 0.5)
+  end
+  return "人工智障" .. table.concat(digits) .. "号"
 end
 
 M.standardOrder = { "draw", "setup", "support", "disrupt", "damage", "delayed" }

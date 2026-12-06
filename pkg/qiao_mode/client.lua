@@ -30,6 +30,7 @@ local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 local function checkSelectedTargets(request, targetValidity)
@@ -210,6 +211,7 @@ function QiaoClient:sendDataToUI(data)
   self:notifyUI("QiaoOwnHiddenGeneralsChanged", {})
   self:notifyUI("QiaoDiscardChanged", {})
   self:notifyUI("QiaoSelectionFinished", {})
+  self:notifyUI("QiaoRobotNamesChanged", {})
   self:notifyUI("QiaoNewGame", {})
 end
 
@@ -519,6 +521,14 @@ function QiaoClient:handleSetBanner(data)
   if data[1] == "qiao_selection_finished" or data[1] == "RoundCount" then
     self:notifyUI("QiaoSelectionFinished", {})
   end
+  if data[1] == Personality.nameBanner then
+    self:notifyUI("QiaoRobotNamesChanged", {})
+  end
+end
+
+function QiaoClient:robotNames()
+  local names = self:getBanner(Personality.nameBanner)
+  return type(names) == "table" and names or {}
 end
 
 function QiaoClient:showSelectionSeats()
