@@ -92,7 +92,8 @@ function M.confirmSelection(room, player, params, ids, targets, inspect)
           handler:update("Photo", target.id, "click", { selected = true })
         end
       end
-      lu.assertEquals(handler.pendings, ids)
+      -- 自动补齐的牌可能按实体 ID 排列，仍须保留同一组牌。
+      lu.assertItemsEquals(handler.pendings, ids)
       lu.assertEquals(handler.selected_targets, targetIds)
       lu.assertTrue(handler:feasible())
       handler:update("Button", "OK", "click", {})
