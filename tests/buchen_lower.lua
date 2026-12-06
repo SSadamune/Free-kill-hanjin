@@ -655,12 +655,12 @@ function Testqiao_buchen_lower:testTusheTracksPlayPhaseOrdinalAndDrawsOnceForMat
     end
     startPhase:exec()
 
-    -- 进入真实出牌阶段：从 0 开始显示，依次计第 1、2、3 张牌。
+    -- 进入真实出牌阶段后从第一张牌开始显示，依次计第 1、2、3 张牌。
     local playPhase = GameEvent.Phase:create(PhaseData:new { who = p, reason = "game_rule", phase = Player.Play })
     function playPhase:main()
       p.phase = Player.Play
       room:broadcastProperty(p, "phase")
-      lu.assertEquals(phaseCountState().value, "0")
+      lu.assertNil(phaseCountState())
 
       -- 第 1 张牌指定 2 名目标（序号 1 ~= 目标数 2）：不触发图射。
       local c1 = give(room, p, "amazing_grace")
@@ -708,7 +708,7 @@ function Testqiao_buchen_lower:testTusheTracksPlayPhaseOrdinalAndDrawsOnceForMat
     function secondPlay:main()
       p.phase = Player.Play
       room:broadcastProperty(p, "phase")
-      lu.assertEquals(phaseCountState().value, "0")
+      lu.assertNil(phaseCountState())
     end
     secondPlay:exec()
   end)

@@ -387,7 +387,7 @@ function Testqiao_buchen_upper:testLuanchangPeachAndWineShareQuotaAcrossPlayers(
       end)
       return state and state.value
     end
-    lu.assertEquals(shown(), "0/3")
+    lu.assertNil(shown())
     for i, card in ipairs({ peach, wine, wine }) do
       local actor = i == 2 and ally or p
       lu.assertFalse(p:prohibitUse(card))

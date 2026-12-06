@@ -279,6 +279,7 @@ local entries = {
   { "qiao_luanchang_active", "qiao__skill_em_qun006_2", function(_, player)
     local room = Fk:currentRoom()
     local used = room and room.current and room.current:getMark("qiao_luanchang_count-turn") or 0
+    if used == 0 then return end
     return ("乱常：所有角色使用【酒】无次数限制且每回合【酒】和【桃】合计至多被使用3张：已使用%d张。"):format(used), used .. "/3"
   end },
   { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("本回合手牌上限%s。") },
@@ -388,13 +389,13 @@ local function appendCardCount(states, player, own)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
   local showZhukou = player:hasShownSkill(zhukou) and player:getMark("qiao_sp_zhukou_done-turn") == 0
-  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou
-  local showTotal = jili or player:hasShownSkill(jingce)
-  local showPhaseUse = player.phase == Player.Play
-    and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
-  if not showUse and not showTotal and not showPhaseUse then return end
   local used, total = player:getMark(History.USE_COUNT), player:getMark(History.USE_OR_RESPOND_COUNT)
   local phaseUsed = player:getMark(History.PHASE_USE_COUNT)
+  local showUse = used > 0 and (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou)
+  local showTotal = total > 0 and (jili or player:hasShownSkill(jingce))
+  local showPhaseUse = phaseUsed > 0 and player.phase == Player.Play
+    and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
+  if not showUse and not showTotal and not showPhaseUse then return end
   local details = {}
   if showPhaseUse then
     table.insert(details, ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, phaseUsed + 1))
