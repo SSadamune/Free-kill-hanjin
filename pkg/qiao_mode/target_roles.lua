@@ -1,6 +1,6 @@
 local M = {}
 
-M.collateral = { "qiao_target_borrowed", "qiao_target_slash_victim" }
+M.collateral = { "qiao_target_borrowed", "qiao_target_collateral_victim" }
 
 local function skillRoles(skill)
   local skeleton = skill and skill:getSkeleton()
@@ -40,9 +40,10 @@ Fk:loadTranslationTable {
   qiao_target_duel_first = "先出杀",
   qiao_target_duel_second = "后出杀",
   qiao_target_two_choices = "执行二选一",
-  qiao_target_borrowed = "被借刀",
-  qiao_target_slash_victim = "被杀人",
-  qiao_target_ordered_slash = "被令出杀",
+  qiao_target_borrowed = "刀被借",
+  qiao_target_collateral_victim = "人被杀",
+  qiao_target_slash_victim = "被杀",
+  qiao_target_ordered_slash = "使用杀",
   qiao_target_pindian_initiator = "发起拼点",
   qiao_target_pindian_opponent = "接受拼点",
   qiao_target_swap_equipment = "交换装备",

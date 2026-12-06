@@ -164,6 +164,18 @@ function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsA
     lu.assertEquals(targetLabels(me), {})
     handler:_finish()
     lu.assertEquals(targetLabels(first), {})
+
+    handler = request("PlayCard")
+    handler:selectSkill("qiao__skill_jin003_2", { selected = true })
+    for _, target in ipairs({ first, second }) do
+      if #handler.selected_targets < 2 and not table.contains(handler.selected_targets, target.id) then
+        handler:update("Photo", target.id, "click", { selected = true })
+      end
+    end
+    lu.assertEquals(#handler.selected_targets, 2)
+    local slashUser, slashVictim = table.unpack(handler.selected_targets)
+    lu.assertEquals(targetLabels(client:getPlayerById(slashUser)), { "使用杀" })
+    lu.assertEquals(targetLabels(client:getPlayerById(slashVictim)), { "被杀" })
   end)
 end
 
@@ -182,8 +194,8 @@ function Testqiao_client_query_paths:testCollateralPrefillsTheWeaponHolderAndSla
     lu.assertEquals(#handler.selected_targets, 2)
     lu.assertEquals(handler.selected_targets[1], holder.id)
     local victim = client:getPlayerById(handler.selected_targets[2])
-    lu.assertEquals(targetLabels(client.players[2]), { "被借刀" })
-    lu.assertEquals(targetLabels(victim), { "被杀人" })
+    lu.assertEquals(targetLabels(client.players[2]), { "刀被借" })
+    lu.assertEquals(targetLabels(victim), { "人被杀" })
   end)
 end
 
