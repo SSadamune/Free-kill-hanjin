@@ -63,10 +63,8 @@ skill:addEffect("active", {
     if result == nil then return end
 
     if result.winner == player then
-      room:setPlayerMark(player, LOSE_MARK, 0)
-      room:setPlayerMark(player, WIN_MARK, 1)
+      room:addPlayerMark(player, WIN_MARK, 1)
     else
-      room:setPlayerMark(player, WIN_MARK, 0)
       room:setPlayerMark(player, LOSE_MARK, 1)
     end
   end,

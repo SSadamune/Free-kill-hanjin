@@ -391,9 +391,17 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
       owner, Player.HistoryPhase, Fk:cloneCard("slash")), 0, "出杀次数-1")
     local states = SkillStatus.forPlayer(owner)
     local sealState = table.find(states, function(state) return state.id == "qiao_zhoujun_status" end)
-    lu.assertEquals(sealState.title, "摸++ 杀- 留-")
-    lu.assertTrue(sealState.coloredModifiers)
-    lu.assertEquals(sealState.description, "州郡领兵印：\n本回合摸牌阶段摸牌数+2；\n本回合出牌阶段使用杀次数-1；\n本回合手牌上限-1。")
+    lu.assertEquals(sealState.title, "领兵印")
+    lu.assertEquals(sealState.tooltipLines, {
+      { label = "本回合摸牌阶段摸牌数", value = "+2", tone = "gain" },
+      { label = "本回合出牌阶段使用【杀】的次数上限", value = "-1", tone = "loss" },
+      { label = "本回合手牌上限", value = "-1", tone = "loss" },
+    })
+    local slash = table.find(states, function(state) return state.id == "slash_count" end)
+    lu.assertEquals(slash.value, "0/0")
+    lu.assertEquals(slash.valueParts[1].tone, "loss")
+    lu.assertEquals(slash.valueParts[3].tone, "loss")
+    lu.assertEquals(slash.description, "领兵印 上限-1")
     client_room.run(room, function(clients)
       local me = table.find(clients, function(c) return c.id == owner.id end)
       lu.assertEquals(me:getMark("qiao_zhoujun_draw"), 2, "客户端读到公开摸牌修正")

@@ -569,6 +569,7 @@ skill:addEffect(Adaptation.SupportFinished, {
       use.extraUse = true
       if use.from:usedCardTimes("slash", Player.HistoryPhase) > 0 then
         use.from:addCardUseHistory("slash", -1)
+        room:addPlayerMark(use.from, SP.ZXC_SLASH_REFUND, 1)
       end
     end
   end,

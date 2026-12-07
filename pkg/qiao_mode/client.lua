@@ -946,10 +946,11 @@ function QiaoClient:notifyUI(command, data)
   end
   BaseClient.notifyUI(self, uiCommand, data)
   local textMark = command == "SetPlayerMark" and data[2]:startsWith("@") and not data[2]:startsWith("@!")
-  local rangeChanged = command == "PropertyUpdate"
-    and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase")
-  if (textMark or rangeChanged) and isQiaoMode() then
-    -- A native mark can be updated in place, and attack range can depend on another seat.
+  local statusPropertyChanged = command == "PropertyUpdate"
+    and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase"
+      or data[2] == "hp" or data[2] == "chained")
+  if (textMark or statusPropertyChanged) and isQiaoMode() then
+    -- A native mark can change in place, and some statuses depend on other seats.
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
   end
   if (command == "AddSkill" or command == "LoseSkill") and isQiaoMode() then

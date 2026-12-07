@@ -13,6 +13,7 @@ local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
 local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
+local SlashStatus = require "packages.qiao.pkg.qiao_mode.slash_status"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local M = {}
@@ -23,6 +24,7 @@ local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
+  ["qiao_zhoujun_status"] = "领兵印",
   [JIAN_MARK] = "荐",
 }
 
@@ -47,6 +49,7 @@ function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
     or skillName == zhukou or skillName == suwei or skillName == tushe
+    or SlashStatus.watchesSkill(skillName)
 end
 
 local function bonus(description, prefix)
@@ -56,32 +59,13 @@ local function bonus(description, prefix)
   end
 end
 
-local function remainingSlashTimes(player)
+local function xueluState(_, player)
   local room = Fk:currentRoom()
-  if not room or room.current ~= player or player.phase ~= Player.Play then return nil end
-  local rem, limit, used = SlashTiming.remainingUses(player, Player.HistoryPhase)
-  if limit < 900 then return rem, limit, used end
-end
-
-local function slashBonus(description, prefix)
-  return function(value, player)
-    local amount = ("%+d"):format(value)
-    local rem, limit, used = remainingSlashTimes(player)
-    if rem ~= nil then
-      local detail = description:format(amount .. ("（本出牌阶段常规次数：已用%d／上限%d，剩余%d次）"):format(used, limit, rem))
-      return detail, (prefix or "") .. "剩" .. rem
-    end
-    return description:format(amount), (prefix or "") .. amount
+  if room and room.current == player and player.phase == Player.Finish then
+    local rem = SlashTiming.remainingUses(player, Player.HistoryTurn)
+    return ("结束阶段至多弃置同一名其他角色%d张牌。"):format(rem), "弃" .. rem
   end
-end
-
-local xueluBonus = slashBonus("本回合使用【杀】的次数上限%s。")
-local function xueluState(value, player)
-  if Fk:currentRoom().current == player and player.phase == Player.Finish then
-    local rem, limit, used = SlashTiming.remainingUses(player, Player.HistoryTurn)
-    return ("本回合已用%d次【杀】，上限%d。结束阶段至多弃置同一名其他角色%d张牌。"):format(used, limit, rem), "弃" .. rem
-  end
-  return xueluBonus(value, player)
+  return "结束阶段可弃置一名其他角色的牌，张数至多为本回合剩余的【杀】使用次数。"
 end
 
 local function affectedCardName(player, position, own)
@@ -145,16 +129,24 @@ local entries = {
       return ("本回合已连续使用%d张非伤害且非回复牌。"):format(-value), "非伤害" .. (-value)
     end
   end },
-  { "qiao_wu004_zhaxiang_times-turn", "qiao__skill_wu004_2", slashBonus("本回合使用【杀】的次数上限%s，使用红色【杀】无距离限制。") },
-  { "qiao_wu012_tianyi_win-turn", "qiao__skill_wu012_1", function(_, player)
-    local rem, limit, used = remainingSlashTimes(player)
-    if rem ~= nil then
-      return ("本回合使用【杀】无距离限制，可多用1次且每次可多指定1个目标（本出牌阶段常规次数：已用%d／上限%d，剩余%d次）。"):format(used, limit, rem),
-        "胜·剩" .. rem
-    end
-    return "本回合使用【杀】无距离限制，可多用1次且每次可多指定1个目标。", "胜"
+  { "qiao_wu004_zhaxiang_times-turn", "qiao__skill_wu004_2", function()
+    return "本回合使用红色【杀】无距离限制。"
   end },
-  { "qiao_wu012_tianyi_lose-turn", "qiao__skill_wu012_1", function() return "本回合不能使用【杀】。", "负" end },
+  { "qiao_wu012_tianyi_win-turn", "qiao__skill_wu012_1", function(value)
+    return ("本回合使用【杀】无距离限制，且可多指定%d个目标。"):format(value),
+      value > 1 and tostring(value) or nil
+  end },
+  { "qiao_han023_chujian-phase", "qiao__skill_han023_1", function(value)
+    if type(value) ~= "table" then return end
+    return "本出牌阶段对〖除奸〗的发动者使用【杀】无距离限制，阶段结束时这些角色各对你造成1点伤害。"
+  end },
+  { "@qiao_neifa-turn", "qiao__skill_qun233_1", function(value)
+    if value == "basic" then
+      return "本回合只能使用基本牌，基本牌的目标上限和攻击范围各+1，其他基本牌的次数上限+1。", "基本牌"
+    elseif value == "qiao_neifa_nonbasic" then
+      return "本回合只能使用非基本牌，前两张锦囊牌的目标上限为2，使用前两张装备牌时各摸两张牌。", "非基本牌"
+    end
+  end },
   { "qiao_skill_han006_1_next_damage-turn", "qiao__skill_han006_1", bonus("本回合下次受到的伤害%s。") },
   { "@@qiao__skill_han008_1_no_damage-turn", "qiao__skill_han008_1", "本回合防止你造成的伤害。" },
   { "qiao__skill_han017_2-bonus-turn", "qiao__skill_han017_2", bonus("本回合拼点牌点数%s。") },
@@ -175,7 +167,6 @@ local entries = {
       value > 1 and ("×" .. value) or nil
   end },
   { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
-  { Quan.JUEYAN_SLASH_MARK, "qiao__skill_wu019_1", slashBonus("本回合使用【杀】的次数上限%s。", "次数") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
   { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("本回合手牌上限%s。") },
@@ -279,6 +270,7 @@ local entries = {
   { "qiao_luanchang_active", "qiao__skill_em_qun006_2", function(_, player)
     local room = Fk:currentRoom()
     local used = room and room.current and room.current:getMark("qiao_luanchang_count-turn") or 0
+    if used == 0 then return end
     return ("乱常：所有角色使用【酒】无次数限制且每回合【酒】和【桃】合计至多被使用3张：已使用%d张。"):format(used), used .. "/3"
   end },
   { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("本回合手牌上限%s。") },
@@ -339,7 +331,7 @@ local watched = {
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
 
-function M.watches(mark) return watched[mark] == true end
+function M.watches(mark) return watched[mark] == true or SlashStatus.watches(mark) end
 
 local function append(states, id, skill, description, value)
   table.insert(states, {
@@ -353,14 +345,21 @@ local function appendZhoujun(states, player)
   local slash = player:getMark("qiao_zhoujun_slash")
   local hand = player:getMark("qiao_zhoujun_hand")
   if draw == 0 and slash == 0 and hand == 0 then return end
-  local function signs(value)
-    if value == 0 then return "0" end
-    return string.rep(value > 0 and "+" or "-", math.abs(value))
+  local lines, details = {}, {}
+  for _, field in ipairs({
+    { "本回合摸牌阶段摸牌数", draw },
+    { "本回合出牌阶段使用【杀】的次数上限", slash },
+    { "本回合手牌上限", hand },
+  }) do
+    local label, number = table.unpack(field)
+    local value = number == 0 and "0" or ("%+d"):format(number)
+    local tone = number > 0 and "gain" or number < 0 and "loss" or nil
+    table.insert(lines, { label = label, value = value, tone = tone })
+    table.insert(details, label .. value)
   end
   table.insert(states, {
-    id = "qiao_zhoujun_status", title = "摸" .. signs(draw) .. " 杀" .. signs(slash) .. " 留" .. signs(hand),
-    parameterized = true, coloredModifiers = true,
-    description = ("州郡领兵印：\n本回合摸牌阶段摸牌数%+d；\n本回合出牌阶段使用杀次数%+d；\n本回合手牌上限%+d。"):format(draw, slash, hand),
+    id = "qiao_zhoujun_status", title = Fk:translate("qiao_zhoujun_status"),
+    description = table.concat(details, "\n"), tooltipLines = lines,
   })
 end
 
@@ -388,13 +387,13 @@ local function appendCardCount(states, player, own)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
   local showZhukou = player:hasShownSkill(zhukou) and player:getMark("qiao_sp_zhukou_done-turn") == 0
-  local showUse = player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou
-  local showTotal = jili or player:hasShownSkill(jingce)
-  local showPhaseUse = player.phase == Player.Play
-    and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
-  if not showUse and not showTotal and not showPhaseUse then return end
   local used, total = player:getMark(History.USE_COUNT), player:getMark(History.USE_OR_RESPOND_COUNT)
   local phaseUsed = player:getMark(History.PHASE_USE_COUNT)
+  local showUse = used > 0 and (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou)
+  local showTotal = total > 0 and (jili or player:hasShownSkill(jingce))
+  local showPhaseUse = phaseUsed > 0 and player.phase == Player.Play
+    and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
+  if not showUse and not showTotal and not showPhaseUse then return end
   local details = {}
   if showPhaseUse then
     table.insert(details, ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, phaseUsed + 1))
@@ -428,11 +427,6 @@ end
 local function appendAnguo(states, player)
   local state = player:getMark("qiao_sp_anguo_state")
   if type(state) ~= "table" then return end
-  if (state.slash or 0) > 0 then
-    append(states, "qiao_sp_anguo_slash", "qiao__skill_wu037_1",
-      ("因同势力〖安国〗且装备区有武器牌，出牌阶段使用【杀】次数+%d。"):format(state.slash),
-      "次数+" .. state.slash)
-  end
   if (state.maxcards or 0) > 0 then
     append(states, "qiao_sp_anguo_maxcards", "qiao__skill_wu037_1",
       ("因同势力〖安国〗且装备区有防具牌，手牌上限+%d。"):format(state.maxcards),
@@ -449,6 +443,8 @@ end
 function M.forPlayer(player, own)
   local states = {}
   if not player or player.dead then return states end
+  local slash = SlashStatus.forPlayer(player)
+  if slash then table.insert(states, slash) end
   for _, entry in ipairs(entries) do
     local mark, skill, render = table.unpack(entry)
     local value = player:getMark(mark)
