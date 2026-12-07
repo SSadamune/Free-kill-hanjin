@@ -142,6 +142,32 @@ function Teststart_roster:testRobotNamePrefixCombinesMatchingRules()
   end)
 end
 
+function Teststart_roster:testConfiguredRobotNamePrefixes()
+  local cases = {
+    { prefix = "鴏麚斖縩韠", chance = 0.65, axes = { tactics = 0.60, risk = 0.30 } },
+    { prefix = "行思坐忘", chance = 0.40, axes = { risk = 0.70 } },
+    { prefix = "i乔粉头", chance = 0.55, axes = { tactics = -0.60, risk = -0.30 } },
+    { prefix = "凯申物流", chance = 0.60, axes = { cooperation = 0.55, strategy = -0.35 } },
+    { prefix = "孙焕佳", chance = 0.45, axes = { strategy = 0.65 } },
+    { prefix = "抗金王小哲", chance = 0.40, axes = { humanAttitude = 0.75 } },
+    { prefix = "宇宙冷漠", chance = 0.40, axes = { humanAttitude = -0.75 } },
+  }
+  local function prefixAt(overrides, roll)
+    local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
+    for axis, value in pairs(overrides) do preferences[axis] = value end
+    return Personality.robotName(preferences, function() return roll end):match("^(.+)%x%x%x%x%x号$")
+  end
+  for _, case in ipairs(cases) do
+    lu.assertEquals(prefixAt(case.axes, case.chance - 0.001), case.prefix)
+    lu.assertEquals(prefixAt(case.axes, case.chance + 0.001), "人工智障")
+  end
+  local overlap = { tactics = 0.60, risk = 0.70 }
+  lu.assertEquals(prefixAt(overlap, 0.619), "鴏麚斖縩韠")
+  lu.assertEquals(prefixAt(overlap, 0.620), "行思坐忘")
+  lu.assertEquals(prefixAt(overlap, 0.999), "行思坐忘")
+  lu.assertEquals(prefixAt({}, 0), "人工智障")
+end
+
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
   local views = {}
   for id in pairs(selections) do
