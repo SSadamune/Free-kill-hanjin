@@ -1,4 +1,5 @@
 -- SP 分包共享辅助：首次明置登记、在场查询、装备副类别计数与回合失牌计数。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
@@ -713,7 +714,7 @@ function M.liantunAttackRangeBonus(room, player)
   local H
   local bonus = 0
   for _, owner in ipairs(room.players) do
-    if owner:hasShownSkill("qiao__skill_han070_2") and M.present(owner)
+    if PublicSkills.isShown(owner, "qiao__skill_han070_2") and M.present(owner)
       and (sk == nil or sk:isEffectable(owner)) then
       if not H then
         H = heg()

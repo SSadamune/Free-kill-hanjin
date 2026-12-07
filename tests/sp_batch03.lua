@@ -670,7 +670,7 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     }, function()
       room:damage { from = enemy, to = p2, damage = 1 }
     end)
-    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "-1")
+    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "−1")
     lu.assertEquals(px:distanceTo(p4), 2)
     lu.assertEquals(px:distanceTo(p3), 1)
     lu.assertEquals(ally:distanceTo(p3), 1, "裴秀距离修正后图国动态令甲到 p3 也为 1")
@@ -693,7 +693,7 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     }, function()
       room:damage { from = enemy, to = p3, damage = 1 }
     end)
-    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "-2")
+    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "−2")
     lu.assertEquals(px:distanceTo(p4), 1)
     lu.assertEquals(p4:distanceTo(px), 3, "反向距离不受通形影响")
 

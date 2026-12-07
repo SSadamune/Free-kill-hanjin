@@ -1,6 +1,7 @@
 -- HAN088 刘曦 · 夙兴
 -- 与你势力相同的角色攻击范围+X（X为“戈”数），若已包含所有其他势力角色，
 -- 其可以将任意张“戈”当等量牌名字数的伤害牌使用。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local H = require "packages.hegemony.util"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -99,7 +100,7 @@ skill:addEffect("atkrange", {
     if not room or not from or not SP.present(from) then return 0 end
     local bonus = 0
     for _, owner in ipairs(room:getPresentPlayers()) do
-      if owner:hasShownSkill(skill.name) and H.compareKingdomWith(owner, from) then
+      if PublicSkills.isShown(owner, skill.name) and H.compareKingdomWith(owner, from) then
         bonus = bonus + #owner:getPile(SP.GE_PILE)
       end
     end

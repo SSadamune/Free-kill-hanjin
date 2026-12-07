@@ -4,6 +4,7 @@ local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Wei = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
 
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local M = {}
 local title = "qiao_skill_status_slash_count"
 Fk:loadTranslationTable { [title] = "出杀次数" }
@@ -59,7 +60,7 @@ function M.watchesSkill(skill)
 end
 
 local function bypassPrefix(mod, spec, room, player, slash)
-  if spec.shown and not player:hasShownSkill(mod:getSkeleton().name) then return end
+  if spec.shown and not PublicSkills.isShown(player, mod:getSkeleton().name) then return end
   local card = spec.black and Fk:cloneCard(slash.name, Card.Spade, 1) or slash
   local phase = Player.HistoryPhase
   if not spec.target then
@@ -84,7 +85,7 @@ function M.forPlayer(player)
   end
   local function addDelta(source, prefix, delta, positiveIsGain)
     if delta == 0 then return end
-    add(source, prefix, ("%+d"):format(delta), (delta > 0) == positiveIsGain and "gain" or "loss")
+    add(source, prefix, Text.signedNumber(delta), (delta > 0) == positiveIsGain and "gain" or "loss")
   end
 
   local mods = room.status_skills[TargetModSkill] or {}

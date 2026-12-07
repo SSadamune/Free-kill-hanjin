@@ -20,6 +20,10 @@ local types = {
   qiao__skill_qun063_2 = "formation", -- 审配·率然
 }
 
+function M.watchesSkill(name)
+  return types[name] ~= nil
+end
+
 function M.sync(room)
   if not Modes.inRoom(room) then return end
   for _, player in ipairs(room.players) do

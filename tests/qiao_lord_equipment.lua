@@ -404,13 +404,13 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
     lu.assertEquals(hand.value, tostring(owner:getMaxCards()))
     lu.assertEquals(hand.tooltipLines, {
       { label = "默认手牌上限 ", value = tostring(owner.hp), tone = "base" },
-      { label = "领兵印 ", value = "-1", tone = "loss" },
+      { label = "领兵印 ", value = "−1", tone = "loss" },
     })
     local slash = table.find(states, function(state) return state.id == "slash_count" end)
     lu.assertEquals(slash.value, "0/0")
     lu.assertEquals(slash.valueParts[1].tone, "loss")
     lu.assertEquals(slash.valueParts[3].tone, "loss")
-    lu.assertEquals(slash.description, "用杀次数 0\n领兵印 上限-1")
+    lu.assertEquals(slash.description, "用杀次数 0\n领兵印 上限−1")
     client_room.run(room, function(clients)
       local me = table.find(clients, function(c) return c.id == owner.id end)
       lu.assertEquals(me:getMark("qiao_zhoujun_draw"), 2, "客户端读到公开摸牌修正")

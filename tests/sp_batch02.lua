@@ -283,7 +283,7 @@ function Testqiao_sp_batch02:testWei021aCuiyanYajunStatusAndDaixing()
       FkTest.setNextReplies(p5, { replyPindian(p5Tie) })
       GameEvent.Turn:create(TurnData:new(cy, "game_rule", { Player.Draw })):exec()
     end)
-    lu.assertEquals(seenMinusOne, "-1")
+    lu.assertEquals(seenMinusOne, "−1")
     lu.assertNil(statusEntry(cy, SP.YAJUN_MARK), "回合结束后雅俊标记应清除")
 
     -- 3. 代行：无君主时崔琰拥有奸雄；魏君主（如君曹操/曹丕）入场后转移给君主；

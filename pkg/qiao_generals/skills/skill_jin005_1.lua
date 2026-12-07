@@ -7,6 +7,7 @@
 -- UseCardData:changeCard 完成，沿用本次使用与实体材料，不另起第二次使用。
 -- 只有实际执行改牌后，才在该次用牌结束、确认未造成伤害时获得横置/重置机会。
 -- 手牌上限加的是当前横置角色总数，与本次是否走到横置分支无关。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local StateToggle = require "packages.qiao.pkg.qiao_mode.rules.state_toggle"
 local B = require "packages.qiao.pkg.qiao_generals.util.jin_basic"
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
@@ -25,7 +26,7 @@ local followListener
 -- 过滤，否则所有角色的手牌上限都会被加；预亮本身不增加手牌上限。
 skill:addEffect("maxcards", {
   correct_func = function(self, player)
-    if player == nil or not player:hasShownSkill(skill.name) then return 0 end
+    if player == nil or not PublicSkills.isShown(player, skill.name) then return 0 end
     return J.chainedAliveCount(Fk:currentRoom())
   end,
 })

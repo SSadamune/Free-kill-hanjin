@@ -20,6 +20,7 @@ local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local seat = Text.seat
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
@@ -57,12 +58,14 @@ function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
     or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
+    or skillName == ZANSHI_SKILL or skillName == "qiao__skill_shu039_2"
     or SlashStatus.watchesSkill(skillName) or Attributes.watchesSkill(skillName)
+    or PortraitEffects.watchesSkill(skillName) or PortraitFormations.watchesSkill(skillName)
 end
 
 local function bonus(description, prefix)
   return function(value)
-    local amount = ("%+d"):format(value)
+    local amount = Text.signedNumber(value)
     return description:format(amount), (prefix or "") .. amount
   end
 end
@@ -148,9 +151,11 @@ local entries = {
   end },
   { "qiao_han023_chujian-phase", "qiao__skill_han023_1", function(value, player)
     if type(value) ~= "table" then return end
-    local sources = Text.seats(Text.playersById(value))
-    if sources ~= "" then
-      return ("对%s使用【杀】无距离和次数限制。阶段结束时，%s各对%s造成1点伤害。"):format(sources, sources, seat(player))
+    local players = Text.playersById(value)
+    if #players > 0 then
+      local sources = Text.seats(players)
+      return ("对%s使用【杀】无距离和次数限制。阶段结束时，%s%s对%s造成1点伤害。")
+        :format(sources, sources, #players > 1 and "各" or "", seat(player))
     end
   end },
   { "@qiao_neifa-turn", "qiao__skill_qun233_1", function(value)
@@ -177,7 +182,7 @@ local entries = {
   { Quan.WUDANG_PENDING_MARK, "qiao__retinue_skill_wudang_feijun", function(value)
     return ("还能防止%d次回复体力。回合结束时，每剩1次，每个区域各弃置1张牌。"):format(value),
       value > 1 and ("×" .. value) or nil
-  end },
+  end, displayTitle = "飞军" },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", function(value)
     return ("手牌上限+%d，〖奇制〗可发动次数+%d。"):format(value, value), tostring(value)
   end },
@@ -200,13 +205,14 @@ local entries = {
   end },
   { "qiao_sp_tongxing", "qiao__skill_jin044_2", function(value)
     if value > 0 then
-      return ("计算与其他角色的距离-%d。"):format(value), "-" .. value
+      local delta = Text.signedNumber(-value)
+      return "计算与其他角色的距离" .. delta .. "。", delta
     end
   end },
   { "qiao_sp_gongfen", "qiao__skill_shu039_2", function(value, player)
     local sk = Fk.skills["qiao__skill_shu039_2"]
     local room = Fk:currentRoom()
-    if value <= 0 or not player or not player:hasShownSkill("qiao__skill_shu039_2")
+    if value <= 0 or not player or not PublicSkills.isShown(player, "qiao__skill_shu039_2")
       or (sk and not sk:isEffectable(player)) or not room then
       return
     end
@@ -283,7 +289,7 @@ local entries = {
     return ("直到%s下回合开始，所有角色使用【酒】无次数限制，每回合【酒】和【桃】合计至多使用3张。本回合已使用%d张。")
       :format(seat(player), used), used > 0 and used .. "/3" or nil
   end },
-  { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏。" },
+  { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏，直到当前回合结束。" },
   { "@qiao_gongqi-turn", "qiao__skill_wu028_1", bonus("攻击范围%s。") },
   { "@@qiao_xizhen-turn", "qiao__skill_qun079_1", "不能使用或打出牌。" },
   { BuchenMiddle.WEIGU_SUITS, "qiao__skill_shuwu081_1", function(suits)
@@ -315,7 +321,7 @@ local entries = {
     end
     if #names == 0 then return end
     return "{座次}与" .. table.concat(names, "、") .. "的双向距离均视为1。", table.concat(names, "／")
-  end },
+  end, displayTitle = "狼骑" },
 }
 
 local watched = {
@@ -407,18 +413,18 @@ end
 
 local function appendCardCount(states, player, own)
   local jili = table.find(jiliSkills, function(name)
-    return Fk.skills[name] and player:hasShownSkill(name)
+    return PublicSkills.isShown(player, name)
   end)
-  local hasZhukou = player:hasShownSkill(zhukou)
+  local hasZhukou = PublicSkills.isShown(player, zhukou)
   local zhukouDone = player:getMark(SP.ZHUKOU_DONE) > 0
   local turnUsed = player:getMark(History.USE_COUNT)
-  local used = (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or (hasZhukou and not zhukouDone))
+  local used = (PublicSkills.isShown(player, cuipo) or PublicSkills.isShown(player, suwei) or (hasZhukou and not zhukouDone))
     and turnUsed or nil
-  local total = (jili or player:hasShownSkill(jingce)) and player:getMark(History.USE_OR_RESPOND_COUNT) or nil
+  local total = (jili or PublicSkills.isShown(player, jingce)) and player:getMark(History.USE_OR_RESPOND_COUNT) or nil
   local phaseUsed = player:getMark(History.PHASE_USE_COUNT)
   local showTurn = (used or 0) > 0 or (total or 0) > 0
   local showPhaseUse = phaseUsed > 0 and player.phase == Player.Play
-    and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
+    and (PublicSkills.isShown(player, tushe) or (own and player:isFakeSkill(tushe)))
   local defaultTitle = "qiao_skill_status_card_count"
   if showTurn then
     local counts
@@ -441,7 +447,7 @@ local function appendCardCount(states, player, own)
       local condition = player:getAttackRange() == nextCard and "" or ("如果你的攻击范围为%d，"):format(nextCard)
       table.insert(details, { label = ("〖蒺藜〗：%s你下一次使用或打出牌时，可以摸%d张牌。"):format(condition, nextCard) })
     end
-    if player:hasShownSkill(jingce) then
+    if PublicSkills.isShown(player, jingce) then
       local remaining = player.hp - total
       local guidance = remaining > 0 and ("需再使用或打出%d张牌触发。"):format(remaining)
         or ("回合结束时可以摸%s张牌。"):format(remaining == 0 and "两" or "一")
@@ -579,18 +585,18 @@ function M.forPlayer(player, own)
       if description then
         if description:find("{座次}", 1, true) then description = description:gsub("{座次}", seat(player)) end
         if parameter then
-          append(states, mark, skill, description, parameter)
+          append(states, mark, skill, description, parameter, entry.displayTitle)
         else
           -- Constant binary effects can repeat. A renderer may intentionally
           -- leave a single charge unparameterized.
           local count = type(render) == "string" and type(value) == "number" and math.max(1, value) or 1
           if mark == M.luoyi then count = math.max(count, player:getMark(M.luoyiCount)) end
-          for _ = 1, count do append(states, mark, skill, description) end
+          for _ = 1, count do append(states, mark, skill, description, nil, entry.displayTitle) end
         end
       end
     end
   end
-  if player:hasShownSkill(ZANSHI_SKILL) then
+  if PublicSkills.isShown(player, ZANSHI_SKILL) then
     local used = player:getMark(ZANSHI_USED)
     local limit = math.max(0, 3 - player:getMark(ZANSHI_DECREASE))
     append(states, ZANSHI_USED, ZANSHI_SKILL,
@@ -613,7 +619,7 @@ function M.forPlayer(player, own)
   appendAnguo(states, player)
   appendYinbing(states, player)
   appendDuanchang(states, player, own)
-  if player:hasShownSkill(tunchu) and #player:getPile("qiao_sp_liang") > 0 then
+  if PublicSkills.isShown(player, tunchu) and #player:getPile("qiao_sp_liang") > 0 then
     append(states, "qiao_tunchu_slash_ban", tunchu, "不能使用【杀】。")
   end
   for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
@@ -621,6 +627,7 @@ function M.forPlayer(player, own)
     table.insert(states, {
       id = Han.STATUS_MARK,
       title = name .. "·中平",
+      displayTitle = name,
       description = ("获得〖%s〗。\n%s"):format(name, Fk:getDescription(skill)),
     })
   end
@@ -639,7 +646,7 @@ function M.forPlayer(player, own)
   local bannedSuits = Deck.suitSymbols(Deck.bannedSuits(player))
   local legacySuits = player:getMark(Deck.BAN_DISPLAY)
   if bannedSuits == "" and type(legacySuits) == "string" then bannedSuits = legacySuits end
-  if bannedSuits ~= "" or (usedSuits ~= "" and player:hasShownSkill(Deck.QIANBIAN)) then
+  if bannedSuits ~= "" or (usedSuits ~= "" and PublicSkills.isShown(player, Deck.QIANBIAN)) then
     local description = "本阶段已使用的手牌花色：" .. (usedSuits == "" and "无" or usedSuits)
       .. "\n禁止使用的手牌花色：" .. (bannedSuits == "" and "无" or bannedSuits)
     append(states, Deck.BAN_DISPLAY, Deck.QIANBIAN, description, usedSuits == "" and bannedSuits or usedSuits)
@@ -673,7 +680,7 @@ function M.forPlayer(player, own)
   PortraitEffects.append(states, player, append)
   PortraitFormations.append(states, player, append)
   PromptSkip.appendStates(states, player, own)
-  if player:hasShownSkill(tianshu) then
+  if PublicSkills.isShown(player, tianshu) then
     local colors = { [Card.Red] = "红色", [Card.Black] = "黑色", [Card.NoColor] = "无色" }
     local color = colors[Fk:currentRoom():getBanner(M.tianshuLast)]
     append(states, M.tianshuLast, tianshu, color and ("上次生效的判定结果为" .. color .. "。")

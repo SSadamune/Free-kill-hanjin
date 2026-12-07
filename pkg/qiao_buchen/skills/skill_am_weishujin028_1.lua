@@ -1,3 +1,4 @@
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local skill = fk.CreateSkill { name = "qiao__skill_am_weishujin028_1" }
 skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
@@ -47,7 +48,7 @@ skill:addEffect(fk.AfterCardsMove, {
 })
 skill:addEffect("maxcards", {
   correct_func = function(self, player)
-    if not player:hasSkill(skill.name) then return 0 end
+    if not PublicSkills.isShown(player, skill.name) then return 0 end
     return #table.filter(Fk:currentRoom().alive_players, function(p) return not p:isRemoved() and #p:getPile(pile) > 0 end)
   end,
 })

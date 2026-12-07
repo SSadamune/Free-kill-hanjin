@@ -22,6 +22,7 @@ local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
 
@@ -871,6 +872,75 @@ function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHis
     end)
     client.client.notifyUI = baseNotify
     ClientInstance, Self = savedClient, savedSelf
+    if not ok then error(err, 0) end
+  end)
+end
+
+function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifications()
+  client_room.run(room(), function(players, clientRoom)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    local statusSkills = {}
+    for class, skills in pairs(clientRoom.status_skills) do statusSkills[class] = table.simpleClone(skills) end
+    clientRoom.status_skills = statusSkills
+    local me, teammate, outsider = players[1], players[2], players[3]
+    me.player_skills, me.derivative_skills, me._fake_skills = {}, {}, {}
+    me.hp, me.maxHp = 2, 4
+    local notices = {}
+    local savedClient, savedSelf, savedRoom = ClientInstance, Self, RoomInstance
+    ClientInstance, Self, RoomInstance = client, me, nil
+    local baseNotify = client.client.notifyUI
+    client.client.notifyUI = function(_, cmd) table.insert(notices, cmd) end
+    local function state(player, id)
+      return table.find(client:skillStates(player.id), function(entry) return entry.id == id end)
+    end
+    local ok, err = pcall(function()
+      local yingzi = "qiao__skill_wu005_1"
+      local paoxiao = "qiao__skill_shu003_1"
+      local tianfu = "qiao__skill_shu012_2"
+      local dizai = "qiao__skill_weihan088_2"
+      local jingce = "qiao__skill_wei032_1"
+      client:addSkill { outsider.id, yingzi }
+      client:addSkill { outsider.id, paoxiao }
+      client:addSkill { outsider.id, "qiao__skill_shu012_2_rule" }
+      me:setMark(History.USE_OR_RESPOND_COUNT, 4)
+      for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce }) do
+        client:addSkill { me.id, name, true }
+        lu.assertTrue(me:hasShownSkill(name), "复现原生客户端的暗置假技能通告：" .. name)
+      end
+      lu.assertNil(state(me, "draw_count"))
+      lu.assertNil(state(me, "hand_limit"))
+      lu.assertNil(state(me, "slash_count"))
+      lu.assertNil(state(me, "card_count"))
+      lu.assertNil(state(teammate, "qiao_dizai_" .. me.id))
+      lu.assertNil(state(outsider, "qiao_tianfu_status"))
+      lu.assertNil(state(outsider, "attack_range"))
+
+      for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce }) do
+        notices = {}
+        client:addSkill { me.id, name }
+        lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"), name)
+      end
+      lu.assertEquals(state(me, "draw_count").value, "3")
+      lu.assertEquals(state(me, "hand_limit").value, "4")
+      lu.assertStrContains(state(me, "slash_count").description, "咆哮 无视次数")
+      lu.assertEquals(state(me, "card_count").value, "4")
+      lu.assertEquals(state(teammate, "qiao_dizai_" .. me.id).description,
+        "每回合限一次，此队列中的角色受到伤害时，此队列的其余角色可以将此伤害转移给自己。")
+      lu.assertNotNil(state(outsider, "qiao_tianfu_status"))
+      lu.assertEquals(state(outsider, "attack_range").value, "3")
+
+      client:loseSkill { me.id, yingzi, true }
+      lu.assertEquals(state(me, "draw_count").value, "3", "真实来源仍在，撤回假技能时继续显示")
+      notices = {}
+      client:loseSkill { me.id, dizai }
+      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertNil(state(teammate, "qiao_dizai_" .. me.id))
+      client:loseSkill { me.id, tianfu }
+      lu.assertNil(state(outsider, "attack_range"))
+    end)
+    client.client.notifyUI = baseNotify
+    ClientInstance, Self, RoomInstance = savedClient, savedSelf, savedRoom
     if not ok then error(err, 0) end
   end)
 end
