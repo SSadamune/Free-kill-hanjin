@@ -60,7 +60,7 @@ skill:addEffect("active", {
         max_num = 1,
         include_equip = false,
         skill_name = skill.name,
-        prompt = "#qiao__skill_han005_1-give",
+        prompt = "#qiao__skill_han005_1-give::" .. player.id,
         cancelable = false,
       })
       local give = chosen and chosen[1]
@@ -82,7 +82,10 @@ skill:addEffect("active", {
       skill_name = skill.name,
       prompt = "#qiao__skill_han005_1-use",
       cancelable = false,
-      extra_data = { skillName = skill.name },
+      extra_data = {
+        skillName = skill.name,
+        qiao_ai_virtual_attack = { discardForFactionOf = player.id },
+      },
     })
     if use == nil then return end
     use.extra_data = use.extra_data or {}
@@ -122,7 +125,7 @@ Fk:loadTranslationTable {
   ["qiao__skill_han005_1"] = "谋诛",
   [":qiao__skill_han005_1"] = "出牌阶段限一次，你可以令一名其他角色交给你一张手牌，然后若其手牌数小于你，其视为使用一张【杀】或【决斗】，若此牌目标与你势力相同，其弃置一张牌。",
   ["#qiao__skill_han005_1-prompt"] = "谋诛：令一名其他角色交给你一张手牌",
-  ["#qiao__skill_han005_1-give"] = "谋诛：请交出一张手牌",
+  ["#qiao__skill_han005_1-give"] = "谋诛：请交给 %dest 一张手牌",
   ["#qiao__skill_han005_1-use"] = "谋诛：视为使用一张【杀】或【决斗】",
   ["#qiao__skill_han005_1-discard"] = "谋诛：此牌目标与何进势力相同，请弃置一张牌",
 }

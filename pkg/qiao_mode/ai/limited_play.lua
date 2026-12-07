@@ -8,6 +8,7 @@ local Heg = require "packages.hegemony.util"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 
 local M = {}
 
@@ -17,12 +18,11 @@ local CHUANZHENG = "qiao__skill_jin017_2"
 local XIAONI = "qiao__skill_qun027_2"
 local SLASH = "qiao__slash"
 
--- 继续持有该限定技的期权价值。数值只需高于“顺手用掉”的噪声收益，避免把
--- 限定技花在无谓的一刀上；遄征改用实际副将估值。
-local HOLD = {
-  [XIEZHENG] = 1.5,
-  [XIAONI] = 3,
-}
+local function worthNextPlay(ai, now, later, chance)
+  return Opportunity.worth(ai, now, {
+    { value = later, chance = Opportunity.nextTurnChance(ai, chance) },
+  })
+end
 
 local stages = {
   [XIEZHENG] = "damage",
@@ -130,7 +130,7 @@ end
 
 local function xiezheng(ai)
   local users = table.simpleClone(ai:getEnabledTargets())
-  local best, bestScore = nil, HOLD[XIEZHENG]
+  local best, bestScore = nil, 0
   for _, user in ipairs(users) do
     ai:selectTarget(user, true)
     for _, victim in ipairs(table.simpleClone(ai:getEnabledTargets())) do
@@ -139,7 +139,10 @@ local function xiezheng(ai)
     end
     ai:unSelectAllTargets()
   end
-  if not best then return end
+  -- A later hit with cheap material or a favorable hand exchange.
+  local replacement = Income.unknown(ai, ai.player)
+  local future = math.max(0, Health.damage(ai, 1) - replacement)
+  if not best or not worthNextPlay(ai, bestScore, future, 0.40) then return end
   ai:selectTarget(best.user, true)
   if table.contains(ai:getEnabledTargets(), best.victim) then
     ai:selectTarget(best.victim, true)
@@ -180,11 +183,19 @@ end
 -- 骤霆：免费连续用牌。不能读取或假设牌堆顺序；空牌堆也可能由弃牌堆回洗，
 -- 因此不把“当前牌堆为空”当作不能发动，直接交给原生请求。
 local function zhouting(ai)
-  -- Spend after ordinary plays when a revealed attack has a worthwhile
-  -- target or recovery can help this seat. The next card is still unknown.
-  if Health.canRecover(ai.player) or table.find(ai.room:getPresentPlayers(), function(to)
-    return ai:isEnemy(to)
-  end) then return Requests.reply(ai) end
+  -- Estimate the chance of a usable first card from public payoffs. The
+  -- actual top card is only inspected by the native follow-up request.
+  local heal = Health.recovery(ai, ai.player, 1)
+  local slash = Fk:cloneCard(SLASH)
+  local attack = 0
+  for _, target in ipairs(presentPlayers(ai)) do
+    if ai:isEnemy(target) then
+      attack = math.max(attack, Cards.attackValue(ai, slash, target) or 0)
+    end
+  end
+  local now = 0.45 * attack + 0.15 * heal
+  local future = 0.45 * math.max(attack, Health.damage(ai, 1)) + 0.15 * Health.recoveryUnit(ai)
+  if worthNextPlay(ai, now, future, 0.55) then return Requests.reply(ai) end
 end
 
 local function zhoutingUse(ai, extra)
@@ -246,7 +257,8 @@ local function chuanzheng(ai)
   local draw = Income.unknown(ai, player)
   local benefit = 2 * draw + killIncrement(ai) * draw
   local price = Commander.positionPrice(ai, true)
-  if benefit > price + 1 then return Requests.reply(ai) end
+  local future = math.max(0, 3 * draw - price)
+  if worthNextPlay(ai, benefit - price, future, 0.50) then return Requests.reply(ai) end
 end
 
 -- 骁逆：视为对任意名其他势力角色使用一张【杀】。只选确定敌人；没有确定
@@ -269,7 +281,9 @@ local function xiaoni(ai)
     return
   end
   local outcome = Damage.group(ai, slash, chosen)
-  if not Damage.worth(outcome) or outcome.balance <= HOLD[XIAONI] then
+  local enemies = #table.filter(candidates, function(target) return ai:isEnemy(target) end)
+  local future = Health.damage(ai, 1) * math.min(3, enemies)
+  if not Damage.worth(outcome) or not worthNextPlay(ai, outcome.balance, future, 0.50) then
     ai:unSelectAllTargets()
     return
   end

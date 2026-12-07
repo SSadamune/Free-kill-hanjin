@@ -8,7 +8,7 @@
 
 > 摸牌阶段，若你的手牌不为最多，你可以多摸两张牌；出牌阶段开始时，若你的体力不为最多，你可以视为使用一张【杀】；弃牌阶段开始前，若你的装备区牌不为最多，你可以跳过此阶段。
 
-〖念增〗的三项效果在各自对应的时机分别检查手牌数、体力值与装备区牌数。 接线入口为 `fk.DrawNCards`、`fk.EventPhaseStart`、`fk.EventPhaseChanging`。 [qiao__skill_am_wei077_1](../../../../../pkg/qiao_buchen/skills/skill_am_wei077_1.lua)
+〖念增〗的三项效果在各自对应的时机分别检查手牌数、体力值与装备区牌数。 接线入口为 `fk.DrawNCards`、`fk.EventPhaseStart`、`fk.EventPhaseChanging`。出牌阶段开始的虚拟【杀】复用机器人攻击估值，收益不足时放弃。 [qiao__skill_am_wei077_1](../../../../../pkg/qiao_buchen/skills/skill_am_wei077_1.lua)
 
 <a id="am-wei077-2"></a>
 

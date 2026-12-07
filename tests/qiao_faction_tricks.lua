@@ -1102,6 +1102,44 @@ function Testqiao_faction_tricks:testLuoshuiWildSelfUseJudgesImmediately()
   lu.assertEquals(room:getCardArea(card), Card.Void, "结算后按势力锦囊移出游戏")
 end
 
+function Testqiao_faction_tricks:testLuoshuiRobotChoosesEnemyInsteadOfCancelDefault()
+  local room, user = FkTest.room, p(1)
+  local records, selected, ok, err
+  inRoom(function()
+    for _, player in ipairs(room.players) do
+      local kingdom = player == user and "wild" or "qun"
+      room:setPlayerProperty(player, "kingdom", kingdom)
+      room:setPlayerMark(player, "__heg_kingdom", kingdom)
+      room:setPlayerProperty(player, "hp", 4)
+      room:setPlayerProperty(player, "shield", 0)
+    end
+    user.ai.personalityAxes = nil
+    local card = voidTrick(room, "qiao__luoshui_zhishi")
+    giveFromVoid(room, card, user)
+    putJudgeOnTop(room, Card.Spade, 3)
+    records = damageProbe(room)
+    local ask = room.askToUseActiveSkill
+    function room:askToUseActiveSkill(player, params)
+      if player == user and params.prompt == "#qiao__luoshui_zhishi-damage" then
+        user.serverplayer:setState(fk.Player_Robot)
+        local accepted, reply = ask(self, player, params)
+        selected = reply and reply.targets[1]
+        return accepted, reply
+      end
+      return ask(self, player, params)
+    end
+    ok, err = xpcall(function()
+      room:useCard { from = user, card = Fk:getCardById(card, true), tos = { user } }
+    end, debug.traceback)
+  end)
+  assert(ok, err)
+  lu.assertNotNil(selected)
+  lu.assertEquals(#records, 1)
+  lu.assertEquals(records[1].from, user.id)
+  lu.assertNotEquals(records[1].to, user.id)
+  lu.assertEquals(records[1].damage, 3)
+end
+
 function Testqiao_faction_tricks:testLuoshuiNonSpadeReplacesNextPhaseWithRealRejudge()
   local room, target, victim = FkTest.room, p(2), p(4)
   local card, turnData

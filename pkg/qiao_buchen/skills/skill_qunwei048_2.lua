@@ -50,7 +50,9 @@ for _, e in ipairs({
       local tos = p.room:askToChoosePlayers(
         p,
         { targets = candidates(p), min_num = 1, max_num = 2, cancelable = true,
-          skill_name = skill.name, prompt = "#qiao__guian-target" }
+          skill_name = skill.name, prompt = "#qiao__guian-target",
+          extra_data = { qiao_ai_target_effect = { kind = "draw" } },
+        }
       )
       if #tos > 0 then
         event:setCostData(self, { tos = tos })

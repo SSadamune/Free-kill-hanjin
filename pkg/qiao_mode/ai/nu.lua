@@ -213,18 +213,6 @@ local function jinu(ai, extra)
   return Requests.reply(ai)
 end
 
-local function zhouyou(ai, extra)
-  local to = Cards.bestTarget(ai, function(target)
-    if ai:isFriend(target) and not target:isHandAreaSealed() then return 20 - target:getHandcardNum() end
-    if target:isHandAreaSealed() then return 0 end
-    return math.min(7, target:getHandcardNum()) - (ai:isEnemy(target) and 16 or 8)
-  end)
-  if not to then return "" end
-  ai:selectTarget(to, true)
-  if Cost.select(ai, extra.max_num) then return Requests.reply(ai) end
-  return ""
-end
-
 local function shizhongTargets(ai)
   local frame = Requests.context(ai, shizhong)
   local use = frame and frame.data
@@ -254,11 +242,6 @@ function M.active(ai, skill, key, fields, extra)
     return virtualSlash(ai, name, extra)
   end
   if key == "#qiao_jinu-store" then return jinu(ai, extra) end
-  if skill == "distribution_select_skill" and name == "qiao__skill_han055_2" then return zhouyou(ai, extra) end
-  if key == "#qiao_lizhi-give" then
-    if Cost.select(ai, 1) then return Requests.reply(ai) end
-    return ""
-  end
   if key == "#qiao_chiyuan-discard" then
     local to = tonumber(fields[3]) and ai.room:getPlayerById(tonumber(fields[3]))
     if ai:isEnemy(to) and Cost.discard(ai, 1, 2.5) then return Requests.reply(ai) end

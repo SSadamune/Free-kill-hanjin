@@ -4,6 +4,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -11,6 +12,7 @@ local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
 local Chain = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local EffectChoice = require "packages.qiao.pkg.qiao_mode.ai.effect_choice"
 local Tianxiang = require "packages.qiao.pkg.qiao_generals.skills.skill_wu011_1"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Heg = require "packages.hegemony.util"
@@ -196,9 +198,27 @@ function M.invoke(ai, original, fields)
     local damage = currentData(ai)
     local to = damage and damage.to
     if not ai:isEnemy(to) or damage.chain then return false end
-    local required = to.hp + to.shield
-    return damage.damage < required and damage.damage * 2 >= required
-      and Damage.worth(Damage.assess(ai, to, damage.damage * 2, damage.damageType, { source = damage.from }))
+    local amount = damage.damage
+    if amount >= to.hp + to.shield then return false end
+    local options = { source = damage.from, card = damage.card }
+    local before = Damage.assess(ai, to, amount, damage.damageType, options)
+    local after = Damage.assess(ai, to, amount * 2, damage.damageType, options)
+    if not Damage.worth(after) then return false end
+    local best = 0
+    for _, enemy in ipairs(ai.room:getPresentPlayers()) do
+      if ai:isEnemy(enemy) and enemy.hp >= player.hp then
+        local endurance = enemy.hp + enemy.shield
+        if endurance >= 2 then
+          local hit = math.min(2, endurance - 1)
+          local doubled = Health.harm(ai, enemy, 2 * hit, 0)
+          local originalHit = Health.harm(ai, enemy, hit, 0)
+          best = math.max(best, doubled - originalHit)
+        end
+      end
+    end
+    return Opportunity.worth(ai, Damage.value(after) - Damage.value(before), {
+      { value = best, chance = Opportunity.nextTurnChance(ai, 0.72) },
+    })
   end
   if key == "#qiao__skill_jin009_1-invoke" then
     local suit = tonumber(fields[2])
@@ -668,44 +688,49 @@ function M.choice(ai, choices, fields)
         or "qiao__skill_han019_1-heal1"
     end
   elseif key == "#qiao__alliance_feast-choice" then
-    local recover = "alliance_feast_recover:::1"
-    if table.contains(choices, recover) and Health.recovery(ai, player, 1) >= Income.unknown(ai, player)
-      and Health.canRecover(player) then return recover end
-    return "alliance_feast_draw:::1"
+    local recover, draw = "alliance_feast_recover:::1", "alliance_feast_draw:::1"
+    return EffectChoice.choose(ai, choices, {
+      [recover] = { { kind = "recover" } },
+      [draw] = { { kind = "draw" } },
+    }, recover)
   elseif key == "#qiao__skill_shu009_1-choice" then
-    local recovery = "#qiao__skill_shu009_1-recover"
-    local healing, draw = Health.recovery(ai, player, 1), Income.unknown(ai, player)
-    if table.contains(choices, recovery) and healing > 0 and healing >= draw then return recovery end
-    if draw <= 0 then return "Cancel" end
-    return "#qiao__skill_shu009_1-draw"
+    local recover, draw = "#qiao__skill_shu009_1-recover", "#qiao__skill_shu009_1-draw"
+    return EffectChoice.choose(ai, choices, {
+      [recover] = Health.canRecover(player) and { { kind = "recover" } },
+      [draw] = { { kind = "draw" } },
+    }, recover)
   elseif key == "#qiao__skill_shu016_1-choice" then
     local target = playerAt(ai, fields, 2)
-    if ai:isFriend(target) then
-      local healing = Health.recovery(ai, target, 1)
-      local draw = Income.unknown(ai, player) + Income.unknown(ai, target)
-      if healing > 0 and (healing > draw or (healing == draw and target.hp <= 2)) then
-        return "#qiao__skill_shu016_1-recover"
-      end
-    end
-    return "#qiao__skill_shu016_1-draw"
+    if not target then return end
+    local recover, draw = "#qiao__skill_shu016_1-recover", "#qiao__skill_shu016_1-draw"
+    return EffectChoice.choose(ai, choices, {
+      [recover] = { { kind = "recover", target = target } },
+      [draw] = { { kind = "draw" }, { kind = "draw", target = target } },
+    }, ai:isFriend(target) and target.hp <= 2 and recover or draw)
   elseif key == "#qiao__skill_shu014_2-choice" then
     local recover = table.find(choices, function(choice) return choice:startsWith("#qiao__skill_shu014_2-recover:") end)
     local owner = recover and playerAt(ai, recover:split(":"), 2)
-    if ai:isFriend(owner) and Health.recovery(ai, owner, 1) > Income.unknown(ai, player) then return recover end
-    return "#qiao__skill_shu014_2-draw"
+    local draw = "#qiao__skill_shu014_2-draw"
+    local outcomes = { [draw] = { { kind = "draw" } } }
+    if owner then outcomes[recover] = { { kind = "recover", target = owner } } end
+    return EffectChoice.choose(ai, choices, outcomes, draw)
   elseif key == "#qiao__skill_jin014_1-choice" then
     local hand = player:getCardIds("h")
     local draw, recover = "qiao__skill_jin014_1-draw", "qiao__skill_jin014_1-recover"
-    local drawValue, recoverValue = -math.huge, -math.huge
-    if table.contains(choices, draw) then
-      drawValue = math.max(0, player.hp - #hand) * Income.unknown(ai, player)
-    end
-    if table.contains(choices, recover) then
-      recoverValue = Health.recovery(ai, player, math.max(0, #hand - player.hp))
-      for _, id in ipairs(hand) do recoverValue = recoverValue - Cost.value(ai, id) end
-    end
-    if table.contains(choices, "Cancel") and math.max(drawValue, recoverValue) <= 0 then return "Cancel" end
-    return recoverValue > drawValue and recover or draw
+    return EffectChoice.choose(ai, choices, {
+      [draw] = { { kind = "draw", amount = math.max(0, player.hp - #hand) } },
+      [recover] = {
+        { kind = "recover", amount = math.max(0, #hand - player.hp) },
+        { kind = "pay", amount = hand },
+      },
+    }, draw)
+  elseif key == "#qiao_liejie-choice" then
+    local target, count = playerAt(ai, fields, 2), tonumber(fields[4])
+    if not target or not count then return end
+    return EffectChoice.choose(ai, choices, {
+      qiao_liejie_draw = { { kind = "draw", target = target, amount = count } },
+      qiao_liejie_discard = { { kind = "discard", amount = count } },
+    }, "qiao_liejie_draw")
   end
 end
 

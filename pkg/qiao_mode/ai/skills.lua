@@ -17,6 +17,7 @@ local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Triggers = require "packages.qiao.pkg.qiao_mode.ai.trigger_policies"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local EffectChoice = require "packages.qiao.pkg.qiao_mode.ai.effect_choice"
 local Play = require "packages.qiao.pkg.qiao_mode.ai.play_policies"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
@@ -38,6 +39,7 @@ local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
+local RoundSkills = require "packages.qiao.pkg.qiao_mode.ai.round_skills"
 local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
 local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
@@ -134,10 +136,13 @@ function M.invoke(ai, data)
       and target:getMark("@@command5_effect-turn") == 0
   end
   if key == "#qiao__skill_jin021_2-invoke" then
-    return ai:isFriend(M.promptTarget(ai, fields, 3))
+    return RoundSkills.zhuizhu(ai, M.promptTarget(ai, fields, 3), tonumber(fields[4]))
   end
   if key == "#qiao__skill_jin021_2-prevent" then
     return ai:isFriend(M.promptTarget(ai, fields, 3))
+  end
+  if key == "#qiao__qun_cards_rule_luanji_draw" then
+    return EffectChoice.invoke(ai, { { kind = "draw" } })
   end
   if free[key] or key == "#qiao__zhoujun-invoke" then return true end
   if key == "#qiao__skill_jin005_2-invoke" then return Triggers.shunliuWorth(ai) end
@@ -174,6 +179,7 @@ function M.invoke(ai, data)
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
+  if original == "qiao__skill_qunwu254_1" and key == "" then return RoundSkills.raoxi(ai) end
   local sp = SpTriggers.invoke(ai, original, key, fields)
   if sp ~= nil then return sp end
   local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
@@ -752,9 +758,14 @@ function M.arrange(ai, data)
     end
     return { remaining, chosen }
   end
+  local request = ai.room.current_request
+  local name = request and request.focus_text
+  local immediateDraw = name == "qiao__foresight_skill" or name == "qiao__skill_weiwu050_2"
   if #data.names ~= 2 or data.names[1] ~= "Top" or data.names[2] ~= "Bottom"
-    or data.pattern ~= "." or data.poxi_type ~= "" or ai.room.current ~= ai.player
-    or ai.player.phase == Player.Finish or #ai.player:getCardIds("j") > 0 then return end
+    or data.pattern ~= "." or data.poxi_type ~= "" then return end
+  if not immediateDraw and (ai.room.current ~= ai.player
+    or ai.player.phase == Player.Finish or #ai.player:getCardIds("j") > 0) then return end
+  if immediateDraw and ai.player:isHandAreaSealed() then return end
   local cards = table.connect(table.unpack(data.cards))
   table.sort(cards, function(a, b)
     local va, vb = Cost.value(ai, a), Cost.value(ai, b)
@@ -764,7 +775,12 @@ function M.arrange(ai, data)
   local top, bottom = {}, {}
   local upper = math.min(data.capacities[1], #cards - data.limits[2])
   local lower = math.max(data.limits[1], #cards - data.capacities[2])
-  local topCount = math.max(lower, math.min(2, upper))
+  local preferred = 2
+  if immediateDraw then
+    local unknown = Income.unknown(ai, ai.player)
+    preferred = #table.filter(cards, function(id) return Cost.value(ai, id) >= unknown end)
+  end
+  local topCount = math.max(lower, math.min(preferred, upper))
   for _, id in ipairs(cards) do
     table.insert(#top < topCount and top or bottom, id)
   end

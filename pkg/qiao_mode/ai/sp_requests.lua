@@ -3,6 +3,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
@@ -101,8 +102,19 @@ end
 targetPolicies["wei070_2-target"] = function(ai, to, fields)
   if ai:isEnemy(to) then return math.max(0.5, useScore(ai, fields[1], to) or 0) end
 end
+local function daoshuValue(ai, target, hand)
+  if not ai:isEnemy(target) or hand <= 0 then return 0 end
+  local receive = Income.unknown(ai, ai.player)
+  local loss = Removal.handLoss(ai, target, hand)
+  -- A matching suit adds damage. On a miss the enemy usually receives a
+  -- replacement and we pay for it; it is less costly with very few cards.
+  local miss = receive - (ai.player:isKongcheng() and 0 or Income.unknown(ai, target))
+  return 0.25 * (V.damage(ai, target) + loss + receive) + 0.75 * miss
+end
+
 targetPolicies["wei075_1-target"] = function(ai, to)
-  if ai:isEnemy(to) then return V.damage(ai, to) + V.remove(ai, to, "h", true) * 0.25 end
+  local value = daoshuValue(ai, to, to:getHandcardNum())
+  if value > 0 then return value end
 end
 targetPolicies["wei085_1-sub"] = function(ai, to, fields)
   local main = V.player(ai, fields, 2)
@@ -540,9 +552,19 @@ choicePolicies["wei043_1-mode"] = function(ai, choices, fields)
   return ai:isEnemy(target) and "qiao_sp_zangpi_losehp" or "qiao_sp_zangpi_draw"
 end
 choicePolicies["wei075_1-suit"] = function(ai)
-  if not table.find(ai.room:getPresentPlayers(), function(to) return ai:isEnemy(to) and not to:isKongcheng() end) then
-    return "Cancel"
+  local now, best = 0, 0
+  for _, target in ipairs(ai.room:getPresentPlayers()) do
+    local hand = target:getHandcardNum()
+    now = math.max(now, daoshuValue(ai, target, hand))
+    if not target:isHandAreaSealed() then
+      best = math.max(best, daoshuValue(ai, target, math.max(1, hand)))
+    end
   end
+  local windows = {}
+  for _, later in ipairs(Opportunity.remainingTurns(ai)) do
+    if later ~= ai.player then table.insert(windows, { value = best, chance = 0.75 }) end
+  end
+  if not Opportunity.worth(ai, now, windows) then return "Cancel" end
   -- Opponents' hands are hidden. Prefer the suit hardest for us to give back.
   local values = { spade = 0, heart = 0, club = 0, diamond = 0 }
   for _, id in ipairs(ai.player:getCardIds("h")) do

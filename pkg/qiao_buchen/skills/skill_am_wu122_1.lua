@@ -23,7 +23,7 @@ skill:addEffect("active", {
     if not table.contains(options(player), option) then return end
     if option == change then
       local opts = {any_kingdom = true, require_general_card = true, skill_name = skill.name, cancelable = false,
-        retain_old_general = true}
+        retain_old_general = true, ai_replacement = true}
       local pool = Change.candidates(room, player, true, opts)
       if #pool == 0 then return end
       local old = Exchange.actualGeneral(player, true)

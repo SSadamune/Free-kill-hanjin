@@ -1,6 +1,7 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local RoundSkills = require "packages.qiao.pkg.qiao_mode.ai.round_skills"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -46,6 +47,7 @@ local function targetedReply(ai, card, cost, skill)
       local damage = Damage.cardAmount(card, nil, ai.player)
       if damage < target.hp + target.shield or target:getHandcardNum() > 2 then return end
     end
+    if value and skill == weijing and not RoundSkills.weijing(ai, value) then return end
     return value
   end
   local targetLimit = card.trueName == "slash" and ai.player:getMark("qiao_wu012_tianyi_win-turn") > 0 and 2 or 1
@@ -61,16 +63,20 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
       ai:selectSkill(name, true)
       if name == xiewei then ai.handler:updateInteraction(result) end
       if name == BattleRoyal.SKILL then ai.handler:updateInteraction("qiao__" .. result) end
-      if name == weijing then ai.handler:updateInteraction(result) end
       if name == weijing then
+        ai.handler:updateInteraction(result)
         local card = ai.handler:getUsingCard()
         if card and card.trueName == result and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
-          local cost = 0
-          for _, id in ipairs(card.subcards) do cost = cost + Cost.value(ai, id, result) end
-          if not budget or cost <= budget then
-            local reply = useTarget and targetedReply(ai, card, cost, name) or Requests.reply(ai)
-            if reply ~= "" then return reply end
+          local reply
+          if useTarget then
+            reply = targetedReply(ai, card, 0, name)
+          else
+            local effect = Damage.effect(ai, ai.player)
+            if not effect or RoundSkills.weijing(ai, -Damage.incoming(ai, effect, ai.player).balance) then
+              reply = Requests.reply(ai)
+            end
           end
+          if reply and reply ~= "" then return reply end
         end
         ai:unSelectAllTargets()
       end

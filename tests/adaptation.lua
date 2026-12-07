@@ -15,31 +15,31 @@ end
 
 function Testqiao_adaptation:testChoiceRequestsKeepTheirNativePresentation()
   local client = QiaoClient:new(ClientInstance.client)
-  local command, payload
-  client.client = { notifyUI = function(_, name, data) command, payload = name, data end }
   FkTest.runInRoom(function()
+    local function expectPresentation(command, request, presentation)
+      local events = {}
+      client.client = { notifyUI = function(_, name, data) table.insert(events, { name, data }) end }
+      client:notifyUI(command, request)
+      lu.assertEquals(events, {
+        { "QiaoPromptSkipOffer", false },
+        { presentation, request },
+      })
+    end
+
     local long = { "这是一段超过按钮适合显示长度的完整选项说明文字", "Cancel" }
     local choiceRequest = { long, long, { 1, 1 }, true, "test", "", true, true }
-    client:notifyUI("AskForChoices", choiceRequest)
-    lu.assertEquals(command, "AskForChoices")
-    lu.assertEquals(payload, choiceRequest)
+    expectPresentation("AskForChoices", choiceRequest, "AskForChoices")
 
     local compact = { { "attack", "Cancel" }, { "attack", "draw", "Cancel" },
       { 1, 1 }, true, "qiao__skill_jin010_1", "", false, true }
-    client:notifyUI("AskForChoices", compact)
-    lu.assertEquals(command, "QiaoSingleChoice")
-    lu.assertEquals(payload, compact)
+    expectPresentation("AskForChoices", compact, "QiaoSingleChoice")
 
     local multiple = { compact[1], compact[2], { 1, 2 }, true, "test", "", false, false }
-    client:notifyUI("AskForChoices", multiple)
-    lu.assertEquals(command, "AskForChoices")
-    lu.assertEquals(payload, multiple)
+    expectPresentation("AskForChoices", multiple, "AskForChoices")
 
     local many = { "1", "2", "3", "4", "5", "6", "7" }
     local optionRequest = { many, many, { 1, 1 }, true, "test", "", true }
-    client:notifyUI("AskForOptions", optionRequest)
-    lu.assertEquals(command, "AskForOptions")
-    lu.assertEquals(payload, optionRequest)
+    expectPresentation("AskForOptions", optionRequest, "AskForOptions")
   end)
 end
 

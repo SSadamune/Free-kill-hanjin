@@ -65,6 +65,13 @@ function M.distributionValue(ai, outcomes, probabilities)
   return riskAdjusted(ai, mean, math.sqrt(variance), lowest, highest)
 end
 
+-- Higher strategy values retaining flexibility. Higher risk is more willing
+-- to give up a certain gain for a possible better window.
+function M.waitingValue(ai, outcomes, probabilities)
+  local value = M.distributionValue(ai, outcomes, probabilities)
+  return value * (1 + 0.25 * M.axis(ai, "strategy"))
+end
+
 function M.assign(room)
   roomSerial = roomSerial + 1
   -- A separate random stream leaves the room's draws and selections alone.

@@ -155,6 +155,7 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
         commanderDetails = commanderDetails,
         partner = Fk.generals[partner] and partner or "",
         isDeputy = isDeputy,
+        aiReplacement = options.ai_replacement == true,
       },
     },
   })
@@ -308,6 +309,7 @@ function M.change(room, player, isDeputy, options)
   if #shown == 0 then return false, "no_candidate" end
   local display = table.simpleClone(options)
   display.cancelable = false
+  display.ai_replacement = true
   local chosen = chooseCandidate(room, player, isDeputy, shown, display)
   if chosen == nil then return false, "cancel" end
   if player.dead or player:isRemoved() or positionName(player, isDeputy) ~= oldName then

@@ -99,6 +99,7 @@ local function settle(room, card, target, extra)
         return player:isAlive() and not player:isRemoved()
       end)
       local chosen = candidates[1]
+      local nature = Fk:getDamageNature(fk.ThunderDamage) and fk.ThunderDamage or fk.NormalDamage
       if #candidates > 1 then
         local tos = room:askToChoosePlayers(target, {
           targets = candidates,
@@ -106,6 +107,12 @@ local function settle(room, card, target, extra)
           max_num = 1,
           skill_name = skill.name,
           prompt = "#qiao__luoshui_zhishi-damage",
+          extra_data = {
+            qiao_ai_target_effect = {
+              kind = "damage", amount = 3, nature = nature,
+              cardId = card:getEffectiveId(), cancelUsesFirst = true,
+            },
+          },
         })
         chosen = tos and tos[1] or chosen
       end
@@ -115,8 +122,7 @@ local function settle(room, card, target, extra)
           to = chosen,
           card = card,
           damage = 3,
-          damageType = Fk:getDamageNature(fk.ThunderDamage) and fk.ThunderDamage
-            or fk.NormalDamage,
+          damageType = nature,
           skillName = skill.name,
         }
       end

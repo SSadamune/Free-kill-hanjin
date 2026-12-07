@@ -13,7 +13,9 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_cost = function(self, event, target, player)
     local use = player.room:askToUseVirtualCard(player, { name = "qiao__slash", skill_name = skill.name,
-      prompt = "#qiao_nianzeng-slash", extra_data = { bypass_times = true, extraUse = true }, cancelable = true, skip = true })
+      prompt = "#qiao_nianzeng-slash",
+      extra_data = { bypass_times = true, extraUse = true, qiao_ai_virtual_attack = {} },
+      cancelable = true, skip = true })
     if use then event:setCostData(self, { use = use }); return true end
   end,
   on_use = function(self, event, target, player)

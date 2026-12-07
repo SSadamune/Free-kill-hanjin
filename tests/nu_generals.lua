@@ -135,6 +135,26 @@ function T:testLizhiDrawThresholdAndRealDistributionOnDying()
     lu.assertEquals(a:getMark("qiao_zhouyou-turn"), 1)
   end)
 end
+function T:testZhouyouRobotDistributesThreeCardsToAConfirmedAlly()
+  run(function(room, tao, ally)
+    fixture.installBlankGenerals(room, { "han", "han", "wei", "wei", "wei", "wei", "wei", "wei" })
+    general(room, tao, "han055")
+    tao.serverplayer:setState(fk.Player_Robot)
+    tao.ai.personalityAxes = nil
+    tao:throwAllCards("he")
+    local cards = {
+      card(room, tao, "qiao__slash").id,
+      card(room, tao, "qiao__lightning").id,
+      card(room, tao, "qiao__peach").id,
+    }
+    room:setPlayerProperty(tao, "hp", 0)
+    lu.assertTrue(tao.ai:isFriend(ally))
+    room.logic:trigger(fk.EnterDying, tao, { who = tao })
+    lu.assertEquals(tao.hp, 1)
+    for _, id in ipairs(cards) do lu.assertIs(room:getCardOwner(id), ally) end
+  end)
+end
+
 function T:testGongqiChangesRangeAndDiscardsOpponentsCard()
   run(function(room, han, to)
     general(room, han, "wu028")

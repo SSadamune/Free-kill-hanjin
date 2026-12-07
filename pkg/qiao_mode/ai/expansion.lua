@@ -6,6 +6,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local RoundSkills = require "packages.qiao.pkg.qiao_mode.ai.round_skills"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local LimitedUses = require "packages.qiao.pkg.qiao_mode.rules.limited_skill_uses"
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
@@ -80,13 +81,12 @@ function M.invoke(ai, key, fields)
   elseif key == "#qiao__skill_wu022_2-invoke" then
     return not player:isHandAreaSealed() and player:getHandcardNum() < player.maxHp
   elseif key == "#qiao__skill_wei022_2-invoke" then
-    return ai:isFriend(target) and target:canSkip(Player.Discard) and target:getMaxCards() <= target.maxHp
-      and (target:getMaxCards() < target.maxHp or not target:isHandAreaSealed())
+    return RoundSkills.yuejian(ai, target)
   elseif key == "#qiao__skill_jin020_1-invoke" then
     local recipient = playerAt(ai, fields, 2)
     return ai:isFriend(recipient) and not recipient:isHandAreaSealed()
   elseif key == "#qiao__retinue_skill_hucheer-invoke" then
-    return ai:isEnemy(target) and not player:isHandAreaSealed()
+    return RoundSkills.hucheer(ai, target)
   elseif key == "#qiao__retinue_skill_wudang_feijun-invoke" or key == "#qiao__skill_jin024_1-invoke" then
     if not ai:isEnemy(target) then return false end
     local damage = trigger(ai)

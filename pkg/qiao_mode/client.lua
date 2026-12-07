@@ -878,6 +878,9 @@ local promptSkipClearCommands = {
 }
 
 function QiaoClient:notifyUI(command, data)
+  if promptSkipClearCommands[command] and isQiaoMode() then
+    BaseClient.notifyUI(self, "QiaoPromptSkipOffer", false)
+  end
   if command == "UpdateRequestUI" and data._type == "Room" then
     BaseClient.notifyUI(self, "QiaoSelectionHint", data.qiaoSelectionMissing or { 0, 0 })
   elseif command == "CancelRequest" or command == "GameOver" or command == "ChangeSelf" then
@@ -983,15 +986,11 @@ function QiaoClient:notifyUI(command, data)
   if pileActionUpdates[command] and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoPileActionChanged", {})
   end
-  if isQiaoMode() then
-    if command == "AskForSkillInvoke" then
-      local offer = (not self.observing and not self.replaying)
-        and PromptSkip.matchInvoke(Self, data[1], data[2]) or false
-      if offer and Self then offer.targetId = Self.id end
-      BaseClient.notifyUI(self, "QiaoPromptSkipOffer", offer)
-    elseif promptSkipClearCommands[command] then
-      BaseClient.notifyUI(self, "QiaoPromptSkipOffer", false)
-    end
+  if command == "AskForSkillInvoke" and isQiaoMode() then
+    local offer = (not self.observing and not self.replaying)
+      and PromptSkip.matchInvoke(Self, data[1], data[2]) or false
+    if offer and Self then offer.targetId = Self.id end
+    BaseClient.notifyUI(self, "QiaoPromptSkipOffer", offer)
   end
 end
 

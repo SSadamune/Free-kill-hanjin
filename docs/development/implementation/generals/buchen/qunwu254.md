@@ -10,6 +10,8 @@
 
 〖扰袭〗检查祖郎在本回合内是否未失去过牌，每轮最多可发动两次。 接线入口为 `fk.EventPhaseStart`。 [qiao__skill_qunwu254_1](../../../../../pkg/qiao_buchen/skills/skill_qunwu254_1.lua)
 
+机器人按本轮剩余次数比较对当前敌人使用【杀】和等待之后敌人结束阶段的收益。原生回归覆盖尚有两次时发动、只剩一次时为濒死目标保留机会。[机器人策略与回归](../../robot-ai.md#限定技与轮次技的机会成本) · [原生用例](../../../../../tests/robot_limited_trigger.lua)
+
 <a id="qunwu254-2"></a>
 
 ## 〖恃力〗

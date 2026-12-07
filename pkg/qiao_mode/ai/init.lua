@@ -13,6 +13,10 @@ local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local VirtualAttack = require "packages.qiao.pkg.qiao_mode.ai.virtual_attack"
+local Transfer = require "packages.qiao.pkg.qiao_mode.ai.transfer"
+local EffectChoice = require "packages.qiao.pkg.qiao_mode.ai.effect_choice"
+local GeneralValue = require "packages.qiao.pkg.qiao_mode.ai.general_value"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
@@ -141,7 +145,10 @@ function Robot:handleAskForSkillInvoke(data)
 end
 
 function Robot:handleAskForUseActiveSkill(data)
-  local reply = Skills.active(self, data)
+  local reply = Transfer.active(self, data)
+  if reply == nil then reply = EffectChoice.targetReply(self, data) end
+  if reply == nil then reply = Skills.active(self, data) end
+  if reply == nil then reply = VirtualAttack.reply(self, data) end
   if reply ~= nil then return reply end
   return SmartAI.handleAskForUseActiveSkill(self, data)
 end
@@ -239,8 +246,12 @@ function Robot:handleAskForResponseCard(data)
     and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then
     local reply = ViewAs.response(self, data[2])
-    local effect = Damage.effect(self, self.player)
+    local effect = Damage.effect(self)
+    if data[2] == "slash" and effect and effect.card and effect.card.trueName == "duel"
+      and type(reply) == "table" and type(reply.card) == "number"
+      and not Damage.shouldAnswerDuel(self, effect) then return "" end
     local expected = data[2] == "slash" and "savage_assault" or "archery_attack"
+    if effect and effect.to ~= self.player then effect = nil end
     if effect and effect.card and effect.card.trueName == expected
       and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, data[2])) then return "" end
     return reply or BuchenResponse.aocai(self)
@@ -254,6 +265,8 @@ end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
+  local replacement = GeneralValue.changeReply(self, component)
+  if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
   if pair then return pair end
   if component and component.url == "packages/qiao/pkg/qiao_mode/qml/ZhoujunValueBox.qml" then

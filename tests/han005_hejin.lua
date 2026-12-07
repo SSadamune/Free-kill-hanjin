@@ -275,4 +275,48 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
   lu.assertEquals(damages[3], 1) -- 火杀被排除
 end
 
+
+function Testqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
+  local room, zhu, tao = FkTest.room, p3(), p2()
+  local enemy = room.players[4]
+  for _, player in ipairs(room.players) do setKingdom(room, player, player == enemy and "wei" or "han") end
+  setHand(room, p1(), { { "qiao__jink" } })
+  local gift, kept = table.unpack(setHand(room, zhu, { { "qiao__lightning" }, { "qiao__peach" } }))
+  setHand(room, tao, {})
+  setHand(room, enemy, {})
+  inRoom(function()
+    room:handleAddLoseSkills(zhu, "qiao__skill_han014_1", nil, false, true)
+    zhu.ai.personalityAxes = nil
+    zhu.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(zhu, "hp", 1)
+    room:setPlayerProperty(tao, "hp", 1)
+    room:setPlayerProperty(enemy, "hp", 4)
+  end)
+  local observed
+  local makeReply = zhu.ai.makeReply
+  function zhu.ai:makeReply()
+    local result = makeReply(self)
+    if self.command == "AskForUseActiveSkill" and self.data[2] == "#qiao__skill_han005_1-use" then
+      observed = result
+    end
+    return result
+  end
+  FkTest.setNextReplies(enemy, { "" })
+  runPlayPhase(room, p1(), { FkTest.ReplyUseSkill(MZ, { zhu }, {}), "" })
+  lu.assertEquals(observed.interaction_data, "qiao__slash")
+  lu.assertEquals(observed.targets, { enemy.id })
+  lu.assertEquals(enemy.hp, 2)
+  lu.assertEquals(tao.hp, 1)
+  lu.assertIs(room:getCardOwner(gift), p1())
+  lu.assertIs(room:getCardOwner(kept), zhu)
+end
+
+function Testqiao_han005:testOutcomeRankingComparesCancelWithTheSameCandidates()
+  local requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+  local scores = { -6, -3 }
+  lu.assertEquals(requests.bestOutcome(scores, function(value) return value end), -3)
+  lu.assertNil(requests.bestOutcome(scores, function(value) return value end, 0))
+  lu.assertEquals(requests.bestOutcome(scores, function(value) return value end, -4), -3)
+end
+
 return { name = "qiao_han005" }

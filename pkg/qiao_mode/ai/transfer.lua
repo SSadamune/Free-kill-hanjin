@@ -1,0 +1,91 @@
+local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+
+local M = {}
+local givePrompts = {
+  ["#qiao__skill_han005_1-give"] = true,
+  ["#qiao_lizhi-give"] = true,
+}
+local distributeSkills = {
+  qiao__skill_han055_2 = true,
+  qiao__skill_wei003_2 = true,
+  qiao__sihai_guiping_skill = true,
+}
+
+local function gain(ai, target, id)
+  return Diplomacy.sideValue(ai, target)
+    * Income.received(ai, target, Cost.gainValue(ai, target, Fk:getCardById(id)), 1)
+end
+
+local function bundle(ai, target, count, cards)
+  local ordered = {}
+  for _, id in ipairs(cards) do
+    table.insert(ordered, { id = id, score = gain(ai, target, id) - Cost.value(ai, id) })
+  end
+  table.sort(ordered, function(a, b) return a.score == b.score and a.id < b.id or a.score > b.score end)
+  local result = { cards = {}, score = 0 }
+  for index = 1, count do
+    local entry = ordered[index]
+    if not entry then return end
+    table.insert(result.cards, entry.id)
+    result.score = result.score + entry.score
+  end
+  return result
+end
+
+local function chooseBundle(ai, targets, count, cancelable)
+  local candidates = {}
+  local enabled = ai:getEnabledCards()
+  for _, target in ipairs(targets) do
+    local plan = bundle(ai, target, count, enabled)
+    if plan then table.insert(candidates, plan) end
+  end
+  local best = Requests.bestOutcome(candidates, function(plan) return plan.score end, cancelable and 0 or nil)
+  if not best then return "" end
+  for _, id in ipairs(best.cards) do
+    if not table.contains(ai:getEnabledCards(), id) then return "" end
+    ai:selectCard(id, true)
+  end
+  return Requests.reply(ai)
+end
+
+local function distribute(ai, extra, cancelable)
+  local candidates, cards = {}, ai:getEnabledCards()
+  local targets = ai:getEnabledTargets()
+  table.sort(targets, function(a, b) return a.seat < b.seat end)
+  for _, target in ipairs(targets) do
+    if (extra.residued_list[tostring(target.id)] or 0) > 0 then
+      local id, value = Requests.bestCard(cards, function(id)
+        return gain(ai, target, id) - Cost.value(ai, id)
+      end)
+      if id then table.insert(candidates, { target = target, id = id, score = value }) end
+    end
+  end
+  local best = Requests.bestOutcome(candidates, function(plan) return plan.score end, cancelable and 0 or nil)
+  if not best then return "" end
+  ai:selectTarget(best.target, true)
+  if not table.contains(ai:getEnabledCards(), best.id) then return "" end
+  ai:selectCard(best.id, true)
+  return Requests.reply(ai)
+end
+
+function M.active(ai, data)
+  local skill, prompt, cancelable, extra = table.unpack(data)
+  extra = extra or {}
+  if skill == "distribution_select_skill" and distributeSkills[extra.skillName] then
+    return distribute(ai, extra, cancelable)
+  end
+  if skill ~= "choose_cards_skill" then return end
+  local fields = (prompt or ""):split(":")
+  if givePrompts[fields[1]] then
+    local id = tonumber(fields[3])
+    local target = id and ai.room:getPlayerById(id)
+    if target then return chooseBundle(ai, { target }, extra.min_num, cancelable) end
+  elseif fields[1] == "#qiao__skill_wei003_2-choose" then
+    return chooseBundle(ai, ai.room:getOtherPlayers(ai.player), extra.min_num, cancelable)
+  end
+end
+
+return M
