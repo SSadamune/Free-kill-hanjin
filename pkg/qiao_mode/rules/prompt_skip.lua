@@ -341,31 +341,38 @@ function M.clearLostSkills(room, player, hiddenOnly)
   end
 end
 
+local function isTargetPendingInRequest(req, target)
+  local controller = target and target.serverplayer
+  local pending = controller and type(req.pending_requests) == "table" and req.pending_requests[controller]
+  return type(pending) == "table" and table.contains(pending, target.id)
+end
+
 local function activeInvokeFor(room, target)
   if not room or not target then return nil, nil, false end
   local req = room.current_request
-  if req and not req._asked and req.command == "AskForSkillInvoke"
-    and type(req.players) == "table" and table.contains(req.players, target)
-    and type(req.data) == "table" then
-    local payload = req.data[target.id]
-    if type(payload) == "table" then
-      return payload[1], payload[2], true
-    end
+  if not req or req._asked or req.command ~= "AskForSkillInvoke" then
+    return nil, nil, false
   end
-  local stack = room.qiaoActiveSkillInvoke and room.qiaoActiveSkillInvoke[target.id]
-  local top = stack and stack[#stack]
-  if top then
-    return top.skill_name, top.prompt, true
+  if type(req.players) ~= "table" or not table.contains(req.players, target) then
+    return nil, nil, false
   end
-  return nil, nil, false
+  if type(req.result) == "table" and req.result[target.id] ~= nil then
+    return nil, nil, false
+  end
+  if isTargetPendingInRequest(req, target) then
+    return nil, nil, false
+  end
+  local payload = type(req.data) == "table" and req.data[target.id] or nil
+  if type(payload) ~= "table" then
+    return nil, nil, false
+  end
+  return payload[1], payload[2], true
 end
 
 local function canAcceptSkip(room, target, entry)
   local reqSkill, reqPrompt, hasActive = activeInvokeFor(room, target)
-  if hasActive then
-    return entryMatches(entry, target, reqSkill, reqPrompt)
-  end
-  return entryMatches(entry, target, entry.skill_name, nil)
+  if not hasActive then return false end
+  return entryMatches(entry, target, reqSkill, reqPrompt)
 end
 
 local function resolveControlledTarget(room, sender, entry, skipped)
@@ -459,18 +466,6 @@ function M.installServer(room)
           return false
         end
       end
-      self.qiaoActiveSkillInvoke = self.qiaoActiveSkillInvoke or {}
-      local stack = self.qiaoActiveSkillInvoke[player.id]
-      if not stack then
-        stack = {}
-        self.qiaoActiveSkillInvoke[player.id] = stack
-      end
-      table.insert(stack, { skill_name = params.skill_name, prompt = params.prompt })
-      local ok, result = pcall(askInvoke, self, player, params)
-      table.remove(stack)
-      if #stack == 0 then self.qiaoActiveSkillInvoke[player.id] = nil end
-      if not ok then error(result, 0) end
-      return result
     end
     return askInvoke(self, player, params)
   end

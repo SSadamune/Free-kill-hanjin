@@ -472,6 +472,22 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     local e2Card = give(e2, "qiao__peach", Card.Heart, 8)
     local e1Hp = e1.hp
 
+    local function invokeWanglieWithWait(target, controller, onWait)
+      local conn = controller._splayer
+      local origWait = conn.waitForReply
+      local called = false
+      conn.waitForReply = function(self, timeout)
+        called = true
+        return onWait(self, timeout)
+      end
+      local okCall, resOrErr = pcall(function()
+        return room:askToSkillInvoke(target, { skill_name = WANGLIE })
+      end)
+      conn.waitForReply = origWait
+      if not okCall then error(resOrErr, 0) end
+      return resOrErr, called
+    end
+
     local askCount = 0
     local firstOffer, ownResumeBadge, otherSawBadge, ownSnapshotMark, otherSnapshotMark
     local usedTimesAfterResume
@@ -479,20 +495,30 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     local origAsk = room.askToSkillInvoke
     room.askToSkillInvoke = function(self, who, params, ...)
       if who == cd and params and params.skill_name == WANGLIE then
-        askCount = askCount + 1
-        if askCount == 1 then
-          firstOffer = PromptSkip.matchInvoke(cd, params.skill_name, params.prompt)
-          -- 模拟点击底部「本阶段不再提示」按钮：先发 PushRequest 再取消本次询问
-          room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" })
-          ownResumeBadge = table.find(SkillStatus.forPlayer(cd, true), function(s) return s.id == SKIP_MARK end)
-          otherSawBadge = table.find(SkillStatus.forPlayer(cd, false), function(s) return s.id == SKIP_MARK end)
-          local snapSelf = room:serialize(cd)
-          local snapOther = room:serialize(e1)
-          ownSnapshotMark = cbor.decode(snapSelf.players[cd.id].mark)[SKIP_MARK]
-          otherSnapshotMark = cbor.decode(snapOther.players[cd.id].mark)[SKIP_MARK]
-          return false
+        local conn = cd._splayer
+        local origWait = conn.waitForReply
+        conn.waitForReply = function(s, timeout)
+          askCount = askCount + 1
+          if askCount == 1 then
+            firstOffer = PromptSkip.matchInvoke(cd, params.skill_name, params.prompt)
+            -- 模拟点击底部「本阶段不再提示」按钮：在真实活跃询问中先发 PushRequest 再取消本次询问
+            lu.assertTrue(room.callbacks[PromptSkip.COMMAND](room, cd.id, {
+              tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true",
+            }) ~= false)
+            ownResumeBadge = table.find(SkillStatus.forPlayer(cd, true), function(st) return st.id == SKIP_MARK end)
+            otherSawBadge = table.find(SkillStatus.forPlayer(cd, false), function(st) return st.id == SKIP_MARK end)
+            local snapSelf = room:serialize(cd)
+            local snapOther = room:serialize(e1)
+            ownSnapshotMark = cbor.decode(snapSelf.players[cd.id].mark)[SKIP_MARK]
+            otherSnapshotMark = cbor.decode(snapOther.players[cd.id].mark)[SKIP_MARK]
+            return cbor.encode("")
+          end
+          return cbor.encode("1")
         end
-        return true
+        local okAsk, resAsk = pcall(origAsk, self, who, params, ...)
+        conn.waitForReply = origWait
+        if not okAsk then error(resAsk, 0) end
+        return resAsk
       end
       return origAsk(self, who, params, ...)
     end
@@ -542,21 +568,40 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     lu.assertFalse(table.contains(e2:getCardIds("h"), e2Card.id))
     lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE))
 
-    -- 2. 未手动恢复时，出牌阶段结束自动静默清零；非出牌阶段的 PushRequest 跳过请求应被拒绝
+    -- 2. 未手动恢复时，出牌阶段结束即自动静默清零（进入下一阶段前已清空）；非出牌阶段的跳过请求被拒绝
     for i = 1, 2 do
       local filler = room:printCard("qiao__peach", Card.Diamond, i)
       table.insert(room.draw_pile, 1, filler.id)
     end
     local ex2 = give(cd, "ex_nihilo", Card.Spade, 8)
     local skippedDuringPlay = false
+    local clearedBeforeDiscard = false
     local origAsk2 = room.askToSkillInvoke
     room.askToSkillInvoke = function(self, who, params, ...)
       if who == cd and params and params.skill_name == WANGLIE then
-        room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" })
-        skippedDuringPlay = PromptSkip.isStoredSkipped(cd, WANGLIE)
-        return false
+        local conn = cd._splayer
+        local origWait = conn.waitForReply
+        conn.waitForReply = function(s, timeout)
+          lu.assertTrue(room.callbacks[PromptSkip.COMMAND](room, cd.id, {
+            tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true",
+          }) ~= false)
+          skippedDuringPlay = PromptSkip.isStoredSkipped(cd, WANGLIE)
+          return cbor.encode("")
+        end
+        local okAsk, resAsk = pcall(origAsk2, self, who, params, ...)
+        conn.waitForReply = origWait
+        if not okAsk then error(resAsk, 0) end
+        return resAsk
       end
       return origAsk2(self, who, params, ...)
+    end
+    local origTrigger2 = room.logic.trigger
+    room.logic.trigger = function(self, ev, target, data, refreshOnly)
+      local r1, r2 = origTrigger2(self, ev, target, data, refreshOnly)
+      if ev == fk.EventPhaseEnd and not refreshOnly and target == cd and data and data.phase == Player.Play then
+        clearedBeforeDiscard = not PromptSkip.isStoredSkipped(cd, WANGLIE)
+      end
+      return r1, r2
     end
     local turn2 = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Play, Player.Discard }))
     FkTest.setNextReplies(cd, {
@@ -565,12 +610,76 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     })
     local ok2, err2 = pcall(function() turn2:exec() end)
     room.askToSkillInvoke = origAsk2
+    room.logic.trigger = origTrigger2
     if not ok2 then error(err2, 0) end
     lu.assertTrue(skippedDuringPlay)
+    lu.assertTrue(clearedBeforeDiscard, "出牌阶段结束时（进入弃牌阶段前）必须自动清零往烈跳过标记")
     lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "出牌阶段结束后必须自动清零跳过标记")
     cd.phase = Player.Discard
     lu.assertFalse(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
     lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "非出牌阶段不得写入往烈跳过标记")
+
+    -- 2b. 询问关闭后，同出牌阶段内收到迟到的跳过点击必须拒收、标记保持为空，后续用牌照常弹出往烈询问
+    clearCards(cd)
+    clearCards(e1)
+    for i = 1, 2 do
+      local filler = room:printCard("qiao__peach", Card.Club, i)
+      table.insert(room.draw_pile, 1, filler.id)
+    end
+    local lateEx = give(cd, "ex_nihilo", Card.Diamond, 7)
+    local lateSlash = give(cd, "qiao__slash", Card.Club, 9)
+    local lateJink = give(e1, "qiao__jink", Card.Heart, 4)
+    local e1HpLate = e1.hp
+    local lateAskCount = 0
+    local lateWithTargetRejected, lateAutoTargetRejected, markEmptyAfterLateClick
+    local origAskLate = room.askToSkillInvoke
+    room.askToSkillInvoke = function(self, who, params, ...)
+      if who == cd and params and params.skill_name == WANGLIE then
+        local conn = cd._splayer
+        local origWait = conn.waitForReply
+        local currentCount
+        conn.waitForReply = function(s, timeout)
+          lateAskCount = lateAskCount + 1
+          currentCount = lateAskCount
+          if currentCount == 1 then
+            return cbor.encode("") -- 正常取消本次询问，未点跳过
+          end
+          return cbor.encode("1") -- 后续出杀照常弹窗并确认强命
+        end
+        local okAsk, resAsk = pcall(origAskLate, self, who, params, ...)
+        conn.waitForReply = origWait
+        if not okAsk then error(resAsk, 0) end
+        if currentCount == 1 then
+          -- 此时 AskForSkillInvoke 请求已关闭，但陈到仍明置且仍处于出牌阶段
+          lu.assertEquals(cd.phase, Player.Play)
+          lu.assertNil(room.current_request)
+          lateWithTargetRejected = not PromptSkip.handlePushRequest(room, cd.id, {
+            tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
+          })
+          lateAutoTargetRejected = not PromptSkip.handlePushRequest(room, cd.id, {
+            tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true",
+          })
+          markEmptyAfterLateClick = not PromptSkip.isStoredSkipped(cd, WANGLIE)
+        end
+        return resAsk
+      end
+      return origAskLate(self, who, params, ...)
+    end
+    local turnLate = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Play }))
+    FkTest.setNextReplies(cd, {
+      { card = lateEx.id, targets = {} },
+      { card = lateSlash.id, targets = { e1.id } },
+      "",
+    })
+    local okLate, errLate = pcall(function() turnLate:exec() end)
+    room.askToSkillInvoke = origAskLate
+    if not okLate then error(errLate, 0) end
+    lu.assertTrue(lateWithTargetRejected, "询问关闭后带座位 ID 的迟到跳过点击必须被拒绝")
+    lu.assertTrue(lateAutoTargetRejected, "询问关闭后省略座位 ID 的迟到跳过点击必须被拒绝")
+    lu.assertTrue(markEmptyAfterLateClick, "迟到点击被拒后往烈跳过标记必须仍为空")
+    lu.assertEquals(lateAskCount, 2, "迟到点击不得静默关闭本阶段后续往烈询问")
+    lu.assertEquals(e1.hp, e1HpLate - 1)
+    lu.assertTrue(table.contains(e1:getCardIds("h"), lateJink.id))
 
     -- 3. 暗置陈到预亮往烈：暗置确认期间不提供跳过按钮，确认一次即明置发动
     cd:hideGeneral(false)
@@ -609,16 +718,24 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     lu.assertEquals(e1.hp, e1Hp3 - 1)
     lu.assertTrue(table.contains(e1:getCardIds("h"), e1Jink3.id))
 
-    -- 4. 暗置武将或角色阵亡时自动清理跳过标记
+    -- 4. 暗置武将或角色阵亡时自动清理跳过标记（先在真实活跃询问中写入，再验证暗置／阵亡清零）
     cd.phase = Player.Play
-    lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+    local _, hideAskSeen = invokeWanglieWithWait(cd, cd, function()
+      lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+      return cbor.encode("")
+    end)
+    lu.assertTrue(hideAskSeen)
     lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE))
     cd:hideGeneral(false)
     lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "暗置陈到后应自动清除往烈跳过标记")
 
     cd:revealGeneral(false)
     cd.phase = Player.Play
-    lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+    local _, killAskSeen = invokeWanglieWithWait(cd, cd, function()
+      lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+      return cbor.encode("")
+    end)
+    lu.assertTrue(killAskSeen)
     lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE))
     room:killPlayer { who = cd }
     lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "阵亡后应自动清除往烈跳过标记")
@@ -677,25 +794,33 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipUnderZongziContro
     local origAsk = room.askToSkillInvoke
     room.askToSkillInvoke = function(self, who, params, ...)
       if who == cd and params and params.skill_name == WANGLIE then
-        askCount = askCount + 1
-        if askCount == 1 then
-          -- 钟会作为实际控制者发送 PushRequest（不带第 5 段时也应准确落到陈到）
-          zhAutoTargetOk = PromptSkip.handlePushRequest(room, zh.id, {
-            tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "true",
-          })
-          -- 被控中的陈到本人与无关路人均不得改写或解除跳过偏好
-          cdSelfRejected = not PromptSkip.handlePushRequest(room, cd.id, {
-            tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
-          })
-          e1ForgeRejected = not PromptSkip.handlePushRequest(room, e1.id, {
-            tostring(e1.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
-          })
-          snapZhMark = cbor.decode(room:serialize(zh).players[cd.id].mark)[SKIP_MARK]
-          snapCdMark = cbor.decode(room:serialize(cd).players[cd.id].mark)[SKIP_MARK]
-          snapE1Mark = cbor.decode(room:serialize(e1).players[cd.id].mark)[SKIP_MARK]
-          return false
+        local conn = zh._splayer
+        local origWait = conn.waitForReply
+        conn.waitForReply = function(s, timeout)
+          askCount = askCount + 1
+          if askCount == 1 then
+            -- 钟会作为实际控制者在真实活跃询问中发送 PushRequest（不带第 5 段时也应准确落到陈到）
+            zhAutoTargetOk = PromptSkip.handlePushRequest(room, zh.id, {
+              tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "true",
+            })
+            -- 被控中的陈到本人与无关路人均不得改写或解除跳过偏好
+            cdSelfRejected = not PromptSkip.handlePushRequest(room, cd.id, {
+              tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
+            })
+            e1ForgeRejected = not PromptSkip.handlePushRequest(room, e1.id, {
+              tostring(e1.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
+            })
+            snapZhMark = cbor.decode(room:serialize(zh).players[cd.id].mark)[SKIP_MARK]
+            snapCdMark = cbor.decode(room:serialize(cd).players[cd.id].mark)[SKIP_MARK]
+            snapE1Mark = cbor.decode(room:serialize(e1).players[cd.id].mark)[SKIP_MARK]
+            return cbor.encode("")
+          end
+          return cbor.encode("1")
         end
-        return true
+        local okAsk, resAsk = pcall(origAsk, self, who, params, ...)
+        conn.waitForReply = origWait
+        if not okAsk then error(resAsk, 0) end
+        return resAsk
       end
       return origAsk(self, who, params, ...)
     end
@@ -762,14 +887,28 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipUnderZongziContro
     lu.assertEquals(sentMarks[2].pid, cd.id)
     lu.assertEquals(sentMarks[2].value, 0)
 
-    -- 交还控制权后，钟会不再能操纵陈到跳过，陈到恢复本人权限
+    -- 交还控制权后，钟会不再能操纵陈到跳过，陈到在真实活跃询问中恢复本人权限
     cd.phase = Player.Play
-    lu.assertFalse(PromptSkip.handlePushRequest(room, zh.id, {
-      tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
-    }))
-    lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, {
-      tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
-    }))
+    local postControlAskSeen, zhPostRejected, cdPostAccepted = false, false, false
+    local origCdWait = cd._splayer.waitForReply
+    cd._splayer.waitForReply = function(self, timeout)
+      postControlAskSeen = true
+      zhPostRejected = not PromptSkip.handlePushRequest(room, zh.id, {
+        tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
+      })
+      cdPostAccepted = PromptSkip.handlePushRequest(room, cd.id, {
+        tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
+      })
+      return cbor.encode("")
+    end
+    local okPost, errPost = pcall(function()
+      lu.assertFalse(room:askToSkillInvoke(cd, { skill_name = WANGLIE }))
+    end)
+    cd._splayer.waitForReply = origCdWait
+    if not okPost then error(errPost, 0) end
+    lu.assertTrue(postControlAskSeen)
+    lu.assertTrue(zhPostRejected, "归还控制权后钟会不得再写入陈到跳过状态")
+    lu.assertTrue(cdPostAccepted, "归还控制权后陈到在活跃询问中应恢复跳过权限")
     lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE))
   end)
 end

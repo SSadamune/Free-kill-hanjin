@@ -1087,13 +1087,38 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
         return origSetMark(self, p, name, val)
       end
 
+      local function enableSkipInActiveInvoke(target, skillName, skipId, viaCallback)
+        local origWait = target._splayer.waitForReply
+        local askSeen, accepted = false, false
+        target._splayer.waitForReply = function(self, timeout)
+          askSeen = true
+          if viaCallback then
+            accepted = server.callbacks[PromptSkip.COMMAND](server, target.id, {
+              tostring(target.id), PromptSkip.COMMAND, skipId, "true",
+            }) ~= false
+          else
+            accepted = PromptSkip.handlePushRequest(server, target.id, {
+              tostring(target.id), PromptSkip.COMMAND, skipId, "true",
+            })
+          end
+          return cbor.encode("")
+        end
+        local okAsk, errAsk = pcall(function()
+          lu.assertFalse(server:askToSkillInvoke(target, { skill_name = skillName }))
+        end)
+        target._splayer.waitForReply = origWait
+        if not okAsk then error(errAsk, 0) end
+        lu.assertTrue(askSeen)
+        lu.assertTrue(accepted)
+      end
+
       local okInner, errInner = pcall(function()
         me.hp = 2
         me.maxHp = 4
         local c1 = server:printCard("qiao__jink", Card.Spade, 2)
         server:obtainCard(me, c1, false, fk.ReasonJustMove)
-        -- 开启含 -turn 的 game 作用域跳过
-        lu.assertTrue(server.callbacks[PromptSkip.COMMAND](server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "true" }) ~= false)
+        -- 在真实活跃询问中开启含 -turn 的 game 作用域跳过
+        enableSkipInActiveInvoke(me, customSkill, customId, true)
         lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
         -- 手牌 1 <= 上限 2：askToSkillInvoke 直接被公共接口抑制返回 false，无需客户端回复
         lu.assertFalse(server:askToSkillInvoke(me, { skill_name = customSkill }))
@@ -1105,9 +1130,9 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
         FkTest.setNextReplies(me, { "1" })
         lu.assertTrue(server:askToSkillInvoke(me, { skill_name = customSkill }))
 
-        -- 在甲（me）的回合内，回合外角色乙（other）设置 phase 与 turn 两种跳过偏好
-        lu.assertTrue(PromptSkip.handlePushRequest(server, other.id, { tostring(other.id), PromptSkip.COMMAND, offTurnPhaseId, "true" }))
-        lu.assertTrue(PromptSkip.handlePushRequest(server, other.id, { tostring(other.id), PromptSkip.COMMAND, offTurnTurnId, "true" }))
+        -- 在甲（me）的回合前，回合外角色乙（other）在各自真实活跃询问中设置 phase 与 turn 两种跳过偏好
+        enableSkipInActiveInvoke(other, "__test_offturn_phase_skill", offTurnPhaseId, false)
+        enableSkipInActiveInvoke(other, "__test_offturn_turn_skill", offTurnTurnId, false)
         lu.assertTrue(PromptSkip.isStoredSkipped(other, offTurnPhaseId))
         lu.assertTrue(PromptSkip.isStoredSkipped(other, offTurnTurnId))
 
@@ -1304,17 +1329,46 @@ function Testqiao_client_query_paths:testPromptSkipEndEventCleanupPreservesDurin
         lu.assertTrue(PromptSkip.setSkipped(server, me, phaseExistingId, true))
         lu.assertTrue(PromptSkip.setSkipped(server, other, turnExistingId, true))
 
-        local turn = GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Play }))
-        FkTest.setNextReplies(me, { "" })
-        turn:exec()
+        local phaseExistingClearedAfterPhaseEnd, phaseNewClearedAfterPhaseEnd
+        local turnExistingKeptAfterPhaseEnd
+        local phaseExistingClearedInNextPhase, phaseNewClearedInNextPhase
+        local turnExistingKeptInNextPhase
+        local origTrigger = server.logic.trigger
+        server.logic.trigger = function(self, ev, target, data, refreshOnly)
+          local r1, r2 = origTrigger(self, ev, target, data, refreshOnly)
+          if not refreshOnly and target == me and data then
+            if ev == fk.EventPhaseEnd and data.phase == Player.Play then
+              -- 出牌阶段 EventPhaseEnd 返回后（回合末之前），原有与新设两个阶段偏好必须均已清零
+              phaseExistingClearedAfterPhaseEnd = not PromptSkip.isStoredSkipped(me, phaseExistingId)
+              phaseNewClearedAfterPhaseEnd = not PromptSkip.isStoredSkipped(me, phaseNewId)
+              turnExistingKeptAfterPhaseEnd = PromptSkip.isStoredSkipped(other, turnExistingId)
+            elseif ev == fk.EventPhaseStart and data.phase == Player.Discard then
+              -- 进入下一阶段（弃牌阶段开始，回合末之前）再次确认阶段偏好未泄露到下一阶段
+              phaseExistingClearedInNextPhase = not PromptSkip.isStoredSkipped(me, phaseExistingId)
+              phaseNewClearedInNextPhase = not PromptSkip.isStoredSkipped(me, phaseNewId)
+              turnExistingKeptInNextPhase = PromptSkip.isStoredSkipped(other, turnExistingId)
+            end
+          end
+          return r1, r2
+        end
 
-        -- 断言 phase 结束效果：原有偏好仍生效，新设偏好在阶段末已写入且离开阶段后清零
+        local turn = GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Play, Player.Discard }))
+        FkTest.setNextReplies(me, { "" })
+        local okTurn, errTurn = pcall(function() turn:exec() end)
+        server.logic.trigger = origTrigger
+        if not okTurn then error(errTurn, 0) end
+
+        -- 断言 phase 结束效果：原有偏好仍生效，新设偏好在阶段末已写入且在回合末前（EventPhaseEnd 返回后及进入弃牌阶段时）均已清零
         lu.assertTrue(phaseExistingKeptInEnd, "EventPhaseEnd 技能结算时，原有 phase 跳过偏好必须仍然生效")
         lu.assertFalse(phaseExistingInvoked, "EventPhaseEnd 技能结算时，原有 phase 偏好应抑制询问")
         lu.assertTrue(phaseNewAskSeen)
         lu.assertTrue(phaseNewStoredInEnd, "EventPhaseEnd 技能结算中点击跳过应即时写入")
-        lu.assertFalse(PromptSkip.isStoredSkipped(me, phaseExistingId), "离开阶段后原有 phase 偏好应清零")
-        lu.assertFalse(PromptSkip.isStoredSkipped(me, phaseNewId), "阶段末技能中新设的 phase 偏好离开该阶段后必须清零")
+        lu.assertTrue(phaseExistingClearedAfterPhaseEnd, "出牌阶段 EventPhaseEnd 返回后（回合末前）原有 phase 偏好必须已清零")
+        lu.assertTrue(phaseNewClearedAfterPhaseEnd, "出牌阶段 EventPhaseEnd 返回后（回合末前）阶段末新设 phase 偏好必须已清零")
+        lu.assertTrue(turnExistingKeptAfterPhaseEnd, "出牌阶段结束不得提前清理 turn 偏好")
+        lu.assertTrue(phaseExistingClearedInNextPhase, "进入弃牌阶段时原有 phase 偏好必须保持清零")
+        lu.assertTrue(phaseNewClearedInNextPhase, "进入弃牌阶段时阶段末新设 phase 偏好不得延续到下一阶段")
+        lu.assertTrue(turnExistingKeptInNextPhase, "进入弃牌阶段时 turn 偏好应继续保留")
 
         -- 断言 turn 结束效果：原有偏好仍生效，新设偏好在回合末已写入且离开回合后清零
         lu.assertTrue(turnExistingKeptInEnd, "TurnEnd 技能结算时，原有 turn 跳过偏好必须仍然生效")
