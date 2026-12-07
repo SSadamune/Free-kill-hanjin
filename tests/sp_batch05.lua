@@ -625,6 +625,155 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
   end)
 end
 
+function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipUnderZongziControl()
+  local room = support.initBlankQiaoRoom { "shu", "qun", "wei", "wu", "han", "shu", "jin", "wei" }
+  local cd, zh, e1, e2 = table.unpack(room.players, 1, 4)
+  local WANGLIE = "qiao__skill_shu067_1"
+  local SKIP_MARK = PromptSkip.markName(WANGLIE)
+
+  inRoom(function()
+    killSeatsFrom(room, 5)
+    installSeat(room, cd, "qiao_heg__shu067", "qiao_test__shu_2", "shu")
+    installSeat(room, zh, "qiao_heg__am_weishujin028", "qiao_test__qun_2", "qun")
+    installSeat(room, e1, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+    installSeat(room, e2, "qiao_test__wu_1", "qiao_test__wu_2", "wu")
+
+    clearCards(cd)
+    clearCards(zh)
+    clearCards(e1)
+    clearCards(e2)
+    for i = 1, 4 do
+      local filler = room:printCard("qiao__peach", Card.Heart, i)
+      table.insert(room.draw_pile, 1, filler.id)
+    end
+    local ex = give(cd, "ex_nihilo", Card.Heart, 7)
+    local dism = give(cd, "qiao__dismantlement", Card.Club, 4)
+    local slash = give(cd, "qiao__slash", Card.Spade, 9)
+    local e1Jink = give(e1, "qiao__jink", Card.Diamond, 6)
+    local e2Card = give(e2, "qiao__peach", Card.Heart, 8)
+    local e1Hp = e1.hp
+
+    -- 记录私密 SetPlayerMark 通知的收件连接
+    local sentMarks = {}
+    local savedNotify = {}
+    for _, who in ipairs({ cd, zh, e1 }) do
+      local conn = who._splayer
+      local orig = conn.doNotify
+      savedNotify[conn] = orig
+      conn.doNotify = function(self, cmd, payload)
+        if cmd == "SetPlayerMark" then
+          local decoded = cbor.decode(payload)
+          if decoded[2] == SKIP_MARK then
+            table.insert(sentMarks, { conn = self, pid = decoded[1], value = decoded[3] })
+          end
+        end
+        if orig then return orig(self, cmd, payload) end
+      end
+    end
+
+    local askCount = 0
+    local snapZhMark, snapCdMark, snapE1Mark
+    local cdSelfRejected, e1ForgeRejected, zhAutoTargetOk
+    local origAsk = room.askToSkillInvoke
+    room.askToSkillInvoke = function(self, who, params, ...)
+      if who == cd and params and params.skill_name == WANGLIE then
+        askCount = askCount + 1
+        if askCount == 1 then
+          -- 钟会作为实际控制者发送 PushRequest（不带第 5 段时也应准确落到陈到）
+          zhAutoTargetOk = PromptSkip.handlePushRequest(room, zh.id, {
+            tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "true",
+          })
+          -- 被控中的陈到本人与无关路人均不得改写或解除跳过偏好
+          cdSelfRejected = not PromptSkip.handlePushRequest(room, cd.id, {
+            tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
+          })
+          e1ForgeRejected = not PromptSkip.handlePushRequest(room, e1.id, {
+            tostring(e1.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
+          })
+          snapZhMark = cbor.decode(room:serialize(zh).players[cd.id].mark)[SKIP_MARK]
+          snapCdMark = cbor.decode(room:serialize(cd).players[cd.id].mark)[SKIP_MARK]
+          snapE1Mark = cbor.decode(room:serialize(e1).players[cd.id].mark)[SKIP_MARK]
+          return false
+        end
+        return true
+      end
+      return origAsk(self, who, params, ...)
+    end
+
+    local origTrigger = room.logic.trigger
+    room.logic.trigger = function(self, ev, target, data, refreshOnly)
+      local r1, r2 = origTrigger(self, ev, target, data, refreshOnly)
+      if ev == fk.CardUseFinished and not refreshOnly and target == cd and data.card == dism then
+        -- 静音期间拆桥未再弹窗；此时钟会在陈到受控视角点击「恢复往烈提示」（附带 targetId=cd.id）
+        lu.assertEquals(askCount, 1)
+        lu.assertTrue(PromptSkip.handlePushRequest(room, zh.id, {
+          tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),
+        }))
+      end
+      return r1, r2
+    end
+
+    local origNull = room.askToNullification
+    room.askToNullification = function() return nil end
+
+    local ok, err = pcall(function()
+      zh:control(cd)
+      -- 模拟引擎切到受控座位视角：将钟会连接放入陈到的 _observers
+      table.removeOne(zh._observers, zh._splayer)
+      table.insertIfNeed(cd._observers, zh._splayer)
+
+      local turn = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Play }))
+      FkTest.setNextReplies(zh, {
+        { card = ex.id, targets = {} },
+        { card = dism.id, targets = { e2.id } },
+        { card = slash.id, targets = { e1.id } },
+        "",
+      })
+      turn:exec()
+
+      table.removeOne(cd._observers, zh._splayer)
+      table.insertIfNeed(zh._observers, zh._splayer)
+      zh:uncontrol(cd)
+    end)
+
+    room.askToNullification = origNull
+    room.askToSkillInvoke = origAsk
+    room.logic.trigger = origTrigger
+    for conn, orig in pairs(savedNotify) do conn.doNotify = orig end
+    if not ok then error(err, 0) end
+
+    lu.assertTrue(zhAutoTargetOk, "钟会控制陈到时发送跳过应写入陈到座位")
+    lu.assertTrue(cdSelfRejected, "被控制中的陈到本人不得改写跳过状态")
+    lu.assertTrue(e1ForgeRejected, "其他玩家不得伪造座位 ID 改写陈到跳过状态")
+    lu.assertEquals(snapZhMark, 1, "控制者钟会的重连快照应保留受控陈到的跳过偏好")
+    lu.assertNil(snapCdMark, "失去控制权的陈到快照不应暴露无效恢复标签")
+    lu.assertNil(snapE1Mark, "无关玩家快照不得泄露跳过偏好")
+    lu.assertFalse(PromptSkip.isStoredSkipped(zh, WANGLIE), "偏好不得错写到钟会自己身上")
+    lu.assertEquals(askCount, 2, "钟会跳过后拆桥零询问，恢复后出杀正常弹窗")
+    lu.assertEquals(e1.hp, e1Hp - 1, "恢复后钟会替陈到发动往烈应强命造伤")
+    lu.assertTrue(table.contains(e1:getCardIds("h"), e1Jink.id))
+
+    -- 验证私密同步全部发给控制者钟会（先 1 后 0），未发给路人
+    lu.assertEquals(#sentMarks, 2)
+    lu.assertEquals(sentMarks[1].conn, zh._splayer)
+    lu.assertEquals(sentMarks[1].pid, cd.id)
+    lu.assertEquals(sentMarks[1].value, 1)
+    lu.assertEquals(sentMarks[2].conn, zh._splayer)
+    lu.assertEquals(sentMarks[2].pid, cd.id)
+    lu.assertEquals(sentMarks[2].value, 0)
+
+    -- 交还控制权后，钟会不再能操纵陈到跳过，陈到恢复本人权限
+    cd.phase = Player.Play
+    lu.assertFalse(PromptSkip.handlePushRequest(room, zh.id, {
+      tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
+    }))
+    lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, {
+      tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true", tostring(cd.id),
+    }))
+    lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE))
+  end)
+end
+
 function Testqiao_sp_batch05:testQun209MuludawangYushouXionglingAndXiangbing()
   local room = support.initBlankQiaoRoom { "qun", "shu", "wei", "wu", "han", "jin", "wei", "wu" }
   local mulu, a, b, c = table.unpack(room.players, 1, 4)

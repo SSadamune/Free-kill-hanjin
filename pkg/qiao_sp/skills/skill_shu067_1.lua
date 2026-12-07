@@ -21,7 +21,7 @@ PromptSkip.register({
   resume_description = "#qiao__skill_shu067_1-resume-desc",
   can_skip = function(player)
     return player ~= nil and player.phase == Player.Play
-      and player:hasShownSkill(skill.name)
+      and PromptSkip.hasPublicShownSkill(player, skill.name)
       and SP.present(player)
   end,
 })

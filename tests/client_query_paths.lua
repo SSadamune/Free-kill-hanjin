@@ -939,6 +939,41 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       lu.assertNotNil(offer)
       lu.assertEquals(offer.data.id, WANGLIE)
       lu.assertEquals(offer.data.label, "本阶段不再提示")
+      lu.assertEquals(offer.data.targetId, cMe.id)
+
+      -- 1b. 暗置预亮陈到经原生客户端 addSkill(fake=true) 路径：即使原生 hasShownSkill 误报 true，
+      --     客户端也不得展示「本阶段不再提示」，明置后恢复、再次暗置后隐藏。
+      cMe:loseSkill(WANGLIE)
+      cMe.qiaoPublicDetailSkills = {}
+      client:addSkill { cMe.id, WANGLIE, true }
+      lu.assertTrue(cMe:hasShownSkill(WANGLIE), "应复现锁定引擎把可见假技能加入 player_skills 的原生路径")
+      lu.assertFalse(PromptSkip.hasPublicShownSkill(cMe, WANGLIE))
+      events = {}
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
+      local hiddenOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertNotNil(hiddenOffer)
+      lu.assertFalse(hiddenOffer.data, "暗置预亮陈到不得向客户端下发跳过按钮")
+
+      client:loseSkill { cMe.id, WANGLIE, true }
+      client:addSkill { cMe.id, WANGLIE }
+      lu.assertTrue(PromptSkip.hasPublicShownSkill(cMe, WANGLIE))
+      events = {}
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
+      local revealedOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertNotNil(revealedOffer)
+      lu.assertEquals(revealedOffer.data.id, WANGLIE)
+      lu.assertEquals(revealedOffer.data.targetId, cMe.id)
+
+      client:loseSkill { cMe.id, WANGLIE }
+      client:addSkill { cMe.id, WANGLIE, true }
+      events = {}
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
+      local rehiddenOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertFalse(rehiddenOffer.data)
+
+      -- 恢复明置以继续验证后续取消、旁观及头像标签流程
+      client:loseSkill { cMe.id, WANGLIE, true }
+      client:addSkill { cMe.id, WANGLIE }
 
       events = {}
       client:notifyUI("CancelRequest", {})
@@ -986,6 +1021,18 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       client.observing = false
       Self = cOther
       lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
+
+      -- 1c. 受控视角切换（模拟钟会经 ChangeSelf 切到陈到视角，再切回自己）
+      events = {}
+      Self = cMe
+      client:notifyUI("ChangeSelf", cMe.id)
+      lu.assertNotNil(table.find(events, function(e) return e.cmd == "QiaoSkillStatusChanged" end))
+      local controlledTag = table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end)
+      lu.assertNotNil(controlledTag)
+      lu.assertEquals(controlledTag.skipId, WANGLIE)
+      Self = cOther
+      client:notifyUI("ChangeSelf", cOther.id)
+      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
     end)
 
     client.client.notifyUI = baseNotify
@@ -994,8 +1041,16 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
   end)
 
   -- 2. 公共接口扩展性回归：验证 game 作用域 + 条件跳过（如未来弃牌阶段阴阳鱼仅未超上限时跳过）
-  local customId = "__test_prompt_skip_game_cond"
+  -- 3. 验证含引擎清理片段的 ID（如 example-turn）跨回合与 clearHistory 保持私密且零 setPlayerMark 广播
+  -- 4. 验证回合外角色设置的 phase / turn 偏好在他人阶段末、回合末被静默清理
+  local customId = "example-turn"
   local customSkill = "__test_prompt_skip_fish"
+  local offTurnPhaseId = "__test_prompt_skip_offturn_phase"
+  local offTurnTurnId = "__test_prompt_skip_offturn_turn"
+  lu.assertNil(PromptSkip.markName(customId):find("-turn", 1, true), "内部标记名不得包含引擎自动清理片段 -turn")
+  lu.assertNil(PromptSkip.markName("example-phase"):find("-phase", 1, true))
+  lu.assertNil(PromptSkip.markName("example-round"):find("-round", 1, true))
+  lu.assertNotEquals(PromptSkip.markName("a_b"), PromptSkip.markName("a-b"))
   PromptSkip.register({
     id = customId,
     skill_name = customSkill,
@@ -1008,43 +1063,105 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       return p:getHandcardNum() <= p:getMaxCards()
     end,
   })
+  PromptSkip.register({
+    id = offTurnPhaseId,
+    skill_name = "__test_offturn_phase_skill",
+    scope = "phase",
+    clear_on_hide_skill = false,
+  })
+  PromptSkip.register({
+    id = offTurnTurnId,
+    skill_name = "__test_offturn_turn_skill",
+    scope = "turn",
+    clear_on_hide_skill = false,
+  })
   local okGame, errGame = pcall(function()
     run(function()
-      me.hp = 2
-      me.maxHp = 4
-      local c1 = server:printCard("qiao__jink", Card.Spade, 2)
-      server:obtainCard(me, c1, false, fk.ReasonJustMove)
-      -- 开启 game 作用域跳过
-      lu.assertTrue(server.callbacks[PromptSkip.COMMAND](server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "true" }) ~= false)
-      lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
-      -- 手牌 1 <= 上限 2：askToSkillInvoke 直接被公共接口抑制返回 false，无需客户端回复
-      lu.assertFalse(server:askToSkillInvoke(me, { skill_name = customSkill }))
+      local other = server.players[2]
+      local broadcastedSkipMarks = {}
+      local origSetMark = server.setPlayerMark
+      server.setPlayerMark = function(self, p, name, val)
+        if type(name) == "string" and name:startsWith(PromptSkip.MARK_PREFIX) then
+          table.insert(broadcastedSkipMarks, { pid = p and p.id, name = name, val = val })
+        end
+        return origSetMark(self, p, name, val)
+      end
 
-      -- 补牌至手牌 3 > 上限 2：不满足 should_skip，应照常询问并返回玩家确认
-      local c2 = server:printCard("qiao__jink", Card.Heart, 3)
-      local c3 = server:printCard("qiao__jink", Card.Club, 4)
-      server:obtainCard(me, { c2.id, c3.id }, false, fk.ReasonJustMove)
-      FkTest.setNextReplies(me, { "1" })
-      lu.assertTrue(server:askToSkillInvoke(me, { skill_name = customSkill }))
+      local okInner, errInner = pcall(function()
+        me.hp = 2
+        me.maxHp = 4
+        local c1 = server:printCard("qiao__jink", Card.Spade, 2)
+        server:obtainCard(me, c1, false, fk.ReasonJustMove)
+        -- 开启含 -turn 的 game 作用域跳过
+        lu.assertTrue(server.callbacks[PromptSkip.COMMAND](server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "true" }) ~= false)
+        lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
+        -- 手牌 1 <= 上限 2：askToSkillInvoke 直接被公共接口抑制返回 false，无需客户端回复
+        lu.assertFalse(server:askToSkillInvoke(me, { skill_name = customSkill }))
 
-      -- 经历阶段结束与回合结束，game 作用域依然保留，且本人头像跨阶段均显示「恢复测试提示」
-      local turn = GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Play }))
-      FkTest.setNextReplies(me, { "" })
-      turn:exec()
-      lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
-      me.phase = Player.NotActive
-      local badge = table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == PromptSkip.markName(customId) end)
-      lu.assertNotNil(badge, "game 作用域跳过在任意阶段都应可从本人头像点击恢复")
-      lu.assertEquals(badge.title, "恢复测试提示")
-      lu.assertEquals(badge.action, PromptSkip.RESUME_ACTION)
+        -- 补牌至手牌 3 > 上限 2：不满足 should_skip，应照常询问并返回玩家确认
+        local c2 = server:printCard("qiao__jink", Card.Heart, 3)
+        local c3 = server:printCard("qiao__jink", Card.Club, 4)
+        server:obtainCard(me, { c2.id, c3.id }, false, fk.ReasonJustMove)
+        FkTest.setNextReplies(me, { "1" })
+        lu.assertTrue(server:askToSkillInvoke(me, { skill_name = customSkill }))
 
-      -- 点击恢复标签发送 PushRequest 解除跳过
-      PromptSkip.handlePushRequest(server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "false" })
-      lu.assertFalse(PromptSkip.isStoredSkipped(me, customId))
-      lu.assertNil(table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == PromptSkip.markName(customId) end))
+        -- 在甲（me）的回合内，回合外角色乙（other）设置 phase 与 turn 两种跳过偏好
+        lu.assertTrue(PromptSkip.handlePushRequest(server, other.id, { tostring(other.id), PromptSkip.COMMAND, offTurnPhaseId, "true" }))
+        lu.assertTrue(PromptSkip.handlePushRequest(server, other.id, { tostring(other.id), PromptSkip.COMMAND, offTurnTurnId, "true" }))
+        lu.assertTrue(PromptSkip.isStoredSkipped(other, offTurnPhaseId))
+        lu.assertTrue(PromptSkip.isStoredSkipped(other, offTurnTurnId))
+
+        -- 甲出牌阶段结束：乙的 phase 偏好应立即清零，乙的 turn 偏好与甲的 game 偏好均保留
+        local otherTurnKeptAfterPhase, otherPhaseClearedAfterPhase
+        local origTrigger = server.logic.trigger
+        server.logic.trigger = function(self, ev, target, data, refreshOnly)
+          local r1, r2 = origTrigger(self, ev, target, data, refreshOnly)
+          if ev == fk.EventPhaseEnd and not refreshOnly and target == me and data and data.phase == Player.Play then
+            otherPhaseClearedAfterPhase = not PromptSkip.isStoredSkipped(other, offTurnPhaseId)
+            otherTurnKeptAfterPhase = PromptSkip.isStoredSkipped(other, offTurnTurnId)
+          end
+          return r1, r2
+        end
+
+        local turn = GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Play }))
+        FkTest.setNextReplies(me, { "" })
+        local okTurn, errTurn = pcall(function() turn:exec() end)
+        server.logic.trigger = origTrigger
+        if not okTurn then error(errTurn, 0) end
+
+        lu.assertTrue(otherPhaseClearedAfterPhase, "甲的阶段结束时应同步清理回合外角色乙的 phase 跳过偏好")
+        lu.assertTrue(otherTurnKeptAfterPhase, "甲的阶段结束不应提前清理乙的 turn 跳过偏好")
+        lu.assertFalse(PromptSkip.isStoredSkipped(other, offTurnTurnId), "甲的回合结束时应清理回合外角色乙的 turn 跳过偏好")
+
+        -- 即使经过完整回合（含 HistoryPhase/HistoryTurn）与 HistoryRound 清理，
+        -- id = "example-turn" 的 game 作用域仍必须保留且保持私密零广播
+        server:clearHistory(Player.HistoryRound)
+        lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
+        lu.assertEquals(#broadcastedSkipMarks, 0, "跳过标记的写入与跨时段清理均不得经 setPlayerMark 全房广播")
+        local customMark = PromptSkip.markName(customId)
+        lu.assertEquals(cbor.decode(server:serialize(me).players[me.id].mark)[customMark], 1)
+        lu.assertNil(cbor.decode(server:serialize(other).players[me.id].mark)[customMark])
+
+        me.phase = Player.NotActive
+        local badge = table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == customMark end)
+        lu.assertNotNil(badge, "game 作用域跳过在任意阶段都应可从本人头像点击恢复")
+        lu.assertEquals(badge.title, "恢复测试提示")
+        lu.assertEquals(badge.action, PromptSkip.RESUME_ACTION)
+
+        -- 点击恢复标签发送 PushRequest 解除跳过
+        PromptSkip.handlePushRequest(server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "false" })
+        lu.assertFalse(PromptSkip.isStoredSkipped(me, customId))
+        lu.assertNil(table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == customMark end))
+        lu.assertEquals(#broadcastedSkipMarks, 0)
+      end)
+
+      server.setPlayerMark = origSetMark
+      if not okInner then error(errInner, 0) end
     end)
   end)
   PromptSkip.unregister(customId)
+  PromptSkip.unregister(offTurnPhaseId)
+  PromptSkip.unregister(offTurnTurnId)
   if not okGame then error(errGame, 0) end
 end
 

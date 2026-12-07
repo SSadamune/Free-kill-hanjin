@@ -1,4 +1,10 @@
-"""Offscreen Qt verification (and optional screenshot capture) for PromptSkip UI."""
+"""Offscreen Qt verification (and optional screenshot capture) for PromptSkip UI.
+
+Loads PromptSkipButton.qml, PortraitStatusLabels.qml, and PortraitStatusLabel.qml
+directly from the release ZIP into a local mock-room harness. Click assertions
+verify the QML component geometry, visibility, hover tooltip, and event dispatch
+against the harness's simulated room handlers.
+"""
 import argparse
 import json
 import os
@@ -38,14 +44,15 @@ import Fk
 import Fk.Components.Common
 import QiaoUi
 
-ApplicationWindow {
+Controls.ApplicationWindow {
   id: win
   visible: true
   width: 960
   height: 460
   color: "#1B1612"
 
-  property var activePromptSkip: ({ id: "qiao__skill_shu067_1", label: "本阶段不再提示" })
+  property int dashboardId: 1
+  property var activePromptSkip: ({ id: "qiao__skill_shu067_1", label: "本阶段不再提示", targetId: 1 })
   property var ownStates: []
   property var otherStates: []
   property var events: []
@@ -57,8 +64,9 @@ ApplicationWindow {
     const info = win.activePromptSkip;
     if (!info || !info.id) return;
     win.activePromptSkip = null;
+    const targetId = info.targetId ?? win.dashboardId;
     win.events = win.events.concat([
-      "PushRequest:qiao_prompt_skip," + info.id + ",true",
+      "PushRequest:qiao_prompt_skip," + info.id + ",true," + targetId,
       "UpdateRequestUI:Button:Cancel",
     ]);
     win.okCancelVisible = false;
@@ -73,8 +81,9 @@ ApplicationWindow {
     }];
   }
 
-  function resumeSkippedPrompt(skipId) {
-    win.events = win.events.concat(["PushRequest:qiao_prompt_skip," + skipId + ",false"]);
+  function resumeSkippedPrompt(skipId, targetId) {
+    const resolvedTarget = targetId ?? win.dashboardId;
+    win.events = win.events.concat(["PushRequest:qiao_prompt_skip," + skipId + ",false," + resolvedTarget]);
     win.ownStates = [];
   }
 
@@ -133,7 +142,7 @@ ApplicationWindow {
           interactive: true
           onActivated: entry => {
             if (entry.action === "prompt_skip_resume" && entry.skipId)
-              win.resumeSkippedPrompt(entry.skipId);
+              win.resumeSkippedPrompt(entry.skipId, win.dashboardId);
           }
         }
       }
@@ -419,7 +428,7 @@ def run(archive, screenshot_dir=None):
         QTest.qWait(120)
         events = win.property("events").toVariant() if hasattr(win.property("events"), "toVariant") else list(win.property("events"))
         assert events == [
-            "PushRequest:qiao_prompt_skip,qiao__skill_shu067_1,true",
+            "PushRequest:qiao_prompt_skip,qiao__skill_shu067_1,true,1",
             "UpdateRequestUI:Button:Cancel",
         ], f"Unexpected events after skip click: {events}"
         assert not skip_btn.isVisible(), "PromptSkipButton should hide after click"
@@ -444,7 +453,7 @@ def run(archive, screenshot_dir=None):
         QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, center_in_window(resume_tag))
         QTest.qWait(120)
         events2 = win.property("events").toVariant() if hasattr(win.property("events"), "toVariant") else list(win.property("events"))
-        assert events2[-1] == "PushRequest:qiao_prompt_skip,qiao__skill_shu067_1,false", f"Missing resume event: {events2}"
+        assert events2[-1] == "PushRequest:qiao_prompt_skip,qiao__skill_shu067_1,false,1", f"Missing resume event: {events2}"
         assert len(find_items(own_labels, "qiaoPortraitStatusLabel")) == 0, "Resume tag should clear after click"
 
     print("PromptSkip offscreen Qt UI check PASSED (button click, privacy, tooltip hover, resume click)")

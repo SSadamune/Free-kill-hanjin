@@ -970,6 +970,7 @@ function QiaoClient:notifyUI(command, data)
     if command == "AskForSkillInvoke" then
       local offer = (not self.observing and not self.replaying)
         and PromptSkip.matchInvoke(Self, data[1], data[2]) or false
+      if offer and Self then offer.targetId = Self.id end
       BaseClient.notifyUI(self, "QiaoPromptSkipOffer", offer)
     elseif promptSkipClearCommands[command] then
       BaseClient.notifyUI(self, "QiaoPromptSkipOffer", false)

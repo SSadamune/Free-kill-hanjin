@@ -8,19 +8,19 @@ local skill = fk.CreateSkill {
 
 skill:addEffect(fk.EventPhaseEnd, {
   can_refresh = function(self, event, target, player, data)
-    return target ~= nil and PromptSkip.hasStoredForScope(target, "phase", data and data.phase)
+    return player ~= nil and PromptSkip.hasAnyStoredForScope(player.room, "phase", data and data.phase, target)
   end,
   on_refresh = function(self, event, target, player, data)
-    PromptSkip.clearForScope(player.room, target, "phase", data and data.phase)
+    PromptSkip.clearAllForScope(player.room, "phase", data and data.phase, target)
   end,
 })
 
 skill:addEffect(fk.TurnEnd, {
   can_refresh = function(self, event, target, player, data)
-    return target ~= nil and PromptSkip.hasStoredForScope(target, "turn")
+    return player ~= nil and PromptSkip.hasAnyStoredForScope(player.room, "turn")
   end,
   on_refresh = function(self, event, target, player, data)
-    PromptSkip.clearForScope(player.room, target, "turn")
+    PromptSkip.clearAllForScope(player.room, "turn")
   end,
 })
 

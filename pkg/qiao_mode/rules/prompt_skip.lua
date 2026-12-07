@@ -34,8 +34,11 @@ local registry = {}
 local order = {}
 local watchedMarks = {}
 
-local function alwaysHidden()
-  return true
+local function encodeMarkPart(id)
+  return (tostring(id):gsub("([^A-Za-z0-9])", function(ch)
+    if ch == "_" then return "__" end
+    return string.format("_%02x", ch:byte())
+  end))
 end
 
 local function translateText(value)
@@ -45,7 +48,20 @@ local function translateText(value)
 end
 
 function M.markName(id)
-  return M.MARK_PREFIX .. tostring(id)
+  return M.MARK_PREFIX .. encodeMarkPart(id)
+end
+
+--- 双端共用的公开明置技能判定。
+--- 锁定引擎原生 Client:addSkill(fake=true) 会把可见假技能也插入 player_skills，
+--- 导致客户端 player:hasShownSkill 对暗置预亮技能误返回 true；此处以公开来源复核。
+function M.hasPublicShownSkill(player, skillName)
+  if not player or type(skillName) ~= "string" then return false end
+  if not player:hasShownSkill(skillName) then return false end
+  if ServerPlayer and player:isInstanceOf(ServerPlayer) then return true end
+  if player.qiaoPublicDetailSkills and player.qiaoPublicDetailSkills[skillName] then
+    return true
+  end
+  return not player:isFakeSkill(skillName)
 end
 
 ---@class QiaoPromptSkipSpec
@@ -172,13 +188,78 @@ function M.isSkipped(player, id, context)
   return true
 end
 
---- 服务端静默更新跳过状态，仅向操作者本人同步且在重连快照中对他人隐藏。
+local function notifyConn(conn, playerId, mark, value)
+  if conn and conn:getState() ~= fk.Player_Robot then
+    conn:doNotify("SetPlayerMark", cbor.encode { playerId, mark, value })
+  end
+end
+
+local function installSnapshotFilter(room)
+  if not room or room.qiaoPromptSkipSnapshotInstalled then return end
+  room.qiaoPromptSkipSnapshotInstalled = true
+  PrivateMarks.registerSnapshotFilter(room, function(self, snapshot, viewer, observing)
+    local viewerConn = (not observing) and viewer and viewer._splayer or nil
+    for _, p in ipairs(self.players) do
+      local record = snapshot.players[p.id]
+      if record and (not viewerConn or p.serverplayer ~= viewerConn) then
+        local marks
+        for name in pairs(p.mark) do
+          if type(name) == "string" and name:startsWith(M.MARK_PREFIX) then
+            marks = marks or cbor.decode(record.mark)
+            marks[name] = nil
+          end
+        end
+        if marks then record.mark = cbor.encode(marks) end
+      end
+    end
+  end)
+end
+
+local controlSyncInstalled = false
+local function syncStoredOnControlChange(target, oldController, newController)
+  if not target or oldController == newController then return end
+  for _, id in ipairs(order) do
+    local entry = registry[id]
+    local val = entry and (target:getMark(entry.mark) or 0) or 0
+    if val > 0 then
+      notifyConn(oldController, target.id, entry.mark, 0)
+      notifyConn(newController, target.id, entry.mark, val)
+    end
+  end
+end
+
+local function installControlSync()
+  if controlSyncInstalled or not ServerPlayer then return end
+  controlSyncInstalled = true
+  local origControl = ServerPlayer.control
+  function ServerPlayer:control(p)
+    local oldController = p and p.serverplayer or nil
+    local ret = origControl(self, p)
+    if p and self.room and Modes.inRoom(self.room) then
+      syncStoredOnControlChange(p, oldController, p.serverplayer)
+    end
+    return ret
+  end
+  local origUncontrol = ServerPlayer.uncontrol
+  function ServerPlayer:uncontrol(p)
+    local oldController = p and p.serverplayer or nil
+    local ret = origUncontrol(self, p)
+    if p and self.room and Modes.inRoom(self.room) then
+      syncStoredOnControlChange(p, oldController, p.serverplayer)
+    end
+    return ret
+  end
+end
+
+--- 服务端静默更新跳过状态，仅向当前控制该座位的玩家同步且在重连快照中对其他视角隐藏。
 function M.setSkipped(room, player, id, skipped)
   local entry = registry[id]
   if not room or not player or not entry then return false end
+  installSnapshotFilter(room)
   local value = skipped and 1 or 0
   if (player:getMark(entry.mark) or 0) == value then return true end
-  PrivateMarks.setStored(room, player, entry.mark, value, alwaysHidden)
+  player:setMark(entry.mark, value)
+  notifyConn(player.serverplayer or player._splayer, player.id, entry.mark, value)
   return true
 end
 
@@ -191,35 +272,56 @@ function M.hasAnyStored(player)
   return false
 end
 
-function M.hasStoredForScope(player, scope, phase)
+local function entryMatchesClear(entry, player, scope, phase, eventTarget)
+  if scope == "all" then return true end
+  if scope == "turn" then
+    return entry.scope == "turn" or entry.scope == "phase"
+  end
+  if scope == "phase" and entry.scope == "phase" then
+    if entry.phase == nil then return true end
+    return (phase == nil or entry.phase == phase)
+      and (eventTarget == nil or player == eventTarget or player.phase ~= entry.phase)
+  end
+  return false
+end
+
+function M.hasStoredForScope(player, scope, phase, eventTarget)
   if not player then return false end
   for _, id in ipairs(order) do
     local entry = registry[id]
-    if entry and (player:getMark(entry.mark) or 0) > 0 then
-      if scope == "all" then return true end
-      if scope == "turn" and (entry.scope == "turn" or entry.scope == "phase") then return true end
-      if scope == "phase" and entry.scope == "phase"
-        and (entry.phase == nil or phase == nil or entry.phase == phase) then
-        return true
-      end
+    if entry and (player:getMark(entry.mark) or 0) > 0
+      and entryMatchesClear(entry, player, scope, phase, eventTarget) then
+      return true
     end
   end
   return false
 end
 
-function M.clearForScope(room, player, scope, phase)
+function M.hasAnyStoredForScope(room, scope, phase, eventTarget)
+  if not room then return false end
+  for _, p in ipairs(room.players or {}) do
+    if M.hasStoredForScope(p, scope, phase, eventTarget) then
+      return true
+    end
+  end
+  return false
+end
+
+function M.clearForScope(room, player, scope, phase, eventTarget)
   if not room or not player then return end
   for _, id in ipairs(order) do
     local entry = registry[id]
-    if entry and (player:getMark(entry.mark) or 0) > 0 then
-      local match = scope == "all"
-        or (scope == "turn" and (entry.scope == "turn" or entry.scope == "phase"))
-        or (scope == "phase" and entry.scope == "phase"
-          and (entry.phase == nil or phase == nil or entry.phase == phase))
-      if match then
-        M.setSkipped(room, player, id, false)
-      end
+    if entry and (player:getMark(entry.mark) or 0) > 0
+      and entryMatchesClear(entry, player, scope, phase, eventTarget) then
+      M.setSkipped(room, player, id, false)
     end
+  end
+end
+
+function M.clearAllForScope(room, scope, phase, eventTarget)
+  if not room then return end
+  for _, p in ipairs(room.players or {}) do
+    M.clearForScope(room, p, scope, phase, eventTarget)
   end
 end
 
@@ -238,11 +340,58 @@ function M.clearLostSkills(room, player, hiddenOnly)
   end
 end
 
+local function resolveControlledTarget(room, sender, entry, skipped)
+  local senderConn = sender._splayer
+  local function controls(p)
+    return p ~= nil and not p.dead and sender:isControlling(p)
+  end
+  local function matchesAction(p)
+    if skipped then
+      if entry.phase ~= nil and p.phase ~= entry.phase then return false end
+      if entry.can_skip and not entry.can_skip(p, entry.skill_name, nil) then return false end
+      return true
+    end
+    return (p:getMark(entry.mark) or 0) > 0
+  end
+
+  local req = room.current_request
+  if req and type(req.players) == "table" then
+    local candidate
+    for _, p in ipairs(req.players) do
+      if controls(p) and (not skipped or req.command == "AskForSkillInvoke") then
+        if table.contains(p._observers or {}, senderConn) and matchesAction(p) then
+          return p
+        end
+        if not candidate and matchesAction(p) then candidate = p end
+      end
+    end
+    if candidate then return candidate end
+  end
+
+  local observed
+  for _, p in ipairs(room.players) do
+    if controls(p) and table.contains(p._observers or {}, senderConn) then
+      if matchesAction(p) then return p end
+      observed = observed or p
+    end
+  end
+
+  local matched = {}
+  for _, p in ipairs(room.players) do
+    if controls(p) and matchesAction(p) then
+      table.insert(matched, p)
+    end
+  end
+  if #matched == 1 then return matched[1] end
+  return observed or sender
+end
+
 --- 服务端处理客户端通过原生 PushRequest 发来的跳过／恢复切换请求。
+--- 协议格式：qiao_prompt_skip,<id>,<true|false>[,<targetPlayerId>]
 function M.handlePushRequest(room, senderId, data)
   if not room or not Modes.inRoom(room) then return false end
-  local player = room:getPlayerById(senderId)
-  if not player or player.dead then return false end
+  local sender = room:getPlayerById(senderId)
+  if not sender then return false end
   local id = data and data[3]
   local rawFlag = data and data[4]
   local entry = id and registry[id]
@@ -250,17 +399,26 @@ function M.handlePushRequest(room, senderId, data)
   local skipped = rawFlag == "true" or rawFlag == "1"
   local resumed = rawFlag == "false" or rawFlag == "0"
   if not skipped and not resumed then return false end
-  if skipped then
-    if entry.phase ~= nil and player.phase ~= entry.phase then return false end
-    if entry.can_skip and not entry.can_skip(player, entry.skill_name, nil) then return false end
+
+  local explicitTargetId = data and tonumber(data[5])
+  local target = explicitTargetId and room:getPlayerById(explicitTargetId)
+    or resolveControlledTarget(room, sender, entry, skipped)
+  if not target or target.dead or not sender:isControlling(target) then
+    return false
   end
-  return M.setSkipped(room, player, entry.id, skipped)
+  if skipped then
+    if entry.phase ~= nil and target.phase ~= entry.phase then return false end
+    if entry.can_skip and not entry.can_skip(target, entry.skill_name, nil) then return false end
+  end
+  return M.setSkipped(room, target, entry.id, skipped)
 end
 
---- 向汉晋房间安装 PushRequest 回调与 AskForSkillInvoke 公共跳过拦截。
+--- 向汉晋房间安装 PushRequest 回调、控制权同步与 AskForSkillInvoke 公共跳过拦截。
 function M.installServer(room)
   if not room or room.qiaoPromptSkipInstalled then return end
   room.qiaoPromptSkipInstalled = true
+  installSnapshotFilter(room)
+  installControlSync()
 
   room:addCallback(M.COMMAND, function(self, senderId, data)
     M.handlePushRequest(self, senderId, data)

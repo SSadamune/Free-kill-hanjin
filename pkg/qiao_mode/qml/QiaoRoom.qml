@@ -69,13 +69,15 @@ Room {
     const info = room.activePromptSkip;
     if (!info || !info.id) return;
     room.activePromptSkip = null;
-    ClientInstance.notifyServer("PushRequest", ["qiao_prompt_skip", info.id, "true"].join(","));
+    const targetId = info.targetId ?? room.dataModel.dashboardId;
+    ClientInstance.notifyServer("PushRequest", ["qiao_prompt_skip", info.id, "true", String(targetId)].join(","));
     Lua.updateRequestUI("Button", "Cancel");
   }
 
-  function resumeSkippedPrompt(skipId) {
+  function resumeSkippedPrompt(skipId, targetId) {
     if (!skipId || Lua.ev("ClientInstance.observing or ClientInstance.replaying")) return;
-    ClientInstance.notifyServer("PushRequest", ["qiao_prompt_skip", skipId, "false"].join(","));
+    const resolvedTarget = targetId ?? room.dataModel.dashboardId;
+    ClientInstance.notifyServer("PushRequest", ["qiao_prompt_skip", skipId, "false", String(resolvedTarget)].join(","));
   }
   property bool showSeats: false
 
@@ -430,7 +432,7 @@ Room {
             additional_prop: { selectable: true, known: true },
           });
         } else if (entry.action === "prompt_skip_resume" && entry.skipId) {
-          room.resumeSkippedPrompt(entry.skipId);
+          room.resumeSkippedPrompt(entry.skipId, holderId);
         } else if (entry.qml) {
           const spec = entry.qml;
           const props = Object.assign({}, spec.prop);
