@@ -23,6 +23,7 @@ local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
+  ["qiao_sp_yinbing_protected"] = "引兵保护",
   [JIAN_MARK] = "荐",
 }
 
@@ -186,46 +187,6 @@ local entries = {
     local text = symbols ~= "" and (value.count .. " " .. symbols) or tostring(value.count)
     return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
   end },
-  { "qiao_sp_yinbing_protected", "qiao__skill_wu041_1", function(value, player)
-    if type(value) ~= "table" or #value == 0 then return end
-    local room = Fk:currentRoom()
-    if not room then return end
-    local total, names, details = 0, {}, {}
-    for _, item in ipairs(value) do
-      local holder = item and item.holder and room:getPlayerById(item.holder)
-      local count = item and tonumber(item.count) or 0
-      if holder and count > 0 then
-        total = total + count
-        local label = holder == player and "自己" or Fk:translate("seat#" .. holder.seat)
-        table.insert(names, label)
-        table.insert(details, ("受%s〖引兵〗保护（剩余%d张“帻”）：你受到伤害时，%s移去1张“帻”并防止此伤害。"):format(
-          label, count, holder == player and "你" or "其"))
-      end
-    end
-    if total <= 0 then return end
-    local badge = #names == 1
-      and (names[1] == "自己" and ("护自己 " .. total) or (names[1] .. " " .. total))
-      or ("护" .. total)
-    return table.concat(details, "\n"), badge
-  end },
-  { "qiao_sp_yinbing_targets", "qiao__skill_wu041_1", function(value)
-    if type(value) ~= "table" or #value == 0 then return end
-    local room = Fk:currentRoom()
-    if not room then return end
-    local names, details = {}, {}
-    for _, item in ipairs(value) do
-      local target = item and item.target and room:getPlayerById(item.target)
-      local count = item and tonumber(item.count) or 0
-      if target and count > 0 then
-        local label = Fk:translate("seat#" .. target.seat)
-        table.insertIfNeed(names, label)
-        table.insert(details, ("当前以%d张“帻”保护%s：%s受到伤害时，你移去1张“帻”并防止此伤害。"):format(
-          count, label, label))
-      end
-    end
-    if #names == 0 then return end
-    return table.concat(details, "\n"), "护" .. table.concat(names, "／")
-  end },
   { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
   { "qiao_sp_qimei_partner", "qiao__skill_jin088_1", function()
     return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
@@ -375,6 +336,8 @@ local watched = {
   [ZANSHI_DECREASE] = true,
   ["qiao_sp_zhukou_done-turn"] = true,
   ["qiao_sp_anguo_state"] = true,
+  ["qiao_sp_yinbing_protected"] = true,
+  ["qiao_sp_yinbing_targets"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -486,6 +449,95 @@ local function appendAnguo(states, player)
   end
 end
 
+local function visiblePileIds(player, pileName)
+  local pile = player:getPile(pileName)
+  if #pile == 0 then return {} end
+  if not Self then return table.simpleClone(pile) end
+  return table.filter(pile, function(id)
+    return Fk:getCardById(id) ~= nil and Self:cardVisible(id)
+  end)
+end
+
+local function appendYinbing(states, player)
+  local room = Fk:currentRoom()
+  if not room then return end
+  local protected = player:getMark("qiao_sp_yinbing_protected")
+  local targets = player:getMark("qiao_sp_yinbing_targets")
+  local selfCount = 0
+  local otherProtectors, otherTargets = {}, {}
+  local targetTotal = 0
+  if type(protected) == "table" then
+    for _, item in ipairs(protected) do
+      local holder = item and item.holder and room:getPlayerById(item.holder)
+      local count = item and tonumber(item.count) or 0
+      if holder and count > 0 then
+        if holder == player then
+          selfCount = selfCount + count
+        else
+          table.insert(otherProtectors, {
+            seat = Fk:translate("seat#" .. holder.seat),
+            count = count,
+          })
+        end
+      end
+    end
+  end
+  if type(targets) == "table" then
+    for _, item in ipairs(targets) do
+      local target = item and item.target and room:getPlayerById(item.target)
+      local count = item and tonumber(item.count) or 0
+      if target and count > 0 then
+        targetTotal = targetTotal + count
+        table.insert(otherTargets, {
+          seat = Fk:translate("seat#" .. target.seat),
+          count = count,
+        })
+      end
+    end
+  end
+
+  local zePile = player:getPile("qiao_sp_ze")
+  local zeIds = visiblePileIds(player, "qiao_sp_ze")
+  local zeQml = #zeIds > 0 and {
+    uri = "LunarLtk.Pages.InfoPopups",
+    name = "ViewPile",
+    prop = { name = "qiao_sp_ze", ids = zeIds },
+  } or nil
+
+  if selfCount > 0 then
+    local details = { ("被自己的〖引兵〗保护，剩余%d张“帻”。"):format(selfCount) }
+    for _, item in ipairs(otherProtectors) do
+      table.insert(details, ("被%s的〖引兵〗保护，剩余%d张“帻”。"):format(item.seat, item.count))
+    end
+    for _, item in ipairs(otherTargets) do
+      table.insert(details, ("〖引兵〗保护%s，剩余%d张“帻”。"):format(item.seat, item.count))
+    end
+    local badgeCount = math.max(selfCount + targetTotal, #zePile)
+    append(states, "qiao_sp_ze", "qiao_sp_yinbing_protected",
+      table.concat(details, "\n"), tostring(badgeCount))
+    states[#states].qml = zeQml
+  else
+    if #otherTargets > 0 then
+      local details = {}
+      for _, item in ipairs(otherTargets) do
+        table.insert(details, ("〖引兵〗保护%s，剩余%d张“帻”。"):format(item.seat, item.count))
+      end
+      local badgeCount = math.max(targetTotal, #zePile)
+      append(states, "qiao_sp_ze", "qiao_sp_ze",
+        table.concat(details, "\n"), tostring(badgeCount))
+      states[#states].qml = zeQml
+    end
+    if #otherProtectors > 0 then
+      local details = {}
+      for _, item in ipairs(otherProtectors) do
+        table.insert(details, ("被%s的〖引兵〗保护，剩余%d张“帻”。"):format(item.seat, item.count))
+      end
+      append(states, "qiao_sp_yinbing_protected", "qiao_sp_yinbing_protected",
+        table.concat(details, "\n"))
+    end
+  end
+end
+
 function M.forPlayer(player, own)
   local states = {}
   if not player or player.dead then return states end
@@ -537,6 +589,7 @@ function M.forPlayer(player, own)
   end
   appendZhoujun(states, player)
   appendAnguo(states, player)
+  appendYinbing(states, player)
   appendDuanchang(states, player, own)
   for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
     local name = Fk:translate(skill)

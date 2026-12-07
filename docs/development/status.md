@@ -4,7 +4,7 @@
 
 ## 当前验收基线
 
-- **新包反馈 14、15、16 修复与 13 补测（2026-12-07）**。向秀〖空吟〗收紧为仅检查手牌区与装备区，不再误拾君孙权「烽火」、君孙策「薪」等大旗／武将牌私人牌堆及判定区装备，并同步修正君孙策大旗文档与用例。刘曦〖待旦〗改为辅助主动技 `#qiao__skill_han088_1_select`，点选某花色【杀】后客户端实时禁选同花色候选，机器人沿用 `#qiao__skill_han088_1-put` 正常选牌。祖茂〖引兵〗新增 `SP.syncYinbing` 双向公开状态提示，持“帻”者与被保护者头像同步显示座次及剩余“帻”数（护己合并为单枚），覆盖耗帻、收帻、换将、离场归位及阵亡清理。另补测 8 号位廖化与张星彩回合开始双暗亮将确认不再弹出系统规则选项。`check_lua.py` 全仓通过，定向回归 `buchen_upper` 33/33、`fa_lords_wqj` 61/61、`sp_batch03` 10/10、`sp_batch01` 12/12、`sp_skill_interactions` 27/27、`mode_rules` 16/16、`client` 组 38/38 全部通过。[向秀实现](implementation/generals/buchen/jinqun078.md#jinqun078-1) · [刘曦实现](implementation/generals/sp/han088.md#han088-1) · [祖茂实现](implementation/generals/sp/wu041.md#wu041-1)
+- **新包反馈 14、15、16 修复与 13 补测（2026-12-07）**。向秀〖空吟〗收紧为仅检查手牌区与装备区，不再误拾君孙权「烽火」、君孙策「薪」等大旗／武将牌私人牌堆及判定区装备，并同步修正君孙策大旗文档与用例。刘曦〖待旦〗改为辅助主动技 `#qiao__skill_han088_1_select`，多花色候选时实时禁选同花色、仅有单一候选花色时按单选约定直接替换，机器人沿用 `#qiao__skill_han088_1-put` 正常选牌。祖茂〖引兵〗新增 `SP.syncYinbing` 双向公开状态提示并接管「帻」牌堆标签保留查看入口：持“帻”者护他人显示「帻 X」（悬停提示保护座次与剩余“帻”数）、被保护者显示「引兵保护」（悬停提示保护者座次与剩余“帻”数）、自保合并为单枚「引兵保护 X」，覆盖耗帻、收帻、换将、离场归位及阵亡清理。另补测 8 号位廖化与张星彩回合开始双暗亮将确认不再弹出系统规则选项。`check_lua.py` 全仓通过，定向回归 `buchen_upper` 33/33、`fa_lords_wqj` 61/61、`sp_batch03` 11/11、`sp_batch01` 12/12、`sp_skill_interactions` 27/27、`mode_rules` 16/16、`client` 组 38/38 全部通过。[向秀实现](implementation/generals/buchen/jinqun078.md#jinqun078-1) · [刘曦实现](implementation/generals/sp/han088.md#han088-1) · [祖茂实现](implementation/generals/sp/wu041.md#wu041-1)
 
 - **SP 机器人策略复检（2026-12-06）**。〖说善〗的目标与拼点出牌共用胜负收益，〖徇仁〗可在无队友时交牌自救，〖润微〗可耗尽授权者唯一一枚「殿后」出【杀】。〖奸雄〗性格回归按用牌事件确认【闪】响应并检查体力。原生机器人组通过 313/313，〖奸雄〗用例重复通过 10/10。[机器人实现](implementation/robot-ai.md#sp-分包的策略覆盖) · [PR #122 审阅](https://github.com/SSadamune/Free-kill-hanjin/pull/122#pullrequestreview-6210933721)
 

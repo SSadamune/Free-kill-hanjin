@@ -216,6 +216,55 @@ function Testqiao_sp_batch03:testHan088LiuxiDaidanForbidsSameSuitSelectionInClie
   end)
 end
 
+function Testqiao_sp_batch03:testHan088LiuxiDaidanSingleSuitCandidatesReplaceSelection()
+  local room = support.initBlankQiaoRoom { "han", "han", "wei", "shu", "wu", "qun", "jin", "wei" }
+  local lx, ally = table.unpack(room.players, 1, 2)
+  local DAIDAN_SELECT = "#qiao__skill_han088_1_select"
+
+  inRoom(function()
+    skill_test.installDualGenerals(room, lx, {
+      main = "qiao_heg__han088", deputy = "qiao_test__han_2", kingdom = "han",
+    })
+    for _, pl in ipairs(room.players) do clearCards(pl) end
+
+    local ownHand = give(lx, "qiao__jink", Card.Spade, 2)
+    local shHeart1 = give(ally, "qiao__slash", Card.Heart, 5)
+    local shHeart2 = give(ally, "qiao__slash", Card.Heart, 8)
+
+    -- 仅有一种候选花色时（max_card_num == 1），沿用项目单选替换约定：
+    -- 选中第一张红桃杀后，第二张红桃杀仍可点击并直接替换，确认时仅提交替换后的那张。
+    local inspected = false
+    skill_test.withSkillRequests(room, DAIDAN_SELECT, {
+      askToUseActiveSkill = function(_, who, params)
+        local reply = client_room.confirmSelection(room, who, params, { shHeart2.id }, {}, function(handler)
+          inspected = true
+          lu.assertFalse(handler:cardValidity(ownHand.id), "手牌不应可选")
+          lu.assertTrue(handler:cardValidity(shHeart1.id))
+          lu.assertTrue(handler:cardValidity(shHeart2.id))
+          lu.assertFalse(handler:feasible())
+
+          handler:update("CardItem", shHeart1.id, "click", { selected = true })
+          lu.assertEquals(handler.pendings, { shHeart1.id })
+          lu.assertTrue(handler:feasible())
+          lu.assertTrue(handler:cardValidity(shHeart2.id), "仅有一种候选花色时另一张红桃杀应允许单选替换")
+          lu.assertTrue(handler.scene:getAllItems("CardItem")[shHeart2.id].enabled)
+
+          handler:update("CardItem", shHeart2.id, "click", { selected = true })
+          lu.assertEquals(handler.pendings, { shHeart2.id }, "点击第二张红桃杀应直接替换第一张")
+          lu.assertTrue(handler:feasible())
+        end)
+        return true, { cards = reply.card.subcards, targets = {} }
+      end,
+    }, function()
+      room:throwCard({ shHeart1.id, shHeart2.id }, "test", ally, ally)
+    end)
+    lu.assertTrue(inspected)
+    lu.assertEquals(lx:getPile(SP.GE_PILE), { shHeart2.id }, "最终只应将替换后的第二张红桃杀置为戈")
+    lu.assertEquals(room:getCardArea(shHeart1.id), Card.DiscardPile)
+    lu.assertEquals(lx:getHandcardNum(), 2, "原 1 张手牌 + 发动待旦摸 1 张")
+  end)
+end
+
 function Testqiao_sp_batch03:testWei070CaoyingFujianPrivateAndLingren()
   local room = support.initBlankQiaoRoom { "wei", "shu", "wu", "han", "qun", "jin", "shu", "wu" }
   local cy, a, b = table.unpack(room.players, 1, 3)
