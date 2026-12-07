@@ -89,11 +89,11 @@ function M.damageOutcome(ai, card, target, use, source, bonus, nature)
   return result
 end
 
--- A hidden target cannot use the confirmed-enemy path. Evaluate the real
--- damage once as a hostile hit and once as friendly fire, then let the common
--- risk valuation combine the two outcomes with the public probability.
+-- Ordinarily a hidden target can be a foe or a victim of friendly fire.
+-- The tactical hostile-human assumption evaluates only the hostile outcome.
 local function hiddenDamage(ai, card, target, use, source, bonus, nature)
-  local chance = Hidden.chance(ai, target)
+  local presumed = Hidden.assumesHostileHuman(ai, target)
+  local chance = presumed and 1 or Hidden.chance(ai, target)
   if not chance or chance <= 0 or Kongcheng.protectsFrom(target, card) or Protection.cardImmune(ai, target, card) then return end
   source = source or (use and use.from) or ai.player
   if SlashDefense.armorBlocks(source, card, target, use) then return end
@@ -107,30 +107,35 @@ local function hiddenDamage(ai, card, target, use, source, bonus, nature)
   end
   local hostile = assess("enemy")
   if not Damage.worth(hostile) then return end
-  local friendly = assess("friend")
+  local friendly = not presumed and assess("friend")
   -- A lethal mistake carries the real dying penalty. The hard veto in
   -- Damage.value is for confirmed friendly fire, not a probability outcome.
-  return chance, Damage.value(hostile), friendly.balance
+  return chance, hostile, friendly and friendly.balance or 0, presumed
 end
 
 local function hiddenScore(ai, card, target, use, source, bonus, nature, lowHp)
-  local chance, gain, loss = hiddenDamage(ai, card, target, use, source, bonus, nature)
+  local chance, hostile, loss, presumed = hiddenDamage(ai, card, target, use, source, bonus, nature)
   if not chance then return end
+  local gain = Damage.value(hostile)
   if lowHp then
     local extra = 0.25 * math.max(0, 5 - target.hp)
-    gain, loss = gain + extra, loss - extra
+    if presumed then
+      gain = Damage.positionValue(ai, hostile, target, extra, target)
+    else
+      gain, loss = gain + extra, loss - extra
+    end
   end
-  local score = Personality.binaryValue(ai, chance, gain, loss)
+  local score = Hidden.attackValue(ai, chance, gain, loss)
   if card.trueName == "slash" then
     source = source or (use and use.from) or ai.player
     score = score * SlashDefense.hitChance(source, card, target, use)
   end
+  if presumed and lowHp then score = score + Diplomacy.humanPreference(ai, target, false) end
   if score > 0.01 then return score end
 end
 
--- Probability only fills the gap left by a board without a worthwhile
--- confirmed target. Existing enemy ranking and friendly protection stay in
--- charge whenever a real enemy can be attacked.
+-- Uncertain targets normally fill the gap when there is no confirmed
+-- target. Presumed hostile humans may compete directly with confirmed enemies.
 local function hasConfirmedTarget(ai, card, use, bonus, nature)
   local extra = ai.handler and ai.handler.extra_data
   for _, other in ipairs(card:getAvailableTargets(ai.player, extra)) do
@@ -188,7 +193,8 @@ function M.scoreTarget(ai, card, target, use)
     -- Area cards still use their group outcome. A hidden player only becomes a
     -- candidate for a direct damage card, and only when no confirmed enemy can
     -- be attacked.
-    if damage[name] and not ai:isFriend(target) and not ai:isEnemy(target) and not hasConfirmedTarget(ai, card, use) then
+    if damage[name] and not ai:isFriend(target) and not ai:isEnemy(target)
+      and (Hidden.assumesHostileHuman(ai, target) or not hasConfirmedTarget(ai, card, use)) then
       return hiddenScore(ai, card, target, use, nil, nil, nil, true)
     end
   elseif Removal.isCard(card) then
@@ -415,7 +421,8 @@ local function scoreSlash(ai, card, plan, target, needsSupport)
   if not result then
     -- Hidden targets use the same card value and hit estimate. A support-added
     -- target is still only worth it when the risk-adjusted score is positive.
-    if not ai:isFriend(target) and not ai:isEnemy(target) and not hasConfirmedTarget(ai, card, nil, plan.damage, nature) then
+    if not ai:isFriend(target) and not ai:isEnemy(target)
+      and (Hidden.assumesHostileHuman(ai, target) or not hasConfirmedTarget(ai, card, nil, plan.damage, nature)) then
       return hiddenScore(ai, card, target, nil, ai.player, plan.damage, nature, true)
     end
     return
