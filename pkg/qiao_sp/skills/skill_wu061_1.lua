@@ -1,6 +1,7 @@
 -- WU061 凌操 · 独进
 -- 锁定技，摸牌阶段，你多摸X张牌（X为你装备区牌副类别数的一半，向上取整）；
 -- 此武将牌首次明置后，若你<孤军>，你获得一枚先驱标记。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local H = require "packages.hegemony.util"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -24,7 +25,7 @@ skill:addEffect(fk.DrawNCards, {
   on_use = function(self, event, target, player, data)
     local bonus = math.ceil(SP.equipSubtypeCount(player) / 2)
     if bonus > 0 then
-      data.n = data.n + bonus
+      DrawCount.set(player, data, skill.name, data.n + bonus)
     end
   end,
 })

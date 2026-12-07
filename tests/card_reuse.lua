@@ -2077,21 +2077,33 @@ end
 function Testqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
   local room = FkTest.room
   local owner, ally = room.players[2], room.players[1]
+  local quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
   local c = card("qiao__six_swords")
   FkTest.runInRoom(function()
     give(room, owner, c)
     use(room, owner, { owner }, c)
-    local state = table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end)
+    local function range(player)
+      return table.find(SkillStatus.forPlayer(player), function(entry) return entry.id == "attack_range" end)
+    end
+    local state = range(ally)
     lu.assertNotNil(state, "同势力队友应显示吴六剑加成")
-    lu.assertEquals(state.value, "+1")
-    room:setPlayerMark(ally, "PlayerRemoved", 1)
+    lu.assertEquals(state.value, tostring(ally:getAttackRange()))
+    lu.assertStrContains(state.description, "吴六剑 +1")
     lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end))
+    room:setPlayerMark(ally, quan.JUEYAN_RANGE_MARK, 2)
+    local stacked = range(ally)
+    lu.assertEquals(tonumber(stacked.value), tonumber(state.value) + 2)
+    lu.assertStrContains(stacked.description, "吴六剑 +1")
+    lu.assertStrContains(stacked.description, "决堰 +2")
+    room:setPlayerMark(ally, quan.JUEYAN_RANGE_MARK, 0)
+    room:setPlayerMark(ally, "PlayerRemoved", 1)
+    lu.assertNil(range(ally))
     room:setPlayerMark(ally, "PlayerRemoved", 0)
-    lu.assertNil(table.find(SkillStatus.forPlayer(owner), function(entry) return entry.id == "qiao_six_swords_bonus" end),
+    lu.assertNil(range(owner),
       "吴六剑持有者不因自己的装备获得加成")
     room:moveCardTo({ c.id }, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,
       "test", nil, true, owner)
-    lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end),
+    lu.assertNil(range(ally),
       "吴六剑离开装备区后应移除状态")
   end)
 end

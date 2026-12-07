@@ -1157,7 +1157,7 @@ function Testqiao_sp_batch05:testWu037ZhuzhiAnguo()
     lu.assertEquals(slashCard.skill:getMaxUseTime(zz, Player.HistoryPhase, slashCard), 2)
     lu.assertEquals(zz:getMaxCards(), zz.hp + 2)
     lu.assertNil(statusEntry(zz, "qiao_sp_anguo_slash"))
-    lu.assertEquals(statusEntry(zz, "slash_count").description, "安国 上限+1")
+    lu.assertEquals(statusEntry(zz, "slash_count").description, "用杀次数 0\n安国 上限+1")
     lu.assertEquals(statusEntry(zz, "qiao_sp_anguo_maxcards").value, "上限+2")
 
     lu.assertEquals(slashCard.skill:getMaxUseTime(ally1, Player.HistoryPhase, slashCard), 2)

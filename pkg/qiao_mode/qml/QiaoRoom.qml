@@ -807,7 +807,10 @@ Room {
     refreshGeneralCardPresentation();
     refreshRobotNames();
     roomGeneralAppearance.watch(room);
-    addCallback("QiaoMoveCards", (_, data) => CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile));
+    addCallback("QiaoMoveCards", (_, data) => {
+      CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile);
+      ++room.skillStatusRevision;
+    });
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoRobotNamesChanged", refreshRobotNames);
     addCallback("QiaoNewGame", () => {

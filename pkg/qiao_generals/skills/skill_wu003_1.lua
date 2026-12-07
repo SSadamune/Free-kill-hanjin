@@ -6,6 +6,7 @@
 -- 只统计真实出牌阶段内、由自己使用的牌；使用纯“打出”的响应牌不算使用。
 -- 颜色使用引擎卡牌的有效颜色；无色牌不计入任一颜色。效果通过引擎
 -- AddMaxCardsInTurn 标记实现，随回合结束自动清除。
+local AttributeMarks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu003_1",
   tags = { Skill.Compulsory },
@@ -28,7 +29,7 @@ skill:addEffect(fk.EventPhaseChanging, {
     return not (colors[Card.Red] and colors[Card.Black])
   end,
   on_use = function(self, event, target, player)
-    player.room:addPlayerMark(player, MarkEnum.AddMaxCardsInTurn, 4)
+    AttributeMarks.addHandLimit(player.room, player, skill.name, 4)
   end,
 })
 

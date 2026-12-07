@@ -1,6 +1,7 @@
 -- WEI024 常令（军令）
 -- 准备阶段：将一张手牌交给一名其他势力角色，对其发起一次军令。其执行则
 -- 自己摸一张；不执行则本回合摸牌阶段多摸三张。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local H = require "packages.hegemony.util"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
 
@@ -80,7 +81,7 @@ skill:addEffect(fk.DrawNCards, {
     return target == player and player:getMark(EXTRA) > 0
   end,
   on_refresh = function(self, event, target, player, data)
-    data.n = data.n + player:getMark(EXTRA)
+    DrawCount.set(player, data, skill.name, data.n + player:getMark(EXTRA))
   end,
 })
 

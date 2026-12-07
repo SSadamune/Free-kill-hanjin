@@ -16,7 +16,9 @@ end
 function Testqiao_adaptation:testChoiceRequestsKeepTheirNativePresentation()
   local client = QiaoClient:new(ClientInstance.client)
   local command, payload
-  client.client = { notifyUI = function(_, name, data) command, payload = name, data end }
+  client.client = { notifyUI = function(_, name, data)
+    if name ~= "QiaoPromptSkipOffer" then command, payload = name, data end
+  end }
   FkTest.runInRoom(function()
     local long = { "这是一段超过按钮适合显示长度的完整选项说明文字", "Cancel" }
     local choiceRequest = { long, long, { 1, 1 }, true, "test", "", true, true }

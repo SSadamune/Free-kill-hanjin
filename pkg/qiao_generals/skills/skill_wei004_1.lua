@@ -10,6 +10,7 @@
 -- 转换入口与卡面提示由独立状态骨架 qiao__wei_tuxi_state 提供（复用双刃的
 -- 接线方式）：失去突袭后仍可把这批牌当【杀】使用或打出；骨架只给本次获得的
 -- 实体牌加提示，且只通知持有者，回合结束/离手时清理。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 
@@ -72,7 +73,7 @@ skill:addEffect(fk.DrawNCards, {
         end
       end
     end
-    data.n = math.max(0, data.n - #tos)
+    DrawCount.set(player, data, skill.name, math.max(0, data.n - #tos))
     if #obtained == 0 or player.dead then return end
     if not room:askToSkillInvoke(player, {
       skill_name = skill.name,

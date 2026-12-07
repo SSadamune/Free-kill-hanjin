@@ -141,6 +141,8 @@ function M.forPlayer(player)
     local scope = player.phase == Player.Play and Player.HistoryPhase or Player.HistoryTurn
     used = player:usedCardTimes("slash", scope)
   end
+  table.insert(lines, 1, { label = "用杀次数 ", value = tostring(used), tone = "base" })
+  table.insert(details, 1, "用杀次数 " .. used)
   local x, y = used + xiace, math.max(0, limit)
   return {
     id = "slash_count", title = Fk:translate(title), value = ("%d/%d"):format(x, y),

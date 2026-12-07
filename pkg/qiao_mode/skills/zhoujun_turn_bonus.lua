@@ -1,6 +1,7 @@
 -- 州郡领兵印的回合修正：作为模式级常规技能随 qiao_heg_mode 一起注册，
 -- 服务端与客户端都有 targetmod/maxcards 状态；数值只读公开玩家标记，
 -- 因此装备离场后仍保留到本回合结束。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local DRAW = "qiao_zhoujun_draw"
 local SLASH = "qiao_zhoujun_slash"
 local HAND = "qiao_zhoujun_hand"
@@ -19,7 +20,7 @@ skill:addEffect(fk.DrawNCards, {
     local room = Fk:currentRoom()
     if room:getTag("qiao_zhoujun_draw_event") == event.id then return end
     room:setTag("qiao_zhoujun_draw_event", event.id)
-    data.n = math.max(0, data.n + target:getMark(DRAW))
+    DrawCount.set(target, data, "qiao_zhoujun_status", math.max(0, data.n + target:getMark(DRAW)))
   end,
 })
 

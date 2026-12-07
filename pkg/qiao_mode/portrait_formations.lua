@@ -75,9 +75,8 @@ function M.append(states, player, append)
         if slash or jink then
           local members = Text.seats(H.getFormationRelation(player))
           append(states, "qiao_yanhang_" .. owner.id, yanhang,
-            ("%s获得【杀】或【闪】后，可展示并交给%s中的一人，然后摸一张牌。【杀】：%s。【闪】：%s。")
-              :format(holder, members, slash and "可触发" or "已用", jink and "可触发" or "已用"),
-            slash and (jink and "杀／闪" or "杀") or "闪")
+            ("%s获得【杀】或【闪】后，可展示并交给%s中的一人，然后摸一张牌。"):format(holder, members))
+          Text.addTriggerProgress(states[#states], { { "【杀】：", slash }, { "【闪】：", jink } })
         end
       end
       if shown(owner, "qiao__skill_wei018_2") then
