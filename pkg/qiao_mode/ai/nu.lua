@@ -1,6 +1,7 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -51,13 +52,11 @@ local function pickEquipment(ai, owner, ids, temporary)
     if not Placement.canPut(ai.player, id) then return end
     local card = cardFor(ai, id)
     local value = equipmentValue(ai, ai.player, id)
-    if WonderMap.matches(card) and owner and owner ~= ai.player then
-      local loss = WonderMap.equippedValue(ai, owner)
-      value = value + (ai:isEnemy(owner) and loss or -loss)
-    elseif ai:isEnemy(owner) then
-      value = value + Board.equipScore(card) - (Cost.effectable(owner, "qiao__skill_wu008_2") and 2 or 0)
-    elseif owner and owner ~= ai.player then
-      value = value - 2 - Board.equipScore(card)
+    if owner and owner ~= ai.player then
+      local equipped = ai.room:getCardArea(id) == Card.PlayerEquip
+      local loss = equipped and WonderMap.matches(card) and WonderMap.equippedValue(ai, owner) or Board.equipScore(card)
+      local refund = equipped and Income.equipmentLossDraw(ai, owner) or 0
+      value = value + Diplomacy.resourceScore(ai, owner, refund - loss)
     end
     if temporary then
       if card.sub_type == Card.SubtypeArmor and ai:isEnemy(owner) then return value + 2 end

@@ -1,4 +1,6 @@
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
@@ -18,32 +20,31 @@ end
 local function moveScore(ai, from, to, id)
   local card = from:getVirtualEquip(id) or Fk:getCardById(id)
   local area = ai.room:getCardArea(id)
-  if area == Card.PlayerEquip and WonderMap.matches(card) then
-    if not (ai:isEnemy(from) or ai:isFriend(from)) or not (ai:isEnemy(to) or ai:isFriend(to)) then return end
-    local loss = WonderMap.equippedValue(ai, from)
-    local gain = WonderMap.placementValue(ai, to)
-    return (ai:isEnemy(from) and loss or -loss) + (ai:isFriend(to) and gain or -gain)
+  if Diplomacy.sideValue(ai, from) == 0 or to and Diplomacy.sideValue(ai, to) == 0 then return end
+  local changes = {}
+  if area == Card.PlayerEquip then
+    local movable = M.equipScore(card)
+    local loss = WonderMap.matches(card) and WonderMap.equippedValue(ai, from) or movable
+    changes[from] = Income.equipmentLossDraw(ai, from) - loss
+    if to then changes[to] = WonderMap.matches(card) and WonderMap.placementValue(ai, to) or movable end
+  elseif area == Card.PlayerJudge and M.harmfulDelay(card) then
+    changes[from] = (to and 2 or 4) * Delayed.phaseWeight(ai, from)
+    if to then changes[to] = -2 * Delayed.phaseWeight(ai, to) end
+  else
+    return
   end
-  if area == Card.PlayerJudge and ai:isFriend(from) and (not to or ai:isEnemy(to)) and M.harmfulDelay(card) then
-    local relief = Delayed.phaseWeight(ai, from)
-    return to and 2 * (relief + Delayed.phaseWeight(ai, to)) or 4 * relief
-  end
-  if area == Card.PlayerEquip and ai:isEnemy(from) and (not to or ai:isFriend(to))
-    and not from:hasSkill("qiao__skill_wu008_2") then
-    return M.equipScore(card)
-  end
+  return Diplomacy.actionScore(ai, changes, 0), changes
 end
 
 local function pairScore(ai, from, to, zone, allowed)
   if from == to then return end
   local best
   for _, id in ipairs(from:getCardIds(zone or "ej")) do
-    local score = moveScore(ai, from, to, id)
+    local score, changes = moveScore(ai, from, to, id)
     if score and score > 0 and (allowed and allowed(from, to, id) or not allowed and from:canMoveCardInBoardTo(to, id)) then
-      local enemy = ai:isEnemy(from) and from or to
-      local friend = ai:isFriend(to) and to or from
-      score = ai:supportScore(friend, score)
-      score = ai:hostileScore(enemy, score) or score
+      for player, change in pairs(changes) do
+        if change ~= 0 then score = score + Diplomacy.humanPreference(ai, player, change > 0) end
+      end
       if not best or score > best then best = score end
     end
   end
@@ -90,10 +91,6 @@ function M.chooseCard(ai, groups, first, second, mandatory)
 end
 
 function M.chooseNativeMove(ai, data)
-  if not table.find(data.cards, function(id)
-    local from = ai.room:getCardOwner(id)
-    return WonderMap.matches(from and from:getVirtualEquip(id) or Fk:getCardById(id))
-  end) then return end
   local best, value
   for index, id in ipairs(data.cards) do
     local position = data.cardsPosition[index]

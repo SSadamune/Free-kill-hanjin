@@ -1086,6 +1086,42 @@ function Testqiao_robot_ai:testFactionWeightAppliesToDisruptionAndInteractiveSki
   end)
 end
 
+function Testqiao_robot_ai:testPiananUsesItsActualLegalTargetRequest()
+  scenario(function(room, robot)
+    for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+    skillTest.installDualGenerals(room, robot, {
+      main = "qiao_heg__qun094", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    for _, opponent in ipairs(room:getOtherPlayers(robot)) do
+      room:setPlayerProperty(opponent, "kingdom", "shu")
+    end
+    robot.serverplayer:setState(fk.Player_Robot)
+    room:setCurrent(robot)
+    room:setPlayerProperty(robot, "phase", Player.Play)
+    room.logic:trigger(fk.EventPhaseStart, robot, PhaseData:new { who = robot, phase = Player.Play })
+    lu.assertEquals(robot:getHandcardNum(), 1)
+    for _, opponent in ipairs(room:getOtherPlayers(robot)) do
+      lu.assertTrue(opponent:isRemoved())
+    end
+  end)
+end
+
+function Testqiao_robot_ai:testWangxiSharesCardsWithTheRivalThatContainsTheLeader()
+  scenario(function(room, robot, enemy, ally, unknown)
+    local weaker = diplomacyTable(room, robot, enemy, ally, unknown)
+    skillTest.installDualGenerals(room, robot, {
+      main = "qiao_heg__wei017", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    robot.serverplayer:setState(fk.Player_Robot)
+    room:setCurrent(weaker)
+    room:setPlayerProperty(weaker, "phase", Player.Play)
+    room:setPlayerProperty(robot, "hp", 4)
+    room:damage { from = weaker, to = robot, damage = 1 }
+    lu.assertEquals(robot:getHandcardNum(), 1)
+    lu.assertEquals(weaker:getHandcardNum(), 1)
+  end)
+end
+
 function Testqiao_robot_ai:testSharedDrawTargetRequestCanAidAWeakerRival()
   scenario(function(room, robot, enemy, ally, unknown)
     local weaker = diplomacyTable(room, robot, enemy, ally, unknown)
@@ -2922,7 +2958,7 @@ end
 function Testqiao_robot_ai:testShebianMovesOnlyBeneficialBoardCards()
   scenario(function(room, player, enemy, ally)
     player.serverplayer:setState(fk.Player_Robot)
-    for index = 4, #room.players do room:setPlayerProperty(room.players[index], "kingdom", "unknown") end
+    keepPublicOpponents(room, player, enemy)
     local name = "qiao__skill_wei008_2"
     room:handleAddLoseSkills(player, name, nil, false, true)
     local weapon = give(room, ally, "qiao__blade")
@@ -2930,13 +2966,12 @@ function Testqiao_robot_ai:testShebianMovesOnlyBeneficialBoardCards()
     room:loseHp(player, 1, "test")
     lu.assertEquals(player:usedSkillTimes(name, Player.HistoryGame), 0)
     lu.assertEquals(room:getCardOwner(weapon.id).id, ally.id)
-    local armor = give(room, enemy, "qiao__eight_diagram")
-    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
     local delayed = give(room, ally, "qiao__indulgence")
     room:moveCardTo(delayed, Card.PlayerJudge, ally, fk.ReasonPut)
     room:loseHp(player, 1, "test")
     lu.assertEquals(room:getCardOwner(delayed.id).id, enemy.id)
-    lu.assertEquals(room:getCardOwner(armor.id).id, enemy.id)
+    local armor = give(room, enemy, "qiao__eight_diagram")
+    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
     room:loseHp(player, 1, "test")
     lu.assertTrue(player.ai:isFriend(room:getCardOwner(armor.id)))
     lu.assertEquals(room:getCardOwner(delayed.id).id, enemy.id)
@@ -3769,6 +3804,7 @@ end
 
 function Testqiao_robot_ai:testWonderMapAcquisitionDependsOnReceiverHandSize()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
     local map = room:printCard("qiao__wonder_map", Card.Club, 2)

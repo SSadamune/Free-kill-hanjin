@@ -364,15 +364,15 @@ local function bafang(ai, stage)
           if gain and gain > cost then return gain - cost end
         elseif index == 2 then
           local big = Heg.isBigKingdomPlayer(to)
-          local gain = 0
+          local changes = {}
           for _, target in ipairs(ai.room:getPresentPlayers()) do
             local sameGroup = big and Heg.isBigKingdomPlayer(target) or not big and Heg.isSmallKingdomPlayer(target)
             if sameGroup and target.chained and not player:isProhibited(target, card) then
-              local value = Income.unknown(ai, target)
-              gain = gain + (ai:isFriend(target) and value or -value)
+              changes[target] = Income.drawValue(ai, target, 1)
             end
           end
-          if gain > cost then return gain - cost end
+          local gain = Diplomacy.actionScore(ai, changes, -cost)
+          if gain > 0 then return gain end
         elseif index == 3 and to == player and player.faceup and hand <= player:getMaxCards() then
           local _, price = Requests.bestCard(player:getCardIds("h"), function(id)
             if not table.contains(material, id) and not player:prohibitDiscard(id) then return -Cost.value(ai, id) end

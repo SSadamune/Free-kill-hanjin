@@ -47,20 +47,25 @@ end
 local function fuxiaoDraw(ai, target)
   local maximum = 0
   for _, other in ipairs(ai.room:getPresentPlayers()) do maximum = math.max(maximum, math.min(5, other:getHandcardNum())) end
-  local benefit = math.max(0, maximum - target:getHandcardNum()) * Income.unknown(ai, target)
-  return ai:isFriend(target) and benefit or -benefit
+  local count = math.max(0, maximum - target:getHandcardNum())
+  return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, count))
 end
 
 local function mijiaoValue(ai, target)
   local diff = ai.player:getHandcardNum() - target:getHandcardNum()
   if diff > 0 then
-    if ai:isFriend(target) then return ai:supportScore(target, diff * Income.unknown(ai, target)) end
-    local damage = damageValue(ai, target, nil, fk.ThunderDamage)
-    if damage then return damage - diff * Income.unknown(ai, target) end
+    local draw = Income.drawValue(ai, target, diff)
+    local alone = Diplomacy.resourceScore(ai, target, draw)
+    local outcome = Damage.assess(ai, target, 1, fk.ThunderDamage, { source = ai.player })
+    if draw <= 0 or not Damage.worth(outcome) then return alone end
+    local changes = { [target] = draw }
+    local own = Damage.addPositionChanges(outcome, changes, 1)
+    return math.max(alone, Diplomacy.actionScore(ai, changes, own))
   elseif diff < 0 then
-    local cost = Removal.discardLoss(ai, target, -diff)
-    if ai:isFriend(target) then return Health.recovery(ai, target, 1) - cost end
-    if ai:isEnemy(target) then return ai:hostileScore(target, cost) end
+    local loss = Removal.discardLoss(ai, target, -diff)
+    local recovery = Health.recovery(ai, target, 1)
+    return math.max(Diplomacy.resourceScore(ai, target, -loss),
+      Diplomacy.resourceScore(ai, target, recovery - loss))
   end
 end
 
@@ -493,8 +498,14 @@ function M.invoke(ai, name, key, fields)
   local target = id and ai.room:getPlayerById(id)
   local player = ai.player
   local current = ai.room.logic:getCurrentEvent()
-  if key == "#qiao_mijiao-damage" then return target and (damageValue(ai, target, nil, fk.ThunderDamage) or 0) > 0 or false end
-  if key == "#qiao_mijiao-recover" then return ai:isFriend(target) and Health.recovery(ai, target, 1) > 0 end
+  if key == "#qiao_mijiao-damage" then
+    if not target then return false end
+    local outcome = Damage.assess(ai, target, 1, fk.ThunderDamage, { source = ai.player })
+    return Damage.worth(outcome) and Damage.positionValue(ai, outcome) > 0
+  end
+  if key == "#qiao_mijiao-recover" then
+    return target ~= nil and Diplomacy.resourceScore(ai, target, Health.recovery(ai, target, 1)) > 0
+  end
   if key == "#qiao-lixia" then
     if not target then return false end
     local _, value = Removal.pick(ai, target, "e", false)

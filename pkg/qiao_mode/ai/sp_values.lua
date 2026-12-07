@@ -10,7 +10,7 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 
-local M = { side = Diplomacy.sideValue }
+local M = {}
 
 function M.player(ai, fields, index)
   local id = tonumber(fields[index])
@@ -76,7 +76,7 @@ function M.card(ai, card, target, use)
     return Diplomacy.resourceScore(ai, target, math.max(Income.unknown(ai, target), Health.recovery(ai, target, 1)))
   end
   if name == "lure_tiger" then
-    return M.side(ai, target) < 0 and 0.5 * target:getHandcardNum() or 0
+    return Diplomacy.resourceScore(ai, target, -0.5 * target:getHandcardNum())
   end
   if card.type == Card.TypeEquip then return target == ai.player and Cost.gainValue(ai, target, card) or 0 end
   if card.is_damage_card and ai:isFriend(target) then

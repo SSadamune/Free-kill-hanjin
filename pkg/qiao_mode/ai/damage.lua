@@ -148,7 +148,6 @@ end
 
 local function damageFollowups(ai, source, hits)
   local kuanggu = source and Cost.effectable(source, "qiao__skill_shu009_1")
-  local wangxi = source and Cost.effectable(source, "qiao__skill_wei017_2")
   local triggers, sharedDraw = 0, 0
   local zhukou = source and Protection.visible(ai, source, "qiao__skill_wu088_1")
     and source:getMark("qiao_sp_zhukou_done-turn") == 0
@@ -158,9 +157,6 @@ local function damageFollowups(ai, source, hits)
         hit.hpLoss = hit.hpLoss + 1
       end
       if kuanggu and source:distanceTo(target) <= 1 then triggers = triggers + 1 end
-      if wangxi and hit.damage < target.hp + target.shield then
-        sharedDraw = sharedDraw + Reactions.wangxiValue(ai, source, target)
-      end
       if zhukou then
         local used = source:getMark("qiao_sp_turn_use_count-turn")
         if hit.card and ai.room:getCardArea(hit.card) ~= Card.Processing then used = used + 1 end
@@ -187,8 +183,22 @@ local function addReward(ai, result, recipient, amount)
   result.balance = result.balance + side * reward
 end
 
-local function spFollowups(ai, result, hits)
+local function wangxiForecast(ai, result, holder, other)
+  if not holder or not other or not Protection.visible(ai, holder, "qiao__skill_wei017_2")
+    or not Cost.effectable(holder, "qiao__skill_wei017_2") then return end
+  local gain = holder == ai.player and Reactions.wangxiScore(ai, holder, other)
+    or Reactions.wangxiValue(ai, holder, other)
+  if gain <= 0 then return end
+  addReward(ai, result, holder, Income.drawValue(ai, holder, 1))
+  addReward(ai, result, other, Income.drawValue(ai, other, 1))
+end
+
+local function finishFollowups(ai, result, hits)
   for target, hit in pairs(hits) do
+    if hit.damage > 0 and hit.damage + hit.hpLoss < target.hp + target.shield then
+      wangxiForecast(ai, result, target, hit.source)
+      wangxiForecast(ai, result, hit.source, target)
+    end
     if hit.damage > 0 and Protection.visible(ai, target, "qiao__skill_qun019_2") then
       local recipient = hit.card and hit.card.color == Card.Red and hit.source or target
       addReward(ai, result, recipient, Income.drawValue(ai, recipient, 1))
@@ -210,7 +220,7 @@ function M.assess(ai, target, amount, nature, options)
   local followup = damageFollowups(ai, options.source, hits)
   local result = summarize(ai, hits, options.partner, options.forced)
   addReward(ai, result, options.source, followup)
-  spFollowups(ai, result, hits)
+  finishFollowups(ai, result, hits)
   result.direct, result.propagates = direct, propagates
   result.directHpLoss = hits[target].hpLoss
   return result
@@ -308,7 +318,7 @@ function M.group(ai, card, targets)
   local followup = damageFollowups(ai, source, hits)
   local result = summarize(ai, hits)
   addReward(ai, result, source, followup)
-  spFollowups(ai, result, hits)
+  finishFollowups(ai, result, hits)
   for _, target in ipairs(youyou) do addReward(ai, result, target, Income.drawValue(ai, target, 1)) end
   return result
 end

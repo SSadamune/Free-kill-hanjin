@@ -361,6 +361,11 @@ function M.active(ai, skill, key, fields, extra, cancelable)
   end
   if request == "wei085_1-choose" then return saodi(ai, fields, extra) end
   if request == "jin058_2-ask" then return doubleTarget(ai) end
+  if request == "qun094_1-targets" then
+    local targets = Triggers.piananTargets(ai, ai:getEnabledTargets())
+    for _, target in ipairs(targets) do ai:selectTarget(target, true) end
+    return Requests.reply(ai)
+  end
   if request == "qun094_2-give" then return xunren(ai) end
   if request == "shu060_2-invoke" then
     if not Cost.select(ai, extra.max_c_num or 1) then return "" end

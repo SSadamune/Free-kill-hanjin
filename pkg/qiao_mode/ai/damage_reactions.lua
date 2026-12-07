@@ -64,6 +64,14 @@ function M.damageCardValue(ai, player, card, source)
   return value
 end
 
+function M.wangxiScore(ai, player, other)
+  if player == other or not canDraw(other) or not canDraw(player) then return 0 end
+  return Diplomacy.actionScore(ai, {
+    [player] = Income.drawValue(ai, player, 1),
+    [other] = Income.drawValue(ai, other, 1),
+  }, 0)
+end
+
 function M.wangxiValue(ai, player, other)
   if player == other or not canDraw(other) or not canDraw(player) then return 0 end
   local own, theirs = Income.unknown(ai, player), Income.unknown(ai, other)
@@ -157,9 +165,6 @@ function M.benefit(ai, player, source, amount, card, side)
         result = result + (source:isNude() and 1.5 or 3)
       end
     end
-    if Cost.effectable(player, "qiao__skill_wei017_2") then
-      result = result + M.wangxiValue(ai, player, source)
-    end
     if canDraw(player) and Cost.effectable(player, "qiao__skill_wei044_1") then
       local count = math.min(5, math.max(0, source:getHandcardNum() - player:getHandcardNum()))
       result = result + count * Income.unknown(ai, player)
@@ -204,10 +209,10 @@ function M.accept(ai, source, amount, defenseCost, hpLoss, card)
   end
   if remaining == 1 and peaches == 0 then return false end
   local benefit = M.benefit(ai, player, source, amount, card)
-  if source and Cost.effectable(source, "qiao__skill_wei017_2") then
-    local sourceBenefit = M.wangxiValue(ai, source, player)
-    local friendly = ai:isFriend(source)
-    benefit = benefit + Personality.skillValue(ai, friendly and sourceBenefit or -sourceBenefit, not friendly)
+  local aftermath = M.wangxiScore(ai, player, source)
+  if Cost.effectable(player, "qiao__skill_wei017_2") then benefit = benefit + math.max(0, aftermath) end
+  if source and Cost.effectable(source, "qiao__skill_wei017_2") and M.wangxiValue(ai, source, player) > 0 then
+    benefit = benefit + aftermath
   end
   if benefit <= 0 then return false end
   local harm = Health.harm(ai, player, amount, hpLoss)

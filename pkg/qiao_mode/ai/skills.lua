@@ -167,7 +167,7 @@ function M.invoke(ai, data)
   end
   if key == "#qiao__skill_wei001_1-invoke" then return Income.unknown(ai, player) > 0 end
   if key == "#qiao__skill_wei017_2-invoke" then
-    return Reactions.wangxiValue(ai, player, M.promptTarget(ai, fields, 3)) > 0
+    return Reactions.wangxiScore(ai, player, M.promptTarget(ai, fields, 3)) > 0
   end
   if key == "#qiao__retinue_skill_fuxin_sishi-give-invoke" then
     return ai:isFriend(M.promptTarget(ai, fields, 2))
