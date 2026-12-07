@@ -147,10 +147,15 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "带甲为彩笔", chance = 0.65, axes = { tactics = 0.60, risk = 0.30 } },
     { prefix = "行思坐忘", chance = 0.40, axes = { risk = 0.70 } },
     { prefix = "i乔粉头", chance = 0.55, axes = { tactics = -0.60, risk = -0.30 } },
-    { prefix = "凯申物流", chance = 0.60, axes = { cooperation = 0.55, strategy = -0.35 } },
+    { prefix = "凯申物流", chance = 0.60, axes = { cooperation = 0.55, strategy = -0.35, risk = 0.26 } },
     { prefix = "孙焕佳", chance = 0.45, axes = { strategy = 0.65 } },
-    { prefix = "抗金王小哲", chance = 0.40, axes = { humanAttitude = 0.75 } },
-    { prefix = "宇宙冷漠", chance = 0.40, axes = { humanAttitude = -0.75 } },
+    { prefix = "抗金王小哲", chance = 0.40, axes = { humanAttitude = 0.75, strategy = 0.45 } },
+    { prefix = "宇宙冷漠", chance = 0.40, axes = { humanAttitude = -0.75, strategy = 0.45 } },
+    { prefix = "起千层浪", chance = 0.45, axes = { tactics = 0.60, risk = -0.50 } },
+    { prefix = "故障机器人", chance = 0.70, axes = { tactics = -0.40, risk = 0.40 } },
+    { prefix = "勇除塔菲", chance = 0.45, axes = { tactics = 0.55, cooperation = 0.55 } },
+    { prefix = "恐惧魔王", chance = 0.50, axes = { cooperation = -0.55, strategy = -0.50 } },
+    { prefix = "打法平稳", chance = 0.35, axes = { tactics = 0.35, strategy = 0.40, risk = 0.25 } },
   }
   local function prefixAt(overrides, roll)
     local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
@@ -161,11 +166,23 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     lu.assertEquals(prefixAt(case.axes, case.chance - 0.001), case.prefix)
     lu.assertEquals(prefixAt(case.axes, case.chance + 0.001), "人工智障")
   end
-  local overlap = { tactics = 0.60, risk = 0.70 }
-  lu.assertEquals(prefixAt(overlap, 0.619), "带甲为彩笔")
-  lu.assertEquals(prefixAt(overlap, 0.620), "行思坐忘")
-  lu.assertEquals(prefixAt(overlap, 0.999), "行思坐忘")
-  lu.assertEquals(prefixAt({}, 0), "人工智障")
+  local offensiveAlly = { tactics = 0.60, cooperation = 0.55, risk = 0.70 }
+  lu.assertEquals(prefixAt(offensiveAlly, 0.433), "带甲为彩笔")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.434), "行思坐忘")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.699), "行思坐忘")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.701), "勇除塔菲")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.999), "勇除塔菲")
+
+  local cautiousDisruptor = { strategy = 0.65, risk = -0.45 }
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.449), "孙焕佳")
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.849), "复黑派")
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.851), "人工智障")
+
+  local hostileAlly = { cooperation = 0.55, strategy = 0.45, humanAttitude = -0.75 }
+  lu.assertEquals(prefixAt(hostileAlly, 0.399), "宇宙冷漠")
+  lu.assertEquals(prefixAt(hostileAlly, 0.799), "布谷鸟")
+  lu.assertEquals(prefixAt(hostileAlly, 0.801), "人工智障")
+  lu.assertEquals(prefixAt({ strategy = 0.45 }, 0), "人工智障")
 end
 
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
