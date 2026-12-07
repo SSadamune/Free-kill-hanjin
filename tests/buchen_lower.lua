@@ -476,7 +476,7 @@ function Testqiao_buchen_lower:testZhusaiPolicyMarkKeepsXueluStatusAndOrdinarySl
               local temporary = policy.activePolicy(Fk:currentRoom(), source, virtual)
               local state = table.find(board:skillStates(source.id), function(entry) return entry.id == "slash_count" end)
               lu.assertEquals(state.value, "1/2")
-              lu.assertEquals(state.description, "血路 上限+1")
+              lu.assertEquals(state.description, "用杀次数 1\n血路 上限+1")
               if type(data[3]) == "table" then
                 lu.assertEquals(temporary.kind, policy.KIND_EXPLICIT)
                 local proxy = virtual:getSkill(source)
@@ -590,7 +590,7 @@ function Testqiao_buchen_lower:testXueluAndZhaxiangShowSlashStatusAcrossUsesAndT
     lu.assertEquals(p:usedCardTimes("slash", Player.HistoryTurn), 1)
     local afterSlash = stateOf(p, "slash_count")
     lu.assertEquals(afterSlash.value, "1/3")
-    lu.assertEquals(afterSlash.description, "血路 上限+2")
+    lu.assertEquals(afterSlash.description, "用杀次数 1\n血路 上限+2")
 
     room:clearHistory(Player.HistoryPhase)
     lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), 0)

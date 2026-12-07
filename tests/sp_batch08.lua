@@ -291,7 +291,10 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     lu.assertEquals(SlashTiming.remainingUses(cur, Player.HistoryPhase), 0)
     local status = table.find(SkillStatus.forPlayer(cur), function(entry) return entry.id == "slash_count" end)
     lu.assertEquals(status.value, "1/1")
-    lu.assertEquals(status.tooltipLines, { { label = "黠策 计次", value = "+1", tone = "loss" } })
+    lu.assertEquals(status.tooltipLines, {
+      { label = "用杀次数 ", value = "0", tone = "base" },
+      { label = "黠策 计次", value = "+1", tone = "loss" },
+    })
 
     -- 同回合再出锦囊时，因 cur 已无剩余【杀】次数，〖黠策〗不可再发动
     local trick2 = give(cur, "qiao__foresight", Card.Heart, 8)
@@ -355,6 +358,7 @@ function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources(
     lu.assertEquals(combined.valueParts[1].tone, "loss")
     lu.assertEquals(combined.valueParts[3].tone, "gain")
     lu.assertEquals(combined.tooltipLines, {
+      { label = "用杀次数 ", value = "1", tone = "base" },
       { label = "黠策 计次", value = "+2", tone = "loss" },
       { label = "天义 上限", value = "+1", tone = "gain" },
       { label = "诈降 上限", value = "+1", tone = "gain" },

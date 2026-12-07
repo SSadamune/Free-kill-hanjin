@@ -740,7 +740,7 @@ function Testqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
     room:setPlayerMark(p(1), TIANYI_WIN, 1)
     slash = table.find(status.forPlayer(p(1)), function(entry) return entry.id == "slash_count" end)
     lu.assertEquals(slash.value, "0/2")
-    lu.assertEquals(slash.description, "天义 上限+1")
+    lu.assertEquals(slash.description, "用杀次数 0\n天义 上限+1")
   end)
 end
 

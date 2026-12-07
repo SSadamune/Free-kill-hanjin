@@ -757,7 +757,7 @@ function T:testSizhenRequestKeepsTianyiStatusAndOrdinarySlashCounts()
             lu.assertNil(policy.activePolicy(Fk:currentRoom(), active, virtual))
             local state = table.find(board:skillStates(active.id), function(entry) return entry.id == "slash_count" end)
             lu.assertEquals(state.value, "1/2")
-            lu.assertEquals(state.description, "天义 上限+1")
+            lu.assertEquals(state.description, "用杀次数 1\n天义 上限+1")
           end)
           ClientInstance.current_request_handler = previous
           assert(ok, err)

@@ -24,6 +24,7 @@ Item {
   // Source aggregates and army orders provide their complete hover text.
   readonly property bool descriptionOnly: entry?.id === "slash_count" || entry?.id === "reveal_restriction"
     || entry?.id === "@@command4_effect-turn" || entry?.id === "@@command5_effect-turn"
+  readonly property bool hasBaseLine: (entry?.tooltipLines ?? []).some(line => line.tone === "base")
   readonly property bool hasTooltip: titleAbbreviated || !!entry?.description || !!entry?.tooltipLines
   readonly property string valueSeparator: entry?.value === "失效" ? "" : " "
   readonly property string label: [displayTitle, entry?.value].filter(Boolean).join(valueSeparator)
@@ -78,7 +79,7 @@ Item {
     const description = entry?.description ?? ""
     const lines = entry?.tooltipLines
     if (lines) {
-      const base = palette.toolTipBase
+      const base = tooltip.palette.toolTipBase
       const dark = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b < 0.5
       const hasFullTitle = lines.some(line => String(line?.label ?? "").includes(fullTitle))
       const heading = fullTitle && !descriptionOnly && !hasFullTitle
@@ -96,7 +97,7 @@ Item {
   function coloredText(text, tone, darkBackground) {
     const escaped = escapeText(text);
     if (!tone) return escaped;
-    const color = tone === "gain"
+    const color = tone === "base" ? "#ffffff" : tone === "gain"
       ? (darkBackground ? "#80e394" : "#117431")
       : (darkBackground ? "#ff8686" : "#b72020");
     return '<font color="' + color + '">' + escaped + "</font>";
@@ -152,6 +153,8 @@ Item {
     visible: tag.hovered && tag.hasTooltip
     delay: 300
     text: tag.tooltipText()
+    palette.toolTipBase: tag.hasBaseLine ? "#332922" : tag.palette.toolTipBase
+    palette.toolTipText: tag.hasBaseLine ? "#ffffff" : tag.palette.toolTipText
     font.family: "SimHei"
     font.pixelSize: 16
     width: Math.min(implicitWidth, (tag.Window.window?.width ?? Config.winWidth) * 0.4)
