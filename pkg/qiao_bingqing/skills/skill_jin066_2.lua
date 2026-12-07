@@ -1,8 +1,9 @@
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local Hu = require "packages.qiao.pkg.qiao_bingqing.hufen"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local skill = fk.CreateSkill { name = "qiao__skill_jin066_2", tags = { Skill.DeputyPlace } }
 skill:addEffect("atkrange", {
-  correct_func = function(self, p) return p:hasShownSkill(skill.name) and 1 or 0 end,
+  correct_func = function(self, p) return PublicSkills.isShown(p, skill.name) and 1 or 0 end,
 })
 skill:addEffect("targetmod", {
   extra_target_func = function(self, p, cardSkill, card)

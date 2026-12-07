@@ -11,6 +11,7 @@ local SP = require "packages.qiao.pkg.qiao_sp.common"
 local JinFlag = require "packages.qiao.pkg.qiao_bingqing.fa_jin040"
 
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local seat = Text.seat
 local M = {}
 local reveal = MarkEnum.RevealProhibited
@@ -74,7 +75,7 @@ local entries = {
     local cards = table.map(allowed, function(id) return cardLabel(Fk:getCardById(id, true)) end)
     return "只能使用或打出" .. table.concat(cards, "、") .. "。", tostring(#allowed)
   end },
-  { "qiao_bafang_damage_only-turn", "qiao__bafang_taozexi", "只能使用伤害牌。" },
+  { "qiao_bafang_damage_only-turn", "qiao__bafang_taozexi", "只能使用伤害牌。", displayTitle = "讨贼檄" },
   { "qiao_zhidao-turn", "qiao__skill_qun050_1", function(value, player)
     local room = Fk:currentRoom()
     local other = room:getPlayerById(value)
@@ -95,7 +96,7 @@ local entries = {
   { "qiao_kangrui_limit-turn", "qiao__skill_shu054_2", "手牌上限为0。" },
   { WuFlag.REDUCE, WuFlag.FLAG, function(value)
     return ("下次受到伤害时，伤害−1。剩余%d次。"):format(value), "减伤"
-  end },
+  end, displayTitle = "烽火图" },
   { "qiao_zouyu_pending", "qiao__zouyu_fan", function(_, player)
     local id = player:getMark("qiao_zouyu_card")
     local card = id ~= 0 and Fk:getCardById(id, true)
@@ -144,7 +145,7 @@ local entries = {
   { SP.LANQIE_INVALID, "qiao__skill_shuxxx_1", "〖岚切〗失效。", "失效" },
   { SP.MINZE_TWICE, "qiao__skill_han016b_1", "每个出牌阶段至多发动两次。" },
   { "qiao_jici-turn", "qiao_portrait_gushe", "本回合〖鼓舌〗的发动上限为两次。", nil,
-    function(player) return player:hasShownSkill("qiao__skill_wei058_1") end },
+    function(player) return PublicSkills.isShown(player, "qiao__skill_wei058_1") end },
   { MarkEnum.MinusMaxCards, "qiao__skill_jin027_1", function(value)
     return ("手牌上限累计−%d。"):format(value), "−" .. value
   end },
@@ -177,8 +178,9 @@ local entries = {
     displayTitle = "洛水之誓" },
   { "qiao_junshi_grant-turn", "qiao__skill_em_qun004_3", "获得〖乱击〗。" },
   { "qiao_suzhi_langgu", "qiao__skill_am_jinwei003_1", "获得〖狼顾〗。" },
-  { "qiao_liushi_grants-turn", "qiao__skill_em_shu001_flag", grantsForTurn },
-  { "qiao_fenghuo_grants-turn", WuFlag.FLAG, function(value) return grantsForTurn(value), "授技" end },
+  { "qiao_liushi_grants-turn", "qiao__skill_em_shu001_flag", grantsForTurn, displayTitle = "率义旗" },
+  { "qiao_fenghuo_grants-turn", WuFlag.FLAG, function(value) return grantsForTurn(value), "授技" end,
+    displayTitle = "烽火图" },
 }
 
 local watched = {
@@ -193,6 +195,10 @@ for _, entry in ipairs(entries) do watched[entry[1]] = true end
 
 function M.watches(mark)
   return watched[mark] or mark:startsWith(reveal .. "-")
+end
+
+function M.watchesSkill(name)
+  return name == "qiao__skill_wei058_1" or name == "qiao__shenshou_sizhao_skill"
 end
 
 local function appendReveal(states, player, append)
@@ -261,7 +267,7 @@ function M.append(states, player, append)
   local symbols = Deck.suitSymbols(suits)
   if symbols ~= "" then
     append(states, bladeSuits, "qiao__blade_skill",
-      "不能使用" .. symbols .. "花色的手牌。", symbols)
+      "不能使用" .. symbols .. "花色的手牌。", symbols, "偃月刀")
   end
 
   local related = {}

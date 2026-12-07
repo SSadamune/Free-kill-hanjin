@@ -1,4 +1,5 @@
 local H = require "packages.hegemony.util"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -66,7 +67,7 @@ function M.forPlayer(player)
   end
   for _, entry in ipairs(compulsory) do
     local skill, bonus = table.unpack(entry)
-    if player:hasShownSkill(skill) and player:hasSkill(skill) then
+    if PublicSkills.isShown(player, skill) then
       amount = amount + change(effects, skill, type(bonus) == "function" and bonus(player) or bonus)
     end
   end

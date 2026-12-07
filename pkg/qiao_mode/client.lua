@@ -31,8 +31,8 @@ local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
-local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Heg = require "packages.hegemony.util"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 local function checkSelectedTargets(request, targetValidity)

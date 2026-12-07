@@ -9,6 +9,10 @@ function M.seats(players)
   return table.concat(table.map(players, M.seat), "、")
 end
 
+function M.signedNumber(value)
+  return value < 0 and ("−%d"):format(-value) or ("+%d"):format(value)
+end
+
 function M.playersById(ids)
   local room = Fk:currentRoom()
   local players = {}

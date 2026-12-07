@@ -14,22 +14,16 @@ Item {
   required property real inset
   signal activated()
 
-  // Compact most titles. Keep the full names of the shared counts and Yinbing protection.
   readonly property string fullTitle: String(entry?.title ?? "")
-  readonly property bool keepFullTitle: entry?.id === "slash_count" || entry?.id === "card_count"
-    || entry?.id === "phase_card_count"
-    || entry?.id === "qiao_sp_ze" || entry?.id === "qiao_sp_yinbing_protected"
-    || entry?.id === "attack_range" || entry?.id === "hand_limit"
-  readonly property string displayTitle: entry?.displayTitle ?? (keepFullTitle ? fullTitle : abbreviateTitle(fullTitle))
-  readonly property bool titleAbbreviated: !entry?.displayTitle && displayTitle !== fullTitle
+  readonly property string displayTitle: entry?.displayTitle ?? fullTitle
   // Source aggregates and army orders provide their complete hover text.
   readonly property bool descriptionOnly: hasBaseLine || entry?.id === "slash_count" || entry?.id === "reveal_restriction"
     || entry?.id === "@@command4_effect-turn" || entry?.id === "@@command5_effect-turn"
   readonly property bool hasBaseLine: (entry?.tooltipLines ?? []).some(line => line.tone === "base")
-  readonly property bool hasTooltip: titleAbbreviated || !!entry?.description || !!entry?.tooltipLines
+  readonly property bool hasTooltip: displayTitle !== fullTitle || !!entry?.description || !!entry?.tooltipLines
   readonly property string valueSeparator: entry?.value === "失效" ? "" : " "
   readonly property string label: [displayTitle, entry?.value].filter(Boolean).join(valueSeparator)
-  readonly property string fullLabel: [entry?.displayTitle ?? fullTitle, entry?.value].filter(Boolean).join(valueSeparator)
+  readonly property string fullLabel: [fullTitle, entry?.value].filter(Boolean).join(valueSeparator)
   readonly property string coloredLabel: entry?.valueParts
     ? escapeText(displayTitle) + " " + entry.valueParts.map(part => coloredText(part.text, part.tone, true)).join("")
     : label
@@ -40,32 +34,6 @@ Item {
 
   function escapeText(text) {
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-  }
-
-  function isHan(text) {
-    return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(text)
-  }
-
-  function abbreviateTitle(text) {
-    const source = String(text ?? "")
-    // 中平授予的多个技能各占一枚标签，保留技能名用于区分。
-    if (source.endsWith("·中平")) return abbreviateTitle(source.slice(0, -3))
-    const chars = Array.from(source)
-    const han = []
-    for (let i = 0; i < chars.length; ++i) {
-      if (isHan(chars[i])) han.push(i)
-    }
-    if (han.length <= 3) return source
-
-    // Four/five-character names omit their first two characters. Longer names
-    // keep the last three Han characters, which keeps equipment and skill
-    // suffixes recognizable (青龙偃月刀 → 偃月刀).
-    const drop = han.length <= 5 ? 2 : han.length - 3
-    const removed = {}
-    for (let i = 0; i < drop; ++i) removed[han[i]] = true
-    const result = chars.filter((char, index) => !removed[index]).join("")
-      .replace(/^[\s·・,，、:：;；\-—]+/, "")
-    return result || source
   }
 
   function descriptionStartsWithTitle(description) {
@@ -90,7 +58,7 @@ Item {
           + escapeText(line.suffix ?? "")
       ).join("<br/>") + "</html>"
     }
-    if (!description) return titleAbbreviated ? fullTitle : ""
+    if (!description) return displayTitle !== fullTitle ? fullTitle : ""
     if (descriptionOnly || descriptionStartsWithTitle(description)) return description
     return fullTitle ? fullTitle + "：" + description : description
   }

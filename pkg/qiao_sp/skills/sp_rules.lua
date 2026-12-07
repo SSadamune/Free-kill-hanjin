@@ -10,6 +10,7 @@
 -- 9. 王凌〖秘备〗标记实体牌使用时弃手牌多结算一次
 -- 10. 关银屏〖共愤〗同步、张星彩〖掠阵〗首杀/弃基本响应、胡烈〖惠化〗目标记录、
 --     唐彬〖襄北〗替换摸牌、夏侯尚〖探锋〗多展示与限制、严畯〖观潮〗与杨修〖鸡肋〗
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local H = require "packages.hegemony.util"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
@@ -342,7 +343,7 @@ skill:addEffect("maxcards", {
       local _, _, anguoHand = SP.anguoEffectsFor(room, player, false)
       bonus = bonus + anguoHand
       local ltSk = Fk.skills["qiao__skill_han070_2"]
-      if SP.present(player) and player:hasShownSkill("qiao__skill_han070_2")
+      if SP.present(player) and PublicSkills.isShown(player, "qiao__skill_han070_2")
         and (ltSk == nil or ltSk:isEffectable(player)) then
         bonus = bonus + SP.liantunArraySize(room, player)
       end

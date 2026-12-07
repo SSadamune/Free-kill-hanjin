@@ -1,3 +1,4 @@
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local S = require "packages.qiao.pkg.qiao_bingqing.shi"
 local VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment"
 local H = require "packages.hegemony.util"
@@ -18,7 +19,7 @@ local function weapons(p)
 end
 skill:addEffect("atkrange", {
   virtual_weapon_func = function(self, p)
-    if p:hasShownSkill(skill.name) then local range = weapons(p); return range end
+    if PublicSkills.isShown(p, skill.name) then local range = weapons(p); return range end
   end,
 })
 local function sync(p)

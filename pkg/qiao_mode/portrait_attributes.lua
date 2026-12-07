@@ -2,6 +2,8 @@ local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local Marks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 
 local M = {}
 local OTHER = "qiao_portrait_other_stat"
@@ -32,7 +34,7 @@ local function sourceFor(modifier, player)
   local name = skeleton.name
   if publicSources[name] then return publicSources[name] end
   if skeleton.attached_equip then return skeleton.attached_equip end
-  if player:hasShownSkill(name) then return name end
+  if PublicSkills.isShown(player, name) then return name end
   return OTHER
 end
 
@@ -49,7 +51,7 @@ local function append(states, id, title, base, amount, effects)
   for _, effect in ipairs(effects) do
     local delta = effect.delta
     table.insert(lines, {
-      label = Fk:translate(effect.source) .. " ", value = ("%+d"):format(delta),
+      label = Fk:translate(effect.source) .. " ", value = Text.signedNumber(delta),
       tone = delta > 0 and "gain" or "loss",
     })
   end

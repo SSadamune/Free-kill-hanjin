@@ -1,3 +1,4 @@
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local skill = fk.CreateSkill { name = "qiao__skill_shuwei041_1", tags = {Skill.Compulsory} }
 skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
@@ -33,10 +34,10 @@ skill:addEffect(fk.EventPhaseStart, {
 })
 skill:addEffect("targetmod", {
   bypass_times = function(self, p, sk, scope, card, to)
-    return to and to.hp >= p.hp and card and card.trueName == "slash" and p:hasShownSkill(skill.name)
+    return to and to.hp >= p.hp and card and card.trueName == "slash" and PublicSkills.isShown(p, skill.name)
   end,
   bypass_distances = function(self, p, sk, card, to)
-    return to and to.hp >= p.hp and card and card.trueName == "slash" and p:hasShownSkill(skill.name)
+    return to and to.hp >= p.hp and card and card.trueName == "slash" and PublicSkills.isShown(p, skill.name)
   end,
 })
 

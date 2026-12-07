@@ -114,16 +114,18 @@ function M.expire(room, grantor)
   grantor.tag.qiao_fa_temp_grants = nil
   for _, grant in ipairs(old) do
     local holder = room:getPlayerById(grant.id)
-    local visible = table.filter(holder:getTableMark("qiao_fa_temp_grants"), function(entry)
-      return entry.source ~= grantor.id or entry.skill ~= grant.skill
-    end)
-    room:setPlayerMark(holder, "qiao_fa_temp_grants", #visible > 0 and visible or 0)
-    local otherSource = table.find(room.players, function(other)
-      return table.find(other.tag.qiao_fa_temp_grants or {}, function(g)
-        return g.id == grant.id and g.skill == grant.skill
+    if holder then
+      local visible = table.filter(holder:getTableMark("qiao_fa_temp_grants"), function(entry)
+        return entry.source ~= grantor.id or entry.skill ~= grant.skill
       end)
-    end)
-    if not otherSource then M.detach(room, room:getPlayerById(grant.id), grant.skill, M.source) end
+      room:setPlayerMark(holder, "qiao_fa_temp_grants", #visible > 0 and visible or 0)
+      local otherSource = table.find(room.players, function(other)
+        return table.find(other.tag.qiao_fa_temp_grants or {}, function(g)
+          return g.id == grant.id and g.skill == grant.skill
+        end)
+      end)
+      if not otherSource then M.detach(room, holder, grant.skill, M.source) end
+    end
   end
 end
 return M
