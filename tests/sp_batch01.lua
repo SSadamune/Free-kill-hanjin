@@ -9,6 +9,7 @@ local LtkUI = require "packages.freekill-core.ltk.client.util"
 local Heg = require "packages.hegemony.util"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local spData = require "packages.qiao.pkg.qiao_sp.data"
 
 local function inRoom(fn)
@@ -827,7 +828,12 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
   local room = support.initBlankQiaoRoom { "wu", "wei", "shu", "han", "qun", "jin", "wei", "shu" }
   local zumao, ally, enemy = room.players[1], room.players[2], room.players[3]
   local YINBING = "qiao__skill_wu041_1"
-  local PILE = "qiao_sp_ze"
+  local PILE = SP.ZE_PILE
+  local function yinbingStatus(who, id)
+    for _, item in ipairs(SkillStatus.forPlayer(who, true)) do
+      if item.id == id then return item end
+    end
+  end
 
   inRoom(function()
     skill_test.installDualGenerals(room, zumao, {
@@ -836,7 +842,7 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     for _, pl in ipairs(room.players) do clearCards(pl) end
     room.current = zumao
 
-    -- 1. 结束阶段 3 体力发动引兵：失 2 血至 1 血，置 2 帻并保护甲
+    -- 1. 结束阶段 3 体力发动引兵：失 2 血至 1 血，置 2 帻并保护甲；双方角色面板均同步公开状态
     skill_test.withSkillRequests(room, YINBING, {
       askToSkillInvoke = function() return true end,
       askToChoosePlayers = function(_, who, params)
@@ -849,7 +855,49 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     lu.assertEquals(zumao.hp, 1)
     lu.assertEquals(#zumao:getPile(PILE), 2)
 
-    -- 2. 甲将受一次 2 点伤害 -> 移去 1 张帻防止全部 2 点伤害
+    local seat1Label = Fk:translate("seat#" .. zumao.seat)
+    local seat2Label = Fk:translate("seat#" .. ally.seat)
+    local ownerState = yinbingStatus(zumao, SP.YINBING_TARGETS)
+    local targetState = yinbingStatus(ally, SP.YINBING_PROTECTED)
+    lu.assertNotNil(ownerState, "祖茂身上应显示保护目标状态")
+    lu.assertEquals(ownerState.title, "引兵")
+    lu.assertEquals(ownerState.value, "护" .. seat2Label)
+    lu.assertStrContains(ownerState.description, "2张“帻”")
+    lu.assertNil(yinbingStatus(zumao, SP.YINBING_PROTECTED))
+    lu.assertNotNil(targetState, "被保护角色身上应显示引兵状态")
+    lu.assertEquals(targetState.title, "引兵")
+    lu.assertEquals(targetState.value, seat1Label .. " 2")
+    lu.assertStrContains(targetState.description, "剩余2张“帻”")
+    lu.assertNil(yinbingStatus(ally, SP.YINBING_TARGETS))
+    lu.assertNil(yinbingStatus(enemy, SP.YINBING_PROTECTED))
+
+    -- 1b. 真实客户端查询与 Mark 变更通知（只读公开状态，不触发服务端私有字段）
+    client_room.run(room, function(clients)
+      local client = QiaoClient:new(ClientInstance.client)
+      client.players = clients
+      local uiNotifies = {}
+      function client:notifyUI(cmd) table.insert(uiNotifies, cmd) end
+      local savedSelf = Self
+      Self = clients[3]
+      local ok, err = pcall(function()
+        lu.assertTrue(SkillStatus.watches(SP.YINBING_PROTECTED))
+        lu.assertTrue(SkillStatus.watches(SP.YINBING_TARGETS))
+        local cZumaoStates = client:skillStates(clients[1].id)
+        local cAllyStates = client:skillStates(clients[2].id)
+        local cOwner = table.find(cZumaoStates, function(s) return s.id == SP.YINBING_TARGETS end)
+        local cTarget = table.find(cAllyStates, function(s) return s.id == SP.YINBING_PROTECTED end)
+        lu.assertNotNil(cOwner)
+        lu.assertEquals(cOwner.value, "护" .. seat2Label)
+        lu.assertNotNil(cTarget)
+        lu.assertEquals(cTarget.value, seat1Label .. " 2")
+        client:handleSetPlayerMark { clients[2].id, SP.YINBING_PROTECTED, { { holder = clients[1].id, count = 1 } } }
+        lu.assertTrue(table.contains(uiNotifies, "QiaoSkillStatusChanged"))
+      end)
+      Self = savedSelf
+      if not ok then error(err, 0) end
+    end)
+
+    -- 2. 甲将受一次 2 点伤害 -> 移去 1 张帻防止全部 2 点伤害，双方状态同步更新为剩余 1 张
     local allyHp = ally.hp
     skill_test.withSkillRequests(room, YINBING, {
       askToChooseCard = function(_, who)
@@ -861,6 +909,8 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     end)
     lu.assertEquals(ally.hp, allyHp, "移去一张帻应防止全部2点伤害")
     lu.assertEquals(#zumao:getPile(PILE), 1)
+    lu.assertEquals(yinbingStatus(ally, SP.YINBING_PROTECTED).value, seat1Label .. " 1")
+    lu.assertStrContains(yinbingStatus(zumao, SP.YINBING_TARGETS).description, "1张“帻”")
 
     -- 3. 准备阶段：与孙坚英魂同时触发，祖茂可选择先结算英魂（此时已损3血）再结算引兵收回1帻回1血
     local triggerOrderChoices, yinghunLostHp
@@ -901,8 +951,10 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     lu.assertEquals(#zumao:getPile(PILE), 0)
     lu.assertEquals(zumao:getHandcardNum(), 1, "准备阶段收回余下1张帻")
     lu.assertEquals(zumao.hp, 2, "收回1张帻并回复1点体力")
+    lu.assertNil(yinbingStatus(zumao, SP.YINBING_TARGETS), "准备阶段收帻后清除保护者状态")
+    lu.assertNil(yinbingStatus(ally, SP.YINBING_PROTECTED), "准备阶段收帻后清除被保护者状态")
 
-    -- 4. 若帻全部用于防伤耗尽，准备阶段无牌可收也不回血
+    -- 4. 若帻全部用于防伤耗尽，准备阶段无牌可收也不回血，且双方状态立即清除
     zumao.hp = 3
     skill_test.withSkillRequests(room, YINBING, {
       askToSkillInvoke = function() return true end,
@@ -912,6 +964,7 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     end)
     lu.assertEquals(zumao.hp, 1)
     lu.assertEquals(#zumao:getPile(PILE), 2)
+    lu.assertNotNil(yinbingStatus(ally, SP.YINBING_PROTECTED))
     skill_test.withSkillRequests(room, YINBING, {
       askToChooseCard = function(_, who) return who:getPile(PILE)[1] end,
     }, function()
@@ -919,12 +972,75 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
       room:damage { from = enemy, to = ally, damage = 1 }
     end)
     lu.assertEquals(#zumao:getPile(PILE), 0)
+    lu.assertNil(yinbingStatus(zumao, SP.YINBING_TARGETS), "帻耗尽后清除保护者状态")
+    lu.assertNil(yinbingStatus(ally, SP.YINBING_PROTECTED), "帻耗尽后清除被保护者状态")
     skill_test.withSkillRequests(room, "qiao__skill_wu009_1", {
       askToChoosePlayers = function() return {} end,
     }, function()
       GameEvent.Phase:create(PhaseData:new { who = zumao, reason = "game_rule", phase = Player.Start }):exec()
     end)
     lu.assertEquals(zumao.hp, 1, "帻耗尽后准备阶段不回血")
+  end)
+end
+
+function Testqiao_sp_batch01:testWu041ZumaoYinbingSelfProtectAndDeathClearStatus()
+  local room = support.initBlankQiaoRoom { "wu", "wei", "shu", "han", "qun", "jin", "wei", "shu" }
+  local zumao, ally, other = room.players[1], room.players[2], room.players[3]
+  local YINBING = "qiao__skill_wu041_1"
+  local function yinbingStates(who)
+    return table.filter(SkillStatus.forPlayer(who, true), function(item)
+      return item.id == SP.YINBING_PROTECTED or item.id == SP.YINBING_TARGETS
+    end)
+  end
+
+  inRoom(function()
+    skill_test.installDualGenerals(room, zumao, {
+      main = "qiao_heg__wu041", deputy = "qiao_test__wu_2", kingdom = "wu", hp = 3,
+    })
+    for _, pl in ipairs(room.players) do clearCards(pl) end
+    room.current = zumao
+
+    -- 1. 祖茂保护自己时合并显示为单枚标签，不重复显示两枚引兵标签
+    skill_test.withSkillRequests(room, YINBING, {
+      askToSkillInvoke = function() return true end,
+      askToChoosePlayers = function() return { zumao } end,
+    }, function()
+      GameEvent.Phase:create(PhaseData:new { who = zumao, reason = "game_rule", phase = Player.Finish }):exec()
+    end)
+    local selfStates = yinbingStates(zumao)
+    lu.assertEquals(#selfStates, 1, "保护自己时只应显示一枚引兵状态标签")
+    lu.assertEquals(selfStates[1].id, SP.YINBING_PROTECTED)
+    lu.assertEquals(selfStates[1].value, "护自己 2")
+    lu.assertStrContains(selfStates[1].description, "受自己〖引兵〗保护")
+
+    -- 2. 保护目标阵亡时，清除祖茂身上过期的保护目标提示
+    room:moveCardTo(zumao:getPile(SP.ZE_PILE), Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, "test")
+    lu.assertEquals(yinbingStates(zumao), {})
+    zumao.hp = 3
+    skill_test.withSkillRequests(room, YINBING, {
+      askToSkillInvoke = function() return true end,
+      askToChoosePlayers = function() return { ally } end,
+    }, function()
+      GameEvent.Phase:create(PhaseData:new { who = zumao, reason = "game_rule", phase = Player.Finish }):exec()
+    end)
+    lu.assertEquals(#yinbingStates(zumao), 1)
+    lu.assertEquals(#yinbingStates(ally), 1)
+    room:killPlayer { who = ally }
+    lu.assertEquals(yinbingStates(zumao), {}, "被保护角色阵亡后应清除祖茂的保护目标提示")
+    lu.assertEquals(yinbingStates(ally), {})
+
+    -- 3. 祖茂阵亡时，清除被保护角色身上的引兵提示
+    room:moveCardTo(zumao:getPile(SP.ZE_PILE), Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, "test")
+    zumao.hp = 3
+    skill_test.withSkillRequests(room, YINBING, {
+      askToSkillInvoke = function() return true end,
+      askToChoosePlayers = function() return { other } end,
+    }, function()
+      GameEvent.Phase:create(PhaseData:new { who = zumao, reason = "game_rule", phase = Player.Finish }):exec()
+    end)
+    lu.assertEquals(#yinbingStates(other), 1)
+    room:killPlayer { who = zumao }
+    lu.assertEquals(yinbingStates(other), {}, "祖茂阵亡后应清除被保护角色身上的引兵提示")
   end)
 end
 

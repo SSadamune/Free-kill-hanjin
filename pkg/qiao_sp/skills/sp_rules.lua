@@ -26,6 +26,7 @@ CardSkills.addChangeListener(function(room)
   if room and room:hasSkill(skill.name) then
     SP.syncDaixing(room)
     SP.syncLiuxi(room)
+    SP.syncYinbing(room)
     SP.syncGongfen(room)
     SP.syncVirtualEquips(room)
     SP.syncJiebing(room)
@@ -94,6 +95,7 @@ skill:addEffect(fk.AfterCardsMove, {
       end
     end
     SP.syncLiuxi(room)
+    SP.syncYinbing(room)
     SP.syncVirtualEquips(room)
     SP.syncJiebing(room)
     SP.syncChonge(room)
@@ -455,6 +457,7 @@ for _, evt in ipairs({
     on_refresh = function(self, event, target, player)
       SP.syncDaixing(player.room)
       SP.syncLiuxi(player.room)
+      SP.syncYinbing(player.room)
       SP.syncGongfen(player.room)
       SP.syncVirtualEquips(player.room)
       SP.syncJiebing(player.room)

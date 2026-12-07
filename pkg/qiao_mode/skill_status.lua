@@ -186,6 +186,46 @@ local entries = {
     local text = symbols ~= "" and (value.count .. " " .. symbols) or tostring(value.count)
     return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
   end },
+  { "qiao_sp_yinbing_protected", "qiao__skill_wu041_1", function(value, player)
+    if type(value) ~= "table" or #value == 0 then return end
+    local room = Fk:currentRoom()
+    if not room then return end
+    local total, names, details = 0, {}, {}
+    for _, item in ipairs(value) do
+      local holder = item and item.holder and room:getPlayerById(item.holder)
+      local count = item and tonumber(item.count) or 0
+      if holder and count > 0 then
+        total = total + count
+        local label = holder == player and "自己" or Fk:translate("seat#" .. holder.seat)
+        table.insert(names, label)
+        table.insert(details, ("受%s〖引兵〗保护（剩余%d张“帻”）：你受到伤害时，%s移去1张“帻”并防止此伤害。"):format(
+          label, count, holder == player and "你" or "其"))
+      end
+    end
+    if total <= 0 then return end
+    local badge = #names == 1
+      and (names[1] == "自己" and ("护自己 " .. total) or (names[1] .. " " .. total))
+      or ("护" .. total)
+    return table.concat(details, "\n"), badge
+  end },
+  { "qiao_sp_yinbing_targets", "qiao__skill_wu041_1", function(value)
+    if type(value) ~= "table" or #value == 0 then return end
+    local room = Fk:currentRoom()
+    if not room then return end
+    local names, details = {}, {}
+    for _, item in ipairs(value) do
+      local target = item and item.target and room:getPlayerById(item.target)
+      local count = item and tonumber(item.count) or 0
+      if target and count > 0 then
+        local label = Fk:translate("seat#" .. target.seat)
+        table.insertIfNeed(names, label)
+        table.insert(details, ("当前以%d张“帻”保护%s：%s受到伤害时，你移去1张“帻”并防止此伤害。"):format(
+          count, label, label))
+      end
+    end
+    if #names == 0 then return end
+    return table.concat(details, "\n"), "护" .. table.concat(names, "／")
+  end },
   { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
   { "qiao_sp_qimei_partner", "qiao__skill_jin088_1", function()
     return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"

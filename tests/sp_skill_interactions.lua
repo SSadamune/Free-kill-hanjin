@@ -6,6 +6,7 @@ local H = require "packages.hegemony.util"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Wood = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local ReqPlay = require "ltk.core.request_type.play_card"
@@ -583,6 +584,9 @@ end
 
 function suite:testYinbingTransferringZePreservesItsProtectedTarget()
   scenario(function(room, owner, ally, target, other)
+    local function statusOf(who, id)
+      return table.find(SkillStatus.forPlayer(who, true), function(item) return item.id == id end)
+    end
     install(room, owner, "wu041", "wu")
     room:setPlayerProperty(owner, "hp", 3)
     fixture.withSkillRequests(room, "qiao__skill_wu041_1", {
@@ -591,9 +595,17 @@ function suite:testYinbingTransferringZePreservesItsProtectedTarget()
     }, function() startPhase(room, owner, Player.Finish) end)
     local ze = table.simpleClone(owner:getPile("qiao_sp_ze"))
     lu.assertEquals(#ze, 2)
+    lu.assertEquals(statusOf(owner, SP.YINBING_TARGETS).value, "护" .. Fk:translate("seat#" .. target.seat))
+    lu.assertEquals(statusOf(target, SP.YINBING_PROTECTED).value, Fk:translate("seat#" .. owner.seat) .. " 2")
+    lu.assertNil(statusOf(ally, SP.YINBING_TARGETS))
+
     exchangeMain(room, owner, ally)
     lu.assertEquals(ally:getPile("qiao_sp_ze"), ze)
     lu.assertEquals(owner:getPile("qiao_sp_ze"), {})
+    lu.assertNil(statusOf(owner, SP.YINBING_TARGETS), "交出祖茂后原持有者不再显示保护目标状态")
+    lu.assertEquals(statusOf(ally, SP.YINBING_TARGETS).value, "护" .. Fk:translate("seat#" .. target.seat))
+    lu.assertEquals(statusOf(target, SP.YINBING_PROTECTED).value, Fk:translate("seat#" .. ally.seat) .. " 2")
+
     local hp, otherHp = target.hp, other.hp
     room:damage { to = other, damage = 1 }
     lu.assertEquals(other.hp, otherHp - 1)
@@ -607,6 +619,17 @@ function suite:testYinbingTransferringZePreservesItsProtectedTarget()
     lu.assertEquals(target.hp, hp)
     lu.assertEquals(ally:getPile("qiao_sp_ze"), { ze[1] })
     lu.assertEquals(room:getCardArea(ze[2]), Card.DiscardPile)
+    lu.assertEquals(statusOf(target, SP.YINBING_PROTECTED).value, Fk:translate("seat#" .. ally.seat) .. " 1")
+
+    -- 持帻者临时移出游戏时暂停显示，归位后自动恢复
+    room:setPlayerMark(ally, MarkEnum.PlayerRemoved, 1)
+    room.logic:trigger(H.PlayerRemoved, ally, { who = ally })
+    lu.assertNil(statusOf(ally, SP.YINBING_TARGETS))
+    lu.assertNil(statusOf(target, SP.YINBING_PROTECTED))
+    room:setPlayerMark(ally, MarkEnum.PlayerRemoved, 0)
+    room.logic:trigger(H.PlayerRemoved, ally, { who = ally })
+    lu.assertEquals(statusOf(ally, SP.YINBING_TARGETS).value, "护" .. Fk:translate("seat#" .. target.seat))
+    lu.assertEquals(statusOf(target, SP.YINBING_PROTECTED).value, Fk:translate("seat#" .. ally.seat) .. " 1")
   end)
 end
 
