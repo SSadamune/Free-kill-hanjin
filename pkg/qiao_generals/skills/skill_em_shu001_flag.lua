@@ -92,6 +92,7 @@ skill:addEffect("active", {
     local list = room:getTag(GRANTED) or {}
     table.insert(list, { player = player.id, skill = chosen })
     room:setTag(GRANTED, list)
+    room:addTableMarkIfNeed(player, "qiao_liushi_grants-turn", chosen)
   end,
 })
 

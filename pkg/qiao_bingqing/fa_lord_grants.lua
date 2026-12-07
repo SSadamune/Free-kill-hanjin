@@ -104,12 +104,20 @@ function M.untilNextTurn(room, grantor, holder, name)
   table.insert(grants, { id = holder.id, skill = name })
   grantor.tag.qiao_fa_temp_grants = grants
   M.attach(room, holder, name, M.source)
+  local visible = table.simpleClone(holder:getTableMark("qiao_fa_temp_grants"))
+  table.insert(visible, { source = grantor.id, skill = name })
+  room:setPlayerMark(holder, "qiao_fa_temp_grants", visible)
 end
 
 function M.expire(room, grantor)
   local old = grantor.tag.qiao_fa_temp_grants or {}
   grantor.tag.qiao_fa_temp_grants = nil
   for _, grant in ipairs(old) do
+    local holder = room:getPlayerById(grant.id)
+    local visible = table.filter(holder:getTableMark("qiao_fa_temp_grants"), function(entry)
+      return entry.source ~= grantor.id or entry.skill ~= grant.skill
+    end)
+    room:setPlayerMark(holder, "qiao_fa_temp_grants", #visible > 0 and visible or 0)
     local otherSource = table.find(room.players, function(other)
       return table.find(other.tag.qiao_fa_temp_grants or {}, function(g)
         return g.id == grant.id and g.skill == grant.skill

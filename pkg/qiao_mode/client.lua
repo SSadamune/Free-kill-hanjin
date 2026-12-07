@@ -938,7 +938,7 @@ function QiaoClient:notifyUI(command, data)
   local textMark = command == "SetPlayerMark" and data[2]:startsWith("@") and not data[2]:startsWith("@!")
   local statusPropertyChanged = command == "PropertyUpdate"
     and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase"
-      or data[2] == "hp" or data[2] == "chained")
+      or data[2] == "hp" or data[2] == "chained" or data[2] == "general" or data[2] == "deputyGeneral")
   if (textMark or statusPropertyChanged) and isQiaoMode() then
     -- A native mark can change in place, and some statuses depend on other seats.
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})

@@ -59,6 +59,7 @@ skill:addEffect(fk.PreHpRecover, {
       isDeputy = isDeputy,
     })
     room:setTag(PENDING, list)
+    room:addPlayerMark(target, "qiao_gudu_pending-turn", 1)
   end,
 })
 

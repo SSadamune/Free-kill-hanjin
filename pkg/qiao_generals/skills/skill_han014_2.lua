@@ -48,6 +48,7 @@ skill:addEffect(fk.CardUseFinished, {
     return true
   end,
   on_use = function(self, event, target, player, data)
+    player.room:setPlayerMark(player, "qiao_huyi_used-turn", 1)
     C.useCard(player.room, player, event:getCostData(self).use)
   end,
 })

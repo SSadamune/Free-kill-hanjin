@@ -16,6 +16,7 @@ skill:addEffect(fk.TurnEnd, {
       local p = room:getPlayerById(entry.player)
       if p ~= nil then
         CardSkills.detachSource(room, p, entry.skill, Fk.skills["qiao__skill_em_shu001_flag"], true)
+        room:removeTableMark(p, "qiao_liushi_grants-turn", entry.skill)
       end
     end
   end,

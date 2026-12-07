@@ -56,6 +56,9 @@ skill:addEffect("active", {
     local pending = room:getTag(XIONGSUAN_TAG) or {}
     table.insert(pending, { source_id = player.id, target_id = target.id })
     room:setTag(XIONGSUAN_TAG, pending)
+    if not player.dead and not target.dead then
+      room:addTableMark(target, "qiao_xiongsuan_pending-turn", player.id)
+    end
   end,
 })
 

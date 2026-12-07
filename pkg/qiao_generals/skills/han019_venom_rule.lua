@@ -44,6 +44,7 @@ skill:addEffect(fk.TurnEnd, {
     local entry = table.find(list, function(item) return item.target == player.id end)
     table.removeOne(list, entry)
     room:setTag(PENDING, list)
+    room:removePlayerMark(player, "qiao_gudu_pending-turn", 1)
     room:loseHp(player, 1, "qiao__skill_han019_2")
     if player:isAlive() then
       local owner, isDeputy = locateSource(room, entry.source)

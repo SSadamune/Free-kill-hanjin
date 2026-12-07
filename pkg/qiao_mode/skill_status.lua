@@ -11,10 +11,10 @@ local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formati
 local ZhenShiJin = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
-local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local SlashStatus = require "packages.qiao.pkg.qiao_mode.slash_status"
 local PortraitEffects = require "packages.qiao.pkg.qiao_mode.portrait_effects"
+local PortraitFormations = require "packages.qiao.pkg.qiao_mode.portrait_formations"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
@@ -81,11 +81,7 @@ local function affectedCardName(player, position, own)
   return Fk.generals[name] and name ~= "anjiang" and Fk:translate(name) or positionName
 end
 
-local function qimeiState(otherId, player, mark)
-  local room = Fk:currentRoom()
-  local other = room and room:getPlayerById(otherId)
-  if not SP.present(player) or not SP.present(other) then return end
-  local owner = mark == SP.QIMEI_PARTNER and player or other
+local function qimeiState(owner, other)
   local seat = Fk:translate("seat#" .. other.seat)
   local hand = owner:getMark(SP.QIMEI_HAND_DONE) > 0
   local hp = owner:getMark(SP.QIMEI_HP_DONE) > 0
@@ -187,7 +183,9 @@ local entries = {
   end },
   { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
   { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
-  { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
+  { "qiao_jinqu-turn", "qiao__skill_weijin053_2", function(value)
+    return ("本回合手牌上限+%d，〖奇制〗可发动次数+%d。"):format(value, value), "上限+" .. value
+  end },
   { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("本回合手牌上限%s。") },
   { "qiao_sp_qianya", "qiao__skill_shu050_2", "【杀】和锦囊牌对你无效，直到你的下回合开始。" },
   { "qiao_sp_ge_suits", "qiao_sp_ge", function(value)
@@ -197,12 +195,6 @@ local entries = {
     return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
   end },
   { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
-  { SP.QIMEI_PARTNER, "qiao__skill_jin088_1", function(value, player)
-    return qimeiState(value, player, SP.QIMEI_PARTNER)
-  end },
-  { SP.QIMEI_OWNER, "qiao__skill_jin088_1", function(value, player)
-    return qimeiState(value, player, SP.QIMEI_OWNER)
-  end },
   { "qiao_sp_kuaijian-phase", "qiao__skill_jin088_2", function(value)
     if value == 1 then return "本出牌阶段结束时失去1点体力。", "失去体力" end
     if value == 2 then return "本出牌阶段结束时弃置两张牌。", "弃置两张" end
@@ -289,8 +281,8 @@ local entries = {
   { "qiao_luanchang_active", "qiao__skill_em_qun006_2", function(_, player)
     local room = Fk:currentRoom()
     local used = room and room.current and room.current:getMark("qiao_luanchang_count-turn") or 0
-    if used == 0 then return end
-    return ("乱常：所有角色使用【酒】无次数限制且每回合【酒】和【桃】合计至多被使用3张：已使用%d张。"):format(used), used .. "/3"
+    return ("直到发动者下回合开始，所有角色使用【酒】无次数限制，每回合【酒】和【桃】合计至多使用3张。本回合已使用%d张。")
+      :format(used), used > 0 and used .. "/3" or nil
   end },
   { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("本回合手牌上限%s。") },
   { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏，直到当前回合结束。" },
@@ -348,12 +340,14 @@ local watched = {
   ["qiao_sp_anguo_state"] = true,
   [SP.QIMEI_HAND_DONE] = true,
   [SP.QIMEI_HP_DONE] = true,
+  [SP.QIMEI_PARTNER] = true,
+  [SP.QIMEI_OWNER] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
 
 function M.watches(mark)
-  return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark)
+  return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark) or PortraitFormations.watches(mark)
 end
 
 local function append(states, id, skill, description, value)
@@ -495,23 +489,23 @@ function M.forPlayer(player, own)
       ("%d/%d"):format(used, limit))
   end
   local room = Fk:currentRoom()
+  if room and SP.present(player) then
+    local partnerId = player:getMark(SP.QIMEI_PARTNER)
+    for _, other in ipairs(room:getPresentPlayers()) do
+      if other.id == partnerId then
+        append(states, SP.QIMEI_PARTNER, "qiao__skill_jin088_1", qimeiState(player, other))
+      end
+      if other:getMark(SP.QIMEI_PARTNER) == player.id then
+        append(states, SP.QIMEI_OWNER, "qiao__skill_jin088_1", qimeiState(other, other))
+      end
+    end
+  end
   if room and player.kingdom ~= "unknown" then
     local sixSwords = SixSwords.bonus(room, player)
     if sixSwords > 0 then
       append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
         ("与你势力相同的其他角色装备【吴六剑】，攻击范围+%d。"):format(sixSwords),
         "+" .. sixSwords)
-    end
-    local fengyang = false
-    for _, other in ipairs(room:getPresentPlayers()) do
-      if other:hasShownSkill("qiao__skill_wu086_2") and Heg.inFormationRelation(other, player) then
-        fengyang = true
-        break
-      end
-    end
-    if fengyang then
-      append(states, "qiao_fengyang", "qiao__skill_wu086_2",
-        "处于拥有〖风扬〗的队列中。")
     end
   end
   appendZhoujun(states, player)
@@ -575,6 +569,7 @@ function M.forPlayer(player, own)
 
   appendCardCount(states, player, own)
   PortraitEffects.append(states, player, append)
+  PortraitFormations.append(states, player, append)
   if player:hasShownSkill(tianshu) then
     local colors = { [Card.Red] = "红色", [Card.Black] = "黑色", [Card.NoColor] = "无色" }
     local color = colors[Fk:currentRoom():getBanner(M.tianshuLast)]

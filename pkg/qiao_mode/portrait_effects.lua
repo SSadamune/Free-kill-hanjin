@@ -16,6 +16,8 @@ local bladePrefix = reveal .. "-turn-qiao_blade-"
 local bladeSuits = "qiao_blade_bans"
 local yujue = "qiao_reveal_yujue-turn"
 local yongyi = "qiao_reveal_yongyi-turn"
+local yingbing = "qiao_yinbing_protection"
+local tempGrants = "qiao_fa_temp_grants"
 Fk:loadTranslationTable {
   qiao_portrait_reveal = "禁明置",
   qiao_portrait_gushe = "激词",
@@ -42,6 +44,11 @@ local function distanceEffect(ids, description)
   end
   if #names == 0 then return end
   return description:format(table.concat(names, "、")), "距离1"
+end
+
+local function grantsForTurn(value)
+  local names = table.map(value, function(name) return "〖" .. Fk:translate(name) .. "〗" end)
+  return "本回合获得" .. table.concat(names, "、") .. "。", "授技"
 end
 
 local entries = {
@@ -99,7 +106,8 @@ local entries = {
     return ("本弃牌阶段结束时，每弃置过一张【杀】，失去%d点体力。"):format(value), "弃杀失体力"
   end },
   { "qiao_jiejun_owners", "qiao__skill_han038_1", "若下个准备阶段前未再成为锦囊牌目标，发动者暗置自己的一张武将牌。", "待暗置" },
-  { "qiao_quanyu_cost-phase", "qiao__quanyu_zhilijie", "本出牌阶段结束时，若手牌中仍有因此得到的牌，失去1点体力。", "待检查" },
+  { "qiao_quanyu_cost-phase", "qiao__quanyu_zhilijie", "本出牌阶段结束时，若手牌中仍有因此得到的牌，失去1点体力。", "待检查",
+    function(player) return #player:getTableMark("qiao_quanyu_taken-turn") > 0 end },
   { "qiao__threaten_emperor-turn", "qiao__threaten_emperor", "本回合结束时，弃置一张手牌并获得一个额外回合。", "待额外回合" },
   { "qiao_shenshou_active-turn", "qiao__shenshou_sizhao", "本回合新置入的【神授思召】仍生效。使用牌无距离限制且跳过弃牌阶段。", "无距",
     function(player) return player:hasSkill("qiao__shenshou_sizhao_skill") end },
@@ -115,12 +123,40 @@ local entries = {
   { "qiao_kongyin-turn", "qiao__skill_jinqun078_1", function(value)
     return ("本回合手牌上限+%d。"):format(value), "+" .. value
   end },
+  { "qiao_lieyi_prevent-turn", "qiao__skill_han019_1", "本回合防止你造成的伤害。", "防伤" },
+  { "qiao_gudu_pending-turn", "qiao__skill_han019_2", function(value)
+    return ("本回合结束时，逐项结算%d次。每次失去1点体力；若你仍存活，移除对应来源武将牌。")
+      :format(value), "待失体力"
+  end },
+  { "qiao_yicheng_pending-turn", "qiao__skill_wu020_1", function(value)
+    return ("本回合结束时，分别弃置一张牌，共%d次；无可弃置的牌时跳过。"):format(value), "待弃×" .. value
+  end },
+  { "qiao_xiongsuan_pending-turn", "qiao__skill_qun022a_1", function(value)
+    local room = Fk:currentRoom()
+    local count = #table.filter(value, function(id)
+      local source = room:getPlayerById(id)
+      return source and not source.dead
+    end)
+    if count > 0 then
+      return ("本回合结束时，存活的发动者分别为你选择复原一个限定技，共%d次。"):format(count), "待复原"
+    end
+  end },
+  { "qiao_bajia_lost-phase", "qiao__skill_han043_1", function(value)
+    return ("本阶段结束时结算%d次。每次失去1点体力并暗置〖拔驾〗所属的武将牌。"):format(value), "待结算"
+  end },
+  { "qiao_luoshui_pending-turn", "qiao__luoshui_zhishi", "本回合下一预定阶段开始前，若该阶段未跳过且原牌仍可置回判定区，将该阶段改为判定阶段。", "待重判" },
+  { "qiao_junshi_grant-turn", "qiao__skill_em_qun004_3", "本回合获得〖乱击〗。", "乱击" },
+  { "qiao_suzhi_langgu", "qiao__skill_am_jinwei003_1", "因〖夙智〗获得〖狼顾〗，直到你的下回合开始。", "狼顾" },
+  { "qiao_liushi_grants-turn", "qiao__skill_em_shu001_flag", grantsForTurn },
+  { "qiao_fenghuo_grants-turn", WuFlag.FLAG, grantsForTurn },
 }
 
 local watched = {
   [reveal] = true, [yujue] = true, [yongyi] = true, [WeiFlag.TEMP] = true,
   [bladeSuits] = true, [WuHistory.FENXUN_MARK] = true,
   ["qiao_bingjie_checked-turn"] = true,
+  [yingbing] = true, [tempGrants] = true,
+  ["qiao_quanyu_taken-turn"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 
@@ -145,7 +181,7 @@ local function appendReveal(states, player, append)
   end
   for _, mark in ipairs(player:getMarkNames()) do
     if mark:startsWith(dangguPrefix) then
-      local id = tonumber(mark:match("(-?%d+)%-noclear$"))
+      local id = tonumber(mark:sub(#dangguPrefix + 1):match("^(-?%d+)%-noclear$"))
       local source = id and room:getPlayerById(id)
       add("【党锢之祸】" .. (source and "（" .. seat(source) .. "）" or ""),
         player:getTableMark(mark), "直到用牌者下回合开始或死亡")
@@ -169,7 +205,8 @@ local function appendReveal(states, player, append)
 end
 
 function M.append(states, player, append)
-  if not SP.present(player) then return end
+  local room = Fk:currentRoom()
+  if not room or not SP.present(player) then return end
   for _, entry in ipairs(entries) do
     local mark, name, render, value, enabled = table.unpack(entry, 1, 5)
     local state = player:getMark(mark)
@@ -189,12 +226,31 @@ function M.append(states, player, append)
   end
 
   local related = {}
-  local room = Fk:currentRoom()
+  for _, entry in ipairs(player:getTableMark(tempGrants)) do
+    local source = room:getPlayerById(entry.source)
+    local pingming = entry.skill == "qiao__skill_shu013_2"
+    local skill = pingming and "qiao__skill_em_shu013_2" or "qiao__skill_em_wei014_2"
+    local grant = Fk:translate(entry.skill)
+    if source then
+      append(states, tempGrants .. source.id .. entry.skill, skill,
+        ("从%s获得〖%s〗，直到该角色下回合开始。"):format(seat(source), grant), grant)
+    end
+  end
+  local protection = {}
   local ownTarget = player:getMark(WuHistory.FENXUN_MARK)
   for _, other in ipairs(room:getPresentPlayers()) do
     if other.id == ownTarget or other:getMark(WuHistory.FENXUN_MARK) == player.id then
       table.insert(related, other.id)
     end
+    for _, entry in ipairs(other:getTableMark(yingbing)) do
+      if entry.target == player.id then
+        table.insert(protection, ("%s剩余%d张可保护你的「帻」。"):format(seat(other), entry.count))
+      end
+    end
+  end
+  if #protection > 0 then
+    append(states, yingbing, "qiao__skill_wu041_1",
+      "你受到伤害时，移去一张适用的「帻」，防止此次伤害。\n" .. table.concat(protection, "\n"), "受护")
   end
   local description, value = distanceEffect(related, "本回合你与%s的双向距离均视为1。")
   if description then append(states, WuHistory.FENXUN_MARK, "qiao__skill_wu016_2", description, value) end

@@ -787,6 +787,11 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     end)
     lu.assertEquals(zumao.hp, 1)
     lu.assertEquals(#zumao:getPile(PILE), 2)
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function protection()
+      return table.find(Status.forPlayer(ally), function(entry) return entry.id == "qiao_yinbing_protection" end)
+    end
+    lu.assertStrContains(protection().description, "剩余2张")
 
     -- 2. 甲将受一次 2 点伤害 -> 移去 1 张帻防止全部 2 点伤害
     local allyHp = ally.hp
@@ -800,6 +805,7 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     end)
     lu.assertEquals(ally.hp, allyHp, "移去一张帻应防止全部2点伤害")
     lu.assertEquals(#zumao:getPile(PILE), 1)
+    lu.assertStrContains(protection().description, "剩余1张")
 
     -- 3. 准备阶段：与孙坚英魂同时触发，祖茂可选择先结算英魂（此时已损3血）再结算引兵收回1帻回1血
     local triggerOrderChoices, yinghunLostHp
@@ -838,6 +844,7 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingProtectRecoverAndYinghunOrder(
     end) ~= nil, "排序选项应含引兵")
     lu.assertEquals(yinghunLostHp, 3, "先结算英魂时引兵尚未回血，已损体力应为3")
     lu.assertEquals(#zumao:getPile(PILE), 0)
+    lu.assertNil(protection())
     lu.assertEquals(zumao:getHandcardNum(), 1, "准备阶段收回余下1张帻")
     lu.assertEquals(zumao.hp, 2, "收回1张帻并回复1点体力")
 

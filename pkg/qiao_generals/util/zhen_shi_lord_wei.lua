@@ -226,7 +226,15 @@ function M.installInvalidityBypass()
   local original = skill.getInvalidity
   skill.getInvalidity = function(self, from, targetSkill)
     if M.bypassesRevealInvalidity(from, targetSkill) then return false end
-    return original(self, from, targetSkill)
+    if not isQiaoRoom(Fk:currentRoom()) then return original(self, from, targetSkill) end
+    -- Other seats do not receive the identities of concealed general cards.
+    -- Use the same restriction lookup as reveal and inspect only known cards.
+    if from.general == "anjiang" and from:prohibitReveal(false)
+      and printsSkill(from:getMark("__heg_general"), targetSkill.name) then
+      return true
+    end
+    return from.deputyGeneral == "anjiang" and from:prohibitReveal(true)
+      and printsSkill(from:getMark("__heg_deputy"), targetSkill.name)
   end
 end
 

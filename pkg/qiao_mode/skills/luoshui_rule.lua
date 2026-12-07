@@ -20,6 +20,9 @@ local function pendingOf(room)
 end
 
 local function clearPending(room)
+  local pending = pendingOf(room)
+  local holder = pending and room:getPlayerById(pending.target)
+  if holder then room:setPlayerMark(holder, "qiao_luoshui_pending-turn", 0) end
   room:setTag(PENDING_TAG, nil)
 end
 
@@ -33,6 +36,28 @@ local function currentTurn(room)
   local current = room.logic:getCurrentEvent()
   return current and current:findParent(GameEvent.Turn, true)
 end
+
+-- A different effect can move the original card before the scheduled phase.
+skill:addEffect(fk.AfterCardsMove, {
+  global = true,
+  late_refresh = true,
+  can_refresh = function(self, event, target, player)
+    local room = player.room
+    return player == room.players[1] and pendingOf(room) ~= nil
+  end,
+  on_refresh = function(self, event, target, player)
+    local room = player.room
+    local pending = pendingOf(room)
+    local holder = pending and room:getPlayerById(pending.target)
+    local active = pending and room:getCardArea(pending.card) == Card.Processing
+    if holder then
+      local nextValue = active and 1 or 0
+      if holder:getMark("qiao_luoshui_pending-turn") ~= nextValue then
+        room:setPlayerMark(holder, "qiao_luoshui_pending-turn", nextValue)
+      end
+    end
+  end,
+})
 
 -- 本次自用已有待重判时，不让原实体被原生延时入区或 UseCard:clear 移出处理区。
 -- 只在该次用牌的上下文中拦截，不影响其他移动。

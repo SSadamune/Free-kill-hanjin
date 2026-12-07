@@ -264,6 +264,12 @@ function Testqiao_sp_batch03:testJin088SimaxuanQimeiAndKuaijian()
     lu.assertEquals(smx:getHandcardNum(), 4, "甲体力追平司马萱，司马萱摸1张")
     lu.assertEquals(statusEntry(a, SP.QIMEI_OWNER).value, "2/2")
     lu.assertStrContains(statusEntry(smx, SP.QIMEI_PARTNER).description, "体力：已触发")
+    lu.assertTrue(SkillStatus.watches(SP.QIMEI_HAND_DONE))
+    lu.assertTrue(SkillStatus.watches(SP.QIMEI_HP_DONE))
+    client_room.run(room, function(clients)
+      local target = table.find(clients, function(who) return who.id == a.id end)
+      lu.assertEquals(statusEntry(target, SP.QIMEI_OWNER).value, "2/2")
+    end)
 
     -- 2. 快剑选项 1（摸2、阶段末失1血）：阶段中显示「快剑 失去体力」，阶段末失血并清除
     local seenDrawStatus, seenRecoverStatus

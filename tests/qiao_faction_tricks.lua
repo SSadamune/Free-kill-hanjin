@@ -486,6 +486,13 @@ function Testqiao_faction_tricks:testDangguRestrictionAppliesWithoutHideableGene
     lu.assertEquals(entry.value, "主／副")
     lu.assertStrContains(entry.description, "党锢之祸")
     lu.assertStrContains(entry.description, "直到用牌者下回合开始或死亡")
+    lu.assertStrContains(entry.description, Fk:translate("seat#" .. user.seat))
+    client_room.run(room, function(clients)
+      local other = table.find(clients, function(who) return who.id == target.id end)
+      other.mark.__heg_general, other.mark.__heg_deputy = nil, nil
+      local public = table.find(Status.forPlayer(other, false), function(state) return state.id == "reveal_restriction" end)
+      lu.assertEquals(public, entry)
+    end)
   end)
   inRoom(function()
     room:setCurrent(user)
