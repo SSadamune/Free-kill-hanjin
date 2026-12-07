@@ -361,13 +361,13 @@ function M.alliance(ai, cooperation)
     local reply = Request.targets(ai, function(target)
       if not ai:isEnemy(target) or target:isHandAreaSealed()
         or not Heg.compareKingdomWith(target, ai.player, true) then return end
-      local attitude = ai:attitude(target)
-      local opening = -Income.handChange(ai, target, 1)
-      if cost > (cooperation and 3 or 1) + math.max(0, opening) then return end
-      if cooperation and attitude <= 0 and opening <= 0 then return end
-      local benefit = cooperation and (2.5 + 2.5 * attitude * Diplomacy.supportWeight(ai, target, true)) or 1.25
-      benefit = benefit + opening
-      if benefit > cost then return benefit - cost + 10 * attitude end
+      local gift = Fk:getCardById(material)
+      local gained = Income.received(ai, target, Cost.gainValue(ai, target, gift), 1)
+      local support = Diplomacy.actionScore(ai, { [target] = gained }, 0)
+      if cooperation and support <= 0 then return end
+      local net = Diplomacy.actionScore(ai, { [target] = gained },
+        Income.drawValue(ai, ai.player, 1) - cost)
+      if net > 0 then return net end
     end)
     if reply ~= "" then return reply end
     ai:unSelectAllTargets()
@@ -386,7 +386,7 @@ function M.alliance(ai, cooperation)
       local reply = Request.targets(ai, function(target)
         if not ai:isEnemy(target) or not Heg.compareKingdomWith(target, player, true) then return end
         local gift = Income.received(ai, target, Cost.gainValue(ai, target, Fk:getCardById(weapon, true)), 1)
-        local gain = Income.unknown(ai, player) - gift - 0.5
+        local gain = Diplomacy.actionScore(ai, { [target] = gift }, Income.drawValue(ai, player, 1) - 0.5)
         if gain > 0 then return gain end
       end)
       if reply ~= "" then return reply end

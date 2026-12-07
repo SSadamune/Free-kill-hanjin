@@ -62,6 +62,8 @@ end
 
 function Testqiao_robot_hegemony_resources:testCompanionDrawAndFishDrawThroughPlayCard()
   scenario(function(room, player)
+    local draws = { room:printCard("qiao__jink", Card.Heart, 2).id, room:printCard("qiao__jink", Card.Heart, 3).id }
+    room:moveCards { ids = draws, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
     Heg.addHegMark(player, "companion")
     play(room, player, "companion_skill&", "draw2")
     lu.assertEquals(player:getMark("@!!companion"), 0)
@@ -265,7 +267,7 @@ function Testqiao_robot_hegemony_resources:testTianbingIsUsedAndRespondsFromTheA
     lu.assertEquals(response.card.name, "qiao__thunder__slash")
     room:responseCard(response)
     lu.assertEquals(Qun.count(lord), 0)
-  end, { "qun", "qun", "wei", "wu", "wu", "jin", "han", "shu" })
+  end, { "qun", "qun", "wei", "qun", "qun", "qun", "qun", "qun" })
 end
 
 function Testqiao_robot_hegemony_resources:testBafangUsesMarkedCardsToDrawForChainedAllies()

@@ -8,6 +8,7 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
@@ -554,12 +555,25 @@ function M.rescue(ai, data)
   local id = tonumber(prompt:split(":")[2])
   local target = prompt:startsWith("#AskForPeachesSelf") and ai.player
     or (id and ai.room:getPlayerById(id))
-  if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
-  return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
-    or HegemonyMarks.rescue(ai, target)
-    or SpViewAs.answer(ai, "peach", Health.recovery(ai, target, 1))
-    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or "",
-    target == ai.player and Health.recovery(ai, target, 1)
+  if not target or not Health.canRecover(target) then return "" end
+  local recovery = Health.recovery(ai, target, 1)
+  local benefit = Diplomacy.actionScore(ai, { [target] = recovery }, 0)
+  if benefit <= 0 then return "" end
+
+  -- Each extra usable Peach reduces the cost of spending one copy.
+  local peaches = math.max(1, #ai:getEnabledCards("peach"))
+  local function price(id)
+    local keep = Cost.value(ai, id, "peach", target)
+    if target == ai.player then return math.min(keep, Diplomacy.pointsPerCard) end
+    return math.min(keep, math.max(Diplomacy.pointsPerCard, keep / peaches))
+  end
+  local budget = benefit - 1e-8
+  return Cards.respond(ai, data[2], benefit, price) or convert(ai, "peach", budget, false)
+    or (ai:isFriend(target) and HegemonyMarks.rescue(ai, target))
+    or SpViewAs.answer(ai, "peach", budget)
+    or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true))
+    or (ai:isFriend(target) and BuchenResponse.aocai(ai)) or "",
+    target == ai.player and recovery
 end
 
 return M

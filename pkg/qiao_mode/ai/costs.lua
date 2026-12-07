@@ -39,10 +39,10 @@ local function jinkValue(ai, count)
   return Health.baseUnit(ai) * (count > 1 and 0.5 or 1)
 end
 
-local function baseValue(ai, card, owner)
+local function baseValue(ai, card, owner, excludedPeachTarget)
   if card.trueName == "peach" then
     if not BattleRoyal.inBattleRoyal(ai.room, ai.player) then
-      return owner == ai.player and Health.peachValue(ai, card) or Health.recoveryUnit(ai, owner)
+      return owner == ai.player and Health.peachValue(ai, card, excludedPeachTarget) or Health.recoveryUnit(ai, owner)
     end
     local slash, jink = Fk:cloneCard("qiao__slash"), Fk:cloneCard("qiao__jink")
     local attack = Health.damage(ai, slashValue(ai, slash, copies(ai, slash) + 1) / Health.pointsPerHp)
@@ -124,7 +124,7 @@ local function adaptationBonus(ai, card)
   return math.min(bonus, 3)
 end
 
-function M.value(ai, id, usedAs)
+function M.value(ai, id, usedAs, excludedPeachTarget)
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
@@ -138,7 +138,7 @@ function M.value(ai, id, usedAs)
     end
   end
   if area == Card.PlayerEquip then return 6 + bonus end
-  local result = baseValue(ai, card, owner)
+  local result = baseValue(ai, card, owner, excludedPeachTarget)
   if card.is_damage_card then result = Health.damage(ai, result / Health.pointsPerHp) end
   result = result + bonus
   if owner and owner ~= player then return result end
