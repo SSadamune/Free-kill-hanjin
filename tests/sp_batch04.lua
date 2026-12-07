@@ -620,6 +620,12 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
     local bNewJink = give(b, "qiao__jink", Card.Club, 9)
     lu.assertFalse(b:prohibitUse(bShownJink), "乙仍可使用本次展示过的闪")
     lu.assertTrue(b:prohibitUse(bNewJink), "乙本回合不能使用未展示（新摸）的闪")
+    local limited = statusEntry(b, SP.TANFENG_LIMIT_MARK)
+    lu.assertEquals(limited.title, "探锋")
+    lu.assertEquals(limited.value, "2")
+    lu.assertEquals(limited.description, "只能使用或打出♥7【闪】、♦8【桃】。")
+    room:throwCard(bShownJink.id, "test", b, b)
+    lu.assertEquals(statusEntry(b, SP.TANFENG_LIMIT_MARK).value, "2")
 
     -- 3. 被【无懈可击】抵消（0张展示）：新回合对甲用探锋被乙无懈抵消，甲本回合连新摸的闪/杀也不能使用或打出
     room:clearHistory(Player.HistoryTurn)
@@ -660,6 +666,10 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
       local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
       Self, ClientInstance, RoomInstance = cA, client, nil
       local ok, err = pcall(function()
+        local banned = statusEntry(cA, SP.TANFENG_LIMIT_MARK)
+        lu.assertEquals(banned.title, limited.title)
+        lu.assertEquals(banned.value, "0")
+        lu.assertEquals(banned.description, "不能使用或打出牌。")
         client:setupRequestHandler(cA, "AskForUseCard", { "", "jink", "", true, {} })
         client.current_request_handler = cRoom.current_request_handler
         lu.assertFalse(client.current_request_handler:cardValidity(aLateJink.id), "客户端闪询问应禁用新摸闪")
@@ -676,6 +686,7 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
 
     -- 进入下一回合限制解除：真实响应可正常出闪与出杀
     room:setPlayerMark(a, SP.TANFENG_LIMIT_MARK, 0)
+    lu.assertNil(statusEntry(a, SP.TANFENG_LIMIT_MARK))
     lu.assertFalse(a:prohibitUse(aLateJink), "下回合限制解除")
     lu.assertFalse(a:prohibitResponse(aLateSlash), "下回合打出限制解除")
     local aHp4 = a.hp
