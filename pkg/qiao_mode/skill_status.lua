@@ -117,15 +117,14 @@ local entries = {
   end },
   { "qiao__skill_shu013_2_turn-turn", "qiao__skill_shu013_2", "本回合结束时可弃1张手牌，令一名其他角色获得额外回合。" },
   { Tieqi.POSITIONS, "qiao__skill_shu006_2", function(value, player, own)
-    local names, details = {}, {}
+    local details = {}
     for _, position in ipairs({ "main", "deputy" }) do
       if table.contains(value, position) then
         local name = affectedCardName(player, position, own)
-        table.insert(names, name)
         table.insert(details, name .. "的非锁定技失效。")
       end
     end
-    return table.concat(details, "\n"), table.concat(names, "／")
+    return table.concat(details, "\n"), Text.generalPositionLabel(table.contains(value, "main"), table.contains(value, "deputy"))
   end },
   { "qiao_xuelu-turn", "qiao__skill_hanwei031_1", xueluState },
   { "qiao_zhuliu_run-turn", "qiao__skill_weiqun112_1", function(value)
@@ -404,15 +403,19 @@ local function appendDuanchang(states, player, own)
     return
   end
 
-  local function add(name)
-    append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL,
-      name .. "永久失去当时拥有的技能。", name)
+  local details = {}
+  for _, name in ipairs(affected.shown) do
+    table.insert(details, Fk:translate(name) .. "永久失去当时拥有的技能。")
   end
-  for _, name in ipairs(affected.shown) do add(Fk:translate(name)) end
   local hidden = own and player:getTableMark(Duanchang.PRIVATE_MARK) or {}
   for i = 1, affected.hidden do
-    add(hidden[i] and Fk:translate(hidden[i]) or "暗置武将牌")
+    local name = hidden[i] and Fk:translate(hidden[i]) or "暗置武将牌"
+    table.insert(details, name .. "永久失去当时拥有的技能。")
   end
+  local positions = affected.positions or {}
+  local value = Text.generalPositionLabel(table.contains(positions, "main"), table.contains(positions, "deputy"))
+  if not value and #details == 2 then value = "双将" end
+  append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL, table.concat(details, "\n"), value)
 end
 
 local function appendCardCount(states, player, own)
