@@ -88,17 +88,23 @@ function M.chance(ai, target)
   return normalChance(ai)
 end
 
-function M.assumesHostileHuman(ai, target)
-  return unconfirmed(ai, target) and not ai:isFriend(target) and not ai:isEnemy(target)
-    and Personality.axis(ai, "humanAttitude") < 0 and Diplomacy.isHumanSeat(ai, target)
-    and M.chance(ai, target) ~= 0
+function M.humanAttackAttitude(ai, target)
+  if not unconfirmed(ai, target) or ai:isFriend(target) or ai:isEnemy(target)
+    or not Diplomacy.isHumanSeat(ai, target) then return end
+  local chance = M.chance(ai, target)
+  if chance == 0 or (chance == 1 and Modes.isLocked(ai.room:getSettings("gameMode"))) then return end
+  return 0.8 * (Personality.axis(ai, "humanAttitude") - 0.25)
 end
 
-function M.attackValue(ai, chance, whenHostile, whenFriendly)
-  -- Personality changes the tolerance for friendly fire, while observations
-  -- and the mode alone determine the enemy probability.
+function M.attackValue(ai, chance, whenHostile, whenFriendly, humanAttitude)
   local caution = 1 - 0.25 * Personality.axis(ai, "tactics") + 0.15 * Personality.axis(ai, "cooperation")
-  return Personality.binaryValue(ai, chance, whenHostile, whenFriendly * caution)
+  local friendly = whenFriendly * caution
+  if humanAttitude ~= nil then
+    -- The magnitude prices a partial stance. The rest is neutral.
+    local committed = humanAttitude < 0 and whenHostile or friendly
+    return Personality.binaryValue(ai, math.abs(humanAttitude), committed)
+  end
+  return Personality.binaryValue(ai, chance, whenHostile, friendly)
 end
 
 return M
