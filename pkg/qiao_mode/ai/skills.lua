@@ -756,9 +756,14 @@ function M.arrange(ai, data)
     end
     return { remaining, chosen }
   end
+  local request = ai.room.current_request
+  local name = request and request.focus_text
+  local immediateDraw = name == "qiao__foresight_skill" or name == "qiao__skill_weiwu050_2"
   if #data.names ~= 2 or data.names[1] ~= "Top" or data.names[2] ~= "Bottom"
-    or data.pattern ~= "." or data.poxi_type ~= "" or ai.room.current ~= ai.player
-    or ai.player.phase == Player.Finish or #ai.player:getCardIds("j") > 0 then return end
+    or data.pattern ~= "." or data.poxi_type ~= "" then return end
+  if not immediateDraw and (ai.room.current ~= ai.player
+    or ai.player.phase == Player.Finish or #ai.player:getCardIds("j") > 0) then return end
+  if immediateDraw and ai.player:isHandAreaSealed() then return end
   local cards = table.connect(table.unpack(data.cards))
   table.sort(cards, function(a, b)
     local va, vb = Cost.value(ai, a), Cost.value(ai, b)
@@ -768,7 +773,12 @@ function M.arrange(ai, data)
   local top, bottom = {}, {}
   local upper = math.min(data.capacities[1], #cards - data.limits[2])
   local lower = math.max(data.limits[1], #cards - data.capacities[2])
-  local topCount = math.max(lower, math.min(2, upper))
+  local preferred = 2
+  if immediateDraw then
+    local unknown = Income.unknown(ai, ai.player)
+    preferred = #table.filter(cards, function(id) return Cost.value(ai, id) >= unknown end)
+  end
+  local topCount = math.max(lower, math.min(preferred, upper))
   for _, id in ipairs(cards) do
     table.insert(#top < topCount and top or bottom, id)
   end
