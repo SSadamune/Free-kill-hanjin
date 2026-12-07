@@ -1,5 +1,5 @@
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
-local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Prelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
@@ -82,8 +82,8 @@ function M.prepare(room, event)
 end
 
 local function incomingThreat(ai, aim)
-  return aim.card and aim.from and aim.from ~= ai.player and not aim.cancelled and not aim:isNullified()
-    and not ai:isFriend(aim.from)
+  return aim.card and aim.use and not aim.cancelled and not aim:isNullified()
+    and Nullification.prevent(ai, aim.use, { ai.player }) > 0
 end
 
 local function expectedFriend(ai, player)
@@ -95,7 +95,7 @@ function M.invoke(ai, name, frame)
   local timing, data = frame.event.class, frame.data
   if name == "qiao__skill_wu007_1" or name == "qiao__skill_qun007_3" or name == "qiao__skill_shu013_1"
     or (timing == fk.TargetConfirmed and (name == "qiao__skill_shu014_1" or name == "qiao__skill_shu015_1")) then
-    return incomingThreat(ai, data) and Cards.isHarmful(data.card)
+    return incomingThreat(ai, data)
   end
   if name == "qiao__skill_shu014_1" then
     -- Take credit for an attack that may finish an enemy and does not threaten an ally.

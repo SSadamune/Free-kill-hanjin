@@ -7,6 +7,8 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+local Pindian = require "packages.qiao.pkg.qiao_mode.ai.pindian"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local H = require "packages.hegemony.util"
@@ -45,20 +47,25 @@ end
 local function fuxiaoDraw(ai, target)
   local maximum = 0
   for _, other in ipairs(ai.room:getPresentPlayers()) do maximum = math.max(maximum, math.min(5, other:getHandcardNum())) end
-  local benefit = math.max(0, maximum - target:getHandcardNum()) * Income.unknown(ai, target)
-  return ai:isFriend(target) and benefit or -benefit
+  local count = math.max(0, maximum - target:getHandcardNum())
+  return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, count))
 end
 
 local function mijiaoValue(ai, target)
   local diff = ai.player:getHandcardNum() - target:getHandcardNum()
   if diff > 0 then
-    if ai:isFriend(target) then return ai:supportScore(target, diff * Income.unknown(ai, target)) end
-    local damage = damageValue(ai, target, nil, fk.ThunderDamage)
-    if damage then return damage - diff * Income.unknown(ai, target) end
+    local draw = Income.drawValue(ai, target, diff)
+    local alone = Diplomacy.resourceScore(ai, target, draw)
+    local outcome = Damage.assess(ai, target, 1, fk.ThunderDamage, { source = ai.player })
+    if draw <= 0 or not Damage.worth(outcome) then return alone end
+    local changes = { [target] = draw }
+    local own = Damage.addPositionChanges(outcome, changes, 1)
+    return math.max(alone, Diplomacy.actionScore(ai, changes, own))
   elseif diff < 0 then
-    local cost = Removal.discardLoss(ai, target, -diff)
-    if ai:isFriend(target) then return Health.recovery(ai, target, 1) - cost end
-    if ai:isEnemy(target) then return ai:hostileScore(target, cost) end
+    local loss = Removal.discardLoss(ai, target, -diff)
+    local recovery = Health.recovery(ai, target, 1)
+    return math.max(Diplomacy.resourceScore(ai, target, -loss),
+      Diplomacy.resourceScore(ai, target, recovery - loss))
   end
 end
 
@@ -112,7 +119,7 @@ local function guixinValue(ai, target)
   for _, owner in ipairs(ai.room:getPresentPlayers()) do
     if owner ~= ai.player and ai:isFriend(owner) and owner:hasShownSkill(guixinRoot)
       and (owner == target or owner:distanceTo(target) <= 1) then
-      return 3 * Income.unknown(ai, ai.player) - Income.unknown(ai, target)
+      return Diplomacy.actionScore(ai, Income.befriendChanges(ai, ai.player, { target }), 0)
     end
   end
 end
@@ -158,17 +165,16 @@ local function xieshuValue(ai, user)
   local recipients = card:getAvailableTargets(user)
   if #recipients == 0 then return end
   local _, gift = Cards.bestCandidate(ai, recipients, function(to)
-    local value = Income.unknown(ai, to)
-    return ai:isFriend(to) and value or -value
+    return Diplomacy.actionScore(ai, Income.befriendChanges(ai, user, { to }), 0)
   end)
   local damage
   for _, to in ipairs(ai.room:getPresentPlayers()) do
     if to ~= user and H.compareKingdomWith(user, to) then
-      local score = Damage.value(Damage.assess(ai, to, 1, fk.NormalDamage, { source = user }))
+      local score = Damage.positionValue(ai, Damage.assess(ai, to, 1, fk.NormalDamage, { source = user }))
       damage = damage and math.max(damage, score) or score
     end
   end
-  local value = 3 * Income.unknown(ai, user) + gift + (damage or 0)
+  local value = gift + (damage or 0)
   if value > 1 then return value end
 end
 
@@ -327,8 +333,28 @@ local function wunanValue(ai)
   return gain
 end
 
+local function currentUse(ai)
+  local event = ai.room.logic:getCurrentEvent()
+  local use = event and event:findParent(GameEvent.UseCard, true)
+  return use and use.data
+end
+
+local function targetsToCancel(ai, use)
+  return table.filter(use.tos, function(target)
+    return Nullification.prevent(ai, use, { target }) > 0
+  end)
+end
+
 function M.active(ai, skill, key, fields, extra)
-  if key == "#qiao_fuxiao-draw" then
+  if key == "#qiao_guangao-nullify" or key == "#qiao_lishang-cancel" then
+    local use = currentUse(ai)
+    if not use then return "" end
+    local targets = targetsToCancel(ai, use)
+    for _, target in ipairs(targets) do
+      if table.contains(ai:getEnabledTargets(), target) then ai:selectTarget(target, true) end
+    end
+    return Requests.reply(ai)
+  elseif key == "#qiao_fuxiao-draw" then
     return Requests.targets(ai, function(to) return fuxiaoDraw(ai, to) end)
   elseif key == "#qiao_guixin-owner" then
     return Requests.targets(ai, function(to) return ai:isFriend(to) and 1 or 0 end)
@@ -338,7 +364,9 @@ function M.active(ai, skill, key, fields, extra)
     local card = ai.handler:getUsingCard()
     if not card then return end
     return Requests.targets(ai, function(to)
-      if extra.skillName == xieshu then return ai:isFriend(to) and Income.unknown(ai, to) or -Income.unknown(ai, to) end
+      if extra.skillName == xieshu then
+        return Diplomacy.actionScore(ai, Income.befriendChanges(ai, ai.player, { to }), 0)
+      end
       local value = Cards.scoreTarget(ai, card, to)
       if value then return value end
       return Damage.value(Damage.assess(ai, to, Damage.cardAmount(card, nil, ai.player), fk.NormalDamage,
@@ -346,7 +374,11 @@ function M.active(ai, skill, key, fields, extra)
     end)
   elseif key == "#qiao_xieshu-damage" then
     return Requests.targets(ai, function(to)
-      return damageValue(ai, to) or Damage.value(Damage.assess(ai, to, 1, fk.NormalDamage))
+      local event = ai.room.logic:getCurrentEvent()
+      local trigger = event and event:findParent(GameEvent.SkillEffect, true)
+      local data = trigger and trigger.data.skill_data
+      local source = data and data.tos and data.tos[1]
+      return Damage.positionValue(ai, Damage.assess(ai, to, 1, fk.NormalDamage, { source = source }))
     end)
   elseif key == "#qiao_huaiyi-take" or key == "#qiao_huaier-take" then
     local values = {}
@@ -367,9 +399,10 @@ function M.active(ai, skill, key, fields, extra)
     return Cost.select(ai, extra.min_num or 1) and Requests.reply(ai) or ""
   elseif key == "#qiao_duyun-pass" then
     local to = ai.room:getPlayerById(tonumber(fields[3]))
+    if not to then return "" end
     local id = Requests.bestCard(ai:getEnabledCards(), function(card)
-      local value = to and Cost.gainValue(ai, to, Fk:getCardById(card)) or 0
-      return -Cost.value(ai, card) + (ai:isFriend(to) and value or -value)
+      local value = Cost.gainValue(ai, to, Fk:getCardById(card))
+      return Diplomacy.resourceScore(ai, to, Income.received(ai, to, value, 1)) - Cost.value(ai, card)
     end)
     if id then
       ai:selectCard(id, true)
@@ -387,6 +420,21 @@ local function canCollectLetter(player)
   if Cost.effectable(player, liangfan) then return true end
   local position = CardSkills.revealPosition(player, liangfan)
   return position ~= nil and not player:prohibitReveal(position) and Fk.skills[liangfan]:isEffectable(player)
+end
+
+local function juyiValue(ai, aim)
+  local player, source = ai.player, aim.from
+  local best = player.hp > 1 and -Health.harm(ai, player, 0, 1) or -math.huge
+  if source and source:isAlive() and source ~= player and ai:isEnemy(source) then
+    for _, id in ipairs(player:getHandlyIds()) do
+      local card = Fk:getCardById(id)
+      if card.trueName == "slash" and player:canUseTo(card, source, { bypass_times = true }) then
+        local value = Cards.attackValue(ai, card, source)
+        if value and value > Cost.value(ai, id) then best = math.max(best, value - Cost.value(ai, id)) end
+      end
+    end
+  end
+  return Nullification.prevent(ai, aim.use, { aim.to }) + best
 end
 
 local function invokeQiuan(ai)
@@ -413,17 +461,51 @@ local function invokeQiuan(ai)
     end
     gain = Income.received(ai, player, gain, #ids)
   end
-  return gain - payment > Damage.value(outcome)
+  return gain - payment > Damage.positionValue(ai, outcome)
 end
 
 function M.invoke(ai, name, key, fields)
   if name == qiuan then return invokeQiuan(ai) end
+  if name == "qiao__skill_hanwu071_2" or name == "qiao__skill_shuhan077_1"
+    or name == "qiao__skill_jinqun079_2" and key == "" then
+    local frame = Selection.currentCost(ai.player)
+    local aim = frame and frame.data
+    if not aim or not aim.use then return false end
+    if name == "qiao__skill_hanwu071_2" then
+      local _, value = Pindian.best(ai, { from = ai.player, tos = { aim.from }, reason = name },
+        ai.player:getCardIds("h"))
+      return value ~= nil and value > 0
+    elseif name == "qiao__skill_shuhan077_1" then
+      return juyiValue(ai, aim) > 0
+    end
+    local risk = ai:isEnemy(ai.room.current) and Income.unknown(ai, ai.player) or 0
+    return Nullification.prevent(ai, aim.use, targetsToCancel(ai, aim.use)) > risk
+  end
+  if key == "#qiao_jincai-discard" then
+    local use = currentUse(ai)
+    if not use or not use.from then return false end
+    local paid = 0
+    for _, card in ipairs(ai.player:getCardIds("h")) do paid = paid + Cost.value(ai, card) end
+    local loss = Health.harm(ai, use.from, 0, 1)
+    return Nullification.prevent(ai, use, { ai.player }, { [use.from] = -loss }) > paid
+  elseif key == "#qiao_lishang-remove" then
+    local use = currentUse(ai)
+    local target = ai.room:getPlayerById(tonumber(fields[2]))
+    if not use or not target then return false end
+    return Nullification.prevent(ai, use, { target }, { [target] = -Diplomacy.pointsPerCard }) > 0
+  end
   local id = tonumber(fields[3])
   local target = id and ai.room:getPlayerById(id)
   local player = ai.player
   local current = ai.room.logic:getCurrentEvent()
-  if key == "#qiao_mijiao-damage" then return target and (damageValue(ai, target, nil, fk.ThunderDamage) or 0) > 0 or false end
-  if key == "#qiao_mijiao-recover" then return ai:isFriend(target) and Health.recovery(ai, target, 1) > 0 end
+  if key == "#qiao_mijiao-damage" then
+    if not target then return false end
+    local outcome = Damage.assess(ai, target, 1, fk.ThunderDamage, { source = ai.player })
+    return Damage.worth(outcome) and Damage.positionValue(ai, outcome) > 0
+  end
+  if key == "#qiao_mijiao-recover" then
+    return target ~= nil and Diplomacy.resourceScore(ai, target, Health.recovery(ai, target, 1)) > 0
+  end
   if key == "#qiao-lixia" then
     if not target then return false end
     local _, value = Removal.pick(ai, target, "e", false)
@@ -449,7 +531,7 @@ function M.invoke(ai, name, key, fields)
     local options = { source = damage.from, card = damage.card, alreadyChained = damage.chain }
     local before = Damage.assess(ai, target, damage.damage, damage.damageType, options)
     local after = Damage.assess(ai, player, damage.damage, damage.damageType, options)
-    return not after.unsafe and Damage.value(after) > Damage.value(before)
+    return not after.unsafe and Damage.positionValue(ai, after) > Damage.positionValue(ai, before)
   elseif name == "qiao__skill_qunshu072_2" then
     return Income.unknown(ai, player) > 0
   elseif name == "qiao__skill_qunwu051_2" then
@@ -461,8 +543,13 @@ function M.invoke(ai, name, key, fields)
       and table.every(player:getCardIds("h"), function(card) return Cost.value(ai, card) < Income.unknown(ai, player) end)
   elseif name == guixinRoot then
     local frame = Selection.currentCost(player)
-    local aim = frame and frame.data
-    return aim ~= nil and ai:isEnemy(aim.from)
+    local use = frame and frame.data and frame.data.use
+    if not use or not use.from then return false end
+    local ids = ai.room:getSubcardsByRule(use.card, { Card.Processing })
+    local refund = 0
+    for _, id in ipairs(ids) do refund = refund + Cost.gainValue(ai, use.from, Fk:getCardById(id)) end
+    refund = Income.received(ai, use.from, refund, #ids)
+    return Nullification.prevent(ai, use, use.tos, { [use.from] = refund }) > 0
   end
 end
 

@@ -1,6 +1,8 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Pindian = require "packages.qiao.pkg.qiao_mode.ai.pindian"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -28,8 +30,7 @@ function policies.han016b_1(ai)
   for i = 1, math.min(2, #ids) do
     ai:selectCard(ids[i], true)
     local reply = targets(ai, function(to)
-      local side = V.side(ai, to)
-      if side == 0 then return end
+      if not ai:isFriend(to) and not ai:isEnemy(to) then return end
       local ownHand = player:getHandcardNum()
       local loss, gift = 0, 0
       for _, id in ipairs(ai:getSelectedCards()) do
@@ -43,7 +44,7 @@ function policies.han016b_1(ai)
       end
       local draw = to:getHandcardNum() <= math.min(minimum, player:getHandcardNum())
         or ownHand <= minimum
-      local transfer = side * Income.received(ai, to, gift * 0.55, i)
+      local transfer = Diplomacy.resourceScore(ai, to, Income.received(ai, to, gift * 0.55, i))
       local balance = (draw and 1 or 0) + ownHand - player:getHandcardNum()
       return transfer + (draw and Income.unknown(ai, player) or 0)
         + Income.handChange(ai, player, balance) - loss
@@ -83,9 +84,9 @@ end
 function policies.shu050_1(ai)
   return targets(ai, function(to)
     if not ai:isEnemy(to) then return end
-    local win, cost = V.winPindian(ai, to)
-    return win * (V.draw(ai, ai.player, 3) + V.draw(ai, to))
-      + (1 - win) * (V.draw(ai, to, 3) + V.draw(ai, ai.player)) - (cost or 0)
+    local _, value = Pindian.best(ai, { from = ai.player, tos = { to }, reason = "qiao__skill_shu050_1" },
+      ai.player:getCardIds("h"))
+    return value
   end)
 end
 

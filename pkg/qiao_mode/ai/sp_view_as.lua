@@ -6,6 +6,7 @@ local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
 local M = {}
@@ -118,7 +119,7 @@ local function valueOfMaterials(ai, button, card)
     cost = cost - math.max(0, gain or 0) * 0.45
   end
   if button == "qiao__skill_jin058_1" then
-    cost = cost + V.side(ai, ai.room.current) * 0.5 * Health.baseUnit(ai)
+    cost = cost - Diplomacy.resourceScore(ai, ai.room.current, -0.5 * Health.baseUnit(ai))
   end
   return cost
 end

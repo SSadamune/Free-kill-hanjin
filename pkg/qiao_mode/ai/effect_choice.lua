@@ -6,41 +6,48 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 
-local values = {}
+local changesByKind = {}
 
-function values.draw(ai, target, amount)
-  return Diplomacy.sideValue(ai, target) * Income.drawValue(ai, target, amount)
+function changesByKind.draw(ai, target, amount)
+  return Income.drawValue(ai, target, amount)
 end
 
-function values.recover(ai, target, amount)
-  return Diplomacy.sideValue(ai, target) * Health.recovery(ai, target, amount)
+function changesByKind.recover(ai, target, amount)
+  return Health.recovery(ai, target, amount)
 end
 
-function values.discard(ai, target, amount)
-  return -Diplomacy.sideValue(ai, target) * Removal.discardLoss(ai, target, amount)
+function changesByKind.discard(ai, target, amount)
+  return -Removal.discardLoss(ai, target, amount)
 end
 
 -- The option already specifies which known cards must be paid together.
-function values.pay(ai, _, ids)
+local function payment(ai, ids)
   local value = 0
   for _, id in ipairs(ids) do value = value - Cost.value(ai, id) end
   return value
 end
 
-function values.damage(ai, target, amount, effect)
+local function damage(ai, target, amount, effect, changes)
   local card = effect.cardId and Fk:getCardById(effect.cardId, true)
   local result = Damage.assess(ai, target, amount, effect.nature or fk.NormalDamage, { source = ai.player, card = card })
-  return Damage.value(result)
+  return Damage.addPositionChanges(result, changes, 1)
 end
 
 local function outcome(ai, effects)
   if not effects then return end
-  local score = 0
+  local changes, own = {}, 0
   for _, effect in ipairs(effects) do
-    local value = values[effect.kind](ai, effect.target or ai.player, effect.amount or 1, effect)
-    score = score + value
+    local target, amount = effect.target or ai.player, effect.amount or 1
+    if effect.kind == "pay" then
+      own = own + payment(ai, amount)
+    elseif effect.kind == "damage" then
+      own = own + damage(ai, target, amount, effect, changes)
+    else
+      local change = changesByKind[effect.kind](ai, target, amount)
+      changes[target] = (changes[target] or 0) + change
+    end
   end
-  return score
+  return Diplomacy.actionScore(ai, changes, own)
 end
 
 local M = {}
@@ -71,8 +78,16 @@ function M.targetReply(ai, data)
   local skill, _, cancelable, extra = table.unpack(data)
   local effect = extra and extra.extra_data and extra.extra_data.qiao_ai_target_effect
   if skill ~= "choose_players_skill" or not effect then return end
+  local selected = {}
+  local function withTarget(target)
+    local candidate = table.simpleClone(effect)
+    candidate.target = target
+    local effects = table.simpleClone(selected)
+    table.insert(effects, candidate)
+    return effects
+  end
   local function score(target)
-    return values[effect.kind](ai, target, effect.amount or 1, effect)
+    return outcome(ai, withTarget(target))
   end
   local cancelValue = 0
   if cancelable and effect.cancelUsesFirst then
@@ -84,10 +99,10 @@ function M.targetReply(ai, data)
   for index = 1, extra.num do
     local targets = ai:getEnabledTargets()
     table.sort(targets, function(a, b) return a.seat < b.seat end)
-    local best, gain = Requests.bestOutcome(targets, score, index > extra.min_num and 0 or nil)
+    local best, total = Requests.bestOutcome(targets, score, index > extra.min_num and value or nil)
     if not best then break end
     ai:selectTarget(best, true)
-    value = value + gain
+    selected, value = withTarget(best), total
   end
   if cancelable and value <= cancelValue then return "" end
   return Requests.reply(ai)

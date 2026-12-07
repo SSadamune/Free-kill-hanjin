@@ -157,6 +157,10 @@ function M.actionScore(ai, changes, ownChange, presumedEnemy)
   return M.score(position.own, groups, deltas, ownChange, M.containmentWeight(ai))
 end
 
+function M.resourceScore(ai, player, change)
+  return player and change ~= 0 and M.actionScore(ai, { [player] = change }, 0) or 0
+end
+
 function M.attitude(ai, target)
   if ai:isFriend(target) then return 1 end
   if not ai:isEnemy(target) then return 0 end

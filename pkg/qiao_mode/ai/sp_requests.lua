@@ -7,6 +7,7 @@ local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Play = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local Triggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
 local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.sp_view_as"
@@ -336,7 +337,7 @@ local function xunren(ai)
     for _, id in ipairs(cards) do
       gift = gift + Cost.gainValue(ai, to, Fk:getCardById(id))
     end
-    return budget + V.side(ai, to) * Income.received(ai, to, gift, #cards)
+    return budget + Diplomacy.resourceScore(ai, to, Income.received(ai, to, gift, #cards))
   end))
 end
 
@@ -360,6 +361,11 @@ function M.active(ai, skill, key, fields, extra, cancelable)
   end
   if request == "wei085_1-choose" then return saodi(ai, fields, extra) end
   if request == "jin058_2-ask" then return doubleTarget(ai) end
+  if request == "qun094_1-targets" then
+    local targets = Triggers.piananTargets(ai, ai:getEnabledTargets())
+    for _, target in ipairs(targets) do ai:selectTarget(target, true) end
+    return Requests.reply(ai)
+  end
   if request == "qun094_2-give" then return xunren(ai) end
   if request == "shu060_2-invoke" then
     if not Cost.select(ai, extra.max_c_num or 1) then return "" end

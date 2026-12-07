@@ -3,8 +3,15 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local PindianValues = require "packages.qiao.pkg.qiao_mode.ai.pindian_values"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
+local Heg = require "packages.hegemony.util"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -23,6 +30,9 @@ end
 M.use = useOf
 
 local function sumTargets(ai, use, card)
+  if (card or use.card).trueName == "befriend_attacking" then
+    return -Nullification.prevent(ai, use, use.tos)
+  end
   local score = 0
   for _, to in ipairs(use.tos or {}) do
     if not table.contains(use.nullifiedTargets or {}, to) then
@@ -48,18 +58,25 @@ invokes.han028_2 = function(ai, fields)
   local pd = V.event(ai, GameEvent.Pindian) or V.trigger(ai, "qiao__skill_han028_2")
   local result = pd and pd.results and pd.results[to]
   if not result or not result.toCard or not pd.fromCard then return false end
-  local own, other = ai:isFriend(from) and from or to, ai:isFriend(from) and to or from
-  local ownBonus, theirBonus = 0, 0
+  local fromBonus, toBonus, changes = 0, 0, {}
   for _, p in ipairs(present(ai)) do
-    if not p:isNude() and p ~= own and p ~= other then
-      if ai:isFriend(p) then ownBonus = ownBonus + 7 end
-      if V.side(ai, p) < 0 and p.kingdom == other.kingdom then theirBonus = theirBonus + 7 end
+    if p ~= from and p ~= to and not p:isNude() then
+      if Heg.compareKingdomWith(p, from) then
+        fromBonus = fromBonus + 7
+        changes[p] = -Removal.discardLoss(ai, p, 1)
+      elseif Heg.compareKingdomWith(p, to) then
+        toBonus = toBonus + 7
+        changes[p] = -Removal.discardLoss(ai, p, 1)
+      end
     end
   end
-  local base = pd.fromCard.number - result.toCard.number
-  if own ~= from then base = -base end
-  return (base <= 0 and base + ownBonus - theirBonus > 0)
-    or (theirBonus > ownBonus and base + ownBonus - theirBonus > 0)
+  local function payoff(fromRank, toRank)
+    local win, lose, tie = PindianValues.outcomes(ai, from, to, pd.reason or "", fromRank, toRank)
+    return fromRank > toRank and win or fromRank < toRank and lose or tie
+  end
+  local fromRank, toRank = pd.fromCard.number, result.toCard.number
+  local delta = payoff(fromRank + fromBonus, toRank + toBonus) - payoff(fromRank, toRank)
+  return Diplomacy.actionScore(ai, changes, delta) > 0
 end
 
 invokes.han029_2 = function(ai, _, name)
@@ -101,7 +118,7 @@ end
 invokes.jin033_1 = function(ai, _, name)
   local use = useOf(ai, name)
   if not use then return false end
-  local avoid = -V.card(ai, use.card, ai.player, use)
+  local avoid = Nullification.prevent(ai, use, { ai.player })
   local miss = 1
   for _, p in ipairs(use.tos or {}) do
     if p ~= ai.player and not table.contains(use.disresponsiveList or {}, p) then
@@ -142,13 +159,36 @@ invokes.qun089_1 = function(ai)
   return effect ~= nil and Damage.incoming(ai, effect, ai.player).balance < 0
 end
 
-invokes.qun094_1 = function(ai)
-  local value = 0
-  for _, to in ipairs(present(ai)) do
-    local side = V.side(ai, to)
-    if side ~= 0 then value = value + (side > 0 and V.draw(ai, to) or 1) end
+function M.piananTargets(ai, candidates)
+  local card = Fk:cloneCard("qiao__amazing_grace")
+  local changes, selected = {}, {}
+  for _, target in ipairs(present(ai)) do
+    if target ~= ai.player then changes[target] = -1 end
   end
-  return value > 0
+  local remaining = table.simpleClone(candidates)
+  local score = Diplomacy.actionScore(ai, changes, 0)
+  while #remaining > 0 do
+    local function gain(target)
+      if Protection.cardImmune(ai, target, card) or target:isHandAreaSealed() then return changes[target] or 0 end
+      return Income.drawValue(ai, target, 1)
+    end
+    local target, value = Requests.bestOutcome(remaining, function(candidate)
+      local after = table.simpleClone(changes)
+      after[candidate] = gain(candidate)
+      return Diplomacy.actionScore(ai, after, 0)
+    end, #selected > 0 and score or nil)
+    if not target then break end
+    changes[target], score = gain(target), value
+    table.insert(selected, target)
+    table.removeOne(remaining, target)
+  end
+  return selected, score
+end
+
+invokes.qun094_1 = function(ai)
+  local skill = Fk.skill_skels.qiao__skill_qun094_1
+  local targets, value = M.piananTargets(ai, skill.piananCandidates(ai.room, ai.player))
+  return #targets > 0 and value > 0
 end
 
 invokes.qun209_1 = function(ai, _, name)
@@ -185,7 +225,7 @@ end
 invokes.shu050_2 = function(ai, _, name)
   local use = useOf(ai, name)
   if not use then return false end
-  local avoid = -V.card(ai, use.card, ai.player, use)
+  local avoid = Nullification.prevent(ai, use, { ai.player })
   return avoid >= (ai.player.hp + ai.player.shield <= 2 and Health.baseUnit(ai) * 0.45 or Health.baseUnit(ai))
 end
 invokes.shu060_1 = function(ai)

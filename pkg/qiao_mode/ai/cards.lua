@@ -153,7 +153,7 @@ function M.attackValue(ai, card, target, use, source, bonus)
   source = source or (use and use.from) or ai.player
   local result = M.damageOutcome(ai, card, target, use, source, bonus)
   if result and Damage.worth(result) then
-    return SlashDefense.expectedDamage(ai, Damage.value(result), source, card, target, use)
+    return SlashDefense.expectedDamage(ai, Damage.positionValue(ai, result), source, card, target, use)
   end
   if damage[card.name] then
     return hiddenScore(ai, card, target, use, source, bonus, nil, false)
@@ -651,8 +651,8 @@ local function playSelected(ai, card)
   elseif name == "qiao__befriend_attacking" then
     return selectTargets(ai, function(target)
       if not ai:isEnemy(target) or Protection.youyouCancels(ai, target, card) then return end
-      local gains = { [target] = Income.drawValue(ai, target, 1) }
-      local value = Diplomacy.actionScore(ai, gains, Income.drawValue(ai, ai.player, 3) - attackCost(ai, card))
+      local gains = Income.befriendChanges(ai, ai.player, { target })
+      local value = Diplomacy.actionScore(ai, gains, -attackCost(ai, card))
       if value > 0 then return value end
     end)
   elseif name == "qiao__collateral" then

@@ -213,14 +213,14 @@ function Robot:handleAskForUseCard(data)
     if reply then return reply end
     if effect and effect.card and effect.card.trueName == "slash" then
       local outcome = Damage.incoming(self, effect, self.player)
-      return Commander.use(self, nil, -outcome.balance)
+      return Commander.use(self, nil, -Damage.positionValue(self, outcome))
     end
     return ""
   end
   if data[2] == "nullification" then
-    local reply, threat = ViewAs.nullification(self, Damage.effect(self))
+    local reply, threat, national = ViewAs.nullification(self, Damage.effect(self))
     if reply ~= "" then return reply end
-    return threat and Commander.use(self, nil, threat) or ""
+    return threat and Commander.use(self, nil, threat, nil, national) or ""
   end
   if data[2] == "peach" or data[2] == "peach,analeptic" then
     local reply, selfRescue = ViewAs.rescue(self, data)
@@ -242,7 +242,7 @@ function Robot:handleAskForResponseCard(data)
     local target = self.room:getPlayerById(tonumber(helper))
     if not self:isFriend(target) then return "" end
     local effect = Damage.effect(self, target)
-    if effect and Damage.incoming(self, effect, target).balance >= 0 then return "" end
+    if effect and Damage.positionValue(self, (Damage.incoming(self, effect, target))) >= 0 then return "" end
     return ViewAs.response(self, "jink") or ""
   end
   if data[1] == "qiao__xuehai_mowangzun_skill" and data[3]

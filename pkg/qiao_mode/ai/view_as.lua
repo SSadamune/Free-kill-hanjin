@@ -75,7 +75,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
             local effect = Damage.effect(ai, ai.player)
             local incoming = effect and Damage.incoming(ai, effect, ai.player)
             if not incoming or (result == "jink" and incoming.unsafe)
-              or RoundSkills.weijing(ai, -incoming.balance) then
+              or RoundSkills.weijing(ai, -Damage.positionValue(ai, incoming)) then
               reply = Requests.reply(ai)
             end
           end
@@ -364,15 +364,15 @@ local function bafang(ai, stage)
           if gain and gain > cost then return gain - cost end
         elseif index == 2 then
           local big = Heg.isBigKingdomPlayer(to)
-          local gain = 0
+          local changes = {}
           for _, target in ipairs(ai.room:getPresentPlayers()) do
             local sameGroup = big and Heg.isBigKingdomPlayer(target) or not big and Heg.isSmallKingdomPlayer(target)
             if sameGroup and target.chained and not player:isProhibited(target, card) then
-              local value = Income.unknown(ai, target)
-              gain = gain + (ai:isFriend(target) and value or -value)
+              changes[target] = Income.drawValue(ai, target, 1)
             end
           end
-          if gain > cost then return gain - cost end
+          local gain = Diplomacy.actionScore(ai, changes, -cost)
+          if gain > 0 then return gain end
         elseif index == 3 and to == player and player.faceup and hand <= player:getMaxCards() then
           local _, price = Requests.bestCard(player:getCardIds("h"), function(id)
             if not table.contains(material, id) and not player:prohibitDiscard(id) then return -Cost.value(ai, id) end
@@ -500,19 +500,19 @@ function M.canAnswer(ai, name, event)
   return M.previewAnswer(ai, name, command, event.data) ~= nil
 end
 
-local function nullificationThreat(card, threat, following)
+local function nullificationThreat(card, threat, national)
   if card.name == "qiao__guozhan__nullification" then
-    return threat + math.max(0, following)
+    return math.max(threat, national)
   end
   return threat
 end
 
-local function zhongqinReply(ai, threat, following)
+local function zhongqinReply(ai, threat, national)
   if not table.contains(ai:getEnabledSkills(), zhongqin) then return end
   ai:selectSkill(zhongqin, true)
   local card = ai.handler:getUsingCard()
   if card and card.trueName == "nullification" then
-    local value = nullificationThreat(card, threat, following)
+    local value = nullificationThreat(card, threat, national)
     local cost = 0
     for _, id in ipairs(card.subcards) do cost = cost + Cost.value(ai, id, "nullification") end
     if value > Nullification.minimumThreat and value > cost then
@@ -524,15 +524,16 @@ local function zhongqinReply(ai, threat, following)
 end
 
 function M.nullification(ai, effect)
-  local threat = Nullification.threat(ai, effect, function(name)
+  local function defenseCost(name)
     local answer = M.previewAnswer(ai, name, "AskForResponseCard", {
       skillName = effect.card.name, pattern = name,
     })
     return Reactions.responseCost(ai, answer, name)
-  end)
-  local following = Nullification.followingFactionThreat(ai, effect)
+  end
+  local threat = Nullification.threat(ai, effect, defenseCost)
+  local national = Nullification.threat(ai, effect, defenseCost, true)
   local id = Requests.bestCard(ai:getEnabledCards("nullification"), function(candidate)
-    local value = nullificationThreat(Fk:getCardById(candidate), threat, following)
+    local value = nullificationThreat(Fk:getCardById(candidate), threat, national)
     local gain = value - Cost.value(ai, candidate)
     if value > Nullification.minimumThreat and gain > 0 then return gain end
   end)
@@ -542,11 +543,11 @@ function M.nullification(ai, effect)
     ai:unSelectAll()
   end
   if threat <= Nullification.minimumThreat then
-    return zhongqinReply(ai, threat, following) or "", threat
+    return zhongqinReply(ai, threat, national) or "", threat, national
   end
   local budget = threat - 0.000001
-  return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, following)
-    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget) or "", threat
+  return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, national)
+    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget) or "", threat, national
 end
 
 function M.rescue(ai, data)

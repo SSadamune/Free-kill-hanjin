@@ -134,7 +134,9 @@ function M.costChoice(ai, data)
     local current = ai.room.logic:getCurrentEvent()
     local event = current and current:findParent(GameEvent.UseCard, true)
     local effect = event and event.data.responseToEvent
-    local prefix = Nullification.followingFactionThreat(ai, effect) > 0 and "hegN-all" or "hegN-single"
+    local single = Nullification.threat(ai, effect)
+    local all = Nullification.threat(ai, effect, nil, true)
+    local prefix = all > single and "hegN-all" or "hegN-single"
     local pick = table.find(data[1], function(choice) return choice:startsWith(prefix) end)
     return pick and { pick }
   end
@@ -216,7 +218,7 @@ end
 
 local function targetValue(ai, card, target)
   if Protection.youyouCancels(ai, target, card) then
-    return Diplomacy.sideValue(ai, target) * Income.drawValue(ai, target, 1)
+    return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, 1))
   end
   local name = card.trueName
   if name == "slash" then return Cards.slashPlayValue(ai, card, target) end
@@ -268,7 +270,7 @@ end
 
 -- Get a native, payable selection. Score the complete list, including the two
 -- distinct roles of Collateral. Cost validation is shared with before_use.
-local function sourceReply(ai, entry, card, price, reward, responseValue, baseline)
+local function sourceReply(ai, entry, card, price, reward, responseValue, baseline, nationalValue)
   local general = C.parseEntryKey(entry.key)
   local source = general and C.source(ai.room, general) or nil
   if not source or not C.sourceAuthorizedFor(ai.room, source, ai.player) then return end
@@ -289,8 +291,8 @@ local function sourceReply(ai, entry, card, price, reward, responseValue, baseli
   end
   if card.is_passive or card.trueName == "analeptic" then
     local value = responseValue
-    if card.name == "qiao__guozhan__nullification" and value then
-      value = value + math.max(0, Nullification.followingFactionThreat(ai, Damage.effect(ai)))
+    if card.name == "qiao__guozhan__nullification" and nationalValue then
+      value = math.max(value or 0, nationalValue)
     end
     if card.trueName == "nullification" and (value or 0) <= Nullification.minimumThreat then return end
     if not value and card.trueName == "analeptic" and (ai.player.drank or 0) == 0 then value = ViewAs.wineGain(ai) end
@@ -331,7 +333,7 @@ local function sourceReply(ai, entry, card, price, reward, responseValue, baseli
   return best, bestScore
 end
 
-function M.use(ai, stage, responseValue, ordinarySlash)
+function M.use(ai, stage, responseValue, ordinarySlash, nationalValue)
   if stage and stage ~= "damage" and stage ~= "disrupt" and stage ~= "support" then return end
   if not C.hasAvailableMark(ai.player) or not table.contains(ai:getEnabledSkills(), C.ABILITY_SKILL) then return end
   local entries = C.availableSourceEntries(ai.player)
@@ -364,7 +366,7 @@ function M.use(ai, stage, responseValue, ordinarySlash)
     local card = ai.handler:getUsingCard()
     if card and card:getMark(C.CARD_SOURCE_MARK) == general then
       local reply, net = sourceReply(ai, entry, card, prices, reward, responseValue,
-        ordinarySlash and card.trueName ~= "analeptic" and ordinarySlash or nil)
+        ordinarySlash and card.trueName ~= "analeptic" and ordinarySlash or nil, nationalValue)
       if net and (not score or net > score) then best, score = reply, net end
     end
   end

@@ -43,6 +43,7 @@ local RoundSkills = require "packages.qiao.pkg.qiao_mode.ai.round_skills"
 local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
 local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
@@ -166,7 +167,7 @@ function M.invoke(ai, data)
   end
   if key == "#qiao__skill_wei001_1-invoke" then return Income.unknown(ai, player) > 0 end
   if key == "#qiao__skill_wei017_2-invoke" then
-    return Reactions.wangxiValue(ai, player, M.promptTarget(ai, fields, 3)) > 0
+    return Reactions.wangxiScore(ai, player, M.promptTarget(ai, fields, 3)) > 0
   end
   if key == "#qiao__retinue_skill_fuxin_sishi-give-invoke" then
     return ai:isFriend(M.promptTarget(ai, fields, 2))
@@ -547,8 +548,11 @@ function M.active(ai, data)
     elseif key == "#qiao__qun011-def" or key == "#qiao__skill_jin004_2-discard" then
       local use = parentData(ai, GameEvent.UseCard)
       local target = key == "#qiao__qun011-def" and M.promptTarget(ai, fields, 3) or ai.player
-      if not target or not use or not use.card or not Triggers.protects(ai, use, target) then return "" end
-      if key == "#qiao__skill_jin004_2-discard" then
+      if not target or not use or not use.card then return "" end
+      if key == "#qiao__qun011-def" then
+        if Nullification.prevent(ai, use, { target }) <= Diplomacy.pointsPerCard then return "" end
+      else
+        if not Triggers.protects(ai, use, target) then return "" end
         if target.hp <= 1 or not ai:isEnemy(use.from) or not use.card.is_damage_card
           or Damage.cardAmount(use.card, use, use.from) <= 1 + target.shield then return "" end
         budget = 2
