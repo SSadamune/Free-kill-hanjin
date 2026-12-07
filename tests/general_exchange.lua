@@ -63,6 +63,25 @@ function Testgeneral_exchange:testGeneralChangeAsksEvenForTheOnlyCandidate()
   end)
 end
 
+function Testgeneral_exchange:testRobotRanksGeneralChangeCandidatesByApplicableSkills()
+  local room, player = FkTest.room, FkTest.room.players[1]
+  local weak, useful = "qiao_heg__wei005", "qiao_heg__wei035"
+  FkTest.runInRoom(function()
+    content.setup(room, player, G.wei_a.name, G.deputy.name, "wei")
+    player.serverplayer:setState(fk.Player_Robot)
+    while player:getHandcardNum() < 3 do
+      room:obtainCard(player, room:printCard("qiao__jink", Card.Heart, 5), false)
+    end
+    local chosen = Change.chooseGeneral(room, player, true, { weak, useful }, {
+      cancelable = false, ai_replacement = true,
+    })
+    lu.assertEquals(chosen, useful)
+    lu.assertTrue(Change.changeTo(room, player, true, chosen, { from_pile = false }))
+    lu.assertEquals(player.deputyGeneral, useful)
+    lu.assertNil(Change.chooseGeneral(room, player, true, { weak }, { ai_replacement = true }))
+  end)
+end
+
 function Testgeneral_exchange:testGeneralChangeSuppliesEveryOfferWithOrdinaryCardMode()
   local room, player = FkTest.room, FkTest.room.players[1]
   local candidates = { "qiao_heg__wei004", "qiao_heg__wei005", "qiao_heg__wei008", "qiao_heg__wei010" }

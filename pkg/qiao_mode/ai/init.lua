@@ -16,6 +16,7 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local VirtualAttack = require "packages.qiao.pkg.qiao_mode.ai.virtual_attack"
 local Transfer = require "packages.qiao.pkg.qiao_mode.ai.transfer"
 local EffectChoice = require "packages.qiao.pkg.qiao_mode.ai.effect_choice"
+local GeneralValue = require "packages.qiao.pkg.qiao_mode.ai.general_value"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
@@ -264,6 +265,8 @@ end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
+  local replacement = GeneralValue.changeReply(self, component)
+  if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
   if pair then return pair end
   if component and component.url == "packages/qiao/pkg/qiao_mode/qml/ZhoujunValueBox.qml" then

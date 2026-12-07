@@ -48,6 +48,10 @@
 
 【决斗】中普通单【杀】的打出，比较继续决斗的双方伤害、手牌应答概率和实际牌价，与立即承伤的结果。使用【决斗】时也按实际加伤估算败北伤害。【洞烛先机】和〖举义〗的卜算后立即摸牌，只用已展示牌与未知摸牌的估值决定置顶或置底。 [伤害及决斗估算](../../../pkg/qiao_mode/ai/damage.lua) · [排列策略](../../../pkg/qiao_mode/ai/skills.lua)
 
+武将牌变更面板对实际给出的候选按当前主副将位置可生效的技能估值。公共变更入口涵盖〖让节〗、〖惜别〗、〖谏疏〗、〖奇策〗、〖黠策〗、〖寝情〗、〖袭射〗、〖焚心〗、〖应政〗、〖典财〗、〖制蛮〗及「赐」；〖嗜戮〗的额外变更副将也接入。此处覆盖进入面板后的选将决策，各技能发动、支付及特殊后果见逐项表。原有武将牌交换策略共用同一套武将牌估值。 [武将牌估值](../../../pkg/qiao_mode/ai/general_value.lua) · [原生变更回归](../../../tests/general_exchange.lua)
+
+按请求核对时，拆取牌依公开牌与暗手牌估值，移牌走场上牌和移动目标的成对比较，拼点走双方可见信息和牌差估值，军令比较执行者、技能及服从后果。这些入口已有共享策略。身份、触发顺序、牌序依赖的连锁结算和专用面板需依据各自上下文；目前逐项表保留未覆盖的前置发动及后续取舍。
+
 ## 出牌
 
 | 操作 | 条件 |
@@ -970,25 +974,25 @@
 | HAN023 伍琼&种辑 | 〖除奸〗 `qiao__skill_han023_1` | 部分 | 仅敌空手且自身体力≥3时发动；有牌目标的收益未估。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | HAN023 伍琼&种辑 | 〖心疾〗 `qiao__skill_han023_2` | 自动 | 锁定濒死减上限回1，已计入濒死保护。 | [skill_effects](../../../pkg/qiao_mode/ai/skill_effects.lua) |
 | HAN024 灵雎 | 〖竭缘〗 `qiao__skill_han024_1` | 专门 | 伤害±1按传导与安全估值，弃红牌走费用策略。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
-| HAN024 灵雎 | 〖焚心〗 `qiao__skill_han024_2` | 待补 | 击杀后变更副将及额外三张备选未接入。 | [skill_han024_2](../../../pkg/qiao_generals/skills/skill_han024_2.lua) |
+| HAN024 灵雎 | 〖焚心〗 `qiao__skill_han024_2` | 待补 | 变更面板按合法候选的副将技能选牌。击杀后是否变更仍需判断。 | [skill_han024_2](../../../pkg/qiao_generals/skills/skill_han024_2.lua) |
 | JIN018 陈骞 | 〖忽辱〗 `qiao__skill_jin018_1` | 待补 | 多类别展示及自牌/他牌选择未接入。 | [skill_jin018_1](../../../pkg/qiao_generals/skills/skill_jin018_1.lua) |
 | JIN018 陈骞 | 〖武督〗 `qiao__skill_jin018_2` | 专门 | 弃≤1分，优先手牌≥2的敌人；承伤与亮牌按安全取舍。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
-| JIN020 荀勖 | 〖应政〗 `qiao__skill_jin020_1` | 部分 | 交牌给友方已覆盖；应变触发的变更副将未处理。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
+| JIN020 荀勖 | 〖应政〗 `qiao__skill_jin020_1` | 部分 | 交牌给友方及变更面板选将已覆盖；应变触发后是否进入变更仍需判断。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | JIN020 荀勖 | 〖拨律〗 `qiao__skill_jin020_2` | 专门 | 弃≤1.5分黑桃，已有应变牌时不发动。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | QUN009 左慈 | 〖化形〗 `qiao__skill_qun009_1` | 待补 | 魂取舍、额外变更副将和获得技能均未接入。 | [skill_qun009_1](../../../pkg/qiao_generals/skills/skill_qun009_1.lua) |
 | QUN022A 李傕 | 〖凶算〗 `qiao__skill_qun022a_1` | 专门 | 只对体力至少为 3 且有护甲或有其他可复原限定技的己方发动。与回合末结算共用候选，含限定翼从的独立次数。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | QUN022A 李傕 | 〖挠袭〗 `qiao__skill_qun022a_2` | 待补 | 触发与虚拟锦囊使用请求无专用入口。 | [skill_qun022a_2](../../../pkg/qiao_generals/skills/skill_qun022a_2.lua) |
 | SHU020 沙摩柯 | 〖蒺藜〗 `qiao__skill_shu020_1` | 专门 | 有实际摸牌且手牌区未封时接受。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | SHU022 马谡 | 〖散谣〗 `qiao__skill_shu022_1` | 专门 | 弃≤2分牌，按伤害收益选确定敌人。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
-| SHU022 马谡 | 〖制蛮〗 `qiao__skill_shu022_2` | 部分 | 发动、取牌和防伤已估值；变更副将分支未处理。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
-| WEI020 荀攸 | 〖奇策〗 `qiao__skill_wei020_1` | 部分 | 仅剩一张≤2分时转洞烛先机；其他锦囊与变更副将未覆盖。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
+| SHU022 马谡 | 〖制蛮〗 `qiao__skill_shu022_2` | 部分 | 发动、取牌和防伤已估值；进入变更面板后按适用技能选将。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
+| WEI020 荀攸 | 〖奇策〗 `qiao__skill_wei020_1` | 部分 | 仅剩一张≤2分时转【洞烛先机】；变更面板按适用技能选将，其他锦囊和是否变更仍需判断。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | WEI020 荀攸 | 〖智愚〗 `qiao__skill_wei020_2` | 专门 | 空手且来源非友时发动，弃牌按费用估值。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | WEI022 卞夫人 | 〖挽危〗 `qiao__skill_wei022_1` | 专门 | 按实际移动牌估值选目标和替代牌。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | WEI022 卞夫人 | 〖约俭〗 `qiao__skill_wei022_2` | 专门 | 仅对可跳弃牌且上限不高于体力的友方发动。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | WU021 凌统 | 〖旋略〗 `qiao__skill_wu021_1` | 专门 | 按可拆牌价值选目标并弃置。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | WU021 凌统 | 〖勇进〗 `qiao__skill_wu021_2` | 专门 | 评估装备移动收益，只移入合法空栏。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 | WU022 吕范 | 〖调度〗 `qiao__skill_wu022_1` | 部分 | 仅取回自己可再装备的武器；同势力移牌与取他人装备未覆盖。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
-| WU022 吕范 | 〖典财〗 `qiao__skill_wu022_2` | 部分 | 补至上限的发动和目标已覆盖；变更副将分支未处理。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
+| WU022 吕范 | 〖典财〗 `qiao__skill_wu022_2` | 部分 | 补至上限的发动和目标已覆盖，变更面板按副将技能选将。 | [expansion](../../../pkg/qiao_mode/ai/expansion.lua) |
 
 ### 权包技能
 
@@ -1167,7 +1171,7 @@
 | WEIQUN112 蔡瑁&张允 | 〖逐流〗 `qiao__skill_weiqun112_1` | 自动 | 无需玩家选择；规则直接结算：锁定技，你的回合内，当你连续使用：两张伤害牌时，你回复1点体力；三张非伤害且非回复牌时，你失去1点体力。 | [skill_weiqun112_1](../../../pkg/qiao_buchen/skills/skill_weiqun112_1.lua) |
 | WEIQUN112 蔡瑁&张允 | 〖叠浪〗 `qiao__skill_weiqun112_2` | 自动 | 无需玩家选择；规则直接结算：锁定技，当你使用【杀】对其他角色造成伤害时，若其体力值与你相同，此伤害+1。 | [skill_weiqun112_2](../../../pkg/qiao_buchen/skills/skill_weiqun112_2.lua) |
 | WEIWU050 诸葛诞 | 〖功獒〗 `qiao__skill_weiwu050_1` | 自动 | 无需玩家选择；规则直接结算：锁定技，你杀死角色时，将奖惩改为对其势力其他角色各造成1点伤害；此回合结束时，若其势力角色均死亡，你获得一个额外的回合。 | [skill_weiwu050_1](../../../pkg/qiao_buchen/skills/skill_weiwu050_1.lua) |
-| WEIWU050 诸葛诞 | 〖举义〗 `qiao__skill_weiwu050_2` | 待补 | 首次明置时是否卜算并摸牌，尚缺对主将可能成为野心家的后果估值。 | [skill_weiwu050_2](../../../pkg/qiao_buchen/skills/skill_weiwu050_2.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
+| WEIWU050 诸葛诞 | 〖举义〗 `qiao__skill_weiwu050_2` | 待补 | 确认发动后，卜算按即将摸牌的收益排列；是否发动仍需估值主将转为野心家的后果。 | [skill_weiwu050_2](../../../pkg/qiao_buchen/skills/skill_weiwu050_2.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | WU038 岑昏 | 〖兴筑〗 `qiao__skill_wu038_1` | 部分 | 仅覆盖重铸分支（buchen.play recast）；将装备牌当【勠力同心】使用的分支未接入出牌入口。 | [skill_wu038_1](../../../pkg/qiao_buchen/skills/skill_wu038_1.lua)、[buchen](../../../pkg/qiao_mode/ai/buchen.lua) |
 | WU038 岑昏 | 〖众矢〗 `qiao__skill_wu038_2` | 自动 | 无需玩家选择；规则直接结算：锁定技，当你受到非传导属性伤害时，若你横置，与你势力相同的其他角色依次重置，然后此伤害+1。 | [skill_wu038_2](../../../pkg/qiao_buchen/skills/skill_wu038_2.lua) |
 | WUJIN046 周处 | 〖除害〗 `qiao__skill_wujin046_1` | 部分 | 玩家选两张牌当【决斗】并选两个目标；buchen.lua 按命中与伤害估值，但“两个目标均受伤后获得谋断/已有则摸两张”的后续收益未单独计入。 | [skill_wujin046_1](../../../pkg/qiao_buchen/skills/skill_wujin046_1.lua)、[buchen](../../../pkg/qiao_mode/ai/buchen.lua) |
@@ -1189,7 +1193,7 @@
 | AM_WEISHUJIN028 钟会 | 〖权计〗 `qiao__skill_am_weishujin028_1` | 待补 | 受伤后如何弃牌，以及把哪张牌作为「权」放在哪名角色旁。 | [skill_am_weishujin028_1](../../../pkg/qiao_buchen/skills/skill_am_weishujin028_1.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | AM_WEISHUJIN028 钟会 | 〖纵恣〗 `qiao__skill_am_weishujin028_2` | 专门 | 在目标回合开始时，评估其能否行动及剥夺敌方出牌机会的收益。 | [limited_trigger](../../../pkg/qiao_mode/ai/limited_trigger.lua) |
 | AM_WEISHUJIN028 钟会 | 〖谋谟〗 `qiao__skill_am_weishujin028_3` | 待补 | 选择哪名角色的哪张「权」，当作何种本回合尚未用过的单目标锦囊。 | [skill_am_weishujin028_3](../../../pkg/qiao_buchen/skills/skill_am_weishujin028_3.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
-| AM_WU122 孙綝 | 〖嗜戮〗 `qiao__skill_am_wu122_1` | 部分 | 仅覆盖弃置所有手牌、按“戮”所含势力数摸牌的分支（buchen.play last）；额外变更副将并把原副将/备选置于“戮”的分支未接入。 | [skill_am_wu122_1](../../../pkg/qiao_buchen/skills/skill_am_wu122_1.lua)、[buchen](../../../pkg/qiao_mode/ai/buchen.lua) |
+| AM_WU122 孙綝 | 〖嗜戮〗 `qiao__skill_am_wu122_1` | 部分 | 弃牌摸牌已有策略，进入额外变更副将面板后按适用技能排名。选择两项的前置取舍另有主动请求。 | [skill_am_wu122_1](../../../pkg/qiao_buchen/skills/skill_am_wu122_1.lua)、[buchen](../../../pkg/qiao_mode/ai/buchen.lua) |
 | AM_WU122 孙綝 | 〖凶虐〗 `qiao__skill_am_wu122_2` | 自动 | 无需玩家选择；规则直接结算：锁定技，你和“戮”所含势力角色因【杀】对彼此造成伤害时，此伤害+1；“戮”所含势力角色不因【杀】对你造成伤害时，此伤害-1。 | [skill_am_wu122_2](../../../pkg/qiao_buchen/skills/skill_am_wu122_2.lua) |
 | HAN086 马日磾 | 〖秉节〗 `qiao__skill_han086_1` | 通用 | 是否向自己发令缺专项判断。发动后的选令和执行走公共军令策略。 | [command](../../../pkg/qiao_mode/ai/command.lua)、[skill_han086_1](../../../pkg/qiao_buchen/skills/skill_han086_1.lua) |
 | HAN086 马日磾 | 〖续传〗 `qiao__skill_han086_2` | 待补 | 从弃牌阶段刚弃掉的牌中选哪张，以及原角色是否立即使用。 | [skill_han086_2](../../../pkg/qiao_buchen/skills/skill_han086_2.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |

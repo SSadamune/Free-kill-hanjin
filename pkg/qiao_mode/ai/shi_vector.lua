@@ -8,7 +8,7 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local CardTargets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local GeneralValue = require "packages.qiao.pkg.qiao_mode.ai.general_value"
 local Shi = require "packages.qiao.pkg.qiao_bingqing.shi"
 local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
@@ -79,40 +79,14 @@ local function bestCollateralVictim(ai, targets)
   end)
 end
 
-local function generalValue(ai, name, to, deputy)
-  local general = Fk.generals[name]
-  if not general or Exchange.isSoldier(name) then return 0 end
-  local value, hand = 2, to:getHandcardNum()
-  for _, id in ipairs(general:getSkillNameList(true)) do
-    local skill = Fk.skills[id]
-    if skill and Exchange.cardProvidesSkill(ai.room, name, id)
-      and not skill:hasTag(deputy and Skill.MainPlace or Skill.DeputyPlace, false) then
-      local weight = 1
-      if id == "qiao__skill_wu032_1" then
-        weight = hand == to.hp and 3 or 1.5
-      elseif id == "qiao__skill_jin066_1" then
-        weight = 2 + (hand >= to:getMaxCards() and 1 or 0)
-      elseif id == "qiao__skill_jin066_2" then
-        weight = 3
-      elseif id == "qiao__skill_wu027_1" or id == "qiao__skill_wei035_1" then
-        weight = hand >= 3 and 2 or 0.5
-      elseif id == "qiao__skill_shu091_2" then
-        weight = -1
-      end
-      value = value + weight
-    end
-  end
-  return value
-end
-
 local function exchangeValue(ai, first, second, saveFromDying)
   local side = ai:isFriend(first.player) and 1 or ai:isEnemy(first.player) and -1 or 0
   if side == 0 or side == 1 and not ai:isFriend(second.player) or side == -1 and not ai:isEnemy(second.player) then return end
   local a, b = first.player, second.player
-  local beforeA = generalValue(ai, first.general, a, first.isDeputy)
-  local beforeB = generalValue(ai, second.general, b, second.isDeputy)
-  local afterA = generalValue(ai, second.general, a, first.isDeputy)
-  local afterB = generalValue(ai, first.general, b, second.isDeputy)
+  local beforeA = GeneralValue.value(ai, first.general, a, first.isDeputy)
+  local beforeB = GeneralValue.value(ai, second.general, b, second.isDeputy)
+  local afterA = GeneralValue.value(ai, second.general, a, first.isDeputy)
+  local afterB = GeneralValue.value(ai, first.general, b, second.isDeputy)
   local weightA = saveFromDying and a.hp <= 0 and 0.25 or 1
   local weightB = saveFromDying and b.hp <= 0 and 0.25 or 1
   return side * ((afterA - beforeA) * weightA + (afterB - beforeB) * weightB)
