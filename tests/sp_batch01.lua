@@ -652,6 +652,72 @@ function Testqiao_sp_batch01:testShu027LiaohuaFirstRevealOrderAndExtraPlayPhase(
   end)
 end
 
+function Testqiao_sp_batch01:testShu027LiaohuaTurnStartDoubleRevealHasNoUnexpectedTriggerChoices()
+  local LIAOHUA = "qiao_heg__shu027"
+  local ZHANGXINGCAI = "qiao_heg__shu078"
+  local room = createFormalRoom {
+    [1] = { "qiao_heg__han001", "qiao_heg__han002" },
+    [8] = { LIAOHUA, ZHANGXINGCAI },
+  }
+  local p1, p8 = room.players[1], room.players[8]
+  inRoom(function()
+    p1:revealGeneral(false)
+    lu.assertEquals(p8.general, "anjiang")
+    lu.assertEquals(p8.deputyGeneral, "anjiang")
+
+    local source = Commander.ensureSource(room, "qiao_heg__shu002")
+    lu.assertTrue(Commander.reserveAbility(room, source, p8))
+
+    local phases, triggerChoices = {}, {}
+    local phaseSpy = fk.CreateSkill { name = "#test_sp_liaohua_seat8_phases" }
+    phaseSpy:addEffect(fk.EventPhaseStart, {
+      global = true,
+      can_refresh = function(self, event, target, player, data)
+        return target == p8 and player == p8
+      end,
+      on_refresh = function(self, event, target, player, data)
+        table.insert(phases, data.phase)
+      end,
+    })
+    local spyInst = phaseSpy:createSkill()
+    Fk.skills[spyInst.name] = spyInst
+    room:addSkill(spyInst)
+
+    local origAskToChoices = room.askToChoices
+    room.askToChoices = function(self, player, params, ...)
+      if player == p8 then
+        if params.skill_name == "trigger" or table.contains(params.choices or {}, "qiao__skill_shu027_1") then
+          table.insert(triggerChoices, {
+            skill_name = params.skill_name,
+            prompt = params.prompt,
+            choices = table.simpleClone(params.choices or {}),
+          })
+        end
+      end
+      return origAskToChoices(self, player, params, ...)
+    end
+    FkTest.cleanNextReplies(p8)
+    FkTest.setNextReplies(p8, {
+      { "revealMain:::" .. LIAOHUA },
+      { "qiao_turn_reveal_also_deputy" },
+    })
+    local ok, err = pcall(function()
+      GameEvent.Turn:create(TurnData:new(p8, "game_rule")):exec()
+    end)
+    FkTest.cleanNextReplies(p8)
+    room.askToChoices = origAskToChoices
+    if not ok then error(err, 0) end
+
+    lu.assertEquals(p8.general, LIAOHUA)
+    lu.assertEquals(p8.deputyGeneral, ZHANGXINGCAI)
+    lu.assertEquals(p8:getMark("@!!vanguard"), 1, "回合开始双亮廖化应获得先驱标记")
+    lu.assertEquals(p8:getMark("@!!companion"), 1, "廖化与张星彩珠联璧合应获得珠联标记")
+    lu.assertEquals(triggerChoices, {}, "8号位廖化回合开始双亮时不应弹出当先与系统规则的选择框")
+    lu.assertEquals(phases[1], Player.Play, "双亮当先应立即在准备阶段前插入额外出牌阶段")
+    lu.assertEquals(phases[2], Player.Start)
+  end)
+end
+
 function Testqiao_sp_batch01:testShu060LifengTunchuWatermarkAndShuliang()
   local room = support.initBlankQiaoRoom { "shu", "wei", "wu", "han", "qun", "jin", "wei", "wu" }
   local lifeng, a, b = room.players[1], room.players[2], room.players[3]
