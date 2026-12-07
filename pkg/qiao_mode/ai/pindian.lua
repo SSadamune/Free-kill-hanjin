@@ -215,6 +215,7 @@ function M.jinchong(ai, watched)
     local own, total = limit(number + watchBonus), 0
     for _, other in ipairs(matches) do
       local data = forecasts[other]
+      local otherDraw = known[other.id] and expectedDraw or 0
       local function evaluate(raw)
         local rank = limit(raw + bonus(ai, other))
         local fromRank, toRank = own, rank
@@ -222,7 +223,7 @@ function M.jinchong(ai, watched)
         local win, lose, tie = Values.outcomes(ai, pd.from, watchingSource and other or watched,
           pd.reason, fromRank, toRank)
         if not watchingSource then win, lose = lose, win end
-        return score(own, rank, win + expectedDraw, lose, tie)
+        return score(own, rank, win + expectedDraw, lose + otherDraw, tie)
       end
       if data.card then
         total = total + evaluate(data.card.number)

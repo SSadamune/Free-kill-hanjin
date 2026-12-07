@@ -109,9 +109,12 @@ function Robot:handlePlayCard()
       reply = Cards.recast(self, true)
     else
       if stage == "damage" then
+        local hasDianhou = self.player:getMark(Dianhou.mark) > 0
         reply = Skills.play(self, "attack_prep") or AttackProtection.prepare(self)
-          or ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self)
-          or ViewAs.wine(self) or AttackProtection.multiTarget(self)
+          or (hasDianhou and (ViewAs.wine(self) or Cards.play(self, stage, nil, "qiao__analeptic")
+            or ViewAs.dianhou(self, "slash", true)))
+          or ViewAs.fiveElements(self) or (not hasDianhou and ViewAs.wine(self))
+          or AttackProtection.multiTarget(self)
       end
       reply = reply or Cards.play(self, stage) or (stage == "support" and Cards.placeBreastplate(self))
         or Skills.play(self, stage) or ViewAs.play(self, stage)

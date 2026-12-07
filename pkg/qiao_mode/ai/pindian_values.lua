@@ -99,7 +99,7 @@ skills.qiao__skill_han013_1 = function(ai, from, to, fromRank) -- 奋钺
 end
 
 skills.qiao__skill_han017_1 = function(ai, from, to) -- 戡难
-  local boost = -side(ai, to) * math.min(Health.baseUnit(ai), attackPlan(ai, from))
+  local boost = side(ai, from) * math.min(Health.baseUnit(ai), attackPlan(ai, from))
   local gain, loss = draw(ai, from, 1) + boost, draw(ai, to, 1) + boost
   return side(ai, from) < 0 and math.min(0, gain) or math.max(0, gain),
     side(ai, to) < 0 and math.min(0, loss) or math.max(0, loss), 0

@@ -8,6 +8,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local FactionTricks = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
@@ -212,16 +213,41 @@ function M.scoreTarget(ai, card, target, use)
   end
 end
 
+function M.dianhouSlashValue(ai, card, target)
+  local player = ai.player
+  local reserveJink = ai.command == "PlayCard" and player:getMark(Dianhou.mark) == 1
+    and player.hp + player.shield <= 2 and target.hp + target.shield > 1
+    and not table.find(player:getHandlyIds(true), function(id) return Fk:getCardById(id).trueName == "jink" end)
+  if not reserveJink then return M.slashPlayValue(ai, card, target) end
+end
+
+local function dianhouSlashMatches(ai, predicate)
+  if ai.command ~= "PlayCard" or ai.player:getMark(Dianhou.mark) <= 0
+    or not table.contains(ai:getEnabledSkills(), Dianhou.skill) then return false end
+  local card = Fk:cloneCard("qiao__slash")
+  card.skillName = Dianhou.skill
+  return table.find(card:getAvailableTargets(ai.player, ai.handler.extra_data), function(target)
+    return M.dianhouSlashValue(ai, card, target) and predicate(card, target)
+  end) ~= nil
+end
+
+function M.hasDianhouSlash(ai)
+  return dianhouSlashMatches(ai, Util.TrueFunc)
+end
+
 local function analepticWorth(ai, analeptic)
   local price = Cost.value(ai, analeptic.id)
+  local function gainsEnough(card, target)
+    local before = M.attackValue(ai, card, target) or 0
+    local after = M.attackValue(ai, card, target, nil, nil, 1)
+    return after and after - before >= price
+  end
   return table.find(ai:getEnabledCards("slash"), function(id)
     local card = Fk:getCardById(id)
     return table.find(card:getAvailableTargets(ai.player, ai.handler.extra_data), function(target)
-      local before = M.attackValue(ai, card, target) or 0
-      local after = M.attackValue(ai, card, target, nil, nil, 1)
-      return after and after - before >= price
+      return gainsEnough(card, target)
     end) ~= nil
-  end) ~= nil
+  end) ~= nil or dianhouSlashMatches(ai, gainsEnough)
 end
 
 local function fireSuits(ai, card)
@@ -636,11 +662,11 @@ function M.matchesCuipo(ai, card, index)
     or (card.name == "qiao__iron_chain" and ai.player.chained)
 end
 
-function M.play(ai, stage, cuipoIndex)
+function M.play(ai, stage, cuipoIndex, onlyName)
   local candidates = {}
   for _, id in ipairs(ai:getEnabledCards()) do
     local card = Fk:getCardById(id)
-    local value = M.priority(ai, card)
+    local value = (not onlyName or card.name == onlyName) and M.priority(ai, card)
     if value and (not stage or stageOf(card) == stage) and (not cuipoIndex or M.matchesCuipo(ai, card, cuipoIndex)) then
       local slash = ai.command == "PlayCard" and card.trueName == "slash" and slashAdaptation(ai, card) or nil
       table.insert(candidates, { card = card, value = value, keep = Cost.value(ai, id), slash = slash })

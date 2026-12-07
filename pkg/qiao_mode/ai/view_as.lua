@@ -72,7 +72,9 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
             reply = targetedReply(ai, card, 0, name)
           else
             local effect = Damage.effect(ai, ai.player)
-            if not effect or RoundSkills.weijing(ai, -Damage.incoming(ai, effect, ai.player).balance) then
+            local incoming = effect and Damage.incoming(ai, effect, ai.player)
+            if not incoming or (result == "jink" and incoming.unsafe)
+              or RoundSkills.weijing(ai, -incoming.balance) then
               reply = Requests.reply(ai)
             end
           end
@@ -215,7 +217,7 @@ local function wine(ai, dying)
   local useful
   if not dying then
     local plan = Slash.plan(ai, { safe = Cards.safeDamage })
-    useful = plan.free + math.min(plan.normal, plan.limit) > 0
+    useful = plan.free + math.min(plan.normal, plan.limit) > 0 or Cards.hasDianhouSlash(ai)
     if not useful then return end
   end
   local enabled = ai:getEnabledSkills()
@@ -435,11 +437,7 @@ end
 
 function M.dianhou(ai, pattern, useTarget)
   if (pattern ~= "slash" and pattern ~= "jink") or not table.contains(ai:getEnabledSkills(), Dianhou.skill) then return end
-  local player = ai.player
   local ordinary = ai.command == "PlayCard" and Cards.bestPhysicalSlashValue(ai)
-  local reserveJink = ai.command == "PlayCard" and player:getMark(Dianhou.mark) == 1
-    and player.hp + player.shield <= 2
-    and not table.find(player:getHandlyIds(true), function(id) return Fk:getCardById(id).trueName == "jink" end)
   ai:selectSkill(Dianhou.skill, true)
   ai.handler:updateInteraction(pattern == "slash" and "qiao__slash" or "qiao__jink")
   local card = ai.handler:getUsingCard()
@@ -447,9 +445,8 @@ function M.dianhou(ai, pattern, useTarget)
   if card and card.trueName == pattern then
     if useTarget then
       reply = scoredTargets(ai, card, function(target)
-        local value = Cards.slashPlayValue(ai, card, target)
-        if value and (not ordinary or value + 1 >= ordinary)
-          and (not reserveJink or target.hp + target.shield <= 1) then return value end
+        local value = Cards.dianhouSlashValue(ai, card, target)
+        if value and (not ordinary or value + 1 >= ordinary) then return value end
       end)
     else
       reply = Requests.reply(ai)
