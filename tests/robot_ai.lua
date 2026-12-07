@@ -3442,6 +3442,26 @@ function Testqiao_robot_ai:testKuangguAndAllianceFeastCompareDrawWithRecovery()
   end)
 end
 
+function Testqiao_robot_ai:testLiejieComparesDiscardingWithGivingCardsToTheActualRecipient()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    give(room, player, "qiao__jink")
+    give(room, player, "qiao__lightning")
+    local function choose(target)
+      return room:askToChoice(player, {
+        choices = { "qiao_liejie_draw", "qiao_liejie_discard" },
+        skill_name = "qiao__skill_hanwei032_2",
+        prompt = "#qiao_liejie-choice:" .. target.id .. "::1",
+      })
+    end
+    lu.assertEquals(choose(enemy), "qiao_liejie_discard")
+    lu.assertEquals(choose(ally), "qiao_liejie_draw")
+    player:throwAllCards("h")
+    give(room, player, "qiao__peach")
+    lu.assertEquals(choose(enemy), "qiao_liejie_draw")
+  end)
+end
+
 function Testqiao_robot_ai:testLootEstimatesBothSidesWithoutReadingUnknownHandCards()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
