@@ -4,6 +4,7 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Rules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 
 local M = {}
 
@@ -59,10 +60,13 @@ local function normalChance(ai)
   return 1 - ownCount / observed
 end
 
+local function unconfirmed(ai, target)
+  return target and target ~= ai.player and not target.dead and not target:isRemoved()
+    and not Diplomacy.publicFaction(target)
+end
+
 function M.chance(ai, target)
-  if not target or target == ai.player or target.dead or target:isRemoved() then return end
-  local faction = Diplomacy.publicFaction(target)
-  if faction then return end
+  if not unconfirmed(ai, target) then return end
   local room = ai.room
   local rule = Locked.roomRule(room)
   if Locked.isLandlord(room) then
@@ -82,6 +86,19 @@ function M.chance(ai, target)
     return 0
   end
   return normalChance(ai)
+end
+
+function M.assumesHostileHuman(ai, target)
+  return unconfirmed(ai, target) and not ai:isFriend(target) and not ai:isEnemy(target)
+    and Personality.axis(ai, "humanAttitude") < 0 and Diplomacy.isHumanSeat(ai, target)
+    and M.chance(ai, target) ~= 0
+end
+
+function M.attackValue(ai, chance, whenHostile, whenFriendly)
+  -- Personality changes the tolerance for friendly fire, while observations
+  -- and the mode alone determine the enemy probability.
+  local caution = 1 - 0.25 * Personality.axis(ai, "tactics") + 0.15 * Personality.axis(ai, "cooperation")
+  return Personality.binaryValue(ai, chance, whenHostile, whenFriendly * caution)
 end
 
 return M

@@ -1007,6 +1007,44 @@ function Testqiao_robot_ai:testStrongerEnemyHasAttackPriorityEvenWhenOurFactionL
   end)
 end
 
+function Testqiao_robot_ai:testFactionStrengthAccountsForPublicHegemonyMarks()
+  scenario(function(room)
+    local player, weaker, stronger, teammate = setDominantWei(room)
+    room:setPlayerProperty(teammate, "kingdom", "wei")
+    local ai = player.ai
+    local base = 4 * Diplomacy.pointsPerCard + 4 * Diplomacy.pointsPerHp
+    local ownSize = #room.players - 2
+    local function expected(ownBonus, markerBonus)
+      return Diplomacy.score(base * ownSize + ownBonus, { shu = base, wu = base + markerBonus }, { wu = -6 }, 0, 1)
+    end
+    local function priority()
+      return ai:hostileScore(stronger, 6)
+    end
+    lu.assertAlmostEquals(priority(), expected(0, 0), 1e-8)
+    local markerValues = {
+      { "@!!vanguard", 9.6 },
+      { "@!!yinyangfish", 2.4 },
+      { "@!!companion", 6 },
+      { "@!!wild", 9.6 },
+      { "@!!qiao_dianhou", 2.4 },
+    }
+    for _, item in ipairs(markerValues) do
+      local mark, value = table.unpack(item)
+      room:setPlayerMark(stronger, mark, 1)
+      lu.assertAlmostEquals(priority(), expected(0, value), 1e-8)
+      room:setPlayerMark(stronger, mark, 0)
+    end
+    room:setPlayerMark(stronger, "@!!vanguard", 2)
+    room:setPlayerMark(stronger, "@!!wild", 1)
+    room:setPlayerMark(player, "@!!yinyangfish", 2)
+    lu.assertAlmostEquals(priority(), expected(4.8, 18), 1e-8)
+
+    room:setPlayerProperty(weaker, "kingdom", "unknown")
+    room:setPlayerMark(weaker, "@!!vanguard", 2)
+    lu.assertAlmostEquals(priority(), 6, 1e-8)
+  end)
+end
+
 function Testqiao_robot_ai:testFactionStrengthOnlyCountsRevealedLordAndWildGenerals()
   scenario(function(room)
     local player, weaker, stronger, teammate = setDominantWei(room)
@@ -1470,6 +1508,72 @@ function Testqiao_robot_ai:testPrefersConfirmedEnemyAndWeighsRiskWhenEveryoneIsH
     lu.assertTrue(target.hp < hp)
     for i = 1, 4 do room:setPlayerProperty(room.players[i], "kingdom", "wei") end
     lu.assertEquals(hidden.chance(player.ai, room.players[5]), 1)
+  end)
+end
+
+function Testqiao_robot_ai:testTacticsAndCooperationChangeAttacksAgainstUnconfirmedFactions()
+  scenario(function(room, player, enemy)
+    local hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
+    room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
+    for _, actor in ipairs(room:getOtherPlayers(player)) do
+      room:setPlayerProperty(actor, "kingdom", "unknown")
+      room:setPlayerProperty(actor, "hp", 4)
+      room:setPlayerProperty(actor, "shield", 0)
+      actor:throwAllCards("he")
+    end
+    local slash = give(room, player, "qiao__slash")
+    local ai = player.ai
+    ai.personalityAxes = { tactics = -1, cooperation = 1 }
+    lu.assertAlmostEquals(hidden.chance(ai, enemy), 0.6, 1e-8)
+    lu.assertEquals(reply(player, "PlayCard", {}), "__cancel")
+    ai.personalityAxes = { tactics = 1, cooperation = -1 }
+    lu.assertAlmostEquals(hidden.chance(ai, enemy), 0.6, 1e-8)
+    local attack = reply(player, "PlayCard", {})
+    lu.assertEquals(attack.card, slash.id)
+    lu.assertFalse(ai:isEnemy(room:getPlayerById(attack.targets[1])))
+  end)
+end
+
+function Testqiao_robot_ai:testHostileHumanAttitudeConsidersUnconfirmedHumanAlongsideConfirmedEnemy()
+  scenario(function(room, player, enemy, ally, hiddenHuman)
+    local hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
+    room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
+    for _, actor in ipairs(room:getOtherPlayers(player)) do
+      if actor ~= enemy then room:setPlayerProperty(actor, "kingdom", "unknown") end
+      actor.serverplayer:setState(fk.Player_Robot)
+      actor:throwAllCards("he")
+      room:setPlayerProperty(actor, "hp", 4)
+      room:setPlayerProperty(actor, "shield", 0)
+    end
+    room:setPlayerProperty(player, "hp", 4)
+    room:setPlayerProperty(player, "shield", 0)
+    for _, teammate in ipairs({ ally, room.players[5] }) do
+      room:setPlayerProperty(teammate, "kingdom", "wei")
+      room:setPlayerProperty(teammate, "shield", 2)
+    end
+    room:setPlayerProperty(hiddenHuman, "hp", 1)
+    give(room, player, "qiao__duel")
+    hiddenHuman.serverplayer:setState(fk.Player_Online)
+    local ai = player.ai
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
+    ai.personalityAxes = { humanAttitude = -1 }
+    lu.assertAlmostEquals(hidden.chance(ai, hiddenHuman), 0.5, 1e-8)
+    lu.assertTrue(hidden.assumesHostileHuman(ai, hiddenHuman))
+    lu.assertFalse(ai:isEnemy(hiddenHuman))
+    lu.assertEquals(ai:attitude(hiddenHuman), 0)
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { hiddenHuman.id })
+    hiddenHuman.serverplayer:setState(fk.Player_Robot)
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
+
+    hiddenHuman.serverplayer:setState(fk.Player_Online)
+    room.settings.gameMode = Modes.locked
+    room.settings._mode = { [Locked.ruleKey] = Locked.humanVsAI }
+    room.qiaoOpeningRobots = {}
+    for _, actor in ipairs(room.players) do
+      room.qiaoOpeningRobots[actor.id] = actor ~= player and actor ~= hiddenHuman
+    end
+    lu.assertEquals(hidden.chance(ai, hiddenHuman), 0)
+    lu.assertFalse(hidden.assumesHostileHuman(ai, hiddenHuman))
   end)
 end
 

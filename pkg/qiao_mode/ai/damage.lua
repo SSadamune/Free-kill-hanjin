@@ -350,11 +350,11 @@ function M.addPositionChanges(result, changes, scale)
   return scale * (M.value(result) - result.positionBalance)
 end
 
-function M.positionValue(ai, result, target, priority)
+function M.positionValue(ai, result, target, priority, presumedEnemy)
   local changes = {}
   local ownChange = M.addPositionChanges(result, changes, 1)
   if target and priority then changes[target] = (changes[target] or 0) - priority end
-  return Diplomacy.actionScore(ai, changes, ownChange)
+  return Diplomacy.actionScore(ai, changes, ownChange, presumedEnemy)
 end
 
 function M.enemyValue(ai, target, amount, nature, options)
