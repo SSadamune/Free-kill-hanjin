@@ -26,6 +26,7 @@ function M.value(ai, name, to, deputy)
       value = value + weight
     end
   end
+  if Exchange.isLordGeneral(name) or Exchange.isWildGeneral(name) then return 1.5 * value end
   return value
 end
 

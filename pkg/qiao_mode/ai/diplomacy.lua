@@ -1,6 +1,7 @@
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Heg = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 
 local M = {}
@@ -48,11 +49,16 @@ end
 
 local function strength(player)
   local endurance = math.min(6, math.max(0, player.hp) + player.shield)
-  return 4 + 0.5 * (endurance + math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e")))
+  local base = 4 + 0.5 * (endurance + math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e")))
+  for _, deputy in ipairs({ false, true }) do
+    local name = Exchange.publicGeneral(player, deputy)
+    if Exchange.isLordGeneral(name) or Exchange.isWildGeneral(name) then return 1.5 * base end
+  end
+  return base
 end
 
 local function weighOpponents(ai)
-  local attitudes = {}
+  local weights = {}
   local own, opponents, groups = 0, {}, {}
   for _, player in ipairs(ai.room:getPresentPlayers()) do
     if ai:isFriend(player) then
@@ -74,26 +80,35 @@ local function weighOpponents(ai)
     smallest = math.min(smallest, power)
   end
 
-  -- Require two opposing factions and a clear leader above our own faction.
-  local pressure = math.min(1, (largest - math.max(own, second) - 2) / 8)
-  if second == 0 or pressure <= 0 then return attitudes end
+  if second == 0 or largest == smallest then return weights end
 
+  -- Only a clear leader above our own faction can change diplomatic attitudes.
+  local pressure = math.max(0, math.min(1, (largest - math.max(own, second) - 2) / 8))
   for player, key in pairs(opponents) do
-    local relative = (groups[key] - smallest) / (largest - smallest)
-    attitudes[player] = enemyAttitude + pressure * (0.8 - 1.4 * relative)
+    local lead = groups[key] - smallest
+    local relative = lead / (largest - smallest)
+    weights[player] = {
+      attitude = enemyAttitude + pressure * (0.8 - 1.4 * relative),
+      attackBonus = math.min(0.5, lead / 16),
+    }
   end
-  return attitudes
+  return weights
+end
+
+local function opponentWeight(ai, target)
+  -- SmartAI rebuilds this memory for each request. Calls outside a dashboard
+  -- read the current room directly, including changes since the last request.
+  local memory = ai.handler and ai.mem
+  local weights = memory and memory.hanjinOpponentWeights or weighOpponents(ai)
+  if memory then memory.hanjinOpponentWeights = weights end
+  return weights[target]
 end
 
 function M.attitude(ai, target)
   if ai:isFriend(target) then return 1 end
   if not ai:isEnemy(target) then return 0 end
-  -- SmartAI rebuilds this memory for each request. Calls outside a dashboard
-  -- read the current room directly, including changes since the last request.
-  local memory = ai.handler and ai.mem
-  local attitudes = memory and memory.hanjinAttitudes or weighOpponents(ai)
-  if memory then memory.hanjinAttitudes = attitudes end
-  return attitudes[target] or enemyAttitude
+  local weight = opponentWeight(ai, target)
+  return weight and weight.attitude or enemyAttitude
 end
 
 function M.supportWeight(ai, target, temporary)
@@ -111,18 +126,19 @@ end
 
 local function humanPreference(ai, target, support)
   if not humanSeat(ai, target) then return 0 end
-  local baseline = 0.1
   if Locked.isHumanVsAI(ai.room) then
     if support then return 0.15 end
-    return Control.isRobot(ai.player) and 0.5 or baseline
+    return Control.isRobot(ai.player) and 0.5 or 0.1
   end
   local value = Personality.axis(ai, "humanAttitude") * (support and 1 or -1)
-  return baseline + 0.3 * value
+  return 0.05 + 0.3 * value
 end
 
 function M.hostileScore(ai, target, tactical)
   if ai:isEnemy(target) then
-    return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + humanPreference(ai, target, false)
+    local weight = opponentWeight(ai, target)
+    local factionBonus = weight and weight.attackBonus - 8 * (weight.attitude - enemyAttitude) or 0
+    return tactical + factionBonus + humanPreference(ai, target, false)
   end
 end
 

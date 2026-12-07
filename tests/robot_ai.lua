@@ -8,6 +8,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local GeneralValue = require "packages.qiao.pkg.qiao_mode.ai.general_value"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
@@ -940,6 +941,62 @@ function Testqiao_robot_ai:testFactionWeightPrioritizesStrongerOpponentAndRecalc
   end)
 end
 
+local function setDominantWei(room)
+  local player, weaker, ally, stronger, teammate = table.unpack(room.players)
+  for _, actor in ipairs(room.players) do
+    actor:throwAllCards("he")
+    actor.serverplayer:setState(actor == ally and fk.Player_Online or fk.Player_Robot)
+    room:setPlayerProperty(actor, "hp", 4)
+    room:setPlayerProperty(actor, "shield", 0)
+    local kingdom = "wei"
+    if actor == weaker then kingdom = "shu" end
+    if actor == stronger or actor == teammate then kingdom = "wu" end
+    room:setPlayerProperty(actor, "kingdom", kingdom)
+  end
+  return player, weaker, stronger, teammate
+end
+
+function Testqiao_robot_ai:testStrongerEnemyHasAttackPriorityEvenWhenOurFactionLeads()
+  scenario(function(room)
+    local player, weaker, stronger, teammate = setDominantWei(room)
+    local ai = player.ai
+    lu.assertEquals(ai:attitude(weaker), -0.4)
+    lu.assertEquals(ai:attitude(stronger), -0.4)
+    lu.assertAlmostEquals(ai:hostileScore(stronger, 0), 0.375, 1e-8)
+    lu.assertEquals(ai:hostileScore(weaker, 0), 0)
+
+    local duel = give(room, player, "qiao__duel")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card, duel.id)
+    lu.assertEquals(#action.targets, 1)
+    lu.assertTrue(action.targets[1] == stronger.id or action.targets[1] == teammate.id)
+    local use = room:handleUseCardReply(player, action)
+    use.disresponsiveList = table.simpleClone(room:getPresentPlayers())
+    room:useCard(use)
+    lu.assertEquals(room:getPlayerById(action.targets[1]).hp, 3)
+  end)
+end
+
+function Testqiao_robot_ai:testFactionStrengthOnlyCountsRevealedLordAndWildGenerals()
+  scenario(function(room)
+    local player, weaker, stronger, teammate = setDominantWei(room)
+    room:setPlayerProperty(teammate, "kingdom", "wei")
+    local ai = player.ai
+    local ordinary = "qiao_test__shu_1"
+    local wild = "qiao_test__wild_1"
+    lu.assertEquals(GeneralValue.value(ai, ordinary, stronger, false), 2)
+    lu.assertEquals(GeneralValue.value(ai, wild, stronger, false), 3)
+    for _, special in ipairs({ "qiao_heg__em_shu001", wild }) do
+      room:setPlayerProperty(stronger, "general", "anjiang")
+      room:setPlayerMark(stronger, "__heg_general", special)
+      lu.assertEquals(ai:hostileScore(stronger, 0), ai:hostileScore(weaker, 0))
+      room:setPlayerProperty(stronger, "general", special)
+      lu.assertEquals(ai:attitude(stronger), -0.4)
+      lu.assertAlmostEquals(ai:hostileScore(stronger, 0) - ai:hostileScore(weaker, 0), 0.1875, 1e-8)
+    end
+  end)
+end
+
 function Testqiao_robot_ai:testFactionWeightAppliesToDisruptionAndInteractiveSkill()
   scenario(function(room, player, enemy, ally, unknown)
     local weaker = diplomacyTable(room, player, enemy, ally, unknown)
@@ -1149,8 +1206,8 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
       lu.assertAlmostEquals(ai:supportScore(otherAlly, 0), expected, 1e-8)
     end
     for _, sample in ipairs({
-      { -1, 0.4, -0.2 }, { -0.5, 0.25, -0.05 }, { 0, 0.1, 0.1 },
-      { 0.5, -0.05, 0.25 }, { 1, -0.2, 0.4 },
+      { -1, 0.35, -0.25 }, { -0.5, 0.20, -0.10 }, { 0, 0.05, 0.05 },
+      { 0.5, -0.10, 0.20 }, { 1, -0.25, 0.35 },
     }) do
       ai.personalityAxes = { humanAttitude = sample[1] }
       checkAttackBonus(sample[2])
@@ -1180,7 +1237,7 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     lu.assertEquals(chooseAlly(), { ally.id })
 
     room.settings._mode = { [Locked.ruleKey] = Locked.humanVsAI }
-    checkAttackBonus(0.4)
+    checkAttackBonus(0.35)
     room.settings.gameMode = Modes.locked
     checkAttackBonus(0.5)
     checkSupportBonus(0.15)
@@ -1192,8 +1249,8 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     checkAttackBonus(0.1)
     player.serverplayer:setState(fk.Player_Robot)
     room.settings._mode[Locked.ruleKey] = Locked.twoVsTwo
-    checkAttackBonus(-0.2)
-    checkSupportBonus(0.4)
+    checkAttackBonus(-0.25)
+    checkSupportBonus(0.35)
   end)
 end
 
