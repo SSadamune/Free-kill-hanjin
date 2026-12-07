@@ -51,7 +51,10 @@ skill:addEffect(fk.EventPhaseStart,{
           end,before)
           if #gained > 0 then
             room:addTableMarkIfNeed(p,J.taken,id)
-            if table.contains(p:getCardIds("h"),id) then p:showCards(id) end
+            if table.contains(p:getCardIds("h"),id) then
+              p:showCards(id)
+              room:addTableMarkIfNeed(p,J.shown,id)
+            end
           end
         end
       end

@@ -1,3 +1,4 @@
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local H = require "packages.hegemony.util"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local skill = fk.CreateSkill {
@@ -45,7 +46,7 @@ skill:addEffect(fk.DrawNCards, {
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
-    data.n = data.n + 1
+    DrawCount.set(player, data, skill.name, data.n + 1)
   end,
 })
 

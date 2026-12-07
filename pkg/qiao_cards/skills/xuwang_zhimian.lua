@@ -1,5 +1,6 @@
 -- 虚妄之冕：锁定技，装备者在自己的摸牌阶段多摸两张牌；手牌上限-1。
 -- 修正随装备状态即时生效，离开装备区即失去。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local skill = fk.CreateSkill {
   name = "qiao__xuwang_zhimian_skill",
   tags = { Skill.Compulsory },
@@ -12,7 +13,7 @@ skill:addEffect(fk.DrawNCards, {
       and player.phase == Player.Draw
   end,
   on_use = function(self, event, target, player, data)
-    data.n = data.n + 2
+    DrawCount.set(player, data, skill.name, data.n + 2)
   end,
 })
 

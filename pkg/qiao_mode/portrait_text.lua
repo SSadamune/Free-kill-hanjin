@@ -19,4 +19,22 @@ function M.playersById(ids)
   return players
 end
 
+function M.generalPositionLabel(main, deputy)
+  if main then return deputy and "双将" or "主将" end
+  if deputy then return "副将" end
+end
+
+function M.addTriggerProgress(state, progress)
+  local details = { state.description }
+  local lines = { { label = state.title .. "：" .. state.description, value = "" } }
+  for _, item in ipairs(progress) do
+    local label, available = table.unpack(item)
+    local value = available and "可触发" or "已触发"
+    table.insert(lines, { label = label, value = value, tone = available and "gain" or "loss" })
+    table.insert(details, label .. value)
+  end
+  state.description = table.concat(details, "\n")
+  state.tooltipLines = lines
+end
+
 return M

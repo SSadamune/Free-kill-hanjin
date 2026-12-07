@@ -208,6 +208,39 @@ function T:testSameQunAllianceUsesShiziAndRestrictsOnlyTheGiver()
   end)
 end
 
+function T:testQuanyuPortraitKeepsOriginalCardCountDuringThePhase()
+  scenario("jin", J.lord, function(room, lord, a, b, c)
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local first, second, third = give(room, a, "qiao__jink"), give(room, b, "qiao__slash"), give(room, c, "qiao__peach")
+    local selected = { [a.id] = first, [b.id] = second, [c.id] = third }
+    local mark = "qiao_quanyu_cost-phase"
+    local function entry(player)
+      return table.find(status.forPlayer(player), function(state) return state.id == mark end)
+    end
+    room:setTag(J.count, 2)
+    fixture.withSkillRequests(room, J.flag, {
+      askToChoosePlayers = function() return { a, b, c } end,
+      askToChooseCard = function(_, _, params) return selected[params.target.id] end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, lord, { phase = Player.Play }) end)
+    lu.assertItemsEquals(lord:getTableMark(J.shown), { first, second, third })
+    local before = entry(lord)
+    lu.assertEquals(before.displayTitle, "权欲")
+    lu.assertEquals(before.value, "3")
+    lu.assertStrContains(before.description, "♠7【闪】")
+    room:throwCard(first, "test", lord, lord)
+    lu.assertEquals(entry(lord), before)
+    client.run(room, function(players)
+      local target = players[lord.seat]
+      lu.assertEquals(entry(target), before)
+      target:setMark(J.shown, { first, second })
+      lu.assertEquals(entry(target).value, "3")
+      lu.assertEquals(entry(target).description, "本出牌阶段结束时，若手牌中仍有因此获得的牌，失去1点体力。")
+      target:setMark(mark, 0)
+      lu.assertNil(entry(target))
+    end)
+  end)
+end
+
 function T:testShiluCountsRealDiscardsAndLeavesWinnersOwnCards()
   scenario("jin",J.lord,function(room,lord,a,b,original)
     local banner = give(room,original,"qiao__zouyu_fan")

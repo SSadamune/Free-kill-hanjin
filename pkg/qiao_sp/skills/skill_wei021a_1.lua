@@ -1,6 +1,7 @@
 -- WEI021A 崔琰 · 雅俊
 -- 摸牌阶段，你可以多摸一张牌，然后与一名角色拼点：若你赢，你本回合手牌上限+X
 -- （X为场上暗置武将牌数，至少为1）；若你没赢，你本回合手牌上限-1。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
 local PENDING = "__qiao_yajun_pending"
@@ -31,7 +32,7 @@ skill:addEffect(fk.DrawNCards, {
     })
   end,
   on_use = function(self, event, target, player, data)
-    data.n = data.n + 1
+    DrawCount.set(player, data, skill.name, data.n + 1)
     data[PENDING] = player.id
   end,
 })

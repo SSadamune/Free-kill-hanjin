@@ -4,6 +4,7 @@
 -- 不能使用或打出该花色的牌（不限手牌），并将该牌交给张华。每份承诺按“本次摸牌
 -- + 来源张华”保存到房间列表，由独立房间规则在 AfterDrawNCards 逐份兑现；即使
 -- 多摸后张华失去复礼，已承诺的后续仍执行。无手牌时明确清理，不漏到以后。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local RULE_SKILL = "qiao__jin_sources_rule"
 local B = require "packages.qiao.pkg.qiao_generals.util.jin_basic"
 
@@ -36,7 +37,7 @@ skill:addEffect(fk.DrawNCards, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    data.n = data.n + 1
+    DrawCount.set(target, data, skill.name, data.n + 1)
     ensureRule(room)
     local list = room:getTag("qiao_jin016_1_promises") or {}
     table.insert(list, { target = target.id, source = player.id })

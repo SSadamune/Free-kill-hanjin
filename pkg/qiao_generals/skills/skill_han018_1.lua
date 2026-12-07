@@ -4,6 +4,7 @@
 -- 造成的伤害值，低于该次发动锁定的 X 则失去 1 点体力。X 在发动时锁定；
 -- 伤害在 TurnEnd 时从本回合实际 GameEvent.Damage 历史查询，因此包括摸牌前
 -- 与获得集兵前的伤害，也不会把整局历史误当本回合。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local skill = fk.CreateSkill {
   name = "qiao__skill_han018_1",
 }
@@ -91,7 +92,7 @@ skill:addEffect(fk.DrawNCards, {
     ensureHelper(room)
     local x = sameKingdomCount(player)
     room:addTableMark(player, X_MARK, x)
-    data.n = data.n + x
+    DrawCount.set(player, data, skill.name, data.n + x)
   end,
 })
 

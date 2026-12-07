@@ -483,7 +483,7 @@ function Testqiao_faction_tricks:testDangguRestrictionAppliesWithoutHideableGene
   end
   inRoom(function()
     local entry = revealStatus()
-    lu.assertEquals(entry.value, "主／副")
+    lu.assertEquals(entry.value, "双将")
     lu.assertEquals(entry.description, "【党锢之祸】：主将牌、副将牌不能明置，直到" .. Fk:translate("seat#" .. user.seat) .. "下回合开始或死亡。")
     client_room.run(room, function(clients)
       local other = table.find(clients, function(who) return who.id == target.id end)
@@ -500,14 +500,75 @@ function Testqiao_faction_tricks:testDangguRestrictionAppliesWithoutHideableGene
   lu.assertFalse(target:prohibitReveal(), "用牌者下回合开始应撤销其来源")
 end
 
+function Testqiao_faction_tricks:testPortraitCombinesRevealSourcesAndUpdatesAffectedPositions()
+  local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local Control = require "packages.qiao.pkg.qiao_generals.util.qun_control"
+  local Wei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
+  local room, who, source = FkTest.room, p(1), p(2)
+  local reveal = MarkEnum.RevealProhibited
+  local turn = reveal .. "-turn"
+  local danggu = reveal .. "-qiao_danggu-" .. source.id .. "-noclear"
+  local huoshui = Control.KEY_PREFIX .. Control.uid(source.id, "qiao__skill_qun018_1")
+  local blade = turn .. "-qiao_blade-1"
+  local yujue, yongyi = "qiao_reveal_yujue-turn", "qiao_reveal_yongyi-turn"
+  inRoom(function()
+    client_room.run(room, function(players)
+      local target = players[who.seat]
+      target.mark.__heg_general, target.mark.__heg_deputy = nil, nil
+      local function assertReveal(value, ...)
+        local states = table.filter(Status.forPlayer(target, false), function(state) return state.id == "reveal_restriction" end)
+        lu.assertEquals(#states, value and 1 or 0)
+        if value then
+          lu.assertEquals(states[1].title, "禁明置")
+          lu.assertEquals(states[1].value, value)
+          lu.assertItemsEquals(states[1].description:split("\n"), { ... })
+        end
+      end
+      target:setMark(danggu, { "m", "d" })
+      target:setMark(huoshui, { "m", "d" })
+      target:setMark(blade, { "m", "d" })
+      target:setMark(turn, { "m", "d" })
+      target:setMark(yujue, { "m" })
+      target:setMark(yongyi, { "d" })
+      target:setMark(reveal, { "m" })
+      target:setMark(Wei.TEMP, { isDeputy = false })
+      local banner = "霸者求贤状：主将牌不能明置，直到下回合开始。"
+      assertReveal("双将", "【党锢之祸】：主将牌、副将牌不能明置，直到" .. Fk:translate("seat#" .. source.seat) .. "下回合开始或死亡。",
+        "〖祸水〗：主将牌、副将牌不能明置。", "〖青龙偃月刀〗：主将牌、副将牌不能明置。",
+        "〖鬻爵〗：主将牌不能明置。", "〖雍仪〗：副将牌不能明置。", banner)
+
+      for _, mark in ipairs({ danggu, huoshui, blade, yujue }) do target:setMark(mark, 0) end
+      target:setMark(turn, { "d" })
+      assertReveal("双将", "〖雍仪〗：副将牌不能明置。", banner)
+      target:setMark(turn, 0)
+      target:setMark(yongyi, 0)
+      assertReveal("主将", banner)
+      target:setMark(reveal, 0)
+      target:setMark(Wei.TEMP, 0)
+      target:setMark(turn, { "d" })
+      assertReveal("副将", "其他效果：副将牌不能明置。")
+      target:setMark(turn, 0)
+      assertReveal(nil)
+    end)
+  end)
+end
+
 function Testqiao_faction_tricks:testPublicPortraitShowsEffectAndVariableValues()
   local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
   local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
   local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
   local Wei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
+  local SP = require "packages.qiao.pkg.qiao_sp.common"
   local History = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
   local Control = require "packages.qiao.pkg.qiao_generals.util.qun_control"
   local room, holder, source = FkTest.room, p(1), p(2)
+  local invalidated = {
+    ["qiao__skill_wu010_1-disabled-turn"] = "激昂",
+    ["qiao__skill_wujin046_1-turn"] = "除害",
+    [SP.LANQIE_INVALID] = "岚切",
+    ["qiao__skill_hanwu071_2-turn"] = "诫言",
+    ["qiao__skill_shujin082_1-turn"] = "孑守",
+  }
   inRoom(function()
     room:setPlayerMark(holder, Qianxi.RESTRICTIONS, {{ color = Card.Red, source = source.id }})
     room:setPlayerMark(holder, "qiao_blade_bans", {{ suit = Card.Spade, use = 1 }})
@@ -517,6 +578,7 @@ function Testqiao_faction_tricks:testPublicPortraitShowsEffectAndVariableValues(
     room:setPlayerMark(holder, History.FENXUN_MARK, source.id)
     room:setPlayerMark(holder, "qiao_bafang_damage_only-turn", 1)
     room:setPlayerMark(holder, "qiao__skill_weijin069_2-phase", 1)
+    for mark in pairs(invalidated) do room:setPlayerMark(holder, mark, 1) end
     client_room.run(room, function(clients)
       local who = table.find(clients, function(player) return player.id == holder.id end)
       local entries = {}
@@ -533,6 +595,11 @@ function Testqiao_faction_tricks:testPublicPortraitShowsEffectAndVariableValues(
       lu.assertItemsEquals(entries.reveal_restriction.description:split("\n"), {
         "〖祸水〗：主将牌、副将牌不能明置。", "霸者求贤状：主将牌不能明置，直到下回合开始。",
       })
+      for mark, name in pairs(invalidated) do
+        lu.assertEquals(entries[mark].title, name)
+        lu.assertEquals(entries[mark].value, "失效")
+        lu.assertEquals(entries[mark].description, "〖" .. name .. "〗失效。")
+      end
     end)
   end)
 end

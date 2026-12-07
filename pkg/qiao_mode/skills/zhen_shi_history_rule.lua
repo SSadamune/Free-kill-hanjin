@@ -2,6 +2,7 @@
 -- 由模式在 logic:start 安装；不依赖任何武将是否持有或已明置。
 local H = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 
 local skill = fk.CreateSkill {
   name = "qiao__zhen_shi_history_rule",
@@ -50,6 +51,17 @@ skill:addEffect(fk.TurnStart, {
   end,
   on_refresh = function(self, event, target, player)
     H.clear(player.room)
+  end,
+})
+
+skill:addEffect(fk.AfterDrawNCards, {
+  global = true,
+  late_refresh = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and player.phase == Player.Draw and data and type(data.n) == "number"
+  end,
+  on_refresh = function(self, event, target, player, data)
+    DrawCount.finish(player, data)
   end,
 })
 
