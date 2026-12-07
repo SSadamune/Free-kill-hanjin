@@ -14,6 +14,7 @@ local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local VirtualAttack = require "packages.qiao.pkg.qiao_mode.ai.virtual_attack"
+local Transfer = require "packages.qiao.pkg.qiao_mode.ai.transfer"
 local Nu = require "packages.qiao.pkg.qiao_mode.ai.nu"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
@@ -142,7 +143,8 @@ function Robot:handleAskForSkillInvoke(data)
 end
 
 function Robot:handleAskForUseActiveSkill(data)
-  local reply = Skills.active(self, data)
+  local reply = Transfer.active(self, data)
+  if reply == nil then reply = Skills.active(self, data) end
   if reply == nil then reply = VirtualAttack.reply(self, data) end
   if reply ~= nil then return reply end
   return SmartAI.handleAskForUseActiveSkill(self, data)
