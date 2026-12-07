@@ -82,7 +82,10 @@ skill:addEffect("active", {
       skill_name = skill.name,
       prompt = "#qiao__skill_han005_1-use",
       cancelable = false,
-      extra_data = { skillName = skill.name },
+      extra_data = {
+        skillName = skill.name,
+        qiao_ai_virtual_attack = { discardForFactionOf = player.id },
+      },
     })
     if use == nil then return end
     use.extra_data = use.extra_data or {}
