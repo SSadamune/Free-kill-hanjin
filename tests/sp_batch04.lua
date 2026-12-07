@@ -709,7 +709,7 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
     })
     for _, pl in ipairs(room.players) do clearCards(pl) end
 
-    -- 1. 观潮递增：选递增显示「观潮 递增」；用 3、7 各摸 1 且更新「递增3」「递增7」；7/6 禁使用，8 可用
+    -- 1. 观潮递增：选递增显示「观潮 递增」；用 3、7 各摸 1 且更新「大于3」「大于7」；7/6 禁使用，8 可用
     local c3 = give(yj, "qiao__slash", Card.Spade, 3)
     local c7a = give(yj, "qiao__duel", Card.Club, 7)
     local c7b = give(yj, "qiao__jink", Card.Heart, 7)
@@ -757,13 +757,13 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
     if not ok then error(err, 0) end
 
     lu.assertEquals(badgeInit, "递增")
-    lu.assertEquals(badge3, "递增3")
+    lu.assertEquals(badge3, "大于3")
     lu.assertEquals(handAfter3, handBefore3, "用3并摸1手牌净变化0")
-    lu.assertEquals(badge7, "递增7")
+    lu.assertEquals(badge7, "大于7")
     lu.assertTrue(prohib7, "相等点数7不满足严格递增")
     lu.assertTrue(prohib6, "较小点数6不满足严格递增")
     lu.assertFalse(prohib8, "较大点数8满足严格递增")
-    lu.assertEquals(badge8, "递增8")
+    lu.assertEquals(badge8, "大于8")
     lu.assertNil(statusEntry(yj, SP.GUANCHAO_MARK), "出牌阶段结束清除观潮标记")
 
     -- 2. 观潮无点数虚拟牌起手：选递减，用无点数虚拟杀后摸 1，显示「观潮 递减-」，随后连点数2亦禁用
@@ -790,6 +790,8 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
     lu.assertEquals(handAfterVirt, handBeforeVirt + 1, "无点数虚拟杀起手正常使用并摸1张")
     lu.assertEquals(badgeDash, "递减-", "无点数起手后显示观潮 递减-")
     lu.assertTrue(prohib2AfterDash, "无点数起手后本出牌阶段不能再使用任何牌")
+    room:setPlayerMark(yj, SP.GUANCHAO_MARK, { dir = "dec", lastStr = "7" })
+    lu.assertEquals(statusEntry(yj, SP.GUANCHAO_MARK).value, "小于7")
     room:setPlayerMark(yj, SP.GUANCHAO_MARK, 0)
 
     -- 3. 逊贤：甲的回合，严畯（2手、3血）打出/使用闪入弃牌堆 -> 乙（1手、4血）可选，丙（2手、3血）不可选；

@@ -219,15 +219,15 @@ local entries = {
   end },
   { "qiao_sp_guanchao-phase", "qiao__skill_wu052_1", function(value)
     if type(value) ~= "table" or not value.dir then return end
-    local dirText = value.dir == "inc" and "递增" or "递减"
-    local suffix = value.locked and "-" or (value.lastStr or "")
-    local badge = dirText .. suffix
+    local increasing = value.dir == "inc"
+    local dirText = increasing and "递增" or "递减"
     if value.locked then
-      return ("已选%s并以无点数牌起手，后续无法再使用牌。"):format(dirText), badge
+      return ("已选%s并以无点数牌起手，后续无法再使用牌。"):format(dirText), dirText .. "-"
     elseif value.lastStr then
+      local badge = (increasing and "大于" or "小于") .. value.lastStr
       return ("须按点数严格%s使用牌（上一张点数：%s），使用牌时摸一张牌。"):format(dirText, value.lastStr), badge
     end
-    return ("须按点数严格%s使用牌，使用牌时摸一张牌。"):format(dirText), badge
+    return ("须按点数严格%s使用牌，使用牌时摸一张牌。"):format(dirText), dirText
   end },
   { "qiao_sp_jilei-turn", "qiao__skill_wei042_2", function(value)
     if type(value) ~= "table" or #value == 0 then return end
