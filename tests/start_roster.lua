@@ -111,6 +111,10 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
         table.insert(view.allianceNotices, command)
         lu.assertEquals(#ClientInstance.players, 6)
         lu.assertEquals(ClientInstance.players[1].id, id)
+        for _, player in ipairs(ClientInstance.players) do
+          lu.assertNil(player.next)
+          lu.assertEquals(type(ClientInstance:skillStates(player.id)), "table")
+        end
       elseif command == "AddSkill" and data[1] == id and data[2] == "qiao__alliance" then
         table.insert(view.allianceNotices, data[2])
       end

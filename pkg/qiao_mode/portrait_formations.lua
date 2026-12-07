@@ -31,6 +31,8 @@ local SP = require "packages.qiao.pkg.qiao_sp.common"
 function M.append(states, player, append)
   local room = Fk:currentRoom()
   if not room or not Present(player) then return end
+  -- StartGame can render portraits before ArrangeSeats links the full roster.
+  if not table.every(room.players, function(p) return p.next ~= nil end) then return end
   local players = room:getPresentPlayers()
   local wind = {}
   local windAvailable = false
