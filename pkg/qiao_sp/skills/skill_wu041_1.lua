@@ -4,7 +4,7 @@
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
-local PILE = "qiao_sp_ze"
+local PILE = SP.ZE_PILE
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu041_1",
@@ -65,6 +65,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local to = chosen and chosen[1]
     if to then
       source.protectedPlayer = to.id
+      SP.syncYinbing(room)
     end
   end,
 })

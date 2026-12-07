@@ -14,6 +14,7 @@ local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_
 local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local SkillSourceLabels = require "packages.qiao.pkg.qiao_mode.rules.skill_source_labels"
 local Han = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
@@ -844,6 +845,22 @@ function QiaoClient:parseMsg(msg, nocolor, visible_data)
   return text
 end
 
+local promptSkipClearCommands = {
+  CancelRequest = true,
+  GameOver = true,
+  ChangeSelf = true,
+  PlayCard = true,
+  AskForUseCard = true,
+  AskForResponseCard = true,
+  AskForUseActiveSkill = true,
+  AskForChoice = true,
+  AskForChoices = true,
+  AskForOptions = true,
+  AskForCardsChosen = true,
+  AskForCardChosen = true,
+  AskForArrangeCards = true,
+}
+
 function QiaoClient:notifyUI(command, data)
   if command == "UpdateRequestUI" and data._type == "Room" then
     BaseClient.notifyUI(self, "QiaoSelectionHint", data.qiaoSelectionMissing or { 0, 0 })
@@ -948,6 +965,16 @@ function QiaoClient:notifyUI(command, data)
   end
   if pileActionUpdates[command] and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoPileActionChanged", {})
+  end
+  if isQiaoMode() then
+    if command == "AskForSkillInvoke" then
+      local offer = (not self.observing and not self.replaying)
+        and PromptSkip.matchInvoke(Self, data[1], data[2]) or false
+      if offer and Self then offer.targetId = Self.id end
+      BaseClient.notifyUI(self, "QiaoPromptSkipOffer", offer)
+    elseif promptSkipClearCommands[command] then
+      BaseClient.notifyUI(self, "QiaoPromptSkipOffer", false)
+    end
   end
 end
 
