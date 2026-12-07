@@ -84,7 +84,8 @@ Item {
       const heading = fullTitle && !descriptionOnly && !hasFullTitle
         ? "<b>" + escapeText(fullTitle) + "：</b><br/>" : ""
       return "<html>" + heading + lines.map(line =>
-        escapeText(line.label).replace(/ $/, "&nbsp;") + coloredText(line.value, line.tone, dark)
+        escapeText(line.label).replace(/ $/, "&nbsp;") + coloredText(line.value ?? "", line.tone, dark)
+          + escapeText(line.suffix ?? "")
       ).join("<br/>") + "</html>"
     }
     if (!description) return titleAbbreviated ? fullTitle : ""

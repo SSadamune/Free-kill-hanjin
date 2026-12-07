@@ -558,6 +558,7 @@ function Testqiao_sp_batch03:testWu088ZhouyiZhukouDuannianAndXinghuo()
         elseif data.card.id == slash1.id then
           handAfterFirst = zy:getHandcardNum()
           statusAfterFirst = statusEntry(zy, "card_count")
+          lu.assertEquals(zy:getMark(SP.ZHUKOU_DRAW), 2)
         end
       end
       return r1, r2

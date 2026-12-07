@@ -339,7 +339,7 @@ local watched = {
   [Han.STATUS_MARK] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
-  ["qiao_sp_zhukou_done-turn"] = true,
+  [SP.ZHUKOU_DONE] = true,
   ["qiao_sp_anguo_state"] = true,
   [SP.QIMEI_HAND_DONE] = true,
   [SP.QIMEI_HP_DONE] = true,
@@ -422,16 +422,24 @@ end
 
 local function appendCount(states, id, title, details, used, total)
   local value = used and total and used ~= total and ("%d/%d"):format(used, total) or tostring(total or used)
-  append(states, id, title, table.concat(details, "\n"), value)
+  local description = table.map(details, function(line)
+    return line.label .. (line.value or "") .. (line.suffix or "")
+  end)
+  append(states, id, title, table.concat(description, "\n"), value)
+  local entry = states[#states]
+  details[1].label = entry.title .. "：" .. details[1].label
+  entry.tooltipLines = details
 end
 
 local function appendCardCount(states, player, own)
   local jili = table.find(jiliSkills, function(name)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
-  local showZhukou = player:hasShownSkill(zhukou) and player:getMark("qiao_sp_zhukou_done-turn") == 0
-  local used = (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou)
-    and player:getMark(History.USE_COUNT) or nil
+  local hasZhukou = player:hasShownSkill(zhukou)
+  local zhukouDone = player:getMark(SP.ZHUKOU_DONE) > 0
+  local turnUsed = player:getMark(History.USE_COUNT)
+  local used = (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or (hasZhukou and not zhukouDone))
+    and turnUsed or nil
   local total = (jili or player:hasShownSkill(jingce)) and player:getMark(History.USE_OR_RESPOND_COUNT) or nil
   local phaseUsed = player:getMark(History.PHASE_USE_COUNT)
   local showTurn = (used or 0) > 0 or (total or 0) > 0
@@ -439,26 +447,39 @@ local function appendCardCount(states, player, own)
     and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
   local defaultTitle = "qiao_skill_status_card_count"
   if showTurn then
-    local details = {}
-    if used then table.insert(details, ("本回合已使用%d张牌。"):format(used)) end
-    if total then table.insert(details, ("本回合已使用或打出%d张牌。"):format(total)) end
-    if showZhukou then
-      table.insert(details, ("〖逐寇〗本回合首次造成伤害后可摸至多%d张牌。"):format(math.min(5, used)))
+    local counts
+    if used and total then
+      counts = ("本回合已使用%d张牌、已使用或打出%d张牌。"):format(used, total)
+    elseif used then
+      counts = ("本回合已使用%d张牌。"):format(used)
+    else
+      counts = ("本回合已使用或打出%d张牌。"):format(total)
+    end
+    local details = { { label = counts } }
+    if hasZhukou then
+      local n = zhukouDone and player:getMark(SP.ZHUKOU_DRAW) or math.min(5, turnUsed)
+      local rule = ("本回合首次造成伤害后可摸%d张牌。"):format(n)
+      table.insert(details, zhukouDone and { label = "〖逐寇〗：", value = "已触发", tone = "loss", suffix = " " .. rule }
+        or { label = "〖逐寇〗：" .. rule })
     end
     if jili then
-      local range = player:getAttackRange()
-      table.insert(details, ("〖蒺藜〗按当时的攻击范围判定，当前攻击范围为%d。"):format(range))
+      local nextCard = total + 1
+      local condition = player:getAttackRange() == nextCard and "" or ("如果你的攻击范围为%d，"):format(nextCard)
+      table.insert(details, { label = ("〖蒺藜〗：%s你下一次使用或打出牌时，可以摸%d张牌。"):format(condition, nextCard) })
     end
     if player:hasShownSkill(jingce) then
-      table.insert(details, ("〖精策〗在回合结束时与体力值比较，当前体力值为%d。"):format(player.hp))
+      local remaining = player.hp - total
+      local guidance = remaining > 0 and ("需再使用或打出%d张牌触发。"):format(remaining)
+        or ("回合结束时可以摸%s张牌。"):format(remaining == 0 and "两" or "一")
+      table.insert(details, { label = "〖精策〗：" .. guidance })
     end
     appendCount(states, "card_count", showPhaseUse and "qiao_skill_status_turn_card_count" or defaultTitle, details, used, total)
   end
   if showPhaseUse then
     local nextUse = phaseUsed + 1
     local details = {
-      ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, nextUse),
-      ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse),
+      { label = ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, nextUse) },
+      { label = ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse) },
     }
     appendCount(states, showTurn and "phase_card_count" or "card_count",
       showTurn and "qiao_skill_status_phase_card_count" or defaultTitle, details, phaseUsed)
