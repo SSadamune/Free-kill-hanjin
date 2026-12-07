@@ -245,19 +245,25 @@ function Testqiao_sp_batch03:testJin088SimaxuanQimeiAndKuaijian()
     }, function()
       GameEvent.Phase:create(PhaseData:new { who = smx, reason = "game_rule", phase = Player.Start }):exec()
     end)
-    lu.assertNotNil(statusEntry(smx, SP.QIMEI_PARTNER))
-    lu.assertNotNil(statusEntry(a, SP.QIMEI_OWNER))
+    lu.assertEquals(statusEntry(smx, SP.QIMEI_PARTNER).value, "0/2")
+    lu.assertEquals(statusEntry(a, SP.QIMEI_OWNER).value, "0/2")
+    lu.assertStrContains(statusEntry(smx, SP.QIMEI_PARTNER).description, Fk:translate("seat#" .. a.seat))
+    lu.assertStrContains(statusEntry(a, SP.QIMEI_OWNER).description, Fk:translate("seat#" .. smx.seat))
     lu.assertNil(statusEntry(b, SP.QIMEI_OWNER))
 
     -- 司马萱摸至 3 张追平甲 -> 甲摸 1 至 4；同回合甲再弃 1 回 3 -> 手牌项共用已用完，司马萱不摸
     smx:drawCards(1, "test")
     lu.assertEquals(a:getHandcardNum(), 4, "司马萱手牌追平甲，甲摸1张至4")
+    lu.assertEquals(statusEntry(smx, SP.QIMEI_PARTNER).value, "1/2")
+    lu.assertStrContains(statusEntry(a, SP.QIMEI_OWNER).description, "手牌：已触发。体力：未触发")
     room:throwCard({ a:getCardIds("h")[1] }, "test", a, a)
     lu.assertEquals(smx:getHandcardNum(), 3, "本回合手牌项共用次数已用完，司马萱不再摸")
 
     -- 甲从 2 血回至 3 血追平司马萱 -> 体力项仍可触发，司马萱摸 1 张至 4
     room:recover { who = a, num = 1, recoverBy = a, skillName = "test" }
     lu.assertEquals(smx:getHandcardNum(), 4, "甲体力追平司马萱，司马萱摸1张")
+    lu.assertEquals(statusEntry(a, SP.QIMEI_OWNER).value, "2/2")
+    lu.assertStrContains(statusEntry(smx, SP.QIMEI_PARTNER).description, "体力：已触发")
 
     -- 2. 快剑选项 1（摸2、阶段末失1血）：阶段中显示「快剑 失去体力」，阶段末失血并清除
     local seenDrawStatus, seenRecoverStatus
@@ -325,7 +331,7 @@ function Testqiao_sp_batch03:testJin088SimaxuanQimeiAndKuaijian()
       GameEvent.Turn:create(TurnData:new(smx, "game_rule", { Player.Start })):exec()
     end)
     lu.assertNil(statusEntry(a, SP.QIMEI_OWNER), "旧配对甲标记清除")
-    lu.assertNotNil(statusEntry(b, SP.QIMEI_OWNER), "新配对乙显示齐眉")
+    lu.assertEquals(statusEntry(b, SP.QIMEI_OWNER).value, "0/2", "新配对乙显示齐眉")
   end)
 end
 

@@ -7,9 +7,7 @@ local M = {}
 local title = "qiao_skill_status_slash_count"
 Fk:loadTranslationTable { [title] = "出杀次数" }
 
-local neifa = "@qiao_neifa-turn"
 local tianyiWin = "qiao_wu012_tianyi_win-turn"
-local tianyiLose = "qiao_wu012_tianyi_lose-turn"
 local tianyi = "qiao__skill_wu012_1"
 local slashResidue = MarkEnum.SlashResidue or "__slash_residue"
 local slashBypass = MarkEnum.SlashBypassTimes or "__slash_by_times"
@@ -36,7 +34,7 @@ local bypassEffects = {
 }
 
 local watched = {
-  [tianyiWin] = true, [tianyiLose] = true, [zhaxiang] = true, [neifa] = true,
+  [tianyiWin] = true, [zhaxiang] = true,
   [SP.ANGUO_STATE] = true, [Quan.JUEYAN_SLASH_MARK] = true,
   [SP.XIACE_MINUS_MARK] = true, [SP.ZXC_SLASH_SPENT] = true, [SP.ZXC_SLASH_REFUND] = true,
   [Wei.kills] = true, ["qiao_han023_chujian-phase"] = true,
@@ -112,17 +110,6 @@ function M.forPlayer(player)
     end
   end
 
-  local banned = false
-  for _, mod in ipairs(room.status_skills[ProhibitSkill] or {}) do
-    local skeleton = mod:getSkeleton()
-    local name = skeleton and skeleton.name
-    local source = name == "qiao__wu_turn_effects" and tianyi or name == "qiao__skill_qun233_1" and name
-    if source and mod:prohibitUse(player, slash) then
-      add(source, "", "禁止使用", "loss")
-      banned = true
-    end
-  end
-
   -- 底层以减少上限结算〖黠策〗，这里按已占用的额度显示，保留相同的剩余次数。
   local limit = SlashTiming.regularLimit(player, slash) + xiace
   addDelta(title, "上限", limit - 1 - knownDelta, true)
@@ -147,7 +134,7 @@ function M.forPlayer(player)
     local scope = player.phase == Player.Play and Player.HistoryPhase or Player.HistoryTurn
     used = player:usedCardTimes("slash", scope)
   end
-  local x, y = used + xiace, banned and 0 or math.max(0, limit)
+  local x, y = used + xiace, math.max(0, limit)
   return {
     id = "slash_count", title = Fk:translate(title), value = ("%d/%d"):format(x, y),
     parameterized = true, description = table.concat(details, "\n"), tooltipLines = lines,

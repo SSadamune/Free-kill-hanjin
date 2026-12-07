@@ -15,6 +15,7 @@ local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local SlashStatus = require "packages.qiao.pkg.qiao_mode.slash_status"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
@@ -44,11 +45,12 @@ local cuipo, jingce, tianshu = "qiao__skill_han014_1", "qiao__skill_wei032_1", "
 local zhukou = "qiao__skill_wu088_1"
 local suwei = "qiao__retinue_skill_suwei_zhongjun"
 local tushe = "qiao__skill_am_qunhan068_2"
+local tunchu = "qiao__skill_shu060_1"
 
 function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
-    or skillName == zhukou or skillName == suwei or skillName == tushe
+    or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
     or SlashStatus.watchesSkill(skillName)
 end
 
@@ -76,6 +78,19 @@ local function affectedCardName(player, position, own)
     name = player:getMark(deputy and "__heg_deputy" or "__heg_general")
   end
   return Fk.generals[name] and name ~= "anjiang" and Fk:translate(name) or positionName
+end
+
+local function qimeiState(otherId, player, mark)
+  local room = Fk:currentRoom()
+  local other = room and room:getPlayerById(otherId)
+  if not SP.present(player) or not SP.present(other) then return end
+  local owner = mark == SP.QIMEI_PARTNER and player or other
+  local seat = Fk:translate("seat#" .. other.seat)
+  local hand = owner:getMark(SP.QIMEI_HAND_DONE) > 0
+  local hp = owner:getMark(SP.QIMEI_HP_DONE) > 0
+  local count = (hand and 1 or 0) + (hp and 1 or 0)
+  return ("与你配对：%s。手牌数或体力值变化至相同时，另一方摸一张牌。每回合每项各限一次，直到发动者下回合开始。\n本回合手牌：%s。体力：%s。")
+    :format(seat, hand and "已触发" or "未触发", hp and "已触发" or "未触发"), ("%d/2"):format(count)
 end
 
 local entries = {
@@ -136,6 +151,9 @@ local entries = {
     return ("本回合使用【杀】无距离限制，且可多指定%d个目标。"):format(value),
       value > 1 and tostring(value) or nil
   end },
+  { "qiao_wu012_tianyi_lose-turn", "qiao__skill_wu012_1", function()
+    return "拼点未赢，本回合不能使用【杀】。", "禁杀"
+  end },
   { "qiao_han023_chujian-phase", "qiao__skill_han023_1", function(value)
     if type(value) ~= "table" then return end
     return "本出牌阶段对〖除奸〗的发动者使用【杀】无距离限制，阶段结束时这些角色各对你造成1点伤害。"
@@ -144,7 +162,7 @@ local entries = {
     if value == "basic" then
       return "本回合只能使用基本牌，基本牌的目标上限和攻击范围各+1，其他基本牌的次数上限+1。", "基本牌"
     elseif value == "qiao_neifa_nonbasic" then
-      return "本回合只能使用非基本牌，前两张锦囊牌的目标上限为2，使用前两张装备牌时各摸两张牌。", "非基本牌"
+      return "本回合只能使用非基本牌，不能使用【杀】。前两张锦囊牌的目标上限为2，使用前两张装备牌时各摸两张牌。", "非基本牌"
     end
   end },
   { "qiao_skill_han006_1_next_damage-turn", "qiao__skill_han006_1", bonus("本回合下次受到的伤害%s。") },
@@ -178,11 +196,11 @@ local entries = {
     return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
   end },
   { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
-  { "qiao_sp_qimei_partner", "qiao__skill_jin088_1", function()
-    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
+  { SP.QIMEI_PARTNER, "qiao__skill_jin088_1", function(value, player)
+    return qimeiState(value, player, SP.QIMEI_PARTNER)
   end },
-  { "qiao_sp_qimei_owner", "qiao__skill_jin088_1", function()
-    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
+  { SP.QIMEI_OWNER, "qiao__skill_jin088_1", function(value, player)
+    return qimeiState(value, player, SP.QIMEI_OWNER)
   end },
   { "qiao_sp_kuaijian-phase", "qiao__skill_jin088_2", function(value)
     if value == 1 then return "本出牌阶段结束时失去1点体力。", "失去体力" end
@@ -327,6 +345,8 @@ local watched = {
   [ZANSHI_DECREASE] = true,
   ["qiao_sp_zhukou_done-turn"] = true,
   ["qiao_sp_anguo_state"] = true,
+  [SP.QIMEI_HAND_DONE] = true,
+  [SP.QIMEI_HP_DONE] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -494,6 +514,9 @@ function M.forPlayer(player, own)
   appendZhoujun(states, player)
   appendAnguo(states, player)
   appendDuanchang(states, player, own)
+  if player:hasShownSkill(tunchu) and #player:getPile("qiao_sp_liang") > 0 then
+    append(states, "qiao_tunchu_slash_ban", tunchu, "有「粮」时不能使用【杀】。", "禁杀")
+  end
   for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
     local name = Fk:translate(skill)
     table.insert(states, {

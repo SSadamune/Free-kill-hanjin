@@ -731,10 +731,16 @@ function Testqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
     lu.assertTrue(p(1):prohibitUse(Fk:cloneCard("qiao__slash")))
     local status = require "packages.qiao.pkg.qiao_mode.skill_status"
     local states = status.forPlayer(p(1))
-    lu.assertNil(table.find(states, function(entry) return entry.id == TIANYI_LOSE end))
+    local ban = table.find(states, function(entry) return entry.id == TIANYI_LOSE end)
+    lu.assertEquals(ban.value, "禁杀")
     local slash = table.find(states, function(entry) return entry.id == "slash_count" end)
-    lu.assertEquals(slash.value, "0/0")
-    lu.assertEquals(slash.description, "天义 禁止使用")
+    lu.assertNil(slash)
+
+    -- 同时存在普通次数修正时，封杀不覆盖它的上限。
+    room:setPlayerMark(p(1), TIANYI_WIN, 1)
+    slash = table.find(status.forPlayer(p(1)), function(entry) return entry.id == "slash_count" end)
+    lu.assertEquals(slash.value, "0/2")
+    lu.assertEquals(slash.description, "天义 上限+1")
   end)
 end
 
