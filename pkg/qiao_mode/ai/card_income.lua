@@ -55,6 +55,15 @@ function M.drawValue(ai, player, count)
   return M.received(ai, player, count * M.unknown(ai, player), count)
 end
 
+function M.befriendChanges(ai, source, targets, sourceAlreadyDrew)
+  local changes = {}
+  for _, target in ipairs(targets) do changes[target] = M.drawValue(ai, target, 1) end
+  if #targets > 0 and source and source:isAlive() and not sourceAlreadyDrew then
+    changes[source] = (changes[source] or 0) + M.drawValue(ai, source, 3)
+  end
+  return changes
+end
+
 function M.equipmentLossDraw(ai, player)
   if not visibleSkill(ai, player, "qiao__skill_wu008_2") then return 0 end
   local count = ai.room.current == player and 1 or 2

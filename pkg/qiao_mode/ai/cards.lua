@@ -651,8 +651,8 @@ local function playSelected(ai, card)
   elseif name == "qiao__befriend_attacking" then
     return selectTargets(ai, function(target)
       if not ai:isEnemy(target) or Protection.youyouCancels(ai, target, card) then return end
-      local gains = { [target] = Income.drawValue(ai, target, 1) }
-      local value = Diplomacy.actionScore(ai, gains, Income.drawValue(ai, ai.player, 3) - attackCost(ai, card))
+      local gains = Income.befriendChanges(ai, ai.player, { target })
+      local value = Diplomacy.actionScore(ai, gains, -attackCost(ai, card))
       if value > 0 then return value end
     end)
   elseif name == "qiao__collateral" then

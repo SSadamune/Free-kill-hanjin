@@ -5,6 +5,7 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
@@ -57,7 +58,12 @@ function M.card(ai, card, target, use)
     return M.draw(ai, target, 2)
   end
   if name == "await_exhausted" then return M.draw(ai, target) * 0.65 end
-  if name == "befriend_attacking" then return M.draw(ai, target) + M.draw(ai, ai.player, 3) end
+  if name == "befriend_attacking" then
+    use = use or { from = ai.player, card = card, tos = { target } }
+    if table.contains(use.tos or {}, target) then return -Nullification.prevent(ai, use, { target }) end
+    -- For an added target the caster's three draws are already available.
+    return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, 1))
+  end
   if name == "known_both" then
     return target ~= ai.player and not ai:isFriend(target) and
       ((target.general == "anjiang" or target.deputyGeneral == "anjiang") and 2.5 or 0.6) or 0

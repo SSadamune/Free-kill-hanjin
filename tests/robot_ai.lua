@@ -2120,6 +2120,75 @@ function Testqiao_robot_ai:testNullificationSavesAllyFromDuelAfterDecliningCheap
   end)
 end
 
+function Testqiao_robot_ai:testBefriendAttackingOnRobotUsesTheCastersFactionStrength()
+  for _, majorEnemy in ipairs({ false, true }) do
+    scenario(function(room, robot, source, ally, third)
+      for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+      keepPublicOpponents(room, robot, source, third)
+      for _, actor in ipairs({ robot, source, ally, third }) do
+        room:setPlayerProperty(actor, "hp", 3)
+        room:setPlayerProperty(actor, "shield", 0)
+      end
+      if majorEnemy then
+        room:setPlayerProperty(third, "kingdom", source.kingdom)
+      else
+        for _, seat in ipairs({ 5, 6, 7 }) do
+          local actor = room.players[seat]
+          room:setPlayerProperty(actor, "kingdom", "qun")
+          room:setPlayerProperty(actor, "hp", 4)
+          room:setPlayerProperty(actor, "shield", 2)
+        end
+        room:setPlayerProperty(third, "kingdom", "qun")
+        room:setPlayerProperty(source, "hp", 1)
+      end
+      room:setCurrent(source)
+      room:setPlayerProperty(source, "phase", Player.Play)
+      robot.serverplayer:setState(fk.Player_Robot)
+      robot.ai.personalityAxes = { tactics = 0.8 }
+      local response = give(room, robot, "qiao__nullification")
+      room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__befriend_attacking") }
+      lu.assertEquals(room:getCardArea(response.id), majorEnemy and Card.DiscardPile or Card.PlayerHand)
+      lu.assertEquals(robot:getHandcardNum(), majorEnemy and 0 or 2)
+      lu.assertEquals(source:getHandcardNum(), majorEnemy and 0 or 3)
+    end)
+  end
+end
+
+function Testqiao_robot_ai:testNationalNullificationBlocksBefriendAttackingCasterDrawsOnlyWhenAllAreStopped()
+  scenario(function(room, robot, source, ally)
+    for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+    keepPublicOpponents(room, robot, source)
+    room:setCurrent(source)
+    room:setPlayerProperty(source, "phase", Player.Play)
+    room:abortPlayerArea(ally, Player.HandSlot)
+    robot.serverplayer:setState(fk.Player_Robot)
+    robot.ai.personalityAxes = { tactics = 0.8 }
+    local response = give(room, robot, "qiao__guozhan__nullification")
+    room:useCard { from = source, tos = { robot, ally }, card = give(room, source, "qiao__befriend_attacking") }
+    lu.assertEquals(room:getCardArea(response.id), Card.DiscardPile)
+    lu.assertEquals(robot:getHandcardNum(), 0)
+    lu.assertEquals(source:getHandcardNum(), 0)
+  end)
+end
+
+function Testqiao_robot_ai:testQianyaBlocksBefriendAttackingOnSunQian()
+  scenario(function(room, robot, source)
+    for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+    skillTest.installDualGenerals(room, robot, {
+      main = "qiao_heg__shu050", deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+    room:setPlayerProperty(source, "kingdom", "wei")
+    keepPublicOpponents(room, robot, source)
+    room:setCurrent(source)
+    room:setPlayerProperty(source, "phase", Player.Play)
+    robot.serverplayer:setState(fk.Player_Robot)
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__befriend_attacking") }
+    lu.assertEquals(robot:usedSkillTimes("qiao__skill_shu050_2", Player.HistoryGame), 1)
+    lu.assertEquals(robot:getHandcardNum(), 0)
+    lu.assertEquals(source:getHandcardNum(), 0)
+  end)
+end
+
 local function zhongqinAgainstDuel(national)
   scenario(function(room, robot, enemy, ally, partner)
     for _, actor in ipairs(room.players) do actor:throwAllCards("he") end

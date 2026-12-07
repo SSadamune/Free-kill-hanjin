@@ -3,6 +3,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
@@ -23,6 +24,9 @@ end
 M.use = useOf
 
 local function sumTargets(ai, use, card)
+  if (card or use.card).trueName == "befriend_attacking" then
+    return -Nullification.prevent(ai, use, use.tos)
+  end
   local score = 0
   for _, to in ipairs(use.tos or {}) do
     if not table.contains(use.nullifiedTargets or {}, to) then
@@ -101,7 +105,7 @@ end
 invokes.jin033_1 = function(ai, _, name)
   local use = useOf(ai, name)
   if not use then return false end
-  local avoid = -V.card(ai, use.card, ai.player, use)
+  local avoid = Nullification.prevent(ai, use, { ai.player })
   local miss = 1
   for _, p in ipairs(use.tos or {}) do
     if p ~= ai.player and not table.contains(use.disresponsiveList or {}, p) then
@@ -185,7 +189,7 @@ end
 invokes.shu050_2 = function(ai, _, name)
   local use = useOf(ai, name)
   if not use then return false end
-  local avoid = -V.card(ai, use.card, ai.player, use)
+  local avoid = Nullification.prevent(ai, use, { ai.player })
   return avoid >= (ai.player.hp + ai.player.shield <= 2 and Health.baseUnit(ai) * 0.45 or Health.baseUnit(ai))
 end
 invokes.shu060_1 = function(ai)

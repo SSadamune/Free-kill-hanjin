@@ -218,9 +218,9 @@ function Robot:handleAskForUseCard(data)
     return ""
   end
   if data[2] == "nullification" then
-    local reply, threat = ViewAs.nullification(self, Damage.effect(self))
+    local reply, threat, national = ViewAs.nullification(self, Damage.effect(self))
     if reply ~= "" then return reply end
-    return threat and Commander.use(self, nil, threat) or ""
+    return threat and Commander.use(self, nil, threat, nil, national) or ""
   end
   if data[2] == "peach" or data[2] == "peach,analeptic" then
     local reply, selfRescue = ViewAs.rescue(self, data)

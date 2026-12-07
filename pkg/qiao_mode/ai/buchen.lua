@@ -7,6 +7,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local H = require "packages.hegemony.util"
@@ -461,8 +462,13 @@ function M.invoke(ai, name, key, fields)
       and table.every(player:getCardIds("h"), function(card) return Cost.value(ai, card) < Income.unknown(ai, player) end)
   elseif name == guixinRoot then
     local frame = Selection.currentCost(player)
-    local aim = frame and frame.data
-    return aim ~= nil and ai:isEnemy(aim.from)
+    local use = frame and frame.data and frame.data.use
+    if not use or not use.from then return false end
+    local ids = ai.room:getSubcardsByRule(use.card, { Card.Processing })
+    local refund = 0
+    for _, id in ipairs(ids) do refund = refund + Cost.gainValue(ai, use.from, Fk:getCardById(id)) end
+    refund = Income.received(ai, use.from, refund, #ids)
+    return Nullification.prevent(ai, use, use.tos, refund) > 0
   end
 end
 
