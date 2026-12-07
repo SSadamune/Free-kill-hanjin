@@ -12,7 +12,7 @@ local function playPhase(room, target)
   })
 end
 
-return function(suite, scenario, give)
+return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testRetinueDanyangPricesDistinctHoldersAndFurtherAlliedCopies()
     scenario(function(room, player, _, ally)
       local wing = "qiao_heg__retinue_danyang_qingjin"
@@ -42,6 +42,9 @@ return function(suite, scenario, give)
 
   function suite:testRetinueFeixiongPricesOnlyTheBestSingleTarget()
     scenario(function(room, player, enemy, ally)
+      local second = room.players[5]
+      room:setPlayerProperty(second, "kingdom", enemy.kingdom)
+      keepPublicOpponents(room, player, enemy, second)
       local function value()
         local _, score = Retinue.best(player.ai, { "qiao_heg__retinue_feixiongjun" })
         return score
@@ -162,6 +165,7 @@ return function(suite, scenario, give)
 
   function suite:testFeixiongjunUsesLethalSlashOnAnEmptyEnemy()
     scenario(function(room, player, enemy)
+      keepPublicOpponents(room, player, enemy)
       player.serverplayer:setState(fk.Player_Robot)
       for _, actor in ipairs(room.players) do actor:throwAllCards("h") end
       room:setPlayerProperty(player, "hp", 1)

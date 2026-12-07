@@ -191,14 +191,16 @@ local function effectFor(effect, target)
   }
 end
 
-local function prevention(ai, effect, pending, blocked, sign, defenseCost, refund)
+local function prevention(ai, effect, pending, blocked, sign, defenseCost, alternatives)
   if effect.card.trueName == "befriend_attacking" then
     local use = effect.use or effect
     local drawn = (use.extra_data or effect.extra_data or {}).qiao_befriend_attacking_drawn
     local remaining = table.filter(pending, function(target) return not table.contains(blocked, target) end)
     local allowed = Income.befriendChanges(ai, use.from, pending, drawn)
     local prevented = Income.befriendChanges(ai, use.from, remaining, drawn)
-    if refund and use.from then prevented[use.from] = (prevented[use.from] or 0) + refund end
+    for player, change in pairs(alternatives or {}) do
+      prevented[player] = (prevented[player] or 0) + change
+    end
     return sign * (Diplomacy.actionScore(ai, prevented, 0) - Diplomacy.actionScore(ai, allowed, 0))
   end
   local function uncertain(chance, success, failure)
@@ -211,12 +213,12 @@ local function prevention(ai, effect, pending, blocked, sign, defenseCost, refun
       value = value + effectThreat(ai, effectFor(effect, target), defenseCost, uncertain)
     end
   end
-  return sign * value
+  return sign * (value + (alternatives and Diplomacy.actionScore(ai, alternatives, 0) or 0))
 end
 
--- Target cancellation before effect resolution. Only Guixin refunds its material.
-function M.prevent(ai, use, targets, refund)
-  return prevention(ai, use, pendingTargets(use), targets, 1, nil, refund)
+-- Estimate cancellation before effect resolution, including any replacement effects.
+function M.prevent(ai, use, targets, alternatives)
+  return prevention(ai, use, pendingTargets(use), targets, 1, nil, alternatives)
 end
 
 local function nullificationScope(effect, pending, national)

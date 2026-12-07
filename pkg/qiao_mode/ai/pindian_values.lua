@@ -10,6 +10,8 @@ local Targets = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local Zongheng = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
 
 local M = {}
+local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+
 local side = Diplomacy.sideValue
 local resourceScore = Diplomacy.resourceScore
 local skills = {}
@@ -153,13 +155,9 @@ end
 skills.qiao__skill_hanwu071_2 = function(ai, from, to) -- 诫言
   local aim = parent(ai, GameEvent.UseCard)
   local victim = aim and aim.tos and aim.tos[1] or from
-  local card = aim and aim.card
-  local amount = card and Damage.cardAmount(card, aim, to) + Damage.targetBonus(ai.room, aim, victim) or 1
-  local harm = card and Damage.value(Damage.assess(ai, victim, amount, Damage.cardNature(card, aim), {
-    source = to, card = card,
-  })) or deal(ai, to, victim)
+  local prevention = aim and Nullification.prevent(ai, aim, { victim }) or -deal(ai, to, victim)
   local failure = resourceScore(ai, from, -Income.unknown(ai, from) * 0.35)
-  return -harm, failure, failure
+  return prevention, failure, failure
 end
 
 skills.qiao__skill_jinwu055_1 = function(ai, from, to) -- 赂遗

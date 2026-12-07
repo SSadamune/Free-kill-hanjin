@@ -168,12 +168,12 @@ local function bronzeBenefit(ai, use, entry)
         local adjusted = Cards.damageOutcome(ai, card, target, use, nil, bonus, nature)
         if adjusted and adjusted.unsafe then return end
         local after = adjusted and Damage.worth(adjusted)
-          and SlashDefense.expectedDamage(ai, Damage.value(adjusted), ai.player, card, target, use) or 0
+          and SlashDefense.expectedDamage(ai, Damage.positionValue(ai, adjusted), ai.player, card, target, use) or 0
         total = total + after - before
       elseif effect == "disresponsive" then
         local outcome = Cards.damageOutcome(ai, card, target, use)
         if card.trueName == "slash" and outcome and Damage.worth(outcome) then
-          total = total + Damage.value(outcome) - before
+          total = total + Damage.positionValue(ai, outcome) - before
         elseif card.name == "qiao__collateral" and not target:isKongcheng() and not ai.player:isHandAreaSealed()
           and #target:getEquipments(Card.SubtypeWeapon) > 0 and not table.contains(use.disresponsiveList or {}, target) then
           total = total + 2

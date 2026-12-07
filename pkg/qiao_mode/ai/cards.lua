@@ -153,7 +153,7 @@ function M.attackValue(ai, card, target, use, source, bonus)
   source = source or (use and use.from) or ai.player
   local result = M.damageOutcome(ai, card, target, use, source, bonus)
   if result and Damage.worth(result) then
-    return SlashDefense.expectedDamage(ai, Damage.value(result), source, card, target, use)
+    return SlashDefense.expectedDamage(ai, Damage.positionValue(ai, result), source, card, target, use)
   end
   if damage[card.name] then
     return hiddenScore(ai, card, target, use, source, bonus, nil, false)

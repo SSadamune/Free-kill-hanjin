@@ -66,8 +66,8 @@ local function hideRobotDeputy(room, player, general, kingdom)
 end
 
 __dofile("../../../tests/robot_commander.lua")(Testqiao_robot_ai, scenario, give, skillTest)
-__dofile("../../../tests/robot_retinue_standard.lua")(Testqiao_robot_ai, scenario, give, skillTest)
-__dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenario, give, skillTest)
+__dofile("../../../tests/robot_retinue_standard.lua")(Testqiao_robot_ai, scenario, give, skillTest, keepPublicOpponents)
+__dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenario, give, skillTest, keepPublicOpponents)
 __dofile("../../../tests/robot_sp.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 
 function Testqiao_robot_ai:testPindianResponderFavorsAWinnableFightAgainstAnEnemyAndYieldsToAFragileAlly()
@@ -375,6 +375,7 @@ end
 
 function Testqiao_robot_ai:testZonghengLieshiPaysForAnEnemyButKeepsTheCardAgainstAnAlly()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     local skill = "qiao__skill_han027_1"
     local cheap = give(room, player, "qiao__lightning", 7, Card.Diamond)
@@ -2202,6 +2203,29 @@ function Testqiao_robot_ai:testQianyaBlocksBefriendAttackingOnSunQian()
   end)
 end
 
+function Testqiao_robot_ai:testGuixinOnYanRouComparesReturningSlashWithLettingBothDraw()
+  for _, strongSource in ipairs({ true, false }) do
+    scenario(function(room, robot, enemy, ally, unknown)
+      local weaker = diplomacyTable(room, robot, enemy, ally, unknown)
+      skillTest.installDualGenerals(room, robot, {
+        main = "qiao_heg__weihan088", deputy = "qiao_test__wei_2", kingdom = "wei",
+      })
+      robot.serverplayer:setState(fk.Player_Robot)
+      local source = strongSource and enemy or weaker
+      if strongSource then keepPublicOpponents(room, robot, source) end
+      room:setCurrent(source)
+      room:setPlayerProperty(source, "phase", Player.Play)
+      local slash = give(room, source, "qiao__slash")
+      room:handleUseCardReply(source, {
+        card = { skill = "qiao__buchen_guixin&", subcards = { slash.id } }, targets = { robot.id },
+      })
+      lu.assertEquals(room:getCardArea(slash.id), strongSource and Card.PlayerHand or Card.DiscardPile)
+      lu.assertEquals(source:getHandcardNum(), strongSource and 1 or 3)
+      lu.assertEquals(robot:getHandcardNum(), strongSource and 0 or 1)
+    end)
+  end
+end
+
 local function zhongqinAgainstDuel(national)
   scenario(function(room, robot, enemy, ally, partner)
     for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
@@ -2379,6 +2403,7 @@ end
 
 function Testqiao_robot_ai:testAxeComparesFinishingDamageWithActualCardCosts()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     local cheap = give(room, player, "qiao__lightning")
     local otherCheap = give(room, player, "qiao__lure_tiger")
@@ -2417,6 +2442,7 @@ end
 
 function Testqiao_robot_ai:testAxeValuesWineAndFireAgainstVine()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     equipRobotAxe(room, player)
     room:moveCardTo(give(room, enemy, "qiao__vine"), Card.PlayerEquip, enemy, fk.ReasonPut)
     room:setPlayerProperty(enemy, "hp", 4)
@@ -2432,6 +2458,7 @@ end
 
 function Testqiao_robot_ai:testAxeValuesEstablishedLuoyiAndActualCuipo()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     equipRobotAxe(room, player)
     room:handleAddLoseSkills(player, "qiao__skill_wei005_1|qiao__skill_han014_1", nil, false, true)
     room:setPlayerMark(player, "qiao_wei005_luoyi-turn", 1)
@@ -2447,6 +2474,7 @@ end
 
 function Testqiao_robot_ai:testAxeValuesKuangguButRefusesDangerousChain()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     equipRobotAxe(room, player)
     room:handleAddLoseSkills(player, "qiao__skill_shu009_1", nil, false, true)
     room:setPlayerProperty(player, "hp", 2)
@@ -2474,6 +2502,7 @@ end
 
 function Testqiao_robot_ai:testAxeCountsPendingZouyuLossAfterTheFansJink()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     equipRobotAxe(room, player)
     local fan = give(room, enemy, "qiao__zouyu_fan")
     room:moveCardTo(fan, Card.PlayerEquip, enemy, fk.ReasonPut)
@@ -2663,6 +2692,7 @@ end
 
 function Testqiao_robot_ai:testYimieKeepsLimitedUseUntilDamageIsLethal()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     local name = "qiao__skill_jin002_2"
     room:handleAddLoseSkills(player, name, nil, false, true)
@@ -3876,6 +3906,7 @@ end
 
 function Testqiao_robot_ai:testRestoreHeartlandComparesAnActualSlashWithDraw()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(enemy, "hp", 1)
     room:setPlayerProperty(enemy, "shield", 0)
@@ -4141,6 +4172,7 @@ end
 
 function Testqiao_robot_ai:testChanglingAvoidsLosingVitalResponsesAndKeepsStackingDirected()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room.current = enemy
     room:setPlayerProperty(player, "hp", 1)
@@ -4161,6 +4193,7 @@ end
 function Testqiao_robot_ai:testJunlingComparesActualSkillConsequences()
   scenario(function(room, player, enemy, ally)
     player.serverplayer:setState(fk.Player_Robot)
+    keepPublicOpponents(room, player, enemy)
     room:setPlayerProperty(player, "hp", 2)
     room:setPlayerProperty(player, "shield", 0)
     room:setPlayerProperty(enemy, "hp", 1)
@@ -4214,6 +4247,7 @@ end
 
 function Testqiao_robot_ai:testChanglingGivesCheapCardsAndKeepsMostValuableCard()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room.current = enemy
     local cheap = give(room, player, "qiao__lightning")
@@ -5368,6 +5402,7 @@ end
 
 function Testqiao_robot_ai:testEquipmentZouyuChoosesAnEnemyAndCanDodgeWithoutCards()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, enemy, player)
     local fan = give(room, enemy, "qiao__zouyu_fan")
     room:moveCardTo(fan, Card.PlayerEquip, enemy, fk.ReasonPut)
     room:throwCard(enemy:getCardIds("h"), "test", enemy, enemy)
@@ -5408,6 +5443,7 @@ end
 
 function Testqiao_robot_ai:testEquipmentZouyuUsesCheapSlashBeforeFanInTargetedRequest()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, enemy, player)
     room:setPlayerProperty(player, "hp", 5)
     local fan = give(room, enemy, "qiao__zouyu_fan")
     room:moveCardTo(fan, Card.PlayerEquip, enemy, fk.ReasonPut)

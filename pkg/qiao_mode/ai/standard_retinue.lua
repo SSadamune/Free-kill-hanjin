@@ -4,6 +4,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -21,7 +22,7 @@ local function duelValue(ai, target, reversed, discardHand)
   local value = Damage.duel(ai, target, Fk:cloneCard("qiao__duel"), {
     reversed = reversed, discardHand = discardHand,
   })
-  if value and value > 0 then return ai:hostileScore(target, value) end
+  if value and value > 0 then return value + Diplomacy.humanPreference(ai, target, false) end
 end
 M.duelValue = duelValue
 

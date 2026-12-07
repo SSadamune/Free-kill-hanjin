@@ -33,7 +33,7 @@ local function forecast(ai, card, target, options)
   options.ignoreTargetArmor = Defense.ignoresArmor(ai.player, card)
   local outcome = Damage.assess(ai, target, Damage.cardAmount(card, nil, ai.player), Damage.cardNature(card), options)
   if not Damage.worth(outcome) then return 0 end
-  return Defense.expectedDamage(ai, outcome.balance, ai.player, card, target)
+  return Defense.expectedDamage(ai, Damage.positionValue(ai, outcome), ai.player, card, target)
 end
 
 local function gainFrom(ai, target, options, candidateCards)

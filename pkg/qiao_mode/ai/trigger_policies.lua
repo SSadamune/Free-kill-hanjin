@@ -23,20 +23,18 @@ local M = {}
 
 function M.beigeValue(ai, damage, payment)
   local target, source = damage.to, damage.from
-  local targetSide = Diplomacy.sideValue(ai, target)
-  local heart = targetSide * Health.recovery(ai, target, 1)
-  local diamond = targetSide * 2 * Income.unknown(ai, target)
+  local heart = Diplomacy.resourceScore(ai, target, Health.recovery(ai, target, 1))
+  local diamond = Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, 2))
   local club, spade = 0, 0
-  local sourceSide = Diplomacy.sideValue(ai, source)
-  if sourceSide ~= 0 then
+  if source and Diplomacy.sideValue(ai, source) ~= 0 then
     local excluded = source == ai.player and payment or nil
-    club = -sourceSide * Removal.discardLoss(ai, source, 2, excluded)
+    club = Diplomacy.resourceScore(ai, source, -Removal.discardLoss(ai, source, 2, excluded))
     if source.faceup then
       local hand = source:getHandcardNum()
       if excluded and ai.room:getCardArea(excluded) == Card.PlayerHand then hand = hand - 1 end
       local play = 2 + 0.5 * math.min(4, hand)
       play = play * Delayed.playReadiness(ai, source)
-      spade = -sourceSide * (Income.drawPhaseCount(ai, source) * Income.unknown(ai, source) + play)
+      spade = Diplomacy.resourceScore(ai, source, -(Income.drawPhaseCount(ai, source) * Income.unknown(ai, source) + play))
     end
   end
   local hongyan = "qiao__skill_wu011_2"
@@ -51,7 +49,7 @@ local function killSettlement(ai, source, victim)
   local sign = ai:isFriend(source) and 1 or (ai:isEnemy(source) and -1 or 0)
   if sign == 0 then return 0 end
   local faction = Diplomacy.publicFaction(source)
-  if source:getMark("qiao_jin017_2_cruise") > 0 then return sign * 3 * Income.unknown(ai, source) end
+  if source:getMark("qiao_jin017_2_cruise") > 0 then return Diplomacy.resourceScore(ai, source, Income.drawValue(ai, source, 3)) end
   if not faction then return 0 end
   if Heg.compareKingdomWith(source, victim) then
     local hand = 0
@@ -60,7 +58,7 @@ local function killSettlement(ai, source, victim)
     else
       hand = source:getHandcardNum() * Income.unknown(ai, source)
     end
-    return -sign * (hand + #source:getCardIds("e") * 4)
+    return Diplomacy.resourceScore(ai, source, -(hand + #source:getCardIds("e") * 4))
   end
   local count = 1
   if faction == source then
@@ -73,23 +71,24 @@ local function killSettlement(ai, source, victim)
       end
     end
   end
-  return sign * count * (1 + (ai.room:getBanner("additional_reward") or 0)) * Income.unknown(ai, source)
+  return Diplomacy.resourceScore(ai, source, Income.drawValue(ai, source, count * (1 + (ai.room:getBanner("additional_reward") or 0))))
 end
 
 local function tianxiangResult(ai, damage, target, card, option)
-  local helpsUs = ai:isFriend(target)
-  local knownEnemy = ai:isEnemy(target)
   if option == "#qiao__skill_wu011_1-losehp" then
-    local loss = Health.damage(ai, 1) * (knownEnemy and 1 or -1)
+    local loss = Health.harm(ai, target, 0, 1)
     local gift = card and target.hp > 1 and Cost.gainValue(ai, target, card) or 0
-    return loss + gift * (helpsUs and 1 or -1)
+    if Diplomacy.sideValue(ai, target) == 0 then return -loss - gift end
+    return Diplomacy.resourceScore(ai, target, gift - loss)
   end
   local outcome = Damage.assess(ai, target, 1, fk.NormalDamage, { source = damage.from })
   local damageHp = math.max(0, outcome.direct - target.shield)
   local hpLost = damageHp + outcome.directHpLoss
   local draw = hpLost < target.hp and math.min(5, target:getLostHp() + hpLost) * Income.unknown(ai, target) or 0
   local settlement = damageHp > 0 and damageHp >= target.hp and killSettlement(ai, damage.from, target) or 0
-  return Damage.value(outcome) + draw * (helpsUs and 1 or -1) + settlement
+  local changes = { [target] = draw }
+  local own = Damage.addPositionChanges(outcome, changes, 1)
+  return Diplomacy.actionScore(ai, changes, own) + settlement
 end
 
 function M.tianxiangPayment(ai, damage)
@@ -97,7 +96,7 @@ function M.tianxiangPayment(ai, damage)
     source = damage.from, card = damage.card, alreadyChained = damage.chain, resolvedAmount = true,
   })
   local lethal = math.max(0, outcome.direct - ai.player.shield) >= ai.player.hp
-  local prevention = -Damage.value(outcome) - (lethal and killSettlement(ai, damage.from, ai.player) or 0)
+  local prevention = -Damage.positionValue(ai, outcome) - (lethal and killSettlement(ai, damage.from, ai.player) or 0)
   local targets = table.filter(ai.room:getPresentPlayers(), function(target) return target ~= ai.player end)
   local choices = Tianxiang.availableOptions(ai.player, damage)
   return Requests.bestCard(ai:getEnabledCards(), function(id)
@@ -210,13 +209,16 @@ function M.invoke(ai, original, fields)
         local endurance = enemy.hp + enemy.shield
         if endurance >= 2 then
           local hit = math.min(2, endurance - 1)
-          local doubled = Health.harm(ai, enemy, 2 * hit, 0)
-          local originalHit = Health.harm(ai, enemy, hit, 0)
-          best = math.max(best, doubled - originalHit)
+          local doubled = Damage.assess(ai, enemy, 2 * hit, fk.NormalDamage, { source = player })
+          local originalHit = Damage.assess(ai, enemy, hit, fk.NormalDamage, { source = player })
+          if Damage.worth(doubled) then
+            local value = Damage.positionValue(ai, doubled) - Damage.positionValue(ai, originalHit)
+            best = math.max(best, value)
+          end
         end
       end
     end
-    return Opportunity.worth(ai, Damage.value(after) - Damage.value(before), {
+    return Opportunity.worth(ai, Damage.positionValue(ai, after) - Damage.positionValue(ai, before), {
       { value = best, chance = Opportunity.nextTurnChance(ai, 0.72) },
     })
   end
@@ -500,7 +502,7 @@ function M.targetScore(ai, key, use)
     return function(target)
       if not ai:isEnemy(target) then return end
       local outcome = Damage.assess(ai, target, 1, fk.NormalDamage, { source = ai.player })
-      if Damage.worth(outcome) then return ai:hostileScore(target, Damage.value(outcome)) end
+      if Damage.worth(outcome) then return Damage.positionValue(ai, outcome) + Diplomacy.humanPreference(ai, target, false) end
     end
   end
   if key == "#qiao__skill_han008_2-target" or key == "#qiao__skill_han008_2-invoke" then
@@ -544,7 +546,7 @@ function M.axeBudget(ai, effect)
     ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, effect),
   })
   if not Damage.worth(forecast) then return end
-  return Damage.value(forecast)
+  return Damage.positionValue(ai, forecast)
 end
 
 function M.slashChoice(ai, fields, use)
@@ -555,8 +557,8 @@ function M.slashChoice(ai, fields, use)
     local original = Cards.damageOutcome(ai, use.card, target, use)
     local boosted = Cards.damageOutcome(ai, use.card, target, use, nil, 1)
     if original and boosted and Damage.worth(boosted)
-      and SlashDefense.expectedDamage(ai, Damage.value(boosted), ai.player, use.card, target, use,
-        "qiao__skill_shu008_1") > Damage.value(original) then
+      and SlashDefense.expectedDamage(ai, Damage.positionValue(ai, boosted), ai.player, use.card, target, use,
+        "qiao__skill_shu008_1") > Damage.positionValue(ai, original) then
       return "#qiao__skill_shu008_1-damage"
     end
     return noResponse

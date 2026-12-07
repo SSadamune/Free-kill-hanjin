@@ -175,21 +175,25 @@ local function damageFollowups(ai, source, hits)
   for amount = 1, math.min(source:getLostHp(), triggers) do
     value = math.max(value, Health.recovery(ai, source, amount) + draw * (triggers - amount))
   end
-  if ai:isFriend(source) then return Personality.skillValue(ai, value + sharedDraw, false) end
-  if ai:isEnemy(source) then return -Personality.skillValue(ai, value + sharedDraw, true) end
-  return 0
+  return value + sharedDraw
 end
 
-local function spFollowups(ai, hits)
-  local value = 0
+local function addReward(ai, result, recipient, amount)
+  local side = Diplomacy.sideValue(ai, recipient)
+  if amount == 0 or side == 0 then return end
+  local reward = Personality.skillValue(ai, amount, side < 0)
+  result.positionChanges[recipient] = (result.positionChanges[recipient] or 0) + reward
+  result.positionBalance = result.positionBalance + side * reward
+  result.balance = result.balance + side * reward
+end
+
+local function spFollowups(ai, result, hits)
   for target, hit in pairs(hits) do
     if hit.damage > 0 and Protection.visible(ai, target, "qiao__skill_qun019_2") then
       local recipient = hit.card and hit.card.color == Card.Red and hit.source or target
-      if ai:isFriend(recipient) then value = value + Personality.skillValue(ai, Income.unknown(ai, recipient), false) end
-      if ai:isEnemy(recipient) then value = value - Personality.skillValue(ai, Income.unknown(ai, recipient), true) end
+      addReward(ai, result, recipient, Income.drawValue(ai, recipient, 1))
     end
   end
-  return value
 end
 
 -- Forecast only the current damage and its first propagation. Equipment and
@@ -203,9 +207,10 @@ function M.assess(ai, target, amount, nature, options)
   if not options.alreadyChained and target.chained and Fk:canChain(nature) then
     propagates = spread(ai, hits, chainedPlayers(ai.room), target, direct, nature, options)
   end
-  local followupValue = damageFollowups(ai, options.source, hits)
+  local followup = damageFollowups(ai, options.source, hits)
   local result = summarize(ai, hits, options.partner, options.forced)
-  result.balance = result.balance + followupValue + spFollowups(ai, hits)
+  addReward(ai, result, options.source, followup)
+  spFollowups(ai, result, hits)
   result.direct, result.propagates = direct, propagates
   result.directHpLoss = hits[target].hpLoss
   return result
@@ -249,8 +254,9 @@ function M.duel(ai, target, card, options)
     for i = 1, math.min(needed, #prices) do spent = spent + chance * prices[i] end
     chance = chance * (unknown - count) / (count + 1) / 3
   end
-  local missValue = (options.resolving or options.use) and M.value(miss) or miss.balance
-  return Personality.binaryValue(ai, math.min(1, win), M.value(hit), missValue) - spent
+  local missValue = M.positionValue(ai, miss)
+  if not options.resolving and not options.use and miss.unsafe then missValue = missValue + 100 end
+  return Personality.binaryValue(ai, math.min(1, win), M.positionValue(ai, hit), missValue) - spent
 end
 function M.shouldAnswerDuel(ai, effect)
   local player, card = ai.player, effect.card
@@ -265,7 +271,7 @@ function M.shouldAnswerDuel(ai, effect)
   local respond = M.duel(ai, other, card, {
     reversed = true, resolving = true, hitAmount = amount(player), missAmount = amount(other),
   })
-  return respond == nil or respond > M.value(take)
+  return respond == nil or respond > M.positionValue(ai, take)
 end
 
 function M.group(ai, card, targets)
@@ -281,11 +287,11 @@ function M.group(ai, card, targets)
   local options = { source = source, card = card }
   local ordered = table.simpleClone(targets)
   ai.room:sortByAction(ordered)
-  local youyouDraw = 0
+  local youyou = {}
   for _, target in ipairs(ordered) do
     if Protection.youyouCancels(ai, target, card) then
       if chained then chained[target] = nil end
-      youyouDraw = youyouDraw + Diplomacy.sideValue(ai, target) * Income.drawValue(ai, target, 1)
+      table.insert(youyou, target)
     end
   end
   for _, target in ipairs(ordered) do
@@ -299,9 +305,11 @@ function M.group(ai, card, targets)
       if chained then spread(ai, hits, chained, target, direct, nature, options) end
     end
   end
-  local followupValue = damageFollowups(ai, source, hits)
+  local followup = damageFollowups(ai, source, hits)
   local result = summarize(ai, hits)
-  result.balance = result.balance + followupValue + spFollowups(ai, hits) + youyouDraw
+  addReward(ai, result, source, followup)
+  spFollowups(ai, result, hits)
+  for _, target in ipairs(youyou) do addReward(ai, result, target, Income.drawValue(ai, target, 1)) end
   return result
 end
 
@@ -381,13 +389,16 @@ end
 
 function M.incoming(ai, effect, target)
   local source = effectSource(ai, effect)
-  return M.assess(ai, target or ai.player, M.cardAmount(effect.card, effect), M.cardNature(effect.card, effect),
-    { source = source, card = effect.card }), source
+  target = target or ai.player
+  local amount = M.cardAmount(effect.card, effect) + M.targetBonus(ai.room, effect.use or effect, target)
+  return M.assess(ai, target, amount, M.cardNature(effect.card, effect), {
+    source = source, card = effect.card,
+  }), source
 end
 
 function M.acceptIncoming(ai, effect, cost)
   local outcome, source = M.incoming(ai, effect)
-  if outcome.direct == 0 or M.worth(outcome) then return true, outcome end
+  if outcome.direct == 0 or (not outcome.unsafe and M.positionValue(ai, outcome) > 0) then return true, outcome end
   if outcome.unsafe or outcome.propagates then return false, outcome end
   return Reactions.accept(ai, source, outcome.direct, cost, outcome.directHpLoss, effect.card), outcome
 end

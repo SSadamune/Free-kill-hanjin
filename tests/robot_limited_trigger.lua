@@ -7,6 +7,7 @@ local function scenario(fn)
   local ok, err
   FkTest.runInRoom(function()
     local room = FkTest.room
+    room:setBanner("RoundCount", 1)
     T.installBlankGenerals(room, { "han", "han", "wei", "wu", "qun", "jin", "shu", "qun" })
     for _, actor in ipairs(room.players) do
       actor.ai.personalityAxes = nil
@@ -81,6 +82,9 @@ end
 
 function Testqiao_robot_limited_trigger:testYimieWaitsForDamageThatCanPutEnemyInDying()
   scenario(function(room, player, _, enemy)
+    for _, actor in ipairs(room:getOtherPlayers(player)) do
+      if actor ~= enemy then room:setPlayerProperty(actor, "kingdom", "unknown") end
+    end
     local skill = "qiao__skill_jin002_2"
     T.installDualGenerals(room, player, {
       main = "qiao_heg__jin002", deputy = "qiao_test__jin_2", kingdom = "jin",
@@ -106,6 +110,9 @@ local function raoxiWindows(spent)
     player.ai.personalityAxes = { strategy = 1, risk = 1 }
     room:handleAddLoseSkills(player, skill, nil, false, true)
     local nextEnemy = room.players[4]
+    for index = 3, #room.players do
+      room:setPlayerProperty(room.players[index], "kingdom", enemy.kingdom)
+    end
     room:setPlayerProperty(enemy, "hp", 4)
     room:setPlayerProperty(nextEnemy, "hp", 1)
     for _ = 1, 6 do give(room, enemy, "qiao__jink") end

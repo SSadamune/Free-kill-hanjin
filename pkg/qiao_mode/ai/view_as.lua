@@ -75,7 +75,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
             local effect = Damage.effect(ai, ai.player)
             local incoming = effect and Damage.incoming(ai, effect, ai.player)
             if not incoming or (result == "jink" and incoming.unsafe)
-              or RoundSkills.weijing(ai, -incoming.balance) then
+              or RoundSkills.weijing(ai, -Damage.positionValue(ai, incoming)) then
               reply = Requests.reply(ai)
             end
           end

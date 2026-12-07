@@ -1,9 +1,10 @@
 local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
 
-return function(suite, scenario, give)
+return function(suite, scenario, give, _, keepPublicOpponents)
   -- 并州狼骑：对方无手牌时，一张实体【杀】即可让【决斗】落在其身上。
   function suite:testBingzhouDuelBeatsCardlessEnemy()
     scenario(function(room, player, enemy)
+      keepPublicOpponents(room, player, enemy)
       player.serverplayer:setState(fk.Player_Robot)
       local name = "qiao__retinue_skill_bingzhou_langqi"
       room:handleAddLoseSkills(player, name, nil, false, true)

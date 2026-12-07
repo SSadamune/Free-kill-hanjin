@@ -1,5 +1,6 @@
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -27,10 +28,9 @@ local function supported(name)
     or name == fuxiao or name == duwu
 end
 
-local function sourceWeight(ai, from)
-  if ai:isFriend(from) then return -1 end
-  if not ai:isEnemy(from) then return 0.6 end
-  return math.max(0.35, math.min(1.25, 0.8 - 0.3 * ai:attitude(from)))
+local function otherGainCost(ai, recipient, amount)
+  if not ai:isFriend(recipient) and not ai:isEnemy(recipient) then return 0.6 * amount end
+  return -Diplomacy.resourceScore(ai, recipient, amount)
 end
 
 local function mayDraw(ai, from)
@@ -41,19 +41,31 @@ local function mayDraw(ai, from)
 end
 
 function M.transferPrice(ai, source, id)
-  return Cost.value(ai, id) + sourceWeight(ai, source) * Cost.gainValue(ai, source, Fk:getCardById(id))
+  return Cost.value(ai, id) + otherGainCost(ai, source, Income.received(ai, source, Cost.gainValue(ai, source, Fk:getCardById(id)), 1))
 end
 
 local function transferCost(ai, source)
   local draw = Income.unknown(ai, ai.player)
   if source == ai.player then return -draw end
-  local weight = sourceWeight(ai, source)
-  local prices = draw > 0 and { draw + weight * Income.unknown(ai, source) } or {}
+  local candidates = {}
+  if draw > 0 then table.insert(candidates, { cost = draw, gain = Income.unknown(ai, source) }) end
   for _, id in ipairs(ai.player:getCardIds("he")) do
-    table.insert(prices, M.transferPrice(ai, source, id))
+    table.insert(candidates, { cost = Cost.value(ai, id), gain = Cost.gainValue(ai, source, Fk:getCardById(id)) })
   end
-  table.sort(prices)
-  return (prices[1] or 0) + (prices[2] or 0) - draw
+  if #candidates < 2 then
+    local only = candidates[1]
+    return only and only.cost + otherGainCost(ai, source, Income.received(ai, source, only.gain, 1)) - draw or -draw
+  end
+  local cost = math.huge
+  for i = 1, #candidates - 1 do
+    local first = candidates[i]
+    for j = i + 1, #candidates do
+      local second = candidates[j]
+      local gain = Income.received(ai, source, first.gain + second.gain, 2)
+      cost = math.min(cost, first.cost + second.cost + otherGainCost(ai, source, gain))
+    end
+  end
+  return cost - draw
 end
 
 local function defenseLockCost(ai)
@@ -94,7 +106,7 @@ local function executionCost(ai, data)
     local target = targets and targets[1]
     if not target or target.dead then return 0 end
     local result = Damage.assess(ai, target, 1, fk.NormalDamage, { source = player })
-    return result.unsafe and math.huge or -result.balance
+    return result.unsafe and math.huge or -Damage.positionValue(ai, result)
   elseif data.command == "command2" then
     return transferCost(ai, from)
   elseif data.command == "command3" then
@@ -120,20 +132,23 @@ local function refusalCost(ai, data)
   local name, player = data.skillName, ai.player
   if name == fuxiao then
     local candidates = ai.room:getPresentPlayers()
-    local maximum, draw = 0, 0
+    local maximum, draw, recipient = 0, 0
     for _, to in ipairs(candidates) do maximum = math.max(maximum, math.min(5, to:getHandcardNum())) end
     for _, to in ipairs(candidates) do
       if Heg.compareKingdomWith(data.from, to) then
-        draw = math.max(draw, (maximum - to:getHandcardNum()) * Income.unknown(ai, to))
+        local gain = Income.drawValue(ai, to, math.max(0, maximum - to:getHandcardNum()))
+        if gain > draw then draw, recipient = gain, to end
       end
     end
-    return draw * sourceWeight(ai, data.from)
+    return recipient and otherGainCost(ai, recipient, draw) or 0
   elseif name == duwu then
     local hit = Damage.assess(ai, player, 1, fk.NormalDamage, { source = data.from })
     if hit.unsafe then return math.huge end
-    return -Damage.value(hit) + Income.unknown(ai, data.from) * sourceWeight(ai, data.from)
+    local changes = { [data.from] = Income.drawValue(ai, data.from, 1) }
+    local own = Damage.addPositionChanges(hit, changes, 1)
+    return -Diplomacy.actionScore(ai, changes, own)
   elseif name == changling then
-    return (mayDraw(ai, data.from) and 2 or -1) * Income.unknown(ai, data.from) * sourceWeight(ai, data.from)
+    return otherGainCost(ai, data.from, mayDraw(ai, data.from) and Income.drawValue(ai, data.from, 2) or -Income.unknown(ai, data.from))
   elseif name == yujue then
     local penalty = 0
     if Quan.hasHiddenGeneral(player) then
@@ -150,20 +165,22 @@ local function refusalCost(ai, data)
     local reward = canAttack and data.command ~= "command4" and 2 * Income.unknown(ai, player) or 0
     return penalty + reward
   elseif name == yongsi then
-    if ai:isFriend(data.from) or data.from:isHandAreaSealed() then return 0 end
-    local hand, total = player:getCardIds("h"), 0
+    if data.from:isHandAreaSealed() then return 0 end
+    local hand, paid, gain = player:getCardIds("h"), 0, 0
     for _, id in ipairs(hand) do
-      total = total + Cost.value(ai, id) + Cost.gainValue(ai, data.from, Fk:getCardById(id))
+      paid = paid + Cost.value(ai, id)
+      gain = gain + Cost.gainValue(ai, data.from, Fk:getCardById(id))
     end
-    local replacements = #hand * (Income.unknown(ai, player) + Income.unknown(ai, data.from))
-    return math.max(0, total - 0.75 * replacements) * sourceWeight(ai, data.from)
+    local replacement = 0.75 * Income.drawValue(ai, player, #hand)
+    local received = Income.received(ai, data.from, gain, #hand) - 0.75 * Income.drawValue(ai, data.from, #hand)
+    return paid - replacement + otherGainCost(ai, data.from, received)
   end
   local context = Junling.context(ai.room, data)
   if name == buyi then
     local target = context and context.recoveryTarget
     local recovery = Health.recovery(ai, target, 1)
     if recovery == 0 then return 0 end
-    return recovery * sourceWeight(ai, target)
+    return otherGainCost(ai, target, recovery)
   elseif name == zhuizhu then
     local damage = context and context.damage
     if not damage then return end
@@ -184,7 +201,7 @@ end
 local function damageTargetScore(ai, actor, target)
   if not actor or target == actor then return end
   local result = Damage.assess(ai, target, 1, fk.NormalDamage, { source = actor })
-  return result.balance - (result.unsafe and 30 or 0)
+  return Damage.positionValue(ai, result)
 end
 
 function M.damageTargetScore(ai, target)
@@ -194,7 +211,6 @@ function M.damageTargetScore(ai, target)
 end
 
 local function issueValue(ai, actor, command)
-  local friend = ai:isFriend(actor)
   if command == "command1" then
     local best
     for _, target in ipairs(ai.room:getPresentPlayers()) do
@@ -206,19 +222,20 @@ local function issueValue(ai, actor, command)
     local draw = Income.unknown(ai, actor)
     if actor == ai.player then return draw end
     local count = math.min(2, actor:getHandcardNum() + #actor:getCardIds("e") + (draw > 0 and 1 or 0))
-    return count * Income.unknown(ai, ai.player) + (friend and -1 or 1) * (count - 1) * draw
+    return Income.drawValue(ai, ai.player, count) + otherGainCost(ai, actor, (count - 1) * draw)
   elseif command == "command3" then
-    return friend and -10 or (actor.hp <= 2 and 8 or 5)
+    local loss = ai:isFriend(actor) and 10 or (actor.hp <= 2 and 8 or 5)
+    return otherGainCost(ai, actor, loss)
   elseif command == "command4" then
-    return (friend and -1 or 1) * (ai.room.current == actor and 7 or 2)
+    return otherGainCost(ai, actor, ai.room.current == actor and 7 or 2)
   elseif command == "command5" then
-    return (friend and -1 or 1) * (actor.faceup and 8 or (actor:isWounded() and 2 or 0))
+    return otherGainCost(ai, actor, actor.faceup and 8 or (actor:isWounded() and 2 or 0))
   elseif command == "command6" then
     local hand = actor:getHandcardNum()
     local gear = math.max(0, #actor:getCardIds("e") - 1)
     local loss = math.max(0, hand - 1) * Removal.handLoss(ai, actor, hand)
       + gear * math.max(0, 3.5 - Income.equipmentLossDraw(ai, actor))
-    return (friend and -1 or 1) * loss
+    return otherGainCost(ai, actor, loss)
   end
 end
 
