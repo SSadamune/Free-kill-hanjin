@@ -42,6 +42,8 @@
 
 发布分支基线扫描覆盖 509 个正式 Lua 文件中的 838 处原生请求和共用入口调用，调用包装与实际调用可能同时计数。发动 176 处，效果分支及顺序 128 处，选择目标 105 处，选择或支付卡牌 302 处，牌与目标组合 40 处，用牌与响应 53 处，分配、排列与移动 20 处，武将牌和军令 8 处，自定义交互 6 处。逐将及逐牌策略索引记录专门覆盖、公共覆盖和仍待补的具体决策。
 
+交给已知对象时，按保留牌的价值与收牌者对该牌的实际收益比较。〖谋诛〗、〖厉治〗共用交牌估值，并由原生请求限制可选牌。〖持重〗先按可能接收者评估整批是否值得转交。〖州忧〗、〖持重〗与【四海归平】在原生分配询问中比较各张牌与接收者，遵守每人的剩余配额及原生取消条件。 [交牌和分配策略](../../../pkg/qiao_mode/ai/transfer.lua) · [〖州忧〗原生回归](../../../tests/nu_generals.lua)
+
 ## 出牌
 
 | 操作 | 条件 |
@@ -736,7 +738,7 @@
 | HAN002 刘辩 | 〖诗怨〗 `qiao__skill_han002_1` | 专门 | 技能自身满足条件并发出确认时接受。 | [skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | HAN002 刘辩 | 〖毒逝〗 `qiao__skill_han002_2` | 自动 | 锁定禁止其他角色对你使用桃。 | [skill_han002_2](../../../pkg/qiao_generals/skills/skill_han002_2.lua) |
 | HAN004 张让 | 〖滔乱〗 `qiao__skill_han004_1` | 待补 | 视为牌与触发分支。 | [skill_han004_1](../../../pkg/qiao_generals/skills/skill_han004_1.lua) |
-| HAN005 何进 | 〖谋诛〗 `qiao__skill_han005_1` | 部分 | 后续视为使用【杀】或【决斗】共用攻击估值。主动发动和交牌另有原生请求。 | [skill_han005_1](../../../pkg/qiao_generals/skills/skill_han005_1.lua) |
+| HAN005 何进 | 〖谋诛〗 `qiao__skill_han005_1` | 部分 | 被选者按收牌者和留牌价值交牌，后续视为使用【杀】或【决斗】共用攻击估值。主动发动另有原生请求。 | [skill_han005_1](../../../pkg/qiao_generals/skills/skill_han005_1.lua) |
 | HAN005 何进 | 〖构难〗 `qiao__skill_han005_2` | 自动 | 锁定技，死亡后来源伤害+1。 | [skill_han005_2](../../../pkg/qiao_generals/skills/skill_han005_2.lua) |
 | HAN006 王允 | 〖连计〗 `qiao__skill_han006_1` | 待补 | 交牌对象与加伤目标。 | [skill_han006_1](../../../pkg/qiao_generals/skills/skill_han006_1.lua) |
 | HAN006 王允 | 〖定著〗 `qiao__skill_han006_2` | 待补 | 结束阶段决斗双方。 | [skill_han006_2](../../../pkg/qiao_generals/skills/skill_han006_2.lua) |
@@ -839,7 +841,7 @@
 | WEI002 司马懿、AM_JINWEI003 司马昭（关联） | 〖狼顾〗 `qiao__skill_wei002_1` | 专门 | 来源是确定敌人且仍有牌可取时发动。 | [skills](../../../pkg/qiao_mode/ai/skills.lua)、[damage_reactions](../../../pkg/qiao_mode/ai/damage_reactions.lua)、[skill_effects](../../../pkg/qiao_mode/ai/skill_effects.lua) |
 | WEI002 司马懿 | 〖鹰视〗 `qiao__skill_wei002_2` | 专门 | 仅在已公开判定中且换牌改善结果时支付≤2分。 | [skills](../../../pkg/qiao_mode/ai/skills.lua)、[skill_effects](../../../pkg/qiao_mode/ai/skill_effects.lua) |
 | WEI003 夏侯惇 | 〖刚烈〗 `qiao__skill_wei003_1` | 专门 | 来源是确定敌人时按有无可弃牌决定弃牌/失体力。 | [skills](../../../pkg/qiao_mode/ai/skills.lua)、[damage_reactions](../../../pkg/qiao_mode/ai/damage_reactions.lua)、[skill_effects](../../../pkg/qiao_mode/ai/skill_effects.lua) |
-| WEI003 夏侯惇 | 〖持重〗 `qiao__skill_wei003_2` | 待补 | 持重交牌对象与数量。 | [skill_wei003_2](../../../pkg/qiao_generals/skills/skill_wei003_2.lua) |
+| WEI003 夏侯惇 | 〖持重〗 `qiao__skill_wei003_2` | 共用 | 按潜在接收者与保留牌的价值决定是否交出规定数量，再走共用分配。 | [skill_wei003_2](../../../pkg/qiao_generals/skills/skill_wei003_2.lua) |
 | WEI004 张辽 | 〖突袭〗 `qiao__skill_wei004_1` | 专门 | 有手牌确定敌人中按敌方失去与己方取得净收益排序。 | [skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | WEI005 许褚 | 〖裸衣〗 `qiao__skill_wei005_1` | 专门 | 确认仍有出牌阶段且能打击2体力无防具确定敌人。 | [skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | WEI006 郭嘉 | 〖轻辎〗 `qiao__skill_wei006_1` | 待补 | 轻辎弃装备与授神速目标。 | [skill_wei006_1](../../../pkg/qiao_generals/skills/skill_wei006_1.lua) |
@@ -1055,7 +1057,7 @@
 | EM_JIN001 司马炎 | 〖鼎沸〗 `qiao__skill_em_jin001_3` | 专门 | 低体力、空手或赐多时发动。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
 | HAN043 杨奉&韩暹 | 〖拔驾〗 `qiao__skill_han043_1` | 专门 | 从敌方装备中选可放置且收益最高者。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
 | HAN055 陶谦 | 〖厉治〗 `qiao__skill_han055_1` | 专门 | 锁定效果自动；交牌选最低价。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
-| HAN055 陶谦 | 〖州忧〗 `qiao__skill_han055_2` | 专门 | 按手牌和敌友选交牌对象，优先友方。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
+| HAN055 陶谦 | 〖州忧〗 `qiao__skill_han055_2` | 共用 | 按牌的价值、敌友与原生配额分配，实际交足三张并满足次数时由规则回复。 | [transfer](../../../pkg/qiao_mode/ai/transfer.lua) |
 | JIN067 李秀 | 〖替军〗 `qiao__skill_jin067_1` | 专门 | 优先移友方不利判定或给友方装备，换出牌阶段。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
 | JIN067 李秀 | 〖誓众〗 `qiao__skill_jin067_2` | 专门 | 只追加安全敌人，保留目标场上牌数各异以摸牌。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
 | JIN076 孟观 | 〖积弩〗 `qiao__skill_jin076_1` | 部分 | 结束阶段扣置已覆盖；使用扣置牌未计黑色判定不可抵消。 | [nu](../../../pkg/qiao_mode/ai/nu.lua) |
@@ -1365,7 +1367,7 @@
 | 【桃】 `qiao__peach` | 专门 | 比较自己的回复和留牌救援队友的价值，濒死求桃另走响应入口。 | `peach_skill` | [health_value](../../../pkg/qiao_mode/ai/health_value.lua)、[view_as](../../../pkg/qiao_mode/ai/view_as.lua)、[cards](../../../pkg/qiao_mode/ai/cards.lua) |
 | 【克复中原】 `qiao__restore_heartland` | 专门 | 选能获益的友方。自己和目标均已确定为蜀势力时按两张牌估值。 | `qiao__restore_heartland_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[card_income](../../../pkg/qiao_mode/ai/card_income.lua) |
 | 【南蛮入侵】 `qiao__savage_assault` | 专门 | 比较群体实际目标的敌我伤害、免疫和连环传播。 | `savage_assault_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[damage](../../../pkg/qiao_mode/ai/damage.lua) |
-| 【四海归平】 `qiao__sihai_guiping` | 部分 | 计入无懈威胁；普通主动释放及牌内交付、分配或选项未全部定制。 | `qiao__sihai_guiping_skill` | [nullification](../../../pkg/qiao_mode/ai/nullification.lua) |
+| 【四海归平】 `qiao__sihai_guiping` | 部分 | 计入无懈威胁；晋势力分配用共用交牌估值与每人一张配额。普通主动使用和后续用牌另有原生请求。 | `qiao__sihai_guiping_skill` | [nullification](../../../pkg/qiao_mode/ai/nullification.lua) |
 | 【杀】 `qiao__slash` | 专门 | 比较合法目标、命中、防具、属性传导、强命与应变，并与其他【杀】比较收益。 | `slash_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[slash_defense](../../../pkg/qiao_mode/ai/slash_defense.lua)、[damage](../../../pkg/qiao_mode/ai/damage.lua) |
 | 【顺手牵羊】 `qiao__snatch` | 专门 | 比较距离、牌区、公开装备及判定牌的移除或获得收益。 | `snatch_skill` | [removal](../../../pkg/qiao_mode/ai/removal.lua)、[cards](../../../pkg/qiao_mode/ai/cards.lua) |
 | 【固国安邦】 `qiao__strengthen_state` | 专门 | 根据当前摸牌者实际可获得的牌和手牌价值，在补牌阶段安排使用。 | `qiao__strengthen_state_skill` | [card_income](../../../pkg/qiao_mode/ai/card_income.lua)、[cards](../../../pkg/qiao_mode/ai/cards.lua) |

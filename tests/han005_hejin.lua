@@ -281,13 +281,14 @@ function Testqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
   local enemy = room.players[4]
   for _, player in ipairs(room.players) do setKingdom(room, player, player == enemy and "wei" or "han") end
   setHand(room, p1(), { { "qiao__jink" } })
-  local gift = setHand(room, zhu, { { "qiao__fire_attack" } })
+  local gift, kept = table.unpack(setHand(room, zhu, { { "qiao__lightning" }, { "qiao__peach" } }))
   setHand(room, tao, {})
   setHand(room, enemy, {})
   inRoom(function()
     room:handleAddLoseSkills(zhu, "qiao__skill_han014_1", nil, false, true)
     zhu.ai.personalityAxes = nil
     zhu.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(zhu, "hp", 1)
     room:setPlayerProperty(tao, "hp", 1)
     room:setPlayerProperty(enemy, "hp", 4)
   end)
@@ -300,13 +301,14 @@ function Testqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
     end
     return result
   end
-  FkTest.setNextReplies(zhu, { FkTest.ReplyChooseCards(gift) })
   FkTest.setNextReplies(enemy, { "" })
   runPlayPhase(room, p1(), { FkTest.ReplyUseSkill(MZ, { zhu }, {}), "" })
   lu.assertEquals(observed.interaction_data, "qiao__slash")
   lu.assertEquals(observed.targets, { enemy.id })
   lu.assertEquals(enemy.hp, 2)
   lu.assertEquals(tao.hp, 1)
+  lu.assertIs(room:getCardOwner(gift), p1())
+  lu.assertIs(room:getCardOwner(kept), zhu)
 end
 
 function Testqiao_han005:testOutcomeRankingComparesCancelWithTheSameCandidates()
