@@ -19,6 +19,7 @@ local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local seat = Text.seat
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
@@ -361,7 +362,8 @@ for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
 
 function M.watches(mark)
-  return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark) or PortraitFormations.watches(mark)
+  return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark)
+    or PortraitFormations.watches(mark) or PromptSkip.watches(mark)
 end
 
 local function append(states, id, skill, description, value)
@@ -677,6 +679,7 @@ function M.forPlayer(player, own)
   appendCardCount(states, player, own)
   PortraitEffects.append(states, player, append)
   PortraitFormations.append(states, player, append)
+  PromptSkip.appendStates(states, player, own)
   if player:hasShownSkill(tianshu) then
     local colors = { [Card.Red] = "红色", [Card.Black] = "黑色", [Card.NoColor] = "无色" }
     local color = colors[Fk:currentRoom():getBanner(M.tianshuLast)]
