@@ -284,6 +284,34 @@ function Testqiao_wei018_caohong:testFeiyingSourceSkillsArePreRegisteredAndClien
   if not ok then error(err, 0) end
 end
 
+function Testqiao_wei018_caohong:testPortraitShowsHeyiWithoutAnExtraFeiyingMark()
+  local room, caohong, target = FkTest.room, p(1), p(3)
+  inRoom(function() F.refreshFormationSources(room) end)
+  lu.assertEquals(target:getMark(F.FEIYING_LAYERS_MARK), 1)
+
+  client_room.run(room, function(players)
+    local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players, client.settings = players, { gameMode = "qiao_heg_mode" }
+    local previousClient, previousSelf = ClientInstance, Self
+    local originalNotify = client.client.notifyUI
+    local notifications = {}
+    client.client.notifyUI = function(_, command) notifications[#notifications + 1] = command end
+    ClientInstance, Self = client, players[1]
+    local ok, err = pcall(function()
+      client:handleSetPlayerMark({ target.id, F.FEIYING_LAYERS_MARK, 2 })
+      lu.assertFalse(table.contains(notifications, "SetPlayerMark"))
+      lu.assertEquals(F.feiyingLayers(client:getPlayerById(target.id)), 2)
+      local states = client:skillStates(target.id)
+      lu.assertNotNil(table.find(states, function(state) return state.id == "qiao_heyi_" .. caohong.id end))
+      lu.assertNil(table.find(states, function(state) return state.id == F.FEIYING_LAYERS_MARK end))
+    end)
+    client.client.notifyUI = originalNotify
+    ClientInstance, Self = previousClient, previousSelf
+    if not ok then error(err, 0) end
+  end)
+end
+
 function Testqiao_wei018_caohong:testHeyiNoQueueGrantsNothing()
   local room = support.createRoom {
     mode = "qiao_heg_mode",
