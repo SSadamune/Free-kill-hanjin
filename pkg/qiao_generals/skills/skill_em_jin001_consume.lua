@@ -1,4 +1,5 @@
 -- “赐”的出牌阶段效果属于标记持有者，和诸王敕封册的触发技能分开。
+local AttributeMarks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 
@@ -38,7 +39,7 @@ skill:addEffect("active", {
     if not Ci.consume(room, player, choice.general) then return end
     room:setPlayerMark(player, Ci.SPENT, 1)
     if action == "maxcards" then
-      room:addPlayerMark(player, MarkEnum.AddMaxCardsInTurn, 3)
+      AttributeMarks.addHandLimit(room, player, "@[qiao_ci]", 3)
     elseif action == "draw" then
       local n = math.max(0, 4 - #player:getCardIds("h"))
       if n > 0 then player:drawCards(n, skill.name) end

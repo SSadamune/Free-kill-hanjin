@@ -1,6 +1,7 @@
 -- QUN021 袁术 · 伪帝
 -- 锁定技，若场上没有【玉玺】，你视为装备着【玉玺】；
 -- 当你成为【知己知彼】的目标后，你展示所有手牌。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local H = require "packages.hegemony.util"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
@@ -29,7 +30,7 @@ skill:addEffect(fk.DrawNCards, {
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
-    data.n = data.n + 1
+    DrawCount.set(player, data, skill.name, data.n + 1)
   end,
 })
 

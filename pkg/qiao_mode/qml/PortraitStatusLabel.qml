@@ -19,10 +19,11 @@ Item {
   readonly property bool keepFullTitle: entry?.id === "slash_count" || entry?.id === "card_count"
     || entry?.id === "phase_card_count"
     || entry?.id === "qiao_sp_ze" || entry?.id === "qiao_sp_yinbing_protected"
+    || entry?.id === "attack_range" || entry?.id === "hand_limit"
   readonly property string displayTitle: entry?.displayTitle ?? (keepFullTitle ? fullTitle : abbreviateTitle(fullTitle))
   readonly property bool titleAbbreviated: !entry?.displayTitle && displayTitle !== fullTitle
   // Source aggregates and army orders provide their complete hover text.
-  readonly property bool descriptionOnly: entry?.id === "slash_count" || entry?.id === "reveal_restriction"
+  readonly property bool descriptionOnly: hasBaseLine || entry?.id === "slash_count" || entry?.id === "reveal_restriction"
     || entry?.id === "@@command4_effect-turn" || entry?.id === "@@command5_effect-turn"
   readonly property bool hasBaseLine: (entry?.tooltipLines ?? []).some(line => line.tone === "base")
   readonly property bool hasTooltip: titleAbbreviated || !!entry?.description || !!entry?.tooltipLines

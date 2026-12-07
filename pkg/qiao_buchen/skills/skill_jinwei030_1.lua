@@ -1,3 +1,4 @@
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local skill = fk.CreateSkill { name = "qiao__skill_jinwei030_1", tags = {Skill.Compulsory} }
 skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
@@ -25,7 +26,7 @@ skill:addEffect(fk.EventPhaseStart, {
 })
 skill:addEffect(fk.DrawNCards, {
   can_refresh = function(self, event, target, p) return target == p and p:hasShownSkill(skill.name) and p:hasSkill(skill.name) end,
-  on_refresh = function(self, event, target, p, data) data.n = data.n + 3 end,
+  on_refresh = function(self, event, target, p, data) DrawCount.set(p, data, skill.name, data.n + 3) end,
 })
 
 return skill

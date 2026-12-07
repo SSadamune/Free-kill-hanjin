@@ -1,7 +1,6 @@
 -- Read only public, synchronized state for the character panel. Keep the
 -- underlying marks and their existing cleanup rules as the source of truth.
 local Longfei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_longfei"
-local SixSwords = require "packages.qiao.pkg.qiao_cards.six_swords"
 local Deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
 local Pojun = require "packages.qiao.pkg.qiao_mode.rules.pojun"
 local Tieqi = require "packages.qiao.pkg.qiao_mode.rules.tieqi"
@@ -13,6 +12,7 @@ local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local SlashStatus = require "packages.qiao.pkg.qiao_mode.slash_status"
+local Attributes = require "packages.qiao.pkg.qiao_mode.portrait_attributes"
 local PortraitEffects = require "packages.qiao.pkg.qiao_mode.portrait_effects"
 local PortraitFormations = require "packages.qiao.pkg.qiao_mode.portrait_formations"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
@@ -57,7 +57,7 @@ function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
     or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
-    or SlashStatus.watchesSkill(skillName)
+    or SlashStatus.watchesSkill(skillName) or Attributes.watchesSkill(skillName)
 end
 
 local function bonus(description, prefix)
@@ -168,7 +168,6 @@ local entries = {
   { "qiao_wu_dimeng_granted", "qiao__skill_wu014_2", "获得〖好施〗。" },
   { Formation.FEIYING_LAYERS_MARK, Formation.FEIYING_SKILL, bonus("其他角色计算与{座次}的距离%s。") },
   { ZhenShiJin.RANGE, "qiao__skill_jin022b_1", bonus("攻击范围%s。") },
-  { "qiao_wei024_extra_draw", "qiao__skill_wei024_1", bonus("摸牌阶段摸牌数%s。") },
   { Quan.YUJUE_DRAW_MARK, "qiao__skill_han003_1", function(value)
     return ("下次造成伤害后，摸牌%d次，每次2张（共%d张）。"):format(value, 2 * value), "摸" .. 2 * value
   end },
@@ -179,8 +178,6 @@ local entries = {
     return ("还能防止%d次回复体力。回合结束时，每剩1次，每个区域各弃置1张牌。"):format(value),
       value > 1 and ("×" .. value) or nil
   end },
-  { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("摸牌阶段摸牌数%s。", "摸牌") },
-  { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("攻击范围%s。", "范围") },
   { "qiao_jinqu-turn", "qiao__skill_weijin053_2", function(value)
     return ("手牌上限+%d，〖奇制〗可发动次数+%d。"):format(value, value), tostring(value)
   end },
@@ -353,7 +350,7 @@ for _, mark in ipairs(fuli) do watched[mark] = true end
 
 function M.watches(mark)
   return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark)
-    or PortraitFormations.watches(mark) or PromptSkip.watches(mark)
+    or PortraitFormations.watches(mark) or PromptSkip.watches(mark) or Attributes.watches(mark)
 end
 
 local function append(states, id, skill, description, value, displayTitle)
@@ -371,29 +368,6 @@ local function appendQimei(states, id, owner, other, partner)
   Text.addTriggerProgress(states[#states], {
     { "本回合手牌：", owner:getMark(SP.QIMEI_HAND_DONE) <= 0 },
     { "体力：", owner:getMark(SP.QIMEI_HP_DONE) <= 0 },
-  })
-end
-
-local function appendZhoujun(states, player)
-  local draw = player:getMark("qiao_zhoujun_draw")
-  local slash = player:getMark("qiao_zhoujun_slash")
-  local hand = player:getMark("qiao_zhoujun_hand")
-  if draw == 0 and slash == 0 and hand == 0 then return end
-  local lines, details = {}, {}
-  for _, field in ipairs({
-    { "摸牌阶段摸牌数", draw },
-    { "出牌阶段使用【杀】的次数上限", slash },
-    { "手牌上限", hand },
-  }) do
-    local label, number = table.unpack(field)
-    local value = number == 0 and "0" or ("%+d"):format(number)
-    local tone = number > 0 and "gain" or number < 0 and "loss" or nil
-    table.insert(lines, { label = label, value = value, tone = tone })
-    table.insert(details, label .. value)
-  end
-  table.insert(states, {
-    id = "qiao_zhoujun_status", title = Fk:translate("qiao_zhoujun_status"),
-    description = table.concat(details, "\n"), tooltipLines = lines,
   })
 end
 
@@ -635,16 +609,7 @@ function M.forPlayer(player, own)
       end
     end
   end
-  if room and player.kingdom ~= "unknown" then
-    local holders = SixSwords.holders(room, player)
-    local sixSwords = #holders
-    if sixSwords > 0 then
-      append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
-        ("%s装备【吴六剑】，%s的攻击范围+%d。"):format(Text.seats(holders), seat(player), sixSwords),
-        "+" .. sixSwords)
-    end
-  end
-  appendZhoujun(states, player)
+  Attributes.append(states, player)
   appendAnguo(states, player)
   appendYinbing(states, player)
   appendDuanchang(states, player, own)

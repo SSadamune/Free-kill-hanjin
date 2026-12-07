@@ -4,6 +4,7 @@
 -- 一名手牌最少的其他角色。多摸承诺后的给牌由预注册静态技能
 -- `qiao__wu_turn_effects` 在本次 AfterDrawNCards 完成，不依赖好施是否仍在；
 -- pending 绑定在本次摸牌事件的 data 上，不使用可迁移的玩家标记。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu014_1",
 }
@@ -32,7 +33,7 @@ skill:addEffect(fk.DrawNCards, {
   end,
   on_use = function(self, event, target, player, data)
     ensureTurnEffects(player.room)
-    data.n = data.n + 2
+    DrawCount.set(player, data, skill.name, data.n + 2)
     -- 事件绑定：AfterDrawNCards 仍拿到同一个 data；用后立即消费。
     data[HAOSHI_PENDING] = player.id
   end,
