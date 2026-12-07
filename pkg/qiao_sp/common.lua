@@ -44,6 +44,9 @@ M.DAIXING_SOURCE = "#qiao_sp_daixing_source"
 M.YUEPING_NEXT_TAG = "qiao_sp_yueping_next_round"
 M.GE_PILE = "qiao_sp_ge"
 M.GE_SUITS_MARK = "qiao_sp_ge_suits"
+M.ZE_PILE = "qiao_sp_ze"
+M.YINBING_PROTECTED = "qiao_sp_yinbing_protected"
+M.YINBING_TARGETS = "qiao_sp_yinbing_targets"
 M.SUXING_BONUS_MARK = "qiao_sp_suxing_bonus"
 M.SUXING_ATTACHED = "qiao__suxing_other&"
 M.DIE_PILE = "$qiao_sp_die"
@@ -215,6 +218,66 @@ function M.syncLiuxi(room)
     end
   end)
   room:setTag("qiao_sp_syncing_liuxi", nil)
+  if not ok then error(err, 0) end
+end
+
+--- 同步祖茂〖引兵〗的双向公开保护状态（被保护者与持“帻”者均显示）。
+function M.syncYinbing(room)
+  if room == nil or room:getTag("qiao_sp_syncing_yinbing") then return end
+  local active = false
+  for _, p in ipairs(room.players) do
+    if #p:getPile(M.ZE_PILE) > 0
+      or p:getMark(M.YINBING_PROTECTED) ~= 0
+      or p:getMark(M.YINBING_TARGETS) ~= 0 then
+      active = true
+      break
+    end
+  end
+  if not active then return end
+  local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
+  local PublicState = publicState()
+  room:setTag("qiao_sp_syncing_yinbing", true)
+  local ok, err = pcall(function()
+    local protectedBy, protecting = {}, {}
+    for _, p in ipairs(room.players) do
+      protectedBy[p.id] = {}
+      protecting[p.id] = {}
+    end
+    local holders = table.simpleClone(room.players)
+    table.sort(holders, function(a, b) return a.seat < b.seat end)
+    for _, holder in ipairs(holders) do
+      if M.present(holder) then
+        local counts = {}
+        for _, cid in ipairs(holder:getPile(M.ZE_PILE)) do
+          local source = Markers.sourceOf(room, cid)
+          local targetId = source and source.protectedPlayer
+          local target = targetId and room:getPlayerById(targetId)
+          if target and M.present(target) then
+            counts[target.id] = (counts[target.id] or 0) + 1
+          end
+        end
+        local targets = {}
+        for tid in pairs(counts) do
+          table.insert(targets, room:getPlayerById(tid))
+        end
+        table.sort(targets, function(a, b) return a.seat < b.seat end)
+        for _, target in ipairs(targets) do
+          local n = counts[target.id]
+          table.insert(protectedBy[target.id], { holder = holder.id, count = n })
+          if target.id ~= holder.id then
+            table.insert(protecting[holder.id], { target = target.id, count = n })
+          end
+        end
+      end
+    end
+    for _, p in ipairs(room.players) do
+      local pList = protectedBy[p.id]
+      local tList = protecting[p.id]
+      PublicState.setPlayerMark(room, p, M.YINBING_PROTECTED, #pList > 0 and pList or 0)
+      PublicState.setPlayerMark(room, p, M.YINBING_TARGETS, #tList > 0 and tList or 0)
+    end
+  end)
+  room:setTag("qiao_sp_syncing_yinbing", nil)
   if not ok then error(err, 0) end
 end
 

@@ -760,6 +760,39 @@ function Testqiao_buchen_upper:testKongyinRequiresEquipmentToEnterDiscardFromAnO
   end)
 end
 
+function Testqiao_buchen_upper:testKongyinIgnoresLordFenghuoSpecialPileAndJudgeArea()
+  local LordWu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
+  play("jinqun078", function(room, p, lord, attacker)
+    p:throwAllCards("he")
+    T.installDualGenerals(room, lord, {
+      main = LordWu.LORD, deputy = "qiao_test__wu_2", kingdom = "wu",
+    })
+    -- 1. 君孙权受牌伤害后从缘江烽火图移去装备牌“烽火”，向秀不应触发空吟
+    local spear = room:printCard("qiao__spear", Card.Spade, 12)
+    lord:addToPile(LordWu.PILE, spear.id, true, LordWu.FLAG)
+    lu.assertEquals(lord:getPile(LordWu.PILE), { spear.id })
+    local slash = room:printCard("qiao__slash", Card.Heart, 7)
+    room:damage { from = attacker, to = lord, damage = 1, card = slash }
+    lu.assertEquals(lord:getPile(LordWu.PILE), {}, "君孙权受牌伤害后应移去烽火")
+    lu.assertEquals(room:getCardArea(spear.id), Card.DiscardPile, "烽火移去置入弃牌堆不应被向秀空吟装备")
+    lu.assertEquals(p:getCardIds("e"), {})
+
+    -- 2. 其他角色判定区内的装备牌置入弃牌堆，向秀不应触发空吟
+    local judgeEquip = room:printCard("qiao__blade", Card.Spade, 5)
+    room:moveCardTo(judgeEquip.id, Card.PlayerJudge, attacker, fk.ReasonJustMove, "test")
+    room:moveCardTo(judgeEquip.id, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, "test")
+    lu.assertEquals(room:getCardArea(judgeEquip.id), Card.DiscardPile, "判定区牌置入弃牌堆不应触发空吟")
+    lu.assertEquals(p:getCardIds("e"), {})
+
+    -- 3. 对照：其他角色装备区的装备被弃置入弃牌堆时，向秀仍正常触发空吟
+    local shield = room:printCard("qiao__nioh_shield", Card.Club, 2)
+    room:moveCardIntoEquip(attacker, shield.id, "test", true, attacker)
+    room:throwCard(shield.id, "test", attacker, attacker)
+    lu.assertEquals(room:getCardArea(shield.id), Card.PlayerEquip)
+    lu.assertEquals(room:getCardOwner(shield.id).id, p.id)
+  end)
+end
+
 function Testqiao_buchen_upper:testZhuhaiRequiresDiscardBeforeTargetCanPlayJink()
   play("shu017",function(room,p,to)
     local name="qiao__skill_shu017_1"

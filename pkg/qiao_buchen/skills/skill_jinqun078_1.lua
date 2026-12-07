@@ -7,12 +7,7 @@ local function equipments(room, data, p)
     if m.from and m.from ~= p and m.toArea == Card.DiscardPile then
       for _, info in ipairs(m.moveInfo) do
         if
-          (
-            info.fromArea == Card.PlayerHand
-            or info.fromArea == Card.PlayerEquip
-            or info.fromArea == Card.PlayerSpecial
-            or info.fromArea == Card.PlayerJudge
-          )
+          (info.fromArea == Card.PlayerHand or info.fromArea == Card.PlayerEquip)
           and Fk:getCardById(info.cardId).type == Card.TypeEquip
           and room:getCardArea(info.cardId) == Card.DiscardPile
         then
