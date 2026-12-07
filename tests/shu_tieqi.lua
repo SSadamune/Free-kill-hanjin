@@ -105,7 +105,7 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
   lu.assertTrue(p2:hasSkill("qiao__skill_shu001_1")) -- 未选副将不受影响
   local name = Fk:translate(p2.general)
   lu.assertEquals(tieqiStatus(p2).value, name)
-  lu.assertEquals(tieqiStatus(p2).description, name .. "的非锁定技于本回合内失效。")
+  lu.assertEquals(tieqiStatus(p2).description, name .. "的非锁定技失效。")
   inRoom(function() room():handleAddLoseSkills(p2, "qiao__skill_shu002_1") end)
   lu.assertTrue(p2:hasSkill("qiao__skill_shu002_1")) -- 角色单独获得的同名技能仍生效
   lu.assertFalse(table.contains(p2:getTableMark("qiao_shu_tieqi_public-turn"), "qiao__skill_shu002_1"))

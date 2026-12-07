@@ -11,11 +11,16 @@ local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formati
 local ZhenShiJin = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local Tairan = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
-local Heg = require "packages.hegemony.util"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local SlashStatus = require "packages.qiao.pkg.qiao_mode.slash_status"
+local PortraitEffects = require "packages.qiao.pkg.qiao_mode.portrait_effects"
+local PortraitFormations = require "packages.qiao.pkg.qiao_mode.portrait_formations"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
+local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+local seat = Text.seat
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
 local ZANSHI_SKILL = "qiao__skill_em_am_wei002_jin009_2"
@@ -25,6 +30,7 @@ Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
   ["qiao_zhoujun_status"] = "领兵印",
+  ["qiao_sp_yinbing_protected"] = "引兵保护",
   [JIAN_MARK] = "荐",
 }
 
@@ -44,11 +50,12 @@ local cuipo, jingce, tianshu = "qiao__skill_han014_1", "qiao__skill_wei032_1", "
 local zhukou = "qiao__skill_wu088_1"
 local suwei = "qiao__retinue_skill_suwei_zhongjun"
 local tushe = "qiao__skill_am_qunhan068_2"
+local tunchu = "qiao__skill_shu060_1"
 
 function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
-    or skillName == zhukou or skillName == suwei or skillName == tushe
+    or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
     or SlashStatus.watchesSkill(skillName)
 end
 
@@ -61,11 +68,11 @@ end
 
 local function xueluState(_, player)
   local room = Fk:currentRoom()
+  local rem = SlashTiming.remainingUses(player, Player.HistoryTurn)
   if room and room.current == player and player.phase == Player.Finish then
-    local rem = SlashTiming.remainingUses(player, Player.HistoryTurn)
     return ("结束阶段至多弃置同一名其他角色%d张牌。"):format(rem), "弃" .. rem
   end
-  return "结束阶段可弃置一名其他角色的牌，张数至多为本回合剩余的【杀】使用次数。"
+  return ("结束阶段可弃置一名其他角色至多%d张牌（按剩余【杀】次数计算）。"):format(rem)
 end
 
 local function affectedCardName(player, position, own)
@@ -76,6 +83,15 @@ local function affectedCardName(player, position, own)
     name = player:getMark(deputy and "__heg_deputy" or "__heg_general")
   end
   return Fk.generals[name] and name ~= "anjiang" and Fk:translate(name) or positionName
+end
+
+local function qimeiState(owner, other)
+  local a, b = seat(owner), seat(other)
+  local hand = owner:getMark(SP.QIMEI_HAND_DONE) > 0
+  local hp = owner:getMark(SP.QIMEI_HP_DONE) > 0
+  local count = (hand and 1 or 0) + (hp and 1 or 0)
+  return ("直到%s下回合开始，%s的手牌数或体力值变至与%s相同时，%s摸一张牌；%s变至与%s相同时，%s摸一张牌。每回合每项各限一次。\n本回合手牌：%s。体力：%s。")
+    :format(a, a, b, b, b, a, a, hand and "已触发" or "未触发", hp and "已触发" or "未触发"), ("%d/2"):format(count)
 end
 
 local entries = {
@@ -90,21 +106,21 @@ local entries = {
       ("回%d摸%d"):format(hp, cards)
   end },
   { "qiao_wei022_yuejian-turn", "qiao__skill_wei022_2", function(_, player)
-    return ("本回合手牌上限的初值为体力上限（%d）。若本回合弃牌阶段未弃置牌，该阶段结束时摸1张牌。"):format(player.maxHp)
+    return ("手牌上限的初值为体力上限（%d）。弃牌阶段结束时，若弃牌阶段未弃置牌，摸1张牌。"):format(player.maxHp)
   end },
-  { "@@qiao__skill_shu004_2_kong", "qiao__skill_shu004_2", "直到下次摸牌前，【杀】和【决斗】对你无效。" },
+  { "@@qiao__skill_shu004_2_kong", "qiao__skill_shu004_2", "直到下次摸牌前，【杀】和【决斗】对{座次}无效。" },
   { "@[qiao_luanji_suits]", "qiao__skill_qun004_1", function(value)
     local symbols = Deck.suitSymbols(value)
-    return "本回合发动〖乱击〗时不能再选择" .. symbols .. "牌。", symbols
+    return "发动〖乱击〗时不能再选择" .. symbols .. "牌。", symbols
   end },
   { M.hengjiang, "qiao__skill_wei023_1", function(value)
-    return ("本回合手牌上限−%d。"):format(value), "−" .. value
+    return ("手牌上限−%d。"):format(value), "−" .. value
   end },
-  { "qiao_jin017_2_cruise", "qiao__skill_jin017_2", "本回合杀死角色的奖惩改为摸3张牌。" },
-  { M.luoyi, "qiao__skill_wei005_1", "本回合使用【杀】或【决斗】造成的伤害+1。" },
+  { "qiao_jin017_2_cruise", "qiao__skill_jin017_2", "杀死角色的奖惩改为摸3张牌。" },
+  { M.luoyi, "qiao__skill_wei005_1", "使用【杀】或【决斗】造成的伤害+1。" },
   { "qiao_shuangxiong_color", "qiao__qun_cards_state", function(value)
     local color = value == "red" and "黑色" or value == "black" and "红色"
-    if color then return "本回合可以将" .. color .. "牌当【决斗】使用。", color end
+    if color then return "可以将" .. color .. "牌当【决斗】使用。", color end
   end },
   { "qiao__skill_shu004_1_finish-turn", "qiao__skill_shu004_1", function(value)
     return ("本回合结束阶段额外卜算%d次。"):format(type(value) == "table" and #value or value)
@@ -116,7 +132,7 @@ local entries = {
       if table.contains(value, position) then
         local name = affectedCardName(player, position, own)
         table.insert(names, name)
-        table.insert(details, name .. "的非锁定技于本回合内失效。")
+        table.insert(details, name .. "的非锁定技失效。")
       end
     end
     return table.concat(details, "\n"), table.concat(names, "／")
@@ -130,71 +146,73 @@ local entries = {
     end
   end },
   { "qiao_wu004_zhaxiang_times-turn", "qiao__skill_wu004_2", function()
-    return "本回合使用红色【杀】无距离限制。"
+    return "使用红色【杀】无距离限制。"
   end },
   { "qiao_wu012_tianyi_win-turn", "qiao__skill_wu012_1", function(value)
-    return ("本回合使用【杀】无距离限制，且可多指定%d个目标。"):format(value),
+    return ("使用【杀】无距离限制，且可多指定%d个目标。"):format(value),
       value > 1 and tostring(value) or nil
   end },
-  { "qiao_han023_chujian-phase", "qiao__skill_han023_1", function(value)
+  { "qiao_wu012_tianyi_lose-turn", "qiao__skill_wu012_1", function()
+    return "不能使用【杀】。", "禁杀"
+  end },
+  { "qiao_han023_chujian-phase", "qiao__skill_han023_1", function(value, player)
     if type(value) ~= "table" then return end
-    return "本出牌阶段对〖除奸〗的发动者使用【杀】无距离限制，阶段结束时这些角色各对你造成1点伤害。"
+    local sources = Text.seats(Text.playersById(value))
+    if sources ~= "" then
+      return ("对%s使用【杀】无距离和次数限制。阶段结束时，%s各对%s造成1点伤害。"):format(sources, sources, seat(player))
+    end
   end },
   { "@qiao_neifa-turn", "qiao__skill_qun233_1", function(value)
     if value == "basic" then
-      return "本回合只能使用基本牌，基本牌的目标上限和攻击范围各+1，其他基本牌的次数上限+1。", "基本牌"
+      return "只能使用基本牌，基本牌的目标上限和攻击范围各+1，其他基本牌的次数上限+1。", "基本牌"
     elseif value == "qiao_neifa_nonbasic" then
-      return "本回合只能使用非基本牌，前两张锦囊牌的目标上限为2，使用前两张装备牌时各摸两张牌。", "非基本牌"
+      return "只能使用非基本牌，不能使用【杀】。前两张锦囊牌的目标上限为2，使用前两张装备牌时各摸两张牌。", "非基本牌"
     end
   end },
-  { "qiao_skill_han006_1_next_damage-turn", "qiao__skill_han006_1", bonus("本回合下次受到的伤害%s。") },
-  { "@@qiao__skill_han008_1_no_damage-turn", "qiao__skill_han008_1", "本回合防止你造成的伤害。" },
-  { "qiao__skill_han017_2-bonus-turn", "qiao__skill_han017_2", bonus("本回合拼点牌点数%s。") },
-  { "@[qiao_kannan_damage]-turn", "qiao__skill_han017_1", bonus("本回合使用下一张【杀】造成的伤害%s。") },
-  { "qiao__skill_wei006_1_granted", "qiao__skill_wei006_1", "因〖轻辎〗获得〖神速〗，直到你的回合结束。" },
-  { "qiao_wu_dimeng_granted", "qiao__skill_wu014_2", "因〖缔盟〗获得〖好施〗，直到你的下个回合结束。" },
-  { Formation.FEIYING_LAYERS_MARK, Formation.FEIYING_SKILL, bonus("其他角色计算与你的距离%s。飞影来源生效期间适用。") },
-  { ZhenShiJin.RANGE, "qiao__skill_jin022b_1", bonus("本回合攻击范围%s。") },
-  { "qiao_wei024_extra_draw", "qiao__skill_wei024_1", bonus("本回合摸牌阶段摸牌数%s。") },
+  { "qiao_skill_han006_1_next_damage-turn", "qiao__skill_han006_1", bonus("下次受到的伤害%s。") },
+  { "@@qiao__skill_han008_1_no_damage-turn", "qiao__skill_han008_1", "防止{座次}造成的伤害。" },
+  { "qiao__skill_han017_2-bonus-turn", "qiao__skill_han017_2", bonus("拼点牌点数%s。") },
+  { "@[qiao_kannan_damage]-turn", "qiao__skill_han017_1", bonus("使用下一张【杀】造成的伤害%s。") },
+  { "qiao__skill_wei006_1_granted", "qiao__skill_wei006_1", "获得〖神速〗。" },
+  { "qiao_wu_dimeng_granted", "qiao__skill_wu014_2", "获得〖好施〗。" },
+  { Formation.FEIYING_LAYERS_MARK, Formation.FEIYING_SKILL, bonus("其他角色计算与{座次}的距离%s。") },
+  { ZhenShiJin.RANGE, "qiao__skill_jin022b_1", bonus("攻击范围%s。") },
+  { "qiao_wei024_extra_draw", "qiao__skill_wei024_1", bonus("摸牌阶段摸牌数%s。") },
   { Quan.YUJUE_DRAW_MARK, "qiao__skill_han003_1", function(value)
-    return ("本回合下次造成伤害后，摸牌%d次，每次2张（共%d张）。"):format(value, 2 * value), "摸" .. 2 * value
+    return ("下次造成伤害后，摸牌%d次，每次2张（共%d张）。"):format(value, 2 * value), "摸" .. 2 * value
   end },
   { Quan.ZHENGPI_TWICE_MARK, "qiao__skill_wei021b_1", function()
-    return "本回合出牌阶段，〖征辟〗的发动次数上限为2次。", "2次"
+    return "每个出牌阶段至多发动两次。"
   end },
   { Quan.WUDANG_PENDING_MARK, "qiao__retinue_skill_wudang_feijun", function(value)
-    return ("本回合还能防止%d次回复体力。回合结束时，每剩1次，你每个区域各弃置1张牌。"):format(value),
+    return ("还能防止%d次回复体力。回合结束时，每剩1次，每个区域各弃置1张牌。"):format(value),
       value > 1 and ("×" .. value) or nil
   end },
-  { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("本回合摸牌阶段摸牌数%s。", "摸牌") },
-  { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("本回合攻击范围%s。", "范围") },
-  { "qiao_jinqu-turn", "qiao__skill_weijin053_2", bonus("本回合手牌上限%s。", "上限") },
-  { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("本回合手牌上限%s。") },
-  { "qiao_sp_qianya", "qiao__skill_shu050_2", "【杀】和锦囊牌对你无效，直到你的下回合开始。" },
+  { Quan.JUEYAN_DRAW_MARK, "qiao__skill_wu019_1", bonus("摸牌阶段摸牌数%s。", "摸牌") },
+  { Quan.JUEYAN_RANGE_MARK, "qiao__skill_wu019_1", bonus("攻击范围%s。", "范围") },
+  { "qiao_jinqu-turn", "qiao__skill_weijin053_2", function(value)
+    return ("手牌上限+%d，〖奇制〗可发动次数+%d。"):format(value, value), "上限+" .. value
+  end },
+  { "qiao_sp_yajun-turn", "qiao__skill_wei021a_1", bonus("手牌上限%s。") },
+  { "qiao_sp_qianya", "qiao__skill_shu050_2", "【杀】和锦囊牌对{座次}无效。" },
   { "qiao_sp_ge_suits", "qiao_sp_ge", function(value)
     if type(value) ~= "table" or (value.count or 0) <= 0 then return end
     local symbols = Deck.suitSymbols(value.suits or {})
     local text = symbols ~= "" and (value.count .. " " .. symbols) or tostring(value.count)
     return ("当前置于武将牌上的“戈”共%d张（%s）。"):format(value.count, symbols), text
   end },
-  { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("因同势力〖夙兴〗，攻击范围%s。") },
-  { "qiao_sp_qimei_partner", "qiao__skill_jin088_1", function()
-    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
-  end },
-  { "qiao_sp_qimei_owner", "qiao__skill_jin088_1", function()
-    return "与配对角色手牌数或体力值变化至相同时，对方摸一张牌（每回合每项限一次）。"
-  end },
+  { "qiao_sp_suxing_bonus", "qiao__skill_han088_2", bonus("攻击范围%s。") },
   { "qiao_sp_kuaijian-phase", "qiao__skill_jin088_2", function(value)
     if value == 1 then return "本出牌阶段结束时失去1点体力。", "失去体力" end
-    if value == 2 then return "本出牌阶段结束时弃置两张牌。", "弃置两张" end
+    if value == 2 then return "本出牌阶段结束时弃置两张牌。", "弃牌" end
   end },
-  { "qiao_sp_qinke-turn", "qiao__skill_jin035_1", bonus("本回合手牌上限%s。") },
+  { "qiao_sp_qinke-turn", "qiao__skill_jin035_1", bonus("手牌上限%s。") },
   { "qiao_sp_xinghuo", "qiao__skill_wu088_3", function(value)
-    return ("本局造成的火焰伤害+%d。"):format(value), value > 1 and ("+" .. value) or nil
+    return ("造成的火焰伤害+%d。"):format(value), value > 1 and ("+" .. value) or nil
   end },
   { "qiao_sp_tongxing", "qiao__skill_jin044_2", function(value)
     if value > 0 then
-      return ("计算与其他角色的距离-%d，直到你的下回合开始。"):format(value), "-" .. value
+      return ("计算与其他角色的距离-%d。"):format(value), "-" .. value
     end
   end },
   { "qiao_sp_gongfen", "qiao__skill_shu039_2", function(value, player)
@@ -204,9 +222,9 @@ local entries = {
       or (sk and not sk:isEffectable(player)) or not room then
       return
     end
-    local SP = require "packages.qiao.pkg.qiao_sp.common"
-    if not SP.gongfenConditionMet(room, player) then return end
-    return "与你势力相同的角色已损失体力值之和大于人数，这些角色均能触发残躯。"
+    local met, lost, count = SP.gongfenConditionMet(room, player)
+    if not met then return end
+    return ("%s势力已损失的体力共%d点，超过势力人数%d。%s势力角色均能触发残躯。"):format(Fk:translate(player.kingdom), lost, count, Fk:translate(player.kingdom))
   end },
   { "qiao_sp_guanchao-phase", "qiao__skill_wu052_1", function(value)
     if type(value) ~= "table" or not value.dir then return end
@@ -214,11 +232,11 @@ local entries = {
     local suffix = value.locked and "-" or (value.lastStr or "")
     local badge = dirText .. suffix
     if value.locked then
-      return ("本出牌阶段已选%s并以无点数牌起手，后续无法再使用牌。"):format(dirText), badge
+      return ("已选%s并以无点数牌起手，后续无法再使用牌。"):format(dirText), badge
     elseif value.lastStr then
-      return ("本出牌阶段须按点数严格%s使用牌（上一张点数：%s），使用牌时摸一张牌。"):format(dirText, value.lastStr), badge
+      return ("须按点数严格%s使用牌（上一张点数：%s），使用牌时摸一张牌。"):format(dirText, value.lastStr), badge
     end
-    return ("本出牌阶段须按点数严格%s使用牌，使用牌时摸一张牌。"):format(dirText), badge
+    return ("须按点数严格%s使用牌，使用牌时摸一张牌。"):format(dirText), badge
   end },
   { "qiao_sp_jilei-turn", "qiao__skill_wei042_2", function(value)
     if type(value) ~= "table" or #value == 0 then return end
@@ -231,13 +249,13 @@ local entries = {
     end
     if #names == 0 then return end
     local text = table.concat(names, " ")
-    return ("本回合不能使用或打出%s手牌。"):format(table.concat(names, "、")), text
+    return ("不能使用或打出%s手牌。"):format(table.concat(names, "、")), text
   end },
   { "qiao_sp_wanglie_ban-phase", "qiao__skill_shu067_1", function()
-    return "本出牌阶段不能再使用手牌。", "不能使用手牌"
+    return "不能再使用手牌。"
   end },
-  { "qiao_sp_xiongling", "qiao__skill_qun209_2", "受到火焰伤害+1；每张【南蛮入侵】首次造成伤害后，你与伤害来源各摸一张牌，直到你的下回合开始。" },
-  { "qiao_sp_chonge", "qiao__skill_wei067_2", "处于满足〖冲轭〗条件的队列中，跳过弃牌阶段。" },
+  { "qiao_sp_xiongling", "qiao__skill_qun209_2", "受到火焰伤害+1；每张【南蛮入侵】首次造成伤害后，{座次}与伤害来源各摸一张牌。" },
+  { "qiao_sp_chonge", "qiao__skill_wei067_2", "跳过弃牌阶段。" },
   { "qiao_sp_liantun", "qiao__skill_han070_2", function(value)
     if type(value) ~= "table" or (value.display or 0) <= 0 then return end
     local parts = {}
@@ -247,53 +265,59 @@ local entries = {
     if (value.atk or 0) > 0 then
       table.insert(parts, ("小势力攻击范围+%d，且小势力角色在阵法中视为同势力"):format(value.atk))
     end
-    return ("因〖连屯〗，%s。"):format(table.concat(parts, "；")), "+" .. value.display
+    return ("%s。"):format(table.concat(parts, "；")), "+" .. value.display
   end },
-  { "qiao_sp_runwei_owners", "qiao__skill_wu078_1", function(value)
-    if type(value) ~= "table" or #value == 0 then return end
-    return "可消耗授权者持有的国战标记，或将其一枚国战标记当【杀】或【闪】使用或打出，直到授权者下回合开始。"
+  { SP.RUNWEI_OWNERS, "qiao__skill_wu078_1", function(_, player)
+    local details = {}
+    for _, source in ipairs(SP.runweiSources(Fk:currentRoom(), player)) do
+      local who = seat(source)
+      table.insert(details, ("直到%s下回合开始，可消耗%s的国战标记，或将%s的一枚国战标记当【杀】或【闪】使用或打出。"):format(who, who, who))
+    end
+    if #details > 0 then return table.concat(details, "\n") end
   end },
   { Longfei.SHARED_MARK, Longfei.LONG_FEI, function(value)
     if value > 0 then
-      return ("因队列中的〖龙飞〗拥有%d个共享翼从。"):format(value), tostring(value)
+      return ("拥有%d个共享翼从。"):format(value), tostring(value)
     end
   end },
   { "@qiao_zhaoran-phase", "qiao__skill_jin003_1", function(value)
-    if value == " " then return "本出牌阶段手牌公开。尚无花色结算过失去最后一张手牌的效果。" end
-    return "本出牌阶段手牌公开。已结算失去最后一张手牌的花色：" .. value .. "。", value
+    if value == " " then return "手牌公开。尚无花色结算过失去最后一张手牌的效果。" end
+    return "手牌公开。已结算失去最后一张手牌的花色：" .. value .. "。", value
   end },
-  { "qiao__skill_wu010_3-cleanup-granted", "qiao__skill_wu010_3", "本回合拥有〖英魂〗和〖英姿〗。" },
-  { "qiao_mushun_punish-turn", "qiao__retinue_skill_mushun", "本回合下次弃置牌或被其他角色弃置牌后，失去1点体力。" },
-  { "qiao__skill_han017_1-locked-turn", "qiao__skill_han017_1", "本回合不能再次发动〖戡难〗。" },
-  { "qiao__skill_hanwu071_2-turn", "qiao__skill_hanwu071_2", "本回合不能再次发动〖诫言〗。" },
-  { "qiao__skill_shujin082_1-turn", "qiao__skill_shujin082_1", "本回合〖孑守〗失效。" },
+  { "qiao__skill_wu010_3-cleanup-granted", "qiao__skill_wu010_3", "拥有〖英魂〗和〖英姿〗。" },
+  { "qiao_mushun_punish-turn", "qiao__retinue_skill_mushun", "下次弃置牌或被其他角色弃置牌后，失去1点体力。" },
+  { "qiao__skill_han017_1-locked-turn", "qiao__skill_han017_1", "不能再次发动〖戡难〗。" },
+  { "qiao__skill_hanwu071_2-turn", "qiao__skill_hanwu071_2", "不能再次发动〖诫言〗。" },
+  { "qiao__skill_shujin082_1-turn", "qiao__skill_shujin082_1", "〖孑守〗失效。" },
   { "qiao_luanchang_active", "qiao__skill_em_qun006_2", function(_, player)
     local room = Fk:currentRoom()
     local used = room and room.current and room.current:getMark("qiao_luanchang_count-turn") or 0
-    if used == 0 then return end
-    return ("乱常：所有角色使用【酒】无次数限制且每回合【酒】和【桃】合计至多被使用3张：已使用%d张。"):format(used), used .. "/3"
+    return ("直到%s下回合开始，所有角色使用【酒】无次数限制，每回合【酒】和【桃】合计至多使用3张。本回合已使用%d张。")
+      :format(seat(player), used), used > 0 and used .. "/3" or nil
   end },
-  { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("本回合手牌上限%s。") },
-  { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏，直到当前回合结束。" },
-  { "@qiao_gongqi-turn", "qiao__skill_wu028_1", bonus("本回合攻击范围%s。") },
-  { "@@qiao_xizhen-turn", "qiao__skill_qun079_1", "本回合不能使用或打出牌。" },
+  { MarkEnum.AddMaxCardsInTurn, "qiao_skill_status_hand_limit", bonus("手牌上限%s。") },
+  { "@@lure_tiger-turn", "@@lure_tiger-turn", "移出游戏。" },
+  { "@qiao_gongqi-turn", "qiao__skill_wu028_1", bonus("攻击范围%s。") },
+  { "@@qiao_xizhen-turn", "qiao__skill_qun079_1", "不能使用或打出牌。" },
   { BuchenMiddle.WEIGU_SUITS, "qiao__skill_shuwu081_1", function(suits)
     local symbols = Deck.suitSymbols(suits)
-    return "本回合不能使用" .. symbols .. "花色的牌。", symbols
+    return "不能使用" .. symbols .. "花色的牌。", symbols
   end },
   { "@qiao_duduan-turn", "qiao__skill_shu091_1", function(value)
     local names = table.map(value, function(id) return Fk:translate(id) end)
-    return "本回合不能使用或打出【" .. table.concat(names, "】或【") .. "】。", table.concat(names, "／")
+    return "不能使用或打出【" .. table.concat(names, "】或【") .. "】。", table.concat(names, "／")
   end },
-  { "@@qiao_skill_han005_2_source-noclear", "qiao__skill_han005_2", "本局因普通【杀】造成或受到的伤害+1。" },
-  { "@qiao_jin018_wudu", "qiao__skill_jin018_2", "手牌对所有角色公开，直到你的回合结束。" },
+  { "@@qiao_skill_han005_2_source-noclear", "qiao__skill_han005_2", "因普通【杀】造成或受到的伤害+1。" },
+  { "@qiao_jin018_wudu", "qiao__skill_jin018_2", "手牌对所有角色公开。" },
   { "@@qiao_bazhen_viewas", "qiao__retinue_skill_bazhenbing_viewas", "本次【调虎离山】结算中，可以将1张【杀】当【无懈可击】使用。" },
-  { "@@command4_effect-turn", "@@command4_effect-turn", "本回合不能使用或打出手牌，非锁定技失效。" },
-  { "@@command5_effect-turn", "@@command5_effect-turn", "本回合不能回复体力。" },
+  { "@@command4_effect-turn", "@@command4_effect-turn", "不能使用或打出手牌，非锁定技失效。" },
+  { "@@command5_effect-turn", "@@command5_effect-turn", "不能回复体力。" },
   { "@[qiao_keqing]", "qiao__skill_jin013_2", function(value)
-    local count = #value
-    return ("横置期间使用或打出牌时，当前%d个〖克清〗来源各令你弃置1张牌。来源再次发动〖克清〗或死亡时，其效果结束。"):format(count),
-      count > 1 and tostring(count) or nil
+    local details = {}
+    for _, source in ipairs(Text.playersById(value)) do
+      table.insert(details, ("直到%s再次发动〖克清〗或死亡，横置期间每次使用或打出牌时弃置一张牌。"):format(seat(source)))
+    end
+    if #details > 0 then return table.concat(details, "\n"), #details > 1 and tostring(#details) or nil end
   end },
   { "@[qiao_bingzhou_pairs]", "qiao__retinue_skill_bingzhou_langqi", function(value)
     local names = {}
@@ -303,7 +327,7 @@ local entries = {
       if other then table.insertIfNeed(names, Fk:translate("seat#" .. other.seat)) end
     end
     if #names == 0 then return end
-    return "本回合你与" .. table.concat(names, "、") .. "的双向距离均视为1。", table.concat(names, "／")
+    return "{座次}与" .. table.concat(names, "、") .. "的双向距离均视为1。", table.concat(names, "／")
   end },
 }
 
@@ -327,11 +351,20 @@ local watched = {
   [ZANSHI_DECREASE] = true,
   ["qiao_sp_zhukou_done-turn"] = true,
   ["qiao_sp_anguo_state"] = true,
+  [SP.QIMEI_HAND_DONE] = true,
+  [SP.QIMEI_HP_DONE] = true,
+  [SP.QIMEI_PARTNER] = true,
+  [SP.QIMEI_OWNER] = true,
+  ["qiao_sp_yinbing_protected"] = true,
+  ["qiao_sp_yinbing_targets"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
 
-function M.watches(mark) return watched[mark] == true or SlashStatus.watches(mark) end
+function M.watches(mark)
+  return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark)
+    or PortraitFormations.watches(mark) or PromptSkip.watches(mark)
+end
 
 local function append(states, id, skill, description, value)
   table.insert(states, {
@@ -347,9 +380,9 @@ local function appendZhoujun(states, player)
   if draw == 0 and slash == 0 and hand == 0 then return end
   local lines, details = {}, {}
   for _, field in ipairs({
-    { "本回合摸牌阶段摸牌数", draw },
-    { "本回合出牌阶段使用【杀】的次数上限", slash },
-    { "本回合手牌上限", hand },
+    { "摸牌阶段摸牌数", draw },
+    { "出牌阶段使用【杀】的次数上限", slash },
+    { "手牌上限", hand },
   }) do
     local label, number = table.unpack(field)
     local value = number == 0 and "0" or ("%+d"):format(number)
@@ -367,13 +400,13 @@ local function appendDuanchang(states, player, own)
   local affected = player:getMark(Duanchang.DISPLAY_MARK)
   if affected == 0 then return end
   if type(affected) ~= "table" then
-    append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL, "一张武将牌因〖断肠〗永久失去当时拥有的技能。")
+    append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL, "一张武将牌永久失去当时拥有的技能。")
     return
   end
 
   local function add(name)
     append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL,
-      name .. "因〖断肠〗永久失去当时拥有的技能。", name)
+      name .. "永久失去当时拥有的技能。", name)
   end
   for _, name in ipairs(affected.shown) do add(Fk:translate(name)) end
   local hidden = own and player:getTableMark(Duanchang.PRIVATE_MARK) or {}
@@ -404,7 +437,8 @@ local function appendCardCount(states, player, own)
     table.insert(details, ("〖逐寇〗本回合首次造成伤害后可摸至多%d张牌。"):format(math.min(5, used)))
   end
   if showPhaseUse then
-    table.insert(details, "〖图射〗于出牌阶段使用第X张牌指定目标后判定，X为此牌的目标角色数。")
+    local nextUse = phaseUsed + 1
+    table.insert(details, ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse))
   end
   if jili then
     local range = player:getAttackRange()
@@ -429,14 +463,103 @@ local function appendAnguo(states, player)
   if type(state) ~= "table" then return end
   if (state.maxcards or 0) > 0 then
     append(states, "qiao_sp_anguo_maxcards", "qiao__skill_wu037_1",
-      ("因同势力〖安国〗且装备区有防具牌，手牌上限+%d。"):format(state.maxcards),
+      ("手牌上限+%d。"):format(state.maxcards),
       "上限+" .. state.maxcards)
   end
   for _, cardName in ipairs(state.equips or {}) do
     local label = Fk:translate(cardName)
     append(states, "qiao_sp_anguo_equip_" .. cardName, "qiao__skill_wu037_1",
-      ("因同势力〖安国〗，视为装备着【%s】。"):format(label),
+      ("视为装备着【%s】。"):format(label),
       label)
+  end
+end
+
+local function visiblePileIds(player, pileName)
+  local pile = player:getPile(pileName)
+  if #pile == 0 then return {} end
+  if not Self then return table.simpleClone(pile) end
+  return table.filter(pile, function(id)
+    return Fk:getCardById(id) ~= nil and Self:cardVisible(id)
+  end)
+end
+
+local function appendYinbing(states, player)
+  local room = Fk:currentRoom()
+  if not room then return end
+  local protected = player:getMark("qiao_sp_yinbing_protected")
+  local targets = player:getMark("qiao_sp_yinbing_targets")
+  local selfCount = 0
+  local otherProtectors, otherTargets = {}, {}
+  local targetTotal = 0
+  if type(protected) == "table" then
+    for _, item in ipairs(protected) do
+      local holder = item and item.holder and room:getPlayerById(item.holder)
+      local count = item and tonumber(item.count) or 0
+      if holder and count > 0 then
+        if holder == player then
+          selfCount = selfCount + count
+        else
+          table.insert(otherProtectors, {
+            seat = Fk:translate("seat#" .. holder.seat),
+            count = count,
+          })
+        end
+      end
+    end
+  end
+  if type(targets) == "table" then
+    for _, item in ipairs(targets) do
+      local target = item and item.target and room:getPlayerById(item.target)
+      local count = item and tonumber(item.count) or 0
+      if target and count > 0 then
+        targetTotal = targetTotal + count
+        table.insert(otherTargets, {
+          seat = Fk:translate("seat#" .. target.seat),
+          count = count,
+        })
+      end
+    end
+  end
+
+  local zePile = player:getPile("qiao_sp_ze")
+  local zeIds = visiblePileIds(player, "qiao_sp_ze")
+  local zeQml = #zeIds > 0 and {
+    uri = "LunarLtk.Pages.InfoPopups",
+    name = "ViewPile",
+    prop = { name = "qiao_sp_ze", ids = zeIds },
+  } or nil
+
+  if selfCount > 0 then
+    local details = { ("受%s的〖引兵〗保护，剩余%d张“帻”。"):format(seat(player), selfCount) }
+    for _, item in ipairs(otherProtectors) do
+      table.insert(details, ("被%s的〖引兵〗保护，剩余%d张“帻”。"):format(item.seat, item.count))
+    end
+    for _, item in ipairs(otherTargets) do
+      table.insert(details, ("〖引兵〗保护%s，剩余%d张“帻”。"):format(item.seat, item.count))
+    end
+    local badgeCount = math.max(selfCount + targetTotal, #zePile)
+    append(states, "qiao_sp_ze", "qiao_sp_yinbing_protected",
+      table.concat(details, "\n"), tostring(badgeCount))
+    states[#states].qml = zeQml
+  else
+    if #otherTargets > 0 then
+      local details = {}
+      for _, item in ipairs(otherTargets) do
+        table.insert(details, ("〖引兵〗保护%s，剩余%d张“帻”。"):format(item.seat, item.count))
+      end
+      local badgeCount = math.max(targetTotal, #zePile)
+      append(states, "qiao_sp_ze", "qiao_sp_ze",
+        table.concat(details, "\n"), tostring(badgeCount))
+      states[#states].qml = zeQml
+    end
+    if #otherProtectors > 0 then
+      local details = {}
+      for _, item in ipairs(otherProtectors) do
+        table.insert(details, ("被%s的〖引兵〗保护，剩余%d张“帻”。"):format(item.seat, item.count))
+      end
+      append(states, "qiao_sp_yinbing_protected", "qiao_sp_yinbing_protected",
+        table.concat(details, "\n"))
+    end
   end
 end
 
@@ -452,6 +575,7 @@ function M.forPlayer(player, own)
       local description, parameter = render, nil
       if type(render) == "function" then description, parameter = render(value, player, own) end
       if description then
+        if description:find("{座次}", 1, true) then description = description:gsub("{座次}", seat(player)) end
         if parameter then
           append(states, mark, skill, description, parameter)
         else
@@ -472,34 +596,39 @@ function M.forPlayer(player, own)
       ("%d/%d"):format(used, limit))
   end
   local room = Fk:currentRoom()
-  if room and player.kingdom ~= "unknown" then
-    local sixSwords = SixSwords.bonus(room, player)
-    if sixSwords > 0 then
-      append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
-        ("与你势力相同的其他角色装备【吴六剑】，攻击范围+%d。"):format(sixSwords),
-        "+" .. sixSwords)
-    end
-    local fengyang = false
+  if room and SP.present(player) then
+    local partnerId = player:getMark(SP.QIMEI_PARTNER)
     for _, other in ipairs(room:getPresentPlayers()) do
-      if other:hasShownSkill("qiao__skill_wu086_2") and Heg.inFormationRelation(other, player) then
-        fengyang = true
-        break
+      if other.id == partnerId then
+        append(states, SP.QIMEI_PARTNER, "qiao__skill_jin088_1", qimeiState(player, other))
+      end
+      if other:getMark(SP.QIMEI_PARTNER) == player.id then
+        append(states, SP.QIMEI_OWNER, "qiao__skill_jin088_1", qimeiState(other, player))
       end
     end
-    if fengyang then
-      append(states, "qiao_fengyang", "qiao__skill_wu086_2",
-        "处于拥有〖风扬〗的队列中。")
+  end
+  if room and player.kingdom ~= "unknown" then
+    local holders = SixSwords.holders(room, player)
+    local sixSwords = #holders
+    if sixSwords > 0 then
+      append(states, "qiao_six_swords_bonus", "qiao__six_swords_skill",
+        ("%s装备【吴六剑】，%s的攻击范围+%d。"):format(Text.seats(holders), seat(player), sixSwords),
+        "+" .. sixSwords)
     end
   end
   appendZhoujun(states, player)
   appendAnguo(states, player)
+  appendYinbing(states, player)
   appendDuanchang(states, player, own)
+  if player:hasShownSkill(tunchu) and #player:getPile("qiao_sp_liang") > 0 then
+    append(states, "qiao_tunchu_slash_ban", tunchu, "不能使用【杀】。")
+  end
   for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
     local name = Fk:translate(skill)
     table.insert(states, {
       id = Han.STATUS_MARK,
       title = name .. "·中平",
-      description = ("因宇内曲衡铨，获得%s。\n%s"):format(name, Fk:getDescription(skill)),
+      description = ("获得〖%s〗。\n%s"):format(name, Fk:getDescription(skill)),
     })
   end
 
@@ -510,7 +639,7 @@ function M.forPlayer(player, own)
   if #banned > 0 then
     local symbols = Deck.suitSymbols(banned)
     append(states, "fuli", "qiao__skill_jin016_1",
-      "本回合不能使用或打出" .. symbols .. "牌。", symbols)
+      "不能使用或打出" .. symbols .. "牌。", symbols)
   end
 
   local usedSuits = Deck.suitSymbols(player:getTableMark(Deck.USED_SUITS))
@@ -519,7 +648,7 @@ function M.forPlayer(player, own)
   if bannedSuits == "" and type(legacySuits) == "string" then bannedSuits = legacySuits end
   if bannedSuits ~= "" or (usedSuits ~= "" and player:hasShownSkill(Deck.QIANBIAN)) then
     local description = "本阶段已使用的手牌花色：" .. (usedSuits == "" and "无" or usedSuits)
-      .. "\n本阶段禁止使用的手牌花色：" .. (bannedSuits == "" and "无" or bannedSuits)
+      .. "\n禁止使用的手牌花色：" .. (bannedSuits == "" and "无" or bannedSuits)
     append(states, Deck.BAN_DISPLAY, Deck.QIANBIAN, description, usedSuits == "" and bannedSuits or usedSuits)
   end
 
@@ -548,6 +677,9 @@ function M.forPlayer(player, own)
   end
 
   appendCardCount(states, player, own)
+  PortraitEffects.append(states, player, append)
+  PortraitFormations.append(states, player, append)
+  PromptSkip.appendStates(states, player, own)
   if player:hasShownSkill(tianshu) then
     local colors = { [Card.Red] = "红色", [Card.Black] = "黑色", [Card.NoColor] = "无色" }
     local color = colors[Fk:currentRoom():getBanner(M.tianshuLast)]

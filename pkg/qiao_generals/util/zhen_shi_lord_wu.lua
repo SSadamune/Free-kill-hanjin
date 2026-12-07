@@ -86,6 +86,7 @@ function M.addTempSkill(room, player, skillName)
   list[player.id] = list[player.id] or {}
   table.insertIfNeed(list[player.id], skillName)
   room:setTag(M.TEMP, list)
+  room:setPlayerMark(player, "qiao_fenghuo_grants-turn", table.simpleClone(list[player.id]))
 end
 
 function M.hasTemp(room, player)
@@ -101,6 +102,7 @@ function M.expireTemp(room, player)
   for _, skillName in ipairs(list[player.id] or {}) do
     room:handleAddLoseSkills(player, "-" .. skillName, M.SOURCE, false, true)
   end
+  room:setPlayerMark(player, "qiao_fenghuo_grants-turn", 0)
   list[player.id] = nil
   room:setTag(M.TEMP, next(list) ~= nil and list or nil)
 end

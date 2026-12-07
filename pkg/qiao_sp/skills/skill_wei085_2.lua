@@ -8,22 +8,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
---- 返回角色在其所在队列内按逆时针座次（行动顺序 getNextAlive）最近的另一名队列成员。
-local function nextInFormation(owner, actor)
-  local others = H.getFormationRelation(owner)
-  if #others == 0 then return nil end
-  local members = table.simpleClone(others)
-  table.insert(members, owner)
-  local cur = actor:getNextAlive(false)
-  while cur ~= nil and cur ~= actor do
-    if table.contains(members, cur) then
-      return cur
-    end
-    cur = cur:getNextAlive(false)
-  end
-  return nil
-end
-
 --- 返回角色可用于将装备牌当【杀】对 victim 使用的合法装备牌 ID。
 local function legalEquipSlashCards(responder, victim)
   if responder == nil or victim == nil or responder == victim then return {} end
@@ -55,14 +39,14 @@ skill:addEffect(fk.CardUseFinished, {
     if not H.inFormationRelation(player, target) then return false end
     local victim = player.room.current
     if not SP.present(victim) then return false end
-    local responder = nextInFormation(player, target)
+    local responder = SP.nextInFormation(player, target)
     if not responder or responder == victim then return false end
     return #legalEquipSlashCards(responder, victim) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local victim = room.current
-    local responder = nextInFormation(player, target)
+    local responder = SP.nextInFormation(player, target)
     local legal = legalEquipSlashCards(responder, victim)
     if #legal == 0 then return false end
     local picked = room:askToCards(responder, {

@@ -51,25 +51,25 @@ skill:addEffect(fk.AfterCardsMove, {
     local room = player.room
     local candidates = collectSlashes(room, player, data)
     if #candidates == 0 then return false end
-    local chosen = room:askToCards(player, {
-      min_num = 1,
-      max_num = #candidates,
-      include_equip = false,
-      pattern = tostring(Exppattern { id = candidates }),
-      expand_pile = candidates,
-      skill_name = skill.name,
-      cancelable = true,
+    local ok, dat = room:askToUseActiveSkill(player, {
+      skill_name = "#qiao__skill_han088_1_select",
       prompt = "#qiao__skill_han088_1-put",
+      cancelable = true,
+      no_indicate = true,
+      skip = true,
+      extra_data = { skillName = skill.name, candidates = candidates },
     })
-    if not chosen or #chosen == 0 then return false end
-    -- 若玩家选了多张同花色【杀】，每种花色仅保留首张。
+    if not ok or not dat or not dat.cards or #dat.cards == 0 then return false end
+    -- 服务端复核候选集合与花色互斥，确保每种花色至多保留一张。
     local used = existingGeSuits(player)
     local dedup = {}
-    for _, cid in ipairs(chosen) do
-      local c = Fk:getCardById(cid, true)
-      if c and c.suit ~= Card.NoSuit and not used[c.suit] then
-        used[c.suit] = true
-        table.insert(dedup, cid)
+    for _, cid in ipairs(dat.cards) do
+      if table.contains(candidates, cid) then
+        local c = Fk:getCardById(cid, true)
+        if c and c.suit ~= Card.NoSuit and not used[c.suit] then
+          used[c.suit] = true
+          table.insert(dedup, cid)
+        end
       end
     end
     if #dedup == 0 then return false end
@@ -95,6 +95,7 @@ skill:addEffect(fk.AfterCardsMove, {
 
 Fk:loadTranslationTable {
   [SP.GE_PILE] = "戈",
+  ["#qiao__skill_han088_1_select"] = "待旦",
   ["#qiao__skill_han088_1-put"] = "待旦：你可以将任意张不同花色的【杀】置于武将牌上称为“戈”，然后摸一张牌",
 }
 

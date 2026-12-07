@@ -27,6 +27,7 @@ local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local TrickTargets = require "packages.qiao.pkg.qiao_mode.rules.trick_targets"
 local ReactiveReveal = require "packages.qiao.pkg.qiao_mode.ai.reactive_reveal"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
@@ -383,6 +384,7 @@ function M.create(base, name)
       end
       RemovedTargets.installServer(self.room)
       TriggerSelection.install(self.room)
+      PromptSkip.installServer(self.room)
       MandatoryCards.install(self.room)
       FaqRules.installServer(self.room)
       Ascension.installTurnReveal()
@@ -405,6 +407,7 @@ function M.create(base, name)
       self.room:addSkill("qiao__wu_dimeng_expiry")
       self.room:addSkill("qiao__zongheng_rule")
       self.room:addSkill("qiao__sp_rules")
+      self.room:addSkill("#qiao_prompt_skip_rule")
       self.room:addSkill("#qiao_initial_prelight")
       self.room:addSkill("#qiao_minsi_display")
       require("packages.qiao.pkg.qiao_buchen.card_marks").install(self.room)

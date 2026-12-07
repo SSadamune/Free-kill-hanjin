@@ -172,13 +172,21 @@ function T:testKangruiChangesNextDamageAndThenMaxHandBase()
   run(function(room, actor, zhang, victim)
     general(room, zhang, "shu054")
     local base, hp = actor:getMaxCards(), victim.hp
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function getState(mark)
+      return table.find(Status.forPlayer(actor), function(state) return state.id == mark end)
+    end
     fixture.withSkillRequests(room, id("shu054_2"), { askToChoice = function() return "qiao_kangrui_damage" end }, function()
       room:loseHp(actor, 1, "test")
       lu.assertEquals(actor:getMark("qiao_kangrui_limit-turn"), 0)
+      lu.assertEquals(getState("qiao_kangrui_damage-turn").value, "伤害+1")
+      lu.assertNil(getState("qiao_kangrui_limit-turn"))
       room:damage { from = actor, to = victim, damage = 1 }
     end)
     lu.assertEquals(victim.hp, hp - 2)
     lu.assertEquals(actor:getMark("qiao_kangrui_limit-turn"), 1)
+    lu.assertNil(getState("qiao_kangrui_damage-turn"))
+    lu.assertEquals(getState("qiao_kangrui_limit-turn").value, "手牌上限")
     lu.assertTrue(actor:getMaxCards() < base)
   end)
 end

@@ -461,15 +461,38 @@ function T:testNestedUseOrderAndConsecutiveMarksStartFreshInTheNextTurn()
   end)
 end
 
-function T:testDiscardedWoodEquippedByKongyinStillDrawsOnce()
+function T:testDiscardedWoodSkipsKongyinAndStillDrawsIfMovedAfterDiscard()
   scenario("wu", "qiao_heg__em_wu010", function(room, lord, payer, collector)
+    -- 1. 大旗上的“薪”属于私人牌堆而非角色手牌/装备区，向秀〖空吟〗不得触发
     local wood = give(room, lord, "qiao__crossbow")
     lord:addToPile(W.pile, wood, true, W.source)
     room:handleAddLoseSkills(collector, "qiao__skill_jinqun078_1")
     local before = payer:getHandcardNum()
     room:throwCard(wood, "test_wood_payment", payer, payer)
-    lu.assertEquals(collector:getEquipments(Card.SubtypeWeapon), {wood})
+    lu.assertEquals(collector:getEquipments(Card.SubtypeWeapon), {})
+    lu.assertEquals(room:getCardArea(wood), Card.DiscardPile)
     lu.assertEquals(payer:getHandcardNum(), before + 2)
+
+    -- 2. “薪”弃入弃牌堆后若随即被其他效果移离弃牌堆，支付者仍按实际弃置摸两张
+    local wood2 = give(room, lord, "qiao__blade")
+    lord:addToPile(W.pile, wood2, true, W.source)
+    local snatched = false
+    local trigger = room.logic.trigger
+    function room.logic:trigger(timing, target, data, ...)
+      local ret = trigger(self, timing, target, data, ...)
+      if timing == fk.AfterCardsMove and not snatched and room:getCardArea(wood2) == Card.DiscardPile then
+        snatched = true
+        room:obtainCard(collector, wood2, true, fk.ReasonPrey, collector, "test_snatch_wood")
+      end
+      return ret
+    end
+    local before2 = payer:getHandcardNum()
+    local ok, err = pcall(room.throwCard, room, wood2, "test_wood_payment2", payer, payer)
+    room.logic.trigger = trigger
+    assert(ok, err)
+    lu.assertTrue(snatched)
+    lu.assertIs(room:getCardOwner(wood2), collector)
+    lu.assertEquals(payer:getHandcardNum(), before2 + 2)
   end)
 end
 

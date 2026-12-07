@@ -23,6 +23,7 @@ skill:addEffect(fk.Damaged, {
       local pos = #positions == 1 and positions[1] or room:askToChoice(p, {choices = positions, skill_name = skill.name, prompt = "#qiao_yongyi-hide::" .. to.id})
       local deputy = pos == "deputyGeneral"
       room:addTableMarkIfNeed(to, "RevealProhibited-turn", deputy and "d" or "m")
+      room:addTableMarkIfNeed(to, "qiao_reveal_yongyi-turn", deputy and "d" or "m")
       to:hideGeneral(deputy)
     end
   end,

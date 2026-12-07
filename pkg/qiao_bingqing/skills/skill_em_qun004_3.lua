@@ -21,6 +21,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if not turn then return end
     if p:hasSkill(luanji, true, true) then p:addSkill(luanji, skill.name)
     else room:handleAddLoseSkills(p, luanji, skill.name) end
+    room:setPlayerMark(p, "qiao_junshi_grant-turn", 1)
     turn:addExitFunc(function()
       require("packages.qiao.pkg.qiao_mode.rules.general_card_skills").detachSource(room, p, luanji, Fk.skills[skill.name])
     end)

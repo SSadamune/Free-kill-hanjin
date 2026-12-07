@@ -69,6 +69,11 @@ local function beginPendingRewrite(room, card, target)
   local turn = current and current:findParent(GameEvent.Turn, true)
   if turn == nil then return false end
   local use = current and current:findParent(GameEvent.UseCard, true)
+  local previous = room:getTag(PENDING_TAG)
+  if previous and previous.target ~= target.id then
+    local holder = room:getPlayerById(previous.target)
+    if holder then room:setPlayerMark(holder, "qiao_luoshui_pending-turn", 0) end
+  end
   room:setTag(PENDING_TAG, {
     turn = turn.id,
     index = index,
@@ -76,6 +81,7 @@ local function beginPendingRewrite(room, card, target)
     card = id,
     use = use and use.id or nil,
   })
+  room:setPlayerMark(target, "qiao_luoshui_pending-turn", 1)
   return true
 end
 

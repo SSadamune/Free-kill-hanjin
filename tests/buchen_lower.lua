@@ -621,7 +621,7 @@ function Testqiao_buchen_lower:testXueluAndZhaxiangShowSlashStatusAcrossUsesAndT
     room:loseHp(target, 1, "test")
     local zhaxiang = stateOf(target, "qiao_wu004_zhaxiang_times-turn")
     lu.assertEquals(zhaxiang.value, "")
-    lu.assertEquals(zhaxiang.description, "本回合使用红色【杀】无距离限制。")
+    lu.assertEquals(zhaxiang.description, "使用红色【杀】无距离限制。")
     lu.assertEquals(stateOf(target, "slash_count").value, "0/2")
     room.current, target.phase = target, Player.Play
     local hgSlash = give(room, target, "slash", Card.Spade)
@@ -760,7 +760,8 @@ function Testqiao_buchen_lower:testBaolieDoesNotBypassSlashWhileHidden()
     p:revealGeneral(false)
     lu.assertTrue(p:hasShownSkill("qiao__skill_shuwei041_1"))
     lu.assertTrue(p:canUse(slash), "明置豹烈应允许对体力不小于自己的目标出杀")
-    lu.assertStrContains(status.forPlayer(p).description, "豹烈 对体力值不低于自己的角色 无视次数")
+    lu.assertStrContains(status.forPlayer(p).description, "豹烈 对")
+    lu.assertStrContains(status.forPlayer(p).description, Fk:translate("seat#" .. target.seat))
     for _, other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other, "hp", 3) end
     lu.assertNil(status.forPlayer(p))
   end)

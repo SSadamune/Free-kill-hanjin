@@ -3,13 +3,12 @@ local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Wei = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
 
+local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local M = {}
 local title = "qiao_skill_status_slash_count"
 Fk:loadTranslationTable { [title] = "出杀次数" }
 
-local neifa = "@qiao_neifa-turn"
 local tianyiWin = "qiao_wu012_tianyi_win-turn"
-local tianyiLose = "qiao_wu012_tianyi_lose-turn"
 local tianyi = "qiao__skill_wu012_1"
 local slashResidue = MarkEnum.SlashResidue or "__slash_residue"
 local slashBypass = MarkEnum.SlashBypassTimes or "__slash_by_times"
@@ -29,14 +28,14 @@ local bypassEffects = {
   qiao__skill_shu003_1 = { shown = true },
   qiao__skill_qun060_1 = { shown = true },
   qiao__skill_shu042_1 = { shown = true, black = true, prefix = "首张黑色【杀】" },
-  qiao__skill_jin017_1 = { shown = true, target = true, prefix = "对横置角色" },
-  qiao__skill_shuwei041_1 = { shown = true, target = true, prefix = "对体力值不低于自己的角色" },
-  qiao__bian_rules = { source = "qiao__skill_han023_1", target = true, prefix = "对除奸指定角色" },
+  qiao__skill_jin017_1 = { shown = true, target = true },
+  qiao__skill_shuwei041_1 = { shown = true, target = true },
+  qiao__bian_rules = { source = "qiao__skill_han023_1", target = true },
   global_slash_targetmod = { source = title },
 }
 
 local watched = {
-  [tianyiWin] = true, [tianyiLose] = true, [zhaxiang] = true, [neifa] = true,
+  [tianyiWin] = true, [zhaxiang] = true,
   [SP.ANGUO_STATE] = true, [Quan.JUEYAN_SLASH_MARK] = true,
   [SP.XIACE_MINUS_MARK] = true, [SP.ZXC_SLASH_SPENT] = true, [SP.ZXC_SLASH_REFUND] = true,
   [Wei.kills] = true, ["qiao_han023_chujian-phase"] = true,
@@ -59,14 +58,18 @@ function M.watchesSkill(skill)
   return bypassEffects[skill] ~= nil or limitSources[skill] ~= nil or skill == "qiao__skill_wu037_1"
 end
 
-local function appliesBypass(mod, spec, room, player, slash)
-  if spec.shown and not player:hasShownSkill(mod:getSkeleton().name) then return false end
+local function bypassPrefix(mod, spec, room, player, slash)
+  if spec.shown and not player:hasShownSkill(mod:getSkeleton().name) then return end
   local card = spec.black and Fk:cloneCard(slash.name, Card.Spade, 1) or slash
   local phase = Player.HistoryPhase
-  if not spec.target then return mod:bypassTimesCheck(player, card.skill, phase, card) end
-  return table.find(room:getPresentPlayers(), function(target)
+  if not spec.target then
+    if mod:bypassTimesCheck(player, card.skill, phase, card) then return spec.prefix or "" end
+    return
+  end
+  local targets = table.filter(room:getPresentPlayers(), function(target)
     return target ~= player and mod:bypassTimesCheck(player, card.skill, phase, card, target)
   end)
+  if #targets > 0 then return "对" .. Text.seats(targets) end
 end
 
 function M.forPlayer(player)
@@ -112,17 +115,6 @@ function M.forPlayer(player)
     end
   end
 
-  local banned = false
-  for _, mod in ipairs(room.status_skills[ProhibitSkill] or {}) do
-    local skeleton = mod:getSkeleton()
-    local name = skeleton and skeleton.name
-    local source = name == "qiao__wu_turn_effects" and tianyi or name == "qiao__skill_qun233_1" and name
-    if source and mod:prohibitUse(player, slash) then
-      add(source, "", "禁止使用", "loss")
-      banned = true
-    end
-  end
-
   -- 底层以减少上限结算〖黠策〗，这里按已占用的额度显示，保留相同的剩余次数。
   local limit = SlashTiming.regularLimit(player, slash) + xiace
   addDelta(title, "上限", limit - 1 - knownDelta, true)
@@ -130,15 +122,17 @@ function M.forPlayer(player)
     local skeleton = mod:getSkeleton()
     local name = skeleton and skeleton.name
     local spec = bypassEffects[name]
-    if spec and appliesBypass(mod, spec, room, player, slash) then
-      add(spec.source or name, spec.prefix and spec.prefix .. " " or "", "无视次数", "gain")
+    local prefix = spec and bypassPrefix(mod, spec, room, player, slash)
+    if prefix then
+      add(spec.source or name, prefix ~= "" and prefix .. " " or "", "无视次数", "gain")
     end
   end
   if player:hasMark(MarkEnum.BypassTimesLimit) then add(title, "", "无视次数", "gain") end
-  if table.find(room:getPresentPlayers(), function(target)
+  local targets = table.filter(room:getPresentPlayers(), function(target)
     return target ~= player and target:hasMark(MarkEnum.BypassTimesLimitTo)
-  end) then
-    add(title, "对指定角色 ", "无视次数", "gain")
+  end)
+  if #targets > 0 then
+    add(title, "对" .. Text.seats(targets) .. " ", "无视次数", "gain")
   end
   if #lines == 0 then return end
 
@@ -147,7 +141,7 @@ function M.forPlayer(player)
     local scope = player.phase == Player.Play and Player.HistoryPhase or Player.HistoryTurn
     used = player:usedCardTimes("slash", scope)
   end
-  local x, y = used + xiace, banned and 0 or math.max(0, limit)
+  local x, y = used + xiace, math.max(0, limit)
   return {
     id = "slash_count", title = Fk:translate(title), value = ("%d/%d"):format(x, y),
     parameterized = true, description = table.concat(details, "\n"), tooltipLines = lines,

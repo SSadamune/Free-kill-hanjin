@@ -38,6 +38,7 @@ skill:addEffect(fk.TurnEnd, {
     local list = room:getTag(PENDING)
     table.removeOne(list, pendingFor(player)[1])
     room:setTag(PENDING, list)
+    room:removePlayerMark(player, "qiao_yicheng_pending-turn", 1)
     room:askToDiscard(player, table.simpleClone(payment))
   end,
 })
