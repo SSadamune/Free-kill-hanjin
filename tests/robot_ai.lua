@@ -1164,6 +1164,47 @@ function Testqiao_robot_ai:testForesightThroughPlayCard()
   end)
 end
 
+function Testqiao_robot_ai:testForesightSetsTheKnownLowValueCardAsideForImmediateDraw()
+  scenario(function(room, player)
+    local foresight = give(room, player, "qiao__foresight")
+    local weak = room:printCard("qiao__lightning", Card.Heart, 5)
+    local known = room:printCard("qiao__nullification", Card.Club, 5)
+    local replacement = room:printCard("qiao__jink", Card.Heart, 5)
+    for _, card in ipairs({ replacement, known, weak }) do
+      room:moveCards { ids = { card.id }, toArea = Card.DrawPile,
+        drawPilePosition = 1, moveReason = fk.ReasonPut }
+    end
+    player.serverplayer:setState(fk.Player_Robot)
+    room:useCard { from = player, tos = { player }, card = foresight }
+    lu.assertItemsEquals(player:getCardIds("h"), { known.id, replacement.id })
+    lu.assertEquals(room.draw_pile[#room.draw_pile], weak.id)
+  end)
+end
+
+function Testqiao_robot_ai:testDuelResponseUsesTheSameDamageAndCardCostValuation()
+  scenario(function(room, player, enemy, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, actor in ipairs({ ally, enemy }) do
+      actor:throwAllCards("he")
+      room:setPlayerProperty(actor, "hp", 3)
+      room:setPlayerProperty(actor, "shield", 0)
+    end
+    room:setPlayerProperty(player, "hp", 4)
+    room:setPlayerProperty(player, "shield", 0)
+    local slash = give(room, player, "qiao__slash")
+    room:useCard { from = ally, tos = { player }, card = Fk:cloneCard("qiao__duel") }
+    lu.assertEquals(player.hp, 3)
+    lu.assertEquals(ally.hp, 3)
+    lu.assertIs(room:getCardOwner(slash.id), player)
+
+    FkTest.setNextReplies(enemy, { "" })
+    room:useCard { from = enemy, tos = { player }, card = Fk:cloneCard("qiao__duel") }
+    lu.assertEquals(player.hp, 3)
+    lu.assertEquals(enemy.hp, 2)
+    lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_robot_ai:testPrefersConfirmedEnemyAndWeighsRiskWhenEveryoneIsHidden()
   scenario(function(room, player, enemy, ally, unknown)
     for _, target in ipairs(room.players) do

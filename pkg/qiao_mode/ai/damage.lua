@@ -210,7 +210,7 @@ function M.duel(ai, target, card, options)
   options = options or Util.DummyTable
   local reversed = options.reversed
   local source, victim = reversed and target or ai.player, reversed and ai.player or target
-  if source:prohibitUse(card) or source:isProhibited(victim, card) then return end
+  if not options.resolving and (source:prohibitUse(card) or source:isProhibited(victim, card)) then return end
   local prices = {}
   if not options.discardHand then
     for _, id in ipairs(ai.player:getHandlyIds()) do
@@ -228,9 +228,12 @@ function M.duel(ai, target, card, options)
     elseif Fk:getCardById(id).trueName == "slash" then known = known + 1 end
   end
 
-  local amount = options.use and M.cardAmount(card, options.use) or 1
+  local amount = options.hitAmount or (options.use and M.cardAmount(card, options.use) or 1)
   local hit = M.assess(ai, target, amount, fk.NormalDamage, { source = ai.player, card = card, use = options.use })
-  local miss = M.assess(ai, ai.player, 1, fk.NormalDamage, { source = target, card = card })
+  local missAmount = options.missAmount or (options.use and M.cardAmount(card, {
+    from = target, additionalDamage = options.use.additionalDamage,
+  }) or 1)
+  local miss = M.assess(ai, ai.player, missAmount, fk.NormalDamage, { source = target, card = card })
   local win, spent = 0, 0
   local chance = 0.75 ^ unknown
   for count = 0, unknown do
@@ -239,8 +242,25 @@ function M.duel(ai, target, card, options)
     for i = 1, math.min(needed, #prices) do spent = spent + chance * prices[i] end
     chance = chance * (unknown - count) / (count + 1) / 3
   end
-  return Personality.binaryValue(ai, math.min(1, win), M.value(hit), miss.balance) - spent
+  local missValue = (options.resolving or options.use) and M.value(miss) or miss.balance
+  return Personality.binaryValue(ai, math.min(1, win), M.value(hit), missValue) - spent
 end
+function M.shouldAnswerDuel(ai, effect)
+  local player, card = ai.player, effect.card
+  local other = effect.from == player and effect.to or effect.from
+  if not other or other == player or effect:getResponseTimes(player) ~= 1
+    or effect:getResponseTimes(other) ~= 1 then return true end
+
+  local function amount(source)
+    return M.cardAmount(card, { from = source, additionalDamage = effect.additionalDamage })
+  end
+  local take = M.assess(ai, player, amount(other), fk.NormalDamage, { source = other, card = card })
+  local respond = M.duel(ai, other, card, {
+    reversed = true, resolving = true, hitAmount = amount(player), missAmount = amount(other),
+  })
+  return respond == nil or respond > M.value(take)
+end
+
 function M.group(ai, card, targets)
   local hits = {}
   local nature, amount = M.cardNature(card), M.cardAmount(card, nil, ai.player)

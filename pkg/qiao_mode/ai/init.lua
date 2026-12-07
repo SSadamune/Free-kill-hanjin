@@ -245,8 +245,12 @@ function Robot:handleAskForResponseCard(data)
     and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then
     local reply = ViewAs.response(self, data[2])
-    local effect = Damage.effect(self, self.player)
+    local effect = Damage.effect(self)
+    if data[2] == "slash" and effect and effect.card and effect.card.trueName == "duel"
+      and type(reply) == "table" and type(reply.card) == "number"
+      and not Damage.shouldAnswerDuel(self, effect) then return "" end
     local expected = data[2] == "slash" and "savage_assault" or "archery_attack"
+    if effect and effect.to ~= self.player then effect = nil end
     if effect and effect.card and effect.card.trueName == expected
       and Damage.acceptIncoming(self, effect, Reactions.responseCost(self, reply, data[2])) then return "" end
     return reply or BuchenResponse.aocai(self)
