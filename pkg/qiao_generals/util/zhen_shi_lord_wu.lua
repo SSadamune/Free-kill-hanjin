@@ -1,6 +1,7 @@
 -- EM(WU001) 孙权的缘江烽火图公共入口。
 -- 烽火是持旗君主私人牌堆中的公开牌；这里只提供旗牌堆、技能 ID、君主与
 -- 吴势力判定。所有判定只读公开或自身可见状态，供服务端与客户端共用。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local M = {}
 
 M.PILE = "qiao_em_wu001_fenghuo"
@@ -44,7 +45,7 @@ function M.isWu(player)
 end
 
 function M.flagActive(player)
-  return M.isWu(player) and player:hasShownSkill(M.JIAHE) and player:hasSkill(M.FLAG)
+  return M.isWu(player) and PublicSkills.isShown(player, M.JIAHE) and player:hasSkill(M.FLAG)
 end
 
 --- 当前持旗君主：嘉禾已明置有效、缘江烽火图来源实际存在、且为吴势力。
@@ -86,6 +87,7 @@ function M.addTempSkill(room, player, skillName)
   list[player.id] = list[player.id] or {}
   table.insertIfNeed(list[player.id], skillName)
   room:setTag(M.TEMP, list)
+  room:setPlayerMark(player, "qiao_fenghuo_grants-turn", table.simpleClone(list[player.id]))
 end
 
 function M.hasTemp(room, player)
@@ -101,6 +103,7 @@ function M.expireTemp(room, player)
   for _, skillName in ipairs(list[player.id] or {}) do
     room:handleAddLoseSkills(player, "-" .. skillName, M.SOURCE, false, true)
   end
+  room:setPlayerMark(player, "qiao_fenghuo_grants-turn", 0)
   list[player.id] = nil
   room:setTag(M.TEMP, next(list) ~= nil and list or nil)
 end

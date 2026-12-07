@@ -84,6 +84,10 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
   local room, player, target = FkTest.room, p(1), p(2)
   local jingce = "qiao__skill_wei032_1"
   local choices, hpAtJingce
+  local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local function guduStatus()
+    return table.find(Status.forPlayer(target), function(entry) return entry.id == "qiao_gudu_pending-turn" end)
+  end
   inRoom(function()
     room.current = player
     target.hp = 2
@@ -101,6 +105,8 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
   }, function()
     inRoom(function()
       room:recover { who = target, num = 1, recoverBy = target, skillName = "test" }
+      lu.assertEquals(guduStatus().value, "")
+      lu.assertNotStrContains(guduStatus().description, "吉平")
       skill_test.withSkillRequests(room, "trigger", {
         askToChoices = function(self, who, params)
           lu.assertIs(who, target)
@@ -115,6 +121,7 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
           end,
         }, function()
           room.logic:trigger(fk.TurnEnd, player, TurnData:new(player, "game_rule", { Player.Start }))
+          lu.assertNil(guduStatus())
         end)
       end)
     end)

@@ -129,16 +129,17 @@ local DISPLAY_TAG = "qiao_duanchang_cards"
 Fk:loadTranslationTable { [M.DISPLAY_MARK] = "断肠" }
 
 local function displayedCards(player, affected)
-  local shown, hidden = {}, {}
+  local shown, hidden, positions = {}, {}, {}
   if not player.dead then
     for _, deputy in ipairs({ false, true }) do
       local name = Exchange.actualGeneral(player, deputy)
       if affected[name] then
+        table.insert(positions, deputy and "deputy" or "main")
         table.insert(Exchange.isRevealed(player, deputy) and shown or hidden, name)
       end
     end
   end
-  return shown, hidden
+  return shown, hidden, positions
 end
 
 function M.install(room)
@@ -152,13 +153,14 @@ local function refreshDisplay(room)
   local affected = room:getTag(DISPLAY_TAG)
   if not affected then return end
   for _, player in ipairs(room.players) do
-    local shown, hidden = displayedCards(player, affected)
+    local shown, hidden, positions = displayedCards(player, affected)
     local before = player:getMark(M.DISPLAY_MARK)
     if #shown + #hidden == 0 then
       if before ~= 0 then room:setPlayerMark(player, M.DISPLAY_MARK, 0) end
-    elseif type(before) ~= "table" or before.hidden ~= #hidden or not table.isEqual(before.shown, shown) then
-      -- A public tag names only revealed cards. A hidden card contributes just its count.
-      room:setPlayerMark(player, M.DISPLAY_MARK, { shown = shown, hidden = #hidden })
+    elseif type(before) ~= "table" or before.hidden ~= #hidden or not table.isEqual(before.shown, shown)
+      or not table.isEqual(before.positions or {}, positions) then
+      -- Only positions and the names of revealed cards are public.
+      room:setPlayerMark(player, M.DISPLAY_MARK, { shown = shown, hidden = #hidden, positions = positions })
     end
     if not table.isEqual(player.tag.qiaoDuanchangHidden or {}, hidden) then
       player.tag.qiaoDuanchangHidden = hidden

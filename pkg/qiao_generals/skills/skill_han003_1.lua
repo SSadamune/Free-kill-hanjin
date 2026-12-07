@@ -82,6 +82,7 @@ skill:addEffect(fk.EventPhaseStart, {
     end
     target:hideGeneral(isDeputy)
     room:addTableMarkIfNeed(target, MarkEnum.RevealProhibited .. "-turn", place)
+    room:addTableMarkIfNeed(target, "qiao_reveal_yujue-turn", place)
   end,
 })
 

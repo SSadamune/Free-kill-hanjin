@@ -474,9 +474,9 @@ function Testqiao_buchen_lower:testZhusaiPolicyMarkKeepsXueluStatusAndOrdinarySl
               if notification ~= "QiaoSkillStatusChanged" then return end
               local virtual = Fk:cloneCard("qiao__slash")
               local temporary = policy.activePolicy(Fk:currentRoom(), source, virtual)
-              local state = table.find(board:skillStates(source.id), function(entry) return entry.id == mark end)
-              lu.assertEquals(state.value, "剩1")
-              lu.assertStrContains(state.description, "已用1／上限2")
+              local state = table.find(board:skillStates(source.id), function(entry) return entry.id == "slash_count" end)
+              lu.assertEquals(state.value, "1/2")
+              lu.assertEquals(state.description, "用杀次数 1\n血路 上限+1")
               if type(data[3]) == "table" then
                 lu.assertEquals(temporary.kind, policy.KIND_EXPLICIT)
                 local proxy = virtual:getSkill(source)
@@ -527,7 +527,7 @@ function Testqiao_buchen_lower:testZhusaiPolicyMarkKeepsXueluStatusAndOrdinarySl
   lu.assertTrue(completed, "逐塞的标记刷新和用牌结算应运行到最后一个断言")
 end
 
-function Testqiao_buchen_lower:testXueluAndZhaxiangDisplayRemainingSlashTimesAcrossUsesAndTurnEnd()
+function Testqiao_buchen_lower:testXueluAndZhaxiangShowSlashStatusAcrossUsesAndTurnEnd()
   play("hanwei031", function(room, p, target)
     local client_room = __dofile("../../../tests/support/client_room.lua")
     local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
@@ -550,7 +550,17 @@ function Testqiao_buchen_lower:testXueluAndZhaxiangDisplayRemainingSlashTimesAcr
       return found
     end
 
-    -- 连续两次使用锦囊并弃牌：剩余【杀】次数依次变为 2、3。
+    -- 无修正时，效果结算中无次数限制的【杀】也不会创建出杀标签。
+    local other = room.players[4]
+    lu.assertNil(stateOf(p, "slash_count"))
+    local otherHp = other.hp
+    FkTest.setNextReplies(other, { "__cancel" })
+    room:useCard { from = p, tos = { other }, card = Fk:cloneCard("qiao__slash") }
+    lu.assertEquals(other.hp, otherHp - 1)
+    lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), 0)
+    lu.assertNil(stateOf(p, "slash_count"))
+
+    -- 连续两次使用锦囊并弃牌，出杀上限依次变为 2、3。
     for idx, mat in ipairs({ d1, d2 }) do
       T.withSkillRequests(room, s, { askToDiscard = function()
         room:throwCard(mat.id, s, p, p)
@@ -561,27 +571,31 @@ function Testqiao_buchen_lower:testXueluAndZhaxiangDisplayRemainingSlashTimesAcr
       local st = stateOf(p, "qiao_xuelu-turn")
       lu.assertNotNil(st)
       lu.assertEquals(st.title, "血路")
-      lu.assertEquals(st.value, "剩" .. (idx + 1))
+      lu.assertEquals(st.value, "")
+      lu.assertEquals(stateOf(p, "slash_count").value, ("0/%d"):format(idx + 1))
     end
 
-    -- 效果中直接结算的【杀】不计入出牌阶段常规次数；通过常规空闲出牌回包使用的【杀】计入次数并将剩余次数从 3 扣减为 2。
+    -- 已有标签时，无次数限制的效果用【杀】保持原有标签与来源，通常用【杀】使计数增加。
+    local before = stateOf(p, "slash_count")
+    lu.assertEquals(before.value, "0/3")
+    lu.assertEquals(before.valueParts[3].tone, "gain")
     FkTest.setNextReplies(target, { "__cancel" })
     room:useCard { from = p, tos = { target }, card = Fk:cloneCard("qiao__slash") }
     lu.assertEquals(p:usedCardTimes("slash", Player.HistoryTurn), 0)
-    lu.assertEquals(stateOf(p, "qiao_xuelu-turn").value, "剩3")
+    lu.assertEquals(stateOf(p, "slash_count"), before)
 
     FkTest.setNextReplies(target, { "__cancel" })
     local idleSlash = room:handleUseCardReply(p, { card = slashCard.id, targets = { target.id } })
     room:useCard(idleSlash)
     lu.assertEquals(p:usedCardTimes("slash", Player.HistoryTurn), 1)
-    local afterSlash = stateOf(p, "qiao_xuelu-turn")
-    lu.assertEquals(afterSlash.value, "剩2")
-    lu.assertStrContains(afterSlash.description, "已用1／上限3，剩余2次")
+    local afterSlash = stateOf(p, "slash_count")
+    lu.assertEquals(afterSlash.value, "1/3")
+    lu.assertEquals(afterSlash.description, "用杀次数 1\n血路 上限+2")
 
     room:clearHistory(Player.HistoryPhase)
     lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), 0)
     lu.assertEquals(p:usedCardTimes("slash", Player.HistoryTurn), 1)
-    lu.assertEquals(stateOf(p, "qiao_xuelu-turn").value, "剩3")
+    lu.assertEquals(stateOf(p, "slash_count").value, "0/3")
     p.phase = Player.Finish
     lu.assertEquals(stateOf(p, "qiao_xuelu-turn").value, "弃2")
     local discard = give(room, target, "jink")
@@ -600,25 +614,29 @@ function Testqiao_buchen_lower:testXueluAndZhaxiangDisplayRemainingSlashTimesAcr
     -- 回合结束清空历史：状态清零消失。
     room:clearHistory(Player.HistoryTurn)
     lu.assertNil(stateOf(p, "qiao_xuelu-turn"))
+    lu.assertNil(stateOf(p, "slash_count"))
 
-    -- 覆盖同类正式来源：黄盖〖诈降〗在回合内显示剩余次数并随用【杀】扣减，回合外仅显示 +1。
+    -- 〖诈降〗的出杀数汇总到公共标签，独立标签只保留距离效果。
     T.installDualGenerals(room, target, { main = "qiao_heg__wu004", deputy = "qiao_test__wu_2", kingdom = "wu" })
     room:loseHp(target, 1, "test")
-    lu.assertEquals(stateOf(target, "qiao_wu004_zhaxiang_times-turn").value, "+1")
+    local zhaxiang = stateOf(target, "qiao_wu004_zhaxiang_times-turn")
+    lu.assertEquals(zhaxiang.value, "")
+    lu.assertEquals(zhaxiang.description, "使用红色【杀】无距离限制。")
+    lu.assertEquals(stateOf(target, "slash_count").value, "0/2")
     room.current, target.phase = target, Player.Play
-    lu.assertEquals(stateOf(target, "qiao_wu004_zhaxiang_times-turn").value, "剩2")
     local hgSlash = give(room, target, "slash", Card.Spade)
     FkTest.setNextReplies(p, { "__cancel" })
     local hgIdle = room:handleUseCardReply(target, { card = hgSlash.id, targets = { p.id } })
     room:useCard(hgIdle)
-    lu.assertEquals(stateOf(target, "qiao_wu004_zhaxiang_times-turn").value, "剩1")
+    lu.assertEquals(stateOf(target, "slash_count").value, "1/2")
     room:clearHistory(Player.HistoryPhase)
     lu.assertEquals(target:usedCardTimes("slash", Player.HistoryTurn), 1)
-    lu.assertEquals(stateOf(target, "qiao_wu004_zhaxiang_times-turn").value, "剩2")
+    lu.assertEquals(stateOf(target, "slash_count").value, "0/2")
     target.phase = Player.Finish
-    lu.assertEquals(stateOf(target, "qiao_wu004_zhaxiang_times-turn").value, "+1")
+    lu.assertEquals(stateOf(target, "slash_count").value, "1/2")
     room:clearHistory(Player.HistoryTurn)
     lu.assertNil(stateOf(target, "qiao_wu004_zhaxiang_times-turn"))
+    lu.assertNil(stateOf(target, "slash_count"))
   end)
 end
 
@@ -655,12 +673,12 @@ function Testqiao_buchen_lower:testTusheTracksPlayPhaseOrdinalAndDrawsOnceForMat
     end
     startPhase:exec()
 
-    -- 进入真实出牌阶段：从 0 开始显示，依次计第 1、2、3 张牌。
+    -- 进入真实出牌阶段后从第一张牌开始显示，依次计第 1、2、3 张牌。
     local playPhase = GameEvent.Phase:create(PhaseData:new { who = p, reason = "game_rule", phase = Player.Play })
     function playPhase:main()
       p.phase = Player.Play
       room:broadcastProperty(p, "phase")
-      lu.assertEquals(phaseCountState().value, "0")
+      lu.assertNil(phaseCountState())
 
       -- 第 1 张牌指定 2 名目标（序号 1 ~= 目标数 2）：不触发图射。
       local c1 = give(room, p, "amazing_grace")
@@ -708,7 +726,7 @@ function Testqiao_buchen_lower:testTusheTracksPlayPhaseOrdinalAndDrawsOnceForMat
     function secondPlay:main()
       p.phase = Player.Play
       room:broadcastProperty(p, "phase")
-      lu.assertEquals(phaseCountState().value, "0")
+      lu.assertNil(phaseCountState())
     end
     secondPlay:exec()
   end)
@@ -737,9 +755,15 @@ function Testqiao_buchen_lower:testBaolieDoesNotBypassSlashWhileHidden()
     lu.assertFalse(p:hasShownSkill("qiao__skill_shuwei041_1"))
     lu.assertFalse(p:canUse(slash), "暗置且仅预亮的豹烈不能绕过出杀次数")
     lu.assertFalse(p:canUseTo(slash, target), "暗置且仅预亮的豹烈不能绕过距离")
+    local status = require "packages.qiao.pkg.qiao_mode.slash_status"
+    lu.assertNil(status.forPlayer(p))
     p:revealGeneral(false)
     lu.assertTrue(p:hasShownSkill("qiao__skill_shuwei041_1"))
     lu.assertTrue(p:canUse(slash), "明置豹烈应允许对体力不小于自己的目标出杀")
+    lu.assertStrContains(status.forPlayer(p).description, "豹烈 对")
+    lu.assertStrContains(status.forPlayer(p).description, Fk:translate("seat#" .. target.seat))
+    for _, other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other, "hp", 3) end
+    lu.assertNil(status.forPlayer(p))
   end)
 end
 

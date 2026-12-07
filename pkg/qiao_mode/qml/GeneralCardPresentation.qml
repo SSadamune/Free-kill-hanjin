@@ -39,10 +39,18 @@ QtObject {
 
   function appearanceFor(name) {
     if (!name || name === "anjiang") return { factions: [] };
-    const resolved = inRoom ? factions?.[name] : undefined;
-    const picture = GuestIllustration.picture(name,
-      enabledInContext && (inRoom || registeredGuests[name]?.length > 0));
-    return { picture, factions: resolved === undefined ? printedFactions(name) : sanitizeFactions(resolved) };
+    if (inRoom) {
+      const resolved = factions?.[name];
+      return {
+        picture: GuestIllustration.picture(name, enabledInContext),
+        factions: resolved === undefined ? printedFactions(name) : sanitizeFactions(resolved),
+      };
+    }
+    const guests = enabledInContext ? sanitizeFactions(registeredGuests?.[name]) : [];
+    return {
+      picture: GuestIllustration.picture(name, guests.length > 0),
+      factions: guests.length > 0 ? guests : printedFactions(name),
+    };
   }
 
   // Core and utility create their delegates dynamically. Attach once at the

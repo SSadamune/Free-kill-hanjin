@@ -1,5 +1,6 @@
 -- WU019 陆抗 · 恪守
 -- 你可以将两张牌当【闪】或【无懈可击】使用且具有<孤军→获得或消耗一枚阴阳鱼标记>。
+local AttributeMarks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
 local H = require "packages.hegemony.util"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
@@ -42,7 +43,7 @@ Adaptation.registerEffect(EFFECT_NAME, {
     elseif pick == OPT_CONSUME_MAX and from:getMark("@!!yinyangfish") > 0 then
       H.removeHegMark(room, from, "yinyangfish", 1)
       if RemovedTargets.isPresent(from) then
-        room:addPlayerMark(from, MarkEnum.AddMaxCardsInTurn, 2)
+        AttributeMarks.addHandLimit(room, from, "@!!yinyangfish", 2)
       end
     else
       H.addHegMark(from, "yinyangfish", 1)

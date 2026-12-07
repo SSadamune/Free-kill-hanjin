@@ -1,4 +1,5 @@
 -- SP 分包共享辅助：首次明置登记、在场查询、装备副类别计数与回合失牌计数。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
@@ -57,6 +58,7 @@ M.QIMEI_HP_DONE = "qiao_sp_qimei_hp-turn"
 M.KUAIJIAN_MARK = "qiao_sp_kuaijian-phase"
 M.QINKE_MARK = "qiao_sp_qinke-turn"
 M.ZHUKOU_DONE = "qiao_sp_zhukou_done-turn"
+M.ZHUKOU_DRAW = "qiao_sp_zhukou_draw-turn"
 M.XINGHUO_MARK = "qiao_sp_xinghuo"
 M.TONGXING_MARK = "qiao_sp_tongxing"
 M.MIBEI_CARD_MARK = "@@qiao_sp_mibei-inhand-turn"
@@ -64,6 +66,7 @@ M.MIBEI_IDS_MARK = "qiao_sp_mibei_cards-turn"
 M.TIAN_PILE = "qiao_sp_tian"
 M.GONGFEN_MARK = "qiao_sp_gongfen"
 M.ZXC_SLASH_SPENT = "qiao_sp_zxc_slash_spent-turn"
+M.ZXC_SLASH_REFUND = "qiao_sp_zxc_slash_refund-phase"
 M.TARGETED_IDS = "qiao_sp_targeted_ids-turn"
 M.XIANGBEI_MARK = "qiao_sp_xiangbei"
 M.TANFENG_HIT_MARK = "qiao_sp_tanfeng_hit-turn"
@@ -296,7 +299,23 @@ function M.suxingGeCards(room, player)
   return ids
 end
 
---- 检查关银屏〖共愤〗对某名已明置持有者是否满足“同势力已损体力之和 > 同势力人数”。
+--- 返回角色在其所在队列内按逆时针座次（行动顺序 getNextAlive）最近的另一名队列成员。
+function M.nextInFormation(owner, actor)
+  local others = heg().getFormationRelation(owner)
+  if #others == 0 then return nil end
+  local members = table.simpleClone(others)
+  table.insert(members, owner)
+  local cur = actor:getNextAlive(false)
+  while cur ~= nil and cur ~= actor do
+    if table.contains(members, cur) then
+      return cur
+    end
+    cur = cur:getNextAlive(false)
+  end
+  return nil
+end
+
+--- 返回〖共愤〗的判定与公开的体力、人数统计。
 function M.gongfenConditionMet(room, owner)
   if room == nil or owner == nil or not M.present(owner) then return false end
   if owner.kingdom == "unknown" then return false end
@@ -308,7 +327,7 @@ function M.gongfenConditionMet(room, owner)
       lost = lost + math.max(0, (p.maxHp or 0) - (p.hp or 0))
     end
   end
-  return count > 0 and lost > count
+  return count > 0 and lost > count, lost, count
 end
 
 --- 检查某名角色是否因同势力明置且有效的关银屏〖共愤〗而满足残躯。
@@ -695,7 +714,7 @@ function M.liantunAttackRangeBonus(room, player)
   local H
   local bonus = 0
   for _, owner in ipairs(room.players) do
-    if owner:hasShownSkill("qiao__skill_han070_2") and M.present(owner)
+    if PublicSkills.isShown(owner, "qiao__skill_han070_2") and M.present(owner)
       and (sk == nil or sk:isEffectable(owner)) then
       if not H then
         H = heg()

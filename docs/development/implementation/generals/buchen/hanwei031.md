@@ -10,6 +10,8 @@
 
 鲍信在自己的回合使用锦囊牌后，〖血路〗要求他弃置一张牌，随后本回合使用【杀】的次数上限 +1。 接线入口为 `fk.CardUseFinished`、`targetmod`、`fk.EventPhaseStart`。 [qiao__skill_hanwei031_1](../../../../../pkg/qiao_buchen/skills/skill_hanwei031_1.lua)
 
+上限增益进入[出杀次数标签](../../skill-ui.md#出杀次数)。独立「血路」标签保留结束阶段的弃牌效果，并于结束阶段显示当前可弃张数。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/han-wei031-baoxin.md#验收场景)

@@ -1,3 +1,4 @@
+local AttributeMarks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
 local H = require "packages.hegemony.util"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
@@ -179,7 +180,7 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     if not consumeOne(room, player, { "yinyangfish", "wild" }) then return end
-    room:addPlayerMark(player, MarkEnum.AddMaxCardsInTurn, 2)
+    AttributeMarks.addHandLimit(room, player, "@!!yinyangfish", 2)
     room:broadcastProperty(player, "MaxCards")
   end,
 })

@@ -29,6 +29,7 @@ local function recordDelay(room, to)
   local list = room:getTag(PENDING) or {}
   table.insert(list, { target = to.id, turn = turnId(room) })
   room:setTag(PENDING, list)
+  room:addPlayerMark(to, "qiao_yicheng_pending-turn", 1)
 end
 
 skill:addEffect(fk.TargetConfirmed, {

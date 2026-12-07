@@ -494,6 +494,12 @@ function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
       GameEvent.Phase:create(PhaseData:new { who = tb, reason = "game_rule", phase = Player.Finish }):exec()
     end)
     lu.assertEquals(ally:getHandcardNum(), 2, "襄北令队友甲立摸2张")
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function xiangbeiState(player)
+      return table.find(Status.forPlayer(player), function(entry) return entry.id == SP.XIANGBEI_MARK end)
+    end
+    lu.assertEquals(xiangbeiState(ally).value, "")
+    lu.assertEquals(xiangbeiState(tb).value, "")
 
     -- 放 2 张杀在牌堆顶供甲摸牌阶段亮出并依次使用
     local topS1 = room:printCard("qiao__slash", Card.Spade, 5)
@@ -529,6 +535,8 @@ function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
       GameEvent.Phase:create(PhaseData:new { who = ally, reason = "game_rule", phase = Player.Draw }):exec()
     end)
     lu.assertEquals(ally:getHandcardNum(), allyH, "襄北替换摸牌阶段，不正常摸牌")
+    lu.assertNil(xiangbeiState(ally))
+    lu.assertNotNil(xiangbeiState(tb))
     lu.assertEquals(foe1.hp, f1Hp - 1, "甲使用亮出的第一张杀")
     lu.assertEquals(foe2.hp, f2Hp - 1, "甲依次使用亮出的第二张杀")
 
@@ -612,6 +620,12 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
     local bNewJink = give(b, "qiao__jink", Card.Club, 9)
     lu.assertFalse(b:prohibitUse(bShownJink), "乙仍可使用本次展示过的闪")
     lu.assertTrue(b:prohibitUse(bNewJink), "乙本回合不能使用未展示（新摸）的闪")
+    local limited = statusEntry(b, SP.TANFENG_LIMIT_MARK)
+    lu.assertEquals(limited.title, "探锋")
+    lu.assertEquals(limited.value, "2")
+    lu.assertEquals(limited.description, "只能使用或打出♥7【闪】、♦8【桃】。")
+    room:throwCard(bShownJink.id, "test", b, b)
+    lu.assertEquals(statusEntry(b, SP.TANFENG_LIMIT_MARK).value, "2")
 
     -- 3. 被【无懈可击】抵消（0张展示）：新回合对甲用探锋被乙无懈抵消，甲本回合连新摸的闪/杀也不能使用或打出
     room:clearHistory(Player.HistoryTurn)
@@ -652,6 +666,10 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
       local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
       Self, ClientInstance, RoomInstance = cA, client, nil
       local ok, err = pcall(function()
+        local banned = statusEntry(cA, SP.TANFENG_LIMIT_MARK)
+        lu.assertEquals(banned.title, limited.title)
+        lu.assertEquals(banned.value, "0")
+        lu.assertEquals(banned.description, "不能使用或打出牌。")
         client:setupRequestHandler(cA, "AskForUseCard", { "", "jink", "", true, {} })
         client.current_request_handler = cRoom.current_request_handler
         lu.assertFalse(client.current_request_handler:cardValidity(aLateJink.id), "客户端闪询问应禁用新摸闪")
@@ -668,6 +686,7 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
 
     -- 进入下一回合限制解除：真实响应可正常出闪与出杀
     room:setPlayerMark(a, SP.TANFENG_LIMIT_MARK, 0)
+    lu.assertNil(statusEntry(a, SP.TANFENG_LIMIT_MARK))
     lu.assertFalse(a:prohibitUse(aLateJink), "下回合限制解除")
     lu.assertFalse(a:prohibitResponse(aLateSlash), "下回合打出限制解除")
     local aHp4 = a.hp
@@ -690,7 +709,7 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
     })
     for _, pl in ipairs(room.players) do clearCards(pl) end
 
-    -- 1. 观潮递增：选递增显示「观潮 递增」；用 3、7 各摸 1 且更新「递增3」「递增7」；7/6 禁使用，8 可用
+    -- 1. 观潮递增：选递增显示「观潮 递增」；用 3、7 各摸 1 且更新「大于3」「大于7」；7/6 禁使用，8 可用
     local c3 = give(yj, "qiao__slash", Card.Spade, 3)
     local c7a = give(yj, "qiao__duel", Card.Club, 7)
     local c7b = give(yj, "qiao__jink", Card.Heart, 7)
@@ -738,13 +757,13 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
     if not ok then error(err, 0) end
 
     lu.assertEquals(badgeInit, "递增")
-    lu.assertEquals(badge3, "递增3")
+    lu.assertEquals(badge3, "大于3")
     lu.assertEquals(handAfter3, handBefore3, "用3并摸1手牌净变化0")
-    lu.assertEquals(badge7, "递增7")
+    lu.assertEquals(badge7, "大于7")
     lu.assertTrue(prohib7, "相等点数7不满足严格递增")
     lu.assertTrue(prohib6, "较小点数6不满足严格递增")
     lu.assertFalse(prohib8, "较大点数8满足严格递增")
-    lu.assertEquals(badge8, "递增8")
+    lu.assertEquals(badge8, "大于8")
     lu.assertNil(statusEntry(yj, SP.GUANCHAO_MARK), "出牌阶段结束清除观潮标记")
 
     -- 2. 观潮无点数虚拟牌起手：选递减，用无点数虚拟杀后摸 1，显示「观潮 递减-」，随后连点数2亦禁用
@@ -771,6 +790,8 @@ function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
     lu.assertEquals(handAfterVirt, handBeforeVirt + 1, "无点数虚拟杀起手正常使用并摸1张")
     lu.assertEquals(badgeDash, "递减-", "无点数起手后显示观潮 递减-")
     lu.assertTrue(prohib2AfterDash, "无点数起手后本出牌阶段不能再使用任何牌")
+    room:setPlayerMark(yj, SP.GUANCHAO_MARK, { dir = "dec", lastStr = "7" })
+    lu.assertEquals(statusEntry(yj, SP.GUANCHAO_MARK).value, "小于7")
     room:setPlayerMark(yj, SP.GUANCHAO_MARK, 0)
 
     -- 3. 逊贤：甲的回合，严畯（2手、3血）打出/使用闪入弃牌堆 -> 乙（1手、4血）可选，丙（2手、3血）不可选；

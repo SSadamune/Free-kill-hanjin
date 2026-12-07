@@ -6,6 +6,7 @@
 --   4. 陆抗【决堰】：本回合摸牌数、出杀次数、攻击范围三项增益；
 --   5. 袁术【庸肆】：记录本回合执行过摸牌动作的角色（公开标记供客户端目标筛选）；
 --   6. 军令四：补充包含手牌的混合转化牌禁使用／打出防护。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
@@ -167,7 +168,7 @@ skill:addEffect(fk.DrawNCards, {
       and player:getMark(Quan.JUEYAN_DRAW_MARK) > 0
   end,
   on_refresh = function(self, event, target, player, data)
-    data.n = data.n + player:getMark(Quan.JUEYAN_DRAW_MARK)
+    DrawCount.set(player, data, "qiao__skill_wu019_1", data.n + player:getMark(Quan.JUEYAN_DRAW_MARK))
   end,
 })
 

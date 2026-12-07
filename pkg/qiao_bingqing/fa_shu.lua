@@ -1,3 +1,4 @@
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local H = require "packages.hegemony.util"
 local Grants = require "packages.qiao.pkg.qiao_bingqing.fa_lord_grants"
 local M = {
@@ -13,7 +14,7 @@ end
 
 function M.shuBonus(player)
   if player.kingdom ~= "shu" or player.dead or player:isRemoved() then return false end
-  return table.find(Fk:currentRoom():getPresentPlayers(), function(p) return p:hasShownSkill(M.yanxi) end) ~= nil
+  return table.find(Fk:currentRoom():getPresentPlayers(), function(p) return PublicSkills.isShown(p, M.yanxi) end) ~= nil
 end
 
 function M.offerKeepShu(room, victim, player, hadFlag)

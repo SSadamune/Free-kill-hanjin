@@ -14,11 +14,63 @@ Item {
   required property real inset
   signal activated()
 
-  readonly property string label: [entry?.title, entry?.value].filter(Boolean).join(" ")
+  readonly property string fullTitle: String(entry?.title ?? "")
+  readonly property string displayTitle: entry?.displayTitle ?? fullTitle
+  // Source aggregates and army orders provide their complete hover text.
+  readonly property bool descriptionOnly: hasBaseLine || entry?.id === "slash_count" || entry?.id === "reveal_restriction"
+    || entry?.id === "@@command4_effect-turn" || entry?.id === "@@command5_effect-turn"
+  readonly property bool hasBaseLine: (entry?.tooltipLines ?? []).some(line => line.tone === "base")
+  readonly property bool hasTooltip: displayTitle !== fullTitle || !!entry?.description || !!entry?.tooltipLines
+  readonly property string valueSeparator: entry?.value === "失效" ? "" : " "
+  readonly property string label: [displayTitle, entry?.value].filter(Boolean).join(valueSeparator)
+  readonly property string fullLabel: [fullTitle, entry?.value].filter(Boolean).join(valueSeparator)
+  readonly property string coloredLabel: entry?.valueParts
+    ? escapeText(displayTitle) + " " + entry.valueParts.map(part => coloredText(part.text, part.tone, true)).join("")
+    : label
   readonly property real foldedWidth: width - 2 * inset
   property real expansion: expanded ? 1 : 0
   Behavior on expansion { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
   z: expanded ? 2 : expansion > 0 ? 1 : 0
+
+  function escapeText(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  }
+
+  function descriptionStartsWithTitle(description) {
+    if (!fullTitle) return true
+    const text = String(description ?? "").replace(/^\s+/, "")
+    return text.startsWith(fullTitle)
+      || text.startsWith("〖" + fullTitle + "〗")
+      || text.startsWith("【" + fullTitle + "】")
+  }
+
+  function tooltipText() {
+    const description = entry?.description ?? ""
+    const lines = entry?.tooltipLines
+    if (lines) {
+      const base = tooltip.palette.toolTipBase
+      const dark = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b < 0.5
+      const hasFullTitle = lines.some(line => String(line?.label ?? "").includes(fullTitle))
+      const heading = fullTitle && !descriptionOnly && !hasFullTitle
+        ? "<b>" + escapeText(fullTitle) + "：</b><br/>" : ""
+      return "<html>" + heading + lines.map(line =>
+        escapeText(line.label).replace(/ $/, "&nbsp;") + coloredText(line.value ?? "", line.tone, dark)
+          + escapeText(line.suffix ?? "")
+      ).join("<br/>") + "</html>"
+    }
+    if (!description) return displayTitle !== fullTitle ? fullTitle : ""
+    if (descriptionOnly || descriptionStartsWithTitle(description)) return description
+    return fullTitle ? fullTitle + "：" + description : description
+  }
+
+  function coloredText(text, tone, darkBackground) {
+    const escaped = escapeText(text);
+    if (!tone) return escaped;
+    const color = tone === "base" ? "#ffffff" : tone === "gain"
+      ? (darkBackground ? "#80e394" : "#117431")
+      : (darkBackground ? "#ff8686" : "#b72020");
+    return '<font color="' + color + '">' + escaped + "</font>";
+  }
 
   // The drawing can leave the slot. Hover and clicks use only the slot itself.
   Item {
@@ -43,9 +95,8 @@ Item {
       anchors.leftMargin: 1
       anchors.rightMargin: 1
       clip: true
-      text: tag.entry?.coloredModifiers ? tag.label.replace(/[+-]+/g, signs =>
-        '<font color="' + (signs[0] === "+" ? "#80e394" : "#ff8686") + '">' + signs + "</font>") : tag.label
-      textFormat: tag.entry?.coloredModifiers ? Text.StyledText : Text.PlainText
+      text: tag.coloredLabel
+      textFormat: tag.entry?.valueParts ? Text.StyledText : Text.PlainText
       wrapMode: Text.NoWrap
       font.family: Config.libianName
       font.pixelSize: 16
@@ -62,14 +113,17 @@ Item {
     enabled: tag.interactive
     background: null
     contentItem: null
-    Accessible.name: tag.label
+    Accessible.name: tag.fullLabel
     onClicked: tag.activated()
   }
 
   Controls.ToolTip {
-    visible: tag.hovered && !!tag.entry?.description
+    id: tooltip
+    visible: tag.hovered && tag.hasTooltip
     delay: 300
-    text: tag.entry?.description ?? ""
+    text: tag.tooltipText()
+    palette.toolTipBase: tag.hasBaseLine ? "#332922" : tag.palette.toolTipBase
+    palette.toolTipText: tag.hasBaseLine ? "#ffffff" : tag.palette.toolTipText
     font.family: "SimHei"
     font.pixelSize: 16
     width: Math.min(implicitWidth, (tag.Window.window?.width ?? Config.winWidth) * 0.4)

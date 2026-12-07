@@ -77,11 +77,18 @@ function Testqiao_shu012_jiangwei:testTianfuRuleReadsActualFormation()
     lu.assertTrue(FkTest.room:hasSkill(TIANFU_RULE), "天覆规则应由主将技能自动接入")
     FkTest.room:addSkill(Fk.skills[TIANFU_RULE])
     lu.assertTrue(H.inFormationRelation(first, first), "夹具应形成真实队列")
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function tianfuStatus()
+      return table.find(Status.forPlayer(outsider), function(entry) return entry.id == "qiao_tianfu_status" end)
+    end
     -- 基线必须来自非队列者回合，不能从已生效值再镜像加2。
     FkTest.room.current = outsider
     local base = second:getAttackRange()
+    lu.assertNil(tianfuStatus())
     FkTest.room.current = second
     lu.assertEquals(second:getAttackRange(), base + 2, "队列者回合全场攻击范围+2")
+    lu.assertEquals(tianfuStatus().value, "")
+    lu.assertEquals(tianfuStatus().description, "此队列中的角色的回合内，所有角色的攻击范围+2。")
   end)
 end
 

@@ -5,6 +5,7 @@
 -- 当使用【杀】指定手牌数不大于你、或体力值不小于你的目标后，你令此【杀】
 -- 不能被其响应，或对其伤害+1（由你任选一项，不绑定满足的条件）。
 -- 多目标【杀】逐目标分别选择；伤害加成只作用于该目标本次【杀】的伤害。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu008_1",
@@ -24,7 +25,7 @@ skill.qiaoTargetPreview = canAffect
 
 skill:addEffect("atkrange", {
   correct_func = function(self, from, to)
-    if from ~= nil and from:hasSkill(skill.name) then
+    if PublicSkills.isShown(from, skill.name) then
       return math.max(from:getLostHp(), 1)
     end
     return 0

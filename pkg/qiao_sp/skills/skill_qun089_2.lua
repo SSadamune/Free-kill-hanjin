@@ -1,5 +1,6 @@
 -- QUN089 吕玲绮 · 虓姬
 -- 锁定技，你的攻击范围+X（X为与你势力相同的角色数）。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local H = require "packages.hegemony.util"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -11,7 +12,7 @@ skill.qiaoImplemented = true
 
 skill:addEffect("atkrange", {
   correct_func = function(self, from)
-    if from == nil or not from:hasShownSkill(skill.name) or not SP.present(from) then
+    if from == nil or not PublicSkills.isShown(from, skill.name) or not SP.present(from) then
       return 0
     end
     local room = Fk:currentRoom()

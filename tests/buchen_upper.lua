@@ -73,7 +73,8 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
     lu.assertEquals(p:getMark("qiao_jinqu-turn"), 3)
     local jinqu = table.find(SkillStatus.forPlayer(p), function(state) return state.id == "qiao_jinqu-turn" end)
     lu.assertNotNil(jinqu, "进趋应显示手牌上限加成")
-    lu.assertEquals(jinqu.value, "上限+3")
+    lu.assertEquals(jinqu.value, "3")
+    lu.assertEquals(jinqu.description, "手牌上限+3，〖奇制〗可发动次数+3。")
 
     -- 合法多弃：摸 2 后手牌 5、体力上限 3（下限 2），自愿弃 4 张时实际弃牌数 4 计入加成。
     room:setPlayerMark(p, "qiao_jinqu-turn", 0)
@@ -387,7 +388,7 @@ function Testqiao_buchen_upper:testLuanchangPeachAndWineShareQuotaAcrossPlayers(
       end)
       return state and state.value
     end
-    lu.assertEquals(shown(), "0/3")
+    lu.assertEquals(shown(), "", "乱常已生效且零值时显示技能名")
     for i, card in ipairs({ peach, wine, wine }) do
       local actor = i == 2 and ally or p
       lu.assertFalse(p:prohibitUse(card))

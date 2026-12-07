@@ -53,7 +53,13 @@ skill:addEffect(fk.Damage, {
     }
     if recovered and not player.dead then
       if not room:hasSkill(PREVENT_RULE) then room:addSkill(PREVENT_RULE) end
+      local previous = room:getTag(PREVENT_TAG)
+      if previous and previous.player ~= player.id then
+        local holder = room:getPlayerById(previous.player)
+        if holder then room:setPlayerMark(holder, "qiao_lieyi_prevent-turn", 0) end
+      end
       room:setTag(PREVENT_TAG, { player = player.id, turn = turnId(player) })
+      room:setPlayerMark(player, "qiao_lieyi_prevent-turn", 1)
     end
   end,
 })

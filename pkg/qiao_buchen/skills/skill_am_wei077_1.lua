@@ -1,3 +1,4 @@
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local skill = fk.CreateSkill { name = "qiao__skill_am_wei077_1", dynamic_desc = require("packages.qiao.pkg.qiao_buchen.caoshuang").description }
 skill.qiaoImplemented = true
 local C = require "packages.qiao.pkg.qiao_buchen.caoshuang"
@@ -5,7 +6,7 @@ skill:addEffect(fk.DrawNCards, {
   can_trigger = function(self, event, target, player)
     return player == target and player:hasSkill(skill.name) and C.matches(player, "hand")
   end,
-  on_use = function(self, event, target, player, data) data.n = data.n + 2 end,
+  on_use = function(self, event, target, player, data) DrawCount.set(target, data, skill.name, data.n + 2) end,
 })
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)

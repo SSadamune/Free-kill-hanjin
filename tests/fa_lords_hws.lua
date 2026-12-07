@@ -60,7 +60,8 @@ local function assertHanLabels(room, holder, expected)
       local description = Fk:getDescription(skill)
       lu.assertNotEquals(description, ":" .. skill)
       lu.assertEquals(labels[i].title, name .. "·中平")
-      lu.assertEquals(labels[i].description, ("因宇内曲衡铨，获得%s。\n%s"):format(name, description))
+      lu.assertEquals(labels[i].displayTitle, name)
+      lu.assertEquals(labels[i].description, ("获得〖%s〗。\n%s"):format(name, description))
     end
   end)
 end

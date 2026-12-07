@@ -1,5 +1,6 @@
 -- SHU060 李丰 · 屯储
 -- 摸牌阶段，你可以多摸两张牌，将一至两张牌置于武将牌上，称为“粮”。若你有“粮”，你不能使用【杀】。
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -25,7 +26,7 @@ skill:addEffect(fk.DrawNCards, {
     })
   end,
   on_use = function(self, event, target, player, data)
-    data.n = data.n + 2
+    DrawCount.set(player, data, skill.name, data.n + 2)
     data[PENDING] = player.id
   end,
 })

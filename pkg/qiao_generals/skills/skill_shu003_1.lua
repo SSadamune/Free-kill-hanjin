@@ -11,6 +11,7 @@
 -- 使用者的【杀】使用事件（含 extraUse/无视次数的使用），不读取被 extraUse
 -- 排除的用牌次数历史，也不依赖技能自身的累计标记。获得或明置咆哮晚于本回合
 -- 第一张【杀】时，第二张仍按事实触发。
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu003_1",
   tags = { Skill.Compulsory },
@@ -37,7 +38,7 @@ end
 
 skill:addEffect("targetmod", {
   bypass_times = function(self, player, skill_, scope, card, to)
-    return player ~= nil and player:hasSkill(skill.name) and card ~= nil
+    return PublicSkills.isShown(player, skill.name) and card ~= nil
       and card.trueName == "slash" and scope == Player.HistoryPhase
   end,
 })

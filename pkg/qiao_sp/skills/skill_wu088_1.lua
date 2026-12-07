@@ -33,6 +33,7 @@ skill:addEffect(fk.Damage, {
     local room = player.room
     local n = math.min(5, usedCardCountThisTurn(player))
     -- 无论放弃还是摸牌，本回合首次伤害机会均已结算，同步隐藏计数标记。
+    room:setPlayerMark(player, SP.ZHUKOU_DRAW, n)
     room:setPlayerMark(player, SP.ZHUKOU_DONE, 1)
     if n <= 0 then return false end
     if room:askToSkillInvoke(player, {

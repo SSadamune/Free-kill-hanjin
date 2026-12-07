@@ -8,6 +8,7 @@ import LunarLtk
 import LunarLtk.Components as LtkComponents
 import LunarLtk.Components.Photo as PhotoElements
 import LunarLtk.Models as LtkModels
+import LunarLtk.Models.Popups as LtkPopupModels
 import LunarLtk.Pages
 import LunarLtk.Pages.InfoPopups as Info
 import "GuestIllustration.js" as GuestIllustration
@@ -496,8 +497,20 @@ Room {
   }
 
   onPopupItemChanged: {
+    if (popupItem?.dataModel instanceof LtkPopupModels.GameOverModel)
+      showGameOverFactions(popupItem.dataModel);
     roomGeneralAppearance.watch(popupItem);
     Qt.callLater(room.decorateArrangeCards);
+  }
+
+  function showGameOverFactions(model) {
+    // 平局的 winner 为空字符串，原生模型不会触发 onWinnerChanged。
+    if (model.winner === "" && model.tableModel.rowCount === 1)
+      model.loadSummary();
+    const factions = JSON.parse(Lua.ev("json.encode(ClientInstance:gameOverFactions())") ?? "{}");
+    model.tableModel.rows = model.tableModel.rows.map((row, seat) => Object.assign({}, row, {
+      role: seat === 0 ? `<b>${Lua.tr("Kingdom")}</b>` : Lua.tr(factions[seat] ?? "unknown"),
+    }));
   }
 
   function bindOwnHiddenGenerals(item) {
@@ -794,7 +807,10 @@ Room {
     refreshGeneralCardPresentation();
     refreshRobotNames();
     roomGeneralAppearance.watch(room);
-    addCallback("QiaoMoveCards", (_, data) => CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile));
+    addCallback("QiaoMoveCards", (_, data) => {
+      CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile);
+      ++room.skillStatusRevision;
+    });
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoRobotNamesChanged", refreshRobotNames);
     addCallback("QiaoNewGame", () => {

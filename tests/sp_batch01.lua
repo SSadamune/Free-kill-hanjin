@@ -724,6 +724,7 @@ function Testqiao_sp_batch01:testShu060LifengTunchuWatermarkAndShuliang()
   local lifeng, a, b = room.players[1], room.players[2], room.players[3]
   local TUNCHU, SHULIANG = "qiao__skill_shu060_1", "qiao__skill_shu060_2"
   local PILE = "qiao_sp_liang"
+  local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
 
   local slash, duelCard
   inRoom(function()
@@ -757,6 +758,9 @@ function Testqiao_sp_batch01:testShu060LifengTunchuWatermarkAndShuliang()
     lu.assertEquals(#lifeng:getPile(PILE), 2)
     lu.assertTrue(lifeng:prohibitUse(slash), "有粮时不能使用杀")
     lu.assertTrue(lifeng:prohibitUse(Fk:cloneCard("qiao__fire__slash")), "转化/虚拟杀也禁止使用")
+    local states = Status.forPlayer(lifeng)
+    lu.assertEquals(table.find(states, function(s) return s.id == "qiao_tunchu_slash_ban" end).value, "")
+    lu.assertNil(table.find(states, function(s) return s.id == "slash_count" end))
   end)
 
   -- 客户端核对：PlayCard 与 AskForUseCard 下杀不可选且显示屯储禁使用；
@@ -814,6 +818,7 @@ function Testqiao_sp_batch01:testShu060LifengTunchuWatermarkAndShuliang()
     lu.assertEquals(a:getHandcardNum(), 5, "移去2粮令甲从3张摸至5张")
     lu.assertEquals(#lifeng:getPile(PILE), 0)
     lu.assertFalse(lifeng:prohibitUse(slash), "移去最后一张粮后恢复使用杀")
+    lu.assertNil(table.find(Status.forPlayer(lifeng), function(s) return s.id == "qiao_tunchu_slash_ban" end))
   end)
 
   -- 移空粮后客户端水印消失
@@ -1028,7 +1033,7 @@ function Testqiao_sp_batch01:testWu041ZumaoYinbingSelfProtectAndDeathClearStatus
     lu.assertEquals(selfStates[1].title, "引兵保护")
     lu.assertEquals(selfStates[1].value, "2")
     lu.assertTrue(selfStates[1].parameterized)
-    lu.assertEquals(selfStates[1].description, "被自己的〖引兵〗保护，剩余2张“帻”。")
+    lu.assertEquals(selfStates[1].description, "受" .. Fk:translate("seat#" .. zumao.seat) .. "的〖引兵〗保护，剩余2张“帻”。")
     lu.assertNotNil(selfStates[1].qml)
     lu.assertEquals(selfStates[1].qml.name, "ViewPile")
     lu.assertItemsEquals(selfStates[1].qml.prop.ids, zumao:getPile(SP.ZE_PILE))

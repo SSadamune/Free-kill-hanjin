@@ -104,8 +104,8 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
   lu.assertTrue(p2:hasSkill("qiao__skill_shu014_1")) -- 锁定祸首不受影响
   lu.assertTrue(p2:hasSkill("qiao__skill_shu001_1")) -- 未选副将不受影响
   local name = Fk:translate(p2.general)
-  lu.assertEquals(tieqiStatus(p2).value, name)
-  lu.assertEquals(tieqiStatus(p2).description, name .. "的非锁定技于本回合内失效。")
+  lu.assertEquals(tieqiStatus(p2).value, "主将")
+  lu.assertEquals(tieqiStatus(p2).description, name .. "的非锁定技失效。")
   inRoom(function() room():handleAddLoseSkills(p2, "qiao__skill_shu002_1") end)
   lu.assertTrue(p2:hasSkill("qiao__skill_shu002_1")) -- 角色单独获得的同名技能仍生效
   lu.assertFalse(table.contains(p2:getTableMark("qiao_shu_tieqi_public-turn"), "qiao__skill_shu002_1"))
@@ -183,8 +183,10 @@ function Testqiao_shu_tieqi:testTieqiHiddenDeputySelectedAndStillInvalidAfterRev
   lu.assertTrue(table.contains(owner["qiao_shu_tieqi_private-turn"], "qiao__skill_shu001_1"))
   lu.assertNil(other["qiao_shu_tieqi_private-turn"])
   lu.assertNil(other["qiao_shu_tieqi_public-turn"])
-  lu.assertEquals(tieqiStatus(p2).value, "副将牌")
-  lu.assertEquals(tieqiStatus(p2, true).value, Fk:translate("qiao_heg__shu001"))
+  lu.assertEquals(tieqiStatus(p2).value, "副将")
+  lu.assertEquals(tieqiStatus(p2).description, "副将牌的非锁定技失效。")
+  lu.assertEquals(tieqiStatus(p2, true).value, "副将")
+  lu.assertEquals(tieqiStatus(p2, true).description, Fk:translate("qiao_heg__shu001") .. "的非锁定技失效。")
   inRoom(function()
     local r, observed = room()
     local observer = {
@@ -204,7 +206,11 @@ function Testqiao_shu_tieqi:testTieqiHiddenDeputySelectedAndStillInvalidAfterRev
   -- 后续明置仍依据同一位置记录失效。
   inRoom(function() p2.deputyGeneral = "qiao_heg__shu001" end)
   lu.assertFalse(p2:hasSkill("qiao__skill_shu001_1"))
-  lu.assertEquals(tieqiStatus(p2).value, Fk:translate("qiao_heg__shu001"))
+  lu.assertEquals(tieqiStatus(p2).value, "副将")
+  lu.assertEquals(tieqiStatus(p2).description, Fk:translate("qiao_heg__shu001") .. "的非锁定技失效。")
+  inRoom(function() room():addTableMarkIfNeed(p2, Tieqi.POSITIONS, "main") end)
+  lu.assertEquals(tieqiStatus(p2).value, "双将")
+  lu.assertEquals(#tieqiStatus(p2).description:split("\n"), 2)
 end
 
 function Testqiao_shu_tieqi:testTieqiNoMatchingCardCannotRespond()

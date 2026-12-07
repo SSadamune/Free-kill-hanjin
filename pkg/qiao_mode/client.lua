@@ -31,6 +31,7 @@ local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local Heg = require "packages.hegemony.util"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 
@@ -537,6 +538,21 @@ function QiaoClient:showSelectionSeats()
     or self:getBanner("qiao_selection_finished") == true or (self:getBanner("RoundCount") or 0) > 0)
 end
 
+--- 战绩与原生总结按座次对齐，包含已死亡的角色。
+function QiaoClient:gameOverFactions()
+  local factions = {}
+  for _, player in ipairs(self.players) do
+    if player.seat > 0 then
+      local kingdom = Heg.getKingdom(player)
+      if player.kingdom == "wild" and not table.contains(Heg.wildKingdoms, kingdom) then
+        kingdom = "qiao_game_over_wild"
+      end
+      factions[tostring(player.seat)] = kingdom ~= "" and kingdom or "unknown"
+    end
+  end
+  return factions
+end
+
 function QiaoClient:guestIllustrationsEnabled()
   return self.settings ~= nil and Modes.inRoom(self) and Guest.replacementEnabled(self)
 end
@@ -950,10 +966,11 @@ function QiaoClient:notifyUI(command, data)
   end
   BaseClient.notifyUI(self, uiCommand, data)
   local textMark = command == "SetPlayerMark" and data[2]:startsWith("@") and not data[2]:startsWith("@!")
-  local rangeChanged = command == "PropertyUpdate"
-    and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase")
-  if (textMark or rangeChanged) and isQiaoMode() then
-    -- A native mark can be updated in place, and attack range can depend on another seat.
+  local statusPropertyChanged = command == "PropertyUpdate"
+    and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase"
+      or data[2] == "hp" or data[2] == "maxHp" or data[2] == "chained" or data[2] == "general" or data[2] == "deputyGeneral")
+  if (textMark or statusPropertyChanged) and isQiaoMode() then
+    -- A native mark can change in place, and some statuses depend on other seats.
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
   end
   if (command == "AddSkill" or command == "LoseSkill") and isQiaoMode() then

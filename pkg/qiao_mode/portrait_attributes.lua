@@ -1,0 +1,146 @@
+local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
+local Marks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
+local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
+
+local M = {}
+local OTHER = "qiao_portrait_other_stat"
+Fk:loadTranslationTable { [OTHER] = "其他效果" }
+
+local publicSources = {
+  qiao__zhoujun_turn_bonus = "qiao_zhoujun_status",
+  qiao__bian_rules = "qiao__skill_wei022_2",
+  qiao__quan_rules = "qiao__skill_wu019_1",
+  qiao__skill_jin022b_range = "qiao__skill_jin022b_1",
+  qiao__skill_shu012_2_rule = "qiao__skill_shu012_2",
+  qiao__six_swords_skill = "qiao__six_swords_skill",
+  qiao__skill_han043_1 = "qiao__skill_han043_1",
+  qiao__skill_han088_2 = "qiao__skill_han088_2",
+  qiao__skill_em_shu013_1 = "qiao__skill_em_shu013_1",
+  qiao__skill_em_wu001_flag = "qiao__skill_em_wu001_flag",
+  qiao__skill_qun233_1 = "qiao__skill_qun233_1",
+  qiao__skill_shu054_2 = "qiao__skill_shu054_2",
+  qiao__skill_wu028_1 = "qiao__skill_wu028_1",
+  qiao__skill_weijin053_2 = "qiao__skill_weijin053_2",
+  qiao__skill_jinqun078_1 = "qiao__skill_jinqun078_1",
+  qiao__skill_wei021a_1 = "qiao__skill_wei021a_1",
+}
+
+local function sourceFor(modifier, player)
+  local skeleton = modifier:getSkeleton()
+  if not skeleton then return OTHER end
+  local name = skeleton.name
+  if publicSources[name] then return publicSources[name] end
+  if skeleton.attached_equip then return skeleton.attached_equip end
+  if PublicSkills.isShown(player, name) then return name end
+  return OTHER
+end
+
+local function add(effects, source, delta)
+  if delta ~= 0 then
+    table.insert(effects, { source = source, delta = delta })
+  end
+  return delta
+end
+
+local function append(states, id, title, base, amount, effects)
+  if #effects == 0 then return end
+  local lines = { { label = "默认" .. title .. " ", value = tostring(base), tone = "base" } }
+  for _, effect in ipairs(effects) do
+    local delta = effect.delta
+    table.insert(lines, {
+      label = Fk:translate(effect.source) .. " ", value = Text.signedNumber(delta),
+      tone = delta > 0 and "gain" or "loss",
+    })
+  end
+  local description = table.map(lines, function(line) return line.label .. line.value end)
+  table.insert(states, {
+    id = id, title = title, value = tostring(amount), parameterized = true,
+    description = table.concat(description, "\n"), tooltipLines = lines,
+  })
+end
+
+local function appendMaxCards(states, room, player)
+  local base, effects, corrections = math.max(player.hp, 0), {}, {}
+  local fixed, fixedSource
+  for _, modifier in ipairs(room.status_skills[MaxCardsSkill] or {}) do
+    local initial = modifier:getFixed(player)
+    if initial ~= nil and (fixed == nil or initial > fixed) then
+      fixed, fixedSource = initial, sourceFor(modifier, player)
+    end
+    local delta = modifier:getCorrect(player) or 0
+    local skeleton = modifier:getSkeleton()
+    local name = skeleton and skeleton.name
+    if name == "max_cards_skill" then
+      delta = delta - add(corrections, "qiao__skill_jin027_1", -player:getMark(MarkEnum.MinusMaxCards))
+      delta = delta - add(corrections, "qiao__skill_wei023_1", -player:getMark("qiao_hengjiang_limit-turn"))
+      for _, entry in ipairs(player:getTableMark(Marks.HAND)) do
+        delta = delta - add(corrections, entry.source, entry.delta)
+      end
+      add(corrections, OTHER, delta)
+    elseif name == "qiao__sp_rules" and delta ~= 0 then
+      local _, _, anguo = SP.anguoEffectsFor(room, player, false)
+      delta = delta - add(corrections, "qiao__skill_wu037_1", anguo)
+      delta = delta - add(corrections, "qiao__skill_jin035_1", player:getMark(SP.QINKE_MARK))
+      add(corrections, "qiao__skill_han070_2", delta)
+    else
+      add(corrections, sourceFor(modifier, player), delta)
+    end
+  end
+  if fixed ~= nil then add(effects, fixedSource, math.max(fixed, 0) - base) end
+  table.insertTable(effects, corrections)
+  append(states, "hand_limit", "手牌上限", base, player:getMaxCards(), effects)
+end
+
+local function appendRange(states, room, player)
+  local modifiers = room.status_skills[AttackRangeSkill] or {}
+  local excluded = table.map(modifiers, function(modifier) return modifier.name end)
+  local base, effects, corrections = player:getAttackRange(nil, excluded), {}, {}
+  local initial, initialSource = base, nil
+  for _, modifier in ipairs(modifiers) do
+    local skeleton = modifier:getSkeleton()
+    local sharedSP = skeleton and skeleton.name == "qiao__sp_rules"
+    local source = sourceFor(modifier, player)
+    local final = modifier:getFinal(player)
+    if final ~= nil then
+      add(effects, source, math.max(0, final) - base)
+      append(states, "attack_range", "攻击范围", base, math.max(0, final), effects)
+      return
+    end
+    local weapon = modifier:getVirtualWeaponAttackRange(player) or 0
+    if weapon > initial then initial, initialSource = weapon, sharedSP and "qiao__skill_wu037_1" or source end
+    local fixed = modifier:getFixed(player) or 0
+    if fixed > initial then initial, initialSource = fixed, source end
+    add(corrections, sharedSP and "qiao__skill_han070_2" or source, modifier:getCorrect(player) or 0)
+  end
+  if initialSource then add(effects, initialSource, initial - base) end
+  table.insertTable(effects, corrections)
+  append(states, "attack_range", "攻击范围", base, player:getAttackRange(), effects)
+end
+
+function M.append(states, player)
+  local room = Fk:currentRoom()
+  if not room or not SP.present(player) then return end
+  local amount, effects = DrawCount.forPlayer(player)
+  append(states, "draw_count", "摸牌数", DrawCount.BASE, amount, effects)
+  appendRange(states, room, player)
+  appendMaxCards(states, room, player)
+end
+
+function M.watches(mark)
+  return DrawCount.watches(mark) or mark == Marks.HAND or mark == Quan.JUEYAN_RANGE_MARK
+    or mark == "qiao_zhoujun_hand" or mark == "qiao_kuangcai_damage-turn" or mark == "qiao_kuangcai_used-turn"
+    or mark:startsWith(MarkEnum.AddMaxCards) or mark:startsWith(MarkEnum.MinusMaxCards)
+end
+
+function M.watchesSkill(name)
+  local skill = Fk.skills[name]
+  local skeleton = skill and skill:getSkeleton()
+  return DrawCount.watchesSkill(name) or (skeleton and table.find(skeleton.effect_spec_list, function(effect)
+    return effect[1] == "maxcards" or effect[1] == "atkrange"
+  end) ~= nil)
+end
+
+return M

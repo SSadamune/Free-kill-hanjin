@@ -750,7 +750,7 @@ function T:testXizhenBanShowsPortraitStatusAndClearsAtTurnEnd()
         local entry = table.find(client:skillStates(enemy.id), function(s) return s.id == mark end)
         lu.assertNotNil(entry)
         lu.assertEquals(entry.title, "袭阵")
-        lu.assertEquals(entry.description, "本回合不能使用或打出牌。")
+        lu.assertEquals(entry.description, "不能使用或打出牌。")
         lu.assertEquals(entry.value, "")
       end)
       Self = savedSelf

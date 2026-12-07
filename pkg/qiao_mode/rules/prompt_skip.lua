@@ -11,6 +11,7 @@
 --      旁观者与重连快照均不可见，重连后自动保留本人偏好。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
+local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 
 local M = {}
 
@@ -51,18 +52,7 @@ function M.markName(id)
   return M.MARK_PREFIX .. encodeMarkPart(id)
 end
 
---- 双端共用的公开明置技能判定。
---- 锁定引擎原生 Client:addSkill(fake=true) 会把可见假技能也插入 player_skills，
---- 导致客户端 player:hasShownSkill 对暗置预亮技能误返回 true；此处以公开来源复核。
-function M.hasPublicShownSkill(player, skillName)
-  if not player or type(skillName) ~= "string" then return false end
-  if not player:hasShownSkill(skillName) then return false end
-  if ServerPlayer and player:isInstanceOf(ServerPlayer) then return true end
-  if player.qiaoPublicDetailSkills and player.qiaoPublicDetailSkills[skillName] then
-    return true
-  end
-  return not player:isFakeSkill(skillName)
-end
+M.hasPublicShownSkill = PublicSkills.isShown
 
 ---@class QiaoPromptSkipSpec
 ---@field id string 唯一键（不得含逗号），同时用于 PushRequest 与私有标记名

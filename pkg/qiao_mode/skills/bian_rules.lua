@@ -180,6 +180,7 @@ Selection.addNamedTrigger(skill, fk.TurnEnd, "凶算：复原限定技", {
     for _, rec in ipairs(pending) do
       local source = room:getPlayerById(rec.source_id)
       local dest = room:getPlayerById(rec.target_id)
+      if dest then room:removeTableMark(dest, "qiao_xiongsuan_pending-turn", rec.source_id) end
       if source ~= nil and not source.dead and dest ~= nil and not dest.dead then
         local choices = LimitedUses.xiongsuanChoices(dest)
         if #choices > 0 then

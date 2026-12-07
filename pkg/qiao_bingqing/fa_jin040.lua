@@ -2,6 +2,7 @@ local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local M = {
   lord = "qiao_heg__em_jin040", flag = "qiao__skill_em_jin040_1", lijie = "qiao__skill_em_jin040_3",
   count = "qiao_lijie_exchanges", lost = "qiao_yongning_lost", taken = "qiao_quanyu_taken-turn",
+  shown = "qiao_quanyu_shown-turn",
 }
 function M.reward(room,victim,killer)
   return killer ~= nil and killer.kingdom == "jin" and victim.kingdom == "jin"

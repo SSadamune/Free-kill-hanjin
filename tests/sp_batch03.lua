@@ -354,19 +354,38 @@ function Testqiao_sp_batch03:testJin088SimaxuanQimeiAndKuaijian()
     }, function()
       GameEvent.Phase:create(PhaseData:new { who = smx, reason = "game_rule", phase = Player.Start }):exec()
     end)
-    lu.assertNotNil(statusEntry(smx, SP.QIMEI_PARTNER))
-    lu.assertNotNil(statusEntry(a, SP.QIMEI_OWNER))
+    local partnerSeat, ownerSeat = Fk:translate("seat#" .. a.seat), Fk:translate("seat#" .. smx.seat)
+    local function assertQimei(player, mark, pairedSeat, handDone, hpDone)
+      local status = statusEntry(player, mark)
+      lu.assertEquals(status.value, pairedSeat)
+      lu.assertEquals(status.tooltipLines[2], { label = "本回合手牌：", value = handDone and "已触发" or "可触发", tone = handDone and "loss" or "gain" })
+      lu.assertEquals(status.tooltipLines[3], { label = "体力：", value = hpDone and "已触发" or "可触发", tone = hpDone and "loss" or "gain" })
+    end
+    assertQimei(smx, SP.QIMEI_PARTNER, partnerSeat, false, false)
+    assertQimei(a, SP.QIMEI_OWNER, ownerSeat, false, false)
+    lu.assertStrContains(statusEntry(smx, SP.QIMEI_PARTNER).description, partnerSeat)
+    lu.assertEquals(statusEntry(a, SP.QIMEI_OWNER).description, statusEntry(smx, SP.QIMEI_PARTNER).description)
+    lu.assertStrContains(statusEntry(a, SP.QIMEI_OWNER).description, "直到" .. ownerSeat .. "下回合开始")
     lu.assertNil(statusEntry(b, SP.QIMEI_OWNER))
 
     -- 司马萱摸至 3 张追平甲 -> 甲摸 1 至 4；同回合甲再弃 1 回 3 -> 手牌项共用已用完，司马萱不摸
     smx:drawCards(1, "test")
     lu.assertEquals(a:getHandcardNum(), 4, "司马萱手牌追平甲，甲摸1张至4")
+    assertQimei(smx, SP.QIMEI_PARTNER, partnerSeat, true, false)
+    assertQimei(a, SP.QIMEI_OWNER, ownerSeat, true, false)
     room:throwCard({ a:getCardIds("h")[1] }, "test", a, a)
     lu.assertEquals(smx:getHandcardNum(), 3, "本回合手牌项共用次数已用完，司马萱不再摸")
 
     -- 甲从 2 血回至 3 血追平司马萱 -> 体力项仍可触发，司马萱摸 1 张至 4
     room:recover { who = a, num = 1, recoverBy = a, skillName = "test" }
     lu.assertEquals(smx:getHandcardNum(), 4, "甲体力追平司马萱，司马萱摸1张")
+    assertQimei(smx, SP.QIMEI_PARTNER, partnerSeat, true, true)
+    lu.assertTrue(SkillStatus.watches(SP.QIMEI_HAND_DONE))
+    lu.assertTrue(SkillStatus.watches(SP.QIMEI_HP_DONE))
+    client_room.run(room, function(clients)
+      local target = table.find(clients, function(who) return who.id == a.id end)
+      assertQimei(target, SP.QIMEI_OWNER, ownerSeat, true, true)
+    end)
 
     -- 2. 快剑选项 1（摸2、阶段末失1血）：阶段中显示「快剑 失去体力」，阶段末失血并清除
     local seenDrawStatus, seenRecoverStatus
@@ -422,7 +441,7 @@ function Testqiao_sp_batch03:testJin088SimaxuanQimeiAndKuaijian()
       room:addSkill(inst2)
       GameEvent.Phase:create(PhaseData:new { who = smx, reason = "game_rule", phase = Player.Play }):exec()
     end)
-    lu.assertEquals(seenRecoverStatus, "弃置两张")
+    lu.assertEquals(seenRecoverStatus, "弃牌")
     lu.assertEquals(smx.hp, hpBefore, "回复1点体力")
     lu.assertEquals(smx:getHandcardNum(), handBefore2 - 2, "阶段末弃置2张")
     lu.assertNil(statusEntry(smx, SP.KUAIJIAN_MARK))
@@ -434,7 +453,7 @@ function Testqiao_sp_batch03:testJin088SimaxuanQimeiAndKuaijian()
       GameEvent.Turn:create(TurnData:new(smx, "game_rule", { Player.Start })):exec()
     end)
     lu.assertNil(statusEntry(a, SP.QIMEI_OWNER), "旧配对甲标记清除")
-    lu.assertNotNil(statusEntry(b, SP.QIMEI_OWNER), "新配对乙显示齐眉")
+    assertQimei(b, SP.QIMEI_OWNER, ownerSeat, false, false)
   end)
 end
 
@@ -539,6 +558,7 @@ function Testqiao_sp_batch03:testWu088ZhouyiZhukouDuannianAndXinghuo()
         elseif data.card.id == slash1.id then
           handAfterFirst = zy:getHandcardNum()
           statusAfterFirst = statusEntry(zy, "card_count")
+          lu.assertEquals(zy:getMark(SP.ZHUKOU_DRAW), 2)
         end
       end
       return r1, r2
@@ -650,7 +670,7 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     }, function()
       room:damage { from = enemy, to = p2, damage = 1 }
     end)
-    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "-1")
+    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "−1")
     lu.assertEquals(px:distanceTo(p4), 2)
     lu.assertEquals(px:distanceTo(p3), 1)
     lu.assertEquals(ally:distanceTo(p3), 1, "裴秀距离修正后图国动态令甲到 p3 也为 1")
@@ -673,7 +693,7 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     }, function()
       room:damage { from = enemy, to = p3, damage = 1 }
     end)
-    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "-2")
+    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "−2")
     lu.assertEquals(px:distanceTo(p4), 1)
     lu.assertEquals(p4:distanceTo(px), 3, "反向距离不受通形影响")
 

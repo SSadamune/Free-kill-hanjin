@@ -68,6 +68,7 @@ skill:addEffect(fk.AfterCardsMove, {
       local pending = phase.data.qiao_bajia_lost or {}
       pending[p.id] = (pending[p.id] or 0) + 1
       phase.data.qiao_bajia_lost = pending
+      p.room:addPlayerMark(p, "qiao_bajia_lost-phase", 1)
     end
   end,
 })
@@ -91,6 +92,7 @@ skill:addEffect(fk.EventPhaseEnd, {
   on_use = function(self, event, target, p, data)
     local n = data.qiao_bajia_lost[p.id]
     data.qiao_bajia_lost[p.id] = nil
+    p.room:setPlayerMark(p, "qiao_bajia_lost-phase", 0)
     for _ = 1, n do
       if p.dead then break end
       p.room:loseHp(p, 1, skill.name)

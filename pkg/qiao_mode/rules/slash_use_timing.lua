@@ -8,8 +8,8 @@ local EFFECT_REQUEST = "qiao_slash_effect_request"
 
 -- 用常规【杀】的牌技能计算上限，保留 TargetModSkill 的次数修正。
 -- Card:getSkill 会应用临时选目标用的代理，状态栏与预估无需进入这层。
-function M.regularLimit(player)
-  local slash = Fk:cloneCard("qiao__slash")
+function M.regularLimit(player, slash)
+  slash = slash or Fk:cloneCard("qiao__slash")
   return slash.skill:getMaxUseTime(player, Player.HistoryPhase, slash)
 end
 

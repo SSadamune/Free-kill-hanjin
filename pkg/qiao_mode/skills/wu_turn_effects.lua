@@ -24,11 +24,10 @@ skill:addEffect("targetmod", {
     local n = 0
     local times = player:getMark(ZHAXIANG_TIMES)
     if times > 0 then n = n + times end
-    if player:getMark(TIANYI_WIN) > 0 then n = n + 1 end
-    return n
+    return n + player:getMark(TIANYI_WIN)
   end,
   extra_target_func = function(self, player, card_skill, card)
-    if player:getMark(TIANYI_WIN) > 0 and isSlash(card) then return 1 end
+    if isSlash(card) then return player:getMark(TIANYI_WIN) end
   end,
   bypass_distances = function(self, player, card_skill, card, to)
     if not isSlash(card) then return false end

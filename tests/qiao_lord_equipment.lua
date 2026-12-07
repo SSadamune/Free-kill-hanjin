@@ -383,22 +383,43 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
     -- 摸牌+2，出杀-1，手牌上限-1：合法组合由服务端数值校验后生效。
     FkTest.setNextReplies(owner, { "1", { draw = 2, slash = -1, hand = -1 } })
     room.logic:trigger(fk.EventPhaseStart, owner, { phase = Player.Start })
+    local previousPhase = owner.phase
+    owner.phase = Player.Draw
     local drawData = { n = 2 }
     room.logic:trigger(fk.DrawNCards, owner, drawData)
+    room.logic:trigger(fk.AfterDrawNCards, owner, drawData)
     lu.assertEquals(drawData.n, 4, "额定摸牌数+2")
     lu.assertEquals(owner:getMaxCards(), math.max(owner.hp - 1, 0), "手牌上限-1")
     lu.assertEquals(Fk.skills["slash_skill"]:getMaxUseTime(
       owner, Player.HistoryPhase, Fk:cloneCard("slash")), 0, "出杀次数-1")
     local states = SkillStatus.forPlayer(owner)
-    local sealState = table.find(states, function(state) return state.id == "qiao_zhoujun_status" end)
-    lu.assertEquals(sealState.title, "摸++ 杀- 留-")
-    lu.assertTrue(sealState.coloredModifiers)
-    lu.assertEquals(sealState.description, "州郡领兵印：\n本回合摸牌阶段摸牌数+2；\n本回合出牌阶段使用杀次数-1；\n本回合手牌上限-1。")
+    lu.assertNil(table.find(states, function(state) return state.id == "qiao_zhoujun_status" end))
+    local draw = table.find(states, function(state) return state.id == "draw_count" end)
+    lu.assertEquals(draw.value, "4")
+    lu.assertEquals(draw.tooltipLines, {
+      { label = "默认摸牌数 ", value = "2", tone = "base" },
+      { label = "领兵印 ", value = "+2", tone = "gain" },
+    })
+    local hand = table.find(states, function(state) return state.id == "hand_limit" end)
+    lu.assertEquals(hand.value, tostring(owner:getMaxCards()))
+    lu.assertEquals(hand.tooltipLines, {
+      { label = "默认手牌上限 ", value = tostring(owner.hp), tone = "base" },
+      { label = "领兵印 ", value = "−1", tone = "loss" },
+    })
+    local slash = table.find(states, function(state) return state.id == "slash_count" end)
+    lu.assertEquals(slash.value, "0/0")
+    lu.assertEquals(slash.valueParts[1].tone, "loss")
+    lu.assertEquals(slash.valueParts[3].tone, "loss")
+    lu.assertEquals(slash.description, "用杀次数 0\n领兵印 上限−1")
     client_room.run(room, function(clients)
       local me = table.find(clients, function(c) return c.id == owner.id end)
       lu.assertEquals(me:getMark("qiao_zhoujun_draw"), 2, "客户端读到公开摸牌修正")
       lu.assertEquals(me:getMaxCards(), owner:getMaxCards(), "客户端 maxcards 同步")
+      local clientStates = SkillStatus.forPlayer(me, false)
+      lu.assertEquals(table.find(clientStates, function(state) return state.id == "draw_count" end), draw)
+      lu.assertEquals(table.find(clientStates, function(state) return state.id == "hand_limit" end), hand)
     end)
+    owner.phase = previousPhase
     room:moveCardTo(seal.id, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,
       "test", nil, true, owner)
     lu.assertEquals(owner:getMaxCards(), math.max(owner.hp - 1, 0),

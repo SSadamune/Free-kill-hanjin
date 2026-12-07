@@ -289,6 +289,12 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     room:useCard { from = cur, tos = { cur }, card = trick1 }
     lu.assertEquals(cur:getHandcardNum(), curHandBefore) -- 被无懈抵消
     lu.assertEquals(SlashTiming.remainingUses(cur, Player.HistoryPhase), 0)
+    local status = table.find(SkillStatus.forPlayer(cur), function(entry) return entry.id == "slash_count" end)
+    lu.assertEquals(status.value, "1/1")
+    lu.assertEquals(status.tooltipLines, {
+      { label = "用杀次数 ", value = "0", tone = "base" },
+      { label = "黠策 计次", value = "+1", tone = "loss" },
+    })
 
     -- 同回合再出锦囊时，因 cur 已无剩余【杀】次数，〖黠策〗不可再发动
     local trick2 = give(cur, "qiao__foresight", Card.Heart, 8)
@@ -326,6 +332,54 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     room.logic:trigger(fk.EventPhaseStart, bly, { phase = Player.Finish })
     lu.assertEquals(cur.hp, 2)
     lu.assertEquals(p1.hp, 2)
+  end)
+end
+
+function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources()
+  inRoom(function()
+    local room, actor, target = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
+    clearCards(actor)
+    clearCards(target)
+    room:setCurrent(actor)
+    actor.phase = Player.Play
+    room:setPlayerMark(actor, SP.XIACE_MINUS_MARK, 2)
+    room:setPlayerMark(actor, "qiao_wu012_tianyi_win-turn", 1)
+    room:setPlayerMark(actor, "qiao_wu004_zhaxiang_times-turn", 1)
+    local bow = equip(actor, "qiao__crossbow")
+    local slash = give(actor, "qiao__slash")
+    FkTest.setNextReplies(target, { "__cancel" })
+    room:useCard(room:handleUseCardReply(actor, { card = slash.id, targets = { target.id } }))
+
+    local function status()
+      return table.find(SkillStatus.forPlayer(actor), function(entry) return entry.id == "slash_count" end)
+    end
+    local combined = status()
+    lu.assertEquals(combined.value, "3/3")
+    lu.assertEquals(combined.valueParts[1].tone, "loss")
+    lu.assertEquals(combined.valueParts[3].tone, "gain")
+    lu.assertEquals(combined.tooltipLines, {
+      { label = "用杀次数 ", value = "1", tone = "base" },
+      { label = "黠策 计次", value = "+2", tone = "loss" },
+      { label = "天义 上限", value = "+1", tone = "gain" },
+      { label = "诈降 上限", value = "+1", tone = "gain" },
+      { label = "诸葛连弩 ", value = "无视次数", tone = "gain" },
+    })
+
+    room:moveCardTo(bow.id, Card.DiscardPile, nil, fk.ReasonDiscard, "test")
+    local exhausted = status()
+    lu.assertEquals(exhausted.value, "3/3")
+    lu.assertNotStrContains(exhausted.description, "诸葛连弩")
+    lu.assertEquals(SlashTiming.remainingUses(actor, Player.HistoryPhase), 0)
+    local hp = target.hp
+    FkTest.setNextReplies(target, { "__cancel" })
+    room:useCard {
+      from = actor, tos = { target }, card = Fk:cloneCard("qiao__slash"),
+      extra_data = SlashTiming.effectTargetData(),
+    }
+    lu.assertEquals(target.hp, hp - 1)
+    lu.assertEquals(status(), exhausted)
+    room:clearHistory(Player.HistoryTurn)
+    lu.assertNil(status())
   end)
 end
 
