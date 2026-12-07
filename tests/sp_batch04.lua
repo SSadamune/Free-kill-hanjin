@@ -494,6 +494,12 @@ function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
       GameEvent.Phase:create(PhaseData:new { who = tb, reason = "game_rule", phase = Player.Finish }):exec()
     end)
     lu.assertEquals(ally:getHandcardNum(), 2, "襄北令队友甲立摸2张")
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function xiangbeiState(player)
+      return table.find(Status.forPlayer(player), function(entry) return entry.id == SP.XIANGBEI_MARK end)
+    end
+    lu.assertEquals(xiangbeiState(ally).value, "改摸牌")
+    lu.assertEquals(xiangbeiState(tb).value, "改摸牌")
 
     -- 放 2 张杀在牌堆顶供甲摸牌阶段亮出并依次使用
     local topS1 = room:printCard("qiao__slash", Card.Spade, 5)
@@ -529,6 +535,8 @@ function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
       GameEvent.Phase:create(PhaseData:new { who = ally, reason = "game_rule", phase = Player.Draw }):exec()
     end)
     lu.assertEquals(ally:getHandcardNum(), allyH, "襄北替换摸牌阶段，不正常摸牌")
+    lu.assertNil(xiangbeiState(ally))
+    lu.assertNotNil(xiangbeiState(tb))
     lu.assertEquals(foe1.hp, f1Hp - 1, "甲使用亮出的第一张杀")
     lu.assertEquals(foe2.hp, f2Hp - 1, "甲依次使用亮出的第二张杀")
 

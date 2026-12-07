@@ -477,9 +477,20 @@ function Testqiao_faction_tricks:testDangguRestrictionAppliesWithoutHideableGene
   lu.assertEquals(target.general, "anjiang", "无可暗置时不得改变将牌")
   lu.assertTrue(target:prohibitReveal(), "即使没有可暗置将牌仍受禁明置")
   lu.assertTrue(target:prohibitReveal(true))
+  local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local function revealStatus()
+    return table.find(Status.forPlayer(target, false), function(state) return state.id == "reveal_restriction" end)
+  end
+  inRoom(function()
+    local entry = revealStatus()
+    lu.assertEquals(entry.value, "主／副")
+    lu.assertStrContains(entry.description, "党锢之祸")
+    lu.assertStrContains(entry.description, "直到用牌者下回合开始或死亡")
+  end)
   inRoom(function()
     room:setCurrent(user)
     room.logic:trigger(fk.TurnStart, user, {})
+    lu.assertNil(revealStatus())
   end)
   lu.assertFalse(target:prohibitReveal(), "用牌者下回合开始应撤销其来源")
 end
