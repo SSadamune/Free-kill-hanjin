@@ -1085,6 +1085,19 @@ function Testqiao_robot_ai:testFactionWeightAppliesToDisruptionAndInteractiveSki
   end)
 end
 
+function Testqiao_robot_ai:testSharedDrawTargetRequestCanAidAWeakerRival()
+  scenario(function(room, robot, enemy, ally, unknown)
+    local weaker = diplomacyTable(room, robot, enemy, ally, unknown)
+    robot.serverplayer:setState(fk.Player_Robot)
+    local targets = room:askToChoosePlayers(robot, {
+      targets = { enemy, weaker }, min_num = 1, max_num = 2, cancelable = true,
+      skill_name = "qiao__skill_qunwei048_2", prompt = "#qiao__guian-target",
+      extra_data = { qiao_ai_target_effect = { kind = "draw" } },
+    })
+    lu.assertEquals(table.map(targets, Util.IdMapper), { weaker.id })
+  end)
+end
+
 function Testqiao_robot_ai:testBefriendAttackingAndPeachRescueHelpAValuableCounterweight()
   scenario(function(room, player, enemy, ally, unknown)
     local weaker = diplomacyTable(room, player, enemy, ally, unknown)
@@ -3925,6 +3938,7 @@ end
 function Testqiao_robot_ai:testLiejieComparesDiscardingWithGivingCardsToTheActualRecipient()
   scenario(function(room, player, enemy, ally)
     player.serverplayer:setState(fk.Player_Robot)
+    keepPublicOpponents(room, player, enemy)
     give(room, player, "qiao__jink")
     give(room, player, "qiao__lightning")
     local function choose(target)

@@ -29,7 +29,7 @@ function M.trigger(ai, name)
 end
 
 function M.draw(ai, target, n)
-  return M.side(ai, target) * Income.drawValue(ai, target, n or 1)
+  return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, n or 1))
 end
 
 function M.help(ai, target)
@@ -39,7 +39,8 @@ function M.help(ai, target)
 end
 
 function M.damage(ai, target, source, amount, nature)
-  return Damage.assess(ai, target, amount or 1, nature or fk.NormalDamage, { source = source or ai.player }).balance
+  local result = Damage.assess(ai, target, amount or 1, nature or fk.NormalDamage, { source = source or ai.player })
+  return Damage.positionValue(ai, result)
 end
 
 function M.remove(ai, target, flags, obtain)
@@ -51,7 +52,7 @@ function M.card(ai, card, target, use)
   if Protection.youyouCancels(ai, target, card) then return M.draw(ai, target) end
   local name = card.trueName
   if name == "peach" or name == "god_salvation" then
-    return M.side(ai, target) * Health.recovery(ai, target, 1)
+    return Diplomacy.resourceScore(ai, target, Health.recovery(ai, target, 1))
   end
   if name == "amazing_grace" then return M.draw(ai, target) end
   if name == "ex_nihilo" or name == "foresight" or name == "strengthen_state" then
@@ -69,10 +70,10 @@ function M.card(ai, card, target, use)
       ((target.general == "anjiang" or target.deputyGeneral == "anjiang") and 2.5 or 0.6) or 0
   end
   if name == "fight_together" then
-    return target.chained and M.draw(ai, target) or -M.side(ai, target)
+    return target.chained and M.draw(ai, target) or Diplomacy.resourceScore(ai, target, -1)
   end
   if name == "alliance_feast" then
-    return M.side(ai, target) * math.max(Income.unknown(ai, target), Health.recovery(ai, target, 1))
+    return Diplomacy.resourceScore(ai, target, math.max(Income.unknown(ai, target), Health.recovery(ai, target, 1)))
   end
   if name == "lure_tiger" then
     return M.side(ai, target) < 0 and 0.5 * target:getHandcardNum() or 0
@@ -140,17 +141,18 @@ end
 function M.shuoshanPindian(ai, other, ids)
   local player = ai.player
   local ownHand, otherHand = player:getHandcardNum() - 1, other:getHandcardNum() - 1
-  local side = M.side(ai, other)
-  local win = side * shuoshanConsolation(ai, other, otherHand, ownHand)
+  local win = Diplomacy.resourceScore(ai, other, shuoshanConsolation(ai, other, otherHand, ownHand))
   local lose = shuoshanConsolation(ai, player, ownHand, otherHand)
-  local tie = Health.recovery(ai, player, 1) + side * Health.recovery(ai, other, 1)
+  local tie = Diplomacy.actionScore(ai, {
+    [other] = Health.recovery(ai, other, 1),
+  }, Health.recovery(ai, player, 1))
 
   -- Estimate unrevealed ranks from the public hand count. An ally can aim for
   -- the same result, while other opponents are assumed to favor higher ranks.
   local n = math.max(1, math.min(4, otherHand + 1))
   local function atMost(rank)
     local fraction = rank / 13
-    if side > 0 and win > lose then return 1 - (1 - fraction) ^ n end
+    if ai:isFriend(other) and win > lose then return 1 - (1 - fraction) ^ n end
     return fraction ^ n
   end
   return Requests.bestCard(ids, function(id)

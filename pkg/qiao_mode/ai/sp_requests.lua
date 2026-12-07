@@ -7,6 +7,7 @@ local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local V = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Play = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local Triggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
 local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.sp_view_as"
@@ -336,7 +337,7 @@ local function xunren(ai)
     for _, id in ipairs(cards) do
       gift = gift + Cost.gainValue(ai, to, Fk:getCardById(id))
     end
-    return budget + V.side(ai, to) * Income.received(ai, to, gift, #cards)
+    return budget + Diplomacy.resourceScore(ai, to, Income.received(ai, to, gift, #cards))
   end))
 end
 

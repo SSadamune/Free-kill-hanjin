@@ -218,7 +218,7 @@ end
 
 local function targetValue(ai, card, target)
   if Protection.youyouCancels(ai, target, card) then
-    return Diplomacy.sideValue(ai, target) * Income.drawValue(ai, target, 1)
+    return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, 1))
   end
   local name = card.trueName
   if name == "slash" then return Cards.slashPlayValue(ai, card, target) end
