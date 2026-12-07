@@ -1165,4 +1165,305 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
   if not okGame then error(errGame, 0) end
 end
 
+function Testqiao_client_query_paths:testPromptSkipEndEventCleanupPreservesDuringTriggersAndClearsNewAfter()
+  local server = room()
+  local me, other = server.players[1], server.players[2]
+
+  local phaseExistingId = "__test_prompt_skip_phase_end_existing"
+  local phaseNewId = "__test_prompt_skip_phase_end_new"
+  local turnExistingId = "__test_prompt_skip_turn_end_existing"
+  local turnNewId = "__test_prompt_skip_turn_end_new"
+
+  local skPhaseExistingName = "__test_qiao_phase_end_existing_skill"
+  local skPhaseNewName = "__test_qiao_phase_end_new_skill"
+  local skTurnExistingName = "__test_qiao_turn_end_existing_skill"
+  local skTurnNewName = "__test_qiao_turn_end_new_skill"
+
+  local phaseExistingKeptInEnd, phaseExistingInvoked = false, nil
+  local phaseNewAskSeen, phaseNewStoredInEnd = false, false
+  local turnExistingKeptInEnd, turnExistingInvoked = false, nil
+  local turnNewAskSeen, turnNewStoredInEnd = false, false
+
+  local function makeEndTrigger(name, evClass, actor, fn)
+    local sk = TriggerSkill:new(name, Skill.NotFrequent)
+    sk.event = evClass
+    sk.global = true
+    sk.priority = 1
+    sk.triggerable = function(self, event, target, player, data)
+      return player == actor and (evClass ~= fk.EventPhaseEnd or (data and data.phase == Player.Play))
+    end
+    sk.cost = function(self, event, target, player, data)
+      fn(player.room, player)
+      return false
+    end
+    sk.use = Util.DummyFunc
+    return sk
+  end
+
+  local registeredSkills = {}
+  local function installTempSkill(sk)
+    Fk.skills[sk.name] = sk
+    server.logic:addTriggerSkill(sk)
+    table.insert(registeredSkills, sk)
+  end
+
+  local function cleanupTempSkills()
+    for _, sk in ipairs(registeredSkills) do
+      Fk.skills[sk.name] = nil
+      table.removeOne(server.logic.skills, sk.name)
+      if server.logic.skill_table[sk.event] then
+        table.removeOne(server.logic.skill_table[sk.event], sk)
+      end
+    end
+  end
+
+  PromptSkip.register({
+    id = phaseExistingId,
+    skill_name = skPhaseExistingName,
+    scope = "phase",
+    clear_on_hide_skill = false,
+  })
+  PromptSkip.register({
+    id = phaseNewId,
+    skill_name = skPhaseNewName,
+    scope = "phase",
+    clear_on_hide_skill = false,
+  })
+  PromptSkip.register({
+    id = turnExistingId,
+    skill_name = skTurnExistingName,
+    scope = "turn",
+    clear_on_hide_skill = false,
+  })
+  PromptSkip.register({
+    id = turnNewId,
+    skill_name = skTurnNewName,
+    scope = "turn",
+    clear_on_hide_skill = false,
+  })
+
+  local ok, err = pcall(function()
+    run(function()
+      local broadcasted = {}
+      local origSetMark = server.setPlayerMark
+      server.setPlayerMark = function(self, p, name, val)
+        if type(name) == "string" and name:startsWith(PromptSkip.MARK_PREFIX) then
+          table.insert(broadcasted, { pid = p and p.id, name = name, val = val })
+        end
+        return origSetMark(self, p, name, val)
+      end
+
+      installTempSkill(makeEndTrigger(skPhaseExistingName, fk.EventPhaseEnd, me, function(r, p)
+        phaseExistingKeptInEnd = PromptSkip.isStoredSkipped(p, phaseExistingId)
+        FkTest.setNextReplies(p, { "1" })
+        phaseExistingInvoked = r:askToSkillInvoke(p, { skill_name = skPhaseExistingName })
+        FkTest.cleanNextReplies(p)
+      end))
+      installTempSkill(makeEndTrigger(skPhaseNewName, fk.EventPhaseEnd, me, function(r, p)
+        local origWait = p._splayer.waitForReply
+        p._splayer.waitForReply = function(self, timeout)
+          phaseNewAskSeen = true
+          lu.assertTrue(PromptSkip.handlePushRequest(r, p.id, {
+            tostring(p.id), PromptSkip.COMMAND, phaseNewId, "true", tostring(p.id),
+          }))
+          phaseNewStoredInEnd = PromptSkip.isStoredSkipped(p, phaseNewId)
+          return cbor.encode("")
+        end
+        local okAsk, errAsk = pcall(function()
+          lu.assertFalse(r:askToSkillInvoke(p, { skill_name = skPhaseNewName }))
+        end)
+        p._splayer.waitForReply = origWait
+        if not okAsk then error(errAsk, 0) end
+      end))
+
+      installTempSkill(makeEndTrigger(skTurnExistingName, fk.TurnEnd, other, function(r, p)
+        turnExistingKeptInEnd = PromptSkip.isStoredSkipped(p, turnExistingId)
+        FkTest.setNextReplies(p, { "1" })
+        turnExistingInvoked = r:askToSkillInvoke(p, { skill_name = skTurnExistingName })
+        FkTest.cleanNextReplies(p)
+      end))
+      installTempSkill(makeEndTrigger(skTurnNewName, fk.TurnEnd, other, function(r, p)
+        local origWait = p._splayer.waitForReply
+        p._splayer.waitForReply = function(self, timeout)
+          turnNewAskSeen = true
+          lu.assertTrue(PromptSkip.handlePushRequest(r, p.id, {
+            tostring(p.id), PromptSkip.COMMAND, turnNewId, "true", tostring(p.id),
+          }))
+          turnNewStoredInEnd = PromptSkip.isStoredSkipped(p, turnNewId)
+          return cbor.encode("")
+        end
+        local okAsk, errAsk = pcall(function()
+          lu.assertFalse(r:askToSkillInvoke(p, { skill_name = skTurnNewName }))
+        end)
+        p._splayer.waitForReply = origWait
+        if not okAsk then error(errAsk, 0) end
+      end))
+
+      local okInner, errInner = pcall(function()
+        -- 1. 阶段末前预设 phaseExistingId，回合末前由回合外角色预设 turnExistingId
+        lu.assertTrue(PromptSkip.setSkipped(server, me, phaseExistingId, true))
+        lu.assertTrue(PromptSkip.setSkipped(server, other, turnExistingId, true))
+
+        local turn = GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Play }))
+        FkTest.setNextReplies(me, { "" })
+        turn:exec()
+
+        -- 断言 phase 结束效果：原有偏好仍生效，新设偏好在阶段末已写入且离开阶段后清零
+        lu.assertTrue(phaseExistingKeptInEnd, "EventPhaseEnd 技能结算时，原有 phase 跳过偏好必须仍然生效")
+        lu.assertFalse(phaseExistingInvoked, "EventPhaseEnd 技能结算时，原有 phase 偏好应抑制询问")
+        lu.assertTrue(phaseNewAskSeen)
+        lu.assertTrue(phaseNewStoredInEnd, "EventPhaseEnd 技能结算中点击跳过应即时写入")
+        lu.assertFalse(PromptSkip.isStoredSkipped(me, phaseExistingId), "离开阶段后原有 phase 偏好应清零")
+        lu.assertFalse(PromptSkip.isStoredSkipped(me, phaseNewId), "阶段末技能中新设的 phase 偏好离开该阶段后必须清零")
+
+        -- 断言 turn 结束效果：原有偏好仍生效，新设偏好在回合末已写入且离开回合后清零
+        lu.assertTrue(turnExistingKeptInEnd, "TurnEnd 技能结算时，原有 turn 跳过偏好必须仍然生效")
+        lu.assertFalse(turnExistingInvoked, "TurnEnd 技能结算时，原有 turn 偏好应抑制询问")
+        lu.assertTrue(turnNewAskSeen)
+        lu.assertTrue(turnNewStoredInEnd, "TurnEnd 技能结算中点击跳过应即时写入")
+        lu.assertFalse(PromptSkip.isStoredSkipped(other, turnExistingId), "离开回合后原有 turn 偏好应清零")
+        lu.assertFalse(PromptSkip.isStoredSkipped(other, turnNewId), "回合末技能中新设的 turn 偏好离开该回合后必须清零")
+
+        lu.assertEquals(#broadcasted, 0, "阶段末与回合末延迟清理不得经 setPlayerMark 公开广播")
+      end)
+
+      server.setPlayerMark = origSetMark
+      cleanupTempSkills()
+      if not okInner then error(errInner, 0) end
+    end)
+  end)
+
+  PromptSkip.unregister(phaseExistingId)
+  PromptSkip.unregister(phaseNewId)
+  PromptSkip.unregister(turnExistingId)
+  PromptSkip.unregister(turnNewId)
+  if not ok then error(err, 0) end
+end
+
+function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveRequestContext()
+  local server = room()
+  local me = server.players[1]
+  local gatedId = "__test_prompt_skip_prompt_gated"
+  local gatedSkill = "__test_prompt_gated_skill"
+  local ALLOW_PROMPT = "#qiao_test_skip_only_this_prompt"
+  local OTHER_PROMPT = "#qiao_test_other_prompt"
+
+  PromptSkip.register({
+    id = gatedId,
+    skill_name = gatedSkill,
+    scope = "phase",
+    skip_label = "本阶段不再提示",
+    resume_title = "恢复提示词测试",
+    resume_description = "已暂停指定提示词询问，点击恢复。",
+    clear_on_hide_skill = false,
+    can_skip = function(player, skillName, prompt)
+      return player ~= nil and skillName == gatedSkill and prompt == ALLOW_PROMPT
+    end,
+  })
+
+  local ok, err = pcall(function()
+    -- 1. 客户端仅对匹配的提示文本展示跳过按钮
+    client_room.run(server, function(players)
+      local client = QiaoClient:new(ClientInstance.client)
+      client.players = players
+      client.settings = { gameMode = "qiao_heg_mode" }
+      local cMe = players[1]
+      local events = {}
+      local savedClient, savedSelf = ClientInstance, Self
+      ClientInstance, Self = client, cMe
+      local baseNotify = client.client.notifyUI
+      client.client.notifyUI = function(_, cmd, data)
+        table.insert(events, { cmd = cmd, data = data })
+      end
+
+      local okC, errC = pcall(function()
+        client:notifyUI("AskForSkillInvoke", { gatedSkill, OTHER_PROMPT })
+        local otherOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+        lu.assertNotNil(otherOffer)
+        lu.assertFalse(otherOffer.data, "不匹配的提示文本不得展示跳过按钮")
+
+        events = {}
+        client:notifyUI("AskForSkillInvoke", { gatedSkill, ALLOW_PROMPT })
+        local allowOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+        lu.assertNotNil(allowOffer)
+        lu.assertEquals(allowOffer.data.id, gatedId)
+        lu.assertEquals(allowOffer.data.label, "本阶段不再提示")
+        lu.assertEquals(allowOffer.data.targetId, cMe.id)
+      end)
+
+      client.client.notifyUI = baseNotify
+      ClientInstance, Self = savedClient, savedSelf
+      if not okC then error(errC, 0) end
+    end)
+
+    -- 2. 服务端在真实 AskForSkillInvoke 请求上下文中复核提示文本：拒绝不匹配项、保存匹配项、跳过同类后续询问
+    run(function()
+      -- 无活跃询问时，因 prompt 为 nil，拒绝写入
+      lu.assertFalse(PromptSkip.handlePushRequest(server, me.id, {
+        tostring(me.id), PromptSkip.COMMAND, gatedId, "true", tostring(me.id),
+      }))
+      lu.assertFalse(PromptSkip.isStoredSkipped(me, gatedId))
+
+      -- 在不匹配提示文本的真实询问中尝试写入：服务端按当前请求 prompt 复核并拒绝
+      local rejectedInOtherReq = false
+      local origWait = me._splayer.waitForReply
+      me._splayer.waitForReply = function(self, timeout)
+        rejectedInOtherReq = not PromptSkip.handlePushRequest(server, me.id, {
+          tostring(me.id), PromptSkip.COMMAND, gatedId, "true", tostring(me.id),
+        })
+        return cbor.encode("")
+      end
+      local ok1, err1 = pcall(function()
+        lu.assertFalse(server:askToSkillInvoke(me, { skill_name = gatedSkill, prompt = OTHER_PROMPT }))
+      end)
+      me._splayer.waitForReply = origWait
+      if not ok1 then error(err1, 0) end
+      lu.assertTrue(rejectedInOtherReq, "不匹配提示文本的活跃询问中不得保存跳过偏好")
+      lu.assertFalse(PromptSkip.isStoredSkipped(me, gatedId))
+
+      -- 在匹配提示文本的真实询问中点击跳过：服务端读取当前请求的真实 prompt 通过校验并写入
+      local savedInAllowReq = false
+      me._splayer.waitForReply = function(self, timeout)
+        savedInAllowReq = PromptSkip.handlePushRequest(server, me.id, {
+          tostring(me.id), PromptSkip.COMMAND, gatedId, "true", tostring(me.id),
+        })
+        return cbor.encode("")
+      end
+      local ok2, err2 = pcall(function()
+        lu.assertFalse(server:askToSkillInvoke(me, { skill_name = gatedSkill, prompt = ALLOW_PROMPT }))
+      end)
+      me._splayer.waitForReply = origWait
+      if not ok2 then error(err2, 0) end
+      lu.assertTrue(savedInAllowReq, "匹配提示文本的活跃询问中点击跳过必须保存偏好")
+      lu.assertTrue(PromptSkip.isStoredSkipped(me, gatedId))
+
+      -- 本人头像应正常展示恢复标签，不被 prompt == nil 的 can_skip 误隐藏
+      local badge = table.find(SkillStatus.forPlayer(me, true), function(s)
+        return s.id == PromptSkip.markName(gatedId)
+      end)
+      lu.assertNotNil(badge, "按提示文本写入的跳过偏好仍须在本人头像展示可点击的恢复标签")
+      lu.assertEquals(badge.title, "恢复提示词测试")
+
+      -- 后续同类提示文本询问应被直接跳过（不消费队列里的 "1"），不同提示文本的同技能询问照常弹出并消费 "1"
+      FkTest.setNextReplies(me, { "1" })
+      lu.assertFalse(server:askToSkillInvoke(me, { skill_name = gatedSkill, prompt = ALLOW_PROMPT }),
+        "保存后同类提示文本询问必须被跳过")
+      lu.assertTrue(server:askToSkillInvoke(me, { skill_name = gatedSkill, prompt = OTHER_PROMPT }),
+        "不同提示文本的同技能询问不得被误跳过，且应消费先前保留的回复")
+      FkTest.cleanNextReplies(me)
+
+      -- 恢复后同类询问再次正常弹出
+      lu.assertTrue(PromptSkip.handlePushRequest(server, me.id, {
+        tostring(me.id), PromptSkip.COMMAND, gatedId, "false", tostring(me.id),
+      }))
+      FkTest.setNextReplies(me, { "1" })
+      lu.assertTrue(server:askToSkillInvoke(me, { skill_name = gatedSkill, prompt = ALLOW_PROMPT }))
+      FkTest.cleanNextReplies(me)
+    end)
+  end)
+
+  PromptSkip.unregister(gatedId)
+  if not ok then error(err, 0) end
+end
+
 return { name = "qiao_client_query_paths" }

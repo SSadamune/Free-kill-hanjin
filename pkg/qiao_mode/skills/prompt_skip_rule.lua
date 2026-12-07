@@ -7,6 +7,7 @@ local skill = fk.CreateSkill {
 }
 
 skill:addEffect(fk.EventPhaseEnd, {
+  late_refresh = true,
   can_refresh = function(self, event, target, player, data)
     return player ~= nil and PromptSkip.hasAnyStoredForScope(player.room, "phase", data and data.phase, target)
   end,
@@ -16,6 +17,7 @@ skill:addEffect(fk.EventPhaseEnd, {
 })
 
 skill:addEffect(fk.TurnEnd, {
+  late_refresh = true,
   can_refresh = function(self, event, target, player, data)
     return player ~= nil and PromptSkip.hasAnyStoredForScope(player.room, "turn")
   end,

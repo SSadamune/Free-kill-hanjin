@@ -180,8 +180,9 @@ function M.isSkipped(player, id, context)
   if not entry or not player or player.dead then return false end
   if (player:getMark(entry.mark) or 0) <= 0 then return false end
   if entry.phase ~= nil and player.phase ~= entry.phase then return false end
+  local skillName = type(context) == "table" and context.skill_name or entry.skill_name
   local prompt = type(context) == "table" and context.prompt or nil
-  if entry.can_skip and not entry.can_skip(player, entry.skill_name, prompt) then return false end
+  if entry.can_skip and not entry.can_skip(player, skillName, prompt) then return false end
   if entry.should_skip then
     return entry.should_skip(player, context) == true
   end
@@ -340,6 +341,33 @@ function M.clearLostSkills(room, player, hiddenOnly)
   end
 end
 
+local function activeInvokeFor(room, target)
+  if not room or not target then return nil, nil, false end
+  local req = room.current_request
+  if req and not req._asked and req.command == "AskForSkillInvoke"
+    and type(req.players) == "table" and table.contains(req.players, target)
+    and type(req.data) == "table" then
+    local payload = req.data[target.id]
+    if type(payload) == "table" then
+      return payload[1], payload[2], true
+    end
+  end
+  local stack = room.qiaoActiveSkillInvoke and room.qiaoActiveSkillInvoke[target.id]
+  local top = stack and stack[#stack]
+  if top then
+    return top.skill_name, top.prompt, true
+  end
+  return nil, nil, false
+end
+
+local function canAcceptSkip(room, target, entry)
+  local reqSkill, reqPrompt, hasActive = activeInvokeFor(room, target)
+  if hasActive then
+    return entryMatches(entry, target, reqSkill, reqPrompt)
+  end
+  return entryMatches(entry, target, entry.skill_name, nil)
+end
+
 local function resolveControlledTarget(room, sender, entry, skipped)
   local senderConn = sender._splayer
   local function controls(p)
@@ -347,9 +375,7 @@ local function resolveControlledTarget(room, sender, entry, skipped)
   end
   local function matchesAction(p)
     if skipped then
-      if entry.phase ~= nil and p.phase ~= entry.phase then return false end
-      if entry.can_skip and not entry.can_skip(p, entry.skill_name, nil) then return false end
-      return true
+      return canAcceptSkip(room, p, entry)
     end
     return (p:getMark(entry.mark) or 0) > 0
   end
@@ -406,9 +432,8 @@ function M.handlePushRequest(room, senderId, data)
   if not target or target.dead or not sender:isControlling(target) then
     return false
   end
-  if skipped then
-    if entry.phase ~= nil and target.phase ~= entry.phase then return false end
-    if entry.can_skip and not entry.can_skip(target, entry.skill_name, nil) then return false end
+  if skipped and not canAcceptSkip(room, target, entry) then
+    return false
   end
   return M.setSkipped(room, target, entry.id, skipped)
 end
@@ -434,6 +459,18 @@ function M.installServer(room)
           return false
         end
       end
+      self.qiaoActiveSkillInvoke = self.qiaoActiveSkillInvoke or {}
+      local stack = self.qiaoActiveSkillInvoke[player.id]
+      if not stack then
+        stack = {}
+        self.qiaoActiveSkillInvoke[player.id] = stack
+      end
+      table.insert(stack, { skill_name = params.skill_name, prompt = params.prompt })
+      local ok, result = pcall(askInvoke, self, player, params)
+      table.remove(stack)
+      if #stack == 0 then self.qiaoActiveSkillInvoke[player.id] = nil end
+      if not ok then error(result, 0) end
+      return result
     end
     return askInvoke(self, player, params)
   end
@@ -450,8 +487,6 @@ function M.appendStates(states, player, own)
         visible = entry.show_resume(player, entry) == true
       elseif entry.scope == "phase" then
         if entry.phase ~= nil and player.phase ~= entry.phase then
-          visible = false
-        elseif entry.can_skip and not entry.can_skip(player, entry.skill_name, nil) then
           visible = false
         end
       end
