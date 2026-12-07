@@ -5,6 +5,7 @@ local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
@@ -49,9 +50,16 @@ local function cheapestOwn(ai)
   return best, value
 end
 
--- 兴武: the whole hand is a real cost.  The return is the target's own
--- damage this turn; count only public supply (cards, draw bonus, equipment)
--- and the number of remaining kingdom slots.
+-- The recipient's expected damage depends on public supply.
+local function xingwuNet(ai, target, gift, slots)
+  local supply = target:getHandcardNum() + Income.drawPhaseCount(ai, target)
+  if #target:getCardIds("e") > 0 then supply = supply + 1 end
+  local hits = math.min(3, 0.3 * supply, slots)
+  local gain = 2 * hits * Income.unknown(ai, ai.player)
+  local risk = ai.player.hp <= 2 and 3 or 0
+  return gain - 0.45 * gift - risk
+end
+
 local function xingwuValue(ai)
   local current = frame(ai)
   local target = current and current.target
@@ -62,15 +70,17 @@ local function xingwuValue(ai)
 
   local gift = 0
   for _, id in ipairs(hand) do gift = gift + Cost.value(ai, id) end
-
-  local supply = target:getHandcardNum() + Income.drawPhaseCount(ai, target)
-  if #target:getCardIds("e") > 0 then supply = supply + 1 end
-  local hits = math.min(3, 0.3 * supply)
   local slots = math.ceil(kingdoms(ai.room) / 2)
-  local drawn = 2 * math.min(hits, math.max(0, slots))
-  local gain = drawn * Income.unknown(ai, player) + 0.55 * gift
-  local risk = player.hp <= 2 and 3 or 0
-  return gain - gift - risk > 1
+  local now = xingwuNet(ai, target, gift, slots)
+  local best = 0
+  for _, ally in ipairs(ai.room:getPresentPlayers()) do
+    if ally ~= player and ai:isFriend(ally) then
+      best = math.max(best, xingwuNet(ai, ally, math.min(gift, 2 * Income.unknown(ai, player)), slots))
+    end
+  end
+  return now > 1 and Opportunity.worth(ai, now, {
+    { value = best, chance = Opportunity.nextTurnChance(ai, 0.60) },
+  })
 end
 
 -- 寄国: each same-faction survivor heals one, then every ally that still has
@@ -206,18 +216,29 @@ end
 -- 纵恣: only a confirmed enemy whose public resources can actually act is
 -- worth the limited skill.  A friendly turn is already played for our side,
 -- so controlling it has no separate gain and is retained.
-local function zongziValue(ai)
-  local current = frame(ai)
-  local target = current and current.target
-  if not target or target == ai.player or target.dead or not ai:isEnemy(target) then return false end
+local function zongziTurnValue(ai, target)
   local hand, equip = target:getHandcardNum(), 0
   for _, id in ipairs(target:getCardIds("e")) do
     equip = equip + Board.equipScore(target:getVirtualEquip(id) or Fk:getCardById(id))
   end
-  if hand + equip <= 0 then return false end
+  if hand + equip <= 0 then return 0 end
   local draw = Income.drawPhaseCount(ai, target)
-  local value = 0.5 * (hand + draw) * Income.unknown(ai, target) + 2 * equip
-  return value > 3
+  return 0.5 * (hand + draw) * Income.unknown(ai, target) + 2 * equip
+end
+
+local function zongziValue(ai)
+  local current = frame(ai)
+  local target = current and current.target
+  if not target or target == ai.player or target.dead or not ai:isEnemy(target) then return false end
+  local now = zongziTurnValue(ai, target)
+  local windows = {}
+  windows[1] = { value = now, chance = Opportunity.nextTurnChance(ai, 0.5) }
+  for _, later in ipairs(Opportunity.remainingTurns(ai)) do
+    if later ~= target and ai:isEnemy(later) and #later:getPile("qiao_quan") > later.hp then
+      table.insert(windows, { value = zongziTurnValue(ai, later), chance = 0.80 })
+    end
+  end
+  return now > 3 and Opportunity.worth(ai, now, windows)
 end
 
 -- Requests still belong to the acting seat. The turn records which skill

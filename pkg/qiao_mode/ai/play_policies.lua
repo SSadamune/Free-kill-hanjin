@@ -5,6 +5,7 @@ local Heg = require "packages.hegemony.util"
 local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local AttackSkills = require "packages.qiao.pkg.qiao_mode.ai.attack_skills"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
@@ -118,12 +119,17 @@ function play.qiao__skill_qun013_2(ai)
       hidden = hidden + 1
     end
   end
-  if KingdomSize.isLeastPopulous(ai.room, player) then gain = gain + Health.recovery(ai, player, 1) end
-  -- Waiting may let more allies draw three. In a revealed endgame there is
-  -- no such gain, and at critical HP healing now takes precedence.
-  local futureDraws = 3 * math.min(2, hidden)
-  local reserve = player.hp <= 1 and 0 or futureDraws * Income.unknown(ai, player)
-  if gain > reserve then return Request.reply(ai) end
+  local heal = KingdomSize.isLeastPopulous(ai.room, player) and Health.recovery(ai, player, 1) or 0
+  gain = gain + heal
+  local windows = {}
+  if hidden > 0 and not (player.hp <= 1 and heal > 0) then
+    local additional = 3 * Income.unknown(ai, player)
+    windows[1] = {
+      value = gain + additional,
+      chance = Opportunity.nextTurnChance(ai, 1 - 0.75 ^ hidden),
+    }
+  end
+  if Opportunity.worth(ai, gain, windows) then return Request.reply(ai) end
 end
 
 function play.qiao__skill_jin013_2(ai)

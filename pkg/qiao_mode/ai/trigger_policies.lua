@@ -4,6 +4,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Reactions = require "packages.qiao.pkg.qiao_mode.ai.damage_reactions"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -197,9 +198,27 @@ function M.invoke(ai, original, fields)
     local damage = currentData(ai)
     local to = damage and damage.to
     if not ai:isEnemy(to) or damage.chain then return false end
-    local required = to.hp + to.shield
-    return damage.damage < required and damage.damage * 2 >= required
-      and Damage.worth(Damage.assess(ai, to, damage.damage * 2, damage.damageType, { source = damage.from }))
+    local amount = damage.damage
+    if amount >= to.hp + to.shield then return false end
+    local options = { source = damage.from, card = damage.card }
+    local before = Damage.assess(ai, to, amount, damage.damageType, options)
+    local after = Damage.assess(ai, to, amount * 2, damage.damageType, options)
+    if not Damage.worth(after) then return false end
+    local best = 0
+    for _, enemy in ipairs(ai.room:getPresentPlayers()) do
+      if ai:isEnemy(enemy) and enemy.hp >= player.hp then
+        local endurance = enemy.hp + enemy.shield
+        if endurance >= 2 then
+          local hit = math.min(2, endurance - 1)
+          local doubled = Health.harm(ai, enemy, 2 * hit, 0)
+          local originalHit = Health.harm(ai, enemy, hit, 0)
+          best = math.max(best, doubled - originalHit)
+        end
+      end
+    end
+    return Opportunity.worth(ai, Damage.value(after) - Damage.value(before), {
+      { value = best, chance = Opportunity.nextTurnChance(ai, 0.72) },
+    })
   end
   if key == "#qiao__skill_jin009_1-invoke" then
     local suit = tonumber(fields[2])

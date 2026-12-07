@@ -39,6 +39,7 @@ local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
+local RoundSkills = require "packages.qiao.pkg.qiao_mode.ai.round_skills"
 local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
 local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
@@ -135,7 +136,7 @@ function M.invoke(ai, data)
       and target:getMark("@@command5_effect-turn") == 0
   end
   if key == "#qiao__skill_jin021_2-invoke" then
-    return ai:isFriend(M.promptTarget(ai, fields, 3))
+    return RoundSkills.zhuizhu(ai, M.promptTarget(ai, fields, 3), tonumber(fields[4]))
   end
   if key == "#qiao__skill_jin021_2-prevent" then
     return ai:isFriend(M.promptTarget(ai, fields, 3))
@@ -178,6 +179,7 @@ function M.invoke(ai, data)
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
+  if original == "qiao__skill_qunwu254_1" and key == "" then return RoundSkills.raoxi(ai) end
   local sp = SpTriggers.invoke(ai, original, key, fields)
   if sp ~= nil then return sp end
   local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
