@@ -17,6 +17,7 @@ local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Triggers = require "packages.qiao.pkg.qiao_mode.ai.trigger_policies"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local EffectChoice = require "packages.qiao.pkg.qiao_mode.ai.effect_choice"
 local Play = require "packages.qiao.pkg.qiao_mode.ai.play_policies"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
@@ -138,6 +139,9 @@ function M.invoke(ai, data)
   end
   if key == "#qiao__skill_jin021_2-prevent" then
     return ai:isFriend(M.promptTarget(ai, fields, 3))
+  end
+  if key == "#qiao__qun_cards_rule_luanji_draw" then
+    return EffectChoice.invoke(ai, { { kind = "draw" } })
   end
   if free[key] or key == "#qiao__zhoujun-invoke" then return true end
   if key == "#qiao__skill_jin005_2-invoke" then return Triggers.shunliuWorth(ai) end

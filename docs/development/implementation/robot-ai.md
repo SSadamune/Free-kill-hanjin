@@ -44,6 +44,8 @@
 
 交给已知对象时，按保留牌的价值与收牌者对该牌的实际收益比较。〖谋诛〗、〖厉治〗共用交牌估值，并由原生请求限制可选牌。〖持重〗先按可能接收者评估整批是否值得转交。〖州忧〗、〖持重〗与【四海归平】在原生分配询问中比较各张牌与接收者，遵守每人的剩余配额及原生取消条件。 [交牌和分配策略](../../../pkg/qiao_mode/ai/transfer.lua) · [〖州忧〗原生回归](../../../tests/nu_generals.lua)
 
+选择角色的原生请求可以描述每位候选分别承受的效果。〖归安〗只把摸牌效果给正收益的合法目标，〖朋争〗比较实际伤害与放弃，【洛水之誓】把取消后默认第一目标实际受到的伤害一起比较。〖乱击〗同势力响应后的摸牌沿用同一摸牌估值。 [共用估值](../../../pkg/qiao_mode/ai/effect_choice.lua) · [【洛水之誓】原生回归](../../../tests/qiao_faction_tricks.lua)
+
 ## 出牌
 
 | 操作 | 条件 |
@@ -1361,7 +1363,7 @@
 | 【知己知彼】 `qiao__known_both` | 部分 | 结算时选择查看敌方手牌，另可重铸；常规主动目标走引擎。 | `known_both_skill`、`recast` | [skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | 【闪电】 `qiao__lightning` | 部分 | 改判、移动和无懈分别估算雷击风险；常规主动布置未专门定制。 | `lightning_skill` | [judgment](../../../pkg/qiao_mode/ai/judgment.lua)、[removal](../../../pkg/qiao_mode/ai/removal.lua)、[nullification](../../../pkg/qiao_mode/ai/nullification.lua) |
 | 【文和乱武】 `qiao__luanwu_chaos` | 部分 | 计入无懈威胁；普通主动释放及牌内交付、分配或选项未全部定制。 | `qiao__luanwu_chaos_skill` | [nullification](../../../pkg/qiao_mode/ai/nullification.lua) |
-| 【洛水之誓】 `qiao__luoshui_zhishi` | 待补 | 牌有原生结算和合法选项，未找到针对整张实体牌主动使用与后续取舍的完整分派。 | `qiao__luoshui_zhishi_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
+| 【洛水之誓】 `qiao__luoshui_zhishi` | 部分 | 判定命中后的选人计入取消的默认伤害。实体牌主动使用仍未专门定制。 | `qiao__luoshui_zhishi_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | 【调虎离山】 `qiao__lure_tiger` | 部分 | 统领、〖八阵兵〗和纵横技能内已有目标判断；普通实体牌无专属主动牌序。 | `qiao__lure_tiger_skill` | [commander](../../../pkg/qiao_mode/ai/commander.lua)、[expansion](../../../pkg/qiao_mode/ai/expansion.lua)、[zongheng_triggers](../../../pkg/qiao_mode/ai/zongheng_triggers.lua) |
 | 【无懈可击】 `qiao__nullification` | 专门 | 按当前实际结算、受影响者与抵消链判断是否值得出牌，并比较手牌、转化及统领能力的费用。 | `nullification_skill` | [nullification](../../../pkg/qiao_mode/ai/nullification.lua)、[view_as](../../../pkg/qiao_mode/ai/view_as.lua)、[commander](../../../pkg/qiao_mode/ai/commander.lua) |
 | 【桃】 `qiao__peach` | 专门 | 比较自己的回复和留牌救援队友的价值，濒死求桃另走响应入口。 | `peach_skill` | [health_value](../../../pkg/qiao_mode/ai/health_value.lua)、[view_as](../../../pkg/qiao_mode/ai/view_as.lua)、[cards](../../../pkg/qiao_mode/ai/cards.lua) |
