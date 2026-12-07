@@ -1,3 +1,5 @@
+local RobotNamePrefixes = require "packages.qiao.pkg.qiao_mode.ai.robot_name_prefixes"
+
 local M = {}
 
 M.nameBanner = "qiao_robot_names"
@@ -77,23 +79,65 @@ function M.assign(room)
   -- A separate random stream leaves the room's draws and selections alone.
   local modulus = 2147483647
   local state = (math.floor(os.getms()) + 65537 * roomSerial) % (modulus - 1) + 1
+  local function nextRandomInteger()
+    state = (48271 * state) % modulus
+    return state - 1
+  end
   for _, player in ipairs(room.players) do
     local preferences = {}
     for _, axis in ipairs(axes) do
-      state = (48271 * state) % modulus
-      preferences[axis] = 2 * (state - 1) / (modulus - 2) - 1
+      preferences[axis] = 2 * nextRandomInteger() / (modulus - 2) - 1
     end
     player.ai.personalityAxes = preferences
   end
+  return function()
+    return nextRandomInteger() / (modulus - 1)
+  end
 end
 
-function M.robotName(preferences)
+local function matchesRanges(preferences, ranges)
+  for axis, range in pairs(ranges) do
+    local value = preferences[axis]
+    if value < range[1] or value > range[2] then return false end
+  end
+  return true
+end
+
+local function robotNamePrefix(preferences, random)
+  local default = "人工智障"
+  if not random then return default end
+
+  local total = 0
+  local prefixes, weights = {}, {}
+  for _, rule in ipairs(RobotNamePrefixes.rules) do
+    if rule.chance > 0 and matchesRanges(preferences, rule.ranges) then
+      local prefix = rule.prefix
+      if weights[prefix] == nil then
+        prefixes[#prefixes + 1] = prefix
+        weights[prefix] = 0
+      end
+      weights[prefix] = weights[prefix] + rule.chance
+      total = total + rule.chance
+    end
+  end
+  if total == 0 then return default end
+
+  local roll = random() * math.max(total, 100)
+  local cumulative = 0
+  for _, prefix in ipairs(prefixes) do
+    cumulative = cumulative + weights[prefix]
+    if roll < cumulative then return prefix end
+  end
+  return default
+end
+
+function M.robotName(preferences, random)
   local digits = {}
   for i, axis in ipairs(axes) do
     local digit = math.floor((preferences[axis] + 1) * 7.5 + 0.5)
     digits[i] = string.format("%x", digit)
   end
-  return "人工智障" .. table.concat(digits) .. "号"
+  return robotNamePrefix(preferences, random) .. table.concat(digits) .. "号"
 end
 
 M.standardOrder = { "draw", "setup", "support", "disrupt", "damage", "delayed" }

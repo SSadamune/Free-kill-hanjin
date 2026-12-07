@@ -355,12 +355,12 @@ function M.install(room)
     player.ai = Robot:new(player)
     player.ai.room = room
   end
-  Personality.assign(room)
+  local rollNamePrefix = Personality.assign(room)
   local names = {}
   for _, player in ipairs(room.players) do
     -- A seat's owner determines its name, even if someone else controls it later.
     if player._splayer:getState() == fk.Player_Robot then
-      names[tostring(player.id)] = Personality.robotName(player.ai.personalityAxes)
+      names[tostring(player.id)] = Personality.robotName(player.ai.personalityAxes, rollNamePrefix)
     end
   end
   room:setBanner(Personality.nameBanner, names)
