@@ -155,7 +155,7 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "故障机器人", chance = 0.70, axes = { tactics = -0.40, risk = 0.40 } },
     { prefix = "勇除塔菲", chance = 0.45, axes = { tactics = 0.55, cooperation = 0.55 } },
     { prefix = "恐惧魔王", chance = 0.50, axes = { cooperation = -0.55, strategy = -0.50 } },
-    { prefix = "打法平稳", chance = 0.35, axes = { tactics = 0.35, strategy = 0.40, risk = 0.25 } },
+    { prefix = "稳如老狗", chance = 0.35, axes = { tactics = 0.35, strategy = 0.40, risk = 0.25 } },
   }
   local function prefixAt(overrides, roll)
     local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }

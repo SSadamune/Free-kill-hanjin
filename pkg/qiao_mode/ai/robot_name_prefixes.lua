@@ -14,7 +14,7 @@ return {
     { prefix = "复黑派", chance = 40, ranges = { strategy = { 0.65, 1 }, risk = { -1, -0.45 } } },
     { prefix = "布谷鸟", chance = 40, ranges = { cooperation = { 0.55, 1 }, humanAttitude = { -1, -0.75 } } },
     {
-      prefix = "打法平稳", chance = 35,
+      prefix = "稳如老狗", chance = 35,
       ranges = { tactics = { -0.35, 0.35 }, strategy = { -0.40, 0.40 }, risk = { -0.25, 0.25 } },
     },
   },
