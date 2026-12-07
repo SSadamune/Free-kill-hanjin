@@ -38,6 +38,10 @@ local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
+local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
+local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
+local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
+local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
 local Adaptation = require "packages.qiao.pkg.qiao_mode.ai.adaptation"
@@ -165,6 +169,8 @@ function M.invoke(ai, data)
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
+  local sp = SpTriggers.invoke(ai, original, key, fields)
+  if sp ~= nil then return sp end
   local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
   if limited ~= nil then return limited end
   local pack = ShiVector.invoke(ai, original, fields)
@@ -206,6 +212,8 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  local sp = SpRequests.active(ai, skill, key, fields, extra, cancelable)
+  if sp ~= nil then return sp end
   local limited = LimitedPlay.active(ai, skill, key, fields, extra)
   if limited == nil then limited = LimitedTrigger.active(ai, skill, key, fields, extra) end
   if limited ~= nil then return limited end
@@ -698,6 +706,8 @@ function M.play(ai, stage)
   table.sort(buttons)
   for _, button in ipairs(buttons) do
     local name = limitedPolicyName(button)
+    local sp = SpPlay.play(ai, button, stage)
+    if sp then return sp end
     if LimitedPlay.playsAt(name, stage) then
       local reply = LimitedPlay.play(ai, name, stage, button)
       if reply then return reply end
@@ -715,7 +725,7 @@ function M.play(ai, stage)
 end
 
 function M.cooperativeAlliance(ai)
-  return Play.alliance(ai, true)
+  return SpPlay.alliance(ai) or Play.alliance(ai, true)
 end
 
 function M.fallbackAlliance(ai)
@@ -769,6 +779,8 @@ function M.chosen(ai, data)
   local retinueChoice = StandardRetinue.chosen(ai, key, target)
   if retinueChoice ~= nil then return retinueChoice end
   if target then
+    local sp = SpRequests.chosen(ai, key, target, areas)
+    if sp ~= nil then return sp end
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
       or Zongheng.chosen(ai, key, fields, target, areas) or ZonghengTriggers.chosen(ai, key, fields, target, areas)
       or Buchen.chosen(ai, key, fields, target, areas) or LordFlags.chosen(ai, key, target, areas)
@@ -853,6 +865,8 @@ function M.chosen(ai, data)
 end
 
 function M.poxi(ai, data)
+  local sp = SpRequests.poxi(ai, data)
+  if sp ~= nil then return sp end
   local limited = LimitedPlay.poxi(ai, data)
   if limited ~= nil then return limited end
   local retinue = StandardRetinue.poxi(ai, data)
@@ -863,11 +877,17 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
+  local sp = SpRequests.choice(ai, choices, fields[1], fields)
+  if sp ~= nil then return sp end
   if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
     return option:startsWith("qiao_wild_ascend::")
   end) then
     local pick = Diplomacy.wildAllegiance(ai, choices)
     return table.contains(choices, pick) and { pick } or {}
+  end
+  if prompt == "#HegRevealGenerals" or prompt == "#QiaoTurnRevealAlso" then
+    local reveal = AttackProtection.reveal(ai, choices, prompt == "#QiaoTurnRevealAlso")
+    if reveal then return { reveal } end
   end
   if prompt == "#qiao__bronze_sparrow-choose" then
     local pick = Adaptation.bronzeSparrow(ai, parentData(ai, GameEvent.UseCard), choices)

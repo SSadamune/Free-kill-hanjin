@@ -73,7 +73,7 @@ skill:addEffect(fk.TargetSpecified, {
       expand_pile = SP.DIE_PILE,
       skill_name = skill.name,
       cancelable = true,
-      prompt = "#qiao__skill_wei070_2-remove",
+      prompt = "#qiao__skill_wei070_2-remove::" .. to.id .. ":" .. table.concat(picked, ":"),
     })
     local dieId = removed and removed[1]
     if not dieId or not table.contains(die, dieId) then return end

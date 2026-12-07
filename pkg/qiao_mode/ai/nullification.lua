@@ -128,7 +128,8 @@ local function effectThreat(ai, effect, defenseCost, uncertain)
     return -side * Health.recovery(ai, target, 1)
   elseif name == "befriend_attacking" then
     local onlyTarget = #(effect.tos or {}) <= 1
-    return -side * draw - (onlyTarget and source and caster * 3 * Income.unknown(ai, source) or 0)
+    return -side * Income.drawValue(ai, target, 1)
+      - (onlyTarget and source and caster * Income.drawValue(ai, source, 3) or 0)
   elseif name == "alliance_feast" then
     local value = target == source
       and math.max(draw, Health.recovery(ai, target, 1)) * math.max(0, #(effect.tos or {}) - 1) or draw
@@ -137,7 +138,7 @@ local function effectThreat(ai, effect, defenseCost, uncertain)
     if target.chained and name == "fight_together" then return -side * draw end
     return side * (target.chained and -1 or 1) * (2 + (target.hp <= 1 and 2 or 0))
   elseif name == "await_exhausted" or name == "amazing_grace" then
-    return -side * draw
+    return -side * Income.drawValue(ai, target, 1)
   elseif name == "threaten_emperor" then
     return hand > 0 and -side * (Income.drawPhaseCount(ai, target) * draw + 2) or 0
   elseif card.name == "qiao__lure_tiger" then

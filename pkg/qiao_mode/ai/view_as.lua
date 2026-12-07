@@ -16,6 +16,7 @@ local Tianbing = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun
 local Bafang = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
+local SpViewAs = require "packages.qiao.pkg.qiao_mode.ai.sp_view_as"
 
 local M = {}
 
@@ -380,6 +381,8 @@ local function bafang(ai, stage)
 end
 
 function M.play(ai, stage, cuipoIndex)
+  local sp = not cuipoIndex and SpViewAs.play(ai, stage)
+  if sp then return sp end
   if stage == "disrupt" then return convert(ai, "dismantlement", 7, true, cuipoIndex) end
   if stage == "damage" then
     local budget = Health.damage(ai, 0.5)
@@ -402,7 +405,8 @@ function M.play(ai, stage, cuipoIndex)
 end
 
 function M.slash(ai)
-  return convert(ai, "slash", Health.damage(ai, 0.5), true) or tianbing(ai, true) or ironSpine(ai) or spearSlash(ai, true)
+  return convert(ai, "slash", Health.damage(ai, 0.5), true) or tianbing(ai, true) or ironSpine(ai)
+    or spearSlash(ai, true) or SpViewAs.answer(ai, "slash")
 end
 
 function M.wine(ai) return wine(ai, false) end
@@ -427,7 +431,7 @@ function M.response(ai, pattern)
   return Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
     or (pattern == "slash" and tianbing(ai, false))
     or (pattern == "slash" and spearSlash(ai, false, budget))
-    or (pattern == "jink" and keshou(ai, "qiao__jink", budget))
+    or (pattern == "jink" and keshou(ai, "qiao__jink", budget)) or SpViewAs.answer(ai, pattern, budget)
 end
 
 function M.previewAnswer(ai, name, command, data, excluded)
@@ -436,7 +440,7 @@ function M.previewAnswer(ai, name, command, data, excluded)
   local previousHandler, previousPattern = room.current_request_handler, Fk.currentResponsePattern
   local probe = ai.class:new(ai.player)
   probe.room, probe.command, probe.data = room, command, request
-  probe.personality = ai.personality
+  probe.personalityAxes = ai.personalityAxes
   probe.mem = {}
   if excluded then
     local enabled = probe.getEnabledCards
@@ -509,7 +513,7 @@ function M.nullification(ai, effect)
   end
   local budget = threat - 0.000001
   return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, following)
-    or keshou(ai, "qiao__nullification", budget) or "", threat
+    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget) or "", threat
 end
 
 function M.rescue(ai, data)
@@ -521,6 +525,7 @@ function M.rescue(ai, data)
   if not ai:isFriend(target) or not Health.canRecover(target) then return "" end
   return Cards.respond(ai, data[2]) or convert(ai, "peach", Health.recovery(ai, target, 1), false)
     or HegemonyMarks.rescue(ai, target)
+    or SpViewAs.answer(ai, "peach", Health.recovery(ai, target, 1))
     or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true)) or BuchenResponse.aocai(ai) or "",
     target == ai.player and Health.recovery(ai, target, 1)
 end

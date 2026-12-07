@@ -3,9 +3,8 @@
 -- 然后选择一名角色：当其受到伤害时，你移去一张“帻”并防止此伤害；准备阶段，你获得所有“帻”并回复等量的体力。
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
-local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 
-local PILE = "qiao_sp_ze"
+local PILE = SP.ZE_PILE
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu041_1",
@@ -13,36 +12,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 Markers.register(skill.name, PILE)
-
-local function syncProtection(room, holder)
-  local targets = {}
-  local counts = {}
-  for _, id in ipairs(holder:getPile(PILE)) do
-    local source = Markers.sourceOf(room, id)
-    local target = source and source.protectedPlayer
-    if target and not source.ended then
-      if not counts[target] then table.insert(targets, target) end
-      counts[target] = (counts[target] or 0) + 1
-    end
-  end
-  local entries = table.map(targets, function(id) return { target = id, count = counts[id] } end)
-  PublicState.setPlayerMark(room, holder, "qiao_yinbing_protection", #entries > 0 and entries or 0)
-end
-
-skill:addEffect(fk.AfterCardsMove, {
-  global = true, late_refresh = true,
-  can_refresh = function(self, event, target, player, moves)
-    return player == player.room.players[1] and table.find(moves, function(move)
-      return move.specialName == PILE or table.find(move.moveInfo, function(info)
-        return info.fromSpecialName == PILE
-      end)
-    end)
-  end,
-  on_refresh = function(self, event, target, player)
-    local room = player.room
-    for _, holder in ipairs(room.players) do syncProtection(room, holder) end
-  end,
-})
 
 skill:addEffect(fk.EventPhaseStart, {
   anim_type = "defensive",
@@ -96,7 +65,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local to = chosen and chosen[1]
     if to then
       source.protectedPlayer = to.id
-      syncProtection(room, source.holder or player)
+      SP.syncYinbing(room)
     end
   end,
 })

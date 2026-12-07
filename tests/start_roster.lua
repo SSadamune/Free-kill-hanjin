@@ -1,4 +1,5 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local selections = {
   [101] = { "qiao_heg__wu001", "qiao_heg__jin014" },
   [102] = { "qiao_heg__jin006", "qiao_heg__jin018" },
@@ -15,6 +16,31 @@ end
 
 local function dispatch(view, command, data, isRequest)
   withClient(view, function() ClientCallback(view.cpp, command, data, isRequest) end)
+end
+
+local function newView()
+  local cpp = FkTest.createFakeClient()
+  local view = { cpp = cpp, client = Client:new(cpp), allianceNotices = {} }
+  function cpp:notifyUI(command)
+    if command == "QiaoRobotNamesChanged" then
+      view.robotNames = ClientInstance:robotNames()
+    end
+  end
+  return view
+end
+
+local function expectedRobotNames(room)
+  local expected = {}
+  for _, player in ipairs(room.players) do
+    if player.id < 0 then
+      local preferences = player.ai.personalityAxes
+      for _, axis in ipairs({ "tactics", "cooperation", "strategy", "risk", "humanAttitude" }) do
+        lu.assertTrue(preferences[axis] >= -1 and preferences[axis] <= 1)
+      end
+      expected[tostring(player.id)] = Personality.robotName(preferences)
+    end
+  end
+  return expected
 end
 
 local function start(backend, views, firstGame)
@@ -60,13 +86,27 @@ end
 
 Teststart_roster = {}
 
+function Teststart_roster:testRobotNameEncodesTheFiveAxesInOrder()
+  lu.assertEquals(Personality.robotName {
+    tactics = -1, cooperation = 0.75, strategy = 0, risk = -0.5, humanAttitude = 1,
+  }, "人工智障0d84f号")
+
+  for index, digit in ipairs({ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }) do
+    local value = 2 * (index - 1) / 15 - 1
+    lu.assertEquals(Personality.robotName {
+      tactics = value, cooperation = value, strategy = value, risk = value, humanAttitude = value,
+    }, "人工智障" .. string.rep(digit, 5) .. "号")
+  end
+end
+
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
   local views = {}
   for id in pairs(selections) do
-    local cpp = FkTest.createFakeClient()
-    local view = { cpp = cpp, client = Client:new(cpp), allianceNotices = {} }
+    local view = newView()
     views[id] = view
-    function cpp:notifyUI(command, data)
+    local notify = view.cpp.notifyUI
+    function view.cpp:notifyUI(command, data)
+      notify(self, command, data)
       if command == "StartGame" then
         table.insert(view.allianceNotices, command)
         lu.assertEquals(#ClientInstance.players, 6)
@@ -81,10 +121,13 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
   local ok, err = pcall(function()
     local ids = { 101, 102, -11, -12, -13, -14 }
     local room = start(FkTest.createFakeRoom(ids), views, true)
+    local firstNames = expectedRobotNames(room)
     for _, view in pairs(views) do
       lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" },
         "合纵按钮需要在等候室切换到对局页面后送达")
       view.allianceNotices = {}
+      lu.assertEquals(view.robotNames, firstNames)
+      view.robotNames = nil
     end
     FkTest.runInRoom(function() room:gameOver("") end)
     for _, view in pairs(views) do
@@ -94,8 +137,10 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
 
     -- The waiting room has received no new AddPlayer notifications for the bots.
     room = start(FkTest.createFakeRoom(ids), views, false)
+    local expectedNames = expectedRobotNames(room)
     for _, view in pairs(views) do
       lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" }, "续局也需重新发送按钮")
+      lu.assertEquals(view.robotNames, expectedNames)
     end
     local checked = false
     FkTest.runInRoom(function()
@@ -114,6 +159,24 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
           lu.assertEquals(Self:hasShownSkill("qiao__skill_jin006_1"), id == 102)
         end)
       end
+
+      local observer = FkTest.createFakePlayer(103)
+      local observerView = newView()
+      dispatch(observerView, "Setup", cbor.encode { 103, observer:getScreenName(), observer:getAvatar() })
+      function observer:doNotify(command, data) dispatch(observerView, command, data, false) end
+      room:tellRoomToObserver(observer)
+      lu.assertTrue(observerView.client.settings.isObserver)
+      lu.assertEquals(observerView.robotNames, expectedNames)
+
+      local human = room:getPlayerById(101)
+      local nativeName = human._splayer:getScreenName()
+      human._splayer:setState(fk.Player_Trust)
+      views[101].robotNames = nil
+      room:playerReconnect(human.id)
+      lu.assertEquals(views[101].robotNames, expectedNames)
+      lu.assertEquals(expectedRobotNames(room), expectedNames)
+      lu.assertEquals(views[101].player.player:getScreenName(), nativeName)
+
       checked = true
       room:gameOver("")
     end)

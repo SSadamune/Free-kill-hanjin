@@ -19,6 +19,8 @@ local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
 local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
+local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
+local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
@@ -51,17 +53,11 @@ function Robot:attitude(target)
 end
 
 function Robot:hostileScore(target, tactical)
-  local score = Diplomacy.hostileScore(self, target, tactical)
-  if score and self.personality == "aggressive" and target.hp + target.shield <= 2 then
-    return score + 1
-  end
-  return score
+  return Diplomacy.hostileScore(self, target, tactical)
 end
 
 function Robot:supportScore(target, tactical)
-  if not self:isFriend(target) then return tactical end
-  local bonus = self.personality == "supportive" and target ~= self.player and 0.5 or 0
-  return tactical + Diplomacy.humanBonus(self, target, 0.15) + bonus
+  return Diplomacy.supportScore(self, target, tactical)
 end
 
 function Robot:makeReply()
@@ -91,6 +87,8 @@ function Robot:handlePlayCard()
     local reply = LimitedTrigger.controlledPlay(self, controller)
     if reply ~= nil then return reply end
   end
+  local guanchao = Cards.guanchao(self)
+  if guanchao then return guanchao end
   if Cost.effectable(self.player, "qiao__skill_han014_1") then
     local index = Cuipo.useIndex(self.player, self.room.logic:getCurrentEvent())
     for _, stage in ipairs(Personality.standardOrder) do
@@ -103,10 +101,14 @@ function Robot:handlePlayCard()
     if stage == "cheap_recast" then
       reply = Cards.recast(self, true)
     else
-      if stage == "damage" then reply = Skills.play(self, "attack_prep") or ViewAs.fiveElements(self) or ViewAs.wine(self) end
+      if stage == "damage" then
+        reply = Skills.play(self, "attack_prep") or AttackProtection.prepare(self)
+          or ViewAs.fiveElements(self) or ViewAs.wine(self) or AttackProtection.multiTarget(self)
+      end
       reply = reply or Cards.play(self, stage) or (stage == "support" and Cards.placeBreastplate(self))
         or Skills.play(self, stage) or ViewAs.play(self, stage)
       if stage == "damage" and type(reply) == "table" and type(reply.card) == "number"
+        and #(reply.targets or {}) <= 1
         and Fk:getCardById(reply.card).trueName == "slash"
         and table.contains(self:getEnabledSkills(), "qiao_commander_ability") then
         self:unSelectAll()
@@ -123,6 +125,7 @@ function Robot:handlePlayCard()
   end
   return Cards.recast(self) or Skills.play(self, "recast") or Skills.play(self, "last")
     or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self) or ViewAs.play(self, "last")
+    or AttackProtection.pressure(self)
 end
 
 function Robot:handleAskForSkillInvoke(data)
@@ -220,6 +223,14 @@ function Robot:handleAskForUseCard(data)
 end
 
 function Robot:handleAskForResponseCard(data)
+  local helper = (data[3] or ""):match("^#qiao__skill_qun089_1%-jink:([%-0-9]+)")
+  if helper then
+    local target = self.room:getPlayerById(tonumber(helper))
+    if not self:isFriend(target) then return "" end
+    local effect = Damage.effect(self, target)
+    if effect and Damage.incoming(self, effect, target).balance >= 0 then return "" end
+    return ViewAs.response(self, "jink") or ""
+  end
   if data[1] == "qiao__xuehai_mowangzun_skill" and data[3]
     and data[3]:startsWith("#qiao__xuehai-ask:") then return ViewAs.cupResponse(self, data) end
   if data[2] == "slash" or data[2] == "jink" then
@@ -239,6 +250,8 @@ end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
+  local pair = SpPlay.generalPair(component)
+  if pair then return pair end
   if component and component.url == "packages/qiao/pkg/qiao_mode/qml/ZhoujunValueBox.qml" then
     if component.prop.prompt == "#qiao__skill_wu019_1-alloc" then return Expansion.jueyanAllocation(self, component.prop) end
     return Slash.sealOption(self, component.prop, Cards.safeDamage)
@@ -323,6 +336,14 @@ function M.install(room)
     player.ai.room = room
   end
   Personality.assign(room)
+  local names = {}
+  for _, player in ipairs(room.players) do
+    -- A seat's owner determines its name, even if someone else controls it later.
+    if player._splayer:getState() == fk.Player_Robot then
+      names[tostring(player.id)] = Personality.robotName(player.ai.personalityAxes)
+    end
+  end
+  room:setBanner(Personality.nameBanner, names)
 end
 
 return M

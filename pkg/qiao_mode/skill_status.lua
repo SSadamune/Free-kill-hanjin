@@ -27,6 +27,7 @@ Fk:loadTranslationTable {
   ["qiao_skill_status_hand_limit"] = "手牌上限",
   ["qiao_skill_status_card_count"] = "用牌计数",
   ["qiao_zhoujun_status"] = "领兵印",
+  ["qiao_sp_yinbing_protected"] = "引兵保护",
   [JIAN_MARK] = "荐",
 }
 
@@ -342,6 +343,8 @@ local watched = {
   [SP.QIMEI_HP_DONE] = true,
   [SP.QIMEI_PARTNER] = true,
   [SP.QIMEI_OWNER] = true,
+  ["qiao_sp_yinbing_protected"] = true,
+  ["qiao_sp_yinbing_targets"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
@@ -457,6 +460,95 @@ local function appendAnguo(states, player)
   end
 end
 
+local function visiblePileIds(player, pileName)
+  local pile = player:getPile(pileName)
+  if #pile == 0 then return {} end
+  if not Self then return table.simpleClone(pile) end
+  return table.filter(pile, function(id)
+    return Fk:getCardById(id) ~= nil and Self:cardVisible(id)
+  end)
+end
+
+local function appendYinbing(states, player)
+  local room = Fk:currentRoom()
+  if not room then return end
+  local protected = player:getMark("qiao_sp_yinbing_protected")
+  local targets = player:getMark("qiao_sp_yinbing_targets")
+  local selfCount = 0
+  local otherProtectors, otherTargets = {}, {}
+  local targetTotal = 0
+  if type(protected) == "table" then
+    for _, item in ipairs(protected) do
+      local holder = item and item.holder and room:getPlayerById(item.holder)
+      local count = item and tonumber(item.count) or 0
+      if holder and count > 0 then
+        if holder == player then
+          selfCount = selfCount + count
+        else
+          table.insert(otherProtectors, {
+            seat = Fk:translate("seat#" .. holder.seat),
+            count = count,
+          })
+        end
+      end
+    end
+  end
+  if type(targets) == "table" then
+    for _, item in ipairs(targets) do
+      local target = item and item.target and room:getPlayerById(item.target)
+      local count = item and tonumber(item.count) or 0
+      if target and count > 0 then
+        targetTotal = targetTotal + count
+        table.insert(otherTargets, {
+          seat = Fk:translate("seat#" .. target.seat),
+          count = count,
+        })
+      end
+    end
+  end
+
+  local zePile = player:getPile("qiao_sp_ze")
+  local zeIds = visiblePileIds(player, "qiao_sp_ze")
+  local zeQml = #zeIds > 0 and {
+    uri = "LunarLtk.Pages.InfoPopups",
+    name = "ViewPile",
+    prop = { name = "qiao_sp_ze", ids = zeIds },
+  } or nil
+
+  if selfCount > 0 then
+    local details = { ("被自己的〖引兵〗保护，剩余%d张“帻”。"):format(selfCount) }
+    for _, item in ipairs(otherProtectors) do
+      table.insert(details, ("被%s的〖引兵〗保护，剩余%d张“帻”。"):format(item.seat, item.count))
+    end
+    for _, item in ipairs(otherTargets) do
+      table.insert(details, ("〖引兵〗保护%s，剩余%d张“帻”。"):format(item.seat, item.count))
+    end
+    local badgeCount = math.max(selfCount + targetTotal, #zePile)
+    append(states, "qiao_sp_ze", "qiao_sp_yinbing_protected",
+      table.concat(details, "\n"), tostring(badgeCount))
+    states[#states].qml = zeQml
+  else
+    if #otherTargets > 0 then
+      local details = {}
+      for _, item in ipairs(otherTargets) do
+        table.insert(details, ("〖引兵〗保护%s，剩余%d张“帻”。"):format(item.seat, item.count))
+      end
+      local badgeCount = math.max(targetTotal, #zePile)
+      append(states, "qiao_sp_ze", "qiao_sp_ze",
+        table.concat(details, "\n"), tostring(badgeCount))
+      states[#states].qml = zeQml
+    end
+    if #otherProtectors > 0 then
+      local details = {}
+      for _, item in ipairs(otherProtectors) do
+        table.insert(details, ("被%s的〖引兵〗保护，剩余%d张“帻”。"):format(item.seat, item.count))
+      end
+      append(states, "qiao_sp_yinbing_protected", "qiao_sp_yinbing_protected",
+        table.concat(details, "\n"))
+    end
+  end
+end
+
 function M.forPlayer(player, own)
   local states = {}
   if not player or player.dead then return states end
@@ -510,6 +602,7 @@ function M.forPlayer(player, own)
   end
   appendZhoujun(states, player)
   appendAnguo(states, player)
+  appendYinbing(states, player)
   appendDuanchang(states, player, own)
   if player:hasShownSkill(tunchu) and #player:getPile("qiao_sp_liang") > 0 then
     append(states, "qiao_tunchu_slash_ban", tunchu, "有「粮」时不能使用【杀】。", "禁杀")

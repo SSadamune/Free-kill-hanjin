@@ -16,7 +16,6 @@ local bladePrefix = reveal .. "-turn-qiao_blade-"
 local bladeSuits = "qiao_blade_bans"
 local yujue = "qiao_reveal_yujue-turn"
 local yongyi = "qiao_reveal_yongyi-turn"
-local yingbing = "qiao_yinbing_protection"
 local tempGrants = "qiao_fa_temp_grants"
 Fk:loadTranslationTable {
   qiao_portrait_reveal = "禁明置",
@@ -155,7 +154,7 @@ local watched = {
   [reveal] = true, [yujue] = true, [yongyi] = true, [WeiFlag.TEMP] = true,
   [bladeSuits] = true, [WuHistory.FENXUN_MARK] = true,
   ["qiao_bingjie_checked-turn"] = true,
-  [yingbing] = true, [tempGrants] = true,
+  [tempGrants] = true,
   ["qiao_quanyu_taken-turn"] = true,
 }
 for _, entry in ipairs(entries) do watched[entry[1]] = true end
@@ -236,21 +235,11 @@ function M.append(states, player, append)
         ("从%s获得〖%s〗，直到该角色下回合开始。"):format(seat(source), grant), grant)
     end
   end
-  local protection = {}
   local ownTarget = player:getMark(WuHistory.FENXUN_MARK)
   for _, other in ipairs(room:getPresentPlayers()) do
     if other.id == ownTarget or other:getMark(WuHistory.FENXUN_MARK) == player.id then
       table.insert(related, other.id)
     end
-    for _, entry in ipairs(other:getTableMark(yingbing)) do
-      if entry.target == player.id then
-        table.insert(protection, ("%s剩余%d张可保护你的「帻」。"):format(seat(other), entry.count))
-      end
-    end
-  end
-  if #protection > 0 then
-    append(states, yingbing, "qiao__skill_wu041_1",
-      "你受到伤害时，移去一张适用的「帻」，防止此次伤害。\n" .. table.concat(protection, "\n"), "受护")
   end
   local description, value = distanceEffect(related, "本回合你与%s的双向距离均视为1。")
   if description then append(states, WuHistory.FENXUN_MARK, "qiao__skill_wu016_2", description, value) end

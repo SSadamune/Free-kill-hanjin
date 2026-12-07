@@ -1,6 +1,7 @@
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Heg = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 
 local M = {}
 local enemyAttitude = -0.4
@@ -95,20 +96,38 @@ function M.attitude(ai, target)
   return attitudes[target] or enemyAttitude
 end
 
+function M.supportWeight(ai, target, temporary)
+  if target == ai.player then return 1 end
+  local cooperation = 0.20 * Personality.axis(ai, "cooperation")
+  if ai:isFriend(target) then return 1 + cooperation end
+  if temporary and M.attitude(ai, target) > 0 then return 0.8 + cooperation end
+  return 1
+end
+
+local function humanSeat(ai, target)
+  local state = target._splayer:getState()
+  return target ~= ai.player and state ~= fk.Player_Robot and state ~= fk.Player_Invalid
+end
+
+local function humanPreference(ai, target, support)
+  if not humanSeat(ai, target) then return 0 end
+  local baseline = 0.1
+  if Locked.isHumanVsAI(ai.room) then
+    if support then return 0.15 end
+    return Control.isRobot(ai.player) and 0.5 or baseline
+  end
+  local value = Personality.axis(ai, "humanAttitude") * (support and 1 or -1)
+  return baseline + 0.3 * value
+end
+
 function M.hostileScore(ai, target, tactical)
   if ai:isEnemy(target) then
-    local humanTargetBonus = 0.1
-    if Locked.isHumanVsAI(ai.room) and Control.isRobot(ai.player) then
-      humanTargetBonus = 0.5
-    end
-    return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + M.humanBonus(ai, target, humanTargetBonus)
+    return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + humanPreference(ai, target, false)
   end
 end
 
-function M.humanBonus(ai, target, bonus)
-  local state = target.serverplayer:getState()
-  if target ~= ai.player and state ~= fk.Player_Robot and state ~= fk.Player_Invalid then return bonus end
-  return 0
+function M.supportScore(ai, target, tactical)
+  return ai:isFriend(target) and tactical + humanPreference(ai, target, true) or tactical
 end
 
 return M

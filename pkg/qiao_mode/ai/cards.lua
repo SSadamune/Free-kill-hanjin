@@ -13,6 +13,8 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
@@ -28,13 +30,60 @@ local enemyGroup = {
 local selfBenefit = { qiao__foresight = 100, qiao__strengthen_state = 100, qiao__peach = 95 }
 
 function M.damageOutcome(ai, card, target, use, source, bonus, nature)
-  if not ai:isEnemy(target) or Kongcheng.protectsFrom(target, card) then return end
+  if not ai:isEnemy(target) or Kongcheng.protectsFrom(target, card) or Protection.cardImmune(target, card) then return end
   source = source or (use and use.from) or ai.player
   if SlashDefense.armorBlocks(source, card, target, use) then return end
   local amount = Damage.cardAmount(card, use, source) + Damage.targetBonus(ai.room, use, target) + (bonus or 0)
-  return Damage.assess(ai, target, amount, nature or Damage.cardNature(card, use), {
-    ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, use), source = source, card = card,
-  })
+  nature = nature or Damage.cardNature(card, use)
+  local options = {
+    ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, use), source = source, card = card, use = use,
+  }
+  local result = Damage.assess(ai, target, amount, nature, options)
+  local huozhong = "qiao__skill_han034_1"
+  if source == ai.player and (Protection.visible(ai, source, huozhong) or Protection.visible(ai, target, huozhong)) then
+    local cost, used = {}, Card:getIdList(card)
+    for _, id in ipairs(source:getCardIds("h")) do
+      if not table.contains(used, id) and not source:prohibitDiscard(id) then table.insert(cost, Cost.value(ai, id)) end
+    end
+    if #cost >= 2 then
+      table.sort(cost)
+      local boosted = Damage.assess(ai, target, amount + 1, nature, options)
+      boosted.balance = boosted.balance - cost[1] - cost[2]
+      if Damage.worth(boosted) and boosted.balance > result.balance then result, amount = boosted, amount + 1 end
+    end
+  end
+  local multi = card.skill:getMinTargetNum(source, card) > 1 or enemyGroup[card.name]
+  local guard = not multi and Protection.zhuanpeng(ai, source, target, card, use)
+  if guard == "cancel" then
+    -- A shown Liu Xie with a hand can trade a card to cancel a threatening
+    -- sole-target attack. Favor another route unless the damage can continue.
+    return
+  end
+  if guard == "give" and source == ai.player then
+    local payment
+    local used = Card:getIdList(card)
+    for _, id in ipairs(source:getCardIds("he")) do
+      if not table.contains(used, id) then
+        local price = Cost.value(ai, id)
+        payment = math.min(payment or math.huge, price)
+      end
+    end
+    if not payment then return end
+    result.balance = result.balance - payment - 0.5 * Income.drawValue(ai, target, 1)
+  end
+  if result.direct > 0 then
+    local reduction = Protection.optionalReduction(ai, target, source, card)
+    if reduction > 0 then
+      local reduced = Damage.assess(ai, target, amount - 1, nature, options)
+      local difference = math.max(0, result.balance - reduced.balance)
+      result.balance = result.balance - reduction * difference
+    end
+    local risk = Protection.tianxiangChance(ai, target, source)
+    if risk > 0 then
+      result.balance = Personality.binaryValue(ai, 1 - risk, result.balance, -Health.selfLoss(ai, 0.55))
+    end
+  end
+  return result
 end
 
 -- A hidden target cannot use the confirmed-enemy path. Evaluate the real
@@ -42,7 +91,7 @@ end
 -- risk valuation combine the two outcomes with the public probability.
 local function hiddenDamage(ai, card, target, use, source, bonus, nature)
   local chance = Hidden.chance(ai, target)
-  if not chance or chance <= 0 or Kongcheng.protectsFrom(target, card) then return end
+  if not chance or chance <= 0 or Kongcheng.protectsFrom(target, card) or Protection.cardImmune(target, card) then return end
   source = source or (use and use.from) or ai.player
   if SlashDefense.armorBlocks(source, card, target, use) then return end
   local amount = Damage.cardAmount(card, use, source) + Damage.targetBonus(ai.room, use, target) + (bonus or 0)
@@ -50,7 +99,7 @@ local function hiddenDamage(ai, card, target, use, source, bonus, nature)
   local function assess(side)
     return Damage.assess(ai, target, amount, nature, {
       ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, use),
-      source = source, card = card, forced = { player = target, side = side },
+      source = source, card = card, use = use, forced = { player = target, side = side },
     })
   end
   local hostile = assess("enemy")
@@ -123,6 +172,7 @@ function M.heartland(ai, extra)
 end
 
 function M.scoreTarget(ai, card, target, use)
+  if Protection.cardImmune(target, card) then return end
   local name = card.name
   if damage[name] or enemyGroup[name] then
     local result = M.damageOutcome(ai, card, target, use)
@@ -146,12 +196,12 @@ function M.scoreTarget(ai, card, target, use)
       if value > 0 then return ai:hostileScore(target, value) end
       return
     end
-    return ai:hostileScore(target, target:getHandcardNum())
+    return ai:hostileScore(target, target:getHandcardNum() * (1 + Personality.resourcePressure(ai)))
   elseif name == "qiao__restore_heartland" then
     if ai:isFriend(target) then
       local boosted = FactionTricks.isConfirmedKingdom(ai.player, "shu")
         and FactionTricks.isConfirmedKingdom(target, "shu")
-      local value = (boosted and 2 or 1) * Income.unknown(ai, target)
+      local value = Income.drawValue(ai, target, boosted and 2 or 1)
       if value > 0 then return value end
     end
   elseif name == "qiao__iron_chain" then
@@ -514,7 +564,8 @@ local function playSelected(ai, card)
   elseif name == "qiao__befriend_attacking" then
     return selectTargets(ai, function(target)
       if not ai:isEnemy(target) then return end
-      local value = 3 * Income.unknown(ai, ai.player) - Income.unknown(ai, target)
+      local cooperation = ai:attitude(target) > 0 and Diplomacy.supportWeight(ai, target, true) or 0
+      local value = Income.drawValue(ai, ai.player, 3) - (1 - cooperation) * Income.drawValue(ai, target, 1)
       if value > 0 then return value end
     end)
   elseif name == "qiao__collateral" then
@@ -608,6 +659,28 @@ function M.play(ai, stage, cuipoIndex)
       if reply then return reply end
       ai:selectCard(card.id, false)
     end
+  end
+end
+
+function M.guanchao(ai)
+  local state = ai.player:getMark("qiao_sp_guanchao-phase")
+  if type(state) ~= "table" or state.locked then return end
+  local candidates = table.filter(ai:getEnabledCards(), function(id)
+    local card = Fk:getCardById(id)
+    return card.number > 0 and M.priority(ai, card)
+  end)
+  table.sort(candidates, function(a, b)
+    local first, second = Fk:getCardById(a), Fk:getCardById(b)
+    if first.number == second.number then return M.priority(ai, first) > M.priority(ai, second) end
+    if state.dir == "inc" then return first.number < second.number end
+    return first.number > second.number
+  end)
+  for _, id in ipairs(candidates) do
+    ai:selectCard(id, true)
+    local reply = not ai:getSelectedSkill() and playSelected(ai, Fk:getCardById(id))
+    if reply then return reply end
+    ai:unSelectAllTargets()
+    ai:selectCard(id, false)
   end
 end
 

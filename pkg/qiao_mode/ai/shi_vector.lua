@@ -208,7 +208,9 @@ function M.active(ai, key, fields, extra)
     if key == "#qiao__han001_zhuanpeng-pay" then
       budget = avoidDamageBudget(ai, aim)
     elseif aim and ai:isEnemy(aim.to) then
-      budget = Damage.cardAmount(aim.card, aim.use, player) >= aim.to.hp + aim.to.shield and 5 or 2.5
+      local outcome = Damage.assess(ai, aim.to, Damage.cardAmount(aim.card, aim.use, player),
+        Damage.cardNature(aim.card, aim.use), { source = player, card = aim.card, use = aim.use })
+      if Damage.worth(outcome) then budget = math.max(0, Damage.value(outcome) - Income.unknown(ai, aim.to) * 0.5) end
     end
     if budget and Cost.select(ai, 1, budget) then return Requests.reply(ai) end
     return ""

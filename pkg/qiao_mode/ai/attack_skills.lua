@@ -41,7 +41,7 @@ function M.shensu(ai, prompt, extra)
       local name = Fk:getCardById(id).trueName
       if name == "indulgence" then cost = cost - 3 end
       if name == "supply_shortage" then cost = cost - 4 end
-      if name == "lightning" then cost = cost + Personality.binaryValue(ai, 1 / 8, -Health.damage(ai, 3)) end
+      if name == "lightning" then cost = cost + Personality.binaryValue(ai, 1 / 8, -Health.selfLoss(ai, 3)) end
     end
   elseif prompt == "#qiao__skill_wei008_1-play" then
     local id, price = Cost.cheapest(ai)
@@ -50,7 +50,7 @@ function M.shensu(ai, prompt, extra)
     ai:selectCard(id, true)
   else
     if player.hp <= 1 then return "" end
-    cost = Health.damage(ai, 1)
+    cost = Health.selfLoss(ai, 1)
     local prices = {}
     for _, id in ipairs(player:getCardIds("h")) do
       if not player:prohibitDiscard(id) then table.insert(prices, Cost.value(ai, id)) end

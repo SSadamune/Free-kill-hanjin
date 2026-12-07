@@ -10,6 +10,7 @@ local AttackSkills = require "packages.qiao.pkg.qiao_mode.ai.attack_skills"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 local play = {}
@@ -89,7 +90,7 @@ function play.qiao__skill_wei012_1(ai)
   if not weapon and player.hp < 3 then return end
   ai.handler:updateInteraction((weapon and not combo) and "#qiao__skill_wei012_1-discard" or "#qiao__skill_wei012_1-hp")
   local cost = weapon and not combo and Cost.value(ai, weapon)
-    or Health.damage(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
+    or Health.selfLoss(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
   return Request.targets(ai, function(target)
     local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = player })
     if value and value > cost then return ai:hostileScore(target, value - cost) end
@@ -349,14 +350,17 @@ function M.alliance(ai, cooperation)
   -- dashboard omits fake buttons, but its native handler can select it directly.
   handler:selectSkill(name, { selected = true })
   local material, cost = Cost.cheapest(ai, function(id) return ai.room:getCardArea(id) == Card.PlayerHand end)
-  if material and cost <= (cooperation and 3 or 1) then
+  if material then
     ai:selectCard(material, true)
     local reply = Request.targets(ai, function(target)
       if not ai:isEnemy(target) or target:isHandAreaSealed()
         or not Heg.compareKingdomWith(target, ai.player, true) then return end
       local attitude = ai:attitude(target)
-      if cooperation and attitude <= 0 then return end
-      local benefit = cooperation and (2.5 + 2.5 * attitude) or 1.25
+      local opening = -Income.handChange(ai, target, 1)
+      if cost > (cooperation and 3 or 1) + math.max(0, opening) then return end
+      if cooperation and attitude <= 0 and opening <= 0 then return end
+      local benefit = cooperation and (2.5 + 2.5 * attitude * Diplomacy.supportWeight(ai, target, true)) or 1.25
+      benefit = benefit + opening
       if benefit > cost then return benefit - cost + 10 * attitude end
     end)
     if reply ~= "" then return reply end
@@ -375,7 +379,7 @@ function M.alliance(ai, cooperation)
       ai:selectCard(weapon, true)
       local reply = Request.targets(ai, function(target)
         if not ai:isEnemy(target) or not Heg.compareKingdomWith(target, player, true) then return end
-        local gift = Cost.gainValue(ai, target, Fk:getCardById(weapon, true))
+        local gift = Income.received(ai, target, Cost.gainValue(ai, target, Fk:getCardById(weapon, true)), 1)
         local gain = Income.unknown(ai, player) - gift - 0.5
         if gain > 0 then return gain end
       end)

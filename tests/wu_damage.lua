@@ -357,7 +357,7 @@ local function tianxiangRobot(enemySeat)
       room:setPlayerProperty(player, "kingdom", player.seat == enemySeat and "wei" or "wu")
       room:setPlayerProperty(player, "hp", player.maxHp)
       room:setPlayerProperty(player, "shield", 0)
-      player.ai.personality = nil
+      player.ai.personalityAxes = nil
     end)
   end
   p(1).serverplayer:setState(fk.Player_Robot)

@@ -1,9 +1,24 @@
 local M = {}
 
-local profiles = { "aggressive", "conservative", "supportive", "draw" }
+M.nameBanner = "qiao_robot_names"
+
+-- The axis order is the digit order in the displayed name.
+local axes = { "tactics", "cooperation", "strategy", "risk", "humanAttitude" }
 local roomSerial = 0
 
-local riskWeight = { aggressive = 0.2, conservative = -0.2 }
+function M.axis(ai, name)
+  return ai.personalityAxes and ai.personalityAxes[name] or 0
+end
+
+function M.resourcePressure(ai)
+  return 0.05 * M.axis(ai, "tactics") + 0.15 * M.axis(ai, "strategy")
+end
+
+function M.skillValue(ai, value, enemy)
+  local direction = enemy and 1 or -1
+  return value * (1 + direction * 0.30 * M.axis(ai, "strategy"))
+end
+
 
 -- An aggregate mean is sufficient for a forecast that has no outcome distribution.
 function M.expectedValue(_, value)
@@ -11,7 +26,7 @@ function M.expectedValue(_, value)
 end
 
 local function riskAdjusted(ai, mean, deviation, lowest, highest)
-  local value = mean + (riskWeight[ai.personality] or 0) * deviation
+  local value = mean + 0.30 * M.axis(ai, "risk") * deviation
   return math.max(lowest, math.min(highest, value))
 end
 
@@ -38,16 +53,25 @@ function M.assign(room)
   local modulus = 2147483647
   local state = (math.floor(os.getms()) + 65537 * roomSerial) % (modulus - 1) + 1
   for _, player in ipairs(room.players) do
-    state = (48271 * state) % modulus
-    player.ai.personality = profiles[state % #profiles + 1]
+    local preferences = {}
+    for _, axis in ipairs(axes) do
+      state = (48271 * state) % modulus
+      preferences[axis] = 2 * (state - 1) / (modulus - 2) - 1
+    end
+    player.ai.personalityAxes = preferences
   end
 end
 
+function M.robotName(preferences)
+  local digits = {}
+  for i, axis in ipairs(axes) do
+    local digit = math.floor((preferences[axis] + 1) * 7.5 + 0.5)
+    digits[i] = string.format("%x", digit)
+  end
+  return "人工智障" .. table.concat(digits) .. "号"
+end
+
 M.standardOrder = { "draw", "setup", "support", "disrupt", "damage", "delayed" }
-local aggressive = { "draw", "disrupt", "damage", "setup", "support", "delayed" }
-local conservative = { "setup", "support", "draw", "disrupt", "damage", "delayed" }
-local supportive = { "draw", "support", "setup", "disrupt", "damage", "delayed" }
-local draw = { "draw", "setup", "support", "cheap_recast", "disrupt", "damage", "delayed" }
 
 function M.hasAlly(ai)
   return table.find(ai.room:getPresentPlayers(), function(player)
@@ -56,24 +80,48 @@ function M.hasAlly(ai)
 end
 
 function M.playOrder(ai)
-  if ai.personality == "aggressive" and ai.player.hp > 1 then return aggressive end
-  if ai.personality == "conservative" and ai.player.hp <= 2 then return conservative end
-  if ai.personality == "supportive" and M.hasAlly(ai) then return supportive end
-  if ai.personality == "draw" then return draw end
-  return M.standardOrder
+  local tactics = M.axis(ai, "tactics")
+  local resource = M.resourcePressure(ai)
+  local cooperation = M.hasAlly(ai) and M.axis(ai, "cooperation") or 0
+  local hp = ai.player.hp + ai.player.shield
+  local priorities = {
+    draw = 6 - 14 * resource,
+    setup = 5 - (hp <= 2 and 2.5 * tactics or 0),
+    support = 4 + 1.75 * cooperation,
+    disrupt = 3 + 14 * resource,
+    damage = 2 + 4 * (hp <= 1 and math.min(0, tactics) or tactics),
+    delayed = 1 + 12 * resource,
+    cheap_recast = -20 * resource,
+  }
+  local order = {}
+  local rank = {}
+  for i, stage in ipairs(M.standardOrder) do
+    order[i], rank[stage] = stage, i
+  end
+  if priorities.cheap_recast > math.min(priorities.delayed, priorities.disrupt, priorities.damage)
+    and resource < 0 then
+    table.insert(order, "cheap_recast")
+    rank.cheap_recast = #order
+  end
+  table.sort(order, function(a, b)
+    if priorities[a] == priorities[b] then return rank[a] < rank[b] end
+    return priorities[a] > priorities[b]
+  end)
+  return order
 end
 
 function M.cardBonus(ai, card)
-  local profile = ai.personality
-  local name = card.trueName
-  if profile == "conservative" then
-    if name == "jink" or name == "nullification" then return 1 end
-    if card.sub_type == Card.SubtypeArmor or card.sub_type == Card.SubtypeDefensiveRide then return 0.5 end
+  local survival = -M.axis(ai, "tactics")
+  if card.trueName == "jink" or card.trueName == "nullification" then return survival end
+  if card.sub_type == Card.SubtypeArmor or card.sub_type == Card.SubtypeDefensiveRide then return 0.5 * survival end
+  if (card.trueName == "god_salvation" or card.trueName == "iron_chain"
+    or card.name == "qiao__restore_heartland") and M.hasAlly(ai) then
+    return 0.75 * M.axis(ai, "cooperation")
   end
-  if profile == "supportive" and (name == "god_salvation" or name == "iron_chain"
-    or card.name == "qiao__restore_heartland") and M.hasAlly(ai) then return 0.75 end
-  if profile == "draw" and (card.name == "qiao__foresight" or card.name == "qiao__strengthen_state"
-    or card.name == "qiao__restore_heartland" or card.name == "qiao__befriend_attacking") then return 0.75 end
+  if card.name == "qiao__foresight" or card.name == "qiao__strengthen_state"
+    or card.name == "qiao__restore_heartland" or card.name == "qiao__befriend_attacking" then
+    return -3.75 * M.resourcePressure(ai)
+  end
   return 0
 end
 

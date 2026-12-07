@@ -2,6 +2,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Heg = require "packages.hegemony.util"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
@@ -91,7 +92,7 @@ end
 
 -- Values are from the recipient's faction's perspective. Each reaction uses
 -- the recipients, source, and materials that its actual trigger can affect.
-function M.benefit(ai, player, source, amount, card)
+function M.benefit(ai, player, source, amount, card, side)
   if amount <= 0 or not player:isAlive() then return 0 end
   local result = 0
   if canDraw(player) and Cost.effectable(player, "qiao__skill_wei001_1") then
@@ -123,6 +124,12 @@ function M.benefit(ai, player, source, amount, card)
     local damageHp = math.max(0, amount - player.shield)
     local extraDraws = math.max(0, lost + damageHp - hand) - math.max(0, lost - hand)
     result = result + 0.5 * extraDraws * Income.unknown(ai, player)
+  end
+  -- 伏间 can trade an expendable card for a replacement and leave a 谍
+  -- for a later attack. Only count public evidence of available materials.
+  if canDraw(player) and (player == ai.player or player:hasShownSkill("qiao__skill_wei070_1"))
+    and Cost.effectable(player, "qiao__skill_wei070_1") and not player:isNude() then
+    result = result + 0.3 * Income.unknown(ai, player)
   end
   local anjing = "qiao__skill_han022_2"
   if Cost.effectable(player, anjing) and player:usedSkillTimes(anjing, Player.HistoryTurn) == 0 then
@@ -158,7 +165,8 @@ function M.benefit(ai, player, source, amount, card)
       result = result + count * Income.unknown(ai, player)
     end
   end
-  return result
+  side = side or Diplomacy.sideValue(ai, player)
+  return side == 0 and result or Personality.skillValue(ai, result, side < 0)
 end
 
 function M.responseCost(ai, reply, usedAs)
@@ -198,14 +206,14 @@ function M.accept(ai, source, amount, defenseCost, hpLoss, card)
   local benefit = M.benefit(ai, player, source, amount, card)
   if source and Cost.effectable(source, "qiao__skill_wei017_2") then
     local sourceBenefit = M.wangxiValue(ai, source, player)
-    benefit = benefit + (ai:isFriend(source) and sourceBenefit or -sourceBenefit)
+    local friendly = ai:isFriend(source)
+    benefit = benefit + Personality.skillValue(ai, friendly and sourceBenefit or -sourceBenefit, not friendly)
   end
   if benefit <= 0 then return false end
   local harm = Health.harm(ai, player, amount, hpLoss)
   if remaining == 2 then harm = harm + 2 end
   if remaining == 1 then harm = harm + 4 end
   harm = harm - math.min(peaches, 2)
-  if ai.personality == "conservative" then harm = harm + 1.5 end
   return benefit + math.min(defenseCost * 0.75, Health.pointsPerHp) >= harm
 end
 

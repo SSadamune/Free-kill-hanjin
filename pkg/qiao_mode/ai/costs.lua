@@ -42,7 +42,7 @@ end
 local function baseValue(ai, card, owner)
   if card.trueName == "peach" then
     if not BattleRoyal.inBattleRoyal(ai.room, ai.player) then
-      return owner == ai.player and Health.peachValue(ai, card) or Health.recoveryUnit(ai)
+      return owner == ai.player and Health.peachValue(ai, card) or Health.recoveryUnit(ai, owner)
     end
     local slash, jink = Fk:cloneCard("qiao__slash"), Fk:cloneCard("qiao__jink")
     local attack = Health.damage(ai, slashValue(ai, slash, copies(ai, slash) + 1) / Health.pointsPerHp)
@@ -82,7 +82,7 @@ function M.gainValue(ai, player, card)
   if card.trueName == "peach" then
     if player == ai.player and not BattleRoyal.inBattleRoyal(ai.room, player) then return Health.peachValue(ai, card) end
     if BattleRoyal.inBattleRoyal(ai.room, player) then return Health.baseUnit(ai) * 0.8 end
-    return math.max(Health.recoveryUnit(ai), Health.recovery(ai, player, 1))
+    return math.max(Health.recoveryUnit(ai, player), Health.recovery(ai, player, 1))
   end
   if card.trueName == "jink" then
     return jinkValue(ai, player == ai.player and copies(ai, card) + 1 or 1)

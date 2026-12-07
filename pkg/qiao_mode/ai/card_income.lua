@@ -2,6 +2,8 @@ local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local Heg = require "packages.hegemony.util"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
@@ -26,21 +28,36 @@ end
 function M.unknown(ai, player)
   if player:isHandAreaSealed() then return 0 end
   local value = 3 + turnTiming(ai, player)
-  if (ai.personality == "draw" and player == ai.player)
-    or (ai.personality == "supportive" and player ~= ai.player and ai:isFriend(player)) then
-    value = value + 1
+  local side = Diplomacy.sideValue(ai, player)
+  if side > 0 then
+    value = value * (1 - Personality.resourcePressure(ai))
   end
   for name, bonus in pairs(SkillEffects.incomeAffinity) do
-    if visibleSkill(ai, player, name) then value = value + bonus end
+    if visibleSkill(ai, player, name) then
+      value = value + (side == 0 and bonus or Personality.skillValue(ai, bonus, side < 0))
+    end
   end
   if player:hasDelayedTrick("qiao__indulgence") or player:hasDelayedTrick("indulgence") then value = value * 0.25 end
-  return value
+  return value * Diplomacy.supportWeight(ai, player)
+end
+
+function M.handChange(ai, player, delta, before)
+  return Protection.handChange(ai, player, delta, before)
+end
+
+function M.received(ai, player, materialValue, count)
+  if count <= 0 or player:isHandAreaSealed() then return 0 end
+  return materialValue + M.handChange(ai, player, count)
+end
+
+function M.drawValue(ai, player, count)
+  return M.received(ai, player, count * M.unknown(ai, player), count)
 end
 
 function M.equipmentLossDraw(ai, player)
   if not visibleSkill(ai, player, "qiao__skill_wu008_2") then return 0 end
   local count = ai.room.current == player and 1 or 2
-  return count * M.unknown(ai, player)
+  return M.drawValue(ai, player, count)
 end
 
 function M.drawPhaseCount(ai, player)
@@ -60,7 +77,12 @@ function M.drawPhaseCount(ai, player)
 end
 
 function M.blockDraw(ai, player)
-  return Personality.expectedValue(ai, 0.75 * M.drawPhaseCount(ai, player) * M.unknown(ai, player))
+  local count = M.drawPhaseCount(ai, player)
+  if ai:isEnemy(player) then
+    local base = math.min(count, 2)
+    count = (base + Personality.skillValue(ai, count - base, true)) * (1 + Personality.resourcePressure(ai))
+  end
+  return Personality.expectedValue(ai, 0.75 * count * M.unknown(ai, player))
 end
 
 return M
