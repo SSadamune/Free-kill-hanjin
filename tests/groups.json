@@ -58,7 +58,7 @@
   {
     "name": "robot",
     "expected_seconds": 175,
-    "timeout_seconds": 480,
+    "timeout_seconds": 360,
     "suites": [
       "robot_ai",
       "robot_limited_play",
