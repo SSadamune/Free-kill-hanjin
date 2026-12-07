@@ -23,6 +23,21 @@
 
 新分包从逐将实现与实际询问查覆盖。处理[不臣篇](generals/buchen.md)时，按当前势力、公开国号和实际技能来源区分多势力、专属野心家及效忠版，统领能力的授权和翼从效果的发动分别追踪。处理[纵横捭阖](generals/zongheng.md)时，分别追踪原版发动、授予对象、受授版使用及失效，核对两版各自的候选、代价和次数。授予和失效沿用现有规则；其回归可用于定位效果，机器人决策覆盖仍以真实机器人回包为依据。
 
+## 被动选择
+
+按玩家须决定的内容归类。同一类候选共用净收益比较，原生允许的取消按其实际后果进入比较。强制请求保留负收益候选，选预期代价最低的一项。具体效果负责提供合法候选和额外代价，通用估值只读取本席位可见信息。
+
+| 决策内容 | 原生入口与核查重点 |
+| --- | --- |
+| 发动和结算顺序 | 技能发动、提前支付、同窗口触发顺序。确认选择者、技能归属和拒绝后的后果。 |
+| 效果分支和数值 | 单选、多选、数值与军令。核对每项即时收益、后续代价和重复询问。 |
+| 角色与牌 | 单独或组合选择目标、自己支付的牌、他人区域中的牌。区分弃置、转交、展示、扣置和取得。 |
+| 用牌和响应 | 实体牌、虚拟牌、转化、打出及反制。比较合法牌名、材料及目标，核对请求返回选择还是已结算。 |
+| 牌的分配、排列和移动 | 分牌、观星、牌堆重排及场上移牌。按数量与位置限制给出可执行的整体方案。 |
+| 武将牌与专用面板 | 明置、选择武将牌、武将牌变更、印记分配和其他自定义弹窗。按实际回包及来源核对。 |
+
+〖谋诛〗后续【杀】或【决斗】与〖念增〗的【杀】共用单目标虚拟攻击估值。比较候选牌名与目标、预计伤害和响应，计入〖摧破〗及〖谋诛〗可能先弃的牌。〖念增〗可取消时比较放弃，〖谋诛〗的效果用牌按必选候选取舍。〖文虎〗等沿用相同的【决斗】概率估算。 [虚拟攻击策略](../../../pkg/qiao_mode/ai/virtual_attack.lua) · [何进原生专项](../../../tests/han005_hejin.lua)
+
 ## 出牌
 
 | 操作 | 条件 |
@@ -717,7 +732,7 @@
 | HAN002 刘辩 | 〖诗怨〗 `qiao__skill_han002_1` | 专门 | 技能自身满足条件并发出确认时接受。 | [skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | HAN002 刘辩 | 〖毒逝〗 `qiao__skill_han002_2` | 自动 | 锁定禁止其他角色对你使用桃。 | [skill_han002_2](../../../pkg/qiao_generals/skills/skill_han002_2.lua) |
 | HAN004 张让 | 〖滔乱〗 `qiao__skill_han004_1` | 待补 | 视为牌与触发分支。 | [skill_han004_1](../../../pkg/qiao_generals/skills/skill_han004_1.lua) |
-| HAN005 何进 | 〖谋诛〗 `qiao__skill_han005_1` | 待补 | 令交牌、杀/决斗与目标。 | [skill_han005_1](../../../pkg/qiao_generals/skills/skill_han005_1.lua) |
+| HAN005 何进 | 〖谋诛〗 `qiao__skill_han005_1` | 部分 | 后续视为使用【杀】或【决斗】共用攻击估值。主动发动和交牌另有原生请求。 | [skill_han005_1](../../../pkg/qiao_generals/skills/skill_han005_1.lua) |
 | HAN005 何进 | 〖构难〗 `qiao__skill_han005_2` | 自动 | 锁定技，死亡后来源伤害+1。 | [skill_han005_2](../../../pkg/qiao_generals/skills/skill_han005_2.lua) |
 | HAN006 王允 | 〖连计〗 `qiao__skill_han006_1` | 待补 | 交牌对象与加伤目标。 | [skill_han006_1](../../../pkg/qiao_generals/skills/skill_han006_1.lua) |
 | HAN006 王允 | 〖定著〗 `qiao__skill_han006_2` | 待补 | 结束阶段决斗双方。 | [skill_han006_2](../../../pkg/qiao_generals/skills/skill_han006_2.lua) |
@@ -1159,7 +1174,7 @@
 | AM_QUNHAN068 刘焉 | 〖图射〗 `qiao__skill_am_qunhan068_2` | 待补 | 用牌序数等于目标数时，是否发动摸相应数量的牌。 | [skill_am_qunhan068_2](../../../pkg/qiao_buchen/skills/skill_am_qunhan068_2.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | AM_QUNWEIWU035 公孙渊 | 〖怀贰〗 `qiao__skill_am_qunweiwu035_1` | 专门 | 主动弃一种颜色、选交牌目标并移除交牌最少者副将；按取牌收益与移除代价选择。 | [buchen](../../../pkg/qiao_mode/ai/buchen.lua) |
 | AM_QUNWEIWU035 公孙渊 | 〖恣睢〗 `qiao__skill_am_qunweiwu035_2` | 自动 | 无需玩家选择；规则直接结算：锁定技，结束阶段，若X小于等于体力上限，则你摸X张牌（X为“异”数），否则你死亡。 | [skill_am_qunweiwu035_2](../../../pkg/qiao_buchen/skills/skill_am_qunweiwu035_2.lua) |
-| AM_WEI077 曹爽 | 〖念增〗 `qiao__skill_am_wei077_1` | 待补 | 各阶段的额外摸牌、虚拟【杀】和跳弃牌分别判断，尚缺按当前手牌与合法目标的专项取舍。 | [skill_am_wei077_1](../../../pkg/qiao_buchen/skills/skill_am_wei077_1.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
+| AM_WEI077 曹爽 | 〖念增〗 `qiao__skill_am_wei077_1` | 共用 | 虚拟【杀】比较合法目标和放弃收益。额外摸牌和跳过弃牌阶段由规则直接结算。 | [skill_am_wei077_1](../../../pkg/qiao_buchen/skills/skill_am_wei077_1.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | AM_WEI077 曹爽 | 〖擅专〗 `qiao__skill_am_wei077_2` | 待补 | 修改〖念增〗的哪项条件，以及视为布置【乐不思蜀】还是【兵粮寸断】。 | [skill_am_wei077_2](../../../pkg/qiao_buchen/skills/skill_am_wei077_2.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | AM_WEISHUJIN028 钟会 | 〖权计〗 `qiao__skill_am_weishujin028_1` | 待补 | 受伤后如何弃牌，以及把哪张牌作为「权」放在哪名角色旁。 | [skill_am_weishujin028_1](../../../pkg/qiao_buchen/skills/skill_am_weishujin028_1.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua) |
 | AM_WEISHUJIN028 钟会 | 〖纵恣〗 `qiao__skill_am_weishujin028_2` | 专门 | 在目标回合开始时，评估其能否行动及剥夺敌方出牌机会的收益。 | [limited_trigger](../../../pkg/qiao_mode/ai/limited_trigger.lua) |

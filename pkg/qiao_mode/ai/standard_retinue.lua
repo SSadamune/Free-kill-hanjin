@@ -16,42 +16,12 @@ local WENHU_HAND = "#qiao__retinue_skill_wenhu-hand"
 local WENHU_EQUIP = "#qiao__retinue_skill_wenhu-equip"
 local WENHU_JUDGE = "#qiao__retinue_skill_wenhu-judge"
 
--- In a Duel the target responds first. Visible cards are known, each unseen
--- hand card has an estimated one-in-four chance of being a Slash.
 local function duelValue(ai, target, reversed, discardHand)
   if not ai:isEnemy(target) then return end
-  local card = Fk:cloneCard("qiao__duel")
-  local source, victim = reversed and target or ai.player, reversed and ai.player or target
-  if source:prohibitUse(card) or source:isProhibited(victim, card) then return end
-  local prices = {}
-  if not discardHand then
-    for _, id in ipairs(ai.player:getHandlyIds()) do
-      local slash = Fk:getCardById(id)
-      if slash.trueName == "slash" and not ai.player:prohibitResponse(slash) then
-        table.insert(prices, Cost.value(ai, id, "slash"))
-      end
-    end
-  end
-  if reversed and #prices == 0 then return end
-  table.sort(prices)
-  local known, unknown = 0, 0
-  for _, id in ipairs(target:getCardIds("h")) do
-    if not ai.player:cardVisible(id, nil, true) then unknown = unknown + 1
-    elseif Fk:getCardById(id).trueName == "slash" then known = known + 1 end
-  end
-
-  local hit = Damage.assess(ai, target, 1, fk.NormalDamage, { source = ai.player, card = card })
-  local miss = Damage.assess(ai, ai.player, 1, fk.NormalDamage, { source = target, card = card })
-  local win, spent = 0, 0
-  local chance = 0.75 ^ unknown
-  for count = 0, unknown do
-    local needed = known + count + (reversed and 1 or 0)
-    if needed <= #prices then win = win + chance end
-    for i = 1, math.min(needed, #prices) do spent = spent + chance * prices[i] end
-    chance = chance * (unknown - count) / (count + 1) / 3
-  end
-  local value = Personality.binaryValue(ai, math.min(1, win), Damage.value(hit), miss.balance) - spent
-  if value > 0 then return ai:hostileScore(target, value) end
+  local value = Damage.duel(ai, target, Fk:cloneCard("qiao__duel"), {
+    reversed = reversed, discardHand = discardHand,
+  })
+  if value and value > 0 then return ai:hostileScore(target, value) end
 end
 M.duelValue = duelValue
 

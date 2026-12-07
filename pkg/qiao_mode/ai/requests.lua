@@ -15,6 +15,19 @@ function M.context(ai, name)
   end
 end
 
+-- A cancellation is a real option only when the caller supplies its outcome.
+-- Equal scores retain the caller's candidate order, with cancellation first.
+function M.bestOutcome(candidates, score, cancelValue)
+  local best, value = nil, cancelValue
+  for _, candidate in ipairs(candidates) do
+    local gain = score(candidate)
+    if gain ~= nil and (value == nil or gain > value) then
+      best, value = candidate, gain
+    end
+  end
+  return best, value
+end
+
 function M.bestCard(ids, score)
   local best, value
   for _, id in ipairs(ids) do
