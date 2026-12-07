@@ -20,7 +20,7 @@ return function(suite, scenario, give, fixture)
       for _, other in ipairs(room.players) do
         if other ~= enemy then room:setPlayerProperty(other, "kingdom", "wei") end
       end
-      room:setPlayerProperty(room.players[5], "kingdom", "qun")
+      room:setPlayerProperty(room.players[5], "kingdom", "shu")
       enemy:throwAllCards("h")
       room:setPlayerProperty(enemy, "hp", 1)
       room:setPlayerProperty(enemy, "shield", 0)

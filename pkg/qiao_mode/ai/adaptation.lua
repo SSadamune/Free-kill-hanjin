@@ -4,7 +4,6 @@ local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
-local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
@@ -20,7 +19,7 @@ local function damageBenefit(ai, use, target, bonus, options)
   if not Damage.worth(projected) then return end
   local before = bonus > 0 and Damage.assess(ai, target, amount - bonus, nature, options)
   local gain = Damage.value(projected) - (before and before.balance or 0)
-  if gain > 0 then return gain end
+  if gain > 0 then return gain, projected, before end
 end
 
 local function equipmentBenefit(target, all)
@@ -55,11 +54,10 @@ local function extraTargetBenefit(ai, use, entry, score)
 end
 
 local function benefit(ai, use, entry, temporary)
-  local function allowed(target)
-    return ai:isEnemy(target) and (not temporary or use.from.ai:isEnemy(target))
-  end
   local card, effect = use.card, entry.effect
-  if effect == "draw" and not temporary then return Income.unknown(ai, use.from) end
+  if effect == "draw" then
+    return Diplomacy.actionScore(ai, { [use.from] = Income.drawValue(ai, use.from, 1) }, 0)
+  end
   local options = {
     partner = temporary and use.from.ai or nil,
     source = use.from,
@@ -67,60 +65,74 @@ local function benefit(ai, use, entry, temporary)
     -- Water Attack discards every equipped card before dealing thunder.
     ignoreTargetArmor = effect == "execute_both" and card.name == "qiao__drowning",
   }
-  local function score(target)
-    if not allowed(target) or table.contains(use.nullifiedTargets or {}, target) then return end
-    local value
+  local function effectOf(target)
+    if not ai:isEnemy(target) or table.contains(use.nullifiedTargets or {}, target)
+      or (temporary and not use.from.ai:isEnemy(target)) then return end
+    local loss, projected, before, ownChange
     if effect == "execute_both" and card.name == "qiao__drowning" then
       local equipment = equipmentBenefit(target, true)
-      local damage = damageBenefit(ai, use, target, 0, options)
-      -- The unassisted target can choose the cheaper consequence. The
-      -- incremental pressure is the more expensive consequence.
-      if equipment and damage then value = math.max(equipment, damage) end
+      local damage
+      damage, projected = damageBenefit(ai, use, target, 0, options)
+      if not equipment or not damage then return end
+      -- The unassisted target can choose the cheaper consequence.
+      if equipment > damage then loss, projected = equipment, nil end
     elseif effect == "execute_both" and card.name == "qiao__chasing_near" then
       if #target:getCardIds("he") >= 2 and #target:getCardIds("j") == 0 then
-        value = #target:getCardIds("e") > 0 and 3 or 2.5
+        loss = #target:getCardIds("e") > 0 and 3 or 2.5
       end
     elseif effect == "discard_target_equip" then
-      value = equipmentBenefit(target, false)
+      loss = equipmentBenefit(target, false)
     elseif effect == "damage" and card.is_damage_card then
-      value = damageBenefit(ai, use, target, 1, options)
+      local _
+      _, projected, before = damageBenefit(ai, use, target, 1, options)
     elseif effect == "add_target" and Cards.scoreTarget(ai, card, target, use) then
       if card.is_damage_card then
-        value = damageBenefit(ai, use, target, 0, options)
-        if value and (card.name == "qiao__unexpectation" or card.name == "qiao__fire_attack"
-          or (card.trueName == "slash" and not target:isKongcheng())) then value = value - 0.75 end
         if card.name == "qiao__fire_attack" and use.from:isKongcheng() then return end
+        local _
+        _, projected = damageBenefit(ai, use, target, 0, options)
+        if card.name == "qiao__unexpectation" or card.name == "qiao__fire_attack"
+          or (card.trueName == "slash" and not target:isKongcheng()) then ownChange = -0.75 end
       else
-        value = 2.5
+        loss = 2.5
       end
     end
-    if value then return value + 2 * math.max(0, -0.4 - ai:attitude(target)) end
+    if not loss and not projected then return end
+    return { loss = loss, projected = projected, before = before, ownChange = ownChange or 0 }
   end
 
-  if effect == "add_target" then return extraTargetBenefit(ai, use, entry, score) end
-  local total = 0
-  for _, target in ipairs(use.tos) do
-    local value = score(target)
-    if not value then return end
-    total = total + value
+  local function add(changes, target, outcome)
+    if outcome.loss then changes[target] = (changes[target] or 0) - outcome.loss end
+    local raw = outcome.ownChange
+    if outcome.projected then raw = raw + Damage.addPositionChanges(outcome.projected, changes, 1) end
+    if outcome.before then raw = raw + Damage.addPositionChanges(outcome.before, changes, -1) end
+    return raw
   end
-  return total
+  if effect == "add_target" then
+    return extraTargetBenefit(ai, use, entry, function(target)
+      local outcome = effectOf(target)
+      if not outcome then return end
+      local changes = {}
+      local ownChange = add(changes, target, outcome)
+      return Diplomacy.actionScore(ai, changes, ownChange)
+    end)
+  end
+  local changes, ownChange = {}, 0
+  for _, target in ipairs(use.tos) do
+    local outcome = effectOf(target)
+    if not outcome then return end
+    ownChange = ownChange + add(changes, target, outcome)
+  end
+  return Diplomacy.actionScore(ai, changes, ownChange)
 end
 
 function M.support(ai, extra)
   local use, entry = Rules.supportContext(extra)
   if not use then return end
   local temporary = not ai:isFriend(use.from)
-  if temporary and (ai:attitude(use.from) <= 0 or not use.from.ai or not use.from.ai.hostileScore) then return end
+  if temporary and (not ai:isEnemy(use.from) or not use.from.ai or not use.from.ai.hostileScore) then return end
   local value = benefit(ai, use, entry, temporary)
-  if not value or (temporary and value < 1.25 * Health.baseUnit(ai)) then return end
-  if entry.effect ~= "draw" then value = value * Diplomacy.supportWeight(ai, use.from, temporary) end
-  value = ai:supportScore(use.from, value)
-
-  local lowReserve = ai.player.hp <= 1 or ai.player:getHandcardNum() <= 2
-  local margin = (lowReserve and 1.5 or 0.5) + (temporary and 1.5 or 0)
-  local budget = (lowReserve and 2 or 4) - (temporary and 1 or 0)
-  return Cost.select(ai, 1, budget, function(id) return value > Cost.value(ai, id) + margin end)
+  if not value then return end
+  return Cost.select(ai, 1, nil, function(id) return value > Cost.value(ai, id) end)
 end
 
 local function bronzeBenefit(ai, use, entry)

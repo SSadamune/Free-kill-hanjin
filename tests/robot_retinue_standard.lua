@@ -97,6 +97,9 @@ return function(suite, scenario, give)
   -- 文虎：没有判定区时，可用一张低价手牌换一次【决斗】伤害。
   function suite:testWenhuTradesCheapHandCardForDuelDamage()
     scenario(function(room, player, enemy)
+      for _, target in ipairs(room:getOtherPlayers(player)) do
+        if target ~= enemy and player.ai:isEnemy(target) then room:setPlayerProperty(target, "kingdom", "unknown") end
+      end
       player.serverplayer:setState(fk.Player_Robot)
       local name = "qiao__retinue_skill_wenhu"
       room:handleAddLoseSkills(player, name, nil, false, true)

@@ -8,6 +8,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local GeneralValue = require "packages.qiao.pkg.qiao_mode.ai.general_value"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
@@ -39,6 +40,15 @@ local function scenario(fn, useAssignedPersonality)
     ok, err = xpcall(fn, debug.traceback, room, player, enemy, ally, unknown)
   end)
   assert(ok, err or "Robot scenario did not reach its assertions")
+end
+
+local function keepPublicOpponents(room, player, ...)
+  local opponents = { ... }
+  for _, target in ipairs(room:getOtherPlayers(player)) do
+    if not player.ai:isFriend(target) and not table.contains(opponents, target) then
+      room:setPlayerProperty(target, "kingdom", "unknown")
+    end
+  end
 end
 
 local function give(room, player, name, number, suit)
@@ -921,22 +931,98 @@ local function diplomacyTable(room, player, enemy, ally, unknown)
   return weaker, otherEnemy, lastEnemy
 end
 
+function Testqiao_robot_ai:testPublicFactionScoreUsesOneScaleForAidAttackAndPass()
+  local cases = {
+    { 9, { A = 21, C = 6 }, "C", -0.375, -0.825 },
+    { 15, { A = 21, C = 6 }, "C", -0.145833333333, -0.520833333333 },
+    { 11, { A = 13, C = 8 }, "C", 0.144736842105, -0.06432748538 },
+    { 6, { A = 15, C = 6, D = 6 }, "C", -0.036827723974, -0.209526960945 },
+    { 5, { A = 21, B = 17, D = 7 }, "D", -0.04107346789, -0.145974231605 },
+  }
+  for _, case in ipairs(cases) do
+    local own, groups, target, low, high = table.unpack(case)
+    lu.assertEquals(Diplomacy.score(own, groups, {}, 0, 1), 0)
+    lu.assertAlmostEquals(Diplomacy.score(own, groups, { [target] = -1 }, 0, 0.75), low, 1e-5)
+    lu.assertAlmostEquals(Diplomacy.score(own, groups, { [target] = -1 }, 0, 1.25), high, 1e-5)
+  end
+  local groups = { A = 21, C = 6 }
+  local help = Diplomacy.score(9, groups, { C = 1 }, 0, 1)
+  lu.assertAlmostEquals(help, 0.4875, 1e-8)
+  lu.assertTrue(Diplomacy.score(9, groups, { C = 1 }, -0.5, 1) < 0)
+  lu.assertTrue(Diplomacy.score(9, groups, { C = 1 }, -0.5, 1.25) > 0)
+  lu.assertEquals(Diplomacy.containmentWeight({ personalityAxes = { cooperation = 1, strategy = 1 } }), 1.25)
+end
+
 function Testqiao_robot_ai:testFactionWeightPrioritizesStrongerOpponentAndRecalculates()
   scenario(function(room, player, enemy, ally, unknown)
     local weaker, otherEnemy, lastEnemy = diplomacyTable(room, player, enemy, ally, unknown)
     give(room, player, "qiao__duel")
-    lu.assertTrue(player.ai:attitude(enemy) < -0.4)
+    lu.assertTrue(player.ai:attitude(enemy) < 0)
     lu.assertTrue(player.ai:attitude(weaker) > 0)
     lu.assertEquals(player.ai:attitude(ally), 1)
     lu.assertEquals(player.ai:attitude(unknown), 0)
     lu.assertTrue(player.ai:isEnemy(weaker))
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
 
-    -- Once Shu no longer dominates, the wounded opponent is back on top.
+    -- When Shu loses two members, giving the smaller side a card loses its value.
     room:setPlayerProperty(otherEnemy, "kingdom", "unknown")
     room:setPlayerProperty(lastEnemy, "kingdom", "unknown")
-    lu.assertEquals(player.ai:attitude(weaker), -0.4)
-    lu.assertEquals(reply(player, "PlayCard", {}).targets, { weaker.id })
+    lu.assertTrue(player.ai:attitude(weaker) < 0)
+  end)
+end
+
+local function setDominantWei(room)
+  local player, weaker, ally, stronger, teammate = table.unpack(room.players)
+  for _, actor in ipairs(room.players) do
+    actor:throwAllCards("he")
+    actor.serverplayer:setState(actor == ally and fk.Player_Online or fk.Player_Robot)
+    room:setPlayerProperty(actor, "hp", 4)
+    room:setPlayerProperty(actor, "shield", 0)
+    local kingdom = "wei"
+    if actor == weaker then kingdom = "shu" end
+    if actor == stronger or actor == teammate then kingdom = "wu" end
+    room:setPlayerProperty(actor, "kingdom", kingdom)
+  end
+  return player, weaker, stronger, teammate
+end
+
+function Testqiao_robot_ai:testStrongerEnemyHasAttackPriorityEvenWhenOurFactionLeads()
+  scenario(function(room)
+    local player, weaker, stronger, teammate = setDominantWei(room)
+    local ai = player.ai
+    lu.assertTrue(ai:attitude(weaker) < 0)
+    lu.assertTrue(ai:attitude(stronger) < 0)
+    lu.assertEquals(ai:hostileScore(stronger, 0), 0)
+    lu.assertTrue(ai:hostileScore(stronger, 6) > ai:hostileScore(weaker, 6))
+
+    local duel = give(room, player, "qiao__duel")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card, duel.id)
+    lu.assertEquals(#action.targets, 1)
+    lu.assertTrue(action.targets[1] == stronger.id or action.targets[1] == teammate.id)
+    local use = room:handleUseCardReply(player, action)
+    use.disresponsiveList = table.simpleClone(room:getPresentPlayers())
+    room:useCard(use)
+    lu.assertEquals(room:getPlayerById(action.targets[1]).hp, 3)
+  end)
+end
+
+function Testqiao_robot_ai:testFactionStrengthOnlyCountsRevealedLordAndWildGenerals()
+  scenario(function(room)
+    local player, weaker, stronger, teammate = setDominantWei(room)
+    room:setPlayerProperty(teammate, "kingdom", "wei")
+    local ai = player.ai
+    local ordinary = "qiao_test__shu_1"
+    local wild = "qiao_test__wild_1"
+    lu.assertEquals(GeneralValue.value(ai, ordinary, stronger, false), 2)
+    lu.assertEquals(GeneralValue.value(ai, wild, stronger, false), 3)
+    for _, special in ipairs({ "qiao_heg__em_shu001", wild }) do
+      room:setPlayerProperty(stronger, "general", "anjiang")
+      room:setPlayerMark(stronger, "__heg_general", special)
+      lu.assertAlmostEquals(ai:hostileScore(stronger, 6), ai:hostileScore(weaker, 6), 1e-8)
+      room:setPlayerProperty(stronger, "general", special)
+      lu.assertTrue(ai:hostileScore(stronger, 6) > ai:hostileScore(weaker, 6))
+    end
   end)
 end
 
@@ -961,7 +1047,7 @@ function Testqiao_robot_ai:testFactionWeightAppliesToDisruptionAndInteractiveSki
   end)
 end
 
-function Testqiao_robot_ai:testBefriendAttackingHelpsTemporaryAllyWithoutPeachRescue()
+function Testqiao_robot_ai:testBefriendAttackingAndPeachRescueHelpAValuableCounterweight()
   scenario(function(room, player, enemy, ally, unknown)
     local weaker = diplomacyTable(room, player, enemy, ally, unknown)
     player.serverplayer:setState(fk.Player_Robot)
@@ -974,7 +1060,7 @@ function Testqiao_robot_ai:testBefriendAttackingHelpsTemporaryAllyWithoutPeachRe
     lu.assertEquals(weaker:getHandcardNum(), 1)
     lu.assertEquals(enemy:getHandcardNum(), 0)
 
-    give(room, player, "qiao__peach")
+    local peach = give(room, player, "qiao__peach")
     room:setPlayerProperty(weaker, "hp", 0)
     room:setPlayerProperty(ally, "hp", 0)
     local function askForPeach(target)
@@ -984,8 +1070,42 @@ function Testqiao_robot_ai:testBefriendAttackingHelpsTemporaryAllyWithoutPeachRe
       })
     end
     lu.assertTrue(player.ai:attitude(weaker) > 0)
-    lu.assertNil(askForPeach(weaker))
+    lu.assertEquals(askForPeach(weaker).card.id, peach.id)
     lu.assertNotNil(askForPeach(ally))
+  end)
+end
+
+function Testqiao_robot_ai:testPeachRescueComparesCounterweightWithTheKeepCost()
+  scenario(function(room, player, enemy, ally, unknown)
+    local weaker, otherEnemy, lastEnemy = diplomacyTable(room, player, enemy, ally, unknown)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(player, "shield", 0)
+    room:setPlayerProperty(ally, "shield", 0)
+    room:setPlayerProperty(weaker, "shield", 0)
+    room:setPlayerProperty(ally, "hp", 3)
+    room:setPlayerProperty(otherEnemy, "shield", 2)
+    room:setPlayerProperty(enemy, "shield", 0)
+    room:setPlayerProperty(lastEnemy, "kingdom", "unknown")
+    room:setPlayerProperty(weaker, "hp", 0)
+    local peach = give(room, player, "qiao__peach")
+    local function request()
+      return room:askToUseCard(player, {
+        skill_name = "peach", pattern = "peach", prompt = "#AskForPeaches:" .. weaker.id,
+        cancelable = true, extra_data = { fix_targets = { weaker.id } },
+      })
+    end
+    lu.assertNil(request())
+    player.ai.personalityAxes = { cooperation = 1, strategy = 1 }
+    lu.assertEquals(request().card.id, peach.id)
+    player.ai.personalityAxes = nil
+    local extra = give(room, player, "qiao__peach")
+    local use = request()
+    lu.assertNotNil(use)
+    lu.assertTrue(use.card.id == peach.id or use.card.id == extra.id)
+    use.tos = { weaker }
+    room:useCard(use)
+    lu.assertEquals(weaker.hp, 1)
+    lu.assertEquals(player:getHandcardNum(), 1)
   end)
 end
 
@@ -1037,7 +1157,6 @@ function Testqiao_robot_ai:testTemporaryAllyReceivesAidOnlyForHighValueWaterAtta
   scenario(function(room, player, enemy, ally, unknown)
     local weaker = diplomacyTable(room, player, enemy, ally, unknown)
     player.serverplayer:setState(fk.Player_Robot)
-    local cheap = give(room, player, "qiao__lure_tiger")
     local expensive = give(room, player, "qiao__foresight")
     local gear = give(room, enemy, "qiao__blade")
     room:moveCardTo(gear, Card.PlayerEquip, enemy, fk.ReasonPut)
@@ -1054,9 +1173,10 @@ function Testqiao_robot_ai:testTemporaryAllyReceivesAidOnlyForHighValueWaterAtta
     player.ai.personalityAxes = { cooperation = -0.5 }
     local teamWeight = Diplomacy.supportWeight(player.ai, ally)
     player.ai.personalityAxes = { cooperation = 0.5 }
-    lu.assertAlmostEquals(Diplomacy.supportWeight(player.ai, weaker, true), teamWeight, 1e-8)
+    lu.assertAlmostEquals(Diplomacy.supportWeight(player.ai, ally), teamWeight + 0.2, 1e-8)
     lu.assertFalse(player.ai:isFriend(weaker))
-    lu.assertFalse(probe()) -- One weapon and a healthy target do not justify this reserve.
+    lu.assertFalse(probe()) -- One weapon and a healthy target do not justify spending the high-value card.
+    local cheap = give(room, player, "qiao__lure_tiger")
     room:setPlayerProperty(enemy, "hp", 1)
     room:setPlayerProperty(enemy, "shield", 0)
     room:setPlayerProperty(enemy, "chained", true)
@@ -1095,7 +1215,11 @@ function Testqiao_robot_ai:testTemporaryAidForDamageBoostUsesCheapCardAndCommonE
     lu.assertEquals(player:getHandcardNum(), 2)
     lu.assertTrue(room:getCardArea(cheap.id) == Card.DiscardPile or room:getCardArea(other.id) == Card.DiscardPile)
     lu.assertEquals(room:getCardOwner(peach.id).id, player.id)
-    lu.assertEquals(probe(enemy), 0) -- The remaining Slash and Peach cost too much.
+    local remaining = room:getCardOwner(cheap.id) == player and cheap or other
+    room:throwCard(remaining.id, "test", player, player)
+    room:setPlayerProperty(enemy, "hp", 4)
+    lu.assertEquals(probe(enemy), 0)
+    lu.assertEquals(room:getCardOwner(peach.id).id, player.id)
   end)
 end
 
@@ -1149,8 +1273,8 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
       lu.assertAlmostEquals(ai:supportScore(otherAlly, 0), expected, 1e-8)
     end
     for _, sample in ipairs({
-      { -1, 0.4, -0.2 }, { -0.5, 0.25, -0.05 }, { 0, 0.1, 0.1 },
-      { 0.5, -0.05, 0.25 }, { 1, -0.2, 0.4 },
+      { -1, 0.35, -0.25 }, { -0.5, 0.20, -0.10 }, { 0, 0.05, 0.05 },
+      { 0.5, -0.10, 0.20 }, { 1, -0.25, 0.35 },
     }) do
       ai.personalityAxes = { humanAttitude = sample[1] }
       checkAttackBonus(sample[2])
@@ -1180,7 +1304,7 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     lu.assertEquals(chooseAlly(), { ally.id })
 
     room.settings._mode = { [Locked.ruleKey] = Locked.humanVsAI }
-    checkAttackBonus(0.4)
+    checkAttackBonus(0.35)
     room.settings.gameMode = Modes.locked
     checkAttackBonus(0.5)
     checkSupportBonus(0.15)
@@ -1192,8 +1316,8 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     checkAttackBonus(0.1)
     player.serverplayer:setState(fk.Player_Robot)
     room.settings._mode[Locked.ruleKey] = Locked.twoVsTwo
-    checkAttackBonus(-0.2)
-    checkSupportBonus(0.4)
+    checkAttackBonus(-0.25)
+    checkSupportBonus(0.35)
   end)
 end
 
@@ -2173,6 +2297,7 @@ end
 
 function Testqiao_robot_ai:testSupportSpendsOnlyCheapMatchingCardForAlly()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     local function settle(from, target)
       local card = Fk:cloneCard("qiao__chasing_near")
@@ -2418,6 +2543,7 @@ end
 
 function Testqiao_robot_ai:testQiangxiChoosesSpareWeaponForLethalDamage()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     local name = "qiao__skill_wei012_1"
     room:handleAddLoseSkills(player, name, nil, false, true)
@@ -2884,7 +3010,8 @@ end
 
 function Testqiao_robot_ai:testGroupAttacksTradeNonlethalAllyCostForMoreEnemies()
   scenario(function(room, player, enemy, ally, unknown)
-    diplomacyTable(room, player, enemy, ally, unknown)
+    local other = diplomacyTable(room, player, enemy, ally, unknown)
+    room:setPlayerProperty(other, "kingdom", "shu")
     room:setPlayerProperty(ally, "hp", 3)
     room:setPlayerProperty(unknown, "hp", 3)
     for _, name in ipairs({ "qiao__savage_assault", "qiao__archery_attack" }) do
@@ -2932,6 +3059,7 @@ end
 
 function Testqiao_robot_ai:testPlayOrderCoordinatesDrawDisruptionDamageAndDelay()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     give(room, enemy, "qiao__jink")
     give(room, enemy, "qiao__slash")
     local kurou, qixi = "qiao__skill_wu004_1", "qiao__skill_wu002_1"
@@ -3023,7 +3151,11 @@ end
 
 function Testqiao_robot_ai:testGroupAndChainDiscountEnemiesWhoBenefitFromDamage()
   scenario(function(room, player, enemy, ally, unknown)
-    local _, second, third = diplomacyTable(room, player, enemy, ally, unknown)
+    local other, second, third = diplomacyTable(room, player, enemy, ally, unknown)
+    for _, opponent in ipairs({ unknown, other, room.players[8] }) do
+      room:setPlayerProperty(opponent, "kingdom", "shu")
+      room:setPlayerProperty(opponent, "hp", 3)
+    end
     room:setPlayerProperty(unknown, "hp", 3)
     room:setPlayerProperty(ally, "hp", 3)
     local card = give(room, player, "qiao__archery_attack")
@@ -3032,7 +3164,7 @@ function Testqiao_robot_ai:testGroupAndChainDiscountEnemiesWhoBenefitFromDamage(
     chainPlayers(room, { enemy, second, ally }, true)
     local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
     lu.assertTrue(Damage.worth(Damage.assess(player.ai, enemy, 1, fk.FireDamage, { source = player })))
-    for _, opponent in ipairs({ enemy, second, third }) do
+    for _, opponent in ipairs({ enemy, second, third, unknown, other, room.players[8] }) do
       room:handleAddLoseSkills(opponent, "qiao__skill_wei013_2", nil, false, true)
     end
     lu.assertFalse(Damage.worth(Damage.assess(player.ai, enemy, 1, fk.FireDamage, { source = player })))
@@ -3113,7 +3245,9 @@ function Testqiao_robot_ai:testPersonalityAxesAreAssignedAtRoomStartAndStayStabl
 end
 
 function Testqiao_robot_ai:testTacticsAxisChangesThePlayOrder()
-  scenario(function(room, player)
+  scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
+    enemy:throwAllCards("h")
     local duel = give(room, player, "qiao__duel")
     local armor = give(room, player, "qiao__eight_diagram")
     room:setPlayerProperty(player, "hp", 2)
@@ -3129,7 +3263,9 @@ function Testqiao_robot_ai:testTacticsAxisChangesThePlayOrder()
 end
 
 function Testqiao_robot_ai:testCooperationPromotesSupportAndInternalStrategyPromotesRecast()
-  scenario(function(room, player, _, ally)
+  scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
+    enemy:throwAllCards("h")
     for _, actor in ipairs(room.players) do room:setPlayerProperty(actor, "hp", actor.maxHp) end
     room:setPlayerProperty(ally, "hp", ally.maxHp - 1)
     local armor = give(room, player, "qiao__eight_diagram")
@@ -3154,6 +3290,7 @@ end
 
 function Testqiao_robot_ai:testTacticsAndStrategyBothShiftResourcePlayTowardDisruption()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     local ai = player.ai
     local draw = give(room, player, "qiao__foresight")
     local dismantle = give(room, player, "qiao__dismantlement")
@@ -3319,6 +3456,7 @@ end
 
 function Testqiao_robot_ai:testGodSalvationComparesRecoveryForBothSides()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     for _, actor in ipairs(room.players) do room:setPlayerProperty(actor, "hp", actor.maxHp) end
     for _, actor in ipairs({ ally, enemy }) do
@@ -3365,6 +3503,7 @@ end
 
 function Testqiao_robot_ai:testWonderMapChangesRemovalForEnemiesAndFriends()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     for _, target in ipairs({ enemy, ally }) do
       room:throwCard(target:getCardIds("h"), "test", target, target)
@@ -3507,6 +3646,7 @@ end
 
 function Testqiao_robot_ai:testZhaoranChoosesBetweenEnemyEquipmentAndOwnDraw()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     for _, other in ipairs(room:getOtherPlayers(player)) do
       room:throwCard(other:getCardIds("he"), "test", other, other)
@@ -3678,7 +3818,9 @@ function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConver
 end
 
 function Testqiao_robot_ai:testInternalStrategyPaysAnOrdinaryCardForZhiheng()
-  scenario(function(room, player)
+  scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
+    enemy:throwAllCards("h")
     local skill = "qiao__skill_wu001_1"
     room:handleAddLoseSkills(player, skill, nil, false, true)
     local duel = give(room, player, "qiao__duel")
@@ -3711,6 +3853,7 @@ end
 
 function Testqiao_robot_ai:testTianyiRequiresTwoSlashesAndPaysWithHighNonSlash()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     local skill = "qiao__skill_wu012_1"
     room:handleAddLoseSkills(player, skill, nil, false, true)
@@ -3982,7 +4125,9 @@ function Testqiao_robot_ai:testMenghanPrefersPublicEquipmentAndBlocksResponse()
 end
 
 function Testqiao_robot_ai:testLujiangSpendsOnlyCheapNonSlashWhenAnotherAttackIsUseful()
-  scenario(function(room, player)
+  scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
+    enemy:throwAllCards("h")
     player.serverplayer:setState(fk.Player_Robot)
     local skill = "qiao__retinue_skill_lujiang_shangjia"
     local instances = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
@@ -4932,6 +5077,7 @@ end
 
 function Testqiao_robot_ai:testNuSizhenTargetsAnEnemyInTheNativeVirtualSlashRequest()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room:handleAddLoseSkills(player, "qiao__skill_wei034_1", nil, false, true)
     room:setPlayerMark(player, "qiao_sizhen-phase", 1)

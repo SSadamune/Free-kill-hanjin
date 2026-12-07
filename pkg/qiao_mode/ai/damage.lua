@@ -79,6 +79,7 @@ end
 
 local function summarize(ai, hits, partner, forced)
   local result = { friends = 0, enemies = 0, unknown = 0, enemyDying = 0, unsafe = false, balance = 0 }
+  result.positionChanges, result.positionBalance = {}, 0
   for player, hit in pairs(hits) do
     if hit.damage > 0 or hit.hpLoss > 0 then
       -- A hidden target is evaluated once as an enemy and once as a friend.
@@ -94,11 +95,17 @@ local function summarize(ai, hits, partner, forced)
       if friendly then
         result.friends = result.friends + 1
         result.unsafe = result.unsafe or dying
-        result.balance = result.balance - harm * Diplomacy.supportWeight(ai, player, partner ~= nil) + reaction
+        local change = -harm * Diplomacy.supportWeight(ai, player) + reaction
+        result.positionChanges[player] = change
+        result.positionBalance = result.positionBalance + change
+        result.balance = result.balance + change
       elseif enemy then
         result.enemies = result.enemies + 1
         if dying then result.enemyDying = result.enemyDying + 1 end
-        result.balance = result.balance + harm - reaction
+        local loss = harm - reaction
+        result.positionChanges[player] = -loss
+        result.positionBalance = result.positionBalance + loss
+        result.balance = result.balance + loss
       else
         result.unknown = result.unknown + 1
         result.unsafe = result.unsafe or dying
@@ -334,6 +341,20 @@ end
 
 function M.value(result)
   return result.balance - (result.unsafe and 100 or 0)
+end
+
+function M.addPositionChanges(result, changes, scale)
+  for target, change in pairs(result.positionChanges) do
+    changes[target] = (changes[target] or 0) + scale * change
+  end
+  return scale * (M.value(result) - result.positionBalance)
+end
+
+function M.positionValue(ai, result, target, priority)
+  local changes = {}
+  local ownChange = M.addPositionChanges(result, changes, 1)
+  if target and priority then changes[target] = (changes[target] or 0) - priority end
+  return Diplomacy.actionScore(ai, changes, ownChange)
 end
 
 function M.enemyValue(ai, target, amount, nature, options)

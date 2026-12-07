@@ -6,7 +6,7 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
-M.pointsPerHp = 6
+M.pointsPerHp = Diplomacy.pointsPerHp
 function M.baseUnit(ai)
   return M.pointsPerHp + (BattleRoyal.inBattleRoyal(ai.room, ai.player) and 4 or 0)
 end
@@ -80,12 +80,12 @@ function M.recovery(ai, player, amount)
   return value * Diplomacy.supportWeight(ai, player)
 end
 
-local function bestPeachAlly(ai, card)
+local function bestPeachAlly(ai, card, excluded)
   local player = ai.player
   if player:prohibitUse(card) then return end
   local best, value
   for _, target in ipairs(ai.room:getPresentPlayers()) do
-    if target ~= player and target.hp + target.shield <= 2 and ai:isFriend(target)
+    if target ~= player and target ~= excluded and target.hp + target.shield <= 2 and ai:isFriend(target)
       and recoveryAllowed(target) and not player:isProhibited(target, card) then
       -- A one-HP ally can need a rescue even when already at their maximum.
       local reaction, protection = recoveryDiscounts(ai, target)
@@ -96,8 +96,8 @@ local function bestPeachAlly(ai, card)
   return best, value
 end
 
-function M.peachValue(ai, card)
-  local _, rescue = bestPeachAlly(ai, card)
+function M.peachValue(ai, card, excluded)
+  local _, rescue = bestPeachAlly(ai, card, excluded)
   return math.max(M.recoveryUnit(ai), M.recovery(ai, ai.player, 1), rescue or 0)
 end
 

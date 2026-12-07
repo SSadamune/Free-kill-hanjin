@@ -171,7 +171,6 @@ local entries = {
   { "@[qiao_kannan_damage]-turn", "qiao__skill_han017_1", bonus("使用下一张【杀】造成的伤害%s。") },
   { "qiao__skill_wei006_1_granted", "qiao__skill_wei006_1", "获得〖神速〗。" },
   { "qiao_wu_dimeng_granted", "qiao__skill_wu014_2", "获得〖好施〗。" },
-  { Formation.FEIYING_LAYERS_MARK, Formation.FEIYING_SKILL, bonus("其他角色计算与{座次}的距离%s。") },
   { ZhenShiJin.RANGE, "qiao__skill_jin022b_1", bonus("攻击范围%s。") },
   { Quan.YUJUE_DRAW_MARK, "qiao__skill_han003_1", function(value)
     return ("下次造成伤害后，摸牌%d次，每次2张（共%d张）。"):format(value, 2 * value), "摸" .. 2 * value
@@ -325,6 +324,7 @@ local entries = {
 }
 
 local watched = {
+  [Formation.FEIYING_LAYERS_MARK] = true, -- Suppress the native mark; distance still needs the value.
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,

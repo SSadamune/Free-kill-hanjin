@@ -1,10 +1,12 @@
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Heg = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 
 local M = {}
-local enemyAttitude = -0.4
+M.pointsPerHp = 6
+M.pointsPerCard = 2.4
 
 function M.sideValue(ai, player)
   if not player or not player:isAlive() or player:isRemoved() then return 0 end
@@ -48,59 +50,100 @@ end
 
 local function strength(player)
   local endurance = math.min(6, math.max(0, player.hp) + player.shield)
-  return 4 + 0.5 * (endurance + math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e")))
+  local cards = math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e"))
+  local value = 4 * M.pointsPerCard + M.pointsPerHp * endurance + M.pointsPerCard * cards
+  for _, deputy in ipairs({ false, true }) do
+    local name = Exchange.publicGeneral(player, deputy)
+    if Exchange.isLordGeneral(name) or Exchange.isWildGeneral(name) then return 1.5 * value end
+  end
+  return value
 end
 
-local function weighOpponents(ai)
-  local attitudes = {}
-  local own, opponents, groups = 0, {}, {}
+local function snapshot(ai)
+  local position = { own = 0, allies = {}, enemies = {}, groups = {} }
   for _, player in ipairs(ai.room:getPresentPlayers()) do
     if ai:isFriend(player) then
-      own = own + strength(player)
+      position.own = position.own + strength(player)
+      position.allies[player] = true
     elseif ai:isEnemy(player) then
       local key = M.publicFaction(player)
-      groups[key] = (groups[key] or 0) + strength(player)
-      opponents[player] = key
+      if key ~= nil then
+        position.groups[key] = (position.groups[key] or 0) + strength(player)
+        position.enemies[player] = key
+      end
     end
   end
+  return position
+end
 
-  local largest, second, smallest = 0, 0, math.huge
-  for _, power in pairs(groups) do
-    if power > largest then
-      largest, second = power, largest
+local function currentPosition(ai)
+  -- The reference position is shared by candidates within this request.
+  local memory = ai.handler and ai.mem
+  local position = memory and memory.hanjinPosition or snapshot(ai)
+  if memory then memory.hanjinPosition = position end
+  return position
+end
+
+local function total(groups)
+  local value = 0
+  for _, strength in pairs(groups) do value = value + strength end
+  return value
+end
+
+local function share(own, opponents, faction)
+  return own > 0 and own / (own + opponents - faction) or 0
+end
+
+-- Deltas and ownChange are signed resource changes in the same units as strengths.
+-- Hold own strength fixed in the shares while comparing the same action with waiting.
+function M.score(own, groups, deltas, ownChange, containmentWeight)
+  if not next(deltas) then return ownChange end
+  local before = total(groups)
+  local projected, after = {}, 0
+  for key, value in pairs(groups) do
+    projected[key] = math.max(0, value + (deltas[key] or 0))
+    after = after + projected[key]
+  end
+
+  local direct, containment = ownChange, 0
+  for key, value in pairs(groups) do
+    local remaining = projected[key]
+    local beforeShare = share(own, before, value)
+    local afterShare = share(own, after, remaining)
+    direct = direct + beforeShare * (value - remaining)
+    containment = containment + remaining * (beforeShare - afterShare)
+  end
+  return direct + containmentWeight * containment
+end
+
+function M.containmentWeight(ai)
+  return 1 + 0.15 * Personality.axis(ai, "cooperation") + 0.10 * Personality.axis(ai, "strategy")
+end
+
+function M.actionScore(ai, changes, ownChange)
+  local position = currentPosition(ai)
+  local deltas = {}
+  for player, change in pairs(changes) do
+    if position.allies[player] then
+      ownChange = ownChange + change
     else
-      second = math.max(second, power)
+      local group = position.enemies[player]
+      if group ~= nil then deltas[group] = (deltas[group] or 0) + change end
     end
-    smallest = math.min(smallest, power)
   end
-
-  -- Require two opposing factions and a clear leader above our own faction.
-  local pressure = math.min(1, (largest - math.max(own, second) - 2) / 8)
-  if second == 0 or pressure <= 0 then return attitudes end
-
-  for player, key in pairs(opponents) do
-    local relative = (groups[key] - smallest) / (largest - smallest)
-    attitudes[player] = enemyAttitude + pressure * (0.8 - 1.4 * relative)
-  end
-  return attitudes
+  return M.score(position.own, position.groups, deltas, ownChange, M.containmentWeight(ai))
 end
 
 function M.attitude(ai, target)
   if ai:isFriend(target) then return 1 end
   if not ai:isEnemy(target) then return 0 end
-  -- SmartAI rebuilds this memory for each request. Calls outside a dashboard
-  -- read the current room directly, including changes since the last request.
-  local memory = ai.handler and ai.mem
-  local attitudes = memory and memory.hanjinAttitudes or weighOpponents(ai)
-  if memory then memory.hanjinAttitudes = attitudes end
-  return attitudes[target] or enemyAttitude
+  local value = M.actionScore(ai, { [target] = M.pointsPerCard }, 0)
+  return math.max(-1, math.min(1, value / M.pointsPerCard))
 end
 
-function M.supportWeight(ai, target, temporary)
+function M.supportWeight(ai, target)
   if target == ai.player then return 1 end
-  local cooperation = 0.20 * Personality.axis(ai, "cooperation")
-  if ai:isFriend(target) then return 1 + cooperation end
-  if temporary and M.attitude(ai, target) > 0 then return 0.8 + cooperation end
+  if ai:isFriend(target) then return 1 + 0.20 * Personality.axis(ai, "cooperation") end
   return 1
 end
 
@@ -109,25 +152,24 @@ local function humanSeat(ai, target)
   return target ~= ai.player and state ~= fk.Player_Robot and state ~= fk.Player_Invalid
 end
 
-local function humanPreference(ai, target, support)
+function M.humanPreference(ai, target, support)
   if not humanSeat(ai, target) then return 0 end
-  local baseline = 0.1
   if Locked.isHumanVsAI(ai.room) then
     if support then return 0.15 end
-    return Control.isRobot(ai.player) and 0.5 or baseline
+    return Control.isRobot(ai.player) and 0.5 or 0.1
   end
   local value = Personality.axis(ai, "humanAttitude") * (support and 1 or -1)
-  return baseline + 0.3 * value
+  return 0.05 + 0.3 * value
 end
 
 function M.hostileScore(ai, target, tactical)
   if ai:isEnemy(target) then
-    return tactical - 8 * (M.attitude(ai, target) - enemyAttitude) + humanPreference(ai, target, false)
+    return M.actionScore(ai, { [target] = -tactical }, 0) + M.humanPreference(ai, target, false)
   end
 end
 
 function M.supportScore(ai, target, tactical)
-  return ai:isFriend(target) and tactical + humanPreference(ai, target, true) or tactical
+  return ai:isFriend(target) and tactical + M.humanPreference(ai, target, true) or tactical
 end
 
 return M

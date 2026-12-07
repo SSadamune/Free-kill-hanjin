@@ -208,7 +208,7 @@ end
 local function zhoutingCollateral(defaultReply)
   scenario(function(room)
     local robot, holder, victim = table.unpack(room.players)
-    skillTest.installBlankGenerals(room, { "jin", "wei", "shu", "jin", "jin", "jin", "jin", "jin" })
+    skillTest.installBlankGenerals(room, { "jin", "wei", "shu", "jin", "wei", "wei", "jin", "jin" })
     clearHands(room)
     room:handleAddLoseSkills(robot, ZHOUTING, nil, false, true)
     local weapon = give(room, holder, "qiao__crossbow")
