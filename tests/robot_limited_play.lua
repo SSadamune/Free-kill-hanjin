@@ -13,7 +13,10 @@ Testqiao_robot_limited_play = { setup = support.initQiaoRoom, tearDown = support
 local function scenario(fn)
   local ok, err
   FkTest.runInRoom(function()
-    ok, err = xpcall(fn, debug.traceback, FkTest.room)
+    local room = FkTest.room
+    -- These scenarios assert fixed decisions; personality variation is tested separately.
+    for _, player in ipairs(room.players) do player.ai.personalityAxes = nil end
+    ok, err = xpcall(fn, debug.traceback, room)
   end)
   assert(ok, err or "limited play scenario did not reach its assertions")
 end
@@ -96,7 +99,6 @@ function Testqiao_robot_limited_play:testXiezhengUsesSelfAndFarEnemy()
   scenario(function(room)
     local p1, p2, p3, p4, p5 = table.unpack(room.players)
     skillTest.installBlankGenerals(room, { "jin", "jin", "jin", "jin", "wei", "jin", "jin", "jin" })
-    p1.ai.personalityAxes = nil
     clearHands(room)
     room:handleAddLoseSkills(p1, XIEZHENG, nil, false, true)
     local slash = give(room, p1, "qiao__slash")
@@ -121,7 +123,6 @@ function Testqiao_robot_limited_play:testXiezhengUsesTheRealReturnPool()
   scenario(function(room)
     local p1, _, _, _, p5 = table.unpack(room.players)
     skillTest.installBlankGenerals(room, { "jin", "jin", "jin", "jin", "wei", "jin", "jin", "jin" })
-    p1.ai.personalityAxes = nil
     clearHands(room)
     room:handleAddLoseSkills(p1, XIEZHENG, nil, false, true)
     give(room, p1, "qiao__slash")
@@ -145,7 +146,6 @@ function Testqiao_robot_limited_play:testXiezhengKeepsLimitedSkillForLowValueHit
   scenario(function(room)
     local p1, _, _, _, p5 = table.unpack(room.players)
     skillTest.installBlankGenerals(room, { "jin", "jin", "jin", "jin", "wei", "jin", "jin", "jin" })
-    p1.ai.personalityAxes = nil
     clearHands(room)
     room:handleAddLoseSkills(p1, XIEZHENG, nil, false, true)
     give(room, p1, "qiao__peach")
