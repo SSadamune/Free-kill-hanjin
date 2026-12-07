@@ -1474,6 +1474,7 @@ end
 function Testqiao_robot_ai:testPrefersConfirmedEnemyAndWeighsRiskWhenEveryoneIsHidden()
   scenario(function(room, player, enemy, ally, unknown)
     for _, target in ipairs(room.players) do
+      target.serverplayer:setState(target == ally and fk.Player_Online or fk.Player_Robot)
       if target ~= player and target ~= enemy and target ~= ally then
         room:setPlayerProperty(target, "kingdom", "unknown")
       end
@@ -1516,6 +1517,7 @@ function Testqiao_robot_ai:testTacticsAndCooperationChangeAttacksAgainstUnconfir
     local hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
     room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
     for _, actor in ipairs(room:getOtherPlayers(player)) do
+      actor.serverplayer:setState(fk.Player_Robot)
       room:setPlayerProperty(actor, "kingdom", "unknown")
       room:setPlayerProperty(actor, "hp", 4)
       room:setPlayerProperty(actor, "shield", 0)
@@ -1558,11 +1560,27 @@ function Testqiao_robot_ai:testHostileHumanAttitudeConsidersUnconfirmedHumanAlon
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
     ai.personalityAxes = { humanAttitude = -1 }
     lu.assertAlmostEquals(hidden.chance(ai, hiddenHuman), 0.5, 1e-8)
-    lu.assertTrue(hidden.assumesHostileHuman(ai, hiddenHuman))
+    lu.assertEquals(hidden.humanAttackAttitude(ai, hiddenHuman), -1)
     lu.assertFalse(ai:isEnemy(hiddenHuman))
     lu.assertEquals(ai:attitude(hiddenHuman), 0)
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { hiddenHuman.id })
+
+    ai.personalityAxes = { humanAttitude = -0.375 }
+    local stance = hidden.humanAttackAttitude(ai, hiddenHuman)
+    lu.assertEquals(stance, -0.5)
+    lu.assertEquals(hidden.attackValue(ai, nil, 10, -10, stance), 5)
+    ai.personalityAxes = { humanAttitude = 0.25 }
+    lu.assertEquals(hidden.humanAttackAttitude(ai, hiddenHuman), 0)
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
+    ai.personalityAxes = { humanAttitude = 1 }
+    stance = hidden.humanAttackAttitude(ai, hiddenHuman)
+    lu.assertAlmostEquals(stance, 0.6, 1e-8)
+    lu.assertAlmostEquals(hidden.attackValue(ai, nil, 10, -10, stance), -6, 1e-8)
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
+
+    ai.personalityAxes = { humanAttitude = -1 }
     hiddenHuman.serverplayer:setState(fk.Player_Robot)
+    lu.assertNil(hidden.humanAttackAttitude(ai, hiddenHuman))
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
 
     hiddenHuman.serverplayer:setState(fk.Player_Online)
@@ -1573,7 +1591,11 @@ function Testqiao_robot_ai:testHostileHumanAttitudeConsidersUnconfirmedHumanAlon
       room.qiaoOpeningRobots[actor.id] = actor ~= player and actor ~= hiddenHuman
     end
     lu.assertEquals(hidden.chance(ai, hiddenHuman), 0)
-    lu.assertFalse(hidden.assumesHostileHuman(ai, hiddenHuman))
+    lu.assertNil(hidden.humanAttackAttitude(ai, hiddenHuman))
+    room.qiaoOpeningRobots[player.id] = true
+    ai.personalityAxes = { humanAttitude = 1 }
+    lu.assertEquals(hidden.chance(ai, hiddenHuman), 1)
+    lu.assertNil(hidden.humanAttackAttitude(ai, hiddenHuman))
   end)
 end
 
