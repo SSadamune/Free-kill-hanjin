@@ -87,19 +87,21 @@ end
 
 function M.zhuizhu(ai, target, damage)
   if not target or not damage or not ai:isFriend(target) then return false end
+  local now, dying = Health.harm(ai, target, damage, 0)
+  if target == ai.player and dying then return true end
   local windows = {}
   for _, later in ipairs(Opportunity.remainingTurns(ai)) do
     local best, chance = 0, 0
     for _, ally in ipairs(ai.room:getPresentPlayers()) do
-      if ai:isFriend(ally) and ally.hp + ally.shield <= 2 then
+      if ai:isFriend(ally) and ally.hp + ally.shield <= 1 then
         local threat = attackChance(ai, later, ally)
-        local value = Health.harm(ai, ally, ally.hp + ally.shield, 0)
+        local value = Health.harm(ai, ally, 1, 0)
         if value * threat > best * chance then best, chance = value, threat end
       end
     end
     add(windows, 0.7 * best, chance)
   end
-  return Opportunity.worth(ai, 0.7 * Health.harm(ai, target, damage, 0), windows)
+  return Opportunity.worth(ai, 0.7 * now, windows)
 end
 
 function M.weijing(ai, now)

@@ -99,6 +99,57 @@ function Testqiao_robot_ai:testPindianYingyangLowersThePointWhenLosingRestoresHp
   end)
 end
 
+function Testqiao_robot_ai:testKannanValuesTheAttackBonusForTheInitiator()
+  scenario(function(room, player, _, ally)
+    local values = require "packages.qiao.pkg.qiao_mode.ai.pindian_values"
+    local skill = "qiao__skill_han017_1"
+    player:throwAllCards("h")
+    ally:throwAllCards("h")
+    give(room, player, "qiao__slash")
+    give(room, player, "qiao__slash")
+    local win, lose, tie = values.outcomes(player.ai, player, ally, skill, 8, 8)
+    lu.assertTrue(win > 0 and lose > 0)
+    lu.assertEquals(tie, 0)
+
+    local observer = room.players[5]
+    lu.assertTrue(observer.ai:isEnemy(player) and observer.ai:isEnemy(ally))
+    win, lose, tie = values.outcomes(observer.ai, player, ally, skill, 8, 8)
+    lu.assertTrue(win < 0 and lose < 0)
+    lu.assertEquals(tie, 0)
+  end)
+end
+
+function Testqiao_robot_ai:testJinchongKeepsAValuableCardWhenTheOtherWatchedPlayerWillWin()
+  scenario(function(room, player, enemy, ally)
+    local skill = "qiao__skill_han064_1"
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, skill, nil, false, true)
+    enemy:throwAllCards("h")
+    ally:throwAllCards("h")
+    local from = give(room, enemy, "qiao__lightning", 7)
+    local original = give(room, ally, "qiao__qinggang_sword", 2)
+    local spare = give(room, player, "qiao__slash", 12)
+    room:setCurrent(enemy)
+    room:setPlayerProperty(enemy, "phase", Player.Play)
+    local pd = {
+      from = enemy, tos = { ally }, fromCard = from, reason = "qiao__skill_wu012_1",
+      results = { [ally] = { toCard = original } },
+    }
+    local viewed = {}
+    skillTest.withSkillRequests(room, skill, {
+      viewCards = function(_, _, params) table.insert(viewed, params.cards[1]) end,
+      askToCards = function(self, who, params, ask)
+        if #viewed == 1 then return {} end
+        return ask(self, who, params)
+      end,
+    }, function() room:pindian(pd) end)
+    lu.assertEquals(viewed, { from.id, original.id })
+    lu.assertIs(pd.results[ally].winner, enemy)
+    lu.assertEquals(room:getCardArea(spare.id), Card.PlayerHand)
+    lu.assertEquals(player:getHandcardNum(), 2)
+  end)
+end
+
 function Testqiao_robot_ai:testDianhouPrefersExpiringMarkForAttackAndForBothDefenseRequests()
   scenario(function(room, player, enemy)
     local mark = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
@@ -129,6 +180,59 @@ function Testqiao_robot_ai:testDianhouPrefersExpiringMarkForAttackAndForBothDefe
       lu.assertEquals(room:getCardArea(jink.id), Card.PlayerHand)
     end
   end)
+end
+
+local function dianhouWine(hasPhysicalSlash, convertsWine)
+  scenario(function(room, player, enemy)
+    local mark = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(player, "hp", 3)
+    room:setPlayerProperty(player, "shield", 0)
+    room:setPlayerProperty(enemy, "hp", 2)
+    room:setPlayerProperty(enemy, "shield", 0)
+    enemy:throwAllCards("he")
+    for _, target in ipairs(room:getOtherPlayers(player)) do
+      if target ~= enemy and target ~= room.players[4] then room:setPlayerProperty(target, "kingdom", "wei") end
+    end
+    local slash = hasPhysicalSlash and give(room, player, "qiao__slash")
+    local wine
+    local conversion = "qiao__skill_shu091_2"
+    if convertsWine then
+      room:handleAddLoseSkills(player, conversion, nil, false, true)
+      wine = give(room, player, "qiao__lightning", 5, Card.Diamond)
+    else
+      wine = give(room, player, "qiao__analeptic")
+    end
+    mark.grant(room, player)
+    local drink = Request:new(player, "PlayCard"):getResult(player)
+    if convertsWine then
+      lu.assertEquals(drink.card.skill, conversion)
+      lu.assertEquals(drink.card.subcards, { wine.id })
+      room:handleUseCardReply(player, drink)
+    else
+      lu.assertEquals(drink.card, wine.id)
+      room:useCard(room:handleUseCardReply(player, drink))
+    end
+    local attack = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(attack.card.skill, mark.skill)
+    lu.assertEquals(attack.targets, { enemy.id })
+    room:handleUseCardReply(player, attack)
+    lu.assertEquals(enemy.hp, 0)
+    lu.assertEquals(player:getMark(mark.mark), 0)
+    if slash then lu.assertEquals(room:getCardArea(slash.id), Card.PlayerHand) end
+  end)
+end
+
+function Testqiao_robot_ai:testDianhouDrinksBeforeSpendingTheSlashUse()
+  dianhouWine(true)
+end
+
+function Testqiao_robot_ai:testDianhouCanBeTheOnlySlashAvailableForWine()
+  dianhouWine(false)
+end
+
+function Testqiao_robot_ai:testDianhouCanBeTheOnlySlashAvailableForConvertedWine()
+  dianhouWine(false, true)
 end
 
 function Testqiao_robot_ai:testPindianZhengjingPreselectsAWinningCardAgainstTheEnemyBoard()
