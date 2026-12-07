@@ -242,7 +242,7 @@ function Testqiao_quan_han_wei_shu:testHan003LiuhongYujue()
   local states = SkillStatus.forPlayer(target)
   local draw = table.find(states, function(s) return s.id == Quan.YUJUE_DRAW_MARK end)
   lu.assertEquals(draw.value, "摸2")
-  lu.assertEquals(draw.description, "本回合下次造成伤害后，摸牌1次，每次2张（共2张）。")
+  lu.assertEquals(draw.description, "下次造成伤害后，摸牌1次，每次2张（共2张）。")
 
   local handBefore = target:getHandcardNum()
   inRoom(function()

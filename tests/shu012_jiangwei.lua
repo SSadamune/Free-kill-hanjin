@@ -87,7 +87,8 @@ function Testqiao_shu012_jiangwei:testTianfuRuleReadsActualFormation()
     lu.assertNil(tianfuStatus())
     FkTest.room.current = second
     lu.assertEquals(second:getAttackRange(), base + 2, "队列者回合全场攻击范围+2")
-    lu.assertEquals(tianfuStatus().value, "+2")
+    lu.assertEquals(tianfuStatus().value, "")
+    lu.assertEquals(tianfuStatus().description, "所有角色攻击范围+2。")
   end)
 end
 

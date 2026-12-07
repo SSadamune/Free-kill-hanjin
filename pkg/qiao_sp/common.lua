@@ -297,7 +297,23 @@ function M.suxingGeCards(room, player)
   return ids
 end
 
---- 检查关银屏〖共愤〗对某名已明置持有者是否满足“同势力已损体力之和 > 同势力人数”。
+--- 返回角色在其所在队列内按逆时针座次（行动顺序 getNextAlive）最近的另一名队列成员。
+function M.nextInFormation(owner, actor)
+  local others = heg().getFormationRelation(owner)
+  if #others == 0 then return nil end
+  local members = table.simpleClone(others)
+  table.insert(members, owner)
+  local cur = actor:getNextAlive(false)
+  while cur ~= nil and cur ~= actor do
+    if table.contains(members, cur) then
+      return cur
+    end
+    cur = cur:getNextAlive(false)
+  end
+  return nil
+end
+
+--- 返回〖共愤〗的判定与公开的体力、人数统计。
 function M.gongfenConditionMet(room, owner)
   if room == nil or owner == nil or not M.present(owner) then return false end
   if owner.kingdom == "unknown" then return false end
@@ -309,7 +325,7 @@ function M.gongfenConditionMet(room, owner)
       lost = lost + math.max(0, (p.maxHp or 0) - (p.hp or 0))
     end
   end
-  return count > 0 and lost > count
+  return count > 0 and lost > count, lost, count
 end
 
 --- 检查某名角色是否因同势力明置且有效的关银屏〖共愤〗而满足残躯。

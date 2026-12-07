@@ -393,9 +393,9 @@ function Testqiao_lord_equipment:testZhoujunPrepareChoiceAndTurnPersistence()
     local sealState = table.find(states, function(state) return state.id == "qiao_zhoujun_status" end)
     lu.assertEquals(sealState.title, "领兵印")
     lu.assertEquals(sealState.tooltipLines, {
-      { label = "本回合摸牌阶段摸牌数", value = "+2", tone = "gain" },
-      { label = "本回合出牌阶段使用【杀】的次数上限", value = "-1", tone = "loss" },
-      { label = "本回合手牌上限", value = "-1", tone = "loss" },
+      { label = "摸牌阶段摸牌数", value = "+2", tone = "gain" },
+      { label = "出牌阶段使用【杀】的次数上限", value = "-1", tone = "loss" },
+      { label = "手牌上限", value = "-1", tone = "loss" },
     })
     local slash = table.find(states, function(state) return state.id == "slash_count" end)
     lu.assertEquals(slash.value, "0/0")

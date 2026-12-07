@@ -105,7 +105,7 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
   }, function()
     inRoom(function()
       room:recover { who = target, num = 1, recoverBy = target, skillName = "test" }
-      lu.assertEquals(guduStatus().value, "待失体力")
+      lu.assertEquals(guduStatus().value, "")
       lu.assertNotStrContains(guduStatus().description, "吉平")
       skill_test.withSkillRequests(room, "trigger", {
         askToChoices = function(self, who, params)

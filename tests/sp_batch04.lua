@@ -498,8 +498,8 @@ function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
     local function xiangbeiState(player)
       return table.find(Status.forPlayer(player), function(entry) return entry.id == SP.XIANGBEI_MARK end)
     end
-    lu.assertEquals(xiangbeiState(ally).value, "改摸牌")
-    lu.assertEquals(xiangbeiState(tb).value, "改摸牌")
+    lu.assertEquals(xiangbeiState(ally).value, "")
+    lu.assertEquals(xiangbeiState(tb).value, "")
 
     -- 放 2 张杀在牌堆顶供甲摸牌阶段亮出并依次使用
     local topS1 = room:printCard("qiao__slash", Card.Spade, 5)

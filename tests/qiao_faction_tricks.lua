@@ -484,9 +484,7 @@ function Testqiao_faction_tricks:testDangguRestrictionAppliesWithoutHideableGene
   inRoom(function()
     local entry = revealStatus()
     lu.assertEquals(entry.value, "主／副")
-    lu.assertStrContains(entry.description, "党锢之祸")
-    lu.assertStrContains(entry.description, "直到用牌者下回合开始或死亡")
-    lu.assertStrContains(entry.description, Fk:translate("seat#" .. user.seat))
+    lu.assertEquals(entry.description, "【党锢之祸】：主将牌、副将牌不能明置，直到" .. Fk:translate("seat#" .. user.seat) .. "下回合开始或死亡。")
     client_room.run(room, function(clients)
       local other = table.find(clients, function(who) return who.id == target.id end)
       other.mark.__heg_general, other.mark.__heg_deputy = nil, nil
@@ -500,6 +498,43 @@ function Testqiao_faction_tricks:testDangguRestrictionAppliesWithoutHideableGene
     lu.assertNil(revealStatus())
   end)
   lu.assertFalse(target:prohibitReveal(), "用牌者下回合开始应撤销其来源")
+end
+
+function Testqiao_faction_tricks:testPublicPortraitShowsEffectAndVariableValues()
+  local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
+  local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
+  local Wei = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wei"
+  local History = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
+  local Control = require "packages.qiao.pkg.qiao_generals.util.qun_control"
+  local room, holder, source = FkTest.room, p(1), p(2)
+  inRoom(function()
+    room:setPlayerMark(holder, Qianxi.RESTRICTIONS, {{ color = Card.Red, source = source.id }})
+    room:setPlayerMark(holder, "qiao_blade_bans", {{ suit = Card.Spade, use = 1 }})
+    room:setPlayerMark(holder, Wu.REDUCE, 2)
+    room:setPlayerMark(holder, Wei.TEMP, { isDeputy = false })
+    room:setPlayerMark(holder, Control.KEY_PREFIX .. Control.uid(source.id, "qiao__skill_qun018_1"), {"m", "d"})
+    room:setPlayerMark(holder, History.FENXUN_MARK, source.id)
+    room:setPlayerMark(holder, "qiao_bafang_damage_only-turn", 1)
+    room:setPlayerMark(holder, "qiao__skill_weijin069_2-phase", 1)
+    client_room.run(room, function(clients)
+      local who = table.find(clients, function(player) return player.id == holder.id end)
+      local entries = {}
+      for _, state in ipairs(Status.forPlayer(who, false)) do entries[state.id] = state end
+      lu.assertEquals(entries[Qianxi.RESTRICTIONS].description, "不能使用或打出红色手牌。")
+      lu.assertEquals(entries.qiao_blade_bans.description, "不能使用♠花色的手牌。")
+      lu.assertEquals(entries[Wu.REDUCE].value, "减伤")
+      lu.assertStrContains(entries[Wu.REDUCE].description, "剩余2次")
+      lu.assertFalse(entries[History.FENXUN_MARK].parameterized)
+      lu.assertEquals(entries[History.FENXUN_MARK].description, Fk:translate("seat#" .. holder.seat) .. "与" .. Fk:translate("seat#" .. source.seat) .. "的双向距离均视为1。")
+      lu.assertFalse(entries["qiao__skill_weijin069_2-phase"].parameterized)
+      lu.assertFalse(entries["qiao_bafang_damage_only-turn"].parameterized)
+      lu.assertEquals(entries["qiao_bafang_damage_only-turn"].description, "只能使用伤害牌。")
+      lu.assertItemsEquals(entries.reveal_restriction.description:split("\n"), {
+        "〖祸水〗：主将牌、副将牌不能明置。", "霸者求贤状：主将牌不能明置，直到下回合开始。",
+      })
+    end)
+  end)
 end
 
 function Testqiao_faction_tricks:testLuanwuSelfTargetSelectsShownOwnHand()

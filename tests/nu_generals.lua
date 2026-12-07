@@ -186,7 +186,7 @@ function T:testKangruiChangesNextDamageAndThenMaxHandBase()
     lu.assertEquals(victim.hp, hp - 2)
     lu.assertEquals(actor:getMark("qiao_kangrui_limit-turn"), 1)
     lu.assertNil(getState("qiao_kangrui_damage-turn"))
-    lu.assertEquals(getState("qiao_kangrui_limit-turn").value, "上限0")
+    lu.assertEquals(getState("qiao_kangrui_limit-turn").value, "手牌上限")
     lu.assertTrue(actor:getMaxCards() < base)
   end)
 end

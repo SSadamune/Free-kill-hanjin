@@ -677,7 +677,7 @@ function Testqiao_wu_damage:testTianyiStacksAcrossPlayPhases()
       lu.assertEquals(state("slash_count").value, "0/" .. (1 + times))
       lu.assertEquals(state(TIANYI_WIN).value, times == 1 and "" or tostring(times))
       lu.assertEquals(state(TIANYI_WIN).description,
-        ("本回合使用【杀】无距离限制，且可多指定%d个目标。"):format(times))
+        ("使用【杀】无距离限制，且可多指定%d个目标。"):format(times))
       room:clearHistory(Player.HistoryPhase)
     end)
   end

@@ -329,7 +329,7 @@ function Testqiao_sp_batch05:testShu067ChendaoWanglieCommanderAndBaierbing()
     lu.assertTrue(table.contains(e2:getCardIds("h"), e2Jink.id))
     lu.assertNotNil(stateDuring)
     lu.assertEquals(stateDuring.title, "往烈")
-    lu.assertEquals(stateDuring.value, "不能使用手牌")
+    lu.assertEquals(stateDuring.value, "")
     lu.assertEquals(#entriesInPlay, 1)
     lu.assertEquals(entriesInPlay[1].key, "qiao_heg__shu067|qiao__slash")
     -- 阶段结束后提示与限制均消失
