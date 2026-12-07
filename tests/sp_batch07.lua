@@ -476,6 +476,13 @@ function Testqiao_sp_batch07:testHan070QiaomaoPanyiAndLiantun()
     room:setCurrent(q2)
     q2.phase = Player.Play
 
+    -- 盛宴让使用者摸两张，两个魏势力目标各摸一张。固定摸牌，避免摸到【无懈可击】后提前消费出【杀】的预填回复。
+    local feastDraws = {}
+    for number = 1, 4 do
+      table.insert(feastDraws, room:printCard("qiao__slash", Card.Heart, number).id)
+    end
+    room:moveCards { ids = feastDraws, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+
     local hpQ2 = q2.hp
     FkTest.setNextReplies(q2, {
       pickPlayers({ w1.id }),
