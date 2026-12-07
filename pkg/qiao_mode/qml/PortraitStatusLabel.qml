@@ -17,6 +17,7 @@ Item {
   // Compact most titles. Keep the full names of the shared counts and Yinbing protection.
   readonly property string fullTitle: String(entry?.title ?? "")
   readonly property bool keepFullTitle: entry?.id === "slash_count" || entry?.id === "card_count"
+    || entry?.id === "phase_card_count"
     || entry?.id === "qiao_sp_ze" || entry?.id === "qiao_sp_yinbing_protected"
   readonly property string displayTitle: entry?.displayTitle ?? (keepFullTitle ? fullTitle : abbreviateTitle(fullTitle))
   readonly property bool titleAbbreviated: !entry?.displayTitle && displayTitle !== fullTitle

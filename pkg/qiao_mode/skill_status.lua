@@ -28,6 +28,8 @@ local ZANSHI_USED = "qiao_zanshi_used-turn"
 local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["qiao_skill_status_card_count"] = "用牌计数",
+  ["qiao_skill_status_turn_card_count"] = "回合用牌",
+  ["qiao_skill_status_phase_card_count"] = "阶段用牌",
   ["qiao_zhoujun_status"] = "领兵印",
   ["qiao_sp_yinbing_protected"] = "引兵保护",
   [JIAN_MARK] = "荐",
@@ -418,50 +420,49 @@ local function appendDuanchang(states, player, own)
   append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL, table.concat(details, "\n"), value)
 end
 
+local function appendCount(states, id, title, details, used, total)
+  local value = used and total and used ~= total and ("%d/%d"):format(used, total) or tostring(total or used)
+  append(states, id, title, table.concat(details, "\n"), value)
+end
+
 local function appendCardCount(states, player, own)
   local jili = table.find(jiliSkills, function(name)
     return Fk.skills[name] and player:hasShownSkill(name)
   end)
   local showZhukou = player:hasShownSkill(zhukou) and player:getMark("qiao_sp_zhukou_done-turn") == 0
-  local used, total = player:getMark(History.USE_COUNT), player:getMark(History.USE_OR_RESPOND_COUNT)
+  local used = (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou)
+    and player:getMark(History.USE_COUNT) or nil
+  local total = (jili or player:hasShownSkill(jingce)) and player:getMark(History.USE_OR_RESPOND_COUNT) or nil
   local phaseUsed = player:getMark(History.PHASE_USE_COUNT)
-  local showUse = used > 0 and (player:hasShownSkill(cuipo) or player:hasShownSkill(suwei) or showZhukou)
-  local showTotal = total > 0 and (jili or player:hasShownSkill(jingce))
+  local showTurn = (used or 0) > 0 or (total or 0) > 0
   local showPhaseUse = phaseUsed > 0 and player.phase == Player.Play
     and (player:hasShownSkill(tushe) or (own and player:isFakeSkill(tushe)))
-  if not showUse and not showTotal and not showPhaseUse then return end
-  local details = {}
-  if showPhaseUse then
-    table.insert(details, ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, phaseUsed + 1))
-  end
-  if showUse then table.insert(details, ("本回合已使用%d张牌。"):format(used)) end
-  if showTotal then table.insert(details, ("本回合已使用或打出%d张牌。"):format(total)) end
-  if showZhukou then
-    table.insert(details, ("〖逐寇〗本回合首次造成伤害后可摸至多%d张牌。"):format(math.min(5, used)))
+  local defaultTitle = "qiao_skill_status_card_count"
+  if showTurn then
+    local details = {}
+    if used then table.insert(details, ("本回合已使用%d张牌。"):format(used)) end
+    if total then table.insert(details, ("本回合已使用或打出%d张牌。"):format(total)) end
+    if showZhukou then
+      table.insert(details, ("〖逐寇〗本回合首次造成伤害后可摸至多%d张牌。"):format(math.min(5, used)))
+    end
+    if jili then
+      local range = player:getAttackRange()
+      table.insert(details, ("〖蒺藜〗按当时的攻击范围判定，当前攻击范围为%d。"):format(range))
+    end
+    if player:hasShownSkill(jingce) then
+      table.insert(details, ("〖精策〗在回合结束时与体力值比较，当前体力值为%d。"):format(player.hp))
+    end
+    appendCount(states, "card_count", showPhaseUse and "qiao_skill_status_turn_card_count" or defaultTitle, details, used, total)
   end
   if showPhaseUse then
     local nextUse = phaseUsed + 1
-    table.insert(details, ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse))
+    local details = {
+      ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, nextUse),
+      ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse),
+    }
+    appendCount(states, showTurn and "phase_card_count" or "card_count",
+      showTurn and "qiao_skill_status_phase_card_count" or defaultTitle, details, phaseUsed)
   end
-  if jili then
-    local range = player:getAttackRange()
-    table.insert(details, ("〖蒺藜〗按当时的攻击范围判定，当前攻击范围为%d。"):format(range))
-  end
-  if player:hasShownSkill(jingce) then
-    table.insert(details, ("〖精策〗在回合结束时与体力值比较，当前体力值为%d。"):format(player.hp))
-  end
-  local value, displayTitle
-  if showPhaseUse and not showUse and not showTotal then
-    value = tostring(phaseUsed)
-  else
-    value = tostring(showTotal and total or used)
-    if showUse and showTotal and used ~= total then
-      displayTitle = "使用/含打出"
-      value = ("%d/%d"):format(used, total)
-    end
-    if showPhaseUse then value = ("阶段%d／%s"):format(phaseUsed, value) end
-  end
-  append(states, "card_count", "qiao_skill_status_card_count", table.concat(details, "\n"), value, displayTitle)
 end
 
 local function appendAnguo(states, player)
