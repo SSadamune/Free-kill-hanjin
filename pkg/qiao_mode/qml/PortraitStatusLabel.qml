@@ -14,9 +14,22 @@ Item {
   required property real inset
   signal activated()
 
-  readonly property string label: [entry?.title, entry?.value].filter(Boolean).join(" ")
+  // The portrait slot is narrow: keep at most three Han characters in the
+  // title. Four- and five-character titles drop their first two characters;
+  // longer ones keep a recognizable suffix. Values (suits, seats and numbers)
+  // are never shortened.
+  readonly property string fullTitle: String(entry?.title ?? "")
+  readonly property string displayTitle: abbreviateTitle(fullTitle)
+  readonly property bool titleAbbreviated: displayTitle !== fullTitle
+  // Source aggregates already list every origin in the Lua details, so repeating
+  // the group title in the tooltip only adds noise.
+  readonly property bool sourceAggregate: entry?.id === "slash_count"
+    || entry?.id === "reveal_restriction"
+  readonly property bool hasTooltip: titleAbbreviated || !!entry?.description || !!entry?.tooltipLines
+  readonly property string label: [displayTitle, entry?.value].filter(Boolean).join(" ")
+  readonly property string fullLabel: [fullTitle, entry?.value].filter(Boolean).join(" ")
   readonly property string coloredLabel: entry?.valueParts
-    ? escapeText(entry.title) + " " + entry.valueParts.map(part => coloredText(part.text, part.tone, true)).join("")
+    ? escapeText(displayTitle) + " " + entry.valueParts.map(part => coloredText(part.text, part.tone, true)).join("")
     : label
   readonly property real foldedWidth: width - 2 * inset
   property real expansion: expanded ? 1 : 0
@@ -25,6 +38,58 @@ Item {
 
   function escapeText(text) {
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  }
+
+  function isHan(text) {
+    return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(text)
+  }
+
+  function abbreviateTitle(text) {
+    const source = String(text ?? "")
+    // 中平授予的多个技能各占一枚标签，保留技能名用于区分。
+    if (source.endsWith("·中平")) return abbreviateTitle(source.slice(0, -3))
+    const chars = Array.from(source)
+    const han = []
+    for (let i = 0; i < chars.length; ++i) {
+      if (isHan(chars[i])) han.push(i)
+    }
+    if (han.length <= 3) return source
+
+    // Four/five-character names omit their first two characters. Longer names
+    // keep the last three Han characters, which keeps equipment and skill
+    // suffixes recognizable (青龙偃月刀 → 偃月刀).
+    const drop = han.length <= 5 ? 2 : han.length - 3
+    const removed = {}
+    for (let i = 0; i < drop; ++i) removed[han[i]] = true
+    const result = chars.filter((char, index) => !removed[index]).join("")
+      .replace(/^[\s·・,，、:：;；\-—]+/, "")
+    return result || source
+  }
+
+  function descriptionStartsWithTitle(description) {
+    if (!fullTitle) return true
+    const text = String(description ?? "").replace(/^\s+/, "")
+    return text.startsWith(fullTitle)
+      || text.startsWith("〖" + fullTitle + "〗")
+      || text.startsWith("【" + fullTitle + "】")
+  }
+
+  function tooltipText() {
+    const description = entry?.description ?? ""
+    const lines = entry?.tooltipLines
+    if (lines) {
+      const base = palette.toolTipBase
+      const dark = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b < 0.5
+      const hasFullTitle = lines.some(line => String(line?.label ?? "").includes(fullTitle))
+      const heading = fullTitle && !sourceAggregate && !hasFullTitle
+        ? "<b>" + escapeText(fullTitle) + "：</b><br/>" : ""
+      return "<html>" + heading + lines.map(line =>
+        escapeText(line.label).replace(/ $/, "&nbsp;") + coloredText(line.value, line.tone, dark)
+      ).join("<br/>") + "</html>"
+    }
+    if (!description) return titleAbbreviated ? fullTitle : ""
+    if (sourceAggregate || descriptionStartsWithTitle(description)) return description
+    return fullTitle ? fullTitle + "：" + description : description
   }
 
   function coloredText(text, tone, darkBackground) {
@@ -77,23 +142,15 @@ Item {
     enabled: tag.interactive
     background: null
     contentItem: null
-    Accessible.name: tag.label
+    Accessible.name: tag.fullLabel
     onClicked: tag.activated()
   }
 
   Controls.ToolTip {
     id: tooltip
-    visible: tag.hovered && !!tag.entry?.description
+    visible: tag.hovered && tag.hasTooltip
     delay: 300
-    text: {
-      const lines = tag.entry?.tooltipLines;
-      if (!lines) return tag.entry?.description ?? "";
-      const base = palette.toolTipBase;
-      const dark = 0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b < 0.5;
-      return "<html>" + lines.map(line =>
-        tag.escapeText(line.label).replace(/ $/, "&nbsp;") + tag.coloredText(line.value, line.tone, dark)
-      ).join("<br/>") + "</html>";
-    }
+    text: tag.tooltipText()
     font.family: "SimHei"
     font.pixelSize: 16
     width: Math.min(implicitWidth, (tag.Window.window?.width ?? Config.winWidth) * 0.4)
