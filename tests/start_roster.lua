@@ -1,5 +1,6 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local RobotNamePrefixes = require "packages.qiao.pkg.qiao_mode.ai.robot_name_prefixes"
 local selections = {
   [101] = { "qiao_heg__wu001", "qiao_heg__jin014" },
   [102] = { "qiao_heg__jin006", "qiao_heg__jin018" },
@@ -29,7 +30,15 @@ local function newView()
   return view
 end
 
-local function expectedRobotNames(room)
+local function withRobotNameRules(rules, fn)
+  local previousRules = RobotNamePrefixes.rules
+  RobotNamePrefixes.rules = rules
+  local ok, err = pcall(fn)
+  RobotNamePrefixes.rules = previousRules
+  if not ok then error(err, 0) end
+end
+
+local function expectedRobotNames(room, prefix)
   local expected = {}
   for _, player in ipairs(room.players) do
     if player.id < 0 then
@@ -37,7 +46,7 @@ local function expectedRobotNames(room)
       for _, axis in ipairs({ "tactics", "cooperation", "strategy", "risk", "humanAttitude" }) do
         lu.assertTrue(preferences[axis] >= -1 and preferences[axis] <= 1)
       end
-      expected[tostring(player.id)] = Personality.robotName(preferences)
+      expected[tostring(player.id)] = prefix .. Personality.robotName(preferences):match("(%x%x%x%x%x号)$")
     end
   end
   return expected
@@ -99,6 +108,83 @@ function Teststart_roster:testRobotNameEncodesTheFiveAxesInOrder()
   end
 end
 
+function Teststart_roster:testRobotNamePrefixCombinesMatchingRules()
+  withRobotNameRules({
+    { prefix = "甲", chance = 30, ranges = { tactics = { -1, 0.5 }, cooperation = { 0.4, 1 } } },
+    { prefix = "乙", chance = 30, ranges = { risk = { 0, 1 } } },
+    { prefix = "甲", chance = 20, ranges = { strategy = { -1, 0 } } },
+    { prefix = "丙", chance = 20, ranges = { humanAttitude = { -1, -0.5 } } },
+    { prefix = "丁", chance = 60, ranges = { humanAttitude = { 0.5, 1 } } },
+  }, function()
+    local preferences = { tactics = 0.5, cooperation = 0.4, strategy = 0, risk = 0, humanAttitude = 0 }
+    local function prefixAt(value)
+      return Personality.robotName(preferences, function() return value end):match("^(.+)%x%x%x%x%x号$")
+    end
+    lu.assertEquals(prefixAt(0.49), "甲")
+    lu.assertEquals(prefixAt(0.50), "乙")
+    lu.assertEquals(prefixAt(0.80), "人工智障")
+
+    preferences.humanAttitude = -1
+    lu.assertEquals(prefixAt(0.99), "丙")
+
+    preferences.humanAttitude = 1
+    lu.assertEquals(prefixAt(0.357), "甲")
+    lu.assertEquals(prefixAt(0.358), "乙")
+    lu.assertEquals(prefixAt(0.572), "丁")
+
+    preferences.cooperation = 0.39
+    preferences.strategy = 0.01
+    preferences.risk = -0.01
+    preferences.humanAttitude = 0
+    lu.assertEquals(Personality.robotName(preferences, function()
+      error("No matching rule should require a random draw")
+    end):match("^(.+)%x%x%x%x%x号$"), "人工智障")
+  end)
+end
+
+function Teststart_roster:testConfiguredRobotNamePrefixes()
+  local cases = {
+    { prefix = "带甲为彩笔", chance = 0.65, axes = { tactics = 0.60, risk = 0.30 } },
+    { prefix = "行思坐忘", chance = 0.40, axes = { risk = 0.70 } },
+    { prefix = "i乔粉头", chance = 0.55, axes = { tactics = -0.60, risk = -0.30 } },
+    { prefix = "凯申物流", chance = 0.60, axes = { cooperation = 0.55, strategy = -0.35, risk = 0.26 } },
+    { prefix = "孙焕佳", chance = 0.45, axes = { strategy = 0.65 } },
+    { prefix = "抗金王小哲", chance = 0.40, axes = { humanAttitude = 0.75, strategy = 0.45 } },
+    { prefix = "宇宙冷漠", chance = 0.40, axes = { humanAttitude = -0.75, strategy = 0.45 } },
+    { prefix = "起千层浪", chance = 0.45, axes = { tactics = 0.60, risk = -0.50 } },
+    { prefix = "故障机器人", chance = 0.70, axes = { tactics = -0.40, risk = 0.40 } },
+    { prefix = "勇除塔菲", chance = 0.45, axes = { tactics = 0.55, cooperation = 0.55 } },
+    { prefix = "恐惧魔王", chance = 0.50, axes = { cooperation = -0.55, strategy = -0.50 } },
+    { prefix = "稳如老狗", chance = 0.35, axes = { tactics = 0.35, strategy = 0.40, risk = 0.25 } },
+  }
+  local function prefixAt(overrides, roll)
+    local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
+    for axis, value in pairs(overrides) do preferences[axis] = value end
+    return Personality.robotName(preferences, function() return roll end):match("^(.+)%x%x%x%x%x号$")
+  end
+  for _, case in ipairs(cases) do
+    lu.assertEquals(prefixAt(case.axes, case.chance - 0.001), case.prefix)
+    lu.assertEquals(prefixAt(case.axes, case.chance + 0.001), "人工智障")
+  end
+  local offensiveAlly = { tactics = 0.60, cooperation = 0.55, risk = 0.70 }
+  lu.assertEquals(prefixAt(offensiveAlly, 0.433), "带甲为彩笔")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.434), "行思坐忘")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.699), "行思坐忘")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.701), "勇除塔菲")
+  lu.assertEquals(prefixAt(offensiveAlly, 0.999), "勇除塔菲")
+
+  local cautiousDisruptor = { strategy = 0.65, risk = -0.45 }
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.449), "孙焕佳")
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.849), "复黑派")
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.851), "人工智障")
+
+  local hostileAlly = { cooperation = 0.55, strategy = 0.45, humanAttitude = -0.75 }
+  lu.assertEquals(prefixAt(hostileAlly, 0.399), "宇宙冷漠")
+  lu.assertEquals(prefixAt(hostileAlly, 0.799), "布谷鸟")
+  lu.assertEquals(prefixAt(hostileAlly, 0.801), "人工智障")
+  lu.assertEquals(prefixAt({ strategy = 0.45 }, 0), "人工智障")
+end
+
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
   local views = {}
   for id in pairs(selections) do
@@ -122,10 +208,13 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
   end
 
   local previousRoom = FkTest.room
-  local ok, err = pcall(function()
+  local prefix = "测试前缀"
+  local ok, err = pcall(withRobotNameRules, {
+    { prefix = prefix, chance = 100, ranges = { tactics = { -1, 1 } } },
+  }, function()
     local ids = { 101, 102, -11, -12, -13, -14 }
     local room = start(FkTest.createFakeRoom(ids), views, true)
-    local firstNames = expectedRobotNames(room)
+    local firstNames = expectedRobotNames(room, prefix)
     for _, view in pairs(views) do
       lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" },
         "合纵按钮需要在等候室切换到对局页面后送达")
@@ -141,7 +230,7 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
 
     -- The waiting room has received no new AddPlayer notifications for the bots.
     room = start(FkTest.createFakeRoom(ids), views, false)
-    local expectedNames = expectedRobotNames(room)
+    local expectedNames = expectedRobotNames(room, prefix)
     for _, view in pairs(views) do
       lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" }, "续局也需重新发送按钮")
       lu.assertEquals(view.robotNames, expectedNames)
@@ -178,7 +267,7 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
       views[101].robotNames = nil
       room:playerReconnect(human.id)
       lu.assertEquals(views[101].robotNames, expectedNames)
-      lu.assertEquals(expectedRobotNames(room), expectedNames)
+      lu.assertEquals(expectedRobotNames(room, prefix), expectedNames)
       lu.assertEquals(views[101].player.player:getScreenName(), nativeName)
 
       checked = true
