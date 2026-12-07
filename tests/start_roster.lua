@@ -144,7 +144,7 @@ end
 
 function Teststart_roster:testConfiguredRobotNamePrefixes()
   local cases = {
-    { prefix = "鴏麚斖縩韠", chance = 0.65, axes = { tactics = 0.60, risk = 0.30 } },
+    { prefix = "带甲为彩笔", chance = 0.65, axes = { tactics = 0.60, risk = 0.30 } },
     { prefix = "行思坐忘", chance = 0.40, axes = { risk = 0.70 } },
     { prefix = "i乔粉头", chance = 0.55, axes = { tactics = -0.60, risk = -0.30 } },
     { prefix = "凯申物流", chance = 0.60, axes = { cooperation = 0.55, strategy = -0.35 } },
@@ -162,7 +162,7 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     lu.assertEquals(prefixAt(case.axes, case.chance + 0.001), "人工智障")
   end
   local overlap = { tactics = 0.60, risk = 0.70 }
-  lu.assertEquals(prefixAt(overlap, 0.619), "鴏麚斖縩韠")
+  lu.assertEquals(prefixAt(overlap, 0.619), "带甲为彩笔")
   lu.assertEquals(prefixAt(overlap, 0.620), "行思坐忘")
   lu.assertEquals(prefixAt(overlap, 0.999), "行思坐忘")
   lu.assertEquals(prefixAt({}, 0), "人工智障")
