@@ -70,6 +70,7 @@ skill:addEffect("active", {
         skill_name = skill.name,
         cancelable = true,
         prompt = "#qiao__skill_jin035_2-damage",
+        extra_data = { qiao_ai_target_effect = { kind = "damage" } },
       })
       local to = chosen and chosen[1]
       if to and SP.present(to) then
