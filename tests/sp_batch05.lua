@@ -7,6 +7,8 @@ local LtkUI = require "packages.freekill-core.ltk.client.util"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
@@ -288,6 +290,11 @@ function Testqiao_sp_batch05:testShu067ChendaoWanglieCommanderAndBaierbing()
     lu.assertEquals(cd:distanceTo(e1), 2)
     local snatch = give(cd, "qiao__snatch", Card.Spade, 3)
     local slash = give(cd, "qiao__slash", Card.Heart, 9)
+    -- 压入确定牌到牌堆顶，避免【无中生有】随机摸到【无懈可击】干扰测试回复队列
+    for i = 1, 4 do
+      local filler = room:printCard("qiao__peach", Card.Heart, i)
+      table.insert(room.draw_pile, 1, filler.id)
+    end
     local ex = give(cd, "ex_nihilo", Card.Heart, 7)
     local e1Card = give(e1, "qiao__jink", Card.Diamond, 5)
     local e2Jink = give(e2, "qiao__jink", Card.Diamond, 6)
@@ -426,6 +433,195 @@ function Testqiao_sp_batch05:testShu067ChendaoWanglieCommanderAndBaierbing()
     })
     turnB2:exec()
     lu.assertTrue(table.contains(e1:getCardIds("h"), e1CardKeep.id))
+  end)
+end
+
+function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndCleanup()
+  local room = support.initBlankQiaoRoom { "shu", "shu", "wei", "wu", "han", "qun", "jin", "wei" }
+  local cd, ally, e1, e2 = table.unpack(room.players, 1, 4)
+  local WANGLIE = "qiao__skill_shu067_1"
+  local SKIP_MARK = PromptSkip.markName(WANGLIE)
+
+  inRoom(function()
+    killSeatsFrom(room, 5)
+    installSeat(room, cd, "qiao_heg__shu067", "qiao_test__shu_2", "shu")
+    installSeat(room, ally, "qiao_test__shu_1", "qiao_test__shu_2", "shu")
+    installSeat(room, e1, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+    installSeat(room, e2, "qiao_test__wu_1", "qiao_test__wu_2", "wu")
+
+    -- 〖往烈〗保持纯粹触发技（不污染技能栏主动按钮），暗置仍可走原生预亮
+    lu.assertTrue(Fk.skills[WANGLIE]:isInstanceOf(TriggerSkill))
+    lu.assertTrue(SkillPrelight.canPrelight(WANGLIE))
+
+    -- 1. 首次出牌询问时点「本阶段不再提示」→ 同阶段后续两张锦囊零弹窗 → 私密标签与快照隔离 →
+    --    点击「恢复往烈提示」静默恢复（零发动次数）→ 最后一张【杀】正常弹窗并强命
+    clearCards(cd)
+    clearCards(e1)
+    clearCards(e2)
+    -- 压入确定牌到牌堆顶，避免【无中生有】随机摸到【无懈可击】干扰测试回复队列
+    for i = 1, 4 do
+      local filler = room:printCard("qiao__peach", Card.Heart, i)
+      table.insert(room.draw_pile, 1, filler.id)
+    end
+    local ex = give(cd, "ex_nihilo", Card.Heart, 7)
+    local snatch = give(cd, "qiao__snatch", Card.Spade, 3)
+    local dism = give(cd, "qiao__dismantlement", Card.Club, 4)
+    local slash = give(cd, "qiao__slash", Card.Heart, 9)
+    local e1Keep = give(e1, "qiao__jink", Card.Diamond, 5)
+    local e1Jink = give(e1, "qiao__jink", Card.Diamond, 6)
+    local e2Card = give(e2, "qiao__peach", Card.Heart, 8)
+    local e1Hp = e1.hp
+
+    local askCount = 0
+    local firstOffer, ownResumeBadge, otherSawBadge, ownSnapshotMark, otherSnapshotMark
+    local usedTimesAfterResume
+
+    local origAsk = room.askToSkillInvoke
+    room.askToSkillInvoke = function(self, who, params, ...)
+      if who == cd and params and params.skill_name == WANGLIE then
+        askCount = askCount + 1
+        if askCount == 1 then
+          firstOffer = PromptSkip.matchInvoke(cd, params.skill_name, params.prompt)
+          -- 模拟点击底部「本阶段不再提示」按钮：先发 PushRequest 再取消本次询问
+          room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" })
+          ownResumeBadge = table.find(SkillStatus.forPlayer(cd, true), function(s) return s.id == SKIP_MARK end)
+          otherSawBadge = table.find(SkillStatus.forPlayer(cd, false), function(s) return s.id == SKIP_MARK end)
+          local snapSelf = room:serialize(cd)
+          local snapOther = room:serialize(e1)
+          ownSnapshotMark = cbor.decode(snapSelf.players[cd.id].mark)[SKIP_MARK]
+          otherSnapshotMark = cbor.decode(snapOther.players[cd.id].mark)[SKIP_MARK]
+          return false
+        end
+        return true
+      end
+      return origAsk(self, who, params, ...)
+    end
+
+    local origTrigger = room.logic.trigger
+    room.logic.trigger = function(self, ev, target, data, refreshOnly)
+      local r1, r2 = origTrigger(self, ev, target, data, refreshOnly)
+      if ev == fk.CardUseFinished and not refreshOnly and target == cd and data.card == dism then
+        -- 过河拆桥结算后：此时已静默跳过顺手与拆桥，模拟点击本人头像「恢复往烈提示」标签
+        lu.assertEquals(askCount, 1, "静音期间顺手与拆桥不得再弹出往烈询问")
+        room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false" })
+        usedTimesAfterResume = cd:usedSkillTimes(WANGLIE, Player.HistoryPhase)
+      end
+      return r1, r2
+    end
+
+    local turn1 = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Play }))
+    FkTest.setNextReplies(cd, {
+      { card = ex.id, targets = {} },
+      { card = snatch.id, targets = { e1.id } },
+      e1Keep.id,
+      { card = dism.id, targets = { e2.id } },
+      { card = slash.id, targets = { e1.id } },
+      "",
+    })
+    local ok, err = pcall(function() turn1:exec() end)
+    room.askToSkillInvoke = origAsk
+    room.logic.trigger = origTrigger
+    if not ok then error(err, 0) end
+
+    lu.assertNotNil(firstOffer)
+    lu.assertEquals(firstOffer.id, WANGLIE)
+    lu.assertEquals(firstOffer.label, "本阶段不再提示")
+    lu.assertNotNil(ownResumeBadge, "静音后仅本人头像应显示可点击的恢复提示标签")
+    lu.assertEquals(ownResumeBadge.title, "恢复往烈提示")
+    lu.assertEquals(ownResumeBadge.value, "")
+    lu.assertEquals(ownResumeBadge.action, PromptSkip.RESUME_ACTION)
+    lu.assertEquals(ownResumeBadge.skipId, WANGLIE)
+    lu.assertEquals(ownResumeBadge.description, "本阶段已暂停〖往烈〗询问，点击恢复提示。")
+    lu.assertNil(otherSawBadge, "其他视角不得看到本人的跳过状态标签")
+    lu.assertEquals(ownSnapshotMark, 1, "本人重连快照应保留跳过偏好")
+    lu.assertNil(otherSnapshotMark, "其他玩家的重连快照不得泄露跳过偏好")
+    lu.assertEquals(usedTimesAfterResume, 0, "静默切换跳过与恢复不得计入发动次数")
+    lu.assertEquals(askCount, 2, "整阶段仅首次与恢复后最终一杀各询问一次")
+    lu.assertEquals(e1.hp, e1Hp - 1, "恢复后最终一杀应强命造成伤害")
+    lu.assertTrue(table.contains(e1:getCardIds("h"), e1Jink.id), "往烈强命时目标手牌闪不可响应")
+    lu.assertFalse(table.contains(e2:getCardIds("h"), e2Card.id))
+    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE))
+
+    -- 2. 未手动恢复时，出牌阶段结束自动静默清零；非出牌阶段的 PushRequest 跳过请求应被拒绝
+    for i = 1, 2 do
+      local filler = room:printCard("qiao__peach", Card.Diamond, i)
+      table.insert(room.draw_pile, 1, filler.id)
+    end
+    local ex2 = give(cd, "ex_nihilo", Card.Spade, 8)
+    local skippedDuringPlay = false
+    local origAsk2 = room.askToSkillInvoke
+    room.askToSkillInvoke = function(self, who, params, ...)
+      if who == cd and params and params.skill_name == WANGLIE then
+        room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" })
+        skippedDuringPlay = PromptSkip.isStoredSkipped(cd, WANGLIE)
+        return false
+      end
+      return origAsk2(self, who, params, ...)
+    end
+    local turn2 = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Play, Player.Discard }))
+    FkTest.setNextReplies(cd, {
+      { card = ex2.id, targets = {} },
+      "",
+    })
+    local ok2, err2 = pcall(function() turn2:exec() end)
+    room.askToSkillInvoke = origAsk2
+    if not ok2 then error(err2, 0) end
+    lu.assertTrue(skippedDuringPlay)
+    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "出牌阶段结束后必须自动清零跳过标记")
+    cd.phase = Player.Discard
+    lu.assertFalse(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "非出牌阶段不得写入往烈跳过标记")
+
+    -- 3. 暗置陈到预亮往烈：暗置确认期间不提供跳过按钮，确认一次即明置发动
+    cd:hideGeneral(false)
+    cd:prelightSkill(WANGLIE, true)
+    clearCards(cd)
+    clearCards(e1)
+    local slash3 = give(cd, "qiao__slash", Card.Spade, 10)
+    local e1Jink3 = give(e1, "qiao__jink", Card.Heart, 2)
+    local e1Hp3 = e1.hp
+    local hiddenOffer = "unset"
+    local hiddenAskCount = 0
+    local origAsk3 = room.askToSkillInvoke
+    room.askToSkillInvoke = function(self, who, params, ...)
+      if who == cd and params and params.skill_name == WANGLIE then
+        if params.prompt ~= nil then
+          hiddenAskCount = hiddenAskCount + 1
+          hiddenOffer = PromptSkip.matchInvoke(cd, params.skill_name, params.prompt)
+        end
+        return origAsk3(self, who, params, ...)
+      end
+      return origAsk3(self, who, params, ...)
+    end
+    local turn3 = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Start, Player.Play }))
+    FkTest.setNextReplies(cd, {
+      "", -- 回合开始不手动明置
+      { card = slash3.id, targets = { e1.id } },
+      "1", -- 确认明置并发动往烈
+      "",
+    })
+    local ok3, err3 = pcall(function() turn3:exec() end)
+    room.askToSkillInvoke = origAsk3
+    if not ok3 then error(err3, 0) end
+    lu.assertNil(hiddenOffer, "暗置陈到尚未明置时不应提供跳过按钮")
+    lu.assertEquals(hiddenAskCount, 1, "暗置陈到预亮发动不应二次确认")
+    lu.assertTrue(cd:hasShownSkill(WANGLIE))
+    lu.assertEquals(e1.hp, e1Hp3 - 1)
+    lu.assertTrue(table.contains(e1:getCardIds("h"), e1Jink3.id))
+
+    -- 4. 暗置武将或角色阵亡时自动清理跳过标记
+    cd.phase = Player.Play
+    lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+    lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE))
+    cd:hideGeneral(false)
+    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "暗置陈到后应自动清除往烈跳过标记")
+
+    cd:revealGeneral(false)
+    cd.phase = Player.Play
+    lu.assertTrue(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
+    lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE))
+    room:killPlayer { who = cd }
+    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "阵亡后应自动清除往烈跳过标记")
   end)
 end
 

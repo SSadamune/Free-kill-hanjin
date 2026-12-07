@@ -319,3 +319,31 @@
 - 卜算核对【洞烛先机】、【观星】的两次卜算（含【承志】复用）、【恂恂】、【权变】和【悟心】。交牌、换牌及分配核对【缔盟】两段交换、【仁德】、【持重】和【遗计】等入口。【涉猎】先公开亮牌，【合纵】等公开交牌仍按技能要求显示。
 - 对照 `release/9527` 的 `a00b75b`，变包、权包未新增私密卜算入口。【庸肆】、【附敌】、【将略】、【定军】、【征辟】和军令交牌均经原生通知。【恩怨】和【征辟】退牌分支的公开移动沿用各自规则。
 - [离屏回归](../../../scripts/check_move_visibility_ui.py) 加载原生与扩展回调，核对第三席、接收者、公开与暗牌混批、卜算两段移动和桌面模型恢复。原生房间回归核对【缔盟】换牌的逐席可见性，以及[【洞烛先机】取牌、放回与随后摸牌的三段通知](../../../tests/card_reuse.lua#L191)。批次结果与人工复测范围集中见[开发状态](../status.md#最近验证记录)。
+
+## 跳过可选询问的公共接口
+
+汉晋房间提供通用模块 [`prompt_skip.lua`](../../../pkg/qiao_mode/rules/prompt_skip.lua) 与通用静默清理规则 [`#qiao_prompt_skip_rule`](../../../pkg/qiao_mode/skills/prompt_skip_rule.lua)，供任意高频可选触发技或上游国战标记（如未来的弃牌阶段阴阳鱼询问）以声明方式接入“临时跳过＋随时可逆恢复”，无需修改 `QiaoRoom.qml`、状态栏或机器人策略。
+
+- **询问期交互**：复用原生 `AskForSkillInvoke`。[汉晋客户端](../../../pkg/qiao_mode/client.lua)在收到 `AskForSkillInvoke` 时调用 `PromptSkip.matchInvoke` 下发 `QiaoPromptSkipOffer`，[汉晋房间](../../../pkg/qiao_mode/qml/QiaoRoom.qml)在底部原生「确定／取消」左侧 20 px 处展示复用 `MetroButton` 样式的 [`PromptSkipButton.qml`](../../../pkg/qiao_mode/qml/PromptSkipButton.qml)（与引擎自带「本轮不再询问无懈可击」一致）。点击该按钮按序通过引擎原生 `PushRequest` 通道发送 `qiao_prompt_skip,<id>,true` 并取消本次询问；旁观与回放视角不展示。
+- **恢复与隐私**：跳过状态通过 [`private_marks.lua`](../../../pkg/qiao_mode/rules/private_marks.lua) 仅向操作者本人同步，其他玩家、旁观者及重连快照均不可见，本人重连后保留。跳过生效期间，[`skill_status.lua`](../../../pkg/qiao_mode/skill_status.lua) 经 `PromptSkip.appendStates` 仅在本人头像状态栏追加可点击的「恢复XX提示」标签（带悬停说明），任意回合、任意阶段左键点击即发送 `PushRequest`（`qiao_prompt_skip,<id>,false`）静默恢复，不记发动次数、不播战报、不重置读条。
+- **服务端抑制与自动清理**：`PromptSkip.installServer(room)` 自动注册 `PushRequest` 回调并包装 `room:askToSkillInvoke`（命中已开启跳过且满足可选 `should_skip` 条件时直接返回 `false`，不发网络请求；本仓技能亦可在 `can_trigger` 额外判 `PromptSkip.isSkipped` 以跳过同定时排序窗）。支持 `scope = "phase" | "turn" | "game"`：阶段末／回合末／死亡以及默认暗置失技时均由 `#qiao_prompt_skip_rule` 静默清零。
+- **接入方式示例**：
+
+```lua
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+
+PromptSkip.register({
+  id = "qiao__skill_shu067_1",          -- 唯一键（不含逗号）
+  skill_name = "qiao__skill_shu067_1",  -- 匹配的 AskForSkillInvoke skill_name（或传 match / prompt_prefix）
+  scope = "phase",                      -- "phase" | "turn" | "game"
+  phase = Player.Play,                  -- 可选：限定生效阶段
+  skip_label = "#qiao_prompt_skip_phase",
+  resume_title = "#qiao__skill_shu067_1-resume",
+  resume_description = "#qiao__skill_shu067_1-resume-desc",
+  can_skip = function(player) ... end,  -- 可选：双端共用，仅读公开或本人同步状态
+  -- should_skip = function(player, params) ... end, -- 可选：条件跳过（如手牌 <= 上限时跳过）
+  -- clear_on_hide_skill = false,                    -- 可选：国战标记类可关闭暗置清零
+})
+```
+
+- **当前接入与验收**：当前已接入陈到〖往烈〗（[实现记录](generals/sp/shu067.md#shu067-1)）。原生回归覆盖阶段跳过与恢复、私密隔离、重连快照、暗置／死亡清理及 `game` 作用域条件跳过（[客户端与公共接口回归](../../../tests/client_query_paths.lua#L909-L1049)）；离屏 Qt 验证见 [check_prompt_skip_ui.py](../../../scripts/check_prompt_skip_ui.py)。

@@ -20,6 +20,8 @@ local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
 
@@ -902,6 +904,148 @@ function Testqiao_client_query_paths:testCardSelectionPopupsReceiveNativeRequest
     client.client.notifyUI = baseNotify
     if not ok then error(err, 0) end
   end)
+end
+
+function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAndGameScopeConditionalSkip()
+  local server = room()
+  local me = server.players[1]
+  local WANGLIE = "qiao__skill_shu067_1"
+  local SKIP_MARK = PromptSkip.markName(WANGLIE)
+
+  run(function()
+    skill_test.installDualGenerals(server, me, {
+      main = "qiao_heg__shu067", deputy = "qiao_test__shu_2", kingdom = "shu",
+    })
+    me.phase = Player.Play
+  end)
+
+  -- 1. 客户端 AskForSkillInvoke 下发 QiaoPromptSkipOffer、旁观／回放隔离及头像可点击恢复标签
+  client_room.run(server, function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    client.settings = { gameMode = "qiao_heg_mode" }
+    local cMe, cOther = players[1], players[2]
+    local events = {}
+    local savedClient, savedSelf = ClientInstance, Self
+    ClientInstance, Self = client, cMe
+    local baseNotify = client.client.notifyUI
+    client.client.notifyUI = function(_, cmd, data)
+      table.insert(events, { cmd = cmd, data = data })
+    end
+
+    local ok, err = pcall(function()
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
+      local offer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertNotNil(offer)
+      lu.assertEquals(offer.data.id, WANGLIE)
+      lu.assertEquals(offer.data.label, "本阶段不再提示")
+
+      events = {}
+      client:notifyUI("CancelRequest", {})
+      local cleared = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertNotNil(cleared)
+      lu.assertFalse(cleared.data)
+
+      -- 旁观与回放视角不得展示跳过按钮
+      events = {}
+      client.observing = true
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
+      local obsOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertNotNil(obsOffer)
+      lu.assertFalse(obsOffer.data)
+      client.observing = false
+
+      events = {}
+      client.replaying = true
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
+      local repOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertNotNil(repOffer)
+      lu.assertFalse(repOffer.data)
+      client.replaying = false
+
+      -- 收到私密跳过标记：屏蔽原生文字标，触发 QiaoSkillStatusChanged，并只对本人生成「恢复往烈提示」
+      events = {}
+      lu.assertTrue(SkillStatus.watches(SKIP_MARK))
+      client:handleSetPlayerMark { cMe.id, SKIP_MARK, 1 }
+      client:notifyUI("SetPlayerMark", { cMe.id, SKIP_MARK, 1 })
+      lu.assertTrue(table.find(events, function(e) return e.cmd == "QiaoSkillStatusChanged" end) ~= nil)
+      lu.assertNil(table.find(events, function(e) return e.cmd == "SetPlayerMark" end),
+        "私密跳过标记不得作为普通文字标记透出给原生 UI")
+
+      local ownStates = client:skillStates(cMe.id)
+      local resumeTag = table.find(ownStates, function(s) return s.id == SKIP_MARK end)
+      lu.assertNotNil(resumeTag)
+      lu.assertEquals(resumeTag.title, "恢复往烈提示")
+      lu.assertEquals(resumeTag.value, "")
+      lu.assertEquals(resumeTag.action, PromptSkip.RESUME_ACTION)
+      lu.assertEquals(resumeTag.skipId, WANGLIE)
+      lu.assertEquals(resumeTag.description, "本阶段已暂停〖往烈〗询问，点击恢复提示。")
+
+      client.observing = true
+      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
+      client.observing = false
+      Self = cOther
+      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
+    end)
+
+    client.client.notifyUI = baseNotify
+    ClientInstance, Self = savedClient, savedSelf
+    if not ok then error(err, 0) end
+  end)
+
+  -- 2. 公共接口扩展性回归：验证 game 作用域 + 条件跳过（如未来弃牌阶段阴阳鱼仅未超上限时跳过）
+  local customId = "__test_prompt_skip_game_cond"
+  local customSkill = "__test_prompt_skip_fish"
+  PromptSkip.register({
+    id = customId,
+    skill_name = customSkill,
+    scope = "game",
+    skip_label = "未超上限不提示",
+    resume_title = "恢复测试提示",
+    resume_description = "已开启未超上限不提示，点击恢复。",
+    clear_on_hide_skill = false,
+    should_skip = function(p)
+      return p:getHandcardNum() <= p:getMaxCards()
+    end,
+  })
+  local okGame, errGame = pcall(function()
+    run(function()
+      me.hp = 2
+      me.maxHp = 4
+      local c1 = server:printCard("qiao__jink", Card.Spade, 2)
+      server:obtainCard(me, c1, false, fk.ReasonJustMove)
+      -- 开启 game 作用域跳过
+      lu.assertTrue(server.callbacks[PromptSkip.COMMAND](server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "true" }) ~= false)
+      lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
+      -- 手牌 1 <= 上限 2：askToSkillInvoke 直接被公共接口抑制返回 false，无需客户端回复
+      lu.assertFalse(server:askToSkillInvoke(me, { skill_name = customSkill }))
+
+      -- 补牌至手牌 3 > 上限 2：不满足 should_skip，应照常询问并返回玩家确认
+      local c2 = server:printCard("qiao__jink", Card.Heart, 3)
+      local c3 = server:printCard("qiao__jink", Card.Club, 4)
+      server:obtainCard(me, { c2.id, c3.id }, false, fk.ReasonJustMove)
+      FkTest.setNextReplies(me, { "1" })
+      lu.assertTrue(server:askToSkillInvoke(me, { skill_name = customSkill }))
+
+      -- 经历阶段结束与回合结束，game 作用域依然保留，且本人头像跨阶段均显示「恢复测试提示」
+      local turn = GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Play }))
+      FkTest.setNextReplies(me, { "" })
+      turn:exec()
+      lu.assertTrue(PromptSkip.isStoredSkipped(me, customId))
+      me.phase = Player.NotActive
+      local badge = table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == PromptSkip.markName(customId) end)
+      lu.assertNotNil(badge, "game 作用域跳过在任意阶段都应可从本人头像点击恢复")
+      lu.assertEquals(badge.title, "恢复测试提示")
+      lu.assertEquals(badge.action, PromptSkip.RESUME_ACTION)
+
+      -- 点击恢复标签发送 PushRequest 解除跳过
+      PromptSkip.handlePushRequest(server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "false" })
+      lu.assertFalse(PromptSkip.isStoredSkipped(me, customId))
+      lu.assertNil(table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == PromptSkip.markName(customId) end))
+    end)
+  end)
+  PromptSkip.unregister(customId)
+  if not okGame then error(errGame, 0) end
 end
 
 return { name = "qiao_client_query_paths" }
