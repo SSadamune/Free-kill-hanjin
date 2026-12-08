@@ -83,7 +83,7 @@ local function directDamage(ai, effect, defenseCost, uncertain)
     if target:isKongcheng() or not source then return 0 end
     -- The chooser's visible cards decide whether a mismatch is certain; the
     -- valuer's own knowledge only fills in cards hidden from the chooser.
-    return uncertain(Unexpectation.chance(card, target, source, ai.player), value)
+    return uncertain(Unexpectation.hitChance(ai, card, target, source, effect.use or effect), value)
   end
   return value
 end

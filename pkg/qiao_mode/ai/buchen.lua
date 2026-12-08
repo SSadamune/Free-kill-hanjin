@@ -252,10 +252,10 @@ function M.play(ai, name, button)
     end
   elseif name == xingzhu then
     ai.handler:updateInteraction("recast")
-    if Cost.select(ai, 1, Income.unknown(ai, player)) then reply = Requests.reply(ai) end
+    if Cost.select(ai, 1, Income.unknown(ai, player), nil, nil, Cost.replacementValue) then reply = Requests.reply(ai) end
   elseif name == fenao then
     ai.handler:updateInteraction("ex_nihilo")
-    if Cost.select(ai, 1, 2 * Income.unknown(ai, player), nil, "ex_nihilo") then reply = Requests.reply(ai) end
+    if Cost.select(ai, 1, 2 * Income.unknown(ai, player), nil, "ex_nihilo", Cost.replacementValue) then reply = Requests.reply(ai) end
   elseif name == doubleDuel then
     if Cost.select(ai, 2) then
       local card = Fk:cloneCard("qiao__duel")
@@ -540,7 +540,7 @@ function M.invoke(ai, name, key, fields)
   elseif name == fenao then
     -- The shown hand can only become draw tricks until the end of this turn.
     return ai.room.current == player and player.phase <= Player.Play and Income.unknown(ai, player) > 0
-      and table.every(player:getCardIds("h"), function(card) return Cost.value(ai, card) < Income.unknown(ai, player) end)
+      and table.every(player:getCardIds("h"), function(card) return Cost.replacementValue(ai, card) < Income.unknown(ai, player) end)
   elseif name == guixinRoot then
     local frame = Selection.currentCost(player)
     local use = frame and frame.data and frame.data.use

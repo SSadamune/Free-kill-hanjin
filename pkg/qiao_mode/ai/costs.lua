@@ -145,12 +145,12 @@ function M.handOverflowFactor(ai)
   return factor
 end
 
-local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio)
+local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio, replacement)
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
   local bonus = (not owner or owner == player) and Personality.cardBonus(ai, card) or 0
-  local handFactor = owner == player and area == Card.PlayerHand and M.handOverflowFactor(ai) or 1
+  local handFactor = not replacement and owner == player and area == Card.PlayerHand and M.handOverflowFactor(ai) or 1
   local equip = area == Card.PlayerEquip and owner and owner:getVirtualEquip(id)
   if WonderMap.matches(equip or card) then
     if area == Card.PlayerEquip and owner then
@@ -164,7 +164,7 @@ local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio)
     if card.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
     return ratio * value
   end
-  if area == Card.PlayerEquip then return 6 * ratio + bonus end
+  if area == Card.PlayerEquip then return 6 + bonus end
   local result = useBase(card, owner) + bonus
   if owner and owner ~= player then return result end
   if card.type == Card.TypeEquip then
@@ -208,11 +208,18 @@ function M.holdValue(ai, id, usedAs, excludedPeachTarget)
   return evaluate(ai, id, usedAs, excludedPeachTarget, M.holdRatio)
 end
 
-function M.cheapest(ai, accepts, usedAs)
+-- Replacing a hand card keeps the excess hand size. Price the material on
+-- the same scale as the incoming draw, including its other available uses.
+function M.replacementValue(ai, id, usedAs)
+  return evaluate(ai, id, usedAs, nil, 1, true)
+end
+
+function M.cheapest(ai, accepts, usedAs, price)
+  price = price or M.value
   local best, bestValue
   for _, id in ipairs(ai:getEnabledCards()) do
     if not accepts or accepts(id) then
-      local value = M.value(ai, id, usedAs)
+      local value = price(ai, id, usedAs)
       if not bestValue or value < bestValue or (value == bestValue and id < best) then
         best, bestValue = id, value
       end
@@ -221,9 +228,9 @@ function M.cheapest(ai, accepts, usedAs)
   return best, bestValue
 end
 
-function M.select(ai, count, budget, accepts, usedAs)
+function M.select(ai, count, budget, accepts, usedAs, price)
   for _ = 1, count do
-    local best, bestValue = M.cheapest(ai, accepts, usedAs)
+    local best, bestValue = M.cheapest(ai, accepts, usedAs, price)
     if not best or (budget and bestValue > budget) then return false end
     if budget then budget = budget - bestValue end
     ai:selectCard(best, true)
@@ -238,13 +245,14 @@ function M.discard(ai, count, budget, replacement)
   local function equipped(id) return room:getCardArea(id) == Card.PlayerEquip end
   local equipmentDraw = Income.equipmentLossDraw(ai, player)
   local active = equipmentDraw > 0
+  local materialValue = replacement and M.replacementValue or M.value
   local total = 0
   for _ = 1, count do
     local best, price
     local limit = budget
     if active and not table.find(ai:getSelectedCards(), equipped) then
-      best, price = M.cheapest(ai, function(id) return not equipped(id) end)
-      local gear, gearPrice = M.cheapest(ai, equipped)
+      best, price = M.cheapest(ai, function(id) return not equipped(id) end, nil, materialValue)
+      local gear, gearPrice = M.cheapest(ai, equipped, nil, materialValue)
       if gear then
         gearPrice = math.max(math.min(0, gearPrice), gearPrice - equipmentDraw)
         -- For a replacement effect such as Zhiheng, the fallback is the
@@ -256,9 +264,9 @@ function M.discard(ai, count, budget, replacement)
         end
       end
     elseif active and replacement then
-      best, price = M.cheapest(ai, function(id) return not equipped(id) end)
+      best, price = M.cheapest(ai, function(id) return not equipped(id) end, nil, materialValue)
     else
-      best, price = M.cheapest(ai)
+      best, price = M.cheapest(ai, nil, nil, materialValue)
     end
     if not best or (limit and price > limit) then return false end
     if budget then budget = budget - price end

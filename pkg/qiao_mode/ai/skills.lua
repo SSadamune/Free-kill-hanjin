@@ -580,7 +580,7 @@ function M.active(ai, data)
       budget = Triggers.axeBudget(ai, effect)
       if not budget then return "" end
     elseif key == "#qiao__skill_han012_1-recast" or key == "#qiao__taigong_tactics-recast" then
-      budget = 2
+      return Cost.select(ai, extra.min_num or 1, 2, nil, nil, Cost.replacementValue) and Requests.reply(ai) or ""
     elseif key == "#qiao__retinue_skill_jinfanjun-discard" then
       budget = 3
     elseif key == "#qiao__skill_wei009_1-discard-draw" then
@@ -798,11 +798,8 @@ function M.chosen(ai, data)
   local fields = (prompt or ""):split(":")
   local key = fields[1]
   if key == "#qiao__unexpectation-show" and target then
-    -- The real request hides unknown hand cards. Pick a known different suit
-    -- when the chooser can see one; otherwise choose a hidden card without
-    -- reading its face.
     local use = parentData(ai, GameEvent.UseCard)
-    local chosen = Unexpectation.choose(ai, use and use.card, target)
+    local chosen = Unexpectation.choose(ai, use and use.card, target, use)
     if chosen then return chosen end
   end
   local retinueChoice = StandardRetinue.chosen(ai, key, target)
