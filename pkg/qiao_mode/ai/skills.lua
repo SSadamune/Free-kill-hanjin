@@ -44,6 +44,7 @@ local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
 local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+local Unexpectation = require "packages.qiao.pkg.qiao_mode.ai.unexpectation"
 local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
@@ -796,6 +797,14 @@ function M.chosen(ai, data)
   if type(target) == "number" then target = ai.room:getPlayerById(target) end
   local fields = (prompt or ""):split(":")
   local key = fields[1]
+  if key == "#qiao__unexpectation-show" and target then
+    -- The real request hides unknown hand cards. Pick a known different suit
+    -- when the chooser can see one; otherwise choose a hidden card without
+    -- reading its face.
+    local use = parentData(ai, GameEvent.UseCard)
+    local chosen = Unexpectation.choose(ai, use and use.card, target)
+    if chosen then return chosen end
+  end
   local retinueChoice = StandardRetinue.chosen(ai, key, target)
   if retinueChoice ~= nil then return retinueChoice end
   if target then
@@ -877,8 +886,7 @@ function M.chosen(ai, data)
     if id then return id end
   end
   if not ai:isEnemy(target) then return end
-  if (removal or key == "#qiao__unexpectation-show"
-      or key == "#qiao__retinue_skill_xiyuanjun-card")
+  if (removal or key == "#qiao__retinue_skill_xiyuanjun-card")
     and areas:find("h", 1, true) and not target:isKongcheng() then
     return -1 -- The engine randomly chooses the hidden hand card.
   end

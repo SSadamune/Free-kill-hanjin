@@ -401,7 +401,7 @@ function M.lowestZoneCard(ai, ids)
 end
 
 function M.jubaoCard(ai, target, areas)
-  if ai:isEnemy(target) then return Removal.pick(ai, target, areas, true) end
+  if ai:isEnemy(target) then return Removal.loot(ai, target, areas) end
   local best, value
   for _, id in ipairs(target:getCardIds("e")) do
     local card = target:getVirtualEquip(id) or Fk:getCardById(id)
@@ -460,17 +460,16 @@ function play.qiao__retinue_skill_feixiongjun(ai)
   local player = ai.player
   return Requests.targets(ai, function(target)
     if not ai:isEnemy(target) then return end
-    local value = 0
+    local score = 0
     if player:canUseTo(snatch, target, bypass) then
-      local _, gain = Removal.pick(ai, target, "hej", true)
-      value = gain or 0
+      score = Removal.optionScore(ai, target, "hej", true) or 0
     end
     if player:canUseTo(slash, target, bypass) then
       local outcome = Cards.damageOutcome(ai, slash, target)
       if outcome and outcome.unsafe then return end
-      value = value + (Cards.attackValue(ai, slash, target) or (outcome and outcome.balance) or 0)
+      score = score + (Cards.attackValue(ai, slash, target) or 0)
     end
-    if value > Health.damage(ai, 1) then return ai:hostileScore(target, value) end
+    if score > Health.damage(ai, 1) then return score end
   end)
 end
 

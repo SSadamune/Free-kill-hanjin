@@ -235,14 +235,6 @@ local function targetValue(ai, card, target)
   local value = Cards.scoreTarget(ai, card, target)
   if not value then return end
   if name == "fire_attack" then return fireAttack(ai, target, value) end
-  if name == "unexpectation" then
-    local unknown = false
-    for _, id in ipairs(target:getCardIds("h")) do
-      if not ai.player:cardVisible(id, nil, true) then unknown = true
-      elseif Fk:getCardById(id).suit ~= card.suit then return value end
-    end
-    return unknown and Personality.binaryValue(ai, 0.75, value) or 0
-  end
   if name == "duel" then
     if ai:isEnemy(target) then return StandardRetinue.duelValue(ai, target) end
     local own = #table.filter(ai.player:getHandlyIds(), function(id) return Fk:getCardById(id).trueName == "slash" end)

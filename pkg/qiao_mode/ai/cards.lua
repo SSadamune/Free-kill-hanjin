@@ -2,6 +2,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Cuipo = require "packages.qiao.pkg.qiao_generals.util.cuipo"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Unexpectation = require "packages.qiao.pkg.qiao_mode.ai.unexpectation"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
@@ -133,6 +134,8 @@ local function hiddenScore(ai, card, target, use, source, bonus, nature, lowHp)
   if card.trueName == "slash" then
     source = source or (use and use.from) or ai.player
     score = score * SlashDefense.hitChance(source, card, target, use)
+  elseif card.trueName == "unexpectation" then
+    score = Unexpectation.expected(ai, score, card, target, source or (use and use.from) or ai.player)
   end
   if score > 0.01 then return score end
 end
@@ -144,17 +147,27 @@ local function hasConfirmedTarget(ai, card, use, bonus, nature)
   for _, other in ipairs(card:getAvailableTargets(ai.player, extra)) do
     if ai:isEnemy(other) then
       local result = M.damageOutcome(ai, card, other, use, nil, bonus, nature)
-      if result and Damage.worth(result) then return true end
+      if result and Damage.worth(result) and (card.trueName ~= "unexpectation"
+        or Unexpectation.chance(card, other, ai.player) > 0) then return true end
     end
   end
   return false
+end
+
+local function expectedDirectDamage(ai, value, source, card, target, use)
+  if card.trueName == "unexpectation" then
+    local expected = Unexpectation.expected(ai, value, card, target, source)
+    if expected > 0 then return expected end
+    return
+  end
+  return SlashDefense.expectedDamage(ai, value, source, card, target, use)
 end
 
 function M.attackValue(ai, card, target, use, source, bonus)
   source = source or (use and use.from) or ai.player
   local result = M.damageOutcome(ai, card, target, use, source, bonus)
   if result and Damage.worth(result) then
-    return SlashDefense.expectedDamage(ai, Damage.positionValue(ai, result), source, card, target, use)
+    return expectedDirectDamage(ai, Damage.positionValue(ai, result), source, card, target, use)
   end
   if damage[card.name] then
     return hiddenScore(ai, card, target, use, source, bonus, nil, false)
@@ -190,8 +203,8 @@ function M.scoreTarget(ai, card, target, use)
     if result and Damage.worth(result) then
       local source = (use and use.from) or ai.player
       local score = Damage.positionValue(ai, result, target, 0.25 * math.max(0, 5 - target.hp))
-      return SlashDefense.expectedDamage(ai, score, source, card, target, use)
-        + Diplomacy.humanPreference(ai, target, false)
+      local expected = expectedDirectDamage(ai, score, source, card, target, use)
+      return expected and expected + Diplomacy.humanPreference(ai, target, false)
     end
     -- Area cards still use their group outcome. A hidden player only becomes a
     -- candidate for a direct damage card, and only when no confirmed enemy can
@@ -201,8 +214,7 @@ function M.scoreTarget(ai, card, target, use)
       return hiddenScore(ai, card, target, use, nil, nil, nil, true)
     end
   elseif Removal.isCard(card) then
-    local value = Removal.effectValue(ai, card, target)
-    if value then return ai:isEnemy(target) and ai:hostileScore(target, value) or value end
+    return Removal.effectScore(ai, card, target)
   elseif enemyPhase[name] then
     if name == "qiao__supply_shortage" then
       local value = Income.blockDraw(ai, target)
@@ -480,7 +492,7 @@ local function attackCost(ai, card)
   local total = 0
   for _, id in ipairs(Card:getIdList(card)) do
     if ai.room:getCardOwner(id) == ai.player then
-      total = total + math.max(0, math.min(Diplomacy.pointsPerCard, Cost.value(ai, id, card.trueName)))
+      total = total + math.max(0, Cost.holdValue(ai, id))
     end
   end
   return total
@@ -552,7 +564,7 @@ function M.juyiSlashValue(ai, card, target)
     gain = SlashDefense.expectedDamage(ai, Damage.positionValue(ai, damage), player, card, target)
   end
   local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, player) or 0
-  for _, id in ipairs(Card:getIdList(card)) do cost = cost + Cost.value(ai, id, "slash") end
+  for _, id in ipairs(Card:getIdList(card)) do cost = cost + Cost.holdValue(ai, id) end
   return gain - cost
 end
 

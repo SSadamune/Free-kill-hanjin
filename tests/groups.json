@@ -62,6 +62,9 @@
     "timeout_seconds": 360,
     "suites": [
       "robot_ai",
+      "robot_hand_overflow",
+      "robot_removal_diplomacy",
+      "robot_unexpectation_choice",
       "robot_limited_play",
       "robot_limited_trigger",
       "robot_hegemony_resources"
