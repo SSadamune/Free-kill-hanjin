@@ -851,7 +851,7 @@ function Testqiao_client_query_paths:testClientDerivedRetinueInstancesUsePublicM
   end)
 end
 
-function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHistoryAndPhaseChange()
+function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat()
   client_room.run(room(), function(players)
     local client = QiaoClient:new(ClientInstance.client)
     client.players = players
@@ -859,16 +859,40 @@ function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHis
     local savedClient, savedSelf = ClientInstance, Self
     ClientInstance, Self = client, players[1]
     local baseNotify = client.client.notifyUI
-    client.client.notifyUI = function(_, cmd) table.insert(notices, cmd) end
+    client.client.notifyUI = function(_, cmd, data) table.insert(notices, { cmd, data }) end
+    local function has(cmd, playerId)
+      return table.find(notices, function(notice)
+        return notice[1] == cmd and (playerId == nil or (notice[2] and notice[2][1] == playerId))
+      end) ~= nil
+    end
     local ok, err = pcall(function()
       client:addCardUseHistory({ players[1].id, "slash", 1 })
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
       notices = {}
       client:setCardUseHistory({ players[1].id, "", 0, Player.HistoryTurn })
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      notices = {}
+      client:handleSetPlayerMark { players[2].id, History.USE_COUNT, 3 }
+      lu.assertTrue(has("QiaoSeatStatusChanged", players[2].id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      notices = {}
+      client:handleSetPlayerMark { players[1].id, "@qiao_gongqi-turn", 1 }
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
       notices = {}
       client:notifyUI("PropertyUpdate", { players[1].id, "phase", Player.Play })
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      notices = {}
+      client:notifyUI("ChangeSelf", players[1].id)
+      local selfStatus = table.find(notices, function(notice)
+        return notice[1] == "QiaoSkillStatusChanged"
+      end)
+      lu.assertNotNil(selfStatus)
+      lu.assertTrue(selfStatus[2].viewChanged)
+      lu.assertTrue(has("QiaoPlayerDetailSkillsChanged"))
     end)
     client.client.notifyUI = baseNotify
     ClientInstance, Self = savedClient, savedSelf

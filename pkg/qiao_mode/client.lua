@@ -14,6 +14,7 @@ local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_
 local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local SkillSourceLabels = require "packages.qiao.pkg.qiao_mode.rules.skill_source_labels"
@@ -191,10 +192,22 @@ function QiaoClient:loseSkill(data)
   BaseClient.loseSkill(self, data)
 end
 
+-- 普通用牌历史只改变该角色自己的计数；其他头像状态（死亡、明暗置、
+-- 牌移动、技能变化、诏书等）仍可能跨座次依赖，保持全桌刷新。
+local seatStatusMarks = {
+  [History.USE_COUNT] = true,
+  [History.PHASE_USE_COUNT] = true,
+  [History.USE_OR_RESPOND_COUNT] = true,
+}
+
 function QiaoClient:handleSetPlayerMark(data)
   BaseClient.handleSetPlayerMark(self, data)
   if SkillStatus.watches(data[2]) or data[2] == Han.MARK then
-    self:notifyUI("QiaoSkillStatusChanged", {})
+    if seatStatusMarks[data[2]] then
+      self:notifyUI("QiaoSeatStatusChanged", { data[1] })
+    else
+      self:notifyUI("QiaoSkillStatusChanged", {})
+    end
   end
   if data[2] == Commander.DESCRIPTION_MARK then self:notifyUI("QiaoPlayerDetailSkillsChanged", {}) end
   if hiddenGeneralMarks[data[2]] and Self and data[1] == Self.id then
@@ -694,18 +707,19 @@ local function isQiaoMode()
   return Modes.inRoom(room)
 end
 
+local function notifyCardUseHistory(client, data)
+  if not isQiaoMode() then return end
+  client:notifyUI("QiaoSeatStatusChanged", { data[1] })
+end
+
 function QiaoClient:addCardUseHistory(data)
   BaseClient.addCardUseHistory(self, data)
-  if isQiaoMode() then
-    self:notifyUI("QiaoSkillStatusChanged", {})
-  end
+  notifyCardUseHistory(self, data)
 end
 
 function QiaoClient:setCardUseHistory(data)
   BaseClient.setCardUseHistory(self, data)
-  if isQiaoMode() then
-    self:notifyUI("QiaoSkillStatusChanged", {})
-  end
+  notifyCardUseHistory(self, data)
 end
 
 function QiaoClient:handleSetCurrent(data)
@@ -981,7 +995,7 @@ function QiaoClient:notifyUI(command, data)
     BaseClient.notifyUI(self, "QiaoRefreshPrelightButtons", {})
     BaseClient.notifyUI(self, "QiaoOwnHiddenGeneralsChanged", {})
     BaseClient.notifyUI(self, "QiaoPlayerDetailSkillsChanged", {})
-    BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
+    BaseClient.notifyUI(self, "QiaoSkillStatusChanged", { viewChanged = true })
   end
   if pileActionUpdates[command] and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoPileActionChanged", {})
