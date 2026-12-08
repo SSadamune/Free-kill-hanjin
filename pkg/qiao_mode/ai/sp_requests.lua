@@ -1,6 +1,7 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
@@ -596,7 +597,7 @@ choicePolicies["wu052_1-choose"] = function(ai)
 end
 choicePolicies["wu078_2-choice"] = function(ai)
   local price = Health.harm(ai, ai.player, 0, 1)
-  local extra = math.max(V.draw(ai, ai.player, 2), Health.recovery(ai, ai.player, 1)) - V.draw(ai, ai.player)
+  local extra = MarkerValue.companion - MarkerValue.yinyangfish
   return ai.player.hp > 1 and price < extra + storedDiscardCost(ai, 1)
     and "qiao_shuanghuai_companion" or "qiao_shuanghuai_fish"
 end

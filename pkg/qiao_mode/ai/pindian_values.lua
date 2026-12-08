@@ -103,7 +103,12 @@ skills.qiao__skill_han017_1 = function(ai, from, to) -- 戡难
   local boost = math.min(Health.baseUnit(ai), attackPlan(ai, from))
   local win = resourceScore(ai, from, Income.drawValue(ai, from, 1) + boost)
   local lose = Diplomacy.actionScore(ai, { [from] = boost, [to] = Income.drawValue(ai, to, 1) }, 0)
-  return win, lose, 0
+  local function optional(winner, value)
+    if ai:isFriend(winner) then return math.max(0, value) end
+    if ai:isEnemy(winner) then return math.min(0, value) end
+    return 0
+  end
+  return optional(from, win), optional(to, lose), 0
 end
 
 skills.qiao__skill_jin008_2 = function(ai, from, to) -- 识度

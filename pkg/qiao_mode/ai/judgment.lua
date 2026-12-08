@@ -4,14 +4,19 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local M = {}
 
+local function eightDiagram(reason)
+  return reason == "qiao__eight_diagram_skill" or reason == "eight_diagram_skill"
+end
+
 local function good(reason, suit, number)
   if reason == "indulgence_skill" or reason == "qiao__indulgence_skill" then return suit == Card.Heart end
   if reason == "supply_shortage_skill" or reason == "qiao__supply_shortage_skill" then return suit == Card.Club end
-  if reason == "qiao__eight_diagram_skill" or reason == "eight_diagram_skill" then
+  if eightDiagram(reason) then
     return suit == Card.Heart or suit == Card.Diamond
   end
   if reason == "qiao__skill_wei007_2" then return suit == Card.Spade or suit == Card.Club end
@@ -61,6 +66,12 @@ local function value(ai, data, suit, number)
   local success = good(reason, suit, number)
   if success == nil then return end
   if success == reversed then return 0 end
+  if eightDiagram(reason) then
+    if effect and card and (card.trueName == "slash" or card.trueName == "archery_attack") then
+      return -Damage.positionValue(ai, (Damage.incoming(ai, effect, data.who)))
+    end
+    return Diplomacy.resourceScore(ai, data.who, Health.baseUnit(ai))
+  end
   local recovery = Income.unknown(ai, data.who)
   if reason == "supply_shortage_skill" or reason == "qiao__supply_shortage_skill" then
     recovery = Income.blockDraw(ai, data.who)
@@ -77,17 +88,28 @@ function M.choose(ai, ghost)
   if not data.card or not data.who then return false end
   local current = value(ai, data, data.card.suit, data.card.number)
   if current == nil then return false end
-  local budget = ghost and 3 or 2
-  return Cost.select(ai, 1, budget, function(id)
+  local budget = not eightDiagram(data.reason) and (ghost and 3 or 2) or nil
+  local received = 0
+  local previous = data.card:getEffectiveId()
+  if ghost and previous and ai.room:getCardArea(previous) == Card.Processing then
+    received = Cost.gainValue(ai, ai.player, Fk:getCardById(previous, true))
+  end
+  local best, score = Requests.bestCard(ai:getEnabledCards(), function(id)
     -- The engine refilters this physical card for the judged player after
     -- the retrial. Hongyan changes spades there, even if the giver differs.
     local card = Fk:getCardById(id, true)
     local suit = card.suit
     if suit == Card.Spade and data.who:hasSkill("qiao__skill_wu011_2") then suit = Card.Heart end
-    if suit == Card.NoSuit then return false end
+    if suit == Card.NoSuit then return end
     local candidate = value(ai, data, suit, card.number)
-    return candidate ~= nil and candidate - current > Cost.value(ai, id)
+    local payment = Cost.value(ai, id) - received
+    if candidate ~= nil and (not budget or payment <= budget) then
+      return candidate - current - payment
+    end
   end)
+  if not best or score <= 0 then return false end
+  ai:selectCard(best, true)
+  return true
 end
 
 return M

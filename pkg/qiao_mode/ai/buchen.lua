@@ -9,6 +9,7 @@ local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local Pindian = require "packages.qiao.pkg.qiao_mode.ai.pindian"
+local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.view_as"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local H = require "packages.hegemony.util"
@@ -425,14 +426,13 @@ end
 local function juyiValue(ai, aim)
   local player, source = ai.player, aim.from
   local best = player.hp > 1 and -Health.harm(ai, player, 0, 1) or -math.huge
-  if source and source:isAlive() and source ~= player and ai:isEnemy(source) then
-    for _, id in ipairs(player:getHandlyIds()) do
-      local card = Fk:getCardById(id)
-      if card.trueName == "slash" and player:canUseTo(card, source, { bypass_times = true }) then
-        local value = Cards.attackValue(ai, card, source)
-        if value and value > Cost.value(ai, id) then best = math.max(best, value - Cost.value(ai, id)) end
-      end
-    end
+  if source and source:isAlive() and not source:isRemoved() and source ~= player then
+    local _, value = ViewAs.previewAnswer(ai, "slash", "AskForUseCard", {
+      skillName = "qiao__skill_shuhan077_1", pattern = "slash",
+      prompt = "#qiao_juyi-slash::" .. source.id,
+      extraData = { exclusive_targets = { source.id }, bypass_times = true },
+    })
+    if value then best = math.max(best, value) end
   end
   return Nullification.prevent(ai, aim.use, { aim.to }) + best
 end

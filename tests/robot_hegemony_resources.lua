@@ -60,6 +60,24 @@ function Testqiao_robot_hegemony_resources:testVanguardAndWildChoosePresentHidde
   end)
 end
 
+function Testqiao_robot_hegemony_resources:testMarkersSpendOnlyWhenDrawExceedsKeepValue()
+  scenario(function(room, player)
+    room:setPlayerProperty(player, "hp", player.maxHp)
+    give(room, player, "qiao__jink")
+    give(room, player, "qiao__nullification")
+    for _, mark in ipairs({ "vanguard", "companion", "yinyangfish", "wild" }) do Heg.addHegMark(player, mark) end
+    player.ai.personalityAxes = { tactics = 1, strategy = 1 }
+    lu.assertTrue(type(Request:new(player, "PlayCard"):getResult(player)) ~= "table")
+    lu.assertEquals(player:getMark("@!!vanguard"), 1)
+    player.ai.personalityAxes = { tactics = -1, strategy = -1 }
+    play(room, player, "vanguard_skill&")
+    lu.assertEquals(player:getHandcardNum(), 4)
+    lu.assertEquals(player:getMark("@!!vanguard"), 0)
+    lu.assertEquals(player:getMark("@!!companion"), 1)
+    lu.assertEquals(player:getMark("@!!wild"), 1)
+  end)
+end
+
 function Testqiao_robot_hegemony_resources:testCompanionDrawAndFishDrawThroughPlayCard()
   scenario(function(room, player)
     local draws = { room:printCard("qiao__jink", Card.Heart, 2).id, room:printCard("qiao__jink", Card.Heart, 3).id }

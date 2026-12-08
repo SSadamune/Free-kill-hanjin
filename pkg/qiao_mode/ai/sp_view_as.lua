@@ -2,6 +2,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
@@ -33,18 +34,14 @@ local stages = {
   qiao__skill_wei163_1 = { damage = true },
 }
 
-local function strength(ai, kind, owner)
-  local value = Income.unknown(ai, owner)
-  if kind == "companion" then return math.max(2 * value, Health.recovery(ai, owner, 1)) end
-  if kind == "vanguard" then return math.max(1, 4 - owner:getHandcardNum()) * value end
-  if kind == "wild" then return math.max(2, 4 - owner:getHandcardNum()) * value + 1 end
-  return value
-end
-
 local function markCost(ai, kind, owner)
-  if ai:isEnemy(owner) then return 0 end
-  local rebate = SP.totalHegMarks(owner) == 1 and Income.unknown(ai, owner) or 0
-  return math.max(0, 0.75 * strength(ai, kind, owner) - rebate)
+  local price = MarkerValue.baseValue(ai.room, owner, kind)
+  local last = SP.totalHegMarks(owner) == 1
+  local shuanghuai = "qiao__skill_wu078_2"
+  if last and (owner == ai.player or owner:hasShownSkill(shuanghuai)) and Cost.effectable(owner, shuanghuai) then
+    price = price - Income.drawValue(ai, owner, 1)
+  end
+  return -Diplomacy.resourceScore(ai, owner, -price)
 end
 
 local function cheapestMark(ai, kinds, excludeSelf)

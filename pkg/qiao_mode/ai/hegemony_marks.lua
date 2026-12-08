@@ -2,6 +2,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
 local Array = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
@@ -61,37 +62,47 @@ end
 
 function M.play(ai, stage)
   local player = ai.player
-  local hand, limit = player:getHandcardNum(), player:getMaxCards()
-  if stage == "setup" and Health.canRecover(player) and player.hp + player.shield <= 2 then
-    return playMark(ai, companion, "companion_peach") or playMark(ai, wild, "companion_peach")
+  local recovery = Health.recovery(ai, player, 1)
+  if stage == "setup" then
+    if recovery > MarkerValue.companion then
+      local result = playMark(ai, companion, "companion_peach")
+      if result then return result end
+    end
+    if recovery > MarkerValue.wild then return playMark(ai, wild, "companion_peach") end
+    return
   end
   if stage ~= "draw" and stage ~= "last" then return end
-  -- Summoning can reveal an ally before the robot decides which dark general
-  -- is worth inspecting and how much it needs to reserve for rescue.
+  -- Reevaluate after summoning, when the public candidates can have changed.
   if table.contains(ai:getEnabledSkills(), Array.skill) then return end
-  local draw = Income.unknown(ai, player)
-  if draw <= 0 then return end
-  if hand < 4 and (hand <= 2 or stage == "last") then
-    local result = playMark(ai, vanguard, nil, true)
-    if result then return result end
+
+  local hand = player:getHandcardNum()
+  local refill = Income.drawValue(ai, player, math.max(0, 4 - hand))
+  local draw, drawTwo = 0, 0
+  if hand < player:getMaxCards() then
+    draw, drawTwo = Income.drawValue(ai, player, 1), Income.drawValue(ai, player, 2)
   end
-  if hand >= limit then return end
-  local reserve = Health.peachValue(ai, Fk:cloneCard("peach"))
-  if 2 * draw >= reserve then
-    local result = playMark(ai, companion, "draw2")
+  local companionReserve = math.max(MarkerValue.companion, recovery)
+  local wildReserve = math.max(MarkerValue.wild, recovery)
+  local choices = {
+    { skill = vanguard, inspect = true, value = refill - MarkerValue.vanguard },
+    { skill = wild, option = "wild_vanguard", inspect = true, value = refill - wildReserve },
+    { skill = companion, option = "draw2", value = drawTwo - companionReserve },
+    { skill = fish, value = draw - MarkerValue.yinyangfish },
+    { skill = wild, option = "draw2", value = drawTwo - wildReserve },
+  }
+  while #choices > 0 do
+    local best = Requests.bestOutcome(choices, function(choice) return choice.value end, 0)
+    if not best then return end
+    local result = playMark(ai, best.skill, best.option, best.inspect)
     if result then return result end
+    table.removeOne(choices, best)
   end
-  local refill = hand < 2
-  if (refill and 4 - hand or 2) * draw >= reserve then
-    local result = playMark(ai, wild, refill and "wild_vanguard" or "draw2", refill)
-    if result then return result end
-  end
-  return playMark(ai, fish)
 end
 
-function M.rescue(ai, target)
-  for _, name in ipairs({ companion, wild }) do
-    if table.contains(ai:getEnabledSkills(), name) then
+function M.rescue(ai, target, benefit)
+  for _, entry in ipairs({ { companion, MarkerValue.companion }, { wild, MarkerValue.wild } }) do
+    local name, cost = table.unpack(entry)
+    if (target == ai.player or benefit > cost) and table.contains(ai:getEnabledSkills(), name) then
       ai:selectSkill(name, true)
       if table.contains(ai:getEnabledTargets(), target) then ai:selectTarget(target, true) end
       local result = reply(ai)
@@ -120,9 +131,8 @@ function M.invoke(ai, key)
   for i = limit + 1, math.min(limit + 2, #values) do
     if values[i] ~= math.huge then saved = saved + values[i] end
   end
-  local reserve = key == "#wild_max-ask" and Health.peachValue(ai, Fk:cloneCard("peach"))
-    or Income.unknown(ai, player)
-  return saved >= reserve and saved > 0
+  local reserve = key == "#wild_max-ask" and MarkerValue.wild or MarkerValue.yinyangfish
+  return saved > reserve
 end
 
 return M
