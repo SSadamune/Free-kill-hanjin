@@ -30,7 +30,11 @@ end
 
 function M.handPressure(ai, target)
   local loss = M.handLoss(ai, target)
-  if loss > 0 then return ai:hostileScore(target, loss + Income.unknown(ai, ai.player)) end
+  if loss > 0 and ai:isEnemy(target) then
+    -- Taking one card is the target's loss plus the actor's own gain. Only the
+    -- loss belongs in the hostile delta; the gain is an own-side change.
+    return ai:hostileScore(target, loss) + Income.unknown(ai, ai.player)
+  end
 end
 
 local function hasRetrialMaterial(player, material)
@@ -172,7 +176,7 @@ function M.iceValue(ai, target)
   return value + (nextValue or 0)
 end
 
-function M.pick(ai, target, areas, obtains, refundSpade, skipped)
+function M.pick(ai, target, areas, obtains, refundSpade, skipped, valued)
   local friend, enemy = ai:isFriend(target), ai:isEnemy(target)
   if not friend and not enemy then return end
   local offered, visibility
@@ -182,10 +186,15 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
     areas = "hej"
   end
   local function available(id) return id ~= skipped and (not offered or table.contains(offered, id)) end
-  local best, value
-  local function offer(id, score)
-    if (id == -1 or available(id)) and score and (not best or score > value or (score == value and id < best)) then
-      best, value = id, score
+  local best, value, bestLoss, bestGain, bestScore
+  local function offer(id, loss, gain, raw)
+    local combined = raw
+    if combined == nil then combined = (loss or 0) + (gain or 0) end
+    local score = combined
+    if valued and enemy then score = ai:hostileScore(target, loss or 0) + (gain or 0) end
+    if (id == -1 or available(id)) and score
+      and (not best or score > bestScore or (score == bestScore and id < best)) then
+      best, value, bestLoss, bestGain, bestScore = id, combined, loss or 0, gain or 0, score
     end
   end
   local hidden = {}
@@ -199,18 +208,20 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
           local card = Fk:getCardById(id)
           local refund = refundSpade and card.suit == Card.Spade and Income.unknown(ai, target) or 0
           local handCount = #hand - (table.contains(hand, skipped) and 1 or 0)
-          offer(id, lossValue(ai, target, Cost.gainValue(ai, target, card) - refund - Income.handChange(ai, target, -1, handCount))
-            + (obtains and Income.received(ai, ai.player, Cost.gainValue(ai, ai.player, card), 1) or 0))
+          local loss = lossValue(ai, target, Cost.gainValue(ai, target, card) - refund
+            - Income.handChange(ai, target, -1, handCount))
+          local gain = obtains and Income.received(ai, ai.player, Cost.gainValue(ai, ai.player, card), 1) or 0
+          offer(id, loss, gain)
         else
           table.insert(hidden, id)
         end
       end
     end
     if #hidden > 0 then
-      local draw = obtains and Income.drawValue(ai, ai.player, 1) or 0
+      local gain = obtains and Income.drawValue(ai, ai.player, 1) or 0
       local refund = refundSpade and Personality.expectedValue(ai, 0.25 * Income.unknown(ai, target)) or 0
       local handCount = #hand - (table.contains(hand, skipped) and 1 or 0)
-      offer(-1, M.handLoss(ai, target, handCount) + draw - refund)
+      offer(-1, M.handLoss(ai, target, handCount) - refund, gain)
     end
   end
   if areas:find("e", 1, true) then
@@ -219,13 +230,19 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
         local card = target:getVirtualEquip(id) or Fk:getCardById(id)
         if WonderMap.matches(card) then
           local loss = lossValue(ai, target, equipmentLoss(ai, target, card, id))
-          local score = (enemy and loss or -loss) + (obtains and WonderMap.acquisitionValue(ai, ai.player) or 0)
-          if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
-          if score > 0 then offer(id, score) end
+          local gain = obtains and WonderMap.acquisitionValue(ai, ai.player) or 0
+          if enemy then
+            if refundSpade and card.suit == Card.Spade then loss = loss - Income.unknown(ai, target) end
+            if loss + gain > 0 then offer(id, loss, gain) end
+          else
+            local score = -loss + gain
+            if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
+            if score > 0 then offer(id, nil, nil, score) end
+          end
         elseif enemy then
           local score = equipmentLoss(ai, target, card, id)
           if refundSpade and card.suit == Card.Spade then score = score - Income.unknown(ai, target) end
-          offer(id, lossValue(ai, target, score) + (obtains and Cost.gainValue(ai, ai.player, card) or 0))
+          offer(id, lossValue(ai, target, score), obtains and Cost.gainValue(ai, ai.player, card) or 0)
         end
       end
     end
@@ -233,14 +250,22 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped)
   if areas:find("j", 1, true) then
     for _, id in ipairs(target:getCardIds("j")) do
       local card = target:getVirtualEquip(id) or Fk:getCardById(id)
-      if obtains or not target:prohibitDiscard(id) then offer(id, M.judgeValue(ai, target, card)) end
+      if obtains or not target:prohibitDiscard(id) then
+        local score = M.judgeValue(ai, target, card)
+        if score then
+          if enemy then offer(id, score, 0) else offer(id, nil, nil, score) end
+        end
+      end
     end
   end
-  return best, value, hidden
+  local outcome = best and {
+    value = value, loss = bestLoss or 0, gain = bestGain or 0, score = bestScore,
+  }
+  return best, value, hidden, outcome
 end
 
-function M.choose(ai, target, areas, obtains, refundSpade)
-  local id, _, hidden = M.pick(ai, target, areas, obtains, refundSpade)
+function M.choose(ai, target, areas, obtains, refundSpade, valued)
+  local id, _, hidden = M.pick(ai, target, areas, obtains, refundSpade, nil, valued)
   if id == -1 and (type(areas) == "table" or #hidden ~= target:getHandcardNum()) then
     return ai.room:tableRandomPick(hidden)
   end
@@ -248,16 +273,22 @@ function M.choose(ai, target, areas, obtains, refundSpade)
 end
 
 function M.loot(ai, target, areas)
-  return M.choose(ai, target, areas, true)
+  return M.choose(ai, target, areas, true, nil, true)
 end
 
 function M.lootPair(ai, target, areas)
-  local first, firstValue, hidden = M.pick(ai, target, areas, true)
-  if first == -1 then first = hidden[1] end
+  local first, firstValue, hidden, firstOutcome = M.pick(ai, target, areas, true, nil, nil, true)
+  if first == -1 then first = ai.room:tableRandomPick(hidden) end
   if not first then return end
-  local second, secondValue, remaining = M.pick(ai, target, areas, true, nil, first)
-  if second == -1 then second = remaining[1] end
-  if second then return { first, second }, firstValue + secondValue end
+  local second, secondValue, remaining, secondOutcome = M.pick(ai, target, areas, true, nil, first, true)
+  if second == -1 then second = ai.room:tableRandomPick(remaining) end
+  if not second then return end
+  local outcome = {
+    value = (firstOutcome and firstOutcome.value or 0) + (secondOutcome and secondOutcome.value or 0),
+    loss = (firstOutcome and firstOutcome.loss or 0) + (secondOutcome and secondOutcome.loss or 0),
+    gain = (firstOutcome and firstOutcome.gain or 0) + (secondOutcome and secondOutcome.gain or 0),
+  }
+  return { first, second }, firstValue + secondValue, outcome
 end
 
 function M.chooseJudge(ai, groups)
@@ -272,11 +303,36 @@ function M.chooseJudge(ai, groups)
   return best and { best } or {}
 end
 
-function M.effectValue(ai, card, target)
+local function effectOutcome(ai, card, target, valued)
   local obtains = card.name == "qiao__snatch"
     or (card.name == "qiao__chasing_near" and ai.player:distanceTo(target) == 1)
-  local _, value = M.pick(ai, target, "hej", obtains)
-  return value
+  local _, _, _, outcome = M.pick(ai, target, "hej", obtains, nil, nil, valued)
+  return outcome
+end
+
+function M.valuedOption(ai, target, areas, obtains, refundSpade)
+  local _, _, _, outcome = M.pick(ai, target, areas, obtains, refundSpade, nil, true)
+  return outcome
+end
+
+function M.optionScore(ai, target, areas, obtains, refundSpade)
+  local outcome = M.valuedOption(ai, target, areas, obtains, refundSpade)
+  return outcome and outcome.score
+end
+
+-- Keep the combined tactical value for existing callers. Target scoring must
+-- use effectScore instead so the actor's own gain is not passed as the
+-- target's loss.
+function M.effectValue(ai, card, target)
+  local outcome = effectOutcome(ai, card, target, false)
+  return outcome and outcome.value
+end
+
+-- Single interface for Cards.scoreTarget: enemy loss enters the diplomacy
+-- model as the hostile delta, while the actor's own gain is an own-side change.
+function M.effectScore(ai, card, target)
+  local outcome = effectOutcome(ai, card, target, true)
+  return outcome and outcome.score
 end
 
 return M

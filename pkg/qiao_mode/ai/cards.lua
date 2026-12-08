@@ -201,8 +201,7 @@ function M.scoreTarget(ai, card, target, use)
       return hiddenScore(ai, card, target, use, nil, nil, nil, true)
     end
   elseif Removal.isCard(card) then
-    local value = Removal.effectValue(ai, card, target)
-    if value then return ai:isEnemy(target) and ai:hostileScore(target, value) or value end
+    return Removal.effectScore(ai, card, target)
   elseif enemyPhase[name] then
     if name == "qiao__supply_shortage" then
       local value = Income.blockDraw(ai, target)
