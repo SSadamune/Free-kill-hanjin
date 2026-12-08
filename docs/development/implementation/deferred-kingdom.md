@@ -1,0 +1,60 @@
+# 延迟确定势力（Issue #2）
+
+对应 [Issue #2](https://github.com/SSadamune/Free-kill-hanjin/issues/2) 与[多势力声明](../../rules/multi-faction-and-ambition.md#首次明置声明势力对应-issue-2)。规则时点由用户于 2026-12-03 确认。
+
+## 范围与开关
+
+| 模式 | 默认 | 开关 |
+| --- | --- | --- |
+| 汉晋大合集 `qiao_heg_mode` | 延迟 | 固定开启 |
+| 平行全时空 `qiao_free_mode` | 延迟 | 「首次亮将时选择势力」，可关闭 |
+| 锁定势力、地主、2v2、人机 | 原流程 | 不适用 |
+
+设置键为 `qiao_defer_kingdom`，缺省视为开启；锁定模式由 `Deferred.enabled` 直接返回 `false`。自由模式关闭后，`Selection.choose` 仍在选将结束时逐人询问。
+
+## 选将
+
+- `Selection.choose(room, players, offers, assigned, defer)` 在 `defer` 为真时不调用 `Selection.askKingdom`。返回值新增第四项：每名玩家的全部合法势力。
+- 为兼容暗将阶段既有的“预期势力”规则，第一项合法势力仍写入 `__heg_kingdom`、`__heg_init_kingdom` 作为内部占位；`player.kingdom` 保持 `unknown`。占位不向客户端公开候选，也不阻止首次明置时改选其他候选。
+- 模式规则把候选存入房间标签 `qiao_deferred_kingdoms_v1`（按玩家 ID），不写玩家标记，避免候选势力随标记同步给其他客户端。
+- 选将落将、客将入场记录和免费选将回退仍按正常流程执行；客将入场身份在真正确定势力时按所选势力重新记录。
+
+## 首次确定
+
+`deferred_kingdom.lua` 在扩展加载时包装一次 `ServerPlayer:revealGeneral`，仅在汉晋房间且该玩家仍有候选时介入：
+
+1. 若势力已经确定（例如升变、转野、归附先行发生），清除候选并交还原流程。
+2. 野心家主将明置直接成为“野”，不再询问常规势力；君司马懿归附、君主死亡转野、建国等已确定野心的角色同样跳过。
+3. 若本次亮将由响应效果指定了势力（`Deferred.force` / `revealAs`），直接使用该势力，不再询问。
+4. 否则按“候选势力 ∩ 即将亮出的将牌势力 ∩ 已亮出将牌势力”计算可选集合，用 `Selection.askKingdom` 询问。正常配将的候选已经是交集；免费选将出现两牌无共同势力时，首次亮出的将牌会收窄可选集。
+5. 写入 `__heg_kingdom`、`__heg_init_kingdom`，记录客将入场身份并清除候选。引擎随后按既有 `revealGeneral` 流程把标记写入 `player.kingdom`。
+
+效果需要先知道势力才能结算时，正常发动流程会先通过 `revealBySkillName` 明置提供技能的武将牌，因此势力询问发生在技能效果之前。响应类效果（【将略】、阵法召唤）在询问亮将前读取全部候选：
+
+- `Deferred.includes(player, kingdom)`：尚未确定且候选包含该势力。
+- `Deferred.cardSupports(player, isDeputy, kingdom)`：本次要亮的将牌本身支持该势力，避免提供选中后仍需改选的选项。
+- 响应成功后用 `Deferred.revealAs` / `Deferred.revealGeneralsAs` 亮将，强制以响应所需势力完成确定。
+
+## 既有规则的兼容
+
+- 升变：君主升变的目标势力由君主版固定，不单独询问；尚未确定势力时，候选须与君主版势力有重合，多势力君主版取第一个重合势力。野心家效忠升变按升变后效忠版的多势力与开局配将候选取交集，交集仍有多个时由玩家在升变选项中选择；提交 `M.ascend` 时对效忠升变再次复核。升变成功后视作已确定并清除候选。
+- 君主死亡转野：候选包含死亡君主势力时按同势力处理并转野，随后清除候选。
+- 胜负判定：暗置且仍有多个候选的角色不能被替认为某一方；只有唯一候选时按该势力归并。
+- 野将归附：`WildLord.join` 对尚未确定势力的角色直接确定为“野”并清除常规候选。
+- 客户端状态、AI 和旧技能读取 `__heg_kingdom` 时仍会看到第一项占位；这是兼容既有暗将预测逻辑的内部值，不代表已经公开或不能再改选。
+
+## 接线与验证
+
+- 入口：`pkg/qiao_mode/rules/deferred_kingdom.lua`；选将：`selection.lua`；落将：`mode.lua`；响应：`array_summon.lua`、`skill_shu023_1.lua`；升变：`ascension.lua`；归附：`wild_lord.lua`。
+- 设置界面：自由模式「国战模式规则」中的「首次亮将时选择势力」；文案在 `pkg/qiao_mode/init.lua`。
+- 回归：`tests/deferred_kingdom.lua` 覆盖模式开关、选将不询问、首次明置询问、响应强制势力、非候选势力拒绝、单亮后不再重复询问、野心家主将直接转野，以及死亡翻牌由死亡角色选择并亮牌。
+- 既有相关套件：`tests/array_summon.lua`、`tests/guest_allegiance.lua`、`tests/fa_wild_lord.lua`、`tests/locked_factions.lua`、`tests/second_lord.lua`、`tests/wild_allegiance.lua`、`tests/qiao_scenarios.lua`、`tests/qiao_rules.lua` 均通过。
+- 默认全量 2,101/2,104（本次分支运行 2,104 项）。仅余 `console_timeout` 2 项与 `translation_completeness` 1 项；同一测试文件在父提交 `e8a912b` 的干净检出上也复现，属既有基线问题。
+
+## 边界
+
+- 死亡翻牌：普通角色的死亡翻牌沿用上游 `GameOverJudge` 的 `revealGeneral`，因此仍会正常更新牌面与技能来源；本模块在明置包装中先让死亡角色从全部合法候选确定仍未确定的势力（唯一候选不询问），再完成翻牌。该询问与翻牌均发生在 `fk.Death`（“死亡时”技能）之前，死亡时技能按已确定的势力和已明置的牌面技能触发；随后的 `BuryVictim` 奖惩也按该势力结算。君主死亡继位在更早的 `BeforeGameOverJudge` 需要死者势力，`flip_lord_for_death` 先确定势力并翻面，只补牌面技能，不触发 `GeneralShown` / `GeneralRevealed`。
+- 君主死亡转野只处理仍在游戏内且 `player.kingdom` 已等于死者势力的角色；移出游戏或尚未确定势力的角色不转野，也不再读取 `__heg_kingdom` 占位。
+- 游戏结束时上游强制明置所有暗将，会经过首次明置流程；此时每名仍有多个候选的暗将可选择一次势力，选择结果参与胜负判定。
+- 机器人仍以第一项候选作为 `__heg_kingdom` 的默认预测；被询问时按界面默认回复选择第一项。
+- 真人联机、重连后候选标签与客户端势力询问界面尚未人工点验。

@@ -42,7 +42,6 @@ if selected then
     }
   end
 end
-
 local suites = {}
 local function loadSuites(names)
   for _, name in ipairs(names) do

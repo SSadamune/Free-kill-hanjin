@@ -25,6 +25,7 @@ local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skil
 local MandatoryCards = require "packages.qiao.pkg.qiao_mode.rules.mandatory_cards"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
+local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local TrickTargets = require "packages.qiao.pkg.qiao_mode.rules.trick_targets"
@@ -52,6 +53,7 @@ function M.installRules()
   KingdomSize.install()
   Ascension.installFoundingCountries()
   FaqRules.install()
+  Deferred.install()
   SlashUseTiming.installCardChecks()
   Junling.install()
 end
@@ -263,7 +265,8 @@ function M.create(base, name)
       -- Per-game audit of voluntary re-draws and failed replacements.
       room:setTag("qiao_guest_redraws_v1", {})
       room:setTag("qiao_guest_redraw_failures_v1", {})
-      local answers, kingdoms, fallbacks = Selection.choose(room, room.players, offers, assigned)
+      local answers, kingdoms, fallbacks, deferredKingdoms = Selection.choose(
+        room, room.players, offers, assigned, Deferred.enabled(room))
       local freeAssign = Selection.freeAssign(room)
       local unused, selected = {}, {}
       for _, player in ipairs(room.players) do table.insertTable(unused, offers[player]) end
@@ -316,6 +319,10 @@ function M.create(base, name)
         room:setDeputyGeneral(player, "anjiang")
         room:setPlayerMark(player, "__heg_kingdom", kingdom)
         room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
+        -- 延迟确定势力：选将只记录候选，首次明置（或效果要求）时再询问。
+        if deferredKingdoms and deferredKingdoms[player] then
+          Deferred.store(room, player, deferredKingdoms[player])
+        end
       end
       room:setTag("qiao_selection_fallbacks", fallbacks)
       -- Under free assignment a selected exact card may have come from another
@@ -625,6 +632,8 @@ function M.create(base, name)
     }
     row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
     table.insert(ruleSettings, 1, row)
+    table.insert(ruleSettings, ruleSwitch(Deferred.settingKey,
+      "help: " .. Deferred.settingKey, "qiao_defer_kingdom_disabled_help"))
   end
   table.insert(settings, 1, W.PreferenceGroup(ruleSettings))
   table.insert(settings, 2, selectionSettings)
