@@ -129,17 +129,34 @@ end
 -- explicit skill, adaptation and personality adjustments stay additive.
 M.holdRatio = 0.5
 
+-- Cards over the current hand limit are likely to be discarded, so all cards
+-- this robot holds share a smaller holding value. One extra card is 80%, two
+-- are 2/3 and four are 50%; no excess leaves the value unchanged.
+M.handOverflowStep = 0.25
+
+function M.handOverflowFactor(ai)
+  -- SmartAI starts a new memory for each reply. Selecting candidates within
+  -- that reply does not move real cards or change the player's hand limit.
+  local memory = ai.handler and ai.mem
+  if memory and memory.handOverflowFactor then return memory.handOverflowFactor end
+  local excess = math.max(0, ai.player:getHandcardNum() - ai.player:getMaxCards())
+  local factor = 1 / (1 + M.handOverflowStep * excess)
+  if memory then memory.handOverflowFactor = factor end
+  return factor
+end
+
 local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio)
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
   local bonus = (not owner or owner == player) and Personality.cardBonus(ai, card) or 0
+  local handFactor = owner == player and area == Card.PlayerHand and M.handOverflowFactor(ai) or 1
   local equip = area == Card.PlayerEquip and owner and owner:getVirtualEquip(id)
   if WonderMap.matches(equip or card) then
     if area == Card.PlayerEquip and owner then
       return WonderMap.equippedValue(ai, owner) + bonus
     elseif not owner or owner == player then
-      return WonderMap.acquisitionValue(ai, player) + bonus
+      return (WonderMap.acquisitionValue(ai, player) + bonus) * handFactor
     end
   end
   local function useBase(card, owner)
@@ -173,11 +190,11 @@ local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio)
           if not best or value > best then best = value end
         end
       end
-      if best then return best + (count > 1 and 0.5 or 0) end
+      if best then return (best + (count > 1 and 0.5 or 0)) * handFactor end
       if usedAs and options[usedAs] then return 0 end
     end
   end
-  return result
+  return result * handFactor
 end
 
 function M.value(ai, id, usedAs, excludedPeachTarget)

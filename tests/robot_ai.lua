@@ -5960,7 +5960,7 @@ function Testqiao_robot_ai:testSlashHoldingValueKeepsUseBasisBelowEffectAndSkill
     end
     room:setPlayerProperty(player, "hp", 3)
     room:setPlayerProperty(player, "shield", 0)
-    room:setPlayerProperty(enemy, "hp", 1)
+    room:setPlayerProperty(enemy, "hp", 2)
     room:setPlayerProperty(enemy, "shield", 0)
     local slash = give(room, player, "qiao__slash", 7, Card.Spade)
     give(room, player, "qiao__jink", 2, Card.Heart)
@@ -5973,18 +5973,24 @@ function Testqiao_robot_ai:testSlashHoldingValueKeepsUseBasisBelowEffectAndSkill
     room:setCurrent(player)
     room:setPlayerProperty(player, "phase", Player.Play)
 
-    -- A normally worthwhile attack still gets used at the real request.
+    -- The midpoint of 5670d's displayed traits. The former 2.4-point cost
+    -- declined this same legal attack against a four-card opponent.
+    player.ai.personalityAxes = { tactics = -1/3, cooperation = -0.2, strategy = -1/15, risk = -1, humanAttitude = 11/15 }
+    for _ = 1, 4 do give(room, enemy, "qiao__lightning") end
     local strong = Request:new(player, "PlayCard"):getResult(player)
     lu.assertEquals(strong.card, slash.id)
     lu.assertEquals(strong.targets, { enemy.id })
 
     -- The same slash into a defended, full-hand target is too weak to spend.
     room:setPlayerProperty(enemy, "hp", 4)
+    enemy:throwAllCards("h")
     for _ = 1, 3 do give(room, enemy, "qiao__lightning") end
     room:moveCardTo(give(room, enemy, "qiao__eight_diagram"), Card.PlayerEquip, enemy, fk.ReasonPut)
     lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
 
-    -- Holding keeps the usual use basis but does not cap explicit adjustments.
+    -- Check the additive adjustments separately with room to retain the card.
+    local otherHand = table.filter(player:getCardIds("h"), function(id) return id ~= slash.id end)
+    room:throwCard(otherHand, "test", player, player)
     player.ai.command, player.ai.data = nil, nil
     local useValue, holdValue = Cost.value(player.ai, slash.id), Cost.holdValue(player.ai, slash.id)
     lu.assertTrue(holdValue < useValue)
