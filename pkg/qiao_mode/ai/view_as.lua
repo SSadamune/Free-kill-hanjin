@@ -15,6 +15,7 @@ local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 local Tianbing = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
 local Bafang = require "packages.qiao.pkg.qiao_bingqing.fa_yuanshao"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
@@ -57,7 +58,11 @@ local function targetedReply(ai, card, cost, skill)
   return scoredTargets(ai, card, score, targetLimit)
 end
 
-local function convert(ai, result, budget, useTarget, cuipoIndex)
+local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
+  local function targetReply(card, cost, name)
+    if scoreTarget then return scoredTargets(ai, card, function(target) return scoreTarget(card, target) end) end
+    return targetedReply(ai, card, cost, name)
+  end
   local enabled = ai:getEnabledSkills()
   for _, name in ipairs(SkillEffects.viewAs[result]) do
     if table.contains(enabled, name) and (name ~= dianjun or ai.player.hp >= 3) then
@@ -70,7 +75,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
         if card and card.trueName == result and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
           local reply
           if useTarget then
-            reply = targetedReply(ai, card, 0, name)
+            reply = targetReply(card, 0, name)
           else
             local effect = Damage.effect(ai, ai.player)
             local incoming = effect and Damage.incoming(ai, effect, ai.player)
@@ -93,9 +98,9 @@ local function convert(ai, result, budget, useTarget, cuipoIndex)
         if budget and name ~= BattleRoyal.SKILL and cost > budget then break end
         ai:selectCard(id, true)
         local card = ai.handler:getUsingCard()
-        if card and card.trueName == result and (not useTarget or Cards.priority(ai, card))
+        if card and card.trueName == result and (not useTarget or scoreTarget or Cards.priority(ai, card))
           and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
-          local reply = useTarget and targetedReply(ai, card, cost, name) or Requests.reply(ai)
+          local reply = useTarget and targetReply(card, cost, name) or Requests.reply(ai)
           if reply ~= "" then return reply end
         end
         ai:unSelectAllTargets()
@@ -436,18 +441,24 @@ local function keshou(ai, name, budget)
   ai:unSelectAll()
 end
 
-function M.dianhou(ai, pattern, useTarget)
+function M.dianhou(ai, pattern, useTarget, score)
   if (pattern ~= "slash" and pattern ~= "jink") or not table.contains(ai:getEnabledSkills(), Dianhou.skill) then return end
-  local ordinary = ai.command == "PlayCard" and Cards.bestPhysicalSlashValue(ai)
+  local ordinary = useTarget and not score and Cards.bestPhysicalSlashValue(ai)
+  if not useTarget then
+    local price = MarkerValue.dianhou(ai.room, ai.player)
+    if table.find(ai:getEnabledCards(pattern), function(id) return Cost.value(ai, id) < price end) then return end
+    local effect = Damage.effect(ai, ai.player)
+    if effect and effect.card.is_damage_card and -Damage.positionValue(ai, (Damage.incoming(ai, effect))) <= price then return end
+  end
   ai:selectSkill(Dianhou.skill, true)
   ai.handler:updateInteraction(pattern == "slash" and "qiao__slash" or "qiao__jink")
   local card = ai.handler:getUsingCard()
   local reply
   if card and card.trueName == pattern then
     if useTarget then
-      reply = scoredTargets(ai, card, function(target)
+      reply = scoredTargets(ai, card, score and function(target) return score(card, target) end or function(target)
         local value = Cards.dianhouSlashValue(ai, card, target)
-        if value and (not ordinary or value + 1 >= ordinary) then return value end
+        if value and (not ordinary or value >= ordinary) then return value end
       end)
     else
       reply = Requests.reply(ai)
@@ -455,6 +466,29 @@ function M.dianhou(ai, pattern, useTarget)
   end
   if reply and reply ~= "" then return reply end
   ai:unSelectAll()
+end
+
+function M.juyi(ai)
+  local player = ai.player
+  local id = (ai.handler.extra_data.exclusive_targets or {})[1]
+  local source = id and ai.room:getPlayerById(id)
+  if not source then return end
+  local loss, dying = Health.harm(ai, player, 0, 1)
+  local refusal = dying and -math.huge or -loss
+  local best, value = Cards.playJuyiSlash(ai, source, refusal)
+  local function betterSlash(card, target)
+    if target ~= source then return end
+    local score = Cards.juyiSlashValue(ai, card, target)
+    if score > value then return score end
+  end
+  local ward = M.dianhou(ai, "slash", true, betterSlash)
+  if ward then
+    best, value = ward, Cards.juyiSlashValue(ai, ai.handler:getUsingCard(), source)
+    ai:unSelectAll()
+  end
+  local converted = convert(ai, "slash", nil, true, nil, betterSlash)
+  if converted then return converted, Cards.juyiSlashValue(ai, ai.handler:getUsingCard(), source) end
+  return best, value
 end
 
 function M.response(ai, pattern)
@@ -466,7 +500,7 @@ function M.response(ai, pattern)
 end
 
 function M.previewAnswer(ai, name, command, data, excluded)
-  local request = { data.skillName, data.pattern, "", true, data.extraData or {} }
+  local request = { data.skillName, data.pattern, data.prompt or "", true, data.extraData or {} }
   local room = ai.room
   local previousHandler, previousPattern = room.current_request_handler, Fk.currentResponsePattern
   local probe = ai.class:new(ai.player)
@@ -480,11 +514,12 @@ function M.previewAnswer(ai, name, command, data, excluded)
     end
   end
   local previousDianhou = Dianhou.swapRobotRequest(probe.player, function() return probe.handler end)
-  local ok, reply = pcall(function()
+  local ok, reply, value = pcall(function()
     Fk.currentResponsePattern = data.pattern
     probe.handler = room.request_handlers[command]:new(ai.player, request)
     probe.handler:setup()
     if command == "AskForUseCard" and name == "slash" then
+      if data.skillName == "qiao__skill_shuhan077_1" then return M.juyi(probe) end
       return M.dianhou(probe, "slash", true) or Cards.playEnemySlash(probe) or M.slash(probe)
     end
     return M.response(probe, name)
@@ -492,7 +527,7 @@ function M.previewAnswer(ai, name, command, data, excluded)
   Dianhou.swapRobotRequest(probe.player, previousDianhou)
   room.current_request_handler, Fk.currentResponsePattern = previousHandler, previousPattern
   if not ok then error(reply, 0) end
-  if type(reply) == "table" then return reply end
+  if type(reply) == "table" then return reply, value end
 end
 
 function M.canAnswer(ai, name, event)
@@ -561,16 +596,19 @@ function M.rescue(ai, data)
   local benefit = Diplomacy.actionScore(ai, { [target] = recovery }, 0)
   if benefit <= 0 then return "" end
 
-  -- Each extra usable Peach reduces the cost of spending one copy.
+  if target == ai.player then
+    local physical = Cards.respond(ai, data[2])
+    if physical then return physical end
+  end
+  -- Each extra usable Peach reduces the cost of spending one copy for another seat.
   local peaches = math.max(1, #ai:getEnabledCards("peach"))
   local function price(id)
     local keep = Cost.value(ai, id, "peach", target)
-    if target == ai.player then return math.min(keep, Diplomacy.pointsPerCard) end
     return math.min(keep, math.max(Diplomacy.pointsPerCard, keep / peaches))
   end
   local budget = benefit - 1e-8
-  return Cards.respond(ai, data[2], benefit, price) or convert(ai, "peach", budget, false)
-    or (ai:isFriend(target) and HegemonyMarks.rescue(ai, target))
+  return (target ~= ai.player and Cards.respond(ai, data[2], benefit, price)) or convert(ai, "peach", budget, false)
+    or HegemonyMarks.rescue(ai, target, benefit)
     or SpViewAs.answer(ai, "peach", budget)
     or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true))
     or (ai:isFriend(target) and BuchenResponse.aocai(ai)) or "",

@@ -201,6 +201,7 @@ function Robot:handleAskForUseCard(data)
     return Cards.retaliate(self, Skills.retaliationTarget(self))
   end
   if data[2] == "slash" then
+    if data[1] == "qiao__skill_shuhan077_1" then return ViewAs.juyi(self) or "" end
     return ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
       or BuchenResponse.aocai(self) or Commander.use(self, "damage")
   end

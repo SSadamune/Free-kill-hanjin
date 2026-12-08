@@ -3,7 +3,7 @@ local Heg = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
-local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 
 local M = {}
 M.pointsPerHp = 6
@@ -49,26 +49,10 @@ function M.wildAllegiance(ai, choices)
   return pick
 end
 
-local function markerValue(player)
-  local vanguard = player:getMark("@!!vanguard")
-  local wild = player:getMark("@!!wild")
-  local fish = player:getMark("@!!yinyangfish")
-  local companion = player:getMark("@!!companion")
-  local rearGuard = player:getMark(Dianhou.mark)
-  local refill = M.pointsPerCard * math.max(0, 4 - player:getHandcardNum())
-  local value = M.pointsPerCard * (vanguard + fish + rearGuard) + M.pointsPerHp * (companion + wild)
-
-  -- Several marks can offer the same refill, but only one can fill the current gap.
-  local extra = math.max(0,
-    vanguard > 0 and refill - M.pointsPerCard or 0,
-    wild > 0 and refill - M.pointsPerHp or 0)
-  return value + extra
-end
-
-local function strength(player)
+local function strength(room, player)
   local endurance = math.min(6, math.max(0, player.hp) + player.shield)
   local cards = math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e"))
-  local value = 4 * M.pointsPerCard + M.pointsPerHp * endurance + M.pointsPerCard * cards + markerValue(player)
+  local value = 4 * M.pointsPerCard + M.pointsPerHp * endurance + M.pointsPerCard * cards + MarkerValue.publicValue(room, player, M.pointsPerCard)
   for _, deputy in ipairs({ false, true }) do
     local name = Exchange.publicGeneral(player, deputy)
     if Exchange.isLordGeneral(name) or Exchange.isWildGeneral(name) then return 1.5 * value end
@@ -80,12 +64,12 @@ local function snapshot(ai)
   local position = { own = 0, allies = {}, enemies = {}, groups = {} }
   for _, player in ipairs(ai.room:getPresentPlayers()) do
     if ai:isFriend(player) then
-      position.own = position.own + strength(player)
+      position.own = position.own + strength(ai.room, player)
       position.allies[player] = true
     elseif ai:isEnemy(player) then
       local key = M.publicFaction(player)
       if key ~= nil then
-        position.groups[key] = (position.groups[key] or 0) + strength(player)
+        position.groups[key] = (position.groups[key] or 0) + strength(ai.room, player)
         position.enemies[player] = key
       end
     end
@@ -143,7 +127,7 @@ function M.actionScore(ai, changes, ownChange, presumedEnemy)
   if presumedEnemy then
     -- Treat an unconfirmed target as a separate opponent for this candidate alone.
     groups = table.simpleClone(groups)
-    groups[presumedEnemy] = strength(presumedEnemy)
+    groups[presumedEnemy] = strength(ai.room, presumedEnemy)
   end
   local deltas = {}
   for player, change in pairs(changes) do

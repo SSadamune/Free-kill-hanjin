@@ -9,6 +9,7 @@ local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local FactionTricks = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
@@ -223,11 +224,10 @@ function M.scoreTarget(ai, card, target, use)
 end
 
 function M.dianhouSlashValue(ai, card, target)
-  local player = ai.player
-  local reserveJink = ai.command == "PlayCard" and player:getMark(Dianhou.mark) == 1
-    and player.hp + player.shield <= 2 and target.hp + target.shield > 1
-    and not table.find(player:getHandlyIds(true), function(id) return Fk:getCardById(id).trueName == "jink" end)
-  if not reserveJink then return M.slashPlayValue(ai, card, target) end
+  local gross = M.slashPlayValue(ai, card, target)
+  if not gross then return end
+  local net = gross - MarkerValue.dianhou(ai.room, ai.player)
+  if net > 0 then return net end
 end
 
 local function dianhouSlashMatches(ai, predicate)
@@ -236,20 +236,24 @@ local function dianhouSlashMatches(ai, predicate)
   local card = Fk:cloneCard("qiao__slash")
   card.skillName = Dianhou.skill
   return table.find(card:getAvailableTargets(ai.player, ai.handler.extra_data), function(target)
-    return M.dianhouSlashValue(ai, card, target) and predicate(card, target)
+    return predicate(card, target)
   end) ~= nil
 end
 
 function M.hasDianhouSlash(ai)
-  return dianhouSlashMatches(ai, Util.TrueFunc)
+  return dianhouSlashMatches(ai, function(card, target)
+    local boosted = M.attackValue(ai, card, target, nil, nil, 1)
+    return boosted and boosted > MarkerValue.dianhou(ai.room, ai.player)
+  end)
 end
 
 local function analepticWorth(ai, analeptic)
   local price = Cost.value(ai, analeptic.id)
   local function gainsEnough(card, target)
-    local before = M.attackValue(ai, card, target) or 0
+    local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, ai.player) or 0
+    local before = math.max(0, (M.attackValue(ai, card, target) or 0) - cost)
     local after = M.attackValue(ai, card, target, nil, nil, 1)
-    return after and after - before >= price
+    return after and after - cost - before >= price
   end
   return table.find(ai:getEnabledCards("slash"), function(id)
     local card = Fk:getCardById(id)
@@ -535,6 +539,37 @@ local function collateralRefusalCost(ai)
     cheapest = math.min(cheapest, loss)
   end
   return cheapest < math.huge and cheapest or 0
+end
+
+function M.juyiSlashValue(ai, card, target)
+  local player = ai.player
+  local gain = 0
+  if not Kongcheng.protectsFrom(target, card) and not Protection.cardImmune(ai, target, card)
+    and not SlashDefense.armorBlocks(player, card, target) then
+    local damage = Damage.assess(ai, target, Damage.cardAmount(card, nil, player), Damage.cardNature(card), {
+      source = player, card = card, ignoreTargetArmor = SlashDefense.ignoresArmor(player, card),
+    })
+    gain = SlashDefense.expectedDamage(ai, Damage.positionValue(ai, damage), player, card, target)
+  end
+  local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, player) or 0
+  for _, id in ipairs(Card:getIdList(card)) do cost = cost + Cost.value(ai, id, "slash") end
+  return gain - cost
+end
+
+function M.playJuyiSlash(ai, target, minimum)
+  local best, value = nil, minimum
+  for _, id in ipairs(ai:getEnabledCards("slash")) do
+    local card = Fk:getCardById(id)
+    ai:selectCard(id, true)
+    local score = table.contains(ai:getEnabledTargets(), target) and M.juyiSlashValue(ai, card, target)
+    if score and score > value then
+      ai:selectTarget(target, true)
+      if not ai:getSelectedSkill() and ai:okButtonEnabled() then best, value = physicalReply(ai), score end
+    end
+    ai:unSelectAllTargets()
+    ai:selectCard(id, false)
+  end
+  return best, value
 end
 
 function M.playEnemySlash(ai)

@@ -4,6 +4,8 @@ local Heg = require "packages.hegemony.util"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 
@@ -177,6 +179,7 @@ end
 function M.responseCost(ai, reply, usedAs)
   if type(reply) ~= "table" then return end
   if type(reply.card) == "number" then return Cost.value(ai, reply.card) end
+  if reply.card and reply.card.skill == Dianhou.skill then return MarkerValue.dianhou(ai.room, ai.player) end
   local value = 0
   for _, id in ipairs(reply.card and reply.card.subcards or {}) do
     value = value + Cost.value(ai, id, usedAs)
