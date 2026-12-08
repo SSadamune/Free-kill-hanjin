@@ -124,7 +124,12 @@ local function adaptationBonus(ai, card)
   return math.min(bonus, 3)
 end
 
-function M.value(ai, id, usedAs, excludedPeachTarget)
+-- A card's usual use score and its holding score are different scales. When a
+-- card is actually spent, only a fixed share of its use basis is a real loss;
+-- explicit skill, adaptation and personality adjustments stay additive.
+M.holdRatio = 0.5
+
+local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio)
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
@@ -137,10 +142,13 @@ function M.value(ai, id, usedAs, excludedPeachTarget)
       return WonderMap.acquisitionValue(ai, player) + bonus
     end
   end
-  if area == Card.PlayerEquip then return 6 + bonus end
-  local result = baseValue(ai, card, owner, excludedPeachTarget)
-  if card.is_damage_card then result = Health.damage(ai, result / Health.pointsPerHp) end
-  result = result + bonus
+  local function useBase(card, owner)
+    local value = baseValue(ai, card, owner, excludedPeachTarget)
+    if card.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
+    return ratio * value
+  end
+  if area == Card.PlayerEquip then return 6 * ratio + bonus end
+  local result = useBase(card, owner) + bonus
   if owner and owner ~= player then return result end
   if card.type == Card.TypeEquip then
     if M.effectable(player, "qiao__skill_wu008_2") then result = result + 1.5 end
@@ -161,9 +169,7 @@ function M.value(ai, id, usedAs, excludedPeachTarget)
       for _, converted in pairs(options) do
         if converted ~= card and converted.trueName ~= usedAs then
           count = count + 1
-          local value = baseValue(ai, converted, owner)
-          if converted.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
-          value = value + Personality.cardBonus(ai, converted)
+          local value = useBase(converted, owner) + Personality.cardBonus(ai, converted)
           if not best or value > best then best = value end
         end
       end
@@ -172,6 +178,17 @@ function M.value(ai, id, usedAs, excludedPeachTarget)
     end
   end
   return result
+end
+
+function M.value(ai, id, usedAs, excludedPeachTarget)
+  return evaluate(ai, id, usedAs, excludedPeachTarget, 1)
+end
+
+-- General holding value used when a real card is spent. It keeps the same
+-- additive skill and personality corrections, but only a share of the usual
+-- use basis is charged.
+function M.holdValue(ai, id, usedAs, excludedPeachTarget)
+  return evaluate(ai, id, usedAs, excludedPeachTarget, M.holdRatio)
 end
 
 function M.cheapest(ai, accepts, usedAs)

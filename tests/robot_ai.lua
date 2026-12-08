@@ -5945,4 +5945,59 @@ function Testqiao_robot_ai:testLingjuJieyuanAndWuYanPingjiangRobotDecisions()
   end)
 end
 
+function Testqiao_robot_ai:testSlashHoldingValueKeepsUseBasisBelowEffectAndSkillAdjustments()
+  scenario(function(room)
+    local player, enemy = room.players[4], room.players[3]
+    for _, actor in ipairs(room.players) do
+      actor:throwAllCards("he")
+      actor.ai.personalityAxes = nil
+    end
+    skillTest.installDualGenerals(room, player, {
+      main = "qiao_heg__wu007", deputy = "qiao_heg__shu018b", kingdom = "wu",
+    })
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      room:setPlayerProperty(other, "kingdom", other == enemy and "wei" or "unknown")
+    end
+    room:setPlayerProperty(player, "hp", 3)
+    room:setPlayerProperty(player, "shield", 0)
+    room:setPlayerProperty(enemy, "hp", 1)
+    room:setPlayerProperty(enemy, "shield", 0)
+    local slash = give(room, player, "qiao__slash", 7, Card.Spade)
+    give(room, player, "qiao__jink", 2, Card.Heart)
+    give(room, player, "qiao__jink", 3, Card.Heart)
+    give(room, player, "qiao__peach", 4, Card.Heart)
+    give(room, player, "qiao__nullification", 5, Card.Spade)
+    give(room, player, "qiao__nullification", 6, Card.Club)
+    give(room, player, "qiao__lightning", 1, Card.Spade)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setCurrent(player)
+    room:setPlayerProperty(player, "phase", Player.Play)
+
+    -- A normally worthwhile attack still gets used at the real request.
+    local strong = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(strong.card, slash.id)
+    lu.assertEquals(strong.targets, { enemy.id })
+
+    -- The same slash into a defended, full-hand target is too weak to spend.
+    room:setPlayerProperty(enemy, "hp", 4)
+    for _ = 1, 3 do give(room, enemy, "qiao__lightning") end
+    room:moveCardTo(give(room, enemy, "qiao__eight_diagram"), Card.PlayerEquip, enemy, fk.ReasonPut)
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+
+    -- Holding keeps the usual use basis but does not cap explicit adjustments.
+    player.ai.command, player.ai.data = nil, nil
+    local useValue, holdValue = Cost.value(player.ai, slash.id), Cost.holdValue(player.ai, slash.id)
+    lu.assertTrue(holdValue < useValue)
+    Adaptation.setCardEntries(slash, { { condition = "gujun", effect = "damage" } })
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      room:setPlayerProperty(other, "kingdom", "wei")
+    end
+    local adjustedUse = Cost.value(player.ai, slash.id)
+    local adjustedHold = Cost.holdValue(player.ai, slash.id)
+    lu.assertTrue(adjustedUse > useValue)
+    lu.assertTrue(adjustedHold > Diplomacy.pointsPerCard)
+    lu.assertTrue(adjustedHold < adjustedUse)
+  end)
+end
+
 return { name = "qiao_robot_ai" }

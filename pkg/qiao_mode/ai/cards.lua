@@ -480,7 +480,7 @@ local function attackCost(ai, card)
   local total = 0
   for _, id in ipairs(Card:getIdList(card)) do
     if ai.room:getCardOwner(id) == ai.player then
-      total = total + math.max(0, math.min(Diplomacy.pointsPerCard, Cost.value(ai, id, card.trueName)))
+      total = total + math.max(0, Cost.holdValue(ai, id))
     end
   end
   return total
@@ -552,7 +552,7 @@ function M.juyiSlashValue(ai, card, target)
     gain = SlashDefense.expectedDamage(ai, Damage.positionValue(ai, damage), player, card, target)
   end
   local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, player) or 0
-  for _, id in ipairs(Card:getIdList(card)) do cost = cost + Cost.value(ai, id, "slash") end
+  for _, id in ipairs(Card:getIdList(card)) do cost = cost + Cost.holdValue(ai, id) end
   return gain - cost
 end
 
