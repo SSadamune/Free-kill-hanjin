@@ -121,11 +121,11 @@ local function handDelta(player, moves)
 end
 
 local function qimeiDrawer(player, moves)
-  if not SP.present(player) or player:getMark(SP.QIMEI_HAND_DONE) > 0 then return end
   local partnerId = player:getMark(SP.QIMEI_PARTNER)
-  if partnerId == 0 then return end
+  if partnerId == 0 or player:getMark(SP.QIMEI_HAND_DONE) > 0 then return end
   local partner = player.room:getPlayerById(partnerId)
-  if not SP.present(partner) or player:getHandcardNum() ~= partner:getHandcardNum() then return end
+  if not partner or player:getHandcardNum() ~= partner:getHandcardNum()
+    or not SP.present(player) or not SP.present(partner) then return end
   if handDelta(player, moves) ~= 0 then return partner end
   if handDelta(partner, moves) ~= 0 then return player end
 end
@@ -148,12 +148,11 @@ skill:addEffect(fk.AfterCardsMove, {
 skill:addEffect(fk.HpChanged, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
-    if not SP.present(player) or target == nil then return false end
     local partnerId = player:getMark(SP.QIMEI_PARTNER)
-    if partnerId == 0 or player:getMark(SP.QIMEI_HP_DONE) > 0 then return false end
+    if partnerId == 0 or not target or (target ~= player and target.id ~= partnerId)
+      or player:getMark(SP.QIMEI_HP_DONE) > 0 then return false end
     local partner = player.room:getPlayerById(partnerId)
-    if not SP.present(partner) then return false end
-    return (target == player or target == partner) and player.hp == partner.hp
+    return partner ~= nil and player.hp == partner.hp and SP.present(player) and SP.present(partner)
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)

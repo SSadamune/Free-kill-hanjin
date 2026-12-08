@@ -604,14 +604,14 @@ function M.forPlayer(player, own)
       ("%d/%d"):format(used, limit))
   end
   local room = Fk:currentRoom()
-  if room and SP.present(player) then
+  if room then
     local partnerId = player:getMark(SP.QIMEI_PARTNER)
-    for _, other in ipairs(room:getPresentPlayers()) do
-      if other.id == partnerId then
-        appendQimei(states, SP.QIMEI_PARTNER, player, other, other)
-      end
-      if other:getMark(SP.QIMEI_PARTNER) == player.id then
-        appendQimei(states, SP.QIMEI_OWNER, other, player, other)
+    for _, other in ipairs(room.alive_players) do
+      local outgoing = other.id == partnerId
+      local incoming = other:getMark(SP.QIMEI_PARTNER) == player.id
+      if (outgoing or incoming) and SP.present(player) and SP.present(other) then
+        if outgoing then appendQimei(states, SP.QIMEI_PARTNER, player, other, other) end
+        if incoming then appendQimei(states, SP.QIMEI_OWNER, other, player, other) end
       end
     end
   end

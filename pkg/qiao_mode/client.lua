@@ -14,6 +14,7 @@ local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_
 local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
@@ -192,15 +193,27 @@ function QiaoClient:loseSkill(data)
   BaseClient.loseSkill(self, data)
 end
 
--- 普通用牌历史只改变该角色自己的计数；其他头像状态（死亡、明暗置、
--- 牌移动、技能变化、诏书等）仍可能跨座次依赖，保持全桌刷新。
+-- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
+  [SP.KUAIJIAN_MARK] = true,
+  [SP.QIMEI_OWNER] = true,
 }
 
 function QiaoClient:handleSetPlayerMark(data)
+  local playerId, mark = data[1], data[2]
+  if mark == SP.QIMEI_PARTNER or mark == SP.QIMEI_HAND_DONE or mark == SP.QIMEI_HP_DONE then
+    local owner = self:getPlayerById(playerId)
+    local oldPartner = owner:getMark(SP.QIMEI_PARTNER)
+    BaseClient.handleSetPlayerMark(self, data)
+    local partner = owner:getMark(SP.QIMEI_PARTNER)
+    self:notifyUI("QiaoSeatStatusChanged", { playerId })
+    if oldPartner ~= 0 and oldPartner ~= partner then self:notifyUI("QiaoSeatStatusChanged", { oldPartner }) end
+    if partner ~= 0 then self:notifyUI("QiaoSeatStatusChanged", { partner }) end
+    return
+  end
   BaseClient.handleSetPlayerMark(self, data)
   if SkillStatus.watches(data[2]) or data[2] == Han.MARK then
     if seatStatusMarks[data[2]] then
