@@ -65,6 +65,36 @@ Room {
   property int skillStatusRevision: 0
   property int discardCount: 0
   property var activePromptSkip: null
+  // null 表示整桌需要刷新，其余情况按角色 ID 合并。
+  property var pendingStatusSeats: ({})
+
+  Timer {
+    id: skillStatusTimer
+    interval: 50
+    repeat: false
+    onTriggered: room.flushSkillStatusRefresh()
+  }
+
+  function requestSkillStatusRefresh(playerId) {
+    if (playerId === undefined) pendingStatusSeats = null;
+    else if (pendingStatusSeats !== null) pendingStatusSeats[playerId] = true;
+    if (!skillStatusTimer.running) skillStatusTimer.start();
+  }
+
+  function flushSkillStatusRefresh() {
+    const seats = pendingStatusSeats;
+    pendingStatusSeats = ({});
+    if (seats === null) {
+      ++skillStatusRevision;
+      return;
+    }
+    for (let i = 0; i < photoModel.count; ++i) {
+      const photo = photoModel.get(i).modelData.photoItem;
+      if (!photo || !seats[photo.playerid]) continue;
+      const panel = photo.children.find(child => child.objectName === "qiaoPortraitStatusLabels");
+      if (panel) ++panel.statusRevision;
+    }
+  }
 
   function skipActivePrompt() {
     const info = room.activePromptSkip;
@@ -358,9 +388,10 @@ Room {
     PortraitStatusLabels {
       id: panel
       required property Item photo
+      property int statusRevision: 0
       readonly property var managedStates: {
         room.skillStatusRevision;
-        room.playerDetailSkillsRevision;
+        panel.statusRevision;
         photo.general;
         photo.deputyGeneral;
         photo.dataModel.hp;
@@ -785,13 +816,13 @@ Room {
       Qt.callLater(room.refreshPileActions);
     }
     function onCardsMoved() {
-      ++room.skillStatusRevision;
+      room.requestSkillStatusRefresh();
       Qt.callLater(room.bindPhotoExtras);
       Qt.callLater(room.refreshDiscard);
       Qt.callLater(room.decorateProcessingCards);
     }
     function onSeatChanged() {
-      ++room.skillStatusRevision;
+      room.requestSkillStatusRefresh();
       Qt.callLater(room.bindPhotoExtras);
     }
   }
@@ -809,7 +840,7 @@ Room {
     roomGeneralAppearance.watch(room);
     addCallback("QiaoMoveCards", (_, data) => {
       CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile);
-      ++room.skillStatusRevision;
+      room.requestSkillStatusRefresh();
     });
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoRobotNamesChanged", refreshRobotNames);
@@ -825,7 +856,15 @@ Room {
       selectionHint.cards = data[0];
       selectionHint.targets = data[1];
     });
-    addCallback("QiaoSkillStatusChanged", () => { ++room.skillStatusRevision; });
+    addCallback("QiaoSkillStatusChanged", (_, data) => {
+      room.requestSkillStatusRefresh();
+      if (data?.viewChanged) {
+        // 新视角对各座位的置牌都可能有不同的查看权限。
+        skillStatusTimer.stop();
+        room.flushSkillStatusRefresh();
+      }
+    });
+    addCallback("QiaoSeatStatusChanged", (_, data) => room.requestSkillStatusRefresh(data[0]));
     addCallback("QiaoPindianStart", () => {
       pindianDisplay.clear();
       App.showToast(Lua.tr("Pindian"));
@@ -835,7 +874,10 @@ Room {
     addCallback("QiaoSingleChoice", room.showSingleChoice);
     addCallback("QiaoCiChanged", () => { ++room.ciRevision; });
     addCallback("QiaoOwnHiddenGeneralsChanged", () => { ++room.ownHiddenGeneralsRevision; });
-    addCallback("QiaoPlayerDetailSkillsChanged", () => { ++room.playerDetailSkillsRevision; });
+    addCallback("QiaoPlayerDetailSkillsChanged", () => {
+      ++room.playerDetailSkillsRevision;
+      room.requestSkillStatusRefresh();
+    });
     addCallback("QiaoRefreshPrelightButtons", room.refreshPrelightButtons);
     addCallback("QiaoPileActionChanged", () => Qt.callLater(room.refreshPileActions));
     addCallback("QiaoOpenEdict", (_, data) => room.showEdictPanel(data[0], true));
