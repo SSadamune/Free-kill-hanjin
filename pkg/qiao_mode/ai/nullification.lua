@@ -6,6 +6,7 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
+local Unexpectation = require "packages.qiao.pkg.qiao_mode.ai.unexpectation"
 local Factions = require "packages.qiao.pkg.qiao_mode.rules.faction_tricks"
 local Vine = require "packages.qiao.pkg.qiao_cards.skills.vine"
 local Heg = require "packages.hegemony.util"
@@ -79,18 +80,10 @@ local function directDamage(ai, effect, defenseCost, uncertain)
     if target:isKongcheng() or not source or source:isKongcheng() then return 0 end
     return uncertain(1 - 0.75 ^ source:getHandcardNum(), value)
   elseif card.trueName == "unexpectation" then
-    local hand = target:getHandcardNum()
-    if hand == 0 then return 0 end
-    local likelihood = 0.75
-    if source == ai.player then
-      for _, id in ipairs(target:getCardIds("h")) do
-        if ai.player:cardVisible(id, nil, true) and Fk:getCardById(id).suit ~= card.suit then
-          likelihood = 1
-          break
-        end
-      end
-    end
-    return uncertain(likelihood, value)
+    if target:isKongcheng() or not source then return 0 end
+    -- The chooser's visible cards decide whether a mismatch is certain; the
+    -- valuer's own knowledge only fills in cards hidden from the chooser.
+    return uncertain(Unexpectation.chance(card, target, source, ai.player), value)
   end
   return value
 end

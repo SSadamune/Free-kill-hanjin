@@ -1459,7 +1459,7 @@ $$
 | 【兵粮寸断】 `qiao__supply_shortage` | 专门 | 按失去阶段的价值选目标；判定、无懈和移除时分别估算后果。 | `supply_shortage_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[card_income](../../../pkg/qiao_mode/ai/card_income.lua)、[nullification](../../../pkg/qiao_mode/ai/nullification.lua) |
 | 【挟天子以令诸侯】 `qiao__threaten_emperor` | 专门 | 满足使用条件且有手牌可付额外回合费用时，安排在常规出牌之后使用。 | `qiao__threaten_emperor_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[costs](../../../pkg/qiao_mode/ai/costs.lua) |
 | 【雷杀】 `qiao__thunder__slash` | 专门 | 比较合法目标、命中、防具、属性传导、强命与应变，并与其他【杀】比较收益。 | `qiao__thunder_slash_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[slash_defense](../../../pkg/qiao_mode/ai/slash_defense.lua)、[damage](../../../pkg/qiao_mode/ai/damage.lua) |
-| 【出其不意】 `qiao__unexpectation` | 专门 | 按预期伤害选目标。指定敌方的暗手牌展示时，交由引擎随机取一张。 | `qiao__unexpectation_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua)、[damage](../../../pkg/qiao_mode/ai/damage.lua) |
+| 【出其不意】 `qiao__unexpectation` | 专门 | 按花色不同的概率评估伤害。优先展示可见的不同花色牌，其次从未知手牌中选择。 | `qiao__unexpectation_skill` | [cards](../../../pkg/qiao_mode/ai/cards.lua)、[skills](../../../pkg/qiao_mode/ai/skills.lua)、[damage](../../../pkg/qiao_mode/ai/damage.lua) |
 
 #### 装备牌
 
