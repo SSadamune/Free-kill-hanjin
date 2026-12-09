@@ -14,6 +14,7 @@ local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_
 local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
@@ -192,18 +193,36 @@ function QiaoClient:loseSkill(data)
   BaseClient.loseSkill(self, data)
 end
 
--- 普通用牌历史只改变该角色自己的计数；其他头像状态（死亡、明暗置、
--- 牌移动、技能变化、诏书等）仍可能跨座次依赖，保持全桌刷新。
+-- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
+  [SP.KUAIJIAN_MARK] = true,
+  [SP.QIMEI_OWNER] = true,
 }
 
+local function isNativeTextMark(mark)
+  return mark:startsWith("@") and not mark:startsWith("@!") and mark ~= "@seat"
+    and mark ~= Ci.MARK and mark ~= Retinues.PUBLIC_MARK
+end
+
 function QiaoClient:handleSetPlayerMark(data)
+  local playerId, mark = data[1], data[2]
+  if mark == SP.QIMEI_PARTNER or mark == SP.QIMEI_HAND_DONE or mark == SP.QIMEI_HP_DONE then
+    local owner = self:getPlayerById(playerId)
+    local oldPartner = owner:getMark(SP.QIMEI_PARTNER)
+    BaseClient.handleSetPlayerMark(self, data)
+    local partner = owner:getMark(SP.QIMEI_PARTNER)
+    self:notifyUI("QiaoSeatStatusChanged", { playerId })
+    if oldPartner ~= 0 and oldPartner ~= partner then self:notifyUI("QiaoSeatStatusChanged", { oldPartner }) end
+    if partner ~= 0 then self:notifyUI("QiaoSeatStatusChanged", { partner }) end
+    return
+  end
   BaseClient.handleSetPlayerMark(self, data)
-  if SkillStatus.watches(data[2]) or data[2] == Han.MARK then
-    if seatStatusMarks[data[2]] then
+  if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("QiaoCiChanged", { playerId }) end
+  if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
+    if seatStatusMarks[mark] then
       self:notifyUI("QiaoSeatStatusChanged", { data[1] })
     else
       self:notifyUI("QiaoSkillStatusChanged", {})
@@ -222,6 +241,7 @@ function QiaoClient:sendDataToUI(data)
     for _, skill in ipairs(player.player_skills) do player.qiaoPublicDetailSkills[skill.name] = true end
   end
   self:notifyUI("QiaoSkillStatusChanged", {})
+  self:notifyUI("QiaoCiChanged", {})
   self:notifyUI("QiaoGuestFactionsChanged", {})
   self:notifyUI("QiaoOwnHiddenGeneralsChanged", {})
   self:notifyUI("QiaoDiscardChanged", {})
@@ -914,9 +934,8 @@ function QiaoClient:notifyUI(command, data)
     return
   end
   if command == "SetPlayerMark" and data[2] == Ci.MARK and isQiaoMode() then
-    -- Both live updates and the rejoin snapshot take this path. The room's
-    -- picture-mark row owns the button, so omit the default text mark.
-    return BaseClient.notifyUI(self, "QiaoCiChanged", { data[1] })
+    -- The dedicated button observes the actual mark update and the room snapshot.
+    return
   end
   if command == "AskForChoices" and data[8] and not data[7]
     and data[3][1] == 1 and data[3][2] == 1 and isQiaoMode() then
@@ -979,12 +998,15 @@ function QiaoClient:notifyUI(command, data)
     uiCommand = "QiaoMoveCards"
   end
   BaseClient.notifyUI(self, uiCommand, data)
-  local textMark = command == "SetPlayerMark" and data[2]:startsWith("@") and not data[2]:startsWith("@!")
+  if command == "SetPlayerMark" and isNativeTextMark(data[2]) and isQiaoMode() then
+    -- The native 200 ms timer re-presents visible marks, including dynamic QML marks.
+    -- Their display can change in place without changing any gameplay state.
+    BaseClient.notifyUI(self, "QiaoNativeMarkChanged", { data[1] })
+  end
   local statusPropertyChanged = command == "PropertyUpdate"
     and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase"
       or data[2] == "hp" or data[2] == "maxHp" or data[2] == "chained" or data[2] == "general" or data[2] == "deputyGeneral")
-  if (textMark or statusPropertyChanged) and isQiaoMode() then
-    -- A native mark can change in place, and some statuses depend on other seats.
+  if statusPropertyChanged and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
   end
   if (command == "AddSkill" or command == "LoseSkill") and isQiaoMode() then

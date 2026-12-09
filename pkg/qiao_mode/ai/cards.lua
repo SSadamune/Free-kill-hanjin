@@ -135,7 +135,7 @@ local function hiddenScore(ai, card, target, use, source, bonus, nature, lowHp)
     source = source or (use and use.from) or ai.player
     score = score * SlashDefense.hitChance(source, card, target, use)
   elseif card.trueName == "unexpectation" then
-    score = Unexpectation.expected(ai, score, card, target, source or (use and use.from) or ai.player)
+    score = Unexpectation.expected(ai, score, card, target, source or (use and use.from) or ai.player, use)
   end
   if score > 0.01 then return score end
 end
@@ -148,7 +148,7 @@ local function hasConfirmedTarget(ai, card, use, bonus, nature)
     if ai:isEnemy(other) then
       local result = M.damageOutcome(ai, card, other, use, nil, bonus, nature)
       if result and Damage.worth(result) and (card.trueName ~= "unexpectation"
-        or Unexpectation.chance(card, other, ai.player) > 0) then return true end
+        or Unexpectation.hitChance(ai, card, other, ai.player, use) > 0) then return true end
     end
   end
   return false
@@ -156,7 +156,7 @@ end
 
 local function expectedDirectDamage(ai, value, source, card, target, use)
   if card.trueName == "unexpectation" then
-    local expected = Unexpectation.expected(ai, value, card, target, source)
+    local expected = Unexpectation.expected(ai, value, card, target, source, use)
     if expected > 0 then return expected end
     return
   end
@@ -492,7 +492,7 @@ local function attackCost(ai, card)
   local total = 0
   for _, id in ipairs(Card:getIdList(card)) do
     if ai.room:getCardOwner(id) == ai.player then
-      total = total + math.max(0, Cost.holdValue(ai, id))
+      total = total + math.max(0, Cost.holdValue(ai, id, card.trueName))
     end
   end
   return total
@@ -564,7 +564,8 @@ function M.juyiSlashValue(ai, card, target)
     gain = SlashDefense.expectedDamage(ai, Damage.positionValue(ai, damage), player, card, target)
   end
   local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, player) or 0
-  for _, id in ipairs(Card:getIdList(card)) do cost = cost + Cost.holdValue(ai, id) end
+  local materialValue = card:isVirtual() and Cost.value or Cost.holdValue
+  for _, id in ipairs(Card:getIdList(card)) do cost = cost + materialValue(ai, id, "slash") end
   return gain - cost
 end
 
@@ -828,7 +829,7 @@ function M.recast(ai, cheap)
   for _, id in ipairs(enabled) do
     local card = Fk:getCardById(id)
     if table.contains(card.special_skills or {}, "recast") and table.contains(hand, id)
-      and (not cheap or (Cost.value(ai, id) <= 3 and not (rescueChain and card.name == "qiao__iron_chain")))
+      and (not cheap or (Cost.replacementValue(ai, id) <= 3 and not (rescueChain and card.name == "qiao__iron_chain")))
       and Fk.skills.recast:canUse(ai.player) then
       ai:selectCard(id, true)
       ai.handler:selectSpecialUse("recast")

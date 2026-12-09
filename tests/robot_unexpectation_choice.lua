@@ -48,6 +48,7 @@ end
 
 local function fakeViewer(ids)
   return {
+    kingdom = "unknown",
     cardVisible = function(_, id) return ids[id] == true end,
   }
 end
@@ -166,6 +167,41 @@ local function revealByUsingCard(room, player, enemy, used)
   room.showCards = originalShow
   player.ai.handleAskForCardChosen = originalHandle
   return raw, revealed
+end
+
+function Testqiao_robot_unexpectation_choice:testFriendlyTargetShowsMatchingSuitAndKeepsHp()
+  scenario(function(room, player, _, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    clearBoard(room)
+    room:setPlayerProperty(ally, "hp", 4)
+    room:setPlayerProperty(ally, "shield", 0)
+    lu.assertTrue(player.ai:isFriend(ally))
+    local diff = give(room, ally, "qiao__jink", 6, Card.Spade)
+    local same = give(room, ally, "qiao__jink", 5, Card.Heart)
+    installVisible(room, { [same.id] = true, [diff.id] = true })
+    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    lu.assertEquals(Unexpectation.hitChance(player.ai, used, ally, player), 0)
+    lu.assertEquals(Unexpectation.hitChance(room.players[2].ai, used, ally, player), 0)
+    local raw, revealed = revealByUsingCard(room, player, ally, used)
+    lu.assertEquals(raw, same.id)
+    lu.assertEquals(revealed, { same.id })
+    lu.assertEquals(ally.hp, 4)
+  end)
+end
+
+function Testqiao_robot_unexpectation_choice:testFriendlyTargetUsesHiddenCardBeforeKnownDamage()
+  scenario(function(room, player, _, ally)
+    player.serverplayer:setState(fk.Player_Robot)
+    clearBoard(room)
+    local diff = give(room, ally, "qiao__jink", 6, Card.Spade)
+    local hidden = give(room, ally, "qiao__jink", 5, Card.Heart)
+    installVisible(room, { [diff.id] = true })
+    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    lu.assertAlmostEquals(Unexpectation.hitChance(player.ai, used, ally, player), 0.75, 1e-8)
+    lu.assertEquals(Unexpectation.hitChance(ally.ai, used, ally, player), 0)
+    local raw = revealByUsingCard(room, player, ally, used)
+    lu.assertEquals(raw, hidden.id)
+  end)
 end
 
 function Testqiao_robot_unexpectation_choice:testShowRequestUsesVisibleDifferentSuit()

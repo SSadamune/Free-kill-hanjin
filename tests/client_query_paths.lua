@@ -22,6 +22,7 @@ local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
@@ -865,6 +866,16 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
         return notice[1] == cmd and (playerId == nil or (notice[2] and notice[2][1] == playerId))
       end) ~= nil
     end
+    local function assertMarkRefresh(owner, mark, value, expected)
+      notices = {}
+      client:handleSetPlayerMark { owner.id, mark, value }
+      local seats = {}
+      for _, notice in ipairs(notices) do
+        lu.assertNotEquals(notice[1], "QiaoSkillStatusChanged")
+        if notice[1] == "QiaoSeatStatusChanged" then table.insert(seats, notice[2][1]) end
+      end
+      lu.assertItemsEquals(seats, expected)
+    end
     local ok, err = pcall(function()
       client:addCardUseHistory({ players[1].id, "slash", 1 })
       lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
@@ -877,6 +888,36 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       client:handleSetPlayerMark { players[2].id, History.USE_COUNT, 3 }
       lu.assertTrue(has("QiaoSeatStatusChanged", players[2].id))
       lu.assertFalse(has("QiaoSkillStatusChanged"))
+      local owner, partner, nextPartner = players[1], players[2], players[3]
+      assertMarkRefresh(owner, SP.QIMEI_PARTNER, partner.id, { owner.id, partner.id })
+      assertMarkRefresh(partner, SP.QIMEI_OWNER, owner.id, { partner.id })
+      for _, mark in ipairs({ SP.QIMEI_HAND_DONE, SP.QIMEI_HP_DONE }) do
+        assertMarkRefresh(owner, mark, 1, { owner.id, partner.id })
+        assertMarkRefresh(owner, mark, 0, { owner.id, partner.id })
+      end
+      assertMarkRefresh(owner, SP.QIMEI_PARTNER, nextPartner.id, { owner.id, partner.id, nextPartner.id })
+      assertMarkRefresh(owner, SP.QIMEI_PARTNER, 0, { owner.id, nextPartner.id })
+      assertMarkRefresh(partner, SP.QIMEI_OWNER, 0, { partner.id })
+      assertMarkRefresh(owner, SP.KUAIJIAN_MARK, 1, { owner.id })
+      -- 引擎每 200 毫秒重发可见标记。真正的标记写入和只重发显示经过不同入口。
+      local nativeMark = "@@qiao_test_native_label"
+      client:handleSetPlayerMark { owner.id, nativeMark, 1 }
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      client:handleSetPlayerMark { partner.id, "@[qiao_ci]", { "qiao_heg__jin088" } }
+      lu.assertTrue(has("QiaoCiChanged", partner.id))
+      notices = {}
+      local alive = client.alive_players
+      client.alive_players = players
+      LtkUI:refreshStatusSkills()
+      client.alive_players = alive
+      lu.assertTrue(has("SetPlayerMark", owner.id))
+      lu.assertTrue(has("QiaoNativeMarkChanged", owner.id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      lu.assertFalse(has("QiaoCiChanged"))
+      notices = {}
+      client:handleSetPlayerMark { partner.id, "qiao__skill_em_jin001_banner", { "qiao_heg__jin088" } }
+      lu.assertTrue(has("QiaoCiChanged", partner.id))
       notices = {}
       client:handleSetPlayerMark { players[1].id, "@qiao_gongqi-turn", 1 }
       lu.assertTrue(has("QiaoSkillStatusChanged"))
