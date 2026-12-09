@@ -75,9 +75,10 @@ Room {
     onTriggered: room.flushSkillStatusRefresh()
   }
 
-  function requestSkillStatusRefresh(playerId) {
+  function requestSkillStatusRefresh(playerId, nativeOnly = false) {
     if (playerId === undefined) pendingStatusSeats = null;
-    else if (pendingStatusSeats !== null) pendingStatusSeats[playerId] = true;
+    else if (pendingStatusSeats !== null && pendingStatusSeats[playerId] !== "managed")
+      pendingStatusSeats[playerId] = nativeOnly ? "native" : "managed";
     if (!skillStatusTimer.running) skillStatusTimer.start();
   }
 
@@ -92,7 +93,9 @@ Room {
       const photo = photoModel.get(i).modelData.photoItem;
       if (!photo || !seats[photo.playerid]) continue;
       const panel = photo.children.find(child => child.objectName === "qiaoPortraitStatusLabels");
-      if (panel) ++panel.statusRevision;
+      if (!panel) continue;
+      if (seats[photo.playerid] === "native") ++panel.nativeMarkRevision;
+      else ++panel.statusRevision;
     }
   }
 
@@ -389,6 +392,7 @@ Room {
       id: panel
       required property Item photo
       property int statusRevision: 0
+      property int nativeMarkRevision: 0
       readonly property var managedStates: {
         room.skillStatusRevision;
         panel.statusRevision;
@@ -412,6 +416,7 @@ Room {
       interactive: photo.markArea.enabled
       states: {
         room.skillStatusRevision;
+        panel.nativeMarkRevision;
         if (photo.dead) return [];
         const managed = new Set(managedStates.map(entry => entry.id));
         const plain = value => String(value ?? "").replace(/<[^>]*>/g, "").trim();
@@ -865,6 +870,7 @@ Room {
       }
     });
     addCallback("QiaoSeatStatusChanged", (_, data) => room.requestSkillStatusRefresh(data[0]));
+    addCallback("QiaoNativeMarkChanged", (_, data) => room.requestSkillStatusRefresh(data[0], true));
     addCallback("QiaoPindianStart", () => {
       pindianDisplay.clear();
       App.showToast(Lua.tr("Pindian"));

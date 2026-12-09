@@ -899,6 +899,25 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       assertMarkRefresh(owner, SP.QIMEI_PARTNER, 0, { owner.id, nextPartner.id })
       assertMarkRefresh(partner, SP.QIMEI_OWNER, 0, { partner.id })
       assertMarkRefresh(owner, SP.KUAIJIAN_MARK, 1, { owner.id })
+      -- 引擎每 200 毫秒重发可见标记。真正的标记写入和只重发显示经过不同入口。
+      local nativeMark = "@@qiao_test_native_label"
+      client:handleSetPlayerMark { owner.id, nativeMark, 1 }
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      client:handleSetPlayerMark { partner.id, "@[qiao_ci]", { "qiao_heg__jin088" } }
+      lu.assertTrue(has("QiaoCiChanged", partner.id))
+      notices = {}
+      local alive = client.alive_players
+      client.alive_players = players
+      LtkUI:refreshStatusSkills()
+      client.alive_players = alive
+      lu.assertTrue(has("SetPlayerMark", owner.id))
+      lu.assertTrue(has("QiaoNativeMarkChanged", owner.id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      lu.assertFalse(has("QiaoCiChanged"))
+      notices = {}
+      client:handleSetPlayerMark { partner.id, "qiao__skill_em_jin001_banner", { "qiao_heg__jin088" } }
+      lu.assertTrue(has("QiaoCiChanged", partner.id))
       notices = {}
       client:handleSetPlayerMark { players[1].id, "@qiao_gongqi-turn", 1 }
       lu.assertTrue(has("QiaoSkillStatusChanged"))
