@@ -42,6 +42,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   can_refresh = function(self, event, target, player, use)
     return target == player and inQiao(player) and player == player.room.current and player.phase == Player.Play
       and use.card.type == Card.TypeTrick and not use.toCard and not use.responseToEvent
+      and use.tos and #use.tos > 0
   end,
   on_refresh = function(self, event, target, player, use)
     local extra = use.extra_data or {}
