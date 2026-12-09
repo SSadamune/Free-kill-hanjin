@@ -419,6 +419,19 @@ Window {
     }
   }
 
+  function showIdentityCard(name, kingdom, hp) {
+    presentation.factions = Object.assign({}, presentation.factions, { [name]: [kingdom] });
+    nativeCard.dataModel.name = name;
+    nativeCard.dataModel.maxHp = hp;
+    nativeCard.dataModel.hp = hp;
+  }
+
+  function identityArtworkReady(name) {
+    const badge = find(nativeCard, item => item instanceof Image && item.visible
+      && String(item.source).endsWith("/" + name + ".png") && item.status === Image.Ready);
+    return badge !== null && badge.paintedWidth > 0;
+  }
+
   function nativeCardState() {
     const halves = [], labels = [];
     function scan(item) {
@@ -691,6 +704,19 @@ def main():
                     or not all(part[1] for part in halves)
                     or sorted(part[0] for part in halves if part[2]) != sorted(expected[:3])):
                 fail(f"Native Huyan card must load four halves and display three for {resolved}: {halves}")
+        for name, printed, frame, hp, rebel in (
+            ("qiao_heg__reb_wei211", "wei", "wei", 3, True),
+            ("qiao_heg__reb_qun001", "qun", "qun", 3, True),
+            ("qiao_heg__weixu_songxian", "wei", "qun", 4, False),
+        ):
+            scene.showIdentityCard(name, printed, hp)
+            QTest.qWait(250)
+            labels, border, max_hp, halves = scene.nativeCardState().toVariant()
+            if labels != ([] if rebel else [printed]) or border != [frame] or max_hp != hp:
+                fail(f"Unexpected identity card {name}: {labels}, {border}, {max_hp}")
+            if rebel != scene.identityArtworkReady(name):
+                fail(f"Unexpected identity badge on {name}")
+        print("PASS: native cards show both rebel totems and the spy's Wei label with Qun border")
         scene.setRoomFactions(huyan, ["han", "shu"], True)
         scene.changePortraits(cai, "qiao_heg__han014")
         if not scene.checkPreviews(True, True):

@@ -1,5 +1,6 @@
 -- 汉晋通用“变更武将”入口。已确认规则：同势力三候选、明置加入、不先亮旧暗将、
 -- 不触发“明置武将牌后”、不重算体力；禁选/君主/野心家与客将按公开登记判断。
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local M = {}
 
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
@@ -98,7 +99,8 @@ end
 function M.candidates(room, player, isDeputy, options)
   options = options or {}
   -- 君主武将牌不能被选择或实际变更，包括暗置的牌；该位置没有变更候选。
-  if Exchange.isLordPosition(player, isDeputy) or Wei.isPositionRestricted(room, player, isDeputy) then return {} end
+  if Exchange.isLordPosition(player, isDeputy) or Identity.publiclyProtected(player, isDeputy)
+    or Identity.selfProtected(player, isDeputy) or Wei.isPositionRestricted(room, player, isDeputy) then return {} end
   local currentMain = positionName(player, false)
   local currentDeputy = positionName(player, true)
   local currentPos = isDeputy and currentDeputy or currentMain
@@ -181,6 +183,7 @@ function M.changeTo(room, player, isDeputy, chosen, options)
   isDeputy = isDeputy == true
   if player == nil or player.dead or player:isRemoved() then return false end
   if type(chosen) ~= "string" or Fk.generals[chosen] == nil then return false, "invalid_candidate" end
+  if Identity.preventOperation(player, isDeputy) then return false, "restricted_identity" end
   if Versions.is_lord(chosen) or Exchange.isLordGeneral(chosen) then return false, "restricted_lord" end
   if Exchange.isLordPosition(player, isDeputy) then return false, "restricted_lord" end
   if Wei.isPositionRestricted(room, player, isDeputy) then return false, "restricted" end
@@ -259,6 +262,7 @@ function M.change(room, player, isDeputy, options)
   options = options or {}
   isDeputy = isDeputy == true
   if player == nil or player.dead or player:isRemoved() then return false end
+  if Identity.preventOperation(player, isDeputy) then return false, "restricted_identity" end
   -- 先于候选、选将询问及任何离牌状态清理拒绝；君主牌所在位置不可变更。
   if Exchange.isLordPosition(player, isDeputy) then return false, "restricted_lord" end
   if Wei.isPositionRestricted(room, player, isDeputy) then

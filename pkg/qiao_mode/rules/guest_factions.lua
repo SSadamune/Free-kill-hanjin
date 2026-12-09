@@ -249,6 +249,11 @@ function M.pairKingdoms(room, main, deputy, allowed)
   local second = M.factionsOf(room, deputy)
   if not first or not second then return {} end
   if second.wild then return {} end
+  local cover = require("packages.qiao.pkg.qiao_mode.rules.special_identity").covers[main]
+  if cover and table.contains(allowed, cover) and table.contains(second.kingdoms, cover)
+    and not table.find(first.kingdoms, function(k) return table.contains(second.kingdoms, k) end) then
+    return { cover }
+  end
   if first.wild then
     return table.filter(second.kingdoms, function(k) return table.contains(allowed, k) end)
   end

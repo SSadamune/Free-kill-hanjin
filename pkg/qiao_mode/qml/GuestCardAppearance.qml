@@ -11,6 +11,9 @@ Item {
   readonly property var displayFactions: model?.known ? (appearance?.factions ?? []) : []
   readonly property bool neutralHealth: inRoom && !!appearance && !!model?.known
     && !!model.name && model.name !== "anjiang" && displayFactions.length === 0
+  readonly property string knownName: model?.known ? (model.name ?? "") : ""
+  readonly property bool rebel: knownName.startsWith("qiao_heg__reb_")
+  readonly property bool spy: knownName === "qiao_heg__weixu_songxian"
   readonly property var picture: model?.known ? appearance?.picture : undefined
 
   Binding {
@@ -34,13 +37,22 @@ Item {
   GuestFactionBadges {
     card: root.card
     standalone: root.inRoom && !root.model?.detailed
-    factions: root.displayFactions
-    hideStockFactions: root.neutralHealth
+    factions: root.rebel ? [] : root.displayFactions
+    hideStockFactions: root.neutralHealth || root.rebel
     visible: !!root.model?.known && (root.model.detailed || standalone)
+  }
+  Image {
+    x: 2
+    y: 2
+    width: 22
+    height: 22
+    visible: root.rebel
+    fillMode: Image.PreserveAspectFit
+    source: root.rebel ? "../../../image/kingdom/" + root.knownName + ".png" : ""
   }
   Loader {
     anchors.fill: parent
     active: root.displayFactions.length > 0
-    sourceComponent: GuestFactionBorder { factions: root.displayFactions }
+    sourceComponent: GuestFactionBorder { factions: root.spy ? ["qun"] : root.displayFactions }
   }
 }

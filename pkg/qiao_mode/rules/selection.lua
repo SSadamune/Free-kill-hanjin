@@ -23,7 +23,8 @@ end
 local function inKingdom(room, name, kingdom)
   if not kingdom then return true end
   local entry = Guest.factionsOf(room, name)
-  return entry ~= nil and table.contains(entry.kingdoms, kingdom)
+  return entry ~= nil and (table.contains(entry.kingdoms, kingdom)
+    or require("packages.qiao.pkg.qiao_mode.rules.special_identity").covers[name] == kingdom)
 end
 
 M.defaultTimeout = 90
@@ -173,10 +174,8 @@ function M.pairing(room, offers, kingdom)
   for _, name in ipairs(names) do pairing[name] = {} end
   for i = 1, #names do
     for j = i + 1, #names do
-      if M.canPair(room, names[i], names[j], kingdom) or M.canPair(room, names[j], names[i], kingdom) then
-        table.insert(pairing[names[i]], names[j])
-        table.insert(pairing[names[j]], names[i])
-      end
+      if M.canPair(room, names[i], names[j], kingdom) then table.insert(pairing[names[i]], names[j]) end
+      if M.canPair(room, names[j], names[i], kingdom) then table.insert(pairing[names[j]], names[i]) end
     end
   end
   return names, pairing
