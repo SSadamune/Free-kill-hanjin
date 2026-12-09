@@ -194,22 +194,21 @@ function Testqiao_deferred_kingdom:testWildMainRevealDoesNotAsk()
 end
 
 function Testqiao_deferred_kingdom:testChosenFactionCanOverflowIntoWild()
-  local room = createRoom()
+  -- 四名魏势力角色已经明置。主测座位从普通蜀将开始，避免随机开局
+  -- 在替换武将牌时先成为野心家，跳过本例要验证的首次势力询问。
+  local room = support.initBlankQiaoRoom { "shu", "wei", "wei", "wei", "wei", "han", "wu", "jin" }
+  storeDualFactions(room)
   local player = room.players[1]
+  local calls
   FkTest.runInRoom(function()
-    for seat = 2, 5 do
-      fixture.installDualGenerals(room, room.players[seat], {
-        main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
-      })
-    end
     hiddenPair(room, player)
-    local calls = withAskKingdom("wei", function()
+    calls = withAskKingdom("wei", function()
       player:revealGeneral(false)
     end)
-    lu.assertEquals(calls, 1)
-    lu.assertEquals(player.kingdom, "wild", "确定魏势力后仍按明置人数上限转为野心家")
-    lu.assertEquals(player:getMark("__heg_kingdom"), "wei", "占位记录保留本次声明的魏势力")
   end)
+  lu.assertEquals(calls, 1)
+  lu.assertEquals(player.kingdom, "wild", "确定魏势力后仍按明置人数上限转为野心家")
+  lu.assertEquals(player:getMark("__heg_kingdom"), "wei", "占位记录保留本次声明的魏势力")
 end
 
 function Testqiao_deferred_kingdom:testDeathFlipAsksDyingPlayerAndRevealsCards()
