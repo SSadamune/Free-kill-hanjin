@@ -430,6 +430,7 @@ function Testqiao_extra_targets:testCollateralAllowsExtraMainWithoutAttackRangeT
   lu.assertTrue(added)
   lu.assertTrue(table.contains(use.tos, p[6]))
   lu.assertEquals(#(subs or {}), 0)
+  lu.assertIs(use.qiaoTrickTargetChoosers[p[6]], p[1])
 end
 
 function Testqiao_extra_targets:testCollateralAddsAnIndependentSubTarget()
@@ -460,6 +461,7 @@ function Testqiao_extra_targets:testCollateralAddsAnIndependentSubTarget()
   lu.assertEquals(#use.tos, 2)
   lu.assertTrue(table.contains(use.tos, p[6]))
   lu.assertEquals(table.map(use:getSubTos(p[2]), Util.IdMapper), { p[3].id })
+  lu.assertEquals(table.map(use.qiaoChosenSubTargets[p[6]], Util.IdMapper), { p[5].id })
   lu.assertEquals(table.map(use:getSubTos(p[6]), Util.IdMapper), { p[5].id })
   lu.assertEquals(A.getResult(use).triggered_count, 1)
   local addedEffect = table.find(effects, function(effect) return effect.to == p[6] end)

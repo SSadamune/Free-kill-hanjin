@@ -8,6 +8,8 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
+local Heg = require "packages.hegemony.util"
+
 local M = {}
 
 local natures = {
@@ -92,9 +94,12 @@ local function summarize(ai, hits, partner, forced)
       local harm, dying = Health.harm(ai, player, hit.damage, hit.hpLoss, not not enemy)
       local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage, hit.card,
         friendly and 1 or (enemy and -1 or 0)) or 0
+      if dying and not enemy then
+        result.soleUnsafeTarget = not result.unsafe and player or nil
+        result.unsafe = true
+      end
       if friendly then
         result.friends = result.friends + 1
-        result.unsafe = result.unsafe or dying
         local change = -harm * Diplomacy.supportWeight(ai, player) + reaction
         result.positionChanges[player] = change
         result.positionBalance = result.positionBalance + change
@@ -108,7 +113,6 @@ local function summarize(ai, hits, partner, forced)
         result.balance = result.balance + loss
       else
         result.unknown = result.unknown + 1
-        result.unsafe = result.unsafe or dying
         result.balance = result.balance - harm - reaction
       end
     end
@@ -357,8 +361,10 @@ function M.worth(result)
   return not result.unsafe and result.enemies > result.friends + result.unknown and result.balance > 0
 end
 
+local unsafePenalty = 100
+
 function M.value(result)
-  return result.balance - (result.unsafe and 100 or 0)
+  return result.balance - (result.unsafe and unsafePenalty or 0)
 end
 
 function M.addPositionChanges(result, changes, scale)
@@ -373,6 +379,31 @@ function M.positionValue(ai, result, target, priority, presumedEnemy)
   local ownChange = M.addPositionChanges(result, changes, 1)
   if target and priority then changes[target] = (changes[target] or 0) - priority end
   return Diplomacy.actionScore(ai, changes, ownChange, presumedEnemy)
+end
+
+-- Price the other seats in the same projected outcome, including the
+-- danger penalty whenever at least one bystander would still be dying.
+function M.positionWithoutTarget(ai, result, target)
+  local changes = {}
+  local ownChange = M.addPositionChanges(result, changes, 1)
+  changes[target] = nil
+  if result.soleUnsafeTarget == target then ownChange = ownChange + unsafePenalty end
+  return Diplomacy.actionScore(ai, changes, ownChange)
+end
+
+function M.avoidsFriendlyDamage(ai, chooser, target, outcome)
+  if chooser == ai.player then
+    return outcome.unsafe or M.positionValue(ai, outcome) <= 0
+  end
+  -- Predict the other side's preference from public faction membership and
+  -- the observer's damage forecast. Never consult the other player's AI.
+  local _, dying = Health.harm(ai, target, outcome.direct, outcome.directHpLoss)
+  if dying then return true end
+  local gain = 0
+  for player, change in pairs(outcome.positionChanges) do
+    if Heg.compareKingdomWith(chooser, player) then gain = gain + change end
+  end
+  return gain <= 0
 end
 
 function M.enemyValue(ai, target, amount, nature, options)

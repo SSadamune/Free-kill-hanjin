@@ -9,6 +9,8 @@ local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
 
+local Heg = require "packages.hegemony.util"
+
 local M = {}
 
 local removal = { qiao__dismantlement = true, qiao__snatch = true, qiao__chasing_near = true }
@@ -60,10 +62,10 @@ local function enemyRetrial(ai)
   end)
 end
 
-function M.judgeValue(ai, owner, card)
+function M.judgeValue(ai, owner, card, forOwner)
   local name = card.trueName
   local ally = ai:isFriend(owner)
-  if ally and (name == "indulgence" or name == "supply_shortage") then
+  if (ally or forOwner) and (name == "indulgence" or name == "supply_shortage") then
     return name == "indulgence" and 8 * Delayed.phaseWeight(ai, owner) or Income.blockDraw(ai, owner)
   end
   if name == "lightning" then
@@ -75,7 +77,9 @@ function M.judgeValue(ai, owner, card)
       end
       return
     end
-    if (ally or ai:isEnemy(owner)) and enemyRetrial(ai) then return 7.5 end
+    if (ally or ai:isEnemy(owner)) and enemyRetrial(ai) then
+      return forOwner and not ally and -7.5 or 7.5
+    end
   end
 end
 
@@ -123,13 +127,16 @@ function M.discardLoss(ai, target, count, excluded)
   return value
 end
 
-function M.maxLoss(ai, target, obtains)
+function M.maxLoss(ai, target, obtains, chooser)
+  local cooperative = chooser and Heg.compareKingdomWith(chooser, target)
+  local best = cooperative and math.min or math.max
   local loss
   local function offer(value)
-    loss = loss and math.max(loss, value) or value
+    loss = loss and best(loss, value) or value
   end
   for _, id in ipairs(target:getCardIds("h")) do
-    if target == ai.player or ai.player:cardVisible(id, nil, true) then
+    if (target == ai.player or ai.player:cardVisible(id, nil, true))
+      and (not chooser or chooser:cardVisible(id, nil, true)) then
       if obtains or not target:prohibitDiscard(id) then
         offer(lossValue(ai, target, Cost.gainValue(ai, target, Fk:getCardById(id)) - Income.handChange(ai, target, -1)))
       end
@@ -140,6 +147,16 @@ function M.maxLoss(ai, target, obtains)
   for _, id in ipairs(target:getCardIds("e")) do
     if obtains or not target:prohibitDiscard(id) then
       offer(lossValue(ai, target, equipmentLoss(ai, target, target:getVirtualEquip(id) or Fk:getCardById(id), id)))
+    end
+  end
+  -- Only trick removal can reach the judgment area. Removing a harmful
+  -- delay is a gain to its owner, even when it is the only legal card.
+  if chooser then
+    for _, id in ipairs(target:getCardIds("j")) do
+      if obtains or not target:prohibitDiscard(id) then
+        local card = target:getVirtualEquip(id) or Fk:getCardById(id)
+        offer(-(M.judgeValue(ai, target, card, true) or 0))
+      end
     end
   end
   return loss

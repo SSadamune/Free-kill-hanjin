@@ -49,10 +49,14 @@ function M.wildAllegiance(ai, choices)
   return pick
 end
 
+function M.seatResources(room, player)
+  local cards = math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e"))
+  return (4 + cards) * M.pointsPerCard + MarkerValue.publicValue(room, player, M.pointsPerCard)
+end
+
 local function strength(room, player)
   local endurance = math.min(6, math.max(0, player.hp) + player.shield)
-  local cards = math.min(5, player:getHandcardNum()) + math.min(4, #player:getCardIds("e"))
-  local value = 4 * M.pointsPerCard + M.pointsPerHp * endurance + M.pointsPerCard * cards + MarkerValue.publicValue(room, player, M.pointsPerCard)
+  local value = M.pointsPerHp * endurance + M.seatResources(room, player)
   for _, deputy in ipairs({ false, true }) do
     local name = Exchange.publicGeneral(player, deputy)
     if Exchange.isLordGeneral(name) or Exchange.isWildGeneral(name) then return 1.5 * value end
@@ -150,6 +154,15 @@ function M.attitude(ai, target)
   if not ai:isEnemy(target) then return 0 end
   local value = M.actionScore(ai, { [target] = M.pointsPerCard }, 0)
   return math.max(-1, math.min(1, value / M.pointsPerCard))
+end
+
+-- Keep confirmed teammates above temporary partners and preserve the order
+-- of positive marginal scores even when ordinary attitude saturates at one.
+function M.allianceTrust(ai, target)
+  if ai:isFriend(target) then return 1 end
+  if not ai:isEnemy(target) then return 0 end
+  local gain = math.max(0, M.resourceScore(ai, target, M.pointsPerCard) / M.pointsPerCard)
+  return gain / (1 + gain)
 end
 
 function M.supportWeight(ai, target)
