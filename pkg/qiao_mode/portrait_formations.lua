@@ -38,7 +38,7 @@ function M.append(states, player, append)
   local windAvailable = false
   local hasTianfu = false
   for _, owner in ipairs(players) do
-    if not hasTianfu and Present(room.current) and shown(owner, "qiao__skill_shu012_2")
+    if not hasTianfu and shown(owner, "qiao__skill_shu012_2") and Present(room.current)
       and H.inFormationRelation(owner, room.current) then
       append(states, "qiao_tianfu_status", "qiao__skill_shu012_2",
         "此队列中的角色的回合内，所有角色的攻击范围+2。")
@@ -48,8 +48,15 @@ function M.append(states, player, append)
       append(states, "qiao_niaoxiang_" .. owner.id, "qiao__skill_wu017_2",
         "此围攻关系中的被围攻角色需多一张【闪】才能抵消围攻角色的【杀】。")
     end
-    if H.inFormationRelation(owner, player) then
-      if shown(owner, fengyang) then
+    local hasFengyang = shown(owner, fengyang)
+    local hasDizai = shown(owner, dizai) and owner:getMark(dizai .. "-turn") == 0
+    local hasYanhang = shown(owner, yanhang)
+    local hasHeyi = shown(owner, "qiao__skill_wei018_2")
+    local hasYuanzhen = shown(owner, "qiao__skill_wei085_2")
+    local hasShuairan = shown(owner, "qiao__skill_qun063_2")
+    if (hasFengyang or hasDizai or hasYanhang or hasHeyi or hasYuanzhen or hasShuairan)
+      and H.inFormationRelation(owner, player) then
+      if hasFengyang then
         local available, used = 0, 0
         local spent = owner:getTableMark("qiao_fengyang-turn")
         for _, other in ipairs(players) do
@@ -60,11 +67,11 @@ function M.append(states, player, append)
         windAvailable = windAvailable or available > 0
         table.insert(wind, ("本回合可防：%d名其他势力角色。已防：%d名其他势力角色。"):format(available, used))
       end
-      if shown(owner, dizai) and owner:getMark(dizai .. "-turn") == 0 then
+      if hasDizai then
         append(states, "qiao_dizai_" .. owner.id, dizai,
           "每回合限一次，此队列中的角色受到伤害时，此队列的其余角色可以将此伤害转移给自己。")
       end
-      if shown(owner, yanhang) then
+      if hasYanhang then
         local slash = owner:getMark(yanhang .. "slash-turn") == 0
         local jink = owner:getMark(yanhang .. "jink-turn") == 0
         if slash or jink then
@@ -73,11 +80,11 @@ function M.append(states, player, append)
           Text.addTriggerProgress(states[#states], { { "【杀】：", slash }, { "【闪】：", jink } })
         end
       end
-      if shown(owner, "qiao__skill_wei018_2") then
+      if hasHeyi then
         append(states, "qiao_heyi_" .. owner.id, "qiao__skill_wei018_2",
           "此队列中的角色拥有〖飞影〗。")
       end
-      if shown(owner, "qiao__skill_wei085_2") and Present(room.current) then
+      if hasYuanzhen and Present(room.current) then
         local eligible = table.find(players, function(actor)
           if H.inFormationRelation(owner, actor) then
             local nextMember = SP.nextInFormation(owner, actor)
@@ -89,7 +96,7 @@ function M.append(states, player, append)
             "此队列中的角色使用【闪】后，其于此队列逆时针座次最近的角色可以将一张装备牌当【杀】对当前回合角色使用。")
         end
       end
-      if shown(owner, "qiao__skill_qun063_2") then
+      if hasShuairan then
         local size = #H.getFormationRelation(owner) + 1
         append(states, "qiao_shuairan_" .. owner.id, "qiao__skill_qun063_2",
           ("此队列现有%d名角色。角色数增加后，当前队列的角色各摸一张牌。角色数减少后，当前队列的角色各回复1点体力。")

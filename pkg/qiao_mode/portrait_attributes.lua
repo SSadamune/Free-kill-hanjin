@@ -85,13 +85,13 @@ local function appendMaxCards(states, room, player)
       delta = delta - add(corrections, "qiao__skill_wu037_1", anguo)
       delta = delta - add(corrections, "qiao__skill_jin035_1", player:getMark(SP.QINKE_MARK))
       add(corrections, "qiao__skill_han070_2", delta)
-    else
+    elseif delta ~= 0 then
       add(corrections, sourceFor(modifier, player), delta)
     end
   end
   if fixed ~= nil then add(effects, fixedSource, math.max(fixed, 0) - base) end
   table.insertTable(effects, corrections)
-  append(states, "hand_limit", "手牌上限", base, player:getMaxCards(), effects)
+  if #effects > 0 then append(states, "hand_limit", "手牌上限", base, player:getMaxCards(), effects) end
 end
 
 local function appendRange(states, room, player)
@@ -117,7 +117,7 @@ local function appendRange(states, room, player)
   end
   if initialSource then add(effects, initialSource, initial - base) end
   table.insertTable(effects, corrections)
-  append(states, "attack_range", "攻击范围", base, player:getAttackRange(), effects)
+  if #effects > 0 then append(states, "attack_range", "攻击范围", base, player:getAttackRange(), effects) end
 end
 
 function M.append(states, player)
