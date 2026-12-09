@@ -2241,6 +2241,204 @@ function Testqiao_robot_ai:testNullificationSavesAllyFromDuelAfterDecliningCheap
   end)
 end
 
+local function startTrickTurn(room, robot, source)
+  for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+  room:setCurrent(source)
+  room:setPlayerProperty(source, "phase", Player.Play)
+  robot.serverplayer:setState(fk.Player_Robot)
+end
+
+function Testqiao_robot_ai:testLetsAllyChooseDuelButStopsSameDamageFromAlliedVolley()
+  scenario(function(room, robot, _, source)
+    startTrickTurn(room, robot, source)
+    room:setPlayerProperty(robot, "hp", 2)
+    room:setPlayerProperty(robot, "shield", 0)
+    local response = give(room, robot, "qiao__nullification")
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__duel") }
+    lu.assertEquals(robot.hp, 1)
+    lu.assertEquals(room:getCardArea(response.id), Card.PlayerHand)
+    room:setPlayerProperty(robot, "hp", 2)
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__archery_attack") }
+    lu.assertEquals(robot.hp, 2)
+    lu.assertEquals(room:getCardArea(response.id), Card.DiscardPile)
+
+    -- Half of 14 exactly equals the card cost; a tie preserves the card.
+    room:setPlayerProperty(robot, "hp", 3)
+    response = give(room, robot, "qiao__nullification")
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__duel"), additionalDamage = 1 }
+    lu.assertEquals(robot.hp, 1)
+    lu.assertEquals(room:getCardArea(response.id), Card.PlayerHand)
+  end)
+end
+
+function Testqiao_robot_ai:testTemporaryPartnerAttacksCloserAlly()
+  for _, ownFaction in ipairs({ true, false }) do
+    scenario(function(room, robot, enemy, ally, source)
+      local victim = diplomacyTable(room, robot, enemy, ally, source)
+      startTrickTurn(room, robot, source)
+      room:setPlayerProperty(source, "kingdom", "jin")
+      room:setPlayerProperty(source, "hp", 4)
+      room:setPlayerProperty(room.players[8], "kingdom", "shu")
+      if ownFaction then victim = ally end
+      room:setPlayerProperty(victim, "shield", 0)
+      local response = give(room, robot, "qiao__nullification")
+      lu.assertTrue(robot.ai:attitude(source) > 0)
+      lu.assertTrue(Diplomacy.allianceTrust(robot.ai, victim) > Diplomacy.allianceTrust(robot.ai, source))
+      room:useCard { from = source, tos = { victim }, card = give(room, source, "qiao__duel") }
+      lu.assertEquals(room:getCardArea(response.id), Card.DiscardPile)
+      lu.assertEquals(victim.hp, 1)
+    end)
+  end
+end
+
+local function allyAttacksTemporaryPartner(anotherRival)
+  scenario(function(room, robot, enemy, source, unknown)
+    local victim = diplomacyTable(room, robot, enemy, source, unknown)
+    startTrickTurn(room, robot, source)
+    if anotherRival then
+      -- Keep exactly the public table used in testTemporaryPartnerAttacksCloserAlly.
+      room:setPlayerProperty(unknown, "kingdom", "jin")
+      room:setPlayerProperty(unknown, "hp", 4)
+      room:setPlayerProperty(room.players[8], "kingdom", "shu")
+    end
+    room:setPlayerProperty(victim, "shield", 0)
+    local response = give(room, robot, "qiao__nullification")
+    lu.assertTrue(robot.ai:attitude(victim) > 0)
+    room:useCard { from = source, tos = { victim }, card = give(room, source, "qiao__duel") }
+    lu.assertEquals(room:getCardArea(response.id), Card.PlayerHand)
+    local hits = room.logic:getActualDamageEvents(1, function(event)
+      return event.data.from == source and event.data.to == victim
+    end, Player.HistoryGame)
+    -- A dying character can subsequently be saved.
+    lu.assertEquals(#hits, 1)
+  end)
+end
+
+function Testqiao_robot_ai:testAllyChoosesToAttackOurTemporaryPartner()
+  allyAttacksTemporaryPartner(true)
+end
+
+function Testqiao_robot_ai:testAllyIntendsAttackOnValuablePartnerJustBelowNullificationCost()
+  allyAttacksTemporaryPartner(false)
+end
+
+function Testqiao_robot_ai:testStopsAllysFireAttackWhenTheRobotIsAChainedBystander()
+  scenario(function(room, robot, enemy, source)
+    startTrickTurn(room, robot, source)
+    keepPublicOpponents(room, robot, enemy)
+    room:setPlayerProperty(robot, "hp", 1)
+    room:setPlayerProperty(robot, "shield", 0)
+    robot:setChainState(true)
+    enemy:setChainState(true)
+    give(room, enemy, "qiao__jink")
+    give(room, source, "qiao__slash")
+    local response = give(room, robot, "qiao__nullification")
+    room:useCard { from = source, tos = { enemy }, card = give(room, source, "qiao__fire_attack") }
+    lu.assertEquals(room:getCardArea(response.id), Card.DiscardPile)
+    lu.assertEquals(robot.hp, 1)
+    lu.assertTrue(robot.chained)
+  end)
+end
+
+function Testqiao_robot_ai:testOnlyDeclaredVictimGetsTrustDiscountOnChainedDamage()
+  scenario(function(room, robot, victim, source)
+    startTrickTurn(room, robot, source)
+    room:setPlayerProperty(victim, "kingdom", source.kingdom)
+    for _, p in ipairs({ victim, robot }) do
+      room:setPlayerProperty(p, "hp", 3)
+      room:setPlayerProperty(p, "shield", 0)
+    end
+    local card = Fk:cloneCard("qiao__duel")
+    local use = { from = source, tos = { victim }, card = card, qiaoTrickTargetChoosers = { [victim] = source } }
+    local effect = CardEffectData:new {
+      from = source, to = victim, tos = use.tos, card = card, use = use, extra_data = { qiao_damage_type = fk.FireDamage },
+    }
+    local function check()
+      use.qiaoTrickTargetChoosers[victim] = nil
+      local full = Nullification.threat(robot.ai, effect)
+      use.qiaoTrickTargetChoosers[victim] = source
+      return full, Nullification.threat(robot.ai, effect)
+    end
+    local direct, weighted = check()
+    lu.assertTrue(direct > 0)
+    lu.assertAlmostEquals(weighted, direct / 2, 1e-8)
+    victim:setChainState(true)
+    robot:setChainState(true)
+    for _, hp in ipairs({ 3, 1 }) do
+      room:setPlayerProperty(robot, "hp", hp)
+      local full, chosen = check()
+      lu.assertTrue(full > direct)
+      lu.assertAlmostEquals(chosen, full - direct / 2, 1e-8)
+    end
+  end)
+end
+
+function Testqiao_robot_ai:testSnatchDiscountsTheVictimsLossAndPreservesTheCastersGain()
+  scenario(function(room, robot, _, source)
+    startTrickTurn(room, robot, source)
+    give(room, robot, "qiao__nullification")
+    local card = Fk:cloneCard("qiao__snatch")
+    local use = { from = source, tos = { robot }, card = card, qiaoTrickTargetChoosers = {} }
+    local effect = CardEffectData:new { from = source, to = robot, card = card, tos = use.tos, use = use }
+    local full = Nullification.threat(robot.ai, effect)
+    use.qiaoTrickTargetChoosers[robot] = source
+    local gain = Income.drawValue(robot.ai, source, 1)
+    lu.assertTrue(full + gain > 0)
+    lu.assertAlmostEquals(Nullification.threat(robot.ai, effect), (full + gain) / 2 - gain, 1e-8)
+  end)
+end
+
+function Testqiao_robot_ai:testFriendlyFireAttackAndPublicGracePool()
+  scenario(function(room, robot, enemy, source)
+    startTrickTurn(room, robot, source)
+    keepPublicOpponents(room, robot, enemy)
+    room:setPlayerProperty(robot, "hp", 1)
+    room:setPlayerProperty(robot, "shield", 0)
+    local response = give(room, robot, "qiao__nullification")
+    give(room, source, "qiao__jink")
+    source.serverplayer:setState(fk.Player_Robot)
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__fire_attack") }
+    lu.assertEquals(robot.hp, 1)
+    lu.assertEquals(room:getCardArea(response.id), Card.PlayerHand)
+
+    local peach = room:printCard("qiao__peach").id
+    local filler = room:printCard("qiao__lightning").id
+    local grace = CardEffectData:new {
+      card = Fk:cloneCard("qiao__amazing_grace"), from = source, to = enemy, tos = { enemy, robot },
+      extra_data = { AGFilled = { peach, filler } },
+    }
+    room:setPlayerProperty(enemy, "hp", 1)
+    local contested = Nullification.threat(robot.ai, grace)
+    grace.extra_data.AGFilled = { filler }
+    lu.assertTrue(contested > Cost.value(robot.ai, response.id))
+    lu.assertTrue(Nullification.threat(robot.ai, grace) < contested)
+  end)
+end
+
+function Testqiao_robot_ai:testCounterRestoresFriendlyDismantlementOfIndulgence()
+  scenario(function(room, robot, enemy, source)
+    startTrickTurn(room, robot, source)
+    local victim = room.players[4]
+    room:setPlayerProperty(victim, "kingdom", source.kingdom)
+    local delay = give(room, victim, "qiao__indulgence")
+    room:moveCardTo(delay, Card.PlayerJudge, victim, fk.ReasonPut)
+    local response = give(room, robot, "qiao__nullification")
+    local counter = give(room, enemy, "qiao__nullification")
+    local ask = room.askToNullification
+    function room:askToNullification(players, params)
+      if params.event_data.card.trueName == "dismantlement" then
+        lu.assertNil(ask(self, { robot }, params))
+        return { from = enemy, card = counter }
+      end
+      return ask(self, players, params)
+    end
+    room:useCard { from = source, tos = { victim }, card = give(room, source, "qiao__dismantlement") }
+    lu.assertEquals(room:getCardArea(response.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(counter.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(delay.id), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_robot_ai:testBefriendAttackingOnRobotUsesTheCastersFactionStrength()
   for _, majorEnemy in ipairs({ false, true }) do
     scenario(function(room, robot, source, ally, third)

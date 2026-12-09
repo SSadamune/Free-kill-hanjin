@@ -5,7 +5,6 @@
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
-local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Heg = require "packages.hegemony.util"
 
 local M = {}
@@ -43,18 +42,7 @@ local function avoidDamage(ai, card, target, chooser, use)
   local amount = Damage.cardAmount(card, use, chooser) + Damage.targetBonus(ai.room, use, target)
   local outcome = Damage.assess(ai, target, amount, Damage.cardNature(card, use),
     { source = chooser, card = card })
-  if chooser == ai.player then
-    return outcome.unsafe or Damage.positionValue(ai, outcome) <= 0
-  end
-  -- Predict the other side's preference from public faction membership and
-  -- the observer's damage forecast. Never consult the other player's AI.
-  local _, dying = Health.harm(ai, target, outcome.direct, outcome.directHpLoss)
-  if dying then return true end
-  local gain = 0
-  for player, change in pairs(outcome.positionChanges) do
-    if Heg.compareKingdomWith(chooser, player) then gain = gain + change end
-  end
-  return gain <= 0
+  return Damage.avoidsFriendlyDamage(ai, chooser, target, outcome)
 end
 
 --- 展示牌命中（造成伤害）的概率。

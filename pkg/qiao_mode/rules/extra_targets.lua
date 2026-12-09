@@ -315,6 +315,18 @@ function E.askSubTarget(room, player, card, main, params)
   return chosen and chosen[1]
 end
 
+-- Public evidence for a later nullification decision. Attribute each target
+-- separately in case a skill changes the user or redirects the trick.
+function E.recordTrickChoice(use, target)
+  if use.card.type ~= Card.TypeTrick then return end
+  use.qiaoTrickTargetChoosers = use.qiaoTrickTargetChoosers or {}
+  use.qiaoTrickTargetChoosers[target] = use.from
+  if use.card.trueName == "collateral" then
+    use.qiaoChosenSubTargets = use.qiaoChosenSubTargets or {}
+    use.qiaoChosenSubTargets[target] = table.simpleClone(use:getSubTos(target))
+  end
+end
+
 --- Add one extra target and its attached target only after both replies are rechecked.
 function E.addTarget(room, use, opts)
   if use == nil or use.from == nil or use.card == nil then return false end
@@ -345,6 +357,7 @@ function E.addTarget(room, use, opts)
         -- another main target's sub targets.
         use:addTarget(main)
         use.subTos[#use.tos] = {}
+        E.recordTrickChoice(use, main)
         return true
       end
       return false
@@ -361,10 +374,10 @@ function E.addTarget(room, use, opts)
     if not E.isCandidate(room, use, main, opts) then return false end
     if not table.contains(E.subCandidates(room, use, main, opts), sub) then return false end
     use:addTarget(main, { sub })
-    return true
+  else
+    use:addTarget(main)
   end
-
-  use:addTarget(main)
+  E.recordTrickChoice(use, main)
   return true
 end
 
