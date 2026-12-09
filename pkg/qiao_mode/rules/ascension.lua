@@ -138,7 +138,10 @@ function M.lord_candidate(room, player, deadKingdom)
   if player.general ~= "anjiang" and Versions.is_lord(main) then return nil end
   local lord = Versions.lord_version(main)
   if not M.allows_lord_ascension(room, lord, deadKingdom) or not Versions.lord_is_for(lord, deadKingdom) then return nil end
-  if lord == WildLord.general and (WildLord.taken(room) or WildLord.originKingdom(room, player, main) ~= deadKingdom) then return nil end
+  local pending = Deferred.options(room, player)
+  if pending ~= nil and not table.contains(pending, deadKingdom) then return nil end
+  if lord == WildLord.general and (WildLord.taken(room)
+    or not table.contains(WildLord.originKingdoms(room, player, main), deadKingdom)) then return nil end
   if player.kingdom == "wild" then return nil end
   if not isUnknown(player.kingdom) and player.kingdom ~= deadKingdom then return nil end
   if player.general == "anjiang" and player:prohibitReveal() then return nil end
@@ -222,11 +225,10 @@ function M.ascend(room, player, newMain, kingdom, options)
   assert(options.kind ~= "loyalty" or Versions.is_loyalty(newMain),
     "Loyalty ascension needs a loyalty version")
   if options.kind == "loyalty" and not canPledgeTo(player, kingdom) then return false end
-  -- 延迟确定势力：效忠升变后仍可能为多势力，提交时复核所选势力仍属于
-  -- 开局配将候选。君主升变由君主版本固定势力，不受配将候选二次限制。
+  -- 延迟确定势力：尚未确定势力时，无论是君主升变、死亡继位还是效忠升变，
+  -- 提交的目标势力都须属于开局配将候选。
   local pending = Deferred.options(room, player)
-  if pending ~= nil and options.kind == "loyalty"
-    and not table.contains(pending, kingdom) then return false end
+  if pending ~= nil and not table.contains(pending, kingdom) then return false end
   -- 防御性复核：提供选项前各入口已过滤；询问期间到提交前若目标被禁或人数不符则不执行。
   if becomesLord then
     if not M.allows_lord_ascension(room, newMain, kingdom) then return false end
@@ -237,7 +239,7 @@ function M.ascend(room, player, newMain, kingdom, options)
 
   local oldMain = M.actual_main(player)
   if newMain == WildLord.general and (WildLord.taken(room) or Versions.lord_version(oldMain) ~= newMain
-    or WildLord.originKingdom(room, player, oldMain) ~= kingdom) then return false end
+    or not table.contains(WildLord.originKingdoms(room, player, oldMain), kingdom)) then return false end
   local deputy = M.actual_deputy(player)
   local oldPairMax = M.pair_max_hp(oldMain, deputy, room)
 
@@ -250,6 +252,8 @@ function M.ascend(room, player, newMain, kingdom, options)
   room:setPlayerMark(player, "__heg_kingdom", kingdom)
   if pending ~= nil then
     room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
+    Guest.recordEntry(room, newMain, kingdom)
+    if deputy then Guest.recordEntry(room, deputy, kingdom) end
     Deferred.clear(room, player)
   end
   if player:getMark(M.WILD_ASCENDED_MARK) == nil then room:setPlayerMark(player, M.WILD_ASCENDED_MARK, 0) end
@@ -581,9 +585,11 @@ local function turnAscensionCandidates(room, player)
   if player:prohibitReveal() or not Versions.is_lord(lord) then return end
   local allowed = room:getBanner("all_kingdoms") or {}
   if lord == WildLord.general then
-    local kingdom = WildLord.originKingdom(room, player, main)
-    if not WildLord.taken(room) and table.contains(allowed, kingdom)
-      and M.allows_lord_ascension(room, lord, kingdom) then return lord, { kingdom } end
+    if WildLord.taken(room) then return end
+    local kingdoms = table.filter(WildLord.originKingdoms(room, player, main), function(kingdom)
+      return table.contains(allowed, kingdom) and M.allows_lord_ascension(room, lord, kingdom)
+    end)
+    if #kingdoms > 0 then return lord, { kingdoms[1] } end
     return
   end
   local kingdoms = table.filter(Versions.lord_kingdoms(lord), function(kingdom)
@@ -791,7 +797,32 @@ function M.get_winner(self, victim)
   end
   anchor = anchor or alive[1]
   local kingdom = anchor.kingdom
-  if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
+  if isUnknown(kingdom) then
+    if anchor:getMark("__heg_wild") == 1 then
+      Deferred.clear(room, anchor)
+      kingdom = "wild"
+    elseif Deferred.pending(anchor) then
+      local options = Deferred.options(room, anchor)
+      if options and #options > 0 then
+        local choice = options[1]
+        if #options > 1 then
+          local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+          choice = Selection.askKingdom(room, anchor, options)
+        end
+        if choice then
+          Deferred.commit(room, anchor, choice)
+          if not FaqRules.guaranteed_kingdom(room, anchor)
+            and FaqRules.count_kingdom(room, choice, anchor) >= FaqRules.max_kingdom_players(room) then
+            kingdom = "wild"
+          else
+            kingdom = choice
+          end
+          room:setPlayerProperty(anchor, "kingdom", kingdom)
+        end
+      end
+    end
+    if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
+  end
 
   if #alive > 1 then
     for _, player in ipairs(room.players) do

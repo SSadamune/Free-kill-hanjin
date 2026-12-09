@@ -25,6 +25,7 @@ function M.enabled(room)
   if not Modes.inRoom(room) then return false end
   local mode = room:getSettings("gameMode")
   if Modes.isLocked(mode) then return false end
+  if mode == Modes.collection then return true end
   return room:getSettings(M.settingKey) ~= false
 end
 
@@ -244,8 +245,9 @@ function M.prepareReveal(player, isDeputy)
     return
   end
 
-  -- 野心家主将明置即成为“野”，不再从副将的常规势力中另选。
-  if not isDeputy and player:getMark("__heg_wild") == 1 then
+  -- 野心家主将明置（含双亮与死亡翻牌）即成为“野”，不再从副将的常规势力中另选。
+  if (not isDeputy or player.dead or player.tag.qiao_deferred_revealing_both)
+    and player:getMark("__heg_wild") == 1 then
     M.clear(room, player)
     return
   end
@@ -259,7 +261,12 @@ function M.prepareReveal(player, isDeputy)
     return
   end
 
-  local legal = revealOptions(room, player, isDeputy)
+  -- 死亡翻牌或同时双亮时同时亮出主副将，不按单槽位收窄候选（适配自由选将无共同势力配将）。
+  local slot = isDeputy
+  if player.dead or player.tag.qiao_deferred_revealing_both then
+    slot = nil
+  end
+  local legal = revealOptions(room, player, slot)
   if #legal == 0 then
     M.clear(room, player)
     return
@@ -278,14 +285,17 @@ end
 ---@param isDeputy boolean
 ---@param kingdom string
 function M.revealAs(player, isDeputy, kingdom)
-  M.force(player, kingdom)
+  local slot = isDeputy and player.deputyGeneral or player.general
+  if slot == "anjiang" then M.force(player, kingdom) end
   return player:revealGeneral(isDeputy)
 end
 
 ---@param player ServerPlayer
 ---@param kingdom string
 function M.revealGeneralsAs(player, kingdom)
-  M.force(player, kingdom)
+  if player.general == "anjiang" or player.deputyGeneral == "anjiang" then
+    M.force(player, kingdom)
+  end
   return player:revealGenerals()
 end
 
@@ -304,9 +314,26 @@ function M.install()
   local original = class.revealGeneral
   class.revealGeneral = function(self, isDeputy, noTrigger)
     if Modes.inRoom(self.room) and M.pending(self) then
-      M.prepareReveal(self, isDeputy)
+      local slot = isDeputy and self.deputyGeneral or self.general
+      if slot == "anjiang" then
+        M.prepareReveal(self, isDeputy)
+      end
     end
     return original(self, isDeputy, noTrigger)
+  end
+  local originalGenerals = class.revealGenerals
+  if type(originalGenerals) == "function" then
+    class.revealGenerals = function(self, ...)
+      if Modes.inRoom(self.room) and M.pending(self)
+        and self.general == "anjiang" and self.deputyGeneral == "anjiang" then
+        self.tag.qiao_deferred_revealing_both = true
+        local ok, res = pcall(originalGenerals, self, ...)
+        self.tag.qiao_deferred_revealing_both = nil
+        if not ok then error(res, 0) end
+        return res
+      end
+      return originalGenerals(self, ...)
+    end
   end
 end
 

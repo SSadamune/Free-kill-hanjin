@@ -13,14 +13,33 @@ function M.taken(room)
   return room:getTag("qiao_jiaping_taken") or table.find(room.players, function(p) return p.general == M.general end)
 end
 
--- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果。
-function M.originKingdom(room, player, main)
-  local expected = player:getMark("__heg_kingdom")
+-- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果；
+-- 延迟确定势力时按配将候选与该将牌实际支持的魏/晋势力交集判断。
+function M.originKingdoms(room, player, main)
   local factions = Guest.factionsOf(room, main)
-  if (expected == "wei" or expected == "jin") and factions and table.contains(factions.kingdoms, expected) then
-    return expected
+  local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+  local pending = Deferred.options(room, player)
+  if pending ~= nil then
+    local result = {}
+    for _, kingdom in ipairs(pending) do
+      if (kingdom == "wei" or kingdom == "jin")
+        and ((factions and table.contains(factions.kingdoms, kingdom))
+          or (factions == nil and Fk.generals[main] and Fk.generals[main].kingdom == kingdom)) then
+        table.insert(result, kingdom)
+      end
+    end
+    return result
   end
-  return Fk.generals[main].kingdom
+  local expected = player:getMark("__heg_kingdom")
+  if (expected == "wei" or expected == "jin") and factions and table.contains(factions.kingdoms, expected) then
+    return { expected }
+  end
+  local printed = Fk.generals[main] and Fk.generals[main].kingdom
+  return printed and { printed } or {}
+end
+
+function M.originKingdom(room, player, main)
+  return M.originKingdoms(room, player, main)[1]
 end
 
 function M.holder(room)

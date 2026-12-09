@@ -5,6 +5,7 @@ local fixture = __dofile("../../../tests/support/skill_test.lua")
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
 local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 Testqiao_deferred_kingdom = {
@@ -39,6 +40,7 @@ local function createRoom(mode, settings)
   local room = support.createRoom {
     mode = mode or "qiao_heg_mode",
     realSelection = true,
+    blankKingdoms = { "wu", "qun", "han", "jin", "wu", "qun", "han", "jin" },
     settings = settings or {},
   }
   storeDualFactions(room)
@@ -52,6 +54,7 @@ local function hiddenPair(room, player)
   })
   player:hideGeneral(false)
   player:hideGeneral(true)
+  player.role = "hidden"
   room:setPlayerProperty(player, "kingdom", "unknown")
   Deferred.store(room, player, { "wei", "shu" })
 end
@@ -71,6 +74,8 @@ end
 
 function Testqiao_deferred_kingdom:testModeDefaultsAndFreeSwitch()
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.collection)))
+  lu.assertTrue(Deferred.enabled(fakeRoom(Modes.collection, false)),
+    "大合集模式固定开启，不受自由模式关闭配置影响")
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.free)))
   lu.assertFalse(Deferred.enabled(fakeRoom(Modes.free, false)))
   lu.assertFalse(Deferred.enabled(fakeRoom(Modes.locked)))
@@ -242,6 +247,204 @@ function Testqiao_deferred_kingdom:testDeathFlipWithoutPendingUsesRecordedFactio
   lu.assertEquals(player.kingdom, "wei")
   lu.assertEquals(player.general, DUAL_A)
   lu.assertEquals(player.deputyGeneral, DUAL_B)
+end
+
+function Testqiao_deferred_kingdom:testAlreadyRevealedSlotDoesNotAskOrClearPending()
+  local room = createRoom()
+  local player = room.players[1]
+  FkTest.runInRoom(function()
+    fixture.installDualGenerals(room, player, {
+      main = DUAL_A, deputy = DUAL_B, kingdom = "wei",
+    })
+    player:hideGeneral(true)
+    room:setPlayerProperty(player, "kingdom", "unknown")
+    Deferred.store(room, player, { "wei", "shu" })
+    local calls = withAskKingdom("shu", function()
+      player:revealGeneral(false)
+    end)
+    lu.assertEquals(calls, 0, "已明置槽位的 revealGeneral 应为空操作，不触发询问")
+    lu.assertEquals(player.kingdom, "unknown")
+    lu.assertEquals(Deferred.options(room, player), { "wei", "shu" })
+  end)
+end
+
+function Testqiao_deferred_kingdom:testFreeAssignDualRevealAllowsDeputyFaction()
+  local room = createRoom(Modes.free)
+  local player = room.players[1]
+  FkTest.runInRoom(function()
+    local map = room:getTag(Guest.key) or {}
+    map["qiao_test__wei_1"] = { name = "qiao_test__wei_1", source = "original", kingdoms = { "wei" } }
+    map["qiao_test__shu_1"] = { name = "qiao_test__shu_1", source = "original", kingdoms = { "shu" } }
+    room:setTag(Guest.key, map)
+    fixture.installDualGenerals(room, player, {
+      main = "qiao_test__wei_1", deputy = "qiao_test__shu_1", kingdom = "wei",
+    })
+    player:hideGeneral(false)
+    player:hideGeneral(true)
+    room:setPlayerProperty(player, "kingdom", "unknown")
+    Deferred.store(room, player, { "wei", "shu" })
+    local seen
+    local calls = withAskKingdom(function(legal)
+      seen = legal
+      return "shu"
+    end, function()
+      player:revealGenerals()
+    end)
+    lu.assertEquals(calls, 1)
+    lu.assertEquals(seen, { "wei", "shu" }, "同时双亮时应保留两张将牌的完整候选")
+    lu.assertEquals(player.kingdom, "shu")
+    lu.assertEquals(player.general, "qiao_test__wei_1")
+    lu.assertEquals(player.deputyGeneral, "qiao_test__shu_1")
+  end)
+end
+
+local function eliminateOthersAs(room, keep, kingdom)
+  local kept = {}
+  for _, p in ipairs(keep) do kept[p] = true end
+  for _, p in ipairs(room.players) do
+    if not kept[p] then
+      room:setPlayerProperty(p, "kingdom", kingdom)
+      p.dead = true
+      table.removeOne(room.alive_players, p)
+    end
+  end
+end
+
+function Testqiao_deferred_kingdom:testEndgameKillOfDoubleHiddenOpponentLetsVictimChoose()
+  local room = createRoom()
+  local killer, victim = room.players[1], room.players[2]
+  local capturedWinners
+  local origGameOver = room.gameOver
+  room.gameOver = function(_, winners)
+    capturedWinners = winners
+  end
+  local ok, err = pcall(function()
+    FkTest.runInRoom(function()
+      fixture.installDualGenerals(room, killer, {
+        main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      })
+      hiddenPair(room, victim)
+      eliminateOthersAs(room, { killer, victim }, "wu")
+    end)
+    local calls = withAskKingdom("wei", function()
+      FkTest.runInRoom(function()
+        room:killPlayer { who = victim, killer = killer }
+      end)
+    end)
+    lu.assertEquals(calls, 1, "终局击杀双暗多候选普通对手前须先完成死亡翻牌选势力")
+    lu.assertEquals(victim.kingdom, "wei")
+    lu.assertEquals(victim.general, DUAL_A)
+    lu.assertEquals(victim.deputyGeneral, DUAL_B)
+    lu.assertTrue(type(capturedWinners) == "table", "应产生最终胜者列表")
+    lu.assertTrue(table.contains(capturedWinners, killer))
+    lu.assertTrue(table.contains(capturedWinners, victim), "死者选定同势力后应计入胜者")
+  end)
+  room.gameOver = origGameOver
+  if not ok then error(err, 0) end
+end
+
+function Testqiao_deferred_kingdom:testSoleDoubleHiddenSurvivorChoosesWinningFaction()
+  local room = createRoom()
+  local survivor, deadWei, deadShu, lastEnemy = room.players[1], room.players[2], room.players[3], room.players[4]
+  local capturedWinners
+  local origGameOver = room.gameOver
+  room.gameOver = function(_, winners)
+    capturedWinners = winners
+  end
+  local ok, err = pcall(function()
+    FkTest.runInRoom(function()
+      hiddenPair(room, survivor)
+      fixture.installDualGenerals(room, lastEnemy, {
+        main = "qiao_test__wu_1", deputy = "qiao_test__wu_2", kingdom = "wu",
+      })
+      eliminateOthersAs(room, { survivor, lastEnemy }, "wu")
+      room:setPlayerProperty(deadWei, "kingdom", "wei")
+      room:setPlayerProperty(deadShu, "kingdom", "shu")
+    end)
+    local calls = withAskKingdom("shu", function()
+      FkTest.runInRoom(function()
+        room:killPlayer { who = lastEnemy, killer = survivor }
+      end)
+    end)
+    lu.assertEquals(calls, 1, "最后唯一存活者仍为双暗多候选时应由其决定最终势力")
+    lu.assertEquals(survivor.kingdom, "shu")
+    lu.assertTrue(type(capturedWinners) == "table")
+    lu.assertTrue(table.contains(capturedWinners, survivor))
+    lu.assertTrue(table.contains(capturedWinners, deadShu), "应按幸存者选择的蜀势力归并胜者")
+    lu.assertFalse(table.contains(capturedWinners, deadWei), "不得静默按占位魏势力判胜")
+  end)
+  room.gameOver = origGameOver
+  if not ok then error(err, 0) end
+end
+
+function Testqiao_deferred_kingdom:testSuccessionAndAscensionRespectDeferredOptionsAndGuestEntry()
+  local room = createRoom()
+  local candidate = room.players[1]
+  FkTest.runInRoom(function()
+    room:setBanner("all_kingdoms", { "wei", "shu", "qun" })
+    local map = room:getTag(Guest.key) or {}
+    map["qiao_test__guest_partial"] = {
+      name = "qiao_test__guest_partial",
+      source = "mixed",
+      kingdoms = { "wei", "qun" },
+      guestKingdoms = { "qun" },
+      guest = true,
+    }
+    map["qiao_heg__wei001"] = {
+      name = "qiao_heg__wei001",
+      source = "original",
+      kingdoms = { "wei" },
+    }
+    room:setTag(Guest.key, map)
+
+    fixture.installDualGenerals(room, candidate, {
+      main = "qiao_heg__wei001", deputy = "qiao_test__guest_partial", kingdom = "wei",
+    })
+    candidate:hideGeneral(false)
+    candidate:hideGeneral(true)
+    room:setPlayerProperty(candidate, "kingdom", "unknown")
+    -- 候选不含魏时，死亡继位与直接升变魏君均应被拦住。
+    Deferred.store(room, candidate, { "shu" })
+    lu.assertNil(Ascension.lord_candidate(room, candidate, "wei"),
+      "候选不含死者势力时不得作为死亡继位候选")
+    lu.assertFalse(Ascension.ascend(room, candidate, "qiao_heg__em_wei001", "wei", { kind = "succession" }),
+      "升变提交阶段亦须校验目标势力属于配将候选")
+
+    -- 候选含魏和群、开局按占位记录为原势力魏；升变魏君后保持非客将，
+    -- 若把 guestKingdoms 标为 wei，则升变选定魏时应同步刷新入场客籍状态。
+    map["qiao_test__guest_partial"].guestKingdoms = { "wei" }
+    room:setTag(Guest.key, map)
+    Guest.recordEntry(room, "qiao_test__guest_partial", "qun")
+    lu.assertFalse(Guest.enteredAsGuest(room, "qiao_test__guest_partial"))
+    Deferred.store(room, candidate, { "qun", "wei" })
+    lu.assertNotNil(Ascension.lord_candidate(room, candidate, "wei"))
+    local ok = Ascension.ascend(room, candidate, "qiao_heg__em_wei001", "wei", { kind = "lord" })
+    lu.assertTrue(ok)
+    lu.assertNil(Deferred.options(room, candidate))
+    lu.assertTrue(Guest.enteredAsGuest(room, "qiao_test__guest_partial"),
+      "通过升变确定势力后应按最终势力刷新副将客籍入场记录")
+
+    -- 野君司马懿（WildLord.originKingdoms）同样须核对配将候选。
+    local simayi = room.players[2]
+    map["qiao_heg__wei002"] = {
+      name = "qiao_heg__wei002",
+      source = "original",
+      kingdoms = { "wei" },
+    }
+    room:setTag(Guest.key, map)
+    fixture.installDualGenerals(room, simayi, {
+      main = "qiao_heg__wei002", deputy = DUAL_B, kingdom = "wei",
+    })
+    simayi:hideGeneral(false)
+    simayi:hideGeneral(true)
+    room:setPlayerProperty(simayi, "kingdom", "unknown")
+    Deferred.store(room, simayi, { "shu" })
+    lu.assertNil(Ascension.lord_candidate(room, simayi, "wei"),
+      "候选不含魏时野君司马懿不得继位魏君")
+    Deferred.store(room, simayi, { "shu", "wei" })
+    lu.assertNotNil(Ascension.lord_candidate(room, simayi, "wei"),
+      "候选含魏时野君司马懿允许作为魏君继位候选")
+  end)
 end
 
 return { name = "qiao_deferred_kingdom" }
