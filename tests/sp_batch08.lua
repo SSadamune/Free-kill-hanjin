@@ -541,6 +541,63 @@ function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
   end)
 end
 
+function Testqiao_sp_batch08:testZuilunDrawsBeyondTheThreeViewedCards()
+  inRoom(function()
+    local room, owner = FkTest.room, FkTest.room.players[1]
+    local name = "qiao__skill_shu068_2"
+    skill_test.installDualGenerals(room, owner, { main = "qiao_heg__shu068", deputy = "qiao_test__shu_2" })
+    clearCards(owner)
+    local top = {}
+    for _, cardName in ipairs({"ex_nihilo", "qiao__jink", "qiao__blade", "qiao__peach", "qiao__slash"}) do
+      table.insert(top, room:printCard(cardName, Card.Club, 5).id)
+    end
+    for i = #top, 1, -1 do
+      room:moveCards { ids = {top[i]}, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+    end
+    local offered = {}
+    local observer, privateMoves = room.players[2], 0
+    local notify = observer.doNotify
+    function observer:doNotify(command, data)
+      if command == "MoveCards" then
+        for _, move in ipairs(data[1]) do
+          if move.skillName == name and (move.toArea == Card.Processing or move.toArea == Card.DrawPile) then
+            privateMoves = privateMoves + 1
+            for _, info in ipairs(move.moveInfo) do
+              lu.assertFalse(self:cardVisible(info.cardId, move), "旁观席看不到暂存或放回的牌面")
+              lu.assertTrue(owner:cardVisible(info.cardId, move))
+            end
+          end
+        end
+      end
+      return notify(self, command, data)
+    end
+    FkTest.setNextReplies(owner, {"1"})
+    skill_test.withSkillRequests(room, name, {
+      viewCards = function(_, who, params)
+        lu.assertEquals(who.id, owner.id)
+        lu.assertEquals(params.cards, {top[1], top[2], top[3]})
+      end,
+      askToUseRealCard = function(r, who, params, original)
+        local id = params.expand_pile[1]
+        table.insert(offered, id)
+        if id == top[1] then
+          FkTest.setNextReplies(who, {replyActive("userealcard_skill", {id}, {who.id})})
+          return original(r, who, params)
+        end
+        lu.assertItemsEquals(who:getCardIds("h"), {top[4], top[5]})
+      end,
+    }, function()
+      owner.phase = Player.Draw
+      room.logic:trigger(fk.EventPhaseStart, owner, {phase=Player.Draw})
+    end)
+    lu.assertEquals(offered, {top[1], top[3]}, "跳过闪后仍能选择最初的第三张")
+    observer.doNotify = notify
+    lu.assertEquals(privateMoves, 2)
+    lu.assertEquals(room:getNCards(2), {top[2], top[3]}, "未用牌按原序返回牌堆顶")
+    lu.assertEquals(room:getCardArea(top[1]), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_sp_batch08:testWu035QuancongYangming()
   inRoom(function()
     local room = FkTest.room

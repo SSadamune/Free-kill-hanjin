@@ -1,6 +1,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local content = __dofile("../../../tests/support/only_as_content.lua")
+local clientRoom = __dofile("../../../tests/support/client_room.lua")
 local O = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local H = require "packages.hegemony.util"
@@ -895,6 +896,7 @@ end
 function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
   local owner, attacker = room().players[1], room().players[2]
   local skill = "qiao__skill_wu042_1"
+  local finished = false
   run(function()
     skill_test.installDualGenerals(room(), owner, {
       main = "qiao_heg__wu042", deputy = "qiao_test__wu_2", kingdom = "wu",
@@ -923,18 +925,64 @@ function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
       local replies = { FkTest.ReplyUseSkill(skill, {}, {}), { cards = {}, choice = "OK" } }
       if canDodge then
         replies[2] = { cards = {first}, choice = "使用【闪】" }
-        replies[3] = { card = {skill = "userealcard_skill", subcards = {first}}, targets = {} }
       end
-      table.insert(replies, "")
       FkTest.setNextReplies(owner, replies)
       local before = owner.hp
-      room():useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash")}
+      skill_test.withSkillRequests(room(), "userealcard_skill", {
+        askToUseActiveSkill = function(r, who, params, original)
+          lu.assertTableContains(params.extra_data.cardIds, first, "实际客户端必须能选中牌堆里的闪")
+          local reply = clientRoom.confirmSelection(r, who, params, {first}, {})
+          FkTest.setNextReplies(who, {reply})
+          return original(r, who, params)
+        end,
+      }, function()
+        room():useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash")}
+      end)
+      FkTest.cleanNextReplies(owner)
       lu.assertTrue(panelSeen)
       lu.assertEquals(owner.hp, canDodge and before or before - 1)
       lu.assertEquals(room():getCardArea(first), canDodge and Card.DiscardPile or Card.DrawPile)
       lu.assertEquals(room():getCardArea(second), Card.DrawPile)
     end
+    finished = true
   end)
+  lu.assertTrue(finished)
+end
+
+function Testqiao_only_as:testBuchenAocaiRespondsToArcheryWithSecondJink()
+  local r = room()
+  local owner, attacker = r.players[1], r.players[2]
+  local skill = "qiao__skill_wu042_1"
+  local jink, duel, seen, finished
+  run(function()
+    skill_test.installDualGenerals(r, owner, {
+      main = "qiao_heg__wu042", deputy = "qiao_test__wu_2", kingdom = "wu",
+    })
+    r:setCurrent(attacker)
+    jink, duel = r:printCard("qiao__jink").id, r:printCard("qiao__duel").id
+    r:moveCards {ids = {jink, duel}, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut}
+    FkTest.setRoomBreakpoint(owner, "AskForCardsAndChoice", function(data)
+      if data.prompt == "#qiao__aocai-choose" then
+        seen = true
+        lu.assertEquals(data.cards, {duel, jink})
+        lu.assertEquals(data.disabled, {duel})
+        local filter = Fk.skill_skels[data.filter_skel].extra.choiceFilter
+        lu.assertTrue(filter({jink}, "打出【闪】", data.extra_data))
+      end
+      return false
+    end)
+    FkTest.setNextReplies(owner, {
+      FkTest.ReplyUseSkill(skill, {}, {}), {cards = {jink}, choice = "打出【闪】"},
+    })
+    local before = owner.hp
+    r:useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__archery_attack")}
+    lu.assertEquals(owner.hp, before)
+    lu.assertEquals(r:getCardArea(jink), Card.DiscardPile)
+    lu.assertEquals(r:getCardArea(duel), Card.DrawPile)
+    lu.assertNil(O.authorizationEntry(r, owner))
+    finished = true
+  end)
+  lu.assertTrue(seen and finished)
 end
 
 function Testqiao_only_as:testAocaiDirectUseConsumesAuthorization()
