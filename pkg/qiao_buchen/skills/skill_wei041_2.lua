@@ -49,7 +49,7 @@ skill:addEffect(fk.EventPhaseEnd, {
     if
       not Exchange.isLordPosition(to, false)
       and #choices > 0
-      and M.invoke(to, skill.name, "#qiao_shezhao-change")
+      and M.invoke(to, skill.name, "#qiao_shezhao-change:::" .. table.concat(choices, "+"))
     then
       local name = Change.chooseGeneral(room, to, false, choices, { skill_name = skill.name })
       if name and table.contains(choices, name) then
