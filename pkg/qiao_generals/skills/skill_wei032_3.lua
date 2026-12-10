@@ -67,7 +67,7 @@ local function askRequest(target, player, prompt)
   if choice ~= "request" then return false end
   return room:askToSkillInvoke(player, {
     skill_name = skill.name,
-    prompt = "#qiao__skill_wei032_3-invoke",
+    prompt = "#qiao__skill_wei032_3-invoke:" .. target.id,
   })
 end
 

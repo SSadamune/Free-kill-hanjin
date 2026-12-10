@@ -101,6 +101,7 @@ local playStages = {
   qiao__skill_wei021b_1 = "disrupt",
   qiao__skill_wei021b_2 = "last",
   qiao__skill_shu023_1 = "draw",
+  qiao__skill_wei037_1 = "support",
   qiao__skill_qun022a_1 = "draw",
   qiao__skill_jin020_2 = "last",
   qiao__skill_wu021_2 = "disrupt",

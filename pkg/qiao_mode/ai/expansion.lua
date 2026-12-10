@@ -267,16 +267,6 @@ function M.active(ai, key, fields)
       return card.type == Card.TypeEquip and Cards.priority(ai, card) ~= nil
     end) then return "" end
     return Requests.targets(ai, function(target) if target == ai.player then return 1 end end)
-  elseif key == "#qiao__skill_shu023_1-give" then
-    if ai.player:getHandcardNum() <= 2 then return "" end
-    if not Cost.select(ai, 1, 4, function(id)
-      local card = Fk:getCardById(id)
-      return ai.room:getCardArea(id) == Card.PlayerHand and card.type == Card.TypeEquip
-    end) then return "" end
-    local card = Fk:getCardById(ai:getSelectedCards()[1])
-    return Requests.targets(ai, function(target)
-      if ai:isFriend(target) and target:hasEmptyEquipSlot(card.sub_type) then return 3 - math.min(target.hp, 2) end
-    end)
   elseif key == "#qiao__skill_shu024_1-give" then
     if not Cost.select(ai, 2, 4) then return "" end
     local slash = Fk:cloneCard("qiao__slash")

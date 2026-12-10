@@ -184,7 +184,7 @@ local function bronzeBenefit(ai, use, entry)
   return total
 end
 
-function M.bronzeSparrow(ai, use, choices)
+local function ignoreBenefit(ai, use, choices)
   if not use or use.from ~= ai.player or not use.card then return end
   local natural = Rules.snapshot(ai.room, use)
   local extra = use.extra_data or {}
@@ -200,7 +200,18 @@ function M.bronzeSparrow(ai, use, choices)
       if value and value > bestValue then best, bestValue = choice, value end
     end
   end
-  return best
+  return best, bestValue
+end
+
+function M.bronzeSparrow(ai, use, choices)
+  return ignoreBenefit(ai, use, choices)
+end
+
+function M.tongfaValue(ai, use)
+  local choices = {}
+  for i in ipairs(BronzeSparrow.ignorableEntries(use)) do choices[i] = i end
+  local _, gain = ignoreBenefit(ai, use, choices)
+  return gain or 0
 end
 
 function M.targetScore(ai, card, target, prompt, use)

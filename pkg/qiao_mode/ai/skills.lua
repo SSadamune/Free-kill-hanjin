@@ -35,6 +35,7 @@ local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
+local Cooperation = require "packages.qiao.pkg.qiao_mode.ai.cooperation"
 local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
@@ -118,6 +119,8 @@ function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
   local fields = prompt:split(":")
   local key, player = fields[1] or "", ai.player
+  local cooperative = Cooperation.invoke(ai, key, fields)
+  if cooperative ~= nil then return cooperative end
   local flag = LordFlags.invoke(ai, key, M.promptTarget(ai, fields, 3))
   if flag ~= nil then return flag end
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
@@ -235,6 +238,8 @@ function M.active(ai, data)
     if reply ~= nil then return reply end
   end
   if key == "#qiao-jinchong-replace" then return Pindian.jinchong(ai, M.promptTarget(ai, fields, 3)) or "" end
+  local cooperative = Cooperation.active(ai, key, fields, extra)
+  if cooperative ~= nil then return cooperative end
   local sp = SpRequests.active(ai, skill, key, fields, extra, cancelable)
   if sp ~= nil then return sp end
   local limited = LimitedPlay.active(ai, skill, key, fields, extra)
@@ -732,7 +737,7 @@ function M.play(ai, stage)
       if reply then return reply end
     elseif SkillEffects.playsAt(name, stage) then
       local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, name)
-        or Expansion.play(ai, name, button)
+        or Cooperation.play(ai, name, button) or Expansion.play(ai, name, button)
         or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
         or BuchenBanner.play(ai, name, stage) or ArraySummon.play(ai, name, stage)
       if reply then return reply end
@@ -895,6 +900,8 @@ function M.chosen(ai, data)
 end
 
 function M.poxi(ai, data)
+  local cooperative = Cooperation.poxi(ai, data)
+  if cooperative ~= nil then return cooperative end
   local sp = SpRequests.poxi(ai, data)
   if sp ~= nil then return sp end
   local limited = LimitedPlay.poxi(ai, data)
@@ -907,6 +914,8 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
+  local cooperative = Cooperation.choice(ai, choices, fields)
+  if cooperative then return { cooperative } end
   local sp = SpRequests.choice(ai, choices, fields[1], fields)
   if sp ~= nil then return sp end
   if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
