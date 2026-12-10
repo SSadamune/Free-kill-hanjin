@@ -1118,6 +1118,7 @@ function M.askRestricted(room, player, params)
           directOk = not player:prohibitResponse(entity)
         else
           directOk = not player:prohibitUse(entity)
+            and (not entity.is_passive or passiveUsableInRequest(entity, pattern, extra_data))
         end
       end
       if directOk then
@@ -1168,12 +1169,15 @@ function M.askRestricted(room, player, params)
     if mode == "response" then
       return { from = player, tos = {}, card = Fk:getCardById(action.card) }
     end
+    local realCardData = table.simpleClone(extra_data or {})
+    -- 当前用牌请求允许使用的被动牌也要进入第二步的原生候选。
+    if Fk:getCardById(action.card).is_passive then realCardData.not_passive = false end
     local use = room:askToUseRealCard(player, {
       pattern = tostring(Exppattern{ id = { action.card } }),
       skill_name = params.skill_name or M.RULE_SKILL,
       prompt = params.prompt or "#qiao_only_as_choose",
       expand_pile = { action.card },
-      extra_data = extra_data,
+      extra_data = realCardData,
       skip = true,
       cancelable = true,
     })
