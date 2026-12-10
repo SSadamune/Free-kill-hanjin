@@ -1,8 +1,8 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
-local package = Package:new("qiao_identities", Package.GeneralPack)
+local package = Package:new(Modes.undeterminedPack, Package.GeneralPack)
 package.extensionName = "qiao"
-package.game_modes_whitelist = Modes.names
+package.game_modes_whitelist = Modes.identityModes
 package:loadSkillSkelsByPath("./packages/qiao/pkg/qiao_identities/skills")
 
 local function add(id, name, kingdom, hp, skills)
@@ -15,10 +15,20 @@ end
 Identity.rebels.qiao_heg__reb_wei211 = {responseLimit = function(p) return p:hasSkill("qiao__huocai") and 2 or 1 end}
 Identity.rebels.qiao_heg__reb_qun001 = {}
 Identity.covers.qiao_heg__weixu_songxian = "qun"
+Identity.covers.qiao_heg__spy_diaochan = "qun"
 
 add("qiao_heg__reb_wei211", "魏讽", "wei", 3, {"qingdu", "huocai"})
 add("qiao_heg__reb_qun001", "张脩", "qun", 3, {"shouzhong"})
 add("qiao_heg__weixu_songxian", "魏续＆宋宪", "wei", 4, {"tuidao", "zheji"})
+
+-- Reuse the printed skills and companion registration of the original card.
+local standard = require "packages.qiao.pkg.qiao_generals.data.standard"
+local original = assert(table.find(standard.generals, function(g) return g.id == "qiao_heg__qun003" end))
+local diaochan = General:new(package, "qiao_heg__spy_diaochan", "han", original.hp, nil, General.Female)
+diaochan.trueName = original.name
+diaochan.prefix = "qiao_prefix_spy"
+for _, skill in ipairs(original.skills) do diaochan:addSkill(skill.id) end
+diaochan:addCompanions(original.companions)
 
 Fk:addPostLoadFunc(function()
   local commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
@@ -30,7 +40,9 @@ Fk:addPostLoadFunc(function()
 end)
 
 Fk:loadTranslationTable {
-  qiao_identities = "叛首与叛谍", qiao_prefix_rebel = "叛首", qiao_prefix_spy = "叛谍",
+  qiao_identities = "未定", qiao_prefix_rebel = "叛首", qiao_prefix_spy = "叛谍",
+  qiao_heg__spy_diaochan = "貂蝉", ["#qiao_heg__spy_diaochan"] = original.title,
+  qiao_spy_revealed = "叛谍现身",
   qiao_heg__reb_wei211 = "魏讽", ["#qiao_heg__reb_wei211"] = "霸业的祸乱者",
   qiao_heg__reb_qun001 = "张脩", ["#qiao_heg__reb_qun001"] = "米道元师",
   qiao_heg__weixu_songxian = "魏续＆宋宪", ["#qiao_heg__weixu_songxian"] = "虓虎食报",

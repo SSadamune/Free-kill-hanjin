@@ -5,12 +5,16 @@ local H = require "packages.hegemony.util"
 local S = require "packages.qiao.pkg.qiao_mode.rules.selection"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local ordinary, diaochan = "qiao_heg__qun003", "qiao_heg__spy_diaochan"
 local wei, zhang, spy = "qiao_heg__reb_wei211", "qiao_heg__reb_qun001", "qiao_heg__weixu_songxian"
 
 Testqiao_rebel_spy = {tearDown = rooms.clearRoom}
 local suite = Testqiao_rebel_spy
 local function scene(fn)
-  local room = rooms.initBlankQiaoRoom {"wei","qun","wu","shu","jin","han","han","han"}
+  local room = rooms.createRoom {mode="qiao_free_mode", realSelection=true,
+    blankKingdoms={"wei","qun","wu","shu","jin","han","han","han"},
+    settings={qiao_faction_ban_enabled=false,qiao_kingdom_limit=6}}
   local ok, err
   FkTest.runInRoom(function() ok, err = xpcall(fn, debug.traceback, room, table.unpack(room.players)) end)
   assert(ok, err or "房间未完成结算")
@@ -33,6 +37,17 @@ local function hide(room, p)
   room:setPlayerProperty(p, "kingdom", "unknown")
 end
 
+local function trackIdentityAnimations(room)
+  local events, animate = {}, room.doAnimate
+  function room:doAnimate(kind, data, ...)
+    if kind == "InvokeUltSkill" and (data.name == I.invitation or data.name == "qiao_spy_revealed") then
+      table.insert(events, {data.name, data.player, self:getPlayerById(data.player).general, data.deputy})
+    end
+    return animate(self, kind, data, ...)
+  end
+  return events
+end
+
 function suite:testPrintedPairSelectsCoverOnlyWithSpyMain()
   scene(function(room, a)
     lu.assertTrue(S.canPair(room, spy, "qiao_test__qun_2"))
@@ -43,6 +58,7 @@ function suite:testPrintedPairSelectsCoverOnlyWithSpyMain()
     lu.assertTrue(a:hasSkill("qiao__tuidao"))
     lu.assertEquals(Fk:translate("#" .. spy), "虓虎食报")
     lu.assertEquals(Fk:translate("qiao__tuidao"), "颓盗")
+    lu.assertEquals({Fk:translate(I.invitation), Fk:translate("qiao_spy_revealed")}, {"拉拢人心", "叛谍现身"})
     install(room,a,wei,"wei")
     install(room,a,"qiao_test__wei_1","wei")
     lu.assertFalse(I.isRebel(a))
@@ -54,13 +70,17 @@ function suite:testSpyDeputyPreviewThenForeignRemovalRevealsMain()
   scene(function(room, p, ally)
     install(room, p, spy, "qun")
     hide(room, p)
+    local animations = trackIdentityAnimations(room)
     p:revealGeneral(true)
+    lu.assertEquals(animations, {})
     lu.assertEquals({p.general, p.kingdom}, {"anjiang", "qun"})
     lu.assertTrue(H.compareKingdomWith(p, ally))
     H.removeGeneral(p, false)
     lu.assertEquals({p.general, p.kingdom}, {spy, "wei"})
     lu.assertFalse(H.compareKingdomWith(p, ally))
     lu.assertTrue(Exchange.isRemovalProtected(p, false))
+    p:revealGeneral(false)
+    lu.assertEquals(animations, {{"qiao_spy_revealed", p.id, spy, false}})
   end)
 end
 
@@ -74,6 +94,7 @@ function suite:testTwoRebelsDeclareInOrderWithSeparateResponseCaps()
     local eligible = {[c]=true,[d]=true,[e]=true}
     room:setTag("qiao_rebel_state", {})
     hide(room, b)
+    local animations = trackIdentityAnimations(room)
     fixture.withSkillRequests(room, I.invitation, {
       askToChoice = function(_, who, params)
         if params.prompt == "#qiao_rebel-found" then
@@ -90,6 +111,8 @@ function suite:testTwoRebelsDeclareInOrderWithSeparateResponseCaps()
       end,
     }, function() b:revealGeneral(true) end)
     lu.assertEquals(founders, {order[1].id, order[2].id})
+    lu.assertEquals(animations, {{I.invitation, order[1].id, order[1].general, false},
+      {I.invitation, order[2].id, order[2].general, false}})
     lu.assertNotEquals(a.kingdom, b.kingdom)
     lu.assertEquals({#responders[a], #responders[b]}, {2,1})
     for _, actor in ipairs(order) do
@@ -328,8 +351,8 @@ function suite:testNativeOpeningStoresRealFactionAndRevealsAllThreePrintedCards(
     return replies
   end
   local started, err = pcall(function()
-    native = rooms.createRoom{mode="qiao_heg_mode",realSelection=true,
-      settings={enableFreeAssign=true,qiao_faction_ban_enabled=false}}
+    native = rooms.createRoom{mode="qiao_free_mode",realSelection=true,
+      settings={enableFreeAssign=true,qiao_faction_ban_enabled=false,qiao_kingdom_limit=6}}
   end)
   S.ask = original
   assert(started,err)
@@ -390,6 +413,96 @@ function suite:testCommanderWineSavesDyingBorrowerAndGrantsXianzhenying()
     lu.assertEquals({asks,borrower.dead,borrower.dying,borrower.hp}, {1,false,false,1})
     lu.assertEquals(borrower.general,"qiao_heg__retinue_xianzhenying")
   end)
+end
+
+function suite:testCollectionExcludesUndeterminedEvenWithFreeAssignment()
+  local room = rooms.createRoom{mode=Modes.collection, realSelection=true,
+    settings={enableFreeAssign=true, qiao_faction_ban_enabled=false}}
+  lu.assertFalse(table.contains(room:getGameMode().whitelist, Modes.undeterminedPack))
+  lu.assertEquals(Fk:translate(Modes.undeterminedPack), "未定")
+  local offers = {"qiao_test__qun_1", "qiao_test__qun_2"}
+  local guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+  lu.assertEquals(guest.pairKingdoms(room, diaochan, offers[2]), {})
+  local model = S.askData(room, offers).component.model.prop
+  lu.assertEquals(model.extraData.excludedPack, Modes.undeterminedPack)
+  for _, name in ipairs({wei, zhang, spy, diaochan}) do
+    lu.assertFalse(table.contains(room.general_pile, name))
+    for _, p in ipairs(room.players) do
+      lu.assertNotEquals(p:getMark("__heg_general"), name)
+      lu.assertNotEquals(p:getMark("__heg_deputy"), name)
+    end
+    lu.assertFalse(S.offered(room, {name}, name))
+    lu.assertFalse(S.canPair(room, name, offers[2]))
+    local result = assert(S.validate(room, offers, {name, offers[2]}))
+    lu.assertTrue(result.fallback)
+  end
+  local ok, err
+  FkTest.runInRoom(function()
+    ok, err = xpcall(function()
+      local p = room.players[1]
+      local animations = trackIdentityAnimations(room)
+      install(room, p, diaochan, "qun")
+      hide(room, p)
+      p:revealGeneral(true)
+      p:revealGeneral(false)
+      lu.assertNil(I.spyCover(p))
+      install(room, p, zhang, "qun")
+      lu.assertFalse(I.isRebel(p))
+      lu.assertNil(room:getTag("qiao_rebel_state"))
+      lu.assertEquals(animations, {})
+    end, debug.traceback)
+  end)
+  assert(ok, err)
+end
+
+-- Seed one seat's two offered cards, then use the normal ChooseGeneral request,
+-- same-name validation, opening marks and native reveal events for both directions.
+local function chooseDiaochanVersion(from, to)
+  local partner = "qiao_test__qun_2"
+  local ask, seat = S.ask
+  S.ask = function(room, players, offers, assigned)
+    seat = players[1]
+    offers[seat] = {from, partner}
+    local model = S.askData(room, offers[seat]).component.model.prop
+    assert(not model.convertDisabled and not S.freeAssign(room))
+    assert(table.contains(model.extraData.pairing[to], partner))
+    assert(not S.canPair(room, from, to))
+    FkTest.setNextReplies(seat, {{to, partner}})
+    return ask(room, players, offers, assigned)
+  end
+  local started, room = pcall(rooms.createRoom, {mode=Modes.free, realSelection=true,
+    settings={_mode={[Modes.sameConvertSetting]=true, qiao_kingdom_limit=6}}})
+  S.ask = ask
+  assert(started, room)
+  local ok, err
+  FkTest.runInRoom(function()
+    ok, err = xpcall(function()
+      local basic, alternate = Fk.generals[ordinary], Fk.generals[diaochan]
+      lu.assertEquals(alternate:getSkillNameList(), basic:getSkillNameList())
+      lu.assertEquals(alternate.companions, basic.companions)
+      lu.assertEquals({alternate.trueName, alternate.gender, alternate.maxHp, alternate.kingdom},
+        {basic.trueName, basic.gender, basic.maxHp, "han"})
+      lu.assertTrue(S.canPair(room, diaochan, "qiao_test__han_2"))
+      lu.assertEquals({seat:getMark("__heg_general"),seat:getMark("__heg_deputy")}, {to,partner})
+      local animations = trackIdentityAnimations(room)
+      seat:revealGeneral(true)
+      lu.assertEquals({seat.general,seat.kingdom},{"anjiang","qun"})
+      lu.assertEquals(animations,{})
+      seat:revealGeneral(false)
+      lu.assertEquals({seat.general,seat.kingdom},{to,to == diaochan and "han" or "qun"})
+      lu.assertEquals(animations, to == diaochan and {{"qiao_spy_revealed",seat.id,to,false}} or {})
+      for _, name in ipairs(basic:getSkillNameList()) do lu.assertTrue(seat:hasSkill(name)) end
+    end, debug.traceback)
+  end)
+  assert(ok, err)
+end
+
+function suite:testFreeModeConvertsOrdinaryDiaochanToHanSpy()
+  chooseDiaochanVersion(ordinary, diaochan)
+end
+
+function suite:testFreeModeConvertsHanSpyBackToOrdinaryDiaochan()
+  chooseDiaochanVersion(diaochan, ordinary)
 end
 
 return {name="qiao_rebel_spy"}

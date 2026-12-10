@@ -1,5 +1,6 @@
 -- Printed special identities. The printed spy kingdom stays the original kingdom.
 local H = require "packages.hegemony.util"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local M = {
   rebels = {},
@@ -7,22 +8,37 @@ local M = {
   invitation = "qiao_rebel_invite",
 }
 
+local function enabled(room)
+  return room and Modes.allowsPack(room:getSettings("gameMode"), Modes.undeterminedPack)
+end
+
+-- Match the native limited-skill display window before the next public event.
+function M.animate(room, owner, name)
+  room:doAnimate("InvokeUltSkill", {name = name, player = owner.id, deputy = false})
+  room:delay(2000)
+end
+
 local function actualMain(p)
   return p.general == "anjiang" and p:getMark("__heg_general") or p.general
 end
 
 function M.isRebel(p)
-  return p and M.rebels[actualMain(p)] ~= nil
+  return p and M.rebels[actualMain(p)] ~= nil and enabled(Fk:currentRoom())
+end
+
+function M.printedCover(room, name)
+  local cover = M.covers[name]
+  if cover and enabled(room) then return cover end
 end
 
 function M.spyCover(p)
   if not p then return end
-  local cover = M.covers[actualMain(p)]
+  local cover = M.printedCover(Fk:currentRoom(), actualMain(p))
   if cover and p:getMark("__heg_init_kingdom") == cover then return cover end
 end
 
 function M.publiclyProtected(p, deputy)
-  return not deputy and p and (M.rebels[p.general] ~= nil or M.spyCover(p) and p.general ~= "anjiang") or false
+  return not deputy and p and (p.general ~= "anjiang" and (M.isRebel(p) or M.spyCover(p) ~= nil)) or false
 end
 
 function M.selfProtected(p, deputy)
@@ -60,7 +76,7 @@ function M.installRoom(room)
 end
 
 function M.fixedFaction(p)
-  return M.isRebel(p) or M.spyCover(p) or p:getMark("__heg_join_wild") ~= 0
+  return enabled(Fk:currentRoom()) and (M.isRebel(p) or M.spyCover(p) or p:getMark("__heg_join_wild") ~= 0)
 end
 
 local function capacity(room, p, kingdom)
@@ -79,6 +95,7 @@ end
 
 -- Called before the engine decides the first reveal's kingdom (and before overflow).
 function M.beforeReveal(room, p, deputy)
+  if not enabled(room) then return end
   local cover = M.spyCover(p)
   local previous = p.kingdom
   local intended = p:getMark("__heg_kingdom")
@@ -116,6 +133,7 @@ function M.afterHide(room, p)
 end
 
 function M.beforeVictory(room, faction)
+  if not enabled(room) then return false end
   local spies = exposed(room, faction)
   for _, p in ipairs(spies) do
     if p.general == "anjiang" and p.kingdom == faction then p:revealGeneral(false) end
@@ -155,6 +173,7 @@ local function invite(room, owner)
   if #countries == 0 then return end
   local country = room:askToChoice(owner, {choices = countries, skill_name = M.invitation, prompt = "#qiao_rebel-found"})
   if not table.contains(countries, country) then return end
+  M.animate(room, owner, M.invitation)
   owner.tag.qiao_rebel_started = true
   local spec = M.rebels[actualMain(owner)]
   local remaining = spec and spec.responseLimit and spec.responseLimit(owner) or 1

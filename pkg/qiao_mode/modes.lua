@@ -9,6 +9,14 @@ local M = {
 
 M.lockedModes = { M.landlord, M.twoVsTwo, M.humanVsAI }
 M.names = { M.collection, M.free, M.locked, table.unpack(M.lockedModes) }
+-- The collection filters the unassigned pack even when free assignment is enabled.
+M.undeterminedPack = "qiao_identities"
+M.identityModes = {M.free, M.locked, table.unpack(M.lockedModes)}
+
+function M.allowsPack(mode, pack)
+  return pack ~= M.undeterminedPack or table.contains(M.identityModes, mode)
+end
+
 M.sameConvertSetting = "qiao_enable_same_convert"
 
 function M.sameConvertEnabled(name, modeSettings)

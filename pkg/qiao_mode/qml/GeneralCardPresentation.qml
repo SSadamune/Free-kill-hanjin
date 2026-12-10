@@ -13,6 +13,7 @@ QtObject {
   property var factions: ({})
   property var registeredGuests: ({})
   property bool inRoom: false
+  readonly property var spyCovers: Lua.ev('require("packages.qiao.pkg.qiao_mode.rules.special_identity").covers') ?? ({})
 
   function sanitizeFactions(list) {
     const result = [];
@@ -39,6 +40,10 @@ QtObject {
 
   function appearanceFor(name) {
     if (!name || name === "anjiang") return { factions: [] };
+    const cover = spyCovers[name];
+    if (cover) {
+      return { factions: [Ltk.getGeneralData(name).kingdom], cover: cover };
+    }
     if (inRoom) {
       const resolved = factions?.[name];
       return {

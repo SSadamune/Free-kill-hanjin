@@ -1,6 +1,6 @@
 # 魏续＆宋宪 · 虓虎食报
 
-魏字群框，牌面 2 个阴阳鱼。卡面保留编号 XXX，程序 ID 为 `qiao_heg__weixu_songxian`。[主副将与叛谍身份](../../special-identities.md#叛谍)
+真魏、假群，左上标示两种势力，群色边框。牌面 2 个阴阳鱼。卡面保留编号 XXX，程序 ID 为 `qiao_heg__weixu_songxian`。[主副将与叛谍身份](../../special-identities.md#叛谍)
 
 <a id="weixu-songxian-1"></a>
 
