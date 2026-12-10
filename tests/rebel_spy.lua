@@ -167,7 +167,7 @@ function suite:testDualKingdomDeputyOffersOrdinaryAndSpyCombinations()
   end)
 end
 
-function suite:testRecruitedZhugedanKeepsCountryAfterJuyi()
+local function checkZhugedanJuyi(deputyRemoval, joinCountry)
   scene(function(room, rebel, member)
     local general, skill = "qiao_heg__weiwu050", "qiao__skill_weiwu050_2"
     install(room, rebel, zhang, "qun")
@@ -175,28 +175,69 @@ function suite:testRecruitedZhugedanKeepsCountryAfterJuyi()
     hide(room, member)
     room:setTag("qiao_rebel_state", {})
     room:setTag("qiao_juyi_seen", false)
+    local invitations = 0
     fixture.withSkillRequests(room, I.invitation, {
       askToChoice = function(_, who, params)
-        if who == rebel or who == member then return params.choices[1] end
+        if who == rebel then return params.choices[1] end
+        if who == member then
+          invitations = invitations + 1
+          lu.assertEquals(member.kingdom, "wei")
+          return joinCountry and "qiao_rebel_join" or "Cancel"
+        end
         return "Cancel"
       end,
-    }, function() member:revealGeneral(true) end)
+    }, function()
+      if deputyRemoval == "beforeInvitation" then
+        lu.assertEquals({member.general, member.deputyGeneral}, {"anjiang", "anjiang"})
+        H.removeGeneral(member, true)
+        lu.assertTrue(Exchange.isSoldier(member.deputyGeneral))
+      else
+        member:revealGeneral(true)
+      end
+    end)
+    lu.assertEquals(invitations, 1)
+    local country = joinCountry and rebel.kingdom or "wei"
     lu.assertEquals({member.general, member.kingdom, member:getMark("__heg_join_wild")},
-      {"anjiang", rebel.kingdom, 1})
-    local country, hand, wild = member.kingdom, member:getHandcardNum(), member:getMark("@!!wild")
+      {"anjiang", country, joinCountry and 1 or 0})
+    if deputyRemoval == "afterInvitation" then
+      H.removeGeneral(member, true)
+      lu.assertTrue(Exchange.isSoldier(member.deputyGeneral))
+      lu.assertEquals({member.general, member.kingdom, member:getMark("__heg_join_wild")}, {"anjiang", country, 1})
+    end
+    local hand, wild = member:getHandcardNum(), member:getMark("@!!wild")
     local count, seen = 0, 0
     for _ in pairs(H.getKingdomPlayersNum(room)) do count = count + 1 end
     fixture.withSkillRequests(room, skill, {
-      askToSkillInvoke = function() return true end,
+      askToSkillInvoke = function()
+        lu.assertEquals(member.kingdom, country)
+        return true
+      end,
       askToGuanxing = function(self, who, params, original)
         seen = #params.cards
         return original(self, who, params)
       end,
     }, function() member:revealGeneral(false) end)
     lu.assertEquals({seen, member:getHandcardNum()}, {count, hand + count})
+    local finalCountry = joinCountry and country or "wild"
     lu.assertEquals({member.kingdom, member.role, member:getMark("__heg_kingdom"), member:getMark("@!!wild")},
-      {country, country, country, wild})
+      {finalCountry, finalCountry, finalCountry, joinCountry and wild or wild + 1})
   end)
+end
+
+function suite:testRecruitedZhugedanKeepsCountryAfterJuyi()
+  checkZhugedanJuyi(nil, true)
+end
+
+function suite:testRecruitedZhugedanKeepsCountryAfterHiddenWeiDeputyRemoved()
+  checkZhugedanJuyi("beforeInvitation", true)
+end
+
+function suite:testRecruitedZhugedanKeepsCountryWhenWeiDeputyRemovedAfterJoining()
+  checkZhugedanJuyi("afterInvitation", true)
+end
+
+function suite:testZhugedanDeclinesInvitationAfterHiddenWeiDeputyRemoved()
+  checkZhugedanJuyi("beforeInvitation", false)
 end
 
 function suite:testRemovingLastUndeterminedPlayerStartsInvitationAfterCard()
