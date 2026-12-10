@@ -35,12 +35,9 @@ local function storeDualFactions(room)
   room:setTag(Guest.key, map)
 end
 
-local function createRoom(mode, settings)
-  local room = support.createRoom {
-    mode = mode or "qiao_heg_mode",
-    realSelection = true,
-    settings = settings or {},
-  }
+local function createRoom(kingdoms)
+  -- 替换武将牌会保留座位原有的身份。普通首次明置用例从已知常规势力开始。
+  local room = support.initBlankQiaoRoom(kingdoms or { "wei", "shu", "wu", "jin", "han", "qun", "wei", "shu" })
   storeDualFactions(room)
   return room
 end
@@ -113,17 +110,18 @@ end
 function Testqiao_deferred_kingdom:testFirstRevealAsksAmongLegalFactions()
   local room = createRoom()
   local player = room.players[1]
+  local calls
   FkTest.runInRoom(function()
     hiddenPair(room, player)
-    local calls = withAskKingdom("shu", function()
+    calls = withAskKingdom("shu", function()
       player:revealGeneral(false)
     end)
-    lu.assertEquals(calls, 1, "首次明置应询问一次势力")
-    lu.assertEquals(player.kingdom, "shu")
-    lu.assertEquals(player:getMark("__heg_kingdom"), "shu")
-    lu.assertEquals(player:getMark("__heg_init_kingdom"), "shu")
-    lu.assertNil(Deferred.options(room, player), "确定后应清除候选")
   end)
+  lu.assertEquals(calls, 1, "首次明置应询问一次势力")
+  lu.assertEquals(player.kingdom, "shu")
+  lu.assertEquals(player:getMark("__heg_kingdom"), "shu")
+  lu.assertEquals(player:getMark("__heg_init_kingdom"), "shu")
+  lu.assertNil(Deferred.options(room, player), "确定后应清除候选")
 end
 
 function Testqiao_deferred_kingdom:testForcedRevealSkipsFactionPrompt()
@@ -196,8 +194,7 @@ end
 function Testqiao_deferred_kingdom:testChosenFactionCanOverflowIntoWild()
   -- 四名魏势力角色已经明置。主测座位从普通蜀将开始，避免随机开局
   -- 在替换武将牌时先成为野心家，跳过本例要验证的首次势力询问。
-  local room = support.initBlankQiaoRoom { "shu", "wei", "wei", "wei", "wei", "han", "wu", "jin" }
-  storeDualFactions(room)
+  local room = createRoom { "shu", "wei", "wei", "wei", "wei", "han", "wu", "jin" }
   local player = room.players[1]
   local calls
   FkTest.runInRoom(function()
