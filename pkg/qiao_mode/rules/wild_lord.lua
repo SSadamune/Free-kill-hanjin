@@ -78,6 +78,15 @@ function M.found(room, player, originalKingdom)
   room:setPlayerMark(player, "_wild_gained", 1) -- “野”势力的君主没有可消耗的野心家标记。
 end
 
+-- 只有首次定势力导致超员的普通角色才可凭此归附嘉平。
+function M.joinOnOverflow(room, player)
+  local holder = M.holder(room)
+  if player:getMark("__heg_wild") == 1 or not holder or holder == player or not holder.tag.qiao_jiaping_country then return false end
+  M.join(room, player, holder.tag.qiao_jiaping_country)
+  Commander.flushConversions(room)
+  return true
+end
+
 function M.onWildReveal(player)
   if player.tag.qiao_jiaping_country then
     if player.general ~= M.general then M.join(player.room, player, player.tag.qiao_jiaping_country) end
@@ -93,11 +102,7 @@ function M.onWildReveal(player)
     return other ~= player and other.kingdom == intended
   end)
   local max = rules.max_kingdom_players(player.room)
-  local holder = count >= max and M.holder(player.room)
-  if holder and holder ~= player and holder.tag.qiao_jiaping_country then
-    M.join(player.room, player, holder.tag.qiao_jiaping_country)
-    Commander.flushConversions(player.room)
-  end
+  if count >= max then M.joinOnOverflow(player.room, player) end
 end
 
 return M

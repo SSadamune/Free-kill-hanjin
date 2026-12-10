@@ -2,6 +2,7 @@
 -- 以及响应效果按全部候选势力判断并在亮将时固定该势力。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
+local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
 local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
@@ -129,6 +130,112 @@ function Testqiao_deferred_kingdom:testFirstRevealAsksAmongLegalFactions()
     lu.assertEquals(player:getMark("__heg_init_kingdom"), "shu")
     lu.assertNil(Deferred.options(room, player), "确定后应清除候选")
   end)
+end
+
+local function changePool(room)
+  room.general_pile = {}
+  for _, k in ipairs({"wei", "shu"}) do
+    for i = 1, 3 do
+      local name = "qiao_test__" .. k .. "_" .. i
+      table.insert(room.general_pile, name)
+      table.removeOne(room.disabled_generals, name)
+    end
+  end
+  Guest.ensure(room, room.general_pile)
+end
+
+function Testqiao_deferred_kingdom:testNormalChangeAsksBeforeOfferingThreeGenerals()
+  local room = createRoom()
+  local player = room.players[1]
+  local offered, chosen, stateAtOffer, calls, completed = {}, nil, nil, 0, false
+  FkTest.runInRoom(function()
+    hiddenPair(room, player)
+    changePool(room)
+    local ask, askKingdom = room.askToCustomDialog, Selection.askKingdom
+    fixture.withSkillRequests(room, "change_general", {
+      askToCustomDialog = function(self, who, params)
+        local names = params.component.prop.candidates
+        offered = table.map(names, function(n) return Fk.generals[n].kingdom end)
+        stateAtOffer = {who.kingdom, who.role, who.general, who.deputyGeneral}
+        chosen = names[#names]
+        FkTest.setNextReplies(who, {{general = chosen}})
+        return ask(self, who, params)
+      end,
+    }, function()
+      calls = withAskKingdom(function(legal)
+        lu.assertEquals(legal, {"wei", "shu"})
+        FkTest.setNextReplies(player, {{"shu"}})
+        return askKingdom(room, player, legal)
+      end, function() completed = Change.change(room, player, true) end)
+    end)
+  end)
+  lu.assertEquals({calls, offered, completed, player.kingdom},
+    {1, {"shu", "shu", "shu"}, true, "shu"})
+  lu.assertEquals(stateAtOffer, {"shu", "shu", "anjiang", "anjiang"})
+  lu.assertEquals({player.general, player.deputyGeneral}, {"anjiang", chosen})
+  lu.assertEquals(player:getMark("__heg_init_kingdom"), "shu")
+  lu.assertNil(Deferred.options(room, player))
+end
+
+function Testqiao_deferred_kingdom:testChangePreviewUsesAllPendingFactionsWithoutDeclaring()
+  local room = createRoom()
+  local player = room.players[1]
+  local preview, specified, pending, empty, final
+  FkTest.runInRoom(function()
+    hiddenPair(room, player)
+    changePool(room)
+    room.general_pile = {"qiao_test__shu_1"}
+    preview = Change.candidates(room, player, true)
+    specified = Change.candidates(room, player, true, {kingdoms = {"wei"}})
+    room.general_pile = {}
+    empty = Change.change(room, player, true)
+    pending = Deferred.options(room, player)
+    final = player.kingdom
+  end)
+  lu.assertEquals(preview, {"qiao_test__shu_1"})
+  lu.assertEquals(specified, {})
+  lu.assertEquals({empty, pending, final}, {false, {"wei", "shu"}, "unknown"})
+end
+
+function Testqiao_deferred_kingdom:testChangeDeclaresAtCapacityAndStillOffersDepartedFaction()
+  local room = createRoom()
+  local player = room.players[1]
+  local changed, legal, public, roleDuringOffer
+  FkTest.runInRoom(function()
+    hiddenPair(room, player)
+    changePool(room)
+    for i = 2, 5 do room:setPlayerProperty(room.players[i], "kingdom", "shu") end
+    FkTest.setNextReplies(player, {{"shu"}})
+    fixture.withSkillRequests(room, "change_general", {
+      askToCustomDialog = function(_, who, params)
+        local names = params.component.prop.candidates
+        legal = table.map(names, function(n) return Fk.generals[n].kingdom end)
+        public, roleDuringOffer = who.kingdom, who.role
+        return {general = names[1]}
+      end,
+    }, function() changed = Change.change(room, player, false) end)
+  end)
+  lu.assertEquals({changed, legal, public, roleDuringOffer}, {true, {"shu","shu","shu"}, "wild", "wild"})
+  lu.assertEquals({player:getMark("__heg_kingdom"), player.deputyGeneral}, {"shu", "anjiang"})
+end
+
+function Testqiao_deferred_kingdom:testHiddenExchangeRejectedAndOrdinaryRemovalResolvesFaction()
+  local room = createRoom()
+  local player = room.players[1]
+  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local heg = require "packages.hegemony.util"
+  local result, reason, pending
+  FkTest.runInRoom(function()
+    hiddenPair(room, player)
+    result, reason = exchange.exchange(room, {player=player, isDeputy=false}, {player=player, isDeputy=true})
+    pending = Deferred.options(room, player)
+    FkTest.setNextReplies(player, {{"shu"}})
+    heg.removeGeneral(player, true)
+  end)
+  lu.assertEquals({result, reason, pending}, {false, "not_revealed", {"wei","shu"}})
+  lu.assertTrue(exchange.isSoldier(player.deputyGeneral))
+  lu.assertEquals({player.general, player.kingdom}, {"anjiang", "shu"})
+  lu.assertNil(Deferred.options(room, player))
 end
 
 function Testqiao_deferred_kingdom:testForcedRevealSkipsFactionPrompt()

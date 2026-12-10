@@ -195,6 +195,18 @@ local function setPrivateRole(room, player, kingdom)
   room:notifyProperty(player, player, "role")
 end
 
+--- 声明势力但不明置旧牌。变更检索按所声明的势力，人数满时角色按天然野心家处理。
+function M.determineForEffect(room, player, pending)
+  local choice = require("packages.qiao.pkg.qiao_mode.rules.selection").askKingdom(room, player, pending)
+  if player.dead or player:isRemoved() or not Deferred.includes(player, choice) then return false end
+  local overflow = not FaqRules.guaranteed_kingdom(room, player) and M.population_blocks(room, player, choice)
+  Deferred.commit(room, player, choice)
+  local actual = overflow and "wild" or choice
+  room:setPlayerProperty(player, "kingdom", actual)
+  if not (overflow and WildLord.joinOnOverflow(room, player)) then setPrivateRole(room, player, actual) end
+  return true
+end
+
 -- 与普通明置一致，在当前结算结束后派发明置后时机。
 local function afterAscensionReveal(room, player, general)
   local flow = { GameEvent.Game, GameEvent.Round, GameEvent.Turn, GameEvent.Phase }
