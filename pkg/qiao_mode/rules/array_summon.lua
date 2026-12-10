@@ -1,6 +1,7 @@
 -- 汉晋阵法召唤。来源同步只发布明置将牌上的阵法技；选择亮将只在服务端进行。
 local H = require "packages.hegemony.util"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = { skill = "qiao__array_summon", labels = { formation = "qiao_array_formation", siege = "qiao_array_siege" } }
 
@@ -95,18 +96,17 @@ function M.choices(room, player)
 end
 
 local function respond(room, target, player, kind)
-  -- 国战 revealGeneral 依选将时已确定的本局势力亮将，客将沿用同一结果。
-  -- 野心家主将明置会立即转野，只有单亮副将能加入发动者的队列或围攻。
+  -- 叛谍主、副将可响应不同势力的召唤；野心家只能单亮副将响应。
   local choices = {}
   local main = "revealMain:::" .. target:getMark("__heg_general")
   local deputy = "revealDeputy:::" .. target:getMark("__heg_deputy")
-  if target:getMark("__heg_kingdom") == player.kingdom then
-    if target.general == "anjiang" and target:getMark("__heg_wild") ~= 1 and not target:prohibitReveal() then
-      table.insert(choices, main)
-    end
-    if target.deputyGeneral == "anjiang" and not target:prohibitReveal(true) then
-      table.insert(choices, deputy)
-    end
+  if target.general == "anjiang" and target:getMark("__heg_wild") ~= 1 and not target:prohibitReveal()
+    and Identity.revealKingdom(target, false) == player.kingdom then
+    table.insert(choices, main)
+  end
+  if target.deputyGeneral == "anjiang" and not target:prohibitReveal(true)
+    and Identity.revealKingdom(target, true) == player.kingdom then
+    table.insert(choices, deputy)
   end
   local prompt = (#choices == 0 and "#qiao_array_pass_" or "#qiao_array_respond_") .. kind
   if #choices == 2 then table.insert(choices, "revealAll") end

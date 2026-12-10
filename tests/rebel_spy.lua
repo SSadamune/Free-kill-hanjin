@@ -84,6 +84,177 @@ function suite:testSpyDeputyPreviewThenForeignRemovalRevealsMain()
   end)
 end
 
+local function summonSpy(kingdom, general, deputy)
+  scene(function(room, owner, target)
+    local array = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
+    install(room, owner, general, kingdom)
+    install(room, target, spy, "qun")
+    hide(room, target)
+    -- Opening selection keeps the real kingdom in this mark even for a covered spy.
+    room:setPlayerMark(target, "__heg_kingdom", "wei")
+    owner:hideGeneral(false)
+    owner:revealGeneral(false)
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    local offered
+    local choice = deputy and "revealDeputy:::qiao_test__qun_2" or "revealMain:::" .. spy
+    fixture.withSkillRequests(room, array.skill, {
+      askToChoice = function(_, who, params)
+        if who ~= target then return "Cancel" end
+        offered = table.simpleClone(params.choices)
+        return table.contains(offered, choice) and choice or "Cancel"
+      end,
+    }, function()
+      local reply = FkTest.ReplyUseSkill(array.skill, {}, {})
+      reply.interaction_data = array.labels.formation
+      room:handleUseCardReply(owner, reply)
+    end)
+    lu.assertEquals(offered, {choice, "Cancel"})
+    lu.assertEquals(target.kingdom, kingdom)
+    lu.assertEquals(target.general, deputy and "anjiang" or spy)
+    lu.assertEquals(target.deputyGeneral, deputy and "qiao_test__qun_2" or "anjiang")
+    lu.assertTrue(H.inFormationRelation(owner, target))
+  end)
+end
+
+function suite:testQunArraySummonsOnlySpyDeputy()
+  summonSpy("qun", "qiao_heg__qun024", true)
+end
+
+function suite:testWeiArraySummonsOnlySpyMain()
+  summonSpy("wei", "qiao_heg__wei018", false)
+end
+
+function suite:testJianglueOffersCoveredSpyOnlyItsQunDeputy()
+  scene(function(room, owner, target)
+    local name = "qiao__skill_shu023_1"
+    install(room, owner, "qiao_heg__shu023", "shu")
+    room:changeKingdom(owner, "qun")
+    install(room, target, spy, "qun")
+    hide(room, target)
+    room:setPlayerMark(target, "__heg_kingdom", "wei")
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    local choice, offered = "revealDeputy:::qiao_test__qun_2", nil
+    local hp = target.maxHp
+    fixture.withSkillRequests(room, name, {
+      askToChoice = function(_, who, params)
+        if who ~= target then return "Cancel" end
+        offered = table.simpleClone(params.choices)
+        return table.contains(offered, choice) and choice or "Cancel"
+      end,
+    }, function() room:handleUseCardReply(owner, FkTest.ReplyUseSkill(name, {}, {})) end)
+    lu.assertEquals(offered, {choice, "Cancel"})
+    lu.assertEquals({target.general, target.kingdom, target.maxHp}, {"anjiang", "qun", hp + 1})
+  end)
+end
+
+function suite:testDualKingdomDeputyOffersOrdinaryAndSpyCombinations()
+  scene(function(room, player)
+    local partner = "qiao_heg__qunwei048"
+    local pair = {spy, partner}
+    local result = S.validate(room, pair, pair)
+    lu.assertFalse(result.fallback)
+    lu.assertEquals(result.kingdoms, {"wei", "qun"})
+    for _, kingdom in ipairs(result.kingdoms) do
+      local locked = S.validate(room, pair, pair, kingdom)
+      lu.assertFalse(locked.fallback)
+      lu.assertEquals(locked.kingdoms, {kingdom})
+      FkTest.setNextReplies(player, {{kingdom}})
+      lu.assertEquals(S.askKingdom(room, player, result.kingdoms), kingdom)
+    end
+    lu.assertFalse(S.canPair(room, partner, spy, "qun"))
+  end)
+end
+
+function suite:testRecruitedZhugedanKeepsCountryAfterJuyi()
+  scene(function(room, rebel, member)
+    local general, skill = "qiao_heg__weiwu050", "qiao__skill_weiwu050_2"
+    install(room, rebel, zhang, "qun")
+    install(room, member, general, "wei")
+    hide(room, member)
+    room:setTag("qiao_rebel_state", {})
+    room:setTag("qiao_juyi_seen", false)
+    fixture.withSkillRequests(room, I.invitation, {
+      askToChoice = function(_, who, params)
+        if who == rebel or who == member then return params.choices[1] end
+        return "Cancel"
+      end,
+    }, function() member:revealGeneral(true) end)
+    lu.assertEquals({member.general, member.kingdom, member:getMark("__heg_join_wild")},
+      {"anjiang", rebel.kingdom, 1})
+    local country, hand, wild = member.kingdom, member:getHandcardNum(), member:getMark("@!!wild")
+    local count, seen = 0, 0
+    for _ in pairs(H.getKingdomPlayersNum(room)) do count = count + 1 end
+    fixture.withSkillRequests(room, skill, {
+      askToSkillInvoke = function() return true end,
+      askToGuanxing = function(self, who, params, original)
+        seen = #params.cards
+        return original(self, who, params)
+      end,
+    }, function() member:revealGeneral(false) end)
+    lu.assertEquals({seen, member:getHandcardNum()}, {count, hand + count})
+    lu.assertEquals({member.kingdom, member.role, member:getMark("__heg_kingdom"), member:getMark("@!!wild")},
+      {country, country, country, wild})
+  end)
+end
+
+function suite:testRemovingLastUndeterminedPlayerStartsInvitationAfterCard()
+  scene(function(room, rebel, hidden, ally)
+    install(room, rebel, zhang, "qun")
+    hide(room, hidden)
+    room:setCurrent(rebel)
+    room:setTag("qiao_rebel_state", {})
+    local card = Fk:cloneCard("qiao__lure_tiger")
+    local declarations, during = 0, nil
+    local trigger = room.logic.trigger
+    function room.logic:trigger(event, target, data, ...)
+      if event == fk.CardUseFinished and data.card == card then during = declarations end
+      return trigger(self, event, target, data, ...)
+    end
+    fixture.withSkillRequests(room, I.invitation, {
+      askToChoice = function(_, who, params)
+        if who == rebel then
+          declarations = declarations + 1
+          return params.choices[1]
+        end
+        assert(who ~= hidden, "移出者收到了拉拢询问")
+        return who == ally and params.choices[1] or "Cancel"
+      end,
+    }, function() room:useCard{from = rebel, tos = {hidden}, card = card} end)
+    lu.assertTrue(hidden:isRemoved())
+    lu.assertEquals({during, declarations}, {0, 1})
+    lu.assertEquals({ally.kingdom, ally:getMark("__heg_join_wild")}, {rebel.kingdom, 1})
+  end)
+end
+
+function suite:testZhuangjieReplacesRewardAndPreservesKillInvitation()
+  scene(function(room, rebel, hidden, ally, _, _, victim, fuxie)
+    install(room, rebel, zhang, "qun")
+    install(room, fuxie, "qiao_heg__han050", "han")
+    hide(room, hidden)
+    clear(room, rebel)
+    local discarded = give(room, rebel)
+    local declarations = 0
+    fixture.withSkillRequests(room, I.invitation, {
+      askToChoice = function(_, who, params)
+        if who == rebel then
+          declarations = declarations + 1
+          lu.assertEquals(room:getCardArea(discarded), Card.DiscardPile)
+          return params.choices[1]
+        end
+        return who == ally and params.choices[1] or "Cancel"
+      end,
+    }, function() room:killPlayer{who = victim, killer = rebel} end)
+    lu.assertTrue(victim.dead)
+    lu.assertEquals(room:getCardArea(discarded), Card.DiscardPile)
+    lu.assertEquals({rebel:getHandcardNum(), rebel:getMark("qiao_baoshi_reward"), rebel:getMark("qiao_baoshi_punishment")},
+      {0, 0, 0})
+    lu.assertEquals(declarations, 1)
+    lu.assertEquals({ally.kingdom, ally:getMark("__heg_join_wild")}, {rebel.kingdom, 1})
+  end)
+end
+
 function suite:testTwoRebelsDeclareInOrderWithSeparateResponseCaps()
   scene(function(room, a, b, c, d, e)
     install(room, a, wei, "wei")

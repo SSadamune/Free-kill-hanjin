@@ -37,6 +37,14 @@ function M.spyCover(p)
   if cover and p:getMark("__heg_init_kingdom") == cover then return cover end
 end
 
+-- Intended faction before the population check; the second result identifies a covered pair.
+function M.revealKingdom(p, deputy)
+  local cover = M.spyCover(p)
+  if not cover then return p:getMark("__heg_kingdom") end
+  if deputy and p.general == "anjiang" and not p.dead then return cover, cover end
+  return Fk.generals[actualMain(p)].kingdom, cover
+end
+
 function M.publiclyProtected(p, deputy)
   return not deputy and p and (p.general ~= "anjiang" and (M.isRebel(p) or M.spyCover(p) ~= nil)) or false
 end
@@ -96,11 +104,9 @@ end
 -- Called before the engine decides the first reveal's kingdom (and before overflow).
 function M.beforeReveal(room, p, deputy)
   if not enabled(room) then return end
-  local cover = M.spyCover(p)
   local previous = p.kingdom
-  local intended = p:getMark("__heg_kingdom")
+  local intended, cover = M.revealKingdom(p, deputy)
   if cover then
-    intended = (deputy and p.general == "anjiang" and not p.dead) and cover or Fk.generals[actualMain(p)].kingdom
     room:setPlayerMark(p, "__heg_kingdom", intended)
   end
   if type(intended) ~= "string" or intended == "wild" then return end
@@ -218,9 +224,13 @@ local function idle(e)
   return not e or e.event == GameEvent.Game or e.event == GameEvent.Round or e.event == GameEvent.Turn or e.event == GameEvent.Phase
 end
 
+local function allPresentDetermined(room)
+  return not table.find(room:getPresentPlayers(), function(p) return p.kingdom == "unknown" end)
+end
+
 local function settle(room, state)
   if state.resolving then return end
-  local determined = state.pending and not table.find(room.alive_players, function(p) return p.kingdom == "unknown" end)
+  local determined = state.pending and allPresentDetermined(room)
   state.pending, state.killPending, state.resolving = nil, nil, true
   if determined then state.done = true end
   local actors = determined and table.filter(room:getPresentPlayers(), M.isRebel) or {}
@@ -250,7 +260,7 @@ function M.observe(room, defer, killer)
   if not state then state = {}; room:setTag("qiao_rebel_state", state) end
   if state.resolving then return end
   if killer and not killer.dead and M.beforeFirstInvitation(killer) then state.killPending = true end
-  if not state.done and not state.pending and not table.find(room.alive_players, function(p) return p.kingdom == "unknown" end) then
+  if not state.done and not state.pending and allPresentDetermined(room) then
     if table.find(room:getPresentPlayers(), M.isRebel) then state.pending = true else state.done = true end
   end
   if not (state.pending or state.killPending) then return end

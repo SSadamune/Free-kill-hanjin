@@ -195,7 +195,8 @@ function M.create(base, name)
       end
       if event == fk.TargetConfirming then TrickTargets.record(target, data) end
       if not refreshOnly then ReactiveReveal.prepare(self.room, event) end
-      if identities and (event == fk.GeneralRevealed or (event == fk.AfterPropertyChange and data.kingdom)) then
+      if identities and (event == fk.GeneralRevealed or event == Heg.PlayerRemoved
+        or (event == fk.AfterPropertyChange and data.kingdom)) then
         local result, triggerEvent = parent.trigger(self, event, target, data, refreshOnly)
         Identity.observe(self.room, false)
         return result, triggerEvent
@@ -687,8 +688,8 @@ function M.create(base, name)
       local room = victim.room
       if killer then
         local death = room.logic:getCurrentEvent():findParent(GameEvent.Death, true)
-        if death and (death.data.extra_data or {}).ignorePunishment then return end
-        if not killer.dead and killer.kingdom ~= "unknown" then
+        local replaced = death and (death.data.extra_data or {}).ignorePunishment
+        if not replaced and not killer.dead and killer.kingdom ~= "unknown" then
           local count = killReward(room, victim, killer)
           if count then
             room:setPlayerMark(killer, "qiao_baoshi_reward", 1)
