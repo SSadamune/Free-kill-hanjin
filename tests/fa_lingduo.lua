@@ -213,4 +213,30 @@ function T:testNewHolderCanConvertForbiddenWoodenOxCargoIntoDuel()
   end)
 end
 
+function T:testRobotExchangesAndUsesTheConvertedDamageCard()
+  scenario(function(room, actor, owner, enemy)
+    actor:throwAllCards("he")
+    enemy:throwAllCards("he")
+    actor.serverplayer:setState(fk.Player_Robot)
+    actor.ai.personalityAxes = nil
+    playPhase(actor, function()
+      room:damage { from = actor, to = enemy, damage = 1 }
+      room:setPlayerProperty(enemy, "hp", 1)
+      local material = give(room, actor, "qiao__fire_attack")
+      local ai = actor.ai
+      ai.command, ai.data = "PlayCard", {}
+      local action = ai:makeReply()
+      lu.assertEquals(action.card.skill, attached)
+      lu.assertEquals(action.targets, {owner.id})
+      room:handleUseCardReply(actor, action)
+      lu.assertTrue(actor.general == simazhong or actor.deputyGeneral == simazhong)
+      local uses = room.logic:getEventsOfScope(GameEvent.UseCard, 2, function(e)
+        return e.data.from == actor and e.data.card.skillName == lingduo
+      end, Player.HistoryPhase)
+      lu.assertEquals(#uses, 1)
+      lu.assertEquals(uses[1].data.card.subcards, {material.id})
+    end)
+  end)
+end
+
 return { name = "qiao_fa_lingduo" }

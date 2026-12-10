@@ -54,7 +54,7 @@ local function pay(room, user, jiaChong)
   local id = room:askToCards(user, {
     include_equip = true, min_num = 1, max_num = 1, cancelable = true,
     skill_name = skill.name,
-    prompt = "#qiao__skill_jin004_1-give-invoke",
+    prompt = "#qiao__skill_jin004_1-give-invoke:" .. jiaChong.id,
   })[1]
   if id == nil or not table.contains(user:getCardIds("he"), id) then return false end
   room:obtainCard(jiaChong, id, false, fk.ReasonGive, user, skill.name)

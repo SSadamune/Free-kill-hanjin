@@ -27,6 +27,8 @@ local function burningTargetsFor(player)
   end)
 end
 
+skill.qiaoBurningTargets = burningTargetsFor
+
 local function materialIds(player)
   local ids = player:getHandlyIds()
   table.insertTableIfNeed(ids, player:getCardIds("e"))

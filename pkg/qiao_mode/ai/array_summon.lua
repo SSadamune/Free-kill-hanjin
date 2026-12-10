@@ -21,12 +21,15 @@ end
 
 -- 响应请求的候选已由规则按本局势力、暗置和禁止明置筛过。这里只接受原生
 -- 亮将选项，副将优先以保留主将；只剩 Cancel 时保持暗置。
-function M.choice(_, skillName, choices)
-  if skillName ~= A.skill then return end
+function M.reveal(choices)
   return revealChoice(choices, "revealDeputy:::")
     or revealChoice(choices, "revealMain:::")
     or revealChoice(choices, "revealAll")
     or (table.contains(choices, "Cancel") and "Cancel" or nil)
+end
+
+function M.choice(_, skillName, choices)
+  if skillName == A.skill then return M.reveal(choices) end
 end
 
 return M
