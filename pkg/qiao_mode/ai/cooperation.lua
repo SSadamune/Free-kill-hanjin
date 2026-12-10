@@ -23,7 +23,7 @@ local function selectCard(ai, id)
 end
 
 local function staysInFaction(ai, kingdom)
-  return Ascension.has_lord(ai.room, kingdom) or not Ascension.population_blocks(ai.room, ai.player, kingdom)
+  return not Ascension.population_blocks(ai.room, ai.player, kingdom)
 end
 
 function M.choice(ai, choices, fields)
@@ -232,6 +232,7 @@ function M.active(ai, key, fields, extra)
   if key == "#qiao__skill_jin004_1-give-invoke" or key == "#qiao__skill_jin004_1-discard-invoke" then
     local event = ai.room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)
     local gain = event and Adaptation.tongfaValue(ai, event.data) or 0
+    if gain <= 0 then return "" end
     local owner = actor(ai, fields, 2)
     local id, value = Requests.bestCard(ai:getEnabledCards(), function(cid)
       local gift = owner and Diplomacy.resourceScore(ai, owner, Cost.gainValue(ai, owner, Fk:getCardById(cid))) or 0

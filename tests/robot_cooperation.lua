@@ -49,4 +49,78 @@ return function(suite, scenario, give, fixture)
         prompt = "#qiao-xinggong-chain::" .. ally.id}))
     end)
   end
+  function suite:testCooperationReplacementAndRevealedDamageAreOptional()
+    scenario(function(room, bot, enemy, ally)
+      bot.serverplayer:setState(fk.Player_Robot)
+      enemy:throwAllCards("he")
+      for _ = 1, 3 do give(room, enemy, "qiao__slash") end
+      local skill = "qiao__skill_wu045_1"
+      local function replace(count)
+        return room:askToSkillInvoke(bot, {skill_name = skill, prompt = "#qiao-canshi-other::" .. enemy.id .. ":" .. count})
+      end
+      lu.assertTrue(replace(1))
+      lu.assertFalse(replace(20))
+      local picked = room:askToChooseCards(bot, {skill_name = skill, flag = "hej", target = enemy, min = 2, max = 2,
+        prompt = "#qiao-canshi-cards::" .. enemy.id})
+      lu.assertEquals(#picked, 2)
+      lu.assertNotEquals(picked[1], picked[2])
+      local ids = {}
+      for i = 1, 4 do ids[i] = give(room, ally, "qiao__duel").id end
+      local function takeDamage()
+        return room:askToSkillInvoke(bot, {skill_name = "qiao__skill_shujin083_1",
+          prompt = "#qiao_huiming-damage:::" .. table.concat(ids, "+")})
+      end
+      lu.assertTrue(takeDamage())
+      room:setPlayerProperty(bot, "hp", 1)
+      lu.assertFalse(takeDamage())
+      lu.assertTrue(room:askToSkillInvoke(bot, {skill_name = "qiao__skill_wei041_2",
+        prompt = "#qiao_shezhao-change:::qiao_heg__wei001"}))
+    end)
+  end
+
+  function suite:testCooperationPingyuUsesARealJinkForAnAlly()
+    scenario(function(room, bot, enemy, ally)
+      for _, p in ipairs({bot, ally}) do
+        p:throwAllCards("he")
+        p.serverplayer:setState(fk.Player_Robot)
+      end
+      fixture.installDualGenerals(room, bot, {main = "qiao_test__wei_2", deputy = "qiao_heg__wei032", kingdom = "wei"})
+      room:setPlayerProperty(ally, "hp", 1)
+      local jink = give(room, bot, "qiao__jink")
+      room:useCard {from = enemy, tos = {ally}, card = give(room, enemy, "qiao__slash")}
+      lu.assertEquals(ally.hp, 1)
+      lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+    end)
+  end
+  function suite:testCooperationTongfaPaysForAnUnmetCondition()
+    scenario(function(room, bot, enemy, owner)
+      fixture.installDualGenerals(room, owner, {main = "qiao_heg__jin004", deputy = "qiao_test__jin_2", kingdom = "jin"})
+      room:setPlayerProperty(bot, "kingdom", "jin")
+      room:setPlayerProperty(bot, "hp", 2)
+      bot.serverplayer:setState(fk.Player_Robot)
+      local gift = give(room, bot, "qiao__lightning")
+      local card = Fk:cloneCard("qiao__slash")
+      local rules = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+      rules.setCardEntries(card, {{id = "tongfa_robot_draw", condition = "canqu", effect = "draw"}})
+      room:useCard {from = bot, tos = {enemy}, card = card}
+      lu.assertIs(room:getCardOwner(gift.id), owner)
+      lu.assertEquals(bot:getHandcardNum(), 1)
+    end)
+  end
+
+  function suite:testCooperationDushiPaysForAnEnemyFormation()
+    scenario(function(room, bot, enemy)
+      bot.serverplayer:setState(fk.Player_Robot)
+      room:setPlayerProperty(enemy, "hp", 1)
+      for _, to in ipairs(room:getOtherPlayers(bot)) do
+        if to ~= enemy and bot.ai:isEnemy(to) then room:setPlayerProperty(to, "kingdom", "unknown") end
+      end
+      local card = give(room, bot, "qiao__lightning", 3, Card.Heart)
+      local victims = Fk.skills.qiao__skill_wu007_2:getSkeleton().qiaoBurningTargets(bot)
+      lu.assertEquals(table.map(victims, Util.IdMapper), {enemy.id})
+      local chosen = room:askToCards(bot, {skill_name = "qiao__skill_wu007_2", min_num = 1, max_num = 1,
+        pattern = ".|.|red", prompt = "#qiao__skill_wu007_2-burn:::1", cancelable = true})
+      lu.assertEquals(chosen, {card.id})
+    end)
+  end
 end

@@ -584,6 +584,17 @@ play[WeiLord.HUIBIAN] = function(ai)
   end)
 end
 
+function play.qiao__skill_wu007_2(ai)
+  local id, cost = Cost.cheapest(ai)
+  if not id then return "" end
+  ai:selectCard(id, true)
+  local card = ai.handler:getUsingCard()
+  if card then
+    local values = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
+    return values.selectCardTargets(ai, card, card.skill:getMaxTargetNum(ai.player, card), cost)
+  end
+end
+
 function M.play(ai, name, button)
   if not play[name] then return end
   if name == "qiao__skill_wei020_1" and ai.player:getHandcardNum() ~= 1 then return end

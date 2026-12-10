@@ -10,6 +10,7 @@ local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local BronzeSparrow = require "packages.qiao.pkg.qiao_cards.skills.bronze_sparrow"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
+local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local M = {}
 
 local function damageBenefit(ai, use, target, bonus, options)
@@ -205,6 +206,19 @@ end
 
 function M.bronzeSparrow(ai, use, choices)
   return ignoreBenefit(ai, use, choices)
+end
+
+function M.ignoreChoice(ai, use, choices)
+  if not use then return end
+  local entries = Rules.effectiveEntries(use.card, use, ai.player)
+  return Requests.bestOutcome(choices, function(choice)
+    local fields = choice:split(":")
+    for _, entry in ipairs(entries) do
+      if fields[4] == "qiao_condition_" .. entry.condition and fields[5] == "qiao_adaptation_" .. entry.effect then
+        return bronzeBenefit(ai, use, entry)
+      end
+    end
+  end)
 end
 
 function M.tongfaValue(ai, use)

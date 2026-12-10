@@ -149,7 +149,7 @@ function M.legalPositions(room, player, source)
   return result
 end
 
-local function askPosition(room, candidate, positions, owner)
+local function askPosition(room, candidate, positions, source)
   local main = "#qiao__skill_qun001_1-main"
   local deputy = "#qiao__skill_qun001_1-deputy"
   local labels, byLabel = {}, {}
@@ -162,7 +162,7 @@ local function askPosition(room, candidate, positions, owner)
     choices = labels,
     all_choices = { main, deputy },
     skill_name = M.JISHI_SKILL,
-    prompt = "#qiao__skill_qun001_1-exchange::" .. owner.id,
+    prompt = "#qiao__skill_qun001_1-exchange::" .. source.player.id .. ":" .. source.general,
   })
   return byLabel[picked]
 end
@@ -211,7 +211,7 @@ function M.exchangeRescue(room, dying, entry)
     if candidate ~= owner and not candidate.dead and not candidate:isRemoved()
       and heg().compareKingdomWith(candidate, owner, true) then
       local positions = M.legalPositions(room, candidate, source)
-      local position = askPosition(room, candidate, positions, owner)
+      local position = askPosition(room, candidate, positions, source)
       -- 选择/询问后再次按记录的位置与将名校验来源仍是同一张华佗。
       local options = { cross_kingdom = true }
       if position ~= nil and E.validate(room, source, position, options)
