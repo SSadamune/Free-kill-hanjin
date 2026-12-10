@@ -121,6 +121,11 @@ function M.invoke(ai, data)
   local flag = LordFlags.invoke(ai, key, M.promptTarget(ai, fields, 3))
   if flag ~= nil then return flag end
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
+  if key == "#qiao_huyi-invite" then
+    local ally, victim = M.promptTarget(ai, fields, 2), M.promptTarget(ai, fields, 3)
+    return ally and victim and ai:isFriend(ally) and ai:isEnemy(victim)
+      and Cards.attackValue(ai, Fk:cloneCard("qiao__slash"), victim, nil, ally) ~= nil
+  end
   if key == "#qiao-jinchong-view" then return true end
   if key == "#qiao__skill_wei002_1-invoke" then
     local source = M.promptTarget(ai, fields, 2)
