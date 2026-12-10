@@ -333,6 +333,112 @@ function Testqiao_lord_equipment:testSihaiPoxiKeepsHiddenHandAndSwapsChosenTwo()
   lu.assertFalse(user:hasSkill("qiao__sihai_liuqian_skill"))
 end
 
+local function checkSihaiWithHiddenHanSui(hanSuiDeputy)
+  local room = FkTest.room
+  local name, mashu = "qiao__sihai_liuqian_skill", "qiao__skill_shu006_1"
+  -- 使用座次而非玩家 ID，固定未经马术修正的距离为 2 和 3。
+  local user, near, far = room.players[6], room.players[4], room.players[3]
+  local finished = false
+  FkTest.runInRoom(function()
+    local packets, notify = {}, user.doNotify
+    function user:doNotify(cmd, data)
+      if (cmd == "AddSkill" or cmd == "LoseSkill") and data[1] == self.id
+        and data[2]:startsWith(mashu) then
+        table.insert(packets, {cmd, table.simpleClone(data)})
+      end
+      return notify(self, cmd, data)
+    end
+    skill_test.installDualGenerals(room, user, {
+      main = hanSuiDeputy and "qiao_heg__qun008" or "qiao_heg__qun027",
+      deputy = hanSuiDeputy and "qiao_heg__qun027" or "qiao_heg__qun008", kingdom = "qun",
+    })
+    local treasure = give(room, user, card("qiao__sihai_liuqian"))
+    use(room, user, {user}, treasure)
+    for _, to in ipairs({near, far, room.players[8]}) do
+      give(room, to, room:printCard("qiao__jink"))
+      give(room, to, room:printCard("qiao__slash"))
+    end
+    user.phase = Player.Play
+    room:setCurrent(user)
+    local function check(expected)
+      lu.assertEquals(user:distanceTo(far), expected)
+      client_room.run(room, function(clients, scene)
+        local me = clients[user.seat]
+        me.player_skills = table.filter(me.player_skills, function(s) return not s.name:startsWith(mashu) end)
+        me._fake_skills = table.filter(me._fake_skills, function(s) return not s.name:startsWith(mashu) end)
+        me.derivative_skills = table.simpleClone(me.derivative_skills)
+        me.qiaoPublicDetailSkills = {}
+        scene.status_skills = table.simpleClone(room.status_skills)
+        scene.alive_players = table.filter(clients, function(to) return not to.dead end)
+        scene.status_skills[DistanceSkill] = table.filter(scene.status_skills[DistanceSkill], function(s)
+          return not s.name:startsWith(mashu)
+        end)
+        local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new({notifyUI = Util.DummyFunc})
+        client.players = clients
+        for _, packet in ipairs(packets) do
+          if packet[1] == "AddSkill" then client:addSkill(packet[2]) else client:loseSkill(packet[2]) end
+        end
+        lu.assertTrue(me:hasShownSkill(mashu), "庞德仍提供明置的马术")
+        local oldClient, oldSelf = ClientInstance, Self
+        ClientInstance, Self = client, me
+        local ok, skills = pcall(client.playerDetailSkills, client, me.id)
+        ClientInstance, Self = oldClient, oldSelf
+        assert(ok, skills)
+        lu.assertNotNil(table.find(skills, function(entry) return entry.orig_name == mashu end))
+        lu.assertEquals(me:distanceTo(clients[far.seat]), expected, "本人收到技能增减通知后的距离")
+        local handler = client.request_handlers.PlayCard:new(me)
+        handler:setup()
+        handler:selectSkill(name, {selected = true})
+        lu.assertFalse(handler:targetValidity(near.id), "距离终值 1 的角色不能选择")
+        lu.assertEquals(handler:targetValidity(far.id), expected > 1)
+        if #scene.alive_players == 4 then
+          for _, to in ipairs(scene.alive_players) do lu.assertFalse(handler:targetValidity(to.id)) end
+        end
+        if expected > 1 then
+          handler:selectTarget(far.id, {selected = true})
+          lu.assertTrue(handler:feasible())
+        end
+        handler:_finish()
+      end)
+    end
+    check(1)
+    user:hideGeneral(hanSuiDeputy)
+    check(2)
+    user:revealGeneral(hanSuiDeputy)
+    check(1)
+    user:hideGeneral(hanSuiDeputy)
+    room:handleUseCardReply(user, {card={skill=name, subcards={}}, targets={far.id}})
+    lu.assertEquals(room:getCardOwner(treasure.id).id, far.id)
+    lu.assertEquals(#far:getCardIds("h"), 1)
+    give(room, user, treasure)
+    use(room, user, {user}, treasure)
+    give(room, far, room:printCard("qiao__jink"))
+    give(room, far, room:printCard("qiao__slash"))
+    user:hideGeneral(not hanSuiDeputy)
+    user:revealGeneral(not hanSuiDeputy)
+    check(2)
+    for _, seat in ipairs({1, 2, 5, 7}) do
+      room:killPlayer { who = room.players[seat] }
+    end
+    lu.assertEquals(#room.alive_players, 4)
+    check(1)
+    room:handleUseCardReply(user, {card={skill=name, subcards={}}, targets={far.id}})
+    lu.assertEquals(room:getCardArea(treasure.id), Card.PlayerEquip)
+    lu.assertEquals(#far:getCardIds("h"), 2)
+    user.doNotify = notify
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
+function Testqiao_lord_equipment:testSihaiUsesTheOwnersLiveMashuNotifications()
+  checkSihaiWithHiddenHanSui(false)
+end
+
+function Testqiao_lord_equipment:testSihaiWithHiddenDeputyHanSui()
+  checkSihaiWithHiddenHanSui(true)
+end
+
 function Testqiao_lord_equipment:testZhoujunEnteringSameCategoryAndNoBigKingdom()
   local room = FkTest.room
   local owner, ally, noBig = p(1), p(3), p(4)

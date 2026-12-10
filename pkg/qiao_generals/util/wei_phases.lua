@@ -19,16 +19,13 @@ function M.currentRoom(player)
 end
 
 --- 与技能拥有者势力相同的其他角色。
---- 势力判断复用 hegemony 的公共“明置后势力预测”机制：拥有者暗置时按本局
---- 势力标记预测明置后的势力，他人暗置时公开势力为 unknown，不纳入候选。
---- 只读取客户端同样可见的信息，不依赖服务端私有字段。
+--- 轻辎发动前须已有同势力目标，以双方当前实际势力为准。
 ---@param room Room | Client
 ---@param player ServerPlayer | ClientPlayer
 ---@return ServerPlayer[] | ClientPlayer[]
 function M.sameKingdomOthers(room, player)
   return table.filter(room:getPresentPlayers(), function(p)
-    return p ~= player and not p:isRemoved() and p.kingdom ~= "unknown"
-      and H.compareExpectedKingdomWith(player, p) == true
+    return p ~= player and not p:isRemoved() and H.compareKingdomWith(player, p)
   end)
 end
 
