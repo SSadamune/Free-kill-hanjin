@@ -7,8 +7,6 @@ local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local skill = fk.CreateSkill { name = P.ZHUANPENG }
 skill.qiaoImplemented = true
 
-local USED = "qiao_em_han001_used_tricks"
-
 -- 正向是发动消耗，执行给牌即可。反向效果明文要求对方交付，须核对收牌记录。
 local function giveCard(room, from, to, cards, requireDelivery)
   if not cards or #cards ~= 1 or not table.contains(from:getCardIds("he"), cards[1]) then
@@ -29,19 +27,6 @@ local function giveCard(room, from, to, cards, requireDelivery)
   return #moves > 0
 end
 
-local function usedTrick(room, player, kingdom)
-  local list = room:getTag(USED) or {}
-  local entry = list[player.id]
-  return entry ~= nil and entry[kingdom] == true
-end
-
-local function markUsed(room, player, kingdom)
-  local list = table.simpleClone(room:getTag(USED) or {})
-  list[player.id] = list[player.id] or {}
-  list[player.id][kingdom] = true
-  room:setTag(USED, list)
-end
-
 skill:addEffect(fk.CardUsing, {
   global = true,
   can_refresh = function(self, event, target, player, data)
@@ -49,7 +34,12 @@ skill:addEffect(fk.CardUsing, {
     return card ~= nil and Cards.tricks[card.name] ~= nil and target == player
   end,
   on_refresh = function(self, event, target, player, data)
-    markUsed(player.room, target, Cards.tricks[data.card.name])
+    local used = player:getTableMark(P.USED_TRICKS)
+    local kingdom = Cards.tricks[data.card.name]
+    if not used[kingdom] then
+      used[kingdom] = data.card.name
+      player.room:setPlayerMark(player, P.USED_TRICKS, used)
+    end
   end,
 })
 
@@ -59,11 +49,11 @@ skill:addEffect(fk.TargetConfirmed, {
     return target == player and not player.dead and player:hasSkill(skill.name)
       and user ~= nil and not user.dead
       and data.card ~= nil and data.card.is_damage_card and data:isOnlyTarget(target)
-      and (usedTrick(player.room, player, user.kingdom) or not player:isNude())
+      and (P.hasUsedFactionTrick(player, user.kingdom) or not player:isNude())
   end,
   on_cost = function(self, event, target, player, data)
     local room, user = player.room, data.from
-    if usedTrick(room, player, user.kingdom) then
+    if P.hasUsedFactionTrick(player, user.kingdom) then
       if not room:askToSkillInvoke(player, {
         skill_name = skill.name, prompt = "#qiao__han001_zhuanpeng-invoke",
       }) then return false end

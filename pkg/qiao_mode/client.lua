@@ -195,6 +195,7 @@ end
 
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
+  [Han.USED_TRICKS] = true,
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
@@ -222,7 +223,7 @@ function QiaoClient:handleSetPlayerMark(data)
   BaseClient.handleSetPlayerMark(self, data)
   if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("QiaoCiChanged", { playerId }) end
   if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
-    if seatStatusMarks[mark] then
+    if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
       self:notifyUI("QiaoSeatStatusChanged", { data[1] })
     else
       self:notifyUI("QiaoSkillStatusChanged", {})

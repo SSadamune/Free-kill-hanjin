@@ -144,6 +144,57 @@ function Testqiao_em_han001_liuxie:testZhuanpengPayBranchNullifiesRealSlash()
   assertMoveViews(pay.id, Card.PlayerHand, Card.PlayerHand, { lord, attacker })
 end
 
+function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTricksAcrossTurns()
+  local room, lord, other = FkTest.room, p(1), p(2)
+  local function portrait(who)
+    local entry
+    client_room.run(room, function(players)
+      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      client.players, client.observing = players, true
+      entry = table.find(client:skillStates(who.id), function(state) return state.title == "转蓬" end)
+    end)
+    return entry
+  end
+  local function playTrick(who, card, target)
+    inRoom(function()
+      room:setCurrent(who)
+      if room:getCardOwner(card.id) ~= who then room:obtainCard(who, card, false, fk.ReasonJustMove) end
+      local start = room.logic.current_event_id
+      FkTest.setNextReplies(who, { FkTest.ReplyCard(card, { target }), "" })
+      GameEvent.Turn:create(TurnData:new(who, "game_rule", { Player.Play })):exec()
+      local uses = room.logic:getEventsByRule(GameEvent.UseCard, 2, function(e)
+        return e.data.from == who and e.data.card.id == card.id
+      end, start)
+      lu.assertEquals(#uses, 1)
+    end)
+    lu.assertEquals(room:getCardArea(card.id), Card.Void)
+  end
+
+  local wu, wei
+  inRoom(function()
+    wu = room:printCard("qiao__strengthen_state", Card.Heart, 1)
+    wei = room:printCard("qiao__command_world", Card.Spade, 12)
+    room:obtainCard(lord, wei, false, fk.ReasonJustMove)
+  end)
+  lu.assertNil(portrait(lord), "只获得势力锦囊时头像没有记录")
+  playTrick(lord, wu, lord)
+  local entry = assert(portrait(lord))
+  lu.assertEquals({ entry.value, entry.description }, { "吴", "吴【固国安邦】" })
+  playTrick(other, wu, other)
+  lu.assertTrue(P.hasUsedFactionTrick(other, "wu"))
+  lu.assertNil(portrait(other), "其他人用同一张牌也有用牌历史，未公开拥有转蓬时不显示")
+  inRoom(function() room:handleAddLoseSkills(other, P.ZHUANPENG) end)
+  lu.assertEquals(portrait(other).description, "吴【固国安邦】", "公开获得技能时显示此前的用牌记录")
+  inRoom(function() room:handleAddLoseSkills(other, "-" .. P.ZHUANPENG) end)
+  lu.assertNil(portrait(other))
+  lu.assertEquals(portrait(lord).value, "吴")
+  playTrick(lord, wei, p(4))
+  playTrick(lord, wu, lord)
+  entry = assert(portrait(lord))
+  lu.assertEquals({ entry.value, entry.description }, { "魏·吴", "魏【号令天下】、吴【固国安邦】" })
+  lu.assertEquals(lord:getTableMark(P.USED_TRICKS), { wei = wei.name, wu = wu.name })
+end
+
 local function checkReverseGift(redirectSword)
   local room, lord, attacker = FkTest.room, p(1), p(4)
   local trick, slash, gift
@@ -155,7 +206,7 @@ local function checkReverseGift(redirectSword)
     lu.assertNotNil(trick, "缺少魏势力锦囊实体")
     room:moveCardTo(trick, Card.PlayerHand, lord, fk.ReasonJustMove, "test", nil, true, lord)
     room:useCard { from = lord, card = Fk:getCardById(trick), tos = { p(2) } }
-    lu.assertTrue(((room:getTag("qiao_em_han001_used_tricks") or {})[lord.id] or {}).wei == true,
+    lu.assertTrue(P.hasUsedFactionTrick(lord, "wei"),
       "刘协使用魏势力锦囊后应记录历史")
     slash = room:printCard("qiao__slash", Card.Spade, 9)
     room:obtainCard(attacker, slash, false, fk.ReasonJustMove)

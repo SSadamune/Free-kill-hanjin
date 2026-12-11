@@ -16,14 +16,18 @@ local Attributes = require "packages.qiao.pkg.qiao_mode.portrait_attributes"
 local PortraitEffects = require "packages.qiao.pkg.qiao_mode.portrait_effects"
 local PortraitFormations = require "packages.qiao.pkg.qiao_mode.portrait_formations"
 local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
+local SunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
+local GongsunYuan = require "packages.qiao.pkg.qiao_buchen.gongsunyuan"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
+local HanLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local seat = Text.seat
 local M = {}
-local JIAN_MARK = "@qiao_buchen_jian"
+local JIAN_MARK = require("packages.qiao.pkg.qiao_buchen.middle.recommendations").mark
 local ZANSHI_SKILL = "qiao__skill_em_am_wei002_jin009_2"
 local ZANSHI_USED = "qiao_zanshi_used-turn"
 local ZANSHI_DECREASE = "qiao__skill_em_am_wei002_jin009_2-decrease"
@@ -58,7 +62,7 @@ function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
     or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
-    or skillName == ZANSHI_SKILL or skillName == "qiao__skill_shu039_2"
+    or skillName == ZANSHI_SKILL or skillName == "qiao__skill_shu039_2" or skillName == HanLord.ZHUANPENG
     or SlashStatus.watchesSkill(skillName) or Attributes.watchesSkill(skillName)
     or PortraitEffects.watchesSkill(skillName) or PortraitFormations.watchesSkill(skillName)
 end
@@ -90,6 +94,18 @@ local function affectedCardName(player, position, own)
 end
 
 local entries = {
+  { HanLord.USED_TRICKS, HanLord.ZHUANPENG, function(used, player)
+    if not PublicSkills.isShown(player, HanLord.ZHUANPENG) then return end
+    local factions, details = {}, {}
+    for _, kingdom in ipairs(Cards.trickKingdoms) do
+      if used[kingdom] then
+        local name = Fk:translate(kingdom)
+        table.insert(factions, kingdom == "wild" and "野" or name)
+        table.insert(details, ("%s【%s】"):format(name, Fk:translate(used[kingdom])))
+      end
+    end
+    return table.concat(details, "、"), table.concat(factions, "·")
+  end },
   { Tairan.TAIRAN_RECORD, Tairan.TAIRAN_SKILL, function(value)
     local hp, cards = 0, 0
     for _, record in ipairs(value) do
@@ -323,12 +339,19 @@ local entries = {
   end, displayTitle = "狼骑" },
 }
 
+-- 公开的武将牌列表统一由头像接管，避免原生文字标记重复显示。戮的势力与牌数可以不同。
+M.generalPileMarks = {
+  [JIAN_MARK] = true,
+  [SunChen.pile] = true,
+  [SunChen.factions] = true,
+  [GongsunYuan.pile] = true,
+}
+
 local watched = {
   [Formation.FEIYING_LAYERS_MARK] = true, -- Suppress the native mark; distance still needs the value.
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
-  [JIAN_MARK] = true,
   [M.luoyiCount] = true,
   ["qiao_luanchang_count-turn"] = true,
   qiao_zhoujun_draw = true, qiao_zhoujun_slash = true, qiao_zhoujun_hand = true,
@@ -355,8 +378,8 @@ for _, entry in ipairs(entries) do watched[entry[1]] = true end
 for _, mark in ipairs(fuli) do watched[mark] = true end
 
 function M.watches(mark)
-  return watched[mark] == true or SlashStatus.watches(mark) or PortraitEffects.watches(mark)
-    or PortraitFormations.watches(mark) or PromptSkip.watches(mark) or Attributes.watches(mark)
+  return watched[mark] == true or M.generalPileMarks[mark] == true or SlashStatus.watches(mark)
+    or PortraitEffects.watches(mark) or PortraitFormations.watches(mark) or PromptSkip.watches(mark) or Attributes.watches(mark)
 end
 
 local function append(states, id, skill, description, value, displayTitle)
@@ -571,6 +594,23 @@ local function appendYinbing(states, player)
   end
 end
 
+local function appendGeneralPile(states, player, mark)
+  local cards = player:getTableMark(mark)
+  if #cards == 0 then return end
+  local names = table.map(cards, function(name) return Fk:translate(name) end)
+  local description = ("%s（共%d张）：%s。"):format(Fk:translate(mark), #cards, table.concat(names, "、"))
+  if mark == SunChen.pile then
+    local factions = table.map(player:getTableMark(SunChen.factions), function(k) return Fk:translate(k) end)
+    description = description .. "\n所含势力：" .. (#factions > 0 and table.concat(factions, "、") or "无") .. "。"
+  end
+  append(states, mark, mark, description .. "点击查看。", tostring(#cards))
+  states[#states].qml = {
+    uri = "LunarLtk.Pages.InfoPopups",
+    name = "ViewGeneralPile",
+    prop = { name = mark, cardNames = cards },
+  }
+end
+
 function M.forPlayer(player, own)
   local states = {}
   if not player or player.dead then return states end
@@ -663,18 +703,9 @@ function M.forPlayer(player, own)
     end
   end
 
-  local jian = player:getTableMark(JIAN_MARK)
-  if #jian > 0 then
-    local names = table.map(jian, function(name) return Fk:translate(name) end)
-    append(states, JIAN_MARK, JIAN_MARK,
-      "当前置于武将牌上的“荐”（共" .. #jian .. "张）：" .. table.concat(names, "、") .. "。点击查看。",
-      tostring(#jian))
-    states[#states].qml = {
-      uri = "LunarLtk.Pages.InfoPopups",
-      name = "ViewGeneralPile",
-      prop = { name = JIAN_MARK, cardNames = jian },
-    }
-  end
+  appendGeneralPile(states, player, JIAN_MARK)
+  appendGeneralPile(states, player, SunChen.pile)
+  appendGeneralPile(states, player, GongsunYuan.pile)
 
   appendCardCount(states, player, own)
   PortraitEffects.append(states, player, append)

@@ -207,6 +207,37 @@ function Testqiao_buchen_versions:testZongziSwitchesActorsAndRestoresController(
   end)
 end
 
+local function checkGeneralPile(room, owner, mark, expected, factions)
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  clientRoom.run(room, function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    for _, viewer in ipairs({players[1], players[2]}) do
+      local savedSelf = Self
+      Self = viewer
+      local ok, states = pcall(client.skillStates, client, owner.id)
+      Self = savedSelf
+      if not ok then error(states, 0) end
+      local entry = table.find(states, function(s) return s.id == mark end)
+      if #expected == 0 then
+        lu.assertNil(entry)
+      else
+        lu.assertNotNil(entry, "缺少可点击的“" .. Fk:translate(mark) .. "”")
+        lu.assertEquals(entry.title, Fk:translate(mark))
+        lu.assertEquals(entry.value, tostring(#expected))
+        for _, name in ipairs(expected) do
+          lu.assertStrContains(entry.description, Fk:translate(name))
+        end
+        if factions then lu.assertStrContains(entry.description, "所含势力：" .. factions .. "。") end
+        lu.assertEquals(entry.qml, {
+          uri = "LunarLtk.Pages.InfoPopups", name = "ViewGeneralPile",
+          prop = { name = mark, cardNames = expected },
+        })
+      end
+    end
+  end)
+end
+
 function Testqiao_buchen_versions:testZisuiDrawsAtLimitAndKillsOverLimit()
   play("am_qunweiwu035", function(room, p)
     p.maxHp, p.hp = 2, 2
@@ -216,6 +247,7 @@ function Testqiao_buchen_versions:testZisuiDrawsAtLimitAndKillsOverLimit()
     room.logic:trigger(fk.EventPhaseStart, p, {phase = Player.Finish})
     lu.assertEquals(p:getHandcardNum(), n + 2)
     room:addTableMarkIfNeed(p, mark, "qiao_test__shu_1")
+    checkGeneralPile(room, p, mark, {"qiao_test__wei_1", "qiao_test__wu_1", "qiao_test__shu_1"})
     room.logic:trigger(fk.EventPhaseStart, p, {phase = Player.Finish})
     lu.assertTrue(p.dead)
   end)
@@ -332,6 +364,47 @@ function Testqiao_buchen_versions:testMoumoOnlyOffersSingleTricksAndPileOwner()
   end)
 end
 
+function Testqiao_buchen_versions:testShiluOpensAllUnchosenGeneralsAndFormerDeputy()
+  play("am_wu122", function(room, p)
+    local S = require "packages.qiao.pkg.qiao_buchen.sunchen"
+    local skill = "qiao__skill_am_wu122_1"
+    local old, chosen = "qiao_heg__wei003", "qiao_heg__qun004"
+    local first, second = "qiao_heg__shu004", "qiao_heg__wu012"
+    T.installDualGenerals(room, p, { main = "qiao_heg__am_wu122", deputy = old })
+    -- 固定将池时一并清除随机开局留下的禁将、弃将与客籍记录。
+    local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
+    room.disabled_generals = {}
+    Discard.reset(room)
+    room:setTag(Guest.key, nil)
+    room:setBanner("all_kingdoms", {"wei", "shu", "wu", "qun"})
+    room.general_pile = {first, second, chosen}
+    local expected
+    T.withSkillRequests(room, skill, {
+      askToCustomDialog = function(_, who, params)
+        lu.assertIs(who, p)
+        local candidates = params.component.prop.candidates
+        lu.assertItemsEquals(candidates, {first, second, chosen})
+        expected = table.filter(candidates, function(name) return name ~= chosen end)
+        table.insert(expected, old)
+        return { general = chosen }
+      end,
+    }, function()
+      local reply = FkTest.ReplyUseSkill(skill, {}, {})
+      reply.interaction_data = "qiao_shilu_change"
+      room:handleUseCardReply(p, reply)
+    end)
+    lu.assertEquals(p.deputyGeneral, chosen)
+    lu.assertEquals(p:getTableMark(S.pile), expected)
+    lu.assertEquals(p:getTableMark(S.factions), {"wei", "shu", "wu"})
+    checkGeneralPile(room, p, S.pile, expected, "魏、蜀、吴")
+    room:handleAddLoseSkills(p, "-" .. skill)
+    lu.assertEquals(p:getMark(S.pile), 0)
+    lu.assertEquals(p:getMark(S.factions), 0)
+    checkGeneralPile(room, p, S.pile, {})
+  end)
+end
+
 function Testqiao_buchen_versions:testShiluKeepsOnlyOneOfEachLegalKingdom()
   play("am_wu122", function(room, p, other)
     local S = require "packages.qiao.pkg.qiao_buchen.sunchen"
@@ -355,6 +428,7 @@ function Testqiao_buchen_versions:testShiluKeepsOnlyOneOfEachLegalKingdom()
     lu.assertTrue(table.contains(p:getTableMark(S.factions), "wei"))
     lu.assertTrue(table.contains(p:getTableMark(S.factions), "shu"))
     lu.assertFalse(table.contains(p:getTableMark(S.pile), toRemove[1]))
+    checkGeneralPile(room, p, S.pile, {"qiao_heg__weishujin028"}, "魏、蜀")
     other.hp, other.maxHp = 5, 5
     room:damage { from = p, to = other, card = Fk:cloneCard("qiao__slash"), damage = 1 }
     lu.assertEquals(other.hp, 3)
