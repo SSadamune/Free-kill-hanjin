@@ -11,6 +11,9 @@ local skill = fk.CreateSkill {
 
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
+local Faq = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 
 --- 取技能计算所需的房间。服务端 ServerPlayer 有 room 字段；客户端
 --- ClientPlayer 没有，改由引擎当前房间（Client 实例）提供 players/
@@ -28,7 +31,13 @@ end
 local function currentKingdom(player)
   if player.kingdom ~= "unknown" then return player.kingdom end
   local room = currentRoom(player)
-  local kingdom = player:getMark("__heg_kingdom")
+  local deputy = CardSkills.printedRevealPosition(player, skill.name)
+  local kingdom, cover = Identity.revealKingdom(player, deputy)
+  if cover and deputy and Ascension.population_blocks(room, player, cover) then
+    if Faq.guaranteed_kingdom(room, player) then return cover end
+    -- 假势力已满时，叛谍可能被迫先亮主将；按主将的真实势力核验名额。
+    kingdom = Identity.revealKingdom(player, false)
+  end
   if player:getMark("__heg_wild") == 1 then return "wild" end
   if kingdom == nil or kingdom == "" or kingdom == "unknown" then return "unknown" end
 

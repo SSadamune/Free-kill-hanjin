@@ -205,8 +205,8 @@ local function checkZhugedanJuyi(deputyRemoval, joinCountry)
       lu.assertEquals({member.general, member.kingdom, member:getMark("__heg_join_wild")}, {"anjiang", country, 1})
     end
     local hand, wild = member:getHandcardNum(), member:getMark("@!!wild")
-    local count, seen = 0, 0
-    for _ in pairs(H.getKingdomPlayersNum(room)) do count = count + 1 end
+    -- 新国、吴、蜀、晋、汉。拒绝归附时诸葛诞还代表魏。
+    local count, seen = joinCountry and 5 or 6, 0
     fixture.withSkillRequests(room, skill, {
       askToSkillInvoke = function()
         lu.assertEquals(member.kingdom, country)
@@ -217,7 +217,7 @@ local function checkZhugedanJuyi(deputyRemoval, joinCountry)
         return original(self, who, params)
       end,
     }, function() member:revealGeneral(false) end)
-    lu.assertEquals({seen, member:getHandcardNum()}, {count, hand + count})
+    lu.assertEquals({seen, member:getHandcardNum() - hand}, {count, count})
     local finalCountry = joinCountry and country or "wild"
     lu.assertEquals({member.kingdom, member.role, member:getMark("__heg_kingdom"), member:getMark("@!!wild")},
       {finalCountry, finalCountry, finalCountry, joinCountry and wild or wild + 1})
@@ -226,6 +226,33 @@ end
 
 function suite:testRecruitedZhugedanKeepsCountryAfterJuyi()
   checkZhugedanJuyi(nil, true)
+end
+
+function suite:testJuyiOnlyCountsPresentFactionsWhenLastShuIsRemoved()
+  scene(function(room, member, qun, _, shu)
+    install(room, member, "qiao_heg__weiwu050", "wu")
+    member:hideGeneral(false)
+    for _, p in ipairs(room.players) do
+      if p ~= member and p ~= qun and p ~= shu then hide(room, p) end
+      clear(room, p)
+    end
+    room:setCurrent(qun)
+    room:useCard{from = qun, tos = {shu}, card = Fk:cloneCard("qiao__lure_tiger")}
+    lu.assertTrue(shu:isRemoved())
+    local sizes = H.getKingdomPlayersNum(room)
+    lu.assertEquals({sizes.qun, sizes.wu, sizes.shu}, {1, 1, 0})
+
+    local seen, hand = 0, member:getHandcardNum()
+    room:setTag("qiao_juyi_seen", false)
+    fixture.withSkillRequests(room, "qiao__skill_weiwu050_2", {
+      askToSkillInvoke = function() return true end,
+      askToGuanxing = function(self, who, params, original)
+        seen = #params.cards
+        return original(self, who, params)
+      end,
+    }, function() member:revealGeneral(false) end)
+    lu.assertEquals({seen, member:getHandcardNum() - hand}, {2, 2})
+  end)
 end
 
 function suite:testRecruitedZhugedanKeepsCountryAfterHiddenWeiDeputyRemoved()
@@ -543,17 +570,99 @@ function suite:testSecondRebelRechecksMajorityAfterFirstCardFinishes()
 end
 
 function suite:testSpyRevealingDeputyAtCapacityMustRevealMainFirst()
-  scene(function(room,p,ally,c,d,e)
-    install(room,p,spy,"qun"); hide(room,p)
+  scene(function(room,p,ally,c,d,e,realAlly)
+    local liuxie, mizhao = "qiao_heg__han001", Fk.skills["qiao__skill_han001_2"]
+    fixture.installDualGenerals(room, p, {main = spy, deputy = liuxie, kingdom = "qun"})
+    hide(room, p)
+    room:setPlayerMark(p, "__heg_kingdom", "wei")
     for _, teammate in ipairs({c,d,e}) do room:changeKingdom(teammate,"qun") end
+    room:changeKingdom(realAlly, "wei")
+    -- 群已满，亮刘协须先亮叛谍回魏；群、汉是两种不同势力。
+    lu.assertEquals(mizhao:getMinCardNum(p), 2)
     p:revealGeneral(true)
-    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom},{spy,"qiao_test__qun_2","wei"})
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom},{spy,liuxie,"wei"})
+    lu.assertEquals(mizhao:getMinCardNum(p), 2)
     lu.assertEquals(ally.kingdom,"qun")
   end)
 end
+local function openWithPairs(options, ask)
+  local original = S.ask
+  S.ask = ask
+  local ok, room = pcall(rooms.createRoom, options)
+  S.ask = original
+  assert(ok, room)
+  return room
+end
+
+function suite:testDoubleHiddenSpyUsesMizhaoWithItsOnlyHandCard()
+  local liuxie, name = "qiao_heg__han001", "qiao__skill_han001_2"
+  local backend = FkTest.createFakeRoom({1, 2, 3, 4, 5, 6, 7, 8})
+  backend._session_data = json.encode{
+    qiao_faction_ban_v1 = {version = 1, winners = {"han", "jin"}, banned = {}},
+  }
+  local room = openWithPairs({mode = "qiao_free_mode", realSelection = true, backend = backend,
+    settings = {enableFreeAssign = true, qiao_faction_ban_enabled = true,
+      qiao_guest_replacement = true, qiao_kingdom_limit = 4}}, function(_, players)
+    local replies = {}
+    for i, p in ipairs(players) do
+      local prefix = i % 2 == 0 and "qiao_test__qun" or "qiao_test__wu"
+      replies[p] = i == 1 and {spy, liuxie} or {prefix .. "_1", prefix .. "_2"}
+    end
+    FkTest.setNextReplies(players[1], {{"qun"}})
+    return replies
+  end)
+  local ok, err
+  FkTest.runInRoom(function()
+    ok, err = xpcall(function()
+      local owner, recipient = room.players[1], room.players[2]
+      local guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+      local entry = guest.factionsOf(room, liuxie)
+      lu.assertEquals(entry.source, "guest")
+      lu.assertTrue(table.contains(entry.kingdoms, "qun"))
+      lu.assertEquals({owner.general, owner.deputyGeneral, owner.kingdom,
+        owner:getMark("__heg_kingdom"), I.spyCover(owner)}, {"anjiang", "anjiang", "unknown", "wei", "qun"})
+      recipient:revealGeneral(false)
+      room.players[3]:revealGeneral(false)
+      lu.assertEquals({recipient.kingdom, room.players[3].kingdom}, {"qun", "wu"})
+      for _, p in ipairs(room.players) do clear(room, p) end
+      local id = give(room, owner)
+      room:setCurrent(owner)
+      owner.phase = Player.Play
+      owner:prelightSkill(Fk.skills[name], true)
+      local reply
+      local clientRoom = __dofile("../../../tests/support/client_room.lua")
+      clientRoom.run(room, function(players)
+        local me = players[owner.seat]
+        local client = Fk:getBoardGame("qiao_free_mode").client_klass:new(ClientInstance.client)
+        local handler = client.request_handlers.PlayCard:new(me)
+        handler:setup()
+        lu.assertEquals({Fk.skills[name]:getMinCardNum(me), handler:skillButtonValidity(name)}, {1, true})
+        handler:selectSkill(name, {selected = true})
+        handler:update("CardItem", id, "click", {selected = true})
+        handler:update("Photo", recipient.id, "click", {selected = true})
+        lu.assertTrue(handler:feasible())
+        local notify = ClientInstance.notifyUI
+        ClientInstance.notifyUI = function(_, command, payload)
+          if command == "ReplyToServer" then reply = payload end
+        end
+        local sent, failure = pcall(handler.doOKButton, handler)
+        ClientInstance.notifyUI = notify
+        handler:_finish()
+        assert(sent, failure)
+      end)
+      lu.assertEquals(reply.card.subcards, {id})
+      room:handleUseCardReply(owner, reply)
+      lu.assertEquals({owner.general, owner.deputyGeneral, owner.kingdom}, {"anjiang", liuxie, "qun"})
+      lu.assertEquals(owner:usedSkillTimes(name, Player.HistoryPhase), 1)
+      lu.assertEquals(recipient:getCardIds("h"), {id})
+    end, debug.traceback)
+  end)
+  assert(ok, err)
+end
+
 function suite:testNativeOpeningStoresRealFactionAndRevealsAllThreePrintedCards()
-  local original, native = S.ask
-  S.ask = function(room, players, ...)
+  local native = openWithPairs({mode="qiao_free_mode",realSelection=true,
+    settings={enableFreeAssign=true,qiao_faction_ban_enabled=false,qiao_kingdom_limit=6}}, function(room, players)
     local replies = {}
     for i,p in ipairs(players) do
       local k = ({"wei","qun","qun","wu","shu","han","jin","jin"})[i]
@@ -561,13 +670,7 @@ function suite:testNativeOpeningStoresRealFactionAndRevealsAllThreePrintedCards(
       replies[p] = {({wei,zhang,spy})[i] or prefix .. "_1", prefix .. "_2"}
     end
     return replies
-  end
-  local started, err = pcall(function()
-    native = rooms.createRoom{mode="qiao_free_mode",realSelection=true,
-      settings={enableFreeAssign=true,qiao_faction_ban_enabled=false,qiao_kingdom_limit=6}}
   end)
-  S.ask = original
-  assert(started,err)
   local ok, failure
   FkTest.runInRoom(function()
     ok, failure = xpcall(function()

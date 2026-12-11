@@ -27,7 +27,9 @@ skill:addEffect(fk.GeneralRevealed, {
   on_use = function(self, event, target, p, data)
     local room = p.room
     local n = 0
-    for _ in pairs(H.getKingdomPlayersNum(room)) do n = n + 1 end
+    for _, count in pairs(H.getKingdomPlayersNum(room)) do
+      if count > 0 then n = n + 1 end
+    end
     if n > 0 then
       room:askToGuanxing(p, { cards = room:getNCards(n), skill_name = skill.name })
       p:drawCards(n, skill.name)
