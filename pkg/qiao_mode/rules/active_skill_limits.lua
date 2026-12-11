@@ -213,6 +213,12 @@ function M.installServer(room)
         keepPlayClock(self, player, data)
         return nil
       end
+      if type(reply.card) == "table" and reply.card.skill == "qiao__skill_han001_2"
+        and Fk.skill_skels[reply.card.skill].needsFactionConfirmation(player) then
+        local confirm = require "packages.qiao.pkg.qiao_mode.rules.mizhao_payment"
+        confirm:create{player = player, reply = reply, handle = handleReply}:exec()
+        return
+      end
       return handleReply(self, player, reply, params)
     end
     return handleReply(self, player, data, params)

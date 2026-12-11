@@ -594,7 +594,7 @@ local function openWithPairs(options, ask)
   return room
 end
 
-function suite:testDoubleHiddenSpyUsesMizhaoWithItsOnlyHandCard()
+local function playHiddenMizhao(full, yielding, cancel)
   local liuxie, name = "qiao_heg__han001", "qiao__skill_han001_2"
   local backend = FkTest.createFakeRoom({1, 2, 3, 4, 5, 6, 7, 8})
   backend._session_data = json.encode{
@@ -624,19 +624,39 @@ function suite:testDoubleHiddenSpyUsesMizhaoWithItsOnlyHandCard()
       recipient:revealGeneral(false)
       room.players[3]:revealGeneral(false)
       lu.assertEquals({recipient.kingdom, room.players[3].kingdom}, {"qun", "wu"})
+      local hidden = room.players[4]
+      if full then
+        -- 公开桌面完全相同：四群、一魏；其中一群的主将暗置。
+        install(room, hidden, yielding and diaochan or "qiao_test__qun_1", "qun")
+        hide(room, hidden)
+        hidden:revealGeneral(true)
+        room:changeKingdom(room.players[3], "wei")
+        for i = 5, 6 do
+          install(room, room.players[i], "qiao_test__qun_1", "qun")
+        end
+      end
       for _, p in ipairs(room.players) do clear(room, p) end
       local id = give(room, owner)
+      local extra = full and give(room, owner, "qiao__jink")
       room:setCurrent(owner)
       owner.phase = Player.Play
       owner:prelightSkill(Fk.skills[name], true)
-      local reply
+      local reply, prompt
       local clientRoom = __dofile("../../../tests/support/client_room.lua")
       clientRoom.run(room, function(players)
         local me = players[owner.seat]
+        for _, other in ipairs(players) do
+          if other ~= me then
+            for _, mark in ipairs({"__heg_general", "__heg_deputy", "__heg_init_kingdom", "__heg_kingdom"}) do
+              other.mark[mark] = nil
+            end
+          end
+        end
         local client = Fk:getBoardGame("qiao_free_mode").client_klass:new(ClientInstance.client)
         local handler = client.request_handlers.PlayCard:new(me)
         handler:setup()
         lu.assertEquals({Fk.skills[name]:getMinCardNum(me), handler:skillButtonValidity(name)}, {1, true})
+        prompt = Fk.skills[name]:prompt(me)
         handler:selectSkill(name, {selected = true})
         handler:update("CardItem", id, "click", {selected = true})
         handler:update("Photo", recipient.id, "click", {selected = true})
@@ -651,13 +671,50 @@ function suite:testDoubleHiddenSpyUsesMizhaoWithItsOnlyHandCard()
         assert(sent, failure)
       end)
       lu.assertEquals(reply.card.subcards, {id})
+      if full then lu.assertEquals({hidden.general, hidden.kingdom}, {"anjiang", "qun"}) end
+      local asks = 0
+      local original = room.askToUseActiveSkill
+      function room:askToUseActiveSkill(who, params)
+        if params.skill_name == "choose_cards_skill" and params.extra_data.skillName == name then
+          asks = asks + 1
+          lu.assertEquals({hidden.general, hidden.kingdom, owner.kingdom}, {diaochan, "han", "qun"})
+          lu.assertEquals(owner:usedSkillTimes(name, Player.HistoryPhase), 0)
+          local payment = cancel and "" or clientRoom.confirmCards(self, who, params, {extra})
+          FkTest.setNextReplies(who, {payment})
+        end
+        return original(self, who, params)
+      end
       room:handleUseCardReply(owner, reply)
-      lu.assertEquals({owner.general, owner.deputyGeneral, owner.kingdom}, {"anjiang", liuxie, "qun"})
-      lu.assertEquals(owner:usedSkillTimes(name, Player.HistoryPhase), 1)
-      lu.assertEquals(recipient:getCardIds("h"), {id})
+      room.askToUseActiveSkill = original
+      if full and not yielding then
+        lu.assertEquals({owner.general, owner.deputyGeneral, owner.kingdom}, {spy, liuxie, "wei"})
+      else
+        lu.assertEquals({owner.general, owner.deputyGeneral, owner.kingdom}, {"anjiang", liuxie, "qun"})
+      end
+      lu.assertEquals(owner:usedSkillTimes(name, Player.HistoryPhase), cancel and 0 or 1)
+      lu.assertItemsEquals(recipient:getCardIds("h"), cancel and {} or yielding and {id, extra} or {id})
+      if cancel then lu.assertItemsEquals(owner:getCardIds("h"), {id, extra}) end
+      lu.assertEquals(asks, yielding and 1 or 0)
+      if full then lu.assertEquals(prompt, "#qiao_mizhao-confirm-reveal") end
     end, debug.traceback)
   end)
   assert(ok, err)
+end
+
+function suite:testDoubleHiddenSpyUsesMizhaoWithItsOnlyHandCard()
+  playHiddenMizhao(false, false)
+end
+
+function suite:testMizhaoAtCapacityWhenDiaochanYields()
+  playHiddenMizhao(true, true)
+end
+
+function suite:testMizhaoCancelledAfterDiaochanYieldsKeepsBothCardsAndUse()
+  playHiddenMizhao(true, true, true)
+end
+
+function suite:testMizhaoAtCapacityWithAnOrdinaryHiddenMain()
+  playHiddenMizhao(true, false)
 end
 
 function suite:testNativeOpeningStoresRealFactionAndRevealsAllThreePrintedCards()
