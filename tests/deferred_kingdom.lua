@@ -73,6 +73,166 @@ local function withAskKingdom(reply, fn)
   return calls
 end
 
+local wildGongsun, mengda = "qiao_heg__am_qunweiwu035", "qiao_heg__weishu079"
+local liuxie, mizhao = "qiao_heg__han001", "qiao__skill_han001_2"
+
+-- 只代答选将回包；开局候选、隐藏身份、明置和技能均由八人原生房间建立。
+local function opening(pair, fn, guest)
+  local backend = FkTest.createFakeRoom({1,2,3,4,5,6,7,8})
+  backend._session_data = json.encode{qiao_faction_ban_v1={version=1,winners={"han","jin"},banned={}}}
+  local original = Selection.ask
+  Selection.ask = function(_, players)
+    local replies = {}
+    for i,p in ipairs(players) do
+      local prefix = i == 2 and "qiao_test__qun" or "qiao_test__wu"
+      replies[p] = i == 1 and pair or i == 4 and {"qiao_heg__shu023","qiao_test__shu_2"}
+        or {prefix .. "_1", prefix .. "_2"}
+    end
+    return replies
+  end
+  local started, room = pcall(support.createRoom, {mode=Modes.free, realSelection=true, backend=backend,
+    settings={enableFreeAssign=true, qiao_guest_replacement=guest == true, qiao_defer_kingdom=true,
+      qiao_faction_ban_enabled=true, qiao_kingdom_limit=4}})
+  Selection.ask = original
+  assert(started, room)
+  local ok, err
+  FkTest.runInRoom(function()
+    ok, err = xpcall(function()
+      local p = room.players[1]
+      lu.assertEquals({p.general,p.deputyGeneral,p:getMark("__heg_general"),p:getMark("__heg_deputy")},
+        {"anjiang","anjiang",pair[1],pair[2]})
+      fn(room, p, room.players[2], room.players[3], room.players[4])
+    end, debug.traceback)
+  end)
+  assert(ok, err)
+end
+
+function Testqiao_deferred_kingdom:testGongsunHiddenMainLetsMengdaDeclareShu()
+  opening({wildGongsun, mengda}, function(room, p)
+    lu.assertEquals({p.role,p.kingdom,Deferred.options(room,p)}, {"wild","unknown",{"wei","shu"}})
+    local calls = withAskKingdom(function(legal)
+      lu.assertEquals(legal, {"wei","shu"})
+      return "shu"
+    end, function() p:revealGeneral(true) end)
+    lu.assertEquals({calls,p.general,p.deputyGeneral,p.kingdom}, {1,"anjiang",mengda,"shu"})
+    p:revealGeneral(false)
+    lu.assertEquals(p.kingdom, "wild")
+  end)
+end
+
+function Testqiao_deferred_kingdom:testGongsunRespondsToShuJianglueWithMengda()
+  opening({wildGongsun, mengda}, function(room, p, _, _, wang)
+    wang:revealGeneral(false)
+    room:setCurrent(wang)
+    wang.phase = Player.Play
+    local name, hp, offers = "qiao__skill_shu023_1", p.maxHp, 0
+    local calls = withAskKingdom("wei", function()
+      fixture.withSkillRequests(room,name,{askToChoice=function(_, who, params)
+        if who ~= p then return "Cancel" end
+        offers = offers + 1
+        local choice = "revealDeputy:::" .. mengda
+        lu.assertTrue(table.contains(params.choices, choice))
+        return choice
+      end},function() room:handleUseCardReply(wang,FkTest.ReplyUseSkill(name,{},{})) end)
+    end)
+    lu.assertEquals({offers,calls,p.general,p.deputyGeneral,p.kingdom,p.maxHp}, {1,0,"anjiang",mengda,"shu",hp+1})
+  end)
+end
+
+function Testqiao_deferred_kingdom:testHiddenExclusiveGongsunCannotBeRemoved()
+  opening({wildGongsun, mengda}, function(room, p)
+    local H = require "packages.hegemony.util"
+    local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
+    lu.assertFalse(Quan.canRemoveOrdinaryPosition(p, false))
+    H.removeGeneral(p, false)
+    lu.assertEquals({p.general,p:getMark("__heg_general"),p.kingdom,Deferred.options(room,p)},
+      {"anjiang",wildGongsun,"unknown",{"wei","shu"}})
+  end)
+end
+
+function Testqiao_deferred_kingdom:testRemovingHiddenGuojiaLocksMengdaToWei()
+  opening({mengda, "qiao_heg__wei006"}, function(room, p)
+    lu.assertEquals(Deferred.options(room,p), {"wei"})
+    local H = require "packages.hegemony.util"
+    local E = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+    H.removeGeneral(p, true)
+    lu.assertTrue(E.isSoldier(p.deputyGeneral))
+    lu.assertEquals({p.general,p.kingdom}, {"anjiang","wei"})
+    local calls = withAskKingdom("shu", function() p:revealGeneral(false) end)
+    lu.assertEquals({calls,p.general,p.kingdom}, {0,mengda,"wei"})
+  end)
+end
+
+function Testqiao_deferred_kingdom:testDeathFlipLeavesFirstVanguardForNextLivingReveal()
+  opening({mengda, "qiao_test__wei_2"}, function(room, victim, first)
+    lu.assertFalse(not not room:getTag("TheFirstToShowRewarded"))
+    room:killPlayer{who=victim}
+    lu.assertEquals({victim.dead,victim.general,victim.kingdom,victim:getMark("@!!vanguard")}, {true,mengda,"wei",0})
+    first:revealGeneral(false)
+    lu.assertEquals({room:getTag("TheFirstToShowRewarded"),first:getMark("@!!vanguard")}, {first.id,1})
+  end)
+end
+
+local function mizhaoAfterDeclaration(pay)
+  opening({liuxie,"qiao_heg__qunwei048"}, function(room, owner, recipient, wu)
+    lu.assertEquals(Deferred.options(room, owner), {"qun","wei"})
+    recipient:revealGeneral(false)
+    wu:revealGeneral(false)
+    for _, p in ipairs(room.players) do
+      local ids = p:getCardIds("he")
+      if #ids > 0 then room:moveCardTo(ids,Card.DiscardPile,nil,fk.ReasonJustMove,"test") end
+    end
+    local first = room:printCard("qiao__peach",Card.Heart,1).id
+    local second = room:printCard("qiao__jink",Card.Heart,2).id
+    room:obtainCard(owner, {first,second}, false, fk.ReasonJustMove)
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    owner:prelightSkill(Fk.skills[mizhao], true)
+    local clientRoom = __dofile("../../../tests/support/client_room.lua")
+    local reply
+    clientRoom.run(room,function(players)
+      local client = Fk:getBoardGame(Modes.free).client_klass:new(ClientInstance.client)
+      local h = client.request_handlers.PlayCard:new(players[owner.seat])
+      h:setup()
+      lu.assertTrue(h:skillButtonValidity(mizhao))
+      h:selectSkill(mizhao,{selected=true})
+      h:update("CardItem",first,"click",{selected=true})
+      h:update("Photo",recipient.id,"click",{selected=true})
+      lu.assertTrue(h:feasible())
+      local notify = ClientInstance.notifyUI
+      ClientInstance.notifyUI = function(_,cmd,data) if cmd=="ReplyToServer" then reply=data end end
+      local sent, failure = pcall(h.doOKButton, h)
+      ClientInstance.notifyUI = notify
+      h:_finish()
+      assert(sent, failure)
+    end)
+    lu.assertEquals(reply.card.subcards,{first})
+    local ask, supplements = room.askToUseActiveSkill, 0
+    function room:askToUseActiveSkill(p, params)
+      if params.skill_name=="choose_cards_skill" and params.extra_data.skillName==mizhao then
+        supplements = supplements + 1
+        lu.assertEquals({owner.kingdom,owner:usedSkillTimes(mizhao,Player.HistoryPhase)}, {"wei",0})
+        FkTest.setNextReplies(p, {pay and clientRoom.confirmCards(self,p,params,{second}) or ""})
+      end
+      return ask(self,p,params)
+    end
+    local calls = withAskKingdom("wei",function() room:handleUseCardReply(owner,reply) end)
+    room.askToUseActiveSkill = ask
+    lu.assertEquals({calls,owner.general,owner.kingdom}, {1,liuxie,"wei"})
+    lu.assertItemsEquals(recipient:getCardIds("h"),pay and {first,second} or {})
+    lu.assertEquals(owner:usedSkillTimes(mizhao,Player.HistoryPhase),pay and 1 or 0)
+    lu.assertEquals(supplements,1)
+  end, true)
+end
+
+function Testqiao_deferred_kingdom:testMizhaoPaysTwoAfterDeclaringWei()
+  mizhaoAfterDeclaration(true)
+end
+
+function Testqiao_deferred_kingdom:testMizhaoCancelsWithoutUsingPhaseQuota()
+  mizhaoAfterDeclaration(false)
+end
+
 function Testqiao_deferred_kingdom:testModeDefaultsAndFreeSwitch()
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.collection)))
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.collection, false)),
@@ -461,6 +621,7 @@ function Testqiao_deferred_kingdom:testSoleDoubleHiddenSurvivorChoosesWinningFac
   local ok, err = pcall(function()
     FkTest.runInRoom(function()
       hiddenPair(room, survivor)
+      survivor.role = "wei"
       fixture.installDualGenerals(room, lastEnemy, {
         main = "qiao_test__wu_1", deputy = "qiao_test__wu_2", kingdom = "wu",
       })
@@ -474,7 +635,7 @@ function Testqiao_deferred_kingdom:testSoleDoubleHiddenSurvivorChoosesWinningFac
       end)
     end)
     lu.assertEquals(calls, 1, "最后唯一存活者仍为双暗多候选时应由其决定最终势力")
-    lu.assertEquals(survivor.kingdom, "shu")
+    lu.assertEquals({survivor.kingdom, survivor.role}, {"shu", "shu"})
     lu.assertTrue(type(capturedWinners) == "table")
     lu.assertTrue(table.contains(capturedWinners, survivor))
     lu.assertTrue(table.contains(capturedWinners, deadShu), "应按幸存者选择的蜀势力归并胜者")

@@ -387,6 +387,18 @@ end
 
 function M.installServer(room)
   if room == nil or not Modes.inRoom(room) then return end
+  if not room.qiaoFirstShowGuard then
+    room.qiaoFirstShowGuard = true
+    local setTag = room.setTag
+    function room:setTag(key, value)
+      -- 死亡翻牌仍派发 GeneralShown；只拒绝上游给死者登记普通首亮资格。
+      if key == "TheFirstToShowRewarded" and type(value) == "number" then
+        local first = self:getPlayerById(value)
+        if first and first.dead then return end
+      end
+      return setTag(self, key, value)
+    end
+  end
   if M._serverInstalled then return end
   M._serverInstalled = true
   installRevealOverflowGuard()

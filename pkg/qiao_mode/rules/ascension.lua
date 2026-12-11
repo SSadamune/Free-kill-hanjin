@@ -830,6 +830,7 @@ function M.get_winner(self, victim)
             kingdom = choice
           end
           room:setPlayerProperty(anchor, "kingdom", kingdom)
+          setPrivateRole(room, anchor, kingdom)
         end
       end
     end

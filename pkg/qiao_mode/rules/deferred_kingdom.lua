@@ -9,10 +9,12 @@
 -- `player.kingdom`（仍为 unknown），也不阻止首次明置时的自由选择。
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local M = {}
 
 M.settingKey = "qiao_defer_kingdom"
 M.tagKey = "qiao_deferred_kingdoms_v1"
+M.choiceMark = "qiao_private_deferred_choice"
 M.forceTag = "qiao_deferred_force_kingdom"
 
 local function isUnknown(kingdom)
@@ -97,6 +99,9 @@ function M.store(room, player, options)
     options = table.simpleClone(options),
   }
   room:setTag(M.tagKey, map)
+  if #options > 1 or player:getMark(M.choiceMark) ~= 0 then
+    PrivateMarks.setStored(room, player, M.choiceMark, #options > 1 and map[player.id] or 0, Util.TrueFunc)
+  end
 end
 
 ---@param room Room
@@ -104,6 +109,7 @@ end
 function M.clear(room, player)
   local map = room:getTag(M.tagKey)
   if not map or map[player.id] == nil then return end
+  if player:getMark(M.choiceMark) ~= 0 then PrivateMarks.setStored(room, player, M.choiceMark, 0, Util.TrueFunc) end
   map[player.id] = nil
   room:setTag(M.tagKey, next(map) ~= nil and map or nil)
 end
@@ -253,7 +259,7 @@ function M.prepareReveal(player, isDeputy)
   end
   -- 已由君主死亡、嘉平归附或建国确定为野心家的角色，不重新选择常规势力。
   local intended = player:getMark("__heg_kingdom")
-  if intended == "wild" or player.role == "wild"
+  if intended == "wild" or (player.role == "wild" and player:getMark("__heg_wild") ~= 1)
     or player:getMark("__heg_join_wild") ~= 0
     or player:getMark("__heg_construct_wild") ~= 0
     or player.tag.qiao_jiaping_country ~= nil then
