@@ -129,6 +129,9 @@ local function installRevealOverflowGuard()
     if not Modes.inRoom(room) then
       return original(self, isDeputy, no_trigger)
     end
+    if (isDeputy and self.deputyGeneral or self.general) == "anjiang" then
+      require("packages.qiao.pkg.qiao_mode.rules.special_identity").beforeReveal(room, self, isDeputy)
+    end
     local stack = revealWasUnknownDepth[self]
     if stack == nil then
       stack = {}

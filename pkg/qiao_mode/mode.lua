@@ -31,6 +31,7 @@ local TrickTargets = require "packages.qiao.pkg.qiao_mode.rules.trick_targets"
 local ReactiveReveal = require "packages.qiao.pkg.qiao_mode.ai.reactive_reveal"
 local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
 local Heg = require "packages.hegemony.util"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local W = require "ui_emu.preferences"
 local M = {}
 
@@ -137,7 +138,7 @@ local function killReward(room, victim, killer)
       (killer:getMark("__heg_construct_wild") == 0 and killer:getMark("__heg_join_wild") == 0)) then
     return times * 3
   end
-  if Heg.compareKingdomWith(killer, victim) then return nil end
+  if Heg.compareKingdomWith(killer, victim) and not (Identity.beforeFirstInvitation(killer) or Identity.beforeFirstInvitation(victim)) then return nil end
   local Counts = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
   return Counts.withPhysicalCount(room, function()
     return times * (Heg.getSameKingdomPlayersNum(room, victim) + 1)
@@ -149,6 +150,7 @@ function M.create(base, name)
   local fixedCapacity = Locked.roomSizes[name]
   local maxOffers = locked and 5 or MAX_OFFERS
   local collection = name == Modes.collection or locked
+  local identities = Modes.allowsPack(name, Modes.undeterminedPack)
   local function resolveSettings(getSetting)
     if collection then
       return Ban.resolveCollectionSettings(getSetting, locked and name ~= Modes.locked)
@@ -178,8 +180,27 @@ function M.create(base, name)
         -- 初始化中止时可能还没有当前角色，引擎无法从该角色开始遍历触发技。
         if not self.room.current then return false end
       end
+      if identities then
+        if event == fk.GeneralShown or event == fk.BeforeGameOverJudge then
+          if event == fk.GeneralShown and data and data.m and Identity.spyCover(target) then
+            Identity.animate(self.room, target, "qiao_spy_revealed")
+          end
+          Identity.observe(self.room, event == fk.GeneralShown, event == fk.BeforeGameOverJudge and data and data.killer)
+        elseif event == fk.BeforePropertyChange and target and (not data.general or data.general == target.general)
+          and Identity.blocksKingdom(target, data.kingdom) then
+          data.kingdom = nil
+        elseif event == fk.GeneralHidden then
+          Identity.afterHide(self.room, target)
+        end
+      end
       if event == fk.TargetConfirming then TrickTargets.record(target, data) end
       if not refreshOnly then ReactiveReveal.prepare(self.room, event) end
+      if identities and (event == fk.GeneralRevealed or event == Heg.PlayerRemoved
+        or (event == fk.AfterPropertyChange and data.kingdom)) then
+        local result, triggerEvent = parent.trigger(self, event, target, data, refreshOnly)
+        Identity.observe(self.room, false)
+        return result, triggerEvent
+      end
       return parent.trigger(self, event, target, data, refreshOnly)
     end
     if locked then
@@ -198,6 +219,7 @@ function M.create(base, name)
     end
     function logic:chooseGenerals()
       local room = self.room
+      if identities then Identity.installRoom(room) end
       Variants.apply(room)
       local pick = function(list, n) return room:tableRandomPick(list, n) end
       Discard.install()
@@ -314,7 +336,7 @@ function M.create(base, name)
         if getGeneral(main).kingdom == "wild" then room:setPlayerMark(player, "__heg_wild", 1) end
         room:setPlayerGeneral(player, "anjiang", true)
         room:setDeputyGeneral(player, "anjiang")
-        room:setPlayerMark(player, "__heg_kingdom", kingdom)
+        room:setPlayerMark(player, "__heg_kingdom", Identity.printedCover(room, main) == kingdom and getGeneral(main).kingdom or kingdom)
         room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
       end
       room:setTag("qiao_selection_fallbacks", fallbacks)
@@ -652,6 +674,7 @@ function M.create(base, name)
   intro._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeIntro.qml" }
   table.insert(settings, 1, intro)
   local whitelist = { "qiao_generals", "qiao_bingqing", "qiao_buchen", "qiao_zongheng", "qiao_sp", "qiao_cards", "qiao_mode" }
+  if identities then table.insert(whitelist, Modes.undeterminedPack) end
   return fk.CreateGameMode {
     name = name, minPlayer = locked and Locked.minPlayers or base.minPlayer,
     maxPlayer = locked and Locked.maxPlayers or base.maxPlayer,
@@ -665,8 +688,8 @@ function M.create(base, name)
       local room = victim.room
       if killer then
         local death = room.logic:getCurrentEvent():findParent(GameEvent.Death, true)
-        if death and (death.data.extra_data or {}).ignorePunishment then return end
-        if not killer.dead and killer.kingdom ~= "unknown" then
+        local replaced = death and (death.data.extra_data or {}).ignorePunishment
+        if not replaced and not killer.dead and killer.kingdom ~= "unknown" then
           local count = killReward(room, victim, killer)
           if count then
             room:setPlayerMark(killer, "qiao_baoshi_reward", 1)
@@ -676,6 +699,7 @@ function M.create(base, name)
             killer:throwAllCards("he")
           end
         end
+        Identity.afterKill(room, killer)
       end
     end,
     friend_enemy_judge = base.friendEnemyJudge,

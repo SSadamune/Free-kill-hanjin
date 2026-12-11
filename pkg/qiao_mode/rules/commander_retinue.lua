@@ -73,6 +73,7 @@ function M.registerCommander(general, spec)
     card = primaryCard,
     cards = cards,
     suit = spec.suit,
+    dying_only = spec.dying_only == true,
     bypass_distances = spec.bypass_distances == true,
     adaptation = table.clone(spec.adaptation or {}),
     card_text = card_text,
@@ -607,7 +608,7 @@ end
 function M.viewAsCardForClient(player, sourceKey)
   local general, cardName = M.parseEntryKey(sourceKey)
   local spec = general and M.commanders[general] or nil
-  if spec == nil or cardName == nil or Fk.all_card_types[cardName] == nil then return nil end
+  if spec == nil or cardName == nil or Fk.all_card_types[cardName] == nil or (spec.dying_only and not player.dying) then return nil end
   local card = Fk:cloneCard(cardName, spec.suit)
   if #spec.adaptation > 0 then Adaptation.setCardEntries(card, spec.adaptation) end
   card.skillName = M.ABILITY_SKILL
@@ -629,7 +630,8 @@ function M.costCandidates(player, source)
     local general = positionName(player, isDeputy)
     if type(general) == "string" and general ~= "" and not M.isSoldier(general)
       -- 君主无论明暗、野心家专属牌已经明置时都不能支付移将代价。
-      and not Exchange.isRemovalProtected(player, isDeputy) then
+      and not Exchange.isRemovalProtected(player, isDeputy)
+      and (isDeputy or not require("packages.qiao.pkg.qiao_mode.rules.special_identity").spyCover(player)) then
       -- 代价不得是本次提供能力的统领本身；自己的其他统领可以作为代价。
       if not (source.holder_id == player.id and source.general == general) then
         table.insert(result, isDeputy)
@@ -785,6 +787,7 @@ end
 --- 支付成功先临时占用来源（阻挡回调期间的重入），使用宣告后再转为永久记录。
 --- 移将被阻止或没有改变该位置时释放占用并返回 false，调用者不得继续用牌。
 function M.payCost(player, source, isDeputy)
+  if source and M.commanders[source.general] and M.commanders[source.general].dying_only and not player.dying then return false end
   local room = player.room
   if source == nil or not M.sourceAuthorizedFor(room, source, player) then return false end
   if M.hasSoldier(player) then return false end

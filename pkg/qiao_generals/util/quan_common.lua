@@ -50,8 +50,8 @@ function M.canRemoveOrdinaryPosition(player, isDeputy)
   local actual = Exchange.actualGeneral(player, isDeputy)
   if type(actual) ~= "string" or actual == "" or actual == "anjiang" then return false end
   if Commander.isSoldier(actual) then return false end
-  if Exchange.isLordPosition(player, isDeputy) then return false end
-  if Exchange.isRevealed(player, isDeputy) and Exchange.isWildGeneral(actual) then return false end
+  if Exchange.isRemovalProtected(player, isDeputy)
+    or require("packages.qiao.pkg.qiao_mode.rules.special_identity").selfProtected(player, isDeputy) then return false end
   return true
 end
 

@@ -435,6 +435,7 @@ end
 local function convertsWithLord(player, victim, kingdom)
   return player ~= victim and player:isAlive() and not player:isRemoved()
     and player.kingdom == kingdom and kingdom ~= "wild"
+    and not require("packages.qiao.pkg.qiao_mode.rules.special_identity").fixedFaction(player)
 end
 
 --- 君主死亡无人继位时的转野结算。已有野心家保持原势力，不因继位回归。
@@ -673,6 +674,8 @@ end
 --- 已确定势力的角色保留现有势力。仍需确定势力的角色一并预演人数上限。
 function M.get_winner(self, victim)
   local room = victim.room
+  local identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
+  if identity.deferWinner(room, victim) then return "" end
   if (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
   local alive = table.filter(room.alive_players, function(player) return not player.surrendered end)
   if #alive == 0 then return "" end
@@ -700,6 +703,7 @@ function M.get_winner(self, victim)
   local kingdom = anchor.kingdom
   if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
 
+  if identity.beforeVictory(room, kingdom) then return M.get_winner(self, victim) end
   if #alive > 1 then
     for _, player in ipairs(room.players) do
       if player.general == "anjiang" then

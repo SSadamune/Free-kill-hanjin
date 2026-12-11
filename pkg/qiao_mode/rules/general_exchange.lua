@@ -23,6 +23,7 @@
 
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local GeneralCardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 
 local LEDGER_TAG = "qiao_skill_ledger_v1"
@@ -229,7 +230,7 @@ function M.isWildGeneral(name)
 end
 
 function M.isRemovalProtected(player, isDeputy)
-  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.publicGeneral(player, isDeputy))
+  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.publicGeneral(player, isDeputy)) or Identity.publiclyProtected(player, isDeputy)
 end
 
 ---@param skillName string
@@ -428,6 +429,7 @@ function M.validate(room, first, second, options)
     end
   end
 
+  if Identity.publiclyProtected(a.player, a.isDeputy) or Identity.publiclyProtected(b.player, b.isDeputy) then return false, "restricted_identity" end
   local allowedGenerals = options.allowed_generals or {}
   for _, side in ipairs({ a, b }) do
     local name = M.publicGeneral(side.player, side.isDeputy)
@@ -1273,7 +1275,7 @@ function M.installLordProtection()
   if type(originalRemove) == "function" then
     util.removeGeneral = function(player, isDeputy)
       local room = player and player.room
-      if isQiaoRoom(room) and M.isRemovalProtected(player, isDeputy == true) then
+      if isQiaoRoom(room) and (Identity.preventOperation(player, isDeputy == true) or M.isRemovalProtected(player, isDeputy == true)) then
         return false
       end
       return originalRemove(player, isDeputy)
@@ -1283,7 +1285,7 @@ function M.installLordProtection()
   local originalTransform = util.transformGeneral
   if type(originalTransform) == "function" then
     util.transformGeneral = function(room, player, isMain, ...)
-      if isQiaoRoom(room) and M.isLordPosition(player, not isMain) then
+      if isQiaoRoom(room) and (Identity.preventOperation(player, not isMain) or M.isLordPosition(player, not isMain)) then
         return false
       end
       return originalTransform(room, player, isMain, ...)
@@ -1302,8 +1304,8 @@ function M.installLordProtection()
     if type(originalChange) ~= "function" then return false end
     Room.changeHero = function(self, player, newGeneral, full, isDeputy, ...)
       local deputy = isDeputy == true
-      if isQiaoRoom(self) and M.isLordPosition(player, deputy)
-        and newGeneral ~= M.actualGeneral(player, deputy) then
+      if isQiaoRoom(self) and newGeneral ~= "anjiang" and newGeneral ~= M.actualGeneral(player, deputy)
+        and (M.isLordPosition(player, deputy) or Identity.preventOperation(player, deputy)) then
         return false
       end
       return originalChange(self, player, newGeneral, full, isDeputy, ...)

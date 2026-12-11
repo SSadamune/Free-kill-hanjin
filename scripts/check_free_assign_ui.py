@@ -18,6 +18,8 @@ RUNTIME_FILES = (
     "Fk/Components/GameCommon/BasicItem.qml",
     "Fk/Components/GameCommon/BasicCard.qml",
     "LunarLtk/Components/Photo/Shield.qml",
+    "LunarLtk/Components/UltSkillAnimation.qml",
+    "LunarLtk/Pages/InfoPopups/SameConvert.qml",
     "LunarLtk/Models/GeneralCardModel.qml",
     "LunarLtk/Models/Popups/ChooseGeneralModel.qml",
 )
@@ -53,6 +55,8 @@ QtObject {
         ({ id, title: id, page: "general", commander: { card: "card", label: "card", retinues: [] } }));
       return JSON.stringify({ skills: [], cards: {}, generals });
     }
+    if (code === 'require("packages.qiao.pkg.qiao_mode.rules.special_identity").covers')
+      return { qiao_heg__weixu_songxian: "qun", qiao_heg__spy_diaochan: "qun" };
     if (code === 'require("packages.qiao.pkg.qiao_mode.rules.guest_factions").guests')
       return { qiao_heg__han055: ["qun", "shu"], qiao_heg__qun001: ["wei", "shu", "wu", "han"],
         qiao_heg__wei013: ["han"] };
@@ -72,6 +76,7 @@ import QtQuick
 QtObject {
   property bool banChangeSkin: false
   property string libianName: "Arial"
+  property string li2Name: "Arial"
   property var enabledSkins: ({})
   property var favoriteGenerals: []
   property real winScale: 1
@@ -128,10 +133,16 @@ QtObject {
   property Component cardComp: Component {
     GeneralCardModel {}
   }
-  function getAllGeneralPack() { return ["qiao_generals"] }
+  function getAllGeneralPack() { return ["qiao_generals", "qiao_identities"] }
   function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012"] }
-  function getSameGenerals(name) { return [] }
+  function getSameGenerals(name) {
+    if (name === "qiao_heg__qun003") return ["qiao_heg__spy_diaochan"];
+    if (name === "qiao_heg__spy_diaochan") return ["qiao_heg__qun003"];
+    return [];
+  }
   function getGeneralData(name) {
+    if (name === "qiao_heg__weixu_songxian" || name === "qiao_heg__spy_diaochan")
+      return { kingdom: name.endsWith("diaochan") ? "han" : "wei", package: "qiao_identities", subkingdom: "" };
     if (name === "qiao_heg__hanjin058") return { kingdom: "han", subkingdom: "jin" };
     if (name === "qiao_heg__qunhan026") return { extension: "qiao", kingdom: "qun", subkingdom: "han" };
     if (name === "qiao_heg__han055") return { extension: "qiao", kingdom: "han", subkingdom: "" };
@@ -156,12 +167,15 @@ QtObject {
     "LunarLtk/Models/qmldir": "GeneralCardModel 1.0 GeneralCardModel.qml\n",
     "LunarLtk/Components/qmldir": "GeneralCardItem 1.0 GeneralCardItem.qml\n"
                                   "NativeGeneralCard 1.0 NativeGeneralCard.qml\n"
+                                  "UltSkillAnimation 1.0 UltSkillAnimation.qml\n"
                                   "CompactGeneralCardItem 1.0 CompactGeneralCardItem.qml\n"
                                   "CardItem 1.0 CardItem.qml\nPhotoBase 1.0 PhotoBase.qml\nPhoto 1.0 Photo.qml\n",
     "LunarLtk/Components/CompactGeneralCardItem.qml": """import QtQuick
 import Fk
 Item {
   property var dataModel
+  property bool selectable: false
+  signal clicked()
   Image {
     property bool useSmallPic: false
     source: SkinBank.getGeneralPicture(parent.dataModel.name)
@@ -245,6 +259,7 @@ Rectangle {
     "LunarLtk/Components/Photo/qmldir": "SkinMedia 1.0 SkinMedia.qml\nShield 1.0 Shield.qml\n",
     "LunarLtk/Components/Photo/SkinMedia.qml": "import QtQuick\nItem {}\n",
     "LunarLtk/Models/Popups/qmldir": "ChooseGeneralModel 1.0 ChooseGeneralModel.qml\n",
+    "LunarLtk/Pages/InfoPopups/qmldir": "module LunarLtk.Pages.InfoPopups\nSameConvert 1.0 SameConvert.qml\n",
     "LunarLtk/Pages/Popups/qmldir": "GraphicsBox 1.0 GraphicsBox.qml\n",
     # Native overview shell. The extension installs its own skill tab into this loader.
     "LunarLtk/Pages/qmldir": "GeneralsOverview 1.0 GeneralsOverview.qml\n",
@@ -297,6 +312,7 @@ Item {
 MAIN_QML = """
 import QtQuick
 import QtQuick.Window
+import Fk
 import Fk.Widgets
 import LunarLtk
 import LunarLtk.Components
@@ -417,6 +433,97 @@ Window {
       inRoom: true
       appearance: presentation.appearanceFor(nativeCard.dataModel.name)
     }
+  }
+
+  Component {
+    id: catalogProbe
+    Qiao.QiaoFreeAssign { dataModel: model; index: 0; visible: false }
+  }
+
+  Component {
+    id: conversionModel
+    ChooseGeneralModel { prompt: "选择"; choiceNum: 2; generals: ["qiao_heg__qun003", "qiao_heg__qun012"] }
+  }
+  function convertsBothVersions() {
+    const selection = conversionModel.createObject(scene);
+    selection.initialize();
+    const component = Qt.createComponent("LunarLtk.Pages.InfoPopups", "SameConvert");
+    let passed = selection.canConvert && !selection.convertDisabled && component.status === Component.Ready;
+    for (const name of ["qiao_heg__spy_diaochan", "qiao_heg__qun003"]) {
+      if (!passed) break;
+      const dialog = component.createObject(scene.contentItem, { dataModel: selection });
+      const target = find(dialog, item => item instanceof CompactGeneralCardItem && item.selectable && item.dataModel.name === name);
+      if (target) target.clicked();
+      passed = !!target && selection.generals[0] === name && selection.generalDict[0].name === name;
+      dialog.destroy();
+    }
+    selection.destroy();
+    return passed;
+  }
+
+  function catalogScopeCorrect() {
+    const catalog = catalogProbe.createObject(scene.contentItem);
+    const names = ["qiao_heg__qun003", "qiao_heg__spy_diaochan"];
+    const previous = model.extraData;
+    catalog.showGenerals(names);
+    const unrestricted = catalog.packageGroups.some(group => group.includes("qiao_identities")) && catalog.generals.length === 2;
+    model.extraData = Object.assign({}, previous, { excludedPack: "qiao_identities" });
+    catalog.showGenerals(names);
+    const filtered = !catalog.packageGroups.some(group => group.includes("qiao_identities"))
+      && catalog.generals.length === 1 && catalog.generals[0] === names[0];
+    catalog.destroy();
+    model.extraData = previous;
+    return unrestricted && filtered;
+  }
+
+  function showIdentityCard(name, kingdom, hp) {
+    presentation.factions = Object.assign({}, presentation.factions, { [name]: [kingdom] });
+    nativeCard.dataModel.name = name;
+    nativeCard.dataModel.maxHp = hp;
+    nativeCard.dataModel.hp = hp;
+  }
+
+  Loader {
+    id: animationProbe
+    anchors.fill: parent
+    active: false
+    property string general
+    sourceComponent: UltSkillAnimation { generalName: animationProbe.general }
+  }
+
+  function playIdentityAnimation(general, skill) {
+    animationProbe.general = general;
+    animationProbe.active = true;
+    animationProbe.item.loadData({ general: general, skillName: skill });
+  }
+
+  function identityAnimationVisible(general, skill) {
+    const card = find(animationProbe.item, item => item instanceof GeneralCardItem);
+    const title = find(animationProbe.item, item => item instanceof Text && item.text === Lua.tr(skill));
+    const visible = card?.dataModel.name === general && card.portraitReady && card.opacity > 0
+      && title !== null && title.opacity > 0;
+    animationProbe.active = false;
+    return visible;
+  }
+
+  function spyBadgeRows() {
+    const rows = [];
+    function scan(item) {
+      if (item instanceof Text && item.visible && (item.text === "假" || item.text === "真")) {
+        const icon = item.parent.children.find(child => child instanceof Image);
+        const pos = item.parent.mapToItem(nativeCard, 0, 0);
+        rows.push([item.text, pos.x, pos.y, icon?.status === Image.Ready && icon.paintedWidth > 0]);
+      }
+      for (const child of item.children) scan(child);
+    }
+    scan(nativeCard);
+    return rows;
+  }
+
+  function identityArtworkReady(name) {
+    const badge = find(nativeCard, item => item instanceof Image && item.visible
+      && String(item.source).endsWith("/" + name + ".png") && item.status === Image.Ready);
+    return badge !== null && badge.paintedWidth > 0;
   }
 
   function nativeCardState() {
@@ -613,6 +720,8 @@ def main():
             params = scene.property("popupParams").toVariant()
             if params["index"] != 0:
                 fail("The %s entry opened the wrong slot: %r" % (label, params["index"]))
+            if label == "right-click" and not scene.catalogScopeCorrect():
+                fail("Free-assignment package or same-name search includes an excluded general")
             packages = visible_of_type(popup, "ItemDelegate")
             if not packages:
                 fail("The %s popup has no package delegate" % label)
@@ -691,6 +800,36 @@ def main():
                     or not all(part[1] for part in halves)
                     or sorted(part[0] for part in halves if part[2]) != sorted(expected[:3])):
                 fail(f"Native Huyan card must load four halves and display three for {resolved}: {halves}")
+        for name, printed, frame, hp, rebel in (
+            ("qiao_heg__reb_wei211", "wei", "wei", 3, True),
+            ("qiao_heg__reb_qun001", "qun", "qun", 3, True),
+            ("qiao_heg__weixu_songxian", "wei", "qun", 4, False),
+            ("qiao_heg__spy_diaochan", "han", "qun", 3, False),
+        ):
+            scene.showIdentityCard(name, printed, hp)
+            QTest.qWait(250)
+            labels, border, max_hp, halves = scene.nativeCardState().toVariant()
+            if labels != ([] if rebel else [frame, printed]) or border != [frame] or max_hp != hp:
+                fail(f"Unexpected identity card {name}: {labels}, {border}, {max_hp}")
+            if rebel != scene.identityArtworkReady(name):
+                fail(f"Unexpected identity badge on {name}")
+            if scene.spyBadgeRows().toVariant() != ([] if rebel else [["假", 1, 1, True], ["真", 1, 14, True]]):
+                fail(f"Missing or misplaced identity labels on {name}")
+        scene.showIdentityCard("anjiang", "", 3)
+        QTest.qWait(80)
+        if scene.spyBadgeRows().toVariant():
+            fail("Hidden general exposes spy affiliations")
+        print("PASS: both rebel totems, both spies' labeled cover/true factions and hidden-card privacy")
+        for general, skill in (("qiao_heg__reb_wei211", "qiao_rebel_invite"),
+                               ("qiao_heg__spy_diaochan", "qiao_spy_revealed")):
+            scene.playIdentityAnimation(general, skill)
+            QTest.qWait(400)
+            if not scene.identityAnimationVisible(general, skill):
+                fail(f"Native limited-skill animation did not show {general} and {skill}")
+        print("PASS: native limited-skill animations show the public general and identity title")
+        if not scene.convertsBothVersions():
+            fail("Native same-name popup could not switch both Diaochan versions")
+        print("PASS: native same-name popup switches both Diaochan versions in the offered slot")
         scene.setRoomFactions(huyan, ["han", "shu"], True)
         scene.changePortraits(cai, "qiao_heg__han014")
         if not scene.checkPreviews(True, True):
