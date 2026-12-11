@@ -5,6 +5,7 @@
 -- 然后你可以交给其中任意名角色各一张牌并令其选择是否使用一张牌。
 local H = require "packages.hegemony.util"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local FreeUse = require "packages.qiao.pkg.qiao_mode.rules.free_use"
 
@@ -23,6 +24,13 @@ local function hiddenMatchesKingdom(room, target, isDeputy, kingdom)
   if not isDeputy and target:getMark("__heg_wild") == 1 then return false end
   local actual = target:getMark(isDeputy and "__heg_deputy" or "__heg_general")
   if type(actual) ~= "string" or actual == "" then return false end
+  -- 延迟确定势力时按候选势力参与响应；仍须确认本次要亮的将牌本身支持
+  -- 该势力（免费选将可能出现两张牌没有共同势力）。
+  if Deferred.includes(target, kingdom) then
+    local entry = Guest.factionsOf(room, actual)
+    local ks = entry and entry.kingdoms or Guest.generalKingdoms(room, actual)
+    return type(ks) == "table" and table.contains(ks, kingdom)
+  end
   local hegKingdom = target:getMark("__heg_kingdom")
   if type(hegKingdom) == "string" and hegKingdom ~= "" and hegKingdom ~= "unknown" then
     return hegKingdom == kingdom
@@ -54,11 +62,11 @@ local function askHiddenReveal(room, target, player)
     prompt = prompt .. ":" .. player.id .. "::" .. kingdom,
   })
   if choice == mainChoice then
-    target:revealGeneral(false)
+    Deferred.revealAs(target, false, kingdom)
   elseif choice == deputyChoice then
-    target:revealGeneral(true)
+    Deferred.revealAs(target, true, kingdom)
   elseif choice == "revealAll" then
-    target:revealGenerals()
+    Deferred.revealGeneralsAs(target, kingdom)
   end
 end
 

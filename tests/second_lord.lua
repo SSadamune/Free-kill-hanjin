@@ -646,6 +646,7 @@ function Testsecond_lord:testOverpopulatedCandidateIsNotAsked()
   for _, ally in ipairs(allies) do FkTest.setNextReplies(ally, { { "Cancel" } }) end
   FkTest.runInRoom(function() room():killPlayer { who = lord } end)
   lu.assertNotEquals(candidate.general, G.wei_monarch.name)
+  lu.assertEquals(candidate.kingdom, "unknown", "未确定势力的暗将不因君主死亡转野")
   lu.assertEquals(candidate:getMark("__heg_kingdom"), "wei")
 end
 
@@ -807,6 +808,7 @@ function Testsecond_lord:testProhibitRevealBlocksSuccession()
   FkTest.setNextReplies(candidate, { { A.ASCEND_ACCEPT } })
   FkTest.runInRoom(function() room():killPlayer { who = lord } end)
   lu.assertEquals(candidate.general, "anjiang")
+  lu.assertEquals(candidate.kingdom, "unknown", "未确定势力的暗将不因君主死亡转野")
   lu.assertEquals(candidate:getMark("__heg_kingdom"), "wei")
 end
 
@@ -1178,6 +1180,7 @@ function Testsecond_lord:testSuccessionWithoutAllowedTargetKeepsWildFallback()
 
   lu.assertEquals(#prompts.succession, 0)
   lu.assertEquals(candidate.general, "anjiang")
+  lu.assertEquals(candidate.kingdom, "unknown", "未确定势力的暗将不因君主死亡转野")
   lu.assertEquals(candidate:getMark("__heg_kingdom"), "wei")
   lu.assertEquals(removedShown.kingdom, "wei")
   FkTest.runInRoom(function() room().logic:trigger(fk.TurnEnd, candidate, TurnData:new(candidate, "game_rule")) end)

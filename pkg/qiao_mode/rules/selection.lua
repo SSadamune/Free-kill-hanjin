@@ -509,20 +509,29 @@ function M.askKingdom(room, player, legal)
 end
 
 ---Ask, validate and resolve the initial kingdom for every player.
----@return table<ServerPlayer, string[]>, table<ServerPlayer, string>, number[]
-function M.choose(room, players, offers, assigned)
+---When `defer` is true the choice is not asked here: the first legal faction is
+---kept as an internal placeholder and every legal faction is returned in the
+---fourth value. The mode records those options and asks at the first reveal.
+---@return table<ServerPlayer, string[]>, table<ServerPlayer, string>, number[], table<ServerPlayer, string[]>?
+function M.choose(room, players, offers, assigned, defer)
   local answers = M.ask(room, players, offers, assigned)
-  local pairs, kingdoms, fallbacks = {}, {}, {}
+  local pairs, kingdoms, fallbacks, options = {}, {}, {}, {}
   for _, player in ipairs(players) do
     local valid = assert(M.validate(room, offers[player], answers[player], assigned and assigned[player]),
       "Each player must keep a legal pair")
     if valid.fallback then table.insert(fallbacks, player.id) end
-    local kingdom = assert(M.askKingdom(room, player, valid.kingdoms),
-      "A legal pair must have an initial kingdom")
+    local kingdom
+    if defer then
+      kingdom = valid.kingdoms[1]
+      options[player] = table.simpleClone(valid.kingdoms)
+    else
+      kingdom = assert(M.askKingdom(room, player, valid.kingdoms),
+        "A legal pair must have an initial kingdom")
+    end
     pairs[player] = { valid.main, valid.deputy }
     kingdoms[player] = kingdom
   end
-  return pairs, kingdoms, fallbacks
+  return pairs, kingdoms, fallbacks, defer and options or nil
 end
 
 ---Find a replacement set that keeps a legal pair and does not take the old
