@@ -890,6 +890,13 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       lu.assertTrue(has("QiaoSeatStatusChanged", players[2].id))
       lu.assertFalse(has("QiaoSkillStatusChanged"))
       local owner, partner, nextPartner = players[1], players[2], players[3]
+      local sunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
+      assertMarkRefresh(owner, sunChen.pile, { "qiao_heg__wei003" }, { owner.id })
+      lu.assertFalse(has("SetPlayerMark", owner.id))
+      assertMarkRefresh(owner, sunChen.factions, { "wei" }, { owner.id })
+      lu.assertFalse(has("SetPlayerMark", owner.id))
+      assertMarkRefresh(owner, sunChen.pile, 0, { owner.id })
+      assertMarkRefresh(owner, sunChen.factions, 0, { owner.id })
       assertMarkRefresh(owner, SP.QIMEI_PARTNER, partner.id, { owner.id, partner.id })
       assertMarkRefresh(partner, SP.QIMEI_OWNER, owner.id, { partner.id })
       for _, mark in ipairs({ SP.QIMEI_HAND_DONE, SP.QIMEI_HP_DONE }) do

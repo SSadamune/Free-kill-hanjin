@@ -223,7 +223,7 @@ function QiaoClient:handleSetPlayerMark(data)
   BaseClient.handleSetPlayerMark(self, data)
   if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("QiaoCiChanged", { playerId }) end
   if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
-    if seatStatusMarks[mark] then
+    if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
       self:notifyUI("QiaoSeatStatusChanged", { data[1] })
     else
       self:notifyUI("QiaoSkillStatusChanged", {})
