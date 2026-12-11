@@ -21,6 +21,8 @@ local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
+local HanLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local seat = Text.seat
 local M = {}
 local JIAN_MARK = "@qiao_buchen_jian"
@@ -58,7 +60,7 @@ function M.watchesSkill(skillName)
   return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
     or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
-    or skillName == ZANSHI_SKILL or skillName == "qiao__skill_shu039_2"
+    or skillName == ZANSHI_SKILL or skillName == "qiao__skill_shu039_2" or skillName == HanLord.ZHUANPENG
     or SlashStatus.watchesSkill(skillName) or Attributes.watchesSkill(skillName)
     or PortraitEffects.watchesSkill(skillName) or PortraitFormations.watchesSkill(skillName)
 end
@@ -90,6 +92,18 @@ local function affectedCardName(player, position, own)
 end
 
 local entries = {
+  { HanLord.USED_TRICKS, HanLord.ZHUANPENG, function(used, player)
+    if not PublicSkills.isShown(player, HanLord.ZHUANPENG) then return end
+    local factions, details = {}, {}
+    for _, kingdom in ipairs(Cards.trickKingdoms) do
+      if used[kingdom] then
+        local name = Fk:translate(kingdom)
+        table.insert(factions, kingdom == "wild" and "野" or name)
+        table.insert(details, ("%s【%s】"):format(name, Fk:translate(used[kingdom])))
+      end
+    end
+    return table.concat(details, "、"), table.concat(factions, "·")
+  end },
   { Tairan.TAIRAN_RECORD, Tairan.TAIRAN_SKILL, function(value)
     local hp, cards = 0, 0
     for _, record in ipairs(value) do

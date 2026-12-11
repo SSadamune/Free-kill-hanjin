@@ -24,6 +24,7 @@ local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
+local HanLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
 
@@ -899,6 +900,7 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       assertMarkRefresh(owner, SP.QIMEI_PARTNER, 0, { owner.id, nextPartner.id })
       assertMarkRefresh(partner, SP.QIMEI_OWNER, 0, { partner.id })
       assertMarkRefresh(owner, SP.KUAIJIAN_MARK, 1, { owner.id })
+      assertMarkRefresh(owner, HanLord.USED_TRICKS, { wei = "qiao__command_world" }, { owner.id })
       -- 引擎每 200 毫秒重发可见标记。真正的标记写入和只重发显示经过不同入口。
       local nativeMark = "@@qiao_test_native_label"
       client:handleSetPlayerMark { owner.id, nativeMark, 1 }
