@@ -6,10 +6,12 @@
 
 - **[PR #133](https://github.com/SSadamune/Free-kill-hanjin/pull/133) 联测修复（2026-12-13）**。〖轻辎〗与〖识人〗按选人时的势力判断。〖傲才〗支持鏖战中将【桃】当【闪】使用或打出，提前排除没有合法目标的【杀】。〖罪论〗在处理区暂存观看的牌。【四海流钱】补入暗置韩遂时的距离回归，基础 246 的实战差异仍待确认。[原生专项与验收边界](implementation/generals/verification-evidence.md#pr-133)共 107/107 通过，另有 9 个重点场景各验证 5 轮。
 
+- **[PR #134](https://github.com/SSadamune/Free-kill-hanjin/pull/134) 联测反馈（2026-12-13）**。基础 247 至 249、新包 18 至 21 与 #133 合并验收，原生 17 组共 2,587/2,587 通过。其中 16 组沿用 `f10c4f16`，君主组在 `58409b09` 通过 200/200。[〖转蓬〗跨回合用例](implementation/generals/shi-vector/em-han001.md#转蓬)固定覆盖其他角色弃置【玉玺】、〖天授〗改移和出牌阶段开始选人。
+
 - **基础 248、249（2026-12-13）**。左慈换入张温后能借合纵次数再次发动〖化形〗，阵法召唤也能正常借次。头像技能页补充另一位置的主副将技预览。原生专项合跑 170/170 通过，安装包内容和离屏 Qt 详情页已核验。[〖合异〗与借次结算](implementation/generals/sp/wu054.md#合异) · [主副将技预览与可见范围](implementation/skill-ui.md#另一位置的技能预览)
 
 - **新包 20、21（2026-12-13）**。主线 `fa424512` 原生房间复现两条反馈。鏖战时〖攒势〗底牌【桃】无法当【杀】或【闪】使用，双暗张鲁发动〖归安〗无法选择自己。修复后，鏖战两种使用各计一次，纯打出仍被拒绝。双暗张鲁可选自己和另一名小势力角色，各摸一张，亮将引发新的大势力变化后重新选人。实测覆盖原生房间、客户端选牌选人及确认回包。四组专项共测 `fa_wild_lord` 25 项、`buchen_upper` 34 项、`only_as` 27 项、`battle_royal` 5 项，91/91 通过。未做真人联网对局。[野君司马懿](implementation/generals/fa/em-am-wei002-jin009.md#攒势) · [张鲁](implementation/generals/buchen/qunwei048.md#归安)
-  - 单独运行完整 `only_as` 通过 27/27。另取其中三项对照，主线和修复分支均出现 48 条 `Distance malfunction` 提示，排在首位的 `testClientMarkSyncAndAocaiKeepsRestrictedCardSet` 均未读到客户端标记。此项独立运行问题留待排查。
+  - 合入 #133 后，完整 `only_as` 专项 33/33 通过，卡牌组未再出现距离警告。单抽三项并首先运行 `testClientMarkSyncAndAocaiKeepsRestrictedCardSet` 时，首局的 `Self` 和当前客户端同编号角色是两个对象。当前角色已收到标记，旧对象没有。临时改读当前客户端角色后 3/3 通过，原用例仍有此顺序限制。
 
 - **新包 19 · 孙綝（2026-12-12）**。〖嗜戮〗与公孙渊〖怀贰〗沿用「荐」的武将牌列表。与基础 247、新包 18 一起验收，原生专项共 124/124 通过。离屏 Qt 使用安装包头像组件、房间点击逻辑和引擎 `ViewGeneralPile`，以测试窗口和卡图替身核对悬停与点击。修复前长名单被裁切，点击无响应，修复后点击「戮 3」可列出全部三张武将牌。[孙綝实测](implementation/generals/buchen/am_wu122.md#验证) · [公孙渊](implementation/generals/buchen/am_qunweiwu035.md#am-qunweiwu035-1)
 
