@@ -4,6 +4,9 @@
 
 ## 当前验收基线
 
+- **新包 20、21（2026-12-13）**。主线 `fa424512` 原生房间复现两条反馈。鏖战时〖攒势〗底牌【桃】无法当【杀】或【闪】使用，双暗张鲁发动〖归安〗无法选择自己。修复后，鏖战两种使用各计一次，纯打出仍被拒绝。双暗张鲁可选自己和另一名小势力角色，各摸一张，亮将引发新的大势力变化后重新选人。实测覆盖原生房间、客户端选牌选人及确认回包。四组专项共测 `fa_wild_lord` 25 项、`buchen_upper` 34 项、`only_as` 27 项、`battle_royal` 5 项，91/91 通过。未做真人联网对局。[野君司马懿](implementation/generals/fa/em-am-wei002-jin009.md#攒势) · [张鲁](implementation/generals/buchen/qunwei048.md#归安)
+  - 单独运行完整 `only_as` 通过 27/27。另取其中三项对照，主线和修复分支均出现 48 条 `Distance malfunction` 提示，排在首位的 `testClientMarkSyncAndAocaiKeepsRestrictedCardSet` 均未读到客户端标记。此项独立运行问题留待排查。
+
 - **新包 19 · 孙綝（2026-12-12）**。〖嗜戮〗与公孙渊〖怀贰〗沿用「荐」的武将牌列表。与基础 247、新包 18 一起验收，原生专项共 124/124 通过。离屏 Qt 使用安装包头像组件、房间点击逻辑和引擎 `ViewGeneralPile`，以测试窗口和卡图替身核对悬停与点击。修复前长名单被裁切，点击无响应，修复后点击「戮 3」可列出全部三张武将牌。[孙綝实测](implementation/generals/buchen/am_wu122.md#验证) · [公孙渊](implementation/generals/buchen/am_qunweiwu035.md#am-qunweiwu035-1)
 
 - **基础 247 · 君刘协（2026-12-11）**。〖转蓬〗公开后，头像列出本局用过的势力锦囊所属势力，悬停可查牌名。原生房间覆盖跨回合保留、重复使用去重与技能公开前后；离屏 Qt 验证悬停。君刘协、客户端通知、胡烈所在 SP 批次及相关机器人用例共 71/71 通过。[转蓬实现与验证](implementation/generals/shi-vector/em-han001.md#转蓬)
