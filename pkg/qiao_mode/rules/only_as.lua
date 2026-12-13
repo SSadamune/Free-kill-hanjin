@@ -784,20 +784,23 @@ function M.canUseInCurrent(player, target, cardId, mode, extra_data, skillName)
   return canUseNow(player, card, extra_data)
 end
 
---- 受限入口使用显式请求 pattern 判断目标是否属于当前窗口。
-function M.targetAllowedInRequest(player, target, cardId, mode, pattern, extra_data)
-  local card = M.buildCard(player, cardId, target)
+-- 受限入口的实体牌和转化牌在观看时就按当前请求筛选。
+local function allowedInRequest(player, card, mode, pattern, extra_data)
   if card == nil then return false end
   if pattern ~= nil and not Exppattern:Parse(pattern):match(card) then return false end
   if mode == "response" then
     return not player:prohibitResponse(card)
   end
-  if player:prohibitUse(card) then return false end
   if card.is_passive then
-    return passiveUsableInRequest(card, pattern, extra_data)
+    return not player:prohibitUse(card) and passiveUsableInRequest(card, pattern, extra_data)
   end
-  return card:getSkill(player):canUse(player, card, extra_data)
-    and #card:getAvailableTargets(player, extra_data) > 0
+  -- getAvailableTargets 同时检查能否使用、禁用及指定目标的合法性。
+  return #card:getAvailableTargets(player, extra_data) > 0
+end
+
+--- 受限入口使用显式请求 pattern 判断转化用途是否属于当前窗口。
+function M.targetAllowedInRequest(player, target, cardId, mode, pattern, extra_data)
+  return allowedInRequest(player, M.buildCard(player, cardId, target), mode, pattern, extra_data)
 end
 
 --- 当前请求下是否有至少一张可选实体牌能提供转换用途。
@@ -1094,6 +1097,10 @@ function M.askRestricted(room, player, params)
   local mode = params.is_response and "response" or "use"
   local pattern = params.pattern or "."
   local extra_data = params.extra_data
+  -- 保持与下方 askToUseRealCard 的默认值一致，保留原请求明示的限制。
+  local realCardData = table.simpleClone(extra_data or {})
+  if realCardData.bypass_times == nil then realCardData.bypass_times = true end
+  if realCardData.extraUse == nil then realCardData.extraUse = true end
   M.clearAuthorization(room, player)
   local allowed = params.cards or {}
   local labels, eligible, byCard, choiceLabels = {}, {}, {}, {}
@@ -1112,15 +1119,7 @@ function M.askRestricted(room, player, params)
   for _, cardId in ipairs(allowed) do
     local entity = Fk:getCardById(cardId)
     if entity ~= nil then
-      local directOk = Exppattern:Parse(pattern):match(entity)
-      if directOk then
-        if mode == "response" then
-          directOk = not player:prohibitResponse(entity)
-        else
-          directOk = not player:prohibitUse(entity)
-        end
-      end
-      if directOk then
+      if allowedInRequest(player, entity, mode, pattern, realCardData) then
         addLabel({ kind = "direct", card = cardId },
           (mode == "response" and "打出【" or "使用【")
             .. Fk:translate(entity.name) .. "】")
@@ -1168,12 +1167,14 @@ function M.askRestricted(room, player, params)
     if mode == "response" then
       return { from = player, tos = {}, card = Fk:getCardById(action.card) }
     end
+    -- 当前用牌请求允许使用的被动牌也要进入第二步的原生候选。
+    if Fk:getCardById(action.card).is_passive then realCardData.not_passive = false end
     local use = room:askToUseRealCard(player, {
       pattern = tostring(Exppattern{ id = { action.card } }),
       skill_name = params.skill_name or M.RULE_SKILL,
       prompt = params.prompt or "#qiao_only_as_choose",
       expand_pile = { action.card },
-      extra_data = extra_data,
+      extra_data = realCardData,
       skip = true,
       cancelable = true,
     })
@@ -1187,12 +1188,13 @@ function M.askRestricted(room, player, params)
   M.authorizeCard(room, player, action.card, "only-as-restricted", {
     mode = mode, pattern = pattern, extra_data = extra_data,
   })
-  if mode == "response" then
+  -- 打出和使用被动牌均无角色目标，直接交回外层请求结算，按各自窗口复核。
+  if mode == "response" or Fk.all_card_types[action.target].is_passive then
     local card = M.buildCard(player, action.card, action.target,
       params.skill_name or M.RULE_SKILL)
     local use = { from = player, tos = {}, card = card }
     if not M.validateUse(room, player, use, {
-      mode = "response", pattern = pattern, extra_data = extra_data,
+      mode = mode, pattern = pattern, extra_data = extra_data,
     }) then
       M.clearAuthorization(room, player)
       return nil

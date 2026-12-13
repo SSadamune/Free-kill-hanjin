@@ -729,6 +729,40 @@ local function grantGodSpeed(room, target, equip)
   room.askToChooseCard = original
 end
 
+function Testqiao_wei_phases:testQingziRequiresCurrentAllegianceBeforeRevealingGuojia()
+  local room, owner, ally = FkTest.room, p1(), p2()
+  inRoom(function()
+    skill_test.installBlankGenerals(room, { "wei", "wei", "shu", "wu", "qun", "jin", "han", "shu" })
+  end)
+  setHero(room, owner, "qiao_heg__wei006")
+  local equip = addEquip(room, ally, "qiao__chixiao_sword", Card.Spade, 6)
+  inRoom(function()
+    owner:hideGeneral(false)
+    owner:hideGeneral(true)
+    room:setPlayerProperty(owner, "kingdom", "unknown")
+    owner:prelightSkill(QZ, true)
+  end)
+  local asked = 0
+  skill_test.withSkillRequests(room, QZ, {
+    askToChoosePlayers = function(r, who, params, original)
+      asked = asked + 1
+      return original(r, who, params)
+    end,
+  }, function()
+    triggerPhase(room, owner, Player.Start)
+    lu.assertEquals(asked, 0, "郭嘉双暗、势力未定时没有同势力目标")
+    lu.assertEquals(owner.general, "anjiang")
+    lu.assertEquals(room:getCardArea(equip), Card.PlayerEquip)
+    inRoom(function() owner:revealGeneral(true) end)
+    lu.assertEquals(owner.kingdom, ally.kingdom)
+    grantGodSpeed(room, ally, equip)
+    lu.assertEquals(asked, 1)
+    lu.assertEquals(owner.general, "qiao_heg__wei006")
+    lu.assertTrue(ally:hasSkill(SS))
+    lu.assertEquals(room:getCardArea(equip), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_wei_phases:testQingziGrantCrossesCasterTurnEndAndExpiresAtTargetTurnEnd()
   local room = FkTest.room
   setHero(room, p1(), "qiao_heg__wei006")

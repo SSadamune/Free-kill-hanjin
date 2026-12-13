@@ -20,7 +20,29 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local top = room:getNCards(3, "top")
+    -- 使用第一张时可能有人摸牌。未使用的候选须一直留在处理区。
+    local reserved = true
+    local function inProcessing(id)
+      return room:getCardArea(id) == Card.Processing
+    end
+    local function returnRemaining()
+      if not reserved then return end
+      reserved = false
+      local remaining = table.filter(top, inProcessing)
+      if #remaining > 0 then
+        room:moveCards {
+          ids = table.reverse(remaining), toArea = Card.DrawPile, drawPilePosition = 1,
+          moveReason = fk.ReasonPut, skillName = skill.name, proposer = player,
+          moveVisible = false, visiblePlayers = player,
+        }
+      end
+    end
     if #top > 0 then
+      room.logic:getCurrentEvent():addExitFunc(returnRemaining)
+      room:moveCardTo(top, Card.Processing, nil, fk.ReasonJustMove, skill.name, nil, false, player, nil, player)
+      top = table.filter(top, inProcessing)
+    end
+    if #top > 0 and SP.present(player) then
       room:viewCards(player, {
         cards = top,
         skill_name = skill.name,
@@ -31,7 +53,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local targetedIds = {}
     for _, cid in ipairs(top) do
       if not SP.present(player) then break end
-      if room:getCardArea(cid) == Card.DrawPile then
+      if room:getCardArea(cid) == Card.Processing then
         local card = Fk:getCardById(cid)
         if card and not player:prohibitUse(card)
           and #card:getAvailableTargets(player, { bypass_times = true }) > 0 then
@@ -53,6 +75,7 @@ skill:addEffect(fk.EventPhaseStart, {
       end
     end
 
+    returnRemaining()
     if not SP.present(player) then return end
     local count = 0
     for _ in pairs(targetedIds) do

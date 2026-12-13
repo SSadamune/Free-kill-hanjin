@@ -1,18 +1,15 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local content = __dofile("../../../tests/support/only_as_content.lua")
+local clientRoom = __dofile("../../../tests/support/client_room.lua")
 local O = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local H = require "packages.hegemony.util"
 
 local function setup()
   Fk.currentResponsePattern = nil
-  local room = support.initQiaoRoom()
-  -- 公共转换测试固定双将，防止随机暗将的响应技能提前消费预排回复。
-  FkTest.runInRoom(function()
-    skill_test.installBlankGenerals(room, { "han", "wei", "shu", "wu", "qun", "jin", "han", "wei" })
-  end)
-  return room
+  -- 从选将开始固定白板，避免随机开局技能留下额外的牌或状态。
+  return support.initBlankQiaoRoom({ "han", "wei", "shu", "wu", "qun", "jin", "han", "wei" })
 end
 
 local function teardown()
@@ -408,17 +405,18 @@ function Testqiao_only_as:testUseOnlyDismantlementThroughRealUseRequest()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
   local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local legalActions
   run(function()
     room():handleAddLoseSkills(player, content.heart, nil, false, true)
     O.addSource(room(), {
       def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
     })
+    legalActions = O.actionsForCard(room(), player, peach.id, "use", { check_legal = true })
   end)
   local handCount = #target:getCardIds("h")
   -- use 询问必须按 pattern 过滤：当前请求是拆，杀不在候选内。
   lu.assertFalse(O.targetAllowedInRequest(player, "qiao__slash", peach.id, "use", "dismantlement"))
   -- 使用窗口不能因为 pattern 非空就把被动【闪】当成可用转换。
-  local legalActions = O.actionsForCard(room(), player, peach.id, "use", { check_legal = true })
   local hasJink, hasSlash = false, false
   for _, action in ipairs(legalActions) do
     if action.target == "qiao__jink" then hasJink = true end
@@ -464,17 +462,21 @@ function Testqiao_only_as:testSyntaxDoesNotGrantSkillAndEntriesStayWithSource()
   lu.assertTrue(player:hasSkill(BattleRoyal.SKILL, true, true))
   lu.assertEquals(Fk:translate(BattleRoyal.SKILL), "鏖战")
   local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local asSlash, asDismantlement, asHeart
   run(function()
     room():handleAddLoseSkills(player, content.heart, nil, false, true)
     O.addSource(room(), {
       def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
     })
+    -- 目标距离要在同一房间的座次上计算，避免混用服务端角色与客户端座次。
+    asSlash = O.cardSelectable(player, peach.id, "qiao__slash", "battle_royal")
+    asDismantlement = O.cardSelectable(player, peach.id, "qiao__dismantlement", "battle_royal")
+    asHeart = O.cardSelectable(player, peach.id, "qiao__dismantlement", "qiao_test_heart_dismantlement")
   end)
   -- 用途并存，但各自的转换入口仅能执行自己的效果。
-  lu.assertTrue(O.cardSelectable(player, peach.id, "qiao__slash", "battle_royal"))
-  lu.assertFalse(O.cardSelectable(player, peach.id, "qiao__dismantlement", "battle_royal"))
-  lu.assertTrue(O.cardSelectable(player, peach.id, "qiao__dismantlement",
-    "qiao_test_heart_dismantlement"))
+  lu.assertTrue(asSlash)
+  lu.assertFalse(asDismantlement)
+  lu.assertTrue(asHeart)
   local use
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
@@ -892,49 +894,189 @@ function Testqiao_only_as:testAocaiDirectResponseConsumesAuthorization()
   lu.assertNil(O.authorizationEntry(room(), player))
 end
 
-function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
-  local owner, attacker = room().players[1], room().players[2]
-  local skill = "qiao__skill_wu042_1"
+local AOCAI = "qiao__skill_wu042_1"
+
+local function withZhugeke(fn)
+  local r = room()
+  local owner, attacker = r.players[1], r.players[2]
+  local finished = false
   run(function()
-    skill_test.installDualGenerals(room(), owner, {
+    skill_test.installDualGenerals(r, owner, {
       main = "qiao_heg__wu042", deputy = "qiao_test__wu_2", kingdom = "wu",
     })
-    room().current = attacker
-    local function putOnTop(name)
-      local id = assert(table.find(room().draw_pile, function(i) return Fk:getCardById(i).trueName == name end))
-      table.removeOne(room().draw_pile, id)
-      table.insert(room().draw_pile, 1, id)
-      return id
-    end
+    r:setCurrent(attacker)
+    fn(r, owner, attacker)
+    lu.assertNil(O.authorizationEntry(r, owner))
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
+-- 固定观看顺序，在收到面板时用真实 choiceFilter 检查所选牌及用途。
+local function aocaiPair(r, owner, names, index, label, enabled)
+  local first, second = r:printCard(names[1]).id, r:printCard(names[2]).id
+  r:moveCards { ids = {second, first}, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
+  local cards = { first, second }
+  local panel = { seen = false, chosen = cards[index], other = cards[3 - index] }
+  FkTest.setRoomBreakpoint(owner, "AskForCardsAndChoice", function(data)
+    if panel.seen or data.prompt ~= "#qiao__aocai-choose" then return false end
+    lu.assertEquals(data.cards, cards)
+    lu.assertEquals(data.disabled, enabled and { panel.other } or cards)
+    local filter = Fk.skill_skels[data.filter_skel].extra.choiceFilter
+    lu.assertEquals(filter({panel.chosen}, label, data.extra_data), enabled)
+    lu.assertFalse(filter({panel.other}, label, data.extra_data))
+    panel.seen = true
+    FkTest.setNextReplies(owner, { enabled and { cards = {panel.chosen}, choice = label }
+      or { cards = {}, choice = "OK" } })
+    return false
+  end)
+  return panel
+end
+
+function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
+  withZhugeke(function(r, owner, attacker)
     for _, canDodge in ipairs({ true, false }) do
-      local second = putOnTop("duel")
-      local first = putOnTop(canDodge and "jink" or "peach")
-      local panelSeen = false
-      FkTest.setRoomBreakpoint(owner, "AskForCardsAndChoice", function(data)
-        if panelSeen or data.prompt ~= "#qiao__aocai-choose" then return false end
-        lu.assertEquals(data.cards, { first, second })
-        lu.assertEquals(data.disabled, canDodge and { second } or { first, second })
-        local filter = Fk.skill_skels[data.filter_skel].extra.choiceFilter
-        lu.assertEquals(filter({first}, "使用【闪】", data.extra_data), canDodge)
-        lu.assertFalse(filter({second}, "使用【闪】", data.extra_data))
-        panelSeen = true
-        return false
+      local panel = aocaiPair(r, owner, { canDodge and "qiao__jink" or "qiao__peach", "qiao__duel" },
+        1, "使用【闪】", canDodge)
+      FkTest.setNextReplies(owner, { FkTest.ReplyUseSkill(AOCAI, {}, {}) })
+      local before, confirmed = owner.hp, false
+      skill_test.withSkillRequests(r, "userealcard_skill", {
+        askToUseActiveSkill = function(room, who, params, original)
+          lu.assertTableContains(params.extra_data.cardIds, panel.chosen, "实际客户端必须能选中牌堆里的闪")
+          local reply = clientRoom.confirmSelection(room, who, params, {panel.chosen}, {})
+          confirmed = true
+          FkTest.setNextReplies(who, {reply})
+          return original(room, who, params)
+        end,
+      }, function()
+        r:useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash")}
       end)
-      local replies = { FkTest.ReplyUseSkill(skill, {}, {}), { cards = {}, choice = "OK" } }
-      if canDodge then
-        replies[2] = { cards = {first}, choice = "使用【闪】" }
-        replies[3] = { card = {skill = "userealcard_skill", subcards = {first}}, targets = {} }
-      end
-      table.insert(replies, "")
-      FkTest.setNextReplies(owner, replies)
-      local before = owner.hp
-      room():useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash")}
-      lu.assertTrue(panelSeen)
+      lu.assertTrue(panel.seen)
+      lu.assertEquals(confirmed, canDodge)
       lu.assertEquals(owner.hp, canDodge and before or before - 1)
-      lu.assertEquals(room():getCardArea(first), canDodge and Card.DiscardPile or Card.DrawPile)
-      lu.assertEquals(room():getCardArea(second), Card.DrawPile)
+      lu.assertEquals(r:getCardArea(panel.chosen), canDodge and Card.DiscardPile or Card.DrawPile)
+      lu.assertEquals(r:getCardArea(panel.other), Card.DrawPile)
     end
   end)
+end
+
+function Testqiao_only_as:testBuchenAocaiUsesBattlePeachToDodgeSlash()
+  withZhugeke(function(r, owner, attacker)
+    BattleRoyal.enter(r)
+    local panel = aocaiPair(r, owner, { "qiao__peach", "qiao__duel" }, 1, "将【桃】当【闪】使用", true)
+    local before = owner.hp
+    FkTest.setNextReplies(owner, { FkTest.ReplyUseSkill(AOCAI, {}, {}) })
+    r:useCard { from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash") }
+    lu.assertTrue(panel.seen)
+    lu.assertEquals(owner.hp, before, "鏖战时应能用牌堆顶的桃抵消杀")
+    lu.assertEquals(r:getCardArea(panel.chosen), Card.DiscardPile)
+    lu.assertEquals(r.draw_pile[1], panel.other)
+  end)
+end
+
+function Testqiao_only_as:testBuchenAocaiRespectsNoPassiveUseForJinkAndPeach()
+  withZhugeke(function(r, owner)
+    BattleRoyal.enter(r)
+    local panel = aocaiPair(r, owner, { "qiao__peach", "qiao__jink" }, 1, "将【桃】当【闪】使用", false)
+    local use = O.askRestricted(r, owner, {
+      cards = r:getNCards(2), pattern = "jink", skill_name = AOCAI, prompt = "#qiao__aocai-choose",
+      extra_data = { not_passive = true },
+    })
+    lu.assertTrue(panel.seen)
+    lu.assertNil(use)
+    lu.assertEquals(r:getNCards(2), { panel.chosen, panel.other })
+  end)
+end
+
+local function respondToArchery(battle)
+  withZhugeke(function(r, owner, attacker)
+    if battle then BattleRoyal.enter(r) end
+    local nullification = r:printCard("qiao__nullification", Card.Spade, 11)
+    r:obtainCard(owner, nullification, false, fk.ReasonJustMove)
+    local panel = aocaiPair(r, owner, { "qiao__duel", battle and "qiao__peach" or "qiao__jink" },
+      2, battle and "将【桃】当【闪】打出" or "打出【闪】", true)
+    -- 先放弃无懈，等到实际询问打出闪时才发动傲才。
+    local requests = {}
+    FkTest.setRoomBreakpoint(owner, "AskForUseCard", function(data)
+      if data[2] == "nullification" then
+        table.insert(requests, data[2])
+        FkTest.setNextReplies(owner, { "" })
+      end
+      return false
+    end)
+    FkTest.setRoomBreakpoint(owner, "AskForResponseCard", function(data)
+      if data[2] == "jink" then
+        table.insert(requests, data[2])
+        FkTest.setNextReplies(owner, { FkTest.ReplyUseSkill(AOCAI, {}, {}) })
+      end
+      return false
+    end)
+    local before = owner.hp
+    r:useCard { from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__archery_attack") }
+    lu.assertEquals(requests, { "nullification", "jink" })
+    lu.assertTrue(panel.seen)
+    lu.assertEquals(owner.hp, before)
+    lu.assertTableContains(owner:getCardIds("h"), nullification.id)
+    lu.assertEquals(r:getCardArea(panel.chosen), Card.DiscardPile)
+    lu.assertEquals(r.draw_pile[1], panel.other)
+  end)
+end
+
+function Testqiao_only_as:testBuchenAocaiRespondsToArcheryWithSecondJink()
+  respondToArchery(false)
+end
+
+function Testqiao_only_as:testBuchenAocaiRespondsToArcheryWithBattlePeach()
+  respondToArchery(true)
+end
+
+local function collateralSlash(loseWeapon)
+  withZhugeke(function(r, owner, attacker)
+    local target = r.players[3]
+    local weapon = r:printCard("qiao__spear", Card.Spade, 12)
+    r:moveCardTo(weapon, Card.PlayerEquip, owner, fk.ReasonPut, "test", nil, true, owner)
+    lu.assertEquals(owner:distanceTo(target), 2)
+    lu.assertTrue(owner:inMyAttackRange(target))
+    local before, confirmed = target.hp, false
+    local panel = aocaiPair(r, owner, { "qiao__slash", "qiao__duel" }, 1, "使用【杀】", not loseWeapon)
+    skill_test.withSkillRequests(r, "slash", {
+      askToUseCard = function(room, who, params, original)
+        lu.assertIs(who, owner)
+        lu.assertEquals(params.extra_data.must_targets, { target.id })
+        -- 借刀指定次目标后、实际询问杀前失去武器，次目标仍固定。
+        if loseWeapon then
+          room:moveCardTo(weapon, Card.DiscardPile, nil, fk.ReasonDiscard, "test")
+          lu.assertFalse(owner:inMyAttackRange(target))
+        end
+        FkTest.setNextReplies(who, { FkTest.ReplyUseSkill(AOCAI, {}, {}) })
+        return original(room, who, params)
+      end,
+    }, function()
+      skill_test.withSkillRequests(r, "userealcard_skill", {
+        askToUseActiveSkill = function(room, who, params, original)
+          local reply = clientRoom.confirmSelection(room, who, params, {panel.chosen}, {target})
+          confirmed = true
+          FkTest.setNextReplies(who, {reply})
+          return original(room, who, params)
+        end,
+      }, function()
+        r:useCard { from = attacker, tos = {owner, target}, card = Fk:cloneCard("qiao__collateral") }
+      end)
+    end)
+    lu.assertTrue(panel.seen)
+    lu.assertEquals(confirmed, not loseWeapon)
+    lu.assertEquals(target.hp, loseWeapon and before or before - 1)
+    lu.assertEquals(r:getCardArea(panel.chosen), loseWeapon and Card.DrawPile or Card.DiscardPile)
+    lu.assertEquals(r:getCardArea(panel.other), Card.DrawPile)
+  end)
+end
+
+function Testqiao_only_as:testBuchenAocaiRejectsUnreachableCollateralTarget()
+  collateralSlash(true)
+end
+
+function Testqiao_only_as:testBuchenAocaiUsesSlashOnReachableCollateralTarget()
+  collateralSlash(false)
 end
 
 function Testqiao_only_as:testAocaiDirectUseConsumesAuthorization()
