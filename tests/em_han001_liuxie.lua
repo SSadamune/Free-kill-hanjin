@@ -155,12 +155,21 @@ function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTric
     end)
     return entry
   end
+  -- 只在空闲出牌请求里提交锦囊，不能让阶段开始的选人请求取走实体牌回包。
+  local nextPlay = {}
+  for _, player in ipairs({ lord, other }) do
+    FkTest.setRoomBreakpoint(player, "PlayCard", function()
+      FkTest.setNextReplies(player, { nextPlay[player] or "" })
+      nextPlay[player] = nil
+      return false
+    end)
+  end
   local function playTrick(who, card, target)
     inRoom(function()
       room:setCurrent(who)
       if room:getCardOwner(card.id) ~= who then room:obtainCard(who, card, false, fk.ReasonJustMove) end
       local start = room.logic.current_event_id
-      FkTest.setNextReplies(who, { FkTest.ReplyCard(card, { target }), "" })
+      nextPlay[who] = FkTest.ReplyCard(card, { target })
       GameEvent.Turn:create(TurnData:new(who, "game_rule", { Player.Play })):exec()
       local uses = room.logic:getEventsByRule(GameEvent.UseCard, 2, function(e)
         return e.data.from == who and e.data.card.id == card.id
@@ -180,7 +189,24 @@ function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTric
   playTrick(lord, wu, lord)
   local entry = assert(portrait(lord))
   lu.assertEquals({ entry.value, entry.description }, { "吴", "吴【固国安邦】" })
+
+  -- 固定【固国安邦】弃掉【玉玺】，让〖天授〗带来的阶段开始询问先于出牌。
+  local discards = {}
+  inRoom(function()
+    for i = 1, 6 do
+      discards[i] = room:printCard(i == 1 and "qiao__jade_seal" or "qiao__jink", Card.Club, i).id
+    end
+    room:obtainCard(other, discards, false, fk.ReasonJustMove)
+  end)
+  FkTest.setRoomBreakpoint(other, "AskForUseActiveSkill", function(data)
+    if data[1] == "discard_skill" and data[4].skillName == "qiao__strengthen_state_skill" then
+      FkTest.setNextReplies(other, { FkTest.ReplyDiscard(discards) })
+    end
+    return false
+  end)
   playTrick(other, wu, other)
+  lu.assertEquals(room:getCardArea(discards[1]), Card.PlayerEquip)
+  lu.assertIs(room:getCardOwner(discards[1]), lord)
   lu.assertTrue(P.hasUsedFactionTrick(other, "wu"))
   lu.assertNil(portrait(other), "其他人用同一张牌也有用牌历史，未公开拥有转蓬时不显示")
   inRoom(function() room:handleAddLoseSkills(other, P.ZHUANPENG) end)
@@ -188,8 +214,18 @@ function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTric
   inRoom(function() room:handleAddLoseSkills(other, "-" .. P.ZHUANPENG) end)
   lu.assertNil(portrait(other))
   lu.assertEquals(portrait(lord).value, "吴")
+  local sealAsks = 0
+  FkTest.setRoomBreakpoint(lord, "AskForUseActiveSkill", function(data)
+    if data[2] == "#jade_seal-ask" then
+      sealAsks = sealAsks + 1
+      FkTest.setNextReplies(lord, { FkTest.ReplyChoosePlayer({ p(3) }) })
+    end
+    return false
+  end)
   playTrick(lord, wei, p(4))
+  lu.assertEquals(sealAsks, 1)
   playTrick(lord, wu, lord)
+  lu.assertEquals(sealAsks, 2)
   entry = assert(portrait(lord))
   lu.assertEquals({ entry.value, entry.description }, { "魏·吴", "魏【号令天下】、吴【固国安邦】" })
   lu.assertEquals(lord:getTableMark(P.USED_TRICKS), { wei = wei.name, wu = wu.name })
