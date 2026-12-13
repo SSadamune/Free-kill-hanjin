@@ -57,6 +57,34 @@ function M.appliesTo(skill)
     or (skill:isInstanceOf(ViewAsSkill) and next(skeleton.max_use_time or {}) ~= nil)
 end
 
+-- 主动效果声明的次数只算该效果，不能把同名技能的受伤等触发也算进去。
+function M.reachedLimit(skill, player, scope)
+  local effectLimit = limitAt(skill.max_use_time, scope, skill, player)
+  if effectLimit ~= nil and player:usedEffectTimes(skill.name, scope) >= effectLimit then return true end
+  local skeleton = skill:getSkeleton()
+  local skillLimit = limitAt(skeleton.max_use_time, scope, skeleton, player)
+  return skillLimit ~= nil and player:usedSkillTimes(skeleton.name, scope) >= skillLimit
+end
+
+-- 〖合异〗选项和服务端复核共用。仅在探测期间屏蔽所借的阶段次数，
+-- 不广播临时历史，不改变其他时段的次数、将池或召唤条件。
+function M.canUseWithFreshPhase(sk, player)
+  if sk == nil then return false end
+  local hist = player.skillUsedHistory
+  if type(hist) ~= "table" then return false end
+  local name = sk.name
+  local mname = "#" .. name .. "_main_skill"
+  local oldSkill, oldMain = hist[name], hist[mname]
+  hist[name] = table.simpleClone(oldSkill or { 0, 0, 0, 0 })
+  hist[mname] = table.simpleClone(oldMain or { 0, 0, 0, 0 })
+  hist[name][Player.HistoryPhase], hist[mname][Player.HistoryPhase] = 0, 0
+  local check = sk:isInstanceOf(ViewAsSkill) and sk.enabledAtPlay or sk.canUse
+  local ok, result = pcall(check, sk, player)
+  hist[name] = oldSkill
+  hist[mname] = oldMain
+  return ok and result == true
+end
+
 --- 该主动技在声明次数内是否已经用尽。
 ---@param skill Skill?
 ---@param player Player
@@ -68,19 +96,9 @@ function M.exhausted(skill, player, room, borrowedPhase)
   room = room or Fk:currentRoom()
   if not inMode(room) or not M.appliesTo(skill) then return false end
 
-  local skeleton = skill:getSkeleton()
   local firstScope = borrowedPhase and Player.HistoryTurn or Player.HistoryPhase
   for scope = firstScope, Player.HistoryGame do
-    local effectLimit = limitAt(skill.max_use_time, scope, skill, player)
-    if effectLimit ~= nil
-      and player:usedEffectTimes(skill.name, scope) >= effectLimit then
-      return true
-    end
-    local skillLimit = limitAt(skeleton.max_use_time, scope, skeleton, player)
-    if skillLimit ~= nil
-      and player:usedSkillTimes(skeleton.name, scope) >= skillLimit then
-      return true
-    end
+    if M.reachedLimit(skill, player, scope) then return true end
   end
   return false
 end
@@ -124,10 +142,14 @@ function M.validReply(room, player, reply)
   local name = reply.card.skill
   local skill = Fk.skills[name]
   local borrowed = borrowedUses[player]
-  if skill == nil or M.exhausted(skill, player, room, borrowed and borrowed.reply == reply) then return false end
+  local borrowedPhase = borrowed and borrowed.reply == reply
+  if skill == nil or M.exhausted(skill, player, room, borrowedPhase) then return false end
   local cards, targets = reply.card.subcards, reply.targets or {}
   if type(cards) ~= "table" then return false end
-  if (name == Array.skill or name == Bian.ZUOCI_SKILL) and not skill:canUse(player) then return false end
+  if name == Array.skill or name == Bian.ZUOCI_SKILL then
+    local check = borrowedPhase and M.canUseWithFreshPhase or skill.canUse
+    if not check(skill, player) then return false end
+  end
   if not Selection.validDirectOption(skill, player, reply) then return false end
   if name == Ci.CONSUME then
     return #cards == 0 and #targets == 0 and Ci.validAction(player, reply.interaction_data, room)

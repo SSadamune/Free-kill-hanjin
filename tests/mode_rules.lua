@@ -146,6 +146,7 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
   local room = FkTest.room
   local serverPlayer = room.players[1]
   local sanchen = "qiao__skill_jin006_1"
+  local wuku = "qiao__skill_jin006_3"
   local minsi = "qiao__skill_han007_1"
   local wusheng = "qiao__skill_shu002_1"
   local luoyi = "qiao__skill_wei005_1"
@@ -227,6 +228,12 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
       lu.assertNotNil(table.find(client:playerDetailSkills(player.id), function(entry)
         return entry.orig_name == luoyi
       end), "重连补发的〖裸衣〗须出现在本人详情中")
+      local preview = table.find(client:playerDetailData(player.id).skills, function(entry)
+        return entry.orig_name == wuku
+      end)
+      lu.assertNotNil(preview, "重连后本人可查看暗置主将杜预的副将技〖武库〗")
+      lu.assertEquals(preview.preview_position, "deputy")
+      lu.assertNil(buttons[wuku], "预览不能添加原生按钮")
     end)
     ClientInstance, Self = previousClient, previousSelf
     if not ok then error(err, 0) end
@@ -237,6 +244,7 @@ function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications
     local handler = client.request_handlers.PlayCard:new(player)
     handler:setup()
     local button = handler.scene:getAllItems("SkillButton")[sanchen]
+    lu.assertNil(handler.scene:getAllItems("SkillButton")[wuku])
     lu.assertNotNil(button, "重连后技能对应的请求按钮须重新登记")
     lu.assertTrue(handler:skillButtonValidity(sanchen))
     handler:selectSkill(sanchen, { selected = true })

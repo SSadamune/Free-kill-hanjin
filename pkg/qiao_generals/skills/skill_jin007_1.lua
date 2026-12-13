@@ -7,6 +7,7 @@
 local H = require "packages.hegemony.util"
 local U = require "packages.utility.utility"
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
+local isPresent = require("packages.qiao.pkg.qiao_mode.rules.removed_targets").isPresent
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin007_1",
@@ -42,21 +43,13 @@ local function declarationNames()
   return ret
 end
 
---- 与王元姬势力不同的其他角色，且仍有手牌。
+--- 选人时按「其他势力」判断，未定势力也在同势力的补集内。
 ---@param player ServerPlayer
 ---@return ServerPlayer[]
 local function candidates(player)
-  local room = player.room
-  local ret = {}
-  for _, p in ipairs(room:getPresentPlayers()) do
-    if p ~= player and not p.dead and not p:isRemoved() and not p:isKongcheng()
-      and not H.compareKingdomWith(p, player)
-      and (player.kingdom ~= "unknown" or p.kingdom == "unknown"
-        or H.compareExpectedKingdomWith(player, p, true)) then
-      table.insert(ret, p)
-    end
-  end
-  return ret
+  return table.filter(player.room:getPresentPlayers(), function(p)
+    return p ~= player and not p:isKongcheng() and not H.compareKingdomWith(player, p)
+  end)
 end
 
 skill:addEffect(fk.EventPhaseStart, {
@@ -82,12 +75,12 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local picked = {}
-    local eligible = candidates(player)
     local selected = event:getCostData(self).tos
 
     room:sortByAction(selected)
     for _, to in ipairs(selected) do
-      if table.contains(eligible, to) and not to:isKongcheng() then
+      -- 势力关系在选人时已确定。明置后只复核目标仍在场且有手牌。
+      if isPresent(to) and not to:isKongcheng() then
         local id = room:askToChooseCard(player, {
           target = to,
           flag = "h",
