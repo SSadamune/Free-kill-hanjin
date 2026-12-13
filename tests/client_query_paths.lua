@@ -673,6 +673,96 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
   end)
 end
 
+-- 用原生角色详情入口读取同一张武将牌，预览只能影响这个页面。
+local function withDetailClient(fn)
+  client_room.run(room(), function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    function client:notifyUI() end
+    local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
+    Self, ClientInstance, RoomInstance = players[1], client, nil
+    local ok, err = xpcall(function() fn(client, players[1], players[2]) end, debug.traceback)
+    Self, ClientInstance, RoomInstance = savedSelf, savedClient, savedRoom
+    if not ok then error(err, 0) end
+  end)
+end
+
+local function detailByName(client, player)
+  local result = {}
+  for _, entry in ipairs(client:playerDetailData(player.id).skills) do
+    lu.assertNil(result[entry.orig_name], "重复的技能详情 " .. entry.orig_name)
+    result[entry.orig_name] = entry
+  end
+  return result
+end
+
+function Testqiao_client_query_paths:testPlayerDetailPreviewsOppositePositionsAcrossSwap()
+  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local server, owner = room(), room().players[1]
+  local duyu, dengai = "qiao_heg__jin006", "qiao_heg__jin043"
+  local pozhu, wuku = "qiao__skill_jin006_2", "qiao__skill_jin006_3"
+  local jixi, ziliang = "qiao__skill_jin043_2", "qiao__skill_jin043_3"
+  run(function()
+    skill_test.installDualGenerals(server, owner, { main = duyu, deputy = dengai, kingdom = "jin" })
+    server:setPlayerMark(owner, Commander.DESCRIPTION_MARK, 0)
+  end)
+  local function check(mainOnly, deputyOnly, activeMain, activeDeputy)
+    withDetailClient(function(client, me, other)
+      local native = LtkUI:getPlayerSkills(me.id)
+      local shown = detailByName(client, me)
+      lu.assertNotNil(shown[mainOnly], "缺少另一位置的主将技 " .. mainOnly)
+      lu.assertEquals(shown[mainOnly].preview_position, "main")
+      lu.assertEquals(shown[mainOnly].preview_general, me.deputyGeneral)
+      lu.assertEquals(shown[deputyOnly].preview_position, "deputy")
+      lu.assertEquals(shown[deputyOnly].preview_general, me.general)
+      lu.assertEquals(shown[mainOnly].description, Fk:getDescription(mainOnly))
+      lu.assertNil(shown[activeMain].preview_position)
+      lu.assertNil(shown[activeDeputy].preview_position)
+      lu.assertFalse(me:hasSkill(mainOnly, true, true))
+      lu.assertFalse(me:hasSkill(deputyOnly, true, true))
+      lu.assertEquals(LtkUI:getPlayerSkills(me.id), native)
+      Self = other
+      lu.assertEquals(detailByName(client, me)[mainOnly].preview_position, "main")
+    end)
+  end
+  check(jixi, wuku, pozhu, ziliang)
+  run(function()
+    assert(exchange.exchange(server, { player = owner, isDeputy = false }, { player = owner, isDeputy = true }))
+  end)
+  lu.assertEquals(owner.general, dengai)
+  check(pozhu, ziliang, jixi, wuku)
+end
+
+function Testqiao_client_query_paths:testPlayerDetailPreviewsRespectHiddenPositionsAndAcquiredSkills()
+  withDetailClient(function(client, me, other)
+    local dengai, jixi, ziliang = "qiao_heg__jin043", "qiao__skill_jin043_2", "qiao__skill_jin043_3"
+    me.general, me.deputyGeneral = "anjiang", "anjiang"
+    me:setMark("__heg_general", "qiao_heg__jin006")
+    me:setMark("__heg_deputy", dengai)
+    lu.assertNotNil(detailByName(client, me)[jixi])
+    Self = other
+    lu.assertNil(detailByName(client, me)[jixi])
+    Self, client.observing = me, true
+    lu.assertNil(detailByName(client, me)[jixi])
+    client.observing, client.replaying = false, true
+    lu.assertNil(detailByName(client, me)[jixi])
+    client.replaying, me.deputyGeneral = false, dengai
+    Self = other
+    local public = detailByName(client, me)
+    lu.assertEquals(public[jixi].preview_position, "main")
+    lu.assertNil(public.qiao__skill_jin006_3, "只展示明置的副将邓艾，不能泄露暗置杜预")
+    Self = me
+    me.player_skills, me.derivative_skills, me._fake_skills = {}, {}, {}
+    client:addSkill { me.id, jixi }
+    lu.assertNil(detailByName(client, me)[jixi].preview_position)
+    client:loseSkill { me.id, jixi }
+    lu.assertEquals(detailByName(client, me)[jixi].preview_position, "main")
+    lu.assertNil(detailByName(client, me)[ziliang], "不能补回当前位置已失去的副将技")
+    me.deputyGeneral = "qiao_test__jin_2"
+    lu.assertNil(detailByName(client, me)[jixi], "换将后不保留原副将预览")
+  end)
+end
+
 local function pushPolicy(policy)
   local rec
   run(function() rec = C.push(room(), room().players[1], { "qiao__slash" }, policy) end)

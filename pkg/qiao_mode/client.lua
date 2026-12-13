@@ -165,6 +165,25 @@ function QiaoClient:playerDetailSkills(playerId)
       if SkillSources.isGeneralSkill(skill, player) then append(skill) end
     end
   end
+  -- 只补可见武将牌上另一位置的印刷技能。实际持有的同名技能优先，
+  -- 预览不套用当前角色的动态描述，也不写入角色技能或预亮列表。
+  local function preview(generalName, tag, position)
+    local general = Fk.generals[generalName]
+    if not general or generalName == "anjiang" then return end
+    for _, name in ipairs(general:getSkillNameList()) do
+      local skill = Fk.skills[name]
+      if skill and skill.visible and skill:hasTag(tag) and not listed[name] then
+        listed[name] = true
+        table.insert(skills, {
+          orig_name = name, name = Fk:translate(name), description = Fk:getDescription(name),
+          preview_position = position, preview_general = generalName,
+        })
+      end
+    end
+  end
+  local hidden = self:ownHiddenGenerals(playerId)
+  preview(hidden and hidden[1] or player.general, Skill.DeputyPlace, "deputy")
+  preview(hidden and hidden[2] or player.deputyGeneral, Skill.MainPlace, "main")
   return skills
 end
 

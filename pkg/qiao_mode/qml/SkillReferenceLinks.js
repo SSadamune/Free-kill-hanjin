@@ -196,10 +196,17 @@ function playerText(catalog, theme, visibleSkills, tr, describe, commanders = []
       rows.push(commander);
       continue;
     }
+    const body = render(catalog, skill.description, skill.orig_name, theme);
+    if (skill.preview_position) {
+      const position = skill.preview_position === "main" ? "主将位" : "副将位";
+      const source = nameText(tr(skill.preview_general));
+      rows.push('<font color="#B1BFCF"><b>' + nameText(skill.name) + "</b>（" + source + " · "
+        + position + "预览）" + body + "</font>");
+      continue;
+    }
     const invalid = skill.name.endsWith(tr("skill_invalidity"));
     const color = invalid ? "grey" : "#9FD49C";
     const heading = '<font color="' + color + '" size="5"><b>' + nameText(skill.name) + "</b></font> ";
-    const body = render(catalog, skill.description, skill.orig_name, theme);
     rows.push(heading + (invalid ? '<font color="grey">' + body + "</font>" : body));
     for (const related of Array.from(skill.related_skills ?? [])) {
       if (names.has(related)) continue;

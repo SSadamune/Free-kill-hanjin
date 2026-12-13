@@ -593,6 +593,9 @@ Room {
           active: Qt.binding(() => room.visible && room.infoPopup.visible && tabs.currentIndex === 0),
           rootText: (catalog, theme) => {
             room.playerDetailSkillsRevision;
+            room.ownHiddenGeneralsRevision;
+            item.dataModel.general;
+            item.dataModel.deputyGeneral;
             const id = item.dataModel.playerid;
             if (id === 0 || id === -1 || id === undefined) return "";
             const detail = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailData(${id}))`));

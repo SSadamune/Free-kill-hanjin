@@ -17,11 +17,6 @@ local function mainEffectName(name)
   return string.format("#%s_main_skill", name)
 end
 
-local function isUsedThisPhase(player, name)
-  return player:usedSkillTimes(name, Player.HistoryPhase) > 0
-    or player:usedEffectTimes(name, Player.HistoryPhase) > 0
-end
-
 local function getPhaseHistory(player, name)
   return player:usedSkillTimes(name, Player.HistoryPhase),
     player:usedEffectTimes(name, Player.HistoryPhase)
@@ -69,43 +64,22 @@ local function collectEligibleSkills(player)
   return list
 end
 
---- 在不触发网络广播的前提下，探测若将某技能本阶段历史归零时当前能否发动。
-local function canUseIfFresh(player, sk)
-  if sk == nil then return false end
-  local hist = player.skillUsedHistory
-  if type(hist) ~= "table" then return false end
-  local name = sk.name
-  local mname = mainEffectName(name)
-  local oldSkill, oldMain = hist[name], hist[mname]
-  hist[name] = table.simpleClone(oldSkill or { 0, 0, 0, 0 })
-  hist[mname] = table.simpleClone(oldMain or { 0, 0, 0, 0 })
-  hist[name][Player.HistoryPhase], hist[mname][Player.HistoryPhase] = 0, 0
-  local ok, result = pcall(function()
-    if sk:isInstanceOf(ViewAsSkill) then
-      return sk:enabledAtPlay(player) == true
-    end
-    return sk:canUse(player) == true
-  end)
-  hist[name] = oldSkill
-  hist[mname] = oldMain
-  return ok and result == true
-end
-
 local function availableOptions(player)
   local eligible = collectEligibleSkills(player)
   local alliance = Fk.skills[ALLIANCE]
-  local allianceUsed = isUsedThisPhase(player, ALLIANCE)
+  local allianceUsed = player:usedSkillTimes(ALLIANCE, Player.HistoryPhase) > 0
+    or player:usedEffectTimes(ALLIANCE, Player.HistoryPhase) > 0
   local donors, reusables = {}, {}
   for _, sk in ipairs(eligible) do
-    if isUsedThisPhase(player, sk.name) then
-      if not allianceUsed and canUseIfFresh(player, sk) then
+    if ActiveSkillLimits.reachedLimit(sk, player, Player.HistoryPhase) then
+      if not allianceUsed and ActiveSkillLimits.canUseWithFreshPhase(sk, player) then
         table.insert(reusables, sk.name)
       end
     else
       table.insert(donors, sk.name)
     end
   end
-  local canBorrowAlliance = #donors > 0 and alliance ~= nil and canUseIfFresh(player, alliance)
+  local canBorrowAlliance = #donors > 0 and alliance ~= nil and ActiveSkillLimits.canUseWithFreshPhase(alliance, player)
   return canBorrowAlliance, donors, reusables
 end
 

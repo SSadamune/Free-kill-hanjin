@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **基础 248、249（2026-12-13）**。左慈换入张温后能借合纵次数再次发动〖化形〗，阵法召唤也能正常借次。头像技能页补充另一位置的主副将技预览。原生专项合跑 170/170 通过，安装包内容和离屏 Qt 详情页已核验。[〖合异〗与借次结算](implementation/generals/sp/wu054.md#合异) · [主副将技预览与可见范围](implementation/skill-ui.md#另一位置的技能预览)
+
 - **新包 20、21（2026-12-13）**。主线 `fa424512` 原生房间复现两条反馈。鏖战时〖攒势〗底牌【桃】无法当【杀】或【闪】使用，双暗张鲁发动〖归安〗无法选择自己。修复后，鏖战两种使用各计一次，纯打出仍被拒绝。双暗张鲁可选自己和另一名小势力角色，各摸一张，亮将引发新的大势力变化后重新选人。实测覆盖原生房间、客户端选牌选人及确认回包。四组专项共测 `fa_wild_lord` 25 项、`buchen_upper` 34 项、`only_as` 27 项、`battle_royal` 5 项，91/91 通过。未做真人联网对局。[野君司马懿](implementation/generals/fa/em-am-wei002-jin009.md#攒势) · [张鲁](implementation/generals/buchen/qunwei048.md#归安)
   - 单独运行完整 `only_as` 通过 27/27。另取其中三项对照，主线和修复分支均出现 48 条 `Distance malfunction` 提示，排在首位的 `testClientMarkSyncAndAocaiKeepsRestrictedCardSet` 均未读到客户端标记。此项独立运行问题留待排查。
 
