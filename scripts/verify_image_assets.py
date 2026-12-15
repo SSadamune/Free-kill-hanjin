@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from build_release import release_output_path
+from guest_avatars import guest_avatars
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_ENTRIES = ('init.lua', 'pkg', 'image', 'audio')
@@ -82,7 +83,8 @@ def check_assets():
     errors = []
     batch = []
     for directory, expected in BATCH_COUNTS.items():
-        files = sorted((ROOT / directory).glob('*.jpg'))
+        files = sorted(p for p in (ROOT / directory).glob('*.jpg')
+                       if not p.name.startswith('qiao_guest__'))
         batch.extend(files)
         if len(files) != expected:
             errors.append(f'{directory}: {len(files)} JPEG files, expected {expected}')
@@ -115,6 +117,19 @@ def check_assets():
     for (width, height, components, has_icc), count in sorted(specs.items()):
         print(f'summary {width}x{height} {components} components, '
               f'ICC {"present" if has_icc else "none"}: {count}')
+    return errors
+
+
+def check_guest_avatars():
+    avatars = guest_avatars()
+    errors = []
+    for target, source in avatars.items():
+        if not target.is_file() or digest(target) != digest(source):
+            errors.append(f'{target.name} differs from {source.name}; run python scripts/guest_avatars.py')
+    for extra in (ROOT / RELEASE_IMAGE).glob('qiao_guest__*.jpg'):
+        if extra not in avatars:
+            errors.append(f'Guest avatar without source: {extra.name}')
+    print(f'guest avatars: {len(avatars)} expected')
     return errors
 
 
@@ -225,7 +240,7 @@ def main():
                         help="check a ZIP, defaulting to today's build for the current commit")
     parser.add_argument('--sync', metavar='DIR', help='check a synced package directory')
     args = parser.parse_args()
-    errors = []
+    errors = check_guest_avatars()
     if args.sync:
         errors += check_sync(args.sync)
     elif args.release is not None:

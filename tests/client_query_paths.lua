@@ -67,6 +67,21 @@ Testqiao_client_query_paths = {
   end,
 }
 
+function Testqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
+  local normal = LtkUI:getGeneralData("qiao_heg__qun234")
+  lu.assertEquals(normal.extension, "qiao")
+  lu.assertEquals(normal.package, Fk.generals.qiao_heg__qun234.package.name)
+  for _, id in ipairs({ "qiao_guest__qun234", "qiao_guest__han059", "qiao_guest__qun022b" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+    lu.assertNil(Fk.generals[id])
+  end
+  local fallback = LtkUI:getGeneralData("diaochan")
+  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__/qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("other_guest__qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("qiao_heg__qun234"), normal)
+end
+
 function Testqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableInEitherPosition()
   client_room.run(room(), function(players)
     local client = QiaoClient:new(ClientInstance.client)
