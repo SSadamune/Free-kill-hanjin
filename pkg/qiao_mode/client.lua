@@ -165,6 +165,25 @@ function QiaoClient:playerDetailSkills(playerId)
       if SkillSources.isGeneralSkill(skill, player) then append(skill) end
     end
   end
+  -- 只补可见武将牌上另一位置的印刷技能。实际持有的同名技能优先，
+  -- 预览不套用当前角色的动态描述，也不写入角色技能或预亮列表。
+  local function preview(generalName, tag, position)
+    local general = Fk.generals[generalName]
+    if not general or generalName == "anjiang" then return end
+    for _, name in ipairs(general:getSkillNameList()) do
+      local skill = Fk.skills[name]
+      if skill and skill.visible and skill:hasTag(tag) and not listed[name] then
+        listed[name] = true
+        table.insert(skills, {
+          orig_name = name, name = Fk:translate(name), description = Fk:getDescription(name),
+          preview_position = position, preview_general = generalName,
+        })
+      end
+    end
+  end
+  local hidden = self:ownHiddenGenerals(playerId)
+  preview(hidden and hidden[1] or player.general, Skill.DeputyPlace, "deputy")
+  preview(hidden and hidden[2] or player.deputyGeneral, Skill.MainPlace, "main")
   return skills
 end
 
@@ -195,6 +214,7 @@ end
 
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
+  [Han.USED_TRICKS] = true,
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
@@ -222,7 +242,7 @@ function QiaoClient:handleSetPlayerMark(data)
   BaseClient.handleSetPlayerMark(self, data)
   if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("QiaoCiChanged", { playerId }) end
   if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
-    if seatStatusMarks[mark] then
+    if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
       self:notifyUI("QiaoSeatStatusChanged", { data[1] })
     else
       self:notifyUI("QiaoSkillStatusChanged", {})

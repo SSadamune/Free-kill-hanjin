@@ -137,6 +137,59 @@ function Testqiao_buchen_upper:testMijiaoEqualHandsDoesNothing()
   end)
 end
 
+function Testqiao_buchen_upper:testGuianHiddenSelfAndOtherSmallInClient()
+  local client = __dofile("../../../tests/support/client_room.lua")
+  local content = __dofile("../../../tests/support/ascension_content.lua")
+  local room = FkTest.room
+  local tao, dong, luZhi, zhang, hidden = table.unpack(room.players)
+  local name = "qiao__skill_qunwei048_2"
+  local requests = 0
+  FkTest.runInRoom(function()
+    T.installBlankGenerals(room, { "jin", "wei", "jin", "wei", "wei", "shu", "wu", "wei" })
+    T.installDualGenerals(room, tao, { main = "qiao_heg__jinwu055", deputy = "qiao_test__jin_2" })
+    tao:hideGeneral(true)
+    T.installDualGenerals(room, dong, { main = "qiao_heg__wei086", deputy = "qiao_heg__wei037" })
+    content.setupHidden(room, luZhi, "qiao_test__jin_1", "qiao_heg__weijin069", "jin")
+    content.setupHidden(room, zhang, "qiao_heg__qunwei048", "qiao_heg__wei070", "wei")
+    for i = 5, #room.players do
+      local p = room.players[i]
+      content.setupHidden(room, p, p.general, p.deputyGeneral, p.kingdom)
+    end
+    room.current, luZhi.phase = luZhi, Player.Start
+    table.insert(zhang.prelighted_skills, Fk.skills[name])
+    local before, other = zhang:getHandcardNum(), dong:getHandcardNum()
+    T.withSkillRequests(room, "choose_players_skill", {
+      askToUseActiveSkill = function(r, who, params, ask)
+        if params.extra_data.skillName == name then
+          lu.assertIs(who, zhang)
+          requests = requests + 1
+          if requests == 2 then
+            -- 张鲁亮将后魏、晋并列大势力，第二次按明置后的大小重新选人。
+            lu.assertEquals(zhang.kingdom, "wei")
+            lu.assertItemsEquals(params.extra_data.targets, { zhang.id, dong.id, tao.id, luZhi.id })
+            FkTest.setNextReplies(who, { "" })
+            return ask(r, who, params)
+          end
+          lu.assertEquals(zhang.kingdom, "unknown")
+          lu.assertFalse(zhang:hasShownSkill(name))
+          local reply = client.confirmSelection(room, who, params, {}, { zhang, dong }, function(handler)
+            lu.assertTrue(handler:targetValidity(zhang.id), "双暗张鲁应能选择自己")
+            lu.assertTrue(handler:targetValidity(hidden.id), "其他双暗角色也是小势力")
+            lu.assertFalse(handler:targetValidity(tao.id))
+            lu.assertFalse(handler:targetValidity(luZhi.id))
+          end)
+          FkTest.setNextReplies(who, { reply })
+        end
+        return ask(r, who, params)
+      end,
+    }, function() luZhi:revealGeneral(true) end)
+    lu.assertTrue(zhang:hasShownSkill(name))
+    lu.assertEquals(zhang:getHandcardNum(), before + 1)
+    lu.assertEquals(dong:getHandcardNum(), other + 1)
+  end)
+  lu.assertEquals(requests, 2)
+end
+
 function Testqiao_buchen_upper:testGuianHiddenUsesSmallThenRevealedUsesBig()
   play("qunwei048", function(room, p, other, third)
     local H = require "packages.hegemony.util"

@@ -3,6 +3,7 @@ local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
 local H = require "packages.hegemony.util"
+local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
@@ -540,6 +541,119 @@ local function zhangwenPair(room, owner)
   room:setCurrent(owner)
   owner.phase = Player.Play
   clearCards(room, owner)
+end
+
+function suite:testBorrowedHuaxingAfterChangingLiuFurenToZhangWen()
+  scenario(function(room, owner)
+    fixture.installDualGenerals(room, owner, {
+      main = "qiao_heg__qun009", deputy = "qiao_heg__qun234", kingdom = "qun",
+    })
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    room.disabled_generals = {}
+    room:setBanner("all_kingdoms", { "han", "wei", "shu", "wu", "qun", "jin" })
+    local zhangwen, huaxing = "qiao_heg__wu054", Bian.ZUOCI_SKILL
+    room.general_pile = { zhangwen, "qiao_heg__shu001", "qiao_heg__wei001" }
+    local dialogs = 0
+    fixture.withSkillRequests(room, huaxing, {
+      askToCustomDialog = function(_, who, params)
+        dialogs = dialogs + 1
+        local souls = params.component.prop.candidates
+        lu.assertEquals(#souls, 3)
+        if dialogs == 1 then
+          lu.assertTrue(table.contains(souls, zhangwen))
+          return { general = zhangwen, action = "#qiao__skill_qun009_1-opt-change" }
+        end
+        lu.assertFalse(table.contains(souls, zhangwen))
+        return { general = souls[1], action = "#qiao__skill_qun009_1-opt-remove" }
+      end,
+    }, function()
+      room:handleUseCardReply(owner, FkTest.ReplyUseSkill(huaxing, {}, {}))
+      lu.assertEquals(owner.deputyGeneral, zhangwen)
+      lu.assertTrue(owner:hasShownSkill(HEYI))
+      lu.assertEquals(#Bian.zuociSouls(room, owner), 2)
+      lu.assertFalse(Fk.skills[HEYI]:canUse(owner), "无剩余武将牌时不可重用化形")
+      room.general_pile = { "qiao_heg__han001", "qiao_heg__jin001" }
+      lu.assertTrue(Fk.skills[HEYI]:canUse(owner))
+      room:handleUseCardReply(owner, FkTest.ReplyUseSkill(huaxing, {}, {}))
+      lu.assertEquals(dialogs, 1, "普通回包不可重复化形")
+      FkTest.setNextReplies(owner, { { huaxing }, "" })
+      room:handleUseCardReply(owner, FkTest.ReplyUseSkill(HEYI, {}, {}))
+      lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 0, "取消借用应保留合纵")
+      lu.assertEquals(owner:usedEffectTimes(huaxing, Player.HistoryPhase), 1)
+
+      -- 从原生选择器确认。第一次回包前清空将池，服务端还应复核其他条件。
+      local pile = room.general_pile
+      local expired = true
+      FkTest.setRoomBreakpoint(owner, "AskForUseActiveSkill", function(data)
+        if data[1] ~= huaxing then return false end
+        local reply = clientRoom.confirmSelection(room, owner, {
+          skill_name = data[1], prompt = data[2], cancelable = data[3], extra_data = data[4],
+        }, {}, {})
+        FkTest.setNextReplies(owner, { reply })
+        if expired then room.general_pile = {} end
+        return false
+      end)
+      local function reuse()
+        room.logic:trigger(fk.StartPlayCard, owner, {})
+        FkTest.setNextReplies(owner, { { huaxing } })
+        room:handleUseCardReply(owner, FkTest.ReplyUseSkill(HEYI, {}, {}))
+      end
+      reuse()
+      lu.assertEquals(#room.general_pile, 0)
+      lu.assertEquals(dialogs, 1)
+      lu.assertEquals(owner:usedEffectTimes(huaxing, Player.HistoryGame), 1)
+      lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 0)
+      room.general_pile, expired = pile, false
+      reuse()
+      lu.assertEquals(dialogs, 2, "合异借合纵次数应进入第二次化形选魂")
+      lu.assertEquals(#room.general_pile, 1)
+      lu.assertEquals(#Bian.zuociSouls(room, owner), 2)
+      lu.assertEquals(owner:usedEffectTimes(huaxing, Player.HistoryGame), 2)
+      lu.assertEquals(owner:usedEffectTimes(huaxing, Player.HistoryPhase), 1)
+      lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 1)
+      lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryGame), 0)
+      lu.assertFalse(Fk.skills[HEYI]:canUse(owner))
+      room:handleUseCardReply(owner, FkTest.ReplyUseSkill(huaxing, {}, {}))
+      lu.assertEquals(dialogs, 2, "将池还有牌也不能第三次主动化形")
+    end)
+  end)
+end
+
+function suite:testTriggeredHuaxingLeavesItsPlayUseAvailableToHeyi()
+  scenario(function(room, owner, foe)
+    fixture.installDualGenerals(room, owner, {
+      main = "qiao_heg__qun009", deputy = "qiao_heg__wu054", kingdom = "qun",
+    })
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    room.disabled_generals = {}
+    room:setBanner("all_kingdoms", { "han", "wei", "shu", "wu", "qun", "jin" })
+    room.general_pile = { "qiao_heg__shu001", "qiao_heg__wei001", "qiao_heg__jin001", "qiao_heg__han001" }
+    fixture.withSkillRequests(room, Bian.ZUOCI_SKILL, {
+      askToSkillInvoke = function() return true end,
+      askToCustomDialog = function(_, _, params)
+        return { general = params.component.prop.candidates[1], action = "#qiao__skill_qun009_1-opt-remove" }
+      end,
+    }, function()
+      room:damage { from = foe, to = owner, damage = 1, skillName = "test" }
+    end)
+    lu.assertEquals(#Bian.zuociSouls(room, owner), 2)
+    lu.assertTrue(Fk.skills[Bian.ZUOCI_SKILL]:canUse(owner))
+    local _, donors, reusables = Fk.skills[HEYI]:getSkeleton().qiaoBorrowOptions(owner)
+    lu.assertTrue(table.contains(donors, Bian.ZUOCI_SKILL), "受伤触发化形不应占用主动次数")
+    lu.assertFalse(table.contains(reusables, Bian.ZUOCI_SKILL))
+    local red = give(room, owner)
+    FkTest.setNextReplies(owner, {
+      { ALLIANCE }, { Bian.ZUOCI_SKILL }, FkTest.ReplyUseSkill(ALLIANCE, { foe }, { red }),
+    })
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(HEYI, {}, {}))
+    lu.assertTrue(table.contains(foe:getCardIds("h"), red))
+    lu.assertEquals(owner:usedEffectTimes(Bian.ZUOCI_SKILL, Player.HistoryPhase), 1)
+    lu.assertEquals(owner:usedEffectTimes(Bian.ZUOCI_SKILL, Player.HistoryGame), 0)
+    lu.assertEquals(owner:usedSkillTimes(ALLIANCE, Player.HistoryPhase), 0)
+    lu.assertFalse(Fk.skills[Bian.ZUOCI_SKILL]:canUse(owner))
+  end)
 end
 
 function suite:testBorrowedZhihengRecordsBothNativeUsesOnSunquan()

@@ -2,6 +2,23 @@
 
 本附录按武将与共用机制收录各交付版本的验收结论，供逐将页引用。最新验收见[开发状态](../../status.md)，维护粒度见[开发指南](../../README.md#记录粒度)。
 
+<a id="pr-133"></a>
+
+## PR #133 联测修复
+
+2026-12-13 在锁定的 FreeKill 环境运行下列原生专项。每份套件可用 `python scripts/test.py --file tests/<文件名> --timeout 210` 复跑。
+
+| 套件 | 通过 | 覆盖场景 |
+| --- | --- | --- |
+| [only_as.lua](../../../../tests/only_as.lua) | 33/33 | 〖傲才〗直接使用【闪】、鏖战【桃】当【闪】使用与打出、禁止被动牌、【借刀杀人】目标是否仍在范围内。 |
+| [jin_information.lua](../../../../tests/jin_information.lua) | 8/8 | 〖识人〗在明置前确认目标，亮将定晋后继续声明、展示和取牌。已定晋时排除晋队友。 |
+| [wei_phases.lua](../../../../tests/wei_phases.lua) | 20/20 | 〖轻辎〗双暗时无同势力目标，副将已亮时可自行发动亮将。 |
+| [sp_batch08.lua](../../../../tests/sp_batch08.lua) | 10/10 | 〖罪论〗使用【无中生有】时摸到后续牌，保留未使用牌的顺序与可见性。 |
+| [qiao_lord_equipment.lua](../../../../tests/qiao_lord_equipment.lua) | 29/29 | 庞德与韩遂主副将互换、暗置韩遂后〖马术〗的数量及【四海流钱】的合法目标。 |
+| [battle_royal.lua](../../../../tests/battle_royal.lua) | 5/5 | 鏖战进入条件、触发顺序及【桃】当【杀】或【闪】的用途。 |
+
+另从 [robot_ai.lua](../../../../tests/robot_ai.lua) 单独运行 `testBuchenAocaiUsesTheLegalCardFromTheNativePrivateRequest` 和 `testSihaiLiuqianTakesTwoCardsFromDistantEnemy`，两项通过。以上共 107/107。〖傲才〗的七个诸葛恪场景与〖识人〗的两个明置场景另各运行五轮，45/45 通过。客户端覆盖原生选牌与选人请求、确认回包及服务端结算。未做联网人工复测。基础 246 的原局差异未复现。
+
 ## 纵横捭阖
 
 2026-11-30 使用锁定的 FreeKill 运行环境，通过 `python scripts/test.py --file tests/<文件名>` 单跑以下套件。默认全量结果见[当前验收基线](../../status.md#当前验收基线)。

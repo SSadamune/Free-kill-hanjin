@@ -11,16 +11,9 @@ local function state(room)
 end
 local function candidates(p)
   local big = H.isBigKingdomPlayer(p)
-  -- 暗将的公开势力可能是 unknown，但仍按大/小势力属于小势力；
-  -- 不能仅因 kingdom 未知就清空候选。
+  -- 有大势力时，双暗的张鲁本人和其他未定势力角色也都是小势力角色。
   if not (big or H.isSmallKingdomPlayer(p)) then return {} end
-  return table.filter(
-    p.room:getPresentPlayers(),
-    function(to)
-      return to.kingdom ~= "unknown"
-        and (big and H.isBigKingdomPlayer(to) or not big and H.isSmallKingdomPlayer(to))
-    end
-  )
+  return table.filter(p.room:getPresentPlayers(), big and H.isBigKingdomPlayer or H.isSmallKingdomPlayer)
 end
 local key = "qiao_guian_kingdoms"
 for _, e in ipairs({

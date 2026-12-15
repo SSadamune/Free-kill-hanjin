@@ -3,12 +3,13 @@ local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local MarkerCards = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local WuProtection = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
+local HanLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 
 local M = {}
 M.mingShi = "qiao__skill_han035_1"
 M.yuanYu = "qiao__skill_qun058_1"
 M.miZhong = "qiao__skill_wu032_1"
-M.zhuanPeng = "qiao__skill_em_han001_2"
+M.zhuanPeng = HanLord.ZHUANPENG
 
 function M.visible(ai, player, name)
   return player and (player == ai.player or player:hasShownSkill(name)) and Effects.effectable(player, name)
@@ -132,8 +133,7 @@ end
 function M.zhuanpeng(ai, source, target, card, use)
   if not card.is_damage_card or not M.visible(ai, target, M.zhuanPeng) or not source then return end
   if use and use.tos and (#use.tos > 1 or (use.tos[1] and use.tos[1] ~= target)) then return end
-  local used = ai.room:getTag("qiao_em_han001_used_tricks") or {}
-  if (used[target.id] or {})[source.kingdom] then return "give" end
+  if HanLord.hasUsedFactionTrick(target, source.kingdom) then return "give" end
   if not target:isNude() then return "cancel" end
 end
 
@@ -176,9 +176,8 @@ local function handProtection(ai, target, hand, equips)
     value = value + (gap == 0 and 1 or 0.32 / (gap * gap))
   end
   if M.visible(ai, target, M.zhuanPeng) then
-    local used = ai.room:getTag("qiao_em_han001_used_tricks") or {}
     local resources = hand + #equips
-    if not (used[target.id] or {})[ai.player.kingdom] and resources > 0 then
+    if not HanLord.hasUsedFactionTrick(target, ai.player.kingdom) and resources > 0 then
       value = value + 0.75 + 0.1 * (1 - 0.5 ^ (resources - 1))
     end
   end

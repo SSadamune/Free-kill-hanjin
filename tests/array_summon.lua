@@ -259,6 +259,27 @@ function Testqiao_array_summon:testOnlyReverseRouteAndIneligibleResponse()
   end)
 end
 
+function Testqiao_array_summon:testBorrowedArrayWithZhangWenChecksCurrentCandidates()
+  local finished
+  FkTest.runInRoom(function()
+    local room, owner = prepare("wu017", "wu", "qiao_heg__wu054")
+    local hidden = hide(room, 3, "wu")
+    local heyi = "qiao__skill_wu054_1"
+    lu.assertEquals(play(room, owner), {3})
+    lu.assertEquals(play(room, owner), {})
+    lu.assertTrue(Fk.skills[heyi]:canUse(owner))
+    FkTest.setNextReplies(owner, { { A.skill }, arrayReply(room, owner, "siege") })
+    local asked = play(room, owner, function() return "revealAll" end, FkTest.ReplyUseSkill(heyi, {}, {}))
+    lu.assertEquals(asked, {3}, "借合纵次数应再次询问围攻召唤")
+    lu.assertTrue(H.inSiegeRelation(owner, hidden, room.players[2]))
+    lu.assertEquals(owner:usedEffectTimes(A.skill, Player.HistoryPhase), 1)
+    lu.assertEquals(owner:usedEffectTimes(A.skill, Player.HistoryGame), 2)
+    lu.assertEquals(owner:usedSkillTimes("qiao__alliance", Player.HistoryPhase), 1)
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
 function Testqiao_array_summon:testSharedUseForTwoArraysAndNewPlayPhase()
   FkTest.runInRoom(function()
     local room, owner = prepare("jin023", "jin", "qiao_heg__qun024")
