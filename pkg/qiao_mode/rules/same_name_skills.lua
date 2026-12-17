@@ -26,7 +26,7 @@ end
 --- 原实现的查询可能捕获原技能名。仅在实例回调期间解释为实例本身。
 function M.querySkillName(player, name)
   local scope = scopes[coroutine.running()]
-  if scope and scope.player == player and name == scope.name then return scope.instance end
+  if scope and name == scope.name and (scope.player == player or scope.other == player) then return scope.instance end
   return name
 end
 
@@ -40,6 +40,7 @@ local function installQueries()
 end
 
 local function ownsInstance(player, skill)
+  if type(player) ~= "table" or not player.player_skills then return false end
   if table.contains(player.player_skills, skill) then return true end
   if table.contains(player.prelighted_skills or {}, skill) and player:isFakeSkill(skill) then return true end
   for _, skills in pairs(player.derivative_skills or {}) do
@@ -48,15 +49,15 @@ local function ownsInstance(player, skill)
   return false
 end
 
-local function scoped(callback, name, instance, ownerIndex)
+local function scoped(callback, name, instance, ownerIndex, paired)
   return function(self, ...)
     local owner = select(ownerIndex, ...)
-    if type(owner) ~= "table" or not owner.player_skills or not ownsInstance(owner, Fk.skills[instance]) then
-      return
-    end
+    -- 距离加减可由起点、终点或两端同时提供。两端的查询都只看本实例。
+    local other = paired and select(2, ...) or nil
+    if not ownsInstance(owner, Fk.skills[instance]) and not (other and ownsInstance(other, Fk.skills[instance])) then return end
     local thread = coroutine.running()
     local old = scopes[thread]
-    scopes[thread] = { player = owner, name = name, instance = instance }
+    scopes[thread] = { player = owner, other = other, name = name, instance = instance }
     local ok, result = pcall(callback, self, ...)
     scopes[thread] = old
     if not ok then error(result, 0) end
@@ -99,7 +100,8 @@ local function registerInstance(original, instance)
       local status = not trigger and key ~= "active" and key ~= "viewas"
       for field, callback in pairs(spec) do
         if type(callback) == "function" and (status or ownedChecks[field]) then
-          copy[field] = scoped(callback, name, id, trigger and 3 or status and (statusOwner[field] or 1) or 1)
+          copy[field] = scoped(callback, name, id, trigger and 3 or status and (statusOwner[field] or 1) or 1,
+            key == "distance" and field == "correct_func")
         end
       end
       if trigger and not copy.can_trigger and (copy.on_trigger or copy.on_cost or copy.on_use) then

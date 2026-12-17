@@ -662,7 +662,7 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     lu.assertEquals(p2:distanceTo(ally), 3, "反向距离不受图国影响")
     lu.assertEquals(px:distanceTo(p4), 3)
 
-    -- 2. 通形：甲(p2)在距离1内受伤 -> 摸1交1 -> 裴秀「通形 -1」，到 p4 距离变 2、到 p3 距离变 1；同回合不能再发
+    -- 2. 通形：甲(p2)在距离1内受伤 -> 摸1交1 -> 进攻距离 −1，到 p4 距离变 2、到 p3 距离变 1；同回合不能再发
     local p2Hand = give(p2, "qiao__jink", Card.Spade, 2)
     skill_test.withSkillRequests(room, TONGXING, {
       askToSkillInvoke = function() return true end,
@@ -670,7 +670,9 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     }, function()
       room:damage { from = enemy, to = p2, damage = 1 }
     end)
-    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "−1")
+    lu.assertNil(statusEntry(px, SP.TONGXING_MARK))
+    lu.assertEquals(statusEntry(px, "attack_distance").value, "−1")
+    lu.assertNil(statusEntry(px, "defense_distance"))
     lu.assertEquals(px:distanceTo(p4), 2)
     lu.assertEquals(px:distanceTo(p3), 1)
     lu.assertEquals(ally:distanceTo(p3), 1, "裴秀距离修正后图国动态令甲到 p3 也为 1")
@@ -684,7 +686,7 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     end)
     lu.assertFalse(sameTurnAsked, "通形每回合限一次")
 
-    -- 下一回合 p3 受伤再发 -> 「通形 -2」，到 p4 变 1，p4 到裴秀距离不变；裴秀下回合开始清除恢复 3
+    -- 下一回合 p3 受伤再发 -> 进攻距离 −2，到 p4 变 1，p4 到裴秀距离不变；裴秀下回合开始清除恢复 3
     room:clearHistory(Player.HistoryTurn)
     local p3Hand = give(p3, "qiao__jink", Card.Club, 3)
     skill_test.withSkillRequests(room, TONGXING, {
@@ -693,12 +695,13 @@ function Testqiao_sp_batch03:testJin044PeixiuTuguoAndTongxing()
     }, function()
       room:damage { from = enemy, to = p3, damage = 1 }
     end)
-    lu.assertEquals(statusEntry(px, SP.TONGXING_MARK).value, "−2")
+    lu.assertEquals(statusEntry(px, "attack_distance").value, "−2")
+    lu.assertStrContains(statusEntry(px, "attack_distance").description, "通形 −2")
     lu.assertEquals(px:distanceTo(p4), 1)
     lu.assertEquals(p4:distanceTo(px), 3, "反向距离不受通形影响")
 
     GameEvent.Turn:create(TurnData:new(px, "game_rule", {})):exec()
-    lu.assertNil(statusEntry(px, SP.TONGXING_MARK), "裴秀下回合开始清除通形标记")
+    lu.assertNil(statusEntry(px, "attack_distance"), "裴秀下回合开始清除通形标记")
     lu.assertEquals(px:distanceTo(p4), 3, "清除后到 p4 距离恢复为 3")
   end)
 end
@@ -819,6 +822,7 @@ function Testqiao_sp_batch03:testJin043DengaiTuntianMainJixiAndDeputyZiliang()
       room:throwCard({ drop2.id }, "test", da, p3)
     end)
     lu.assertEquals(#da:getPile(SP.TIAN_PILE), 1, "屯田判黑桃置为田")
+    lu.assertStrContains(statusEntry(da, "attack_distance").description, "屯田 −1")
     lu.assertEquals(da:distanceTo(p3), distBefore - 1, "有1张田时邓艾到他人距离-1")
     lu.assertEquals(p3:distanceTo(da), distBefore, "他人到邓艾距离不变")
 
