@@ -36,7 +36,22 @@ ApplicationWindow {
       {name: "暗置", enabled: false}
     ]
   }
-  DebugCards { id: panel; anchors.centerIn: parent; cards: []; visible: false }
+  DebugCards {
+    id: panel; anchors.centerIn: parent; cards: []; visible: false
+    refreshState: ({ query: "", offset: 0 })
+  }
+  property var reopened
+  Component { id: cardDialog; DebugCards { anchors.centerIn: parent; cards: panel.cards } }
+  Component {
+    id: changeDialog
+    GeneralChangeBox {
+      anchors.centerIn: parent
+      candidates: Array.from({ length: 50 }, (_, i) => "武将" + i)
+      prompt: "变更"; guestIllustrations: false; guestFactions: ({}); commanderDetails: ({})
+      partner: ""; isDeputy: false; searchable: true
+      actions: ["变更主将", "变更副将"]
+    }
+  }
   Component.onCompleted: {
     Ltk.roomScene = app;
     Ltk.cards = {
@@ -74,6 +89,8 @@ def run():
           property var reply
           property QtObject roomModel: QtObject { function replyToServer(data) { Ltk.reply = data; } }
           function getCardDescription(id) { return "卡牌说明" + id; }
+          function processPrompt(key) { return key; }
+          function createGeneralCardModel(name) { return {name: name}; }
         """), encoding="utf-8")
         (directory / "Fk/Lua.qml").write_text("""pragma Singleton
 import QtQuick
@@ -86,7 +103,26 @@ QtObject {
 """, encoding="utf-8")
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
-        engine.loadData(WINDOW.encode(), QUrl.fromLocalFile(str(ROOT / "pkg/qiao_mode/qml/DebugCheck.qml")))
+        # Keep the actual dialog and buttons. Stub the general artwork and hover description.
+        qml = directory / "pkg/qiao_mode/qml"
+        qml.mkdir(parents=True)
+        for name in ("DebugMenu.qml", "DebugNumber.qml", "DebugCards.qml", "DebugRefreshButton.qml",
+                     "GeneralChangeBox.qml", "SkillReferenceLinks.js"):
+            shutil.copyfile(ROOT / "pkg/qiao_mode/qml" / name, qml / name)
+        (directory / "image/ui").mkdir(parents=True)
+        shutil.copyfile(ROOT / "image/ui/qiao_debug_refresh.svg", directory / "image/ui/qiao_debug_refresh.svg")
+        (qml / "QiaoGeneralCard.qml").write_text("""import QtQuick
+Item {
+  required property string generalName
+  property bool selectable
+  property bool selected
+  property bool chosenInBox
+  property var dataModel
+  signal clicked()
+}
+""", encoding="utf-8")
+        (qml / "DescriptionText.qml").write_text("import QtQuick\nText { function clearSavedText() {} }")
+        engine.loadData(WINDOW.encode(), QUrl.fromLocalFile(str(qml / "DebugCheck.qml")))
         assert engine.rootObjects(), warnings
         window = engine.rootObjects()[0]
 
@@ -158,13 +194,35 @@ QtObject {
                 texts = [i.property("text") for i in visible_items(window.contentItem())]
                 assert any(isinstance(t, str) and "位置：" in t and "卡牌说明" in t for t in texts), texts
                 click(card)
+        refresh = find("刷新")
+        assert center(refresh).x() < center(find("获得")).x()
+        click(refresh)
+        assert js("Ltk.reply.refresh && Ltk.reply.query === '无匹配'")
+        js("panel.visible = false; reopened = cardDialog.createObject(contentItem, {refreshState: Ltk.reply})")
+        QTest.qWait(60)
+        assert js("reopened.filtered.length") == 0
         click(find("获得"))
         assert js("JSON.stringify(Ltk.reply.ids)") == "[10,11]"
         click(find("取消"))
         assert js("Ltk.reply") == "__cancel"
+        js("reopened.destroy(); reopened = changeDialog.createObject(contentItem)")
+        QTest.qWait(60)
+        assert not any(i.property("text") == "刷新" for i in visible_items(window.contentItem()))
+        js("""reopened.destroy(); reopened = changeDialog.createObject(contentItem,
+            {refreshState: {query: "武将", general: "武将4", offset: 140}})""")
+        QTest.qWait(80)
+        refresh = find("刷新")
+        assert center(refresh).x() < center(find("变更主将")).x()
+        click(refresh)
+        assert js("Ltk.reply.refresh && Ltk.reply.query === '武将' && Ltk.reply.general === '武将4'")
+        assert js("Ltk.reply.offset") == 140
+        js("reopened.destroy(); reopened = changeDialog.createObject(contentItem, {refreshState: Ltk.reply})")
+        QTest.qWait(60)
+        click(find("变更副将"))
+        assert js("Ltk.reply.general === '武将4' && Ltk.reply.action === '变更副将'")
         assert not warnings, warnings
         window.close()
-        print("PASS: menu, mark submenu, four natures, amount, card search, tooltip, multi-select, obtain and cancel")
+        print("PASS: debug menu, numbers, marks, cards, change, refresh, selection and scroll restoration")
 
 
 if __name__ == "__main__":

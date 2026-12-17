@@ -15,6 +15,7 @@ GraphicsBox {
   property bool cancelable: true
   property bool aiReplacement: false
   property bool searchable: false
+  property var refreshState: null
   property var actions: []
   required property var candidates
   required property string prompt
@@ -31,7 +32,7 @@ GraphicsBox {
     Math.max(1, Math.floor(((parent?.width ?? 740) - 44) / 104)))
 
   title.text: Ltk.processPrompt(prompt)
-  width: Math.max(300, columns * 104 + 44)
+  width: Math.max(refreshState ? 360 : 300, columns * 104 + 44)
   height: grid.height + grid.anchors.topMargin + 60
 
   function matchesPartner(name) {
@@ -129,10 +130,21 @@ GraphicsBox {
     }
   }
 
+  DebugRefreshButton {
+    id: refresh
+    anchors.verticalCenter: buttons.verticalCenter
+    stateData: root.refreshState
+    searchField: search
+    gridView: grid
+    selection: ({ general: root.selectedName })
+    onRestored: root.selectedName = root.refreshState.general ?? ""
+  }
+
   Row {
+    id: buttons
     anchors.bottom: parent.bottom
     anchors.bottomMargin: 12
-    anchors.horizontalCenter: parent.horizontalCenter
+    x: Math.max((root.width - width) / 2, refresh.visible ? refresh.x + refresh.width + 8 : 0)
     spacing: 8
 
     MetroButton {

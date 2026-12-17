@@ -71,6 +71,34 @@ local function hideOptions(player)
   return result
 end
 
+-- 每次刷新都用新请求重启房间的计时器。只带回界面状态，候选始终取自原请求。
+local function askDebugDialog(room, player, params)
+  local prop = params.component.prop
+  prop.refreshState = { query = "", offset = 0 }
+  while M.authorized(room, player) do
+    local reply = room:askToCustomDialog(player, params)
+    if type(reply) ~= "table" or reply.refresh ~= true then return reply end
+    local state = {
+      query = type(reply.query) == "string" and reply.query or "",
+      offset = type(reply.offset) == "number" and math.max(0, reply.offset) or 0,
+    }
+    if prop.cards and type(reply.ids) == "table" then
+      local allowed = {}
+      for _, card in ipairs(prop.cards) do allowed[card.id] = true end
+      state.ids = {}
+      for _, id in ipairs(reply.ids) do
+        if allowed[id] then
+          allowed[id] = nil
+          table.insert(state.ids, id)
+        end
+      end
+    elseif prop.candidates and type(reply.general) == "string" and table.contains(prop.candidates, reply.general) then
+      state.general = reply.general
+    end
+    prop.refreshState = state
+  end
+end
+
 local function change(room, player, _, name)
   local names = {}
   for id, general in pairs(Fk.generals) do
@@ -81,6 +109,7 @@ local function change(room, player, _, name)
   table.sort(names)
   local chosen, action = Change.chooseGeneral(room, player, false, names, {
     skill_name = name, prompt = "#qiao_debug_change", searchable = true, actions = { MAIN, DEPUTY },
+    ask_dialog = askDebugDialog,
   })
   if not chosen or not M.authorized(room, player) then return end
   local deputy = action == DEPUTY
@@ -93,7 +122,7 @@ end
 local function chooseCards(room, player, _, name)
   local catalog = require "packages.qiao.pkg.qiao_mode.rules.debug_cards"
   local entries = catalog.entries(room)
-  local reply = room:askToCustomDialog(player, {
+  local reply = askDebugDialog(room, player, {
     skill_name = name,
     component = {
       url = "packages/qiao/pkg/qiao_mode/qml/DebugCards.qml",

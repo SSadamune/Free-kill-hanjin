@@ -10,7 +10,8 @@ import LunarLtk.Pages.Popups
 GraphicsBox {
   id: root
   required property var cards
-  property var selected: []
+  property var refreshState: null
+  property var selected: refreshState?.ids ?? []
   readonly property var filtered: cards.filter(card => card.keywords.includes(search.text.trim()))
   readonly property bool compact: width < 570 || height < 420
   width: Math.min(850, (parent?.width ?? 880) - 24)
@@ -128,11 +129,20 @@ GraphicsBox {
     }
   }
 
+  DebugRefreshButton {
+    id: refresh
+    anchors.verticalCenter: buttons.verticalCenter
+    stateData: root.refreshState
+    searchField: search
+    gridView: grid
+    selection: ({ ids: root.selected })
+  }
+
   Row {
     id: buttons
     anchors.bottom: parent.bottom
     anchors.bottomMargin: 10
-    anchors.horizontalCenter: parent.horizontalCenter
+    x: Math.max((root.width - width) / 2, refresh.visible ? refresh.x + refresh.width + 8 : 0)
     spacing: 12
     MetroButton {
       text: "获得"
