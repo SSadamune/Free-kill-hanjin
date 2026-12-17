@@ -26,7 +26,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
-from PySide6.QtCore import QMetaObject, QPoint, QPointF, Qt, QUrl, qInstallMessageHandler
+from PySide6.QtCore import QMetaObject, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickItem  # Registers the QML Item property converter.
@@ -86,7 +86,7 @@ QtObject {
   readonly property url magatamaDir: "__CARD_DIR__../../photo/magatama/"
   function getGeneralPicture(name) { return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg" }
   function getGeneralExtraPic(name, dir) {
-    if (dir === "guest/" && ["qiao_heg__qun012", "qiao_heg__han014", "qiao_heg__han055", "qiao_heg__qun001"].includes(name))
+    if (dir === "" && ["qiao_guest__qun012", "qiao_guest__han014", "qiao_guest__han055", "qiao_guest__qun001"].includes(name))
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
@@ -396,7 +396,7 @@ Window {
       const labels = badges?.clustered
         ? badges.children.filter(child => child instanceof Image).map(child => String(child.source).split("/").pop())
         : [card.dataModel.kingdom, card.dataModel.subkingdom].filter(Boolean);
-      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/guest/")];
+      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/qiao_guest__")];
     }
     const overview = overviewLoader.item;
     const card = find(overview.detailPage, child => child.objectName === "catalogDetailCard");
@@ -442,8 +442,8 @@ Window {
 
   function checkPreviews(on, replaced) {
     const faction = replaced ? "han" : "qun";
-    const art = (on ? "/guest/" : "/") + battlefield.general + ".jpg";
-    const guestArt = source => String(source).includes("/guest/");
+    const art = "/" + (on ? battlefield.general.replace("qiao_heg__", "qiao_guest__") : battlefield.general) + ".jpg";
+    const guestArt = source => String(source).includes("/qiao_guest__");
     const correct = card => card && card.dataModel.kingdom === faction
       && String(card.cardFrontSource).endsWith(art) && guestArt(card.cardFrontSource) === on;
     const ciCard = find(ci, child => child.objectName === "qiaoCiCard");
@@ -582,9 +582,10 @@ def long_press_point(scene, point):
 
 def main():
     warnings = []
-    qInstallMessageHandler(lambda kind, context, message: warnings.append(message))
     app = QGuiApplication([])
     engine = QQmlApplicationEngine()
+    # A process-wide Python message handler can deadlock the QML loader thread.
+    engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
     fixture = Path(tempfile.mkdtemp(prefix="qiao-free-assign-"))
     try:
         write_fixture(fixture)
@@ -643,6 +644,7 @@ def main():
         if offer is None:
             fail("Missing candidate card")
         cai = "qiao_heg__qun012"
+        cai_guest = "qiao_guest__qun012.jpg"
         sima = "qiao_heg__jin001"
         for name, expected in (
             ("qiao_heg__han014", ["han"]),
@@ -651,7 +653,7 @@ def main():
             actual = scene.previewFactions(name).toVariant()
             if actual != expected:
                 fail(f"Wrong printed factions for {name}: {actual}, expected {expected}")
-        check_offer(cai, "han", "qun", f"guest/{cai}.jpg", False)
+        check_offer(cai, "han", "qun", cai_guest, False)
         if scene.cardBorder(offer).toVariant() != ["han", "qun"]:
             fail("An active guest must have a border in just its allowed factions")
         for name, border in (
@@ -721,7 +723,7 @@ def main():
         long_press_point(scene, center_point(offer))
         QTest.qWait(150)
         preview = choose_from_popup("long press", cai)
-        check_offer(cai, "han", "qun", f"guest/{cai}.jpg", False)
+        check_offer(cai, "han", "qun", cai_guest, False)
         if scene.property("selectedGeneral") != cai or offer.property("cardFrontSource") != preview:
             fail("Long-press selection did not refresh the selected slot with its preview")
         QTest.qWait(150)
@@ -729,7 +731,7 @@ def main():
             fail("Long-press popup did not finish and close")
 
         scene.allowOriginalFaction()
-        check_offer(cai, "qun", "", f"guest/{cai}.jpg", False)
+        check_offer(cai, "qun", "", cai_guest, False)
         if scene.cardBorder(offer).toVariant() != ["qun"] or scene.detailBorder().toVariant() != ["qun"]:
             fail("The offer and detail must both keep the printed Qun border when guests are inactive")
         if not scene.checkPreviews(True, False):

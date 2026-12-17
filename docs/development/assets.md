@@ -25,32 +25,22 @@
 
 ## 客将默认插画
 
-客将是某张武将牌在本局的替换结果。普通与客将默认插画使用相同的程序 ID 文件名，通过目录区分：
+汉晋客将插画放在 `image/generals/`，沿用武将程序 ID 中双下划线后的完整编号。只把前缀换成 `qiao_guest__`，保留版本标记、下划线和字母后缀。以刘夫人为例，普通图和客将图各一份。
 
-```text
-image/generals/qiao_heg__han001.jpg
-image/generals/guest/qiao_heg__han001.jpg
-```
+| 用途 | 文件 |
+| --- | --- |
+| 普通插画 | [`qiao_heg__qun234.jpg`](../../image/generals/qiao_heg__qun234.jpg) |
+| 客将插画及个人头像 | [`qiao_guest__qun234.jpg`](../../image/generals/qiao_guest__qun234.jpg) |
 
-所有客将插画统一放入 `image/generals/guest/`，格式为 `<程序ID>.jpg`。不另加 `_guest`、插画序号或分包层级，不创建新武将 ID，不维护逐将图片路径清单。
+`qiao_guest__<编号>` 只用于图片和个人头像。武将登记、客籍和技能继续使用原武将 ID。新增或替换客将图时只维护这一张 JPEG，不建客将子目录，不复制头像，不在构建时改名。旧版资源包如有自定义客将图，也要迁移到新文件名。
 
-引擎 `Fk/Base/SkinBank.qml:getGeneralExtraPic(name, extra)` 已支持在指定附加目录按程序 ID 读取 `.jpg`。例如：
-
-```javascript
-SkinBank.getGeneralExtraPic("qiao_heg__han001", "guest/")
-```
-
-会查找 `packages/qiao/image/generals/guest/qiao_heg__han001.jpg`。调用中目录参数为 `guest/`，保留末尾斜杠。
-
-对局开启「客将替换规则」且附加图存在时使用客将图，否则沿用原有插画流程。新增客将插画只需按实际程序 ID 放置文件。
-
-客将插画已随扩展用于选将、局内头像和武将一览。显示行为见[客将默认插画](guest-illustrations.md)，验证范围见[开发状态](status.md#图片资源保存)。
+图鉴和对局通过 [GuestIllustration.js](../../pkg/qiao_mode/qml/GuestIllustration.js) 调用 `SkinBank.getGeneralExtraPic("qiao_guest__qun234", "")`。空目录参数指向武将插画根目录，缺图时可保留普通插画。何时换图见[显示行为](guest-illustrations.md#显示行为)。
 
 ### 客将个人头像
 
-大厅和等候室按账号头像 ID 查找图片。独立头像用 `image/generals/qiao_guest__<编号>.jpg`，沿用引擎对完整插画的裁切。不要把完整插画放进 `avatar/`，该目录供已裁切的方图使用。
+玩家输入图片文件名去掉 `.jpg` 后的 ID。编号仅用英文字母、数字和下划线，含前缀的头像 ID 最长 64 个字符。大厅和等候室从完整插画裁取头像区域，`avatar/` 目录只供已裁切的方图使用。
 
-新增或替换客将图后运行 `python scripts/guest_avatars.py`，将生成的头像与原图一同提交。脚本从 `guest/` 的 `qiao_heg__` 和旧 `qiao__` 文件名提取编号，逐字节复制，遇到重名或超出头像框长度时报错。删除客将图时同步删除相应头像。用 `python scripts/verify_image_assets.py` 检查漏图、内容差异和无来源的头像。构建和开发同步仍按原相对路径复制。
+`python scripts/verify_image_assets.py` 按前缀区分本批普通图和客将图，检查编号格式、旧目录残留及标准包登记覆盖。安装包按[发布指南](environment.md#构建用户安装包)核对文件路径与字节，验证范围见[开发状态](status.md#图片资源保存)。
 
 ## 音效资源
 

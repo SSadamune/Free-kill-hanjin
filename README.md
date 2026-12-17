@@ -12,9 +12,9 @@
 
 ### 用客将插画作个人头像
 
-在大厅「个人信息 → 头像」里输入 `qiao_guest__qun234`，点击「更新头像」即可使用刘夫人的客将插画。填回 `qiao_heg__qun234` 可恢复普通插画。其他武将也可将原 ID 的 `qiao_heg__` 换成 `qiao_guest__`，可用编号见[客将插画目录](image/generals/guest)。
+在大厅「个人信息 → 头像」里输入 `qiao_guest__qun234`，点击「更新头像」即可使用[刘夫人的客将插画](image/generals/qiao_guest__qun234.jpg)。填回 `qiao_heg__qun234` 可恢复普通插画。其他客将头像可在[武将插画目录](image/generals)查找以 `qiao_guest__` 开头的文件，输入文件名时去掉 `.jpg`。
 
-个人头像独立于图鉴和房间的客将开关。服务器只保存头像 ID，其他玩家也要安装包含该头像的汉晋版本才能看到。使用原版 v0.5.25 时，请确认已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core)，汉晋客户端依赖其中的武将查询模块。
+个人头像与图鉴、对局共用一张客将插画，头像选择独立于图鉴和房间的客将开关。服务器只保存头像 ID，其他玩家也要安装包含该头像的汉晋版本才能看到。使用原版 v0.5.25 时，请确认已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core)，汉晋客户端依赖其中的武将查询模块。
 
 ### 构建用户安装包
 

@@ -744,9 +744,11 @@ DSH 执行 `python scripts/test.py --timeout 480`：1020/1020 通过、0 失败�
 
 ## 图片资源保存
 
-武将和翼从的默认插画按程序 ID 保存。客将附加插画位于 `image/generals/guest/`，当前收录 147 张。[资源路径](assets.md) · [显示规范](guest-illustrations.md#显示行为)
+普通武将和翼从的插画按程序 ID 保存。147 张客将插画统一使用 `image/generals/qiao_guest__<编号>.jpg`，供[个人头像](implementation/guest-factions.md#客将个人头像)、图鉴、选将和对局共用。[资源路径](assets.md#客将默认插画) · [显示规范](guest-illustrations.md#显示行为)
 
-**客将个人头像（2026-12-15）**。147 张客将插画均可用 `qiao_guest__<编号>` 设为[账号头像](implementation/guest-factions.md#客将个人头像)。客户端组 45/45 通过。安装包 1,933 个文件与源码逐字节一致，在原版 v0.5.25 加未打开发补丁的 `freekill-core`（`37510743`）上加载和查询通过。单独解压 v0.5.25 缺少汉晋原先引用的 `packages.freekill-core.ltk.client.util` 模块。离屏 Qt 用两套布局的原生个人信息页、头像组件和等候室图片绑定，模拟武将查询结果及服务器回包，核对刘夫人更新请求、147 张客将图、缺图占位与切回普通图。未做双客户端联网或重登验证。
+**客将插画与头像（2026-12-17）**。147 张图均与迁移前对应 JPEG 的字节一致。安装包及干净解压目录的 1,790 个文件与源码一致。原版 v0.5.25 加未打开发补丁的 `freekill-core`（`37510743`）已通过全部头像 ID 的原生查询，未新增武将。单独解压 v0.5.25 缺少汉晋客户端依赖的 `packages.freekill-core.ltk.client.util`。
+
+两套核心布局的离屏 Qt 使用原生查询结果和模拟服务器回包，核对刘夫人更新请求、147 个头像与牌面路径一致、缺图占位和切回普通图。`scripts/check_free_assign_ui.py` 通过选将、图鉴、主副将明暗置、房间开关和缺图回退专项，图形特效使用替身。未做双客户端联网或重登验证。
 
 ## 范围边界
 
