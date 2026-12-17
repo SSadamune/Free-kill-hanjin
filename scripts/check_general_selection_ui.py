@@ -1,11 +1,11 @@
-"""Check opening pair selection at the two-row threshold and minimum room height."""
+"""Check opening pair selection, card hover and layout in short rooms."""
 import shutil
 import tempfile
 from pathlib import Path
 
 from check_free_assign_ui import (
-    ROOT, RUNTIME_ROOT, QGuiApplication, QQmlApplicationEngine, QPointF, Qt, QTest,
-    center_point, visible_of_type, write_fixture,
+    ROOT, RUNTIME_ROOT, QGuiApplication, QQmlApplicationEngine, QPoint, QPointF, Qt, QTest,
+    center_point, visible_of_type, walk, write_fixture,
 )
 
 HOST = """
@@ -18,10 +18,17 @@ Window {
   width: 1200
   visible: true
   property Item box
+  Item {
+    id: room
+    anchors.fill: parent
+    property var generalCardPresentation: ({appearanceFor: name => ({ factions: ["wei", "jin"] })})
+  }
   property bool confirmed: false
   property string request
   function notifyServer(command, data) { request = data }
   function card(index) { return box.generalCardList.itemAt(index) }
+  function replaceFirst() { model.changeGeneral(0, Ltk.createGeneralCardModel("qiao_heg__jin010")) }
+  function setKnown(known) { card(0).dataModel.known = known }
   ChooseGeneralModel {
     id: model
     choiceNum: 2
@@ -31,11 +38,14 @@ Window {
     onAccepted: scene.confirmed = true
   }
   function open(url, count, guests) {
-    Ltk.roomScene = contentItem;
+    Ltk.roomScene = room;
     model.generals = Array.from({length: count}, (_, i) => "qiao_heg__jin0" + String(i + 1).padStart(2, "0"));
     model.extraData = { offers: model.generals.slice(), guests: guests.map(i => model.generals[i]) };
     model.initialize();
-    box = Qt.createComponent(url).createObject(contentItem, {dataModel: model});
+    const component = Qt.createComponent(url);
+    if (component.status !== Component.Ready) throw new Error(component.errorString());
+    box = component.createObject(room, {dataModel: model});
+    for (let i = 0; i < count; i++) card(i).goBackDuration = 0;
     // Room.qml dashboard height and RoomBase.showPopup placement in v0.5.25.
     box.x = Math.round((width - box.width) / 2);
     box.y = Math.round((height - 233 + 20) * 0.67 - box.height / 2);
@@ -45,10 +55,43 @@ Window {
 """
 
 
+def check_hover(scene, card):
+    tip = next(item for item in walk(scene.contentItem()) if item.objectName() == "qiaoSelectionGeneralTooltip")
+    point = center_point(card)
+    QTest.mouseMove(scene, point)
+    QTest.qWait(80)
+    assert not tip.isVisible()
+    QTest.qWait(310)
+    assert tip.isVisible()
+    assert 0 <= tip.y() <= scene.height() - tip.height()
+    assert 0 <= tip.x() <= scene.width() - tip.width()
+    assert not tip.contains(tip.mapFromScene(QPointF(point)))
+    body = visible_of_type(tip, "Text")[0]
+    text = body.property("text")
+    assert "wei／jin" in text and "qiao_heg__jin001" in text and "技能原文&lt;孤军&gt;" in text, text
+    assert body.height() > tip.height()
+    QTest.wheelEvent(scene, point, QPoint(0, -120))
+    QTest.qWait(40)
+    assert body.y() < 0
+    scene.replaceFirst()
+    QTest.qWait(390)
+    assert tip.isVisible() and body.y() == 0 and "qiao_heg__jin010" in body.property("text")
+    assert "技能原文" not in body.property("text")
+    scene.setKnown(False)
+    assert not tip.isVisible()
+    scene.setKnown(True)
+    QTest.mouseMove(scene, QPoint(4, 4))
+    QTest.qWait(350)
+    assert not tip.isVisible()
+    return tip
+
+
 def check(engine, name, count, height, guests):
     engine.loadData(HOST.encode())
     scene = engine.rootObjects()[-1]
     engine.rootContext().setContextProperty("ClientInstance", scene)
+    if name == "QiaoChooseGeneralBox.qml" and count == 9:
+        scene.setWidth(860)  # Insufficient room for the tooltip outside the box.
     scene.setHeight(height)
     scene.open((ROOT / "pkg/qiao_mode/qml" / name).as_uri(), count, guests)
     QTest.qWait(100)
@@ -88,10 +131,32 @@ def check(engine, name, count, height, guests):
         if card.y() < last_row_y:
             assert button.y() + button.height() < last_row_y
     offer_bottom = max([last_row_y + last.height()] + [b.y() + b.height() for b in redraw])
-    for card in (first, last):
-        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(card))
-        QTest.qWait(80)
+    tip = check_hover(scene, first) if count == 9 and not guests else None
+    QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(first))
+    QTest.qWait(80)
+    if tip:
+        QTest.mouseMove(scene, center_point(last))
+        QTest.qWait(390)
+        assert tip.isVisible() and tip.property("general") == "qiao_heg__jin009"
+        point = center_point(last)
+        QTest.mousePress(scene, Qt.LeftButton, Qt.NoModifier, point)
+        assert not tip.isVisible()
+        # The native tap keeps the grab until the pointer leaves the card.
+        for distance in (20, 50, 65, 80):
+            QTest.mouseMove(scene, point + QPoint(distance, 0), 20)
+        QTest.qWait(350)
+        assert last.property("dragging") and not tip.isVisible()
+        destination = center_point(first) + QPoint(round((first.width() + 10) * box.scale()), 0)
+        QTest.mouseMove(scene, destination, 20)
+        QTest.mouseRelease(scene, Qt.LeftButton, Qt.NoModifier, destination)
+    else:
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(last))
+    QTest.qWait(80)
     assert offer_bottom < first.y() == last.y()
+    if tip:
+        QTest.mouseMove(scene, center_point(first))
+        QTest.qWait(390)
+        assert tip.isVisible() and tip.property("general") == "qiao_heg__jin010"
     ok_y = ok.mapToItem(box, QPointF()).y()
     assert first.y() + first.height() < ok_y <= box.height() - ok.height()
     if redraw:
@@ -113,6 +178,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         write_fixture(work)
+        # Use the runtime card's own HoverHandler, TapHandler and DragHandler.
+        for path in ("LunarLtk/Components/GeneralCardItem.qml", "Fk/Components/Common/MetroButton.qml"):
+            shutil.copyfile(RUNTIME_ROOT / path, work / "imports" / path)
         popups = Path("LunarLtk/Pages/Popups")
         folder = work / "imports" / popups
         for name in ("GraphicsBox.qml", "ChooseGeneralBox.qml"):
