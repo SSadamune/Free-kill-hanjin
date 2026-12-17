@@ -1,0 +1,202 @@
+local support = __dofile("../../../tests/support/hegemony.lua")
+local clientRoom = __dofile("../../../tests/support/client_room.lua")
+local Debug = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
+local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local LORD = "qiao_heg__em_shu001"
+
+Testqiao_debug_mode = { tearDown = support.clearRoom }
+
+local function run(fn, off)
+  local backend = FkTest.createFakeRoom({ 1, 2, 3, 4, 5, 6, 7, 8 })
+  backend:getPlayers():at(7):setState(fk.Player_Robot)
+  local room = support.createRoom {
+    mode = Modes.collection, backend = backend, realSelection = true,
+    blankKingdoms = { "wei", "wei", "shu", "shu", "wu", "wu", "jin", "jin" },
+    settings = { enableFreeAssign = true, qiao_debug_mode = not off, qiao_faction_ban_enabled = false },
+  }
+  FkTest.runInRoom(function()
+    local p = room:getPlayerById(1)
+    room.current, p.phase = p, Player.Play
+    local function play(id, value, target)
+      room:handleUseCardReply(p, {
+        card = { skill = "qiao_debug_" .. id, subcards = {} },
+        targets = target and { target.id } or {}, interaction_data = value,
+      })
+    end
+    fn(room, p, room:getPlayerById(2), play)
+  end)
+end
+
+function Testqiao_debug_mode:testOldPreferenceDoesNotAuthorize()
+  run(function(room, p, other, play)
+    lu.assertFalse(room:getSettings("enableFreeAssign"))
+    for _, name in ipairs(Debug.names) do lu.assertFalse(p:hasSkill(name)) end
+    function room:askToCustomDialog() error("关闭时不应请求隐藏信息") end
+    play("cards")
+    play("draw", 2)
+    lu.assertEquals(#p:getCardIds("h"), 4)
+    lu.assertFalse(Change.changeTo(room, p, false, LORD, { debug_change = true }))
+    lu.assertEquals(p:usedSkillTimes("qiao_debug_draw"), 0)
+  end, true)
+end
+
+function Testqiao_debug_mode:testClientInteractionsAndSeats()
+  run(function(room, p, other, play)
+    lu.assertTrue(room:getSettings("enableFreeAssign"))
+    lu.assertEquals(#Debug.names, 8)
+    for _, who in ipairs(room.players) do
+      for _, name in ipairs(Debug.names) do lu.assertEquals(who:hasSkill(name), who.id ~= 8, name) end
+    end
+    clientRoom.run(room, function(players)
+      local client = Fk:getBoardGame(Modes.collection).client_klass:new(ClientInstance.client)
+      for _, name in ipairs(Debug.names) do
+        local handler = client.request_handlers.PlayCard:new(players[p.seat])
+        handler:setup()
+        lu.assertTrue(handler:skillButtonValidity(name), name)
+        handler:selectSkill(name, { selected = true })
+        lu.assertEquals(handler.skill_name, name)
+        local item = handler.scene:getAllItems("Interaction")["1"]
+        if name == "qiao_debug_damage" or name == "qiao_debug_recover" then
+          lu.assertTrue(handler:targetValidity(p.id))
+          lu.assertTrue(handler:targetValidity(other.id))
+          lu.assertEquals(item.spec.qml.prop.damage, name == "qiao_debug_damage")
+          handler:update("Photo", other.id, "click", { selected = true })
+          handler:update("Interaction", "1", "finish", name == "qiao_debug_damage" and { nature = 4, amount = 2 } or 2)
+          lu.assertEquals(handler.selected_targets, { other.id })
+        elseif name == "qiao_debug_mark" or name == "qiao_debug_hide" then
+          lu.assertTrue(item.spec.direct_send)
+          lu.assertEquals(#item.spec.options, name == "qiao_debug_mark" and 6 or 2)
+        elseif name == "qiao_debug_scry" or name == "qiao_debug_draw" then
+          lu.assertEquals(item.spec.qml.prop.maximum, #room.draw_pile + #room.discard_pile)
+        end
+        lu.assertTrue(handler:feasible(), name)
+      end
+    end)
+    p.phase = Player.Finish
+    play("draw", 2)
+    p.phase = Player.Play
+    p.serverplayer:setState(fk.Player_Robot)
+    play("draw", 2)
+    lu.assertEquals(#p:getCardIds("h"), 4)
+  end)
+end
+
+function Testqiao_debug_mode:testDamageRecoveryAndDeck()
+  run(function(room, p, other, play)
+    play("damage", { nature = 5, amount = 1 }, other)
+    play("damage", { nature = 1, amount = -1 }, other)
+    lu.assertEquals(p:usedSkillTimes("qiao_debug_damage"), 0)
+    for i = 1, 4 do
+      local hp = other.hp
+      play("damage", { nature = i, amount = 2 }, other)
+      lu.assertEquals(other.hp, hp - 2)
+      play("recover", 2, other)
+      lu.assertEquals(other.hp, hp)
+    end
+    local top = room:getNCards(3)
+    local count = 0
+    function room:askToGuanxing(who, params)
+      lu.assertIs(who, p)
+      lu.assertEquals(params.cards, top)
+      count = count + 1
+    end
+    play("scry", 3)
+    lu.assertEquals(count, 1)
+    play("draw", 0.5)
+    play("draw", 99999)
+    play("draw", 3)
+    lu.assertEquals(#p:getCardIds("h"), 7)
+  end)
+end
+
+function Testqiao_debug_mode:testMarkRegistrationAndChanges()
+  run(function(room, p, other, play)
+    for _, kind in ipairs(SP.HEG_MARKS) do
+      local key = SP.hegMarkKey(kind)
+      local before = p:getMark(key)
+      play("mark", key)
+      lu.assertEquals(p:getMark(key), before + 1, key)
+    end
+    play("mark", Ci.MARK)
+    lu.assertEquals(#Ci.cards(p), 1)
+    lu.assertTrue(p:hasSkill(Ci.CONSUME))
+    lu.assertFalse(table.contains(room.general_pile, Ci.cards(p)[1]))
+    local wing = table.find(table.map(Fk.packages.qiao_generals.generals, function(g) return g.name end),
+      function(name) return Commander.isRetinue(name) end)
+    lu.assertNotNil(wing)
+    local action, choice = "qiao_debug_main", LORD
+    function room:askToCustomDialog(who, params)
+      local props = params.component.prop
+      lu.assertTrue(table.contains(props.candidates, LORD))
+      lu.assertTrue(table.contains(props.candidates, wing))
+      lu.assertFalse(table.contains(props.candidates, "hs__caocao"))
+      return { general = choice, action = action }
+    end
+    play("change")
+    lu.assertEquals(p.general, LORD)
+    lu.assertFalse(Change.changeTo(room, p, false, "qiao_heg__wei001"))
+    choice = "qiao_heg__wei001"
+    play("change")
+    lu.assertEquals(p.general, choice)
+    choice, action = wing, "qiao_debug_deputy"
+    play("change")
+    lu.assertEquals(p.deputyGeneral, wing)
+    play("hide", "qiao_debug_hide_deputy")
+    play("hide", "qiao_debug_hide_main")
+    lu.assertEquals(p.deputyGeneral, "anjiang")
+    lu.assertEquals(p.general, "anjiang")
+    lu.assertEquals(p:getMark("__heg_deputy"), wing)
+    for _, name in ipairs(Debug.names) do lu.assertTrue(p:hasSkill(name)) end
+  end)
+end
+
+function Testqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
+  run(function(room, p, other, play)
+    local cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
+    local ids = table.filter(room.draw_pile, function(id) return Fk:getCardById(id).package == Fk.packages.qiao_cards end)
+    local field, hand, discard, top = table.unpack(ids, 1, 4)
+    other:addToPile(SP.TIAN_PILE, { field }, false, "test")
+    room:obtainCard(other, hand, false)
+    room:moveCardTo(discard, Card.DiscardPile, nil, fk.ReasonJustMove)
+    local reply, seen, trick = "__cancel"
+    function room:askToCustomDialog(who, params)
+      lu.assertIs(who, p)
+      seen = {}
+      local keywords = ""
+      for _, item in ipairs(params.component.prop.cards) do
+        local card = Fk:getCardById(item.id, true)
+        lu.assertIs(card.package, Fk.packages.qiao_cards)
+        lu.assertNil(seen[item.id])
+        seen[item.id] = item.location
+        if cards.tricks[card.name] then trick = item.id end
+        keywords = keywords .. item.keywords
+      end
+      for _, word in ipairs({ "杀", "合纵", "残躯" }) do lu.assertStrContains(keywords, word) end
+      return reply
+    end
+    play("cards")
+    lu.assertEquals(seen[trick], "游戏外")
+    lu.assertEquals(seen[discard], "弃牌堆")
+    lu.assertStrContains(seen[field], "号位“田”")
+    lu.assertStrContains(seen[hand], "号位手牌区")
+    reply = { ids = { top, top } }
+    play("cards")
+    reply = { ids = { top, 999999 } }
+    play("cards")
+    lu.assertEquals(#p:getCardIds("h"), 4)
+    reply = { ids = { top, discard, hand, field, trick } }
+    play("cards")
+    for _, id in ipairs(reply.ids) do
+      lu.assertEquals(room:getCardArea(id), Card.PlayerHand)
+      lu.assertIs(room:getCardOwner(id), p)
+    end
+    lu.assertEquals(#p:getCardIds("h"), 9)
+    lu.assertEquals(#other:getPile(SP.TIAN_PILE), 0)
+  end)
+end
+
+return { name = "qiao_debug_mode" }
