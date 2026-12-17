@@ -205,11 +205,17 @@ function QiaoClient:addSkill(data)
 end
 
 function QiaoClient:loseSkill(data)
+  local player = self:getPlayerById(data[1])
   if not data[3] then
-    local player = self:getPlayerById(data[1])
     if player.qiaoPublicDetailSkills then player.qiaoPublicDetailSkills[data[2]] = nil end
   end
   BaseClient.loseSkill(self, data)
+  -- 原生客户端合并同名的明暗技能，撤回暗将通知时可能一并删掉明将条目。
+  -- 仅在公开来源仍在且条目确实消失时恢复，避免重复注册或泄露暗将技能。
+  if data[3] and player.qiaoPublicDetailSkills and player.qiaoPublicDetailSkills[data[2]]
+    and not table.contains(player.player_skills, Fk.skills[data[2]]) then
+    BaseClient.addSkill(self, { data[1], data[2] })
+  end
 end
 
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。

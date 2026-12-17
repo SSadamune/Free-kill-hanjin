@@ -679,6 +679,10 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       client.replaying, Self = false, me
       client:loseSkill({ other.id, public, true })
       lu.assertEquals(names(other), { public })
+      lu.assertTrue(other:hasShownSkill(public))
+      client:loseSkill({ other.id, public })
+      lu.assertFalse(other:hasShownSkill(public))
+      lu.assertEquals(names(other), {})
       client:loseSkill({ me.id, ownHidden, true })
       client:loseSkill({ me.id, acquired })
       lu.assertEquals(names(me), {})
