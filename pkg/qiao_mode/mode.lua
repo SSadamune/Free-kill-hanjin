@@ -3,6 +3,7 @@ local AbstractRoom = require "ltk.core.room.abstract_room"
 local SlashUseTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local EquipmentExchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local DebugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
@@ -41,6 +42,9 @@ function M.installRules()
   local getSettings = AbstractRoom.getSettings
   -- 原生将池在模式逻辑启动前构建，客户端的同名替换入口也读同一个键。
   function AbstractRoom:getSettings(key)
+    if key == "enableFreeAssign" and Modes.isHanjin(getSettings(self, "gameMode")) then
+      return Modes.debugEnabled(self)
+    end
     if key == "disableSameConvert" then
       local mode = getSettings(self, "gameMode")
       if Modes.isHanjin(mode) then return not Modes.sameConvertEnabled(mode, self.settings._mode) end
@@ -349,6 +353,7 @@ function M.create(base, name)
       for _, player in ipairs(room.players) do
         player:addFakeSkill("qiao__alliance")
       end
+      if Modes.debugEnabled(room) then DebugMode.attach(room) end
       if locked and Locked.isLandlord(room) then
         local landlord = room.players[1]
         if room:getSettings(Locked.skillsKey) ~= false then

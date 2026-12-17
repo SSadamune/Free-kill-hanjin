@@ -18,6 +18,7 @@ local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Edict = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
+local DebugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
 local M = {}
 
 local function inMode(room)
@@ -146,6 +147,9 @@ function M.validReply(room, player, reply)
   if skill == nil or M.exhausted(skill, player, room, borrowedPhase) then return false end
   local cards, targets = reply.card.subcards, reply.targets or {}
   if type(cards) ~= "table" then return false end
+  if DebugMode.byName[name] then
+    return DebugMode.validReply(room, player, name, cards, targets, reply.interaction_data)
+  end
   if name == Array.skill or name == Bian.ZUOCI_SKILL then
     local check = borrowedPhase and M.canUseWithFreshPhase or skill.canUse
     if not check(skill, player) then return false end
