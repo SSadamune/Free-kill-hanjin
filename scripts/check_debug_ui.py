@@ -22,6 +22,10 @@ ApplicationWindow {
   property alias progress: bar
   property alias skillInteraction: amount
   property var dataModel: ({ promptText: "请选择目标" })
+  property var generalCardPresentation: ({
+    printedFactions: id => id === "武将1" ? ["wei", "wu", "jin"] : ["shu"],
+    factions: { "武将2": ["wei"] }
+  })
   Item { id: bar; x: 180; y: 480; width: 600; height: 36 }
   DebugMenu {
     id: amount
@@ -90,6 +94,10 @@ def run():
           property QtObject roomModel: QtObject { function replyToServer(data) { Ltk.reply = data; } }
           function getCardDescription(id) { return "卡牌说明" + id; }
           function processPrompt(key) { return key; }
+          function getGeneralData(name) {
+            return name === "武将1" ? {kingdom: "wei", subkingdom: "wu", package: "君临天下", prefix: "势", maxHp: 3}
+              : {kingdom: "shu", package: "标准包", prefix: "标", maxHp: 4};
+          }
           function createGeneralCardModel(name) { return {name: name}; }
         """), encoding="utf-8")
         (directory / "Fk/Lua.qml").write_text("""pragma Singleton
@@ -97,7 +105,7 @@ import QtQuick
 QtObject {
   property var last
   property var choice
-  function tr(key) { return key; }
+  function tr(key) { return ({wei: "魏", shu: "蜀", wu: "吴", jin: "晋"})[key] ?? key; }
   function updateRequestUI(type, id, action, data) { last = [type, id, action, data]; if (type === "Interaction") choice = data; }
 }
 """, encoding="utf-8")
@@ -107,7 +115,7 @@ QtObject {
         qml = directory / "pkg/qiao_mode/qml"
         qml.mkdir(parents=True)
         for name in ("DebugMenu.qml", "DebugNumber.qml", "DebugCards.qml", "DebugRefreshButton.qml",
-                     "GeneralChangeBox.qml", "SkillReferenceLinks.js"):
+                     "GeneralChangeBox.qml", "SkillReferenceLinks.js", "DebugSearch.js", "DebugSearchField.qml"):
             shutil.copyfile(ROOT / "pkg/qiao_mode/qml" / name, qml / name)
         (directory / "image/ui").mkdir(parents=True)
         shutil.copyfile(ROOT / "image/ui/qiao_debug_refresh.svg", directory / "image/ui/qiao_debug_refresh.svg")
@@ -183,6 +191,10 @@ Item {
         assert js("Lua.last[3].value") == 2, js("JSON.stringify(Lua.last)")
         js("amount.visible = false; panel.visible = true")
         search = window.findChild(QObject, "debugCardSearch")
+        for query, expected in (("杀 | 决斗 & 残躯", 3), ("(杀|决斗)&残躯", 1),
+                                ("杀&（合纵｜残躯）", 1), ("(杀|决斗", 0), ("杀&", 0), ("", 3)):
+            search.setProperty("text", query)
+            assert js("panel.filtered.length") == expected, query
         for query, expected in (("杀", 2), ("合纵", 1), ("残躯", 1), ("无匹配", 0)):
             search.setProperty("text", query)
             QTest.qWait(55)
@@ -208,13 +220,21 @@ Item {
         js("reopened.destroy(); reopened = changeDialog.createObject(contentItem)")
         QTest.qWait(60)
         assert not any(i.property("text") == "刷新" for i in visible_items(window.contentItem()))
+        field = next(i for i in visible_items(window.contentItem()) if i.objectName() == "debugGeneralSearch")
+        assert center(field).x() > window.width() / 2
+        for query, expected in (("武将12", 1), ("魏", 2), ("势力:晋&势包", 1),
+                                ("(魏|吴)&标准包&4鱼", 1), ("分包:势 & 阴阳鱼数:3", 1),
+                                ("武将名:武将2&4", 11), ("3|4&晋", 1), ("((晋|蜀)&3)|魏", 2),
+                                ("3&4", 0), ("魏||吴", 0), ("", 50)):
+            field.setProperty("text", query)
+            assert js("reopened.filtered.length") == expected, (query, js("reopened.filtered.length"))
         js("""reopened.destroy(); reopened = changeDialog.createObject(contentItem,
-            {refreshState: {query: "武将", general: "武将4", offset: 140}})""")
+            {refreshState: {query: "武将&(魏|蜀)", general: "武将4", offset: 140}})""")
         QTest.qWait(80)
         refresh = find("刷新")
         assert center(refresh).x() < center(find("变更主将")).x()
         click(refresh)
-        assert js("Ltk.reply.refresh && Ltk.reply.query === '武将' && Ltk.reply.general === '武将4'")
+        assert js("Ltk.reply.refresh && Ltk.reply.query === '武将&(魏|蜀)' && Ltk.reply.general === '武将4'")
         assert js("Ltk.reply.offset") == 140
         js("reopened.destroy(); reopened = changeDialog.createObject(contentItem, {refreshState: Ltk.reply})")
         QTest.qWait(60)
@@ -222,7 +242,7 @@ Item {
         assert js("Ltk.reply.general === '武将4' && Ltk.reply.action === '变更副将'")
         assert not warnings, warnings
         window.close()
-        print("PASS: debug menu, numbers, marks, cards, change, refresh, selection and scroll restoration")
+        print("PASS: debug menu, numbers, marks, combined card and general filters, refresh and selection restoration")
 
 
 if __name__ == "__main__":
