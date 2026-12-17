@@ -62,6 +62,12 @@
 
 ### 开局选将的「查看技能」
 
+普通选将页和客将重抽页共用 [SelectionGeneralTooltip.qml](../../../pkg/qiao_mode/qml/SelectionGeneralTooltip.qml)。鼠标在候选区或主副将槽的已知武将牌上停留 300 毫秒后，提示框显示本局可用势力、武将名、阴阳鱼、珠联璧合名单和技能。鼠标留在武将牌上即可用滚轮阅读长文本。优先使用选将框外侧的空位，窄窗口中避开当前牌。移出、按下、拖动或打开信息弹窗时收起。
+
+悬停读取原生武将牌的 `hoverHandler` 和当前 `dataModel`，换牌后按新牌重新取值。预览与「查看技能」共用 `Ltk.getGeneralDetail`、`generalCardPresentation` 和 `SkillReferenceLinks.generalText`。预览保留技能原文，查看引用、君主版及统领能力等链接仍用「查看技能」。
+
+[离屏选将专项](../../../scripts/check_general_selection_ui.py)在普通页和客将页使用原生武将牌验证延迟、换牌、未知牌隐藏、滚轮、拖入副将槽和已选区悬停。安装包复核覆盖窄窗口和选将框缩放，房间、武将数据、图形特效与网络通知使用替身。
+
 2026-11-11，汉晋开局选将改用 `CustomDialog` 后，动态创建的原生 `ChooseGeneralBox` 失去了房间页的 `roomScene` 上下文。选中武将牌后，按钮仍会启用，但点击「查看技能」时无法调用 `showInfoPopup`。后来增加的升变标签页继承了这个调用。客将重抽页通过 `Ltk.roomScene` 取得房间。普通选将现在统一使用显式提供房间对象的 `QiaoChooseGeneralBox`，原生「查看技能」和「同名替换」都使用同一房间。[引入提交 `b950ff8a`](https://github.com/SSadamune/Free-kill-hanjin/commit/b950ff8a1e171aba7800c57c544fac028b6765b6)
 
 离屏 Qt 从安装包加载选将页并实际点击按钮，使用锁定引擎的选将模型、武将详情和信息弹窗，游戏数据与宿主房间使用夹具。同期核心 `b074023c` 和当前核心的原生选将页都复现了同一结果。页面从房间创建时能打开详情，经 `CustomDialog` 创建时会报错。修复后普通选将、带升变标签的选将和客将重抽页均可查看一张或两张已选武将牌的技能，关闭后可再次查看。同名替换也能打开并取得正在使用的选将模型。

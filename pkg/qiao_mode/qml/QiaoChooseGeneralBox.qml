@@ -11,6 +11,7 @@ ChooseGeneralBox {
   readonly property Item roomScene: Ltk.roomScene
 
   SelectionBoxFit { box: root }
+  SelectionGeneralTooltip { box: root }
 
   SelectionAscensionBadges {
     cards: root.generalCardList

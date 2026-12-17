@@ -25,6 +25,7 @@ GraphicsBox {
   property alias generalCardList: generalCardList
 
   SelectionBoxFit { box: root }
+  SelectionGeneralTooltip { box: root }
 
   SelectionAscensionBadges {
     cards: generalCardList

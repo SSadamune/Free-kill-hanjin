@@ -33,6 +33,19 @@ from PySide6.QtQuick import QQuickItem  # Registers the QML Item property conver
 from PySide6.QtTest import QTest
 
 FIXTURE_PARTS = {
+    # PySide6 Essentials does not ship the decorative Qt5Compat effects.
+    "Qt5Compat/GraphicalEffects/qmldir": """module Qt5Compat.GraphicalEffects
+Glow 1.0 Glow.qml
+RectangularGlow 1.0 RectangularGlow.qml
+LinearGradient 1.0 LinearGradient.qml
+OpacityMask 1.0 OpacityMask.qml
+""",
+    "Qt5Compat/GraphicalEffects/Glow.qml": """import QtQuick
+Item { property Item source; property color color; property real spread; property real radius }""",
+    "Qt5Compat/GraphicalEffects/RectangularGlow.qml": """import QtQuick
+Item { property color color; property real spread; property real glowRadius; property real cornerRadius }""",
+    "Qt5Compat/GraphicalEffects/LinearGradient.qml": "import QtQuick\nItem { property Gradient gradient }",
+    "Qt5Compat/GraphicalEffects/OpacityMask.qml": "import QtQuick\nItem { property Item source; property Item maskSource }",
     "Fk/qmldir": "module Fk\nimport Fk.Base auto\nMediaArea 1.0 MediaArea.qml\n"
                  "singleton Backend 1.0 Backend.qml\n",
     "Fk/MediaArea.qml": "import QtQuick\nImage { property bool pause: true }\n",
@@ -142,7 +155,8 @@ QtObject {
     return { kingdom: kingdoms[name] ?? "jin", subkingdom: "" };
   }
   function getGeneralDetail(name) {
-    return Object.assign(getGeneralData(name), { hp: 4, maxHp: 4, companions: [], skill: [] });
+    const skill = name === "qiao_heg__jin001" ? [{name: "示例", description: "技能原文<孤军><br/>".repeat(40)}] : [];
+    return Object.assign(getGeneralData(name), { hp: 4, maxHp: 4, companions: [], skill });
   }
   function processPrompt(prompt) { return prompt }
   function chooseGeneralFilter(rule, name, selected) { return !selected.includes(name) }
