@@ -23,8 +23,8 @@ local function run(fn, off)
     room.current, p.phase = p, Player.Play
     local function play(id, value, target)
       room:handleUseCardReply(p, {
-        card = { skill = "qiao_debug_" .. id, subcards = {} },
-        targets = target and { target.id } or {}, interaction_data = value,
+        card = { skill = Debug.name, subcards = {} },
+        targets = target and { target.id } or {}, interaction_data = { action = "qiao_debug_" .. id, value = value },
       })
     end
     fn(room, p, room:getPlayerById(2), play)
@@ -34,48 +34,74 @@ end
 function Testqiao_debug_mode:testOldPreferenceDoesNotAuthorize()
   run(function(room, p, other, play)
     lu.assertFalse(room:getSettings("enableFreeAssign"))
-    for _, name in ipairs(Debug.names) do lu.assertFalse(p:hasSkill(name)) end
+    lu.assertFalse(p:hasSkill(Debug.name))
     function room:askToCustomDialog() error("关闭时不应请求隐藏信息") end
     play("cards")
     play("draw", 2)
     lu.assertEquals(#p:getCardIds("h"), 4)
     lu.assertFalse(Change.changeTo(room, p, false, LORD, { debug_change = true }))
-    lu.assertEquals(p:usedSkillTimes("qiao_debug_draw"), 0)
+    lu.assertEquals(p:usedSkillTimes(Debug.name), 0)
   end, true)
 end
 
 function Testqiao_debug_mode:testClientInteractionsAndSeats()
   run(function(room, p, other, play)
     lu.assertTrue(room:getSettings("enableFreeAssign"))
-    lu.assertEquals(#Debug.names, 8)
     for _, who in ipairs(room.players) do
-      for _, name in ipairs(Debug.names) do lu.assertEquals(who:hasSkill(name), who.id ~= 8, name) end
+      lu.assertEquals(who:hasSkill(Debug.name), who.id ~= 8)
     end
     clientRoom.run(room, function(players)
       local client = Fk:getBoardGame(Modes.collection).client_klass:new(ClientInstance.client)
-      for _, name in ipairs(Debug.names) do
-        local handler = client.request_handlers.PlayCard:new(players[p.seat])
+      local me = players[p.seat]
+      for index, id in ipairs({ "damage", "recover", "scry", "draw", "cards", "mark", "change", "hide" }) do
+        local handler = client.request_handlers.PlayCard:new(me)
         handler:setup()
-        lu.assertTrue(handler:skillButtonValidity(name), name)
-        handler:selectSkill(name, { selected = true })
-        lu.assertEquals(handler.skill_name, name)
-        local item = handler.scene:getAllItems("Interaction")["1"]
-        if name == "qiao_debug_damage" or name == "qiao_debug_recover" then
+        lu.assertTrue(handler:skillButtonValidity(Debug.name))
+        handler:selectSkill(Debug.name, { selected = true })
+        lu.assertFalse(handler:feasible())
+        local spec = handler.scene:getAllItems("Interaction")["1"].spec
+        lu.assertStrContains(spec.qml.url, "DebugMenu.qml")
+        local items = spec.qml.prop.actions
+        lu.assertEquals(#items, 8)
+        local item = items[index]
+        lu.assertEquals(item.name, "qiao_debug_" .. id)
+        lu.assertTrue(item.enabled)
+        lu.assertNil(handler.scene:getAllItems("SkillButton")[item.name])
+        local choice = { action = item.name }
+        if item.maximum then
+          choice.value = item.damage and { nature = 1, amount = 1 } or 1
+          handler:update("Interaction", "1", "update", choice)
+        end
+        if id == "damage" or id == "recover" then
           lu.assertTrue(handler:targetValidity(p.id))
           lu.assertTrue(handler:targetValidity(other.id))
-          lu.assertEquals(item.spec.qml.prop.damage, name == "qiao_debug_damage")
           handler:update("Photo", other.id, "click", { selected = true })
-          handler:update("Interaction", "1", "finish", name == "qiao_debug_damage" and { nature = 4, amount = 2 } or 2)
-          lu.assertEquals(handler.selected_targets, { other.id })
-        elseif name == "qiao_debug_mark" or name == "qiao_debug_hide" then
-          lu.assertTrue(item.spec.direct_send)
-          lu.assertEquals(#item.spec.options, name == "qiao_debug_mark" and 6 or 2)
-        elseif name == "qiao_debug_scry" or name == "qiao_debug_draw" then
-          lu.assertEquals(item.spec.qml.prop.maximum, #room.draw_pile + #room.discard_pile)
+          choice = { action = item.name, value = id == "damage" and { nature = 4, amount = 2 } or 2 }
+        elseif id == "mark" or id == "hide" then
+          lu.assertEquals(#item.options, id == "mark" and 6 or 2)
+          choice.value = item.options[1]
+        elseif id == "scry" or id == "draw" then
+          lu.assertEquals(item.maximum, #room.draw_pile + #room.discard_pile)
         end
-        lu.assertTrue(handler:feasible(), name)
+        handler:update("Interaction", "1", "finish", choice)
+        lu.assertTrue(handler:feasible(), id)
+        local reply
+        local notify = ClientInstance.notifyUI
+        ClientInstance.notifyUI = function(_, command, payload)
+          if command == "ReplyToServer" then reply = payload end
+        end
+        local ok, err = pcall(handler.doOKButton, handler)
+        ClientInstance.notifyUI = notify
+        if not ok then error(err) end
+        lu.assertEquals(reply.card.skill, Debug.name)
+        lu.assertEquals(reply.interaction_data, choice)
+        lu.assertEquals(reply.targets, (index <= 2) and { other.id } or {})
       end
     end)
+    play("unknown")
+    play("draw", 2, other)
+    play("mark", "@!!unknown")
+    lu.assertEquals(p:usedSkillTimes(Debug.name), 0)
     p.phase = Player.Finish
     play("draw", 2)
     p.phase = Player.Play
@@ -89,7 +115,7 @@ function Testqiao_debug_mode:testDamageRecoveryAndDeck()
   run(function(room, p, other, play)
     play("damage", { nature = 5, amount = 1 }, other)
     play("damage", { nature = 1, amount = -1 }, other)
-    lu.assertEquals(p:usedSkillTimes("qiao_debug_damage"), 0)
+    lu.assertEquals(p:usedSkillTimes(Debug.name), 0)
     for i = 1, 4 do
       local hp = other.hp
       play("damage", { nature = i, amount = 2 }, other)
@@ -131,11 +157,17 @@ function Testqiao_debug_mode:testMarkRegistrationAndChanges()
     local action, choice = "qiao_debug_main", LORD
     function room:askToCustomDialog(who, params)
       local props = params.component.prop
+      lu.assertTrue(props.searchable)
       lu.assertTrue(table.contains(props.candidates, LORD))
       lu.assertTrue(table.contains(props.candidates, wing))
       lu.assertFalse(table.contains(props.candidates, "hs__caocao"))
       return { general = choice, action = action }
     end
+    local original = p.general
+    choice = "hs__caocao"
+    play("change")
+    lu.assertEquals(p.general, original)
+    choice = LORD
     play("change")
     lu.assertEquals(p.general, LORD)
     lu.assertFalse(Change.changeTo(room, p, false, "qiao_heg__wei001"))
@@ -150,7 +182,7 @@ function Testqiao_debug_mode:testMarkRegistrationAndChanges()
     lu.assertEquals(p.deputyGeneral, "anjiang")
     lu.assertEquals(p.general, "anjiang")
     lu.assertEquals(p:getMark("__heg_deputy"), wing)
-    for _, name in ipairs(Debug.names) do lu.assertTrue(p:hasSkill(name)) end
+    lu.assertTrue(p:hasSkill(Debug.name))
   end)
 end
 

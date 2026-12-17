@@ -5,7 +5,7 @@ local Session = require "packages.qiao.pkg.qiao_mode.rules.session"
 local extension = Package:new("qiao_mode", Package.SpecialPack)
 extension.extensionName = "qiao"
 extension:loadSkillSkelsByPath("./packages/qiao/pkg/qiao_mode/skills")
-extension:loadSkillSkels(require("packages.qiao.pkg.qiao_mode.rules.debug_mode").skills)
+extension:loadSkillSkels { require("packages.qiao.pkg.qiao_mode.rules.debug_mode").skill }
 local lockedExtension = Package:new("qiao_locked_modes", Package.SpecialPack)
 lockedExtension.extensionName = "qiao"
 

@@ -14,13 +14,11 @@ Item {
   width: 0
   height: 0
 
-  // 与原生 optionbox 相同，finish 只写交互值，不重建已选目标。
+  signal modified(var data)
   function submit() {
     const data = damage ? { nature: nature, amount: amount.value } : amount.value;
-    Lua.updateRequestUI("Interaction", "1", "finish", data);
+    modified(data);
   }
-  function clicked() {}
-  function clear() {}
 
   Rectangle {
     parent: root.progress?.parent ?? root

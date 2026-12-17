@@ -149,6 +149,7 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
         candidates = shown,
         cancelable = options.cancelable ~= false,
         actions = options.actions or {},
+        searchable = options.searchable,
         prompt = options.prompt or "#qiao_change_general-choose",
         guestIllustrations = guestIllustrations,
         guestFactions = guestFactions,
@@ -183,7 +184,7 @@ function M.changeTo(room, player, isDeputy, chosen, options)
   if type(chosen) ~= "string" or Fk.generals[chosen] == nil then return false, "invalid_candidate" end
   if options.debug_change then
     local Debug = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
-    if not Debug.authorized(room, player, "qiao_debug_change")
+    if not Debug.authorized(room, player)
       or Fk.generals[chosen].package.extensionName ~= "qiao" then return false, "restricted" end
   else
     if Versions.is_lord(chosen) or Exchange.isLordGeneral(chosen) then return false, "restricted_lord" end

@@ -2,13 +2,13 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Present = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
-local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
-local M = { skills = {}, byName = {}, names = {} }
+local M = { name = "qiao_debug" }
+local actions, byName = {}, {}
 local natures = { fk.NormalDamage, fk.FireDamage, fk.ThunderDamage, fk.IceDamage }
 local MAIN, DEPUTY = "qiao_debug_main", "qiao_debug_deputy"
 local HIDE_MAIN, HIDE_DEPUTY = "qiao_debug_hide_main", "qiao_debug_hide_deputy"
@@ -20,17 +20,17 @@ end
 function M.attach(room)
   if not Modes.debugEnabled(room) then return end
   for _, player in ipairs(room.players) do
-    if human(player) then room:handleAddLoseSkills(player, M.names, nil, false, true) end
+    if human(player) then room:handleAddLoseSkills(player, M.name, nil, false, true) end
   end
 end
 
-local function available(room, player, name)
+local function available(room, player)
   return Modes.debugEnabled(room) and Present.isPresent(player) and player.phase == Player.Play
-    and player:hasSkill(name)
+    and player:hasSkill(M.name)
 end
 
-function M.authorized(room, player, name)
-  return available(room, player, name) and player.serverplayer == player._splayer
+function M.authorized(room, player)
+  return available(room, player) and player.serverplayer == player._splayer
     and player.serverplayer:getState() == fk.Player_Online
 end
 
@@ -80,9 +80,9 @@ local function change(room, player, _, name)
   end
   table.sort(names)
   local chosen, action = Change.chooseGeneral(room, player, false, names, {
-    skill_name = name, prompt = "#qiao_debug_change", actions = { MAIN, DEPUTY },
+    skill_name = name, prompt = "#qiao_debug_change", searchable = true, actions = { MAIN, DEPUTY },
   })
-  if not chosen or not M.authorized(room, player, name) then return end
+  if not chosen or not M.authorized(room, player) then return end
   local deputy = action == DEPUTY
   if Exchange.actualGeneral(player, deputy) == chosen then return end
   local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
@@ -100,7 +100,7 @@ local function chooseCards(room, player, _, name)
       prop = { cards = entries },
     },
   })
-  if M.authorized(room, player, name) then catalog.obtain(room, player, name, entries, reply) end
+  if M.authorized(room, player) then catalog.obtain(room, player, name, entries, reply) end
 end
 
 local function limit(room, spec)
@@ -110,7 +110,7 @@ end
 
 local function validInput(spec, room, player, data)
   if spec.options then return table.contains(spec.options(player), data) end
-  if not spec.number then return true end
+  if not spec.number then return data == nil end
   if spec.damage then
     if type(data) ~= "table" or not natures[data.nature] then return false end
     data = data.amount
@@ -118,53 +118,25 @@ local function validInput(spec, room, player, data)
   return type(data) == "number" and data >= 1 and data <= limit(room, spec) and data % 1 == 0
 end
 
-function M.validReply(room, player, name, cards, targets, data)
-  local spec = M.byName[name]
-  return M.authorized(room, player, name) and #cards == 0 and #targets == (spec.target and 1 or 0)
-    and (not spec.target or Present.isPresent(room:getPlayerById(targets[1])))
-    and validInput(spec, room, player, data)
+local function actionOf(choice)
+  if type(choice) == "table" then return byName[choice.action] end
 end
 
-local function interaction(skill, spec)
-  if spec.options then return Selection.optionButtons(skill, spec.options) end
-  if spec.number then
-    return function()
-      return {
-        type = "custom", default = spec.damage and { nature = 1, amount = 1 } or 1,
-        qml = {
-          url = "packages/qiao/pkg/qiao_mode/qml/DebugNumber.qml",
-          prop = { damage = spec.damage == true, maximum = math.max(1, limit(Fk:currentRoom(), spec)) },
-        },
-      }
-    end
-  end
+local function validSelection(room, player, choice, cards, targets)
+  local spec = actionOf(choice)
+  return spec ~= nil and #cards == 0 and #targets == (spec.target and 1 or 0)
+    and validInput(spec, room, player, choice.value)
+end
+
+function M.validReply(room, player, cards, targets, choice)
+  return M.authorized(room, player) and validSelection(room, player, choice, cards, targets)
+    and (#targets == 0 or Present.isPresent(room:getPlayerById(targets[1])))
 end
 
 local function register(id, title, text, spec)
   local name = "qiao_debug_" .. id
-  local skill = fk.CreateSkill { name = name, mode_skill = true }
-  skill:addEffect("active", {
-    card_num = 0, target_num = spec.target and 1 or 0,
-    audio_index = 0, anim_type = "support",
-    interaction = interaction(skill, spec),
-    can_use = function(self, player)
-      local room = Fk:currentRoom()
-      return available(room, player, name) and (not spec.deck or limit(room, spec) > 0)
-        and (not spec.options or #spec.options(player) > 0)
-    end,
-    target_filter = function(self, player, target, selected)
-      return spec.target == true and #selected == 0 and Present.isPresent(target)
-    end,
-    on_use = function(self, room, effect)
-      local player, data = effect.from, effect.interaction_data
-      if not M.authorized(room, player, name) or not validInput(spec, room, player, data) then return end
-      if spec.target and (#effect.tos ~= 1 or not Present.isPresent(effect.tos[1])) then return end
-      spec.run(room, player, data, name, effect.tos[1])
-    end,
-  })
-  table.insert(M.skills, skill)
-  table.insert(M.names, name)
-  M.byName[name] = spec
+  table.insert(actions, name)
+  byName[name] = spec
   Fk:loadTranslationTable { [name] = title, [":" .. name] = "出牌阶段，你可以" .. text .. "。" }
 end
 
@@ -198,7 +170,54 @@ register("hide", "暗置", "暗置你的主将或副将", {
   run = function(room, player, data) player:hideGeneral(data == HIDE_DEPUTY) end,
 })
 
+-- 八个子项只是交互选项。仅登记和授予一个常规主动技，重连时也不需要隐藏按钮。
+M.skill = fk.CreateSkill { name = M.name, mode_skill = true }
+M.skill:addEffect("active", {
+  audio_index = 0, anim_type = "support", card_num = 0,
+  can_use = function(self, player) return available(Fk:currentRoom(), player) end,
+  interaction = function(self, player)
+    local room = Fk:currentRoom()
+    local items = table.map(actions, function(name)
+      local spec = byName[name]
+      local options = spec.options and spec.options(player)
+      return {
+        name = name, options = options, damage = spec.damage,
+        maximum = spec.number and limit(room, spec),
+        enabled = (not spec.deck or limit(room, spec) > 0) and (not options or #options > 0),
+      }
+    end)
+    return { type = "custom", qml = {
+      url = "packages/qiao/pkg/qiao_mode/qml/DebugMenu.qml", prop = { actions = items },
+    } }
+  end,
+  prompt = function(self)
+    local choice = self.interaction.data
+    return actionOf(choice) and Fk:translate(":" .. choice.action) or "#qiao_debug"
+  end,
+  target_num = function(self)
+    local spec = actionOf(self.interaction.data)
+    return spec and spec.target and 1 or 0
+  end,
+  target_filter = function(self, player, target, selected)
+    local spec = actionOf(self.interaction.data)
+    return spec ~= nil and spec.target == true and #selected == 0 and Present.isPresent(target)
+  end,
+  feasible = function(self, player, targets, cards)
+    return validSelection(Fk:currentRoom(), player, self.interaction.data, cards, targets)
+  end,
+  on_use = function(self, room, effect)
+    local player, choice = effect.from, effect.interaction_data
+    if not M.authorized(room, player) or not validSelection(room, player, choice, effect.cards, effect.tos) then return end
+    local spec = actionOf(choice)
+    if spec.target and not Present.isPresent(effect.tos[1]) then return end
+    spec.run(room, player, choice.value, choice.action, effect.tos[1])
+  end,
+})
+
 Fk:loadTranslationTable {
+  [M.name] = "调试",
+  [":" .. M.name] = "出牌阶段，你可以选择一项调试功能：伤害、回复、卜算、抽牌、选牌、标记、变更或暗置。",
+  ["#qiao_debug"] = "调试：请选择一项功能",
   [MAIN] = "变更主将", [DEPUTY] = "变更副将",
   [HIDE_MAIN] = "暗置主将", [HIDE_DEPUTY] = "暗置副将",
   ["#qiao_debug_change"] = "变更：请选择一张武将牌或翼从牌",

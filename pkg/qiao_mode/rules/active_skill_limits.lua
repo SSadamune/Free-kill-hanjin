@@ -139,6 +139,7 @@ end
 function M.validReply(room, player, reply)
   if reply.targets ~= nil and type(reply.targets) ~= "table" then return false end
   if not RemovedTargets.validReply(room, player, reply) then return false end
+  if reply.special_skill == DebugMode.name then return false end
   if type(reply.card) ~= "table" then return true end
   local name = reply.card.skill
   local skill = Fk.skills[name]
@@ -147,8 +148,8 @@ function M.validReply(room, player, reply)
   if skill == nil or M.exhausted(skill, player, room, borrowedPhase) then return false end
   local cards, targets = reply.card.subcards, reply.targets or {}
   if type(cards) ~= "table" then return false end
-  if DebugMode.byName[name] then
-    return DebugMode.validReply(room, player, name, cards, targets, reply.interaction_data)
+  if name == DebugMode.name then
+    return DebugMode.validReply(room, player, cards, targets, reply.interaction_data)
   end
   if name == Array.skill or name == Bian.ZUOCI_SKILL then
     local check = borrowedPhase and M.canUseWithFreshPhase or skill.canUse

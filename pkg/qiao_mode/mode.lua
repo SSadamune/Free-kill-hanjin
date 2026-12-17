@@ -713,6 +713,10 @@ function M.create(base, name)
     build_draw_pile = function(self)
       local draw, void = GameMode.buildDrawPile(self)
       local room = Fk:currentRoom()
+      -- 整包被禁时原生不会登记其中的实体牌。调试局两端均将这些牌置于游戏外。
+      if Modes.debugEnabled(room) and table.contains(room.disabled_packs, "qiao_cards") then
+        for _, card in ipairs(Fk.packages.qiao_cards.cards) do table.insert(void, card.id) end
+      end
       -- Candidate-excluded factions are as unavailable as banned factions for
       -- faction equipment/tricks, even when |C| <= L means no additional bans.
       local allowed = room:getBanner("all_kingdoms") or {}

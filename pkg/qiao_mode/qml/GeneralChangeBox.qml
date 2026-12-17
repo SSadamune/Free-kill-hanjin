@@ -13,6 +13,8 @@ GraphicsBox {
   id: root
 
   property bool cancelable: true
+  property bool aiReplacement: false
+  property bool searchable: false
   property var actions: []
   required property var candidates
   required property string prompt
@@ -30,7 +32,7 @@ GraphicsBox {
 
   title.text: Ltk.processPrompt(prompt)
   width: Math.max(300, columns * 104 + 44)
-  height: grid.height + 104
+  height: grid.height + grid.anchors.topMargin + 60
 
   function matchesPartner(name) {
     return partner !== "" && Ltk.isCompanionWith(name, partner);
@@ -57,10 +59,25 @@ GraphicsBox {
     return text;
   }
 
+  TextField {
+    id: search
+    visible: root.searchable
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.top: parent.top
+    anchors.topMargin: 32
+    width: Math.min(root.width - 32, 360)
+    placeholderText: "搜索武将或翼从"
+    onTextChanged: {
+      root.selectedName = "";
+      root.previewName = "";
+      grid.positionViewAtBeginning();
+    }
+  }
+
   GridView {
     id: grid
     anchors.top: parent.top
-    anchors.topMargin: 44
+    anchors.topMargin: root.searchable ? search.y + search.height + 8 : 44
     anchors.horizontalCenter: parent.horizontalCenter
     width: root.columns * cellWidth
     readonly property int visibleRows: Math.max(1, Math.min(3,
@@ -69,7 +86,9 @@ GraphicsBox {
     cellWidth: 104
     cellHeight: 140
     clip: true
-    model: root.candidates
+    model: root.searchable && search.text.trim()
+      ? root.candidates.filter(name => Lua.tr(name).includes(search.text.trim()) || name.includes(search.text.trim()))
+      : root.candidates
     ScrollBar.vertical: ScrollBar {}
 
     delegate: Item {

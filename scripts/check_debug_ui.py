@@ -23,7 +23,19 @@ ApplicationWindow {
   property alias skillInteraction: amount
   property var dataModel: ({ promptText: "请选择目标" })
   Item { id: bar; x: 180; y: 480; width: 600; height: 36 }
-  DebugNumber { id: amount; maximum: 99; damage: true }
+  DebugMenu {
+    id: amount
+    actions: [
+      {name: "伤害", damage: true, maximum: 99, enabled: true},
+      {name: "回复", maximum: 99, enabled: true},
+      {name: "卜算", maximum: 50, enabled: true},
+      {name: "抽牌", maximum: 50, enabled: true},
+      {name: "选牌", enabled: true},
+      {name: "标记", enabled: true, options: ["阴阳鱼", "珠联璧合", "先驱", "殿后", "野心家", "赐"]},
+      {name: "变更", enabled: true},
+      {name: "暗置", enabled: false}
+    ]
+  }
   DebugCards { id: panel; anchors.centerIn: parent; cards: []; visible: false }
   Component.onCompleted: {
     Ltk.roomScene = app;
@@ -67,8 +79,9 @@ def run():
 import QtQuick
 QtObject {
   property var last
+  property var choice
   function tr(key) { return key; }
-  function updateRequestUI(type, id, action, data) { last = [type, id, action, data]; }
+  function updateRequestUI(type, id, action, data) { last = [type, id, action, data]; if (type === "Interaction") choice = data; }
 }
 """, encoding="utf-8")
         warnings = []
@@ -95,16 +108,43 @@ QtObject {
             QTest.qWait(40)
 
         QTest.qWait(120)
+        def open_menu():
+            js("amount.current = null; amount.clicked()")
+            QTest.qWait(220)
+            for label in ("伤害", "回复", "卜算", "抽牌", "选牌", "标记", "变更", "暗置"):
+                find(label)
+            assert not find("暗置").property("enabled")
+
+        open_menu()
+        click(find("取消"))
+        QTest.qWait(240)
+        assert js("Lua.last[1]") == "Cancel"
+        open_menu()
+        click(find("标记"))
+        click(find("返回"))
+        click(find("标记"))
+        click(find("赐"))
+        assert js("Lua.choice.value") == "赐" and js("Lua.last[1]") == "OK"
+        open_menu()
+        click(find("选牌"))
+        assert js("Lua.choice.action") == "选牌" and js("Lua.last[1]") == "OK"
+        open_menu()
+        click(find("伤害"))
+        QTest.qWait(250)
+        assert js("Lua.choice.action") == "伤害"
         for i, label in enumerate(("无属性", "火", "雷", "冰"), 1):
             click(find(label))
-            assert js("Lua.last[3].nature") == i
+            assert js("Lua.last[3].value.nature") == i
         spin = window.findChild(QObject, "debugAmount")
         spin.forceActiveFocus()
         QTest.keyClick(window, Qt.Key_Up)
-        assert js("Lua.last[3].amount") == 2
-        js("amount.damage = false")
+        assert js("Lua.last[3].value.amount") == 2
+        open_menu()
+        click(find("回复"))
+        QTest.qWait(250)
+        spin.forceActiveFocus()
         QTest.keyClick(window, Qt.Key_Up)
-        assert js("Lua.last[3]") == 3
+        assert js("Lua.last[3].value") == 2, js("JSON.stringify(Lua.last)")
         js("amount.visible = false; panel.visible = true")
         search = window.findChild(QObject, "debugCardSearch")
         for query, expected in (("杀", 2), ("合纵", 1), ("残躯", 1), ("无匹配", 0)):
@@ -124,7 +164,7 @@ QtObject {
         assert js("Ltk.reply") == "__cancel"
         assert not warnings, warnings
         window.close()
-        print("PASS: four natures, amount, card search, tooltip, multi-select, obtain and cancel")
+        print("PASS: menu, mark submenu, four natures, amount, card search, tooltip, multi-select, obtain and cancel")
 
 
 if __name__ == "__main__":

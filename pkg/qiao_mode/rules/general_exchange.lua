@@ -1264,7 +1264,7 @@ local protection_installed = false
 -- 调试换将只豁免这一次明确的 changeHero 调用，不影响它引起的嵌套结算。
 local debugChangeToken = {}
 function M.debugChangeHero(room, player, general, deputy)
-  if not Modes.debugEnabled(room) or not player:hasSkill("qiao_debug_change") then return false end
+  if not Modes.debugEnabled(room) or not player:hasSkill("qiao_debug") then return false end
   return room:changeHero(player, general, false, deputy, true, false, false, debugChangeToken)
 end
 
