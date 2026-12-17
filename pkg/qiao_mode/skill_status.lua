@@ -218,12 +218,6 @@ local entries = {
   { "qiao_sp_xinghuo", "qiao__skill_wu088_3", function(value)
     return ("造成的火焰伤害+%d。"):format(value), value > 1 and ("+" .. value) or nil
   end },
-  { "qiao_sp_tongxing", "qiao__skill_jin044_2", function(value)
-    if value > 0 then
-      local delta = Text.signedNumber(-value)
-      return "计算与其他角色的距离" .. delta .. "。", delta
-    end
-  end },
   { "qiao_sp_gongfen", "qiao__skill_shu039_2", function(value, player)
     local sk = Fk.skills["qiao__skill_shu039_2"]
     local room = Fk:currentRoom()
@@ -348,7 +342,8 @@ M.generalPileMarks = {
 }
 
 local watched = {
-  [Formation.FEIYING_LAYERS_MARK] = true, -- Suppress the native mark; distance still needs the value.
+  [Formation.FEIYING_LAYERS_MARK] = true,
+  ["@qiao_langji-turn"] = true, -- 旧录像的独立标签由距离汇总替代。
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,

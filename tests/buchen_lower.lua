@@ -153,14 +153,53 @@ function Testqiao_buchen_lower:testLiuzhuanCanCollectOnlyTheDiscardedDiamond()
   end)
 end
 
-function Testqiao_buchen_lower:testLangjiDisplaysDistanceBonusAsPlusOne()
+function Testqiao_buchen_lower:testLangjiDisplaysBothDistanceCorrectionsUntilTargeted()
   play("shu086", function(room, p, other)
-    lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1", "距离加成应显示 +1")
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function check(active)
+      local states = status.forPlayer(p)
+      for _, id in ipairs({ "attack_distance", "defense_distance" }) do
+        local entry = table.find(states, function(item) return item.id == id end)
+        if active then
+          lu.assertEquals(entry.value, "+1")
+          lu.assertStrContains(entry.description, "浪迹 +1")
+        else
+          lu.assertNil(entry)
+        end
+      end
+      lu.assertEquals(p:getMark("@qiao_langji-turn"), 0)
+    end
+    check(true)
     local use = UseCardData:new { from = other, tos = { p }, card = Fk:cloneCard("qiao__slash") }
     room.logic:trigger(fk.TargetConfirming, p, use)
-    lu.assertEquals(p:getMark("@qiao_langji-turn"), 0)
-    room.logic:trigger(fk.TurnStart, p, {})
-    lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1")
+    check(false)
+    room:setPlayerMark(p, "qiao_liuba_targeted-turn", 0)
+    check(true)
+    room:handleAddLoseSkills(p, "qiao__skill_shu006_1")
+    local attack = table.find(status.forPlayer(p), function(item) return item.id == "attack_distance" end)
+    lu.assertEquals(attack.value, "0")
+    lu.assertEquals(#attack.tooltipLines, 2)
+  end)
+end
+
+function Testqiao_buchen_lower:testIndependentLangjiSourcesApplyToBothEndpoints()
+  play("shu086", function(room, p)
+    -- 二号位复用了一号位的测试副将，改取副将不同的另一名相邻角色。
+    local other = room.players[8]
+    local cards = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local name = "qiao__skill_shu086_2"
+    cards.grant(room, p.deputyGeneral, name)
+    lu.assertFalse(other:hasShownSkill(name))
+    for _, id in ipairs({"attack_distance", "defense_distance"}) do
+      local label = table.find(status.forPlayer(p), function(s) return s.id == id end)
+      lu.assertEquals(label.value, "+2")
+    end
+    lu.assertEquals(other:distanceTo(p), 3)
+    lu.assertEquals(p:distanceTo(other), 3)
+    room:handleAddLoseSkills(other, name)
+    lu.assertEquals(other:distanceTo(p), 4)
+    lu.assertEquals(p:distanceTo(other), 4)
   end)
 end
 
