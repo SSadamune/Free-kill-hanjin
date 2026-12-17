@@ -878,6 +878,17 @@ function LtkUI:getCardData(id, filterCard)
   return data
 end
 
+-- 个人头像也在大厅加载，不能依赖房间或客将替换开关。SkinBank 按原名取图，
+-- 这里只指定头像所属扩展，不把头像 ID 注册为武将或同名版本。
+local getGeneralData = LtkUI.getGeneralData
+function LtkUI:getGeneralData(name)
+  local data = getGeneralData(self, name)
+  if type(name) == "string" and name:match("^qiao_guest__[%w_]+$") and not Fk.generals[name] then
+    data.extension = "qiao"
+  end
+  return data
+end
+
 local getSameGenerals = LtkUI.getSameGenerals
 function LtkUI:getSameGenerals(name)
   local names = getSameGenerals(self, name)

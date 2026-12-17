@@ -46,6 +46,12 @@ SkinBank.getGeneralExtraPic("qiao_heg__han001", "guest/")
 
 客将插画已随扩展用于选将、局内头像和武将一览。显示行为见[客将默认插画](guest-illustrations.md)，验证范围见[开发状态](status.md#图片资源保存)。
 
+### 客将个人头像
+
+大厅和等候室按账号头像 ID 查找图片。独立头像用 `image/generals/qiao_guest__<编号>.jpg`，沿用引擎对完整插画的裁切。不要把完整插画放进 `avatar/`，该目录供已裁切的方图使用。
+
+新增或替换客将图后运行 `python scripts/guest_avatars.py`，将生成的头像与原图一同提交。脚本从 `guest/` 的 `qiao_heg__` 和旧 `qiao__` 文件名提取编号，逐字节复制，遇到重名或超出头像框长度时报错。删除客将图时同步删除相应头像。用 `python scripts/verify_image_assets.py` 检查漏图、内容差异和无来源的头像。构建和开发同步仍按原相对路径复制。
+
 ## 音效资源
 
 音效源码放在项目根 `audio/`，构建和开发同步按相对路径复制到 `packages/qiao/audio/`。本页记录引擎接口约定，不代表已有音频或完成播放验收；资源与构建现状见[开发状态](status.md)。

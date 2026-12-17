@@ -43,6 +43,12 @@
 - 正式标准包有 51 张武将登记客将势力，君临天下新增 9 张。阵、势包按[图鉴牌面](../../rules/zhen-shi-generals.md#客将势力)填写 `guests`，随正式武将一起注册。孙策按牌面顺序登记群、汉。`tests/support/guest_allegiance_content.lua` 的独立测试武将不进入正式将池。
 - 服务端请求提供各候选的客将重抽资格，局内武将牌在统一入口读取房间状态展示势力。自动化覆盖重抽请求、选将规则、服务端复核和状态落盘。各显示场景的验收范围见[客将显示验证](#客将插画)。
 
+### 客将个人头像
+
+大厅「个人信息」将输入的头像 ID 原样发给 [UpdateAvatar](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.25/src/server/room/lobby.cpp)，[等候室](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.25/src/server/room/room.cpp)也按该 ID 同步。客户端 `SkinBank` 用 `getGeneralData` 判断扩展目录，仍用输入的完整 ID 拼接文件名。未注册的名称原会落到貂蝉所在扩展，无法读取汉晋图片。
+
+[客户端查询](../../../pkg/qiao_mode/client.lua)只为未注册且符合 `qiao_guest__<编号>` 格式的头像指定 `qiao` 目录。无需进入房间，不读取客将替换状态，也不往将池或图鉴加入武将。无对应图片时由引擎显示默认占位图。资源生成见[客将个人头像](../assets.md#客将个人头像)，查询回归见 [client_query_paths.lua](../../../tests/client_query_paths.lua)。
+
 ### 客将插画
 
 图鉴、局内完整牌和主桌面头像的显示规则见[客将插画显示表](../guest-illustrations.md#显示行为)。原本完整牌和部分弹窗分别从候选数据或角色势力取徽记，头像和缩略牌又走各自的换图路径。同一武将因此可能在不同组件显示不同的牌面。房间客籍映射现也避开了 Qt 6.10 未支持的 `Object.fromEntries`。
