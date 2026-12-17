@@ -186,6 +186,52 @@ function Testqiao_debug_mode:testMarkRegistrationAndChanges()
   end)
 end
 
+function Testqiao_debug_mode:testRefreshRestartsPrivateRequestWithoutCommitting()
+  run(function(room, p, other, play)
+    local id = table.find(room.draw_pile, function(cid)
+      return Fk:getCardById(cid).package == Fk.packages.qiao_cards
+    end)
+    local before, requests = p.general, {}
+    FkTest.setRoomBreakpoint(p, "CustomDialog", function(data)
+      local req = room.current_request
+      lu.assertNotIs(req, requests[#requests])
+      table.insert(requests, req)
+      lu.assertEquals(req.timeout, room.timeout)
+      lu.assertEquals(#req.players, 1)
+      lu.assertIs(req.players[1], p)
+      lu.assertEquals(p.general, before)
+      lu.assertEquals(room:getCardArea(id), Card.DrawPile)
+      local state = data.component.prop.refreshState
+      if #requests == 2 then
+        lu.assertEquals(state, { query = "杀", ids = { id }, offset = 125 })
+      elseif #requests == 3 then
+        lu.assertEquals(state, { query = "桃", ids = { id }, offset = 0 })
+      elseif #requests == 5 then
+        lu.assertEquals(state, { query = "刘", general = LORD, offset = 70 })
+      else
+        lu.assertEquals(state, { query = "", offset = 0 })
+      end
+      return false
+    end)
+    FkTest.setNextReplies(p, {
+      { refresh = true, ids = { id, id, 999999 }, query = "杀", offset = 125 },
+      { refresh = true, ids = { id }, query = "桃", offset = 0 },
+      "__cancel",
+    })
+    play("cards")
+    lu.assertEquals(#requests, 3)
+    lu.assertEquals(room:getCardArea(id), Card.DrawPile)
+    FkTest.setNextReplies(p, {
+      { refresh = true, query = "刘", general = LORD, action = "qiao_debug_main", offset = 70 },
+      { general = LORD, action = "qiao_debug_main" },
+    })
+    play("change")
+    lu.assertEquals(#requests, 5)
+    lu.assertEquals(p.general, LORD)
+    lu.assertEquals(p:usedSkillTimes(Debug.name), 2)
+  end)
+end
+
 function Testqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
   run(function(room, p, other, play)
     local cards = require "packages.qiao.pkg.qiao_mode.rules.cards"

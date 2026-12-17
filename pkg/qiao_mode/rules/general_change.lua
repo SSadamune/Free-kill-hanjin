@@ -149,7 +149,8 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
     end
   end
   local partner = positionName(player, not isDeputy)
-  local reply = room:askToCustomDialog(player, {
+  local ask = options.ask_dialog or room.askToCustomDialog
+  local reply = ask(room, player, {
     skill_name = options.skill_name or "change_general",
     component = {
       url = "packages/qiao/pkg/qiao_mode/qml/GeneralChangeBox.qml",
