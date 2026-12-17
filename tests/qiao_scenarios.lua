@@ -33,7 +33,7 @@ end
 
 function Testqiao_scenarios:testCollectionKeepsNativeFreeAssignmentStatisticsPolicy()
   for _, freeAssign in ipairs({ false, true }) do
-    local room = create { mode = "qiao_heg_mode", settings = { enableFreeAssign = freeAssign } }
+    local room = create { mode = "qiao_heg_mode", settings = { qiao_debug_mode = freeAssign } }
     room.start_time = os.time() - 60
     lu.assertEquals(room:shouldUpdateWinRate(), not freeAssign)
     support.clearRoom()

@@ -17,7 +17,7 @@
 | [Bug 处理工作流](bug-workflow.md) | 从描述或 GitHub Issue 开始，进行分诊、排查、修复取舍、验收与复盘 |
 | [机器人策略](../../.agents/skills/hanjin-robot-strategy/SKILL.md) | 按原生请求审阅、补充或修复玩家机器人和托管策略，入口与已有覆盖见[机器人实现记录](implementation/robot-ai.md) |
 | [图片与音效资源保存规范](assets.md) | 默认图片、客将附加插画、音效查找路径及资源发布验收 |
-| [客将默认插画](guest-illustrations.md) | 选将、局内头像与武将一览的显示行为及验收范围 |
+| [客将默认插画](guest-illustrations.md) | 个人头像、选将、局内头像与武将一览的显示行为及验收范围 |
 | [开发状态](status.md) | 当前实装、自动化／人工验证、待办与验证基线 |
 | [故障案例](lessons.md) | 可复用的触发条件、根因、修复与回归入口 |
 

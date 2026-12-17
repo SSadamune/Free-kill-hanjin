@@ -157,6 +157,7 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
         candidates = shown,
         cancelable = options.cancelable ~= false,
         actions = options.actions or {},
+        searchable = options.searchable,
         prompt = options.prompt or "#qiao_change_general-choose",
         guestIllustrations = guestIllustrations,
         guestFactions = guestFactions,
@@ -189,9 +190,15 @@ function M.changeTo(room, player, isDeputy, chosen, options)
   isDeputy = isDeputy == true
   if player == nil or player.dead or player:isRemoved() then return false end
   if type(chosen) ~= "string" or Fk.generals[chosen] == nil then return false, "invalid_candidate" end
-  if Versions.is_lord(chosen) or Exchange.isLordGeneral(chosen) then return false, "restricted_lord" end
-  if Exchange.isLordPosition(player, isDeputy) then return false, "restricted_lord" end
-  if Wei.isPositionRestricted(room, player, isDeputy) then return false, "restricted" end
+  if options.debug_change then
+    local Debug = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
+    if not Debug.authorized(room, player)
+      or Fk.generals[chosen].package.extensionName ~= "qiao" then return false, "restricted" end
+  else
+    if Versions.is_lord(chosen) or Exchange.isLordGeneral(chosen) then return false, "restricted_lord" end
+    if Exchange.isLordPosition(player, isDeputy) then return false, "restricted_lord" end
+    if Wei.isPositionRestricted(room, player, isDeputy) then return false, "restricted" end
+  end
   local oldName = positionName(player, isDeputy)
   if options.require_general_card and (oldName == nil or oldName == "" or Exchange.isSoldier(oldName)) then
     return false, "not_general_card"
@@ -237,7 +244,12 @@ function M.changeTo(room, player, isDeputy, chosen, options)
     room:sendLog {type = "#ChangeHiddenGeneral", from = player.id, arg = isDeputy and "deputyGeneral" or "mainGeneral"}
   else
     if oldName ~= nil and oldName ~= "" then CardState.clearLeavingCardState(player, oldName, isDeputy) end
-    local ok = room:changeHero(player, chosen, false, isDeputy, true, false, false)
+    local ok
+    if options.debug_change then
+      ok = Exchange.debugChangeHero(room, player, chosen, isDeputy)
+    else
+      ok = room:changeHero(player, chosen, false, isDeputy, true, false, false)
+    end
     if ok == false or positionName(player, isDeputy) ~= chosen then return false, "change_failed" end
     room:setPlayerMark(player, mark, chosen)
   end

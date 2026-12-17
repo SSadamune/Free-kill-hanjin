@@ -3,6 +3,7 @@ local AbstractRoom = require "ltk.core.room.abstract_room"
 local SlashUseTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
 local EquipmentExchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local DebugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
@@ -42,6 +43,9 @@ function M.installRules()
   local getSettings = AbstractRoom.getSettings
   -- 原生将池在模式逻辑启动前构建，客户端的同名替换入口也读同一个键。
   function AbstractRoom:getSettings(key)
+    if key == "enableFreeAssign" and Modes.isHanjin(getSettings(self, "gameMode")) then
+      return Modes.debugEnabled(self)
+    end
     if key == "disableSameConvert" then
       local mode = getSettings(self, "gameMode")
       if Modes.isHanjin(mode) then return not Modes.sameConvertEnabled(mode, self.settings._mode) end
@@ -356,6 +360,7 @@ function M.create(base, name)
       for _, player in ipairs(room.players) do
         player:addFakeSkill("qiao__alliance")
       end
+      if Modes.debugEnabled(room) then DebugMode.attach(room) end
       if locked and Locked.isLandlord(room) then
         local landlord = room.players[1]
         if room:getSettings(Locked.skillsKey) ~= false then
@@ -717,6 +722,10 @@ function M.create(base, name)
     build_draw_pile = function(self)
       local draw, void = GameMode.buildDrawPile(self)
       local room = Fk:currentRoom()
+      -- 整包被禁时原生不会登记其中的实体牌。调试局两端均将这些牌置于游戏外。
+      if Modes.debugEnabled(room) and table.contains(room.disabled_packs, "qiao_cards") then
+        for _, card in ipairs(Fk.packages.qiao_cards.cards) do table.insert(void, card.id) end
+      end
       -- Candidate-excluded factions are as unavailable as banned factions for
       -- faction equipment/tricks, even when |C| <= L means no additional bans.
       local allowed = room:getBanner("all_kingdoms") or {}

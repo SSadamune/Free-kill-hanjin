@@ -55,7 +55,7 @@ end
 local function start(backend, views, firstGame)
   return support.createRoom {
     mode = "qiao_heg_mode", backend = backend, realSelection = true,
-    settings = { enableFreeAssign = true, generalTimeout = 3 },
+    settings = { qiao_debug_mode = true, generalTimeout = 3 },
     configure = function(room)
       local shuffle = room.shuffleTable
       function room:shuffleTable(list)

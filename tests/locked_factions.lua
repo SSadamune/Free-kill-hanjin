@@ -41,7 +41,7 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     backend = FkTest.createFakeRoom(ids),
     realSelection = true,
     settings = {
-      enableFreeAssign = true,
+      enableFreeAssign = true, qiao_debug_mode = true,
       luckTime = 5,
       _mode = modeSettings or { generalTimeout = 1 },
     },

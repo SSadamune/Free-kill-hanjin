@@ -528,8 +528,8 @@ function QiaoClient:playCard(data)
 end
 
 function QiaoClient:getSettings(key)
-  if key == "enableFreeAssign" and Modes.isLocked(BaseClient.getSettings(self, "gameMode")) then
-    return false
+  if key == "enableFreeAssign" and Modes.isHanjin(BaseClient.getSettings(self, "gameMode")) then
+    return Modes.debugEnabled(self)
   end
   return BaseClient.getSettings(self, key)
 end

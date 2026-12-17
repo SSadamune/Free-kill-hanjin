@@ -14,13 +14,12 @@ import sys
 from pathlib import Path
 
 from build_release import release_output_path
-from guest_avatars import guest_avatars
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_ENTRIES = ('init.lua', 'pkg', 'image', 'audio')
 RELEASE_IMAGE = Path('image/generals')
-GUEST_IMAGE = Path('image/generals/guest')
-BATCH_COUNTS = {RELEASE_IMAGE: 377, GUEST_IMAGE: 147}
+GUEST_PREFIX = 'qiao_guest__'
+BATCH_COUNTS = {'ordinary': 377, 'guest': 147}
 BATCH_SIZE = (250, 292)
 BATCH_COMPONENTS = 3
 
@@ -81,15 +80,12 @@ def registered_ids():
 
 def check_assets():
     errors = []
-    batch = []
-    for directory, expected in BATCH_COUNTS.items():
-        files = sorted(p for p in (ROOT / directory).glob('*.jpg')
-                       if not p.name.startswith('qiao_guest__'))
-        batch.extend(files)
-        if len(files) != expected:
-            errors.append(f'{directory}: {len(files)} JPEG files, expected {expected}')
-    if len(batch) != sum(BATCH_COUNTS.values()):
-        errors.append(f'batch total {len(batch)}, expected {sum(BATCH_COUNTS.values())}')
+    batch = sorted((ROOT / RELEASE_IMAGE).glob('*.jpg'))
+    guests = sum(p.name.startswith(GUEST_PREFIX) for p in batch)
+    counts = {'ordinary': len(batch) - guests, 'guest': guests}
+    for kind, expected in BATCH_COUNTS.items():
+        if counts[kind] != expected:
+            errors.append(f'{kind}: {counts[kind]} JPEG files, expected {expected}')
     specs = {}
     for path in batch:
         try:
@@ -102,34 +98,29 @@ def check_assets():
             errors.append(f'{path.relative_to(ROOT)}: spec {info}')
 
     general_ids, guest_ids, retinue_ids = registered_ids()
-    coverage = [
-        ('generals', general_ids, RELEASE_IMAGE),
-        ('guest generals', guest_ids, GUEST_IMAGE),
-        ('retinues', retinue_ids, RELEASE_IMAGE),
-    ]
-    for label, ids, directory in coverage:
-        missing = [name for name in ids if not (ROOT / directory / f'{name}.jpg').is_file()]
+    guest_images = [GUEST_PREFIX + name.removeprefix('qiao_heg__') for name in guest_ids]
+    for label, ids in [('generals', general_ids), ('guest generals', guest_images), ('retinues', retinue_ids)]:
+        missing = [name for name in ids if not (ROOT / RELEASE_IMAGE / f'{name}.jpg').is_file()]
         if missing:
-            errors.append(f'{label}: missing {directory}/<id>.jpg for {missing}')
+            errors.append(f'{label}: missing {RELEASE_IMAGE}/<id>.jpg for {missing}')
         print(f'coverage {label}: {len(ids) - len(missing)}/{len(ids)}')
     print(f'batch images: {len(batch)} '
-          f'({BATCH_COUNTS[RELEASE_IMAGE]} ordinary + {BATCH_COUNTS[GUEST_IMAGE]} guest)')
+          f'({counts["ordinary"]} ordinary + {guests} guest)')
     for (width, height, components, has_icc), count in sorted(specs.items()):
         print(f'summary {width}x{height} {components} components, '
               f'ICC {"present" if has_icc else "none"}: {count}')
     return errors
 
 
-def check_guest_avatars():
-    avatars = guest_avatars()
+def check_guest_images():
+    directory = ROOT / RELEASE_IMAGE
     errors = []
-    for target, source in avatars.items():
-        if not target.is_file() or digest(target) != digest(source):
-            errors.append(f'{target.name} differs from {source.name}; run python scripts/guest_avatars.py')
-    for extra in (ROOT / RELEASE_IMAGE).glob('qiao_guest__*.jpg'):
-        if extra not in avatars:
-            errors.append(f'Guest avatar without source: {extra.name}')
-    print(f'guest avatars: {len(avatars)} expected')
+    if any(path.is_file() for path in (directory / 'guest').rglob('*')):
+        errors.append('Obsolete image/generals/guest files: keep only qiao_guest__<code>.jpg')
+    for path in directory.rglob(f'{GUEST_PREFIX}*'):
+        if (path.parent != directory or len(path.stem) > 64
+                or not re.fullmatch(r'qiao_guest__[A-Za-z0-9_]+\.jpg', path.name)):
+            errors.append(f'Invalid guest image path or avatar ID: {path.relative_to(ROOT)}')
     return errors
 
 
@@ -183,7 +174,7 @@ def check_release(zip_path):
         images = [relative for relative in entries if relative.startswith('image/')]
         batch = [relative for relative in images
                  if relative.startswith('image/generals/') and relative.endswith('.jpg')]
-        guest = [relative for relative in batch if relative.startswith('image/generals/guest/')]
+        guest = [relative for relative in batch if relative.startswith(f'{RELEASE_IMAGE.as_posix()}/{GUEST_PREFIX}')]
         forbidden = [relative for relative in entries
                      if relative.endswith('.gitkeep') or relative.split('/')[0] in ('tests', 'scripts', '.dev')]
         if forbidden:
@@ -240,7 +231,7 @@ def main():
                         help="check a ZIP, defaulting to today's build for the current commit")
     parser.add_argument('--sync', metavar='DIR', help='check a synced package directory')
     args = parser.parse_args()
-    errors = check_guest_avatars()
+    errors = check_guest_images()
     if args.sync:
         errors += check_sync(args.sync)
     elif args.release is not None:

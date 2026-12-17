@@ -5,6 +5,7 @@ local Session = require "packages.qiao.pkg.qiao_mode.rules.session"
 local extension = Package:new("qiao_mode", Package.SpecialPack)
 extension.extensionName = "qiao"
 extension:loadSkillSkelsByPath("./packages/qiao/pkg/qiao_mode/skills")
+extension:loadSkillSkels { require("packages.qiao.pkg.qiao_mode.rules.debug_mode").skill }
 local lockedExtension = Package:new("qiao_locked_modes", Package.SpecialPack)
 lockedExtension.extensionName = "qiao"
 
@@ -33,9 +34,15 @@ Fk:addPostLoadFunc(function()
       -- The stock room summary uses the same descriptors and reads saved values even for disabled rows.
       group._children = table.filter(group._children, function(row)
         local key = row._settingsKey
+        if key == "enableFreeAssign" then
+          if Modes.isLocked(name) then return false end
+          -- 只改汉晋自己的设置副本。旧版自由选将偏好不能解锁隐藏信息。
+          row._settingsKey = Modes.debugSetting
+          row.title = Modes.debugSetting
+          row.subTitle = "help: " .. Modes.debugSetting
+        end
         return not unusedGameSettings[key]
           and (key ~= "luckTime" or name == Modes.free)
-          and (key ~= "enableFreeAssign" or not Modes.isLocked(name))
       end)
     end
     boards[name] = setmetatable({
@@ -61,6 +68,8 @@ Fk:addPostLoadFunc(function()
 end)
 
 Fk:loadTranslationTable {
+  [Modes.debugSetting] = "调试模式",
+  ["help: " .. Modes.debugSetting] = "允许自由选将，所有真人可查看并获得隐藏牌、调试角色和武将。本局不计胜负。",
   ["qiao_game_over_wild"] = "野",
   ["#qiao_temporary_effect_ended"] = "%from 的〖%arg〗效果结束",
   ["qiao_wolves"] = "群狼环鼎",

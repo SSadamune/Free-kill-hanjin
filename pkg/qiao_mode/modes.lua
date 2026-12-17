@@ -15,6 +15,13 @@ function M.sameConvertEnabled(name, modeSettings)
   return name == M.free and modeSettings ~= nil and modeSettings[M.sameConvertSetting] == true
 end
 
+M.debugSetting = "qiao_debug_mode"
+
+function M.debugEnabled(room)
+  local mode = room:getSettings("gameMode")
+  return (mode == M.collection or mode == M.free) and room:getSettings(M.debugSetting) == true
+end
+
 function M.isLocked(name)
   return name == M.locked or table.contains(M.lockedModes, name)
 end
