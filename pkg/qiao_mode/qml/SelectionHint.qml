@@ -10,6 +10,7 @@ Text {
     targets > 0 ? Lua.tr("qiao_choose_more_targets").replace("%arg", targets) : ""]
     .filter(Boolean).join("　")
   color: "#ff5353"
+  font.family: Config.libianName
   font.pixelSize: 18
   font.bold: true
   style: Text.Outline

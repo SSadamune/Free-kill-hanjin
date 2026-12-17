@@ -8,6 +8,7 @@ import LunarLtk
 import LunarLtk.Components
 import LunarLtk.Pages.Popups
 import "SkillReferenceLinks.js" as Links
+import "DebugSearch.js" as Search
 
 GraphicsBox {
   id: root
@@ -31,7 +32,7 @@ GraphicsBox {
   readonly property int columns: Math.min(candidates.length, 7,
     Math.max(1, Math.floor(((parent?.width ?? 740) - 44) / 104)))
 
-  title.text: Ltk.processPrompt(prompt)
+  title.text: searchable ? "" : Ltk.processPrompt(prompt)
   width: Math.max(refreshState ? 360 : 300, columns * 104 + 44)
   height: grid.height + grid.anchors.topMargin + 60
 
@@ -60,14 +61,43 @@ GraphicsBox {
     return text;
   }
 
-  TextField {
-    id: search
+  // Keep the catalog independent of the input so typing doesn't repeat Lua lookups.
+  readonly property var catalog: searchable ? candidates.map(id => {
+    const data = Ltk.getGeneralData(id);
+    const display = Ltk.roomScene?.generalCardPresentation;
+    const printed = data.subkingdom && display ? display.printedFactions(id) : [data.kingdom, data.subkingdom];
+    const factions = printed.concat(display?.factions?.[id] ?? []).filter(Boolean)
+      .map(key => key === "wild" ? "野心家" : Lua.tr(key));
+    if (factions.includes("野心家")) factions.push("野");
+    const prefix = data.prefix ? Lua.tr(data.prefix) : "";
+    return {
+      id, name: Lua.tr(id).toLowerCase(), factions, fish: data.maxHp,
+      pack: (Lua.tr(data.package) + " " + prefix + "包").toLowerCase(),
+    };
+  }) : []
+  readonly property var filtered: !searchable || !search.text.trim() ? candidates :
+    search.predicate ? catalog.filter(entry => search.predicate(term => Search.matchesGeneral(entry, term)))
+      .map(entry => entry.id) : []
+
+  Text {
     visible: root.searchable
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.top: parent.top
-    anchors.topMargin: 32
-    width: Math.min(root.width - 32, 360)
-    placeholderText: "搜索武将或翼从"
+    anchors.left: parent.left
+    anchors.leftMargin: 16
+    anchors.right: search.left
+    anchors.rightMargin: 8
+    anchors.verticalCenter: search.verticalCenter
+    text: "变更  ·  " + root.filtered.length + " 名"
+    font.pixelSize: root.width < 500 ? 15 : 18
+    color: "#f4dfa7"
+    elide: Text.ElideRight
+  }
+  DebugSearchField {
+    id: search
+    objectName: "debugGeneralSearch"
+    visible: root.searchable
+    width: Math.min(root.width - 148, 350)
+    placeholderText: "武将名、势力、分包、阴阳鱼数，可用 & | ( )"
+    example: "(魏 | 蜀) & 标准包 & 4鱼\n武将名:魏延 | 势力:吴"
     onTextChanged: {
       root.selectedName = "";
       root.previewName = "";
@@ -87,10 +117,14 @@ GraphicsBox {
     cellWidth: 104
     cellHeight: 140
     clip: true
-    model: root.searchable && search.text.trim()
-      ? root.candidates.filter(name => Lua.tr(name).includes(search.text.trim()) || name.includes(search.text.trim()))
-      : root.candidates
+    model: root.filtered
     ScrollBar.vertical: ScrollBar {}
+    Text {
+      visible: !grid.count && root.searchable
+      anchors.centerIn: parent
+      color: "#d9b98b"
+      text: search.predicate ? "没有符合条件的武将或翼从" : "请检查搜索条件和括号"
+    }
 
     delegate: Item {
       required property string modelData

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import QtQuick.Controls as Controls
-import QtQuick.Controls.Basic as Basic
 import Fk.Components.Common
 import LunarLtk
 import LunarLtk.Components
@@ -12,7 +11,8 @@ GraphicsBox {
   required property var cards
   property var refreshState: null
   property var selected: refreshState?.ids ?? []
-  readonly property var filtered: cards.filter(card => card.keywords.includes(search.text.trim()))
+  readonly property var filtered: search.predicate
+    ? cards.filter(card => search.predicate(term => card.keywords.toLowerCase().includes(term))) : []
   readonly property bool compact: width < 570 || height < 420
   width: Math.min(850, (parent?.width ?? 880) - 24)
   height: Math.min(570, (parent?.height ?? 610) - 28)
@@ -31,21 +31,12 @@ GraphicsBox {
     font.pixelSize: root.compact ? 14 : 18
     color: "#f4dfa7"
   }
-  Basic.TextField {
+  DebugSearchField {
     id: search
     objectName: "debugCardSearch"
-    anchors.top: parent.top
-    anchors.right: parent.right
-    anchors.margins: 12
     width: Math.min(260, root.width * 0.42)
-    placeholderText: "搜索牌名或标记"
-    color: "#ffedc3"
-    placeholderTextColor: "#c8ad82"
-    background: Rectangle {
-      radius: 4
-      color: "#241d17"
-      border.color: search.activeFocus ? "#ffd783" : "#967850"
-    }
+    placeholderText: "牌名或标记，可用 & | ( )"
+    example: "(杀 | 决斗) & 合纵"
     onTextChanged: grid.positionViewAtBeginning()
   }
 
@@ -125,7 +116,7 @@ GraphicsBox {
       visible: !grid.count
       anchors.centerIn: parent
       color: "#d9b98b"
-      text: "没有符合条件的牌"
+      text: search.predicate ? "没有符合条件的牌" : "请检查搜索条件和括号"
     }
   }
 
