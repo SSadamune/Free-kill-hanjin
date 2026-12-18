@@ -5,6 +5,7 @@
 -- 然后你可以交给其中任意名角色各一张牌并令其选择是否使用一张牌。
 local H = require "packages.hegemony.util"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local FreeUse = require "packages.qiao.pkg.qiao_mode.rules.free_use"
 
@@ -23,7 +24,7 @@ local function hiddenMatchesKingdom(room, target, isDeputy, kingdom)
   if not isDeputy and target:getMark("__heg_wild") == 1 then return false end
   local actual = target:getMark(isDeputy and "__heg_deputy" or "__heg_general")
   if type(actual) ~= "string" or actual == "" then return false end
-  local hegKingdom = target:getMark("__heg_kingdom")
+  local hegKingdom = Identity.revealKingdom(target, isDeputy)
   if type(hegKingdom) == "string" and hegKingdom ~= "" and hegKingdom ~= "unknown" then
     return hegKingdom == kingdom
   end
