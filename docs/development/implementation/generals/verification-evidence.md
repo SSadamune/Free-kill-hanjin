@@ -2,6 +2,24 @@
 
 本附录按武将与共用机制收录各交付版本的验收结论，供逐将页引用。最新验收见[开发状态](../../status.md)，维护粒度见[开发指南](../../README.md#记录粒度)。
 
+<a id="pr-135"></a>
+
+## PR #135 客将头像、调试模式、选将和距离显示
+
+2026-12-18 在开发分支 `codex/guest-profile-avatars` 的代码版本 `0cd2a64c` 运行 `python scripts/test.py --group mode --group cards --group client --timeout 300`。三组共 668/668 通过，无跳过。
+
+| 组别 | 通过 | 本次重点 |
+| --- | --- | --- |
+| 模式 | 262/262 | [调试模式](../../../../tests/debug_mode.lua)的旧设置隔离、真人权限、八项操作、连续刷新与取消，另测自由选将和锁定势力。 |
+| 卡牌 | 361/361 | [坐骑与距离明细](../../../../tests/qiao_dual_mounts.lua)，以及[【四海流钱】](../../../../tests/qiao_lord_equipment.lua)在庞德、韩遂分别担任主将时的两条回归。回放技能通知，对照明暗置前后的距离、标签及合法目标。 |
+| 客户端 | 45/45 | [头像与技能查询](../../../../tests/client_query_paths.lua)覆盖客将图片 ID、暗置假技能、同名公开通知和撤回公开来源。 |
+
+`python scripts/check_lua.py` 检查 1,262 个文件。`scripts/build_release.py` 构建的安装包经 `python scripts/verify_image_assets.py --release` 和干净解压复核，1,798 个文件的路径与字节均与源码一致。147 张客将图相对合入前均为原样改名。
+
+离屏 Qt 使用安装包中的选将组件通过[选将布局与悬停](../../../../scripts/check_general_selection_ui.py) 13 个场景、[自由选将与客将显示](../../../../scripts/check_free_assign_ui.py) 7 项检查及[选牌与选人提示](../../../../scripts/check_card_selection_ui.py)回归。安装包头像组件以样例数据验证 40 个标签及悬停场景，含坐骑白字与技能加减值分行。[调试菜单](../../../../scripts/check_debug_ui.py)另用源码组件验证组合搜索、数值输入及刷新后恢复选择。房间或网络交互使用测试替身。
+
+联测版 `release/9527` 的 `1a8a5232` 已通过 `python scripts/test.py` 全量 17 组、2,624/2,624 项。该版本另含其他分支改动。真人联网、重登及重连仍待实测。
+
 <a id="pr-133"></a>
 
 ## PR #133 联测修复
