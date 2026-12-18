@@ -72,26 +72,30 @@ local function equipmentAdjustment(player, card)
   return 0, 0
 end
 
+-- 装备栏和头像共用同一次单牌判定。双副类别坐骑只按实体牌遍历一次。
+function M.eachRide(player, visit)
+  for _, id in ipairs(player:getCardIds(Player.Equip)) do
+    local card = player:getVirtualEquip(id) or Fk:getCardById(id)
+    if M.isRideCard(card) then
+      visit(id, card, equipmentAdjustment(player, card))
+    end
+  end
+end
+
 function M.labels(players)
   local labels = {}
   for _, player in ipairs(players) do
-    for _, id in ipairs(player:getCardIds(Player.Equip)) do
-      local card = player:getVirtualEquip(id) or Fk:getCardById(id)
-      if M.isRideCard(card) then
-        local outgoing, incoming = equipmentAdjustment(player, card)
-        local label
-        if incoming > 0 and outgoing == -incoming then
-          label = "±" .. incoming
-        elseif incoming > 0 then
-          label = "+" .. incoming
-        elseif outgoing < 0 then
-          label = tostring(outgoing)
-        else
-          label = "0"
-        end
-        labels[tostring(id)] = label
+    M.eachRide(player, function(id, card, outgoing, incoming)
+      local label
+      if incoming > 0 and outgoing == -incoming then
+        label = "±" .. incoming
+      elseif incoming > 0 then
+        label = "+" .. incoming
+      else
+        label = tostring(outgoing)
       end
-    end
+      labels[tostring(id)] = label
+    end)
   end
   return labels
 end

@@ -288,14 +288,14 @@ function M.shouldAnswerDuel(ai, effect)
   return respond == nil or respond > M.positionValue(ai, take)
 end
 
-function M.group(ai, card, targets)
+function M.group(ai, card, targets, caster)
   local hits = {}
-  local nature, amount = M.cardNature(card), M.cardAmount(card, nil, ai.player)
+  local source = caster or ai.player
+  local nature, amount = M.cardNature(card), M.cardAmount(card, nil, source)
   local chained = Fk:canChain(nature) and chainedPlayers(ai.room)
-  local source = ai.player
   if card.trueName == "savage_assault" then
     source = table.find(ai.room:getPresentPlayers(), function(player)
-      return player ~= ai.player and Cost.effectable(player, "qiao__skill_shu014_1")
+      return player ~= source and Cost.effectable(player, "qiao__skill_shu014_1")
     end) or source
   end
   local options = { source = source, card = card }

@@ -444,6 +444,59 @@ function Testqiao_sp_batch04:testJin022aHulieMiluanAndHuihua()
   end)
 end
 
+function Testqiao_sp_batch04:testHuihuaCountsWuTargetAddedByMiluan()
+  local room = support.initBlankQiaoRoom { "jin", "wu", "wu", "jin", "shu", "han", "qun", "wei" }
+  local hulie, firstWu, secondWu = table.unpack(room.players, 1, 3)
+  local miluan, huihua = "qiao__skill_jin022a_1", "qiao__skill_jin022a_2"
+  inRoom(function()
+    skill_test.installDualGenerals(room, hulie, {
+      main = "qiao_heg__jin022a", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    for _, player in ipairs(room.players) do clearCards(player) end
+    room:setCurrent(hulie)
+
+    -- 每回合只出一张实体【决斗】，出牌回包只含吴甲。第二回合才同意追加吴乙。
+    for _, addSecond in ipairs({ false, true }) do
+      local duel = give(hulie, "qiao__duel", Card.Spade, 1)
+      local firstHand, secondHand = firstWu:getHandcardNum(), secondWu:getHandcardNum()
+      local firstHp, secondHp = firstWu.hp, secondWu.hp
+      local miluanOffers, huihuaChoices = 0, {}
+      skill_test.withSkillRequests(room, miluan, {
+        askToChoosePlayers = function(_, who, params)
+          lu.assertIs(who, hulie)
+          lu.assertTrue(table.contains(params.targets, secondWu))
+          miluanOffers = miluanOffers + 1
+          return addSecond and { secondWu } or {}
+        end,
+      }, function()
+        skill_test.withSkillRequests(room, huihua, {
+          askToChoice = function(_, who, params)
+            lu.assertIs(who, hulie)
+            local choice = #huihuaChoices == 0 and "wu" or "qiao_sp_huihua_draw"
+            lu.assertTrue(table.contains(params.choices, choice))
+            table.insert(huihuaChoices, choice)
+            return choice
+          end,
+        }, function()
+          FkTest.setNextReplies(hulie, { FkTest.ReplyCard(duel, { firstWu }), "" })
+          GameEvent.Turn:create(TurnData:new(hulie, "game_rule", { Player.Play, Player.Finish })):exec()
+        end)
+      end)
+      lu.assertEquals(miluanOffers, 1)
+      lu.assertEquals(firstWu.hp, firstHp - 1)
+      if addSecond then
+        lu.assertEquals(secondWu.hp, secondHp - 1)
+        lu.assertEquals(huihuaChoices, { "wu", "qiao_sp_huihua_draw" })
+        lu.assertEquals({ firstWu:getHandcardNum(), secondWu:getHandcardNum() }, { firstHand + 1, secondHand + 1 })
+      else
+        lu.assertEquals(secondWu.hp, secondHp)
+        lu.assertEquals(huihuaChoices, {})
+        lu.assertEquals({ firstWu:getHandcardNum(), secondWu:getHandcardNum() }, { firstHand, secondHand })
+      end
+    end
+  end)
+end
+
 function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
   local room = support.initBlankQiaoRoom { "jin", "jin", "wei", "wu", "han", "qun", "shu", "wei" }
   local tb, ally, foe1, foe2 = table.unpack(room.players, 1, 4)

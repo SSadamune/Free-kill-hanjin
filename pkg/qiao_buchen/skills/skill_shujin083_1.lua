@@ -25,7 +25,7 @@ skill:addEffect(fk.EventPhaseStart, {
       or #damageCards() == 0
       or not room:askToSkillInvoke(target, {
         skill_name = skill.name,
-        prompt = "#qiao_huiming-damage",
+        prompt = "#qiao_huiming-damage:::" .. table.concat(damageCards(), "+"),
       })
     then
       return

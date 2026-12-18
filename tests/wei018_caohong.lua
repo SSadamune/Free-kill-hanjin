@@ -303,6 +303,8 @@ function Testqiao_wei018_caohong:testPortraitShowsHeyiWithoutAnExtraFeiyingMark(
       lu.assertFalse(table.contains(notifications, "SetPlayerMark"))
       lu.assertEquals(F.feiyingLayers(client:getPlayerById(target.id)), 2)
       local states = client:skillStates(target.id)
+      local defense = table.find(states, function(entry) return entry.id == "defense_distance" end)
+      lu.assertStrContains(defense.description, "飞影 +2")
       lu.assertNotNil(table.find(states, function(state) return state.id == "qiao_heyi_" .. caohong.id end))
       lu.assertNil(table.find(states, function(state) return state.id == F.FEIYING_LAYERS_MARK end))
     end)

@@ -786,7 +786,7 @@ function Testqiao_guest_allegiance:testLiuBeiDraftShowsBannedGuestFactionWithout
 end
 
 function Testqiao_guest_allegiance:testFreeAssignDialogAndServerAcceptOutsideBannedPair()
-  local room = create { settings = { enableFreeAssign = true, qiao_wild_count = 0 } }
+  local room = create { settings = { qiao_debug_mode = true, qiao_wild_count = 0 } }
   local player = room.players[1]
   local offers = { [player] = { "qiao_test__han_1", "qiao_test__han_2" } }
   local data, allowed, feasible, pairs, kingdoms, fallbacks
@@ -815,7 +815,7 @@ function Testqiao_guest_allegiance:testFreeAssignDialogAndServerAcceptOutsideBan
 end
 
 function Testqiao_guest_allegiance:testFreeAssignWildDeputyStartsAndKeepsMainFaction()
-  local room = create { settings = { enableFreeAssign = true } }
+  local room = create { settings = { qiao_debug_mode = true } }
   local player = room.players[1]
   local offers = { [player] = { "qiao_test__han_1", "qiao_test__han_2" } }
   FkTest.setNextReplies(player, { { "qiao_test__han_1", "qiao_test__wild_1" } })
@@ -845,7 +845,7 @@ function Testqiao_guest_allegiance:testFreeAssignWildDeputyStartsAndKeepsMainFac
 end
 
 function Testqiao_guest_allegiance:testFreeAssignPrefersNormalGuestResolution()
-  local room = create { settings = { enableFreeAssign = true, qiao_wild_count = 0 } }
+  local room = create { settings = { qiao_debug_mode = true, qiao_wild_count = 0 } }
   local player = room.players[1]
   local offers = { [player] = { "qiao_test__han_1", "qiao_test__han_2" } }
   FkTest.setNextReplies(player, {
@@ -868,7 +868,7 @@ function Testqiao_guest_allegiance:testFreeAssignPrefersNormalGuestResolution()
 end
 
 function Testqiao_guest_allegiance:testFreeAssignOutsideOfferShowsHuatuoGuestFactions()
-  local room = create { backend = forcedBackend({ "qun", "shu" }), settings = { enableFreeAssign = true } }
+  local room = create { backend = forcedBackend({ "qun", "shu" }), settings = { qiao_debug_mode = true } }
   local player = room.players[1]
   local huatuo, partner = "qiao_heg__qun001", "qiao_test__wei_1"
   local offers = { [player] = { partner, "qiao_test__wei_2" } }
@@ -902,7 +902,7 @@ function Testqiao_guest_allegiance:testFreeAssignPruneUnusedRemovesSelectedExact
 end
 
 function Testqiao_guest_allegiance:testFreeAssignOffFallsBackToOfferedPair()
-  local room = create { settings = { enableFreeAssign = false } }
+  local room = create { settings = { qiao_debug_mode = false } }
   local player = room.players[1]
   local offers = { [player] = { "qiao_test__han_1", "qiao_test__han_2" } }
   FkTest.setNextReplies(player, { { "qiao_test__wei_1", "qiao_test__shu_1" } })

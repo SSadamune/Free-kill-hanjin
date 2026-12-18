@@ -2,10 +2,11 @@
 -- 当你于回合外失去牌后，你可以判定，若为红桃，则获得判定牌，否则将之置于武将牌上，
 -- 称为“田”；你计算与其他角色的距离-X（X为“田”数）。
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
+local Distance = require "packages.qiao.pkg.qiao_mode.rules.distance_corrections"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 
 local skill = fk.CreateSkill {
-  name = "qiao__skill_jin043_1",
+  name = Distance.TUNTIAN,
   derived_piles = SP.TIAN_PILE,
 }
 skill.qiaoImplemented = true
@@ -71,10 +72,7 @@ skill:addEffect(fk.AfterCardsMove, {
 
 skill:addEffect("distance", {
   correct_func = function(self, from, to)
-    if from and from:hasShownSkill(skill.name) then
-      local n = #from:getPile(SP.TIAN_PILE)
-      if n > 0 then return -n end
-    end
+    return Distance.correction(from, skill.name)
   end,
 })
 

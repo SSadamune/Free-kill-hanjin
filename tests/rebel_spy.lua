@@ -601,7 +601,7 @@ local function playHiddenMizhao(full, yielding, cancel)
     qiao_faction_ban_v1 = {version = 1, winners = {"han", "jin"}, banned = {}},
   }
   local room = openWithPairs({mode = "qiao_free_mode", realSelection = true, backend = backend,
-    settings = {enableFreeAssign = true, qiao_faction_ban_enabled = true,
+    settings = {qiao_debug_mode = true, qiao_faction_ban_enabled = true,
       qiao_guest_replacement = true, qiao_kingdom_limit = 4}}, function(_, players)
     local replies = {}
     for i, p in ipairs(players) do
@@ -719,7 +719,7 @@ end
 
 function suite:testNativeOpeningStoresRealFactionAndRevealsAllThreePrintedCards()
   local native = openWithPairs({mode="qiao_free_mode",realSelection=true,
-    settings={enableFreeAssign=true,qiao_faction_ban_enabled=false,qiao_kingdom_limit=6}}, function(room, players)
+    settings={qiao_debug_mode=true,qiao_faction_ban_enabled=false,qiao_kingdom_limit=6}}, function(room, players)
     local replies = {}
     for i,p in ipairs(players) do
       local k = ({"wei","qun","qun","wu","shu","han","jin","jin"})[i]
@@ -789,7 +789,7 @@ end
 
 function suite:testCollectionExcludesUndeterminedEvenWithFreeAssignment()
   local room = rooms.createRoom{mode=Modes.collection, realSelection=true,
-    settings={enableFreeAssign=true, qiao_faction_ban_enabled=false}}
+    settings={qiao_debug_mode=true, qiao_faction_ban_enabled=false}}
   lu.assertFalse(table.contains(room:getGameMode().whitelist, Modes.undeterminedPack))
   lu.assertEquals(Fk:translate(Modes.undeterminedPack), "未定")
   local offers = {"qiao_test__qun_1", "qiao_test__qun_2"}

@@ -10,6 +10,9 @@ ChooseGeneralBox {
   // this box outside the room's QML context, so supply the current room here.
   readonly property Item roomScene: Ltk.roomScene
 
+  SelectionBoxFit { box: root }
+  SelectionGeneralTooltip { box: root }
+
   SelectionAscensionBadges {
     cards: root.generalCardList
     selectionModel: root.dataModel

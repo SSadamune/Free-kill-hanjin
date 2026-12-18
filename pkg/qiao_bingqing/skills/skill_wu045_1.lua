@@ -53,15 +53,15 @@ skill:addEffect(fk.BeforeDrawCard, {
     end
     return p:hasShownSkill(skill.name) and target:isKongcheng() and p:getMark(other) == 0 and enough(p, target)
   end,
-  on_cost = function(self, event, target, p)
+  on_cost = function(self, event, target, p, data)
     if p == target then
       local list = Invoke.ask(p.room, p, { targets = table.filter(p.room:getOtherPlayers(p), function(source) return enough(source, p) end),
-        min_num = 1, max_num = 1, skill_name = skill.name, prompt = "#qiao-canshi-choose" })
+        min_num = 1, max_num = 1, skill_name = skill.name, prompt = "#qiao-canshi-choose:::" .. data.num })
       if #list == 0 then return false end
       event:setCostData(self, { tos = list })
       return true
     end
-    if target.room:askToSkillInvoke(target, { skill_name = skill.name, prompt = "#qiao-canshi-other::" .. p.id }) then
+    if target.room:askToSkillInvoke(target, { skill_name = skill.name, prompt = "#qiao-canshi-other::" .. p.id .. ":" .. data.num }) then
       event:setCostData(self, { tos = { p } })
       return true
     end

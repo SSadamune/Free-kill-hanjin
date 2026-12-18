@@ -105,6 +105,8 @@ function renderLinks(catalog, description, source, theme) {
 }
 
 function render(catalog, description, source, theme) {
+  // A read-only preview has no link targets. Keep the full card text.
+  if (!catalog) return description.replace(/<([\u3400-\u9fff]+)>/g, "&lt;$1&gt;").replace(/\r?\n/g, "<br/>");
   source = catalog.skills.get(source)?.id ?? source;
   const omission = catalog.omissions[source];
   const target = omission && catalog.skills.get(omission.target);
@@ -196,10 +198,17 @@ function playerText(catalog, theme, visibleSkills, tr, describe, commanders = []
       rows.push(commander);
       continue;
     }
+    const body = render(catalog, skill.description, skill.orig_name, theme);
+    if (skill.preview_position) {
+      const position = skill.preview_position === "main" ? "主将位" : "副将位";
+      const source = nameText(tr(skill.preview_general));
+      rows.push('<font color="#B1BFCF"><b>' + nameText(skill.name) + "</b>（" + source + " · "
+        + position + "预览）" + body + "</font>");
+      continue;
+    }
     const invalid = skill.name.endsWith(tr("skill_invalidity"));
     const color = invalid ? "grey" : "#9FD49C";
     const heading = '<font color="' + color + '" size="5"><b>' + nameText(skill.name) + "</b></font> ";
-    const body = render(catalog, skill.description, skill.orig_name, theme);
     rows.push(heading + (invalid ? '<font color="grey">' + body + "</font>" : body));
     for (const related of Array.from(skill.related_skills ?? [])) {
       if (names.has(related)) continue;
@@ -226,10 +235,11 @@ function generalText(catalog, theme, groups, tr, showSummary) {
         }
       }
       const kingdoms = (factions ?? [detail.kingdom]).map(tr).join("／");
-      rows.push(nameText([kingdoms, title ?? tr(name), hp].filter(part => part !== "").join(" ")));
+      const heading = nameText([kingdoms, title ?? tr(name), hp].filter(part => part !== "").join(" "));
+      rows.push(catalog ? heading : "<b>" + heading + "</b>");
     }
     if (detail.headnote) rows.push('<font color="lightslategrey">' + tr(detail.headnote) + "</font>");
-    const general = catalog.skills.get(name);
+    const general = catalog?.skills.get(name);
     const lord = general?.lord && catalog.skills.get(general.lord);
     if (lord) {
       rows.push('<a href="' + escapeText(lord.id) + '" style="color:' + theme.page + ';">'
@@ -239,7 +249,7 @@ function generalText(catalog, theme, groups, tr, showSummary) {
       rows.push(commanderRows(catalog, theme, [{ key: name, retinues: general.commander.retinues }]));
     }
     if (detail.companions.length > 0) {
-      rows.push('<font color="slategrey"><b>' + escapeText(tr("Companions")) + "</b> "
+      rows.push('<font color="' + (catalog ? "slategrey" : "#b1bfcf") + '"><b>' + escapeText(tr("Companions")) + "</b> "
         + Array.from(detail.companions, value => nameText(tr(value))).join(" ") + "</font>");
     }
     for (const skill of detail.skill) {
@@ -249,7 +259,7 @@ function generalText(catalog, theme, groups, tr, showSummary) {
       rows.push(skill.is_related_skill ? '<font color="#BD8BDE">' + body + "</font>" : body);
     }
     if (detail.endnote) rows.push('<font color="lightslategrey">' + tr(detail.endnote) + "</font>");
-    if (showSummary) rows.push("");
+    if (showSummary && catalog) rows.push("");
   }
   return rows.join("<br/>");
 }

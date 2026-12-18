@@ -32,7 +32,7 @@ skill:addEffect(fk.DrawNCards, {
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(target, {
       skill_name = skill.name,
-      prompt = "#qiao__skill_jin016_1-invoke",
+      prompt = "#qiao__skill_jin016_1-invoke:" .. player.id,
     })
   end,
   on_use = function(self, event, target, player, data)

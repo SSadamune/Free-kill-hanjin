@@ -56,7 +56,7 @@ Item {
     y: 1
     visible: !!root.cover
     Repeater {
-      model: root.cover ? [root.cover, root.displayFactions[0]] : []
+      model: root.cover && root.displayFactions[0] ? [root.cover, root.displayFactions[0]] : []
       Rectangle {
         required property int index
         required property string modelData

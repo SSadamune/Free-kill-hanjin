@@ -1263,6 +1263,13 @@ local protection_installed = false
 -- Ascension (a lord card arriving at a normal position) and the death-time flip
 -- (the same actual card) are not blocked; reveal/hide never use these entries.
 -- The wrappers are scoped to the HanJin mode and leave ordinary modes alone.
+-- 调试换将只豁免这一次明确的 changeHero 调用，不影响它引起的嵌套结算。
+local debugChangeToken = {}
+function M.debugChangeHero(room, player, general, deputy)
+  if not Modes.debugEnabled(room) or not player:hasSkill("qiao_debug") then return false end
+  return room:changeHero(player, general, false, deputy, true, false, false, debugChangeToken)
+end
+
 function M.installLordProtection()
   if protection_installed then return end
   protection_installed = true
@@ -1305,7 +1312,8 @@ function M.installLordProtection()
     Room.changeHero = function(self, player, newGeneral, full, isDeputy, ...)
       local deputy = isDeputy == true
       if isQiaoRoom(self) and newGeneral ~= "anjiang" and newGeneral ~= M.actualGeneral(player, deputy)
-        and (M.isLordPosition(player, deputy) or Identity.preventOperation(player, deputy)) then
+        and ((M.isLordPosition(player, deputy) and select(4, ...) ~= debugChangeToken)
+          or Identity.preventOperation(player, deputy)) then
         return false
       end
       return originalChange(self, player, newGeneral, full, isDeputy, ...)

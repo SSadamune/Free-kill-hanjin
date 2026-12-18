@@ -308,7 +308,12 @@ function Testqiao_rules:testHanjinGameSettingsExcludeUnusedRoomSummaryRows()
       lu.assertNil(game[key], mode .. ": " .. key)
     end
     lu.assertEquals(game.luckTime ~= nil, mode == "qiao_free_mode", mode)
-    lu.assertEquals(game.enableFreeAssign ~= nil, not Modes.isLocked(mode), mode)
+    lu.assertNil(game.enableFreeAssign, mode)
+    lu.assertEquals(game[Modes.debugSetting] ~= nil, not Modes.isLocked(mode), mode)
+    if not Modes.isLocked(mode) then
+      lu.assertFalse(game[Modes.debugSetting].value == true)
+      lu.assertEquals(Fk:translate(game[Modes.debugSetting].title), "调试模式")
+    end
     lu.assertNil(game.disableSameConvert, mode)
     lu.assertNil(game[Modes.sameConvertSetting], mode)
     lu.assertNotNil(game.enableObserverViewCard, mode)
