@@ -18,7 +18,7 @@ function M.detail(id)
 end
 
 -- 原生检索入口。普通版使用标准画师键，客将版由图鉴按实际插画读取。
--- 原案、单技修改、台词创作不能作为整将设计或配音提交给引擎。
+-- 两版共用核定的技能设计师，原案与修改说明另在台词页展示。
 function M.translations()
   local t = {}
   for id, info in pairs(credits) do

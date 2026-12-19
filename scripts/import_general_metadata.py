@@ -44,6 +44,35 @@ def credit(g, part):
     return g['credits'][part]['entries']
 
 
+def design_author(author):
+    name = author.removesuffix('[三国杀设计吧]').removesuffix('(三国杀设计吧)')
+    return '拉拉' if name == '拉普拉斯' else name
+
+
+def skill_designer(g):
+    # 参考版本、参考修改案和直接署名的含义不同，按逐将确认结果处理。
+    special = {
+        'QUN081': '乔剪', 'SHU054': '司天&翊策改', 'WEI058': '司天',
+        'AM(WU122)': '乔剪改', 'AM(QUN&WEI&WU035)': '乔剪改',
+        'WU018': '西凉', 'SHU027': '西凉', 'QUN234': '西凉',
+    }
+    if g['design_id'] in special:
+        return special[g['design_id']]
+
+    names = []
+    for e in credit(g, 'skill_prototype') or credit(g, 'general_design'):
+        name = design_author(e['author']).replace('、', '&')
+        if e['role'] in ('修改原案', '修改案', '修改或调整'):
+            name += '改'
+        names.append(name)
+    if names:
+        return '&'.join(names)
+    for e in g['credits']['other_credits']:
+        if e['role'].startswith(('技能启发', '设定启发', '设计思路启发')):
+            return '紫乔&' + e['author'].replace('、', '&')
+    return '乔剪'
+
+
 def performers(g):
     result = []
     for entry in credit(g, 'voice_actor'):
@@ -124,6 +153,7 @@ def collect(d):
         credits[key] = {}
         wings[item['related_design_id'], item['name'].split('（')[0]] = key
     counts['retinues'] = len(credits)
+    credits[wings['JIN014', '文虎']]['designer'] = '谦豫'
     for g in d['main_generals']:
         gid = g['program_id']
         check(not g['is_yinshi'] and re.fullmatch('qiao_heg__[a-z0-9_]+', gid) and gid not in credits, gid)
@@ -133,8 +163,8 @@ def collect(d):
         counts['guest'] += int(bool(guest))
         counts['art'] += sum(1 for v in (normal, guest) if v and v['illustrator'])
         info = dict(normal=normal, guest=guest,
-                    designer='、'.join(e['author'] for e in credit(g, 'general_design')),
-                    proposals=[dict(label=design_label(e), author=e['author'])
+                    designer=skill_designer(g),
+                    proposals=[dict(label=design_label(e), author=design_author(e['author']))
                                for e in credit(g, 'skill_prototype')],
                     cv=performers(g), writers=[], retinues=[])
         credits[gid] = info

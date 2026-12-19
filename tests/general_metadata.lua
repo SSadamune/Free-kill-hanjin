@@ -8,7 +8,7 @@ local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 Testqiao_general_metadata = {}
 
 function Testqiao_general_metadata:testRosterAndIllustrations()
-  local generals, wings, guestArt, registered, artists, designers = 0, 0, 0, 0, 0, 0
+  local generals, wings, guestArt, registered, artists = 0, 0, 0, 0, 0
   for id, info in pairs(credits) do
     local general = Fk.generals[id]
     lu.assertNotNil(general, id)
@@ -17,11 +17,14 @@ function Testqiao_general_metadata:testRosterAndIllustrations()
       wings = wings + 1
       lu.assertNil(info.normal)
       lu.assertNil(info.guest)
+      lu.assertEquals(info.designer, id == "qiao_heg__retinue_wenhu" and "谦豫" or nil, id)
       lu.assertEquals(Fk:translate("illustrator:" .. id), "illustrator:" .. id)
     else
       generals = generals + 1
       lu.assertNotNil(info.normal.title)
-      if info.designer then designers = designers + 1 end
+      lu.assertTrue(type(info.designer) == "string" and info.designer ~= "", id)
+      lu.assertEquals(Fk:translate("designer:" .. id), info.designer, id)
+      lu.assertNil(info.designer:find("三国杀设计吧"), id)
       if info.guest then guestArt = guestArt + 1 end
       if Guest.guests[id] then
         registered = registered + 1
@@ -36,9 +39,27 @@ function Testqiao_general_metadata:testRosterAndIllustrations()
       end
     end
   end
-  lu.assertEquals({ generals, wings, guestArt, registered, artists, designers }, {332, 27, 140, 135, 457, 4})
+  lu.assertEquals({ generals, wings, guestArt, registered, artists }, {332, 27, 140, 135, 457})
   lu.assertNil(Meta.detail("caocao"))
   lu.assertNil(Meta.detail("qiao_heg__qun073"))
+end
+
+function Testqiao_general_metadata:testSkillDesigners()
+  local expected = {
+    shu001 = "乔剪", wei044 = "乔剪", wei061 = "乔剪", em_wei014 = "乔剪",
+    hanwei032 = "乔剪", wujin046 = "乔剪", qun081 = "乔剪",
+    jin022a = "紫乔&黑寡妇", shu078 = "紫乔&翊策", wu078 = "紫乔&猫咪大院&贞木",
+    shu002 = "石激改", shu004 = "贞木&汉晋群友改", shuxxx = "拉拉&纵横改",
+    han070 = "拉拉", han016 = "伊莱&顾修", wu018 = "西凉", shu054 = "司天&翊策改",
+    am_wu122 = "乔剪改", wu122 = "猪猪", jin014 = "聆星", retinue_wenhu = "谦豫",
+  }
+  for suffix, name in pairs(expected) do
+    local id = "qiao_heg__" .. suffix
+    lu.assertEquals(Meta.detail(id).credits.designer, name, id)
+    lu.assertEquals(Fk:translate("designer:" .. id), name, id)
+  end
+  lu.assertEquals(credits.qiao_heg__han070.proposals[1].author, "拉拉")
+  lu.assertEquals(credits.qiao_heg__qun081.proposals[1].author, "玩点版本")
 end
 
 function Testqiao_general_metadata:testScopesAndGuestFallback()
@@ -52,8 +73,6 @@ function Testqiao_general_metadata:testScopesAndGuestFallback()
   lu.assertEquals(credits.qiao_heg__han014.guest.illustrator, "黯荧岛")
   lu.assertEquals(Fk:translate("#qiao_heg__han001"), "幽宫饲龙")
   lu.assertEquals(credits.qiao_heg__han001.normal.title, "遥日瞬熄")
-  lu.assertStrContains(Fk:translate("designer:qiao_heg__han070"), "拉普拉斯")
-  lu.assertNil(credits.qiao_heg__shu002.designer)
   lu.assertStrContains(credits.qiao_heg__shu002.proposals[1].label, "武圣")
   lu.assertEquals(Fk:translate("cv:qiao_heg__em_han003"), "凉辰")
   lu.assertEquals(credits.qiao_heg__em_han003.writers[1].author, "晓哲")

@@ -38,7 +38,7 @@ function writers(rows, entries) {
 
 function credits(info, guest) {
   const rows = [];
-  if (info.designer) rows.push(row("设计", info.designer));
+  if (info.designer) rows.push(row("技能设计师", info.designer));
   for (const e of info.proposals ?? []) rows.push(row(e.label, e.author));
   if (info.cv) rows.push(row("专栏配音", info.cv));
   writers(rows, info.writers);
