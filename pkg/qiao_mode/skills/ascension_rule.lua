@@ -139,6 +139,10 @@ skill:addEffect(fk.GameOverJudge, {
   on_trigger = function(self, event, target, player, data)
     local room = player.room
     if room:getTag("SkipGameRule") then return false end
+    -- 先完成非君主死者的死亡翻牌与势力选择，再判定胜负，确保双暗多候选
+    -- 角色在终局死亡时仍可确定势力并参与胜负归并（君主已在 BeforeGameOverJudge 翻牌）。
+    if player.general == "anjiang" then player:revealGeneral(false) end
+    if player.deputyGeneral == "anjiang" then player:revealGeneral(true) end
     local winner = room:getGameMode():getWinner(player)
     if winner ~= "" then
       room:gameOver(winner)

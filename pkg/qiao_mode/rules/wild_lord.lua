@@ -13,14 +13,33 @@ function M.taken(room)
   return room:getTag("qiao_jiaping_taken") or table.find(room.players, function(p) return p.general == M.general end)
 end
 
--- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果。
-function M.originKingdom(room, player, main)
-  local expected = player:getMark("__heg_kingdom")
+-- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果；
+-- 延迟确定势力时按配将候选与该将牌实际支持的魏/晋势力交集判断。
+function M.originKingdoms(room, player, main)
   local factions = Guest.factionsOf(room, main)
-  if (expected == "wei" or expected == "jin") and factions and table.contains(factions.kingdoms, expected) then
-    return expected
+  local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+  local pending = Deferred.options(room, player)
+  if pending ~= nil then
+    local result = {}
+    for _, kingdom in ipairs(pending) do
+      if (kingdom == "wei" or kingdom == "jin")
+        and ((factions and table.contains(factions.kingdoms, kingdom))
+          or (factions == nil and Fk.generals[main] and Fk.generals[main].kingdom == kingdom)) then
+        table.insert(result, kingdom)
+      end
+    end
+    return result
   end
-  return Fk.generals[main].kingdom
+  local expected = player:getMark("__heg_kingdom")
+  if (expected == "wei" or expected == "jin") and factions and table.contains(factions.kingdoms, expected) then
+    return { expected }
+  end
+  local printed = Fk.generals[main] and Fk.generals[main].kingdom
+  return printed and { printed } or {}
+end
+
+function M.originKingdom(room, player, main)
+  return M.originKingdoms(room, player, main)[1]
 end
 
 function M.holder(room)
@@ -31,8 +50,13 @@ end
 
 function M.join(room, player, country)
   player.tag.qiao_jiaping_country = country
-  -- 暗置成员尚未确定势力时也先记下归属；明置后直接按君司马懿的“野”结算。
-  if player.kingdom == "unknown" then return end
+  -- 暗置成员尚未确定势力时只记录归属；延迟确定势力时清除常规候选，
+  -- 避免明置时再从副将势力中选择。
+  if player.kingdom == "unknown" then
+    local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+    Deferred.clear(room, player)
+    return
+  end
   room:setPlayerMark(player, M.PUBLIC_MEMBER, 1)
   if player.kingdom ~= "wild" then room:setPlayerProperty(player, "kingdom", "wild") end
   room:setPlayerProperty(player, "role_shown", true)
@@ -54,6 +78,15 @@ function M.found(room, player, originalKingdom)
   room:setPlayerMark(player, "_wild_gained", 1) -- “野”势力的君主没有可消耗的野心家标记。
 end
 
+-- 只有首次定势力导致超员的普通角色才可凭此归附嘉平。
+function M.joinOnOverflow(room, player)
+  local holder = M.holder(room)
+  if player:getMark("__heg_wild") == 1 or not holder or holder == player or not holder.tag.qiao_jiaping_country then return false end
+  M.join(room, player, holder.tag.qiao_jiaping_country)
+  Commander.flushConversions(room)
+  return true
+end
+
 function M.onWildReveal(player)
   if player.tag.qiao_jiaping_country then
     if player.general ~= M.general then M.join(player.room, player, player.tag.qiao_jiaping_country) end
@@ -69,11 +102,7 @@ function M.onWildReveal(player)
     return other ~= player and other.kingdom == intended
   end)
   local max = rules.max_kingdom_players(player.room)
-  local holder = count >= max and M.holder(player.room)
-  if holder and holder ~= player and holder.tag.qiao_jiaping_country then
-    M.join(player.room, player, holder.tag.qiao_jiaping_country)
-    Commander.flushConversions(player.room)
-  end
+  if count >= max then M.joinOnOverflow(player.room, player) end
 end
 
 return M

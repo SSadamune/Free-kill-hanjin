@@ -10,6 +10,7 @@ local skill = fk.CreateSkill {
 }
 
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 
 --- 取技能计算所需的房间。服务端 ServerPlayer 有 room 字段；客户端
@@ -25,10 +26,10 @@ end
 --- 转野条件预测，保证选牌下限与明置后实际计算的 X 一致。
 ---@param player ServerPlayer | ClientPlayer
 ---@return string
-local function currentKingdom(player)
+local function currentKingdom(player, intended)
   if player.kingdom ~= "unknown" then return player.kingdom end
   local room = currentRoom(player)
-  local kingdom = player:getMark("__heg_kingdom")
+  local kingdom = intended or player:getMark("__heg_kingdom")
   if player:getMark("__heg_wild") == 1 then return "wild" end
   if kingdom == nil or kingdom == "" or kingdom == "unknown" then return "unknown" end
 
@@ -44,8 +45,8 @@ end
 --- 全暗置的 unknown 不计。
 ---@param player ServerPlayer | ClientPlayer
 ---@return integer
-local function differentFactionCount(player)
-  local own = currentKingdom(player)
+local function differentFactionCount(player, intended)
+  local own = currentKingdom(player, intended)
   local seen, count = {}, 0
   local alive = currentRoom(player):getPresentPlayers()
   for _, p in ipairs(alive) do
@@ -62,7 +63,21 @@ local function differentFactionCount(player)
   return count
 end
 
+-- 本人的候选随开局私发。换过武将牌后，旧配将的候选即失效。
+function skill.needsFactionConfirmation(player)
+  local record = player:getMark(Deferred.choiceMark)
+  return player.kingdom == "unknown" and type(record) == "table"
+    and record.main == player:getMark("__heg_general") and record.deputy == player:getMark("__heg_deputy")
+end
+
 local function minimumCards(player)
+  if skill.needsFactionConfirmation(player) then
+    local low = math.huge
+    for _, kingdom in ipairs(player:getMark(Deferred.choiceMark).options) do
+      low = math.min(low, differentFactionCount(player, kingdom))
+    end
+    return math.max(1, low)
+  end
   return math.max(1, differentFactionCount(player))
 end
 
@@ -89,6 +104,7 @@ skill:addEffect("active", {
       and #ownedCards(player) >= minimumCards(player)
   end,
   prompt = function(self, player)
+    if skill.needsFactionConfirmation(player) then return "#qiao_mizhao-confirm-reveal" end
     return "#qiao__skill_han001_2-prompt:::" .. minimumCards(player)
   end,
   on_use = function(self, room, effect)
@@ -158,6 +174,8 @@ end)
 Fk:loadTranslationTable {
   ["qiao__skill_han001_2"] = "密诏",
   [":qiao__skill_han001_2"] = "出牌阶段限一次，你可以将至少X张牌交给一名其他角色（X为与你不同的势力数），然后令其与另一名由你选择的其他角色拼点：赢的角色视为对没赢的角色使用一张【杀】。",
+  ["#qiao_mizhao-confirm-reveal"] = "密诏：选择要交的牌和收牌者。明置后按实际势力数结算，牌数不足时可补选",
+  ["#qiao_mizhao-add"] = "密诏：还需至少 %arg 张牌。选择要追加的牌，或取消本次发动",
   ["#qiao__skill_han001_2-prompt"] = "密诏：交给一名其他角色至少 %arg 张牌，然后令其与另一名角色拼点",
   ["#qiao__skill_han001_2-pindian"] = "密诏：选择参与拼点的另一名角色",
 }
