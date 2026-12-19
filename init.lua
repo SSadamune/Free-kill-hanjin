@@ -2,6 +2,8 @@
 Fk:loadTranslationTable {
   ["qiao"] = "平行时空国战",
 }
+local GeneralMetadata = require "packages.qiao.pkg.qiao_mode.general_metadata"
+Fk:loadTranslationTable(GeneralMetadata.translations())
 
 Fk:addPostLoadFunc(function()
   local standard = Fk.packages.standard

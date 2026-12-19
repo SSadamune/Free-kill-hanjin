@@ -53,6 +53,7 @@
     "timeout_seconds": 40,
     "suites": [
       "translation_completeness",
+      "general_metadata",
       "client_active_skills",
       "client_query_paths"
     ]

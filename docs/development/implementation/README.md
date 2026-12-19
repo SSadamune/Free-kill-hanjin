@@ -38,6 +38,7 @@
 
 - [牌堆和正式卡牌](card-deck.md) · [君主装备](card-deck.md#君主装备) · [装备牌面核对](card-deck.md#装备牌面核对) · [势力锦囊](card-deck.md#势力锦囊)
 - [技能界面与请求](skill-ui.md) · [国战标记与大旗说明](skill-ui.md#国战标记与大旗说明) · [客将插画接线](../guest-illustrations.md) · [扩展加载与新核心布局](extension-loading.md)
+- [图鉴署名与文字台词](skill-ui.md#图鉴署名与文字台词) · [专栏整理稿](../../../assets/bilibili%20articles/generals/武将资料-完整版.json)
 
 ## 共享验证证据与历史记录
 
