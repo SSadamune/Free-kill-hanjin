@@ -54,9 +54,11 @@ local function append(states, id, title, base, amount, effects)
   if base ~= nil then lines[1] = { label = "默认" .. title .. " ", value = tostring(base), tone = "base" } end
   for _, effect in ipairs(effects) do
     local delta = effect.delta
+    -- 进攻距离越短越有利，只反转配色判断，保留修正值的原符号。
+    local benefit = id == "attack_distance" and -delta or delta
     table.insert(lines, {
       label = Fk:translate(effect.source) .. " ", value = Text.signedNumber(delta),
-      tone = effect.tone or (delta > 0 and "gain" or "loss"),
+      tone = effect.tone or (benefit > 0 and "gain" or "loss"),
     })
   end
   local description = table.map(lines, function(line) return line.label .. line.value end)
