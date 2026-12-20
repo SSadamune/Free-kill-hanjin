@@ -57,6 +57,8 @@
 
 [客户端查询](../../../pkg/qiao_mode/client.lua)只为未注册且符合 `qiao_guest__<编号>` 格式的头像指定 `qiao` 目录。无需进入房间，不读取客将替换状态，也不往将池或图鉴加入武将。无对应图片时由引擎显示默认占位图。文件命名见[客将个人头像](../assets.md#客将个人头像)，查询回归见 [client_query_paths.lua](../../../tests/client_query_paths.lua)。
 
+聊天框 `AvatarChatBox.qml` 直接用 `Lua.tr(general)` 翻译头像 ID。原先只接通了取图，括号里会显示原始 ID。[扩展入口](../../../init.lua)在各分包加载武将名后，通过[武将资料](../../../pkg/qiao_mode/general_metadata.lua)为有客将插画的头像登记「客＋武将名」，例如「客曹节」。未收录进图鉴的 7 张客将头像按[石激桑武将列表](../../../assets/docs/石激桑武将列表.json)单独登记译名。
+
 ### 客将插画
 
 图鉴、局内完整牌和主桌面头像的显示规则见[客将插画显示表](../guest-illustrations.md#显示行为)。原本完整牌和部分弹窗分别从候选数据或角色势力取徽记，头像和缩略牌又走各自的换图路径。同一武将因此可能在不同组件显示不同的牌面。房间客籍映射现也避开了 Qt 6.10 未支持的 `Object.fromEntries`。
