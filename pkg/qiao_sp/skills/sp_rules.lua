@@ -18,6 +18,8 @@ local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local SharedDiscard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local names = require("packages.qiao.pkg.qiao_sp.data").translations
 
 local skill = fk.CreateSkill {
   name = "qiao__sp_rules",
@@ -130,7 +132,7 @@ local function qimeiDrawer(player, moves)
   if handDelta(partner, moves) ~= 0 then return player end
 end
 
-skill:addEffect(fk.AfterCardsMove, {
+Selection.addNamedTrigger(skill, fk.AfterCardsMove, names.qiao__skill_jin088_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return qimeiDrawer(player, data) ~= nil
@@ -145,7 +147,7 @@ skill:addEffect(fk.AfterCardsMove, {
 })
 
 -- 司马萱〖齐眉〗：体力值变化至与对方相同时令对方摸一张牌（每回合共用限一次）。
-skill:addEffect(fk.HpChanged, {
+Selection.addNamedTrigger(skill, fk.HpChanged, names.qiao__skill_jin088_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     local partnerId = player:getMark(SP.QIMEI_PARTNER)
@@ -169,7 +171,7 @@ skill:addEffect(fk.HpChanged, {
 })
 
 -- 司马萱〖快剑〗：出牌阶段结束时执行已登记的失去体力或弃置两张牌。
-skill:addEffect(fk.EventPhaseEnd, {
+Selection.addNamedTrigger(skill, fk.EventPhaseEnd, names.qiao__skill_jin088_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and data ~= nil and data.phase == Player.Play
@@ -249,7 +251,7 @@ skill:addEffect(fk.TurnStart, {
 })
 
 -- 孙乾〖谦雅〗：持续至孙乾下回合开始前，【杀】和锦囊牌对其无效。
-skill:addEffect(fk.PreCardEffect, {
+Selection.addNamedTrigger(skill, fk.PreCardEffect, names.qiao__skill_shu050_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return data ~= nil and data.to == player and player:getMark(SP.QIANYA_MARK) > 0
@@ -263,7 +265,7 @@ skill:addEffect(fk.PreCardEffect, {
 })
 
 -- 王凌〖秘备〗：本回合使用展示过的实体手牌时，弃置一张手牌并令此牌多结算一次。
-skill:addEffect(fk.CardUsing, {
+Selection.addNamedTrigger(skill, fk.CardUsing, names.qiao__skill_wei094_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if target ~= player or data == nil or data.card == nil then return false end
@@ -306,7 +308,7 @@ skill:addEffect(fk.CardUsing, {
 })
 
 -- 伤害加成：曹婴〖凌人〗单目标 +1 与周夷〖兴火〗火焰伤害 +1。
-skill:addEffect(fk.DamageCaused, {
+Selection.addNamedTrigger(skill, fk.DamageCaused, "伤害加成", {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if target ~= player or data == nil or data.from ~= player then return false end
@@ -469,7 +471,7 @@ for _, evt in ipairs({
 end
 
 -- 木鹿大王〖凶铃〗：受火焰伤害 +1。
-skill:addEffect(fk.DamageInflicted, {
+Selection.addNamedTrigger(skill, fk.DamageInflicted, names.qiao__skill_qun209_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and data ~= nil and data.damageType == fk.FireDamage
@@ -482,7 +484,7 @@ skill:addEffect(fk.DamageInflicted, {
 })
 
 -- 木鹿大王〖凶铃〗：每张【南蛮入侵】首次造成伤害后，木鹿大王与实际伤害来源各摸一张牌。
-skill:addEffect(fk.Damaged, {
+Selection.addNamedTrigger(skill, fk.Damaged, names.qiao__skill_qun209_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if data == nil or (data.damage or 0) <= 0 or data.chain
@@ -579,7 +581,7 @@ skill:addEffect(Adaptation.SupportFinished, {
 })
 
 -- 张星彩〖掠阵〗：<助战→需先弃置一张基本牌才能响应>（优先于闪询问，晚于仁王盾等无效判定）。
-skill:addEffect(fk.PreCardEffect, {
+Selection.addNamedTrigger(skill, fk.PreCardEffect, names.qiao__skill_shu042_1, {
   priority = -10,
   mute = true,
   can_trigger = function(self, event, target, player, data)
@@ -634,7 +636,7 @@ skill:addEffect(fk.TargetConfirmed, {
 })
 
 -- 吕玲绮〖戟舞〗：追加目标后的【杀】询问【闪】时，目标可令其余目标依次选择是否打出【闪】视为由其使用。
-skill:addEffect(fk.AskForCardUse, {
+Selection.addNamedTrigger(skill, fk.AskForCardUse, names.qiao__skill_qun089_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if target ~= player or data == nil or data.result ~= nil or not SP.present(player) then
@@ -729,7 +731,7 @@ skill:addEffect(fk.CardResponding, {
 })
 
 -- 司马伷〖避锋〗：结算后按是否有其他角色响应过此牌，摸两张或失去1点体力。
-skill:addEffect(fk.CardUseFinished, {
+Selection.addNamedTrigger(skill, fk.CardUseFinished, names.qiao__skill_jin033_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and data ~= nil and data.extra_data ~= nil
@@ -762,7 +764,7 @@ skill:addEffect(fk.CardUseFinished, {
 })
 
 -- 张燕〖轻劫〗：出牌阶段使用牌指定已登记目标为唯一目标后，若牌数小于其则获得其一张牌。
-skill:addEffect(fk.TargetSpecified, {
+Selection.addNamedTrigger(skill, fk.TargetSpecified, names.qiao__skill_qun174_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if target ~= player or player.phase ~= Player.Play or not SP.present(player) then
@@ -795,7 +797,7 @@ skill:addEffect(fk.TargetSpecified, {
 })
 
 -- 唐彬〖襄北〗：下个摸牌阶段改为亮出牌堆顶两张牌并可依次使用其中的牌。
-skill:addEffect(fk.EventPhaseStart, {
+Selection.addNamedTrigger(skill, fk.EventPhaseStart, names.qiao__skill_jin046_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and data ~= nil and player.phase == Player.Draw
@@ -881,7 +883,7 @@ skill:addEffect(fk.BeforeCardEffect, {
 })
 
 -- 夏侯尚〖探锋〗：结算完毕按是否造伤复原技能或限制目标本回合只能使用/打出此次展示的牌。
-skill:addEffect(fk.CardUseFinished, {
+Selection.addNamedTrigger(skill, fk.CardUseFinished, names.qiao__skill_wei163_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and data ~= nil and data.extra_data ~= nil
@@ -913,7 +915,7 @@ skill:addEffect(fk.CardUseFinished, {
 })
 
 -- 严畯〖观潮〗：出牌阶段选定规律后，使用牌时摸一张牌。
-skill:addEffect(fk.CardUsing, {
+Selection.addNamedTrigger(skill, fk.CardUsing, names.qiao__skill_wu052_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and player.phase == Player.Play and SP.present(player)
@@ -1047,7 +1049,7 @@ skill:addEffect(fk.Damaged, {
 })
 
 -- 郝昭〖冲轭〗：处于满足条件队列中的角色进入弃牌阶段前跳过该阶段。
-skill:addEffect(fk.EventPhaseChanging, {
+Selection.addNamedTrigger(skill, fk.EventPhaseChanging, names.qiao__skill_wei067_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     return target == player and data ~= nil and data.phase == Player.Discard
@@ -1093,7 +1095,7 @@ skill:addEffect(fk.BeforeCardEffect, {
 })
 
 -- 全琮〖养名〗：目标角色因【以逸待劳】摸牌后从未超上限变成超过上限，立即结束此牌结算和此阶段。
-skill:addEffect(fk.AfterCardsMove, {
+Selection.addNamedTrigger(skill, fk.AfterCardsMove, names.qiao__skill_wu035_1, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if player == nil or not SP.present(player) or type(data) ~= "table" then return false end
@@ -1166,7 +1168,7 @@ skill:addEffect(fk.BeforeCardUseEffect, {
 })
 
 -- 毌丘俭〖鸿举〗：此【杀】被目标抵消后，可令其本回合移出游戏。
-skill:addEffect(fk.CardEffectCancelledOut, {
+Selection.addNamedTrigger(skill, fk.CardEffectCancelledOut, names.qiao__skill_wei068_2, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
     if not SP.present(player) or data == nil or data.to == nil or not SP.present(data.to) then
@@ -1189,7 +1191,7 @@ skill:addEffect(fk.CardEffectCancelledOut, {
 })
 
 -- 傅燮〖壮节〗：自身明置阵亡时兜底改写击杀奖惩（防止已离场受害者未被普通触发遍历）。
-skill:addEffect(fk.Death, {
+Selection.addNamedTrigger(skill, fk.Death, names.qiao__skill_han050_2, {
   priority = 90,
   mute = true,
   can_trigger = function(self, event, target, player, data)
