@@ -17,7 +17,17 @@ function M.detail(id)
   return detail
 end
 
--- 原生检索入口。普通版使用标准画师键，客将版由图鉴按实际插画读取。
+-- 图鉴按武将 ID 筛选，两版插画均可命中，包括仅有差分图的武将。
+function M.matchesFace(id, field, text)
+  local info = credits[id]
+  if not info then return false end
+  for _, face in ipairs({ info.normal, info.guest }) do
+    if face[field] and face[field]:find(text, 1, true) then return true end
+  end
+  return false
+end
+
+-- 普通版使用标准画师键，客将版由图鉴按实际插画读取。
 -- 两版共用核定的技能设计师，原案与修改说明另在台词页展示。
 function M.translations()
   -- 这七张客将插画尚无对应的图鉴条目，按石激桑武将列表补齐头像译名。

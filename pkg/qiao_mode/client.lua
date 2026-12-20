@@ -37,6 +37,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Heg = require "packages.hegemony.util"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
+local GeneralMetadata = require "packages.qiao.pkg.qiao_mode.general_metadata"
 
 local function checkSelectedTargets(request, targetValidity)
   local selected = request.selected_targets
@@ -896,6 +897,32 @@ function LtkUI:getGeneralData(name)
     data.extension = "qiao"
   end
   return data
+end
+
+-- 先由原生筛选确定可见范围和顺序。每个字段允许命中原生资料或图鉴资料，
+-- 不同字段仍须同时满足，不能把补查结果直接追加到列表末尾。
+local filterAllGenerals = LtkUI.filterAllGenerals
+local generalFilters = {
+  title = GeneralMetadata.matchesFace,
+  illustrator = GeneralMetadata.matchesFace,
+}
+function LtkUI:filterAllGenerals(filter, generals)
+  local base = table.simpleClone(filter)
+  for field in pairs(generalFilters) do base[field] = "" end
+  local candidates = filterAllGenerals(self, base, generals)
+  for field, matches in pairs(generalFilters) do
+    local text = filter[field]
+    if text ~= "" and #candidates > 0 then
+      base[field] = text
+      local native = {}
+      for _, id in ipairs(filterAllGenerals(self, base, candidates)) do native[id] = true end
+      base[field] = ""
+      candidates = table.filter(candidates, function(id)
+        return native[id] or matches(id, field, text)
+      end)
+    end
+  end
+  return candidates
 end
 
 local getSameGenerals = LtkUI.getSameGenerals
