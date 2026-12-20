@@ -4,8 +4,84 @@ local credits = require "packages.qiao.pkg.qiao_mode.data.general_credits"
 local voices = require "packages.qiao.pkg.qiao_mode.data.general_voice_lines"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 Testqiao_general_metadata = {}
+
+local function search(criteria, candidates)
+  local filter = {
+    name = "", title = "", headnote = "", endnote = "", kingdoms = {}, maxHps = {}, hps = {},
+    genders = {}, skillName = "", skillDesc = "", designer = "", voiceActor = "",
+    illustrator = "", audioText = "", enabledStates = {}, skinStates = {},
+  }
+  for field, value in pairs(criteria) do filter[field] = value end
+  local result = LtkUI:filterAllGenerals(filter, candidates)
+  for field, value in pairs(criteria) do lu.assertEquals(filter[field], value) end
+  return result
+end
+
+function Testqiao_general_metadata:testSearchIllustrationCredits()
+  for id, info in pairs(credits) do
+    for _, face in ipairs({ info.normal, info.guest }) do
+      lu.assertEquals(search({ title = face.title }, { id }), { id }, id .. face.title)
+      if face.illustrator then
+        lu.assertEquals(search({ illustrator = face.illustrator }, { id }), { id }, id .. face.illustrator)
+      end
+    end
+  end
+end
+
+function Testqiao_general_metadata:testCombinedGeneralFilters()
+  local id = "qiao_heg__wu052"
+  lu.assertEquals(Fk:translate("#" .. id), "子皮之诚")
+  lu.assertEquals(search({ title = "存补", illustrator = "zoo", name = "严畯" }), { id })
+  lu.assertEquals(search({ title = "子皮", illustrator = "YanBai" }, { id }), { id })
+  lu.assertEquals(search({ title = "志存", designer = "不存在" }, { id }), {})
+  lu.assertEquals(search({ title = "志存", illustrator = "z.o" }, { id }), {})
+  lu.assertEquals(search({ illustrator = "zoo" }, {}), {})
+  local mixed = { id, "caocao", "qiao_heg__han002" }
+  lu.assertEquals(search({ illustrator = "zoo" }, mixed), { id, "qiao_heg__han002" })
+  lu.assertEquals(search({ illustrator = "黯荧岛" }, { "qiao_heg__han014" }), { "qiao_heg__han014" })
+  lu.assertEquals(search({ title = Fk:translate("#caocao") }, { "caocao" }), { "caocao" })
+end
+
+function Testqiao_general_metadata:testSearchDisplayedTranscripts()
+  local total, wingLines = 0, 0
+  for id, info in pairs(credits) do
+    if info.normal then
+      local detail = Meta.detail(id)
+      local function check(lines)
+        for _, line in ipairs(lines or {}) do
+          lu.assertEquals(search({ audioText = line.text }, { id }), { id }, id .. line.text)
+          total = total + 1
+        end
+      end
+      check(detail.lines)
+      for _, wing in ipairs(detail.retinues or {}) do
+        check(wing.lines)
+        wingLines = wingLines + #(wing.lines or {})
+      end
+    end
+  end
+  lu.assertEquals({ total, wingLines }, { 670, 14 })
+end
+
+function Testqiao_general_metadata:testTranscriptSearchOwnership()
+  local zhou, lv = "qiao_heg__wujin046", "qiao_heg__wu003"
+  lu.assertEquals(search({ audioText = "胡羌之寇" }), { zhou })
+  lu.assertEquals(search({ audioText = "手不释卷" }, { lv, zhou }), { zhou })
+  lu.assertEquals(search({ audioText = "随周大人之义", name = "周处" }), { zhou })
+  lu.assertEquals(search({ audioText = "随周大人之义", title = "浪子", illustrator = "枭瞳" }), { zhou })
+  lu.assertEquals(search({ audioText = "随周大人之义", name = "吕蒙" }), {})
+  local owners = { "qiao_heg__wei061", "qiao_heg__wei034" }
+  lu.assertEquals(search({ audioText = "发现敌军主将" }, { owners[1], zhou, owners[2] }), owners)
+  lu.assertEquals(search({ audioText = "因发动脱先而死" }, { "qiao_heg__wei044" }), { "qiao_heg__wei044" })
+  local caocao = Fk:translate("~caocao")
+  lu.assertNotEquals(caocao, "~caocao")
+  lu.assertEquals(search({ audioText = caocao }, { zhou, "caocao" }), { "caocao" })
+  lu.assertEquals(search({ audioText = "小小.*畜" }, { zhou }), {})
+  lu.assertEquals(search({ audioText = "[" }), {})
+end
 
 function Testqiao_general_metadata:testRosterAndIllustrations()
   local generals, wings, guestArt, registered, artists = 0, 0, 0, 0, 0

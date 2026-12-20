@@ -67,6 +67,16 @@ Testqiao_client_query_paths = {
   end,
 }
 
+function Testqiao_client_query_paths:testGuestProfileAvatarChatNames()
+  -- AvatarChatBox 用头像 ID 查译名，和是否有客籍、是否已实装无关。
+  lu.assertEquals(Fk:translate("qiao_guest__han021"), "客曹节")
+  lu.assertEquals(Fk:translate("qiao_heg__han021"), "曹节")
+  lu.assertEquals(Fk:translate("qiao_guest__han014"), "客朱儁")
+  lu.assertEquals(Fk:translate("qiao_guest__qun022b"), "客郭氾")
+  lu.assertEquals(Fk:translate("qiao_guest__han059"), "客董扶")
+  lu.assertEquals(Fk:translate("other_guest__han021"), "other_guest__han021")
+end
+
 function Testqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
   local normal = LtkUI:getGeneralData("qiao_heg__qun234")
   lu.assertEquals(normal.extension, "qiao")

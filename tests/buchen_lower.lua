@@ -163,6 +163,7 @@ function Testqiao_buchen_lower:testLangjiDisplaysBothDistanceCorrectionsUntilTar
         if active then
           lu.assertEquals(entry.value, "+1")
           lu.assertStrContains(entry.description, "浪迹 +1")
+          lu.assertEquals(entry.tooltipLines[1].tone, id == "attack_distance" and "loss" or "gain")
         else
           lu.assertNil(entry)
         end

@@ -433,7 +433,7 @@ function Testqiao_dual_mounts:testDistanceLabelsRequireNonRideEffectsInEachDirec
   lu.assertEquals(attack.value, "−2")
   lu.assertEquals(attack.tooltipLines, {
     {label = "赤兔 ", value = "−1", tone = "base"},
-    {label = "马术 ", value = "−1", tone = "loss"},
+    {label = "马术 ", value = "−1", tone = "gain"},
   })
   lu.assertNil(state("defense_distance"))
   inRoom(function() room:handleAddLoseSkills(me, "qiao__skill_qunwu051_1") end)
