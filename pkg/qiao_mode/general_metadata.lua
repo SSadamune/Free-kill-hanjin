@@ -27,6 +27,24 @@ function M.matchesFace(id, field, text)
   return false
 end
 
+local function containsLine(lines, text)
+  for _, line in ipairs(lines or {}) do
+    if line.text:find(text, 1, true) then return true end
+  end
+  return false
+end
+
+-- 与台词页共用武将及翼从归属，不按技能 ID 反查其他持有者。
+function M.matchesTranscript(id, _, text)
+  local detail = M.detail(id)
+  if not detail then return false end
+  if containsLine(detail.lines, text) then return true end
+  for _, wing in ipairs(detail.retinues or {}) do
+    if containsLine(wing.lines, text) then return true end
+  end
+  return false
+end
+
 -- 普通版使用标准画师键，客将版由图鉴按实际插画读取。
 -- 两版共用核定的技能设计师，原案与修改说明另在台词页展示。
 function M.translations()

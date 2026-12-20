@@ -45,6 +45,44 @@ function Testqiao_general_metadata:testCombinedGeneralFilters()
   lu.assertEquals(search({ title = Fk:translate("#caocao") }, { "caocao" }), { "caocao" })
 end
 
+function Testqiao_general_metadata:testSearchDisplayedTranscripts()
+  local total, wingLines = 0, 0
+  for id, info in pairs(credits) do
+    if info.normal then
+      local detail = Meta.detail(id)
+      local function check(lines)
+        for _, line in ipairs(lines or {}) do
+          lu.assertEquals(search({ audioText = line.text }, { id }), { id }, id .. line.text)
+          total = total + 1
+        end
+      end
+      check(detail.lines)
+      for _, wing in ipairs(detail.retinues or {}) do
+        check(wing.lines)
+        wingLines = wingLines + #(wing.lines or {})
+      end
+    end
+  end
+  lu.assertEquals({ total, wingLines }, { 670, 14 })
+end
+
+function Testqiao_general_metadata:testTranscriptSearchOwnership()
+  local zhou, lv = "qiao_heg__wujin046", "qiao_heg__wu003"
+  lu.assertEquals(search({ audioText = "胡羌之寇" }), { zhou })
+  lu.assertEquals(search({ audioText = "手不释卷" }, { lv, zhou }), { zhou })
+  lu.assertEquals(search({ audioText = "随周大人之义", name = "周处" }), { zhou })
+  lu.assertEquals(search({ audioText = "随周大人之义", title = "浪子", illustrator = "枭瞳" }), { zhou })
+  lu.assertEquals(search({ audioText = "随周大人之义", name = "吕蒙" }), {})
+  local owners = { "qiao_heg__wei061", "qiao_heg__wei034" }
+  lu.assertEquals(search({ audioText = "发现敌军主将" }, { owners[1], zhou, owners[2] }), owners)
+  lu.assertEquals(search({ audioText = "因发动脱先而死" }, { "qiao_heg__wei044" }), { "qiao_heg__wei044" })
+  local caocao = Fk:translate("~caocao")
+  lu.assertNotEquals(caocao, "~caocao")
+  lu.assertEquals(search({ audioText = caocao }, { zhou, "caocao" }), { "caocao" })
+  lu.assertEquals(search({ audioText = "小小.*畜" }, { zhou }), {})
+  lu.assertEquals(search({ audioText = "[" }), {})
+end
+
 function Testqiao_general_metadata:testRosterAndIllustrations()
   local generals, wings, guestArt, registered, artists = 0, 0, 0, 0, 0
   for id, info in pairs(credits) do

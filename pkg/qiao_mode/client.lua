@@ -905,6 +905,7 @@ local filterAllGenerals = LtkUI.filterAllGenerals
 local generalFilters = {
   title = GeneralMetadata.matchesFace,
   illustrator = GeneralMetadata.matchesFace,
+  audioText = GeneralMetadata.matchesTranscript,
 }
 function LtkUI:filterAllGenerals(filter, generals)
   local base = table.simpleClone(filter)
@@ -913,7 +914,8 @@ function LtkUI:filterAllGenerals(filter, generals)
   for field, matches in pairs(generalFilters) do
     local text = filter[field]
     if text ~= "" and #candidates > 0 then
-      base[field] = text
+      -- 核心仅台词字段直接使用 Lua 模式，转义后与图鉴同样按字面检索。
+      base[field] = field == "audioText" and text:gsub("([%.%+%-%*%?%[%^%$%(%)%%])", "%%%1") or text
       local native = {}
       for _, id in ipairs(filterAllGenerals(self, base, candidates)) do native[id] = true end
       base[field] = ""
