@@ -511,4 +511,345 @@ function suite:testDiaoduMovesFriendlyEquipmentAndTriggersDraw()
   end)
 end
 
+function suite:testPofuConvertsCounterAndPunishesAttacker()
+  scenario(function(room, bot, enemy)
+    room.current = enemy
+    room:handleAddLoseSkills(bot, "qiao__skill_jinwu055_2", nil, false, true)
+    local counter = give(room, bot, "qiao__nullification")
+    local hp, other = bot.hp, enemy.hp
+    room:useVirtualCard("qiao__slash", nil, enemy, bot, "test", true)
+    lu.assertEquals(bot.hp, hp)
+    lu.assertEquals(room:getCardArea(counter.id), Card.DiscardPile)
+    lu.assertEquals(enemy.hp, other - 1)
+  end)
+end
+
+function suite:testLiejieCyclesLowValueRedAndKeepsPeach()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_hanwei032_2", nil, false, true)
+    local red = give(room, bot, "qiao__lightning", 2, Card.Diamond)
+    local peach = give(room, bot, "qiao__peach")
+    room:damage {from = enemy, to = bot, damage = 1}
+    lu.assertEquals(room:getCardArea(red.id), Card.DiscardPile)
+    lu.assertTrue(table.contains(bot:getCardIds("h"), peach.id))
+    lu.assertEquals(bot:getHandcardNum(), 3)
+  end)
+end
+
+function suite:testXibiePreventsLethalDamageToAlly()
+  scenario(function(room, bot, enemy, ally)
+    room:handleAddLoseSkills(bot, "qiao__skill_shu017_2", nil, false, true)
+    room:setPlayerProperty(ally, "hp", 1)
+    room:damage {from = enemy, to = ally, damage = 1}
+    lu.assertFalse(ally.dead)
+    lu.assertEquals(ally.hp, 1)
+  end)
+end
+
+function suite:testJieshouStopsAtOneHpWhenNobodyCanReveal()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_shujin082_1", nil, false, true)
+    room:setPlayerProperty(bot, "hp", 1)
+    give(room, enemy, "qiao__jink")
+    give(room, bot, "qiao__jink")
+    room:useVirtualCard("qiao__slash", nil, enemy, bot, "test", true)
+    lu.assertTrue(enemy:isKongcheng())
+    lu.assertEquals(bot:getMark("qiao__skill_shujin082_1-turn"), 1)
+    lu.assertEquals(bot.hp, 1)
+  end)
+end
+
+function suite:testJuxianPrefersOneDamageOverDrawingWithCheapCost()
+  scenario(function(room, bot)
+    room:handleAddLoseSkills(bot, "qiao__skill_qunhan068_2", nil, false, true)
+    local cost = give(room, bot, "qiao__lightning")
+    local sum = 0
+    for _, p in ipairs(room.players) do sum = sum + p.hp end
+    room.logic:trigger(fk.CardEffectFinished, bot, CardEffectData:new{
+      from = room.players[2], to = bot, card = Fk:cloneCard("qiao__indulgence")})
+    for _, p in ipairs(room.players) do sum = sum - p.hp end
+    lu.assertEquals(sum, 1)
+    lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
+  end)
+end
+
+function suite:testJincaiAddsAnAllyToDrawTrick()
+  scenario(function(room, bot, _, ally)
+    room:handleAddLoseSkills(bot, "qiao__skill_shuqun072_2", nil, false, true)
+    local use = UseCardData:new {from = bot, tos = {bot}, subTos = {{}}, card = Fk:cloneCard("qiao__foresight")}
+    room.logic:trigger(fk.AfterCardTargetDeclared, bot, use)
+    lu.assertTrue(table.contains(use.tos, ally))
+  end)
+end
+
+function suite:testJianmuRemovesEnemyBeneficiaryAndTakesCard()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_am_qunhan068_1", nil, false, true)
+    local id = give(room, enemy, "qiao__slash").id
+    local use = UseCardData:new {from = bot, tos = {enemy}, subTos = {{}}, card = Fk:cloneCard("qiao__foresight")}
+    room.logic:trigger(fk.AfterCardTargetDeclared, bot, use)
+    lu.assertEquals(#use.tos, 0)
+    lu.assertTrue(table.contains(bot:getCardIds("h"), id))
+  end)
+end
+
+function suite:testJingchuRemovesWellSuppliedOpponentWithEightPresent()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_han047_2", nil, false, true)
+    for _ = 1, 3 do give(room, enemy, "qiao__jink") end
+    room:useVirtualCard("qiao__foresight", nil, bot, bot, "test", true)
+    lu.assertTrue(enemy:isRemoved())
+  end)
+end
+
+function suite:testQiongjieCanRemoveCheapDeputyAtFullHealth()
+  scenario(function(room, bot, _, ally)
+    local skill = "qiao__skill_han027_2"
+    room:handleAddLoseSkills(bot, skill, nil, false, true)
+    local last = give(room, ally, "qiao__slash")
+    local old = bot.deputyGeneral
+    room:throwCard(last, "test", ally, ally)
+    lu.assertNotEquals(bot.deputyGeneral, old)
+    lu.assertEquals(ally:getHandcardNum(), 2)
+  end)
+end
+
+function suite:testWangguiHidesLowValueDeputyWithVulnerableEnemy()
+  scenario(function(room, bot, enemy)
+    fixture.installDualGenerals(room, bot, {main = "qiao_heg__wei084", deputy = "qiao_test__wei_2", kingdom = "wei"})
+    room:setPlayerProperty(enemy, "hp", 2)
+    room:damage {from = enemy, to = bot, damage = 1, card = Fk:cloneCard("qiao__slash", Card.Spade, 5)}
+    lu.assertEquals(bot.deputyGeneral, "anjiang")
+  end)
+end
+
+function suite:testRangjieRecoversByPuttingNonHeartOnTop()
+  scenario(function(room, bot, enemy)
+    room:handleAddLoseSkills(bot, "qiao__skill_han042_1", nil, false, true)
+    local top = give(room, bot, "qiao__lightning", 2, Card.Club)
+    local hp = bot.hp
+    room:useVirtualCard("qiao__slash", nil, enemy, bot, "test", true)
+    lu.assertEquals(bot.hp, hp)
+    lu.assertEquals(room.draw_pile[1], top.id)
+  end)
+end
+
+function suite:testChuhaiChoosesTwoUndefendedTargetsAndEarnsSkill()
+  scenario(function(room, bot)
+    twoSides(room)
+    give(room, bot, "qiao__lightning")
+    give(room, bot, "qiao__lightning")
+    local reply = play(room, bot, "qiao__skill_wujin046_1")
+    lu.assertEquals(#reply.targets, 2)
+    lu.assertTrue(bot:hasSkill("qiao__skill_wu003_2"))
+  end)
+end
+
+function suite:testJuyiPreservesStrongTeamButDrawsAsDeputy()
+  scenario(function(room, bot)
+    twoSides(room)
+    local name = "qiao_heg__weiwu050"
+    fixture.installDualGenerals(room, bot, {main = name, deputy = "qiao_test__wei_2", kingdom = "wei"})
+    room:setTag("qiao_juyi_seen", false)
+    room.logic:trigger(fk.GeneralRevealed, bot, {m = name})
+    lu.assertEquals(bot.kingdom, "wei")
+    lu.assertEquals(bot:getHandcardNum(), 0)
+    fixture.installDualGenerals(room, bot, {main = "qiao_test__wei_1", deputy = name, kingdom = "wei"})
+    room:setTag("qiao_juyi_seen", false)
+    local n, hand = 0, bot:getHandcardNum()
+    for _ in pairs(require("packages.hegemony.util").getKingdomPlayersNum(room)) do n = n + 1 end
+    room.logic:trigger(fk.GeneralRevealed, bot, {d = name})
+    lu.assertEquals(bot.kingdom, "wei")
+    lu.assertEquals(bot:getHandcardNum(), hand + n)
+  end)
+end
+
+function suite:testJinuFavoursStoredSlashWhenOpponentCanRespond()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    fixture.installDualGenerals(room, bot, {main = "qiao_heg__jin076", deputy = "qiao_test__jin_2", kingdom = "jin"})
+    for _, to in ipairs(room:getOtherPlayers(bot)) do
+      if to.kingdom == "wei" then room:setPlayerProperty(to, "kingdom", "jin") end
+    end
+    local hand = give(room, bot, "qiao__slash", 5)
+    local stored = give(room, bot, "qiao__slash", 5)
+    bot:addToPile("$qiao_nu_jinu", {stored.id}, false, "qiao__skill_jin076_1")
+    for _, to in ipairs({enemy, bot:getLastAlive()}) do give(room, to, "qiao__jink") end
+    local reply = Request:new(bot, "PlayCard"):getResult(bot)
+    lu.assertEquals(reply.card, stored.id)
+    lu.assertTrue(table.contains(bot:getCardIds("h"), hand.id))
+  end)
+end
+
+function suite:testWangguiRevealsDeputyWhenAlliesBenefit()
+  scenario(function(room, bot, enemy)
+    fixture.installDualGenerals(room, bot, {main = "qiao_heg__wei084", deputy = "qiao_test__wei_2", kingdom = "wei"})
+    bot:hideGeneral(true)
+    room:damage {from = enemy, to = bot, damage = 1, card = Fk:cloneCard("qiao__slash", Card.Spade, 5)}
+    lu.assertEquals(bot.deputyGeneral, "qiao_test__wei_2")
+  end)
+end
+
+function suite:testXingzhuTurnsEquipmentIntoGroupDraw()
+  scenario(function(room, bot)
+    twoSides(room)
+    for _, p in ipairs(room.players) do
+      if p.kingdom == "wei" then p:setChainState(true) end
+    end
+    local gear = give(room, bot, "qiao__chitu")
+    room:moveCardTo(gear, Card.PlayerEquip, bot, fk.ReasonPut)
+    local reply = play(room, bot, "qiao__skill_wu038_1")
+    lu.assertEquals(reply.interaction_data, "qiao_xingzhu_use")
+    lu.assertEquals(bot:getHandcardNum(), 1)
+  end)
+end
+
+function suite:testZhuikongStopsEnemyDamage()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_han008_1", nil, false, true)
+    room:setPlayerProperty(bot, "hp", 2)
+    give(room, bot, "qiao__slash", 13)
+    give(room, enemy, "qiao__slash", 2)
+    room.current = enemy
+    room:setPlayerProperty(enemy, "phase", Player.Start)
+    room.logic:trigger(fk.EventPhaseStart, enemy, {phase = Player.Start})
+    lu.assertEquals(enemy:getMark("@@qiao__skill_han008_1_no_damage-turn"), 1)
+  end)
+end
+
+function suite:testChengzhaoTriggersAfterGainingTwoCards()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_han010_1", nil, false, true)
+    local turn = GameEvent.Turn:create(TurnData:new(bot, "game_rule", {Player.Play}))
+    local hp = enemy.hp
+    function turn:main()
+      give(room, bot, "qiao__slash", 13)
+      give(room, bot, "qiao__slash", 1)
+      give(room, enemy, "qiao__slash", 2)
+      room.logic:trigger(fk.TurnEnd, bot, self.data)
+    end
+    turn:exec()
+    lu.assertEquals(enemy.hp, hp - 1)
+  end)
+end
+
+function suite:testShuangrenWinsAndHitsSecondEnemy()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_qun015_1", nil, false, true)
+    give(room, bot, "qiao__slash", 13)
+    give(room, enemy, "qiao__slash", 1)
+    local hp = 0
+    for _, to in ipairs(room.players) do hp = hp + to.hp end
+    room.logic:trigger(fk.EventPhaseStart, bot, {phase = Player.Play})
+    for _, to in ipairs(room.players) do hp = hp - to.hp end
+    lu.assertEquals(hp, 2)
+  end)
+end
+
+function suite:testLierenWinsAndObtainsPublicEquipment()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_shu015_2", nil, false, true)
+    give(room, bot, "qiao__slash", 13)
+    give(room, enemy, "qiao__slash", 1)
+    local gear = give(room, enemy, "qiao__crossbow")
+    room:moveCardTo(gear, Card.PlayerEquip, enemy, fk.ReasonPut)
+    room:useVirtualCard("qiao__slash", nil, bot, enemy, "test", true)
+    lu.assertTrue(table.contains(bot:getCardIds("h"), gear.id))
+  end)
+end
+
+function suite:testQiaobianSkipsPlayForValuableBoardMove()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_wei009_1", nil, false, true)
+    local gear = give(room, enemy, "qiao__eight_diagram")
+    room:moveCardTo(gear, Card.PlayerEquip, enemy, fk.ReasonPut)
+    give(room, bot, "qiao__lightning")
+    local data = {phase = Player.Play}
+    room.logic:trigger(fk.EventPhaseChanging, bot, data)
+    lu.assertTrue(data.skipped)
+    lu.assertTrue(bot.ai:isFriend(room:getCardOwner(gear.id)))
+  end)
+end
+
+function suite:testChujianAcceptsLimitedRiskAgainstArmedSeat()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    room:handleAddLoseSkills(bot, "qiao__skill_han023_1", nil, false, true)
+    give(room, bot, "qiao__jink")
+    give(room, enemy, "qiao__slash")
+    room.current = enemy
+    room:setPlayerProperty(enemy, "phase", Player.Play)
+    room.logic:trigger(fk.EventPhaseStart, enemy, {phase = Player.Play})
+    lu.assertTrue(table.contains(enemy:getTableMark("qiao_han023_chujian_delay-phase"), bot.id))
+  end)
+end
+
+function suite:testShiluUsesReplacementWhenNoHandCanBeCycled()
+  scenario(function(room, bot)
+    local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
+    room.disabled_generals = {}
+    Discard.reset(room)
+    room:setTag(Guest.key, nil)
+    room:setBanner("all_kingdoms", {"wei", "shu", "wu", "qun"})
+    room.general_pile = {"qiao_heg__shu004", "qiao_heg__wu012", "qiao_heg__qun004"}
+    local old = bot.deputyGeneral
+    local reply = play(room, bot, "qiao__skill_am_wu122_1")
+    lu.assertEquals(reply.interaction_data, "qiao_shilu_change")
+    lu.assertNotEquals(bot.deputyGeneral, old)
+    lu.assertTrue(table.contains(bot:getTableMark("qiao_shilu-phase"), "qiao_shilu_change"))
+  end)
+end
+
+function suite:testZhuideGivesHeartsToFriendBeforeBurial()
+  scenario(function(room, bot, enemy, ally)
+    room:handleAddLoseSkills(bot, "qiao__skill_han007_2", nil, false, true)
+    give(room, bot, "qiao__slash", 2, Card.Heart)
+    give(room, bot, "qiao__jink", 3, Card.Heart)
+    give(room, bot, "qiao__slash", 4, Card.Spade)
+    room:killPlayer {who = bot, killer = enemy, extra_data = {ignorePunishment = true}}
+    lu.assertTrue(ally:getHandcardNum() >= 4)
+  end)
+end
+
+function suite:testYingzhengUsesOnlyPublicDeputyForAlly()
+  scenario(function(room, bot, _, ally)
+    local function change()
+      return room:askToSkillInvoke(bot, {skill_name = "qiao__skill_jin020_1",
+        prompt = "#qiao__skill_jin020_1-change::" .. ally.id})
+    end
+    lu.assertTrue(change())
+    ally:hideGeneral(true)
+    lu.assertFalse(change())
+  end)
+end
+
+function suite:testDiancaiChangesLowValueDeputy()
+  scenario(function(room, bot)
+    local choice = room:askToChoice(bot, {choices = {"changeDeputy", "Cancel"},
+      skill_name = "qiao__skill_wu022_2", prompt = "#qiao__skill_wu022_2-change"})
+    lu.assertEquals(choice, "changeDeputy")
+  end)
+end
+
+function suite:testYujueHidesMoreValuableVisibleGeneral()
+  scenario(function(room, bot, enemy)
+    fixture.installDualGenerals(room, enemy, {main = "qiao_test__shu_1", deputy = "qiao_heg__shu004", kingdom = "shu"})
+    local main = "qiao_han003_hide_main:::" .. enemy.general
+    local deputy = "qiao_han003_hide_deputy:::" .. enemy.deputyGeneral
+    local choice = room:askToChoice(bot, {choices = {main, deputy}, skill_name = "qiao__skill_han003_1",
+      prompt = "#qiao__skill_han003_1-hide::" .. enemy.id})
+    lu.assertEquals(choice, deputy)
+  end)
+end
+
 return {name = "qiao_robot_skill_decisions"}

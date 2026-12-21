@@ -1,7 +1,11 @@
 local GeneralActions = require "packages.qiao.pkg.qiao_mode.ai.general_actions"
+local BuchenFollowups = require "packages.qiao.pkg.qiao_mode.ai.buchen_followups"
 local Contests = require "packages.qiao.pkg.qiao_mode.ai.contests"
 local activeButtons = table.simpleClone(GeneralActions.stages)
 activeButtons.qiao__skill_wei020_1 = "draw"
+activeButtons.qiao__skill_wu038_1 = "recast"
+activeButtons.qiao__skill_am_wu122_1 = "last"
+activeButtons.qiao__skill_wujin046_1 = "damage"
 for name, stage in pairs(Contests.stages) do activeButtons[name] = stage end
 local GeneralRequests = require "packages.qiao.pkg.qiao_mode.ai.general_requests"
 local BuchenDecisions = require "packages.qiao.pkg.qiao_mode.ai.buchen_decisions"
@@ -201,7 +205,8 @@ function M.invoke(ai, data)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
   if original == "qiao__skill_qunwu254_1" and key == "" then return RoundSkills.raoxi(ai) end
-  local request = Contests.invoke(ai, key, fields)
+  local request = BuchenFollowups.invoke(ai, original, key)
+  if request == nil then request = Contests.invoke(ai, key, fields) end
   if request == nil then request = GeneralRequests.invoke(ai, original, key, fields) end
   if request == nil then request = BuchenDecisions.invoke(ai, original) end
   if request ~= nil then return request end
@@ -253,7 +258,8 @@ function M.active(ai, data)
     if reply ~= nil then return reply end
   end
   if key == "#qiao-jinchong-replace" then return Pindian.jinchong(ai, M.promptTarget(ai, fields, 3)) or "" end
-  local decision = Contests.active(ai, skill, key, extra)
+  local decision = BuchenFollowups.active(ai, key, fields, extra)
+  if decision == nil then decision = Contests.active(ai, skill, key, extra) end
   if decision == nil then decision = Declarations.active(ai, skill, key, extra) end
   if decision == nil then decision = GeneralRequests.active(ai, skill, key, fields, extra, cancelable) end
   if decision == nil then decision = BuchenDecisions.active(ai, skill, key, fields, extra, cancelable) end
@@ -844,7 +850,8 @@ function M.chosen(ai, data)
   local retinueChoice = StandardRetinue.chosen(ai, key, target)
   if retinueChoice ~= nil then return retinueChoice end
   if target then
-    local chosen = GeneralRequests.chosen(ai, key, target, areas) or BuchenDecisions.chosen(ai, key, target, areas)
+    local chosen = BuchenFollowups.chosen(ai, key, target, areas)
+      or GeneralRequests.chosen(ai, key, target, areas) or BuchenDecisions.chosen(ai, key, target, areas)
     if chosen then return chosen end
     local sp = SpRequests.chosen(ai, key, target, areas)
     if sp ~= nil then return sp end
@@ -949,7 +956,8 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
-  local decision = Contests.choice(ai, fields[1]) or GeneralRequests.choice(ai, skillName, choices, fields)
+  local decision = BuchenFollowups.choice(ai, skillName, choices)
+    or Contests.choice(ai, fields[1]) or GeneralRequests.choice(ai, skillName, choices, fields)
     or BuchenDecisions.choice(ai, skillName, choices, fields)
   if decision ~= nil then return decision == "" and {} or {decision} end
   local cooperative = Cooperation.choice(ai, choices, fields)
@@ -957,6 +965,9 @@ function M.choice(ai, data)
   if cooperative then return { cooperative } end
   local sp = SpRequests.choice(ai, choices, fields[1], fields)
   if sp ~= nil then return sp end
+  if prompt == "#HegRevealGenerals" and skillName == "qiao__skill_wei084_1" then
+    return { ZonghengTriggers.revealWanggui(ai, choices) }
+  end
   if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
     return option:startsWith("qiao_wild_ascend::")
   end) then

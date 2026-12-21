@@ -794,6 +794,10 @@ function M.play(ai, stage, cuipoIndex, onlyName)
     local value = (not onlyName or card.name == onlyName) and M.priority(ai, card)
     if value and (not stage or stageOf(card) == stage) and (not cuipoIndex or M.matchesCuipo(ai, card, cuipoIndex)) then
       local slash = ai.command == "PlayCard" and card.trueName == "slash" and slashAdaptation(ai, card) or nil
+      if card.type == Card.TypeTrick and not card:isVirtual() and ai.player:hasShownSkill("qiao__skill_jin076_1")
+        and table.contains(ai.player:getPile("$qiao_nu_jinu"), id) then
+        value = value + Personality.binaryValue(ai, 0.5, 1)
+      end
       table.insert(candidates, { card = card, value = value, keep = Cost.value(ai, id), slash = slash })
     end
   end
