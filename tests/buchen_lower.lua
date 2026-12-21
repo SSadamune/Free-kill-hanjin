@@ -301,16 +301,23 @@ local function checkXisheDoubleKill(acceptFirst)
     room:setBanner("all_kingdoms", {"wei", "shu", "wu", "qun", "han", "jin"})
     room:setTag(Guest.key, nil)
     local name, sk = "qiao_heg__qun007", "qiao__skill_qun086_1"
-    room.general_pile = {name, "qiao_heg__qun012"}
+    room.general_pile = {}
     local halberd, armor = give(room, p, "halberd"), give(room, p, "eight_diagram")
     room:moveCardTo({halberd.id, armor.id}, Card.PlayerEquip, p, fk.ReasonPut, "test")
     other.hp, third.hp = 1, 1
     room.current, other.phase = other, Player.Start
-    local prompts = 0
+    local prompts, deaths = 0, 0
+    T.observeDeathed(room, function(dead)
+      if dead ~= other and dead ~= third then return end
+      deaths = deaths + 1
+      -- 第六步才有候选，提前判断候选会漏掉第一次询问。
+      if deaths == 1 then room.general_pile = {name, "qiao_heg__qun012"} end
+    end)
     T.withSkillRequests(room, sk, {
       askToDiscard = function() return {armor.id} end,
       askToSkillInvoke = function()
         prompts = prompts + 1
+        lu.assertEquals(deaths, prompts, "每名死者进入死亡后时机，才可询问〖袭射〗变更副将")
         return acceptFirst or prompts == 2
       end,
       askToCustomDialog = function(_, who, req)

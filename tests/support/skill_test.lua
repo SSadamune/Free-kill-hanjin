@@ -1,5 +1,5 @@
 -- Shared deterministic national-war fixtures for skill suites.
--- Public API: installDualGenerals, installBlankGenerals, withSkillRequests.
+-- Public API: installDualGenerals, installBlankGenerals, observeDeathed, withSkillRequests.
 -- Return values are not part of the API; callers must not rely on them.
 -- Room-mutating helpers must be called inside FkTest.runInRoom; they never
 -- install process globals of their own.
@@ -73,6 +73,18 @@ function M.installBlankGenerals(room, kingdoms)
       kingdom = kingdom,
     })
   end
+end
+
+--- Observe each death once after burial and rewards, before any Deathed skill triggers.
+function M.observeDeathed(room, observe)
+  checkRoom(room)
+  local probe = fk.CreateSkill { name = "#qiao_test_deathed_probe" }
+  probe:addEffect(fk.Deathed, {
+    global = true,
+    can_refresh = function(self, event, target, player) return target == player end,
+    on_refresh = function(self, event, target, player, data) observe(target, data) end,
+  })
+  room:addSkill(probe:createSkill())
 end
 
 --- Override room request methods only for requests whose params.skill_name
