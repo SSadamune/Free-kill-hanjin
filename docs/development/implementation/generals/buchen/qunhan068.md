@@ -10,6 +10,8 @@
 
 〖自封〗须在其他角色使用或打出非转化的【闪】时触发，刘焉可以选择将该【闪】当【乐不思蜀】置于判定区，或者改为获得判定区中已有的一张【乐不思蜀】。 接线入口为 `fk.CardUsing`、`fk.CardResponding`。 [qiao__skill_qunhan068_1](../../../../../pkg/qiao_buchen/skills/skill_qunhan068_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。优先取回判定区的【乐不思蜀】，否则结合阶段和手牌数判断是否布置。
+
 <a id="qunhan068-2"></a>
 
 ## 〖据险〗

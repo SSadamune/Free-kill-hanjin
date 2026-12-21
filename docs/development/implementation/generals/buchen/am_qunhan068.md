@@ -18,6 +18,8 @@
 
 〖图射〗只在这次用牌的第一次“指定目标后”检查一次；如果当前用牌序号与此时的目标角色数相等，刘焉就可以摸等量的牌，同一次用牌不会再次提供发动机会。 接线入口为 `fk.TargetSpecified`。 [qiao__skill_am_qunhan068_2](../../../../../pkg/qiao_buchen/skills/skill_am_qunhan068_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。在能获得摸牌收益时接受技能。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/am-qun-han068-liuyan.md#验收场景)

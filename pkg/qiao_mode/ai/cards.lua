@@ -670,8 +670,30 @@ function M.selectCollateral(ai, card)
   end
 end
 
+local function imperialOrder(ai, card)
+  local targets = card:getFixedTargets(ai.player, ai.handler.extra_data) or {}
+  local value = -attackCost(ai, card)
+  local canFinish = #targets > 0
+  for _, to in ipairs(targets) do
+    if ai.player:isProhibited(to, card) then
+      canFinish = false
+    elseif to == ai.player then
+      if to:prohibitReveal() and to:prohibitReveal(true) then return false end
+      value = value + Income.unknown(ai, to)
+    else
+      -- Revealing gives an unknown seat a card but also makes its side public.
+      value = value - Income.unknown(ai, to) * 0.25
+    end
+  end
+  if canFinish and not require("packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han").holder(ai.room) then
+    value = value + Income.unknown(ai, ai.player)
+  end
+  return value > 0
+end
+
 local function playSelected(ai, card)
   local name = card.name
+  if name == "qiao__imperial_order" and ai:okButtonEnabled() and imperialOrder(ai, card) then return physicalReply(ai) end
   if selfBenefit[name] or name == "qiao__analeptic" or card.type == Card.TypeEquip then
     if ai:okButtonEnabled() then return physicalReply(ai) end
   elseif damage[name] or Removal.isCard(card) or enemyPhase[name] then
@@ -734,6 +756,7 @@ function M.priority(ai, card)
     end
   end
   local name = card.name
+  if name == "qiao__imperial_order" then return 70 end
   if name == "qiao__restore_heartland" then return 90 end
   if name == "qiao__analeptic" and ai.command == "PlayCard" and analepticWorth(ai, card) then return 65 end
   if name == "qiao__fire_attack" and fireSuits(ai, card) < 3 then return end

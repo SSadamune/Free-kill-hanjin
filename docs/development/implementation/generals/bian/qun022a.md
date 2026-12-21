@@ -29,3 +29,5 @@
 - **实现与接口** · 模式级规则 `qiao__bian_rules` 在 `fk.AfterCardTargetDeclared` 与 `fk.TargetSpecifying` 持续记录每张牌曾指定过的全部目标（`extra_data.qiao_ever_targets`，包含后续被【谦逊】等取消的目标）。【挠袭】在 `fk.CardUseFinished` 校验普通锦囊牌及本回合未发动过，合并当前与曾指定目标后预检：固定目标牌按完整固定目标集合判定，只要包含任一曾指定目标即整张禁止使用（不拆分剔除）；手选目标牌校验存在完全不重叠的合法组合，发动时先减 1 点体力上限，再通过 `room:askToUseVirtualCard` 传入 `exclusive_targets` 强制限制新目标与全部原目标不重叠。
 - **验证依据** · [bian_wu_qun_jin.lua](../../../../../tests/bian_wu_qun_jin.lua#L302)、`testQun022aNaoxiCancelledTargetAndXiongsuanCustomLimitedReset` 与 `testQun022aNaoxiCannotSplitFixedTargetsButAllowsDisjoint`。验证【洞烛先机】无新目标禁发、陆逊【谦逊】取消原目标后仍被排除、【火烧连营】队列扩大重叠时不得拆分而完全不重叠时仍可复用。
 - **未完成与边界** · 关联统领来源为 `{飞熊军 | 火攻}`，翼从实现见[飞熊军](retinue-feixiongjun.md#feixiongjun)。共通的人工验收范围见[开发状态](../../../status.md#当前验收基线)。
+
+[机器人策略](../../robot-ai.md#逐技能策略总表)。按原目标与新候选比较再次用锦囊的收益，复用原生虚拟用牌。

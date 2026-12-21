@@ -1,3 +1,4 @@
+local Declarations = require "packages.qiao.pkg.qiao_mode.ai.declarations"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
@@ -421,7 +422,7 @@ end
 
 function M.slash(ai)
   return convert(ai, "slash", Health.damage(ai, 0.5), true) or tianbing(ai, true) or ironSpine(ai)
-    or spearSlash(ai, true) or SpViewAs.answer(ai, "slash")
+    or spearSlash(ai, true) or SpViewAs.answer(ai, "slash") or Declarations.answer(ai, "slash")
 end
 
 function M.wine(ai) return wine(ai, false) end
@@ -497,6 +498,7 @@ function M.response(ai, pattern)
     or (pattern == "slash" and tianbing(ai, false))
     or (pattern == "slash" and spearSlash(ai, false, budget))
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget)) or SpViewAs.answer(ai, pattern, budget)
+    or Declarations.answer(ai, pattern, budget)
 end
 
 function M.previewAnswer(ai, name, command, data, excluded)
@@ -582,7 +584,8 @@ function M.nullification(ai, effect)
   end
   local budget = threat - 0.000001
   return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, national)
-    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget) or "", threat, national
+    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget)
+    or Declarations.answer(ai, "nullification", budget) or "", threat, national
 end
 
 function M.rescue(ai, data)
@@ -609,7 +612,7 @@ function M.rescue(ai, data)
   local budget = benefit - 1e-8
   return (target ~= ai.player and Cards.respond(ai, data[2], benefit, price)) or convert(ai, "peach", budget, false)
     or HegemonyMarks.rescue(ai, target, benefit)
-    or SpViewAs.answer(ai, "peach", budget)
+    or SpViewAs.answer(ai, "peach", budget) or Declarations.answer(ai, "peach", budget)
     or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true))
     or (ai:isFriend(target) and BuchenResponse.aocai(ai)) or "",
     target == ai.player and recovery

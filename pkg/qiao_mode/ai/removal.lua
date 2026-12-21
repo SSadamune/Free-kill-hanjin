@@ -93,6 +93,8 @@ local function equipmentLoss(ai, target, card, id)
   return score - rebound + Protection.equipmentLoss(ai, target, id)
 end
 
+M.equipmentLoss = equipmentLoss
+
 function M.discardLoss(ai, target, count, excluded)
   local handCosts, equipCosts = {}, {}
   local unknown = Income.unknown(ai, target)

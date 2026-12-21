@@ -10,6 +10,8 @@
 
 其他角色进入濒死状态时，`fk.EnterDying` 询问刘氏是否发动〖躬亲〗。发动后摸四张牌，选择弃置的牌，在移牌前记录各牌的有效花色。弃置结算后，若四种花色齐备且双方仍在场，刘氏视为对濒死角色使用【桃】。[〖躬亲〗入口](../../../../../pkg/qiao_buchen/skills/skill_jinhan092_1.lua) · [共用救援流程](../../../../../pkg/qiao_buchen/middle/common.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L60)。为友方濒死发动，优先凑齐四花色，否则保留高价值牌。
+
 <a id="jinhan092-2"></a>
 
 ## 〖结草〗

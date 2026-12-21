@@ -18,6 +18,8 @@
 
 〖昭心〗在司马昭受到伤害后可以发动，发动时必须先展示所有手牌，再选择一名手牌数小于等于自己的其他角色，与其交换全部手牌。 接线入口为 `fk.Damaged`。 [qiao__skill_am_jinwei003_2](../../../../../pkg/qiao_buchen/skills/skill_am_jinwei003_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。计入展示后整手交换的价值，从符合条件的角色中选择。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/am-jin-wei003-simazhao.md#验收场景)

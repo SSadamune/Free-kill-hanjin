@@ -36,6 +36,8 @@ local function moveScore(ai, from, to, id)
   return Diplomacy.actionScore(ai, changes, 0), changes
 end
 
+M.moveScore = moveScore
+
 local function pairScore(ai, from, to, zone, allowed)
   if from == to then return end
   local best
