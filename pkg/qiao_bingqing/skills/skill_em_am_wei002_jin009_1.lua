@@ -5,27 +5,39 @@ local H = require "packages.hegemony.util"
 local skill = fk.CreateSkill { name = S.flag }
 skill.qiaoImplemented = true
 
--- 死者在 BeforeGameOverJudge 已离开 alive_players，先于继位窗口保存死亡时的势力。
+local function canRecordSolo(self, event, target, p, data)
+  return data.killer == p and p:hasShownSkill(skill.name) and target.kingdom ~= "unknown"
+    and (data.qiao_fenshi_solo == nil or data.qiao_fenshi_faction ~= target.kingdom)
+end
+
+-- 死者已离开在场列表，只需检查是否还有同势力角色。
+local function recordSolo(self, event, target, p, data)
+  local faction = H.getKingdom(target)
+  data.qiao_fenshi_faction = target.kingdom
+  data.qiao_fenshi_solo = not table.find(p.room:getPresentPlayers(), function(other)
+    return other ~= target and H.getKingdom(other) == faction
+  end)
+end
+
+-- 已确定势力时保留继位前的判定，避免继位改变在场人数。
 skill:addEffect(fk.BeforeGameOverJudge, {
   global = true,
-  can_refresh = function(self, event, target, p, data)
-    return data.killer == p and p:hasShownSkill(skill.name) and target.kingdom ~= "unknown"
-  end,
-  on_refresh = function(self, event, target, p, data)
-    local faction = H.getKingdom(target)
-    data.qiao_fenshi_faction = target.kingdom
-    data.qiao_fenshi_solo = not table.find(p.room:getPresentPlayers(), function(other)
-      return other ~= target and H.getKingdom(other) == faction
-    end)
-  end,
+  can_refresh = canRecordSolo,
+  on_refresh = recordSolo,
 })
 skill:addEffect(fk.Death, {
+  -- GameOverJudge 翻牌后，势力新确定或改变时，在〖功獒〗等死亡时技能之前补判。
+  can_refresh = canRecordSolo,
+  on_refresh = recordSolo,
+})
+-- 死亡弃牌、击杀奖惩和君死转野均已完成。孤军和灭国共用一次大旗奖励。
+skill:addEffect(fk.Deathed, {
   can_trigger = function(self, event, target, p, data)
-    return data.killer == p and p:hasShownSkill(skill.name) and data.qiao_fenshi_solo
+    return data.killer == p and not p.dead and p:hasShownSkill(skill.name)
+      and (data.qiao_fenshi_solo or data.qiao_fenshi_extinct)
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, p, data)
-    data.qiao_fenshi_rewarded = true
     S.grantSpoils(p.room, p, data.qiao_fenshi_faction)
   end,
 })
