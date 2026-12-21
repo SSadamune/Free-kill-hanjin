@@ -10,6 +10,10 @@
 
 旗以独立技能 `qiao__tianxia_fenshilu` 接入，按钮和〖嘉平〗分离。按场上实际势力开放相应技能，支付一张手牌置底，保留原技能的用牌、目标和时机。永久获得相应技能后，可从其自身入口发动。杀死孤军时按死者势力获技，已有该技能或没有对应技能则摸三张。持有者头像的「纷势录」标签打开技能/状态面板，逐项显示已获得、可发动或无法发动及描述。[旗效果](../../../../../pkg/qiao_bingqing/skills/skill_em_am_wei002_jin009_flag.lua) · [面板数据](../../../../../pkg/qiao_bingqing/fa_simayi.lua) · [面板组件](../../../../../pkg/qiao_bingqing/qml/FenshiPanel.qml)
 
+原先只在 `BeforeGameOverJudge` 记录孤军，生前未确定势力的死者会漏判。[〖嘉平〗](../../../../../pkg/qiao_bingqing/skills/skill_em_am_wei002_jin009_1.lua)保留继位前已确定的结果。国战在 `GameOverJudge` 翻牌后，若死者势力刚确定或发生变化，在 `Death` 的刷新阶段按实际势力检查场上是否还有同势力角色。判定早于〖功獒〗造成的伤害。[君死转野](../../../../../pkg/qiao_mode/skills/ascension_rule.lua)完成后另记灭国结果，两种情况在 `Deathed` 统一结算一次获技或摸三张。[死亡翻牌裁定](../../../../rules/generals/em-am-wei002-jin009-simayi.md#大旗--天下纷势录)
+
+[野君专项](../../../../../tests/fa_wild_lord.lua)通过 28/28。野君司马懿配诸葛诞击杀双暗角色，翻牌后为汉孤军时获得〖连计〗或在已有技能时摸三张，另有汉角色时只结算〖功獒〗。用例在死亡后技能发动前检查手牌数和技能归属，也核对君刘禅死亡后保蜀与全部归附两种结果。
+
 ## 攒势
 
 只将当前可见的底牌列表同步给本人。出牌阶段和询问使用牌时均可选取合法的底牌，通常按实体牌结算。宣告使用后计一次，每回合独立计数。角色状态栏显示「攒势 已发动次数/上限」，未发动时为「攒势 0/3」。牌堆移动、洗牌、技能变化及重连会更新可见列表。[底牌视图](../../../../../pkg/qiao_bingqing/fa_simayi.lua) · [〖攒势〗入口](../../../../../pkg/qiao_bingqing/skills/skill_em_am_wei002_jin009_2.lua) · [状态显示](../../../../../pkg/qiao_mode/skill_status.lua)
