@@ -10,6 +10,8 @@
 
 〖监牧〗的时机写为“指定目标时”，但实际上位于规则集的“选择目标后”。 接线入口为 `fk.AfterCardTargetDeclared`。 [qiao__skill_am_qunhan068_1](../../../../../pkg/qiao_buchen/skills/skill_am_qunhan068_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L587)。按距离与当前合法目标比较增加或取消目标，计入取得牌的收益，并为需要子目标的牌选择合法组合。
+
 <a id="am-qunhan068-2"></a>
 
 ## 〖图射〗
