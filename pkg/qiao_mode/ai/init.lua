@@ -321,7 +321,7 @@ function Robot:handleAskForPoxi(data)
   local pack = Skills.poxi(self, data)
   if pack then return pack end
   local prompt = data.extra_data.prompt
-  local card = boardCards(self, prompt, data.data)
+  local card = boardCards(self, prompt, data.data, data.cancelable == false)
   if card then return card end
   if prompt == "#qiao__sihai_liuqian-choose" then
     local target = self.room:getPlayerById(data.extra_data.to)

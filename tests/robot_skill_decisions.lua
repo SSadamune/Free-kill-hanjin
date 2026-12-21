@@ -405,4 +405,110 @@ function suite:testPiaoluKeepsTreasureAgainstWeakFaction()
   end)
 end
 
+local function twoSides(room)
+  fixture.installBlankGenerals(room, {"wei", "shu", "wei", "shu", "wei", "shu", "wei", "shu"})
+end
+
+function suite:testMizhaoGivesToAllyBeforeChoosingOpponent()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    local card = give(room, bot, "qiao__slash", 13)
+    give(room, enemy, "qiao__slash", 1)
+    local hp = enemy.hp
+    local reply = play(room, bot, "qiao__skill_han001_2")
+    lu.assertEquals(reply.card.subcards, {card.id})
+    lu.assertTrue(bot.ai:isFriend(room:getPlayerById(reply.targets[1])))
+    lu.assertEquals(enemy.hp, hp - 1)
+  end)
+end
+
+function suite:testKannanWinsAndChoosesCardForBonus()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    local loot = give(room, enemy, "qiao__slash", 1)
+    give(room, bot, "qiao__slash", 13)
+    play(room, bot, "qiao__skill_han017_1")
+    lu.assertEquals(bot:getMark("@[qiao_kannan_damage]-turn"), 1)
+    lu.assertTrue(table.contains(bot:getCardIds("h"), loot.id))
+  end)
+end
+
+function suite:testMouzhuTakesFromLargerEnemyHand()
+  scenario(function(room, bot, enemy)
+    give(room, enemy, "qiao__jink")
+    give(room, enemy, "qiao__slash")
+    play(room, bot, "qiao__skill_han005_1")
+    lu.assertEquals(bot:getHandcardNum(), 1)
+    lu.assertEquals(enemy:getHandcardNum(), 1)
+  end)
+end
+
+function suite:testShiduReturnsHalfOfActualCombinedHand()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    for i = 1, 5 do give(room, enemy, "qiao__slash", i) end
+    give(room, bot, "qiao__jink", 13)
+    play(room, bot, "qiao__skill_jin008_2")
+    lu.assertEquals(bot:getHandcardNum(), 2)
+    lu.assertEquals(enemy:getHandcardNum(), 2)
+  end)
+end
+
+function suite:testLuyiOffersTrickAndKeepsHighCardForContest()
+  scenario(function(room, bot, enemy)
+    twoSides(room)
+    give(room, enemy, "qiao__slash", 2)
+    local offer = give(room, bot, "qiao__lightning", 1)
+    give(room, bot, "qiao__slash", 13)
+    local reply = play(room, bot, "qiao__skill_jinwu055_1")
+    lu.assertEquals(reply.card.subcards, {offer.id})
+    lu.assertTrue(table.contains(bot:getCardIds("h"), offer.id))
+    lu.assertTrue(enemy:isKongcheng())
+  end)
+end
+
+function suite:testFangzhuChoosesFourShortNamesAndStaysAlive()
+  scenario(function(room, bot)
+    room:setPlayerProperty(bot, "hp", 1)
+    bot:turnOver()
+    for i = 1, 4 do give(room, bot, "qiao__slash", i) end
+    give(room, bot, "qiao__threaten_emperor")
+    local ids = room:askToDiscard(bot, {min_num = 4, max_num = 4, include_equip = true,
+      skill_name = "qiao__skill_wei014_2", prompt = "#qiao__skill_wei014_2-discard", cancelable = true})
+    lu.assertEquals(#ids, 4)
+    local length = 0
+    for _, id in ipairs(ids) do length = length + utf8.len(Fk:translate(Fk:getCardById(id).name)) end
+    lu.assertTrue(length <= 7)
+  end)
+end
+
+function suite:testQiceComparesWholeHandAndLegalNames()
+  scenario(function(room, bot)
+    twoSides(room)
+    give(room, bot, "qiao__lightning")
+    give(room, bot, "qiao__lightning")
+    local reply = play(room, bot, "qiao__skill_wei020_1")
+    lu.assertIsString(reply.interaction_data)
+    lu.assertNotEquals(reply.interaction_data, "qiao__threaten_emperor")
+    lu.assertTrue(bot:getHandcardNum() >= 2)
+  end)
+end
+
+function suite:testDiaoduMovesFriendlyEquipmentAndTriggersDraw()
+  scenario(function(room, bot, _, ally)
+    local gear = give(room, ally, "qiao__eight_diagram")
+    room:moveCardTo(gear, Card.PlayerEquip, ally, fk.ReasonPut)
+    room:handleAddLoseSkills(bot, "qiao__skill_wu022_1", nil, false, true)
+    local turn = GameEvent.Turn:create(TurnData:new(bot, "game_rule", {Player.Start}))
+    function turn:main()
+      room:setPlayerProperty(bot, "phase", Player.Start)
+      room.logic:trigger(fk.EventPhaseStart, bot, {})
+    end
+    turn:exec()
+    lu.assertEquals(room:getCardOwner(gear.id).id, bot.id)
+    lu.assertEquals(room:getCardArea(gear.id), Card.PlayerEquip)
+    lu.assertTrue(bot:getHandcardNum() > 0)
+  end)
+end
+
 return {name = "qiao_robot_skill_decisions"}

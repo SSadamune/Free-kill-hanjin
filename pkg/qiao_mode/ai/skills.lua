@@ -1,4 +1,8 @@
 local GeneralActions = require "packages.qiao.pkg.qiao_mode.ai.general_actions"
+local Contests = require "packages.qiao.pkg.qiao_mode.ai.contests"
+local activeButtons = table.simpleClone(GeneralActions.stages)
+activeButtons.qiao__skill_wei020_1 = "draw"
+for name, stage in pairs(Contests.stages) do activeButtons[name] = stage end
 local GeneralRequests = require "packages.qiao.pkg.qiao_mode.ai.general_requests"
 local BuchenDecisions = require "packages.qiao.pkg.qiao_mode.ai.buchen_decisions"
 local Declarations = require "packages.qiao.pkg.qiao_mode.ai.declarations"
@@ -197,7 +201,8 @@ function M.invoke(ai, data)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
   if original == "qiao__skill_qunwu254_1" and key == "" then return RoundSkills.raoxi(ai) end
-  local request = GeneralRequests.invoke(ai, original, key, fields)
+  local request = Contests.invoke(ai, key, fields)
+  if request == nil then request = GeneralRequests.invoke(ai, original, key, fields) end
   if request == nil then request = BuchenDecisions.invoke(ai, original) end
   if request ~= nil then return request end
   local sp = SpTriggers.invoke(ai, original, key, fields)
@@ -248,7 +253,8 @@ function M.active(ai, data)
     if reply ~= nil then return reply end
   end
   if key == "#qiao-jinchong-replace" then return Pindian.jinchong(ai, M.promptTarget(ai, fields, 3)) or "" end
-  local decision = Declarations.active(ai, skill, key, extra)
+  local decision = Contests.active(ai, skill, key, extra)
+  if decision == nil then decision = Declarations.active(ai, skill, key, extra) end
   if decision == nil then decision = GeneralRequests.active(ai, skill, key, fields, extra, cancelable) end
   if decision == nil then decision = BuchenDecisions.active(ai, skill, key, fields, extra, cancelable) end
   if decision ~= nil then return decision end
@@ -734,12 +740,12 @@ function M.play(ai, stage)
   if marker then return marker end
   local flag = LordFlags.play(ai, stage)
   if flag then return flag end
-  Declarations.prepare(ai, GeneralActions.stages)
+  Declarations.prepare(ai, activeButtons)
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
   for _, button in ipairs(buttons) do
     local name = limitedPolicyName(button)
-    local sp = GeneralActions.play(ai, name, stage, button) or Declarations.play(ai, button, stage)
+    local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button) or Declarations.play(ai, button, stage)
       or SpPlay.play(ai, button, stage)
     if sp then return sp end
     if name == "qiao__skill_em_wu010_3" and stage == "disrupt" then
@@ -847,8 +853,9 @@ function M.chosen(ai, data)
       or Buchen.chosen(ai, key, fields, target, areas) or LordFlags.chosen(ai, key, target, areas)
     if pack then return pack end
   end
-  if key == "#qiao__skill_wu022_1-card" and type(areas) == "string" and target then
-    return Expansion.diaoduCard(ai, target, target:getCardIds(areas))
+  if key == "#qiao__skill_wu022_1-card" and target then
+    local ids = type(areas) == "string" and target:getCardIds(areas) or Requests.publicCards(areas)
+    return require("packages.qiao.pkg.qiao_mode.ai.phase_decisions").diaoduCard(ai, target, ids)
   end
   if type(areas) == "table" and target then
     local ids = {}
@@ -925,7 +932,7 @@ function M.chosen(ai, data)
 end
 
 function M.poxi(ai, data)
-  local selected = BuchenDecisions.poxi(ai, data)
+  local selected = Contests.poxi(ai, data) or BuchenDecisions.poxi(ai, data)
   if selected then return selected end
   local cooperative = Cooperation.poxi(ai, data)
   if cooperative == nil then cooperative = Followups.poxi(ai, data) end
@@ -942,7 +949,7 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
-  local decision = GeneralRequests.choice(ai, skillName, choices, fields)
+  local decision = Contests.choice(ai, fields[1]) or GeneralRequests.choice(ai, skillName, choices, fields)
     or BuchenDecisions.choice(ai, skillName, choices, fields)
   if decision ~= nil then return decision == "" and {} or {decision} end
   local cooperative = Cooperation.choice(ai, choices, fields)
