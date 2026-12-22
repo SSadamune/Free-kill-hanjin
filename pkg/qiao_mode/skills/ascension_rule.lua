@@ -115,10 +115,10 @@ skill:addEffect(fk.BuryVictim, {
     data.qiaoLordConversion = nil
     A.convert_to_wild(player.room, player, plan.kingdom, plan.country, plan.keepShu)
     local killer = data.killer
-    if plan.country and not data.qiao_fenshi_rewarded and killer and killer:hasShownSkill("qiao__skill_em_am_wei002_jin009_1")
+    if plan.country and killer and killer:hasShownSkill("qiao__skill_em_am_wei002_jin009_1")
       and not table.find(player.room:getPresentPlayers(), function(p) return p.kingdom == plan.kingdom end) then
-      data.qiao_fenshi_rewarded = true
-      require("packages.qiao.pkg.qiao_bingqing.fa_simayi").grantSpoils(player.room, killer, plan.kingdom)
+      -- 仅在保蜀等选择全部结束后记录灭国，奖励由〖嘉平〗在死亡后统一发放。
+      data.qiao_fenshi_extinct = true
     end
     local pending = (player.room:getTag("qiao_pending_lord_conversion") or 1) - 1
     player.room:setTag("qiao_pending_lord_conversion", pending > 0 and pending or nil)

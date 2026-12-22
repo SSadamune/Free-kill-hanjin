@@ -20,6 +20,8 @@
 
 发动〖烈节〗时，卫兹先弃置至多两张牌并摸等量的牌，再统计此次实际弃置的红色牌张数 X，令伤害来源选择一项：让卫兹再摸 X 张牌，或者由伤害来源自己弃置 X 张牌。 接线入口为 `fk.Damaged`。 [qiao__skill_hanwei032_2](../../../../../pkg/qiao_buchen/skills/skill_hanwei032_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L527)。受伤者按牌色、留牌价值和可用回复选牌，优先利用低价值红牌。伤害来源按摸牌与自弃代价决定回应。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/han-wei032-weizi.md#验收场景)

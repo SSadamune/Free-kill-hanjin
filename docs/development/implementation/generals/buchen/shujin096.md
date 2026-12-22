@@ -18,6 +18,8 @@
 
 〖死拒〗须通过实际执行叠置来换取视为使用任意一种伤害锦囊牌，其〈孤军〉应变效果按本次用牌时的条件结算。牌名选择使用 `ComboBox` 显示牌名译文（原 `CardNameBox` 对万箭齐发显示空框），`view_as` 再按译文反查实际牌名。 接线入口为 `viewas`。 [qiao__skill_shujin096_2](../../../../../pkg/qiao_buchen/skills/skill_shujin096_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L276)。按叠置代价和孤军条件比较伤害锦囊及目标，使用面板提供的牌名译文。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/shu-jin096-huoyi.md#验收场景)

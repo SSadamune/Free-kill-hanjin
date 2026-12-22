@@ -292,7 +292,7 @@ function Testqiao_wei_retinues:testHuweijunOtherTurnDamageAllowsMove()
   lu.assertEquals(room:getCardOwner(equip).id, p1().id)
 end
 
-function Testqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
+local function checkNiujinKill(friendly)
   local room = FkTest.room
   grant(p1(), NJ)
   lu.assertTrue(p1():hasSkill(NJ))
@@ -302,6 +302,9 @@ function Testqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
   setHand(room, p2(), {})
   setHand(room, p3(), {})
   inRoom(function()
+    if friendly then
+      skill_test.installDualGenerals(room, p3(), {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+    end
     p3().maxHp = p3():getGeneralMaxHp()
     p3().hp = 1
   end)
@@ -309,6 +312,12 @@ function Testqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
   installUseProbe(room, uses)
   local reward = { moves = 0, cards = 0 }
   installMoveProbe(room, reward)
+  local beforeReward
+  inRoom(function()
+    skill_test.observeDeathed(room, function(dead)
+      if dead == p3() then beforeReward = {p1():getHandcardNum(), reward.cards} end
+    end)
+  end)
   FkTest.setNextReplies(p1(), {
     FkTest.ReplyUseSkill(WUSHENG, { p3() }, { slashMaterial }),
     "",
@@ -325,11 +334,22 @@ function Testqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
   lu.assertEquals(p1():usedCardTimes("slash", Player.HistoryTurn), slashCount,
     "牛金实际使用的【杀】不计入普通出杀次数")
   lu.assertTrue(p3().dead)
-  -- 牛金奖励必须恰好一次、恰好3张；另加标准国战击杀不同势力角色的正常奖励1张。
+  -- 同势力击杀先弃光手牌和装备，异势力击杀先摸一张。随后两者均再摸三张。
+  local normalReward = friendly and 0 or 1
+  lu.assertEquals(beforeReward, {normalReward, 0})
+  if friendly then lu.assertEquals(#p1():getCardIds("e"), 0) end
   lu.assertEquals(reward.moves, 1)
   lu.assertEquals(reward.cards, 3)
-  lu.assertEquals(#p1():getCardIds("h"), 4)
+  lu.assertEquals(#p1():getCardIds("h"), normalReward + 3)
   lu.assertEquals(p1():usedSkillTimes(NJ, Player.HistoryGame), 1)
+end
+
+function Testqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
+  checkNiujinKill(false)
+end
+
+function Testqiao_wei_retinues:testNiujinDrawsAfterFriendlyKillPunishment()
+  checkNiujinKill(true)
 end
 
 --- 自由用牌窗口必须排除无响应时机的被动牌；客户端按同一请求数据禁止【闪】，

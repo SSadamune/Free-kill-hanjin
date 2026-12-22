@@ -343,9 +343,27 @@ end
 function play.qiao__skill_em_qun010_3(ai)
   if not ai.player:hasEmptyEquipSlot(Card.SubtypeArmor) then return end
   local peace = table.find(ai.room.discard_pile, function(id) return Fk:getCardById(id).name == "qiao__peace_spell" end)
-  if not peace then return end
+  local change = 0
+  if not peace then
+    local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
+    for _, owner in ipairs(ai.room:getPresentPlayers()) do
+      peace = table.find(owner:getCardIds("ej"), function(id) return Fk:getCardById(id).name == "qiao__peace_spell" end)
+      if peace then
+        change = Board.moveScore(ai, owner, nil, peace) or 0
+        if ai.room:getCardArea(peace) == Card.PlayerEquip then
+          if not ai:isEnemy(owner) then return end
+          local refund = Income.drawValue(ai, owner, 2) - (owner.hp > 1 and Health.damage(ai, 1) or 0)
+          change = change + Diplomacy.resourceScore(ai, owner, refund)
+        end
+        break
+      end
+    end
+  end
+  if not peace or ai.player:isHandAreaSealed() then return end
+  local budget = Cost.gainValue(ai, ai.player, Fk:getCardById(peace)) + change
   if table.find(ai.player:getCardIds("he"), function(id)
-    return Fk:getCardById(id).color == Card.Red and not ai.player:prohibitDiscard(id) and Cost.value(ai, id) <= 2
+    return id ~= peace and Fk:getCardById(id).color == Card.Red and not ai.player:prohibitDiscard(id)
+      and Cost.value(ai, id) < budget
   end) then return Request.reply(ai) end
 end
 

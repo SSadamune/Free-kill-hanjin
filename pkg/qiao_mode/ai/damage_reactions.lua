@@ -184,6 +184,9 @@ function M.responseCost(ai, reply, usedAs)
   for _, id in ipairs(reply.card and reply.card.subcards or {}) do
     value = value + Cost.value(ai, id, usedAs)
   end
+  if reply.card and reply.card.skill == "qiao__skill_jinwu055_2" then
+    value = value - require("packages.qiao.pkg.qiao_mode.ai.buchen_response").pofuValue(ai)
+  end
   return value
 end
 

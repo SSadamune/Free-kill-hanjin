@@ -5306,6 +5306,7 @@ end
 
 function Testqiao_robot_ai:testPackQiceTurnsOneCheapCardIntoForesight()
   scenario(function(room, player)
+    keepPublicOpponents(room, player) -- No legal target for Befriend Attacking.
     player.serverplayer:setState(fk.Player_Robot)
     room:handleAddLoseSkills(player, "qiao__skill_wei020_1", nil, false, true)
     local cost = give(room, player, "qiao__lightning")
@@ -6202,6 +6203,25 @@ function Testqiao_robot_ai:testSlashHoldingValueKeepsUseBasisBelowEffectAndSkill
     lu.assertTrue(adjustedUse > useValue)
     lu.assertTrue(adjustedHold > Diplomacy.pointsPerCard)
     lu.assertTrue(adjustedHold < adjustedUse)
+  end)
+end
+
+function Testqiao_robot_ai:testPackQicePrefersThreeDrawsWithSeveralPublicOpponents()
+  scenario(function(room, player)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_wei020_1", nil, false, true)
+    local cost = give(room, player, "qiao__lightning")
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__skill_wei020_1")
+    lu.assertEquals(action.interaction_data, "qiao__befriend_attacking")
+    lu.assertEquals(#action.targets, 1)
+    local to = room:getPlayerById(action.targets[1])
+    lu.assertTrue(player.ai:isEnemy(to))
+    local before = to:getHandcardNum()
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(player:getHandcardNum(), 3)
+    lu.assertEquals(to:getHandcardNum(), before + 1)
+    lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
   end)
 end
 
