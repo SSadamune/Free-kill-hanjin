@@ -416,7 +416,7 @@ end
 ---@param room Room
 ---@param victim ServerPlayer
 function M.flip_for_death(room, victim)
-  Deferred.resolveDeath(victim)
+  if Deferred.resolveDeath(victim, true) then victim.role = victim.kingdom end
   M.flip_generals_for_death(room, victim)
   M.ensure_death_kingdom(room, victim)
 end
@@ -555,7 +555,15 @@ end
 function M.on_before_game_over(room, victim, data)
   if victim:getMark(M.LORD_DEATH_MARK) == 1 then return end
   local main = M.actual_main(victim)
-  if main == nil or not Versions.is_lord(main) then return end
+  if main == nil or not Versions.is_lord(main) then
+    -- 引擎在本时机结束后立即按 role 发送阵亡日志。先确定声明并同步身份，
+    -- 保留双暗状态到 GameOverJudge，沿用原生翻牌、人数上限和〖嘉平〗归附。
+    if victim.rest <= 0 and not room:getTag("SkipGameRule") and Deferred.resolveDeath(victim, false) then
+      local choice = victim:getMark("__heg_kingdom")
+      victim.role = M.population_blocks(room, victim, choice) and "wild" or choice
+    end
+    return
+  end
   room:setPlayerMark(victim, M.LORD_DEATH_MARK, 1)
   local inherited, kingdom, successor = M.death_succession(room, victim)
   if Locked.isHumanVsAI(room) then return end

@@ -9,12 +9,10 @@
 -- `player.kingdom`（仍为 unknown），也不阻止首次明置时的自由选择。
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
-local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local M = {}
 
 M.settingKey = "qiao_defer_kingdom"
 M.tagKey = "qiao_deferred_kingdoms_v1"
-M.choiceMark = "qiao_private_deferred_choice"
 M.forceTag = "qiao_deferred_force_kingdom"
 
 local function isUnknown(kingdom)
@@ -99,9 +97,6 @@ function M.store(room, player, options)
     options = table.simpleClone(options),
   }
   room:setTag(M.tagKey, map)
-  if #options > 1 or player:getMark(M.choiceMark) ~= 0 then
-    PrivateMarks.setStored(room, player, M.choiceMark, #options > 1 and map[player.id] or 0, Util.TrueFunc)
-  end
 end
 
 ---@param room Room
@@ -109,7 +104,6 @@ end
 function M.clear(room, player)
   local map = room:getTag(M.tagKey)
   if not map or map[player.id] == nil then return end
-  if player:getMark(M.choiceMark) ~= 0 then PrivateMarks.setStored(room, player, M.choiceMark, 0, Util.TrueFunc) end
   map[player.id] = nil
   room:setTag(M.tagKey, next(map) ~= nil and map or nil)
 end
@@ -202,8 +196,9 @@ end
 ---死亡翻牌前确定势力：由死亡角色在全部合法候选中选择。仍为多候选时才询问；
 ---唯一候选直接采用。势力确定后不再保留延迟状态。
 ---@param player ServerPlayer
+---@param publish boolean @ 君主直接翻面，普通死者由 revealGeneral 公布并处理超员。
 ---@return boolean
-function M.resolveDeath(player)
+function M.resolveDeath(player, publish)
   local room = player.room
   if not M.pending(player) then return false end
   if not isUnknown(player.kingdom) then
@@ -212,7 +207,7 @@ function M.resolveDeath(player)
   end
   -- 野心家主将的死亡翻牌直接成为“野”，不从副将势力中另选。
   if player:getMark("__heg_wild") == 1 then
-    M.commit(room, player, "wild", true)
+    M.commit(room, player, "wild", publish)
     return true
   end
   local options = M.options(room, player)
@@ -223,7 +218,7 @@ function M.resolveDeath(player)
     choice = Selection.askKingdom(room, player, options)
   end
   if choice == nil then return false end
-  M.commit(room, player, choice, true)
+  M.commit(room, player, choice, publish)
   return true
 end
 

@@ -173,8 +173,8 @@ function Testqiao_deferred_kingdom:testDeathFlipLeavesFirstVanguardForNextLiving
   end)
 end
 
-local function mizhaoAfterDeclaration(pay)
-  opening({liuxie,"qiao_heg__qunwei048"}, function(room, owner, recipient, wu)
+local function mizhaoBeforeDeclaration(pair, choice)
+  opening(pair, function(room, owner, recipient, wu)
     lu.assertEquals(Deferred.options(room, owner), {"qun","wei"})
     recipient:revealGeneral(false)
     wu:revealGeneral(false)
@@ -184,10 +184,17 @@ local function mizhaoAfterDeclaration(pay)
     end
     local first = room:printCard("qiao__peach",Card.Heart,1).id
     local second = room:printCard("qiao__jink",Card.Heart,2).id
-    room:obtainCard(owner, {first,second}, false, fk.ReasonJustMove)
+    local spare = room:printCard("qiao__jink",Card.Club,3).id
+    room:obtainCard(owner, {first,second,spare}, false, fk.ReasonJustMove)
     room:setCurrent(owner)
     owner.phase = Player.Play
     owner:prelightSkill(Fk.skills[mizhao], true)
+    -- 即使声明群后只剩吴与自己不同，也必须在明置前一次交足两张。
+    local rejected = withAskKingdom(choice, function()
+      room:handleUseCardReply(owner, FkTest.ReplyUseSkill(mizhao, {recipient}, {first}))
+    end)
+    lu.assertEquals({rejected, owner.kingdom, owner:usedSkillTimes(mizhao, Player.HistoryPhase)}, {0, "unknown", 0})
+    lu.assertItemsEquals(owner:getCardIds("h"), {first, second, spare})
     local clientRoom = __dofile("../../../tests/support/client_room.lua")
     local reply
     clientRoom.run(room,function(players)
@@ -196,8 +203,12 @@ local function mizhaoAfterDeclaration(pay)
       h:setup()
       lu.assertTrue(h:skillButtonValidity(mizhao))
       h:selectSkill(mizhao,{selected=true})
+      lu.assertEquals(Fk.skills[mizhao]:getMinCardNum(players[owner.seat]), 2)
       h:update("CardItem",first,"click",{selected=true})
       h:update("Photo",recipient.id,"click",{selected=true})
+      lu.assertEquals({h.skill_name, h.pendings, Fk.skills[mizhao]:getMinCardNum(h.player)}, {mizhao, {first}, 2})
+      lu.assertFalse(h:feasible())
+      h:update("CardItem",second,"click",{selected=true})
       lu.assertTrue(h:feasible())
       local notify = ClientInstance.notifyUI
       ClientInstance.notifyUI = function(_,cmd,data) if cmd=="ReplyToServer" then reply=data end end
@@ -206,31 +217,22 @@ local function mizhaoAfterDeclaration(pay)
       h:_finish()
       assert(sent, failure)
     end)
-    lu.assertEquals(reply.card.subcards,{first})
-    local ask, supplements = room.askToUseActiveSkill, 0
-    function room:askToUseActiveSkill(p, params)
-      if params.skill_name=="choose_cards_skill" and params.extra_data.skillName==mizhao then
-        supplements = supplements + 1
-        lu.assertEquals({owner.kingdom,owner:usedSkillTimes(mizhao,Player.HistoryPhase)}, {"wei",0})
-        FkTest.setNextReplies(p, {pay and clientRoom.confirmCards(self,p,params,{second}) or ""})
-      end
-      return ask(self,p,params)
-    end
-    local calls = withAskKingdom("wei",function() room:handleUseCardReply(owner,reply) end)
-    room.askToUseActiveSkill = ask
-    lu.assertEquals({calls,owner.general,owner.kingdom}, {1,liuxie,"wei"})
-    lu.assertItemsEquals(recipient:getCardIds("h"),pay and {first,second} or {})
-    lu.assertEquals(owner:usedSkillTimes(mizhao,Player.HistoryPhase),pay and 1 or 0)
-    lu.assertEquals(supplements,1)
+    lu.assertItemsEquals(reply.card.subcards, {first, second})
+    local calls = withAskKingdom(choice, function() room:handleUseCardReply(owner, reply) end)
+    lu.assertEquals({calls, owner.kingdom}, {1, choice})
+    lu.assertEquals(owner.general, pair[1] == liuxie and liuxie or "anjiang")
+    lu.assertEquals(owner.deputyGeneral, pair[2] == liuxie and liuxie or "anjiang")
+    lu.assertItemsEquals(recipient:getCardIds("h"), {first, second})
+    lu.assertEquals(owner:usedSkillTimes(mizhao, Player.HistoryPhase), 1)
   end, true)
 end
 
-function Testqiao_deferred_kingdom:testMizhaoPaysTwoAfterDeclaringWei()
-  mizhaoAfterDeclaration(true)
+function Testqiao_deferred_kingdom:testMizhaoPaysTwoBeforeDeclaringWei()
+  mizhaoBeforeDeclaration({liuxie, "qiao_heg__qunwei048"}, "wei")
 end
 
-function Testqiao_deferred_kingdom:testMizhaoCancelsWithoutUsingPhaseQuota()
-  mizhaoAfterDeclaration(false)
+function Testqiao_deferred_kingdom:testMizhaoWithWildMainPaysTwoBeforeDeclaringQun()
+  mizhaoBeforeDeclaration({wildGongsun, liuxie}, "qun")
 end
 
 function Testqiao_deferred_kingdom:testModeDefaultsAndFreeSwitch()
@@ -484,20 +486,39 @@ function Testqiao_deferred_kingdom:testChosenFactionCanOverflowIntoWild()
   end)
 end
 
-function Testqiao_deferred_kingdom:testDeathFlipAsksDyingPlayerAndRevealsCards()
+local function checkDeathLog(killed, full)
   local room = createRoom()
   local player = room.players[1]
+  local logged, send = {}, room.sendLog
+  function room:sendLog(log, ...)
+    if log.from == player.id and (log.type == "#KillPlayer" or log.type == "#KillPlayerWithNoKiller") then
+      table.insert(logged, {log.type, log.arg, player:getMark("__heg_init_kingdom")})
+    end
+    return send(self, log, ...)
+  end
   FkTest.runInRoom(function()
     hiddenPair(room, player)
+    player.role = "wei"
+    if full then
+      for i = 2, 5 do room:setPlayerProperty(room.players[i], "kingdom", "shu") end
+    end
+    FkTest.setNextReplies(player, {{"shu"}})
+    room:killPlayer {who = player, killer = killed and room.players[2] or nil}
   end)
-  FkTest.setNextReplies(player, { { "shu" } })
-  FkTest.runInRoom(function()
-    room:killPlayer { who = player }
-  end)
-  lu.assertEquals(player.kingdom, "shu", "死亡翻牌应由死亡角色确定势力")
-  lu.assertEquals(player.general, DUAL_A, "死亡翻牌应亮出主将")
-  lu.assertEquals(player.deputyGeneral, DUAL_B, "死亡翻牌应亮出副将")
+  room.sendLog = send
+  local expected = full and "wild" or "shu"
+  lu.assertEquals(logged, {{killed and "#KillPlayer" or "#KillPlayerWithNoKiller", expected, "shu"}})
+  lu.assertEquals({player.kingdom, player.role}, {expected, expected})
+  lu.assertEquals({player.general, player.deputyGeneral}, {DUAL_A, DUAL_B})
   lu.assertNil(Deferred.options(room, player))
+end
+
+function Testqiao_deferred_kingdom:testDeathFlipAsksDyingPlayerBeforeLogging()
+  checkDeathLog(false, false)
+end
+
+function Testqiao_deferred_kingdom:testKillLogUsesWildWhenDeclaredFactionIsFull()
+  checkDeathLog(true, true)
 end
 
 function Testqiao_deferred_kingdom:testDeathFlipWithoutPendingUsesRecordedFaction()
