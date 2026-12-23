@@ -196,8 +196,9 @@ end
 ---死亡翻牌前确定势力：由死亡角色在全部合法候选中选择。仍为多候选时才询问；
 ---唯一候选直接采用。势力确定后不再保留延迟状态。
 ---@param player ServerPlayer
+---@param publish boolean @ 君主直接翻面，普通死者由 revealGeneral 公布并处理超员。
 ---@return boolean
-function M.resolveDeath(player)
+function M.resolveDeath(player, publish)
   local room = player.room
   if not M.pending(player) then return false end
   if not isUnknown(player.kingdom) then
@@ -206,7 +207,7 @@ function M.resolveDeath(player)
   end
   -- 野心家主将的死亡翻牌直接成为“野”，不从副将势力中另选。
   if player:getMark("__heg_wild") == 1 then
-    M.commit(room, player, "wild", true)
+    M.commit(room, player, "wild", publish)
     return true
   end
   local options = M.options(room, player)
@@ -217,7 +218,7 @@ function M.resolveDeath(player)
     choice = Selection.askKingdom(room, player, options)
   end
   if choice == nil then return false end
-  M.commit(room, player, choice, true)
+  M.commit(room, player, choice, publish)
   return true
 end
 
@@ -253,7 +254,7 @@ function M.prepareReveal(player, isDeputy)
   end
   -- 已由君主死亡、嘉平归附或建国确定为野心家的角色，不重新选择常规势力。
   local intended = player:getMark("__heg_kingdom")
-  if intended == "wild" or player.role == "wild"
+  if intended == "wild" or (player.role == "wild" and player:getMark("__heg_wild") ~= 1)
     or player:getMark("__heg_join_wild") ~= 0
     or player:getMark("__heg_construct_wild") ~= 0
     or player.tag.qiao_jiaping_country ~= nil then

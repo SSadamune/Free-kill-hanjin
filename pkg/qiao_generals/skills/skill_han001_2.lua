@@ -10,60 +10,22 @@ local skill = fk.CreateSkill {
 }
 
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
-local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 
---- 取技能计算所需的房间。服务端 ServerPlayer 有 room 字段；客户端
---- ClientPlayer 没有，改由引擎当前房间（Client 实例）提供 players/
---- alive_players 等同一套只读接口。客户端因此能按公开信息完成预测。
----@param player ServerPlayer | ClientPlayer
----@return Room | Client
-local function currentRoom(player)
-  return Fk:currentRoom()
-end
-
---- 当前实际势力的预测值。暗将尚未明置时，用本局势力标记和明置后的
---- 转野条件预测，保证选牌下限与明置后实际计算的 X 一致。
----@param player ServerPlayer | ClientPlayer
----@return string
-local function currentKingdom(player)
-  if player.kingdom ~= "unknown" then return player.kingdom end
-  local room = currentRoom(player)
-  local kingdom = player:getMark("__heg_kingdom")
-  if player:getMark("__heg_wild") == 1 then return "wild" end
-  if kingdom == nil or kingdom == "" or kingdom == "unknown" then return "unknown" end
-
-  -- 与汉晋公共明置/转野判定保持一致：君主按显式登记表识别，不按名字。
-  if Ascension.population_blocks(room, player, kingdom)
-    and not Ascension.has_lord(room, kingdom) then
-    return "wild"
-  end
-  return kingdom
-end
-
---- X：与当前角色不同、且已确定的实际势力数。每个野心家独立计数，
---- 全暗置的 unknown 不计。
----@param player ServerPlayer | ClientPlayer
----@return integer
-local function differentFactionCount(player)
-  local own = currentKingdom(player)
+-- 未定势力时，场上所有已确定势力均计入。只读取此时的公开状态。
+local function minimumCards(player)
   local seen, count = {}, 0
-  local alive = currentRoom(player):getPresentPlayers()
-  for _, p in ipairs(alive) do
+  for _, p in ipairs(Fk:currentRoom():getPresentPlayers()) do
     if p ~= player then
       local kingdom = p.kingdom
       if kingdom == "wild" then
         count = count + 1
-      elseif kingdom ~= "unknown" and kingdom ~= own and not seen[kingdom] then
+      elseif kingdom ~= "unknown" and kingdom ~= player.kingdom and not seen[kingdom] then
         seen[kingdom] = true
         count = count + 1
       end
     end
   end
-  return count
-end
-
-local function minimumCards(player)
-  return math.max(1, differentFactionCount(player))
+  return math.max(1, count)
 end
 
 local function ownedCards(player)
@@ -91,14 +53,17 @@ skill:addEffect("active", {
   prompt = function(self, player)
     return "#qiao__skill_han001_2-prompt:::" .. minimumCards(player)
   end,
+  -- handleCostData 早于 SkillEffect 的明置。声明势力不改变已经确认的消耗。
+  on_cost = function(self, player)
+    return { required = minimumCards(player) }
+  end,
   on_use = function(self, room, effect)
     local player = effect.from
     local to = effect.tos and effect.tos[1]
     if player.dead or to == nil or to == player or to.dead or to:isRemoved() then return end
     if not player:hasSkill(skill.name) then return end
 
-    local X = minimumCards(player)
-    local required = math.max(1, X)
+    local required = effect.cost_data and effect.cost_data.required or minimumCards(player)
     local owned = ownedCards(player)
     local cards = {}
     for _, id in ipairs(effect.cards or {}) do
