@@ -177,6 +177,92 @@ function Testqiao_jin_information:testShirenHiddenPickThenDeclareAndRevealOne()
   lu.assertFalse(table.contains(p4:getCardIds("h"), c4))
 end
 
+local function prepareHiddenWang(hideDeputy)
+  local room = prepare("qiao_heg__jin007", support.initQiaoRoomWithClientFirst)
+  local wang, jin = room.players[1], room.players[2]
+  inRoom(function()
+    skill_test.installDualGenerals(room, jin, {
+      main = "qiao_test__jin_1", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    wang:hideGeneral(false)
+    if hideDeputy then
+      wang:hideGeneral(true)
+      room:setPlayerProperty(wang, "kingdom", "unknown")
+    end
+    wang:prelightSkill(SHIREN, true)
+  end)
+  lu.assertEquals(jin.kingdom, "jin")
+  return room, wang, jin
+end
+
+function Testqiao_jin_information:testShirenKeepsTargetChosenBeforeRevealingWang()
+  local room, wang, jin = prepareHiddenWang(true)
+  local client = __dofile("../../../tests/support/client_room.lua")
+  local card = give(room, jin, { { "qiao__jink", Card.Heart, 4 } })[1]
+  local picked, declared, finished
+  FkTest.setRoomBreakpoint(wang, "AskForUseActiveSkill", function(data)
+    if data[2] == "#qiao__skill_jin007_1-invoke" then
+      lu.assertEquals(wang.kingdom, "unknown")
+      lu.assertEquals(wang.general, "anjiang")
+      lu.assertEquals(data[4].targets, { jin.id })
+      local reply = client.confirmSelection(room, wang, {
+        skill_name = data[1], prompt = data[2], cancelable = data[3], extra_data = data[4],
+      }, {}, { jin })
+      FkTest.setNextReplies(wang, { reply })
+      picked = true
+    elseif data[2] == "#qiao__skill_jin007_1-reveal" then
+      FkTest.setNextReplies(wang, { FkTest.ReplyChoosePlayer({ jin }) })
+    end
+    return false
+  end)
+  FkTest.setRoomBreakpoint(jin, "CustomDialog", function(data)
+    if data.component.model.prop.prompt:startsWith("#qiao__skill_jin007_1-declare") then
+      lu.assertEquals(wang.general, "qiao_heg__jin007")
+      lu.assertEquals(wang.kingdom, jin.kingdom)
+      FkTest.setNextReplies(jin, { { "qiao__jink" } })
+      declared = true
+    end
+    return false
+  end)
+  inRoom(function()
+    wang.phase = Player.Start
+    room.logic:trigger(fk.EventPhaseStart, wang, { phase = Player.Start })
+    finished = true
+  end)
+  lu.assertTrue(finished)
+  lu.assertTrue(picked, "双暗时可选择唯一有手牌的晋角色")
+  lu.assertTrue(declared, "亮将成为同势力后仍须声明并结算")
+  lu.assertTableContains(wang:getCardIds("h"), card)
+  lu.assertFalse(table.contains(jin:getCardIds("h"), card))
+end
+
+function Testqiao_jin_information:testShirenUsesCurrentKingdomWithRevealedDeputy()
+  local room, wang, jin = prepareHiddenWang(false)
+  local hidden = room.players[3]
+  local targets
+  inRoom(function()
+    hidden:hideGeneral(false)
+    hidden:hideGeneral(true)
+    room:setPlayerProperty(hidden, "kingdom", "unknown")
+  end)
+  give(room, jin, { { "qiao__peach" } })
+  give(room, hidden, { { "qiao__jink" } })
+  lu.assertEquals(wang.kingdom, "jin")
+  FkTest.setRoomBreakpoint(wang, "AskForUseActiveSkill", function(data)
+    if data[2] == "#qiao__skill_jin007_1-invoke" then
+      targets = data[4].targets
+      FkTest.setNextReplies(wang, { "" })
+    end
+    return false
+  end)
+  inRoom(function()
+    wang.phase = Player.Start
+    room.logic:trigger(fk.EventPhaseStart, wang, { phase = Player.Start })
+  end)
+  lu.assertEquals(targets, { hidden.id }, "已定晋时排除晋队友，保留未定势力角色")
+  lu.assertEquals(wang.general, "anjiang", "取消选人不亮将")
+end
+
 function Testqiao_jin_information:testShirenMatchingHanjinEquipmentLeavesOtherOwnersCard()
   local room = prepare("qiao_heg__jin007")
   local wang, owner, other = table.unpack(room.players, 1, 3)

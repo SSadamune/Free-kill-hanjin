@@ -37,12 +37,12 @@ local function storeDualFactions(room)
   room:setTag(Guest.key, map)
 end
 
-local function createRoom(mode, settings)
+local function createRoom(mode, kingdoms)
   local room = support.createRoom {
     mode = mode or "qiao_heg_mode",
     realSelection = true,
-    blankKingdoms = { "wu", "qun", "han", "jin", "wu", "qun", "han", "jin" },
-    settings = settings or {},
+    blankKingdoms = kingdoms or { "wu", "qun", "han", "jin", "wu", "qun", "han", "jin" },
+    settings = { qiao_faction_ban_enabled = false },
   }
   storeDualFactions(room)
   return room
@@ -235,6 +235,28 @@ function Testqiao_deferred_kingdom:testMizhaoWithWildMainPaysTwoBeforeDeclaringQ
   mizhaoBeforeDeclaration({wildGongsun, liuxie}, "qun")
 end
 
+function Testqiao_deferred_kingdom:testFactionLimitsIgnoreUndeclaredKingdom()
+  local room = createRoom()
+  local owner = room.players[1]
+  local function limits()
+    local result = {}
+    for _, name in ipairs({"qiao__skill_han013_1", "qiao__skill_han050_1"}) do
+      table.insert(result, Fk.skill_skels[name]:getMaxUseTime(owner, Player.HistoryPhase))
+    end
+    return result
+  end
+  local before, after
+  FkTest.runInRoom(function()
+    hiddenPair(room, owner)
+    -- 其余七人分属吴、群、汉、晋。占位魏不计，明置声明蜀后才多一种势力。
+    before = limits()
+    withAskKingdom("shu", function() owner:revealGeneral(false) end)
+    after = limits()
+  end)
+  lu.assertEquals(before, {4, 4})
+  lu.assertEquals(after, {5, 5})
+end
+
 function Testqiao_deferred_kingdom:testModeDefaultsAndFreeSwitch()
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.collection)))
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.collection, false)),
@@ -281,17 +303,18 @@ end
 function Testqiao_deferred_kingdom:testFirstRevealAsksAmongLegalFactions()
   local room = createRoom()
   local player = room.players[1]
+  local calls
   FkTest.runInRoom(function()
     hiddenPair(room, player)
-    local calls = withAskKingdom("shu", function()
+    calls = withAskKingdom("shu", function()
       player:revealGeneral(false)
     end)
-    lu.assertEquals(calls, 1, "首次明置应询问一次势力")
-    lu.assertEquals(player.kingdom, "shu")
-    lu.assertEquals(player:getMark("__heg_kingdom"), "shu")
-    lu.assertEquals(player:getMark("__heg_init_kingdom"), "shu")
-    lu.assertNil(Deferred.options(room, player), "确定后应清除候选")
   end)
+  lu.assertEquals(calls, 1, "首次明置应询问一次势力")
+  lu.assertEquals(player.kingdom, "shu")
+  lu.assertEquals(player:getMark("__heg_kingdom"), "shu")
+  lu.assertEquals(player:getMark("__heg_init_kingdom"), "shu")
+  lu.assertNil(Deferred.options(room, player), "确定后应清除候选")
 end
 
 local function changePool(room)
@@ -468,22 +491,20 @@ function Testqiao_deferred_kingdom:testWildMainRevealDoesNotAsk()
 end
 
 function Testqiao_deferred_kingdom:testChosenFactionCanOverflowIntoWild()
-  local room = createRoom()
+  -- 四名魏势力角色已经明置。主测座位从普通蜀将开始，避免随机开局
+  -- 在替换武将牌时先成为野心家，跳过本例要验证的首次势力询问。
+  local room = createRoom(nil, { "shu", "wei", "wei", "wei", "wei", "han", "wu", "jin" })
   local player = room.players[1]
+  local calls
   FkTest.runInRoom(function()
-    for seat = 2, 5 do
-      fixture.installDualGenerals(room, room.players[seat], {
-        main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
-      })
-    end
     hiddenPair(room, player)
-    local calls = withAskKingdom("wei", function()
+    calls = withAskKingdom("wei", function()
       player:revealGeneral(false)
     end)
-    lu.assertEquals(calls, 1)
-    lu.assertEquals(player.kingdom, "wild", "确定魏势力后仍按明置人数上限转为野心家")
-    lu.assertEquals(player:getMark("__heg_kingdom"), "wei", "占位记录保留本次声明的魏势力")
   end)
+  lu.assertEquals(calls, 1)
+  lu.assertEquals(player.kingdom, "wild", "确定魏势力后仍按明置人数上限转为野心家")
+  lu.assertEquals(player:getMark("__heg_kingdom"), "wei", "占位记录保留本次声明的魏势力")
 end
 
 local function checkDeathLog(killed, full)

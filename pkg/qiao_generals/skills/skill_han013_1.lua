@@ -15,7 +15,6 @@
 -- 再由正式模式的 #qiao_exchange_history 逐牌账本随来源武将迁移；待限制
 -- 标记属于原角色的延迟效果，刻意不使用技能名前缀、也不注册为 Exchange 标记。
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
-local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 
 local NEXT_CARD = "qiao_skill_han013_1_next_card"
 local DELAY_SKILL_NAME = "#qiao_skill_han013_1_delay"
@@ -23,36 +22,14 @@ local DELAY_USED = "__qiao_skill_han013_1_delay_used"
 
 local delay_skill
 
-local function currentRoom(player)
-  return Fk:currentRoom()
-end
-
---- 暗将的当前实际势力预测，沿用密诏及汉晋公共明置/转野判定。
----@param player ServerPlayer | ClientPlayer
----@return string
-local function currentKingdom(player)
-  if player.kingdom ~= "unknown" then return player.kingdom end
-  local room = currentRoom(player)
-  local kingdom = player:getMark("__heg_kingdom")
-  if player:getMark("__heg_wild") == 1 then return "wild" end
-  if kingdom == nil or kingdom == "" or kingdom == "unknown" then return "unknown" end
-  if Ascension.population_blocks(room, player, kingdom)
-    and not Ascension.has_lord(room, kingdom) then
-    return "wild"
-  end
-  return kingdom
-end
-
 --- 存活且已确定势力的去重数量；每个野心家独立计数，未知不计。
----@param player ServerPlayer | ClientPlayer
 ---@return integer
-local function factionCount(player)
-  local room = currentRoom(player)
+local function factionCount()
+  local room = Fk:currentRoom()
   if room == nil then return 1 end
-  local own = currentKingdom(player)
   local seen, count = {}, 0
   for _, p in ipairs(room:getPresentPlayers()) do
-    local kingdom = (p == player) and own or p.kingdom
+    local kingdom = p.kingdom
     if kingdom == "wild" then
       count = count + 1
     elseif kingdom ~= nil and kingdom ~= "" and kingdom ~= "unknown" and not seen[kingdom] then
@@ -65,13 +42,11 @@ end
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_han013_1",
-  max_phase_use_time = function(self, player)
-    return factionCount(player)
-  end,
+  max_phase_use_time = factionCount,
 }
 
 local function canPindianTargets(player)
-  local room = currentRoom(player)
+  local room = Fk:currentRoom()
   if room == nil then return {} end
   local ret = {}
   for _, p in ipairs(room:getPresentPlayers()) do

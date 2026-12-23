@@ -844,30 +844,14 @@ function M.removePlayerThisTurn(room, target)
   return true
 end
 
---- 统计当前在场已确定势力数（含自身暗将预测；每个独立野心家单独计，君主野整合为一，至少为 1）。
+--- 统计当前在场已确定势力数（每个独立野心家单独计，君主野整合为一，至少为 1）。
 function M.factionCount(player)
   local room = Fk:currentRoom()
   if room == nil then return 1 end
   local H = require "packages.hegemony.util"
-  local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-  local ownKey
-  if player.kingdom ~= "unknown" then
-    ownKey = H.getKingdom(player)
-  else
-    local mk = player:getMark("__heg_kingdom")
-    if player:getMark("__heg_wild") == 1 then
-      ownKey = "qiao_independent_wild_" .. player.id
-    elseif type(mk) == "string" and mk ~= "" and mk ~= "unknown" then
-      if Ascension.population_blocks(room, player, mk) and not Ascension.has_lord(room, mk) then
-        ownKey = "qiao_independent_wild_" .. player.id
-      else
-        ownKey = mk
-      end
-    end
-  end
   local seen, count = {}, 0
   for _, p in ipairs(room:getPresentPlayers()) do
-    local key = (p == player) and ownKey or (p.kingdom ~= "unknown" and H.getKingdom(p) or nil)
+    local key = H.getKingdom(p)
     if key ~= nil and key ~= "" and key ~= "unknown" and not seen[key] then
       seen[key] = true
       count = count + 1
