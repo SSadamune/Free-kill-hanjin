@@ -3,6 +3,32 @@ local credits = require "packages.qiao.pkg.qiao_mode.data.general_credits"
 local voices = require "packages.qiao.pkg.qiao_mode.data.general_voice_lines"
 local M = {}
 
+-- 只有插画的旧编号也可作个人头像。不按 qiao__ 前缀推断，避免误接管技能和卡牌。
+local standaloneAvatars = {
+  qiao__han059 = "董扶",
+  qiao__han061 = "张陵",
+  qiao__jin061 = "魏华存",
+  qiao__jin101 = "张盛",
+  qiao__qun073 = "张琪瑛",
+  qiao__qun240 = "葛玄",
+  qiao__shu056 = "周群",
+  qiao__shu061 = "诸葛果",
+  qiao__wei059 = "管辂",
+  qiao__wei100 = "周宣",
+  qiao__wu081 = "孙寒华",
+  qiao__wu100 = "吴范",
+  qiao__ys001 = "南华老仙",
+  qiao__ys002 = "胡昭",
+  qiao__ys003 = "李意其",
+  qiao__ys004 = "高岱",
+  qiao__ys005 = "管宁",
+  qiao__ys006 = "嵇康",
+}
+
+function M.isStandaloneAvatar(id)
+  return standaloneAvatars[id] ~= nil
+end
+
 -- 只取当前详情所需的一张牌。翼从台词的实际归属始终是翼从。
 function M.detail(id)
   local info = credits[id]
@@ -58,6 +84,9 @@ function M.translations()
     qiao_guest__wei059 = "客管辂",
     qiao_guest__ys006 = "客嵇康",
   }
+  for id, name in pairs(standaloneAvatars) do
+    if not Fk.generals[id] then t[id] = name end
+  end
   for id, info in pairs(credits) do
     t["designer:" .. id] = info.designer
     t["cv:" .. id] = info.cv
