@@ -55,9 +55,9 @@
 
 大厅「个人信息」将输入的头像 ID 原样发给 [UpdateAvatar](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.25/src/server/room/lobby.cpp)，[等候室](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.25/src/server/room/room.cpp)也按该 ID 同步。客户端 `SkinBank` 用 `getGeneralData` 判断扩展目录，仍用输入的完整 ID 拼接文件名。未注册的名称原会落到貂蝉所在扩展，无法读取汉晋图片。
 
-[客户端查询](../../../pkg/qiao_mode/client.lua)只为未注册且符合 `qiao_guest__<编号>` 格式的头像指定 `qiao` 目录。无需进入房间，不读取客将替换状态，也不往将池或图鉴加入武将。无对应图片时由引擎显示默认占位图。文件命名见[客将个人头像](../assets.md#客将个人头像)，查询回归见 [client_query_paths.lua](../../../tests/client_query_paths.lua)。
+[客户端查询](../../../pkg/qiao_mode/client.lua)为未注册的 `qiao_guest__<编号>` 头像和[武将资料](../../../pkg/qiao_mode/general_metadata.lua)中明确列出的 18 个 `qiao__` 插画 ID 指定 `qiao` 目录。旧编号同时补齐聊天名称，未列出的普通 ID 保留原生查询结果。无需进入房间，不读取客将替换状态，也不往将池或图鉴加入武将。无对应图片时由引擎显示默认占位图。文件命名见[客将个人头像](../assets.md#客将个人头像)，查询回归见 [client_query_paths.lua](../../../tests/client_query_paths.lua)。
 
-原生 `Avatar.qml`、`WAvatar.qml` 和 `AvatarCardItem.qml` 优先读取 `image/generals/avatar/<头像 ID>.jpg`，缺少时固定裁取完整插画的 `(61, 20, 128, 128)`。客刘夫人参照用户提供的 `QUN102 刘夫人.png` 构图，用 System.Drawing 从 [250×292 客将原图](../../../image/generals/qiao_guest__qun234.jpg)左上角起向右 50、向下 59 像素，截取 128×128，按 JPEG 质量 98 保存为[个人头像](../../../image/generals/avatar/qiao_guest__qun234.jpg)。构建和运行均无需参考 PNG。
+原生 `Avatar.qml`、`WAvatar.qml` 和 `AvatarCardItem.qml` 优先读取 `image/generals/avatar/<头像 ID>.jpg`，缺少时固定裁取完整插画的 `(61, 20, 128, 128)`。客刘夫人参照用户提供的 `QUN102 刘夫人.png` 构图，用 System.Drawing 从 [250×292 客将原图](../../../image/generals/qiao_guest__qun234.jpg)左上角起向右 50、向下 59 像素，截取 128×128，按 JPEG 质量 98 保存为[个人头像](../../../image/generals/avatar/qiao_guest__qun234.jpg)。构建和运行均无需参考 PNG。其他偏框头像也使用这一原生目录，单人、多人和翼从的坐标及重建方式见[个人头像](../assets.md#客将个人头像)。
 
 聊天框 `AvatarChatBox.qml` 直接用 `Lua.tr(general)` 翻译头像 ID。原先只接通了取图，括号里会显示原始 ID。[扩展入口](../../../init.lua)在各分包加载武将名后，通过[武将资料](../../../pkg/qiao_mode/general_metadata.lua)为有客将插画的头像登记「客＋武将名」，例如「客曹节」。未收录进图鉴的 7 张客将头像按[石激桑武将列表](../../../assets/docs/石激桑武将列表.json)单独登记译名。
 
