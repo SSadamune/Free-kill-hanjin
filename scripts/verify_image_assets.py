@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import re
 import sys
@@ -112,18 +113,52 @@ def check_assets():
     return errors
 
 
+def check_avatars(directory):
+    """Only visible pixels must fit the source. Panels may extend past a hidden edge."""
+    errors = []
+    frames = {}
+    with (ROOT / 'scripts/avatar_crops.csv').open(encoding='utf-8', newline='') as stream:
+        for row in csv.DictReader(stream):
+            frames.setdefault(row['id'], []).append(row)
+    expected = {name + '.jpg' for name in frames}
+    actual = {path.name for path in (directory / 'avatar').glob('*')}
+    if actual != expected:
+        errors.append(f'Avatar files differ from avatar_crops.csv: {sorted(actual ^ expected)}')
+    for name, rows in frames.items():
+        full = directory / (name + '.jpg')
+        if not re.fullmatch(r'qiao(?:_guest|_heg)?__[a-z0-9_]+', name) or not full.is_file():
+            errors.append(f'Missing or invalid full illustration for {name}')
+            continue
+        try:
+            if jpeg_info(directory / 'avatar' / full.name)[:3] != (128, 128, 3):
+                errors.append(f'Invalid avatar dimensions or components: {name}')
+            edges = [(int(r['top']), int(r['bottom'])) for r in rows] + [(128, 128)]
+            if edges[0] != (0, 0):
+                errors.append(f'Avatar missing its left edge: {name}')
+            for row, left, right in zip(rows, edges, edges[1:]):
+                detail = row['detail']
+                if detail and not re.fullmatch(r'qiao_(?:guest|heg)__[a-z0-9_]+', detail):
+                    raise ValueError(f'Invalid detail ID {detail}')
+                source = directory / 'portraitTop' / (detail + '.jpg') if detail else full
+                width, height = jpeg_info(source)[:2]
+                x, y, size = (int(row[key]) for key in ('x', 'y', 'size'))
+                if (size <= 0 or y < 0 or y + size > height
+                        or any(a >= b for a, b in zip(left, right))
+                        or 128 * x + size * min(left) < 0
+                        or 128 * x + size * max(right) > 128 * width):
+                    errors.append(f'Invalid visible crop for {name}: {row}')
+        except (OSError, ValueError) as exc:
+            errors.append(f'{name}: {exc}')
+    print(f'avatars: {len(actual)} files, {len(frames)} registered crops')
+    return errors
+
+
 def check_guest_images():
     directory = ROOT / RELEASE_IMAGE
     errors = []
     if any(path.is_file() for path in (directory / 'guest').rglob('*')):
         errors.append('Obsolete image/generals/guest files: keep only qiao_guest__<code>.jpg')
-    # Only the hand-positioned guest portrait has a separate native avatar.
-    avatar = directory / 'avatar/qiao_guest__qun234.jpg'
-    try:
-        if jpeg_info(avatar)[:3] != (128, 128, 3):
-            errors.append(f'Invalid guest avatar dimensions or components: {avatar.name}')
-    except (OSError, ValueError) as exc:
-        errors.append(f'{avatar.relative_to(ROOT)}: {exc}')
+    errors += check_avatars(directory)
     # Supplemental panels belong to a full illustration, never to the avatar namespace.
     panels = directory / 'portraitTop'
     for path in panels.glob('*.jpg'):
@@ -134,7 +169,7 @@ def check_guest_images():
         except (OSError, ValueError) as exc:
             errors.append(f'{path.relative_to(ROOT)}: {exc}')
     for path in directory.rglob(f'{GUEST_PREFIX}*'):
-        if path == avatar or (path.parent == panels and path.suffix == '.jpg'):
+        if path.parent in (directory / 'avatar', panels) and path.suffix == '.jpg':
             continue
         if (path.parent != directory or len(path.stem) > 64
                 or not re.fullmatch(r'qiao_guest__[A-Za-z0-9_]+\.jpg', path.name)):
