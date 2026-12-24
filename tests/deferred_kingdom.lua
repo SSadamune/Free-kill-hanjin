@@ -235,6 +235,47 @@ function Testqiao_deferred_kingdom:testMizhaoWithWildMainPaysTwoBeforeDeclaringQ
   mizhaoBeforeDeclaration({wildGongsun, liuxie}, "qun")
 end
 
+local function checkZeroFactionLimit(name, needsCard)
+  opening({"qiao_heg__han013", "qiao_heg__han050"}, function(room, owner, target)
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    owner:prelightSkill(Fk.skills[name], true)
+    local hand = table.simpleClone(owner:getCardIds("h"))
+    lu.assertTrue(#hand > 0 and #hand == target:getHandcardNum())
+    local clientRoom = __dofile("../../../tests/support/client_room.lua")
+    local function checkLimit(limit)
+      lu.assertEquals(Fk.skill_skels[name]:getMaxUseTime(owner, Player.HistoryPhase), limit)
+      lu.assertEquals(Fk.skills[name]:canUse(owner), limit > 0)
+      clientRoom.run(room, function(players)
+        local client = Fk:getBoardGame(Modes.free).client_klass:new(ClientInstance.client)
+        local h = client.request_handlers.PlayCard:new(players[owner.seat])
+        h:setup()
+        lu.assertEquals(h:skillButtonValidity(name), limit > 0)
+        h:_finish()
+      end)
+    end
+
+    -- 手牌与目标均符合要求，场上无人确定势力。即使提交旧回包也不能发动亮将。
+    checkLimit(0)
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(name, {target}, needsCard and {hand[1]} or {}))
+    lu.assertEquals({owner.general, owner.deputyGeneral, owner.kingdom}, {"anjiang", "anjiang", "unknown"})
+    lu.assertEquals(owner:usedSkillTimes(name, Player.HistoryPhase), 0)
+    lu.assertItemsEquals(owner:getCardIds("h"), hand)
+
+    target:revealGeneral(false)
+    lu.assertEquals(target.kingdom, "qun")
+    checkLimit(1)
+  end)
+end
+
+function Testqiao_deferred_kingdom:testFenyueRequiresOneDeclaredFaction()
+  checkZeroFactionLimit("qiao__skill_han013_1", false)
+end
+
+function Testqiao_deferred_kingdom:testZhuozhiRequiresOneDeclaredFaction()
+  checkZeroFactionLimit("qiao__skill_han050_1", true)
+end
+
 function Testqiao_deferred_kingdom:testFactionLimitsIgnoreUndeclaredKingdom()
   local room = createRoom()
   local owner = room.players[1]

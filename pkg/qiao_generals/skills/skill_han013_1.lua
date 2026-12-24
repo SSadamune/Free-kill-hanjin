@@ -26,7 +26,7 @@ local delay_skill
 ---@return integer
 local function factionCount()
   local room = Fk:currentRoom()
-  if room == nil then return 1 end
+  if room == nil then return 0 end
   local seen, count = {}, 0
   for _, p in ipairs(room:getPresentPlayers()) do
     local kingdom = p.kingdom
@@ -37,7 +37,7 @@ local function factionCount()
       count = count + 1
     end
   end
-  return math.max(1, count)
+  return count
 end
 
 local skill = fk.CreateSkill {
@@ -144,7 +144,7 @@ skill:addEffect("active", {
       room:loseHp(player, 1, skill.name)
     end
   end,
-})
+}, { check_skill_limit = true })
 
 skill:addAcquireEffect(function(self, player)
   ensureDelaySkill(player.room)
