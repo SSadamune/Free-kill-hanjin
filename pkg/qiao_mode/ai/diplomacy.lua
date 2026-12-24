@@ -125,24 +125,18 @@ function M.containmentWeight(ai)
   return 1 + 0.15 * Personality.axis(ai, "cooperation") + 0.10 * Personality.axis(ai, "strategy")
 end
 
-function M.actionScore(ai, changes, ownChange, presumedEnemy)
+function M.actionScore(ai, changes, ownChange)
   local position = currentPosition(ai)
-  local groups = position.groups
-  if presumedEnemy then
-    -- Treat an unconfirmed target as a separate opponent for this candidate alone.
-    groups = table.simpleClone(groups)
-    groups[presumedEnemy] = strength(ai.room, presumedEnemy)
-  end
   local deltas = {}
   for player, change in pairs(changes) do
     if position.allies[player] then
       ownChange = ownChange + change
     else
-      local group = player == presumedEnemy and player or position.enemies[player]
+      local group = position.enemies[player]
       if group ~= nil then deltas[group] = (deltas[group] or 0) + change end
     end
   end
-  return M.score(position.own, groups, deltas, ownChange, M.containmentWeight(ai))
+  return M.score(position.own, position.groups, deltas, ownChange, M.containmentWeight(ai))
 end
 
 function M.resourceScore(ai, player, change)
@@ -178,12 +172,12 @@ end
 
 function M.humanPreference(ai, target, support)
   if not M.isHumanSeat(ai, target) then return 0 end
+  local base = 0.05
   if Locked.isHumanVsAI(ai.room) then
-    if support then return 0.15 end
-    return Control.isRobot(ai.player) and 0.5 or 0.1
+    base = support and 0.15 or (Control.isRobot(ai.player) and 0.5 or 0.1)
   end
-  local value = Personality.axis(ai, "humanAttitude") * (support and 1 or -1)
-  return 0.05 + 0.3 * value
+  local adjustment = 0.30 * Personality.axis(ai, "humanAttitude")
+  return base + (support and adjustment or -adjustment)
 end
 
 function M.hostileScore(ai, target, tactical)

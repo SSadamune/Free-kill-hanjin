@@ -374,11 +374,11 @@ function M.addPositionChanges(result, changes, scale)
   return scale * (M.value(result) - result.positionBalance)
 end
 
-function M.positionValue(ai, result, target, priority, presumedEnemy)
+function M.positionValue(ai, result, target, priority)
   local changes = {}
   local ownChange = M.addPositionChanges(result, changes, 1)
   if target and priority then changes[target] = (changes[target] or 0) - priority end
-  return Diplomacy.actionScore(ai, changes, ownChange, presumedEnemy)
+  return Diplomacy.actionScore(ai, changes, ownChange)
 end
 
 -- Price the other seats in the same projected outcome, including the
