@@ -602,18 +602,21 @@ function QiaoClient:showSelectionSeats()
 end
 
 --- 战绩与原生总结按座次对齐，包含已死亡的角色。
-function QiaoClient:gameOverFactions()
-  local factions = {}
+function QiaoClient:gameOverSeats()
+  local seats, robotNames = {}, self:robotNames()
   for _, player in ipairs(self.players) do
     if player.seat > 0 then
       local kingdom = Heg.getKingdom(player)
       if player.kingdom == "wild" and not table.contains(Heg.wildKingdoms, kingdom) then
         kingdom = "qiao_game_over_wild"
       end
-      factions[tostring(player.seat)] = kingdom ~= "" and kingdom or "unknown"
+      seats[tostring(player.seat)] = {
+        kingdom = kingdom ~= "" and kingdom or "unknown",
+        robotName = robotNames[tostring(player.id)],
+      }
     end
   end
-  return factions
+  return seats
 end
 
 function QiaoClient:guestIllustrationsEnabled()

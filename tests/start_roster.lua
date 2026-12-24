@@ -31,10 +31,10 @@ local function newView()
 end
 
 local function withRobotNameRules(rules, fn)
-  local previousRules = RobotNamePrefixes.rules
-  RobotNamePrefixes.rules = rules
+  local previousRules, previousUnmatched = RobotNamePrefixes.rules, RobotNamePrefixes.unmatchedRules
+  RobotNamePrefixes.rules, RobotNamePrefixes.unmatchedRules = rules, {}
   local ok, err = pcall(fn)
-  RobotNamePrefixes.rules = previousRules
+  RobotNamePrefixes.rules, RobotNamePrefixes.unmatchedRules = previousRules, previousUnmatched
   if not ok then error(err, 0) end
 end
 
@@ -164,6 +164,10 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "冷酷的电脑", chance = 0.70, axes = { humanAttitude = -0.40, risk = -0.40 } },
     { prefix = "旗鼓相当的对手", chance = 0.45, axes = { humanAttitude = 0.40, strategy = 0.45 } },
     { prefix = "女同事", chance = 0.45, axes = { cooperation = 0.20, risk = 0.30 } },
+    { prefix = "July是你的谎言", chance = 0.45, axes = { tactics = -0.50, risk = -0.10 } },
+    { prefix = "新三编剧", chance = 0.45, axes = { tactics = 0.50, risk = -0.10 } },
+    { prefix = "有女儿的瘦猴", chance = 0.45, axes = { strategy = 0.50, risk = -0.15 } },
+    { prefix = "增殖的G", chance = 0.45, axes = { strategy = -0.50, risk = -0.15 } },
   }
   local function prefixAt(overrides, roll)
     local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
@@ -191,7 +195,18 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
   lu.assertEquals(prefixAt(hostileAlly, 0.799), "布谷鸟")
   lu.assertEquals(prefixAt(hostileAlly, 0.801), "人工智障")
   lu.assertEquals(prefixAt({ strategy = 0.45 }, 0), "人工智障")
-  lu.assertEquals(prefixAt({ humanAttitude = 0.40, tactics = -0.66 }, 0), "人工智障")
+  lu.assertEquals(prefixAt({ humanAttitude = 0.40, tactics = -0.66 }, 0), "July是你的谎言")
+end
+
+function Teststart_roster:testUnmatchedNamesNeverUseAnExistingRulesRemainingChance()
+  local preferences = { tactics = 0.10, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
+  local draws = 0
+  local name = Personality.robotName(preferences, function()
+    draws = draws + 1
+    return 0.36
+  end)
+  lu.assertEquals(draws, 1)
+  lu.assertEquals(name, "人工智障#88888")
 end
 
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
@@ -278,6 +293,17 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
       lu.assertEquals(views[101].robotNames, expectedNames)
       lu.assertEquals(expectedRobotNames(room, prefix), expectedNames)
       lu.assertEquals(views[101].player.player:getScreenName(), nativeName)
+
+      for _, view in ipairs({ views[101], views[102], observerView }) do
+        withClient(view, function()
+          local seats = ClientInstance:gameOverSeats()
+          for _, player in ipairs(room.players) do
+            local seat = seats[tostring(player.seat)]
+            lu.assertNotNil(seat.kingdom)
+            lu.assertEquals(seat.robotName, expectedNames[tostring(player.id)])
+          end
+        end)
+      end
 
       checked = true
       room:gameOver("")

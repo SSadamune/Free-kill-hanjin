@@ -534,18 +534,19 @@ Room {
 
   onPopupItemChanged: {
     if (popupItem?.dataModel instanceof LtkPopupModels.GameOverModel)
-      showGameOverFactions(popupItem.dataModel);
+      showGameOverSeats(popupItem.dataModel);
     roomGeneralAppearance.watch(popupItem);
     Qt.callLater(room.decorateArrangeCards);
   }
 
-  function showGameOverFactions(model) {
+  function showGameOverSeats(model) {
     // 平局的 winner 为空字符串，原生模型不会触发 onWinnerChanged。
     if (model.winner === "" && model.tableModel.rowCount === 1)
       model.loadSummary();
-    const factions = JSON.parse(Lua.ev("json.encode(ClientInstance:gameOverFactions())") ?? "{}");
+    const seats = JSON.parse(Lua.ev("json.encode(ClientInstance:gameOverSeats())") ?? "{}");
     model.tableModel.rows = model.tableModel.rows.map((row, seat) => Object.assign({}, row, {
-      role: seat === 0 ? `<b>${Lua.tr("Kingdom")}</b>` : Lua.tr(factions[seat] ?? "unknown"),
+      role: seat === 0 ? `<b>${Lua.tr("Kingdom")}</b>` : Lua.tr(seats[seat]?.kingdom ?? "unknown"),
+      scname: seats[seat]?.robotName ?? row.scname,
     }));
   }
 
