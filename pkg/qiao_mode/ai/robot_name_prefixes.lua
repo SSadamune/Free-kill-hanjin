@@ -32,7 +32,7 @@ return {
   unmatchedRules = {
     { prefix = "July是你的谎言", chance = 45, ranges = { risk = { -0.10, 1 }, tactics = { -1, -0.05 } } },
     { prefix = "新三编剧", chance = 45, ranges = { risk = { -0.10, 1 }, tactics = { 0.05, 1 } } },
-    { prefix = "有女儿的瘦猴", chance = 45, ranges = { risk = { -1, -0.15 }, strategy = { 0.05, 1 } } },
+    { prefix = "素蝶既黑", chance = 45, ranges = { risk = { -1, -0.15 }, strategy = { 0.05, 1 } } },
     { prefix = "增殖的G", chance = 45, ranges = { risk = { -1, -0.15 }, strategy = { -1, -0.05 } } },
   },
 }

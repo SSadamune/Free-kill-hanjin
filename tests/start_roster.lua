@@ -166,7 +166,7 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "女同事", chance = 0.45, axes = { cooperation = 0.20, risk = 0.30 } },
     { prefix = "July是你的谎言", chance = 0.45, axes = { tactics = -0.50, risk = -0.10 } },
     { prefix = "新三编剧", chance = 0.45, axes = { tactics = 0.50, risk = -0.10 } },
-    { prefix = "有女儿的瘦猴", chance = 0.45, axes = { strategy = 0.50, risk = -0.15 } },
+    { prefix = "素蝶既黑", chance = 0.45, axes = { strategy = 0.50, risk = -0.15 } },
     { prefix = "增殖的G", chance = 0.45, axes = { strategy = -0.50, risk = -0.15 } },
   }
   local function prefixAt(overrides, roll)
