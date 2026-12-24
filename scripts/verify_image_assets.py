@@ -117,7 +117,25 @@ def check_guest_images():
     errors = []
     if any(path.is_file() for path in (directory / 'guest').rglob('*')):
         errors.append('Obsolete image/generals/guest files: keep only qiao_guest__<code>.jpg')
+    # Only the hand-positioned guest portrait has a separate native avatar.
+    avatar = directory / 'avatar/qiao_guest__qun234.jpg'
+    try:
+        if jpeg_info(avatar)[:3] != (128, 128, 3):
+            errors.append(f'Invalid guest avatar dimensions or components: {avatar.name}')
+    except (OSError, ValueError) as exc:
+        errors.append(f'{avatar.relative_to(ROOT)}: {exc}')
+    # Supplemental panels belong to a full illustration, never to the avatar namespace.
+    panels = directory / 'portraitTop'
+    for path in panels.glob('*.jpg'):
+        if not (directory / path.name).is_file():
+            errors.append(f'Missing full illustration for {path.relative_to(ROOT)}')
+        try:
+            jpeg_info(path)
+        except (OSError, ValueError) as exc:
+            errors.append(f'{path.relative_to(ROOT)}: {exc}')
     for path in directory.rglob(f'{GUEST_PREFIX}*'):
+        if path == avatar or (path.parent == panels and path.suffix == '.jpg'):
+            continue
         if (path.parent != directory or len(path.stem) > 64
                 or not re.fullmatch(r'qiao_guest__[A-Za-z0-9_]+\.jpg', path.name)):
             errors.append(f'Invalid guest image path or avatar ID: {path.relative_to(ROOT)}')
@@ -173,7 +191,7 @@ def check_release(zip_path):
             errors.append(f'{len(mismatched)} byte mismatches: {mismatched[:5]}')
         images = [relative for relative in entries if relative.startswith('image/')]
         batch = [relative for relative in images
-                 if relative.startswith('image/generals/') and relative.endswith('.jpg')]
+                 if Path(relative).parent == RELEASE_IMAGE and relative.endswith('.jpg')]
         guest = [relative for relative in batch if relative.startswith(f'{RELEASE_IMAGE.as_posix()}/{GUEST_PREFIX}')]
         forbidden = [relative for relative in entries
                      if relative.endswith('.gitkeep') or relative.split('/')[0] in ('tests', 'scripts', '.dev')]
