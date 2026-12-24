@@ -38,7 +38,9 @@ end
 function M.handPressure(ai, target)
   local loss = M.handLoss(ai, target)
   if loss > 0 then
-    return ai:hostileScore(target, loss + Income.unknown(ai, ai.player))
+    local gain = Income.unknown(ai, ai.player)
+    local rank = ai:hostileScore(target, loss + gain)
+    if rank then return rank, gain - ai:attitude(target) * loss end
   end
 end
 

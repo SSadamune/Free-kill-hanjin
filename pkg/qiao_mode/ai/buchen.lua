@@ -582,8 +582,8 @@ function M.invoke(ai, name, key, fields)
     local _, harm = Removal.pick(ai, to, "he", false)
     local value = 0
     if use.card.is_damage_card then
-      value = (Cards.attackValue(ai, use.card, to, use, player, 1) or 0)
-        - (Cards.attackValue(ai, use.card, to, use, player) or 0)
+      value = (Cards.attackBenefit(ai, use.card, to, use, player, 1) or 0)
+        - (Cards.attackBenefit(ai, use.card, to, use, player) or 0)
     end
     return (harm or 0) + value > cost
   elseif key == "#qiao_dizai-guard" then

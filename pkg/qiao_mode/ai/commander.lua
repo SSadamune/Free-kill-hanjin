@@ -221,7 +221,10 @@ local function targetValue(ai, card, target)
     return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, 1))
   end
   local name = card.trueName
-  if name == "slash" then return Cards.slashPlayValue(ai, card, target) end
+  if name == "slash" then
+    local rank, benefit = Cards.slashPlayValue(ai, card, target)
+    return benefit, rank
+  end
   if name == "lure_tiger" then return Zongheng.lureValue(ai, target) end
   if name == "iron_chain" then
     if ai:isFriend(target) and target.chained then return 2 + (target.hp <= 2 and 2 or 0) end
@@ -267,8 +270,8 @@ local function sourceReply(ai, entry, card, price, reward, responseValue, baseli
   local source = general and C.source(ai.room, general) or nil
   if not source or not C.sourceAuthorizedFor(ai.room, source, ai.player) then return end
   local costs = C.costCandidates(ai.player, source)
-  local best, bestScore
-  local function consider(value)
+  local best, bestScore, bestRank
+  local function consider(value, rank)
     if not value or value <= 0 then return end
     local score = value + reward - (entry.limited and 1 or 0) - (baseline or 0)
     local reply = Requests.reply(ai)
@@ -276,9 +279,11 @@ local function sourceReply(ai, entry, card, price, reward, responseValue, baseli
     local use = { from = ai.player, card = card, tos = ai:getSelectedTargets(), extra_data = ai.handler.extra_data }
     for _, deputy in ipairs(costs) do
       local net = score - price[deputy]
-      if net > (bestScore or 0) and C.checkCost(ai.player, deputy, function()
+      local better = not bestRank or (rank or net) > bestRank
+        or ((rank or net) == bestRank and net > bestScore)
+      if net > 0 and better and C.checkCost(ai.player, deputy, function()
         return C.validUse(ai.room, ai.player, use, nil, true)
-      end) then best, bestScore = reply, net end
+      end) then best, bestScore, bestRank = reply, net, rank or net end
     end
   end
   if card.is_passive or card.trueName == "analeptic" then
@@ -302,10 +307,11 @@ local function sourceReply(ai, entry, card, price, reward, responseValue, baseli
     else
       local pair = card.trueName == "collateral"
       for _, target in ipairs(ai:getEnabledTargets()) do
-        local value = pair and collateral(ai, target) or targetValue(ai, card, target)
+        local value, rank
+        if pair then value = collateral(ai, target) else value, rank = targetValue(ai, card, target) end
         if value and value > 0 then
           ai:selectTarget(target, true)
-          consider(value)
+          consider(value, rank)
           if pair or card.trueName == "iron_chain" or card.trueName == "lure_tiger" then
             local nextTarget, gain = Cards.bestTarget(ai, function(to)
               if to == target then return end

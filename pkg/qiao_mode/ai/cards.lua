@@ -94,7 +94,7 @@ end
 
 -- Price the hit under the same assumptions for every candidate. Only
 -- attitude accounts for uncertainty about the primary target's side.
-local function directScore(ai, card, target, use, source, bonus, nature, plan, needsSupport)
+local function expectedHit(ai, card, target, use, source, bonus, nature, plan, needsSupport)
   source = source or (use and use.from) or ai.player
   nature = nature or Damage.cardNature(card, use)
   local result = M.damageOutcome(ai, card, target, use, source, bonus, nature)
@@ -114,11 +114,19 @@ local function directScore(ai, card, target, use, source, bonus, nature, plan, n
   else
     gain = SlashDefense.expectedDamage(ai, gain, source, card, target, response)
   end
-  if gain > 0 then return ai:hostileScore(target, gain) end
+  if gain > 0 then return gain end
 end
 
 function M.attackValue(ai, card, target, use, source, bonus, nature)
-  return directScore(ai, card, target, use, source, bonus, nature)
+  local gain = expectedHit(ai, card, target, use, source, bonus, nature)
+  if gain then return ai:hostileScore(target, gain) end
+end
+
+-- For an already chosen target, compare the expected change in damage
+-- with the price paid. Subtracting two bounded ranks undervalues bonuses.
+function M.attackBenefit(ai, card, target, use, source, bonus, nature)
+  local gain = expectedHit(ai, card, target, use, source, bonus, nature)
+  if gain then return -ai:attitude(target) * gain end
 end
 
 function M.safeDamage(ai, card, target, use, source)
@@ -170,10 +178,10 @@ function M.scoreTarget(ai, card, target, use)
 end
 
 function M.dianhouSlashValue(ai, card, target)
-  local gross = M.slashPlayValue(ai, card, target)
+  local rank, gross = M.slashPlayValue(ai, card, target)
   if not gross then return end
   local net = gross - MarkerValue.dianhou(ai.room, ai.player)
-  if net > 0 then return net end
+  if net > 0 then return rank, net end
 end
 
 local function dianhouSlashMatches(ai, predicate)
@@ -188,7 +196,7 @@ end
 
 function M.hasDianhouSlash(ai)
   return dianhouSlashMatches(ai, function(card, target)
-    local boosted = M.attackValue(ai, card, target, nil, nil, 1)
+    local boosted = M.attackBenefit(ai, card, target, nil, nil, 1)
     return boosted and boosted > MarkerValue.dianhou(ai.room, ai.player)
   end)
 end
@@ -197,8 +205,8 @@ local function analepticWorth(ai, analeptic)
   local price = Cost.value(ai, analeptic.id)
   local function gainsEnough(card, target)
     local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, ai.player) or 0
-    local before = math.max(0, (M.attackValue(ai, card, target) or 0) - cost)
-    local after = M.attackValue(ai, card, target, nil, nil, 1)
+    local before = math.max(0, (M.attackBenefit(ai, card, target) or 0) - cost)
+    local after = M.attackBenefit(ai, card, target, nil, nil, 1)
     return after and after - cost - before >= price
   end
   return table.find(ai:getEnabledCards("slash"), function(id)
@@ -239,29 +247,40 @@ function M.crossbowReplacement(ai)
   local before = math.min(current.normal, current.limit) + current.free
   if #slashes <= before then return end
 
+  -- Fire the best available shot first if replacing the weapon would
+  -- lose it. The next request can still equip the crossbow afterwards.
+  local bestNow = 0
+  for _, slashId in ipairs(slashes) do
+    local slash = Fk:getCardById(slashId)
+    for _, target in ipairs(slash:getAvailableTargets(player)) do
+      bestNow = math.max(bestNow, M.attackValue(ai, slash, target) or 0)
+    end
+  end
   local best, gain, bestRange
   local weapons = player:getEquipments(Card.SubtypeWeapon)
   for index, id in ipairs(weapons) do
     local weapon = player:getVirtualEquip(id) or Fk:getCardById(id)
     if weapon.name ~= "qiao__shenshou_sizhao" or player:getMark("qiao_shenshou_active-turn") == 0 then
-      local count = 0
+      local count, bestAfter = 0, 0
       for _, slashId in ipairs(slashes) do
         local slash = Fk:getCardById(slashId)
         local skill = slash:getSkill(player)
-        local reachable = table.find(ai.room:getPresentPlayers(), function(target)
-          if not player:canUseTo(slash, target, { bypass_times = true, bypass_distances = true })
-            or not M.safeDamage(ai, slash, target) then return false end
-          if weapon.trueName == "qinggang_sword"
-            and SlashDefense.armorBlocks(nil, slash, target) then return false end
-          local materials = Card:getIdList(slash)
-          return player:inMyAttackRange(target, nil, table.connect(materials, { id }), nil, slash)
-            or (not player:inMyAttackRange(target, nil, materials, nil, slash)
-              and skill:withinDistanceLimit(player, true, slash, target))
-        end)
-        if reachable then count = count + 1 end
+        local materials = Card:getIdList(slash)
+        local excluded = table.connect(materials, { id })
+        local value = 0
+        for _, target in ipairs(ai.room:getPresentPlayers()) do
+          if player:canUseTo(slash, target, { bypass_times = true, bypass_distances = true })
+            and not (weapon.trueName == "qinggang_sword" and SlashDefense.armorBlocks(nil, slash, target))
+            and (player:inMyAttackRange(target, nil, excluded, nil, slash)
+              or (not player:inMyAttackRange(target, nil, materials, nil, slash)
+                and skill:withinDistanceLimit(player, true, slash, target))) then
+            value = math.max(value, M.attackValue(ai, slash, target) or 0)
+          end
+        end
+        if value > 0 then count, bestAfter = count + 1, math.max(bestAfter, value) end
       end
       local added, range = count - before, weapon:getAttackRange(player)
-      if added > 0 and (not gain or added > gain or (added == gain and range < bestRange)) then
+      if added > 0 and bestAfter >= bestNow and (not gain or added > gain or (added == gain and range < bestRange)) then
         best, gain, bestRange = index, added, range
       end
     end
@@ -369,13 +388,14 @@ end
 
 local function scoreSlash(ai, card, plan, target, needsSupport)
   local nature = plan.nature or Damage.cardNature(card)
-  return directScore(ai, card, target, nil, ai.player, plan.damage, nature, plan, needsSupport)
+  local gain = expectedHit(ai, card, target, nil, ai.player, plan.damage, nature, plan, needsSupport)
+  if gain then return ai:hostileScore(target, gain), -ai:attitude(target) * gain end
 end
 
 local function extraSlashValue(ai, card, plan, targets)
-  if #plan.extraTargets == 0 then return 0 end
+  if #plan.extraTargets == 0 then return 0, 0 end
   local use = { from = ai.player, card = card, tos = table.simpleClone(targets), extra_data = ai.handler.extra_data }
-  local value = 0
+  local value, benefit = 0, 0
   for _, entry in ipairs(plan.extraTargets) do
     local support = not entry.support or table.find(ai.room:getPresentPlayers(), function(player)
       return player ~= ai.player and ai:isFriend(player) and not player:isKongcheng()
@@ -386,18 +406,23 @@ local function extraSlashValue(ai, card, plan, targets)
         target_condition = entry.condition,
       }), function(target) return scoreSlash(ai, card, plan, target, entry.support) end)
       if extra then
+        local _, gain = scoreSlash(ai, card, plan, extra, entry.support)
         table.insert(use.tos, extra)
         value = value + score
+        benefit = benefit + gain
       end
     end
   end
-  return value
+  return value, benefit
 end
 
 function M.slashPlayValue(ai, card, target)
   local plan = slashAdaptation(ai, card)
-  local base = scoreSlash(ai, card, plan, target)
-  if base then return base + plan.gain + extraSlashValue(ai, card, plan, { target }) end
+  local rank, benefit = scoreSlash(ai, card, plan, target)
+  if rank then
+    local extraRank, extraBenefit = extraSlashValue(ai, card, plan, { target })
+    return rank + extraRank, benefit + extraBenefit + plan.gain
+  end
 end
 
 local function attackCost(ai, card)
@@ -430,9 +455,13 @@ local function playBestSlash(ai, candidates)
       local reply = not ai:getSelectedSkill() and hurt(ai, card, score)
       if reply then
         local selected = ai:getSelectedTargets()
-        local value = plan.gain + extraSlashValue(ai, card, plan, selected)
+        local _, extra = extraSlashValue(ai, card, plan, selected)
+        local value = plan.gain + extra
         if plan.free and allowance and allowance < math.huge then value = value + Health.damage(ai, 0.5) end
-        for _, target in ipairs(selected) do value = value + scoreSlash(ai, card, plan, target) end
+        for _, target in ipairs(selected) do
+          local _, gain = scoreSlash(ai, card, plan, target)
+          value = value + gain
+        end
         value = value - attackCost(ai, card)
         if value > 0 and (not bestScore or value > bestScore) then best, bestScore = reply, value end
       end

@@ -513,6 +513,7 @@ end
 
 function suite:testPofuConvertsCounterAndPunishesAttacker()
   scenario(function(room, bot, enemy)
+    twoSides(room)
     room.current = enemy
     room:handleAddLoseSkills(bot, "qiao__skill_jinwu055_2", nil, false, true)
     local counter = give(room, bot, "qiao__nullification")
@@ -561,8 +562,20 @@ function suite:testJieshouStopsAtOneHpWhenNobodyCanReveal()
   end)
 end
 
+function suite:testJuxianDrawsWhenRivalFactionsContainOneAnother()
+  scenario(function(room, bot, enemy)
+    room:handleAddLoseSkills(bot, "qiao__skill_qunhan068_2", nil, false, true)
+    local cost = give(room, bot, "qiao__lightning")
+    room.logic:trigger(fk.CardEffectFinished, bot, CardEffectData:new{
+      from = enemy, to = bot, card = Fk:cloneCard("qiao__indulgence")})
+    lu.assertEquals(room:getCardOwner(cost.id).id, bot.id)
+    lu.assertEquals(bot:getHandcardNum(), 2)
+  end)
+end
+
 function suite:testJuxianPrefersOneDamageOverDrawingWithCheapCost()
   scenario(function(room, bot)
+    twoSides(room)
     room:handleAddLoseSkills(bot, "qiao__skill_qunhan068_2", nil, false, true)
     local cost = give(room, bot, "qiao__lightning")
     local sum = 0

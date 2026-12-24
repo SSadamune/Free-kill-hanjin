@@ -205,10 +205,13 @@ function Testqiao_robot_limited_play:testZhoutingActivatesWhenDrawPileCanReshuff
   end)
 end
 
-local function zhoutingCollateral(defaultReply)
+local function zhoutingCollateral(defaultReply, loneShu)
   scenario(function(room)
     local robot, holder, victim = table.unpack(room.players)
-    skillTest.installBlankGenerals(room, { "jin", "wei", "shu", "jin", "wei", "wei", "jin", "jin" })
+    -- Both Jin and Wei want to attack Shu. A lone Shu would instead
+    -- help the weapon holder contain the four-player Jin faction.
+    skillTest.installBlankGenerals(room, { "jin", "wei", "shu", "jin", "wei", "wei", "jin", loneShu and "jin" or "shu" })
+    room:setPlayerProperty(robot, "hp", 2)
     clearHands(room)
     room:handleAddLoseSkills(robot, ZHOUTING, nil, false, true)
     local weapon = give(room, holder, "qiao__crossbow")
@@ -239,8 +242,17 @@ local function zhoutingCollateral(defaultReply)
     lu.assertEquals(#selections[1], 2)
     lu.assertEquals(selections[1][1], holder.id)
     if not defaultReply then lu.assertEquals(selections[1][2], victim.id) end
-    lu.assertEquals(room:getCardOwner(weapon.id).id, holder.id)
+    if loneShu then
+      lu.assertTrue(holder.ai:attitude(victim) > 0)
+      lu.assertEquals(room:getCardOwner(weapon.id).id, robot.id)
+    else
+      lu.assertEquals(room:getCardOwner(weapon.id).id, holder.id)
+    end
   end)
+end
+
+function Testqiao_robot_limited_play:testZhoutingHolderSpareLoneRivalAgainstLargerFaction()
+  zhoutingCollateral(false, true)
 end
 
 function Testqiao_robot_limited_play:testZhoutingCollateralSelectsBothTargets()

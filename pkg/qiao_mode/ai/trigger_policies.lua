@@ -160,8 +160,8 @@ function M.luoyiValue(ai)
     local card = Fk:getCardById(id)
     if card.trueName == "slash" or card.trueName == "duel" then
       for _, target in ipairs(card:getAvailableTargets(player)) do
-        local before = Cards.attackValue(ai, card, target) or 0
-        local after = Cards.attackValue(ai, card, target, nil, nil, 1) or 0
+        local before = Cards.attackBenefit(ai, card, target) or 0
+        local after = Cards.attackBenefit(ai, card, target, nil, nil, 1) or 0
         best = math.max(best, after - before)
       end
     end

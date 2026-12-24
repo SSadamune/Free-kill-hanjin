@@ -410,8 +410,8 @@ function M.active(ai, data)
       for _, targetId in ipairs((extra.targetsByCard or {})[tostring(material)] or {}) do
         local to = ai.room:getPlayerById(targetId)
         if owner and ai:isEnemy(to) then
-          local before = Cards.attackValue(ai, use.card, to, use) or 0
-          local after = Cards.attackValue(ai, use.card, to, use, nil, 1)
+          local before = Cards.attackBenefit(ai, use.card, to, use) or 0
+          local after = Cards.attackBenefit(ai, use.card, to, use, nil, 1)
           if after then
             local gear = owner:getVirtualEquip(material) or Fk:getCardById(material)
             local equipment = owner == ai.player and -Removal.equipmentLoss(ai, owner, gear, material) or 1 + Board.equipScore(gear)
@@ -624,11 +624,18 @@ function M.active(ai, data)
       local player = ai.player
       local gains = {}
       for _, target in ipairs(ai.room:getPresentPlayers()) do
-        local value = Removal.handPressure(ai, target)
-        if value and value > 0 then table.insert(gains, value) end
+        local rank, benefit = Removal.handPressure(ai, target)
+        if rank and rank > 0 then
+          table.insert(gains, { rank = rank, benefit = benefit, seat = target.seat })
+        end
       end
-      table.sort(gains, function(a, b) return a > b end)
-      budget = (gains[1] or 0) + (gains[2] or 0) - Income.drawPhaseCount(ai, player) * Income.unknown(ai, player)
+      -- Price the same two targets the subsequent selection will take.
+      table.sort(gains, function(a, b)
+        if a.rank == b.rank then return a.seat < b.seat end
+        return a.rank > b.rank
+      end)
+      budget = -Income.drawPhaseCount(ai, player) * Income.unknown(ai, player)
+      for i = 1, math.min(2, #gains) do budget = budget + gains[i].benefit end
       if budget <= 0 then return "" end
     elseif key == "#qiao__skill_wei009_1-discard-judge" then
       local player = ai.player
