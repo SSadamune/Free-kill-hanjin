@@ -1,9 +1,5 @@
--- Targeted regression for Removal's own-gain / enemy-loss split.
---
--- Removal.effectValue keeps the combined legacy value. Target scoring and
--- actual card taking use the same valued mode through effectScore / loot.
--- The API cases exercise the split directly; the final case uses a real
--- PlayCard request.
+-- Keep loss and gain available separately for followups, but weight the
+-- combined payoff by the target's attitude exactly once.
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skillTest = __dofile("../../../tests/support/skill_test.lua")
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
@@ -53,7 +49,7 @@ local function removalCards()
   return Fk:cloneCard("qiao__snatch"), Fk:cloneCard("qiao__dismantlement")
 end
 
-function Testqiao_robot_removal_diplomacy:testEffectScoreCountsPublicEquipmentGainAsAnOwnChange()
+function Testqiao_robot_removal_diplomacy:testEffectScoreWeightsTheWholeEquipmentPayoffOnce()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     clearCards(room)
@@ -72,12 +68,8 @@ function Testqiao_robot_removal_diplomacy:testEffectScoreCountsPublicEquipmentGa
     local gain = Cost.gainValue(ai, player, Fk:getCardById(weapon.id))
     lu.assertAlmostEquals(Removal.effectValue(ai, snatch, enemy), loss + gain, 1e-6)
     lu.assertAlmostEquals(Removal.effectScore(ai, dismantle, enemy), ai:hostileScore(enemy, loss), 1e-6)
-    lu.assertAlmostEquals(Removal.effectScore(ai, snatch, enemy), ai:hostileScore(enemy, loss) + gain, 1e-6)
-
-    -- The old path passed the combined value as the hostile delta. In a
-    -- multi-faction position that under-counts the actor's own gain.
-    local old = ai:hostileScore(enemy, Removal.effectValue(ai, snatch, enemy))
-    lu.assertTrue(Removal.effectScore(ai, snatch, enemy) > old)
+    lu.assertAlmostEquals(Removal.effectScore(ai, snatch, enemy), ai:hostileScore(enemy, loss + gain), 1e-6)
+    lu.assertTrue(Removal.effectScore(ai, snatch, enemy) > Removal.effectScore(ai, dismantle, enemy))
   end)
 end
 
@@ -91,7 +83,8 @@ function Testqiao_robot_removal_diplomacy:testLootAndEffectScoreShareTheValuedCa
       room:setPlayerProperty(actor, "hp", 4)
       room:setPlayerProperty(actor, "shield", 0)
     end
-    room:moveCardTo(room:printCard("qiao__eight_diagram", Card.Club, 2), Card.PlayerEquip, enemy, fk.ReasonPut)
+    local armor = room:printCard("qiao__eight_diagram", Card.Club, 2)
+    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
     local seal = room:printCard("qiao__jade_seal", Card.Heart, 2)
     room:moveCardTo(seal, Card.PlayerEquip, enemy, fk.ReasonPut)
     room:moveCardTo(room:printCard("qiao__eight_diagram", Card.Heart, 3), Card.PlayerEquip, player, fk.ReasonPut)
@@ -99,11 +92,10 @@ function Testqiao_robot_removal_diplomacy:testLootAndEffectScoreShareTheValuedCa
     local snatch = Fk:cloneCard("qiao__snatch")
 
     -- Armor: loss 7 + own gain 1 = 8. Treasure: loss 3.5 + own gain 3.5 = 7.
-    -- Raw selection takes the armor; the valued score takes the treasure.
+    -- Attitude is the same for either card on the same target.
     lu.assertAlmostEquals(Removal.effectValue(ai, snatch, enemy), 8, 1e-6)
-    lu.assertEquals(Removal.loot(ai, enemy, "hej"), seal.id)
-    local sealLoss, sealGain = 3.5, Cost.gainValue(ai, player, Fk:getCardById(seal.id))
-    lu.assertAlmostEquals(Removal.effectScore(ai, snatch, enemy), ai:hostileScore(enemy, sealLoss) + sealGain, 1e-6)
+    lu.assertEquals(Removal.loot(ai, enemy, "hej"), armor.id)
+    lu.assertAlmostEquals(Removal.effectScore(ai, snatch, enemy), ai:hostileScore(enemy, 8), 1e-6)
 
     local pair, _, outcome = Removal.lootPair(ai, enemy, "he")
     lu.assertEquals(#pair, 2)
@@ -149,7 +141,7 @@ function Testqiao_robot_removal_diplomacy:testChasingNearCountsGainOnlyAtDistanc
   end)
 end
 
-function Testqiao_robot_removal_diplomacy:testEffectScoreSplitsHiddenHandGainAndHandPressure()
+function Testqiao_robot_removal_diplomacy:testEffectScoreAndHandPressureIncludeOwnGainBeforeWeighting()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     clearCards(room)
@@ -166,12 +158,11 @@ function Testqiao_robot_removal_diplomacy:testEffectScoreSplitsHiddenHandGainAnd
     local loss = Removal.effectValue(ai, dismantle, enemy)
     local gain = Income.drawValue(ai, player, 1)
     lu.assertAlmostEquals(Removal.effectValue(ai, snatch, enemy), loss + gain, 1e-6)
-    lu.assertAlmostEquals(Removal.effectScore(ai, snatch, enemy), ai:hostileScore(enemy, loss) + gain, 1e-6)
+    lu.assertAlmostEquals(Removal.effectScore(ai, snatch, enemy), ai:hostileScore(enemy, loss + gain), 1e-6)
 
     local handLoss = Removal.handLoss(ai, enemy)
     local ownGain = Income.unknown(ai, player)
-    lu.assertAlmostEquals(Removal.handPressure(ai, enemy), ai:hostileScore(enemy, handLoss) + ownGain, 1e-6)
-    lu.assertTrue(Removal.handPressure(ai, enemy) > ai:hostileScore(enemy, handLoss + ownGain))
+    lu.assertAlmostEquals(Removal.handPressure(ai, enemy), ai:hostileScore(enemy, handLoss + ownGain), 1e-6)
   end)
 end
 
@@ -190,7 +181,7 @@ function Testqiao_robot_removal_diplomacy:testEffectScoreKeepsFriendlyJudgeRemov
   end)
 end
 
-function Testqiao_robot_removal_diplomacy:testPlayCardSnatchTakesOwnGainWhileDismantlementTakesEnemyLoss()
+function Testqiao_robot_removal_diplomacy:testPlayCardSnatchAndDismantlementFavorTheMoreHostileTarget()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     clearCards(room)
@@ -213,14 +204,15 @@ function Testqiao_robot_removal_diplomacy:testPlayCardSnatchTakesOwnGainWhileDis
 
     local ai = player.ai
     local snatch, dismantle = removalCards()
-    lu.assertTrue(Removal.effectScore(ai, snatch, shuTarget) > Removal.effectScore(ai, snatch, enemy),
+    lu.assertTrue(ai:attitude(enemy) < ai:attitude(shuTarget))
+    lu.assertTrue(Removal.effectScore(ai, snatch, shuTarget) < Removal.effectScore(ai, snatch, enemy),
       string.format("snatch shu=%.2f wei=%.2f", Removal.effectScore(ai, snatch, shuTarget), Removal.effectScore(ai, snatch, enemy)))
     lu.assertTrue(Removal.effectScore(ai, dismantle, enemy) > Removal.effectScore(ai, dismantle, shuTarget))
 
     local physical = give(room, player, "qiao__snatch")
     local action = Request:new(player, "PlayCard"):getResult(player)
     lu.assertEquals(action.card, physical.id)
-    lu.assertEquals(action.targets, { shuTarget.id })
+    lu.assertEquals(action.targets, { enemy.id })
     room:throwCard(physical, "test", player, player)
 
     local removal = give(room, player, "qiao__dismantlement")

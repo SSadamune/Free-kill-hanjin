@@ -43,10 +43,10 @@ end
 
 function M.duel(ai)
   return pair(ai, function(from, to)
-    if not ai:isEnemy(to) or ai:isFriend(from) and hand(from) < hand(to) then return end
+    if not Diplomacy.canAttack(ai, to) or ai:isFriend(from) and hand(from) < hand(to) then return end
     local duel = Fk:cloneCard("qiao__duel")
     if from:isProhibited(to, duel) then return end
-    return ai:hostileScore(to, Health.damage(ai, 1) / (1 + hand(to))) + (ai:isEnemy(from) and 2 or 0)
+    return ai:hostileScore(to, Health.damage(ai, 1) / (1 + hand(to)) + (ai:isEnemy(from) and 2 or 0))
   end)
 end
 
@@ -74,8 +74,9 @@ function M.axe(ai, to)
     if D.slash(ai, other) then hit = math.max(hit, 0.8 ^ hand(other)) end
   end
   if to == p then return Personality.binaryValue(ai, hit, Income.drawValue(ai, p, 2)) - loss end
-  if ai:isEnemy(to) then
-    return ai:hostileScore(to, loss) - Personality.binaryValue(ai, 1 - hit, Removal.discardLoss(ai, p, 2))
+  if Diplomacy.canAttack(ai, to) then
+    local value = ai:hostileScore(to, loss)
+    return value and value - Personality.binaryValue(ai, 1 - hit, Removal.discardLoss(ai, p, 2))
   end
 end
 
@@ -124,7 +125,7 @@ local function paidTarget(ai, name)
   local cost = D.pay(ai, 1, nil, price)
   if not cost then return end
   return D.targets(ai, function(to)
-    if not ai:isEnemy(to) then return end
+    if not Diplomacy.canAttack(ai, to) then return end
     if name == "qiao__skill_han006_1" then
       if slash and p:canUseTo(Fk:getCardById(slash), to) then
         return (D.damage(ai, to) or 0) - cost - Income.unknown(ai, to)
@@ -134,9 +135,11 @@ local function paidTarget(ai, name)
     elseif name == "qiao__skill_wu005_2" then
       local hp = Health.damage(ai, 1) * (to.hp == 1 and 2 or 1)
       local match = 1 - 0.75 ^ hand(to)
-      return ai:hostileScore(to, Personality.binaryValue(ai, match, Income.unknown(ai, to), hp - Income.unknown(ai, to))) - cost
+      local value = ai:hostileScore(to, Personality.binaryValue(ai, match, Income.unknown(ai, to), hp - Income.unknown(ai, to)))
+      return value and value - cost
     else
-      return ai:hostileScore(to, math.min(Health.damage(ai, 1), 3 + armed(ai, to))) - cost
+      local value = ai:hostileScore(to, math.min(Health.damage(ai, 1), 3 + armed(ai, to)))
+      return value and value - cost
     end
   end)
 end

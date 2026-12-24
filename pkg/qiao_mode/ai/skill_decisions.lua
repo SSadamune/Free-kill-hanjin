@@ -23,7 +23,7 @@ function M.damage(ai, to, nature)
 end
 
 function M.slash(ai, to, source)
-  if ai:isEnemy(to) then return Cards.attackValue(ai, Fk:cloneCard("qiao__slash"), to, nil, source) end
+  return Cards.attackValue(ai, Fk:cloneCard("qiao__slash"), to, nil, source)
 end
 
 -- Mandatory selections retain a least harmful legal fallback. Re-read candidates

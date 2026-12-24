@@ -185,8 +185,7 @@ local function targets(ai, key, fields, extra, cancel)
     end
   elseif key == "#qiao_guifa-damage" or key == "#qiao_zhuanxing-damage" or key == "#qiao_zhefu-target" then
     score = function(to)
-      local value = D.damage(ai, to, key == "#qiao_guifa-damage" and fk.ThunderDamage or fk.NormalDamage)
-      if value then return value + 1 / (1 + hand(to)) end
+      return D.damage(ai, to, key == "#qiao_guifa-damage" and fk.ThunderDamage or fk.NormalDamage)
     end
   elseif key == "#qiao_zhusai-target" or key == "#qiao_dujin-slash" then
     local source = key == "#qiao_dujin-slash" and ai.room.current or p
@@ -298,7 +297,7 @@ function M.active(ai, skill, key, fields, extra, cancel)
     return D.payment(ai, extra.min_num, p.hp > 1 and Health.selfLoss(ai, 1) * extra.min_num or nil)
   elseif key == "#qiao_quanji-place" then
     if not D.pay(ai, 1, nil, function(id) return -Cost.value(ai, id) end) then return "" end
-    return D.targets(ai, function(to) return ai:hostileScore(to, 1 + #to:getCardIds("he")) or 0.01 end)
+    return D.targets(ai, function(to) return ai:hostileScore(to, 1 + #to:getCardIds("he")) end)
   elseif key == "#qiao_xuchuan-card" then
     local to = D.player(ai, fields[3])
     if not to or not ai:isFriend(to) then return "" end

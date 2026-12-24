@@ -147,7 +147,7 @@ local function spearSlash(ai, useTarget, budget, cuipoIndex)
         for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "slash") end
         local reply = Requests.targets(ai, function(target)
           local value = Cards.attackValue(ai, card, target)
-          if value and value > cost then return ai:hostileScore(target, value) end
+          if value and value > cost then return value end
         end)
         if reply ~= "" then return reply end
       end

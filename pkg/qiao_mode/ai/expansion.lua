@@ -36,9 +36,7 @@ local function normalDamage(ai, target, source)
 end
 
 local function damageScore(ai, target)
-  if not ai:isEnemy(target) then return end
-  local outcome = normalDamage(ai, target)
-  if Damage.worth(outcome) then return ai:hostileScore(target, outcome.balance) end
+  return Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
 end
 
 local canHeal = Health.canRecover
@@ -553,7 +551,7 @@ function play.qiao__skill_wu024_2(ai)
         if ai:isFriend(ally) and #ally:getCardIds("e") == 0 and #equipment > 0
           and table.every(equipment, function(id) return Bian.canMoveEquipTo(enemy, ally, id, ai.player) end) then
           local value = ai:supportScore(ally, ai:hostileScore(enemy, #equipment * 3 - ally.hp))
-          if not bestScore or value > bestScore then best, bestScore = { enemy, ally }, value end
+          if value and (not bestScore or value > bestScore) then best, bestScore = { enemy, ally }, value end
         end
       end
       ai:unSelectAllTargets()

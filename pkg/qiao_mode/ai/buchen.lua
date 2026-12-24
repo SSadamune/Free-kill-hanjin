@@ -406,7 +406,7 @@ local function targetsToCancel(ai, use)
   end)
 end
 
-function M.active(ai, skill, key, fields, extra)
+function M.active(ai, skill, key, fields, extra, cancelable)
   if key == "#qiao_guangao-nullify" or key == "#qiao_lishang-cancel" then
     local use = currentUse(ai)
     if not use then return "" end
@@ -430,8 +430,12 @@ function M.active(ai, skill, key, fields, extra)
       end
       local value = Cards.scoreTarget(ai, card, to)
       if value then return value end
-      return Damage.value(Damage.assess(ai, to, Damage.cardAmount(card, nil, ai.player), fk.NormalDamage,
-        { source = ai.player, card = card }))
+      -- A compulsory use still needs a legal fallback. It must not outrank
+      -- an eligible attack on the basis of unweighted damage.
+      if not cancelable then
+        return math.min(0, Damage.value(Damage.assess(ai, to, Damage.cardAmount(card, nil, ai.player), fk.NormalDamage,
+          { source = ai.player, card = card })))
+      end
     end)
   elseif key == "#qiao_xieshu-damage" then
     return Requests.targets(ai, function(to)
@@ -439,20 +443,19 @@ function M.active(ai, skill, key, fields, extra)
       local trigger = event and event:findParent(GameEvent.SkillEffect, true)
       local data = trigger and trigger.data.skill_data
       local source = data and data.tos and data.tos[1]
-      return Damage.positionValue(ai, Damage.assess(ai, to, 1, fk.NormalDamage, { source = source }))
+      return Damage.enemyValue(ai, to, 1, fk.NormalDamage, { source = source })
     end)
   elseif key == "#qiao_huaiyi-take" or key == "#qiao_huaier-take" then
     local values = {}
     for _, to in ipairs(ai:getEnabledTargets()) do
-      local _, value = Removal.pick(ai, to, "he", true)
-      if ai:isEnemy(to) and value then table.insert(values, value) end
+      local value = Removal.optionScore(ai, to, "he", true)
+      if value then table.insert(values, value) end
     end
     table.sort(values, function(a, b) return a > b end)
     local limit = extra.num
     if key == "#qiao_huaiyi-take" and (values[2] or 0) < Health.harm(ai, ai.player, 0, 1) then limit = 1 end
     return Requests.targets(ai, function(to)
-      local _, value = Removal.pick(ai, to, "he", true)
-      if ai:isEnemy(to) then return value end
+      return Removal.optionScore(ai, to, "he", true)
     end, limit)
   elseif key == "#qiao_huaier-remove" then
     return Requests.targets(ai, function(to) return ai:hostileScore(to, 2) or 0 end)

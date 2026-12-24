@@ -295,7 +295,7 @@ function M.active(ai, data)
   if pack == nil then pack = Nu.active(ai, skill, key, fields, extra) end
   if pack == nil then pack = Zongheng.active(ai, key, fields, extra) end
   if pack == nil then pack = ZonghengTriggers.active(ai, key, fields) end
-  if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra) end
+  if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra, cancelable) end
   if pack == nil then pack = BuchenResponse.active(ai, skill, key, extra) end
   if pack == nil then pack = BuchenBanner.active(ai, key, extra) end
   if pack == nil then pack = LordFlags.active(ai, key) end
@@ -537,7 +537,7 @@ function M.active(ai, data)
         if enemyDiscard then
           local card = ai.player:getVirtualEquip(id) or Fk:getCardById(id)
           local score = ai:hostileScore(enemyDiscard.proposer, Board.equipScore(card))
-          if not bestScore or score > bestScore then best, bestScore = id, score end
+          if score and (not bestScore or score > bestScore) then best, bestScore = id, score end
         end
       end
       if not best then return "" end
