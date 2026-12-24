@@ -91,12 +91,10 @@ function M.damageOutcome(ai, card, target, use, source, bonus, nature)
   return result
 end
 
--- Evaluate hidden targets as hostile and friendly outcomes. A non-neutral
--- human stance uses only the outcome on its side and a neutral alternative.
+-- Evaluate both hostile and friendly outcomes for every unresolved target.
 local function hiddenDamage(ai, card, target, use, source, bonus, nature)
   local chance = Hidden.chance(ai, target)
-  local attitude = Hidden.humanAttackAttitude(ai, target)
-  if attitude == 0 or (attitude == nil and (not chance or chance <= 0))
+  if not chance or chance <= 0
     or Kongcheng.protectsFrom(target, card) or Protection.cardImmune(ai, target, card) then return end
   source = source or (use and use.from) or ai.player
   if SlashDefense.armorBlocks(source, card, target, use) then return end
@@ -110,27 +108,20 @@ local function hiddenDamage(ai, card, target, use, source, bonus, nature)
   end
   local hostile = assess("enemy")
   if not Damage.worth(hostile) then return end
-  local friendly = (attitude == nil or attitude > 0) and assess("friend")
   -- A lethal mistake carries the real dying penalty. The hard veto in
   -- Damage.value is for confirmed friendly fire, not a probability outcome.
-  return hostile, friendly and friendly.balance or 0, chance, attitude
+  return hostile, assess("friend").balance, chance
 end
 
 local function hiddenScore(ai, card, target, use, source, bonus, nature, lowHp)
-  local hostile, loss, chance, attitude = hiddenDamage(ai, card, target, use, source, bonus, nature)
+  local hostile, loss, chance = hiddenDamage(ai, card, target, use, source, bonus, nature)
   if not hostile then return end
-  local presumed = attitude and attitude < 0
   local gain = Damage.value(hostile)
   if lowHp then
     local extra = 0.25 * math.max(0, 5 - target.hp)
-    if presumed then
-      gain = Damage.positionValue(ai, hostile, target, extra, target)
-        + Diplomacy.humanPreference(ai, target, false)
-    else
-      gain, loss = gain + extra, loss - extra
-    end
+    gain, loss = gain + extra, loss - extra
   end
-  local score = Hidden.attackValue(ai, chance, gain, loss, attitude)
+  local score = Hidden.attackValue(ai, chance, gain, loss)
   if card.trueName == "slash" then
     source = source or (use and use.from) or ai.player
     score = score * SlashDefense.hitChance(source, card, target, use)
@@ -140,8 +131,7 @@ local function hiddenScore(ai, card, target, use, source, bonus, nature, lowHp)
   if score > 0.01 then return score end
 end
 
--- Uncertain targets normally fill the gap when there is no confirmed
--- target. Presumed hostile humans may compete directly with confirmed enemies.
+-- Uncertain targets fill the gap when there is no confirmed target.
 local function hasConfirmedTarget(ai, card, use, bonus, nature)
   local extra = ai.handler and ai.handler.extra_data
   for _, other in ipairs(card:getAvailableTargets(ai.player, extra)) do
@@ -210,7 +200,7 @@ function M.scoreTarget(ai, card, target, use)
     -- candidate for a direct damage card, and only when no confirmed enemy can
     -- be attacked.
     if damage[name] and not ai:isFriend(target) and not ai:isEnemy(target)
-      and ((Hidden.humanAttackAttitude(ai, target) or 0) < 0 or not hasConfirmedTarget(ai, card, use)) then
+      and not hasConfirmedTarget(ai, card, use) then
       return hiddenScore(ai, card, target, use, nil, nil, nil, true)
     end
   elseif Removal.isCard(card) then
@@ -440,7 +430,7 @@ local function scoreSlash(ai, card, plan, target, needsSupport)
     -- Hidden targets use the same card value and hit estimate. A support-added
     -- target is still only worth it when the risk-adjusted score is positive.
     if not ai:isFriend(target) and not ai:isEnemy(target)
-      and ((Hidden.humanAttackAttitude(ai, target) or 0) < 0 or not hasConfirmedTarget(ai, card, nil, plan.damage, nature)) then
+      and not hasConfirmedTarget(ai, card, nil, plan.damage, nature) then
       return hiddenScore(ai, card, target, nil, ai.player, plan.damage, nature, true)
     end
     return
