@@ -17,5 +17,15 @@ return {
       prefix = "稳如老狗", chance = 35,
       ranges = { tactics = { -0.35, 0.35 }, strategy = { -0.40, 0.40 }, risk = { -0.25, 0.25 } },
     },
+    { prefix = "帅气大都督", chance = 45, ranges = { strategy = { -1, -0.35 }, risk = { 0.45, 1 } } },
+    { prefix = "冷酷的电脑", chance = 70, ranges = { humanAttitude = { -1, -0.40 }, risk = { -1, -0.40 } } },
+    {
+      prefix = "旗鼓相当的对手", chance = 45,
+      ranges = {
+        humanAttitude = { 0.40, 1 }, tactics = { -0.65, 0.65 }, cooperation = { -0.65, 0.65 },
+        strategy = { -0.65, 0.65 }, risk = { -0.65, 0.65 },
+      },
+    },
+    { prefix = "女同事", chance = 45, ranges = { cooperation = { 0.20, 1 }, risk = { 0.30, 0.69 } } },
   },
 }

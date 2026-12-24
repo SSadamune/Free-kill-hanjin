@@ -137,7 +137,7 @@ function M.robotName(preferences, random)
     local digit = math.floor((preferences[axis] + 1) * 7.5 + 0.5)
     digits[i] = string.format("%x", digit)
   end
-  return robotNamePrefix(preferences, random) .. table.concat(digits) .. "号"
+  return robotNamePrefix(preferences, random) .. "#" .. table.concat(digits)
 end
 
 M.standardOrder = { "draw", "setup", "support", "disrupt", "damage", "delayed" }
