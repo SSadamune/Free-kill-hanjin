@@ -161,19 +161,19 @@ local function bronzeBenefit(ai, use, entry)
   for _, target in ipairs(use.tos) do
     if not table.contains(use.nullifiedTargets or {}, target) then
       if not Diplomacy.canAttack(ai, target) then return end
-      local before = Cards.attackValue(ai, card, target, use) or 0
+      local before = Cards.attackBenefit(ai, card, target, use) or 0
       if effect == "damage" or effect == "thunder_damage" then
         local bonus = effect == "damage" and 1 or 0
         local nature = effect == "thunder_damage" and fk.ThunderDamage or nil
         local adjusted = Cards.damageOutcome(ai, card, target, use, nil, bonus, nature)
         if adjusted and adjusted.unsafe then return end
-        local after = Cards.attackValue(ai, card, target, use, nil, bonus, nature) or 0
+        local after = Cards.attackBenefit(ai, card, target, use, nil, bonus, nature) or 0
         total = total + after - before
       elseif effect == "disresponsive" then
         if card.trueName == "slash" then
           local unopposed = table.simpleClone(use)
           unopposed.disresponsive = true
-          total = total + (Cards.attackValue(ai, card, target, unopposed) or 0) - before
+          total = total + (Cards.attackBenefit(ai, card, target, unopposed) or 0) - before
         elseif card.name == "qiao__collateral" and not target:isKongcheng() and not ai.player:isHandAreaSealed()
           and #target:getEquipments(Card.SubtypeWeapon) > 0 and not table.contains(use.disresponsiveList or {}, target) then
           total = total + 2

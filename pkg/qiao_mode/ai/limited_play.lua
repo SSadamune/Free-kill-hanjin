@@ -187,12 +187,10 @@ local function zhouting(ai)
   -- actual top card is only inspected by the native follow-up request.
   local heal = Health.recovery(ai, ai.player, 1)
   local slash = Fk:cloneCard(SLASH)
-  local attack = 0
-  for _, target in ipairs(presentPlayers(ai)) do
-    if ai:isEnemy(target) then
-      attack = math.max(attack, Cards.attackValue(ai, slash, target) or 0)
-    end
-  end
+  local target = Cards.bestCandidate(ai, presentPlayers(ai), function(to)
+    return Cards.attackValue(ai, slash, to)
+  end)
+  local attack = target and Cards.attackBenefit(ai, slash, target) or 0
   local now = 0.45 * attack + 0.15 * heal
   local future = 0.45 * math.max(attack, Health.damage(ai, 1)) + 0.15 * Health.recoveryUnit(ai)
   if worthNextPlay(ai, now, future, 0.55) then return Requests.reply(ai) end

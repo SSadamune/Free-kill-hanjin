@@ -377,6 +377,7 @@ end
 
 function Testqiao_robot_ai:testZonghengFenglueUsesGrantedVersionAndProtectsPeachInPindian()
   scenario(function(room, player, enemy, ally)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     enemy.serverplayer:setState(fk.Player_Robot)
     local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
@@ -449,6 +450,7 @@ function Testqiao_robot_ai:testZonghengShejianComparesHandCostAndPunishesASingle
       main = "qiao_heg__qun060", deputy = "qiao_test__qun_2", kingdom = "qun",
     })
     room:setPlayerProperty(enemy, "kingdom", "shu")
+    keepPublicOpponents(room, defender, enemy)
     room:setPlayerProperty(enemy, "hp", 2)
     room:setPlayerProperty(enemy, "shield", 0)
     local cost = give(room, defender, "qiao__lightning", 6, Card.Spade)
@@ -919,7 +921,8 @@ function Testqiao_robot_ai:testSihaiLiuqianTakesTwoCardsFromDistantEnemy()
   scenario(function(room, player, near, target)
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(target, "kingdom", "wu")
-    for _, other in ipairs({ near, target }) do room:throwCard(other:getCardIds("h"), "test", other, other) end
+    keepPublicOpponents(room, player, near, target)
+    for _, other in ipairs(room:getOtherPlayers(player)) do other:throwAllCards("h") end
     local treasure = give(room, player, "qiao__sihai_liuqian")
     room:useCard { from = player, tos = { player }, card = treasure }
     local armor = give(room, target, "qiao__eight_diagram")
@@ -986,6 +989,8 @@ function Testqiao_robot_ai:testFactionWeightPrioritizesStrongerOpponentAndRecalc
     give(room, player, "qiao__duel")
     lu.assertTrue(player.ai:attitude(enemy) < 0)
     lu.assertTrue(player.ai:attitude(weaker) > 0)
+    lu.assertAlmostEquals(player.ai:attitude(ally), 1.05, 1e-8)
+    ally.serverplayer:setState(fk.Player_Robot)
     lu.assertEquals(player.ai:attitude(ally), 1)
     lu.assertNil(player.ai:hostileScore(weaker, 100))
     lu.assertTrue(Diplomacy.attackPriority(player.ai, weaker, 100) < 0)
@@ -1122,7 +1127,11 @@ function Testqiao_robot_ai:testFactionWeightAppliesToDisruptionAndInteractiveSki
       min_num = 1, max_num = 1, targets = { weaker, ally, unknown },
       skill_name = "qiao__skill_shu005_2", prompt = "#qiao__skill_shu005_2-target", cancelable = true,
     })
-    lu.assertEquals(table.map(sole, Util.IdMapper), { weaker.id })
+    -- The weaker faction still checks the stronger one. With no hostile
+    -- target left, declining the optional damage is better than killing it.
+    lu.assertTrue(player.ai:attitude(weaker) > 0)
+    lu.assertTrue(player.ai:attitude(unknown) > 0)
+    lu.assertEquals(table.map(sole, Util.IdMapper), {})
   end)
 end
 
@@ -1673,22 +1682,23 @@ function Testqiao_robot_ai:testHiddenContainmentDependsOnHowPublicStrengthIsSpli
     lu.assertTrue(ai:attitude(hidden) > shuBefore)
     -- Compare the targets independently of the option to save the card.
     local duel = Fk:cloneCard("qiao__duel")
-    local function bestTarget()
-      return cards.bestCandidate(ai, { shu, wu, hidden }, function(target)
+    local function bestTargetId()
+      local target = cards.bestCandidate(ai, { shu, wu, hidden }, function(target)
         return cards.scoreTarget(ai, duel, target)
       end)
+      return target and target.id
     end
-    lu.assertEquals(bestTarget(), shu)
+    lu.assertEquals(bestTargetId(), shu.id)
     hidden.serverplayer:setState(fk.Player_Online)
     ai.personalityAxes = { risk = 1 }
-    lu.assertEquals(bestTarget(), hidden)
+    lu.assertEquals(bestTargetId(), hidden.id)
     hidden.serverplayer:setState(fk.Player_Robot)
     ai.personalityAxes = { risk = 0 }
 
     -- Two equally strong pairs contain one another more than two lone seats.
     room:setPlayerProperty(room.players[5], "kingdom", "shu")
     room:setPlayerProperty(room.players[6], "kingdom", "wu")
-    lu.assertEquals(bestTarget(), hidden)
+    lu.assertEquals(bestTargetId(), hidden.id)
     room:setPlayerProperty(room.players[5], "kingdom", "unknown")
     room:setPlayerProperty(room.players[6], "kingdom", "unknown")
 
@@ -2245,8 +2255,8 @@ function Testqiao_robot_ai:testFudiPaysForSafeDamageAndKeepsExpensiveCards()
   end)
 end
 
-function Testqiao_robot_ai:testRemovalDoesNotHitAllyOrUnknown()
-  scenario(function(room, player, enemy, ally, unknown)
+function Testqiao_robot_ai:testRemovalCanHitHostileHiddenTargetsButNotAllies()
+  scenario(function(room, player, enemy, ally)
     for _, target in ipairs(room.players) do
       if target ~= player and target ~= enemy and target ~= ally then
         room:setPlayerProperty(target, "kingdom", "unknown")
@@ -2255,6 +2265,13 @@ function Testqiao_robot_ai:testRemovalDoesNotHitAllyOrUnknown()
     give(room, player, "qiao__chasing_near")
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
     room:setPlayerProperty(enemy, "kingdom", "unknown")
+    local target = room:getPlayerById(reply(player, "PlayCard", {}).targets[1])
+    lu.assertEquals(target.kingdom, "unknown")
+    lu.assertTrue(player.ai:attitude(target) < 0)
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      if other ~= ally then other:throwAllCards("he") end
+    end
+    lu.assertFalse(ally:isNude())
     lu.assertEquals(reply(player, "PlayCard", {}), "__cancel")
   end)
 end
@@ -5262,6 +5279,7 @@ end
 
 function Testqiao_robot_ai:testPackSanyaoSelectsAnEnemyAndPaysTheCheapCard()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(enemy, "maxHp", 7)
     room:setPlayerProperty(enemy, "hp", 7)
@@ -5703,6 +5721,7 @@ end
 
 function Testqiao_robot_ai:testNuGongqiTradesSpareEquipmentForEnemyArmor()
   scenario(function(room, player, enemy)
+    keepPublicOpponents(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     room:handleAddLoseSkills(player, "qiao__skill_wu028_1", nil, false, true)
     local weapon = give(room, player, "qiao__crossbow")

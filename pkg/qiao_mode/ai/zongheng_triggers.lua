@@ -30,7 +30,7 @@ local function targetFrom(ai, fields, index)
 end
 
 local function damageValue(ai, to, amount)
-  return Damage.enemyValue(ai, to, amount, fk.NormalDamage, { source = ai.player }) or 0
+  return Damage.enemyBenefit(ai, to, amount, fk.NormalDamage, { source = ai.player }) or 0
 end
 
 local function hpValue(ai, target, n)
@@ -82,7 +82,8 @@ function M.invoke(ai, name, key, fields)
     for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
     local _, discard = Removal.pick(ai, to, "he", false)
     local damage = damageValue(ai, to, 1)
-    return math.max(damage, (discard or 0) * math.min(#hand, #to:getCardIds("he"))) > cost
+    local loss = (discard or 0) * math.min(#hand, #to:getCardIds("he"))
+    return math.max(damage, -ai:attitude(to) * loss) > cost
   elseif name == "qiao__skill_qun078_2" then
     local from, damage = sourceOf(ai, name)
     local to = damage and damage.to
@@ -164,7 +165,7 @@ function M.choice(ai, name, choices, fields)
     local to = sourceOf(ai, name)
     local _, loss
     if to then _, loss = Removal.pick(ai, to, "he", false) end
-    if loss and loss > damageValue(ai, to, 1) then return "qiao-shejian-discard" end
+    if loss and -ai:attitude(to) * loss > damageValue(ai, to, 1) then return "qiao-shejian-discard" end
     return "qiao-shejian-damage"
   elseif name == yuyan and table.contains(choices, "qiao-yuyan-give") then
     local owner = targetFrom(ai, fields, 3)

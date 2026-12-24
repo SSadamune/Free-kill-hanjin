@@ -156,8 +156,8 @@ local function wineBurst(ai)
     if card.trueName == "slash" then
       for _, target in ipairs(card:getAvailableTargets(player)) do
         if ai:isEnemy(target) then
-          local before = Cards.attackValue(ai, card, target, nil, player) or 0
-          local after = Cards.attackValue(ai, card, target, nil, player, extra) or 0
+          local before = Cards.attackBenefit(ai, card, target, nil, player) or 0
+          local after = Cards.attackBenefit(ai, card, target, nil, player, extra) or 0
           best = math.max(best, after - before)
         end
       end

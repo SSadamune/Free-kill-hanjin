@@ -162,8 +162,8 @@ function M.wineGain(ai, excluded)
     local slash = Fk:getCardById(id)
     if id ~= excluded and slash.trueName == "slash" then
       for _, target in ipairs(slash:getAvailableTargets(player)) do
-        local before = Cards.attackValue(ai, slash, target) or 0
-        local after = Cards.attackValue(ai, slash, target, nil, nil, 1)
+        local before = Cards.attackBenefit(ai, slash, target) or 0
+        local after = Cards.attackBenefit(ai, slash, target, nil, nil, 1)
         if after then best = math.max(best, after - before) end
       end
     end
@@ -300,12 +300,12 @@ function M.fiveElements(ai)
       local card = ai.handler:getUsingCard()
       if card then
         local reply = Requests.targets(ai, function(target)
-          local value = Cards.slashPlayValue(ai, card, target)
-          if value and (not physical or value >= physical + 2) then return value end
+          local rank, value = Cards.slashPlayValue(ai, card, target)
+          if value and (not physical or value >= physical + 2) then return rank end
         end)
         local target = ai:getSelectedTargets()[1]
         if reply ~= "" and target then
-          local value = Cards.slashPlayValue(ai, card, target)
+          local _, value = Cards.slashPlayValue(ai, card, target)
           if not bestValue or value > bestValue then best, bestValue = reply, value end
         end
       end
@@ -331,15 +331,18 @@ local function tianbing(ai, useTarget, cuipoIndex)
         if result ~= "" then return result end
       else
         local function score(to)
-          local gain = Cards.slashPlayValue(ai, card, to)
-          if gain and gain > cost then return gain - cost end
+          local rank, gain = Cards.slashPlayValue(ai, card, to)
+          if gain and gain > cost then return rank, gain - cost end
         end
         local result = scoredTargets(ai, card, score)
         if result ~= "" then
           local gain = 0
           local targets = ai:getSelectedTargets()
           if #targets == 0 then targets = card:getFixedTargets(ai.player, ai.handler.extra_data) or {} end
-          for _, to in ipairs(targets) do gain = gain + (score(to) or 0) end
+          for _, to in ipairs(targets) do
+            local _, net = score(to)
+            gain = gain + (net or 0)
+          end
           if not value or gain > value then best, value = result, gain end
         end
       end
@@ -463,8 +466,8 @@ function M.dianhou(ai, pattern, useTarget, score)
   if card and card.trueName == pattern then
     if useTarget then
       reply = scoredTargets(ai, card, score and function(target) return score(card, target) end or function(target)
-        local value = Cards.dianhouSlashValue(ai, card, target)
-        if value and (not ordinary or value >= ordinary) then return value end
+        local rank, value = Cards.dianhouSlashValue(ai, card, target)
+        if value and (not ordinary or value >= ordinary) then return rank end
       end)
     else
       reply = Requests.reply(ai)

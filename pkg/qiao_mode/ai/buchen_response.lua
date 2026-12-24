@@ -67,7 +67,7 @@ function M.pofuValue(ai)
     gain = gain + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
   end
   local current = ai.room.current
-  local damage = current and Damage.enemyValue(ai, current, 1, fk.NormalDamage, {source = ai.player}) or 0
+  local damage = current and Damage.enemyBenefit(ai, current, 1, fk.NormalDamage, {source = ai.player}) or 0
   return math.max(gain, damage)
 end
 
@@ -82,7 +82,7 @@ function M.choice(ai, name, choices)
       gain = gain + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
     end
   end
-  local damage = Damage.enemyValue(ai, ai.room.current, 1, fk.NormalDamage, { source = ai.player }) or 0
+  local damage = Damage.enemyBenefit(ai, ai.room.current, 1, fk.NormalDamage, { source = ai.player }) or 0
   return damage > gain and "damage" or "prey"
 end
 

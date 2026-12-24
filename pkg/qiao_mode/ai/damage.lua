@@ -433,6 +433,12 @@ function M.enemyValue(ai, target, amount, nature, options)
   if value then return ai:hostileScore(target, value) end
 end
 
+-- Compare the benefit on a fixed target with a card or other opportunity.
+function M.enemyBenefit(ai, target, amount, nature, options)
+  local value = M.attackPayoff(ai, target, amount, nature, options)
+  if value then return -ai:attitude(target) * value end
+end
+
 function M.effect(ai, target)
   local current = ai.room.logic:getCurrentEvent()
   local event = current and current:findParent(GameEvent.CardEffect, true)

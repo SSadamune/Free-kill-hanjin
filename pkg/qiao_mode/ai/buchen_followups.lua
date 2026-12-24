@@ -1,4 +1,5 @@
 local D = require "packages.qiao.pkg.qiao_mode.ai.skill_decisions"
+local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local R = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
@@ -143,8 +144,8 @@ function M.active(ai, key, fields, extra)
     if not cost then return "" end
     local draw = Income.drawValue(ai, ai.player, 1)
     return D.targets(ai, function(to)
-      local value = D.damage(ai, to)
-      if value then return value - draw - cost end
+      local value = Damage.attackPayoff(ai, to, 1, fk.NormalDamage, { source = ai.player })
+      if value and -ai:attitude(to) * value > draw + cost then return ai:hostileScore(to, value) end
     end)
   elseif key == "#qiao_jianmu-add" or key == "#qiao_jianmu-remove" then
     local frame = R.context(ai, "qiao__skill_am_qunhan068_1")
