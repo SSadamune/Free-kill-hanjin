@@ -6,6 +6,7 @@ import LunarLtk
 import LunarLtk.Components as Components
 import LunarLtk.Components.Photo as PhotoParts
 import "GuestIllustration.js" as GuestIllustration
+import "PortraitFraming.js" as PortraitFraming
 
 QtObject {
   id: root
@@ -175,6 +176,24 @@ QtObject {
             ?? (usesDualArt ? SkinBank.getGeneralExtraPic(name, "dual/") : undefined)
             ?? SkinBank.getGeneralPicture(name);
         }
+      }
+      readonly property bool split: root.inRoom && !!photo.deputyGeneral
+      readonly property var frames: split ? PortraitFraming.groupFrames(art.source) : null
+      // 进入原生图片图层，复用圆角、阵亡变色和姓名覆盖层。
+      Loader {
+        parent: portraitArtwork.art
+        anchors.fill: parent
+        active: !!portraitArtwork.frames
+        sourceComponent: MultiPortrait {
+          source: portraitArtwork.art.source
+          frames: portraitArtwork.frames
+        }
+      }
+      Binding {
+        target: portraitArtwork.art
+        property: "sourceClipRect"
+        when: portraitArtwork.split
+        value: PortraitFraming.clipRect(portraitArtwork.art.source)
       }
       Binding {
         target: portraitArtwork.skin
