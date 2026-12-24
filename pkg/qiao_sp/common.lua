@@ -844,10 +844,10 @@ function M.removePlayerThisTurn(room, target)
   return true
 end
 
---- 统计当前在场已确定势力数（每个独立野心家单独计，君主野整合为一，至少为 1）。
+--- 统计当前在场已确定势力数（每个独立野心家单独计，君主野整合为一，未确定势力不计）。
 function M.factionCount(player)
   local room = Fk:currentRoom()
-  if room == nil then return 1 end
+  if room == nil then return 0 end
   local H = require "packages.hegemony.util"
   local seen, count = {}, 0
   for _, p in ipairs(room:getPresentPlayers()) do
@@ -857,7 +857,7 @@ function M.factionCount(player)
       count = count + 1
     end
   end
-  return math.max(1, count)
+  return count
 end
 
 function M.hegMarkKey(kind)
