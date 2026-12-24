@@ -66,7 +66,7 @@ function M.shensu(ai, prompt, extra)
   local slash = Fk:cloneCard("qiao__slash")
   return Requests.targets(ai, function(target)
     local value = Cards.attackValue(ai, slash, target)
-    if value and value > math.max(0, cost) then return ai:hostileScore(target, value) end
+    if value and value > math.max(0, cost) then return value end
   end, extra.num or extra.max_t_num or 1)
 end
 
@@ -101,7 +101,7 @@ local function fenyueGain(ai, target, id, number)
     if other ~= id and card.trueName == "slash" and player:canUseTo(card, target) then
       local outcome = Cards.damageOutcome(ai, card, target)
       if outcome and Damage.worth(outcome) then
-        local expected = Cards.attackValue(ai, card, target)
+        local expected = SlashDefense.expectedDamage(ai, Damage.value(outcome), player, card, target)
         gain = math.max(gain, Damage.value(outcome) - expected)
       end
     end

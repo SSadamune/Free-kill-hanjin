@@ -106,12 +106,12 @@ local function targetScore(ai, key, extra)
     or key == "#qiao__skill_wu014_2-target" then
     return function(to) if ai:isFriend(to) then return D.draw(ai, to, 2) + 1 / (hand(to) + 1) end end
   elseif key == "#qiao__skill_jin007_1-target" or key == "#qiao__skill_jin007_1-invoke" then
-    return function(to) return ai:hostileScore(to, Removal.handLoss(ai, to)) or (not ai:isFriend(to) and 1 or 0) end
+    return function(to) return ai:hostileScore(to, Removal.handLoss(ai, to)) end
   elseif key == "#qiao__skill_jin007_1-reveal" then
     return function(to)
       local name = (extra.extra_data or {})[tostring(to.id)]
       local value = name and Cost.gainValue(ai, ai.player, Fk:cloneCard(name)) or 0
-      return value + (ai:hostileScore(to, Removal.handLoss(ai, to)) or 0)
+      return ai:hostileScore(to, value + Removal.handLoss(ai, to))
     end
   elseif key == "#qiao__skill_qun017_1-owner" then
     return function(to) return Actions.axe(ai, to) end

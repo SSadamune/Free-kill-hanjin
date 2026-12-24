@@ -75,7 +75,7 @@ end
 
 local function bestCollateralVictim(ai, targets)
   return Cards.bestCandidate(ai, targets, function(victim)
-    if ai:isEnemy(victim) then return ai:hostileScore(victim, 10 - victim.hp) end
+    return ai:hostileScore(victim, 10 - victim.hp)
   end)
 end
 
@@ -267,7 +267,7 @@ function M.active(ai, key, fields, extra)
         return Adaptation.targetScore(ai, use.card, to, "#qiao_adaptation_remove_target", use)
       end
       if use.card.name ~= collateral then return Cards.scoreTarget(ai, use.card, to, use) end
-      if ai:isEnemy(to) and bestCollateralVictim(ai, ExtraTargets.subCandidates(ai.room, use, to)) then
+      if bestCollateralVictim(ai, ExtraTargets.subCandidates(ai.room, use, to)) then
         return ai:hostileScore(to, 4)
       end
     end)
@@ -503,7 +503,6 @@ play["qiao__chuming_other&"] = function(ai)
   if not id or cost > 2.5 then return "" end
   ai:selectCard(id, true)
   return Requests.targets(ai, function(to)
-    if not ai:isEnemy(to) then return end
     local _, value = Removal.pick(ai, to, "he", false)
     if value and value >= 5.5 then return ai:hostileScore(to, value) end
     local use = { from = ai.player, card = Fk:cloneCard(collateral) }
