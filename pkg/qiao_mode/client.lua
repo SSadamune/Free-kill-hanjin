@@ -893,7 +893,8 @@ end
 local getGeneralData = LtkUI.getGeneralData
 function LtkUI:getGeneralData(name)
   local data = getGeneralData(self, name)
-  if type(name) == "string" and name:match("^qiao_guest__[%w_]+$") and not Fk.generals[name] then
+  if type(name) == "string" and not Fk.generals[name] and
+      (name:match("^qiao_guest__[%w_]+$") or GeneralMetadata.isStandaloneAvatar(name)) then
     data.extension = "qiao"
   end
   return data

@@ -77,6 +77,18 @@ function Testqiao_client_query_paths:testGuestProfileAvatarChatNames()
   lu.assertEquals(Fk:translate("other_guest__han021"), "other_guest__han021")
 end
 
+function Testqiao_client_query_paths:testStandaloneAvatarsUseOnlyListedIllustrations()
+  for id, name in pairs({ qiao__ys003 = "李意其", qiao__han059 = "董扶", qiao__wu100 = "吴范" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+    lu.assertEquals(Fk:translate(id), name)
+    lu.assertNil(Fk.generals[id])
+  end
+  local fallback = LtkUI:getGeneralData("diaochan")
+  for _, id in ipairs({ "qiao__ys007", "qiao__ys003/extra", "other__ys003" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id), fallback)
+  end
+end
+
 function Testqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
   local normal = LtkUI:getGeneralData("qiao_heg__qun234")
   lu.assertEquals(normal.extension, "qiao")
