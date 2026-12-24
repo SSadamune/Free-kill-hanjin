@@ -30,15 +30,21 @@
 | 用途 | 文件 |
 | --- | --- |
 | 普通插画 | [`qiao_heg__qun234.jpg`](../../image/generals/qiao_heg__qun234.jpg) |
-| 客将插画及个人头像 | [`qiao_guest__qun234.jpg`](../../image/generals/qiao_guest__qun234.jpg) |
+| 客将完整插画 | [`qiao_guest__qun234.jpg`](../../image/generals/qiao_guest__qun234.jpg) |
 
-`qiao_guest__<编号>` 只用于图片和个人头像。武将登记、客籍和技能继续使用原武将 ID。新增或替换客将图时只维护这一张 JPEG，不建客将子目录，不复制头像，不在构建时改名。旧版资源包如有自定义客将图，也要迁移到新文件名。
+`qiao_guest__<编号>` 只用于图片和个人头像。武将登记、客籍和技能继续使用原武将 ID。默认只维护这一张 JPEG，不建客将子目录，不复制整图作为头像，不在构建时改名。旧版资源包如有自定义客将图，也要迁移到新文件名。
 
 图鉴和对局通过 [GuestIllustration.js](../../pkg/qiao_mode/qml/GuestIllustration.js) 调用 `SkinBank.getGeneralExtraPic("qiao_guest__qun234", "")`。空目录参数指向武将插画根目录，缺图时可保留普通插画。何时换图见[显示行为](guest-illustrations.md#显示行为)。
 
+### 多人武将的对局头像
+
+[上段增强图](../../image/generals/portraitTop)只用于双将同屏时多人武将牌最上方的人物。文件名沿用实际插画 ID，杨奉&韩暹两版原图相同，共用普通版增强图。更换完整插画时同步检查[分段取景](implementation/guest-factions.md#客将插画)和增强图是否仍然匹配。
+
+本批用内置图像生成工具参考原画重绘客张虎&乐綝、普通和客将两版袁谭&袁尚&袁熙、杨奉&韩暹的上段人物，补齐画外轮廓或改善小脸细节。用 System.Drawing 高质量双三次插值等比缩至宽 256 像素，按 JPEG 质量 95 保存。生成内容仅用于该分段，保留原有完整插画和裁剪坐标。
+
 ### 客将个人头像
 
-玩家输入图片文件名去掉 `.jpg` 后的 ID。编号仅用英文字母、数字和下划线，含前缀的头像 ID 最长 64 个字符。大厅和等候室从完整插画裁取头像区域，`avatar/` 目录只供已裁切的方图使用。
+玩家输入图片文件名去掉 `.jpg` 后的 ID。编号仅用英文字母、数字和下划线，含前缀的头像 ID 最长 64 个字符。大厅和等候室默认从完整插画裁取头像区域。仅客刘夫人使用[预裁头像](../../image/generals/avatar/qiao_guest__qun234.jpg)。更换她的客将插画时，需按[取景记录](implementation/guest-factions.md#客将个人头像)同步检查头像。
 
 `python scripts/verify_image_assets.py` 按前缀区分本批普通图和客将图，检查编号格式、旧目录残留及标准包登记覆盖。安装包按[发布指南](environment.md#构建用户安装包)核对文件路径与字节，验证范围见[开发状态](status.md#图片资源保存)。
 

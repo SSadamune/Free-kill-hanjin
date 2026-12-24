@@ -71,6 +71,8 @@ QtObject {
         qiao_heg__wei013: ["han"] };
     if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.general_overview").zhenshiRanks())')
       return "{}";
+    if (code.startsWith('json.encode(require("packages.qiao.pkg.qiao_mode.general_metadata").detail('))
+      return "null";
     if (code.startsWith("Fk.generals[") && code.endsWith(".qiaoKingdoms)")) {
       if (code.includes('Fk.generals["qiao_heg__weishujin028"]'))
         return '["wei","shu","jin"]'
@@ -97,9 +99,15 @@ QtObject {
   readonly property url generalCardDir: "__CARD_DIR__"
   readonly property url cardDir: "__CARD_DIR__../"
   readonly property url magatamaDir: "__CARD_DIR__../../photo/magatama/"
-  function getGeneralPicture(name) { return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg" }
+  function getGeneralPicture(name) {
+    if (!name) return "";
+    return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg"
+  }
   function getGeneralExtraPic(name, dir) {
-    if (dir === "" && ["qiao_guest__qun012", "qiao_guest__han014", "qiao_guest__han055", "qiao_guest__qun001"].includes(name))
+    if (dir === "portraitTop/" && ["qiao_heg__qun233", "qiao_guest__qun233"].includes(name))
+      return generalsDir + dir + name + ".jpg"
+    if (dir === "" && ["qiao_guest__qun012", "qiao_guest__han014", "qiao_guest__han055",
+      "qiao_guest__qun001", "qiao_guest__wei007", "qiao_guest__qun233"].includes(name))
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
@@ -480,6 +488,30 @@ Window {
     battlefield.deputyGeneral = deputy;
   }
 
+  function portraitCenters() {
+    return battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait").map(child => {
+      const rect = child.art.sourceClipRect;
+      return rect.width === 0 ? 0 : rect.x + rect.width / 2;
+    });
+  }
+
+  function groupPortraits() {
+    return battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait").map(child => {
+      const item = child.art.children.find(c => c instanceof Loader)?.item;
+      if (!item) return [];
+      const detail = find(item, child => child.objectName === "qiaoPortraitDetail" && child.source != "");
+      const top = detail?.status === Image.Ready ? String(detail.source).split("/").slice(-2).join("/") : "";
+      return [String(item.source).split("/").pop(), item.frames.length, item.frames[0][0], top];
+    });
+  }
+
+  function pairDirections() {
+    return battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait").map(child => {
+      const [upper, lower] = child.frames;
+      return [Math.sign(upper[0] - lower[0]), Math.sign(upper[4])];
+    });
+  }
+
   function checkDesktopFactionMarkers() {
     const cardBadge = photo => find(photo, child => child instanceof Qiao.GuestFactionBadges && child.visible);
     const roleBadge = photo => find(photo, child => child.objectName === "nativeRoleBadge" && child.visible
@@ -708,6 +740,50 @@ def main():
                     or sorted(part[0] for part in halves if part[2]) != sorted(expected[:3])):
                 fail(f"Native Huyan card must load four halves and display three for {resolved}: {halves}")
         scene.setRoomFactions(huyan, ["han", "shu"], True)
+        cao, zhen = "qiao_heg__am_wei077", "qiao_heg__wei007"
+        for main, deputy, expected in (
+            (cao, zhen, [162, 186]),  # No guest art for Cao Shuang.
+            (zhen, cao, [186, 162]),
+            ("anjiang", cao, [0, 162]),
+            (cao, "", [0, 0]),
+            (cao, "anjiang", [162, 0]),
+        ):
+            scene.changePortraits(main, deputy)
+            actual = scene.portraitCenters().toVariant()
+            if actual != expected:
+                fail(f"Unexpected portrait centers for {main}/{deputy}: {actual}, expected {expected}")
+        scene.setRoomFactions(zhen, ["wei"], False)
+        if scene.portraitCenters().toVariant() != [0, 0]:
+            fail("Ordinary Zhen Ji inherited her guest crop")
+        scene.setRoomFactions(zhen, ["wei"], True)
+        if scene.portraitCenters().toVariant() != [186, 0]:
+            fail("Guest Zhen Ji did not recover her crop")
+        duo, trio = "qiao_heg__jin037", "qiao_heg__qun233"
+        cheng = ["qiao_heg__jin037.jpg", 2, 198, ""]
+        yuan = ["qiao_heg__qun233.jpg", 3, 216, "portraitTop/qiao_heg__qun233.jpg"]
+        guest_yuan = ["qiao_guest__qun233.jpg", 3, 130, "portraitTop/qiao_guest__qun233.jpg"]
+        for main, deputy, guests, expected in (
+            (duo, trio, True, [cheng, guest_yuan]),
+            (trio, duo, False, [yuan, cheng]),
+            (trio, "anjiang", True, [guest_yuan, []]),
+            ("anjiang", zhen, True, [[], []]),
+            (duo, "", True, [[], []]),
+        ):
+            scene.setRoomFactions(main, ["jin"], guests)
+            scene.changePortraits(main, deputy)
+            actual = scene.groupPortraits().toVariant()
+            if actual != expected:
+                fail(f"Wrong group portraits for {main}/{deputy}: {actual}, expected {expected}")
+        for main, deputy, expected in (
+            ("qiao_heg__qun005", "qiao_heg__jin027", [[1, 1], [1, 1]]),
+            ("qiao_heg__shuwu071", "qiao_heg__weiqun112", [[-1, -1], [-1, -1]]),
+        ):
+            scene.changePortraits(main, deputy)
+            actual = scene.pairDirections().toVariant()
+            if actual != expected:
+                fail(f"Wrong head order or seam for {main}/{deputy}: {actual}")
+        print("PASS: two- and three-person portraits follow the source, head order and diagonal")
+        print("PASS: dual portrait framing follows guest art, fallback, swaps, concealment and single generals")
         scene.changePortraits(cai, "qiao_heg__han014")
         if not scene.checkPreviews(True, True):
             fail("The room previews did not show guest artwork and factions together")
