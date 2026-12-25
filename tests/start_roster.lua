@@ -170,6 +170,7 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "新三编剧", chance = 0.50, axes = { tactics = 0.50, risk = -0.10 } },
     { prefix = "素蝶既黑", chance = 0.50, axes = { strategy = 0.50, risk = -0.15 } },
     { prefix = "增殖的G", chance = 0.50, axes = { strategy = -0.50, risk = -0.15 } },
+    { prefix = "海外延迟哥", chance = 0.50, axes = { strategy = 0.04, risk = -0.50 } },
   }
   local function prefixAt(overrides, roll)
     local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
