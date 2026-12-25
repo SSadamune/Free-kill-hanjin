@@ -33,7 +33,7 @@ skill:addEffect(fk.CardUseFinished, {
     local card = data.responseToEvent.card
     local choices = {}
     if MarkCards.canObtain(room, card) then table.insert(choices, "prey") end
-    if current and not current.dead then table.insert(choices, "damage") end
+    if current and not current.dead then table.insert(choices, "damage1") end
     if #choices == 0 then return end
     local choice = #choices == 1 and choices[1] or room:askToChoice(p, {choices = choices, skill_name = skill.name, prompt = "#qiao_pofu-choice::" .. current.id})
     if choice == "prey" then MarkCards.obtain(room, p, card, { reason = fk.ReasonPrey, proposer = p, skillName = skill.name })

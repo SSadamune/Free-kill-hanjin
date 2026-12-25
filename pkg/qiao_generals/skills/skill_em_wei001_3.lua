@@ -45,7 +45,7 @@ skill:addEffect(fk.Damaged, {
     if #list > 1 then
       chosen = room:askToChooseCard(player, {
         target = player,
-        flag = { card_data = { { "e", list } } },
+        flag = { card_data = { { "qiao_zongyu_candidates", list } } },
         skill_name = skill.name,
         prompt = "#qiao__em_wei001_zongyu-card",
       }) or list[1]
@@ -59,7 +59,8 @@ Fk:loadTranslationTable {
   [W.ZONGYU] = "总御",
   [":" .. W.ZONGYU] = "当你受到伤害后，你可以将【六龙骖驾】从场上或弃牌堆置入装备区。",
   ["#qiao__em_wei001_zongyu-ask"] = "总御：是否将【六龙骖驾】置入装备区",
-  ["#qiao__em_wei001_zongyu-card"] = "总御：选择一张场上的【六龙骖驾】",
+  ["qiao_zongyu_candidates"] = "候选牌",
+  ["#qiao__em_wei001_zongyu-card"] = "总御：选择一张场上或弃牌堆里的【六龙骖驾】",
 }
 
 return skill

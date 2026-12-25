@@ -8,7 +8,7 @@
 
 - 称号：梅谢未霜、襄江的蒲苇。
 - 单将体力贡献：1.5（原码 `696`，对应 3 单独阴阳鱼）。
-- 珠联璧合：`QUN&HAN030`（刘表，属不臣篇双势力武将，尚未正式登记）。
+- [珠联璧合](../../../rulebook/terms/card-face-terms/relationship.md)：[刘表（QUN&HAN030）](qun-han030-liubiao.md)，由蔡夫人的武将牌标注。
 - 公共依据：[通用约定](../general-principles.md)、[装备移动与置入](../equipment-movement.md)及[矢包索引](../shi-generals.md)。
 
 ## 窃听

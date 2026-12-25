@@ -94,7 +94,7 @@ function Testqiao_han004:testTaoluanActiveUseThenTurnEndCollectAndHide()
     use,
     "",
     FkTest.ReplyChoosePlayer({ p2() }),
-    { "m" },
+    { "mainGeneral" },
   })
 
   lu.assertTrue(table.contains(p1():getCardIds("h"), gift[1]))
@@ -121,7 +121,7 @@ function Testqiao_han004:testTaoluanCannotHideLordLiuXie()
   local use = FkTest.ReplyUseSkill(TL, { target }, {})
   use.interaction_data = "qiao__slash"
   FkTest.setNextReplies(target, { "", FkTest.ReplyChooseCards(gift) })
-  runPlayPhase(room, player, { { "Cancel" }, use, "", FkTest.ReplyChoosePlayer({ target }), { "m" } })
+  runPlayPhase(room, player, { { "Cancel" }, use, "", FkTest.ReplyChoosePlayer({ target }) })
 
   lu.assertTrue(table.contains(player:getCardIds("h"), gift[1]))
   lu.assertEquals(player.general, "qiao_heg__em_han001")
@@ -213,7 +213,7 @@ function Testqiao_han004:testTaoluanTwiceInTurnSettlesOnceWithUnionTargets()
     second,
     "",
     FkTest.ReplyChoosePlayer({ p2(), p3() }),
-    { "m" },
+    { "mainGeneral" },
   })
   room.askToChoosePlayers = originalChoose
   assert(ok, err)

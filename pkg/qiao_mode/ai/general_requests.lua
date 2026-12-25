@@ -227,7 +227,7 @@ function M.choice(ai, name, choices, fields)
     return "imperial_order_discard"
   elseif key == "#qiao__skill_han004_1-hide" then
     return R.bestOutcome(choices, function(c)
-      local deputy = c == "d"
+      local deputy = c == "deputyGeneral"
       local general = Exchange.actualGeneral(p, deputy)
       if Fk.generals[general] and table.contains(Fk.generals[general]:getSkillNameList(true), "qiao__skill_han004_1") then return 10 end
       return -G.value(ai, general, p, deputy)
