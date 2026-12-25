@@ -77,6 +77,16 @@ local QiaoActiveSkill = ReqActiveSkill:subclass("QiaoActiveSkill")
 local ResponseCard = require "packages.qiao.pkg.qiao_mode.response_card"
 local QiaoResponseCard = ResponseCard:subclass(ReqResponseCard.name)
 
+-- 取消转化后，selectSkill 会重新展开木牛等牌堆。由 UpdateRequestUI 统一发送
+-- 这批变化，避免原生响应处理器提前再发一次，导致同一实体牌留下第二个界面项。
+local function cancelCardRequest(self)
+  if not self.skill_name then return ReqResponseCard.doCancelButton(self) end
+  self:selectSkill(self.skill_name, { selected = false })
+end
+
+QiaoUseCard.doCancelButton = cancelCardRequest
+QiaoResponseCard.doCancelButton = cancelCardRequest
+
 function QiaoPlayCard:targetValidity(pid)
   return checkCommanderCost(self, ReqPlayCard.targetValidity, function() return ReqPlayCard.targetValidity(self, pid) end)
 end

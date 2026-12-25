@@ -159,6 +159,70 @@ function Testqiao_lord_equipment:testWoodenOxMovesWithCargoFromOneCancelableTarg
   end)
 end
 
+function Testqiao_lord_equipment:testWoodenOxRetractsEveryCardAfterCancelingConversion()
+  local room, owner = FkTest.room, p(1)
+  local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+  local cargo = {}
+  inRoom(function()
+    local ox = give(room, owner, room:printCard("qiao__wooden_ox", Card.Diamond, 5))
+    use(room, owner, { owner }, ox)
+    Dianhou.grant(room, owner)
+    for i = 1, 3 do
+      local c = give(room, owner, room:printCard("qiao__jink", Card.Heart, i))
+      owner:addToPile("$sa_carriage", c.id, false, "qiao__wooden_ox_skill")
+      table.insert(cargo, c.id)
+    end
+    give(room, owner, room:printCard("qiao__jink", Card.Diamond, 8))
+  end)
+  client_room.run(room, function(players, clientRoom)
+    local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+    local previous, pattern = ClientInstance, Fk.currentResponsePattern
+    clientRoom.request_handlers = client.request_handlers
+    local expanded, reply = {}, nil
+    -- DashboardModel handles deletions before appending the new card models.
+    function clientRoom:notifyUI(command, data)
+      if command == "ReplyToServer" then reply = data end
+      if command ~= "UpdateRequestUI" then return end
+      for _, item in ipairs(data._delete or {}) do
+        if item.type == "CardItem" then table.removeOne(expanded, item.id) end
+      end
+      for _, item in ipairs(data._new or {}) do
+        if item.type == "CardItem" then table.insert(expanded, item.data.id) end
+      end
+    end
+    local me = players[owner.seat]
+    local ok, err = xpcall(function()
+      ClientInstance = clientRoom
+      Fk.currentResponsePattern = "jink"
+      for _, command in ipairs({ "AskForUseCard", "AskForResponseCard" }) do
+        clientRoom:setupRequestHandler(me, command, { nil, "jink", "", true, {} })
+        local handler = clientRoom.current_request_handler
+        lu.assertEquals(expanded, cargo)
+        lu.assertTrue(handler:skillButtonValidity(Dianhou.skill))
+        UpdateRequestUI("SkillButton", Dianhou.skill, "click", { selected = true })
+        lu.assertEquals(expanded, {})
+        UpdateRequestUI("Button", "Cancel", "click", {})
+        lu.assertNil(reply)
+        lu.assertEquals(expanded, cargo)
+        UpdateRequestUI("CardItem", cargo[2], "click", { selected = true })
+        UpdateRequestUI("Button", "OK", "click", {})
+        lu.assertEquals(reply.card, cargo[2])
+        FinishRequestUI()
+        lu.assertEquals(expanded, {})
+        reply = nil
+      end
+      clientRoom:setupRequestHandler(me, "AskForUseCard", { nil, "jink", "", true, {} })
+      UpdateRequestUI("Button", "Cancel", "click", {})
+      lu.assertEquals(reply, "__cancel")
+      FinishRequestUI()
+      lu.assertEquals(expanded, {})
+      lu.assertEquals(me:getPile("$sa_carriage"), cargo)
+    end, debug.traceback)
+    ClientInstance, Fk.currentResponsePattern = previous, pattern
+    if not ok then error(err, 0) end
+  end)
+end
+
 function Testqiao_lord_equipment:testChixiaoBigSmallTargetGivesRedOrCannotOffset()
   local room = FkTest.room
   local user, small, big = p(1), p(2), p(4)
