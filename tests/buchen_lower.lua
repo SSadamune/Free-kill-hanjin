@@ -47,6 +47,60 @@ function Testqiao_buchen_lower:testBingjieExplainsEachCommandAndTurnProgress()
   end)
 end
 
+function Testqiao_buchen_lower:testZhuanxingChecksActualSlashMaterialAndSupply()
+  play("wu122", function(room, p, other)
+    local name = "qiao__skill_wu122_1"
+    local effect = table.find(Fk.skills[name]:getSkeleton().effects, function(e) return e.event == fk.EventPhaseStart end)
+    T.installDualGenerals(room, other, {main = "qiao_test__wu_1", deputy = "qiao_test__wu_2", kingdom = "wu"})
+    p:throwAllCards("he")
+    local red = give(room, p, "jink")
+    local phase = {phase = Player.Start}
+    lu.assertFalse(effect:triggerable(nil, p, p, phase))
+    local original = p.prohibitUse
+    p.prohibitUse = function(self, card)
+      return card.trueName == "slash" and table.contains(card.subcards, red.id) or original(self, card)
+    end
+    lu.assertFalse(effect:triggerable(nil, other, p, phase))
+    p.prohibitUse = original
+    lu.assertTrue(effect:triggerable(nil, other, p, phase))
+    room.current, other.phase = other, Player.Start
+    local victim, hp = room.players[3], room.players[3].hp
+    T.withSkillRequests(room, name, {
+      askToOptions = function(_, _, req)
+        lu.assertEquals(req.options, {"qiao_zhuanxing_slash"})
+        return req.options
+      end,
+      askToCards = function() return {red.id} end,
+      askToChoosePlayers = function() return {victim} end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, other, phase) end)
+    lu.assertEquals(room:getCardArea(red.id), Card.DiscardPile)
+    lu.assertEquals(victim.hp, hp - 1)
+    local black = give(room, p, "jink", Card.Spade)
+    room.current, p.phase = p, Player.Start
+    T.withSkillRequests(room, name, {
+      askToOptions = function(_, _, req)
+        lu.assertEquals(req.options, {"qiao_zhuanxing_supply"})
+        return req.options
+      end,
+      askToCards = function() return {black.id} end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, p, phase) end)
+    lu.assertEquals(room:getCardArea(black.id), Card.PlayerJudge)
+    lu.assertFalse(effect:triggerable(nil, p, p, phase))
+  end)
+end
+
+function Testqiao_buchen_lower:testZhangdingNoDiscardKeepsDrawBonus()
+  play("jinwei030", function(room, p)
+    p:throwAllCards("he")
+    p.hp, p.phase = 5, Player.Draw
+    room.logic:trigger(fk.EventPhaseStart, p, {phase = Player.Draw})
+    lu.assertEquals(p:usedSkillTimes("qiao__skill_jinwei030_1", Player.HistoryGame), 0)
+    local draw = {n = 2}
+    room.logic:trigger(fk.DrawNCards, p, draw)
+    lu.assertEquals(draw.n, 5)
+  end)
+end
+
 function Testqiao_buchen_lower:testZhangdingCountsTiedMaximaAndAddsThreeDraws()
   play("jinwei030", function(room, p, other)
     for i = 1, 3 do give(room, p, "slash") end

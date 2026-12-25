@@ -390,6 +390,29 @@ function Testqiao_wei_damage:testYijiOneEventTwoGives()
 end
 
 -- 节命：同一次2点伤害按点数逐次调度两次 ---------------------------------
+function Testqiao_wei_damage:testJiemingStopsOnceEveryoneIsFull()
+  local room, asked = FkTest.room, 0
+  grant(p(1), JIEMING)
+  for _, who in ipairs(room:getPresentPlayers()) do
+    local cards = {}
+    for i = 1, math.min(who.maxHp, 5) do table.insert(cards, {"qiao__jink"}) end
+    if who == p(2) then table.remove(cards) end
+    setHand(room, who, cards)
+  end
+  skill_test.withSkillRequests(room, JIEMING, {
+    askToChoosePlayers = function(_, _, params)
+      asked = asked + 1
+      lu.assertEquals(#params.targets, 1)
+      lu.assertIs(params.targets[1], p(2))
+      return {p(2)}
+    end,
+  }, function()
+    inRoom(function() room:damage {from = p(8), to = p(1), damage = 2} end)
+  end)
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(p(2):getHandcardNum(), math.min(p(2).maxHp, 5))
+end
+
 function Testqiao_wei_damage:testJiemingTriggersPerDamagePoint()
   local room = FkTest.room
   grant(p(1), JIEMING)

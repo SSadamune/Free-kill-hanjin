@@ -9,6 +9,14 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local function drawCount(to)
+  return math.min(to.maxHp, 5) - to:getHandcardNum()
+end
+
+local function canRefill(to)
+  return drawCount(to) > 0
+end
+
 skill:addEffect(fk.Damaged, {
   anim_type = "support",
   trigger_times = function(self, event, target, player, data)
@@ -16,19 +24,20 @@ skill:addEffect(fk.Damaged, {
   end,
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
+      and table.find(player.room:getPresentPlayers(), canRefill) ~= nil
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local tos = room:askToChoosePlayers(player, {
       min_num = 1,
       max_num = 1,
-      targets = room:getPresentPlayers(),
+      targets = table.filter(room:getPresentPlayers(), canRefill),
       skill_name = skill.name,
       prompt = "#qiao__skill_wei013_2-choose",
       cancelable = true,
     })
     local to = tos and tos[1]
-    if to == nil then return false end
+    if not to or not canRefill(to) then return false end
     event:setCostData(self, { to = to })
     return true
   end,
@@ -36,7 +45,7 @@ skill:addEffect(fk.Damaged, {
     local cost = event:getCostData(self)
     local to = cost and cost.to
     if to == nil or to.dead then return end
-    local num = math.min(to.maxHp, 5) - to:getHandcardNum()
+    local num = drawCount(to)
     if num > 0 then
       to:drawCards(num, skill.name)
     end
