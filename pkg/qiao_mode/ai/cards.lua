@@ -4,6 +4,7 @@ local Cuipo = require "packages.qiao.pkg.qiao_generals.util.cuipo"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
 local Unexpectation = require "packages.qiao.pkg.qiao_mode.ai.unexpectation"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
+local Judgment = require "packages.qiao.pkg.qiao_mode.ai.judgment"
 local Slash = require "packages.qiao.pkg.qiao_mode.ai.slash_supply"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
@@ -33,16 +34,17 @@ local enemyGroup = {
 }
 local selfBenefit = { qiao__foresight = 100, qiao__strengthen_state = 100, qiao__peach = 95 }
 
-function M.damageOutcome(ai, card, target, use, source, bonus, nature)
+function M.damageOutcome(ai, card, target, use, source, bonus, nature, cooperative)
   if not damage[card.name] and not ai:isEnemy(target) then return end
   if Kongcheng.protectsFrom(target, card) or Protection.cardImmune(ai, target, card) then return end
   source = source or (use and use.from) or ai.player
   if SlashDefense.armorBlocks(source, card, target, use) then return end
   local amount = Damage.cardAmount(card, use, source) + Damage.targetBonus(ai.room, use, target) + (bonus or 0)
   nature = nature or Damage.cardNature(card, use)
-  local options = Damage.attackOptions(ai, target, {
+  local options = {
     ignoreTargetArmor = SlashDefense.ignoresArmor(source, card, use), source = source, card = card, use = use,
-  })
+  }
+  if not cooperative then options = Damage.attackOptions(ai, target, options) end
   if not options then return end
   local result = Damage.assess(ai, target, amount, nature, options)
   local huozhong = "qiao__skill_han034_1"
@@ -92,13 +94,33 @@ function M.damageOutcome(ai, card, target, use, source, bonus, nature)
   return result
 end
 
--- Price the hit under the same assumptions for every candidate. Only
--- attitude accounts for uncertainty about the primary target's side.
+-- Only voluntary Slash plays can seek cooperation. Keep the actual side
+-- for the hit, including damage reactions, propagation and dying risk.
+local function cooperativeSlash(ai, card, target, result, response, leiji)
+  if result.direct == 0 or result.unsafe or result.propagates then return end
+  local remaining = target.hp + target.shield - result.direct - result.directHpLoss
+  local hit = result.balance - Health.baseUnit(ai) * math.max(0, 1 / remaining - 0.25)
+  local jink = leiji and Judgment.leijiForecast(ai, target) or 0
+  if not SlashDefense.jinkArmor(ai.player, card, target, response) then
+    jink = jink - Diplomacy.pointsPerCard * Cost.holdRatio
+  end
+  return SlashDefense.expectedDamage(ai, hit, ai.player, card, target, response, nil, jink)
+end
+
 local function expectedHit(ai, card, target, use, source, bonus, nature, plan, needsSupport)
   source = source or (use and use.from) or ai.player
   nature = nature or Damage.cardNature(card, use)
-  local result = M.damageOutcome(ai, card, target, use, source, bonus, nature)
+  local leiji = card.trueName == "slash" and Protection.visible(ai, target, "qiao__skill_qun010_1")
+  local cooperative = plan and ai:isFriend(target) and target ~= source
+    and (leiji or Protection.visible(ai, target, "qiao__skill_wei013_2"))
+  local result = M.damageOutcome(ai, card, target, use, source, bonus, nature, cooperative)
   if not result then return end
+  local response = plan and plan.response or use
+  if cooperative then
+    local value = cooperativeSlash(ai, card, target, result, response, leiji)
+    if value and value > 0 then return needsSupport and Personality.binaryValue(ai, 0.35, value) or value end
+    return
+  end
   local pressure = 0.25 * math.max(0, 5 - target.hp)
   local gain = Damage.worth(result) and Damage.value(result) + pressure or 0
   if plan and nature == fk.IceDamage then
@@ -106,8 +128,10 @@ local function expectedHit(ai, card, target, use, source, bonus, nature, plan, n
     if removal then gain = math.max(gain, removal + pressure) end
   end
   if gain <= 0 then return end
-  local response = plan and plan.response or use
-  if needsSupport then
+  if leiji and ai:isEnemy(target) then
+    gain = SlashDefense.expectedDamage(ai, gain, source, card, target, response, nil, -Judgment.leijiForecast(ai, target))
+    if needsSupport then gain = Personality.binaryValue(ai, 0.35, gain) end
+  elseif needsSupport then
     gain = Personality.binaryValue(ai, 0.35 * SlashDefense.hitChance(source, card, target, response), gain)
   elseif card.trueName == "unexpectation" then
     gain = Unexpectation.expected(ai, gain, card, target, source, use)
@@ -389,6 +413,9 @@ end
 local function scoreSlash(ai, card, plan, target, needsSupport)
   local nature = plan.nature or Damage.cardNature(card)
   local gain = expectedHit(ai, card, target, nil, ai.player, plan.damage, nature, plan, needsSupport)
+  if gain and ai:isFriend(target) then
+    return 2 * Health.pointsPerHp * gain / (gain + Health.pointsPerHp), ai:supportScore(target, gain)
+  end
   if gain then return ai:hostileScore(target, gain), -ai:attitude(target) * gain end
 end
 
