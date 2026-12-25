@@ -1123,6 +1123,21 @@ function Testqiao_card_reuse:testQinggangSwordIgnoresVine()
   end)
 end
 
+function Testqiao_card_reuse:testBreastplateNeedsAnEquippedCard()
+  local room = FkTest.room
+  local p, other = room.players[1], room.players[2]
+  local name, asked, hp = "qiao__breastplate_skill", false, p.hp
+  FkTest.runInRoom(function()
+    room:handleAddLoseSkills(p, name, nil, false, true)
+    lu.assertTrue(p:hasSkill(name))
+    skill_test.withSkillRequests(room, name, {
+      askToSkillInvoke = function() asked = true; return false end,
+    }, function() room:damage {from = other, to = p, damage = 2} end)
+  end)
+  lu.assertFalse(asked)
+  lu.assertEquals(p.hp, hp - 2)
+end
+
 function Testqiao_card_reuse:testBreastplateBPreventsNonLethalTwoDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
