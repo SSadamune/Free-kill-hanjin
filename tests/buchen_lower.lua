@@ -19,6 +19,34 @@ local function give(room, p, name, suit)
   return card
 end
 
+function Testqiao_buchen_lower:testBingjieExplainsEachCommandAndTurnProgress()
+  play("han086", function(room, p)
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function current()
+      return table.find(status.forPlayer(p), function(entry) return entry.id == "qiao_bingjie_command" end)
+    end
+    for i = 1, 6 do
+      local key = "command" .. i
+      room:setPlayerMark(p, "qiao_bingjie_command", key)
+      local state = current()
+      lu.assertEquals(state.value, Fk:translate(key))
+      lu.assertNotEquals(Fk:translate(":" .. key), ":" .. key)
+      lu.assertStrContains(state.description, Fk:translate(":" .. key))
+      lu.assertStrContains(state.description, "尚未触发")
+    end
+    room:setPlayerMark(p, "qiao_bingjie_checked-turn", 1)
+    lu.assertStrContains(current().description, "本回合已触发")
+    room:setPlayerMark(p, "qiao_bingjie_command", 0)
+    lu.assertNil(current())
+    for _, key in ipairs({"command4", "command5"}) do
+      local mark = "@@" .. key .. "_effect-turn"
+      room:setPlayerMark(p, mark, 1)
+      local effect = table.find(status.forPlayer(p), function(entry) return entry.id == mark end)
+      lu.assertStrContains(effect.description, Fk:translate(":" .. key))
+    end
+  end)
+end
+
 function Testqiao_buchen_lower:testZhangdingCountsTiedMaximaAndAddsThreeDraws()
   play("jinwei030", function(room, p, other)
     for i = 1, 3 do give(room, p, "slash") end

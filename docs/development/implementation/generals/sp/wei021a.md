@@ -8,7 +8,7 @@
 
 > 摸牌阶段，你可以多摸一张牌，然后与一名角色拼点：若你赢，你本回合手牌上限+X（X为场上暗置武将牌数，至少为1）；若你没赢，你本回合手牌上限-1。
 
-`qiao__skill_wei021a_1` 在 `fk.DrawNCards` 可选令 `data.n = data.n + 1`，并在 `fk.AfterDrawNCards` 与一名可拼点角色拼点。拼赢时统计在场角色暗置武将牌张数（最少为 1），没赢（含平局）记 `-1`，通过 `room:setPlayerMark` 写入 `qiao_sp_yajun-turn` 并由 `maxcards` 修正上限；客户端 [`skill_status.lua`](../../../../../pkg/qiao_mode/skill_status.lua) 同步显示「雅俊 +X」或「雅俊 -1」，回合末清除。[技能源码](../../../../../pkg/qiao_sp/skills/skill_wei021a_1.lua)
+`qiao__skill_wei021a_1` 在 `fk.DrawNCards` 可选令 `data.n = data.n + 1`，并在 `fk.AfterDrawNCards` 与一名可拼点角色拼点。拼赢时统计在场角色暗置武将牌张数（最少为 1），没赢（含平局）记 `-1`，通过 `room:setPlayerMark` 写入 `qiao_sp_yajun-turn` 并由 `maxcards` 修正上限；客户端 [`skill_status.lua`](../../../../../pkg/qiao_mode/skill_status.lua) 在手牌上限明细中显示「雅俊 +X」或「雅俊 −1」，回合末清除。[技能源码](../../../../../pkg/qiao_sp/skills/skill_wei021a_1.lua)
 
 <a id="wei021a-2"></a>
 
@@ -20,4 +20,4 @@
 
 ## 验证
 
-- 覆盖 4 暗将拼赢「雅俊 +4」、全明拼赢「雅俊 +1」、平局「雅俊 -1」与回合末清除；覆盖代行无君主自持、魏君主与群客将君董卓入场转移、暗置消失与不伤接收者原有独立〖奸雄〗。[原生用例](../../../../../tests/sp_batch02.lua#L204-L335)
+- 覆盖 4 暗将拼赢「雅俊 +4」、全明拼赢「雅俊 +1」、平局「雅俊 −1」与回合末清除；覆盖代行无君主自持、魏君主与群客将君董卓入场转移、暗置消失与不伤接收者原有独立〖奸雄〗。[原生用例](../../../../../tests/sp_batch02.lua#L204-L335)
