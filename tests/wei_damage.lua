@@ -487,6 +487,20 @@ function Testqiao_wei_damage:testXiaoguoDamageVersusDraw()
 end
 
 -- 骁果：取消唯一弃牌请求即不发动，不弃基本牌、不弃装备、不造成伤害 ------
+function Testqiao_wei_damage:testXiaoguoNoPromptWithoutBasicPayment()
+  local room = FkTest.room
+  grant(p(1), XIAOGUO)
+  setHand(room, p(1), { { "qiao__duel", Card.Spade, 8 } })
+  local asked, original = false, room.askToDiscard
+  room.askToDiscard = function(self, who, params)
+    if params.skill_name == XIAOGUO then asked = true; return {} end
+    return original(self, who, params)
+  end
+  triggerPhase(room, p(2), Player.Start)
+  room.askToDiscard = original
+  lu.assertFalse(asked)
+end
+
 function Testqiao_wei_damage:testXiaoguoCancelDoesNotActivate()
   local room = FkTest.room
   grant(p(1), XIAOGUO)

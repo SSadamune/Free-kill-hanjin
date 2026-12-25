@@ -506,6 +506,18 @@ function Testqiao_buchen_middle:testXingshenCountsCurrentInvocation()
   end)
 end
 
+function Testqiao_buchen_middle:testJianjiRequiresThreeAvailableGenerals()
+  play("wei041",function(room,p,other)
+    local names={"qiao_heg__qun007","qiao_heg__qun012"}
+    room.general_pile=table.simpleClone(names)
+    for _,name in ipairs(names) do table.removeOne(room.disabled_generals,name) end
+    room:damage { from = other, to = p, damage = 1 }
+    lu.assertEquals(room.general_pile,names)
+    lu.assertEquals(p:getTableMark("@qiao_buchen_jian"),{})
+    lu.assertEquals(p:usedSkillTimes("qiao__skill_wei041_1", Player.HistoryGame),0)
+  end)
+end
+
 function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommendations()
   play("wei041",function(room,p,other)
     local Guest=require "packages.qiao.pkg.qiao_mode.rules.guest_factions"

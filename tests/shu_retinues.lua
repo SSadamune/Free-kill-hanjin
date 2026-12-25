@@ -95,6 +95,27 @@ local function checkBaimaTakingPeach(openHand)
   assertMoveViews(peach, Card.PlayerHand, Card.PlayerHand, openHand and r.players or { source, receiver })
 end
 
+function Testqiao_shu_retinues:testBaimaNoPromptWhenSlashWasLastCard()
+  local user, victim = p(1), p(2)
+  grant(victim, BAIMA)
+  clearCards(user)
+  clearCards(victim)
+  local slash = give(user, "qiao__slash", Card.Spade, 8)
+  local jink = give(victim, "qiao__jink", Card.Heart, 2)
+  local asked = false
+  FkTest.setNextReplies(victim, {FkTest.ReplyCard(Fk:getCardById(jink))})
+  skill_test.withSkillRequests(room(), BAIMA, {
+    askToSkillInvoke = function() asked = true; return false end,
+  }, function()
+    inRoom(function()
+      room().current, user.phase = user, Player.Play
+      room():useCard {from = user, tos = {victim}, card = Fk:getCardById(slash)}
+    end)
+  end)
+  lu.assertEquals(room():getCardArea(jink), Card.DiscardPile)
+  lu.assertFalse(asked)
+end
+
 function Testqiao_shu_retinues:testBaimaGainsResponderCardOnJink()
   checkBaimaTakingPeach(false)
 end

@@ -336,6 +336,22 @@ function Testqiao_buchen_lower:testHuhuReturnsUnspentCardsToHand()
   end)
 end
 
+function Testqiao_buchen_lower:testXisheSkipsProhibitedEquipment()
+  play("qun086", function(room, p, other)
+    local armor = give(room, p, "eight_diagram")
+    room:moveCardTo(armor.id, Card.PlayerEquip, p, fk.ReasonPut, "test")
+    room.current, other.phase = other, Player.Start
+    local previous, asked = p.prohibitDiscard, false
+    p.prohibitDiscard = function() return true end
+    T.withSkillRequests(room, "qiao__skill_qun086_1", {
+      askToDiscard = function() asked = true return {} end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, other, {phase = Player.Start}) end)
+    p.prohibitDiscard = previous
+    lu.assertFalse(asked)
+    lu.assertEquals(room:getCardArea(armor.id), Card.PlayerEquip)
+  end)
+end
+
 local function checkXisheDoubleKill(acceptFirst)
   play("qun086", function(room, p, other, third)
     T.installDualGenerals(room, p, {main = "qiao_test__qun_1", deputy = "qiao_heg__qun086", kingdom = "qun"})
