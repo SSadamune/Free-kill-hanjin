@@ -138,6 +138,20 @@ function Testqiao_buchen_lower:testXueluConsumesDiscardBeforeIncreasingSlashQuot
   end)
 end
 
+function Testqiao_buchen_lower:testZhongjueWithoutDiscardCannotReset()
+  play("shujin096", function(room, p, other)
+    if not p:isNude() then room:throwCard(p:getCardIds("he"), "test", p, p) end
+    p:setChainState(true)
+    p:turnOver()
+    local hp = p.hp
+    room:damage {from = other, to = p, damage = 1}
+    lu.assertEquals(p.hp, hp - 1)
+    lu.assertFalse(p.faceup)
+    lu.assertTrue(p.chained)
+    lu.assertEquals(p:usedSkillTimes("qiao__skill_shujin096_1", Player.HistoryGame), 0)
+  end)
+end
+
 function Testqiao_buchen_lower:testZhongjuePreventsDamageAndResetsBothStates()
   play("shujin096", function(room, p, other)
     room:throwCard(p:getCardIds("he"), "test", p, p)

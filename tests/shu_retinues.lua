@@ -103,6 +103,39 @@ function Testqiao_shu_retinues:testBaimaTakesZhaoranPeachInFullView()
   checkBaimaTakingPeach(true)
 end
 
+function Testqiao_shu_retinues:testXiangbingSkipsDodgedSlashAndIllegalTargets()
+  local r, user, victim = room(), p(1), p(2)
+  grant(user, XIANGBING)
+  grant(p(4), "qiao__skill_qun079_1")
+  clearCards(user)
+  clearCards(victim)
+  local slash = Fk:getCardById(give(user, "qiao__slash", Card.Spade, 8))
+  local jink = give(victim, "qiao__jink", Card.Heart, 2)
+  local hp = victim.hp
+  FkTest.setNextReplies(victim, { FkTest.ReplyCard(Fk:getCardById(jink)) })
+  local sendLog, count = r.sendLog, 0
+  r.sendLog = function(self, log, ...)
+    if log.type == "#InvokeSkill" and log.arg == XIANGBING then count = count + 1 end
+    return sendLog(self, log, ...)
+  end
+  inRoom(function()
+    r.current, user.phase = user, Player.Play
+    r:useCard {from = user, tos = {victim}, card = slash}
+    local data = {from = user, tos = {victim}, card = slash, damageDealt = {[p(3)] = 1}}
+    r.logic:trigger(fk.CardUseFinished, user, data)
+    data.damageDealt[victim] = 1
+    r:setPlayerMark(user, "@@qiao_xizhen-turn", 1)
+    lu.assertTrue(user:prohibitUse(Fk:cloneCard("qiao__savage_assault")))
+    r.logic:trigger(fk.CardUseFinished, user, data)
+    r.logic:trigger(fk.Damaged, user, {to = user, from = victim, damage = 1, damageType = fk.FireDamage})
+  end)
+  r.sendLog = sendLog
+  lu.assertEquals(victim.hp, hp)
+  lu.assertEquals(r:getCardArea(jink), Card.DiscardPile)
+  lu.assertEquals(count, 0)
+  lu.assertEquals(user:usedSkillTimes(XIANGBING, Player.HistoryGame), 0)
+end
+
 function Testqiao_shu_retinues:testXiangbingSlashSpawnsOneNanmanOnDamagedTargets()
   local p1, p2 = p(1), p(2)
   grant(p1, XIANGBING)
