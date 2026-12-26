@@ -55,12 +55,28 @@ function Testqiao_buchen_lower:testZhuanxingChecksActualSlashMaterialAndSupply()
     p:throwAllCards("he")
     local red = give(room, p, "jink")
     local phase = {phase = Player.Start}
-    lu.assertFalse(effect:triggerable(nil, p, p, phase))
+    local function checkDisabled(target)
+      room.current, target.phase = target, Player.Start
+      local asked, before = 0, p:usedSkillTimes(name, Player.HistoryGame)
+      T.withSkillRequests(room, name, {
+        askToOptions = function(_, _, req)
+          asked = asked + 1
+          lu.assertEquals(req.options, {})
+          lu.assertEquals(req.all_options, {"qiao_zhuanxing_slash", "qiao_zhuanxing_supply"})
+          lu.assertTrue(req.cancelable)
+          return {"qiao_zhuanxing_slash"}
+        end,
+        askToCards = function() error("不可选的专行选项不能继续索取素材") end,
+      }, function() room.logic:trigger(fk.EventPhaseStart, target, phase) end)
+      lu.assertEquals(asked, 1)
+      lu.assertEquals(p:usedSkillTimes(name, Player.HistoryGame), before)
+    end
+    checkDisabled(p)
     local original = p.prohibitUse
     p.prohibitUse = function(self, card)
       return card.trueName == "slash" and table.contains(card.subcards, red.id) or original(self, card)
     end
-    lu.assertFalse(effect:triggerable(nil, other, p, phase))
+    checkDisabled(other)
     p.prohibitUse = original
     lu.assertTrue(effect:triggerable(nil, other, p, phase))
     room.current, other.phase = other, Player.Start
@@ -85,7 +101,7 @@ function Testqiao_buchen_lower:testZhuanxingChecksActualSlashMaterialAndSupply()
       askToCards = function() return {black.id} end,
     }, function() room.logic:trigger(fk.EventPhaseStart, p, phase) end)
     lu.assertEquals(room:getCardArea(black.id), Card.PlayerJudge)
-    lu.assertFalse(effect:triggerable(nil, p, p, phase))
+    checkDisabled(p)
   end)
 end
 

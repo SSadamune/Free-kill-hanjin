@@ -22,8 +22,8 @@ skill:addEffect(fk.EventPhaseStart, {
       or not SP.present(player) or not player:hasSkill(skill.name) then
       return false
     end
-    local discardable = SharedDiscard.check(player, SP.LIMENG_COST)
-    return discardable.executable and hasLimengPair(player.room)
+    return hasLimengPair(player.room)
+      and (not player:isKongcheng() or SharedDiscard.check(player, SP.LIMENG_COST).executable)
   end,
   on_cost = function(self, event, target, player, data)
     local ok, dat = player.room:askToUseActiveSkill(player, {
@@ -31,7 +31,9 @@ skill:addEffect(fk.EventPhaseStart, {
       prompt = "#qiao__skill_jin058_2-ask",
       cancelable = true,
     })
-    if ok and dat and #(dat.cards or {}) == 1 and #(dat.targets or {}) == 2 then
+    if ok and dat and #(dat.cards or {}) == 1 and #(dat.targets or {}) == 2
+      and SharedDiscard.canPay(player, dat.cards, SP.LIMENG_COST)
+      and SP.areLimengPair(player.room, dat.targets[1], dat.targets[2]) then
       event:setCostData(self, { cards = dat.cards, tos = dat.targets })
       return true
     end
