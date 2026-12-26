@@ -33,6 +33,7 @@ local packages = {
   (require "packages.qiao.pkg.qiao_buchen"),
   (require "packages.qiao.pkg.qiao_zongheng"),
   (require "packages.qiao.pkg.qiao_sp"),
+  (require "packages.qiao.pkg.qiao_identities"),
   (require "packages.qiao.pkg.qiao_cards"),
   table.unpack(modes),
 }

@@ -267,7 +267,10 @@ function Testqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
     "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 枚殿后标记。")
   for name, pack in pairs(Fk.packages) do
     -- The ascension fixture is registered only for its collection-mode suites.
-    if not pack._ascension_content then
+    if name == Modes.undeterminedPack then
+      lu.assertTrue(table.contains(Fk.game_mode_disabled.qiao_heg_mode, name))
+      lu.assertFalse(table.contains(Fk.game_mode_disabled.qiao_free_mode, name))
+    elseif not pack._ascension_content then
       lu.assertEquals(table.contains(Fk.game_mode_disabled.qiao_heg_mode, name),
         table.contains(Fk.game_mode_disabled.qiao_free_mode, name), name)
     end

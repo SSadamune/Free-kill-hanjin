@@ -18,7 +18,7 @@ Item {
   signal finish()
 
   readonly property var packageGroups: {
-    const available = Array.from(Ltk.getAllGeneralPack());
+    const available = Array.from(Ltk.getAllGeneralPack()).filter(name => name !== dataModel.extraData?.excludedPack);
     // The catalog reads the extension's registered order for each group.
     const local = Array.from(Lua.fk.extensions.qiao ?? []).filter(name => available.includes(name));
     return [local, available.filter(name => !local.includes(name))].filter(group => group.length > 0);
@@ -27,7 +27,8 @@ Item {
 
   function showGenerals(names) {
     if (stack.depth > 1) stack.pop();
-    generals = names;
+    const excluded = dataModel.extraData?.excludedPack;
+    generals = excluded ? Array.from(names).filter(name => Ltk.getGeneralData(name).package !== excluded) : names;
     stack.push(generalList);
   }
 

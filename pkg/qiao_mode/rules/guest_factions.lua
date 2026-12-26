@@ -252,9 +252,14 @@ function M.pairKingdoms(room, main, deputy, allowed)
   if first.wild then
     return table.filter(second.kingdoms, function(k) return table.contains(allowed, k) end)
   end
-  return table.filter(first.kingdoms, function(k)
+  local legal = table.filter(first.kingdoms, function(k)
     return table.contains(allowed, k) and table.contains(second.kingdoms, k)
   end)
+  local cover = require("packages.qiao.pkg.qiao_mode.rules.special_identity").printedCover(room, main)
+  if cover and table.contains(allowed, cover) and table.contains(second.kingdoms, cover) then
+    table.insertIfNeed(legal, cover)
+  end
+  return legal
 end
 
 ---@param room Room
