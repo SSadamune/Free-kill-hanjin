@@ -290,11 +290,15 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     lu.assertEquals(cur:getHandcardNum(), curHandBefore) -- 被无懈抵消
     lu.assertEquals(SlashTiming.remainingUses(cur, Player.HistoryPhase), 0)
     local status = table.find(SkillStatus.forPlayer(cur), function(entry) return entry.id == "slash_count" end)
-    lu.assertEquals(status.value, "1/1")
+    lu.assertEquals(status.value, "0/0")
+    lu.assertEquals(status.valueParts[3].tone, "loss")
     lu.assertEquals(status.tooltipLines, {
       { label = "用杀次数 ", value = "0", tone = "base" },
-      { label = "黠策 计次", value = "+1", tone = "loss" },
+      { label = "黠策 上限", value = "−1", tone = "loss" },
     })
+    room:clearHistory(Player.HistoryPhase)
+    lu.assertEquals({ SlashTiming.remainingUses(cur, Player.HistoryPhase) }, { 0, 0, 0 })
+    lu.assertEquals(table.find(SkillStatus.forPlayer(cur), function(entry) return entry.id == "slash_count" end), status)
 
     -- 同回合再出锦囊时，因 cur 已无剩余【杀】次数，〖黠策〗不可再发动
     local trick2 = give(cur, "qiao__foresight", Card.Heart, 8)
@@ -320,6 +324,21 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     H.addHegMark(p2, "companion", 1)
     H.addHegMark(p3, "companion", 1)
     lu.assertFalse(SP.areLimengPair(room, p2, p3)) -- 傅佥/诸葛瞻 与 关银屏/诸葛瞻 无互珠联
+
+    -- 仅有基本牌也应询问，但不能用它支付或登记发动。
+    bly:throwAllCards("he")
+    local only = give(bly, "qiao__jink", Card.Heart, 2)
+    local asked = 0
+    bly.phase = Player.Finish
+    skill_test.withSkillRequests(room, "#qiao__skill_jin058_2_select", {
+      askToUseActiveSkill = function()
+        asked = asked + 1
+        return true, {cards = {only.id}, targets = {cur, p1}}
+      end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, bly, {phase = Player.Finish}) end)
+    lu.assertEquals(asked, 1)
+    lu.assertEquals(bly:usedSkillTimes("qiao__skill_jin058_2", Player.HistoryGame), 0)
+    lu.assertEquals(room:getCardArea(only.id), Card.PlayerHand)
 
     -- (c) 实际发动〖离梦〗：弃置 1 张装备牌，选君刘备与 p1 依次互造 1 点伤害
     room:setPlayerProperty(cur, "hp", 3)
@@ -354,12 +373,12 @@ function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources(
       return table.find(SkillStatus.forPlayer(actor), function(entry) return entry.id == "slash_count" end)
     end
     local combined = status()
-    lu.assertEquals(combined.value, "3/3")
+    lu.assertEquals(combined.value, "1/1")
     lu.assertEquals(combined.valueParts[1].tone, "loss")
-    lu.assertEquals(combined.valueParts[3].tone, "gain")
+    lu.assertNil(combined.valueParts[3].tone)
     lu.assertEquals(combined.tooltipLines, {
       { label = "用杀次数 ", value = "1", tone = "base" },
-      { label = "黠策 计次", value = "+2", tone = "loss" },
+      { label = "黠策 上限", value = "−2", tone = "loss" },
       { label = "天义 上限", value = "+1", tone = "gain" },
       { label = "诈降 上限", value = "+1", tone = "gain" },
       { label = "诸葛连弩 ", value = "无视次数", tone = "gain" },
@@ -367,7 +386,7 @@ function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources(
 
     room:moveCardTo(bow.id, Card.DiscardPile, nil, fk.ReasonDiscard, "test")
     local exhausted = status()
-    lu.assertEquals(exhausted.value, "3/3")
+    lu.assertEquals(exhausted.value, "1/1")
     lu.assertNotStrContains(exhausted.description, "诸葛连弩")
     lu.assertEquals(SlashTiming.remainingUses(actor, Player.HistoryPhase), 0)
     local hp = target.hp

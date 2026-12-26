@@ -169,8 +169,8 @@ settle = function(room, player)
 
   if red <= black then return end
   local choices = {}
-  if Quan.canHideGeneralPosition(player, false) then table.insert(choices, "m") end
-  if Quan.canHideGeneralPosition(player, true) then table.insert(choices, "d") end
+  if Quan.canHideGeneralPosition(player, false) then table.insert(choices, "mainGeneral") end
+  if Quan.canHideGeneralPosition(player, true) then table.insert(choices, "deputyGeneral") end
   if #choices == 0 then return end
   local choice = #choices == 1 and choices[1] or Selection.askOption(room, player, {
     choices = choices,
@@ -178,8 +178,8 @@ settle = function(room, player)
     prompt = "#qiao__skill_han004_1-hide",
     cancelable = false,
   })
-  if choice and Quan.canHideGeneralPosition(player, choice == "d") then
-    player:hideGeneral(choice == "d")
+  if choice and Quan.canHideGeneralPosition(player, choice == "deputyGeneral") then
+    player:hideGeneral(choice == "deputyGeneral")
   end
 end
 

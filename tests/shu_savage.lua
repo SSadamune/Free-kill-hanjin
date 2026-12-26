@@ -104,6 +104,19 @@ function Testqiao_shu_savage:testZaiqiRedDiscardChoices()
   lu.assertEquals(#p2:getCardIds("h"), hand2) -- p2 选择回复，不摸牌
 end
 
+function Testqiao_shu_savage:testJuxiangSkipsUnobtainableAssault()
+  local owner, source = p(1), p(2)
+  local held = give(source, NANMAN, Card.Club, 7)
+  inRoom(function()
+    room():handleAddLoseSkills(owner, JUXIANG, nil, false, true)
+    for _, card in ipairs({Fk:cloneCard(NANMAN), Fk:getCardById(held)}) do
+      room().logic:trigger(fk.CardUseFinished, source, {from = source, tos = {owner}, card = card})
+    end
+  end)
+  lu.assertEquals(owner:usedSkillTimes(JUXIANG, Player.HistoryGame), 0)
+  lu.assertTrue(table.contains(source:getCardIds("h"), held))
+end
+
 function Testqiao_shu_savage:testJuxiangTakesNanmanAfterWholeResolution()
   local p1, p2, p3 = p(1), p(2), p(3)
   inRoom(function()

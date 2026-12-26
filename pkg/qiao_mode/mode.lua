@@ -1,6 +1,7 @@
 local Session = require "packages.qiao.pkg.qiao_mode.rules.session"
 local AbstractRoom = require "ltk.core.room.abstract_room"
 local SlashUseTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
+local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local EquipmentExchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local DebugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
@@ -58,7 +59,7 @@ function M.installRules()
   Ascension.installFoundingCountries()
   FaqRules.install()
   Deferred.install()
-  SlashUseTiming.installCardChecks()
+  SlashUseTiming.installCardChecks(Adaptation.ignoreTimesCandidate)
   Junling.install()
 end
 

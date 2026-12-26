@@ -70,6 +70,9 @@ end
 
 skill:addEffect(fk.AfterDrawNCards, {
   global = true,
+  -- 〖复礼〗已在摸牌前发动，摸牌者只履行后续展示与交牌。
+  mute = true,
+  is_delay_effect = true,
   can_trigger = function(self, event, target, player, data)
     return target ~= nil and target == player and #promisesFor(player.room, target) > 0
   end,
@@ -97,9 +100,5 @@ skill:addEffect("prohibit", {
     return prohibited(player, card)
   end,
 })
-
-Fk:loadTranslationTable {
-  ["qiao__jin_sources_rule"] = "晋来源限制",
-}
 
 return skill

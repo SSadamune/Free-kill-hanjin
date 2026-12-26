@@ -390,6 +390,31 @@ function Testqiao_wei_damage:testYijiOneEventTwoGives()
 end
 
 -- 节命：同一次2点伤害按点数逐次调度两次 ---------------------------------
+function Testqiao_wei_damage:testJiemingStillChoosesFullTargetsForEachPoint()
+  local room, asked = FkTest.room, 0
+  grant(p(1), JIEMING)
+  for _, who in ipairs(room:getPresentPlayers()) do
+    local cards = {}
+    for i = 1, who == p(2) and 6 or 5 do table.insert(cards, {"qiao__jink"}) end
+    setHand(room, who, cards)
+  end
+  skill_test.withSkillRequests(room, JIEMING, {
+    askToChoosePlayers = function(_, _, params)
+      asked = asked + 1
+      lu.assertEquals(#params.targets, #room:getPresentPlayers())
+      lu.assertTrue(table.contains(params.targets, p(2)))
+      lu.assertTrue(table.contains(params.targets, p(3)))
+      return {p(asked + 1)}
+    end,
+  }, function()
+    inRoom(function() room:damage {from = p(8), to = p(1), damage = 2} end)
+  end)
+  lu.assertEquals(asked, 2)
+  lu.assertEquals(p(1):usedSkillTimes(JIEMING, Player.HistoryGame), 2)
+  lu.assertEquals(p(2):getHandcardNum(), 6)
+  lu.assertEquals(p(3):getHandcardNum(), 5)
+end
+
 function Testqiao_wei_damage:testJiemingTriggersPerDamagePoint()
   local room = FkTest.room
   grant(p(1), JIEMING)
@@ -487,6 +512,27 @@ function Testqiao_wei_damage:testXiaoguoDamageVersusDraw()
 end
 
 -- 骁果：取消唯一弃牌请求即不发动，不弃基本牌、不弃装备、不造成伤害 ------
+function Testqiao_wei_damage:testXiaoguoPromptsButRejectsNonBasicPayment()
+  local room = FkTest.room
+  grant(p(1), XIAOGUO)
+  local duel = setHand(room, p(1), { { "qiao__duel", Card.Spade, 8 } })[1]
+  local asked, original = false, room.askToUseActiveSkill
+  room.askToUseActiveSkill = function(self, who, params)
+    if params.skill_name == "discard_skill" and params.extra_data.skillName == XIAOGUO then
+      asked = true
+      lu.assertTrue(params.cancelable)
+      lu.assertFalse(Exppattern:Parse(params.extra_data.pattern):match(Fk:getCardById(duel)))
+      return true, { cards = { duel } }
+    end
+    return original(self, who, params)
+  end
+  triggerPhase(room, p(2), Player.Start)
+  room.askToUseActiveSkill = original
+  lu.assertTrue(asked)
+  lu.assertEquals(p(1):usedSkillTimes(XIAOGUO, Player.HistoryGame), 0)
+  lu.assertEquals(room:getCardArea(duel), Card.PlayerHand)
+end
+
 function Testqiao_wei_damage:testXiaoguoCancelDoesNotActivate()
   local room = FkTest.room
   grant(p(1), XIAOGUO)

@@ -15,11 +15,10 @@ GeneralsOverview {
 
   property GridView standardGrid: null
   property RowLayout toolbarRow: null
-  property Popup generalDetailPopup: null
-  property Loader generalDetailLoader: null
-  readonly property var detailPage: generalDetailLoader?.item
-  readonly property SwipeView detailTabs: SkillLinks.findChild(detailPage,
-    child => child instanceof SwipeView)
+  GeneralDetailTabs { id: details }
+  readonly property alias generalDetailPopup: details.popup
+  readonly property alias detailPage: details.page
+  readonly property alias detailTabs: details.tabs
   readonly property Loader skillLoader: detailTabs?.itemAt(0) ?? null
   readonly property Flickable audioPage: detailTabs?.itemAt(1)?.item ?? null
   readonly property var audioLayout: SkillLinks.findChild(audioPage?.contentItem,
@@ -71,18 +70,7 @@ GeneralsOverview {
     Qt.callLater(placeGuestToggle);
     standardGrid = children.find(child => child instanceof GridView) ?? null;
     guestPresentation.watch(standardGrid);
-    // The native overview exposes the skill tab as the first loader in the
-    // detail page, but keeps the surrounding popup and its loader private.
-    for (const item of data) {
-      if (!(item instanceof Popup)) continue;
-      const loader = SkillLinks.findChild(item.contentItem, child => (
-        child instanceof Loader && /(^|\/)GeneralDetailPage\.qml$/.test(String(child.source))
-      ));
-      if (!loader) continue;
-      generalDetailPopup = item;
-      generalDetailLoader = loader;
-      break;
-    }
+    details.attach(overview);
   }
 
   Binding {

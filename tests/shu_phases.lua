@@ -121,6 +121,40 @@ function Testqiao_shu_phases:testKongchengNullifiesSlashUntilDrawNotObtain()
   lu.assertEquals(p1:getMark("@@qiao__skill_shu004_2_kong"), 0)
 end
 
+local function checkNiepanWithoutPayment(prohibited)
+  local p1 = p(1)
+  grant(p1, NIEPAN)
+  clearCards(p1)
+  local kept = prohibited and give(p1, "qiao__jink", Card.Heart, 3)
+  local previous = p1.prohibitDiscard
+  if prohibited then
+    p1.prohibitDiscard = function(self, id) return id == kept or previous(self, id) end
+  end
+  p1.hp, p1.faceup, p1.chained = 1, false, true
+  local asked = 0
+  skill_test.withSkillRequests(room(), NIEPAN, {
+    askToSkillInvoke = function() asked = asked + 1; return true end,
+  }, function()
+    inRoom(function() room():loseHp(p1, 1, "test") end)
+  end)
+  p1.prohibitDiscard = previous
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(p1:usedSkillTimes(NIEPAN, Player.HistoryGame), 1)
+  lu.assertEquals(p1.hp, 3)
+  lu.assertTrue(p1.faceup)
+  lu.assertFalse(p1.chained)
+  lu.assertEquals(p1:getHandcardNum(), prohibited and 4 or 3)
+  if prohibited then lu.assertTrue(table.contains(p1:getCardIds("h"), kept)) end
+end
+
+function Testqiao_shu_phases:testNiepanWithEmptyAreas()
+  checkNiepanWithoutPayment(false)
+end
+
+function Testqiao_shu_phases:testNiepanWithOnlyProhibitedCards()
+  checkNiepanWithoutPayment(true)
+end
+
 function Testqiao_shu_phases:testNiepanResetsDrawsAndRecovers()
   local p1 = p(1)
   grant(p1, NIEPAN)

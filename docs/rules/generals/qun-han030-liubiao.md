@@ -4,7 +4,7 @@
 
 势力为群、汉。配将体力贡献 1.5 点。
 
-珠联璧合登记为黄祖（QUN086）。
+刘表的武将牌标注黄祖（QUN086）。[蔡夫人（QUN033）](qun033-caifuren.md)的武将牌标注刘表，两人也有[珠联璧合](../../../rulebook/terms/card-face-terms/relationship.md)关系。
 
 ## 卡面原文
 

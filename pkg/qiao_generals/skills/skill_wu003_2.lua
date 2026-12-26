@@ -20,7 +20,8 @@ skill:addEffect(fk.EventPhaseStart, {
     if target ~= player or not player:hasSkill(skill.name) then return false end
     if data.phase ~= Player.Finish then return false end
     local suits, types = W.mouduanConditions(player)
-    return suits or types
+    return (suits and types and not player:hasSkill(SHELIE))
+      or ((suits or types) and W.hasMovableBoardCard(player.room))
   end,
   on_cost = function(self, event, target, player)
     return player.room:askToSkillInvoke(player, {
@@ -31,7 +32,8 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, player)
     local room = player.room
     if player.dead then return end
-    W.moveCardInBoard(room, player, skill.name)
+    -- 两项均满足时，即使场上无牌可移，仍可获得〖涉猎〗。
+    if W.hasMovableBoardCard(room) then W.moveCardInBoard(room, player, skill.name) end
     if player.dead then return end
 
     local suits, types = W.mouduanConditions(player)

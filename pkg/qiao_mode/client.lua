@@ -290,6 +290,10 @@ function QiaoClient:sendDataToUI(data)
   self:notifyUI("QiaoNewGame", {})
 end
 
+function QiaoClient:jiupinSummary()
+  return require("packages.qiao.pkg.qiao_mode.portrait_effects").jiupinSummary(Fk:currentRoom())
+end
+
 function QiaoClient:skillStates(playerId)
   local player = self:getPlayerById(playerId)
   local states = SkillStatus.forPlayer(player, canViewOwnHidden(self, playerId))
@@ -396,6 +400,16 @@ end
 function QiaoPlayCard:setSkillPrompt(skill, selectedCards)
   if self.edictSelection and skill.name == Han.BANNER and exhaustedActiveSkill(self, Han.BANNER) then
     return self:setPrompt("#qiao__han001_zhaoshu-placed")
+  end
+  if #self.selected_targets > 0 and self.player:hasShownSkill("qiao__skill_jin046_1") then
+    -- 转化牌按实际使用的【杀】判断，不读取素材的应变条目。
+    local card = self:getUsingCard()
+    if card and card.trueName == "slash" and Adaptation.requiredQuezuEntry(Fk:currentRoom(), {
+      from = self.player, card = card, tos = table.map(self.selected_targets, Util.Id2PlayerMapper),
+      extra_data = self.extra_data,
+    }) then
+      return self:setPrompt("#qiao__slash_quezu")
+    end
   end
   return ReqPlayCard.setSkillPrompt(self, skill, selectedCards)
 end
@@ -804,9 +818,13 @@ function LtkUI:getTargetTip(id)
   local photo = handler.scene:getAllItems("Photo")[id]
   if not photo then return tips end
   local role = TargetRoles.label(handler, id)
-  if not role and not (photo.enabled or photo.selected) then return tips end
+  local selectable = photo.enabled or photo.selected
+  if not role and not selectable and #handler.selected_targets == 0 then return tips end
+  local card = handler:getUsingCard()
+  local groupPreview = card and (card.name == "qiao__fight_together" or card.name == "qiao__alliance_feast")
+  if not role and not groupPreview and not selectable then return tips end
   local room = Fk:currentRoom()
-  local target, card = room:getPlayerById(id), handler:getUsingCard()
+  local target = room:getPlayerById(id)
   if not RemovedTargets.isPresent(target) then return tips end
 
   tips = type(tips) == "table" and tips or {}
@@ -821,7 +839,14 @@ function LtkUI:getTargetTip(id)
 
   local player = handler.player
   local fixedUser = handler.extra_data and handler.extra_data.fix_user
-  if not card or not (photo.enabled or photo.selected) or (fixedUser and fixedUser ~= player.id) then return tips end
+  if not card or (fixedUser and fixedUser ~= player.id) then return tips end
+  -- 汉晋出牌请求与 QiaoActiveSkill 是不同子类，原生提示会跳过出牌请求。
+  -- 选定一个代表后，同组其余头像不可再选，仍需预览实际效果。
+  if (groupPreview or card.name == "qiao__chasing_near") and not player:isProhibited(target, card) then
+    local selected = table.map(handler.selected_targets, Util.Id2PlayerMapper)
+    append(card:getSkill(player):targetTip(player, target, selected, handler.pendings, card, photo.enabled, handler.extra_data))
+  end
+  if not selectable then return tips end
 
   local function appendFrom(owner, metadata)
     for _, skill in ipairs(owner:getAllSkills()) do

@@ -126,6 +126,26 @@ function Testqiao_em_qun010_zhangjiao_metadata:testDataFragment()
   lu.assertEquals(Fk:translate("qiao_em_qun010_tianbing"), "天兵", "天兵旗状态栏实际显示键应本地化")
 end
 
+function Testqiao_em_qun010_zhangjiao:testTianbingRefillRequiresQunPlayers()
+  local room, owner, asked = FkTest.room, p(1), 0
+  inRoom(function()
+    fixture.installBlankGenerals(room, "wei")
+    room:handleAddLoseSkills(owner, P.BANNER_SKILL, nil, false, true)
+    lu.assertTrue(P.flagActive(owner))
+    room.current, owner.phase = owner, Player.Start
+    fixture.withSkillRequests(room, P.BANNER_SKILL, {
+      askToSkillInvoke = function() asked = asked + 1; return true end,
+    }, function()
+      room.logic:trigger(fk.EventPhaseStart, owner, {phase = Player.Start})
+      lu.assertEquals(asked, 0)
+      fixture.installDualGenerals(room, p(2), {main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun"})
+      room.logic:trigger(fk.EventPhaseStart, owner, {phase = Player.Start})
+    end)
+  end)
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(P.count(owner), 1)
+end
+
 function Testqiao_em_qun010_zhangjiao:testTianbingCountAndLargePowerOverlay()
   local lord = p(1)
   inRoom(function()

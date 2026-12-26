@@ -164,6 +164,7 @@ QtObject {
   }
   function getGeneralDetail(name) {
     const skill = name === "qiao_heg__jin001" ? [{name: "示例", description: "技能原文<孤军><br/>".repeat(40)}] : [];
+    if (name === "qiao_heg__qunhan026") skill.push({ name: "示例", description: "图鉴技能正文" });
     return Object.assign(getGeneralData(name), { hp: 4, maxHp: 4, companions: [], skill });
   }
   function processPrompt(prompt) { return prompt }
@@ -285,10 +286,19 @@ Item {
     delegate: GeneralCardItem {
       required property string modelData
       dataModel: Ltk.createGeneralCardModel(modelData)
+      onClicked: {
+        detailLoader.item.general = modelData;
+        detailPopup.open();
+      }
     }
   }
   ToolBar { contentItem: Item { RowLayout { ToolButton { text: "Revert Selection" } } } }
-  Popup { width: 450; height: 400; contentItem: Item { Loader { source: "GeneralDetailPage.qml" } } }
+  Popup {
+    id: detailPopup
+    width: 450; height: 400
+    enter: Transition { PauseAnimation { duration: 60 } }
+    contentItem: Item { Loader { id: detailLoader; anchors.fill: parent; source: "GeneralDetailPage.qml" } }
+  }
 }
 """,
     "LunarLtk/Pages/GeneralDetailPage.qml": """import QtQuick
@@ -297,12 +307,19 @@ import LunarLtk
 import LunarLtk.Components
 Item {
   id: detail
-  property string general: "qiao_heg__qunhan026"
+  property string general: ""
   GeneralCardItem {
     objectName: "catalogDetailCard"
-    dataModel: Ltk.createGeneralCardModel(detail.general)
+    dataModel: Ltk.createGeneralCardModel(detail.general || "qiao_heg__qunhan026")
   }
-  SwipeView { Loader {} }
+  SwipeView {
+    anchors.fill: parent
+    anchors.leftMargin: 100
+    clip: true
+    interactive: false
+    Loader { active: SwipeView.isCurrentItem }
+    Loader { active: SwipeView.isCurrentItem; sourceComponent: Flickable {} }
+  }
 }
 """,
     "LunarLtk/Pages/Popups/GraphicsBox.qml": """import QtQuick
@@ -341,9 +358,29 @@ Window {
 
   Loader { id: overviewLoader; active: false; sourceComponent: Qiao.QiaoGeneralsOverview {} }
 
+  property bool reproducedOffset: false
   function openOverview() {
     overviewLoader.active = true;
-    overviewLoader.item.generalDetailPopup.open();
+    const overview = overviewLoader.item;
+    const tabs = overview.detailTabs;
+    // Reproduce the offset left by Qt 6.10 when the hidden page first becomes visible.
+    overview.generalDetailPopup.openedChanged.connect(() => {
+      if (!overview.generalDetailPopup.opened) return;
+      tabs.contentItem.contentX = -tabs.count * tabs.width;
+      reproducedOffset = tabs.width > 0 && overview.skillLoader.mapToItem(tabs, 0, 0).x >= tabs.width;
+    });
+    overview.standardGrid.forceLayout();
+    overview.standardGrid.itemAtIndex(0).clicked();
+  }
+
+  function overviewSkillsVisible() {
+    const overview = overviewLoader.item;
+    const tabs = overview.detailTabs;
+    const label = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferenceDescription");
+    if (!label?.visible || !label.text.includes("图鉴技能正文")) return false;
+    const point = label.mapToItem(tabs, 0, 0);
+    return tabs.currentIndex === 0 && point.x >= 0 && point.x < tabs.width
+      && point.y >= 0 && point.y < tabs.height;
   }
 
   function overviewLinkTitle(name, showGuests) {
@@ -838,6 +875,11 @@ def main():
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
         scene.openOverview()
+        QTest.qWait(300)
+        if not scene.property("reproducedOffset"):
+            fail("Fixture did not place the selected skill tab outside the viewport")
+        if not scene.overviewSkillsVisible():
+            fail("First catalog skill text is outside the visible tab before switching pages")
         colors = {"qun": "#92959a", "han": "#aa832e", "shu": "#c34f37", "wei": "#477cbd", "wu": "#448b50"}
         for name, printed, guests, has_guest_art in (
             ("qiao_heg__qunhan026", ["qun", "han"], [], False),
@@ -860,6 +902,7 @@ def main():
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
         print("PASS: catalog faction labels, colors and titles follow the guest toggle and artwork fallback")
+        print("PASS: first catalog click shows skill text within the active page without switching tabs")
         print("PASS: room bans, active and inactive guests, wild purple and empty borders")
         print("PASS: native Huyan card keeps three visible health halves across faction bans and restoration")
     finally:

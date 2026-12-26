@@ -437,9 +437,11 @@ end
 function M.currentMode(player, response)
   if response ~= nil then return response and "response" or "use" end
   local room = playerRoom(player)
-  if player ~= nil and M.isServer(room) then
+  if M.isServer(room) then
+    -- 与 currentPattern 一样只读本房间的请求栈。空栈是主动使用，
+    -- 同进程客户端上一次的打出请求不属于当前服务端窗口。
     local request = M.currentRequest(room)
-    if request ~= nil and request.mode ~= nil then return request.mode end
+    return request and request.mode or "use"
   end
   local clientMode = clientHandlerMode()
   if clientMode ~= nil then return clientMode end

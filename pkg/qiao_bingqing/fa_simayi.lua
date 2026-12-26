@@ -109,6 +109,7 @@ local fenshiTitle = "纷势录"
 local fenshiDescription = "点开查看天下纷势录各势力的借用技能及当前状态。"
 Fk:loadTranslationTable {
   [M.fenshi] = fenshiTitle, [":" .. M.fenshi] = fenshiDescription,
+  qiao_fenshi_close = "关闭",
   qiao_fenshi = fenshiTitle, [":qiao_fenshi"] = fenshiDescription,
 }
 

@@ -60,6 +60,10 @@ local function canPlace(to, id)
     and to:canMoveCardIntoEquip(id, false)
 end
 
+local function hasDestination(room, id)
+  return table.find(room:getPresentPlayers(), function(to) return canPlace(to, id) end) ~= nil
+end
+
 skill:addAuxActiveSkill(AUX, {
   include_equip = true,
   min_card_num = 1,
@@ -67,7 +71,7 @@ skill:addAuxActiveSkill(AUX, {
   card_filter = function(self, player, id, selected, targets)
     if #selected > 0 then return false end
     if targets and targets[1] then return canPlace(targets[1], id) end
-    return table.find(Fk:currentRoom():getPresentPlayers(), function(p) return canPlace(p, id) end) ~= nil
+    return hasDestination(Fk:currentRoom(), id)
   end,
   target_num = 1,
   target_filter = function(self, player, to_select, selected, selected_cards)
@@ -83,7 +87,6 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
       and player.phase == Player.Finish
-      and #player:getCardIds("he") > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room

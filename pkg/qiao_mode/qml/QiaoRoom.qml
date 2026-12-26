@@ -17,6 +17,30 @@ import "CardMoveVisibility.js" as CardMoveVisibility
 
 Room {
   id: room
+  // RoomPage loads the native overview directly, bypassing the lobby's custom page.
+  GeneralDetailTabs {
+    property Loader overviewLoader: null
+    readonly property Item overview: overviewLoader?.item ?? null
+    onOverviewChanged: attach(overview)
+    Component.onCompleted: {
+      if (room.parent?.objectName !== "roomGameLoader") return;
+      for (const item of room.parent.parent.data) {
+        if (!(item instanceof Controls.Popup)) continue;
+        overviewLoader = SkillLinks.findChild(item.contentItem,
+          child => child instanceof Loader && "overviewType" in child);
+        if (overviewLoader) break;
+      }
+    }
+  }
+
+  // 本体仅按模式名是否包含 heg_mode 选择体力图标。所有汉晋房间共用国战样式。
+  Binding {
+    target: Config
+    property: "heg"
+    when: room.visible
+    value: true
+  }
+
   property var mountDistanceLabels: ({})
   property bool guestIllustrations: false
   property var displayCardFactions: ({})
@@ -442,6 +466,24 @@ Room {
         target: panel.photo.markArea
         property: "markModel"
         value: []
+      }
+      // 保留旗面原文及原生悬停、点击固定交互，只扩展当前旗标的说明。
+      readonly property string jiupinMark: "@!!qiao__jiupin_zhongzhenggao"
+      readonly property string jiupinSummary: {
+        const marks = Array.from(photo.dataModel.picMarks ?? []);
+        if (!marks.some(mark => mark?.origName === jiupinMark)) return "";
+        room.skillStatusRevision;
+        return Lua.ev("ClientInstance:jiupinSummary()") ?? "";
+      }
+      Binding {
+        target: panel.photo.picMarkArea
+        property: "markModel"
+        value: !panel.jiupinSummary ? panel.photo.dataModel.picMarks
+          : Array.from(panel.photo.dataModel.picMarks ?? []).map(mark =>
+          mark?.origName === panel.jiupinMark
+            ? Object.assign({}, mark, { desc: mark.desc + "<br/><b>当前效果</b><br/>"
+                + panel.jiupinSummary.replace(/\n/g, "<br/>") })
+            : mark)
       }
       Binding {
         target: panel.targetTip

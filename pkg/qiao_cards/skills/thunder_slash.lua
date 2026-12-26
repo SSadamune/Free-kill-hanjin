@@ -1,23 +1,8 @@
--- Independent HanJin Thunder Slash. It uses the engine's ordinary Slash
--- timing/distance rules, but may exceed the per-phase limit when its explicit
--- 孤军 → ignore_times adaptation entry is satisfied. The actual "does not
--- count" flag is fixed later in fk.PreCardUse, before UseCard records history.
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local slashSkill = Fk.skills.slash_skill
 local skill = fk.CreateSkill { name = "qiao__thunder_slash_skill" }
 
-local function ignoreTimes(player, card, extra_data)
-  if extra_data and extra_data.bypass_times then return true end
-  return A.ignoreTimesCandidate(Fk:currentRoom(), player, card)
-end
-
 skill:addEffect("cardskill", {
-  prompt = function(self, player, selected_cards, targets, extra_data)
-    local selected = selected_cards and #selected_cards == 1 and Fk:getCardById(selected_cards[1])
-    if selected and selected.name == "qiao__thunder__slash" and A.requiredQuezuEntry(Fk:currentRoom(), {
-      from = player, card = selected, tos = targets, extra_data = extra_data,
-    }) then
-      return "#qiao__thunder_slash_skill_quezu"
-    end
+  prompt = function(self, player, selected_cards)
     local card = Fk:cloneCard("qiao__thunder__slash")
     card:addSubcards(selected_cards)
     local max_num = self:getMaxTargetNum(player, card)
@@ -32,28 +17,9 @@ skill:addEffect("cardskill", {
   end,
   max_phase_use_time = 1,
   target_num = 1,
-  can_use = function(self, player, card, extra_data)
-    if player:prohibitUse(card) then return false end
-    return (extra_data and extra_data.bypass_times) or player.phase ~= Player.Play
-      or self:withinTimesLimit(player, Player.HistoryPhase, card, "slash")
-      or ignoreTimes(player, card, extra_data)
-  end,
-  mod_target_filter = function(self, player, to_select, selected, card, extra_data)
-    return to_select ~= player and
-      not (not (extra_data and extra_data.bypass_distances)
-        and not self:withinDistanceLimit(player, true, card, to_select))
-  end,
-  target_filter = function(self, player, to_select, selected, _, card, extra_data)
-    if not Util.CardTargetFilter(self, player, to_select, selected, _, card, extra_data) then return false end
-    return self:modTargetFilter(player, to_select, selected, card, extra_data) and
-      (
-        #selected > 0 or
-        player.phase ~= Player.Play or
-        (extra_data and extra_data.bypass_times) or
-        self:withinTimesLimit(player, Player.HistoryPhase, card, "slash", to_select) or
-        ignoreTimes(player, card, extra_data)
-      )
-  end,
+  can_use = slashSkill.canUse,
+  mod_target_filter = slashSkill.modTargetFilter,
+  target_filter = slashSkill.targetFilter,
   on_effect = function(self, room, effect)
     if not effect.to.dead then
       room:damage({

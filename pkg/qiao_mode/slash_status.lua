@@ -97,7 +97,7 @@ function M.forPlayer(player)
     addDelta(source, "上限", delta, true)
   end
 
-  addDelta("qiao__skill_jin058_1", "计次", xiace, false)
+  addLimit("qiao__skill_jin058_1", -xiace)
   addDelta("qiao__skill_shu042_1", "计次", -player:getMark(SP.ZXC_SLASH_REFUND), false)
   for _, mod in ipairs(mods) do
     local skeleton = mod:getSkeleton()
@@ -116,8 +116,7 @@ function M.forPlayer(player)
     end
   end
 
-  -- 底层以减少上限结算〖黠策〗，这里按已占用的额度显示，保留相同的剩余次数。
-  local limit = SlashTiming.regularLimit(player, slash) + xiace
+  local limit = SlashTiming.regularLimit(player, slash)
   addDelta(title, "上限", limit - 1 - knownDelta, true)
   for _, mod in ipairs(mods) do
     local skeleton = mod:getSkeleton()
@@ -144,7 +143,7 @@ function M.forPlayer(player)
   end
   table.insert(lines, 1, { label = "用杀次数 ", value = tostring(used), tone = "base" })
   table.insert(details, 1, "用杀次数 " .. used)
-  local x, y = used + xiace, math.max(0, limit)
+  local x, y = used, math.max(0, limit)
   return {
     id = "slash_count", title = Fk:translate(title), value = ("%d/%d"):format(x, y),
     parameterized = true, description = table.concat(details, "\n"), tooltipLines = lines,

@@ -44,8 +44,10 @@ end
 
 function A.getEntries(card, use)
   local entries = {}
-  for _, source in ipairs({ { "card", (card.extra_data or {}).qiao_adaptation or {} },
-    { "use", use and (use.extra_data or {}).qiao_adaptation_entries or {} } }) do
+  local onCard = card.extra_data and card.extra_data.qiao_adaptation
+  local onUse = use and use.extra_data and use.extra_data.qiao_adaptation_entries
+  if not onCard and not onUse then return entries end
+  for _, source in ipairs({ { "card", onCard or {} }, { "use", onUse or {} } }) do
     for i, value in ipairs(source[2]) do
       local entry = table.clone(value)
       entry.id = entry.id or source[1] .. ":" .. i
@@ -380,7 +382,7 @@ function A.ignoreTimesCandidate(room, player, card, use)
   return false
 end
 
--- 雷【杀】只对首目标检查次数，后续目标沿用本次出牌资格。
+-- 【杀】只对首目标检查次数，后续目标沿用本次出牌资格。
 local function exceedsSlashLimit(use)
   local player, card = use.from, use.card
   local target = use.tos and use.tos[1]
@@ -654,9 +656,10 @@ function A.resolve(room, use)
         end
       end
       local handler = effects[entry.effect]
-      local applied = false
+      local applied, removed = false, nil
       if entry.satisfied then
-        local result = handler.apply(room, use, entry)
+        local result
+        result, removed = handler.apply(room, use, entry)
         -- Non-target effects are mandatory. Only declining/failing an optional target change is a non-trigger.
         applied = not handler.target_change or result == true
       end
@@ -674,7 +677,8 @@ function A.resolve(room, use)
         local conditionText = Fk:translate("qiao_condition_" .. (entry.quezu or entry.condition))
         local effectText = Fk:translate("qiao_adaptation_" .. entry.effect)
         room:sendLog {
-          type = "#InvokeSkillQiaoAdaptation",
+          type = removed and "#InvokeSkillQiaoAdaptationRemoveTarget" or "#InvokeSkillQiaoAdaptation",
+          to = removed and { removed.id } or nil,
           from = use.from.id,
           card = { use.card },
           arg = conditionText .. "→" .. effectText,
@@ -732,7 +736,8 @@ A.registerEffect("remove_target", { target_change = true, apply = function(room,
   if use.from.dead or #use.tos == 0 then return false end
   local selected = room:askToChoosePlayers(use.from, { min_num = 1, max_num = 1, targets = use.tos,
     skill_name = "#qiao_adaptation_rule", prompt = "#qiao_adaptation_remove_target", cancelable = true })
-  return selected[1] and use:removeTarget(selected[1]) or false
+  if selected[1] and use:removeTarget(selected[1]) then return true, selected[1] end
+  return false
 end })
 -- 乘流: this use's damage becomes thunder. The type is recorded on the use, not
 -- on the shared card prototype; damage handlers read it through the parent use.

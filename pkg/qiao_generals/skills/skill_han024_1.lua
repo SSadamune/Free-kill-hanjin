@@ -41,7 +41,7 @@ local function makeEffect(isDealing)
       if target ~= player or not player:hasSkill(skill.name) then return false end
       local other = isDealing and data.to or data.from
       if other == nil or other == player then return false end
-      return other.hp >= player.hp and #discardableRed(player) > 0
+      return other.hp >= player.hp and (not player:isKongcheng() or #discardableRed(player) > 0)
     end,
     on_cost = function(self, event, target, player, data)
       local room = player.room

@@ -23,13 +23,9 @@ for _, timing in ipairs({fk.GameStart, fk.GeneralRevealed, fk.GeneralShown, fk.G
     on_refresh = function(self, event, target, p) sync(p) end,
   })
 end
-local function allies(p, target)
-  if not H.compareKingdomWith(p, target) or not L.inArray(p) then return false end
-  return p == target or H.inFormationRelation(p, target) or table.find(p.room:getOtherPlayers(p), function(to) return H.inSiegeRelation(p, target, to) end)
-end
 skill:addEffect(fk.CardUsing, {
   can_trigger = function(self, event, target, p, data)
-    if not p:hasSkill(skill.name) or data.card.trueName ~= "slash" or not allies(p, target) then return false end
+    if not p:hasSkill(skill.name) or data.card.trueName ~= "slash" or not L.yingshouDraw(p, target) then return false end
     return #p.room.logic:getEventsOfScope(GameEvent.UseCard, 2, function(e)
       return e.data.from == target and e.data.card.trueName == "slash"
     end, Player.HistoryTurn) == 1
