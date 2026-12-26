@@ -90,7 +90,9 @@
 
 ## 详情中的引用
 
-汉晋房间的头像技能页和武将详情弹窗，以及图鉴中汉晋武将的技能页，使用 [SkillReferencePane.qml](../../../pkg/qiao_mode/qml/SkillReferencePane.qml)。头像技能以原生列表为基础，补入本人已同步的暗置武将技能。选将和图鉴详情由 `Ltk.getGeneralDetail` 提供。房间通过原生信息弹窗的内容变更接入，图鉴通过技能页的加载器接入。
+汉晋房间的头像技能页和武将详情弹窗，以及大厅图鉴中汉晋武将的技能页，使用 [SkillReferencePane.qml](../../../pkg/qiao_mode/qml/SkillReferencePane.qml)。头像技能以原生列表为基础，补入本人已同步的暗置武将技能。选将和图鉴详情由 `Ltk.getGeneralDetail` 提供。房间通过原生信息弹窗的内容变更接入，大厅图鉴通过技能页的加载器接入。
+
+大厅使用[汉晋图鉴](../../../pkg/qiao_mode/qml/QiaoGeneralsOverview.qml)，[汉晋对局](../../../pkg/qiao_mode/qml/QiaoRoom.qml)菜单由本体直接加载原生图鉴。两处共用 [GeneralDetailTabs.qml](../../../pkg/qiao_mode/qml/GeneralDetailTabs.qml)。FreeKill 0.5.25 的详情弹窗首次显示时，`SwipeView` 已选中技能页，内部列表却可能横向偏出六个页宽。弹窗打开和宽度变化后，按当前标签重新定位列表，保留原来的选页和技能交互。[离屏回归](../../../scripts/check_free_assign_ui.py)模拟该偏移，检查首次点击后技能正文在可见区域内。
 
 [skill_references.lua](../../../pkg/qiao_mode/skill_references.lua) 根据公开的武将、翼从、大旗、技能和卡牌登记建立索引。军令、国战标记等采用现有翻译和已确认规则。带应变或合纵限定的明确牌名从正式牌位取得牌面，泛指牌名使用基础牌面。正文显示原有措辞，并根据牌名括号、技能和标记等上下文区分同名引用。
 
