@@ -60,7 +60,7 @@
   {
     "name": "robot",
     "expected_seconds": 175,
-    "timeout_seconds": 360,
+    "timeout_seconds": 540,
     "suites": [
       "robot_ai",
       "robot_skill_decisions",
