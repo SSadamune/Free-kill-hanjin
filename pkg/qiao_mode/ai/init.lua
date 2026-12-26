@@ -24,6 +24,7 @@ local BuchenResponse = require "packages.qiao.pkg.qiao_mode.ai.buchen_response"
 local Commander = require "packages.qiao.pkg.qiao_mode.ai.commander"
 local LimitedTrigger = require "packages.qiao.pkg.qiao_mode.ai.limited_trigger"
 local HegemonyMarks = require "packages.qiao.pkg.qiao_mode.ai.hegemony_marks"
+local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
@@ -273,6 +274,7 @@ end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
+  if Hidden.observe(self, component) then return "OK" end
   local replacement = GeneralRequests.dialog(self, component) or GeneralValue.changeReply(self, component)
   if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
@@ -357,6 +359,7 @@ local M = {}
 
 function M.install(room)
   HegemonyMarks.install(room)
+  Hidden.install(room)
   for _, player in ipairs(room.players) do
     player.ai = Robot:new(player)
     player.ai.room = room
