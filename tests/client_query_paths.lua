@@ -259,6 +259,25 @@ function Testqiao_client_query_paths:testFightTogetherPreviewsGroupsWithoutSelec
   end)
 end
 
+function Testqiao_client_query_paths:testOtherCardTargetTipsThroughPlayCard()
+  local server = room()
+  local feast = give(server.players[1], "qiao__alliance_feast", Card.Heart, 1)
+  local chasing = give(server.players[1], "qiao__chasing_near", Card.Club, 12)
+  withCardWatermarks(server, function(request, _, client)
+    local handler = request("PlayCard")
+    local near, first, same = client.players[2], client.players[3], client.players[4]
+    handler:update("CardItem", chasing.id, "click", { selected = true })
+    local nearTips, farTips = targetLabels(near), targetLabels(first)
+    handler:update("CardItem", feast.id, "click", { selected = true })
+    handler:update("Photo", first.id, "click", { selected = true })
+    lu.assertEquals(handler.selected_targets, { first.id })
+    lu.assertEquals({ nearTips, farTips, targetLabels(same), targetLabels(near) }, {
+      { "#qiao__chasing_near-prey" }, { "#qiao__chasing_near-discard" }, { "draw1" }, {},
+    })
+    handler:_finish()
+  end)
+end
+
 function Testqiao_client_query_paths:testLuyiSelectedTargetsHaveNoRoleWatermark()
   local server = room()
   local me, first, second = table.unpack(server.players, 1, 3)
