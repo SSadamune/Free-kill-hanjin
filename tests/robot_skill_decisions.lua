@@ -318,7 +318,7 @@ end
 function suite:testWendaoTakesEquipmentFromEnemy()
   scenario(function(room, bot, enemy)
     fixture.installBlankGenerals(room, {"wei", "shu", "wei", "shu", "shu", "qun", "han", "jin"})
-    -- 开局清手若弃掉了另一张【太平要术】，〖问道〗会先取弃牌堆里的那张。
+    -- 清空随机起手牌时可能已有【太平要术】入弃牌堆，〖问道〗会优先取得它。
     local existing = table.filter(room.discard_pile, function(id)
       return Fk:getCardById(id).name == "qiao__peace_spell"
     end)

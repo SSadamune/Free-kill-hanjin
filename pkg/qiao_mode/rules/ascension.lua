@@ -18,6 +18,7 @@ local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local M = {}
 local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
 
@@ -41,6 +42,7 @@ local function isUnknown(kingdom)
 end
 
 local function canPledgeTo(player, kingdom)
+  -- 只有已经确定势力的角色受当前势力限制；暗置角色的占位记录不构成确定。
   return isUnknown(player.kingdom) or player.kingdom == kingdom
 end
 
@@ -137,7 +139,10 @@ function M.lord_candidate(room, player, deadKingdom)
   if player.general ~= "anjiang" and Versions.is_lord(main) then return nil end
   local lord = Versions.lord_version(main)
   if not M.allows_lord_ascension(room, lord, deadKingdom) or not Versions.lord_is_for(lord, deadKingdom) then return nil end
-  if lord == WildLord.general and (WildLord.taken(room) or WildLord.originKingdom(room, player, main) ~= deadKingdom) then return nil end
+  local pending = Deferred.options(room, player)
+  if pending ~= nil and not table.contains(pending, deadKingdom) then return nil end
+  if lord == WildLord.general and (WildLord.taken(room)
+    or not table.contains(WildLord.originKingdoms(room, player, main), deadKingdom)) then return nil end
   if player.kingdom == "wild" then return nil end
   if not isUnknown(player.kingdom) and player.kingdom ~= deadKingdom then return nil end
   if player.general == "anjiang" and player:prohibitReveal() then return nil end
@@ -155,6 +160,7 @@ function M.wild_candidates(room, player)
   local deputy = M.actual_deputy(player)
   if deputy == nil or Fk.generals[deputy] == nil then return {} end
   local allowed = Hermit.allowedFor(room, player)
+  local pending = Deferred.options(room, player)
   local firstTurn = M.is_first_turn(player)
   local otherUnknown = M.other_unknown(room, player)
   local result, seen = {}, {}
@@ -170,6 +176,7 @@ function M.wild_candidates(room, player)
       for _, kingdom in ipairs(kingdoms) do
         local key = loyalty .. ":" .. kingdom
         if canPledgeTo(player, kingdom)
+          and (pending == nil or table.contains(pending, kingdom))
           and not seen[key]
           and not M.population_blocks(room, player, kingdom)
           and (firstTurn or otherUnknown or M.has_lord(room, kingdom)) then
@@ -187,6 +194,18 @@ local function setPrivateRole(room, player, kingdom)
   room:setPlayerProperty(player, "role", "hidden")
   player.role = kingdom
   room:notifyProperty(player, player, "role")
+end
+
+--- 声明势力但不明置旧牌。变更检索按所声明的势力，人数满时角色按天然野心家处理。
+function M.determineForEffect(room, player, pending)
+  local choice = require("packages.qiao.pkg.qiao_mode.rules.selection").askKingdom(room, player, pending)
+  if player.dead or player:isRemoved() or not Deferred.includes(player, choice) then return false end
+  local overflow = not FaqRules.guaranteed_kingdom(room, player) and M.population_blocks(room, player, choice)
+  Deferred.commit(room, player, choice)
+  local actual = overflow and "wild" or choice
+  room:setPlayerProperty(player, "kingdom", actual)
+  if not (overflow and WildLord.joinOnOverflow(room, player)) then setPrivateRole(room, player, actual) end
+  return true
 end
 
 -- 与普通明置一致，在当前结算结束后派发明置后时机。
@@ -219,6 +238,10 @@ function M.ascend(room, player, newMain, kingdom, options)
   assert(options.kind ~= "loyalty" or Versions.is_loyalty(newMain),
     "Loyalty ascension needs a loyalty version")
   if options.kind == "loyalty" and not canPledgeTo(player, kingdom) then return false end
+  -- 延迟确定势力：尚未确定势力时，无论是君主升变、死亡继位还是效忠升变，
+  -- 提交的目标势力都须属于开局配将候选。
+  local pending = Deferred.options(room, player)
+  if pending ~= nil and not table.contains(pending, kingdom) then return false end
   -- 防御性复核：提供选项前各入口已过滤；询问期间到提交前若目标被禁或人数不符则不执行。
   if becomesLord then
     if not M.allows_lord_ascension(room, newMain, kingdom) then return false end
@@ -229,7 +252,7 @@ function M.ascend(room, player, newMain, kingdom, options)
 
   local oldMain = M.actual_main(player)
   if newMain == WildLord.general and (WildLord.taken(room) or Versions.lord_version(oldMain) ~= newMain
-    or WildLord.originKingdom(room, player, oldMain) ~= kingdom) then return false end
+    or not table.contains(WildLord.originKingdoms(room, player, oldMain), kingdom)) then return false end
   local deputy = M.actual_deputy(player)
   local oldPairMax = M.pair_max_hp(oldMain, deputy, room)
 
@@ -240,6 +263,12 @@ function M.ascend(room, player, newMain, kingdom, options)
   room:setPlayerMark(player, "__heg_general", newMain)
   room:setPlayerMark(player, "hasShownMainGeneral", 1)
   room:setPlayerMark(player, "__heg_kingdom", kingdom)
+  if pending ~= nil then
+    room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
+    Guest.recordEntry(room, newMain, kingdom, player)
+    if deputy then Guest.recordEntry(room, deputy, kingdom, player) end
+    Deferred.clear(room, player)
+  end
   if player:getMark(M.WILD_ASCENDED_MARK) == nil then room:setPlayerMark(player, M.WILD_ASCENDED_MARK, 0) end
   if options.kind == "loyalty" then
     room:setPlayerMark(player, M.WILD_ASCENDED_MARK, 1)
@@ -321,34 +350,91 @@ function M.ascend(room, player, newMain, kingdom, options)
   return true, { old_main = oldMain, old_pair_max = oldPairMax, new_pair_max = newPairMax }
 end
 
---- 君主死亡时先把暗置武将牌翻至正面。此动作不是“明置”，不触发 GeneralShown。
-function M.flip_lord_for_death(room, victim)
+--- 死亡时将所有暗置武将牌翻至正面。此动作不是“明置”，不触发 GeneralShown。
+---@param room Room
+---@param victim ServerPlayer
+function M.flip_generals_for_death(room, victim)
   for _, isDeputy in ipairs({ false, true }) do
     local position = isDeputy and victim.deputyGeneral or victim.general
     if position == "anjiang" then
       local name = victim:getMark(isDeputy and "__heg_deputy" or "__heg_general")
       if type(name) == "string" and Fk.generals[name] ~= nil then
-        room:changeHero(victim, name, false, isDeputy, false, false, false)
+        -- 只翻面，不触发换将的技能来源重算；暗将的 fake/prelight 技能在
+        -- 死亡时技能（如〖构难〗）结算前仍须可用。死后 bury 统一清理。
+        if isDeputy then
+          room:setDeputyGeneral(victim, name)
+          room:broadcastProperty(victim, "deputyGeneral")
+        else
+          room:setPlayerGeneral(victim, name, false)
+          room:broadcastProperty(victim, "general")
+          room:setPlayerMark(victim, "hasShownMainGeneral", 1)
+        end
         room:setPlayerMark(victim, isDeputy and "__heg_deputy" or "__heg_general", name)
-        if not isDeputy then room:setPlayerMark(victim, "hasShownMainGeneral", 1) end
+        -- 翻面后牌面技能须可供死亡时技能使用；只补尚未持有的技能，不重算
+        -- 其他技能来源。bury 之后统一清理。
+        local place = isDeputy and Skill.MainPlace or Skill.DeputyPlace
+        local added = {}
+        local card = Fk.generals[name]
+        for _, skillName in ipairs(card:getSkillNameList(true)) do
+          local s = Fk.skills[skillName]
+          if s ~= nil and not s:hasTag(place) and not victim:hasSkill(skillName, true, true) then
+            table.insert(added, skillName)
+          end
+        end
+        if #added > 0 then
+          room:handleAddLoseSkills(victim, added, nil, false, false)
+        end
       end
     end
   end
-  if victim.kingdom == "unknown" then
-    local main = M.actual_main(victim)
-    local general = main and Fk.generals[main]
-    local kingdom = Locked.isHumanVsAI(room) and victim:getMark("__heg_init_kingdom") or (general and general.kingdom)
-    if Ban.isKnown(kingdom) then room:setPlayerProperty(victim, "kingdom", kingdom) end
+end
+
+--- 死亡翻牌后的势力回退。延迟确定且尚未选择的角色已由 resolveDeath 先行确定；
+--- 其余情况沿用开局选定的势力，最后才回退到主将牌面印刷势力。
+---@param room Room
+---@param victim ServerPlayer
+function M.ensure_death_kingdom(room, victim)
+  if victim.kingdom ~= "unknown" then return end
+  local kingdom
+  if Locked.isHumanVsAI(room) then
+    kingdom = victim:getMark("__heg_init_kingdom")
+  elseif victim:getMark("__heg_wild") == 1 then
+    kingdom = "wild"
+  else
+    kingdom = victim:getMark("__heg_kingdom")
+    if not Ban.isKnown(kingdom) and kingdom ~= "wild" then
+      local main = M.actual_main(victim)
+      local general = main and Fk.generals[main]
+      kingdom = general and general.kingdom
+    end
   end
+  if Ban.isKnown(kingdom) or kingdom == "wild" then
+    room:setPlayerProperty(victim, "kingdom", kingdom)
+  end
+end
+
+--- 死亡翻牌：先由死亡角色确定仍未确定的势力，再翻至正面并同步势力。
+---@param room Room
+---@param victim ServerPlayer
+function M.flip_for_death(room, victim)
+  if Deferred.resolveDeath(victim, true) then victim.role = victim.kingdom end
+  M.flip_generals_for_death(room, victim)
+  M.ensure_death_kingdom(room, victim)
+end
+
+--- 兼容旧入口；君主死亡同样走完整的死亡翻牌流程。
+function M.flip_lord_for_death(room, victim)
+  M.flip_for_death(room, victim)
 end
 
 --- 死亡继位窗口。返回是否有人继位，以及死者所属势力。
 function M.death_succession(room, victim)
   local main = M.actual_main(victim)
   if main == nil or not Versions.is_lord(main) then return false, nil end
+  -- 先翻牌并确定势力，继位势力才与死者实际所属一致。
+  M.flip_lord_for_death(room, victim)
   local kingdoms = Versions.lord_kingdoms(main)
   local deadKingdom = table.contains(kingdoms, victim.kingdom) and victim.kingdom or kingdoms[1]
-  M.flip_lord_for_death(room, victim)
   if main == WildLord.general then return false, nil end
   if deadKingdom == nil then return false, nil end
 
@@ -377,7 +463,7 @@ end
 --- 明置时归一溢出转野的私有身份。
 ---
 --- 引擎在 `GeneralShown` 之前已把人数溢出的角色 `kingdom` 设为 `wild`，但其
---- `role` 仍是初始常规势力。上游 `heg_rule` 会按 `role` 属于 `all_kingdoms`
+--- `role` 仍是初始常规势力。国号选择会按 `role` 属于 `all_kingdoms`
 --- 弹出“野心家建国”。外部 FAQ 的“暴露野心/拉拢人心”只针对未明置的野心家
 --- 专属武将，人数溢出转野的普通武将没有建国依据；这里只把仍为常规势力的
 --- 私有身份归一为 `wild`，已建立的 `wild`/国号/特殊身份不覆盖。
@@ -390,6 +476,8 @@ function M.ensure_wild_role(player)
   player.role = "wild"
 end
 
+local ambitionTag = "qiao_exposing_ambition"
+
 --- Adapt the locked hegemony country picker without mutating shared country lists.
 function M.installFoundingCountries()
   local original = H.wildChooseKingdom
@@ -397,10 +485,13 @@ function M.installFoundingCountries()
     local room = player.room
     if not Modes.inRoom(room) then return original(player, generalName) end
 
+    -- 终局要先依次明置全部专属主将，再按相同顺序各自声明国号。
+    local stage = room:getTag(ambitionTag)
+    if stage == "show" or (player.role_shown and table.contains(H.wildKingdoms, player.role)) then return end
     local appointed = player.general == generalName and H.kingdomMapper[generalName]
     if appointed == player.role then appointed = nil end
     local kingdoms = Hermit.allowedFor(room, player)
-    if not appointed and player.role ~= "unknown" and player.role ~= "hidden"
+    if stage ~= "recruit" and not appointed and player.role ~= "unknown" and player.role ~= "hidden"
       and not table.contains(kingdoms, player.role) then
       return
     end
@@ -439,6 +530,8 @@ local function convertsWithLord(player, victim, kingdom)
 end
 
 --- 君主死亡无人继位时的转野结算。已有野心家保持原势力，不因继位回归。
+--- 只影响仍在游戏内且已经确定势力的同势力角色；移出游戏或尚未确定势力
+--- 的角色不因君主死亡转野。
 function M.convert_to_wild(room, victim, kingdom, recipient, keepShu)
   if isUnknown(kingdom) then return end
   local ordered = table.simpleClone(room.players)
@@ -450,6 +543,7 @@ function M.convert_to_wild(room, victim, kingdom, recipient, keepShu)
         -- 保留原势力供后续变更检索。
         player.tag.qiao_departed_kingdom = kingdom
         room:setPlayerMark(player, "__heg_kingdom", "wild")
+        Deferred.clear(room, player)
         player.role = "wild"
         if recipient then
           WildLord.join(room, player, recipient)
@@ -467,7 +561,15 @@ end
 function M.on_before_game_over(room, victim, data)
   if victim:getMark(M.LORD_DEATH_MARK) == 1 then return end
   local main = M.actual_main(victim)
-  if main == nil or not Versions.is_lord(main) then return end
+  if main == nil or not Versions.is_lord(main) then
+    -- 引擎在本时机结束后立即按 role 发送阵亡日志。先确定声明并同步身份，
+    -- 保留双暗状态到 GameOverJudge，沿用原生翻牌、人数上限和〖嘉平〗归附。
+    if victim.rest <= 0 and not room:getTag("SkipGameRule") and Deferred.resolveDeath(victim, false) then
+      local choice = victim:getMark("__heg_kingdom")
+      victim.role = M.population_blocks(room, victim, choice) and "wild" or choice
+    end
+    return
+  end
   room:setPlayerMark(victim, M.LORD_DEATH_MARK, 1)
   local inherited, kingdom, successor = M.death_succession(room, victim)
   if Locked.isHumanVsAI(room) then return end
@@ -509,9 +611,11 @@ local function turnAscensionCandidates(room, player)
   if player:prohibitReveal() or not Versions.is_lord(lord) then return end
   local allowed = Hermit.allowedFor(room, player)
   if lord == WildLord.general then
-    local kingdom = WildLord.originKingdom(room, player, main)
-    if not WildLord.taken(room) and table.contains(allowed, kingdom)
-      and M.allows_lord_ascension(room, lord, kingdom) then return lord, { kingdom } end
+    if WildLord.taken(room) then return end
+    local kingdoms = table.filter(WildLord.originKingdoms(room, player, main), function(kingdom)
+      return table.contains(allowed, kingdom) and M.allows_lord_ascension(room, lord, kingdom)
+    end)
+    if #kingdoms > 0 then return lord, { kingdoms[1] } end
     return
   end
   local kingdoms = table.filter(Versions.lord_kingdoms(lord), function(kingdom)
@@ -520,8 +624,21 @@ local function turnAscensionCandidates(room, player)
       and not M.has_lord(room, kingdom)
       and not M.population_blocks(room, player, kingdom)
   end)
+  local pending = Deferred.options(room, player)
+  if pending ~= nil then
+    -- 君主升变后的势力由君主版本决定。尚未确定势力的角色只有在其
+    -- 候选势力与君主势力重合时才能升变；不提供跨势力改选。
+    kingdoms = table.filter(kingdoms, function(kingdom)
+      return table.contains(pending, kingdom)
+    end)
+    if #kingdoms == 0 then return end
+  end
   local initial = player:getMark("__heg_kingdom")
-  if table.contains(kingdoms, initial) then kingdoms = { initial }
+  if table.contains(kingdoms, initial) then
+    kingdoms = { initial }
+  elseif #kingdoms > 1 then
+    -- 君主升变不询问势力：多势力君主版取第一个合法君主势力。
+    kingdoms = { kingdoms[1] }
   elseif Locked.isHumanVsAI(room) then return end
   if #kingdoms == 0 then return end
   return lord, kingdoms
@@ -655,15 +772,113 @@ function M.on_turn_end(room, player)
   room:setPlayerMark(player, M.TURNS_MARK, (player:getMark(M.TURNS_MARK) or 0) + 1)
 end
 
---- 嘉平按建国和归附记录认定同势力，其他野心家各自独立。
+-- 汉晋不依赖上游四张野心家的固定国号，也不附加回复或补牌。
+local function recruit(room, founder)
+  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local country = H.wildChooseKingdom(founder, founder.general)
+  if not country then return end
+  local join = "heg_rule_join_country:" .. founder.id .. "::" .. country
+  for _, other in ipairs(room:getAlivePlayers()) do
+    if other ~= founder and not other.dead and not other.surrendered and not other:isRemoved()
+      and other:getMark("__heg_wild") == 0 and other:getMark("__heg_join_wild") == 0
+      and other:getMark("__heg_construct_wild") == 0
+      and not Exchange.isLordPosition(other, false) and not Exchange.isLordPosition(other, true) then
+      local choice = room:askToChoice(other, {
+        choices = {join, "Cancel"}, skill_name = "game_rule", prompt = "#wild_join-choose",
+      })
+      if choice == join then
+        Deferred.clear(room, other)
+        room:setPlayerMark(other, "__heg_join_wild", 1)
+        room:setPlayerMark(founder, "__heg_construct_wild", 1)
+        room:setPlayerProperty(other, "role_shown", true)
+        room:setPlayerProperty(other, "role", country)
+        room:setPlayerProperty(other, "kingdom", "wild")
+        room:sendLog {type="#SuccessBuildCountry", from=founder.id, arg=country, arg2=other.general}
+        Commander.queueFactionChange(room, other)
+        Commander.flushConversions(room)
+        return
+      end
+    end
+  end
+end
+
+local function exposeAmbition(room, alive)
+  local hidden = table.filter(alive, function(p)
+    return p.general == "anjiang" and p:getMark("__heg_wild") == 1
+  end)
+  if #hidden == 0 then return false end
+  room:sortByAction(hidden)
+  room:setTag(ambitionTag, "show")
+  local ok, err = pcall(function()
+    for _, p in ipairs(hidden) do
+      room:setPlayerMark(p, "_wild_final_end", 1)
+      p:revealGeneral(false)
+    end
+    room:setTag(ambitionTag, "recruit")
+    for _, p in ipairs(hidden) do
+      if not p.dead and not p:isRemoved() and p.kingdom == "wild" then recruit(room, p) end
+    end
+  end)
+  room:setTag(ambitionTag, nil)
+  if not ok then error(err, 0) end
+  return true
+end
+
+-- 汉晋模式接管上游 GeneralShown。先同步身份和首亮记录，保留上游
+-- GeneralRevealed 的奖励。君主升变和人数超限已由汉晋规则单独结算。
+function M.on_general_shown(room, player, data)
+  if not player.dead and not room:getTag("TheFirstToShowRewarded") then
+    room:setTag("TheFirstToShowRewarded", player.id)
+  end
+  if data.m and player:getMark("hasShownMainGeneral") == 0 then
+    room:setPlayerMark(player, "hasShownMainGeneral", 1)
+  end
+  if player.kingdom == "wild" and not player.dead and player:getMark("_wild_gained") == 0 then
+    H.wildChooseKingdom(player, data.m or data.d)
+  elseif player:getMark("__heg_join_wild") == 0 and player:getMark("__heg_construct_wild") == 0 then
+    if player:getMark("__heg_wild") == 0 then
+      setPrivateRole(room, player, player.kingdom)
+    elseif player.general == "anjiang" then
+      setPrivateRole(room, player, player:getMark("__heg_kingdom"))
+    end
+  end
+
+  -- 死亡翻牌和暴露野心由外层完成整批操作后统一判胜。普通明置只在
+  -- 存活者均已定势力时检查，不使用含将旗加成或零值键的势力人数表。
+  if player.dead or room:getTag(ambitionTag) or room:getTag("SkipGameRule") then return end
+  if table.find(room.alive_players, function(p)
+    return not p.surrendered and isUnknown(p.kingdom)
+  end) then return end
+  local winner = room:getGameMode():getWinner(player)
+  if winner ~= "" then
+    room:gameOver(winner)
+    return true
+  end
+end
+
+local function independentWild(p)
+  return p.kingdom == "wild" and not p.tag.qiao_jiaping_country
+    and p:getMark("__heg_join_wild") == 0 and p:getMark("__heg_construct_wild") == 0
+end
+
+--- 嘉平按归附记录、拉拢成功者按公开国号归并，独立野心家各自为一方。
 --- 暗将只在已登记的预期势力与锚点一致时归并，unknown 不得互相算作同势力。
 local function same_expected_faction(player, anchor, anchorKingdom)
   if player == anchor then return true end
   if anchor.tag.qiao_jiaping_country then
     return player.tag.qiao_jiaping_country == anchor.tag.qiao_jiaping_country
   end
-  if player.kingdom == "wild" then return false end
+  if player.kingdom == "wild" then
+    return anchorKingdom == "wild" and not independentWild(player) and H.getKingdom(player) == H.getKingdom(anchor)
+  end
   if isUnknown(player.kingdom) then
+    local options = Deferred.options(player.room, player)
+    if options ~= nil then
+      -- 延迟确定势力且仍有多个候选时，不能替角色认定某一方；只有唯一
+      -- 候选才可作为预期势力归并。
+      if #options ~= 1 then return false end
+      return options[1] ~= "wild" and options[1] == anchorKingdom
+    end
     local expected = player:getMark("__heg_kingdom")
     return type(expected) == "string" and not isUnknown(expected)
       and expected ~= "wild" and expected == anchorKingdom
@@ -674,22 +889,20 @@ end
 --- 已确定势力的角色保留现有势力。仍需确定势力的角色一并预演人数上限。
 function M.get_winner(self, victim)
   local room = victim.room
-  if (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
+  if room:getTag(ambitionTag) or (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
   local alive = table.filter(room.alive_players, function(player) return not player.surrendered end)
   if #alive == 0 then return "" end
   local anchor = table.find(alive, function(player) return not isUnknown(player.kingdom) end)
   if #alive > 1 then
     -- 全部暗置时不能把 unknown 当成一个共同势力。
-    if anchor == nil or (anchor.kingdom == "wild" and not anchor.tag.qiao_jiaping_country) then return "" end
+    if anchor == nil or independentWild(anchor) then return "" end
     local unresolved, needsCapacity = 0, false
     for _, player in ipairs(alive) do
       if not same_expected_faction(player, anchor, anchor.kingdom) then return "" end
-      if anchor.kingdom ~= "wild" and isUnknown(player.kingdom) then
+      -- 专属主将暴露时成为野心家，不占用副将势力的人数名额。
+      if anchor.kingdom ~= "wild" and isUnknown(player.kingdom) and player:getMark("__heg_wild") ~= 1 then
         unresolved = unresolved + 1
-        if not FaqRules.guaranteed_kingdom(room, player) then
-          if player:getMark("__heg_wild") == 1 then return "" end
-          needsCapacity = true
-        end
+        if not FaqRules.guaranteed_kingdom(room, player) then needsCapacity = true end
       end
     end
     if needsCapacity
@@ -697,9 +910,37 @@ function M.get_winner(self, victim)
       return ""
     end
   end
+  -- 只有通过初判才进入终局窗口。重新获取存活名单和势力，避免沿用暴露前的胜者。
+  if exposeAmbition(room, alive) then return M.get_winner(self, victim) end
   anchor = anchor or alive[1]
   local kingdom = anchor.kingdom
-  if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
+  if isUnknown(kingdom) then
+    if anchor:getMark("__heg_wild") == 1 then
+      Deferred.clear(room, anchor)
+      kingdom = "wild"
+    elseif Deferred.pending(anchor) then
+      local options = Deferred.options(room, anchor)
+      if options and #options > 0 then
+        local choice = options[1]
+        if #options > 1 then
+          local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+          choice = Selection.askKingdom(room, anchor, options)
+        end
+        if choice then
+          Deferred.commit(room, anchor, choice)
+          if not FaqRules.guaranteed_kingdom(room, anchor)
+            and FaqRules.count_kingdom(room, choice, anchor) >= FaqRules.max_kingdom_players(room) then
+            kingdom = "wild"
+          else
+            kingdom = choice
+          end
+          room:setPlayerProperty(anchor, "kingdom", kingdom)
+          setPrivateRole(room, anchor, kingdom)
+        end
+      end
+    end
+    if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
+  end
 
   if #alive > 1 then
     for _, player in ipairs(room.players) do
@@ -711,7 +952,7 @@ function M.get_winner(self, victim)
       end
     end
   end
-  if type(kingdom) ~= "string" or isUnknown(kingdom) or (kingdom == "wild" and not anchor.tag.qiao_jiaping_country) then return alive end
+  if type(kingdom) ~= "string" or isUnknown(kingdom) or independentWild(anchor) then return alive end
   return table.filter(room.players, function(player)
     return not player.surrendered and same_expected_faction(player, anchor, kingdom)
   end)

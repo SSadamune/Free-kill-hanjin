@@ -29,6 +29,7 @@ local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skil
 local MandatoryCards = require "packages.qiao.pkg.qiao_mode.rules.mandatory_cards"
 local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local SkillPrelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
+local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local TriggerSelection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local TrickTargets = require "packages.qiao.pkg.qiao_mode.rules.trick_targets"
@@ -59,6 +60,7 @@ function M.installRules()
   KingdomSize.install()
   Ascension.installFoundingCountries()
   FaqRules.install()
+  Deferred.install()
   SlashUseTiming.installCardChecks()
   Junling.install()
 end
@@ -274,7 +276,8 @@ function M.create(base, name)
       -- Per-game audit of voluntary re-draws and failed replacements.
       room:setTag("qiao_guest_redraws_v1", {})
       room:setTag("qiao_guest_redraw_failures_v1", {})
-      local answers, kingdoms, fallbacks = Selection.choose(room, room.players, offers, assigned)
+      local answers, kingdoms, fallbacks, deferredKingdoms = Selection.choose(
+        room, room.players, offers, assigned, Deferred.enabled(room))
       local freeAssign = Selection.freeAssign(room)
       local unused, selected = {}, {}
       for _, player in ipairs(room.players) do table.insertTable(unused, offers[player]) end
@@ -327,6 +330,10 @@ function M.create(base, name)
         room:setDeputyGeneral(player, "anjiang")
         room:setPlayerMark(player, "__heg_kingdom", kingdom)
         room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
+        -- 延迟确定势力：选将只记录候选，首次明置（或效果要求）时再询问。
+        if deferredKingdoms and deferredKingdoms[player] then
+          Deferred.store(room, player, deferredKingdoms[player])
+        end
       end
       room:setTag("qiao_selection_fallbacks", fallbacks)
       -- Under free assignment a selected exact card may have come from another
@@ -453,8 +460,9 @@ function M.create(base, name)
       require("packages.qiao.pkg.qiao_mode.rules.only_as").installServer(self.room)
       require("packages.qiao.pkg.qiao_generals.util.bian_common").installServer(self.room)
       self.room:addSkill("qiao__quan_rules")
-      -- heg_rule 的这两个阶段效果仅负责添加和移除原版合纵按钮。
-      for _, event in ipairs({ fk.EventPhaseStart, fk.EventPhaseEnd }) do
+      -- 阶段效果只管理原版合纵按钮。明置后的身份与判胜由汉晋规则统一处理，
+      -- 避免上游遍历人数表首项判胜或在死者只翻出主将时直接结束游戏。
+      for _, event in ipairs({ fk.EventPhaseStart, fk.EventPhaseEnd, fk.GeneralShown }) do
         self.skill_table[event] = table.filter(self.skill_table[event] or {}, function(skill)
           return skill:getSkeleton().name ~= "heg_rule"
         end)
@@ -637,6 +645,8 @@ function M.create(base, name)
     }
     row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
     table.insert(ruleSettings, 1, row)
+    table.insert(ruleSettings, ruleSwitch(Deferred.settingKey,
+      "help: " .. Deferred.settingKey, "qiao_defer_kingdom_disabled_help"))
   end
   table.insert(settings, 1, W.PreferenceGroup(ruleSettings))
   table.insert(settings, 2, selectionSettings)

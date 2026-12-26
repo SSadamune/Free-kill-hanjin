@@ -87,6 +87,34 @@ function M.removeTo(player, isDeputy, skillName, receive)
   removal:exec()
 end
 
+-- 上游 RemoveGeneral:main 会先强制明置。初次亮将前移除暗牌时，保留移除事件、
+-- 收纳回调和弃牌堆分流，不让离场的牌决定势力或发动明置技能。
+local function removeHidden(event, H, orig)
+  local room, data = event.room, event.data
+  local player, deputy = data.who, data.isDeputy
+  local mark = deputy and "__heg_deputy" or "__heg_general"
+  local slot = deputy and "deputyGeneral" or "general"
+  data.origName = orig
+  if room.logic:trigger(H.GeneralRemoving, player, data) then room.logic:breakEvent(false) end
+  if player[slot] ~= "anjiang" or player:getMark(mark) ~= orig then return false end
+  for _, key in ipairs({"CompanionEffect", "HalfMaxHpLeft"}) do
+    player:setMark(key, 0)
+    player:doNotify("SetPlayerMark", {player.id, key, 0})
+  end
+  require("packages.qiao.pkg.qiao_mode.rules.general_card_state").clearLeavingCardState(player, orig, deputy)
+  if player:isFakeSkill("reveal_skill&") and not table.find(player._fake_skills, function(sk)
+    return sk:hasTag(Skill.Compulsory)
+  end) then player:loseFakeSkill("reveal_skill&") end
+  local blank = Fk.generals[orig].gender == General.Male and "blank_shibing" or "blank_nvshibing"
+  room:setPlayerProperty(player, slot, blank)
+  room:setPlayerMark(player, mark, blank)
+  player:filterHandcards()
+  room:sendLog{type = "#GeneralRemoved", from = player.id,
+    arg = deputy and "deputyGeneral" or "mainGeneral", arg2 = orig}
+  room:returnToGeneralPile({orig})
+  room.logic:trigger(H.GeneralRemoved, player, data)
+end
+
 ---Install the engine entry-point guards once per process. The guards are inert
 ---outside HanJin rooms, so other modes and upstream regressions keep working.
 function M.install()
@@ -99,7 +127,6 @@ function M.install()
 
   local H = require "packages.hegemony.util"
   local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-  local CardState = require "packages.qiao.pkg.qiao_mode.rules.general_card_state"
   local Remove = H.GameEvent.RemoveGeneral
   local originalMain = Remove.main
   function Remove:main()
@@ -107,33 +134,13 @@ function M.install()
     if not active(room) then return originalMain(self) end
     local player, deputy = data.who, data.isDeputy == true
     if Exchange.isRemovalProtected(player, deputy) then return false end
-    local name = Exchange.actualGeneral(player, deputy)
-    if not Exchange.isWildGeneral(name) then return originalMain(self) end
-
-    -- 暗置的专属野心家直接离场。上游移将会先亮出旧牌，触发转野、建国。
-    -- 保留原移将事件，使中止、收纳旧牌和移除后转翼从仍在各自的时机发生。
-    data.origName = name
-    if room.logic:trigger(H.GeneralRemoving, player, data) then return false end
-    if Exchange.isRevealed(player, deputy) or Exchange.actualGeneral(player, deputy) ~= name then return false end
-    for _, mark in ipairs({ "CompanionEffect", "HalfMaxHpLeft" }) do
-      player:setMark(mark, 0)
-      player:doNotify("SetPlayerMark", { player.id, mark, 0 })
+    if player.kingdom == "unknown" and Exchange.publicGeneral(player, deputy) == "anjiang"
+      and require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").pending(player) then
+      local orig = Exchange.actualGeneral(player, deputy)
+      if not Fk.generals[orig] or Exchange.isSoldier(orig) then return false end
+      return removeHidden(self, H, orig)
     end
-    CardState.clearLeavingCardState(player, name, deputy)
-    if player:isFakeSkill("reveal_skill&") and not table.find(player._fake_skills, function(skill)
-      return skill:hasTag(Skill.Compulsory)
-    end) then player:loseFakeSkill("reveal_skill&") end
-    local gender = Fk.generals[name].gender
-    local soldier = gender == General.Male and "blank_shibing" or "blank_nvshibing"
-    room:setPlayerProperty(player, deputy and "deputyGeneral" or "general", soldier)
-    room:setPlayerMark(player, deputy and "__heg_deputy" or "__heg_general", soldier)
-    if not deputy then room:setPlayerMark(player, "__heg_wild", 0) end
-    if not deputy or player.gender == General.Agender then room:setPlayerProperty(player, "gender", gender) end
-    player:filterHandcards()
-    room:sendLog { type = "#GeneralRemoved", from = player.id,
-      arg = deputy and "deputyGeneral" or "mainGeneral", arg2 = name }
-    room:returnToGeneralPile({ name })
-    room.logic:trigger(H.GeneralRemoved, player, data)
+    return originalMain(self)
   end
 
   local originalReturn = Room.returnToGeneralPile
