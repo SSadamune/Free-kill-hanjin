@@ -22,27 +22,11 @@ local DELAY_USED = "__qiao_skill_han013_1_delay_used"
 
 local delay_skill
 
---- 存活且已确定势力的去重数量；每个野心家独立计数，未知不计。
----@return integer
-local function factionCount()
-  local room = Fk:currentRoom()
-  if room == nil then return 0 end
-  local seen, count = {}, 0
-  for _, p in ipairs(room:getPresentPlayers()) do
-    local kingdom = p.kingdom
-    if kingdom == "wild" then
-      count = count + 1
-    elseif kingdom ~= nil and kingdom ~= "" and kingdom ~= "unknown" and not seen[kingdom] then
-      seen[kingdom] = true
-      count = count + 1
-    end
-  end
-  return count
-end
+local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_han013_1",
-  max_phase_use_time = factionCount,
+  max_phase_use_time = function() return KingdomSize.countPresent() end,
 }
 
 local function canPindianTargets(player)

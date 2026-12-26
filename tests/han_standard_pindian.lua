@@ -560,17 +560,17 @@ function Testqiao_han_standard_pindian:testFenyueFactionCountDeduplicatesAndCoun
   local room = FkTest.room
   setP1(room, "qiao_heg__han013", "qiao_test__han_2")
   for i = 2, 8 do setKingdom(room, room.players[i], "han") end
-  lu.assertEquals(Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase), 1)
+  lu.assertEquals(inRoom(function() return Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase) end), 1)
 
   setKingdom(room, p3(), "wei")
-  lu.assertEquals(Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase), 2)
+  lu.assertEquals(inRoom(function() return Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase) end), 2)
 
   -- 每个野心家独立计数；未知势力不计。
   setWild(room, p3())
   setWild(room, p4())
-  lu.assertEquals(Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase), 3)
+  lu.assertEquals(inRoom(function() return Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase) end), 3)
   setUnknown(room, p5())
-  lu.assertEquals(Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase), 3)
+  lu.assertEquals(inRoom(function() return Fk.skill_skels[FY]:getMaxUseTime(p1(), Player.HistoryPhase) end), 3)
 end
 
 return { name = "qiao_han_standard_pindian" }
