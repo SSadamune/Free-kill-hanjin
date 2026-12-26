@@ -1,14 +1,54 @@
--- Only infer a side when public information settles it. Other seats'
--- private faction choices never participate in target selection.
+-- Tactical attitudes only. Never turn a private inspection into a public faction.
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Rules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 
 local M = {}
 
+-- Only the recipient gets this dialog. Uninspected hidden slots contain
+-- "anjiang"; a later inspection of the other slot must not erase a known one.
+function M.observe(ai, component)
+  if not component or component.url ~= "packages/hegemony/qml/KnownBothBox.qml" then return end
+  local prop = component.model and component.model.prop
+  local id = prop and (prop.prompt or ""):match("^#ViewGeneral::(%-?%d+):")
+  local target = id and ai.room:getPlayerById(tonumber(id))
+  if not target or type(prop.cards) ~= "table" then return end
+  ai.inspectedGenerals = ai.inspectedGenerals or {}
+  local seen = ai.inspectedGenerals[target] or {}
+  for slot = 1, 2 do
+    local name = prop.cards[slot]
+    if name and name ~= "anjiang" and Fk.generals[name] then seen[slot] = name end
+  end
+  ai.inspectedGenerals[target] = seen
+  return true
+end
+
+-- Replacements, removals and exchanges all write the position mark. Forget
+-- the slot on write, without consulting the old or replacement identity.
+function M.install(room)
+  if room.qiaoInspectionInstalled then return end
+  room.qiaoInspectionInstalled = true
+  local setMark = room.setPlayerMark
+  function room:setPlayerMark(player, mark, value)
+    local slot = mark == "__heg_general" and 1 or mark == "__heg_deputy" and 2
+    if slot then
+      for _, viewer in ipairs(self.players) do
+        local memory = viewer.ai and viewer.ai.inspectedGenerals
+        if memory and memory[player] then memory[player][slot] = nil end
+      end
+    end
+    return setMark(self, player, mark, value)
+  end
+end
+
 local function ownFaction(ai)
-  return Diplomacy.publicFaction(ai.player) or ai.player:getMark("__heg_kingdom")
+  local public = Diplomacy.publicFaction(ai.player)
+  if public then return public end
+  local options = require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").options(ai.room, ai.player)
+  if options then return #options == 1 and options[1] or nil end
+  return ai.player:getMark("__heg_kingdom")
 end
 
 -- A balanced split is conclusive only when one side has filled all of
@@ -29,7 +69,28 @@ local function splitSide(ai, seats)
   return "unknown"
 end
 
-local function normalSide(ai)
+local function inspectedSide(ai, target, own)
+  local seen = ai.inspectedGenerals and ai.inspectedGenerals[target]
+  if not seen then return "unknown" end
+  local choices
+  for slot = 1, 2 do
+    if seen[slot] then
+      local entry = Guest.resolve(seen[slot], ai.room:getBanner("all_kingdoms") or {},
+        Guest.replacementEnabled(ai.room))
+      if entry and entry.wild then return "unknown" end
+      if entry then
+        choices = choices and table.filter(choices, function(k)
+          return table.contains(entry.kingdoms, k)
+        end) or entry.kingdoms
+      end
+    end
+  end
+  if not choices or #choices == 0 then return "unknown" end
+  if not table.contains(choices, own) then return "enemy" end
+  return #choices == 1 and "friend" or "unknown"
+end
+
+local function normalSide(ai, target)
   local own = ownFaction(ai)
   if type(own) == "table" or own == "wild" then return "enemy" end
   if not Diplomacy.knownKingdom(own) then return "unknown" end
@@ -37,7 +98,8 @@ local function normalSide(ai)
   for _, other in ipairs(ai.room.players) do
     if other ~= ai.player and Diplomacy.publicFaction(other) == own then partners = partners + 1 end
   end
-  return partners >= Rules.max_kingdom_players(ai.room) and "enemy" or "unknown"
+  if partners >= Rules.max_kingdom_players(ai.room) then return "enemy" end
+  return inspectedSide(ai, target, own)
 end
 
 function M.side(ai, target)
@@ -61,7 +123,7 @@ function M.side(ai, target)
     if split then return splitSide(ai, seats) end
     return "friend"
   end
-  return normalSide(ai)
+  return normalSide(ai, target)
 end
 
 return M
