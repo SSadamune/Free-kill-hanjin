@@ -79,6 +79,9 @@ skill:addEffect(fk.DamageCaused, {
     if actualDeputy(victim) then
       local choice = player.room:askToChoice(victim, {
         choices = { "change", "refuse" },
+        -- 复用详细选项的只读行，展示翼从原文，回包仍只有变更和拒绝。
+        all_choices = { S.skillFor(general), "change", "refuse" },
+        detailed = true,
         skill_name = skill.name,
         prompt = "#qiao__skill_qun024_1-change",
         cancelable = false,
@@ -102,7 +105,7 @@ Fk:loadTranslationTable {
   ["qiao__skill_qun024_1"] = "穿心",
   ["#qiao__skill_qun024_1-invoke"] = "穿心：可亮出三种翼从并选择一张",
   ["#qiao__skill_qun024_1-choose"] = "穿心：选择一个翼从技能",
-  ["#qiao__skill_qun024_1-change"] = "穿心：是否将副将变更为该翼从",
+  ["#qiao__skill_qun024_1-change"] = "穿心：是否将副将变更为下列翼从？若拒绝，此伤害+1且张任本局拥有此翼从。",
   ["#QiaoChuanxinReveal1"] = "%from 亮出了翼从 %arg",
   ["#QiaoChuanxinReveal2"] = "%from 亮出了翼从 %arg、%arg2",
   ["#QiaoChuanxinReveal3"] = "%from 亮出了翼从 %arg、%arg2、%arg3",
