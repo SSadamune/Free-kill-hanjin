@@ -1,4 +1,5 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
+local T = __dofile("../../../tests/support/skill_test.lua")
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
@@ -73,7 +74,7 @@ function Testqiao_yinshi_selection:testRosterAndLockedExclusions()
     for _, locked in ipairs({ true, false }) do
       room.general_pile = table.simpleClone(all)
       local dealt = H.extract(room, locked)
-      lu.assertEquals(#dealt, locked and 4 or 6)
+      lu.assertEquals(#dealt, locked and 0 or 6)
       lu.assertEquals(table.contains(dealt, H.ys001), not locked)
       lu.assertEquals(table.contains(dealt, H.ys006), not locked)
       lu.assertEquals(room.general_pile, { caocao, xiahou })
@@ -189,6 +190,8 @@ function Testqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
     lu.assertFalse(Selection.canPair(room, caocao, lvbu, nil, a))
     lu.assertEquals(state.offers[p], { H.ys002, huatuo, caocao, lvbu })
     lu.assertTrue(table.contains(updates[p].pairing[caocao], lvbu))
+    lu.assertItemsEquals(updates[p].yinshi.legalFactions[huatuo], { "qun", "wei", "wu" })
+    lu.assertEquals(#updates[p].yinshi.factions[huatuo], 5)
     local answer = Selection.validate(room, state.offers[p], { caocao, lvbu }, nil, p)
     lu.assertFalse(answer.fallback)
     lu.assertTrue(table.contains(answer.kingdoms, "qun"))
@@ -257,6 +260,89 @@ function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandid
   end)
 end
 
+function Testqiao_yinshi_selection:testShiluConsumesRenwoReserveBeforeDiscard()
+  run(function(room, p)
+    local S = require "packages.qiao.pkg.qiao_buchen.sunchen"
+    local skill, chosen = "qiao__skill_am_wu122_1", id("qun004")
+    T.installDualGenerals(room, p, { main = id("am_wu122"), deputy = id("wu012") })
+    room.current, p.phase = p, Player.Play
+    room:setPlayerMark(p, H.mark, 1)
+    room:setPlayerMark(p, "__heg_wild", 1)
+    room:setBanner("all_kingdoms", { "wu", "shu", "qun", "jin" })
+    room.general_pile = { chosen, id("shu004") }
+    H.reserve(room, { xiahou, caocao })
+    room.disabled_generals = { xiahou, caocao }
+    Discard.add(room, { caocao })
+    lu.assertEquals(room:getTag(H.reserveKey), { xiahou })
+    local function available()
+      return table.contains(Change.candidates(room, p, true, { any_kingdom = true }), xiahou)
+    end
+    lu.assertTrue(available())
+    T.withSkillRequests(room, skill, {
+      askToCustomDialog = function(_, who, params)
+        lu.assertIs(who, p)
+        lu.assertItemsEquals(params.component.prop.candidates, { chosen, id("shu004"), xiahou })
+        return { general = chosen }
+      end,
+    }, function()
+      local reply = FkTest.ReplyUseSkill(skill, {}, {})
+      reply.interaction_data = "qiao_shilu_change"
+      room:handleUseCardReply(p, reply)
+    end)
+    lu.assertEquals(p.deputyGeneral, chosen)
+    lu.assertTrue(table.contains(p:getTableMark(S.pile), xiahou))
+    lu.assertFalse(Discard.contains(room, xiahou))
+    lu.assertEquals(room:getTag(H.reserveKey), {})
+    lu.assertFalse(available())
+    room:handleAddLoseSkills(p, "-" .. skill)
+    lu.assertTrue(Discard.contains(room, xiahou))
+    lu.assertFalse(available())
+  end)
+end
+
+function Testqiao_yinshi_selection:testShezhaoUsesTargetGuestPermissionWithoutChangingJianji()
+  run(function(room, p, target)
+    local J = require "packages.qiao.pkg.qiao_buchen.middle.recommendations"
+    local skill = "qiao__skill_wei041_2"
+    T.installDualGenerals(room, p, { main = id("wei041"), deputy = "qiao_test__wei_2", hp = 2 })
+    T.installDualGenerals(room, target, { main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", hp = 2 })
+    room:setBanner("all_kingdoms", { "wu", "shu", "qun", "jin" })
+    room:setPlayerMark(target, H.mark, 1)
+    room:setPlayerMark(p, J.mark, { huatuo })
+    lu.assertEquals(J.kingdoms(room, huatuo), { "qun" })
+    lu.assertFalse(table.contains(J.kingdoms(room, huatuo, p), "wei"))
+    room.current = p
+    p:throwAllCards("h", "test")
+    for _, suit in ipairs({ Card.Spade, Card.Heart, Card.Club, Card.Diamond }) do
+      room:obtainCard(p, room:printCard("qiao__slash", suit, 6), false, fk.ReasonJustMove)
+    end
+    lu.assertEquals(p:getHandcardNum() - p:getMaxCards(), 2)
+    local asked = 0
+    T.withSkillRequests(room, skill, {
+      askToChoosePlayers = function(_, who, params)
+        lu.assertTrue(table.contains(params.targets, target))
+        return { target }
+      end,
+      askToSkillInvoke = function(_, who)
+        lu.assertIs(who, target)
+        asked = asked + 1
+        return true
+      end,
+      askToCustomDialog = function(_, who, params)
+        lu.assertIs(who, target)
+        lu.assertEquals(params.component.prop.candidates, { huatuo })
+        return { general = huatuo }
+      end,
+    }, function()
+      GameEvent.Phase:create(PhaseData:new { who = p, phase = Player.Discard, reason = "game_rule" }):exec()
+    end)
+    lu.assertEquals({ asked, target.hp, target.general, target.kingdom }, { 1, 2, huatuo, "wei" })
+    lu.assertEquals(p:getTableMark(J.mark), {})
+    lu.assertTrue(Guest.enteredAsGuest(room, huatuo))
+    lu.assertEquals(J.kingdoms(room, huatuo), { "qun" })
+  end)
+end
+
 function Testqiao_yinshi_selection:testHuminCanExchangeBeforeReforgingShortOffer()
   run(function(room, p)
     local session, req, updates = request(room, { [p] = { H.ys002, caocao } })
@@ -274,11 +360,11 @@ function Testqiao_yinshi_selection:testHuminCanExchangeBeforeReforgingShortOffer
   end)
 end
 
-function Testqiao_yinshi_selection:testLockedTinyPoolKeepsOnlyPlayableSlots()
+function Testqiao_yinshi_selection:testTinyPoolKeepsOnlyPlayableSlots()
   run(function(room, p)
     room.general_pile = { xiahou }
     local session, req, updates = request(room,
-      { [p] = { caocao, H.ys002, H.ys003, H.ys004 } }, { [p] = "wei" })
+      { [p] = { caocao, H.ys002, H.ys003, H.ys004 } })
     local state = session.states[p]
     lu.assertTrue(act(p, "reforge"))
     lu.assertEquals(#state.offers[p], 2)
@@ -293,14 +379,37 @@ function Testqiao_yinshi_selection:testLockedTinyPoolKeepsOnlyPlayableSlots()
   end)
 end
 
-function Testqiao_yinshi_selection:testLockedHuminCannotDrawOtherKingdom()
+function Testqiao_yinshi_selection:testHuminKeepsLastPairWhenExchangeCannotReforge()
   run(function(room, p)
-    local replacement = id("wei005")
-    room.general_pile = { id("shu003"), replacement, id("wu003") }
-    local session = request(room, { [p] = { H.ys002, caocao, xiahou } }, { [p] = "wei" })
+    room.general_pile = {}
+    room.qiaoYinshiReserves = { [p] = { xiahou } }
+    local session, req = request(room, { [p] = { H.ys002, caocao } })
+    local state = session.states[p]
+    lu.assertFalse(act(p, "ys002", caocao))
+    lu.assertEquals(state.offers[p], { H.ys002, caocao })
+    lu.assertEquals(room.qiaoYinshiReserves[p], { xiahou })
+    lu.assertEquals({ room.general_pile, state.removed, Discard.list(room) }, { {}, {}, {} })
+    function req:getResult() return {} end
+    Draft.finish(room, session)
+    lu.assertItemsEquals(state.offers[p], { caocao, xiahou })
+    lu.assertNotNil(Offers.canPair(p, state))
+  end)
+end
+
+function Testqiao_yinshi_selection:testHuminReservesReforgeUntilTimeout()
+  run(function(room, p)
+    room.general_pile = { zhangliao }
+    room.qiaoYinshiReserves = { [p] = { xiahou } }
+    local session, req = request(room, { [p] = { H.ys002, caocao } })
     lu.assertTrue(act(p, "ys002", caocao))
-    lu.assertEquals(session.states[p].offers[p], { replacement, xiahou })
-    lu.assertEquals(room.general_pile, { id("shu003"), id("wu003") })
+    lu.assertEquals(#session.states[p].offers[p], 1)
+    lu.assertEquals(room.general_pile, {})
+    lu.assertEquals(#room.qiaoYinshiReserves[p], 1)
+    function req:getResult() return {} end
+    Draft.finish(room, session)
+    lu.assertItemsEquals(session.states[p].offers[p], { xiahou, zhangliao })
+    lu.assertTrue(Discard.contains(room, caocao))
+    lu.assertNil(room.qiaoYinshiReserves)
   end)
 end
 

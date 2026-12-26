@@ -39,8 +39,7 @@ function M.extract(room, locked)
   for _, name in ipairs(room.general_pile) do
     if not codes[name] then
       table.insert(ordinary, name)
-    elseif not disabled and not table.contains(room.disabled_generals or {}, name)
-      and not (locked and (name == M.ys001 or name == M.ys006)) then
+    elseif not locked and not disabled and not table.contains(room.disabled_generals or {}, name) then
       table.insertIfNeed(candidates, name)
     end
   end
@@ -70,7 +69,7 @@ function M.pool(room, player)
 end
 
 function M.take(room, name)
-  table.removeOne(room.general_pile, name)
+  while table.removeOne(room.general_pile, name) do end
   local extra = room:getTag(M.reserveKey)
   if extra and table.removeOne(extra, name) then room:setTag(M.reserveKey, extra) end
 end

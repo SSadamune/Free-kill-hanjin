@@ -57,7 +57,7 @@
 | 纵横捭阖 | 六势力十二名武将、24 项武将技能，以及可授予的六张纵横技能卡。[武将与技能](docs/development/implementation/generals/zongheng.md) |
 | 汉晋牌堆 | 162 个基础牌位、12 张替换牌、7 张游戏外势力锦囊。正式牌包含 14 张君主装备。[牌表及接线](docs/development/implementation/card-deck.md) |
 
-[隐世·妙仙的六名隐士](docs/development/implementation/generals/yinshi.md)和普通武将同框出现。管宁可作副将，双亮后变更。其余五名仅在选将时使用，移去隐士不会自动补发候选。锁定势力的玩法排除南华老仙和嵇康。
+[隐世·妙仙的六名隐士](docs/development/implementation/generals/yinshi.md)和普通武将同框出现。管宁可作副将，双亮后变更。其余五名仅在选将时使用，移去隐士不会自动补发候选。斗地主、二对二和人机对抗均不发隐士，包括管宁。
 
 君主武将牌通过升变或继位取得。逐将和翼从索引见[实现导航](docs/development/implementation/README.md#武将与翼从)，当前验收、暂行裁定和人工待复测项见[开发状态](docs/development/status.md)。
 

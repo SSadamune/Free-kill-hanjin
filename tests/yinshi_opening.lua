@@ -107,13 +107,8 @@ local function run(spec)
     end
     return request(self, ...)
   end
-  local backend
-  if spec.mode == "qiao_locked_2v2" then
-    for id = 5, 8 do ClientInstance:removePlayer({ id }) end
-    backend = FkTest.createFakeRoom({ 1, 2, 3, 4 })
-  end
   local ok, room = pcall(support.createRoom, {
-    mode = spec.mode or "qiao_heg_mode", realSelection = true, settings = spec.settings, backend = backend,
+    mode = spec.mode or "qiao_heg_mode", realSelection = true, settings = spec.settings,
   })
   Selection.ask, Request.ask, Draft.deal = ask, request, deal
   assert(ok, room)
@@ -323,21 +318,6 @@ function Testqiao_yinshi_opening:testPrivateDraftUpdatesAndReconnect()
   }
   lu.assertEquals(h.shown, { h.hands[1], h.hands[2] })
   lu.assertEquals(h.prompts, {})
-end
-
-function Testqiao_yinshi_opening:testTwoVsTwoEarlyAndRegularHandSize()
-  local h = run {
-    mode = "qiao_locked_2v2", seat = 4, basics = { 1, 2 },
-    select = function(room, p, flow)
-      lu.assertTrue(Opening.act(room, p, "ys004"))
-      lu.assertTrue(Opening.act(room, p, "ys003"))
-      lu.assertEquals({ #Opening.view(room, p).hand, Opening.view(room, p).luck }, { 5, 0 })
-      lu.assertTrue(Opening.act(room, p, "qianshi"))
-      lu.assertEquals(#Opening.view(room, p).hand, 5)
-    end,
-  }
-  lu.assertEquals(h.player.room.players[1]:getHandcardNum(), 3)
-  lu.assertEquals(h.shown, { h.hands[1] })
 end
 
 return { name = "qiao_yinshi_opening" }

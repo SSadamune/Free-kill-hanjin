@@ -52,6 +52,7 @@ function M.add(room, names)
       table.insert(discarded, name)
       table.insert(added, name)
     end
+    Hermit.take(room, name)
     table.insertIfNeed(room.disabled_generals, name)
   end
   room:setTag(M.key, discarded)

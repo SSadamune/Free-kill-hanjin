@@ -549,8 +549,9 @@ end
 ---@param offers string[]
 ---@param removing string[]
 ---@return string[]? , string?
-function M.replacements(room, offers, removing, player, kingdom, allowUnpaired)
-  local available = table.filter(Hermit.pool(room, player), function(name)
+---@param pool? string[] @ 预检换牌及重铸时传入扣除已取牌的备选牌堆。
+function M.replacements(room, offers, removing, player, kingdom, allowUnpaired, pool)
+  local available = table.filter(pool or Hermit.pool(room, player), function(name)
     return not Hermit.code(name) and inKingdom(room, name, kingdom)
   end)
   room:shuffleTable(available)

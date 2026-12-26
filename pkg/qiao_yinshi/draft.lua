@@ -58,8 +58,11 @@ end
 local function personalFactions(player, state, extra)
   if not (state.pending or Hermit.renwo(player)) then return end
   local room = player.room
-  local faces = {}
+  local faces, legal = {}, {}
   local function add(name)
+    if Hermit.renwo(player) then
+      legal[name] = Guest.resolvedFactions(Guest.factionsOf(room, name, player))
+    end
     if Hermit.code(name) then return end
     local entry = Guest.personal(room, name, false)
     if not entry or entry.wild then return end
@@ -72,6 +75,8 @@ local function personalFactions(player, state, extra)
   for _, name in ipairs(state.offers[player]) do add(name) end
   for name in pairs(extra.pairing) do add(name) end
   extra.yinshi.factions = faces
+  -- 牌面保留全部客籍字样，效忠提示只能按本人可选的势力筛选。
+  if Hermit.renwo(player) then extra.yinshi.legalFactions = legal end
 end
 
 function M.refresh(player, state, send, reason)

@@ -31,6 +31,7 @@ Window {
     anchors.fill: parent
     readonly property Item roomScene: room
     property Item popupItem
+    property var displayCardFactions: ({"qiao_heg__qun001": ["qun"]})
     Item { id: roomArea; width: scene.width; height: scene.height - 233 + 20 }
     onPopupItemChanged: {
       if (popupItem) for (let i = 0; i < model.generals.length; i++)
@@ -338,6 +339,25 @@ def check_yinshi(engine):
     click(next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "OK"))
     assert scene.property("confirmed")
     print("PASS GuestRedrawBox.qml 任我、护民、座次更新、纡料、手气卡、谦示和管宁副将")
+    scene.close()
+
+    # 魏、群均可用，华佗依〖任我〗以魏客籍配曹爽。禁魏的对照组仍有牌面魏字。
+    cao, hua = "qiao_heg__am_wei077", "qiao_heg__qun001"
+    draft = {"renwo": True, "seat": 1, "actions": [], "removed": {ji: True},
+             "factions": {hua: ["qun", "wei", "shu", "wu", "han"]},
+             "legalFactions": {hua: ["qun", "wei", "wu"]}}
+    data = {"offers": [ji, cao, hua], "guests": [], "freeAssign": False, "yinshi": draft,
+            "ascensions": {cao: True}, "loyaltyAscensions": {cao: ["wei"]},
+            "pairing": {cao: [hua]}, "wild": {cao: True}}
+    scene, box = draft_scene(engine, data, 960)
+    click(scene.card(1))
+    click(scene.card(2))
+    assert scene.selection() == f"{cao},{hua}"
+    badge = next(x for x in walk(scene.card(1)) if x.objectName() == "qiaoAscensionBadge")
+    assert badge.isVisible() and "wei" in badge.property("caption"), badge.property("caption")
+    refresh(legalFactions={hua: ["qun", "wu"]})
+    assert scene.selection() == f"{cao},{hua}" and not badge.isVisible()
+    print("PASS GuestRedrawBox.qml 曹爽配华佗选满后按〖任我〗合法客籍显示效忠提示")
     scene.close()
 
     # 带起始手牌重建选将框。未选中的客将重抽应保留双将，已选主将变化后管宁退回候选。

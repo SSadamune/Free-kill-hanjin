@@ -82,7 +82,7 @@ function M.skillAvailablePool(room, options)
     local entry = Guest.factionsOf(room, name, options.player, true)
     if not Hermit.code(name) and entry ~= nil and not entry.wild and not Versions.is_lord(name)
       and not Exchange.isSoldier(name)
-      and (not table.contains(disabled, name) or table.contains(reserve, name))
+      and (not table.contains(disabled, name) or (table.contains(reserve, name) and not Discard.contains(room, name)))
       and not table.contains(exclude, name)
       and not table.contains(result, name) then
       if options.any_kingdom then

@@ -36,7 +36,7 @@ GraphicsBox {
     yingqiPairs: root.dataModel.extraData.yingqiPairs ?? ({})
     yingqiBonuses: root.dataModel.extraData.yingqiBonuses ?? ({})
     pairing: root.dataModel.extraData.pairing ?? ({})
-    displayFactions: root.scene?.displayCardFactions ?? ({})
+    displayFactions: root.yinshi?.legalFactions ?? root.scene?.displayCardFactions ?? ({})
   }
 
   property var draggingCard: null
