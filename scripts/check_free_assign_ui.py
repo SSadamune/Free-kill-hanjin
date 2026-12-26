@@ -874,6 +874,7 @@ def main():
             text = scene.overviewLinkTitle("qiao_heg__ys006", show_guests)
             if ("任我客将版" if show_guests else "任我普通版") not in text:
                 fail(f"Wrong Renwo description for guest preview={show_guests}: {text!r}")
+        print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")
 
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")
@@ -882,7 +883,6 @@ def main():
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
         print("PASS: catalog faction labels, colors and titles follow the guest toggle and artwork fallback")
-        print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")
         print("PASS: room bans, active and inactive guests, wild purple and empty borders")
         print("PASS: native Huyan card keeps three visible health halves across faction bans and restoration")
     finally:
