@@ -16,7 +16,7 @@ end
 -- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果；
 -- 延迟确定势力时按配将候选与该将牌实际支持的魏/晋势力交集判断。
 function M.originKingdoms(room, player, main)
-  local factions = Guest.factionsOf(room, main)
+  local factions = Guest.factionsOf(room, main, player)
   local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
   local pending = Deferred.options(room, player)
   if pending ~= nil then

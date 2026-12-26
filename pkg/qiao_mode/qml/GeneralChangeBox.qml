@@ -23,6 +23,7 @@ GraphicsBox {
   // Keep the recorded request shape. The card reads the room presentation.
   required property bool guestIllustrations
   required property var guestFactions
+  property var personalFactions: ({})
   required property var commanderDetails
   required property string partner
   required property bool isDeputy
@@ -43,7 +44,7 @@ GraphicsBox {
   function descriptionFor(name) {
     if (!name) return "";
     const detail = Ltk.getGeneralDetail(name);
-    const factions = Ltk.roomScene?.generalCardPresentation?.appearanceFor(name).factions ?? [detail.kingdom];
+    const factions = personalFactions[name] ?? Ltk.roomScene?.generalCardPresentation?.appearanceFor(name).factions ?? [detail.kingdom];
     let text = "<b>" + factions.map(faction => Links.nameText(Lua.tr(faction))).join("／")
       + " " + Links.nameText(Lua.tr(name)) + "</b>";
     if (detail.headnote) text += "<br/>" + Lua.tr(detail.headnote);
@@ -135,6 +136,7 @@ GraphicsBox {
         id: card
         anchors.centerIn: parent
         generalName: parent.modelData
+        personalFactions: root.personalFactions[generalName]
         selectable: true
         selected: root.selectedName === generalName
         chosenInBox: root.selectedName === generalName

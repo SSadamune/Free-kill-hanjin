@@ -1,6 +1,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local H = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
@@ -12,7 +13,7 @@ local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 Testlocked_factions = { tearDown = support.clearRoom }
 
-local function startRoom(count, alternate, modeSettings, previous, blankDraft, mode)
+local function startRoom(count, alternate, modeSettings, previous, blankDraft, mode, timeout)
   local ids = {}
   for id = 1, count do table.insert(ids, id) end
   -- The engine test client starts in an eight-seat lobby.
@@ -23,6 +24,7 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
       propsById[player.id] = request.data[player.id].component.model.prop
       defaults[player.id] = request.default_reply[player.id]
     end
+    if timeout then return end
     local first = request.players[1]
     local function faction(player)
       return propsById[player.id].prompt:match(":::([^:]+):seat#%d+$")
@@ -110,17 +112,20 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     lu.assertEquals(player.kingdom, "unknown")
     lu.assertEquals(ClientInstance:getPlayerById(player.id).kingdom, "unknown")
     for _, name in ipairs(props.generals) do
+      lu.assertNil(Hermit.code(name))
       lu.assertTrue(table.contains(Guest.factionsOf(room, name).kingdoms, assigned))
       lu.assertNil(dealt[name])
       dealt[name] = true
     end
     local main, deputy = PairHp.actual_main(player), PairHp.actual_deputy(player)
+    lu.assertTrue(Selection.canPair(room, main, deputy, assigned, player))
+    if timeout then lu.assertEquals({ main, deputy }, defaults[player.id]) end
     lu.assertTrue(table.contains(props.generals, main))
     lu.assertTrue(table.contains(props.generals, deputy))
     lu.assertFalse(table.contains(room.general_pile, main))
     lu.assertFalse(table.contains(room.general_pile, deputy))
   end
-  lu.assertEquals(room:getTag("qiao_selection_fallbacks"), { room.players[1].id })
+  if not timeout then lu.assertEquals(room:getTag("qiao_selection_fallbacks"), { room.players[1].id }) end
   return room
 end
 
@@ -502,7 +507,8 @@ function Testlocked_factions:testClientConversionRespectsAssignment()
   assert(ok, err)
 end
 
-local function startHumanVsAI(humanCount, robotCount)
+local function startHumanVsAI(humanCount, robotCount, noReply)
+  local defaults = {}
   local count = humanCount + robotCount
   local ids = {}
   for id = 1, count do table.insert(ids, id) end
@@ -527,7 +533,9 @@ local function startHumanVsAI(humanCount, robotCount)
             local prop = req.data[player.id].component.model.prop
             lu.assertTrue(prop.prompt:startsWith("#QiaoChooseLockedKingdomNoWild:::"))
             lu.assertEquals(#prop.generals, 2)
-            if player.serverplayer:getState() ~= fk.Player_Robot then
+            for _, name in ipairs(prop.generals) do lu.assertNil(Hermit.code(name)) end
+            defaults[player.id] = req.default_reply[player.id]
+            if not noReply and player.serverplayer:getState() ~= fk.Player_Robot then
               FkTest.setNextReplies(player, { req.default_reply[player.id] })
             end
           end
@@ -540,6 +548,11 @@ local function startHumanVsAI(humanCount, robotCount)
   for _, player in ipairs(room.players) do
     local assigned = player:getMark("__heg_init_kingdom")
     lu.assertTrue(Ban.isKnown(assigned))
+    local main, deputy = PairHp.actual_main(player), PairHp.actual_deputy(player)
+    lu.assertTrue(Selection.canPair(room, main, deputy, assigned, player))
+    if noReply and player.serverplayer:getState() ~= fk.Player_Robot then
+      lu.assertEquals({ main, deputy }, defaults[player.id])
+    end
     lu.assertEquals(player.kingdom, "unknown")
     lu.assertFalse(player:hasSkill("m_feiyang", true))
     lu.assertFalse(player:hasSkill("m_bahu", true))
@@ -559,6 +572,19 @@ local function startHumanVsAI(humanCount, robotCount)
   table.sort(robots)
   lu.assertEquals(#room:getBanner("all_kingdoms"), #humans + #robots)
   return room, humans, robots
+end
+
+function Testlocked_factions:testLandlordTwoSlotsSkipAllHermitsOnTimeout()
+  startRoom(3, nil, { qiao_offer_count = 2, generalTimeout = 1, [Locked.extraOffersKey] = false },
+    nil, nil, Modes.landlord, true)
+end
+
+function Testlocked_factions:testTwoVsTwoTwoSlotsSkipAllHermitsOnTimeout()
+  startRoom(4, nil, { qiao_offer_count = 2, generalTimeout = 1 }, nil, nil, Modes.twoVsTwo, true)
+end
+
+function Testlocked_factions:testHumanVsAITwoSlotsSkipAllHermitsOnTimeout()
+  startHumanVsAI(2, 2, true)
 end
 
 function Testlocked_factions:testHumanVsAIEqualFactionsExceedNormalCapWithoutTurningWild()

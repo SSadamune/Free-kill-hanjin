@@ -7,6 +7,7 @@
 -- dealing, the selection UI, server-side pairing checks, the initial kingdom
 -- choice and later general draws all read the same decision.
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local M = {}
 
 M.guests = {} -- general name -> guest regular kingdoms
@@ -183,10 +184,34 @@ function M.ensure(room, names)
   return map
 end
 
----@param room Room
----@param name string
----@return table?
-function M.factionsOf(room, name)
+-- 选将时可按全部本籍和未禁客籍配将。局中变更另按作者裁定开放被禁客籍。
+-- 不重写全局的客籍表；同一张牌对另一位玩家仍按通常规则判断。
+function M.personal(room, name, changing)
+  local g = Fk.generals[name]
+  if not g or Hermit.code(name) then return nil end
+  if g.kingdom == "wild" then return { name = name, source = "wild", kingdoms = {}, wild = true } end
+  local all = Hermit.kingdoms(room)
+  local allowed = changing and all or room:getBanner("all_kingdoms") or {}
+  -- 局中按被禁客籍换入后，升变、珠联、效忠只补回该牌入场时实际使用的客籍。
+  local entered = room:getBanner("qiao_selection_finished") and (room:getTag(enteredKey) or {})[name]
+  local kingdoms = table.filter(Ban.affiliations(g), function(k) return table.contains(all, k) end)
+  local guests = M.replacementEnabled(room) and table.filter(M.guests[name] or {}, function(k)
+    return (k == entered or table.contains(allowed, k)) and not table.contains(kingdoms, k)
+  end) or {}
+  if #guests == 0 then
+    if #kingdoms > 0 then return { name = name, kingdoms = kingdoms, source = "original" } end
+    return nil
+  end
+  local source = #kingdoms > 0 and "mixed" or "guest"
+  table.insertTable(kingdoms, guests)
+  return { name = name, source = source, kingdoms = kingdoms, guestKingdoms = guests, guest = true }
+end
+
+function M.factionsOf(room, name, player, changing)
+  if name == Hermit.ys005 then
+    return { name = name, source = "deputy", kingdoms = Hermit.allowedFor(room, player) }
+  end
+  if Hermit.renwo(player) then return M.personal(room, name, changing) end
   local map = room:getTag(M.key)
   if map and map[name] then return map[name] end
   local allowed = room:getBanner("all_kingdoms") or {}
@@ -205,34 +230,35 @@ end
 ---@param room Room
 ---@param name string
 ---@return boolean
-function M.canRedraw(room, name)
-  local entry = M.factionsOf(room, name)
+function M.canRedraw(room, name, player)
+  local entry = M.factionsOf(room, name, player)
   return entry ~= nil and entry.source == "guest"
 end
 
 --- 记录武将牌在本局按客籍进入场上的身份。交换、明暗置和角色势力变化不重记。
 --- 同时有原有主势力和客籍时，按实际用于入场的势力判定。
-function M.recordEntry(room, name, kingdom)
+function M.recordEntry(room, name, kingdom, player, changing)
   if not M.replacementEnabled(room) then return end
-  local entry = M.factionsOf(room, name)
+  local entry = M.factionsOf(room, name, player, changing)
   local guest = activeGuestKingdoms(entry)
   if kingdom == nil and entry and entry.source == "guest" then kingdom = guest[1] end
   local isGuest = kingdom ~= nil and table.contains(guest, kingdom)
   local entered = room:getTag(enteredKey) or {}
-  if (entered[name] == true) == isGuest then return end
-  entered[name] = isGuest or nil
+  local affiliation = isGuest and kingdom or nil
+  if entered[name] == affiliation then return end
+  entered[name] = affiliation
   room:setTag(enteredKey, entered)
 end
 
 function M.enteredAsGuest(room, name)
-  return (room:getTag(enteredKey) or {})[name] == true
+  return (room:getTag(enteredKey) or {})[name] ~= nil
 end
 
 ---@param room Room
 ---@param names string[]
 ---@return string[]
-function M.guestCandidates(room, names)
-  return table.filter(names, function(name) return M.canRedraw(room, name) end)
+function M.guestCandidates(room, names, player)
+  return table.filter(names, function(name) return M.canRedraw(room, name, player) end)
 end
 
 ---Legal initial kingdoms for a selected main/deputy pair.
@@ -242,11 +268,12 @@ end
 ---@param deputy string
 ---@param allowed? string[]
 ---@return string[]
-function M.pairKingdoms(room, main, deputy, allowed)
+function M.pairKingdoms(room, main, deputy, allowed, player)
   if type(main) ~= "string" or type(deputy) ~= "string" or main == deputy then return {} end
-  allowed = allowed or room:getBanner("all_kingdoms") or {}
-  local first = M.factionsOf(room, main)
-  local second = M.factionsOf(room, deputy)
+  if not Hermit.canOccupy(main, false) or not Hermit.canOccupy(deputy, true) then return {} end
+  allowed = allowed or Hermit.allowedFor(room, player)
+  local first = M.factionsOf(room, main, player)
+  local second = M.factionsOf(room, deputy, player)
   if not first or not second then return {} end
   if second.wild then return {} end
   if first.wild then
@@ -277,7 +304,7 @@ end
 ---@param deputy string
 ---@return string[]
 function M.freePairKingdoms(room, main, deputy)
-  if main == deputy then return {} end
+  if main == deputy or not Hermit.canOccupy(main, false) or not Hermit.canOccupy(deputy, true) then return {} end
   local a, b = Fk.generals[main], Fk.generals[deputy]
   if not (a and b) then return {} end
   local first = a.kingdom == "wild" and {} or Ban.affiliations(a)

@@ -5,6 +5,7 @@
 // 单人取景只记录需偏移的插画中心 X。
 const centerX = {
   qiao__ys003: 151,
+  qiao_heg__ys003: 151,
   qiao_guest__han012: 154,
   qiao_guest__han014: 148,
   qiao_guest__han027: 147,

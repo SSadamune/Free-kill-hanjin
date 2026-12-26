@@ -162,7 +162,14 @@ GeneralsOverview {
         darkBackground: false
         rootText: (catalog, theme) => {
           const name = skillPane.referenceKey;
-          const groups = name ? [{ name, detail: Ltk.getGeneralDetail(name) }] : [];
+          if (!name) return "";
+          const detail = Ltk.getGeneralDetail(name);
+          if (name === "qiao_heg__ys006" && !overview.guestFace) {
+            for (const skill of detail.skill) {
+              if (skill.name === "qiao__skill_ys006_1") skill.description = Lua.tr(":" + skill.name + "_plain");
+            }
+          }
+          const groups = [{ name, detail }];
           return SkillLinks.generalText(catalog, theme, groups, key => Lua.tr(key), false);
         }
       }

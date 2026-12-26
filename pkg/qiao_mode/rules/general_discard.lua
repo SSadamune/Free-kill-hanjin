@@ -8,6 +8,7 @@
 -- We keep the discard set in a room tag, remove discarded names from the pile,
 -- and wrap the engine's generic entry points only in HanJin rooms.
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local M = {}
 
 M.key = "qiao_general_discard_v1"
@@ -35,7 +36,7 @@ end
 ---@return string[]
 function M.filter(room, names)
   local discarded = M.list(room)
-  return table.filter(names, function(name) return not table.contains(discarded, name) end)
+  return table.filter(names, function(name) return not Hermit.code(name) and not table.contains(discarded, name) end)
 end
 
 ---Move names into the room's general discard pile. They are simultaneously
@@ -51,6 +52,7 @@ function M.add(room, names)
       table.insert(discarded, name)
       table.insert(added, name)
     end
+    Hermit.take(room, name)
     table.insertIfNeed(room.disabled_generals, name)
   end
   room:setTag(M.key, discarded)
@@ -63,9 +65,9 @@ end
 ---@param room Room
 function M.purge(room)
   local discarded = M.list(room)
-  if #discarded == 0 then return end
+  if #discarded == 0 and not room.qiaoYinshiDrafted then return end
   for i = #room.general_pile, 1, -1 do
-    if table.contains(discarded, room.general_pile[i]) then
+    if Hermit.code(room.general_pile[i]) or table.contains(discarded, room.general_pile[i]) then
       table.remove(room.general_pile, i)
     end
   end

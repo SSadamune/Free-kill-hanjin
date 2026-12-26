@@ -14,7 +14,7 @@
 
 在大厅「个人信息 → 头像」里输入 `qiao_guest__qun234`，点击「更新头像」即可使用[刘夫人的客将插画](image/generals/qiao_guest__qun234.jpg)。填回 `qiao_heg__qun234` 可恢复普通插画。其他客将头像可在[武将插画目录](image/generals)查找以 `qiao_guest__` 开头的文件，输入文件名时去掉 `.jpg`。
 
-大厅和等候室优先使用[单独取景的头像](image/generals/avatar)，其余头像由游戏自动裁剪。图鉴和对局的完整武将牌仍使用原插画。未收录进图鉴的 18 张 `qiao__` 插画也可按文件名设置头像，例如李意其输入 `qiao__ys003`。头像选择独立于图鉴和房间的客将开关。服务器只保存头像 ID，其他玩家也要安装包含该头像的汉晋版本才能看到。使用原版 v0.5.25 时，请确认已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core)，汉晋客户端依赖其中的武将查询模块。
+大厅和等候室优先使用[单独取景的头像](image/generals/avatar)，其余头像由游戏自动裁剪。图鉴和对局的完整武将牌仍使用原插画。原有的 18 个 `qiao__` 头像 ID 仍可使用，例如李意其输入 `qiao__ys003`。头像选择独立于图鉴和房间的客将开关。服务器只保存头像 ID，其他玩家也要安装包含该头像的汉晋版本才能看到。使用原版 v0.5.25 时，请确认已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core)，汉晋客户端依赖其中的武将查询模块。
 
 ### 构建用户安装包
 
@@ -56,6 +56,8 @@
 | 君临天下·不臣篇 | 64 张普通武将牌、7 组专属野心家及效忠版、君董卓，以及四项统领能力。[武将与技能](docs/development/implementation/generals/buchen.md) |
 | 纵横捭阖 | 六势力十二名武将、24 项武将技能，以及可授予的六张纵横技能卡。[武将与技能](docs/development/implementation/generals/zongheng.md) |
 | 汉晋牌堆 | 162 个基础牌位、12 张替换牌、7 张游戏外势力锦囊。正式牌包含 14 张君主装备。[牌表及接线](docs/development/implementation/card-deck.md) |
+
+[隐世·妙仙的六名隐士](docs/development/implementation/generals/yinshi.md)和普通武将同框出现。管宁可作副将，双亮后变更。其余五名仅在选将时使用，移去隐士不会自动补发候选。斗地主、二对二和人机对抗均不发隐士，包括管宁。
 
 君主武将牌通过升变或继位取得。逐将和翼从索引见[实现导航](docs/development/implementation/README.md#武将与翼从)，当前验收、暂行裁定和人工待复测项见[开发状态](docs/development/status.md)。
 

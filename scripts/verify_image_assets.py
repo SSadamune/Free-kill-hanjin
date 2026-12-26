@@ -20,7 +20,15 @@ ROOT = Path(__file__).resolve().parent.parent
 RELEASE_ENTRIES = ('init.lua', 'pkg', 'image', 'audio')
 RELEASE_IMAGE = Path('image/generals')
 GUEST_PREFIX = 'qiao_guest__'
-BATCH_COUNTS = {'ordinary': 377, 'guest': 147}
+# 旧编号仍可作个人头像。分包注册时另需同图的正式编号，两个分包可独立交付。
+FORMAL_IDS = {
+    'qiao_miaoxian': ('han059', 'han061', 'jin061', 'jin101', 'qun073', 'qun240',
+                      'shu056', 'shu061', 'wei059', 'wei100', 'wu081', 'wu100'),
+    'qiao_yinshi': ('ys001', 'ys002', 'ys003', 'ys004', 'ys005', 'ys006'),
+}
+FORMAL_COPIES = [code for pack, codes in FORMAL_IDS.items()
+                 if (ROOT / 'pkg' / pack / 'init.lua').is_file() for code in codes]
+BATCH_COUNTS = {'ordinary': 377 + len(FORMAL_COPIES), 'guest': 147}
 BATCH_SIZE = (250, 292)
 BATCH_COMPONENTS = 3
 
@@ -87,6 +95,11 @@ def check_assets():
     for kind, expected in BATCH_COUNTS.items():
         if counts[kind] != expected:
             errors.append(f'{kind}: {counts[kind]} JPEG files, expected {expected}')
+    for code in FORMAL_COPIES:
+        legacy = ROOT / RELEASE_IMAGE / f'qiao__{code}.jpg'
+        formal = ROOT / RELEASE_IMAGE / f'qiao_heg__{code}.jpg'
+        if not legacy.is_file() or not formal.is_file() or digest(legacy) != digest(formal):
+            errors.append(f'{code}: missing or inconsistent avatar and registered illustration')
     specs = {}
     for path in batch:
         try:
