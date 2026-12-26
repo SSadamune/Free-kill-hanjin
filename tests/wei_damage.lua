@@ -390,27 +390,29 @@ function Testqiao_wei_damage:testYijiOneEventTwoGives()
 end
 
 -- 节命：同一次2点伤害按点数逐次调度两次 ---------------------------------
-function Testqiao_wei_damage:testJiemingStopsOnceEveryoneIsFull()
+function Testqiao_wei_damage:testJiemingStillChoosesFullTargetsForEachPoint()
   local room, asked = FkTest.room, 0
   grant(p(1), JIEMING)
   for _, who in ipairs(room:getPresentPlayers()) do
     local cards = {}
-    for i = 1, math.min(who.maxHp, 5) do table.insert(cards, {"qiao__jink"}) end
-    if who == p(2) then table.remove(cards) end
+    for i = 1, who == p(2) and 6 or 5 do table.insert(cards, {"qiao__jink"}) end
     setHand(room, who, cards)
   end
   skill_test.withSkillRequests(room, JIEMING, {
     askToChoosePlayers = function(_, _, params)
       asked = asked + 1
-      lu.assertEquals(#params.targets, 1)
-      lu.assertIs(params.targets[1], p(2))
-      return {p(2)}
+      lu.assertEquals(#params.targets, #room:getPresentPlayers())
+      lu.assertTrue(table.contains(params.targets, p(2)))
+      lu.assertTrue(table.contains(params.targets, p(3)))
+      return {p(asked + 1)}
     end,
   }, function()
     inRoom(function() room:damage {from = p(8), to = p(1), damage = 2} end)
   end)
-  lu.assertEquals(asked, 1)
-  lu.assertEquals(p(2):getHandcardNum(), math.min(p(2).maxHp, 5))
+  lu.assertEquals(asked, 2)
+  lu.assertEquals(p(1):usedSkillTimes(JIEMING, Player.HistoryGame), 2)
+  lu.assertEquals(p(2):getHandcardNum(), 6)
+  lu.assertEquals(p(3):getHandcardNum(), 5)
 end
 
 function Testqiao_wei_damage:testJiemingTriggersPerDamagePoint()

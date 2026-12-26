@@ -23,7 +23,6 @@ skill:addEffect(fk.EnterDying, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
       and player:usedSkillTimes(skill.name, Player.HistoryGame) == 0
-      and #discardableCards(player) > 0
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -34,8 +33,7 @@ skill:addEffect(fk.EnterDying, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local cards = discardableCards(player)
-    if #cards == 0 then return end
-    room:throwCard(cards, skill.name, player, player)
+    if #cards > 0 then room:throwCard(cards, skill.name, player, player) end
     player:reset()
     room:drawCards(player, 3, skill.name)
     local targetHp = math.min(3, player.maxHp)

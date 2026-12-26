@@ -208,8 +208,10 @@ function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsing
   }, function()
     clearCards(p1, "e")
     triggerPhase(p1, Player.Finish)
-    lu.assertFalse(asked)
-    lu.assertFalse(p1:hasSkill(SHELIE))
+    lu.assertTrue(asked)
+    lu.assertTrue(p1:hasSkill(SHELIE))
+    lu.assertEquals(p1:getHandcardNum(), beforeHand)
+    asked = false
     inRoom(function() room():moveCardIntoEquip(p1, equip, "test", true, p1) end)
     triggerPhase(p1, Player.Finish)
   end)
