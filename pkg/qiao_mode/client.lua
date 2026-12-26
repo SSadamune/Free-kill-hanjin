@@ -925,6 +925,12 @@ function LtkUI:filterAllGenerals(filter, generals)
   local base = table.simpleClone(filter)
   for field in pairs(generalFilters) do base[field] = "" end
   local candidates = filterAllGenerals(self, base, generals)
+  -- 0.5.25 忽略候选参数。按传入名单取交集，保留其顺序及显式空名单。
+  if generals ~= nil then
+    local matched = {}
+    for _, id in ipairs(candidates) do matched[id] = true end
+    candidates = table.filter(generals, function(id) return matched[id] end)
+  end
   for field, matches in pairs(generalFilters) do
     local text = filter[field]
     if text ~= "" and #candidates > 0 then
