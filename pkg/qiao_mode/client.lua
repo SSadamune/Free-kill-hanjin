@@ -929,11 +929,11 @@ function LtkUI:filterAllGenerals(filter, generals)
   local base = table.simpleClone(filter)
   for field in pairs(generalFilters) do base[field] = "" end
   local candidates = filterAllGenerals(self, base, generals)
-  -- 0.5.25 的部分核心只接受 filter，不能让图鉴检索跑出当前候选或改变卡序。
-  if generals then
-    local present = {}
-    for _, id in ipairs(candidates) do present[id] = true end
-    candidates = table.filter(generals, function(id) return present[id] end)
+  -- 0.5.25 忽略候选参数。按传入名单取交集，保留其顺序及显式空名单。
+  if generals ~= nil then
+    local matched = {}
+    for _, id in ipairs(candidates) do matched[id] = true end
+    candidates = table.filter(generals, function(id) return matched[id] end)
   end
   for field, matches in pairs(generalFilters) do
     local text = filter[field]
