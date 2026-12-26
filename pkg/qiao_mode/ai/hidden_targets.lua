@@ -87,7 +87,9 @@ local function inspectedSide(ai, target, own)
   end
   if not choices or #choices == 0 then return "unknown" end
   if not table.contains(choices, own) then return "enemy" end
-  return #choices == 1 and "friend" or "unknown"
+  if #choices == 1 then return "friend" end
+  -- The second result weights a possible ally, never a legal faction check.
+  return "unknown", 1 / #choices
 end
 
 local function normalSide(ai, target)

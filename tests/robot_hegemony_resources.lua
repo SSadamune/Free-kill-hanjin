@@ -110,8 +110,23 @@ function Testqiao_robot_hegemony_resources:testInspectionsNarrowMixedFactionsWit
     target:hideGeneral(false)
     target:hideGeneral(true)
     room:setPlayerProperty(target, "kingdom", "unknown")
+    target.serverplayer:setState(fk.Player_Robot)
+    local baseline = viewer.ai:attitude(target)
     Heg.viewGeneral(viewer, target, "vanguard_skill&", true, false)
     lu.assertEquals(Hidden.side(viewer.ai, target), "unknown")
+    lu.assertAlmostEquals(viewer.ai:attitude(target), (1 + baseline) / 2, 1e-8)
+    lu.assertFalse(viewer.ai:isFriend(target))
+    room:setBanner("all_kingdoms", { "wei", "wu" })
+    lu.assertEquals(Hidden.side(viewer.ai, target), "friend")
+    room:setBanner("all_kingdoms", { "wei", "qun" })
+    local settings = room.settings._mode or room.settings
+    settings.qiao_guest_replacement = true
+    lu.assertAlmostEquals(viewer.ai:attitude(target), (1 + baseline) / 2, 1e-8)
+    settings.qiao_guest_replacement = false
+    lu.assertEquals(Hidden.side(viewer.ai, target), "friend")
+    room:setBanner("all_kingdoms", { "shu", "wu" })
+    lu.assertEquals(Hidden.side(viewer.ai, target), "enemy")
+    room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun", "jin", "han" })
     Heg.viewGeneral(viewer, target, "vanguard_skill&", false, true)
     lu.assertEquals(Hidden.side(viewer.ai, target), "friend")
     room:setPlayerMark(target, "__heg_deputy", "qiao_heg__shu001")

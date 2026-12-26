@@ -202,12 +202,16 @@ local function targetAttitude(ai, target)
     return math.max(-1, math.min(1, value)) + humanAdjustment(ai, target, false)
   end
   local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
-  local side = Hidden.side(ai, target)
+  local side, allyChance = Hidden.side(ai, target)
   if not side then return end
   if side == "friend" then return 1 + humanAdjustment(ai, target, true) end
   if side == "enemy" then return -1 + humanAdjustment(ai, target, false) end
   local bias = 0.10 * (1 + Personality.axis(ai, "risk"))
-  return -M.hiddenBaseHostility - bias + hiddenContainment(ai, target) + humanAdjustment(ai, target, false)
+  local unknown = -M.hiddenBaseHostility - bias + hiddenContainment(ai, target) + humanAdjustment(ai, target, false)
+  if allyChance then
+    return allyChance * (1 + humanAdjustment(ai, target, true)) + (1 - allyChance) * unknown
+  end
+  return unknown
 end
 
 function M.attitude(ai, target)
