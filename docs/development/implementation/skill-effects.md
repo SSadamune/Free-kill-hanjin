@@ -2,6 +2,8 @@
 
 ## 伤害、体力与死亡
 
+[〖分野〗](generals/miaoxian/han059.md#han059-2) · [〖寤寐〗](generals/miaoxian/wei100.md#wei100-1) · [〖运转〗](generals/miaoxian/shu056.md#shu056-1) · [〖真仪〗](generals/miaoxian/qun073.md#qun073-1) · [〖存思〗](generals/miaoxian/jin061.md#jin061-2) · [〖渡劫〗](generals/miaoxian/jin101.md#jin101-1)
+
 [鸩毒](generals/sp/han040.md#han040-1) · [祸众](generals/sp/han034.md#han034-1) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [说善](generals/sp/wu015b.md#wu015b-1) · [盗书](generals/sp/wei075.md#wei075-1) · [名士](generals/sp/han035.md#han035-1) · [虚仪](generals/sp/jin019.md#jin019-2) · [凌人](generals/sp/wei070.md#wei070-2) · [快剑](generals/sp/jin088.md#jin088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [兴火](generals/sp/wu088.md#wu088-3) · [血祭](generals/sp/shu039.md#shu039-1) · [臧否](generals/sp/wei043.md#wei043-1) · [刀笔](generals/sp/wei043.md#wei043-2) · [凶算](generals/sp/qun022b.md#qun022b-1) · [凶铃](generals/sp/qun209.md#qun209-2) · [远域](generals/sp/qun058.md#qun058-1) · [避锋](generals/sp/jin033.md#jin033-1) · [征荣](generals/sp/wei068.md#wei068-1) · [灼峙](generals/sp/han050.md#han050-1) · [壮节](generals/sp/han050.md#han050-2)
 
 [伤怜](generals/fa/han064.md) · [仇海](generals/fa/wu045.md) · [黄初](generals/fa/em_wei014.md) · [失鹿](generals/fa/em-jin040.md)
@@ -19,6 +21,8 @@
 [杀绝](generals/zhen/qun081.md#qun081-2) · [鼎沸](generals/nu/em-jin001.md#em-jin001-3) · [夷灭](generals/standard/jin002.md#jin002-2) · [悖弑](generals/standard/jin004.md#jin004-2) · [顺流](generals/standard/jin005.md#jin005-2) · [扼绝](generals/standard/jin010.md#jin010-2) · [乘流](generals/standard/jin013.md#jin013-1) · [锥形](generals/zhen/jin023.md#jin023-2) · [曲阿小将](generals/standard/retinue-quaxiaojiang.md#quaxiaojiang) · [青州精锐](generals/shi/retinue-qingzhou-jingrui.md#qingzhou-jingrui)
 
 ## 牌资源与授技
+
+[〖望气〗](generals/miaoxian/han059.md#han059-1) · [〖分野〗](generals/miaoxian/han059.md#han059-2) · [〖推演〗](generals/miaoxian/wei059.md#wei059-1) · [〖命诫〗](generals/miaoxian/wei059.md#wei059-2) · [〖运转〗](generals/miaoxian/shu056.md#shu056-1) · [〖求签〗](generals/miaoxian/shu056.md#shu056-2) · [〖祈禳〗](generals/miaoxian/shu061.md#shu061-1) · [〖冲虚〗](generals/miaoxian/wu081.md#wu081-1) · [〖汇灵〗](generals/miaoxian/wu081.md#wu081-2) · [〖应验〗](generals/miaoxian/wu100.md#wu100-1) · [〖饮丹〗](generals/miaoxian/qun240.md#qun240-1) · [〖上清〗](generals/miaoxian/jin061.md#jin061-1) · [〖存思〗](generals/miaoxian/jin061.md#jin061-2) · [〖寻道〗](generals/miaoxian/jin101.md#jin101-2)
 
 [戚乱](generals/sp/han040.md#han040-2) · [耀武](generals/sp/qun019.md#qun019-2) · [独进](generals/sp/wu061.md#wu061-1) · [屯储](generals/sp/shu060.md#shu060-1) · [输粮](generals/sp/shu060.md#shu060-2) · [引兵](generals/sp/wu041.md#wu041-1) · [胆守](generals/sp/wu031.md#wu031-1) · [柔服](generals/sp/wu015b.md#wu015b-2) · [雅俊](generals/sp/wei021a.md#wei021a-1) · [代行](generals/sp/wei021a.md#wei021a-2) · [亿亿](generals/sp/jin025.md#jin025-1) · [礼让](generals/sp/han035.md#han035-2) · [明礼](generals/sp/jin019.md#jin019-1) · [待旦](generals/sp/han088.md#han088-1) · [伏间](generals/sp/wei070.md#wei070-1) · [齐眉](generals/sp/jin088.md#jin088-1) · [勤恪](generals/sp/jin035.md#jin035-1) · [逐寇](generals/sp/wu088.md#wu088-1) · [断念](generals/sp/wu088.md#wu088-2) · [秘备](generals/sp/wei094.md#wei094-1) · [资粮](generals/sp/jin043.md#jin043-3) · [翊善](generals/sp/shu042.md#shu042-2) · [惠化](generals/sp/jin022a.md#jin022a-2) · [襄北](generals/sp/jin046.md#jin046-2) · [观潮](generals/sp/wu052.md#wu052-1) · [逊贤](generals/sp/wu052.md#wu052-2) · [臧否](generals/sp/wei043.md#wei043-1) · [蛮甲](generals/sp/qun047.md#qun047-1) · [安国](generals/sp/wu037.md#wu037-1) · [留驻](generals/sp/shu018a.md#shu018a-2) · [悯泽](generals/sp/han016b.md#han016b-1) · [宿望](generals/sp/jin033.md#jin033-2) · [轻劫](generals/sp/qun174.md#qun174-1) · [合异](generals/sp/wu054.md#wu054-1) · [颂章](generals/sp/wu054.md#wu054-2) · [屹筑](generals/sp/wei067.md#wei067-1) · [率然](generals/sp/qun063.md#qun063-2) · [连屯](generals/sp/han070.md#han070-2)
 
@@ -50,6 +54,8 @@
 
 ## 转化与生成用牌
 
+[〖道法〗](generals/miaoxian/han061.md#han061-2) · [〖求签〗](generals/miaoxian/shu056.md#shu056-2) · [〖点化〗](generals/miaoxian/qun073.md#qun073-2) · [〖饮丹〗](generals/miaoxian/qun240.md#qun240-1)
+
 [鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1) · [说盟](generals/sp/shu050.md#shu050-1) · [度策](generals/sp/qun063.md#qun063-1) · [夙兴](generals/sp/han088.md#han088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [急袭](generals/sp/jin043.md#jin043-2) · [探锋](generals/sp/wei163.md#wei163-1) · [揣合](generals/sp/wei042.md#wei042-1) · [伺盗](generals/sp/qun022b.md#qun022b-2) · [白毦兵](generals/sp/shu067.md#shu067-baierbing) · [驭兽](generals/sp/qun209.md#qun209-1) · [备武](generals/sp/shu018a.md#shu018a-1) · [鬼术](generals/sp/qun058.md#qun058-2) · [皆兵](generals/sp/han016b.md#han016b-2) · [卫宫](generals/sp/han029.md#han029-1) · [联诛](generals/sp/han029.md#han029-2) · [浴佛](generals/sp/han056.md#han056-1) · [圆阵](generals/sp/wei085.md#wei085-2) · [度策](generals/sp/qun063.md#qun063-1) · [盼义](generals/sp/han070.md#han070-1) · [偏黯](generals/sp/qun094.md#qun094-1) · [徇仁](generals/sp/qun094.md#qun094-2)
 
 [陷嗣](generals/fa/shu030.md) · [号角与八方讨贼檄](generals/fa/em-qun004.md)
@@ -68,6 +74,8 @@
 
 ## 用牌目标与距离
 
+[〖正一〗](generals/miaoxian/han061.md#han061-1) · [〖道法〗](generals/miaoxian/han061.md#han061-2) · [〖寤寐〗](generals/miaoxian/wei100.md#wei100-1) · [〖羽化〗](generals/miaoxian/shu061.md#shu061-2) · [〖冲虚〗](generals/miaoxian/wu081.md#wu081-1) · [〖汇灵〗](generals/miaoxian/wu081.md#wu081-2) · [〖应验〗](generals/miaoxian/wu100.md#wu100-1) · [〖敕鬼〗](generals/miaoxian/qun240.md#qun240-2) · [〖寻道〗](generals/miaoxian/jin101.md#jin101-2)
+
 [屯储](generals/sp/shu060.md#shu060-1) · [谦雅](generals/sp/shu050.md#shu050-2) · [夙兴](generals/sp/han088.md#han088-2) · [图国](generals/sp/jin044.md#jin044-1) · [通形](generals/sp/jin044.md#jin044-2) · [秘备](generals/sp/wei094.md#wei094-1) · [屯田](generals/sp/jin043.md#jin043-1) · [共愤](generals/sp/shu039.md#shu039-2) · [掠阵](generals/sp/shu042.md#shu042-1) · [弭乱](generals/sp/jin022a.md#jin022a-1) · [阙足](generals/sp/jin046.md#jin046-1) · [探锋](generals/sp/wei163.md#wei163-1) · [观潮](generals/sp/wu052.md#wu052-1) · [鸡肋](generals/sp/wei042.md#wei042-2) · [往烈](generals/sp/shu067.md#shu067-1) · [安国](generals/sp/wu037.md#wu037-1) · [皆兵](generals/sp/han016b.md#han016b-2) · [戟舞](generals/sp/qun089.md#qun089-1) · [虓姬](generals/sp/qun089.md#qun089-2) · [避锋](generals/sp/jin033.md#jin033-1) · [扫狄](generals/sp/wei085.md#wei085-1) · [连屯](generals/sp/han070.md#han070-2) · [鸿举](generals/sp/wei068.md#wei068-2) · [岚切](generals/sp/shuxxx.md#shuxxx-1) · [润微](generals/sp/wu078.md#wu078-1) · [霜怀](generals/sp/wu078.md#wu078-2) · [黠策](generals/sp/jin058.md#jin058-1) · [绝途](generals/sp/shu085b.md#shu085b-1)
 
 [内伐](generals/fa/qun233.md) · [破浪](generals/fa/em-wu010.md)
@@ -83,6 +91,8 @@
 [穿心](generals/shi/qun024.md#qun024-1) · [龙飞](generals/shi/qun024.md#qun024-2) · [挟征](generals/standard/jin003.md#jin003-2) · [慈威](generals/standard/jin012.md#jin012-1) · [克清](generals/standard/jin013.md#jin013-2) · [前驱](generals/standard/jin015.md#jin015-1) · [总戎](generals/shi/jin017.md#jin017-1) · [烈戎](generals/shi/jin022b.md#jin022b-1) · [锋械](generals/zhen/jin023.md#jin023-1) · [牛金](generals/standard/retinue-niujin.md#niujin) · [周仓](generals/standard/retinue-zhoucang.md#zhoucang) · [西凉精骑](generals/standard/retinue-xiliang-jingqi.md#xiliang-jingqi)
 
 ## 阶段与回合流程
+
+[〖寤寐〗](generals/miaoxian/wei100.md#wei100-1) · [〖饮丹〗](generals/miaoxian/qun240.md#qun240-1) · [〖渡劫〗](generals/miaoxian/jin101.md#jin101-1)
 
 [当先](generals/sp/shu027.md#shu027-1) · [月评](generals/sp/han028.md#han028-1) · [戴罪](generals/sp/wei075.md#wei075-2) · [冲轭](generals/sp/wei067.md#wei067-2) · [灼峙](generals/sp/han050.md#han050-1) · [罪论](generals/sp/shu068.md#shu068-2) · [养名](generals/sp/wu035.md#wu035-1)
 
@@ -101,6 +111,8 @@
 [密诏](generals/standard/han001.md#han001-2) · [惴恐](generals/standard/han008.md#han008-1) · [承诏](generals/standard/han010.md#han010-1) · [奋钺](generals/standard/han013.md#han013-1) · [戡难](generals/standard/han017.md#han017-1) · [逆拒](generals/standard/han017.md#han017-2) · [驱虎](generals/standard/wei013.md#wei013-1) · [烈刃](generals/standard/shu015.md#shu015-2) · [鹰扬](generals/shi/wu010.md#wu010-2) · [天义](generals/standard/wu012.md#wu012-1) · [酣战](generals/standard/wu012.md#wu012-2) · [识度](generals/standard/jin008.md#jin008-2)
 
 ## 判定与花色
+
+[〖推演〗](generals/miaoxian/wei059.md#wei059-1) · [〖命诫〗](generals/miaoxian/wei059.md#wei059-2) · [〖祈禳〗](generals/miaoxian/shu061.md#shu061-1) · [〖羽化〗](generals/miaoxian/shu061.md#shu061-2) · [〖真仪〗](generals/miaoxian/qun073.md#qun073-1) · [〖渡劫〗](generals/miaoxian/jin101.md#jin101-1)
 
 [屯田](generals/sp/jin043.md#jin043-1)
 

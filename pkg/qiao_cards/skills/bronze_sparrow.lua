@@ -32,7 +32,7 @@ end
 
 skill:addEffect(fk.AfterCardUseDeclared, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
       and A.isAdaptationCard(data.card, data)
       and #skill.ignorableEntries(data) > 0

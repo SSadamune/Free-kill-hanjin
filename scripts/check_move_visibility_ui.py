@@ -13,6 +13,7 @@ from PySide6.QtTest import QTest
 WINDOW = """
 import QtQuick
 import QtQuick.Controls
+import Fk
 import LunarLtk
 import LunarLtk.Components
 import VisibilityFixture
@@ -48,8 +49,12 @@ ApplicationWindow {
   PageBase {
     id: room
     property alias dataModel: nativeRoom
-    property var tablePile: null
+    anchors.fill: parent
+    property var tablePile: ({ x: 0, y: 0, width })
+    function requestSkillStatusRefresh() {}
+    /* YINGYAN_BACK */
     Component.onCompleted: {
+      /* YINGYAN_CALLBACK */
       /* QIAO_MOVE_CALLBACK */
     }
 
@@ -70,8 +75,19 @@ ApplicationWindow {
     }
   }
 
+  function declareCard(test) {
+    const pending = test === 0 ? 0 : { from: 2, targets: test === 1 ? [] : [1, 3, 7] };
+    room.handleCommand(null, "QiaoYingyan", [pending]);
+  }
+  readonly property bool declaredVisible: yingyanBack.visible
+  readonly property string declaredLabel: declared.text
+  readonly property bool declaredBack: yingyanBack.children[0].status === Image.Ready
+    && yingyanBack.children[0].source.toString().endsWith("/card-back.png")
+  readonly property bool declaredInView: yingyanBack.x >= 0 && yingyanBack.x + yingyanBack.width <= width
+    && yingyanBack.y >= 0 && yingyanBack.y + yingyanBack.height <= height
+
   function dispatch(data, pile = null) {
-    room.tablePile = pile;
+    room.tablePile = Object.assign({ x: 0, y: 0, width: fixture.width }, pile ?? {});
     room.handleCommand(null, "QiaoMoveCards", data);
   }
 
@@ -149,11 +165,18 @@ def room_fixture(directory, core):
     callback_start = native.index("    roomPage.addCallback(Command.MoveCards,")
     callback_end = native.index("    roomPage.addCallback(Command.SetCardFootnote,", callback_start)
     native_callback = native[callback_start:callback_end].replace("roomPage.", "room.")
-    qiao_callback = next(line for line in qiao.splitlines() if "=> CardMoveVisibility.moveCards(" in line)
+    start = qiao.index('    addCallback("QiaoMoveCards"')
+    end = qiao.index('    });', start) + len('    });')
+    qiao_callback = qiao[start:end]
+    start = qiao.index("  Column {\n    id: yingyanBack")
+    back = qiao[start:qiao.index("\n  }", start) + len("\n  }")]
+    notice = next(line for line in qiao.splitlines() if 'addCallback("QiaoYingyan"' in line)
     start = native.index("  function moveCards(move, data) {")
     end = native.index("  function vanishDiscard(", start)
     return (WINDOW.replace("/* NATIVE_MOVE_CALLBACK */", native_callback)
             .replace("/* QIAO_MOVE_CALLBACK */", qiao_callback)
+            .replace("/* YINGYAN_BACK */", back)
+            .replace("/* YINGYAN_CALLBACK */", notice)
             .replace("/* NATIVE_MOVE_CARDS */", native[start:end])
             .replace("Command.MoveCards", '"MoveCards"')
             .replace("CardMoveVisibility.moveCards", "MoveVisibility.moveCards")
@@ -204,10 +227,19 @@ def run():
         assert fixture.property("lingeringImageName") == "card-back.png"
         fixture.showMovedCard(1)
         assert_face(True, "qiao__slash.png")
+        # Yingyan declares a back before the public use. Refreshing and clearing must not reuse a face.
+        assert not fixture.property("declaredVisible")
+        for case, label in ((1, "2号位"), (2, "2号位  →  1、3、7号位")):
+            fixture.declareCard(case)
+            QTest.qWait(60)
+            assert fixture.property("declaredVisible") and fixture.property("declaredBack")
+            assert fixture.property("declaredLabel") == label and fixture.property("declaredInView")
+        fixture.declareCard(0)
+        assert not fixture.property("declaredVisible") and fixture.property("declaredLabel") == ""
         assert not warnings, warnings
         fixture.close()
         app.processEvents()
-    print("PASS Han-Jin move callback: hidden swaps, private scry and mixed hand transfers show the correct faces")
+    print("PASS Han-Jin move callback: hidden swaps, private scry, mixed hands and Yingyan backs")
 
 
 if __name__ == "__main__":

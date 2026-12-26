@@ -288,6 +288,9 @@ function QiaoClient:sendDataToUI(data)
   self:notifyUI("QiaoSelectionFinished", {})
   self:notifyUI("QiaoRobotNamesChanged", {})
   self:notifyUI("QiaoNewGame", {})
+  -- 重连和中途旁观由房间摘要恢复，未必再收到单独的 SetBanner。
+  local pending = self:getBanner("qiao_yingyan_pending")
+  if pending then self:notifyUI("QiaoYingyan", { pending }) end
 end
 
 function QiaoClient:skillStates(playerId)
@@ -581,6 +584,7 @@ end
 function QiaoClient:handleSetBanner(data)
   BaseClient.handleSetBanner(self, data)
   -- The base client forwards only visible (@) banners to QML.
+  if data[1] == "qiao_yingyan_pending" then self:notifyUI("QiaoYingyan", { data[2] }) end
   if data[1] == Han.TRICK_BANNER then
     self:notifyUI("QiaoPileActionChanged", {})
   end
@@ -925,6 +929,12 @@ function LtkUI:filterAllGenerals(filter, generals)
   local base = table.simpleClone(filter)
   for field in pairs(generalFilters) do base[field] = "" end
   local candidates = filterAllGenerals(self, base, generals)
+  -- 0.5.25 的部分核心只接受 filter，不能让图鉴检索跑出当前候选或改变卡序。
+  if generals then
+    local present = {}
+    for _, id in ipairs(candidates) do present[id] = true end
+    candidates = table.filter(generals, function(id) return present[id] end)
+  end
   for field, matches in pairs(generalFilters) do
     local text = filter[field]
     if text ~= "" and #candidates > 0 then

@@ -5,6 +5,7 @@ QtObject {
 
   property var candidates: []
   property int minimum: 0
+  property var minimumFor: ids => minimum
   property int maximum: candidates.length
   property var filter: (id, prefix) => true
   property var feasible: ids => true
@@ -13,7 +14,7 @@ QtObject {
   readonly property bool canConfirm: accepts(selected)
 
   function accepts(ids) {
-    return ids.length >= minimum && ids.length <= maximum && feasible(ids);
+    return ids.length >= minimumFor(ids) && ids.length <= maximum && feasible(ids);
   }
 
   function canToggle(id) {
@@ -24,9 +25,9 @@ QtObject {
 
   function selectRequired() {
     let ids = [...selected];
-    while (ids.length < minimum && !accepts(ids)) {
+    while (ids.length < minimumFor(ids) && ids.length < maximum) {
       const available = candidates.filter(id => !ids.includes(id) && filter(id, ids));
-      if (available.length === 0 || available.length > minimum - ids.length) break;
+      if (available.length === 0 || available.length > minimumFor(ids) - ids.length) break;
       ids = [...ids, available[0]];
     }
     if (ids.length !== selected.length) selected = ids;

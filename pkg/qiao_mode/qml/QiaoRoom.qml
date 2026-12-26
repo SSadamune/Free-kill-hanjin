@@ -247,6 +247,37 @@ Room {
     discardPanel.refresh();
   }
 
+  Column {
+    id: yingyanBack
+    property var pending: null
+    width: Math.min(parent.width - 24, Math.max(84, declared.implicitWidth))
+    visible: !!pending
+    enabled: false
+    x: room.tablePile.x + (room.tablePile.width - width) / 2
+    y: room.tablePile.y
+    z: 99
+    spacing: 4
+    Image {
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: 72
+      height: 100
+      fillMode: Image.PreserveAspectFit
+      source: SkinBank.searchBuiltinPic("/image/card/", "card-back")
+    }
+    Text {
+      id: declared
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.Wrap
+      text: !yingyanBack.pending ? "" : yingyanBack.pending.from + "号位"
+        + (yingyanBack.pending.targets?.length ? "  →  " + yingyanBack.pending.targets.join("、") + "号位" : "")
+      color: "#fff1ce"
+      style: Text.Outline
+      styleColor: "#30241e"
+      font.pixelSize: 16
+    }
+  }
+
   PindianDisplay {
     id: pindianDisplay
     x: room.tablePile.x
@@ -853,7 +884,10 @@ Room {
     });
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoRobotNamesChanged", refreshRobotNames);
+    addCallback("QiaoYingyan", (_, data) => { yingyanBack.pending = data[0] || null; });
+    yingyanBack.pending = JSON.parse(Lua.ev("json.encode(ClientInstance:getBanner('qiao_yingyan_pending') or false)") ?? "false");
     addCallback("QiaoNewGame", () => {
+      yingyanBack.pending = null;
       resetLocalKingdomGuesses();
       room.activePromptSkip = null;
     });

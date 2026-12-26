@@ -7,7 +7,7 @@ local skill = fk.CreateSkill {
 
 skill:addEffect(fk.DetermineDamageInflicted, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.damageType ~= fk.NormalDamage
   end,
   on_use = function(self, event, target, player, data)

@@ -17,6 +17,15 @@ function M.isPresent(player)
   return player ~= nil and player:isAlive() and not M.isRemoved(player)
 end
 
+-- 在任何人移出前先确定整批目标，避免前一个移出改变后一个的距离。
+function M.removeForTurn(room, target)
+  if not M.isPresent(target) or target == room.current or target.dying or target.hp < 1 then return false end
+  room:setPlayerMark(target, MarkEnum.PlayerRemoved .. "-turn", 1)
+  room:setPlayerMark(target, "@@lure_tiger-turn", 1)
+  room.logic:trigger(require("packages.hegemony.util").PlayerRemoved, target, { who = target })
+  return true
+end
+
 local function withoutRemoved(players)
   return table.filter(players, function(player) return not M.isRemoved(player) end)
 end

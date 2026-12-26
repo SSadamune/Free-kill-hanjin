@@ -44,7 +44,7 @@ end
 skill:addEffect(fk.AfterCardsMove, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
-    return not player.dead and player:hasSkill(skill.name)
+    return not player.dead and (self.qiao_borrowed or player:hasSkill(skill.name))
       and enteringSeal(player, data) and #giftCandidates(player) > 0
   end,
   on_cost = Util.TrueFunc,
@@ -147,7 +147,7 @@ end
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target == player and data.phase == Player.Start
-      and player:hasSkill(skill.name) and #optionsFor(currentValues(player)) > 0
+      and (self.qiao_borrowed or player:hasSkill(skill.name)) and #optionsFor(currentValues(player)) > 0
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {

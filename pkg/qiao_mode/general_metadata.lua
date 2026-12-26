@@ -3,7 +3,7 @@ local credits = require "packages.qiao.pkg.qiao_mode.data.general_credits"
 local voices = require "packages.qiao.pkg.qiao_mode.data.general_voice_lines"
 local M = {}
 
--- 只有插画的旧编号也可作个人头像。不按 qiao__ 前缀推断，避免误接管技能和卡牌。
+-- 旧编号继续兼容已经设置的个人头像。不按 qiao__ 前缀推断，避免误接管技能和卡牌。
 local standaloneAvatars = {
   qiao__han059 = "董扶",
   qiao__han061 = "张陵",
@@ -74,7 +74,7 @@ end
 -- 普通版使用标准画师键，客将版由图鉴按实际插画读取。
 -- 两版共用核定的技能设计师，原案与修改说明另在台词页展示。
 function M.translations()
-  -- 这七张客将插画尚无对应的图鉴条目，按石激桑武将列表补齐头像译名。
+  -- 妙仙和隐世可独立启用，未注册分包的客将头像保留原译名。
   local t = {
     qiao_guest__han059 = "客董扶",
     qiao_guest__jin101 = "客张盛",

@@ -298,6 +298,19 @@ return {
     designer = "乔剪",
     writers = { { scope = "全部台词", author = "羊" } },
   },
+  qiao_heg__han059 = {
+    normal = { title = "究极秋毫", illustrator = "六龙争霸" },
+    guest = { title = "指野称尊", illustrator = "Nano Banana" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
+  qiao_heg__han061 = {
+    normal = { title = "祖天师" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
   qiao_heg__han064 = {
     normal = { title = "根株牵连", illustrator = "biou09" },
     designer = "太平",
@@ -556,6 +569,12 @@ return {
     guest = { title = "狈策狼行", illustrator = "小罗没想好" },
     designer = "乔剪",
   },
+  qiao_heg__jin061 = {
+    normal = { title = "紫虚元君", illustrator = "启兴艺术社" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
   qiao_heg__jin066 = {
     normal = { title = "制凶硜北", illustrator = "六龙争霸" },
     designer = "遥",
@@ -582,6 +601,13 @@ return {
     normal = { title = "比翼啸风", illustrator = "凡果" },
     guest = { title = "青锋并舞", illustrator = "Jzeo" },
     designer = "乔剪",
+  },
+  qiao_heg__jin101 = {
+    normal = { title = "扬宗嗣龙虎", titleAuthor = "时雨", illustrator = "Nano Banana Pro" },
+    guest = { title = "龙虎天师", illustrator = "WU" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+    writers = { { scope = "全将", author = "晓哲" } },
   },
   qiao_heg__jinhan092 = {
     normal = { title = "更相为命", illustrator = "六龙争霸&木美人（标插画修改by空城）", printedArtist = "六龙争霸&木美人" },
@@ -784,6 +810,12 @@ return {
     designer = "猪猪",
     proposals = { { label = "原案", author = "猪猪" } },
   },
+  qiao_heg__qun073 = {
+    normal = { title = "禳祷西东", illustrator = "空山MBYK" },
+    guest = { title = "汉水的神女", titleAuthor = "晓哲", illustrator = "丹仔" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+  },
   qiao_heg__qun078 = {
     normal = { title = "空言取璧", illustrator = "鬼画府" },
     designer = "石激改",
@@ -843,6 +875,13 @@ return {
     guest = { title = "金蓉委地", illustrator = "Nano Banana" },
     designer = "西凉",
     proposals = { { label = "全将原设", author = "西凉版" } },
+  },
+  qiao_heg__qun240 = {
+    normal = { title = "冲应真人", illustrator = "凝聚永恒" },
+    guest = { title = "太极仙翁", illustrator = "F.源" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+    writers = { { scope = "全将", author = "晓哲" } },
   },
   qiao_heg__qunhan026 = {
     normal = { title = "白羽穿云", illustrator = "魔奇士" },
@@ -1102,9 +1141,21 @@ return {
     designer = "司天&翊策改",
     proposals = { { label = "技能修改案参考", author = "司天、翊策" } },
   },
+  qiao_heg__shu056 = {
+    normal = { title = "天谶兆人", titleAuthor = "翊策", illustrator = "JanusLausDeo" },
+    guest = { title = "候气知兴", titleAuthor = "翊策", illustrator = "张帅" },
+    designer = "玉露",
+    proposals = { { label = "原案", author = "玉露" } },
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
   qiao_heg__shu060 = {
     normal = { title = "继父尽事", illustrator = "夺帅" },
     designer = "乔剪",
+  },
+  qiao_heg__shu061 = {
+    normal = { title = "凤阁乘烟", illustrator = "alien&Thinking" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
   },
   qiao_heg__shu067 = {
     normal = { title = "八方之锐", titleAuthor = "大周天", illustrator = "铁杵文化" },
@@ -1371,6 +1422,12 @@ return {
     designer = "司天",
     proposals = { { label = "二技（激词）思路参考", author = "司天" } },
   },
+  qiao_heg__wei059 = {
+    normal = { title = "问天通神", illustrator = "alien" },
+    guest = { title = "洞幽烛微", illustrator = "凝聚永恒" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+  },
   qiao_heg__wei060 = {
     normal = { title = "良将之亚", illustrator = "君桓文化" },
     guest = { title = "威过方邵", illustrator = "YanBai" },
@@ -1426,6 +1483,10 @@ return {
   },
   qiao_heg__wei094 = {
     normal = { title = "风雨如晦", illustrator = "恶童" },
+    designer = "乔剪",
+  },
+  qiao_heg__wei100 = {
+    normal = { title = "夜华青乌", illustrator = "alien" },
     designer = "乔剪",
   },
   qiao_heg__wei163 = {
@@ -1679,6 +1740,11 @@ return {
     normal = { title = "柏舟之誓", illustrator = "石蝉" },
     designer = "紫乔&猫咪大院&贞木",
   },
+  qiao_heg__wu081 = {
+    normal = { title = "青丝慧剑", illustrator = "圆子" },
+    designer = "老冰",
+    proposals = { { label = "原案", author = "老冰" } },
+  },
   qiao_heg__wu086 = {
     normal = { title = "汗马鎏金", illustrator = "匠人绘" },
     guest = { title = "坚攻勉策" },
@@ -1693,6 +1759,11 @@ return {
     normal = { title = "輶轩遗北", titleAuthor = "拉拉", illustrator = "匠人绘" },
     guest = { title = "信重苏武", titleAuthor = "大周天", illustrator = "Nano Banana" },
     designer = "乔剪",
+  },
+  qiao_heg__wu100 = {
+    normal = { title = "星台独步", illustrator = "胖虎饭票" },
+    designer = "玉露",
+    proposals = { { label = "原案", author = "玉露" } },
   },
   qiao_heg__wu122 = {
     normal = { title = "兇竖盈溢", illustrator = "贞木AI" },

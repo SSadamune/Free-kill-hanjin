@@ -148,7 +148,7 @@ end
 
 skill:addEffect(fk.TargetSpecifying, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.card ~= nil and data.card.trueName == "slash"
       and data.to ~= nil and not data.to.dead and not data.to:isRemoved()
   end,

@@ -14,7 +14,7 @@ Fk:loadTranslationTable {
 skill:addEffect(fk.EventPhaseStart, {
   mute = true,
   can_trigger = function(self, event, target, player)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and not player:isRemoved() and player.phase == Player.Play
   end,
   on_cost = function(self, event, target, player)
@@ -36,7 +36,7 @@ skill:addEffect(fk.EventPhaseStart, {
 skill:addEffect(fk.EventPhaseEnd, {
   mute = true,
   can_trigger = function(self, event, target, player)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and not player:isRemoved() and player.phase == Player.Play
       and not player:isKongcheng()
   end,

@@ -23,7 +23,7 @@ end
 
 skill:addEffect(fk.AskForCardUse, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and Exppattern:Parse(data.pattern):matchExp("jink|0|nosuit|none")
       and not player:prohibitUse(Fk:cloneCard("qiao__jink"))
       and (data.extraData == {} or data.extraData.not_passive ~= true)
@@ -33,7 +33,7 @@ skill:addEffect(fk.AskForCardUse, {
 
 skill:addEffect(fk.AskForCardResponse, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and Exppattern:Parse(data.pattern):matchExp("jink|0|nosuit|none")
       and not player:prohibitResponse(Fk:cloneCard("qiao__jink"))
   end,

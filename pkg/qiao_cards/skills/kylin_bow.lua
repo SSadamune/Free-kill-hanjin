@@ -25,7 +25,7 @@ end
 
 skill:addEffect(fk.DamageCaused, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.to ~= nil and data.card ~= nil
       and data.card.trueName == "slash" and data.by_user
       and #rideCards(data.to) > 0

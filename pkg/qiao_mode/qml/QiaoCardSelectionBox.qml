@@ -55,6 +55,8 @@ GraphicsBox {
     id: selection
     candidates: root.candidates
     minimum: root.minimum
+    minimumFor: ids => root.poxiType === "qiao_dianhua_select" && ids.length
+      ? 1 + (root.extra?.options?.[ids[0]]?.count ?? 0) : root.minimum
     maximum: root.maximum
     filter: (id, prefix) => !root.disabledCards.includes(id)
       && (root.kind !== "poxi" || Ltk.poxiFilter(root.poxiType, id, prefix, root.groups, root.extra))
@@ -66,7 +68,7 @@ GraphicsBox {
   SelectionHint {
     id: selectionHint
     objectName: "qiaoPopupSelectionHint"
-    cards: Math.max(0, root.minimum - root.selectedIds.length)
+    cards: Math.max(0, selection.minimumFor(root.selectedIds) - root.selectedIds.length)
     width: root.width - 24
     anchors.top: parent.top
     anchors.topMargin: 4
@@ -139,11 +141,31 @@ GraphicsBox {
                 dataModel: Ltk.createCardModel(modelData, {
                   known: root.visibility[modelData] === undefined || !!root.visibility[modelData],
                   virtName: root.kind === "board"
-                    ? Ltk.getVirtualEquipData(root.players[root.board[modelData]], modelData)?.name ?? "" : "",
+                    ? Ltk.getVirtualEquipData(root.players[root.board[modelData]], modelData)?.name ?? ""
+                    : root.extra?.virtualNames?.[modelData] ?? "",
                 })
                 chosenInBox: root.selectedIds.includes(modelData)
                 selectable: selection.canToggle(modelData)
                 onClicked: selection.toggle(modelData)
+
+                Rectangle {
+                  anchors.bottom: parent.bottom
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  visible: seatLabel.text !== ""
+                  width: seatLabel.implicitWidth + 10
+                  height: seatLabel.implicitHeight + 4
+                  color: "#dc202025"
+                  radius: 3
+                  z: 10
+                  Text {
+                    id: seatLabel
+                    anchors.centerIn: parent
+                    text: root.extra?.equipLabels?.[card.modelData] ?? ""
+                    color: "#fff2c3"
+                    font.pixelSize: 15
+                    font.bold: true
+                  }
+                }
               }
             }
           }

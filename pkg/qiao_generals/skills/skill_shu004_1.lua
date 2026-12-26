@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
@@ -42,13 +43,14 @@ skill:addEffect(fk.EventPhaseStart, {
     local main = Exchange.publicGeneral(player, false)
     local bonus = player:getMark(BONUS) == source and Exchange.skillOwner(player, source) == main and 2 or 0
     local n = (#room:getPresentPlayers() < 4 and 3 or 5) + bonus
+    local cards = Scry.cards(room, player, n)
     local result = room:askToGuanxing(player, {
-      cards = room:getNCards(n),
+      cards = cards,
       skill_name = skill.name,
     })
     local top = result and (result.top or result[1]) or {}
     local bottom = result and (result.bottom or result[2]) or {}
-    if #top == 0 and #bottom == n then
+    if #top == 0 and #bottom == #cards then
       room:addTableMark(player, GUANX, bonus)
     end
   end,
