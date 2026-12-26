@@ -475,6 +475,8 @@ function M.ensure_wild_role(player)
   player.role = "wild"
 end
 
+local ambitionTag = "qiao_exposing_ambition"
+
 --- Adapt the locked hegemony country picker without mutating shared country lists.
 function M.installFoundingCountries()
   local original = H.wildChooseKingdom
@@ -482,10 +484,13 @@ function M.installFoundingCountries()
     local room = player.room
     if not Modes.inRoom(room) then return original(player, generalName) end
 
+    -- 终局要先依次明置全部专属主将，再按相同顺序各自声明国号。
+    local stage = room:getTag(ambitionTag)
+    if stage == "show" or (player.role_shown and table.contains(H.wildKingdoms, player.role)) then return end
     local appointed = player.general == generalName and H.kingdomMapper[generalName]
     if appointed == player.role then appointed = nil end
     local kingdoms = room:getBanner("all_kingdoms") or {}
-    if not appointed and player.role ~= "unknown" and player.role ~= "hidden"
+    if stage ~= "recruit" and not appointed and player.role ~= "unknown" and player.role ~= "hidden"
       and not table.contains(kingdoms, player.role) then
       return
     end
@@ -766,14 +771,90 @@ function M.on_turn_end(room, player)
   room:setPlayerMark(player, M.TURNS_MARK, (player:getMark(M.TURNS_MARK) or 0) + 1)
 end
 
---- 嘉平按建国和归附记录认定同势力，其他野心家各自独立。
+-- 汉晋不依赖上游四张野心家的固定国号，也不附加回复或补牌。
+local function recruit(room, founder)
+  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local country = H.wildChooseKingdom(founder, founder.general)
+  if not country then return end
+  local join = "heg_rule_join_country:" .. founder.id .. "::" .. country
+  for _, other in ipairs(room:getAlivePlayers()) do
+    if other ~= founder and not other.dead and not other.surrendered and not other:isRemoved()
+      and other:getMark("__heg_wild") == 0 and other:getMark("__heg_join_wild") == 0
+      and other:getMark("__heg_construct_wild") == 0
+      and not Exchange.isLordPosition(other, false) and not Exchange.isLordPosition(other, true) then
+      local choice = room:askToChoice(other, {
+        choices = {join, "Cancel"}, skill_name = "game_rule", prompt = "#wild_join-choose",
+      })
+      if choice == join then
+        Deferred.clear(room, other)
+        room:setPlayerMark(other, "__heg_join_wild", 1)
+        room:setPlayerMark(founder, "__heg_construct_wild", 1)
+        room:setPlayerProperty(other, "role_shown", true)
+        room:setPlayerProperty(other, "role", country)
+        room:setPlayerProperty(other, "kingdom", "wild")
+        room:sendLog {type="#SuccessBuildCountry", from=founder.id, arg=country, arg2=other.general}
+        Commander.queueFactionChange(room, other)
+        Commander.flushConversions(room)
+        return
+      end
+    end
+  end
+end
+
+local function exposeAmbition(room, alive)
+  local hidden = table.filter(alive, function(p)
+    return p.general == "anjiang" and p:getMark("__heg_wild") == 1
+  end)
+  if #hidden == 0 then return false end
+  room:sortByAction(hidden)
+  -- 上游 GeneralShown 在唯一幸存者明置时会直接 gameOver，即使嵌套的
+  -- getWinner 返回空串。只在本房间强制明置期间跳过该条规则，保留其他触发。
+  local effects = room.logic.skill_table[fk.GeneralShown]
+  local index, rule
+  for i, effect in ipairs(effects) do
+    if effect:getSkeleton().name == "heg_rule" then
+      index, rule = i, table.remove(effects, i)
+      break
+    end
+  end
+  room:setTag(ambitionTag, "show")
+  local ok, err = pcall(function()
+    for _, p in ipairs(hidden) do
+      room:setPlayerMark(p, "_wild_final_end", 1)
+      p:revealGeneral(false)
+      if not room:getTag("TheFirstToShowRewarded") then room:setTag("TheFirstToShowRewarded", p.id) end
+      room:setPlayerMark(p, "hasShownMainGeneral", 1)
+    end
+  end)
+  if rule then table.insert(effects, index, rule) end
+  if ok then
+    room:setTag(ambitionTag, "recruit")
+    ok, err = pcall(function()
+      for _, p in ipairs(hidden) do
+        if not p.dead and not p:isRemoved() and p.kingdom == "wild" then recruit(room, p) end
+      end
+    end)
+  end
+  room:setTag(ambitionTag, nil)
+  if not ok then error(err, 0) end
+  return true
+end
+
+local function independentWild(p)
+  return p.kingdom == "wild" and not p.tag.qiao_jiaping_country
+    and p:getMark("__heg_join_wild") == 0 and p:getMark("__heg_construct_wild") == 0
+end
+
+--- 嘉平按归附记录、拉拢成功者按公开国号归并，独立野心家各自为一方。
 --- 暗将只在已登记的预期势力与锚点一致时归并，unknown 不得互相算作同势力。
 local function same_expected_faction(player, anchor, anchorKingdom)
   if player == anchor then return true end
   if anchor.tag.qiao_jiaping_country then
     return player.tag.qiao_jiaping_country == anchor.tag.qiao_jiaping_country
   end
-  if player.kingdom == "wild" then return false end
+  if player.kingdom == "wild" then
+    return anchorKingdom == "wild" and not independentWild(player) and H.getKingdom(player) == H.getKingdom(anchor)
+  end
   if isUnknown(player.kingdom) then
     local options = Deferred.options(player.room, player)
     if options ~= nil then
@@ -792,22 +873,20 @@ end
 --- 已确定势力的角色保留现有势力。仍需确定势力的角色一并预演人数上限。
 function M.get_winner(self, victim)
   local room = victim.room
-  if (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
+  if room:getTag(ambitionTag) or (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
   local alive = table.filter(room.alive_players, function(player) return not player.surrendered end)
   if #alive == 0 then return "" end
   local anchor = table.find(alive, function(player) return not isUnknown(player.kingdom) end)
   if #alive > 1 then
     -- 全部暗置时不能把 unknown 当成一个共同势力。
-    if anchor == nil or (anchor.kingdom == "wild" and not anchor.tag.qiao_jiaping_country) then return "" end
+    if anchor == nil or independentWild(anchor) then return "" end
     local unresolved, needsCapacity = 0, false
     for _, player in ipairs(alive) do
       if not same_expected_faction(player, anchor, anchor.kingdom) then return "" end
-      if anchor.kingdom ~= "wild" and isUnknown(player.kingdom) then
+      -- 专属主将暴露时成为野心家，不占用副将势力的人数名额。
+      if anchor.kingdom ~= "wild" and isUnknown(player.kingdom) and player:getMark("__heg_wild") ~= 1 then
         unresolved = unresolved + 1
-        if not FaqRules.guaranteed_kingdom(room, player) then
-          if player:getMark("__heg_wild") == 1 then return "" end
-          needsCapacity = true
-        end
+        if not FaqRules.guaranteed_kingdom(room, player) then needsCapacity = true end
       end
     end
     if needsCapacity
@@ -815,6 +894,8 @@ function M.get_winner(self, victim)
       return ""
     end
   end
+  -- 只有通过初判才进入终局窗口。重新获取存活名单和势力，避免沿用暴露前的胜者。
+  if exposeAmbition(room, alive) then return M.get_winner(self, victim) end
   anchor = anchor or alive[1]
   local kingdom = anchor.kingdom
   if isUnknown(kingdom) then
@@ -855,7 +936,7 @@ function M.get_winner(self, victim)
       end
     end
   end
-  if type(kingdom) ~= "string" or isUnknown(kingdom) or (kingdom == "wild" and not anchor.tag.qiao_jiaping_country) then return alive end
+  if type(kingdom) ~= "string" or isUnknown(kingdom) or independentWild(anchor) then return alive end
   return table.filter(room.players, function(player)
     return not player.surrendered and same_expected_faction(player, anchor, kingdom)
   end)

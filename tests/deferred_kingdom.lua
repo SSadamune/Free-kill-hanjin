@@ -77,7 +77,7 @@ local wildGongsun, mengda = "qiao_heg__am_qunweiwu035", "qiao_heg__weishu079"
 local liuxie, mizhao = "qiao_heg__han001", "qiao__skill_han001_2"
 
 -- 只代答选将回包；开局候选、隐藏身份、明置和技能均由八人原生房间建立。
-local function opening(pair, fn, guest)
+local function opening(pair, fn, guest, thirdPair)
   local backend = FkTest.createFakeRoom({1,2,3,4,5,6,7,8})
   backend._session_data = json.encode{qiao_faction_ban_v1={version=1,winners={"han","jin"},banned={}}}
   local original = Selection.ask
@@ -85,7 +85,7 @@ local function opening(pair, fn, guest)
     local replies = {}
     for i,p in ipairs(players) do
       local prefix = i == 2 and "qiao_test__qun" or "qiao_test__wu"
-      replies[p] = i == 1 and pair or i == 4 and {"qiao_heg__shu023","qiao_test__shu_2"}
+      replies[p] = i == 1 and pair or i == 3 and thirdPair or i == 4 and {"qiao_heg__shu023","qiao_test__shu_2"}
         or {prefix .. "_1", prefix .. "_2"}
     end
     return replies
@@ -771,6 +771,98 @@ local function eliminateOthersAs(room, keep, kingdom)
       table.removeOne(room.alive_players, p)
     end
   end
+end
+
+function Testqiao_deferred_kingdom:testAmbitionRevealsAllBeforeRecruitingInActionOrder()
+  local second = "qiao_heg__am_jinwei003"
+  opening({wildGongsun, "qiao_test__shu_1"}, function(room, p, enemy, other, wang)
+    wang:revealGeneral(false)
+    other:revealGeneral(true)
+    enemy:revealGenerals()
+    eliminateOthersAs(room, {p,enemy,other,wang}, "wu")
+    room:setCurrent(other)
+    local asks, ask = {}, room.askToChoice
+    room.askToChoice = function(self, who, params)
+      if params.prompt == "#wild-choose" then
+        lu.assertEquals({p.general,p.deputyGeneral,other.general}, {wildGongsun,"anjiang",second})
+        table.insert(asks, who.id)
+        return params.choices[1]
+      elseif params.prompt == "#wild_join-choose" then
+        table.insert(asks, who.id)
+        return "Cancel"
+      end
+      return ask(self, who, params)
+    end
+    local gameOver, finish = false, room.gameOver
+    room.gameOver = function() gameOver = true end
+    room:killPlayer{who=enemy, killer=wang}
+    room.askToChoice, room.gameOver = ask, finish
+    lu.assertEquals(asks, {other.id,wang.id,p.id,wang.id})
+    lu.assertFalse(gameOver)
+    lu.assertNotEquals(p.role, other.role)
+  end, false, {second, "qiao_test__shu_2"})
+end
+
+local function checkAmbition(join, removed, alone)
+  opening({wildGongsun, mengda}, function(room, p, enemy, _, wang)
+    FkTest.setNextReplies(p, {{"shu"}})
+    p:revealGeneral(true)
+    wang:revealGeneral(false)
+    enemy:revealGenerals()
+    eliminateOthersAs(room, alone and {p,enemy} or {p,enemy,wang}, "wu")
+    room:setCurrent(wang)
+    if removed then room:setPlayerMark(p, MarkEnum.PlayerRemoved .. "-turn", 1) end
+    local asks, wins, ask, gameOver = {}, {}, room.askToChoice, room.gameOver
+    room.askToChoice = function(self, who, params)
+      if params.prompt == "#wild-choose" then
+        lu.assertTrue(who == p and p.general == wildGongsun and p.kingdom == "wild")
+        lu.assertFalse(table.contains(params.choices, "heg_han") or table.contains(params.choices, "heg_jin"))
+        lu.assertTrue(table.contains(params.choices, "heg_hanr"))
+        table.insert(asks, "found")
+        return "heg_hanr"
+      elseif params.prompt == "#wild_join-choose" then
+        lu.assertTrue(who == wang and p.role == "heg_hanr")
+        table.insert(asks, "join")
+        return join and params.choices[1] or "Cancel"
+      end
+      return ask(self, who, params)
+    end
+    room.gameOver = function(_, winners)
+      lu.assertEquals({p.general,p.kingdom}, {wildGongsun,"wild"})
+      table.insert(wins, winners)
+    end
+    room:killPlayer{who=enemy, killer=alone and p or wang}
+    room.askToChoice, room.gameOver = ask, gameOver
+    lu.assertEquals({p.general,p.kingdom}, {wildGongsun,"wild"})
+    lu.assertEquals(asks, removed and {} or alone and {"found"} or {"found","join"})
+    if join or alone then
+      lu.assertEquals(#wins, 1)
+      lu.assertEquals(table.map(wins[1], Util.IdMapper), alone and {p.id} or {p.id,wang.id})
+      if join then
+        lu.assertEquals({wang.kingdom,wang.role,wang:getMark("__heg_join_wild")}, {"wild","heg_hanr",1})
+      end
+    else
+      lu.assertEquals(#wins, 0)
+      lu.assertEquals({wang.kingdom,wang.deputyGeneral}, {"shu","anjiang"})
+      lu.assertEquals(room:getGameMode():getWinner(enemy), "")
+    end
+  end)
+end
+
+function Testqiao_deferred_kingdom:testAmbitionRejectedContinuesGame()
+  checkAmbition(false)
+end
+
+function Testqiao_deferred_kingdom:testAmbitionAcceptedRechecksWinners()
+  checkAmbition(true)
+end
+
+function Testqiao_deferred_kingdom:testRemovedAmbitionRevealsWithoutRecruiting()
+  checkAmbition(false, true)
+end
+
+function Testqiao_deferred_kingdom:testLastSurvivorExposesAmbition()
+  checkAmbition(false, false, true)
 end
 
 function Testqiao_deferred_kingdom:testEndgameKillOfDoubleHiddenOpponentLetsVictimChoose()
