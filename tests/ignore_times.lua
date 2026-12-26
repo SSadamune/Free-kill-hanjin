@@ -150,6 +150,75 @@ function Testqiao_ignore_times:testGujunRequiresKnownKingdomAndNoLivingSameKingd
   end)
 end
 
+local slashNames = { "qiao__slash", "qiao__fire__slash", "qiao__ice__slash", CARD_NAME }
+local ignoreEntry = { condition = "gujun", effect = "ignore_times" }
+
+local function checkGrantedSlashes(previous)
+  local room = FkTest.room
+  local p, target, distant = room.players[1], room.players[2], room.players[4]
+  local finished = false
+  FkTest.runInRoom(function()
+    prepare(p, room)
+    room:setCurrent(p)
+    for _, name in ipairs(slashNames) do
+      setSlashHistory(p, previous)
+      room:setPlayerProperty(target, "hp", 4)
+      local card = give(room, p, room:printCard(name, Card.Heart, 6))
+      local skill, extra = card:getSkill(p), {}
+      if previous > 0 then lu.assertNotIsTrue(p:canUse(card, extra), name) end
+      A.setCardEntries(card, { ignoreEntry })
+      lu.assertTrue(p:canUse(card, extra), name)
+      lu.assertTrue(p:canUseTo(card, target, extra), name)
+      lu.assertTrue(skill:targetFilter(p, target, {}, {}, card, extra), name)
+      lu.assertNotIsTrue(skill:targetFilter(p, distant, {}, {}, card, extra), name)
+      lu.assertNil(extra.bypass_times)
+      local data = use(room, p, target, card)
+      lu.assertEquals(A.getResult(data).triggered_count, 1, name)
+      lu.assertEquals(A.getResult(data).effects.ignore_times, 1, name)
+      lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), previous, name)
+      lu.assertEquals(target.hp, 3, name)
+    end
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
+function Testqiao_ignore_times:testGrantedSlashesBeforeLimit()
+  checkGrantedSlashes(0)
+end
+
+function Testqiao_ignore_times:testGrantedSlashesAfterLimit()
+  checkGrantedSlashes(1)
+end
+
+function Testqiao_ignore_times:testConvertedSlashOnlyUsesExplicitEntriesAndAssignedTokens()
+  local room = FkTest.room
+  local p, target = room.players[1], room.players[2]
+  local finished = false
+  FkTest.runInRoom(function()
+    prepare(p, room)
+    setSlashHistory(p, 1)
+    local a, b = give(room, p, physical(Card.Spade, 9)), give(room, p, physical(Card.Club, 5))
+    local card = Fk.skills.qiao__spear_skill:viewAs(p, { a.id, b.id })
+    local skill = card:getSkill(p)
+    lu.assertFalse(A.isAdaptationCard(card))
+    lu.assertNotIsTrue(p:canUse(card))
+    local data = { from = p, card = card, tos = { target }, extra_data = {} }
+    A.addEntry(data, ignoreEntry)
+    lu.assertTrue(p:canUse(card, data.extra_data))
+    lu.assertTrue(skill:targetFilter(p, target, {}, card.subcards, card, data.extra_data))
+    lu.assertNotIsTrue(p:canUse(card))
+    p.kingdom = "unknown"
+    lu.assertNotIsTrue(p:canUse(card, data.extra_data))
+    A.grantIgnore(data, "test_source", "use:1")
+    lu.assertTrue(p:canUseTo(card, target, data.extra_data))
+    lu.assertNil(data.extra_data.bypass_times)
+    lu.assertNotIsTrue(data.extra_data.qiao_adaptation_ignores[1].spent)
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
 function Testqiao_ignore_times:testBaolieOnlyBypassesForEligibleTargetsAndGujunStillLocksOnce()
   local T = __dofile("../../../tests/support/skill_test.lua")
   local room = FkTest.room
@@ -166,6 +235,14 @@ function Testqiao_ignore_times:testBaolieOnlyBypassesForEligibleTargetsAndGujunS
     local nine = give(room, p, physical(Card.Spade, 9))
     lu.assertNotIsTrue(p:canUse(plain))
     lu.assertNotIsTrue(p:canUse(nine))
+    room:setPlayerProperty(target, "hp", 3)
+    for _, name in ipairs(slashNames) do
+      local card = Fk:cloneCard(name)
+      A.setCardEntries(card, { ignoreEntry })
+      lu.assertTrue(p:canUseTo(card, target), name)
+      lu.assertNotIsTrue(p:canUseTo(card, low), name)
+      lu.assertNotIsTrue(card.skill:targetFilter(p, low, {}, {}, card), name)
+    end
     for i, card in ipairs({plain, nine}) do
       room:setPlayerProperty(target, "hp", 3)
       lu.assertTrue(p:canUse(card))

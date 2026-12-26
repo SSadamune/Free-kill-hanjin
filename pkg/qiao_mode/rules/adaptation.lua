@@ -44,8 +44,10 @@ end
 
 function A.getEntries(card, use)
   local entries = {}
-  for _, source in ipairs({ { "card", (card.extra_data or {}).qiao_adaptation or {} },
-    { "use", use and (use.extra_data or {}).qiao_adaptation_entries or {} } }) do
+  local onCard = card.extra_data and card.extra_data.qiao_adaptation
+  local onUse = use and use.extra_data and use.extra_data.qiao_adaptation_entries
+  if not onCard and not onUse then return entries end
+  for _, source in ipairs({ { "card", onCard or {} }, { "use", onUse or {} } }) do
     for i, value in ipairs(source[2]) do
       local entry = table.clone(value)
       entry.id = entry.id or source[1] .. ":" .. i
@@ -380,7 +382,7 @@ function A.ignoreTimesCandidate(room, player, card, use)
   return false
 end
 
--- 雷【杀】只对首目标检查次数，后续目标沿用本次出牌资格。
+-- 【杀】只对首目标检查次数，后续目标沿用本次出牌资格。
 local function exceedsSlashLimit(use)
   local player, card = use.from, use.card
   local target = use.tos and use.tos[1]

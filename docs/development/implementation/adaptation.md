@@ -55,7 +55,7 @@ A.grantIgnore(use, "another_effect")                -- 一个令牌，未指定�
 
 ### 8.3 实现接口
 
-- `A.ignoreTimesCandidate(room, player, card, use?)`：只读查询，供卡的 `cardskill.can_use` 和 `target_filter` 在次数已满时判断能否选择。不会锁条件或发事件。
+- [【杀】共用的次数检查](../../../pkg/qiao_mode/rules/slash_use_timing.lua)在选牌和选首目标时调用 `A.ignoreTimesCandidate(room, player, card, use?)`。读取实际使用的牌和本次请求显式携带的条目，转化牌不继承素材的应变。满足条件时只给当前检查传入放宽次数的参数副本，保留原请求和目标的次数判定，供〖阙足〗确认时使用。
 - `A.lockIgnoreTimes(room, use)`：幂等；在 `fk.PreCardUse` 调用，记录 `use.extra_data.qiao_adaptation_locked[entry.id]` 并按结果设置 `use.extraUse`。直接按规则 API 使用而未经过 `PreCardUse` 时，`A.prepare` 会补锁，但此时已晚于引擎记数，不能替代正式用牌路径。
 - `A.conditionSatisfied(room, player, condition)`：五种条件的只读判定，供 `A.snapshot` 和选牌阶段共用；`zhuzhan` 仍需在实际结算时询问，不能提前判定。
 - 孤军使用实际在场角色和公共势力比较。天兵人数修正由旗的技能计数适配独立提供，保留给技能人数统计与大小势力判断。[君张角专项](../../../tests/em_qun010_zhangjiao.lua)覆盖【无懈可击·孤军】、在场同势力角色、移出游戏、旗失效与超员。
@@ -65,7 +65,7 @@ A.grantIgnore(use, "another_effect")                -- 一个令牌，未指定�
 
 已有回归包括：`tests/card_reuse.lua` 的逐近弃远先弃后取、水淹七军助战后先弃装备再伤害；`tests/adaptation.lua` 的增减目标取消及成功事件、单纯打出不触发应变；`tests/card_deck.lua` 的全部 16 组、35 张实体牌及具体牌位元数据。
 
-反馈 254 涉及雷【杀】的首目标。通常次数用尽且没有应变放行时，选牌入口检查在场角色的次数豁免、指定目标、距离和禁止条件。〖豹烈〗允许对符合条件的目标出牌，此牌仍计次。孤军满足时仍由原有的 `PreCardUse` 流程独立锁定不计次效果，两者同时满足也只触发一次应变。
+反馈 254 涉及雷【杀】的首目标。普通、火、雷、冰【杀】共用次数检查。通常次数用尽且没有应变放行时，选牌入口检查在场角色的次数豁免、指定目标、距离和禁止条件。〖豹烈〗允许对符合条件的目标出牌，此牌仍计次。孤军满足时由 `PreCardUse` 独立锁定不计次效果，两者同时满足也只触发一次应变。[次数专项](../../../tests/ignore_times.lua)覆盖四种【杀】获赋应变前后的选牌和实际计次，以及转化结果、本次使用和指定条目令牌的作用范围。[交互专项](../../../tests/sp_skill_interactions.lua)通过汉晋出牌请求核对〖阙足〗的确认提示和回包。
 
 专项回归已补齐：逐近弃远在距离 1、目标仅一张手牌或装备时通过真实助战先弃后无牌可取；实际使用孤军闪取得所响应牌的正确实体材料，纯打出不触发，并覆盖多材料、无材料及已离开处理区；富甲借刀在真实无懈与内部杀询问中均无法响应；全部 16 组、35 张实体牌的条目、提示、标记及动态牌面文本一致。
 
