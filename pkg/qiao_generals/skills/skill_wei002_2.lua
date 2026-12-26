@@ -10,6 +10,7 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_wei002_2",
 }
 
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local function playableIds(player)
   local ids = {}
   for _, id in ipairs(table.simpleClone(player:getCardIds("he"))) do
@@ -24,7 +25,7 @@ end
 skill:addEffect(fk.AskForRetrial, {
   can_trigger = function(self, event, target, player, data)
     if data == nil or data.__qiao_wei002_2_retrial then return false end
-    return player:hasSkill(skill.name) and #playableIds(player) > 0
+    return player:hasSkill(skill.name) and not player:isNude()
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
@@ -34,11 +35,11 @@ skill:addEffect(fk.AskForRetrial, {
       max_num = 1,
       include_equip = true,
       skill_name = skill.name,
-      pattern = tostring(Exppattern { id = ids }),
+      pattern = Selection.cardPattern(ids),
       prompt = "#qiao__skill_wei002_2-ask",
       cancelable = true,
     })
-    if cards == nil or #cards ~= 1 then return false end
+    if cards == nil or #cards ~= 1 or not table.contains(playableIds(player), cards[1]) then return false end
     event:setCostData(self, { cards = cards })
     return true
   end,

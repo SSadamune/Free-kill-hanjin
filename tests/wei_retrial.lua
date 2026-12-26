@@ -99,13 +99,20 @@ function Testqiao_wei_retrial:testProhibitedCardCannotBePlayed()
 
   local oldInvoke, oldAsk = room().askToSkillInvoke, room().askToCards
   room().askToSkillInvoke = function() return true end
-  room().askToCards = function() return { chosen } end
+  local asked = 0
+  room().askToCards = function(_, _, params)
+    asked = asked + 1
+    lu.assertNotIsTrue(Exppattern:Parse(params.pattern):match(Fk:getCardById(chosen)))
+    return { chosen }
+  end
   local judge = { who = p1, reason = "qiao_test_judge", pattern = "." }
   local ok, err = pcall(function() inRoom(function() room():judge(judge) end) end)
   p2.prohibitResponse = oldProhibit
   room().askToSkillInvoke, room().askToCards = oldInvoke, oldAsk
   assert(ok, err)
   lu.assertNotEquals(judge.card and judge.card.id, chosen)
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(p2:usedSkillTimes(SKILL, Player.HistoryGame), 0)
   lu.assertTrue(table.contains(p2:getCardIds("h"), chosen))
 end
 

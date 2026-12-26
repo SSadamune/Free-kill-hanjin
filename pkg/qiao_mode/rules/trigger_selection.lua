@@ -22,6 +22,11 @@ function M.addNamedTrigger(skeleton, event, label, spec)
   end)
 end
 
+-- 空 ID 列表序列化后会丢失限制。0 是虚拟牌的 ID，手牌、装备和代弃实体牌均不匹配。
+function M.cardPattern(ids)
+  return tostring(Exppattern { id = #ids > 0 and ids or { 0 } })
+end
+
 function M.confirm(room, player)
   local frame = room.qiaoTriggerSelection
   if frame and frame.player == player and room.current_cost_skill == frame.skill then
