@@ -803,10 +803,12 @@ function LtkUI:getTargetTip(id)
 
   local photo = handler.scene:getAllItems("Photo")[id]
   if not photo then return tips end
+  local card = handler:getUsingCard()
+  local groupPreview = card and card.name == "qiao__fight_together"
   local role = TargetRoles.label(handler, id)
-  if not role and not (photo.enabled or photo.selected) then return tips end
+  if not role and not groupPreview and not (photo.enabled or photo.selected) then return tips end
   local room = Fk:currentRoom()
-  local target, card = room:getPlayerById(id), handler:getUsingCard()
+  local target = room:getPlayerById(id)
   if not RemovedTargets.isPresent(target) then return tips end
 
   tips = type(tips) == "table" and tips or {}
@@ -821,7 +823,14 @@ function LtkUI:getTargetTip(id)
 
   local player = handler.player
   local fixedUser = handler.extra_data and handler.extra_data.fix_user
-  if not card or not (photo.enabled or photo.selected) or (fixedUser and fixedUser ~= player.id) then return tips end
+  if not card or (fixedUser and fixedUser ~= player.id) then return tips end
+  -- 汉晋出牌请求与 QiaoActiveSkill 是不同子类，原生提示会跳过出牌请求。
+  -- 选定一个代表后，同组其余头像不可再选，仍需预览实际效果。
+  if groupPreview and not player:isProhibited(target, card) then
+    local selected = table.map(handler.selected_targets, Util.Id2PlayerMapper)
+    append(card:getSkill(player):targetTip(player, target, selected, handler.pendings, card, photo.enabled, handler.extra_data))
+  end
+  if not (photo.enabled or photo.selected) then return tips end
 
   local function appendFrom(owner, metadata)
     for _, skill in ipairs(owner:getAllSkills()) do

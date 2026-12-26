@@ -235,6 +235,30 @@ function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsA
   end)
 end
 
+function Testqiao_client_query_paths:testFightTogetherPreviewsGroupsWithoutSelectingExtraTargets()
+  local server = room()
+  local card = give(server.players[1], "qiao__fight_together", Card.Club, 12)
+  withCardWatermarks(server, function(request, _, client)
+    local handler = request("PlayCard")
+    local small, big, other = client.players[2], client.players[3], client.players[4]
+    local function hasTip(player, key)
+      return table.find(LtkUI:getTargetTip(player.id), function(t) return t.content == key end) ~= nil
+    end
+    handler:update("CardItem", card.id, "click", { selected = true })
+    lu.assertTrue(hasTip(big, "big_kingdom"))
+    lu.assertTrue(hasTip(small, "small_kingdom"))
+    other.chained = true
+    handler:update("Photo", big.id, "click", { selected = true })
+    lu.assertEquals(handler.selected_targets, { big.id })
+    lu.assertTrue(hasTip(big, "chained"))
+    lu.assertTrue(hasTip(other, "draw1"))
+    lu.assertFalse(hasTip(small, "chained"))
+    handler:update("Photo", big.id, "click", { selected = false })
+    lu.assertTrue(hasTip(other, "big_kingdom"))
+    handler:_finish()
+  end)
+end
+
 function Testqiao_client_query_paths:testLuyiSelectedTargetsHaveNoRoleWatermark()
   local server = room()
   local me, first, second = table.unpack(server.players, 1, 3)

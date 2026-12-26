@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **反馈 237、253**。[头像提示](implementation/skill-ui.md#角色状态标签)恢复【勠力同心】大小势力和同组效果预览，〖黠策〗按实际用牌记录及上限显示，结算不变。客户端查询 `client_query_paths` 30/30、`sp_batch08` 10/10 通过。
+
 - **反馈 228、243**。[〖穿心〗](implementation/generals/shi/qun024.md)的变更询问提供翼从原文和拒绝后果，[应变](implementation/adaptation.md)减目标战报写明移除的角色。请求与战报专项 `qun024_zhangren` 8/8、`adaptation_display` 19/19 通过。
 
 - **反馈 254**。雷【杀】在通常次数耗尽后检查〖豹烈〗可指定的首目标。[应变专项](implementation/adaptation.md)中 `tests/ignore_times.lua` 15/15 通过，覆盖普通雷【杀】、孤军未满足和同时满足时的选牌、目标与计次。
