@@ -226,11 +226,17 @@ function M.changeTo(room, player, isDeputy, chosen, options)
     local shown = isDeputy and player.deputyGeneral or player.general
     if shown ~= "anjiang" then player:hideGeneral(isDeputy) end
     if player.dead or positionName(player, isDeputy) ~= oldName then return false, "position_changed" end
+    local deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+    local pending = player.kingdom == "unknown" and deferred.pending(player)
     CardState.clearLeavingCardState(player, oldName, isDeputy)
     local private = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
     private.setStored(room, player, mark, chosen, function(owner)
       return (isDeputy and owner.deputyGeneral or owner.general) == "anjiang"
     end)
+    if pending then
+      local legal = Guest.pairKingdoms(room, player:getMark("__heg_general"), player:getMark("__heg_deputy"))
+      if #legal > 0 then deferred.store(room, player, legal) end
+    end
     local wrongPlace = isDeputy and Skill.MainPlace or Skill.DeputyPlace
     for _, name in ipairs(Fk.generals[chosen]:getSkillNameList(true)) do
       local sk = Fk.skills[name]

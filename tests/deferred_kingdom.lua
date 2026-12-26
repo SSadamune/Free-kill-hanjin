@@ -150,17 +150,62 @@ function Testqiao_deferred_kingdom:testHiddenExclusiveGongsunCannotBeRemoved()
   end)
 end
 
-function Testqiao_deferred_kingdom:testRemovingHiddenGuojiaLocksMengdaToWei()
-  opening({mengda, "qiao_heg__wei006"}, function(room, p)
-    lu.assertEquals(Deferred.options(room,p), {"wei"})
+local huangquan = "qiao_heg__shuwei052"
+local function checkNewDeputy(deputy, chuanxin)
+  opening({mengda, deputy}, function(room, p, attacker)
     local H = require "packages.hegemony.util"
     local E = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-    H.removeGeneral(p, true)
+    local discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
+    lu.assertEquals(Deferred.options(room,p), deputy == huangquan and {"wei","shu"} or {"wei"})
+    if chuanxin then attacker:revealGeneral(false) end
+    local calls = withAskKingdom("wei", function()
+      if not chuanxin then return H.removeGeneral(p, true) end
+      local name = "qiao__skill_qun024_1"
+      room:handleAddLoseSkills(attacker, name, nil, false, true)
+      fixture.withSkillRequests(room, name, {
+        askToSkillInvoke = function() return true end,
+        askToChoice = function(_, who, params)
+          if who == p then return "change" end
+          return params.choices[1]
+        end,
+      }, function()
+        room:damage{from=attacker, to=p, damage=1, card=Fk:cloneCard("qiao__slash")}
+      end)
+    end)
+    lu.assertEquals(calls, 0)
     lu.assertTrue(E.isSoldier(p.deputyGeneral))
-    lu.assertEquals({p.general,p.kingdom}, {"anjiang","wei"})
-    local calls = withAskKingdom("shu", function() p:revealGeneral(false) end)
-    lu.assertEquals({calls,p.general,p.kingdom}, {0,mengda,"wei"})
+    lu.assertTrue(discard.contains(room, deputy))
+    lu.assertEquals({p.general,p.kingdom,Deferred.options(room,p)}, {"anjiang","unknown",{"wei","shu"}})
+    local asks = withAskKingdom(function(legal)
+      lu.assertEquals(legal, {"wei","shu"})
+      return "shu"
+    end, function() p:revealGeneral(false) end)
+    lu.assertEquals({asks,p.general,p.kingdom}, {1,mengda,"shu"})
+    lu.assertNil(Deferred.options(room, p))
   end)
+end
+
+function Testqiao_deferred_kingdom:testHiddenChangeUsesNewPair()
+  opening({mengda, "qiao_heg__wei006"}, function(room, p)
+    lu.assertEquals(Deferred.options(room, p), {"wei"})
+    lu.assertTrue(Change.changeTo(room, p, true, huangquan, {hidden=true}))
+    lu.assertEquals({p.kingdom,Deferred.options(room,p)}, {"unknown",{"wei","shu"}})
+    FkTest.setNextReplies(p, {{"shu"}})
+    p:revealGeneral(false)
+    lu.assertEquals(p.kingdom, "shu")
+  end)
+end
+
+function Testqiao_deferred_kingdom:testRemovingGuojiaRestoresMengdaChoice()
+  checkNewDeputy("qiao_heg__wei006", false)
+end
+
+function Testqiao_deferred_kingdom:testRemovingHuangquanKeepsMengdaChoice()
+  checkNewDeputy(huangquan, false)
+end
+
+function Testqiao_deferred_kingdom:testChuanxinKeepsMengdaChoice()
+  checkNewDeputy(huangquan, true)
 end
 
 function Testqiao_deferred_kingdom:testDeathFlipLeavesFirstVanguardForNextLivingReveal()
@@ -445,7 +490,7 @@ function Testqiao_deferred_kingdom:testChangeDeclaresAtCapacityAndStillOffersDep
   lu.assertEquals({player:getMark("__heg_kingdom"), player.deputyGeneral}, {"shu", "anjiang"})
 end
 
-function Testqiao_deferred_kingdom:testHiddenExchangeRejectedAndOrdinaryRemovalResolvesFaction()
+function Testqiao_deferred_kingdom:testHiddenExchangeRejectedAndOrdinaryRemovalDefersFaction()
   local room = createRoom()
   local player = room.players[1]
   local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
@@ -455,13 +500,12 @@ function Testqiao_deferred_kingdom:testHiddenExchangeRejectedAndOrdinaryRemovalR
     hiddenPair(room, player)
     result, reason = exchange.exchange(room, {player=player, isDeputy=false}, {player=player, isDeputy=true})
     pending = Deferred.options(room, player)
-    FkTest.setNextReplies(player, {{"shu"}})
     heg.removeGeneral(player, true)
   end)
   lu.assertEquals({result, reason, pending}, {false, "not_revealed", {"wei","shu"}})
   lu.assertTrue(exchange.isSoldier(player.deputyGeneral))
-  lu.assertEquals({player.general, player.kingdom}, {"anjiang", "shu"})
-  lu.assertNil(Deferred.options(room, player))
+  lu.assertEquals({player.general, player.kingdom}, {"anjiang", "unknown"})
+  lu.assertEquals(Deferred.options(room, player), {"wei","shu"})
 end
 
 function Testqiao_deferred_kingdom:testForcedRevealSkipsFactionPrompt()

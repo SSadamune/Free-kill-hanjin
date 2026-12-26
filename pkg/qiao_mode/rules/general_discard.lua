@@ -86,6 +86,34 @@ function M.removeTo(player, isDeputy, skillName, receive)
   removal:exec()
 end
 
+-- 上游 RemoveGeneral:main 会先强制明置。初次亮将前移除暗牌时，保留移除事件、
+-- 收纳回调和弃牌堆分流，不让离场的牌决定势力或发动明置技能。
+local function removeHidden(event, H, orig)
+  local room, data = event.room, event.data
+  local player, deputy = data.who, data.isDeputy
+  local mark = deputy and "__heg_deputy" or "__heg_general"
+  local slot = deputy and "deputyGeneral" or "general"
+  data.origName = orig
+  if room.logic:trigger(H.GeneralRemoving, player, data) then room.logic:breakEvent(false) end
+  if player[slot] ~= "anjiang" or player:getMark(mark) ~= orig then return false end
+  for _, key in ipairs({"CompanionEffect", "HalfMaxHpLeft"}) do
+    player:setMark(key, 0)
+    player:doNotify("SetPlayerMark", {player.id, key, 0})
+  end
+  require("packages.qiao.pkg.qiao_mode.rules.general_card_state").clearLeavingCardState(player, orig, deputy)
+  if player:isFakeSkill("reveal_skill&") and not table.find(player._fake_skills, function(sk)
+    return sk:hasTag(Skill.Compulsory)
+  end) then player:loseFakeSkill("reveal_skill&") end
+  local blank = Fk.generals[orig].gender == General.Male and "blank_shibing" or "blank_nvshibing"
+  room:setPlayerProperty(player, slot, blank)
+  room:setPlayerMark(player, mark, blank)
+  player:filterHandcards()
+  room:sendLog{type = "#GeneralRemoved", from = player.id,
+    arg = deputy and "deputyGeneral" or "mainGeneral", arg2 = orig}
+  room:returnToGeneralPile({orig})
+  room.logic:trigger(H.GeneralRemoved, player, data)
+end
+
 ---Install the engine entry-point guards once per process. The guards are inert
 ---outside HanJin rooms, so other modes and upstream regressions keep working.
 function M.install()
@@ -105,6 +133,12 @@ function M.install()
     if not active(room) then return originalMain(self) end
     local player, deputy = data.who, data.isDeputy == true
     if Exchange.isRemovalProtected(player, deputy) then return false end
+    if player.kingdom == "unknown" and Exchange.publicGeneral(player, deputy) == "anjiang"
+      and require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").pending(player) then
+      local orig = Exchange.actualGeneral(player, deputy)
+      if not Fk.generals[orig] or Exchange.isSoldier(orig) then return false end
+      return removeHidden(self, H, orig)
+    end
     return originalMain(self)
   end
 
