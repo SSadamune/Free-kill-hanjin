@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 -- WEI017 李典 · 恂恂
 --
 -- 每回合首次摸牌前可以发动；自己回合内卜算4且恰好两张置底，回合外卜算2。
@@ -41,15 +42,16 @@ skill:addEffect(fk.BeforeDrawCard, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     if room.current == player then
+      local cards = Scry.cards(room, player, 4)
       room:askToGuanxing(player, {
-        cards = room:getNCards(4),
-        top_limit = { 2, 2 },
+        cards = cards,
+        top_limit = { #cards - 2, #cards - 2 },
         bottom_limit = { 2, 2 },
         skill_name = skill.name,
       })
     else
       room:askToGuanxing(player, {
-        cards = room:getNCards(2),
+        cards = Scry.cards(room, player, 2),
         skill_name = skill.name,
       })
     end

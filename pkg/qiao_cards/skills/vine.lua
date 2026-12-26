@@ -36,7 +36,7 @@ end
 skill:addEffect(fk.PreCardEffect, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
-    return data.to == player and player:hasSkill(skill.name)
+    return data.to == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.card ~= nil and skill.nullifiesCard(data.card)
   end,
   on_use = function(self, event, target, player, data)
@@ -52,7 +52,7 @@ skill:addEffect(fk.PreCardEffect, {
 skill:addEffect(fk.DamageInflicted, {
   mute = true,
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.damageType == fk.FireDamage
   end,
   on_use = function(self, event, target, player, data)

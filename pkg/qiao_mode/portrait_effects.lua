@@ -56,6 +56,18 @@ local function grantsForTurn(value)
 end
 
 local entries = {
+  { "qiao_wumei-turn", "qiao__skill_wei100_1", function(hp)
+    return "此额外回合开始时体力为" .. hp .. "，结束时回复或失去体力至该值。", tostring(hp)
+  end },
+  { "qiao_qirang-turn", "qiao__skill_shu061_1", function(shown)
+    return "展示了" .. shown.label .. "牌，本回合结束时与牌堆顶牌比较点数、颜色和类别。", shown.label
+  end },
+  { "qiao_xundao-turn", "qiao__skill_jin101_2", function(n)
+    return "本回合亮出" .. (3 + n) .. "张牌，至多使用其中" .. (1 + n) .. "张类别各不同的牌。", "+" .. n
+  end },
+  { "qiao_dujie-turn", "qiao__skill_jin101_1", function(n)
+    return "本回合每次受到的伤害-" .. n .. "。", "-" .. n
+  end },
   { Qianxi.RESTRICTIONS, "qiao__skill_shu019_2", function(_, player)
     local colors = colorsText(Qianxi.colorsFor(player))
     if colors == "" then return end

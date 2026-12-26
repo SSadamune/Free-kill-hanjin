@@ -111,6 +111,15 @@ function M.installServer(room)
     room[method] = function(self, player, params)
       local request = table.simpleClone(params)
       request.extra_data = table.simpleClone(params.extra_data or {})
+      -- 例如〖求签〗按通常次数使用。此选项只认服务端询问参数，
+      -- 回包不能自行把一般效果的【杀】改为计次使用。
+      if method == "askToUseVirtualCard" and params.qiao_regular_use then
+        request.extra_data.bypass_times, request.extra_data.extraUse = false, false
+        request.skip = true
+        local use = markIdleUse(ask(self, player, request))
+        if use and not params.skip then self:useCard(use) end
+        return use
+      end
       request.extra_data[EFFECT_REQUEST] = true
       return M.applyEffectUse(ask(self, player, request))
     end

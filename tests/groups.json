@@ -280,5 +280,22 @@
       "sp_batch08",
       "sp_skill_interactions"
     ]
+  },
+  {
+    "name": "miaoxian",
+    "expected_seconds": 45,
+    "timeout_seconds": 100,
+    "suites": [
+      "miaoxian_han",
+      "miaoxian_scry",
+      "miaoxian_zhouqun",
+      "miaoxian_gexuan",
+      "miaoxian_turn",
+      "miaoxian_wufan",
+      "miaoxian_zhang",
+      "miaoxian_dianhua_extra",
+      "miaoxian_roster",
+      "miaoxian_jin"
+    ]
   }
 ]

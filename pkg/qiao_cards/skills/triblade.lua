@@ -32,7 +32,7 @@ end
 
 skill:addEffect(fk.Damage, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.to ~= nil and not data.to.dead
       and slashDamageEffect(player.room, data, data.to, player) ~= nil
       and Discard.discardableCount(player, payment) > 0

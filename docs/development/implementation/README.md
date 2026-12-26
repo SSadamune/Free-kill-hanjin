@@ -20,6 +20,7 @@
 - [翼从专属技能](generals/retinues.md)
 - [纵横捭阖](generals/zongheng.md)
 - [SP 武将](generals/sp.md)
+- [隐世·妙仙的普通武将](generals/miaoxian.md)
 
 <a id="效果分类"></a>
 

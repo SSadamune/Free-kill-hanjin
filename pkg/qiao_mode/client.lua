@@ -288,6 +288,9 @@ function QiaoClient:sendDataToUI(data)
   self:notifyUI("QiaoSelectionFinished", {})
   self:notifyUI("QiaoRobotNamesChanged", {})
   self:notifyUI("QiaoNewGame", {})
+  -- 重连和中途旁观由房间摘要恢复，未必再收到单独的 SetBanner。
+  local pending = self:getBanner("qiao_yingyan_pending")
+  if pending then self:notifyUI("QiaoYingyan", { pending }) end
 end
 
 function QiaoClient:skillStates(playerId)
@@ -581,6 +584,7 @@ end
 function QiaoClient:handleSetBanner(data)
   BaseClient.handleSetBanner(self, data)
   -- The base client forwards only visible (@) banners to QML.
+  if data[1] == "qiao_yingyan_pending" then self:notifyUI("QiaoYingyan", { data[2] }) end
   if data[1] == Han.TRICK_BANNER then
     self:notifyUI("QiaoPileActionChanged", {})
   end
