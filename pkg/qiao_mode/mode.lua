@@ -453,8 +453,9 @@ function M.create(base, name)
       require("packages.qiao.pkg.qiao_mode.rules.only_as").installServer(self.room)
       require("packages.qiao.pkg.qiao_generals.util.bian_common").installServer(self.room)
       self.room:addSkill("qiao__quan_rules")
-      -- heg_rule 的这两个阶段效果仅负责添加和移除原版合纵按钮。
-      for _, event in ipairs({ fk.EventPhaseStart, fk.EventPhaseEnd }) do
+      -- 阶段效果只管理原版合纵按钮。明置后的身份与判胜由汉晋规则统一处理，
+      -- 避免上游遍历人数表首项判胜或在死者只翻出主将时直接结束游戏。
+      for _, event in ipairs({ fk.EventPhaseStart, fk.EventPhaseEnd, fk.GeneralShown }) do
         self.skill_table[event] = table.filter(self.skill_table[event] or {}, function(skill)
           return skill:getSkeleton().name ~= "heg_rule"
         end)

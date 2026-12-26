@@ -462,7 +462,7 @@ end
 --- 明置时归一溢出转野的私有身份。
 ---
 --- 引擎在 `GeneralShown` 之前已把人数溢出的角色 `kingdom` 设为 `wild`，但其
---- `role` 仍是初始常规势力。上游 `heg_rule` 会按 `role` 属于 `all_kingdoms`
+--- `role` 仍是初始常规势力。国号选择会按 `role` 属于 `all_kingdoms`
 --- 弹出“野心家建国”。外部 FAQ 的“暴露野心/拉拢人心”只针对未明置的野心家
 --- 专属武将，人数溢出转野的普通武将没有建国依据；这里只把仍为常规势力的
 --- 私有身份归一为 `wild`，已建立的 `wild`/国号/特殊身份不覆盖。
@@ -807,37 +807,52 @@ local function exposeAmbition(room, alive)
   end)
   if #hidden == 0 then return false end
   room:sortByAction(hidden)
-  -- 上游 GeneralShown 在唯一幸存者明置时会直接 gameOver，即使嵌套的
-  -- getWinner 返回空串。只在本房间强制明置期间跳过该条规则，保留其他触发。
-  local effects = room.logic.skill_table[fk.GeneralShown]
-  local index, rule
-  for i, effect in ipairs(effects) do
-    if effect:getSkeleton().name == "heg_rule" then
-      index, rule = i, table.remove(effects, i)
-      break
-    end
-  end
   room:setTag(ambitionTag, "show")
   local ok, err = pcall(function()
     for _, p in ipairs(hidden) do
       room:setPlayerMark(p, "_wild_final_end", 1)
       p:revealGeneral(false)
-      if not room:getTag("TheFirstToShowRewarded") then room:setTag("TheFirstToShowRewarded", p.id) end
-      room:setPlayerMark(p, "hasShownMainGeneral", 1)
+    end
+    room:setTag(ambitionTag, "recruit")
+    for _, p in ipairs(hidden) do
+      if not p.dead and not p:isRemoved() and p.kingdom == "wild" then recruit(room, p) end
     end
   end)
-  if rule then table.insert(effects, index, rule) end
-  if ok then
-    room:setTag(ambitionTag, "recruit")
-    ok, err = pcall(function()
-      for _, p in ipairs(hidden) do
-        if not p.dead and not p:isRemoved() and p.kingdom == "wild" then recruit(room, p) end
-      end
-    end)
-  end
   room:setTag(ambitionTag, nil)
   if not ok then error(err, 0) end
   return true
+end
+
+-- 汉晋模式接管上游 GeneralShown。先同步身份和首亮记录，保留上游
+-- GeneralRevealed 的奖励。君主升变和人数超限已由汉晋规则单独结算。
+function M.on_general_shown(room, player, data)
+  if not player.dead and not room:getTag("TheFirstToShowRewarded") then
+    room:setTag("TheFirstToShowRewarded", player.id)
+  end
+  if data.m and player:getMark("hasShownMainGeneral") == 0 then
+    room:setPlayerMark(player, "hasShownMainGeneral", 1)
+  end
+  if player.kingdom == "wild" and not player.dead and player:getMark("_wild_gained") == 0 then
+    H.wildChooseKingdom(player, data.m or data.d)
+  elseif player:getMark("__heg_join_wild") == 0 and player:getMark("__heg_construct_wild") == 0 then
+    if player:getMark("__heg_wild") == 0 then
+      setPrivateRole(room, player, player.kingdom)
+    elseif player.general == "anjiang" then
+      setPrivateRole(room, player, player:getMark("__heg_kingdom"))
+    end
+  end
+
+  -- 死亡翻牌和暴露野心由外层完成整批操作后统一判胜。普通明置只在
+  -- 存活者均已定势力时检查，不使用含将旗加成或零值键的势力人数表。
+  if player.dead or room:getTag(ambitionTag) or room:getTag("SkipGameRule") then return end
+  if table.find(room.alive_players, function(p)
+    return not p.surrendered and isUnknown(p.kingdom)
+  end) then return end
+  local winner = room:getGameMode():getWinner(player)
+  if winner ~= "" then
+    room:gameOver(winner)
+    return true
+  end
 end
 
 local function independentWild(p)
