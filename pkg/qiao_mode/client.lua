@@ -401,6 +401,16 @@ function QiaoPlayCard:setSkillPrompt(skill, selectedCards)
   if self.edictSelection and skill.name == Han.BANNER and exhaustedActiveSkill(self, Han.BANNER) then
     return self:setPrompt("#qiao__han001_zhaoshu-placed")
   end
+  if #self.selected_targets > 0 and self.player:hasShownSkill("qiao__skill_jin046_1") then
+    -- 转化牌按实际使用的【杀】判断，不读取素材的应变条目。
+    local card = self:getUsingCard()
+    if card and card.trueName == "slash" and Adaptation.requiredQuezuEntry(Fk:currentRoom(), {
+      from = self.player, card = card, tos = table.map(self.selected_targets, Util.Id2PlayerMapper),
+      extra_data = self.extra_data,
+    }) then
+      return self:setPrompt("#qiao__slash_quezu")
+    end
+  end
   return ReqPlayCard.setSkillPrompt(self, skill, selectedCards)
 end
 

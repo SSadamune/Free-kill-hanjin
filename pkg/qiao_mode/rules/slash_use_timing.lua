@@ -1,3 +1,4 @@
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
 
 local idleUses = setmetatable({}, { __mode = "k" })
@@ -41,25 +42,54 @@ function M.requestBypassesTimes(extra)
   return extra and (extra.bypass_times or extra[EFFECT_REQUEST])
 end
 
-local function slashRequestData(extra)
-  if M.requestBypassesTimes(extra) and not extra.bypass_times then
-    return M.effectTargetData(extra)
+-- 仅为本次选牌、选首目标放宽次数。不要写回请求或修改 withinTimesLimit，
+-- 否则确认时无法分辨目标本来就合法，还是必须发动〖阙足〗。
+local function slashRequestData(player, card, extra, ignoreTimesCandidate)
+  if extra and extra.bypass_times then return extra end
+  if M.requestBypassesTimes(extra) then return M.effectTargetData(extra) end
+  local room = Fk:currentRoom()
+  if player.phase == Player.Play and card and card.trueName == "slash" and Modes.inRoom(room) then
+    local use = { from = player, card = card, extra_data = extra }
+    if ignoreTimesCandidate(room, player, card, use) then
+      return M.effectTargetData(extra)
+    end
   end
   return extra
 end
 
+-- 引擎的 canUseTo 通过 fix_targets 指定目标。通常次数耗尽后，只有该范围内
+-- 合法的首目标能让〖豹烈〗等目标修正放行，且此时仍照常计次。
+local function canUseSlash(self, player, card, extra)
+  if player:prohibitUse(card) then return false end
+  return (extra and extra.bypass_times) or player.phase ~= Player.Play
+    or self:withinTimesLimit(player, Player.HistoryPhase, card, "slash")
+    or table.find(Fk:currentRoom():getPresentPlayers(), function(to)
+      local fixed = extra and extra.fix_targets
+      return to ~= player and (not fixed or table.contains(fixed, to.id))
+        and self:withinTimesLimit(player, Player.HistoryPhase, card, "slash", to)
+        and Util.CardTargetFilter(self, player, to, {}, card.subcards, card, extra)
+    end) ~= nil
+end
+
 --- 两端按请求上下文检查【杀】，混合用牌请求中的其他牌仍遵循原参数。
-function M.installCardChecks()
+function M.installCardChecks(ignoreTimesCandidate)
+  local standardCanUse = Fk.skills.slash_skill.canUse
   for _, card in pairs(Fk.all_card_types) do
     local skill = card.trueName == "slash" and card.skill
     if skill and not wrappedCardSkills[skill] then
       wrappedCardSkills[skill] = true
       local canUse, targetFilter = skill.canUse, skill.targetFilter
       function skill:canUse(player, card, extra)
-        return canUse(self, player, card, slashRequestData(extra))
+        local data = slashRequestData(player, card, extra, ignoreTimesCandidate)
+        -- 仅替换标准【杀】的选牌判断，保留其他牌技能自定义的使用条件。
+        if canUse == standardCanUse and Modes.inRoom(Fk:currentRoom()) then
+          return canUseSlash(self, player, card, data)
+        end
+        return canUse(self, player, card, data)
       end
       function skill:targetFilter(player, target, selected, cards, card, extra)
-        return targetFilter(self, player, target, selected, cards, card, slashRequestData(extra))
+        local data = slashRequestData(player, card, extra, ignoreTimesCandidate)
+        return targetFilter(self, player, target, selected, cards, card, data)
       end
     end
   end
