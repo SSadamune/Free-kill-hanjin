@@ -865,37 +865,106 @@ function Testqiao_deferred_kingdom:testLastSurvivorExposesAmbition()
   checkAmbition(false, false, true)
 end
 
-function Testqiao_deferred_kingdom:testEndgameKillOfDoubleHiddenOpponentLetsVictimChoose()
+-- 将旗适配保留群 0。只改变人数表的遍历顺序，实际玩家势力和明置流程不变。
+local function withCountOrder(first, fn)
+  local H = require "packages.hegemony.util"
+  local original = H.getKingdomPlayersNum
+  H.getKingdomPlayersNum = function(...)
+    local counts = original(...)
+    if counts.shu ~= 2 or counts.qun ~= 0 then return counts end
+    local keys = {first, first == "qun" and "shu" or "qun"}
+    for k in pairs(counts) do
+      if k ~= "qun" and k ~= "shu" then table.insert(keys, k) end
+    end
+    return setmetatable(counts, {__pairs = function(t)
+      local i = 0
+      return function()
+        i = i + 1
+        local key = keys[i]
+        if key then return key, t[key] end
+      end
+    end})
+  end
+  local ok, err = pcall(fn)
+  H.getKingdomPlayersNum = original
+  if not ok then error(err, 0) end
+end
+
+local function lastReveal(first, wild, accept)
+  local pair = wild and {wildGongsun, mengda} or {mengda, huangquan}
+  opening(pair, function(room, p, enemy, _, wang)
+    wang:revealGeneral(false)
+    enemy:revealGenerals()
+    eliminateOthersAs(room, {p,enemy,wang}, "wu")
+    room:setCurrent(wang)
+    local requests, results = {}, {}
+    local ask, finish = room.askToChoice, room.gameOver
+    room.askToChoice = function(self, who, params)
+      if params.prompt == "#wild-choose" then
+        table.insert(requests, who.id)
+        return "heg_hanr"
+      elseif params.prompt == "#wild_join-choose" then
+        table.insert(requests, who.id)
+        return accept and params.choices[1] or "Cancel"
+      end
+      return ask(self, who, params)
+    end
+    room.gameOver = function(_, winners) table.insert(results, table.map(winners, Util.IdMapper)) end
+    room:killPlayer{who=enemy, killer=wang}
+    lu.assertEquals({p.kingdom, #results, #requests}, {"unknown",0,0})
+    FkTest.setNextReplies(p, {{"shu"}})
+    withCountOrder(first, function() p:revealGeneral(wild) end)
+    room.askToChoice, room.gameOver = ask, finish
+    lu.assertEquals(requests, wild and {p.id,wang.id} or {})
+    lu.assertEquals({p.general,p.kingdom}, wild and {wildGongsun,"wild"} or {mengda,"shu"})
+    lu.assertEquals(wang.kingdom, accept and "wild" or "shu")
+    lu.assertEquals(results, wild and not accept and {} or {{p.id,wang.id}})
+    if accept then lu.assertEquals({p.role, wang.role}, {"heg_hanr","heg_hanr"}) end
+  end)
+end
+
+for _, first in ipairs({"qun","shu"}) do
+  Testqiao_deferred_kingdom["testLastRevealOrdinary_" .. first] = function() lastReveal(first, false, false) end
+  Testqiao_deferred_kingdom["testLastRevealAccept_" .. first] = function() lastReveal(first, true, true) end
+  Testqiao_deferred_kingdom["testLastRevealReject_" .. first] = function() lastReveal(first, true, false) end
+end
+
+local function deathFlipBeforeGameOver(choice)
   local room = createRoom()
   local killer, victim = room.players[1], room.players[2]
-  local capturedWinners
-  local origGameOver = room.gameOver
-  room.gameOver = function(_, winners)
-    capturedWinners = winners
-  end
-  local ok, err = pcall(function()
-    FkTest.runInRoom(function()
-      fixture.installDualGenerals(room, killer, {
-        main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
-      })
-      hiddenPair(room, victim)
-      eliminateOthersAs(room, { killer, victim }, "wu")
-    end)
-    local calls = withAskKingdom("wei", function()
-      FkTest.runInRoom(function()
-        room:killPlayer { who = victim, killer = killer }
-      end)
-    end)
-    lu.assertEquals(calls, 1, "终局击杀双暗多候选普通对手前须先完成死亡翻牌选势力")
-    lu.assertEquals(victim.kingdom, "wei")
-    lu.assertEquals(victim.general, DUAL_A)
-    lu.assertEquals(victim.deputyGeneral, DUAL_B)
-    lu.assertTrue(type(capturedWinners) == "table", "应产生最终胜者列表")
-    lu.assertTrue(table.contains(capturedWinners, killer))
-    lu.assertTrue(table.contains(capturedWinners, victim), "死者选定同势力后应计入胜者")
+  local main, deputy = "qiao_heg__qunwei048", "qiao_heg__qunwei066"
+  local finish, calls, first = room.gameOver, 0
+  FkTest.runInRoom(function()
+    fixture.installDualGenerals(room, killer, {
+      main = "qiao_heg__qun024", deputy = "qiao_heg__qun013", kingdom = "qun",
+    })
+    fixture.installDualGenerals(room, victim, {main=main, deputy=deputy, kingdom="qun"})
+    victim:hideGeneral(false)
+    victim:hideGeneral(true)
+    room:setPlayerProperty(victim, "kingdom", "unknown")
+    Deferred.store(room, victim, {"qun","wei"})
+    eliminateOthersAs(room, {killer, victim}, "wu")
   end)
-  room.gameOver = origGameOver
-  if not ok then error(err, 0) end
+  room.gameOver = function(self, winners)
+    calls = calls + 1
+    first = first or {victim.general, victim.deputyGeneral, victim.kingdom, table.map(winners, Util.IdMapper)}
+    return finish(self, winners)
+  end
+  local asks = withAskKingdom(choice, function()
+    FkTest.runInRoom(function() room:killPlayer{who=victim, killer=killer} end)
+  end)
+  room.gameOver = finish
+  lu.assertTrue(room.game_finished)
+  lu.assertEquals({asks,calls}, {1,1})
+  lu.assertEquals(first, {main,deputy,choice,choice == "qun" and {killer.id,victim.id} or {killer.id}})
+end
+
+function Testqiao_deferred_kingdom:testEndgameKillOfDoubleHiddenOpponentLetsVictimChoose()
+  deathFlipBeforeGameOver("qun")
+end
+
+function Testqiao_deferred_kingdom:testEndgameKillOfDoubleHiddenOpponentChoosingOtherFaction()
+  deathFlipBeforeGameOver("wei")
 end
 
 function Testqiao_deferred_kingdom:testSoleDoubleHiddenSurvivorChoosesWinningFaction()
