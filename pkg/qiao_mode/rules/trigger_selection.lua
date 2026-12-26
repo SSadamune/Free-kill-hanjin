@@ -108,7 +108,9 @@ end
 -- Keep the visible list even when only one option is available, so the engine
 -- cannot auto-return it and disabled alternatives are still explained.
 function M.askOption(room, player, params)
-  if #params.choices == 0 then return end
+  -- 可取消的选项栏可只显示禁用项，避免通过是否发出请求暴露手牌。
+  if #params.choices == 0 and not (params.buttons and params.cancelable ~= false
+    and params.all_choices and #params.all_choices > 0) then return end
   local choices = table.simpleClone(params.choices)
   local all = table.simpleClone(params.all_choices or params.choices)
   local cancelable = params.cancelable ~= false

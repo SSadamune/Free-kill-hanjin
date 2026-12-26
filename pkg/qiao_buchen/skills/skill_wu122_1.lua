@@ -25,10 +25,8 @@ local function materials(player, target)
 end
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
-    if data.phase ~= Player.Start or not player:hasSkill(skill.name)
-      or target.dead or target:isRemoved() or not B.same(target, player) then return false end
-    local slashes, black = materials(player, target)
-    return #slashes > 0 or #black > 0
+    return data.phase == Player.Start and player:hasSkill(skill.name)
+      and not target.dead and not target:isRemoved() and B.same(target, player)
   end,
   on_cost = function(self, event, target, player)
     local room = player.room
@@ -38,6 +36,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if #black > 0 then table.insert(choices, "qiao_zhuanxing_supply") end
     local action = require("packages.qiao.pkg.qiao_mode.rules.trigger_selection").askOption(room, player, {
       choices = choices, skill_name = skill.name, buttons = true,
+      all_choices = { "qiao_zhuanxing_slash", "qiao_zhuanxing_supply" },
     })
     if not action then return false end
     local ids = action == "qiao_zhuanxing_slash" and slashes or black

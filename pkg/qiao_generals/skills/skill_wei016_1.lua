@@ -9,7 +9,7 @@ local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 --
 -- 发动确认并入这一次弃牌请求，不再另发 askToSkillInvoke：取消请求即不发动；
 -- 请求返回空（没有合法成本）也不发动。被禁止弃置的基本牌不能支付消耗，也
--- 不计入可选张数。发动前与选牌时共用基本牌消耗条件，包含合法的代弃牌。
+-- 不计入可选张数。手牌内容只影响可选牌和确认，不影响是否收到询问。
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei016_1",
 }
@@ -26,7 +26,6 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target ~= player and data.phase == Player.Start
       and player:hasSkill(skill.name) and target:isAlive()
-      and Discard.check(player, basicPayment).executable
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
@@ -41,9 +40,7 @@ skill:addEffect(fk.EventPhaseStart, {
       cancelable = true,
       skip = true,
     })
-    if #cards == 0 or not table.every(cards, function(id) return table.contains(basic, id) end) then
-      return false
-    end
+    if not Discard.canPay(player, cards, basicPayment) then return false end
     event:setCostData(self, { cards = cards, to = target })
     return true
   end,

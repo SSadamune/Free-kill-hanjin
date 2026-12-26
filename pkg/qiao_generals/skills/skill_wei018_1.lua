@@ -87,7 +87,6 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
       and player.phase == Player.Finish
-      and table.find(player:getCardIds("he"), function(id) return hasDestination(player.room, id) end) ~= nil
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
