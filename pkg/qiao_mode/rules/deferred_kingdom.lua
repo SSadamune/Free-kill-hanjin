@@ -29,6 +29,20 @@ function M.enabled(room)
   return room:getSettings(M.settingKey) ~= false
 end
 
+local function soldier(name)
+  return require("packages.qiao.pkg.qiao_mode.rules.general_exchange").isSoldier(name)
+end
+
+-- 移除、〖穿心〗和普通士兵转翼从后，士兵不限制剩余武将牌。
+local function remainingOptions(room, main, deputy)
+  local name = soldier(deputy) and main or deputy
+  if soldier(name) then return end
+  local entry = Guest.factionsOf(room, name)
+  if not entry then return end
+  if entry.wild then return {"wild"} end
+  return entry.kingdoms
+end
+
 ---@param room Room
 ---@param player ServerPlayer
 ---@return string[]?
@@ -38,10 +52,17 @@ function M.options(room, player)
   if type(stored) ~= "table" then return nil end
   local main = player:getMark("__heg_general")
   local deputy = player:getMark("__heg_deputy")
-  -- 新格式记录候选所属的主副将牌。配将被变更或被测试夹具替换后，旧候选
-  -- 不再适用，直接清除，避免把其他配将的势力继续算作可能势力。
+  -- 首次明置前配将可以改变。只有仍处于待声明状态的角色才重算候选。
   if stored.options ~= nil then
     if stored.main ~= main or stored.deputy ~= deputy then
+      if isUnknown(player.kingdom) and ((soldier(deputy) and stored.main == main)
+        or (soldier(main) and stored.deputy == deputy)) then
+        local options = remainingOptions(room, main, deputy)
+        if options and #options > 0 then
+          M.store(room, player, options)
+          return options
+        end
+      end
       M.clear(room, player)
       return nil
     end
@@ -115,6 +136,7 @@ local function currentCard(player, isDeputy)
 end
 
 local function cardKingdoms(room, name)
+  if soldier(name) then return end
   local entry = name and Guest.factionsOf(room, name)
   if entry == nil or entry.wild then return nil end
   return entry.kingdoms
@@ -188,7 +210,8 @@ function M.commit(room, player, kingdom, forceProperty)
   if forceProperty then
     room:setPlayerProperty(player, "kingdom", kingdom)
   elseif kingdom ~= "wild" and isUnknown(player.kingdom)
-    and (player.general ~= "anjiang" or player.deputyGeneral ~= "anjiang") then
+    and ((player.general ~= "anjiang" and not soldier(player.general))
+      or (player.deputyGeneral ~= "anjiang" and not soldier(player.deputyGeneral))) then
     room:setPlayerProperty(player, "kingdom", kingdom)
   end
 end

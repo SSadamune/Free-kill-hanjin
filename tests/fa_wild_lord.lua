@@ -37,6 +37,61 @@ local function ascend(room, p)
   lu.assertEquals(p:getMark("@!!wild"), oldMark)
 end
 
+local function checkFactionCounts(joined)
+  run(function(room, lord, owner, other, opponent)
+    local mz, fy, zz = "qiao__skill_han001_2", "qiao__skill_han013_1", "qiao__skill_han050_1"
+    local limits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
+    ascend(room, lord)
+    fixture.installDualGenerals(room, owner, {main="qiao_heg__han001", deputy="qiao_heg__han013"})
+    for i = 5, 8 do room:setPlayerProperty(room.players[i], "kingdom", "shu") end
+    room:setPlayerProperty(opponent, "kingdom", "han")
+    if joined then
+      other:hideGeneral(false)
+      other:hideGeneral(true)
+      room:setPlayerProperty(other, "kingdom", "unknown")
+      other:revealGeneral(false)
+    else
+      room:setPlayerProperty(other, "kingdom", "wild")
+      room:setPlayerProperty(other, "role_shown", false)
+    end
+    lu.assertEquals(other.kingdom, "wild")
+    lu.assertEquals(H.compareKingdomWith(lord, other), joined)
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    local n = joined and 3 or 4
+    local function check(me)
+      lu.assertEquals(Fk.skills[mz]:getMinCardNum(me), n - 1)
+      for _, name in ipairs({fy, zz}) do
+        lu.assertEquals(Fk.skill_skels[name]:getMaxUseTime(me, Player.HistoryPhase), n)
+      end
+    end
+    check(owner)
+    clients.run(room, function(ps) check(ps[owner.seat]) end)
+    local hand = owner:getCardIds("h")
+    lu.assertEquals(limits.validReply(room, owner, FkTest.ReplyUseSkill(mz, {opponent}, {hand[1], hand[2]})), joined)
+    lu.assertTrue(limits.validReply(room, owner, FkTest.ReplyUseSkill(mz, {opponent}, {hand[1], hand[2], hand[3]})))
+    owner:setSkillUseHistory(fy, 3, Player.HistoryPhase)
+    local a = room:printCard("qiao__slash", Card.Spade, 13).id
+    local b = room:printCard("qiao__jink", Card.Heart, 2).id
+    room:obtainCard(owner, a, false, fk.ReasonJustMove)
+    room:obtainCard(opponent, b, false, fk.ReasonJustMove)
+    FkTest.setNextReplies(owner, {FkTest.ReplyChooseCards({a})})
+    FkTest.setNextReplies(opponent, {FkTest.ReplyChooseCards({b})})
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(fy, {opponent}, {}))
+    lu.assertEquals(owner:usedSkillTimes(fy, Player.HistoryPhase), n)
+    lu.assertEquals(table.contains(owner:getCardIds("h"), a), joined)
+    lu.assertEquals(table.contains(opponent:getCardIds("h"), b), joined)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testJoinedWildsCountAsOneFaction()
+  checkFactionCounts(true)
+end
+
+function Testqiao_fa_wild_lord:testIndependentWildsCountSeparately()
+  checkFactionCounts(false)
+end
+
 function Testqiao_fa_wild_lord:testOnlyOneVersionBothFamiliesAndNaturalWildJoins()
   run(function(room, p, jin, ally, exclusive)
     for _, name in ipairs({"wei002","jin009"}) do lu.assertEquals(V.lord_version("qiao_heg__" .. name), W.general) end

@@ -844,20 +844,8 @@ function M.removePlayerThisTurn(room, target)
   return true
 end
 
---- 统计当前在场已确定势力数（每个独立野心家单独计，君主野整合为一，未确定势力不计）。
-function M.factionCount(player)
-  local room = Fk:currentRoom()
-  if room == nil then return 0 end
-  local H = require "packages.hegemony.util"
-  local seen, count = {}, 0
-  for _, p in ipairs(room:getPresentPlayers()) do
-    local key = H.getKingdom(p)
-    if key ~= nil and key ~= "" and key ~= "unknown" and not seen[key] then
-      seen[key] = true
-      count = count + 1
-    end
-  end
-  return count
+function M.factionCount()
+  return require("packages.qiao.pkg.qiao_mode.rules.kingdom_size").countPresent()
 end
 
 function M.hegMarkKey(kind)

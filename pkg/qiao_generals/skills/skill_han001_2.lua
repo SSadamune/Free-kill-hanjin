@@ -11,21 +11,10 @@ local skill = fk.CreateSkill {
 
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
--- 未定势力时，场上所有已确定势力均计入。只读取此时的公开状态。
+local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
+
 local function minimumCards(player)
-  local seen, count = {}, 0
-  for _, p in ipairs(Fk:currentRoom():getPresentPlayers()) do
-    if p ~= player then
-      local kingdom = p.kingdom
-      if kingdom == "wild" then
-        count = count + 1
-      elseif kingdom ~= "unknown" and kingdom ~= player.kingdom and not seen[kingdom] then
-        seen[kingdom] = true
-        count = count + 1
-      end
-    end
-  end
-  return math.max(1, count)
+  return math.max(1, KingdomSize.countPresent(player))
 end
 
 local function ownedCards(player)
