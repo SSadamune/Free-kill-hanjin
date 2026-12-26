@@ -155,7 +155,8 @@ local function pay(player, choice)
   local card = item.owner:getVirtualEquip(item.id) or Fk:getCardById(item.id)
   if card.name ~= item.name or card.color ~= item.color or not item.skill:isEffectable(player) then return false end
   room:moveCardTo(payment, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, M.name, nil, true, player)
-  return room:getCardArea(payment) == Card.DiscardPile and Present.isPresent(player)
+  -- 合法执行移去动作即支付，势力锦囊等改道不影响借用。
+  return Present.isPresent(player)
 end
 
 function M.use(player, choice)

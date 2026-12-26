@@ -48,7 +48,9 @@ function Testqiao_miaoxian_han:testFenyeSmallKingdomsAndNestedDying()
       lu.assertEquals({ offers, lone.kingdom }, { 1, "shu" })
       lu.assertTrue(p:hasSkill("qiao__skill_han059_2"))
       accept = true
+      local marks = lone:getMark("@!!wild")
       room.logic:trigger(fk.AfterDying, dying, outer)
+      lu.assertEquals(lone:getMark("@!!wild"), marks)
       lu.assertEquals({ offers, lone.kingdom, lone.tag.qiao_departed_kingdom }, { 2, "wild", "shu" })
       pick = friend
       room.logic:trigger(fk.EnterDying, dying, inner)
@@ -57,6 +59,82 @@ function Testqiao_miaoxian_han:testFenyeSmallKingdomsAndNestedDying()
       room:clearHistory(Player.HistoryTurn)
       lu.assertTrue(p:hasSkill("qiao__skill_han059_2"))
     end)
+  end, han)
+end
+
+function Testqiao_miaoxian_han:testFenyeLoneProtectedCharactersDrawWithoutLosingSkill()
+  T.run(function(room, p, _, _, dying, _, lone)
+    T.install(p, "han059")
+    T.install(lone, "em_shu001")
+    local name = "qiao__skill_han059_2"
+    local function check()
+      local before, data = lone:getHandcardNum(), { who = dying }
+      room.logic:trigger(fk.EnterDying, dying, data)
+      room.logic:trigger(fk.AfterDying, dying, data)
+      lu.assertEquals({ lone:getHandcardNum(), lone.kingdom }, { before + 1, "shu" })
+      lu.assertTrue(p:hasSkill(name))
+    end
+    T.with(room, name, {
+      askToChoosePlayers = function(_, _, params)
+        lu.assertTrue(table.contains(params.targets, lone))
+        return { lone }
+      end,
+      askToSkillInvoke = function() error("受限角色不能收到转野询问") end,
+    }, function()
+      check()
+      T.install(lone, "am_wei077")
+      lone:hideGeneral(false)
+      room:setPlayerMark(lone, "__heg_wild", 1)
+      check()
+      T.install(lone, "shu002")
+      room:setPlayerMark(lone, "__heg_join_wild", 1)
+      check()
+    end)
+  end, han)
+end
+
+function Testqiao_miaoxian_han:testFenyeMovesCommanderAndOpensLuoshui()
+  T.run(function(room, p, _, _, dying, _, lone)
+    local C = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+    local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
+    local Zed = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+    T.install(p, "han059")
+    local name, commander, gated = "qiao__skill_han059_2", "qiao_test__commander_beta", "qiao__luoshui_zhishi"
+    room:changeHero(lone, commander, false, false, false, false, false)
+    room:setPlayerMark(lone, "__heg_general", commander)
+    lone:hideGeneral(false)
+    lone:revealGeneral(false)
+    lu.assertTrue(C.source(room, commander).factions.shu)
+    room:setDeputyGeneral(lone, "blank_shibing")
+    room:setPlayerMark(lone, "__heg_deputy", "blank_shibing")
+    Zed.syncTricks(room)
+    lu.assertFalse(table.contains(Zed.trickNames(room), gated))
+    local probe = fk.CreateSkill { name = "#qiao_test_fenye_change" }
+    local fired = false
+    probe:addEffect(fk.EventPhaseStart, {
+      global = true,
+      can_refresh = function() return not fired end,
+      on_refresh = function()
+        fired = true
+        local data = { who = dying }
+        room.logic:trigger(fk.EnterDying, dying, data)
+        room.logic:trigger(fk.AfterDying, dying, data)
+      end,
+    })
+    room:addSkill(probe:createSkill())
+    FkTest.setNextReplies(lone, { { "qiao_test__retinue_beta" } })
+    T.with(room, name, {
+      askToChoosePlayers = function() return { lone } end,
+      askToSkillInvoke = Util.TrueFunc,
+    }, function()
+      GameEvent.Phase:create(PhaseData:new { who = dying, phase = Player.Start, reason = "game_rule" }):exec()
+    end)
+    lu.assertTrue(fired)
+    lu.assertEquals({ lone.kingdom, lone.role, lone:getMark("__heg_kingdom") }, { "wild", "wild", "wild" })
+    lu.assertEquals(C.source(room, commander).factions, { [C.factionOf(lone)] = true })
+    lu.assertEquals(lone.deputyGeneral, "qiao_test__retinue_beta")
+    lu.assertTrue(Cards.trickAllowed(gated, {}, room))
+    lu.assertTrue(table.contains(Zed.trickNames(room), gated))
   end, han)
 end
 
@@ -109,6 +187,28 @@ function Testqiao_miaoxian_han:testDaofaFireDiscard()
     }, function() daofa(room, p, a, mat.id) end)
     lu.assertEquals(p:getHandcardNum(), 2)
     lu.assertEquals(p:usedSkillTimes("qiao__skill_han061_2", Player.HistoryPhase), 1)
+  end, han)
+end
+
+function Testqiao_miaoxian_han:testDaofaFireAttackDiscardGoesToVoid()
+  T.run(function(room, p, a)
+    T.install(p, "han061")
+    room.current, p.phase = p, Player.Play
+    T.clear(p)
+    T.clear(a)
+    local show = T.give(a, "qiao__jink", Card.Heart)
+    local cost = T.strengthenState(p)
+    lu.assertEquals(cost.suit, show.suit)
+    local mat = T.give(p, "qiao__jink", Card.Diamond)
+    T.with(room, "fire_attack_skill", {
+      askToCards = function() return { show.id } end,
+      askToDiscard = function(_, who, params)
+        room:throwCard(cost, params.skill_name, who)
+        return { cost.id }
+      end,
+    }, function() daofa(room, p, a, mat.id) end)
+    lu.assertEquals(room:getCardArea(cost.id), Card.Void)
+    lu.assertEquals(p:getHandcardNum(), 2)
   end, han)
 end
 

@@ -26,7 +26,7 @@ skill:addEffect(fk.DamageInflicted, {
   end,
   on_use = function(self, event, target, player, data)
     local paid = event:getCostData(self)
-    if Discard.discardForCost(player, paid.cards, paid.params) == #paid.cards then
+    if Discard.payDiscardCost(player, paid.cards, paid.params) then
       data:changeDamage(-1)
     end
   end,

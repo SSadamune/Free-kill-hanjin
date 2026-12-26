@@ -64,6 +64,155 @@ function Testqiao_miaoxian_turn:testHuilingAsksAllAlliesOnlyForUse()
   end, factions)
 end
 
+function Testqiao_miaoxian_turn:testHuilingBeforeRealNullificationAndTurnLimit()
+  T.run(function(room, p, a, b, user)
+    T.install(p, "wu081")
+    for _, who in ipairs(room.players) do T.clear(who) end
+    room.current, user.phase = user, Player.Play
+    p.hp = 3
+    local counter = T.give(p, "qiao__nullification", Card.Club)
+    T.give(p)
+    T.give(p)
+    local gift = T.give(a)
+    T.give(a)
+    lu.assertTrue(p:prohibitUse(counter))
+    local activations, donations, requests = 0, 0, 0
+    local original = room.askToNullification
+    function room:askToNullification(players, params)
+      if table.contains(players, p) then
+        requests = requests + 1
+        lu.assertEquals({ p:getHandcardNum(), donations }, { 4, 1 })
+        lu.assertFalse(p:prohibitUse(counter))
+        FkTest.setNextReplies(p, { FkTest.ReplyCard(counter) })
+      end
+      return original(self, players, params)
+    end
+    local function trick()
+      local card = T.give(user, "ex_nihilo", Card.Heart)
+      room:useCard { from = user, card = card, tos = { user } }
+    end
+    T.with(room, skills.wu, {
+      askToSkillInvoke = function(_, who)
+        lu.assertIs(who, p)
+        activations = activations + 1
+        return true
+      end,
+      askToCards = function(_, who)
+        lu.assertIs(who, a)
+        donations = donations + 1
+        return { gift.id }
+      end,
+    }, function()
+      trick()
+      lu.assertEquals({ activations, donations, requests, user:getHandcardNum() }, { 1, 1, 1, 0 })
+      lu.assertEquals(room:getCardArea(counter.id), Card.DiscardPile)
+      lu.assertTrue(table.contains(p:getCardIds("h"), gift.id))
+      lu.assertEquals(p:usedSkillTimes(skills.wu, Player.HistoryTurn), 1)
+      room.logic:trigger(fk.AskForCardUse, p, { user = p, pattern = "jink" })
+      room.current, p.phase = p, Player.Play
+      room:handleUseCardReply(p, { card = { skill = skills.wu, subcards = {} }, targets = {} })
+      lu.assertEquals({ activations, donations }, { 1, 1 })
+    end)
+    room.askToNullification = original
+  end, factions)
+end
+
+function Testqiao_miaoxian_turn:testHuilingDeclineAndDonationRefusalLeaveChongxuInForce()
+  T.run(function(room, p, a, _, user)
+    T.install(p, "wu081")
+    for _, who in ipairs(room.players) do T.clear(who) end
+    room.current, user.phase = user, Player.Play
+    p.hp = 3
+    local counter = T.give(p, "qiao__nullification", Card.Club)
+    T.give(p)
+    T.give(p)
+    T.give(a)
+    local asks, gifts = 0, 0
+    T.with(room, skills.wu, {
+      askToSkillInvoke = function()
+        asks = asks + 1
+        return asks == 2
+      end,
+      askToCards = function() gifts = gifts + 1 return {} end,
+    }, function()
+      for i = 1, 3 do
+        room:useCard { from = user, card = T.give(user, "ex_nihilo", Card.Heart), tos = { user } }
+        lu.assertTrue(p:prohibitUse(counter))
+        lu.assertEquals(p:usedSkillTimes(skills.wu, Player.HistoryTurn), i == 1 and 0 or 1)
+      end
+    end)
+    lu.assertEquals({ asks, gifts, p:getHandcardNum(), user:getHandcardNum() }, { 2, 1, 3, 6 })
+  end, factions)
+end
+
+function Testqiao_miaoxian_turn:testHuilingRequiresResponsiveTrickAndAcceptsNewCounter()
+  T.run(function(room, p, a, _, user)
+    T.install(p, "wu081")
+    for _, who in ipairs(room.players) do T.clear(who) end
+    room.current, user.phase = user, Player.Play
+    p.hp = 3
+    for _ = 1, 3 do T.give(p) end
+    local counter = T.give(a, "qiao__nullification", Card.Club)
+    local asks = 0
+    T.with(room, skills.wu, {
+      askToSkillInvoke = function() asks = asks + 1 return true end,
+      askToCards = function()
+        FkTest.setNextReplies(p, { FkTest.ReplyCard(counter) })
+        return { counter.id }
+      end,
+    }, function()
+      for _, key in ipairs({ "disresponsiveList", "unoffsetableList" }) do
+        room:useCard { from = user, card = T.give(user, "ex_nihilo", Card.Heart), tos = { user }, [key] = { p } }
+        lu.assertEquals(asks, 0)
+      end
+      local n = user:getHandcardNum()
+      room:useCard { from = user, card = T.give(user, "ex_nihilo", Card.Heart), tos = { user } }
+      lu.assertEquals({ asks, user:getHandcardNum(), room:getCardArea(counter.id) }, { 1, n, Card.DiscardPile })
+    end)
+  end, factions)
+end
+
+function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTargets()
+  T.run(function(room, actor, lord, near, p, ordinary)
+    local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+    T.install(p, "wei100")
+    T.install(lord, "em_wu010")
+    T.clear(actor)
+    local hand = T.give(actor, "qiao__snatch", Card.Spade, 3)
+    local wood = T.give(lord, "qiao__crossbow", Card.Club, 1)
+    lord:addToPile(Sun.pile, { wood.id }, true, Sun.source)
+    T.give(lord)
+    room:setCurrent(ordinary)
+    local original, checked = room.logic.trigger, false
+    function room.logic:trigger(timing, target, data, ...)
+      local result, triggered = original(self, timing, target, data, ...)
+      if timing == fk.TurnStart and target == actor and data.reason == skills.dream then
+        checked = true
+        lu.assertEquals(lord:getPile(Sun.pile), {})
+        lu.assertEquals(room:getCardArea(wood.id), Card.DiscardPile)
+        lu.assertTrue(table.contains(actor:getCardIds("h"), hand.id))
+        lu.assertEquals(actor:getHandcardNum(), 3)
+        lu.assertEquals(table.map(room:getPresentPlayers(), Util.IdMapper), { actor.id })
+        data.phase_table = {}
+      end
+      return result, triggered
+    end
+    T.with(room, skills.dream, {
+      askToChoosePlayers = function() return { actor } end,
+      askToChooseCards = function(_, who, params)
+        lu.assertIs(who, actor)
+        local groups = params.flag.card_data
+        lu.assertEquals({ groups[1][2], groups[2][2] }, { { hand.id }, { wood.id } })
+        return { wood.id }
+      end,
+    }, function() GameEvent.Turn:create(TurnData:new(ordinary, "game_rule", {})):exec() end)
+    room.logic.trigger = original
+    lu.assertTrue(checked)
+    lu.assertFalse(lord:isRemoved())
+    lu.assertFalse(near:isRemoved())
+  end, factions)
+end
+
 function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
   T.run(function(room, actor, near, far, p, ordinary)
     T.install(p, "wei100")

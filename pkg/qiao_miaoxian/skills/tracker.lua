@@ -14,10 +14,11 @@ skill:addEffect(fk.AfterCardsMove, {
         for _, info in ipairs(move.moveInfo) do
           room:setCardMark(Fk:getCardById(info.cardId, true), "qiao_shangqing-turn", 1)
         end
-        local who = move.proposer or move.from
-        if who and who.phase == Player.Discard and move.moveReason == fk.ReasonDiscard and #move.moveInfo > 0 then
-          room:setPlayerMark(who, "qiao_shangqing-phase", 1)
-        end
+      end
+      -- 上限只看仍在弃牌堆的牌，阶段结束的摸牌则看是否执行过弃置。
+      local who = move.proposer or move.from
+      if who and who.phase == Player.Discard and move.moveReason == fk.ReasonDiscard and #move.moveInfo > 0 then
+        room:setPlayerMark(who, "qiao_shangqing-phase", 1)
       end
     end
   end,

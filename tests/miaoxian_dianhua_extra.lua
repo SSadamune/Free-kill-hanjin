@@ -69,6 +69,28 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowSpearAndFanConsumeNormalSlash
   end, f)
 end
 
+function Testqiao_miaoxian_dianhua_extra:testBorrowPearlWithFactionTrickMarker()
+  T.run(function(room, p, a, b)
+    prepare(room, p, a, b)
+    local card = T.strengthenState(p)
+    room:moveCardTo(card, Card.Processing, nil, fk.ReasonUse, "test", nil, true, p)
+    T.with(room, "qiao__skill_qun073_1", { askToSkillInvoke = Util.TrueFunc }, function()
+      room.logic:trigger(fk.CardUseFinished, p, { from = p, card = card, tos = { p } })
+    end)
+    lu.assertEquals(p:getPile(D.pile), { card.id })
+    local pearl = put(b, "luminous_pearl", Card.Diamond)
+    local material, skill = T.give(a).id, "qiao__luminous_pearl_skill"
+    T.with(room, D.name, { askToPoxi = function() return { pearl } end }, function()
+      T.with(room, skill, {
+        askToUseActiveSkill = function() return true, { cards = { material }, targets = {} } end,
+      }, function() play(room, a) end)
+    end)
+    lu.assertEquals(p:getPile(D.pile), {})
+    lu.assertEquals({ room:getCardArea(card.id), room:getCardArea(material) }, { Card.Void, Card.DiscardPile })
+    lu.assertEquals({ a:usedSkillTimes(skill, Player.HistoryPhase), a:getHandcardNum() }, { 1, 1 })
+  end, f)
+end
+
 function Testqiao_miaoxian_dianhua_extra:testBorrowPearlChecksCostsAndPhaseLimit()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)

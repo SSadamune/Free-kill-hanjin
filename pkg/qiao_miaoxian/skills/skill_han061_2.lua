@@ -43,7 +43,7 @@ skill:addEffect(fk.AfterCardsMove, {
     if data.from ~= player or not data.use or not table.contains(data.card.skillNames, skill.name)
       or (data.card.trueName ~= "fire_attack" and data.card.trueName ~= "drowning") then return false end
     return table.find(moves, function(item)
-      return item.moveReason == fk.ReasonDiscard and item.toArea == Card.DiscardPile and #item.moveInfo > 0
+      return item.moveReason == fk.ReasonDiscard and #item.moveInfo > 0
     end) ~= nil
   end,
   on_refresh = function(self, event, target, player)

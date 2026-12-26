@@ -7,7 +7,8 @@ skill:addEffect(fk.EventPhaseStart, {
   anim_type = "support",
   can_trigger = function(self, event, target, player)
     return target.phase == Player.Start and player:hasSkill(skill.name)
-      and (target == player or (not target:isKongcheng() and H.compareKingdomWith(player, target)))
+      and (target == player or (player:hasShownSkill(skill.name) and not target:isKongcheng()
+        and H.compareKingdomWith(player, target)))
   end,
   on_cost = function(self, event, target, player)
     if target == player then

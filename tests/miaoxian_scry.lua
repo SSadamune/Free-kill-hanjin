@@ -21,6 +21,38 @@ local function privateChoice(room, who, name, fn, run)
   }, run)
 end
 
+function Testqiao_miaoxian_scry:testTuiyanOnlyOwnerCanPrelight()
+  T.run(function(room, p, friend)
+    local name = "qiao__skill_wei059_1"
+    T.install(p, "wei059")
+    p:hideGeneral(false)
+    p:prelightSkill(name, true)
+    T.give(friend)
+    lu.assertTrue(p:hasSkill(name))
+    lu.assertFalse(p:hasShownSkill(name))
+    local gifts, own = 0, 0
+    T.with(room, name, {
+      askToCards = function() gifts = gifts + 1 return {} end,
+      askToSkillInvoke = function(_, who)
+        lu.assertIs(who, p)
+        own = own + 1
+        return false
+      end,
+    }, function()
+      room.current, friend.phase = friend, Player.Start
+      room.logic:trigger(fk.EventPhaseStart, friend, { phase = Player.Start })
+      lu.assertEquals({ gifts, own, p.general }, { 0, 0, "anjiang" })
+      room.current, p.phase = p, Player.Start
+      room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Start })
+      lu.assertEquals({ gifts, own }, { 0, 1 })
+      p:revealGeneral(false)
+      room.current = friend
+      room.logic:trigger(fk.EventPhaseStart, friend, { phase = Player.Start })
+      lu.assertEquals({ gifts, own }, { 1, 1 })
+    end)
+  end, { "wei", "wei", "shu", "shu", "wu", "qun", "han", "jin" })
+end
+
 function Testqiao_miaoxian_scry:testTuiyanGiftExchangeAndClientFilter()
   T.run(function(room, p, friend)
     T.install(p, "wei059")

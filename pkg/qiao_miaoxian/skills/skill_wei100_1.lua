@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Removed = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local skill = fk.CreateSkill { name = "qiao__skill_wei100_1" }
 local mark = "qiao_wumei-turn"
@@ -52,13 +53,15 @@ skill:addEffect(fk.TurnStart, {
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player)
     local room = player.room
-    local id = room:askToDiscard(player, {
+    local params = {
       min_num = 1, max_num = 1, include_equip = false, cancelable = false, skill_name = skill.name,
-      prompt = "#qiao-wumei-discard", skip = true, actual_only = true,
-    })[1]
-    if not id or not table.contains(player:getCardIds("h"), id) then return end
-    local card = Fk:getCardById(id)
-    room:throwCard(id, skill.name, player, player)
+      prompt = "#qiao-wumei-discard", skip = true, discard_mode = "effect",
+    }
+    local ids = room:askToDiscard(player, params)
+    if not Discard.canPay(player, ids, params) then return end
+    -- 代弃时也用实际选择的旗牌判定合法目标，持旗者和补牌由公共弃牌入口处理。
+    local card = Fk:getCardById(ids[1])
+    room:throwCard(ids, skill.name, player, player)
     if not Removed.isPresent(player) then return end
     local legal = card.is_passive and {} or card:getAvailableTargets(player)
     local others = table.filter(room:getPresentPlayers(), function(p)

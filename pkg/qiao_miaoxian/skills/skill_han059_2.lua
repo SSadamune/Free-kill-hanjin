@@ -1,4 +1,5 @@
 local H = require "packages.hegemony.util"
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Present = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local skill = fk.CreateSkill { name = "qiao__skill_han059_2" }
@@ -33,6 +34,18 @@ skill:addEffect(fk.EnterDying, {
   end,
 })
 
+-- 摸牌与改变势力分别判定。暗置不解除君主、未效忠专属野心家的限制。
+local function canTurnWild(to)
+  if not Present.isPresent(to) or to.kingdom == "wild" or to:getMark("__heg_wild") ~= 0
+    or to:getMark("__heg_join_wild") ~= 0 or to:getMark("__heg_construct_wild") ~= 0 then return false end
+  for _, deputy in ipairs({ false, true }) do
+    if Exchange.isLordPosition(to, deputy) or Exchange.isWildGeneral(Exchange.actualGeneral(to, deputy)) then
+      return false
+    end
+  end
+  return true
+end
+
 skill:addEffect(fk.AfterDying, {
   global = true, is_delay_effect = true, mute = true,
   can_trigger = function(self, event, target, player, data)
@@ -44,15 +57,14 @@ skill:addEffect(fk.AfterDying, {
     data.qiao_fenye[player.id] = nil
     if not Adaptation.conditionSatisfied(room, to, "gujun") then
       room:invalidateSkill(player, skill.name, "-turn")
-    elseif to.kingdom ~= "wild" and Present.isPresent(to) and room:askToSkillInvoke(to, {
+    elseif canTurnWild(to) and room:askToSkillInvoke(to, {
       skill_name = skill.name, prompt = "#qiao-fenye-wild",
     }) then
-      -- 与〖举义〗一致，保留转野前的归属供后续变更武将使用。
+      -- 保留转野前的归属。势力变更事件负责迁移翼从效果和更新公开锦囊池。
       to.tag.qiao_departed_kingdom = to.kingdom
       room:setPlayerMark(to, "__heg_kingdom", "wild")
-      room:setPlayerProperty(to, "kingdom", "wild")
       room:setPlayerProperty(to, "role", "wild")
-      H.addHegMark(to, "wild", 1)
+      room:changeKingdom(to, "wild")
     end
   end,
 })

@@ -36,6 +36,36 @@ function Testqiao_miaoxian_jin:testShangqingCurrentDiscardAndPhase()
   end)
 end
 
+function Testqiao_miaoxian_jin:testShangqingDiscardToVoidDrawsWithoutRaisingLimit()
+  T.run(function(room, p, a)
+    T.install(p, "jin061")
+    room.current, p.phase = p, Player.Discard
+    local before, limit = a:getHandcardNum(), p:getMaxCards()
+    local card = T.strengthenState(p)
+    room:throwCard(card, "game_rule", p)
+    lu.assertEquals({ room:getCardArea(card.id), p:getMaxCards() }, { Card.Void, limit })
+    T.with(room, "qiao__skill_jin061_1", {
+      askToChoosePlayers = function() return { a } end,
+    }, function() room.logic:trigger(fk.EventPhaseEnd, p, { phase = Player.Discard }) end)
+    lu.assertEquals(a:getHandcardNum(), before + 1)
+  end)
+end
+
+function Testqiao_miaoxian_jin:testCunsiAcceptsCostRedirectedToVoid()
+  T.run(function(room, p, a)
+    T.install(p, "jin061")
+    T.clear(p)
+    p.hp = 2
+    T.give(p)
+    T.give(p)
+    local card = T.strengthenState(p)
+    T.with(room, "qiao__skill_jin061_2", {
+      askToDiscard = function() return { card.id } end,
+    }, function() room:damage { from = a, to = p, damage = 1 } end)
+    lu.assertEquals({ room:getCardArea(card.id), p:getHandcardNum(), p.hp }, { Card.Void, 2, 2 })
+  end)
+end
+
 function Testqiao_miaoxian_jin:testCunsiMustPayAndOnlyOnce()
   T.run(function(room, p, a)
     T.install(p, "jin061")

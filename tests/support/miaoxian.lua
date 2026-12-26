@@ -38,6 +38,15 @@ function M.give(p, name, suit, number)
   return card
 end
 
+-- 取本局真实的游戏外实体，保留势力锦囊离开正常区域时的改道。
+function M.strengthenState(player)
+  local room = player.room
+  local id = table.find(room.void, function(i) return Fk:getCardById(i, true).name == "qiao__strengthen_state" end)
+  lu.assertNotNil(id)
+  room:moveCardTo(id, Card.PlayerHand, player, fk.ReasonJustMove, "test", nil, true)
+  return Fk:getCardById(id)
+end
+
 function M.top(room, cards)
   local ids = {}
   for i, spec in ipairs(cards) do

@@ -34,15 +34,39 @@ skill:addEffect("active", {
   can_use = function(self, player) return player.phase == Player.Play and available(player) end,
   on_use = function(self, room, effect) request(room, effect.from) end,
 })
+
+local function ask(self, event, target, player)
+  return player.room:askToSkillInvoke(player, { skill_name = skill.name, prompt = "#qiao-huiling" })
+end
+
+local function collect(self, event, target, player)
+  request(player.room, player)
+end
+
 skill:addEffect(fk.AskForCardUse, {
   anim_type = "support",
   can_trigger = function(self, event, target, player, data)
     return target == player and not data.result and available(player)
   end,
-  on_cost = function(self, event, target, player)
-    return player.room:askToSkillInvoke(player, { skill_name = skill.name, prompt = "#qiao-huiling" })
+  on_cost = ask,
+  on_use = collect,
+})
+
+-- 锦囊的无懈窗口直接发起多人竞答。须在引擎筛选应答者前交牌，
+-- 才能按新的手牌数复核〖冲虚〗，也能使用刚刚取得的【无懈可击】。
+skill:addEffect(fk.PreCardEffect, {
+  anim_type = "support", priority = -1,
+  can_trigger = function(self, event, target, player, data)
+    if not data or not data.card or data.card.type ~= Card.TypeTrick or data.isCancellOut or data.offsetFunc
+      or not Present.isPresent(player) or not available(player) or data:isNullified()
+      or data:isDisresponsive(player) or data:isUnoffsetable(player)
+      or table.contains(data.prohibitedCardNames or {}, "nullification") then return false end
+    local card = Fk:cloneCard("nullification")
+    card:setVSPattern(nil, nil, ".")
+    return not player:prohibitUse(card)
   end,
-  on_use = function(self, event, target, player) request(player.room, player) end,
+  on_cost = ask,
+  on_use = collect,
 })
 
 Fk:loadTranslationTable {
