@@ -151,6 +151,75 @@ function Testqiao_deferred_kingdom:testHiddenExclusiveGongsunCannotBeRemoved()
 end
 
 local huangquan = "qiao_heg__shuwei052"
+local function checkActivation(attached, deputy)
+  opening({mengda, deputy}, function(room, player, _, _, wang)
+    wang:revealGeneral(false)
+    room:setCurrent(player)
+    player.phase = Player.Play
+    local name = "qiao__skill_qun013_2"
+    local asks, before = {}, wang:getHandcardNum()
+    FkTest.setRoomBreakpoint(player, "AskForChoices", function(data)
+      if data[6] == "#QiaoChooseKingdom" then table.insert(asks, data[1]) end
+      return false
+    end)
+    if attached then
+      require("packages.qiao.pkg.qiao_mode.rules.general_card_skills").grant(room, mengda, name)
+    else
+      room:handleAddLoseSkills(player, name, nil, false, true)
+    end
+    lu.assertEquals({player.kingdom, #asks}, {"unknown", 0})
+    local multi = deputy == huangquan
+    if multi then FkTest.setNextReplies(player, {{"shu"}}) end
+    room:handleUseCardReply(player, FkTest.ReplyUseSkill(name, {}, {}))
+    lu.assertEquals(asks, multi and {{"wei","shu"}} or {})
+    lu.assertEquals(player.kingdom, multi and "shu" or "wei")
+    lu.assertEquals(player.general, attached and mengda or "anjiang")
+    lu.assertEquals(wang:getHandcardNum(), before + (multi and 3 or 0))
+    lu.assertNil(Deferred.options(room, player))
+  end)
+end
+
+function Testqiao_deferred_kingdom:testGrantedXiongyiSelectsFactionBeforeDrawing()
+  checkActivation(false, huangquan)
+end
+
+function Testqiao_deferred_kingdom:testCardBoundXiongyiPromptsOnceOnReveal()
+  checkActivation(true, huangquan)
+end
+
+function Testqiao_deferred_kingdom:testSingleFactionXiongyiSkipsChoice()
+  checkActivation(false, "qiao_heg__wei006")
+end
+
+function Testqiao_deferred_kingdom:testChuanxinOnlyAsksAttackerOnActivation()
+  opening({mengda, huangquan}, function(room, player, victim)
+    local name = "qiao__skill_qun024_1"
+    room:handleAddLoseSkills(player, name, nil, false, true)
+    local accept = false
+    local calls = withAskKingdom("shu", function()
+      fixture.withSkillRequests(room, name, {
+        askToSkillInvoke = function() return accept end,
+        askToChoice = function(_, who, params)
+          if who == victim then
+            lu.assertEquals(player.kingdom, "shu")
+            return "change"
+          end
+          return params.choices[1]
+        end,
+      }, function()
+        local function attack()
+          room:damage{from=player, to=victim, damage=1, card=Fk:cloneCard("qiao__slash")}
+        end
+        attack()
+        lu.assertEquals(player.kingdom, "unknown")
+        accept = true
+        attack()
+      end)
+    end)
+    lu.assertEquals({calls,player.kingdom,victim.kingdom}, {1,"shu","unknown"})
+  end)
+end
+
 local function checkNewDeputy(deputy, chuanxin)
   opening({mengda, deputy}, function(room, p, attacker)
     local H = require "packages.hegemony.util"
