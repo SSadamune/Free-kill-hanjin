@@ -109,7 +109,7 @@ function M.hitChance(source, card, target, use, ignoredSkill)
   return chance
 end
 
-function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)
+function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill, onJink)
   local chance = M.hitChance(source, card, target, use, ignoredSkill)
   -- 积弩 only changes offsetting a use, never a pure response. Until
   -- judgement, black is an even prior and no draw-pile information is used.
@@ -118,7 +118,7 @@ function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)
     chance = 0.5 + 0.5 * chance
   end
   if chance == 1 then return value end
-  return Personality.binaryValue(ai, chance, value)
+  return Personality.binaryValue(ai, chance, value, onJink)
 end
 
 return M

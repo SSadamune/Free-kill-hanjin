@@ -11,7 +11,10 @@ local function triggerEach(self, event, target, player, data)
   if #R.instancesForSkill(player, skill.name) == 0 then
     return self:doCost(event, target, player, data)
   end
-  return R.triggerEach(self, event, target, player, data)
+  -- 前一份翼从结算后，原目标可能已经死亡或移出游戏。
+  return R.triggerEach(self, event, target, player, data, function()
+    return self:triggerable(event, target, player, data)
+  end)
 end
 
 Fk:loadTranslationTable {
@@ -19,26 +22,45 @@ Fk:loadTranslationTable {
   [":qiao__retinue_skill_xiangbing"] = "锁定技，当你使用【杀】后，你视为对受到此【杀】伤害的目标角色使用一张【南蛮入侵】；当你受到火焰伤害后，你视为对所有相邻角色使用一张【杀】。",
 }
 
--- 使用【杀】后，按本次实际受到此杀伤害的目标集合，一次多目标视为南蛮。
+-- 两种视为使用均由技能指定目标，不套用普通【杀】的攻击范围。
+local function targets(player, name, data)
+  if player.dead or player:isRemoved() then return {} end
+  local card = Fk:cloneCard(name)
+  card.skillName = skill.name
+  if player:prohibitUse(card) then return {} end
+  local tos = {}
+  local function add(to)
+    if to ~= player and to:isAlive() and not to:isRemoved() and not player:isProhibited(to, card) then
+      table.insertIfNeed(tos, to)
+    end
+  end
+  if name == "qiao__savage_assault" then
+    for _, to in ipairs(data.tos or {}) do
+      if (data.damageDealt[to] or 0) > 0 then add(to) end
+    end
+  else
+    add(player:getLastAlive())
+    add(player:getNextAlive())
+  end
+  return tos
+end
+
+local function useOnTargets(player, name, data, extra)
+  local tos = targets(player, name, data)
+  if #tos == 0 then return end
+  C.useVirtualCard(player.room, player, name, nil, tos, skill.name, extra, nil,
+    C.explicit({ other_roles = true }, { names = { name }, min_targets = #tos, max_targets = #tos }))
+end
+
 skill:addEffect(fk.CardUseFinished, {
   on_trigger = triggerEach,
   can_trigger = function(self, event, target, player, data)
     if target ~= player or not player:hasSkill(skill.name) then return false end
-    return data.card ~= nil and data.card.trueName == "slash"
+    return data.card ~= nil and data.card.trueName == "slash" and data.damageDealt ~= nil
+      and #targets(player, "qiao__savage_assault", data) > 0
   end,
   on_use = function(self, event, target, player, data)
-    local room = player.room
-    if player.dead then return end
-    local tos = {}
-    for to, num in pairs(data.damageDealt or {}) do
-      if num > 0 and to:isAlive() and not to:isRemoved() and table.contains(data.tos, to) then
-        table.insert(tos, to)
-      end
-    end
-    if #tos == 0 then return end
-    C.useVirtualCard(room, player, "qiao__savage_assault", nil, tos, skill.name, true, nil,
-      C.explicit({ other_roles = true },
-        { names = { "qiao__savage_assault" }, min_targets = #tos, max_targets = #tos }))
+    useOnTargets(player, "qiao__savage_assault", data, true)
   end,
 })
 
@@ -47,36 +69,10 @@ skill:addEffect(fk.Damaged, {
   on_trigger = triggerEach,
   can_trigger = function(self, event, target, player, data)
     return data.to == player and data.damageType == fk.FireDamage and player:hasSkill(skill.name)
+      and #targets(player, "qiao__slash", data) > 0
   end,
   on_use = function(self, event, target, player, data)
-    local room = player.room
-    if player.dead then return end
-    local seats = room.players
-    local index
-    for i, p in ipairs(seats) do
-      if p == player then index = i break end
-    end
-    if index == nil then return end
-    local tos, seen = {}, {}
-    for _, step in ipairs({ -1, 1 }) do
-      local i = index
-      for _ = 1, #seats do
-        i = i + step
-        if i < 1 then i = #seats elseif i > #seats then i = 1 end
-        local p = seats[i]
-        if p:isAlive() and not p:isRemoved() and p ~= player then
-          if not seen[p] then
-            seen[p] = true
-            table.insert(tos, p)
-          end
-          break
-        end
-      end
-    end
-    if #tos == 0 then return end
-    C.useVirtualCard(room, player, "qiao__slash", nil, tos, skill.name, nil, nil,
-      C.explicit({ other_roles = true },
-        { names = { "qiao__slash" }, min_targets = #tos, max_targets = #tos }))
+    useOnTargets(player, "qiao__slash", data)
   end,
 })
 

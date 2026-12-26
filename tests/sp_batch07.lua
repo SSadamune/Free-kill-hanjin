@@ -440,17 +440,18 @@ function Testqiao_sp_batch07:testHan070QiaomaoPanyiAndLiantun()
     lu.assertFalse(H.compareKingdomWith(qm, a))
     lu.assertEquals(qm:getMaxCards(), qm.hp + 2)
     lu.assertEquals(b:getAttackRange(), 1 + 2)
-    lu.assertEquals(statusEntry(qm, SP.LIANTUN_MARK).value, "+2")
-    lu.assertEquals(statusEntry(a, SP.LIANTUN_MARK).value, "+2")
-    lu.assertEquals(statusEntry(b, SP.LIANTUN_MARK).value, "+2")
+    for _, who in ipairs({qm, a, b}) do
+      lu.assertEquals(statusEntry(who, SP.LIANTUN_MARK).description, "小势力角色在阵法中视为同势力。")
+      lu.assertStrContains(statusEntry(who, "attack_range").description, "连屯 +2")
+    end
     lu.assertNil(statusEntry(c, SP.LIANTUN_MARK))
 
     -- 甲被移出后，桥瑁左右分别为己(晋大)与丙(群大)，彻底脱离阵法，标记更新为 +1。
     room:setCurrent(c)
     SP.removePlayerThisTurn(room, a)
     SP.syncLiantun(room)
-    lu.assertEquals(statusEntry(qm, SP.LIANTUN_MARK).value, "+1")
-    lu.assertEquals(statusEntry(b, SP.LIANTUN_MARK).value, "+1")
+    lu.assertStrContains(statusEntry(qm, "attack_range").description, "连屯 +1")
+    lu.assertStrContains(statusEntry(b, "attack_range").description, "连屯 +1")
     lu.assertEquals(b:getAttackRange(), 1 + 1)
 
     -- 桥瑁变为大势力（群）后，乙失去加成和标记，桥瑁自身仍保留手牌上限加成。
@@ -458,7 +459,8 @@ function Testqiao_sp_batch07:testHan070QiaomaoPanyiAndLiantun()
     SP.syncLiantun(room)
     lu.assertNil(statusEntry(b, SP.LIANTUN_MARK))
     lu.assertEquals(b:getAttackRange(), 1)
-    lu.assertNotNil(statusEntry(qm, SP.LIANTUN_MARK))
+    lu.assertNil(statusEntry(qm, SP.LIANTUN_MARK))
+    lu.assertStrContains(statusEntry(qm, "hand_limit").description, "连屯")
   end)
 
   -- 盼义：依次决定使用【敕令】【勠力同心】【联军盛宴】，被指定 >= 2 次者可各视为用 1 张【杀】。

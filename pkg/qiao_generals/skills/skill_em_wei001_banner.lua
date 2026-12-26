@@ -97,15 +97,15 @@ end
 skill.qiaoHideCandidates = hideCandidates
 
 local function chooseCandidate(room, target, list)
-  local choices = table.map(list, function(candidate) return candidate.isDeputy and "d" or "m" end)
+  local choices = table.map(list, function(candidate) return candidate.isDeputy and "deputyGeneral" or "mainGeneral" end)
   local choice = Selection.askOption(room, target, {
     choices = choices,
-    all_choices = { "m", "d" },
+    all_choices = { "mainGeneral", "deputyGeneral" },
     skill_name = skill.name,
     prompt = "#qiao__em_wei001_banner-position",
   })
   for _, candidate in ipairs(list) do
-    if (choice == "m" and not candidate.isDeputy) or (choice == "d" and candidate.isDeputy) then
+    if (choice == "mainGeneral" and not candidate.isDeputy) or (choice == "deputyGeneral" and candidate.isDeputy) then
       return candidate
     end
   end
@@ -151,7 +151,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if #choices == 0 then return end
     local chosen = choices[1]
     if #choices > 1 then
-      -- 只有授技选项带 detailed，按技能 ID 显示正式说明；暗置位置选择仍是 m/d。
+      -- 只有授技选项带 detailed，按技能 ID 显示正式说明。
       chosen = room:askToChoice(target, {
         choices = choices,
         skill_name = skill.name,
@@ -171,7 +171,7 @@ Fk:loadTranslationTable {
   [":" .. W.BANNER] = "魏势力角色的准备阶段，其可以弃置一张牌并暗置一张武将牌，直到其下回合开始，其不能明置、移除、交换或变更此武将牌，且其根据此武将牌的单独阴阳鱼数获得以下一项场上没有的技能："
     .. "\n≥4：“突袭”、“骁果”、“常令”、“巧变”、“断粮”；\n≤3：“驱虎”、“奇策”、“完杀”、“胆戾”、“遗计”。",
   ["#qiao__em_wei001_banner-ask"] = "霸者求贤状：弃置一张牌并暗置所选武将牌",
-  ["#qiao__em_wei001_banner-position"] = "霸者求贤状：选择要暗置的武将牌（m 主将 / d 副将）",
+  ["#qiao__em_wei001_banner-position"] = "霸者求贤状：选择要暗置的武将牌",
   ["#qiao__em_wei001_banner-choice"] = "霸者求贤状：选择获得一项场上没有的技能",
 }
 

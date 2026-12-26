@@ -367,7 +367,9 @@ function Testmode_rules:testBoardGameRegistrationUsesOneSharedEngine()
   -- postLoad twice and duplicate game modes/card types.
   lu.assertEquals(base.page.name, "Room")
   lu.assertEquals(qiao.page.url, "packages/qiao/pkg/qiao_mode/qml/QiaoRoom.qml")
-  lu.assertEquals(Fk:getBoardGame("qiao_free_mode").page, qiao.page)
+  for _, name in ipairs(require("packages.qiao.pkg.qiao_mode.modes").names) do
+    lu.assertEquals(Fk:getBoardGame(name).page, qiao.page, name)
+  end
   lu.assertIs(qiao.room_klass, base.room_klass)
   lu.assertIs(qiao.engine, Fk)
   lu.assertNil(Fk.boardgames.qiao)

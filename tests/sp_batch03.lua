@@ -111,10 +111,11 @@ function Testqiao_sp_batch03:testHan088LiuxiDaidanSuxingMarksAndAllyUse()
     lu.assertNotNil(geStatus)
     lu.assertEquals(geStatus.title, "戈")
     lu.assertEquals(geStatus.value, "2 ♥♦")
-    lu.assertEquals(statusEntry(lx, SP.SUXING_BONUS_MARK).value, "+2")
-    lu.assertEquals(statusEntry(a, SP.SUXING_BONUS_MARK).value, "+2")
-    lu.assertEquals(statusEntry(b, SP.SUXING_BONUS_MARK).value, "+2")
-    lu.assertNil(statusEntry(enemy, SP.SUXING_BONUS_MARK), "异势力丙不显示夙兴标记")
+    for _, who in ipairs({lx, a, b}) do
+      lu.assertNil(statusEntry(who, SP.SUXING_BONUS_MARK))
+      lu.assertStrContains(statusEntry(who, "attack_range").description, "夙兴 +2")
+    end
+    lu.assertNil(statusEntry(enemy, "attack_range"), "异势力丙不显示夙兴加成")
 
     -- 2. 同势力甲已有红桃/方块戈，弃黑桃杀与红桃杀时只能收黑桃（不能重复红桃）；正常使用杀不触发待旦
     local shSpade = give(a, "qiao__slash", Card.Spade, 7)
@@ -130,7 +131,7 @@ function Testqiao_sp_batch03:testHan088LiuxiDaidanSuxingMarksAndAllyUse()
     end)
     lu.assertEquals(offeredIds, { shSpade.id }, "已有红桃戈时只能收不同花色的黑桃杀")
     lu.assertEquals(#lx:getPile(SP.GE_PILE), 3)
-    lu.assertEquals(statusEntry(a, SP.SUXING_BONUS_MARK).value, "+3")
+    lu.assertStrContains(statusEntry(a, "attack_range").description, "夙兴 +3")
 
     -- 3. 甲覆盖所有其他势力角色（4人局中仅 enemy 为异势力，甲攻击范围 1+3=4 覆之），用两张“戈”当【决斗】使用
     room.current = a
@@ -145,15 +146,15 @@ function Testqiao_sp_batch03:testHan088LiuxiDaidanSuxingMarksAndAllyUse()
     lu.assertEquals(enemy.hp, enemyHp - 1, "决斗生效对丙造成1点伤害")
     lu.assertEquals(#lx:getPile(SP.GE_PILE), 1, "剩余 1 张红桃戈")
     lu.assertEquals(statusEntry(lx, SP.GE_SUITS_MARK).value, "1 ♥")
-    lu.assertEquals(statusEntry(lx, SP.SUXING_BONUS_MARK).value, "+1")
-    lu.assertEquals(statusEntry(a, SP.SUXING_BONUS_MARK).value, "+1")
-    lu.assertEquals(statusEntry(b, SP.SUXING_BONUS_MARK).value, "+1")
+    for _, who in ipairs({lx, a, b}) do
+      lu.assertStrContains(statusEntry(who, "attack_range").description, "夙兴 +1")
+    end
 
     -- 4. 移去最后一张红桃戈后标记全部清除
     room:moveCardTo({ shHeart.id }, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, "test")
     lu.assertNil(statusEntry(lx, SP.GE_SUITS_MARK))
-    lu.assertNil(statusEntry(lx, SP.SUXING_BONUS_MARK))
-    lu.assertNil(statusEntry(a, SP.SUXING_BONUS_MARK))
+    lu.assertNil(statusEntry(lx, "attack_range"))
+    lu.assertNil(statusEntry(a, "attack_range"))
   end)
 end
 
@@ -484,8 +485,9 @@ function Testqiao_sp_batch03:testJin035RenkaiQinkeAndPengzheng()
     end)
     lu.assertEquals(enemy:getMark(SP.QINKE_MARK), 1)
     lu.assertEquals(enemy:getMaxCards(), enemy.hp + 1)
-    lu.assertEquals(statusEntry(enemy, SP.QINKE_MARK).value, "+1")
-    lu.assertNil(statusEntry(rk, SP.QINKE_MARK), "勤恪标记应显示在当前回合角色身上")
+    lu.assertNil(statusEntry(enemy, SP.QINKE_MARK))
+    lu.assertStrContains(statusEntry(enemy, "hand_limit").description, "勤恪 +1")
+    lu.assertNil(statusEntry(rk, "hand_limit"))
 
     -- 同回合再用红桃牌不再触发勤恪
     local qinkeAsked = false

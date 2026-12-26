@@ -40,7 +40,7 @@ skill:addEffect(fk.DamageInflicted, {
     p.room:viewCards(data.from, { cards = ids, skill_name = skill.name })
     local id = p.room:askToChooseCard(
       data.from,
-      { target = p, flag = { card_data = { { "hand", ids } } }, skill_name = skill.name, prompt = "#qiao_huisheng-gain::" .. p.id .. ":" .. skill.name }
+      { target = p, flag = { card_data = { { "$Hand", ids } } }, skill_name = skill.name, prompt = "#qiao_huisheng-gain::" .. p.id .. ":" .. skill.name }
     )
     if id and table.contains(ids, id) and table.contains(p:getCardIds("h"), id) then
       p.room:obtainCard(data.from, id, false, fk.ReasonPrey, data.from, skill.name)

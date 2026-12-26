@@ -17,6 +17,14 @@ import "CardMoveVisibility.js" as CardMoveVisibility
 
 Room {
   id: room
+  // 本体仅按模式名是否包含 heg_mode 选择体力图标。所有汉晋房间共用国战样式。
+  Binding {
+    target: Config
+    property: "heg"
+    when: room.visible
+    value: true
+  }
+
   property var mountDistanceLabels: ({})
   property bool guestIllustrations: false
   property var displayCardFactions: ({})

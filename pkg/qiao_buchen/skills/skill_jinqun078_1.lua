@@ -52,7 +52,7 @@ skill:addEffect(fk.AfterCardsMove, {
           p,
           {
             target = p,
-            flag = { card_data = { { "$DiscardPile", ids } } },
+            flag = { card_data = { { "pile_discard", ids } } },
             skill_name = skill.name,
             prompt = "#qiao_kongyin-next",
           }

@@ -230,10 +230,8 @@ function Testqiao_sp_batch02:testWei021aCuiyanYajunStatusAndDaixing()
     lu.assertEquals(cy:getHandcardNum(), handBefore + 3 - 1)
     lu.assertEquals(cy:getMark(SP.YAJUN_MARK), 4)
     lu.assertEquals(cy:getMaxCards(), cy.hp + 4)
-    local st = statusEntry(cy, SP.YAJUN_MARK)
-    lu.assertNotNil(st)
-    lu.assertEquals(st.title, "雅俊")
-    lu.assertEquals(st.value, "+4")
+    lu.assertNil(statusEntry(cy, SP.YAJUN_MARK))
+    lu.assertStrContains(statusEntry(cy, "hand_limit").description, "雅俊 +4")
 
     -- 2. 全明拼赢显示 +1；平点显示 -1；回合结束自动清除
     room:setPlayerMark(cy, SP.YAJUN_MARK, 0)
@@ -252,7 +250,7 @@ function Testqiao_sp_batch02:testWei021aCuiyanYajunStatusAndDaixing()
       FkTest.setNextReplies(p5, { replyPindian(p5Lose) })
       GameEvent.Phase:create(PhaseData:new { who = cy, reason = "game_rule", phase = Player.Draw }):exec()
     end)
-    lu.assertEquals(statusEntry(cy, SP.YAJUN_MARK).value, "+1")
+    lu.assertStrContains(statusEntry(cy, "hand_limit").description, "雅俊 +1")
 
     -- 平点分支并在完整回合末清除
     room:setPlayerMark(cy, SP.YAJUN_MARK, 0)
@@ -272,8 +270,8 @@ function Testqiao_sp_batch02:testWei021aCuiyanYajunStatusAndDaixing()
           return target == cy and player == cy and data.phase == Player.Draw
         end,
         on_refresh = function()
-          local entry = statusEntry(cy, SP.YAJUN_MARK)
-          seenMinusOne = entry and entry.value
+          local entry = statusEntry(cy, "hand_limit")
+          seenMinusOne = entry and entry.description
         end,
       })
       local spyInst = spy:createSkill()
@@ -283,8 +281,8 @@ function Testqiao_sp_batch02:testWei021aCuiyanYajunStatusAndDaixing()
       FkTest.setNextReplies(p5, { replyPindian(p5Tie) })
       GameEvent.Turn:create(TurnData:new(cy, "game_rule", { Player.Draw })):exec()
     end)
-    lu.assertEquals(seenMinusOne, "−1")
-    lu.assertNil(statusEntry(cy, SP.YAJUN_MARK), "回合结束后雅俊标记应清除")
+    lu.assertStrContains(seenMinusOne, "雅俊 −1")
+    lu.assertNil(statusEntry(cy, "hand_limit"), "回合结束后雅俊标记应清除")
 
     -- 3. 代行：无君主时崔琰拥有奸雄；魏君主（如君曹操/曹丕）入场后转移给君主；
     -- 暗置后代行撤回但不伤君曹操原有独立奸雄；暗置崔琰也不能借代行亮将发动奸雄。

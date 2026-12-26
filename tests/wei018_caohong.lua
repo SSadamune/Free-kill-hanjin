@@ -137,6 +137,22 @@ local function discardWithHuyuan(room, player, owner, recipient, reply)
   return flag, uiData
 end
 
+function Testqiao_wei018_caohong:testHuyuanNoPlacementRequestWithOnlyBasicCards()
+  local room, player = FkTest.room, p(1)
+  give(player, "qiao__jink")
+  local original, asked = room.askToUseActiveSkill, false
+  room.askToUseActiveSkill = function(self, who, params)
+    if params.skill_name == "#qiao__skill_wei018_1_active" then asked = true; return false end
+    return original(self, who, params)
+  end
+  inRoom(function()
+    room.current, player.phase = player, Player.Finish
+    room.logic:trigger(fk.EventPhaseStart, player, {phase = Player.Finish})
+  end)
+  room.askToUseActiveSkill = original
+  lu.assertFalse(asked)
+end
+
 function Testqiao_wei018_caohong:testHuyuanUsesNativeZonesAndCanDiscardAnothersProhibitedCard()
   local room, player, owner = FkTest.room, p(1), p(8)
   local hand = give(owner, "qiao__jink")

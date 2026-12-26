@@ -34,5 +34,6 @@ return {
     { prefix = "新三编剧", chance = 50, ranges = { risk = { -0.10, 1 }, tactics = { 0.05, 1 } } },
     { prefix = "素蝶既黑", chance = 50, ranges = { risk = { -1, -0.15 }, strategy = { 0.05, 1 } } },
     { prefix = "增殖的G", chance = 50, ranges = { risk = { -1, -0.15 }, strategy = { -1, -0.05 } } },
+    { prefix = "海外延迟哥", chance = 50, ranges = { risk = { -1, -0.15 }, strategy = { -0.04, 0.04 } } },
   },
 }

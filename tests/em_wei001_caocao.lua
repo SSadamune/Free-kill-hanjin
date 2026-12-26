@@ -138,9 +138,9 @@ function Testqiao_em_wei001_caocao:testBannerCostHideSkillAndCardBoundRestrictio
       end,
       askToChoice = function(self, who, params, original)
         if params.skill_name == W.BANNER then
-          if table.contains(params.choices, "m") then
+          if table.contains(params.choices, "mainGeneral") then
             lu.assertTrue(params.detailed ~= true, "暗置位置选择不应带授技说明")
-            return "m"
+            return "mainGeneral"
           end
           lu.assertTrue(params.detailed, "授技选项应在确认前显示技能说明")
           for _, skillName in ipairs(params.choices) do
@@ -333,7 +333,7 @@ function Testqiao_em_wei001_caocao:testBannerPreservesIndependentRevealAndSkillS
     end,
     askToChoice = function(self, who, params, original)
       if params.skill_name == W.BANNER then
-        if table.contains(params.choices, "m") then return "m" end
+        if table.contains(params.choices, "mainGeneral") then return "mainGeneral" end
         return "qiao__skill_wei004_1"
       end
       return original(self, who, params)
@@ -389,7 +389,7 @@ function Testqiao_em_wei001_caocao:testBannerSameNameAsHiddenGeneralStaysIndepen
     end,
     askToChoice = function(self, who, params, original)
       if params.skill_name ~= W.BANNER then return original(self, who, params) end
-      if table.contains(params.choices, "m") then return "m" end
+      if table.contains(params.choices, "mainGeneral") then return "mainGeneral" end
       lu.assertTrue(table.contains(params.choices, SCOUT),
         "副将乐进暗置后，骁果不在公开场上，应可被选择")
       return SCOUT
@@ -448,7 +448,7 @@ function Testqiao_em_wei001_caocao:testBannerTempSourceSurvivesPrelightOnlySourc
     end,
     askToChoice = function(self, who, params, original)
       if params.skill_name ~= W.BANNER then return original(self, who, params) end
-      if table.contains(params.choices, "m") then return "m" end
+      if table.contains(params.choices, "mainGeneral") then return "mainGeneral" end
       return SCOUT
     end,
   }, function()
@@ -493,7 +493,7 @@ function Testqiao_em_wei001_caocao:testBannerSameNameOnBoundPositionBypassesReve
     end,
     askToChoice = function(self, who, params, original)
       if params.skill_name ~= W.BANNER then return original(self, who, params) end
-      if table.contains(params.choices, "m") then return "m" end
+      if table.contains(params.choices, "mainGeneral") then return "mainGeneral" end
       lu.assertTrue(table.contains(params.choices, SCOUT),
         "暗置乐进后，同名骁果仍应作为场上没有的技能进入候选")
       return SCOUT
@@ -565,7 +565,7 @@ function Testqiao_em_wei001_caocao:testBannerSameNameExpiryRemovesDerivativeWith
     end,
     askToChoice = function(self, who, params, original)
       if params.skill_name ~= W.BANNER then return original(self, who, params) end
-      if table.contains(params.choices, "m") then return "m" end
+      if table.contains(params.choices, "mainGeneral") then return "mainGeneral" end
       return SCOUT
     end,
   }, function()
@@ -1043,7 +1043,7 @@ function Testqiao_em_wei001_caocao:testChangelingBannerSameEventThenExpiry()
           if params.skill_name ~= W.BANNER then
             return original(self, who, params)
           end
-          if table.contains(params.choices, "m") then return "m" end
+          if table.contains(params.choices, "mainGeneral") then return "mainGeneral" end
           lu.assertTrue(table.contains(params.choices, "qiao__skill_wei024_1"),
             "授技候选应包含常令")
           return "qiao__skill_wei024_1"
@@ -1362,7 +1362,7 @@ function Testqiao_em_wei001_caocao:testLordCanSaveWithBannerGrantedWansha()
   local peach
   inRoom(function()
     prepareBanner(room, lord, LORD, "qiao_heg__wei006")
-    takeBanner(room, lord, "d", wansha)
+    takeBanner(room, lord, "deputyGeneral", wansha)
     lu.assertTrue(W.isTempProvided(lord, wansha))
     lord.phase = Player.Play
     room:setCurrent(lord)
@@ -1389,7 +1389,7 @@ function Testqiao_em_wei001_caocao:testBannerUsesSimaYiOpeningFishAfterChangingH
     prepareBanner(room, user, sima, guest)
     room.logic:broadcastGeneral()
     lu.assertTrue(Change.changeTo(room, user, true, replacement))
-    takeBanner(room, user, "m", chosen)
+    takeBanner(room, user, "mainGeneral", chosen)
   end)
   lu.assertEquals(user.general, "anjiang")
   lu.assertEquals(user.deputyGeneral, replacement)
@@ -1408,7 +1408,7 @@ function Testqiao_em_wei001_caocao:testBannerRejectsRetinueAndPublicInvalidSkill
     local asked = false
     skill_test.withSkillRequests(room, W.BANNER, {
       askToChoice = function(_, _, params)
-        lu.assertFalse(table.contains(params.choices, "d"), "虎卫军不能支付大旗代价")
+        lu.assertFalse(table.contains(params.choices, "deputyGeneral"), "虎卫军不能支付大旗代价")
         lu.assertFalse(table.contains(params.choices, tuxi), "场上已有明置但失效的突袭")
         asked = true
         return params.choices[1]
@@ -1431,7 +1431,7 @@ function Testqiao_em_wei001_caocao:testBannerHidingOnlyHolderFreesLastChoice()
     for _, id in ipairs(Fk.skill_skels[W.BANNER].qiaoPools.high) do
       if id ~= xiaoguo then room:handleAddLoseSkills(p(3), id, nil, false, true) end
     end
-    takeBanner(room, user, "m", xiaoguo)
+    takeBanner(room, user, "mainGeneral", xiaoguo)
     lu.assertEquals(user.general, "anjiang")
     lu.assertTrue(W.isTempProvided(user, xiaoguo))
   end)
@@ -1442,7 +1442,7 @@ function Testqiao_em_wei001_caocao:testDanliCannotRemoveBannerDeputy()
   inRoom(function()
     local danli = "qiao__skill_wei044_1"
     prepareBanner(room, user, "qiao_heg__wei005", "qiao_heg__wei006")
-    takeBanner(room, user, "d", danli)
+    takeBanner(room, user, "deputyGeneral", danli)
     lu.assertTrue(W.isPositionRestricted(room, user, true))
     local asked = false
     skill_test.withSkillRequests(room, danli, {

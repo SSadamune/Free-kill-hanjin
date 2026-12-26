@@ -244,6 +244,17 @@ function suite:testHandLossUsesOnlyVisibleInformation()
   end)
 end
 
+function suite:testTaoluanPrefersHidingZhangRangAsDeputy()
+  scenario(function(room, bot)
+    fixture.installDualGenerals(room, bot, {main = "qiao_test__han_2", deputy = "qiao_heg__han004", kingdom = "han"})
+    local choice = room:askToChoice(bot, {
+      choices = {"mainGeneral", "deputyGeneral"}, skill_name = "qiao__skill_han004_1",
+      prompt = "#qiao__skill_han004_1-hide",
+    })
+    lu.assertEquals(choice, "deputyGeneral")
+  end)
+end
+
 function suite:testTaoluanUsesHiddenGeneralForJink()
   scenario(function(room, bot, enemy)
     fixture.installDualGenerals(room, bot, {main = "qiao_heg__han004", deputy = "qiao_test__han_2", kingdom = "han"})
@@ -518,9 +529,12 @@ function suite:testPofuConvertsCounterAndPunishesAttacker()
     room:handleAddLoseSkills(bot, "qiao__skill_jinwu055_2", nil, false, true)
     local counter = give(room, bot, "qiao__nullification")
     local hp, other = bot.hp, enemy.hp
-    room:useVirtualCard("qiao__slash", nil, enemy, bot, "test", true)
+    -- 实体【杀】可被获得，确保机器人在两个选项之间作出选择。
+    local slash = give(room, enemy, "qiao__slash")
+    room:useCard{from = enemy, tos = {bot}, card = slash}
     lu.assertEquals(bot.hp, hp)
     lu.assertEquals(room:getCardArea(counter.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
     lu.assertEquals(enemy.hp, other - 1)
   end)
 end

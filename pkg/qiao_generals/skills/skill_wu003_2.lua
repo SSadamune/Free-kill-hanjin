@@ -20,7 +20,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if target ~= player or not player:hasSkill(skill.name) then return false end
     if data.phase ~= Player.Finish then return false end
     local suits, types = W.mouduanConditions(player)
-    return suits or types
+    return (suits or types) and W.hasMovableBoardCard(player.room)
   end,
   on_cost = function(self, event, target, player)
     return player.room:askToSkillInvoke(player, {

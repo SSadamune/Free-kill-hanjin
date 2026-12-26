@@ -121,6 +121,20 @@ function Testqiao_shu_phases:testKongchengNullifiesSlashUntilDrawNotObtain()
   lu.assertEquals(p1:getMark("@@qiao__skill_shu004_2_kong"), 0)
 end
 
+function Testqiao_shu_phases:testNiepanNeedsDiscardableCards()
+  local p1 = p(1)
+  grant(p1, NIEPAN)
+  clearCards(p1)
+  local asked = false
+  skill_test.withSkillRequests(room(), NIEPAN, {
+    askToSkillInvoke = function() asked = true; return false end,
+  }, function()
+    inRoom(function() room().logic:trigger(fk.EnterDying, p1, {who = p1}) end)
+  end)
+  lu.assertFalse(asked)
+  lu.assertEquals(p1:usedSkillTimes(NIEPAN, Player.HistoryGame), 0)
+end
+
 function Testqiao_shu_phases:testNiepanResetsDrawsAndRecovers()
   local p1 = p(1)
   grant(p1, NIEPAN)
