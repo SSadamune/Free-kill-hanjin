@@ -156,7 +156,21 @@ function M.validReply(room, player, reply)
     if not check(skill, player) then return false end
   end
   if not Selection.validDirectOption(skill, player, reply) then return false end
-  if name == Ci.CONSUME then
+  if name == "qiao__skill_han001_2" then
+    -- 客户端和服务端都在亮将前检查交牌消耗，拒绝旧回包时不消耗次数。
+    local to = #targets == 1 and room:getPlayerById(targets[1])
+    if not to or player.dead or not skill:targetFilter(player, to, {}, cards)
+      or not skill:isEffectable(player) or not (player:hasSkill(name) or player:isFakeSkill(name))
+      or #cards < skill:getMinCardNum(player) then return false end
+    local deputy = require("packages.qiao.pkg.qiao_mode.rules.general_card_skills").revealPosition(player, name)
+    if deputy ~= nil and player:prohibitReveal(deputy) then return false end
+    local owned, seen = player:getCardIds("he"), {}
+    for _, id in ipairs(cards) do
+      if seen[id] or not table.contains(owned, id) then return false end
+      seen[id] = true
+    end
+    return true
+  elseif name == Ci.CONSUME then
     return #cards == 0 and #targets == 0 and Ci.validAction(player, reply.interaction_data, room)
   elseif name == Edict.BANNER then
     return #targets == 0 and player:hasSkill(name) and skill:canUse(player) and Edict.validPlacement(player, cards)

@@ -662,40 +662,50 @@ function Testqiao_wei_phases:testQingguoClientResponseSelectsBlackHandCard()
   local confirmed
   client_room.run(room, function(clients)
     local me = clients[1]
-    Fk.currentResponsePattern = "jink"
-    local handler = ReqUseCard:new(me, { "jink", "jink", "", true, {} })
-    handler:setup()
-
-    lu.assertTrue(handler:skillButtonValidity(QG),
-      "要求【闪】的响应窗口应出现倾国按钮")
-    handler:selectSkill(QG, { selected = true })
-    lu.assertTrue(handler:cardValidity(black), "黑色手牌应可作为倾国材料")
-    lu.assertFalse(handler:cardValidity(red.id), "红色手牌不应可作为倾国材料")
-    lu.assertFalse(handler:cardValidity(equipId), "装备区黑色牌不应作为倾国材料")
-    handler:selectCard(black, { selected = true })
-    lu.assertTrue(handler:feasible(), "黑色手牌与【闪】目标条件齐备时应可确认")
-
-    local notify = ClientInstance.notifyUI
-    ClientInstance.notifyUI = function(_, name, data)
-      if name == "ReplyToServer" then
-        confirmed = data
-        return
-      end
-      return notify(_, name, data)
+    local function withRequest(pattern, check)
+      local previous, notify = ClientInstance.current_request_handler, ClientInstance.notifyUI
+      local oldPattern = Fk.currentResponsePattern
+      local handler
+      local ok, err = pcall(function()
+        Fk.currentResponsePattern = pattern
+        handler = ReqUseCard:new(me, { "jink", pattern, "", true, {} })
+        ClientInstance.current_request_handler = handler
+        handler:setup()
+        check(handler)
+      end)
+      local finished, finishError = true
+      if handler then finished, finishError = pcall(handler._finish, handler) end
+      ClientInstance.current_request_handler, ClientInstance.notifyUI = previous, notify
+      Fk.currentResponsePattern = oldPattern
+      if not ok then error(err, 0) end
+      if not finished then error(finishError, 0) end
     end
-    local ok, err = pcall(handler.doOKButton, handler)
-    ClientInstance.notifyUI = notify
-    handler:_finish()
-    if not ok then error(err, 0) end
+    withRequest("jink", function(handler)
+      lu.assertTrue(handler:skillButtonValidity(QG),
+        "要求【闪】的响应窗口应出现倾国按钮")
+      handler:selectSkill(QG, { selected = true })
+      lu.assertTrue(handler:cardValidity(black), "黑色手牌应可作为倾国材料")
+      lu.assertFalse(handler:cardValidity(red.id), "红色手牌不应可作为倾国材料")
+      lu.assertFalse(handler:cardValidity(equipId), "装备区黑色牌不应作为倾国材料")
+      handler:selectCard(black, { selected = true })
+      lu.assertTrue(handler:feasible(), "黑色手牌与【闪】目标条件齐备时应可确认")
+
+      local notify = ClientInstance.notifyUI
+      ClientInstance.notifyUI = function(_, name, data)
+        if name == "ReplyToServer" then
+          confirmed = data
+          return
+        end
+        return notify(_, name, data)
+      end
+      handler:doOKButton()
+    end)
 
     -- 非【闪】请求不得亮起倾国，证明按钮按请求 pattern 而非正式牌 ID 判定。
-    Fk.currentResponsePattern = "slash"
-    local wrong = ReqUseCard:new(me, { "jink", "slash", "", true, {} })
-    wrong:setup()
-    lu.assertFalse(wrong:skillButtonValidity(QG),
-      "要求【杀】的窗口不得出现倾国按钮")
-    wrong:_finish()
-    Fk.currentResponsePattern = nil
+    withRequest("slash", function(wrong)
+      lu.assertFalse(wrong:skillButtonValidity(QG),
+        "要求【杀】的窗口不得出现倾国按钮")
+    end)
   end)
 
   lu.assertNotNil(confirmed, "确认键应产生服务端回包")
