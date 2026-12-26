@@ -34,18 +34,28 @@ Room {
     ++kingdomGuessRevision;
   }
 
+  function playerGuessOptions(playerId) {
+    kingdomGuessRevision;
+    if (!playerId || playerId === -1) return kingdomGuessOptions;
+    const raw = Lua.ev(`json.encode(ClientInstance:guessableKingdoms(${Number(playerId)}))`);
+    const list = JSON.parse(raw ?? "[]");
+    return Array.isArray(list) ? list : kingdomGuessOptions;
+  }
+
   function localKingdomGuess(playerId) {
     kingdomGuessRevision;
+    const options = playerGuessOptions(playerId);
     if (!playerId || playerId === -1) return [];
     const stored = localKingdomGuesses[playerId];
     const list = Array.isArray(stored) ? stored : (stored ? [stored] : []);
-    return list.filter(kingdom => kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
+    return list.filter(kingdom => kingdom !== "unknown" && options.includes(kingdom));
   }
 
   function setLocalKingdomGuess(playerId, kingdoms) {
     if (!playerId || playerId === -1) return;
+    const options = playerGuessOptions(playerId);
     const list = (Array.isArray(kingdoms) ? kingdoms : (kingdoms ? [kingdoms] : []))
-      .filter(kingdom => kingdom && kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
+      .filter(kingdom => kingdom && kingdom !== "unknown" && options.includes(kingdom));
     const next = Object.assign({}, localKingdomGuesses);
     if (list.length === 0) delete next[playerId];
     else next[playerId] = Array.from(new Set(list));
@@ -764,7 +774,7 @@ Room {
         const badge = kingdomGuess.createObject(photo, {
           photo,
           popupParent: room,
-          options: Qt.binding(() => room.kingdomGuessOptions),
+          options: Qt.binding(() => room.playerGuessOptions(photo.playerid)),
           guesses: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
         });
         badge.guessed.connect(kingdoms => room.setLocalKingdomGuess(photo.playerid, kingdoms));

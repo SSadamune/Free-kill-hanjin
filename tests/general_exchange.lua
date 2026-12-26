@@ -695,7 +695,8 @@ end
 
 function Testgeneral_exchange:testRemovedGeneralsCannotBeDrawnAgain()
   local room, player = FkTest.room, FkTest.room.players[1]
-  local seen = {}
+  -- 选将时的隐士重铸也会放入弃牌；移除武将只追加，不能清空原有记录。
+  local before, seen = table.simpleClone(Discard.list(room)), {}
   local probe = fk.CreateSkill { name = "#qiao_test_general_removed_pile" }
   local prevent = true
   probe:addEffect(H.GeneralRemoving, {
@@ -729,7 +730,7 @@ function Testgeneral_exchange:testRemovedGeneralsCannotBeDrawnAgain()
     lu.assertTrue(Exchange.isWhiteSoldier(player.deputyGeneral))
     H.removeGeneral(player, true)
     lu.assertEquals(seen, { G.deputy.name, G.wei_a.name })
-    lu.assertEquals(Discard.list(room), seen)
+    lu.assertEquals(Discard.list(room), table.connect(before, seen))
     room:returnToGeneralPile({ G.wei_a.name, G.deputy.name }, "top")
     lu.assertEquals(room:findGenerals(function(name) return name == G.deputy.name end, 1), {})
     lu.assertEquals(room:getNGenerals(1), { G.plain.name })

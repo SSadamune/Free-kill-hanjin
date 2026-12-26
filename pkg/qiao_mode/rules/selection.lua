@@ -14,6 +14,7 @@ local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local M = {}
 
 local function canRedraw(room)
@@ -78,25 +79,25 @@ end
 ---Whether a pair is legal for this room: different cards, different true names
 ---when same-name conversion is enabled, and a non-empty faction intersection.
 local function dealableGeneral(name)
-  return Fk.generals[name] ~= nil and not Commander.isSoldier(name) and not Versions.is_lord(name)
+  return Hermit.canOccupy(name, true) and Fk.generals[name] ~= nil and not Commander.isSoldier(name) and not Versions.is_lord(name)
 end
 
 ---@param room Room
 ---@param main string
 ---@param deputy string
 ---@return boolean
-function M.canPair(room, main, deputy, kingdom)
+function M.canPair(room, main, deputy, kingdom, player)
   if main == deputy then return false end
   local a, b = Fk.generals[main], Fk.generals[deputy]
   if not (dealableGeneral(main) and dealableGeneral(deputy)) then return false end
   if not room:getSettings("disableSameConvert") and a.trueName == b.trueName then return false end
-  return #Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }) > 0
+  return #Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }, player) > 0
 end
 
 ---@param room Room
 ---@param names string[]
 ---@return table[]
-function M.legalPairs(room, names, kingdom)
+function M.legalPairs(room, names, kingdom, player)
   local result = {}
   local allowed = kingdom and { kingdom }
   for i = 1, #names do
@@ -104,15 +105,15 @@ function M.legalPairs(room, names, kingdom)
       -- Wild-exclusive generals may only be main generals, so the same two
       -- cards can be legal in one orientation and illegal in the other. The
       -- final offers are shuffled, so both orders must be considered.
-      if M.canPair(room, names[i], names[j], kingdom) then
+      if M.canPair(room, names[i], names[j], kingdom, player) then
         table.insert(result, {
           main = names[i], deputy = names[j],
-          kingdoms = Guest.pairKingdoms(room, names[i], names[j], allowed),
+          kingdoms = Guest.pairKingdoms(room, names[i], names[j], allowed, player),
         })
-      elseif M.canPair(room, names[j], names[i], kingdom) then
+      elseif M.canPair(room, names[j], names[i], kingdom, player) then
         table.insert(result, {
           main = names[j], deputy = names[i],
-          kingdoms = Guest.pairKingdoms(room, names[j], names[i], allowed),
+          kingdoms = Guest.pairKingdoms(room, names[j], names[i], allowed, player),
         })
       end
     end
@@ -123,8 +124,8 @@ end
 ---@param room Room
 ---@param names string[]
 ---@return table?
-function M.firstLegalPair(room, names, kingdom)
-  return M.legalPairs(room, names, kingdom)[1]
+function M.firstLegalPair(room, names, kingdom, player)
+  return M.legalPairs(room, names, kingdom, player)[1]
 end
 
 local function eligibleCandidate(name, dealt)
@@ -152,7 +153,7 @@ end
 ---@param room Room
 ---@param offers string[]
 ---@return string[], table<string, string[]>
-function M.pairing(room, offers, kingdom)
+function M.pairing(room, offers, kingdom, player)
   local names, seen = {}, {}
   local function add(name, trusted)
     if not seen[name] and eligibleCandidate(name, trusted) and inKingdom(room, name, kingdom) then
@@ -173,7 +174,7 @@ function M.pairing(room, offers, kingdom)
   for _, name in ipairs(names) do pairing[name] = {} end
   for i = 1, #names do
     for j = i + 1, #names do
-      if M.canPair(room, names[i], names[j], kingdom) or M.canPair(room, names[j], names[i], kingdom) then
+      if M.canPair(room, names[i], names[j], kingdom, player) or M.canPair(room, names[j], names[i], kingdom, player) then
         table.insert(pairing[names[i]], names[j])
         table.insert(pairing[names[j]], names[i])
       end
@@ -220,44 +221,45 @@ local function isPrintedMultiFaction(name)
   return general ~= nil and #Ban.affiliations(general) > 1
 end
 
-local function isGuestWithKingdom(room, name, kingdom)
+local function isGuestWithKingdom(room, name, kingdom, player)
   if not kingdom or not Guest.replacementEnabled(room) then return false end
-  local entry = Guest.factionsOf(room, name)
+  local entry = Guest.factionsOf(room, name, player)
   if not entry then return false end
   local guest = entry.guestKingdoms or (entry.source == "guest" and entry.kingdoms) or {}
   return table.contains(guest, kingdom)
 end
 
-local function pairLegalKingdoms(room, main, deputy, kingdom, freeAssign)
+local function pairLegalKingdoms(room, main, deputy, kingdom, freeAssign, player)
   if main == deputy then return {} end
   if freeAssign then
-    if not (validFreeGeneral(main) and validFreeGeneral(deputy)) then return {} end
-    local normal = Guest.pairKingdoms(room, main, deputy)
+    if not (validFreeGeneral(main) and validFreeGeneral(deputy))
+      or not Hermit.canOccupy(main, false) or not Hermit.canOccupy(deputy, true) then return {} end
+    local normal = Guest.pairKingdoms(room, main, deputy, nil, player)
     if #normal > 0 then return normal end
     local fallback = Guest.freePairKingdoms(room, main, deputy)
     return #fallback > 0 and fallback or { Guest.fallbackKingdom(room) }
   end
-  if not M.canPair(room, main, deputy, kingdom) then return {} end
-  return Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom })
+  if not M.canPair(room, main, deputy, kingdom, player) then return {} end
+  return Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }, player)
 end
 
 ---Determine whether pairing (main, deputy) triggers 〖应期〗 or 〖金契〗 during selection.
 ---Returns "multi", "guest", "conditional", "jinqi", or nil.
-function M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
+function M.yingqiStatus(room, main, deputy, kingdom, freeAssign, player)
   local mainHas = PairHp.has_yingqi(main)
   local deputyHas = PairHp.has_yingqi(deputy)
   local mainJinqi = PairHp.has_jinqi(main)
   local deputyJinqi = PairHp.has_jinqi(deputy)
   if not mainHas and not deputyHas and not mainJinqi and not deputyJinqi then return nil end
-  local legal = pairLegalKingdoms(room, main, deputy, kingdom, freeAssign)
+  local legal = pairLegalKingdoms(room, main, deputy, kingdom, freeAssign, player)
   if #legal == 0 then return nil end
 
   local matched, allMulti = 0, true
   for _, k in ipairs(legal) do
     local mainMulti = mainHas and isPrintedMultiFaction(deputy)
     local deputyMulti = deputyHas and isPrintedMultiFaction(main)
-    local mainGuest = mainHas and isGuestWithKingdom(room, deputy, k)
-    local deputyGuest = deputyHas and isGuestWithKingdom(room, main, k)
+    local mainGuest = mainHas and isGuestWithKingdom(room, deputy, k, player)
+    local deputyGuest = deputyHas and isGuestWithKingdom(room, main, k, player)
     if mainMulti or deputyMulti or mainGuest or deputyGuest then
       matched = matched + 1
       if not (mainMulti or deputyMulti) then allMulti = false end
@@ -273,7 +275,7 @@ function M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
   return nil
 end
 
-function M.yingqiPairs(room, names, kingdom, freeAssign)
+function M.yingqiPairs(room, names, kingdom, freeAssign, player)
   local pool = names
   if freeAssign then
     pool = {}
@@ -287,7 +289,7 @@ function M.yingqiPairs(room, names, kingdom, freeAssign)
   if #holders == 0 then return {}, {} end
   local pairsMap, bonuses = {}, {}
   local function record(main, deputy)
-    local status = M.yingqiStatus(room, main, deputy, kingdom, freeAssign)
+    local status = M.yingqiStatus(room, main, deputy, kingdom, freeAssign, player)
     if status then
       pairsMap[main] = pairsMap[main] or {}
       pairsMap[main][deputy] = status
@@ -309,8 +311,8 @@ function M.yingqiPairs(room, names, kingdom, freeAssign)
   return pairsMap, bonuses
 end
 
-local function ascensionHints(room, names, freeAssign)
-  local allowed = room:getBanner("all_kingdoms") or {}
+local function ascensionHints(room, names, freeAssign, player)
+  local allowed = Hermit.allowedFor(room, player)
   local hints, loyaltyHints = {}, {}
   local function add(name, general)
     if general.kingdom == "wild" then
@@ -318,14 +320,14 @@ local function ascensionHints(room, names, freeAssign)
       for _, loyalty in ipairs(Versions.loyalty_versions(name)) do
         if RoomBans.allows(room, loyalty) then
           if freeAssign then
-            local entry = Guest.factionsOf(room, loyalty)
+            local entry = Guest.factionsOf(room, loyalty, player)
             for _, kingdom in ipairs(entry and entry.kingdoms or {}) do
               if table.contains(allowed, kingdom) then table.insertIfNeed(kingdoms, kingdom) end
             end
           else
             for _, deputy in ipairs(names) do
               if deputy ~= name then
-                for _, kingdom in ipairs(Guest.pairKingdoms(room, loyalty, deputy, allowed)) do
+                for _, kingdom in ipairs(Guest.pairKingdoms(room, loyalty, deputy, allowed, player)) do
                   table.insertIfNeed(kingdoms, kingdom)
                 end
               end
@@ -363,17 +365,17 @@ end
 ---@param room Room
 ---@param offers string[]
 ---@return table
-function M.askData(room, offers, guests, kingdom, seat)
-  guests = canRedraw(room) and (guests or Guest.guestCandidates(room, offers)) or {}
-  local names, pairing = M.pairing(room, offers, kingdom)
+function M.askData(room, offers, guests, kingdom, seat, player)
+  guests = canRedraw(room) and (guests or Guest.guestCandidates(room, offers, player)) or {}
+  local names, pairing = M.pairing(room, offers, kingdom, player)
   local freeAssign = M.freeAssign(room)
   local guestIllustrations = Guest.replacementEnabled(room)
-  local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign)
-  local yingqiPairs, yingqiBonuses = M.yingqiPairs(room, names, kingdom, freeAssign)
+  local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign, player)
+  local yingqiPairs, yingqiBonuses = M.yingqiPairs(room, names, kingdom, freeAssign, player)
   local wild, guestFactions = {}, {}
   local function markFactions(name)
     if guestFactions[name] ~= nil then return end
-    local entry = Guest.factionsOf(room, name)
+    local entry = Guest.factionsOf(room, name, player)
     guestFactions[name] = Guest.displayFactions(entry)
     if entry and entry.wild then wild[name] = true end
   end
@@ -385,7 +387,7 @@ function M.askData(room, offers, guests, kingdom, seat)
     -- 自由选将换入的客将也显示完整客籍，重抽资格仍随原始候选。
     for name in pairs(Guest.guests) do
       if not guestFactions[name] and validFreeGeneral(name) then
-        guestFactions[name] = Guest.displayFactions(Guest.factionsOf(room, name))
+        guestFactions[name] = Guest.displayFactions(Guest.factionsOf(room, name, player))
       end
     end
   end
@@ -417,15 +419,20 @@ end
 ---@param offers table<ServerPlayer, string[]>
 ---@return table<ServerPlayer, string[]>
 function M.ask(room, players, offers, assigned)
+  for _, player in ipairs(players) do
+    if table.find(offers[player], Hermit.code) then
+      return require("packages.qiao.pkg.qiao_yinshi.draft").ask(room, players, offers, assigned)
+    end
+  end
   local answers = {}
   local req = Request:new(players, "CustomDialog")
   req.focus_text = "AskForGeneral"
   req.timeout = room:getSettings("generalTimeout") or M.defaultTimeout
   for _, player in ipairs(players) do
     local kingdom = assigned and assigned[player]
-    local data = M.askData(room, offers[player], nil, kingdom, player.seat)
+    local data = M.askData(room, offers[player], nil, kingdom, player.seat, player)
     req:setData(player, data)
-    local default = assert(M.firstLegalPair(room, offers[player], kingdom))
+    local default = assert(M.firstLegalPair(room, offers[player], kingdom, player))
     req:setDefaultReply(player, { default.main, default.deputy })
     if data.component.url == M.redraw_url and canRedraw(room) then
       player.mini_game_data = { type = "qiao_guest_selection",
@@ -446,14 +453,15 @@ end
 ---@param offers string[]
 ---@param answer string[]
 ---@return table? @ { main, deputy, kingdoms, fallback }
-function M.validate(room, offers, answer, kingdom)
+function M.validate(room, offers, answer, kingdom, player)
   local main, deputy = answer and answer[1], answer and answer[2]
   if M.freeAssign(room) then
-    if validFreeGeneral(main) and validFreeGeneral(deputy) and main ~= deputy then
+    if validFreeGeneral(main) and validFreeGeneral(deputy) and main ~= deputy
+      and Hermit.canOccupy(main, false) and Hermit.canOccupy(deputy, true) then
       -- A normally legal pair keeps its resolved (including guest) kingdoms.
       -- Only when the normal rule has no result does free assignment fall back
       -- to printed affiliations without the room's ban filter.
-      local kingdoms = Guest.pairKingdoms(room, main, deputy)
+      local kingdoms = Guest.pairKingdoms(room, main, deputy, nil, player)
       if #kingdoms == 0 then
         kingdoms = Guest.freePairKingdoms(room, main, deputy)
         if #kingdoms == 0 then kingdoms = { Guest.fallbackKingdom(room) } end
@@ -466,14 +474,14 @@ function M.validate(room, offers, answer, kingdom)
     end
   elseif main and deputy and main ~= deputy
     and M.offered(room, offers, main) and M.offered(room, offers, deputy)
-    and M.canPair(room, main, deputy, kingdom) then
+    and M.canPair(room, main, deputy, kingdom, player) then
     return {
       main = main, deputy = deputy,
-      kingdoms = Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }),
+      kingdoms = Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }, player),
       fallback = false,
     }
   end
-  local pair = M.firstLegalPair(room, offers, kingdom)
+  local pair = M.firstLegalPair(room, offers, kingdom, player)
   if not pair then return nil end
   return { main = pair.main, deputy = pair.deputy, kingdoms = pair.kingdoms, fallback = true }
 end
@@ -514,7 +522,7 @@ function M.choose(room, players, offers, assigned)
   local answers = M.ask(room, players, offers, assigned)
   local pairs, kingdoms, fallbacks = {}, {}, {}
   for _, player in ipairs(players) do
-    local valid = assert(M.validate(room, offers[player], answers[player], assigned and assigned[player]),
+    local valid = assert(M.validate(room, offers[player], answers[player], assigned and assigned[player], player),
       "Each player must keep a legal pair")
     if valid.fallback then table.insert(fallbacks, player.id) end
     local kingdom = assert(M.askKingdom(room, player, valid.kingdoms),
@@ -532,8 +540,10 @@ end
 ---@param offers string[]
 ---@param removing string[]
 ---@return string[]? , string?
-function M.replacements(room, offers, removing)
-  local available = table.simpleClone(room.general_pile)
+function M.replacements(room, offers, removing, player, kingdom, allowUnpaired)
+  local available = table.filter(Hermit.pool(room, player), function(name)
+    return not Hermit.code(name) and inKingdom(room, name, kingdom)
+  end)
   room:shuffleTable(available)
   local k = #removing
   if k == 0 then return {}, nil end
@@ -550,7 +560,7 @@ function M.replacements(room, offers, removing)
     return result
   end
 
-  if M.firstLegalPair(room, remaining) then
+  if M.firstLegalPair(room, remaining, kingdom, player) then
     local result = table.slice(available, 1, k + 1)
     if #result == k then return result end
   end
@@ -560,7 +570,7 @@ function M.replacements(room, offers, removing)
   if k >= 1 then
     for _, first in ipairs(remaining) do
       for _, second in ipairs(available) do
-        if M.canPair(room, first, second) or M.canPair(room, second, first) then
+        if M.canPair(room, first, second, kingdom, player) or M.canPair(room, second, first, kingdom, player) then
           local rest = extras({ second })
           if rest then
             table.insert(rest, second)
@@ -574,8 +584,8 @@ function M.replacements(room, offers, removing)
   if k >= 2 then
     for i = 1, #available do
       for j = i + 1, #available do
-        if M.canPair(room, available[i], available[j])
-          or M.canPair(room, available[j], available[i]) then
+        if M.canPair(room, available[i], available[j], kingdom, player)
+          or M.canPair(room, available[j], available[i], kingdom, player) then
           local rest = extras({ available[i], available[j] })
           if rest then
             table.insert(rest, available[i])
@@ -586,6 +596,8 @@ function M.replacements(room, offers, removing)
       end
     end
   end
+  -- 〖护民〗可以在仅有一张普通牌时先换牌，仍无法配将再走展示重铸。
+  if allowUnpaired then return table.slice(available, 1, k + 1) end
   return nil, "no_legal_replacement"
 end
 
@@ -598,10 +610,10 @@ end
 function M.applyRedraw(room, player, offers, names)
   if not canRedraw(room) then return false, nil, "redraw_disabled" end
   names = table.filter(names, function(name)
-    return Guest.canRedraw(room, name) and table.contains(offers[player], name)
+    return Guest.canRedraw(room, name, player) and table.contains(offers[player], name)
   end)
   if #names == 0 then return false, nil, "no_guest_candidate" end
-  local replacements, reason = M.replacements(room, offers[player], names)
+  local replacements, reason = M.replacements(room, offers[player], names, player)
   if not replacements then
     local failures = room:getTag("qiao_guest_redraw_failures_v1") or {}
     table.insert(failures, { player = player.id, names = table.simpleClone(names), reason = reason })
@@ -613,7 +625,7 @@ function M.applyRedraw(room, player, offers, names)
     offers[player][table.indexOf(offers[player], name)] = replacements[i]
   end
   Discard.add(room, names)
-  for _, name in ipairs(replacements) do table.removeOne(room.general_pile, name) end
+  for _, name in ipairs(replacements) do Hermit.take(room, name) end
   Guest.ensure(room, replacements)
   local log = room:getTag("qiao_guest_redraws_v1") or {}
   for i, name in ipairs(names) do
@@ -629,8 +641,11 @@ Fk:addMiniGame {
   name = "qiao_guest_selection",
   update_func = function(player, message)
     local room = player.room
-    if not canRedraw(room) then return end
     local state = player.mini_game_data
+    if state and state.yinshi then
+      return require("packages.qiao.pkg.qiao_yinshi.draft").update(player, message)
+    end
+    if not canRedraw(room) then return end
     if not state or state.type ~= "qiao_guest_selection" or state.req.result[player.id] ~= nil then return end
     local slot, original = tonumber(message[2]), message[3]
     local offers = state.offers[player]
@@ -638,12 +653,12 @@ Fk:addMiniGame {
       or state.failed[original] or not Guest.canRedraw(room, original) then return end
     local ok = M.applyRedraw(room, player, state.offers, { original })
     if not ok then state.failed[original] = true end
-    local guests = table.filter(Guest.guestCandidates(room, offers), function(name)
+    local guests = table.filter(Guest.guestCandidates(room, offers, player), function(name)
       return not state.failed[name]
     end)
-    local data = M.askData(room, offers, guests)
+    local data = M.askData(room, offers, guests, nil, player.seat, player)
     state.req:setData(player, data)
-    local pair = assert(M.firstLegalPair(room, offers))
+    local pair = assert(M.firstLegalPair(room, offers, nil, player))
     state.req:setDefaultReply(player, { pair.main, pair.deputy })
     player:doNotify("UpdateMiniGame", { slot, original, offers[slot], data.component.model.prop.extraData })
   end,

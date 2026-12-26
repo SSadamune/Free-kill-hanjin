@@ -3,6 +3,8 @@ local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local H = require "packages.hegemony.util"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -12,25 +14,27 @@ local LtkUI = require "packages.freekill-core.ltk.client.util"
 
 Testlocked_factions = { tearDown = support.clearRoom }
 
-local function startRoom(count, alternate, modeSettings, previous, blankDraft, mode)
+local function startRoom(count, alternate, modeSettings, previous, blankDraft, mode, hermitSlots)
   local ids = {}
   for id = 1, count do table.insert(ids, id) end
   -- The engine test client starts in an eight-seat lobby.
   for id = count + 1, 8 do ClientInstance:removePlayer({ id }) end
-  local propsById, defaults = {}, {}
+  local propsById, defaults, active = {}, {}, {}
   local function replyToDraft(request)
     for _, player in ipairs(request.players) do
       propsById[player.id] = request.data[player.id].component.model.prop
       defaults[player.id] = request.default_reply[player.id]
+      if player.mini_game_data then active = player.mini_game_data.offers end
     end
     local first = request.players[1]
     local function faction(player)
       return propsById[player.id].prompt:match(":::([^:]+):seat#%d+$")
     end
     local otherFaction = table.find(request.players, function(player)
-      return faction(player) ~= faction(first)
+      return faction(player) ~= faction(first) and #defaults[player.id] == 2
     end)
     -- A reply with two real cards from another faction must still be rejected.
+    lu.assertNotNil(otherFaction)
     for _, player in ipairs(request.players) do
       local choice = player == first and defaults[otherFaction.id] or defaults[player.id]
       FkTest.setNextReplies(player, { choice })
@@ -71,6 +75,14 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
       function current:shuffleTable(list)
         if #list == 4 and Ban.isKnown(list[1]) and Ban.isKnown(list[4]) then
           if alternate then list[2], list[3] = list[3], list[2] end
+        elseif hermitSlots and Hermit.code(list[1]) and type(list[#list]) == "number" then
+          -- 只固定隐士的落点，普通牌仍走锁势力发牌。发牌器从尾部逐格取牌。
+          lu.assertItemsEquals(table.filter(list, Hermit.code),
+            { Hermit.ys002, Hermit.ys003, Hermit.ys004, Hermit.ys005 })
+          for slot, name in pairs(hermitSlots) do
+            local i, j = table.indexOf(list, name), #list - slot + 1
+            list[i], list[j] = list[j], list[i]
+          end
         else
           return shuffle(self, list)
         end
@@ -81,7 +93,7 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
   lu.assertEquals(#room:getBanner("all_kingdoms"), 2)
   local kingdoms = room:getBanner("qiao_candidate_kingdoms")
   lu.assertEquals(#room:getBanner("qiao_banned_kingdoms"), #kingdoms - 2)
-  local dealt = {}
+  local dealt, fallbacks = {}, {}
   local baseOffers = math.max(2, math.min(modeSettings and modeSettings.qiao_offer_count or 5, 5))
   local extraOffers = room:getSettings(Locked.extraOffersKey) ~= false
   for _, player in ipairs(room.players) do
@@ -104,24 +116,53 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     lu.assertEquals(props.extraData.guestIllustrations, Guest.replacementEnabled(room))
     lu.assertTrue(props.convertDisabled)
     local rule = Fk.choose_general_rule.qiao_heg_pair
-    lu.assertTrue(rule.feasible(defaults[player.id], props.generals, props.extraData))
+    local original = Selection.firstLegalPair(room, props.generals, assigned, player)
+    if original then
+      lu.assertTrue(rule.feasible(defaults[player.id], props.generals, props.extraData))
+    else
+      -- 只有不足以配成双将的隐士框才允许空默认值，超时应从本势力重铸。
+      lu.assertEquals(defaults[player.id], {})
+      lu.assertTrue(table.contains(props.extraData.yinshi.actions, "reforge"))
+      lu.assertNotNil(active[player])
+    end
+    if player == room.players[1] or not original then table.insert(fallbacks, player.id) end
     lu.assertEquals(player.general, "anjiang")
     lu.assertEquals(player.deputyGeneral, "anjiang")
     lu.assertEquals(player.kingdom, "unknown")
     lu.assertEquals(ClientInstance:getPlayerById(player.id).kingdom, "unknown")
     for _, name in ipairs(props.generals) do
-      lu.assertTrue(table.contains(Guest.factionsOf(room, name).kingdoms, assigned))
+      if Hermit.code(name) then
+        lu.assertTrue(table.contains({ Hermit.ys002, Hermit.ys003, Hermit.ys004, Hermit.ys005 }, name))
+        lu.assertFalse(rule.card_filter(name, {}, props.generals, props.extraData))
+      else
+        lu.assertTrue(table.contains(Guest.factionsOf(room, name).kingdoms, assigned))
+      end
       lu.assertNil(dealt[name])
       dealt[name] = true
     end
     local main, deputy = PairHp.actual_main(player), PairHp.actual_deputy(player)
-    lu.assertTrue(table.contains(props.generals, main))
-    lu.assertTrue(table.contains(props.generals, deputy))
+    local candidates = original and props.generals or active[player]
+    lu.assertTrue(table.contains(candidates, main))
+    lu.assertTrue(table.contains(candidates, deputy))
+    lu.assertTrue(Selection.canPair(room, main, deputy, assigned, player))
     lu.assertFalse(table.contains(room.general_pile, main))
     lu.assertFalse(table.contains(room.general_pile, deputy))
   end
-  lu.assertEquals(room:getTag("qiao_selection_fallbacks"), { room.players[1].id })
-  return room
+  lu.assertEquals(room:getTag("qiao_selection_fallbacks"), fallbacks)
+  return room, propsById
+end
+
+function Testlocked_factions:testLockedTwoCardOffersWithHermits()
+  local room, props = startRoom(4, false, { qiao_offer_count = 2, generalTimeout = 1 }, nil, nil,
+    Modes.twoVsTwo, { [3] = Hermit.ys002, [4] = Hermit.ys003, [5] = Hermit.ys005, [7] = Hermit.ys004 })
+  local first, second, third, fourth = table.unpack(room.players)
+  lu.assertEquals(props[second.id].generals, { Hermit.ys002, Hermit.ys003 })
+  lu.assertEquals(props[third.id].generals[1], Hermit.ys005)
+  lu.assertEquals(PairHp.actual_deputy(third), Hermit.ys005)
+  lu.assertEquals(props[fourth.id].generals[1], Hermit.ys004)
+  lu.assertEquals(Discard.list(room), { props[fourth.id].generals[2] })
+  -- 一号位故意回传对方双将；二、四号位无合法组合。三号位的管宁可正常作副将。
+  lu.assertEquals(room:getTag("qiao_selection_fallbacks"), { first.id, second.id, fourth.id })
 end
 
 function Testlocked_factions:testFinishedLockedGamesWriteNativeWinAndLoss()
@@ -540,6 +581,7 @@ local function startHumanVsAI(humanCount, robotCount)
   for _, player in ipairs(room.players) do
     local assigned = player:getMark("__heg_init_kingdom")
     lu.assertTrue(Ban.isKnown(assigned))
+    lu.assertTrue(Selection.canPair(room, PairHp.actual_main(player), PairHp.actual_deputy(player), assigned, player))
     lu.assertEquals(player.kingdom, "unknown")
     lu.assertFalse(player:hasSkill("m_feiyang", true))
     lu.assertFalse(player:hasSkill("m_bahu", true))

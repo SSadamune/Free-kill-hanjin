@@ -1732,4 +1732,37 @@ return {
     guest = { title = "方严嫉恶", illustrator = "匠人绘" },
     designer = "乔剪",
   },
+  qiao_heg__ys001 = {
+    normal = { title = "乱世辟始", illustrator = "琛·美弟奇" },
+    designer = "聆星",
+    proposals = { { label = "原案", author = "聆星" } },
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
+  qiao_heg__ys002 = {
+    normal = { title = "玄虚静素", illustrator = "游漫美绘" },
+    designer = "乔剪",
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
+  qiao_heg__ys003 = {
+    normal = { title = "先觉先知", illustrator = "启兴艺术社" },
+    designer = "墨雨",
+    proposals = { { label = "原案", author = "墨雨" } },
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
+  qiao_heg__ys004 = {
+    normal = { title = "秦庭失论", illustrator = "六龙争霸" },
+    designer = "乔剪",
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
+  qiao_heg__ys005 = {
+    normal = { title = "节厉冰雪", titleAuthor = "翊策", illustrator = "凡果_Make" },
+    designer = "乔剪",
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
+  qiao_heg__ys006 = {
+    normal = { title = "玉山将崩", illustrator = "六龙争霸" },
+    guest = { title = "峻峰孤松", illustrator = "小程序" },
+    designer = "乔剪",
+    writers = { { scope = "全将", author = "晓哲" } },
+  },
 }

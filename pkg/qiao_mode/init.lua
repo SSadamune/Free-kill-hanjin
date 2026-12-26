@@ -167,10 +167,18 @@ Fk:loadTranslationTable {
 -- Client-side pairing rule for the final selection dialog. The server sends the
 -- per-room compatibility map as extra data, so guest candidates are judged by
 -- the faction resolution for this game rather than the engine's static data.
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
+local function availableForPair(name, deputy, data)
+  if not Hermit.canOccupy(name, deputy) then return false end
+  local y = data and data.yinshi
+  return not y or not (y.pending or (y.removed and y.removed[name]) or (y.opening and y.opening.running))
+end
+
 if not Fk.choose_general_rule.qiao_heg_pair then
   Fk:addChooseGeneralRule {
     name = "qiao_heg_pair",
     card_filter = function(to_select, selected, data, extra_data)
+      if not availableForPair(to_select, #selected == 1, extra_data) then return false end
       if #selected == 0 then
         return not (extra_data and extra_data.locked) or extra_data.pairing[to_select] ~= nil
       end
@@ -187,7 +195,8 @@ if not Fk.choose_general_rule.qiao_heg_pair then
       return partners ~= nil and table.contains(partners, to_select)
     end,
     feasible = function(selected, data, extra_data)
-      if #selected ~= 2 then return false end
+      if #selected ~= 2 or not availableForPair(selected[1], false, extra_data)
+        or not availableForPair(selected[2], true, extra_data) then return false end
       if extra_data and extra_data.freeAssign then return selected[1] ~= selected[2] end
       local pairing = extra_data and extra_data.pairing or {}
       local wild = extra_data and extra_data.wild or {}
@@ -202,7 +211,8 @@ if not Fk.choose_general_rule.qiao_heg_pair then
       for _, first in ipairs(generals) do
         for _, second in ipairs(generals) do
           local partners = pairing[first]
-          if first ~= second and not wild[second] and partners and table.contains(partners, second) then
+          if first ~= second and not wild[second] and partners and table.contains(partners, second)
+            and availableForPair(first, false, extra_data) and availableForPair(second, true, extra_data) then
             return { first, second }
           end
         end
@@ -210,7 +220,8 @@ if not Fk.choose_general_rule.qiao_heg_pair then
       if extra_data and extra_data.freeAssign then
         for _, first in ipairs(generals) do
           for _, second in ipairs(generals) do
-            if first ~= second then return { first, second } end
+            if first ~= second and availableForPair(first, false, extra_data)
+              and availableForPair(second, true, extra_data) then return { first, second } end
           end
         end
       end

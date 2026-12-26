@@ -113,3 +113,7 @@
 ## 配将体力
 
 [应期](generals/standard/wei002.md#wei002-3) · [急袭](generals/sp/jin043.md#jin043-2) · [金契](generals/sp/shuxxx.md#shuxxx-2)
+
+## 选将与起始手牌
+
+[〖肇始〗](generals/yinshi/ys001.md#ys001-1) · [〖护民〗](generals/yinshi/ys002.md#ys002-1) · [〖纡料〗](generals/yinshi/ys003.md#ys003-1) · [〖谦示〗](generals/yinshi/ys004.md#ys004-1) · [〖扶教〗](generals/yinshi/ys005.md#ys005-1) · [〖任我〗](generals/yinshi/ys006.md#ys006-1)

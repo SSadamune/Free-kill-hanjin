@@ -7,6 +7,9 @@ local DebugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
+local Draft = require "packages.qiao.pkg.qiao_yinshi.draft"
+local Opening = require "packages.qiao.pkg.qiao_yinshi.opening"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
@@ -174,6 +177,7 @@ function M.create(base, name)
   local function getLogic()
     local parent = base.logic()
     local logic = parent:subclass("QiaoHegLogic")
+    Opening.install(logic)
     function logic:trigger(event, target, data, refreshOnly)
       -- 死亡翻牌仍须更新牌面和势力。引擎派发延迟时机时，已死亡的角色不生成「明置后」。
       if event == fk.GeneralRevealed and target and target.dead then return false end
@@ -208,6 +212,7 @@ function M.create(base, name)
       Discard.reset(room)
       -- Retinues are granted by the commander rules, never dealt as normal generals.
       Commander.excludeRetinuesFromPile(room)
+      local hermits = Hermit.extract(room, locked)
       local previous = Session.consume(room)
       local cap = Locked.isHumanVsAI(room) and 0 or math.min(room:getSettings("qiao_wild_count") or 4, 12)
       -- BAN-001 input is the host's candidate selection, never the pile.
@@ -241,6 +246,7 @@ function M.create(base, name)
       end
       room:setBanner("all_kingdoms", plan.allowed)
       room:setBanner("qiao_banned_kingdoms", plan.banned)
+      if table.contains(hermits, Hermit.ys006) then Hermit.reserve(room, plan.excluded) end
       local built = Pool.resolve(room, plan)
       Pool.apply(room, built)
       -- Also hide banned/excluded generals from same-name conversion and later random general requests.
@@ -264,6 +270,7 @@ function M.create(base, name)
       else
         offers = deal(room, room.players, count)
       end
+      Draft.deal(room, offers, hermits)
       -- Per-game audit of voluntary re-draws and failed replacements.
       room:setTag("qiao_guest_redraws_v1", {})
       room:setTag("qiao_guest_redraw_failures_v1", {})
@@ -276,7 +283,7 @@ function M.create(base, name)
       local normalPairs = {}
       for _, player in ipairs(room.players) do
         local answer = answers[player]
-        normalPairs[player] = Guest.pairKingdoms(room, answer[1], answer[2])
+        normalPairs[player] = Guest.pairKingdoms(room, answer[1], answer[2], nil, player)
       end
       for _, player in ipairs(room.players) do
         local answer = answers[player]
@@ -294,8 +301,8 @@ function M.create(base, name)
         -- Keep a normally resolved guest faction intact; only fill missing data
         -- when free assignment had to fall back outside the normal rule.
         if freeFallback then Guest.ensureFree(room, { main, deputy }) end
-        Guest.recordEntry(room, main, kingdom)
-        Guest.recordEntry(room, deputy, kingdom)
+        Guest.recordEntry(room, main, kingdom, player)
+        Guest.recordEntry(room, deputy, kingdom, player)
         selected[main], selected[deputy] = true, true
         for _, name in ipairs({ main, deputy }) do
           local original = table.find(unused, function(n)
@@ -308,7 +315,7 @@ function M.create(base, name)
             assert(false, "Selected generals must consume different offered cards")
           else
             -- An outside free-assigned card must not stay drawable from the pile.
-            table.removeOne(room.general_pile, name)
+            Hermit.take(room, name)
           end
         end
         room:setPlayerGeneral(player, main, true)
@@ -325,7 +332,7 @@ function M.create(base, name)
       -- Under free assignment a selected exact card may have come from another
       -- player's offers; never put any selected card back into the general pile.
       if freeAssign then unused = Selection.pruneUnused(unused, selected) end
-      room:returnToGeneralPile(unused, "random")
+      Hermit.returnUnused(room, unused)
       room:setBanner("qiao_selection_finished", true)
     end
     -- 开局体力上限：引擎（上游 HegLogic:broadcastGeneral）按双将组合写入
@@ -657,6 +664,9 @@ function M.create(base, name)
   intro._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeIntro.qml" }
   table.insert(settings, 1, intro)
   local whitelist = { "qiao_generals", "qiao_bingqing", "qiao_buchen", "qiao_zongheng", "qiao_sp", "qiao_cards", "qiao_mode" }
+  for _, packageName in ipairs({ "qiao_miaoxian", "qiao_yinshi" }) do
+    if Fk.packages[packageName] then table.insert(whitelist, packageName) end
+  end
   return fk.CreateGameMode {
     name = name, minPlayer = locked and Locked.minPlayers or base.minPlayer,
     maxPlayer = locked and Locked.maxPlayers or base.maxPlayer,

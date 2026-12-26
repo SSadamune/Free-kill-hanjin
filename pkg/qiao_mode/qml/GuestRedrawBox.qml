@@ -24,7 +24,8 @@ GraphicsBox {
 
   property alias generalCardList: generalCardList
 
-  SelectionBoxFit { box: root }
+  SelectionBoxFit { id: fit; box: root }
+  onHeightChanged: Qt.callLater(() => { fit.fit(); arrangeCards(); })
   SelectionGeneralTooltip { box: root }
 
   SelectionAscensionBadges {
@@ -41,6 +42,39 @@ GraphicsBox {
   property var draggingCard: null
 
   property bool waitingForRedraw: false
+  readonly property var yinshi: dataModel.extraData.yinshi
+  readonly property bool choosing: !waitingForRedraw && !exchanging && !yinshi?.pending && !yinshi?.opening?.running
+  property bool exchanging: false
+  property var exchangeCards: []
+
+  function codeFor(name) {
+    return /^qiao_heg__ys00[1-6]$/.test(name ?? "") ? name.slice(-5) : "";
+  }
+
+  function canExchange(name) {
+    if (exchangeCards.includes(name)) return true;
+    const map = yinshi?.exchange ?? {};
+    if (!map[name]?.length) return false;
+    return !exchangeCards.some(other => map[other]?.some(k => map[name].includes(k)));
+  }
+
+  function stopExchange() {
+    exchanging = false;
+    exchangeCards = [];
+  }
+
+  function act(action) {
+    if (waitingForRedraw) return;
+    if (action === "ys002" && !exchanging) {
+      exchanging = true;
+      dataModel.resultInt = [];
+      arrangeCards();
+      return;
+    }
+    waitingForRedraw = true;
+    const args = action === "ys002" ? exchangeCards : [];
+    ClientInstance.notifyServer("PushRequest", ["updatemini", "yinshi", action, ...args].join(","));
+  }
 
   readonly property bool twoRows: dataModel.generals.length > 8
   readonly property int columns: twoRows ? Math.ceil(dataModel.generals.length / 2) : dataModel.generals.length
@@ -54,9 +88,9 @@ GraphicsBox {
   // row stable after a redraw, even if the replacement loses the button.
   Component.onCompleted: {
     const { offers, guests } = dataModel.extraData;
-    if (!guests?.length) return;
+    if (!guests?.length && !yinshi) return;
     offers.forEach((name, index) => {
-      if (!guests.includes(name)) return;
+      if (!yinshi && !guests.includes(name)) return;
       if (index < columns) firstRowExtra = redrawHeight + redrawGap;
       else secondRowExtra = redrawHeight + redrawGap;
     });
@@ -66,6 +100,23 @@ GraphicsBox {
   onShown: arrangeCards()
 
   function updateData(message) {
+    if (message[0] === "yinshi") {
+      const update = message[1];
+      const before = dataModel.extraData.offers;
+      const previous = yinshi;
+      dataModel.extraData = update;
+      update.offers.forEach((name, i) => {
+        if (before[i] !== name) {
+          dataModel.moveGeneral(i, false);
+          dataModel.changeGeneral(i, Ltk.createGeneralCardModel(name));
+        }
+      });
+      // 旁人发动〖肇始〗只更新座次和补偿，保留本人的配将与护民草选。
+      if (waitingForRedraw || previous?.pending !== yinshi.pending) stopExchange();
+      waitingForRedraw = false;
+      Qt.callLater(arrangeCards);
+      return;
+    }
     const [slot, original, next, extra] = message;
     const index = slot - 1;
     if (dataModel.extraData.offers[index] !== original) return;
@@ -105,7 +156,7 @@ GraphicsBox {
     Item {
       id: generalArea
       readonly property int secondRowY: root.cardHeight + root.firstRowExtra + 8
-      width: Math.max(3, root.columns) * 97
+      width: Math.max(root.yinshi ? 5 : 3, root.columns) * 97
       height: root.twoRows ? secondRowY + root.cardHeight + root.secondRowExtra
                            : root.cardHeight + root.firstRowExtra
       z: 1
@@ -162,6 +213,17 @@ GraphicsBox {
       }
     }
 
+    YinshiChoices {
+      width: generalArea.width
+      visible: !!root.yinshi
+      draft: root.yinshi
+      busy: root.waitingForRedraw
+      exchanging: root.exchanging
+      exchangeCount: root.exchangeCards.length
+      onOperate: action => root.act(action)
+      onCancelExchange: root.stopExchange()
+    }
+
     Item {
       id: buttonArea
       width: parent.width
@@ -175,7 +237,7 @@ GraphicsBox {
         MetroButton {
           id: convertBtn
           visible: !root.dataModel.convertDisabled
-          enabled: root.dataModel.canConvert
+          enabled: root.choosing && root.dataModel.canConvert
           text: Lua.tr("Same General Convert")
           onClicked: {
             root.scene.showInfoPopup(
@@ -190,7 +252,7 @@ GraphicsBox {
           text: Lua.tr("OK")
           width: 120
           height: 35
-          enabled: !root.waitingForRedraw && root.dataModel.feasible;
+          enabled: root.choosing && root.dataModel.feasible;
 
           onClicked: root.dataModel.accepted();
         }
@@ -218,49 +280,74 @@ GraphicsBox {
       required property int index
       dataModel: root.dataModel.generalDict[index]
       generalName: dataModel.name
+      readonly property string original: root.dataModel.extraData.offers[index] ?? ""
+      readonly property string hermitCode: root.codeFor(original)
+      readonly property bool consumed: !!root.yinshi?.removed?.[original]
+      personalFactions: root.yinshi?.factions?.[generalName]
+      chosenInBox: root.exchanging && root.exchangeCards.includes(original)
       selectable: {
+        if (consumed) return false;
+        if (root.exchanging) return root.canExchange(original);
+        if (root.yinshi?.pending || (hermitCode && hermitCode !== "ys005")) return true;
         const result = root.dataModel.resultInt?.map(e => Number(e));
         if (result) {
           return result.includes(index) || root.dataModel.generalFilter(index);
         }
         return false;
       }
-      draggable: !root.draggingCard || root.draggingCard === this
+      draggable: root.choosing && !consumed && (!hermitCode || hermitCode === "ys005")
+        && (!root.draggingCard || root.draggingCard === this)
 
       MetroButton {
         // The card may be dimmed or moving between the offer and result areas.
         // Keep its action independently clickable and attached to its position.
         parent: root
-        readonly property string original: root.dataModel.extraData.offers[card.index]
+        readonly property string action: card.hermitCode
+        readonly property bool guest: (root.dataModel.extraData.guests || []).indexOf?.(card.original) >= 0
+        objectName: "qiaoYinshiSlot-" + card.index
         x: card.x + (card.width - width) / 2
         y: card.y + card.height + root.redrawGap
-        width: 66
+        width: 80
         height: root.redrawHeight
         z: 4
-        visible: !card.dragging && (root.dataModel.extraData.guests || []).indexOf?.(original) >= 0
-        enabled: !root.waitingForRedraw
-        text: "重抽"
+        visible: !card.dragging && !root.exchanging && (guest || action !== "")
+        enabled: root.choosing && !card.consumed && (guest || !!root.yinshi?.actions?.includes?.(action))
+        text: card.consumed ? "已移去" : (guest ? "重抽"
+          : ({ ys001: "肇始", ys002: "护民", ys003: "纡料", ys004: "谦示",
+               ys005: "仅副将", ys006: root.yinshi?.pending ? "任我" : "已保留" })[action] ?? "")
         onClicked: {
+          if (!guest) { root.act(action); return; }
           root.waitingForRedraw = true;
-          ClientInstance.notifyServer("PushRequest", "updatemini,redraw," + (card.index + 1) + "," + original);
+          ClientInstance.notifyServer("PushRequest", "updatemini,redraw," + (card.index + 1) + "," + card.original);
         }
       }
 
       onClicked: {
-        if (!selectable) return;
+        if (!selectable || root.waitingForRedraw) return;
+        if (root.exchanging) {
+          root.exchangeCards = root.exchangeCards.includes(original)
+            ? root.exchangeCards.filter(n => n !== original) : [...root.exchangeCards, original];
+          return;
+        }
+        if (root.yinshi?.pending || (hermitCode && hermitCode !== "ys005")) {
+          root.scene.showInfoPopup(Qt.createComponent("LunarLtk.Pages.InfoPopups", "GeneralDetail"),
+            { generals: [generalName] });
+          return;
+        }
+        if (!root.choosing) return;
         root.dataModel.selectGeneralCard(index);
         root.arrangeCards();
       }
 
       onRightClicked: {
-        if (root.freeAssignmentEnabled) {
+        if (root.freeAssignmentEnabled && root.choosing && !hermitCode) {
           root.scene.showInfoPopup(freeAssignment, {
             dataModel: root.dataModel, index,
           });
         }
       }
 
-      opacity: dragging ? 0.5 : 1
+      opacity: consumed ? 0.28 : dragging ? 0.5 : 1
       onDraggingChanged: {
         if (dragging) root.draggingCard = this;
       }
@@ -282,6 +369,7 @@ GraphicsBox {
 
   function updateCardDragging(index) {
     const item = generalCardList.itemAt(index);
+    if (!choosing || item.consumed) return;
     if (item.y > splitLine.y && item.selectable) {
       let i, magnet, pos, itemdiff;
       let diff = 17308, idx = -1;
@@ -294,7 +382,7 @@ GraphicsBox {
           idx = i;
         };
       }
-      if (diff < 50) {
+      if (diff < 50 && !(item.hermitCode === "ys005" && idx === 0)) {
         root.dataModel.moveGeneral(index, true, idx);
       } else {
         root.dataModel.moveGeneral(index, false);
@@ -305,7 +393,11 @@ GraphicsBox {
   }
 
   function arrangeCards() {
-    if (!root.dataModel) return;
+    if (!root.dataModel || !generalMagnetList || !generalCardList) return;
+    // 主将被取消或重抽时，原生模型会把仅剩的副将左移，管宁须退回候选。
+    const first = dataModel.resultInt[0];
+    if (first !== undefined && codeFor(dataModel.generals[first]) === "ys005")
+      dataModel.moveGeneral(first, false);
     let item, magnet, pos, i;
 
     for (i = 0; i < generalMagnetList.count; i++) {

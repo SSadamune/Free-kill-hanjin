@@ -1,0 +1,239 @@
+-- 五名选将阶段隐士、客将重抽与双将确认共享一次 Request。
+-- 只有有效双将回包关闭〖肇始〗；预置的默认组合、浏览和中途操作均不算确认。
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
+local Offers = require "packages.qiao.pkg.qiao_yinshi.offers"
+local Opening = require "packages.qiao.pkg.qiao_yinshi.opening"
+local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
+local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+local M = { deal = Offers.deal }
+
+local function live(state, player)
+  return state and state.yinshi and state.req.result[player.id] == nil
+end
+
+local function validReply(player, state, reply)
+  if state.pending or type(reply) ~= "table" then return false end
+  local opening = Opening.view(player.room, player)
+  if opening and opening.running then return false end
+  local names = Selection.decode(reply)
+  if #names ~= 2 then return false end
+  local result = Selection.validate(player.room, state.offers[player], names, state.kingdom, player)
+  return result ~= nil and not result.fallback
+end
+
+local function canRotate(player, state)
+  if state.kingdom or state.session.confirmed or state.session.rotated then return false end
+  for _, other in ipairs(state.session.players) do
+    if other ~= player and validReply(other, state.session.states[other], state.req.result[other.id]) then
+      return false
+    end
+  end
+  return true
+end
+
+local function actions(player, state, opening)
+  if state.pending then return { "ys006", "decline" } end
+  local available = table.simpleClone(opening and opening.actions or {})
+  if opening and opening.running then return available end
+  for _, name in ipairs(state.offers[player]) do
+    local code = Hermit.code(name)
+    if code == "ys001" and canRotate(player, state) or code == "ys002" or code == "ys003"
+      or code == "ys004" and not (opening and opening.fixed) then table.insert(available, code) end
+  end
+  if not Offers.canPair(player, state) then table.insert(available, "reforge") end
+  return available
+end
+
+local function updateSlots(player, state)
+  local index = 1
+  for slot, previous in ipairs(state.slots) do
+    if not state.removed[previous] then
+      state.slots[slot] = assert(state.offers[player][index], "Missing active general slot")
+      index = index + 1
+    end
+  end
+end
+
+local function personalFactions(player, state, extra)
+  if not (state.pending or Hermit.renwo(player)) then return end
+  local room = player.room
+  local faces = {}
+  local function add(name)
+    if Hermit.code(name) then return end
+    local entry = Guest.personal(room, name, false)
+    if not entry or entry.wild then return end
+    local factions = table.simpleClone(entry.kingdoms)
+    if Guest.replacementEnabled(room) then
+      table.insertTableIfNeed(factions, Guest.guestKingdoms(name))
+    end
+    faces[name] = factions
+  end
+  for _, name in ipairs(state.offers[player]) do add(name) end
+  for name in pairs(extra.pairing) do add(name) end
+  extra.yinshi.factions = faces
+end
+
+function M.refresh(player, state, send, reason)
+  local room, list = player.room, state.offers[player]
+  local guests = table.filter(Guest.guestCandidates(room, list, player), function(name)
+    return not state.pending and not state.failed[name]
+  end)
+  local data = Selection.askData(room, list, guests, state.kingdom, player.seat, player)
+  data.component.url = Selection.redraw_url
+  local prop = data.component.model.prop
+  local extra = prop.extraData
+  local opening = Opening.view(room, player)
+  updateSlots(player, state)
+  prop.generals = table.simpleClone(state.slots)
+  extra.offers = table.simpleClone(state.slots)
+  extra.yinshi = {
+    pending = state.pending, removed = table.simpleClone(state.removed), seat = player.seat,
+    rotated = state.session.rotated, renwo = Hermit.renwo(player), opening = opening,
+    actions = actions(player, state, opening), exchange = Offers.exchangeable(player, state),
+    reason = reason,
+  }
+  personalFactions(player, state, extra)
+  state.req:setData(player, data)
+  local pair = Offers.canPair(player, state)
+  state.req:setDefaultReply(player, pair and { pair.main, pair.deputy } or {})
+  -- 普通 doNotify 还会发给跟随该座的旁观者。这份数据含私有候选和整手牌。
+  if send then Visibility.notifySeats(room, { player }, "UpdateMiniGame", { "yinshi", extra }, nil, true) end
+  return data
+end
+
+local function allSeats(session)
+  for _, p in ipairs(session.players) do
+    local state = session.states[p]
+    if live(state, p) then M.refresh(p, state, true) end
+  end
+end
+
+local function rotate(player, state)
+  if not canRotate(player, state) then return false end
+  if not Offers.consume(player, state, Hermit.ys001) then return false end
+  local room, circle = player.room, {}
+  for offset = 0, #room.players - 1 do
+    table.insert(circle, room.players[(player.seat - 1 + offset) % #room.players + 1])
+  end
+  room:arrangeSeats(circle)
+  if #room.alive_players == #circle then room.alive_players = table.simpleClone(circle) end
+  room:setCurrent(player)
+  state.session.rotated = true
+  room:sendLog { type = "#qiao-zhaoshi", from = player.id, toast = true }
+  allSeats(state.session)
+  return true
+end
+
+local function redraw(player, state, message)
+  local slot, original = tonumber(message[2]), message[3]
+  local room = player.room
+  local opening = Opening.view(room, player)
+  if state.pending or state.kingdom or (opening and opening.running)
+    or not slot or not original or state.slots[slot] ~= original or state.failed[original]
+    or not Guest.canRedraw(room, original, player) then return false end
+  local ok = Selection.applyRedraw(room, player, state.offers, { original })
+  if not ok then state.failed[original] = true end
+  return ok
+end
+
+local function operate(player, state, message)
+  local room, action = player.room, message[2]
+  if message[1] == "redraw" then return redraw(player, state, message) end
+  if message[1] ~= "yinshi" or not table.contains(actions(player, state, Opening.view(room, player)), action) then
+    return false
+  end
+  if action == "ys006" then
+    if not Offers.consume(player, state, Hermit.ys006) then return false end
+    state.pending = false
+    room:setPlayerMark(player, Hermit.mark, 1)
+    return true
+  elseif action == "decline" then
+    return Offers.decline(player, state)
+  elseif action == "ys001" then
+    return rotate(player, state)
+  elseif action == "ys002" then
+    return Offers.humin(player, state, table.slice(message, 3))
+  elseif action == "reforge" then
+    return Offers.reforge(player, state)
+  end
+  if not Opening.act(room, player, action) then return false end
+  if action == "ys003" or action == "ys004" then return Offers.consume(player, state, Hermit[action]) end
+  return true
+end
+
+function M.update(player, message)
+  local state = player.mini_game_data
+  if not live(state, player) or state.busy or type(message) ~= "table" then return false end
+  state.busy = true
+  local ok = operate(player, state, message)
+  state.busy = false
+  if not (ok and message[2] == "ys001") then
+    M.refresh(player, state, true, not ok and "操作条件已变化，请重新选择" or nil)
+  end
+  return ok
+end
+
+-- 该钩子只包本次多人请求，不改变引擎排队顺序。机器人的超时默认值不会抢先关闭窗口。
+function M.begin(room, players, offers, assigned, req)
+  local session = { players = table.simpleClone(players), states = {}, rotated = false, confirmed = false }
+  for _, player in ipairs(players) do
+    local state = {
+      type = "qiao_guest_selection", yinshi = true, req = req, offers = offers, session = session,
+      kingdom = assigned and assigned[player], failed = {}, removed = {}, slots = table.simpleClone(offers[player]),
+      pending = table.contains(offers[player], Hermit.ys006),
+    }
+    session.states[player] = state
+    player.mini_game_data = state
+    if table.contains(offers[player], Hermit.ys001) then session.nanhua = player end
+  end
+  for _, player in ipairs(players) do M.refresh(player, session.states[player], false) end
+  local check = req._checkReply
+  if session.nanhua and check then
+    function req:_checkReply(player, useAI)
+      local reply = check(self, player, useAI)
+      local p = session.nanhua
+      if not session.confirmed and not session.rotated and player ~= p and live(session.states[p], p)
+        and validReply(player, session.states[player], reply) then
+        session.confirmed = true
+        M.refresh(p, session.states[p], true)
+      end
+      return reply
+    end
+  end
+  return session
+end
+
+function M.finish(room, session)
+  local answers = {}
+  for _, player in ipairs(session.players) do
+    local state = session.states[player]
+    local reply = state.req:getResult(player)
+    -- 先按收到回包时的状态确认。放弃嵇康或自动重铸后不能让旧回包突然合法。
+    if not validReply(player, state, reply) then reply = {} end
+    player.mini_game_data = nil
+    if state.pending then Offers.decline(player, state) end
+    if not Offers.canPair(player, state) and not validReply(player, state, reply) then
+      Offers.reforge(player, state)
+    end
+    Offers.release(room, player)
+    answers[player] = Selection.decode(reply)
+  end
+  room.qiaoYinshiReserves = nil
+  return answers
+end
+
+function M.ask(room, players, offers, assigned)
+  local req = Request:new(players, "CustomDialog")
+  req.focus_text = "AskForGeneral"
+  req.timeout = room:getSettings("generalTimeout") or Selection.defaultTimeout
+  local session = M.begin(room, players, offers, assigned, req)
+  req:ask()
+  return M.finish(room, session)
+end
+
+Fk:loadTranslationTable {
+  ["#qiao-zhaoshi"] = "%from 发动了〖肇始〗，成为新的 1 号位",
+  ["#qiao-yinshi-reforge"] = "%from 展示了无法组成双将的候选并重铸：%arg",
+}
+return M

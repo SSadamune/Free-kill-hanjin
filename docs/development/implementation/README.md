@@ -18,6 +18,7 @@
 - **标准包**　[汉势力](generals/han-standard.md) · [魏势力](generals/wei-standard.md) · [蜀势力](generals/shu-standard.md) · [吴势力](generals/wu-standard.md) · [群势力](generals/qun-standard.md) · [晋势力](generals/jin-standard.md)
 - **君临天下**　[阵包](generals/zhen.md) · [势包](generals/shi.md) · [变包](generals/bian.md) · [权包](generals/quan.md) · [矢包](generals/shi-vector.md) · [弩包](generals/nu.md) · [发包](generals/fa.md) · [不臣篇](generals/buchen.md)
 - [翼从专属技能](generals/retinues.md)
+- [隐世·妙仙的隐士](generals/yinshi.md)
 - [纵横捭阖](generals/zongheng.md)
 - [SP 武将](generals/sp.md)
 
@@ -33,6 +34,7 @@
 - [拼点](skill-effects.md#拼点)　发起拼点、修改点数、取得拼点牌与胜负分支。
 - [判定与花色](skill-effects.md#判定与花色)　判定、改判、获得判定牌与花色过滤。
 - [配将体力](skill-effects.md#配将体力)　配将时的武将牌体力贡献修正。
+- [选将与起始手牌](skill-effects.md#选将与起始手牌)　隐士候选、改座、提前发牌、重摸及个人选将范围。
 
 ## 卡牌、客户端与加载
 

@@ -10,6 +10,7 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local CardState = require "packages.qiao.pkg.qiao_mode.rules.general_card_state"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
@@ -153,14 +154,14 @@ function M.wild_candidates(room, player)
   if player:prohibitReveal() then return {} end
   local deputy = M.actual_deputy(player)
   if deputy == nil or Fk.generals[deputy] == nil then return {} end
-  local allowed = room:getBanner("all_kingdoms") or {}
+  local allowed = Hermit.allowedFor(room, player)
   local firstTurn = M.is_first_turn(player)
   local otherUnknown = M.other_unknown(room, player)
   local result, seen = {}, {}
   for _, loyalty in ipairs(Versions.loyalty_versions(main)) do
     local loyaltyGeneral = Fk.generals[loyalty]
     if RoomBans.allows(room, loyalty) then
-      local kingdoms = Guest.pairKingdoms(room, loyalty, deputy, allowed)
+      local kingdoms = Guest.pairKingdoms(room, loyalty, deputy, allowed, player)
       if #kingdoms == 0 then
         -- Fallback for content placed directly by tests without a room pool
         -- resolution; production games always have the Guest map.
@@ -293,7 +294,7 @@ function M.ascend(room, player, newMain, kingdom, options)
 
   local deputyGeneral = Fk.generals[deputy]
   local isCompanion = deputyGeneral and (Versions.is_lord(newMain)
-    and (Versions.lord_companion(newGeneral, deputyGeneral, room, kingdom)
+    and (Versions.lord_companion(newGeneral, deputyGeneral, room, kingdom, player)
       or table.contains(newGeneral.companions, deputy) or table.contains(deputyGeneral.companions, newMain))
     or not Versions.is_lord(newMain) and newGeneral:isCompanionWith(deputyGeneral))
   local companion = player:getMark(M.COMPANION_MARK) == 0 and isCompanion and 1 or 0
@@ -398,7 +399,7 @@ function M.installFoundingCountries()
 
     local appointed = player.general == generalName and H.kingdomMapper[generalName]
     if appointed == player.role then appointed = nil end
-    local kingdoms = room:getBanner("all_kingdoms") or {}
+    local kingdoms = Hermit.allowedFor(room, player)
     if not appointed and player.role ~= "unknown" and player.role ~= "hidden"
       and not table.contains(kingdoms, player.role) then
       return
@@ -506,7 +507,7 @@ local function turnAscensionCandidates(room, player)
   if main == nil or Fk.generals[main] == nil or Fk.generals[main].kingdom == "wild" then return end
   local lord = Versions.lord_version(main)
   if player:prohibitReveal() or not Versions.is_lord(lord) then return end
-  local allowed = room:getBanner("all_kingdoms") or {}
+  local allowed = Hermit.allowedFor(room, player)
   if lord == WildLord.general then
     local kingdom = WildLord.originKingdom(room, player, main)
     if not WildLord.taken(room) and table.contains(allowed, kingdom)

@@ -16,7 +16,7 @@ end
 -- 正常选将和客将替换已确定实际入场势力，魏、晋底牌各自沿用这一结果。
 function M.originKingdom(room, player, main)
   local expected = player:getMark("__heg_kingdom")
-  local factions = Guest.factionsOf(room, main)
+  local factions = Guest.factionsOf(room, main, player)
   if (expected == "wei" or expected == "jin") and factions and table.contains(factions.kingdoms, expected) then
     return expected
   end

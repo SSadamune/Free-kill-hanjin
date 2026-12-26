@@ -1,9 +1,10 @@
 local V = {}
 
 -- ServerPlayer:doNotify 会转发给跟随该座位的旁观者。禁止旁观手牌时单独投递公开版本。
-function V.notifySeats(room, seats, command, payload, publicPayload)
+-- controllerOnly 用于专属请求的增量数据。即使允许旁观手牌，也不能把选将操作转给旁观者。
+function V.notifySeats(room, seats, command, payload, publicPayload, controllerOnly)
   if #seats == 0 then return end
-  if #room.observers == 0 or room:getSettings("enableObserverViewCard") then
+  if #room.observers == 0 or (not controllerOnly and room:getSettings("enableObserverViewCard")) then
     room:doBroadcastNotify(command, payload, seats)
     return
   end

@@ -1,4 +1,5 @@
 """Check opening pair selection, card hover and layout in short rooms."""
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -7,6 +8,13 @@ from check_free_assign_ui import (
     ROOT, RUNTIME_ROOT, QGuiApplication, QQmlApplicationEngine, QPoint, QPointF, Qt, QTest,
     center_point, visible_of_type, walk, write_fixture,
 )
+
+def runtime_function(file, name):
+    """Keep the locked runtime's popup positioning, refresh and card factory intact."""
+    source = (RUNTIME_ROOT / "LunarLtk" / file).read_text(encoding="utf-8")
+    start = source.index(f"  function {name}(")
+    return source[start:source.index("\n  }", start) + 4]
+
 
 HOST = """
 import QtQuick
@@ -17,14 +25,32 @@ Window {
   id: scene
   width: 1200
   visible: true
-  property Item box
+  property Item box: room.popupItem
   Item {
     id: room
     anchors.fill: parent
-    property var generalCardPresentation: ({appearanceFor: name => ({ factions: ["wei", "jin"] })})
+    readonly property Item roomScene: room
+    property Item popupItem
+    Item { id: roomArea; width: scene.width; height: scene.height - 233 + 20 }
+    onPopupItemChanged: {
+      if (popupItem) for (let i = 0; i < model.generals.length; i++)
+        popupItem.generalCardList.itemAt(i).goBackDuration = 0;
+    }
+    property var generalCardPresentation: ({appearanceFor: name =>
+      ({ factions: /^qiao_heg__ys00/.test(name) ? [] : ["wei", "jin"] })})
+    __SHOW_POPUP__
+    __UPDATE_MINI_GAME__
   }
   property bool confirmed: false
   property string request
+  property string initialDraft
+  function refreshDraft(raw) { room.updateMiniGame(null, ["yinshi", JSON.parse(raw)]) }
+  function badgeList(index) { return card(index).appearance.factions.join("/") }
+  function selection() { return model.result.join(",") }
+  function ready(card) {
+    return card.known && card.cardBg.status === Image.Ready && card.cardBg.source.toString()
+      === card.cardFrontSource.toString() && card.dataModel.cardId === card.modelData;
+  }
   function notifyServer(command, data) { request = data }
   function card(index) { return box.generalCardList.itemAt(index) }
   function replaceFirst() { model.changeGeneral(0, Ltk.createGeneralCardModel("qiao_heg__jin010")) }
@@ -41,18 +67,27 @@ Window {
     Ltk.roomScene = room;
     model.generals = Array.from({length: count}, (_, i) => "qiao_heg__jin0" + String(i + 1).padStart(2, "0"));
     model.extraData = { offers: model.generals.slice(), guests: guests.map(i => model.generals[i]) };
+    if (initialDraft) {
+      model.extraData = JSON.parse(initialDraft);
+      model.generals = model.extraData.offers.slice();
+    }
     model.initialize();
     const component = Qt.createComponent(url);
     if (component.status !== Component.Ready) throw new Error(component.errorString());
-    box = component.createObject(room, {dataModel: model});
-    for (let i = 0; i < count; i++) card(i).goBackDuration = 0;
-    // Room.qml dashboard height and RoomBase.showPopup placement in v0.5.25.
-    box.x = Math.round((width - box.width) / 2);
-    box.y = Math.round((height - 233 + 20) * 0.67 - box.height / 2);
-    box.shown();
+    room.showPopup(component, {dataModel: model});
   }
 }
 """
+HOST = HOST.replace("__SHOW_POPUP__", runtime_function("Pages/RoomBase.qml", "showPopup"))
+HOST = HOST.replace("__UPDATE_MINI_GAME__", runtime_function("Pages/RoomBase.qml", "updateMiniGame"))
+
+CARD_FACTORY = """
+  function getCardData(id) {
+    const name = ["qiao__slash", "qiao__jink", "qiao__peach", "qiao__duel"][id % 4];
+    return { cid: id, name, pic_name: name, extension: "qiao", number: id % 13 + 1,
+      suit: id % 2 ? "heart" : "spade", color: id % 2 ? "red" : "black", type: 1, subtype: "", mark: [] };
+  }
+""" + runtime_function("LtkLuaUtil.qml", "createCardModel")
 
 
 def check_hover(scene, card):
@@ -93,6 +128,7 @@ def check(engine, name, count, height, guests):
     if name == "QiaoChooseGeneralBox.qml" and count == 9:
         scene.setWidth(860)  # Insufficient room for the tooltip outside the box.
     scene.setHeight(height)
+    QTest.qWait(35)
     scene.open((ROOT / "pkg/qiao_mode/qml" / name).as_uri(), count, guests)
     QTest.qWait(100)
     box = scene.property("box")
@@ -173,13 +209,180 @@ def check(engine, name, count, height, guests):
     scene.close()
 
 
+def draft_scene(engine, data, width):
+    engine.loadData(HOST.encode())
+    scene = engine.rootObjects()[-1]
+    engine.rootContext().setContextProperty("ClientInstance", scene)
+    scene.setWidth(width)
+    scene.setHeight(540)
+    QTest.qWait(35)
+    scene.setProperty("initialDraft", json.dumps(data))
+    scene.open((ROOT / "pkg/qiao_mode/qml/GuestRedrawBox.qml").as_uri(), len(data["offers"]), [])
+    QTest.qWait(90)
+    return scene, scene.property("box")
+
+
+def check_yinshi(engine):
+    # Use the runtime model, card gestures and buttons. Lua pairing is tested in yinshi_selection.
+    names = [f"qiao_heg__ys{i:03}" for i in range(1, 7)] + [f"qiao_heg__jin{i:03}" for i in range(1, 5)]
+    first, hu, li, gao, guan, ji, a, b, c, d = names
+    faces = ["wei", "wu", "qun", "han", "jin"]
+    data = {"offers": names, "guests": [], "freeAssign": False, "yinshi": {
+        "pending": True, "removed": {}, "seat": 4, "actions": ["ys006", "decline"],
+        "exchange": {a: ["wei", "shu"], b: ["shu"], c: ["jin"]}, "factions": {a: faces}}}
+    draft = data["yinshi"]
+    scene, box = draft_scene(engine, data, 960)
+
+    def named(key):
+        return next(item for item in walk(box) if item.objectName() == key and item.isVisible())
+
+    def click(item):
+        if isinstance(item, str):
+            item = named("qiaoYinshiAction-" + item)
+        elif isinstance(item, int):
+            item = named(f"qiaoYinshiSlot-{item}")
+        assert item.property("enabled") and item.isVisible(), item.objectName()
+        scene.setProperty("request", "")
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(item))
+        QTest.qWait(50)
+
+    def sent(suffix):
+        assert scene.property("request") == "updatemini," + suffix, scene.property("request")
+        assert box.property("waitingForRedraw")
+
+    def check_bounds():
+        start = box.mapToScene(QPointF())
+        end = box.mapToScene(QPointF(box.width(), box.height()))
+        assert 0 <= start.y() < end.y() <= scene.height(), (start, end, box.height(), box.scale())
+        assert 0 <= start.x() < end.x() <= scene.width(), (start, end, box.width(), box.scale())
+        for item in visible_of_type(box, "MetroButton"):
+            pos = item.mapToItem(box, QPointF())
+            assert 0 <= pos.x() <= box.width() - item.width() + 1, item.property("text")
+            assert 0 <= pos.y() <= box.height() - item.height() + 1, item.property("text")
+        hand = visible_of_type(box, "CardItem")
+        assert [card.property("modelData") for card in hand] == (draft.get("opening", {}).get("hand") or [])
+        last = 0
+        for card in hand:
+            at = card.mapToItem(box, QPointF())
+            assert last <= at.x() < at.x() + card.width() <= box.width()
+            assert at.y() + card.height() < box.height()
+            assert scene.ready(card) and card.property("selectable") and not card.isEnabled()
+            last = at.x() + card.width()
+
+    def refresh(**kw):
+        draft.update(kw)
+        scene.refreshDraft(json.dumps(data))
+        QTest.qWait(100)
+        check_bounds()
+
+    check_bounds()
+    assert not box.property("choosing")
+    assert not named("qiaoYinshiSlot-0").property("enabled")
+    assert not named("qiaoYinshiSlot-4").property("enabled")
+    assert not scene.card(6).property("draggable")
+    assert scene.badgeList(4) == "" and scene.badgeList(6) == "/".join(faces)
+    QTest.mouseMove(scene, center_point(scene.card(6)))
+    QTest.qWait(430)
+    tip = next(i for i in walk(scene.contentItem()) if i.objectName() == "qiaoSelectionGeneralTooltip")
+    assert "／".join(faces) in visible_of_type(tip, "Text")[0].property("text")
+    QTest.mouseMove(scene, QPoint(4, 4))
+    click("ys006")
+    sent("yinshi,ys006")
+    refresh(pending=False, renwo=True, actions=["ys001", "ys002", "ys003", "ys004"], removed={ji: True})
+    assert scene.card(5).property("consumed") and not scene.card(5).property("selectable")
+    assert named("qiaoYinshiSlot-5").property("text") == "已移去"
+    click(1)
+    assert box.property("exchanging")
+    click(scene.card(6))
+    assert scene.card(6).property("chosenInBox")
+    assert not scene.card(7).property("selectable")
+    assert not scene.card(9).property("selectable")
+    refresh(rotated=True, seat=5, actions=["ys002", "ys003", "ys004"])
+    assert box.property("exchanging") and scene.card(6).property("chosenInBox")
+    assert any("你现在是 5 号位" in str(x.property("text")) for x in visible_of_type(box, "Text"))
+    click(scene.card(8))
+    click("ys002")
+    sent(f"yinshi,ys002,{a},{c}")
+    names[6], names[8] = "qiao_heg__jin008", "qiao_heg__jin009"
+    refresh(removed={ji: True, hu: True}, actions=["ys003", "ys004"])
+    assert not box.property("exchanging") and scene.card(6).property("generalName") == names[6]
+    assert not named("qiaoYinshiSlot-0").property("enabled")
+    click(2)
+    sent("yinshi,ys003")
+    refresh(removed={ji: True, hu: True, li: True}, actions=["ys004", "keep", "luck"],
+            opening={"hand": [16, 25, 36, 47], "luck": 1})
+    first_card = visible_of_type(box, "CardItem")[0]
+    for button in (Qt.LeftButton, Qt.RightButton):
+        QTest.mouseClick(scene, button, Qt.NoModifier, center_point(first_card))
+    assert not first_card.property("selected") and not scene.selection()
+    click("luck")
+    sent("yinshi,luck")
+    refresh(opening={"hand": [17, 27, 37, 47], "luck": 0}, actions=["ys004"])
+    click(3)
+    sent("yinshi,ys004")
+    refresh(removed={ji: True, hu: True, li: True, gao: True}, actions=["stop", "qianshi"],
+            opening={"hand": [17, 27, 37, 47], "running": True})
+    assert not box.property("choosing")
+    click("qianshi")
+    sent("yinshi,qianshi")
+    refresh(actions=[], opening={"hand": [20, 30, 40, 50], "fixed": True})
+    click(scene.card(7))
+    click(scene.card(4))
+    assert scene.selection() == f"{b},{guan}"
+    refresh()
+    assert scene.selection() == f"{b},{guan}"
+    click(scene.card(7))
+    assert scene.selection() == ""  # 仅副将不能随主将撤销而滑入主将位。
+    click(scene.card(7))
+    click(scene.card(4))
+    click(next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "OK"))
+    assert scene.property("confirmed")
+    print("PASS GuestRedrawBox.qml 任我、护民、座次更新、纡料、手气卡、谦示和管宁副将")
+    scene.close()
+
+    # 带起始手牌重建选将框。未选中的客将重抽应保留双将，已选主将变化后管宁退回候选。
+    guests = ["qiao_heg__qun012", "qiao_heg__han014"]
+    names = [li, guan, *guests, a]
+    draft = {"pending": False, "removed": {li: True}, "seat": 2, "actions": ["keep", "luck"],
+             "opening": {"hand": [16, 25, 36, 47], "luck": 1}}
+    data = {"offers": names, "guests": guests, "freeAssign": False, "yinshi": draft}
+    scene, box = draft_scene(engine, data, 640)
+    check_bounds()
+    click(scene.card(2))
+    click(scene.card(1))
+    click(3)
+    sent(f"redraw,4,{guests[1]}")
+    names[3] = b
+    guests.pop()
+    refresh()
+    assert scene.selection() == f"{guests[0]},{guan}" and scene.card(3).property("generalName") == b
+    click(2)
+    sent(f"redraw,3,{guests[0]}")
+    names[2] = c
+    guests.clear()
+    refresh()
+    assert scene.selection() == "" and scene.card(2).property("generalName") == c
+    # 常见 3～5 张，另测空列表、空表和扩展增加手牌的场景。
+    for hand in ([], {}, [2, 4, 7], [2, 4, 7, 13, 14], list(range(1, 11))):
+        refresh(opening={"hand": hand, "luck": 1})
+    click("keep")
+    sent("yinshi,keep")
+    print("PASS GuestRedrawBox.qml 窄窗重开、原生手牌、重抽后保留与回退")
+    scene.close()
+
+
 def main():
     app = QGuiApplication([])
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        write_fixture(work)
+        write_fixture(work, card_factory=CARD_FACTORY)
+        for module, part in (("LunarLtk/Models", "CardModel"), ("Fk/Components/GameCommon", "PokerCard")):
+            with (work / "imports" / module / "qmldir").open("a", encoding="utf-8") as stream:
+                stream.write(f"{part} 1.0 {part}.qml\n")
+            shutil.copyfile(RUNTIME_ROOT / module / f"{part}.qml", work / "imports" / module / f"{part}.qml")
         # Use the runtime card's own HoverHandler, TapHandler and DragHandler.
-        for path in ("LunarLtk/Components/GeneralCardItem.qml", "Fk/Components/Common/MetroButton.qml"):
+        for path in ("LunarLtk/Components/GeneralCardItem.qml", "Fk/Components/Common/MetroButton.qml",
+                     "LunarLtk/Components/CardItem.qml"):
             shutil.copyfile(RUNTIME_ROOT / path, work / "imports" / path)
         popups = Path("LunarLtk/Pages/Popups")
         folder = work / "imports" / popups
@@ -198,6 +401,7 @@ def main():
             if count > 8:
                 check(engine, "GuestRedrawBox.qml", count, 540, [count - 1])
                 check(engine, "GuestRedrawBox.qml", count, 540, [0, count - 1])
+        check_yinshi(engine)
         assert not warnings, warnings
         engine.deleteLater()
         app.processEvents()

@@ -36,17 +36,11 @@ end
 Testqiao_shu021_mifuren = {
   setup = function()
     Fk.currentResponsePattern = nil
-    local room = support.createRoom {
-      mode = "qiao_heg_mode",
-      realSelection = true,
-      settings = {
-        qiao_faction_ban_enabled = false,
-      },
-    }
+    -- 先亮出随机武将再替换，廖化的〖当先〗等可能混入〖闺秀〗的时机。
+    local room = support.initBlankQiaoRoom({
+      "shu", "shu", "shu", "shu", "qun", "qun", "qun", "qun",
+    })
     inRoom(function()
-      skill_test.installBlankGenerals(room, {
-        "shu", "shu", "shu", "shu", "qun", "qun", "qun", "qun",
-      })
       skill_test.installDualGenerals(room, room.players[1], {
         main = MIFUREN, deputy = "qiao_test__shu_2", kingdom = "shu",
       })

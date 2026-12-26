@@ -6,6 +6,9 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
 
+local mx = Fk.packages.qiao_miaoxian and 1 or 0
+local ys = Fk.packages.qiao_yinshi and 1 or 0
+
 Testqiao_general_metadata = {}
 
 local function search(criteria, candidates)
@@ -63,7 +66,7 @@ function Testqiao_general_metadata:testSearchDisplayedTranscripts()
       end
     end
   end
-  lu.assertEquals({ total, wingLines }, { 670, 14 })
+  lu.assertEquals({ total, wingLines }, { 670 + 34 * mx + 12 * ys, 14 })
 end
 
 function Testqiao_general_metadata:testTranscriptSearchOwnership()
@@ -82,6 +85,7 @@ function Testqiao_general_metadata:testTranscriptSearchOwnership()
   lu.assertEquals(search({ audioText = "小小.*畜" }, { zhou }), {})
   lu.assertEquals(search({ audioText = "[" }), {})
 end
+
 
 function Testqiao_general_metadata:testRosterAndIllustrations()
   local generals, wings, guestArt, registered, artists = 0, 0, 0, 0, 0
@@ -115,9 +119,12 @@ function Testqiao_general_metadata:testRosterAndIllustrations()
       end
     end
   end
-  lu.assertEquals({ generals, wings, guestArt, registered, artists }, {332, 27, 140, 135, 457})
+  lu.assertEquals({ generals, wings, guestArt, registered, artists }, {
+    332 + 12 * mx + 6 * ys, 27, 140 + 6 * mx + ys, 135 + 6 * mx, 457 + 17 * mx + 7 * ys,
+  })
   lu.assertNil(Meta.detail("caocao"))
-  lu.assertNil(Meta.detail("qiao_heg__qun073"))
+  lu.assertEquals(Meta.detail("qiao_heg__qun073") ~= nil, mx == 1)
+  lu.assertEquals(Meta.detail("qiao_heg__ys006") ~= nil, ys == 1)
 end
 
 function Testqiao_general_metadata:testSkillDesigners()
@@ -180,7 +187,9 @@ function Testqiao_general_metadata:testTranscriptCoverage()
       end
     end
   end
-  lu.assertEquals({ lines, references, deaths, wingLines }, {666, 670, 104, 10})
+  lu.assertEquals({ lines, references, deaths, wingLines }, {
+    666 + 34 * mx + 12 * ys, 670 + 34 * mx + 12 * ys, 104 + 7 * mx, 10,
+  })
 end
 
 function Testqiao_general_metadata:testSpecialCases()

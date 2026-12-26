@@ -1,5 +1,17 @@
 [
   {
+    "name": "yinshi",
+    "expected_seconds": 35,
+    "timeout_seconds": 90,
+    "suites": [
+      "yinshi_selection",
+      "yinshi_seats",
+      "yinshi_renwo",
+      "yinshi_opening",
+      "yinshi_guanning"
+    ]
+  },
+  {
     "name": "mode",
     "expected_seconds": 70,
     "timeout_seconds": 105,

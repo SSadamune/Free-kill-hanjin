@@ -883,4 +883,28 @@ return {
     { kind = "技能", owner = "回澜", condition = "常规", text = "戍边抚夷，唯愿四海浪平。", skill = "qiao__skill_wujin080_2", source = "WU&JIN080:1182953049838059545:186:2" },
     { kind = "阵亡", owner = "吾彦", condition = "常规", text = "明君贤臣，不过幻梦一场……", source = "WU&JIN080:1182953049838059545:187:1" },
   },
+  qiao_heg__ys001 = {
+    { kind = "技能", owner = "肇始", condition = "常规", text = "通于一而万事毕，无心得而鬼神服。", skill = "qiao__skill_ys001_1", source = "YS001:1120612995420913730:27:1" },
+    { kind = "技能", owner = "肇始", condition = "常规", text = "汝当代天宣化，普救世人，若萌异心，必获恶报。", skill = "qiao__skill_ys001_1", source = "YS001:1120612995420913730:27:2" },
+  },
+  qiao_heg__ys002 = {
+    { kind = "技能", owner = "护民", condition = "常规", text = "吾乃一介野生，无军国之用，归诚求去。", skill = "qiao__skill_ys002_1", source = "YS002:1120612995420913730:36:1" },
+    { kind = "技能", owner = "护民", condition = "常规", text = "吾不与乱世之事，望诸君切勿相犯。", skill = "qiao__skill_ys002_1", source = "YS002:1120612995420913730:36:2" },
+  },
+  qiao_heg__ys003 = {
+    { kind = "技能", owner = "纡料", condition = "常规", text = "今日必有皇帝诏命至，使者必是陈孝起。", skill = "qiao__skill_ys003_1", source = "YS003:1120612995420913730:45:1" },
+    { kind = "技能", owner = "纡料", condition = "常规", text = "此乃天数，非老夫所知也。", skill = "qiao__skill_ys003_1", source = "YS003:1120612995420913730:45:2" },
+  },
+  qiao_heg__ys004 = {
+    { kind = "技能", owner = "谦示", condition = "常规", text = "岱不食水浆，只愿孝章得助。", skill = "qiao__skill_ys004_1", source = "YS004:1120612995420913730:54:1" },
+    { kind = "技能", owner = "谦示", condition = "常规", text = "左传之事，岱不知其然，望将军指点。", skill = "qiao__skill_ys004_1", source = "YS004:1120612995420913730:54:2" },
+  },
+  qiao_heg__ys005 = {
+    { kind = "技能", owner = "扶教", condition = "常规", text = "不才之思，不在九州，在六艺也。", skill = "qiao__skill_ys005_1", source = "YS005:1120612995420913730:62:1" },
+    { kind = "技能", owner = "扶教", condition = "常规", text = "诗书礼易乐春秋，不才皆有所知。", skill = "qiao__skill_ys005_1", source = "YS005:1120612995420913730:62:2" },
+  },
+  qiao_heg__ys006 = {
+    { kind = "技能", owner = "任我", condition = "常规", text = "矜尚不存乎心，故能越名教而任自然。", skill = "qiao__skill_ys006_1", source = "YS006:1120612995420913730:76:1" },
+    { kind = "技能", owner = "任我", condition = "常规", text = "情不系于所欲，故能审贵贱而通物情。", skill = "qiao__skill_ys006_1", source = "YS006:1120612995420913730:76:2" },
+  },
 }

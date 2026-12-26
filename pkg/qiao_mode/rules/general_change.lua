@@ -1,5 +1,6 @@
 -- 汉晋通用“变更武将”入口。已确认规则：同势力三候选、明置加入、不先亮旧暗将、
 -- 不触发“明置武将牌后”、不重算体力；禁选/君主/野心家与客将按公开登记判断。
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local M = {}
 
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
@@ -40,7 +41,7 @@ local function kingdomOf(player)
 end
 
 local function entryKingdom(room, player, name, options)
-  local entry = Guest.factionsOf(room, name)
+  local entry = Guest.factionsOf(room, name, player, true)
   if not entry then return nil end
   local kingdom = kingdomOf(player)
   if (not options.kingdoms or table.contains(options.kingdoms, kingdom))
@@ -68,11 +69,12 @@ function M.skillAvailablePool(room, options)
   local disabled = room.disabled_generals or {}
   local exclude = options.exclude or {}
   local result = {}
-  for _, name in ipairs(room.general_pile or {}) do
-    local entry = Guest.factionsOf(room, name)
-    if entry ~= nil and not entry.wild and not Versions.is_lord(name)
+  local reserve = Hermit.renwo(options.player) and room:getTag(Hermit.reserveKey) or {}
+  for _, name in ipairs(Hermit.pool(room, options.player)) do
+    local entry = Guest.factionsOf(room, name, options.player, true)
+    if not Hermit.code(name) and entry ~= nil and not entry.wild and not Versions.is_lord(name)
       and not Exchange.isSoldier(name)
-      and not table.contains(disabled, name)
+      and (not table.contains(disabled, name) or table.contains(reserve, name))
       and not table.contains(exclude, name)
       and not table.contains(result, name) then
       if options.any_kingdom then
@@ -116,7 +118,7 @@ function M.candidates(room, player, isDeputy, options)
     kingdoms = { kingdomOf(player) }
   end
   return M.skillAvailablePool(room, {
-    any_kingdom = anyKingdom,
+    player = player, any_kingdom = anyKingdom,
     kingdoms = kingdoms,
     exclude = exclude,
   })
@@ -125,11 +127,11 @@ end
 local function chooseCandidate(room, player, isDeputy, shown, options)
   options = options or {}
   local guestIllustrations = Guest.replacementEnabled(room)
-  local guestFactions, commanderDetails = {}, {}
+  local guestFactions, commanderDetails, personalFactions = {}, {}, {}
   for _, name in ipairs(shown) do
-    if guestIllustrations then
-      guestFactions[name] = Guest.displayFactions(Guest.factionsOf(room, name))
-    end
+    local entry = Guest.factionsOf(room, name, player, true)
+    if guestIllustrations then guestFactions[name] = Guest.displayFactions(entry) end
+    if Hermit.renwo(player) and entry and not entry.wild then personalFactions[name] = entry.kingdoms end
     local spec = Commander.commanders[name]
     if spec then
       local retinues = table.filter(spec.retinues, function(id) return Commander.retinueAllowed(room, id) end)
@@ -153,7 +155,7 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
         searchable = options.searchable,
         prompt = options.prompt or "#qiao_change_general-choose",
         guestIllustrations = guestIllustrations,
-        guestFactions = guestFactions,
+        guestFactions = guestFactions, personalFactions = personalFactions,
         commanderDetails = commanderDetails,
         partner = Fk.generals[partner] and partner or "",
         isDeputy = isDeputy,
@@ -182,7 +184,7 @@ function M.changeTo(room, player, isDeputy, chosen, options)
   options = options or {}
   isDeputy = isDeputy == true
   if player == nil or player.dead or player:isRemoved() then return false end
-  if type(chosen) ~= "string" or Fk.generals[chosen] == nil then return false, "invalid_candidate" end
+  if type(chosen) ~= "string" or Fk.generals[chosen] == nil or Hermit.code(chosen) then return false, "invalid_candidate" end
   if options.debug_change then
     local Debug = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
     if not Debug.authorized(room, player)
@@ -197,7 +199,7 @@ function M.changeTo(room, player, isDeputy, chosen, options)
     return false, "not_general_card"
   end
   local kingdom = entryKingdom(room, player, chosen, options)
-  local entry = Guest.factionsOf(room, chosen)
+  local entry = Guest.factionsOf(room, chosen, player, true)
   if entry and entry.source == "mixed" and not table.contains(entry.kingdoms, kingdomOf(player)) then
     local choices = table.filter(entry.kingdoms, function(k)
       return options.any_kingdom or (not options.kingdoms and not options.extra_kingdoms)
@@ -246,11 +248,12 @@ function M.changeTo(room, player, isDeputy, chosen, options)
     if ok == false or positionName(player, isDeputy) ~= chosen then return false, "change_failed" end
     room:setPlayerMark(player, mark, chosen)
   end
-  Guest.recordEntry(room, chosen, kingdom)
+  Guest.recordEntry(room, chosen, kingdom, player, true)
   if oldName and oldName ~= "" and not Exchange.isSoldier(oldName) and not options.retain_old_general then
     Discard.add(room, { oldName })
   end
   if options.from_pile ~= false then
+    Hermit.take(room, chosen)
     while table.removeOne(room.general_pile, chosen) do end
   end
   if CardSkills and CardSkills.sync then CardSkills.sync(room) end

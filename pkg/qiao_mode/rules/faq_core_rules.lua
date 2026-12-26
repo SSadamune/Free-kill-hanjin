@@ -9,15 +9,17 @@ local H = require "packages.hegemony.util"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local Initial = require "packages.qiao.pkg.qiao_mode.rules.initial_hand"
+local Opening = require "packages.qiao.pkg.qiao_yinshi.opening"
 local M = {}
 
 M.MAX_KINGDOM_PLAYERS = 4
 M.MIN_LORD_PLAYERS = 5
-M.MIN_COMPENSATION_SEAT = 7
+M.MIN_COMPENSATION_SEAT = Initial.MIN_COMPENSATION_SEAT
 M.MAX_YINYANG_FISH = 5
-M.seatLuckSetting = "qiao_late_seat_compensation"
+M.seatLuckSetting = Initial.seatLuckSetting
 M.seatLuckNone = "qiao_late_seat_none"
-M.seatLuckCard = "qiao_late_seat_luck_card"
+M.seatLuckCard = Initial.seatLuckCard
 M.seatDianhou = "qiao_late_seat_dianhou"
 
 function M.seat_compensation(value)
@@ -151,89 +153,6 @@ local function installRevealOverflowGuard()
   end
 end
 
--- 与锁定引擎 ltk/server/events/gameflow.lua 保持一致的初始发牌与重抽辅助。
-local function drawInit(room, player, n, fix_ids)
-  local cardIds = room:tableRandomPick(room.draw_pile, n)
-  if fix_ids then
-    cardIds = room:tableRandomPick(fix_ids, n)
-    if #cardIds < n then
-      table.insertTable(cardIds, room:tableRandomPick(room.draw_pile, n - #cardIds))
-    end
-  end
-  player:addCards(Player.Hand, cardIds)
-  for _, id in ipairs(cardIds) do
-    Fk:filterCard(id, player)
-  end
-
-  local move_to_notify = {
-    moveInfo = {},
-    to = player,
-    toArea = Card.PlayerHand,
-    moveReason = fk.ReasonDraw,
-  }
-  for _, id in ipairs(cardIds) do
-    table.insert(move_to_notify.moveInfo, {
-      cardId = id,
-      fromArea = room:getCardArea(id),
-    })
-  end
-  room:notifyMoveCards(nil, { move_to_notify })
-
-  for _, id in ipairs(cardIds) do
-    table.removeOne(room.draw_pile, id)
-    room:setCardArea(id, Card.PlayerHand, player.id)
-  end
-  room:syncDrawPile()
-  return cardIds
-end
-
-local function discardInit(room, player)
-  local cardIds = player:getCardIds(Player.Hand)
-  player:removeCards(Player.Hand, cardIds)
-
-  local move_to_notify = {
-    moveInfo = {},
-    from = player,
-    toArea = Card.DrawPile,
-    moveReason = fk.ReasonJustMove,
-  }
-  local move_to_void_notify = {
-    moveInfo = {},
-    from = player,
-    toArea = Card.Void,
-    moveReason = fk.ReasonJustMove,
-  }
-  for _, id in ipairs(cardIds) do
-    if id > 0 then
-      table.insert(move_to_notify.moveInfo, {
-        cardId = id,
-        fromArea = Card.PlayerHand,
-      })
-      table.insert(room.draw_pile, id)
-    else
-      table.insert(move_to_void_notify.moveInfo, {
-        cardId = id,
-        fromArea = Card.PlayerHand,
-      })
-      table.insert(room.void, id)
-    end
-  end
-
-  for _, id in ipairs(cardIds) do
-    Fk:filterCard(id, nil)
-  end
-
-  local moves = {}
-  if #move_to_notify.moveInfo > 0 then table.insert(moves, move_to_notify) end
-  if #move_to_void_notify.moveInfo > 0 then table.insert(moves, move_to_void_notify) end
-  room:notifyMoveCards(nil, moves)
-
-  for _, id in ipairs(cardIds) do
-    room:setCardArea(id, table.contains(room.draw_pile, id) and Card.DrawPile or Card.Void, nil)
-  end
-  room:syncDrawPile()
-end
-
 local function installSeatLuckCard()
   if GameEvent == nil or GameEvent.DrawInitial == nil or type(GameEvent.DrawInitial.main) ~= "function" then
     return
@@ -247,40 +166,27 @@ local function installSeatLuckCard()
     end
 
     data.who = data.who or room.alive_players
-    local mode = room:getGameMode()
-    local collection = mode.name == Modes.collection or Modes.isLocked(mode.name)
-    local seatLuckEnabled = #room.players >= M.MIN_COMPENSATION_SEAT
-      and (collection or room:getSettings(M.seatLuckSetting) == M.seatLuckCard)
-    local baseLuck = collection and 0 or math.max(0, room:getSettings("luckTime") or 0)
     local luck_data = {
-      discardInit = discardInit,
+      discardInit = Initial.discard,
       playerList = table.map(data.who, Util.IdMapper),
     }
     -- Request 重抽时不使用返回值，在这里记录每次实际发出的牌。
     function luck_data.drawInit(room, player, n, fix_ids)
-      luck_data[player.id].cards = drawInit(room, player, n, fix_ids)
+      luck_data[player.id].cards = Initial.draw(room, player, n, fix_ids)
     end
 
-    local luckPlayers = {}
+    local luckPlayers, qianshi = {}, {}
     for _, player in ipairs(data.who) do
-      local adjusted = mode:getAdjustedProperty(player)
-      local draw_data = DrawInitialData:new { num = 4 + (adjusted.draw_init or 0) }
-      room.logic:trigger(fk.DrawInitialCards, player, draw_data)
-      luck_data[player.id] = draw_data
-      local extra = tonumber(draw_data.extra_luck_time) or 0
-      local seatLuck = seatLuckEnabled and player.seat >= M.MIN_COMPENSATION_SEAT and 1 or 0
-      local totalLuck = baseLuck + seatLuck + math.max(0, extra)
-      if player.id < 0 then
-        totalLuck = 0
-      end
-      luck_data[player.id].luckTime = totalLuck
-      if totalLuck > 0 then
-        table.insert(luckPlayers, player)
-      end
-      if draw_data.num > 0 then
-        luck_data.drawInit(room, player, draw_data.num, draw_data.fix_ids)
-      else
-        draw_data.cards = Util.DummyTable
+      local early = Opening.early(room, player)
+      local draw = early or Initial.deal(room, player)
+      luck_data[player.id] = draw
+      -- 提前发牌者已在选将框内完成全部选择；仅移去高岱者留到通常时点合并询问。
+      if not early then
+        if Opening.canRedraw(room, player) then
+          table.insert(qianshi, player)
+        elseif draw.luckTime > 0 then
+          table.insert(luckPlayers, player)
+        end
       end
     end
 
@@ -295,6 +201,11 @@ local function installSeatLuckCard()
       request.accept_cancel = true
       request:ask()
     end
+
+    for _, player in ipairs(qianshi) do
+      Opening.ask(room, player, luck_data[player.id])
+    end
+    Opening.finish(room)
 
     room:shuffleTable(room.draw_pile)
     for _, id in ipairs(room.draw_pile) do
