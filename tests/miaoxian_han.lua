@@ -66,12 +66,13 @@ function Testqiao_miaoxian_han:testFenyeLoneProtectedCharactersDrawWithoutLosing
   T.run(function(room, p, _, _, dying, _, lone)
     T.install(p, "han059")
     T.install(lone, "em_shu001")
-    local name = "qiao__skill_han059_2"
+    local name, prompts = "qiao__skill_han059_2", 0
     local function check()
       local before, data = lone:getHandcardNum(), { who = dying }
       room.logic:trigger(fk.EnterDying, dying, data)
       room.logic:trigger(fk.AfterDying, dying, data)
       lu.assertEquals({ lone:getHandcardNum(), lone.kingdom }, { before + 1, "shu" })
+      lu.assertEquals(prompts, 0, "受限角色不能收到转野询问")
       lu.assertTrue(p:hasSkill(name))
     end
     T.with(room, name, {
@@ -79,7 +80,10 @@ function Testqiao_miaoxian_han:testFenyeLoneProtectedCharactersDrawWithoutLosing
         lu.assertTrue(table.contains(params.targets, lone))
         return { lone }
       end,
-      askToSkillInvoke = function() error("受限角色不能收到转野询问") end,
+      askToSkillInvoke = function()
+        prompts = prompts + 1
+        return false
+      end,
     }, function()
       check()
       T.install(lone, "am_wei077")

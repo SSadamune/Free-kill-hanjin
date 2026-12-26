@@ -76,13 +76,11 @@ function Testqiao_miaoxian_turn:testHuilingBeforeRealNullificationAndTurnLimit()
     local gift = T.give(a)
     T.give(a)
     lu.assertTrue(p:prohibitUse(counter))
-    local activations, donations, requests = 0, 0, 0
+    local activations, donations, requests = 0, 0, {}
     local original = room.askToNullification
     function room:askToNullification(players, params)
       if table.contains(players, p) then
-        requests = requests + 1
-        lu.assertEquals({ p:getHandcardNum(), donations }, { 4, 1 })
-        lu.assertFalse(p:prohibitUse(counter))
+        table.insert(requests, { p:getHandcardNum(), donations, p:prohibitUse(counter) })
         FkTest.setNextReplies(p, { FkTest.ReplyCard(counter) })
       end
       return original(self, players, params)
@@ -104,7 +102,8 @@ function Testqiao_miaoxian_turn:testHuilingBeforeRealNullificationAndTurnLimit()
       end,
     }, function()
       trick()
-      lu.assertEquals({ activations, donations, requests, user:getHandcardNum() }, { 1, 1, 1, 0 })
+      lu.assertEquals(requests, { { 4, 1, false } })
+      lu.assertEquals({ activations, donations, user:getHandcardNum() }, { 1, 1, 0 })
       lu.assertEquals(room:getCardArea(counter.id), Card.DiscardPile)
       lu.assertTrue(table.contains(p:getCardIds("h"), gift.id))
       lu.assertEquals(p:usedSkillTimes(skills.wu, Player.HistoryTurn), 1)
@@ -183,16 +182,16 @@ function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTarge
     lord:addToPile(Sun.pile, { wood.id }, true, Sun.source)
     T.give(lord)
     room:setCurrent(ordinary)
-    local original, checked = room.logic.trigger, false
+    -- 引擎会捕获额外回合内的异常。只在此记录现场，回到测试后再断言。
+    local original, candidates, snapshot = room.logic.trigger
     function room.logic:trigger(timing, target, data, ...)
       local result, triggered = original(self, timing, target, data, ...)
       if timing == fk.TurnStart and target == actor and data.reason == skills.dream then
-        checked = true
-        lu.assertEquals(lord:getPile(Sun.pile), {})
-        lu.assertEquals(room:getCardArea(wood.id), Card.DiscardPile)
-        lu.assertTrue(table.contains(actor:getCardIds("h"), hand.id))
-        lu.assertEquals(actor:getHandcardNum(), 3)
-        lu.assertEquals(table.map(room:getPresentPlayers(), Util.IdMapper), { actor.id })
+        snapshot = {
+          wood = table.simpleClone(lord:getPile(Sun.pile)), area = room:getCardArea(wood.id),
+          kept = table.contains(actor:getCardIds("h"), hand.id), count = actor:getHandcardNum(),
+          present = table.map(room:getPresentPlayers(), Util.IdMapper),
+        }
         data.phase_table = {}
       end
       return result, triggered
@@ -200,14 +199,16 @@ function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTarge
     T.with(room, skills.dream, {
       askToChoosePlayers = function() return { actor } end,
       askToChooseCards = function(_, who, params)
-        lu.assertIs(who, actor)
         local groups = params.flag.card_data
-        lu.assertEquals({ groups[1][2], groups[2][2] }, { { hand.id }, { wood.id } })
+        candidates = { who.id, table.simpleClone(groups[1][2]), table.simpleClone(groups[2][2]) }
         return { wood.id }
       end,
     }, function() GameEvent.Turn:create(TurnData:new(ordinary, "game_rule", {})):exec() end)
     room.logic.trigger = original
-    lu.assertTrue(checked)
+    lu.assertEquals(candidates, { actor.id, { hand.id }, { wood.id } })
+    lu.assertEquals(snapshot, {
+      wood = {}, area = Card.DiscardPile, kept = true, count = 3, present = { actor.id },
+    })
     lu.assertFalse(lord:isRemoved())
     lu.assertFalse(near:isRemoved())
   end, factions)
