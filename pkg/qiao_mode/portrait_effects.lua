@@ -9,6 +9,7 @@ local WuHistory = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
 local WeiHistory = require "packages.qiao.pkg.qiao_mode.rules.wei_history"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local JinFlag = require "packages.qiao.pkg.qiao_bingqing.fa_jin040"
+local Wei = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
 
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
@@ -242,9 +243,50 @@ local function appendReveal(states, player, append)
     Text.generalPositionLabel(blocked.m, blocked.d))
 end
 
+-- 旗标汇总与受益者标签共用结算的排名，不保存上一次的领先者。
+local jiupin = {
+  { kind = "hand", short = "抵", effect = "抵消牌后摸牌" },
+  { kind = "kills", short = "杀", effect = "使用【杀】次数上限" },
+  { kind = "hp", short = "桃", effect = "对濒死角色使用【桃】回复量" },
+}
+
+function M.jiupinSummary(room)
+  local lines = {}
+  local players = room:getPresentPlayers()
+  for _, item in ipairs(jiupin) do
+    local result = "无"
+    for _, player in ipairs(players) do
+      local n = Wei.rank(room, player, item.kind)
+      if n > 0 then
+        result = seat(player) .. " +" .. n
+        break
+      end
+    end
+    table.insert(lines, item.effect .. "：" .. result)
+  end
+  return table.concat(lines, "\n")
+end
+
+local function appendJiupin(room, states, player, append)
+  if player.kingdom ~= "wei" then return end
+  local labels, details = {}, {}
+  for _, item in ipairs(jiupin) do
+    local n = Wei.rank(room, player, item.kind)
+    if n > 0 then
+      table.insert(labels, item.short .. "+" .. n)
+      table.insert(details, item.effect .. "+" .. n .. "。")
+    end
+  end
+  if #labels > 0 then
+    append(states, "qiao_jiupin", "qiao__jiupin_zhongzhenggao",
+      table.concat(details, "\n"), table.concat(labels, " "), "九品")
+  end
+end
+
 function M.append(states, player, append)
   local room = Fk:currentRoom()
   if not room or not SP.present(player) then return end
+  appendJiupin(room, states, player, append)
   for _, entry in ipairs(entries) do
     local mark, name, render, value, enabled = table.unpack(entry, 1, 5)
     local state = player:getMark(mark)

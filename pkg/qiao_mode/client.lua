@@ -290,6 +290,10 @@ function QiaoClient:sendDataToUI(data)
   self:notifyUI("QiaoNewGame", {})
 end
 
+function QiaoClient:jiupinSummary()
+  return require("packages.qiao.pkg.qiao_mode.portrait_effects").jiupinSummary(Fk:currentRoom())
+end
+
 function QiaoClient:skillStates(playerId)
   local player = self:getPlayerById(playerId)
   local states = SkillStatus.forPlayer(player, canViewOwnHidden(self, playerId))

@@ -524,6 +524,31 @@ function Testqiao_buchen_lower:testZhongyiRecoversOnlyOncePerConvertedDamagingUs
   end)
 end
 
+function Testqiao_buchen_lower:testYingshouPublicPortraitFollowsFormationAndHiding()
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local done = false
+  play("shuhan077", function(room, p, ally, third)
+    room:setPlayerProperty(third, "kingdom", "wu")
+    room:setPlayerProperty(ally, "kingdom", p.kingdom)
+    local function check(ownerValue, allyValue)
+      clientRoom.run(room, function(players)
+        for i = 1, 3 do
+          local entry = table.find(status.forPlayer(players[i]), function(s) return s.id == "qiao_yingshou_" .. p.id end)
+          lu.assertEquals(entry and entry.value, ({ ownerValue, allyValue })[i], "seat " .. i)
+        end
+      end)
+    end
+    check("摸1", "摸1")
+    room:setPlayerProperty(ally, "kingdom", "wei")
+    check("♥锦囊当杀", nil)
+    p:hideGeneral(false)
+    check(nil, nil)
+    done = true
+  end)
+  lu.assertTrue(done)
+end
+
 function Testqiao_buchen_lower:testJuyiCancelsOnlyTheOneHpTarget()
   play("shuhan077", function(room, p, a, b)
     local s = "qiao__skill_shuhan077_1"

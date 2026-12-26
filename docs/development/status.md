@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **反馈 224、236、229**。[九品中正诰和〖应绶〗](implementation/skill-ui.md#角色状态标签)沿用旗标和头像组件。`fa_lords_hws` 17/17、`buchen_lower` 34/34 通过。离屏 Qt 以模拟数据检查原生旗标的汇总、刷新及撤下，验证安装包头像组件的悬停文字。未验收真人联机。
+
 - **反馈 237、253**。[头像提示](implementation/skill-ui.md#角色状态标签)恢复【勠力同心】大小势力和同组效果预览，〖黠策〗按实际用牌记录及上限显示，结算不变。客户端查询 `client_query_paths` 30/30、`sp_batch08` 10/10 通过。
 
 - **反馈 228、243**。[〖穿心〗](implementation/generals/shi/qun024.md)的变更询问提供翼从原文和拒绝后果，[应变](implementation/adaptation.md)减目标战报写明移除的角色。请求与战报专项 `qun024_zhangren` 8/8、`adaptation_display` 19/19 通过。
