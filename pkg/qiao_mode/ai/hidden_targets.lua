@@ -43,7 +43,7 @@ function M.install(room)
   end
 end
 
-local function ownFaction(ai)
+function M.ownFaction(ai)
   local public = Diplomacy.publicFaction(ai.player)
   if public then return public end
   local options = require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").options(ai.room, ai.player)
@@ -54,7 +54,7 @@ end
 -- A balanced split is conclusive only when one side has filled all of
 -- its possible slots. Dead and removed seats still count toward the limit.
 local function splitSide(ai, seats)
-  local own, partners, opponents = ownFaction(ai), 1, 0
+  local own, partners, opponents = M.ownFaction(ai), 1, 0
   if not Diplomacy.knownKingdom(own) then return "unknown" end
   for _, player in ipairs(seats) do
     if player ~= ai.player then
@@ -93,7 +93,7 @@ local function inspectedSide(ai, target, own)
 end
 
 local function normalSide(ai, target)
-  local own = ownFaction(ai)
+  local own = M.ownFaction(ai)
   if type(own) == "table" or own == "wild" then return "enemy" end
   if not Diplomacy.knownKingdom(own) then return "unknown" end
   local partners = 1

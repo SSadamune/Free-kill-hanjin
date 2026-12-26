@@ -483,6 +483,85 @@ function suite:testLuyiOffersTrickAndKeepsHighCardForContest()
   end)
 end
 
+local function setupFangzhu(room, bot)
+  twoSides(room)
+  fixture.installDualGenerals(room, bot, {
+    main = "qiao_heg__wei014", deputy = "qiao_test__wei_2", kingdom = "wei", hp = 2,
+  })
+  for _, p in ipairs(room.players) do
+    if p.kingdom == "shu" then p:turnOver() end
+  end
+end
+
+function suite:testHiddenFangzhuCanDenyATurnEvenWhenFourDiscardsArePossible()
+  scenario(function(room, bot, enemy)
+    setupFangzhu(room, bot)
+    bot:hideGeneral(false)
+    bot:hideGeneral(true)
+    room:setPlayerProperty(bot, "kingdom", "unknown")
+    enemy:turnOver()
+    enemy.serverplayer:setState(fk.Player_Robot)
+    give(room, enemy, "qiao__slash")
+    give(room, enemy, "qiao__jink")
+    room:damage { from = enemy, to = bot, damage = 1 }
+    lu.assertEquals(bot.general, "qiao_heg__wei014")
+    lu.assertEquals(bot:usedSkillTimes("qiao__skill_wei014_2", Player.HistoryTurn), 1)
+    lu.assertEquals(enemy:getHandcardNum(), enemy.faceup and 0 or 4)
+  end)
+end
+
+local function compareFangzhuTargets(delayed)
+  scenario(function(room, bot, enemy, ally)
+    setupFangzhu(room, bot)
+    enemy:turnOver()
+    ally:turnOver()
+    lu.assertTrue(enemy.faceup)
+    lu.assertFalse(ally.faceup)
+    if delayed then
+      local card = room:printCard("qiao__indulgence", Card.Heart, 6)
+      room:moveCardTo(card, Card.PlayerJudge, enemy, fk.ReasonPut)
+    end
+    room:damage { from = enemy, to = bot, damage = 1 }
+    lu.assertEquals(enemy:getHandcardNum(), delayed and 0 or 2)
+    lu.assertEquals(ally:getHandcardNum(), delayed and 2 or 0)
+  end)
+end
+
+function suite:testFangzhuPrefersDenyingAFullTurnToDrawingForAnAlly()
+  compareFangzhuTargets(false)
+end
+
+function suite:testFangzhuPrefersHelpingStackedAllyWhenEnemyHasIndulgence()
+  compareFangzhuTargets(true)
+end
+
+function suite:testFangzhuForecastDoesNotInspectOtherHands()
+  scenario(function(room, bot, enemy)
+    setupFangzhu(room, bot)
+    enemy:turnOver()
+    local Fangzhu = require "packages.qiao.pkg.qiao_mode.ai.fangzhu"
+    local function forecast(name)
+      local ids = {}
+      for i = 1, 4 do ids[i] = room:printCard(name, Card.Heart, i).id end
+      room:obtainCard(enemy, ids, false)
+      local value = Fangzhu.score(bot.ai, enemy)
+      room:throwCard(ids, "test", enemy, enemy)
+      return value
+    end
+    local short = forecast("qiao__slash")
+    lu.assertTrue(short > 0)
+    lu.assertAlmostEquals(forecast("qiao__threaten_emperor"), short, 1e-8)
+  end)
+end
+
+function suite:testFangzhuDeclinesWhenOnlyAlliesLoseTurnsAndOpponentsGainCards()
+  scenario(function(room, bot, enemy)
+    setupFangzhu(room, bot)
+    room:damage { from = enemy, to = bot, damage = 1 }
+    lu.assertEquals(bot:usedSkillTimes("qiao__skill_wei014_2", Player.HistoryTurn), 0)
+  end)
+end
+
 function suite:testFangzhuChoosesFourShortNamesAndStaysAlive()
   scenario(function(room, bot)
     room:setPlayerProperty(bot, "hp", 1)

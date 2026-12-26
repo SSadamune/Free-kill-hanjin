@@ -18,6 +18,7 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Heg = require "packages.hegemony.util"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+local Fangzhu = require "packages.qiao.pkg.qiao_mode.ai.fangzhu"
 
 local M = {}
 
@@ -442,13 +443,7 @@ function M.targetScore(ai, key, use)
     end
   end
   if key == "#qiao__skill_wei014_2-choose" or key == "#qiao__skill_wei014_2-invoke" then
-    return function(target)
-      if ai:isFriend(target) and target ~= ai.player and not target.faceup
-        and not target:isHandAreaSealed() then return 2 * Income.unknown(ai, target) end
-      if target.faceup and #target:getCardIds("e") + target:getHandcardNum() <= 1 then
-        return ai:hostileScore(target, 8 - 2 * Income.unknown(ai, target))
-      end
-    end
+    return function(target) return Fangzhu.score(ai, target) end
   end
   if key == "#qiao__skill_wu016_1-extra" then
     return function(target)
