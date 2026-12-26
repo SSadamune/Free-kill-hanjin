@@ -150,6 +150,49 @@ function Testqiao_ignore_times:testGujunRequiresKnownKingdomAndNoLivingSameKingd
   end)
 end
 
+function Testqiao_ignore_times:testBaolieOnlyBypassesForEligibleTargetsAndGujunStillLocksOnce()
+  local T = __dofile("../../../tests/support/skill_test.lua")
+  local room = FkTest.room
+  local p, target, low = room.players[1], room.players[4], room.players[2]
+  local finished = false
+  FkTest.runInRoom(function()
+    T.installBlankGenerals(room, {"wei","wei","shu","wu","han","jin","qun","qun"})
+    T.installDualGenerals(room, p, {main="qiao_heg__shuwei041", deputy="qiao_test__wei_2", kingdom="wei"})
+    room:setCurrent(p)
+    p.phase, p.hp = Player.Play, 3
+    for _, other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other, "hp", 2) end
+    setSlashHistory(p, 1)
+    local plain = give(room, p, physical(Card.Club, 8))
+    local nine = give(room, p, physical(Card.Spade, 9))
+    lu.assertNotIsTrue(p:canUse(plain))
+    lu.assertNotIsTrue(p:canUse(nine))
+    for i, card in ipairs({plain, nine}) do
+      room:setPlayerProperty(target, "hp", 3)
+      lu.assertTrue(p:canUse(card))
+      lu.assertTrue(p:canUseTo(card, target))
+      lu.assertNotIsTrue(p:canUseTo(card, low))
+      lu.assertTrue(card.skill:targetFilter(p, target, {}, {}, card))
+      lu.assertNotIsTrue(card.skill:targetFilter(p, low, {}, {}, card))
+      lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), i)
+      local data = use(room, p, target, card)
+      lu.assertEquals(target.hp, 2)
+      lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), i + 1)
+      if card == nine then lu.assertFalse(A.getResult(data).triggered) end
+    end
+    room:setPlayerProperty(low, "kingdom", "shu")
+    room:setPlayerProperty(low, "role", "shu")
+    room:setPlayerProperty(target, "hp", 3)
+    local ten = give(room, p, physical(Card.Spade, 10))
+    lu.assertTrue(p:canUseTo(ten, target))
+    local data = use(room, p, target, ten)
+    lu.assertEquals(A.getResult(data).triggered_count, 1)
+    lu.assertEquals(A.getResult(data).effects.ignore_times, 1)
+    lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), 3)
+    finished = true
+  end)
+  lu.assertTrue(finished)
+end
+
 function Testqiao_ignore_times:testFullLimitUseUnderGujunDoesNotCountButStillDealsThunderDamage()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]

@@ -2,13 +2,16 @@ local H = require "packages.hegemony.util"
 local Present = require("packages.qiao.pkg.qiao_mode.rules.removed_targets").isPresent
 local shown = require("packages.qiao.pkg.qiao_mode.rules.public_skills").isShown
 local ArraySummon = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
+local Lower = require "packages.qiao.pkg.qiao_buchen.lower.util"
 
 local M = {}
 local fengyang = "qiao__skill_wu086_2"
 local huyi = "qiao__skill_han014_2"
 local dizai = "qiao__skill_weihan088_2"
 local yanhang = "qiao__skill_qunhan026_2"
+local yingshou = "qiao__skill_shuhan077_2"
 local watched = {
+  qiao_yingshou_in_array = true,
   ["qiao_array_summon_sources"] = true,
   ["qiao_fengyang-turn"] = true,
   ["qiao_huyi_used-turn"] = true,
@@ -22,7 +25,7 @@ function M.watches(mark)
 end
 
 function M.watchesSkill(name)
-  return ArraySummon.watchesSkill(name)
+  return name == yingshou or ArraySummon.watchesSkill(name)
 end
 
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
@@ -38,6 +41,15 @@ function M.append(states, player, append)
   local windAvailable = false
   local hasTianfu = false
   for _, owner in ipairs(players) do
+    if shown(owner, yingshou) then
+      if Lower.yingshouDraw(owner, player, players) then
+        append(states, "qiao_yingshou_" .. owner.id, yingshou,
+          "受" .. Text.seat(owner) .. "的〖应绶〗影响，每回合使用首张【杀】时摸一张牌。", "摸1")
+      elseif owner == player then
+        append(states, "qiao_yingshou_" .. owner.id, yingshou,
+          "未处于阵法，红桃锦囊牌只能当【杀】使用。", "♥锦囊当杀")
+      end
+    end
     if not hasTianfu and shown(owner, "qiao__skill_shu012_2") and Present(room.current)
       and H.inFormationRelation(owner, room.current) then
       append(states, "qiao_tianfu_status", "qiao__skill_shu012_2",

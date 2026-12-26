@@ -19,11 +19,20 @@ function M.askSlash(room, from, to, skill, prompt)
   return use
 end
 
-function M.inArray(p)
+function M.inArray(p, players)
   if F.inFormation(p) then return true end
-  return table.find(p.room:getOtherPlayers(p), function(other)
-    return H.inSiegeRelation(p, p, other) or H.inSiegeRelation(other, other, p)
+  return table.find(players or p.room:getOtherPlayers(p), function(other)
+    return other ~= p and (H.inSiegeRelation(p, p, other) or H.inSiegeRelation(other, other, p))
   end) ~= nil
+end
+
+-- 客户端显式传入公开角色列表，服务端沿用房间的其他角色查询。
+function M.yingshouDraw(p, target, players)
+  if not H.compareKingdomWith(p, target) or not M.inArray(p, players) then return false end
+  return p == target or H.inFormationRelation(p, target)
+    or table.find(players or p.room:getOtherPlayers(p), function(to)
+      return to ~= p and H.inSiegeRelation(p, target, to)
+    end) ~= nil
 end
 
 function M.costDiscard(self, event, player, prompt, pattern)

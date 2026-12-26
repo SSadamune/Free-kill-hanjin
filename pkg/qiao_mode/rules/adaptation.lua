@@ -654,9 +654,10 @@ function A.resolve(room, use)
         end
       end
       local handler = effects[entry.effect]
-      local applied = false
+      local applied, removed = false, nil
       if entry.satisfied then
-        local result = handler.apply(room, use, entry)
+        local result
+        result, removed = handler.apply(room, use, entry)
         -- Non-target effects are mandatory. Only declining/failing an optional target change is a non-trigger.
         applied = not handler.target_change or result == true
       end
@@ -674,7 +675,8 @@ function A.resolve(room, use)
         local conditionText = Fk:translate("qiao_condition_" .. (entry.quezu or entry.condition))
         local effectText = Fk:translate("qiao_adaptation_" .. entry.effect)
         room:sendLog {
-          type = "#InvokeSkillQiaoAdaptation",
+          type = removed and "#InvokeSkillQiaoAdaptationRemoveTarget" or "#InvokeSkillQiaoAdaptation",
+          to = removed and { removed.id } or nil,
           from = use.from.id,
           card = { use.card },
           arg = conditionText .. "→" .. effectText,
@@ -732,7 +734,8 @@ A.registerEffect("remove_target", { target_change = true, apply = function(room,
   if use.from.dead or #use.tos == 0 then return false end
   local selected = room:askToChoosePlayers(use.from, { min_num = 1, max_num = 1, targets = use.tos,
     skill_name = "#qiao_adaptation_rule", prompt = "#qiao_adaptation_remove_target", cancelable = true })
-  return selected[1] and use:removeTarget(selected[1]) or false
+  if selected[1] and use:removeTarget(selected[1]) then return true, selected[1] end
+  return false
 end })
 -- 乘流: this use's damage becomes thunder. The type is recorded on the use, not
 -- on the shared card prototype; damage handlers read it through the parent use.

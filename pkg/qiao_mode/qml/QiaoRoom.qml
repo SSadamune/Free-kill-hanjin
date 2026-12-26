@@ -467,6 +467,24 @@ Room {
         property: "markModel"
         value: []
       }
+      // 保留旗面原文及原生悬停、点击固定交互，只扩展当前旗标的说明。
+      readonly property string jiupinMark: "@!!qiao__jiupin_zhongzhenggao"
+      readonly property string jiupinSummary: {
+        const marks = Array.from(photo.dataModel.picMarks ?? []);
+        if (!marks.some(mark => mark?.origName === jiupinMark)) return "";
+        room.skillStatusRevision;
+        return Lua.ev("ClientInstance:jiupinSummary()") ?? "";
+      }
+      Binding {
+        target: panel.photo.picMarkArea
+        property: "markModel"
+        value: !panel.jiupinSummary ? panel.photo.dataModel.picMarks
+          : Array.from(panel.photo.dataModel.picMarks ?? []).map(mark =>
+          mark?.origName === panel.jiupinMark
+            ? Object.assign({}, mark, { desc: mark.desc + "<br/><b>当前效果</b><br/>"
+                + panel.jiupinSummary.replace(/\n/g, "<br/>") })
+            : mark)
+      }
       Binding {
         target: panel.targetTip
         property: "z"

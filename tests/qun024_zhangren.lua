@@ -48,11 +48,11 @@ function Testqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
     local transform = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_chuanxin"
     lu.assertFalse(transform.replaceDeputy(room, victim, "qiao_heg__retinue_zhoucang", "test"))
   end)
-  local offered
+  local offered, decision
   skill_test.withSkillRequests(room, "qiao__skill_qun024_1", {
     askToSkillInvoke = function() return true end,
     askToChoice = function(_, who, params)
-      if who == victim then return "refuse" end
+      if who == victim then decision = params; return "refuse" end
       offered = params.choices
       return Sources.skillFor(allowed)
     end,
@@ -60,6 +60,12 @@ function Testqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
     inRoom(function() room:damage { from = holder, to = victim, damage = 1, card = Fk:cloneCard("qiao__slash") } end)
   end)
   lu.assertEquals(offered, { Sources.skillFor(allowed) })
+  lu.assertTrue(decision.detailed)
+  lu.assertEquals(decision.choices, { "change", "refuse" })
+  lu.assertEquals(decision.all_choices, { Sources.skillFor(allowed), "change", "refuse" })
+  lu.assertEquals(Fk:translate(decision.all_choices[1]), "西园军")
+  lu.assertStrContains(Fk:translate(":" .. decision.all_choices[1]), "一名角色的一张手牌")
+  lu.assertStrContains(Fk:translate(decision.prompt), "此伤害+1且张任本局拥有此翼从")
   lu.assertEquals(R.count(holder), 1)
   lu.assertTrue(holder:hasSkill("qiao__retinue_skill_xiyuanjun"))
 end

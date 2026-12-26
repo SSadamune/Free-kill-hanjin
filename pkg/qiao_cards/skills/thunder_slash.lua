@@ -1,6 +1,6 @@
 -- Independent HanJin Thunder Slash. It uses the engine's ordinary Slash
--- timing/distance rules, but may exceed the per-phase limit when its explicit
--- 孤军 → ignore_times adaptation entry is satisfied. The actual "does not
+-- timing/distance rules, including target-specific exemptions. Its 孤军
+-- entry can also bypass the per-phase limit. The actual "does not
 -- count" flag is fixed later in fk.PreCardUse, before UseCard records history.
 local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local skill = fk.CreateSkill { name = "qiao__thunder_slash_skill" }
@@ -37,6 +37,13 @@ skill:addEffect("cardskill", {
     return (extra_data and extra_data.bypass_times) or player.phase ~= Player.Play
       or self:withinTimesLimit(player, Player.HistoryPhase, card, "slash")
       or ignoreTimes(player, card, extra_data)
+      -- 〖豹烈〗等只放行特定首目标，不授予应变，也不改变本次计次。
+      or table.find(Fk:currentRoom():getPresentPlayers(), function(to)
+        local fixed = extra_data and extra_data.fix_targets
+        return to ~= player and (not fixed or table.contains(fixed, to.id))
+          and self:withinTimesLimit(player, Player.HistoryPhase, card, "slash", to)
+          and Util.CardTargetFilter(self, player, to, {}, card.subcards, card, extra_data)
+      end) ~= nil
   end,
   mod_target_filter = function(self, player, to_select, selected, card, extra_data)
     return to_select ~= player and
