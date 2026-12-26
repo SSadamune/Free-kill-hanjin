@@ -977,9 +977,8 @@ local function setupHiddenSimaLun()
   return player, original, commander
 end
 
-function Testqiao_commander_retinue:testHiddenSimaLunPaysWithoutRevealingOrFounding()
+function Testqiao_commander_retinue:testHiddenSimaLunCannotPayRemovalCost()
   local player, original, commander = setupHiddenSimaLun()
-  local retinue = "qiao_heg__retinue_fuxin_sishi"
   local events = {}
   local logic = room().logic
   local trigger = logic.trigger
@@ -992,19 +991,17 @@ function Testqiao_commander_retinue:testHiddenSimaLunPaysWithoutRevealingOrFound
     end
     return trigger(self, event, who, data, ...)
   end
-  lu.assertNil(useAbilityThroughEngine(player, commander, { room().players[2] }))
-  lu.assertEquals(events, { { "removing", original }, { "removed", original } })
+  lu.assertEquals(useAbilityThroughEngine(player, commander, { room().players[2] }), C.ABILITY_SKILL)
+  lu.assertEquals(C.costCandidates(player, sourceOf(commander)), {})
+  lu.assertEquals(events, {})
   lu.assertEquals(player.kingdom, "jin")
   lu.assertEquals(player.role, "jin")
-  lu.assertEquals(player:getMark("__heg_wild"), 0)
-  lu.assertEquals(player.general, retinue)
-  lu.assertEquals(player:getMark("__heg_general"), retinue)
+  lu.assertEquals(player:getMark("__heg_wild"), 1)
+  lu.assertEquals(player.general, "anjiang")
+  lu.assertEquals(player:getMark("__heg_general"), original)
   lu.assertEquals(player.deputyGeneral, commander)
   local discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
-  lu.assertTrue(discard.contains(room(), original))
-  for _, name in ipairs(Fk.generals[original]:getSkillNameList()) do
-    lu.assertFalse(player:isFakeSkill(name))
-  end
+  lu.assertFalse(discard.contains(room(), original))
 end
 
 function Testqiao_commander_retinue:testRevealedSimaLunMovesDeputysSourceAndCannotBePaid()

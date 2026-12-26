@@ -39,6 +39,14 @@ local function kingdomOf(player)
   return kingdom
 end
 
+-- A candidate preview can run before the player commits to a skill. Only the
+-- actual change may ask for a declaration or publish a faction.
+local function pendingForPool(room, player, isDeputy, options)
+  if player.kingdom ~= "unknown" or options.kingdoms or options.any_kingdom
+    or (isDeputy and player:getMark("__heg_wild") == 1) then return nil end
+  return require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").options(room, player)
+end
+
 local function entryKingdom(room, player, name, options)
   local entry = Guest.factionsOf(room, name)
   if not entry then return nil end
@@ -113,7 +121,7 @@ function M.candidates(room, player, isDeputy, options)
   local anyKingdom = options.any_kingdom == true
     or (kingdoms == nil and isDeputy and player:getMark("__heg_wild") == 1)
   if not anyKingdom and kingdoms == nil then
-    kingdoms = { kingdomOf(player) }
+    kingdoms = pendingForPool(room, player, isDeputy, options) or { kingdomOf(player) }
   end
   return M.skillAvailablePool(room, {
     any_kingdom = anyKingdom,
@@ -218,11 +226,17 @@ function M.changeTo(room, player, isDeputy, chosen, options)
     local shown = isDeputy and player.deputyGeneral or player.general
     if shown ~= "anjiang" then player:hideGeneral(isDeputy) end
     if player.dead or positionName(player, isDeputy) ~= oldName then return false, "position_changed" end
+    local deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+    local pending = player.kingdom == "unknown" and deferred.pending(player)
     CardState.clearLeavingCardState(player, oldName, isDeputy)
     local private = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
     private.setStored(room, player, mark, chosen, function(owner)
       return (isDeputy and owner.deputyGeneral or owner.general) == "anjiang"
     end)
+    if pending then
+      local legal = Guest.pairKingdoms(room, player:getMark("__heg_general"), player:getMark("__heg_deputy"))
+      if #legal > 0 then deferred.store(room, player, legal) end
+    end
     local wrongPlace = isDeputy and Skill.MainPlace or Skill.DeputyPlace
     for _, name in ipairs(Fk.generals[chosen]:getSkillNameList(true)) do
       local sk = Fk.skills[name]
@@ -282,6 +296,21 @@ function M.change(room, player, isDeputy, options)
     return false, "not_general_card"
   end
   local pool = M.candidates(room, player, isDeputy, options)
+  local pending = pendingForPool(room, player, isDeputy, options)
+  if pending then
+    if #pool == 0 then
+      local extra = options.extra_kingdoms and M.candidates(room, player, isDeputy, {
+        kingdoms = options.extra_kingdoms, exclude = options.exclude, require_general_card = options.require_general_card,
+      })
+      if not extra or #extra == 0 then return false, "no_candidate" end
+    end
+    local ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+    if not ascension.determineForEffect(room, player, pending)
+      or player.dead or player:isRemoved() or positionName(player, isDeputy) ~= oldName then
+      return false, "invalid_candidate"
+    end
+    pool = M.candidates(room, player, isDeputy, options)
+  end
   local shown = {}
   if #pool > 0 then
     local num = math.min(options.num or 3, #pool)

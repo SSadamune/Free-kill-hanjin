@@ -186,6 +186,14 @@ function M.revealPosition(player, name)
   end
 end
 
+-- 只在技能实际发动时处理。武将牌来源沿用明置前的选势力请求，角色直接
+-- 获得的技能没有要明置的来源，此时须另行声明，不能按选将占位值结算。
+local precheck = {
+  qiao__skill_qun013_2 = true, -- 〖雄异〗
+  qiao__skill_shu023_1 = true, -- 〖将略〗
+  qiao__skill_qun024_1 = true, -- 〖穿心〗
+}
+
 function M.installRevealAdapter()
   local ServerPlayer=require "ltk.server.serverplayer"
   if ServerPlayer.__qiao_card_skills then return end
@@ -195,6 +203,12 @@ function M.installRevealAdapter()
     if Modes.inRoom(player.room) then
       local effect=Fk.skills[name]
       local root=effect and effect:getSkeleton().name or name
+      if precheck[root] and player.kingdom == "unknown" and M.revealPosition(player, root) == nil then
+        local pending = require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").options(player.room, player)
+        if pending then
+          require("packages.qiao.pkg.qiao_mode.rules.ascension").determineForEffect(player.room, player, pending)
+        end
+      end
       local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
       local deputy = sameName.revealPosition(player, root)
       if deputy == nil then deputy = acquiredRevealPosition(player, root) end

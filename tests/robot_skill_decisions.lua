@@ -318,6 +318,11 @@ end
 function suite:testWendaoTakesEquipmentFromEnemy()
   scenario(function(room, bot, enemy)
     fixture.installBlankGenerals(room, {"wei", "shu", "wei", "shu", "shu", "qun", "han", "jin"})
+    -- 清空随机起手牌时可能已有【太平要术】入弃牌堆，〖问道〗会优先取得它。
+    local existing = table.filter(room.discard_pile, function(id)
+      return Fk:getCardById(id).name == "qiao__peace_spell"
+    end)
+    if #existing > 0 then room:moveCardTo(existing, Card.Void, nil, fk.ReasonJustMove) end
     local spell = give(room, enemy, "qiao__peace_spell")
     room:moveCardTo(spell, Card.PlayerEquip, enemy, fk.ReasonPut)
     give(room, bot, "qiao__slash")
