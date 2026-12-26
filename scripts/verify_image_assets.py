@@ -8,6 +8,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import re
 import sys
@@ -18,8 +19,8 @@ from build_release import release_output_path
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_ENTRIES = ('init.lua', 'pkg', 'image', 'audio')
 RELEASE_IMAGE = Path('image/generals')
-GUEST_IMAGE = Path('image/generals/guest')
-BATCH_COUNTS = {RELEASE_IMAGE: 377, GUEST_IMAGE: 147}
+GUEST_PREFIX = 'qiao_guest__'
+BATCH_COUNTS = {'ordinary': 377, 'guest': 147}
 BATCH_SIZE = (250, 292)
 BATCH_COMPONENTS = 3
 
@@ -80,14 +81,12 @@ def registered_ids():
 
 def check_assets():
     errors = []
-    batch = []
-    for directory, expected in BATCH_COUNTS.items():
-        files = sorted((ROOT / directory).glob('*.jpg'))
-        batch.extend(files)
-        if len(files) != expected:
-            errors.append(f'{directory}: {len(files)} JPEG files, expected {expected}')
-    if len(batch) != sum(BATCH_COUNTS.values()):
-        errors.append(f'batch total {len(batch)}, expected {sum(BATCH_COUNTS.values())}')
+    batch = sorted((ROOT / RELEASE_IMAGE).glob('*.jpg'))
+    guests = sum(p.name.startswith(GUEST_PREFIX) for p in batch)
+    counts = {'ordinary': len(batch) - guests, 'guest': guests}
+    for kind, expected in BATCH_COUNTS.items():
+        if counts[kind] != expected:
+            errors.append(f'{kind}: {counts[kind]} JPEG files, expected {expected}')
     specs = {}
     for path in batch:
         try:
@@ -100,21 +99,81 @@ def check_assets():
             errors.append(f'{path.relative_to(ROOT)}: spec {info}')
 
     general_ids, guest_ids, retinue_ids = registered_ids()
-    coverage = [
-        ('generals', general_ids, RELEASE_IMAGE),
-        ('guest generals', guest_ids, GUEST_IMAGE),
-        ('retinues', retinue_ids, RELEASE_IMAGE),
-    ]
-    for label, ids, directory in coverage:
-        missing = [name for name in ids if not (ROOT / directory / f'{name}.jpg').is_file()]
+    guest_images = [GUEST_PREFIX + name.removeprefix('qiao_heg__') for name in guest_ids]
+    for label, ids in [('generals', general_ids), ('guest generals', guest_images), ('retinues', retinue_ids)]:
+        missing = [name for name in ids if not (ROOT / RELEASE_IMAGE / f'{name}.jpg').is_file()]
         if missing:
-            errors.append(f'{label}: missing {directory}/<id>.jpg for {missing}')
+            errors.append(f'{label}: missing {RELEASE_IMAGE}/<id>.jpg for {missing}')
         print(f'coverage {label}: {len(ids) - len(missing)}/{len(ids)}')
     print(f'batch images: {len(batch)} '
-          f'({BATCH_COUNTS[RELEASE_IMAGE]} ordinary + {BATCH_COUNTS[GUEST_IMAGE]} guest)')
+          f'({counts["ordinary"]} ordinary + {guests} guest)')
     for (width, height, components, has_icc), count in sorted(specs.items()):
         print(f'summary {width}x{height} {components} components, '
               f'ICC {"present" if has_icc else "none"}: {count}')
+    return errors
+
+
+def check_avatars(directory):
+    """Only visible pixels must fit the source. Panels may extend past a hidden edge."""
+    errors = []
+    frames = {}
+    with (ROOT / 'scripts/avatar_crops.csv').open(encoding='utf-8', newline='') as stream:
+        for row in csv.DictReader(stream):
+            frames.setdefault(row['id'], []).append(row)
+    expected = {name + '.jpg' for name in frames}
+    actual = {path.name for path in (directory / 'avatar').glob('*')}
+    if actual != expected:
+        errors.append(f'Avatar files differ from avatar_crops.csv: {sorted(actual ^ expected)}')
+    for name, rows in frames.items():
+        full = directory / (name + '.jpg')
+        if not re.fullmatch(r'qiao(?:_guest|_heg)?__[a-z0-9_]+', name) or not full.is_file():
+            errors.append(f'Missing or invalid full illustration for {name}')
+            continue
+        try:
+            if jpeg_info(directory / 'avatar' / full.name)[:3] != (128, 128, 3):
+                errors.append(f'Invalid avatar dimensions or components: {name}')
+            edges = [(int(r['top']), int(r['bottom'])) for r in rows] + [(128, 128)]
+            if edges[0] != (0, 0):
+                errors.append(f'Avatar missing its left edge: {name}')
+            for row, left, right in zip(rows, edges, edges[1:]):
+                detail = row['detail']
+                if detail and not re.fullmatch(r'qiao_(?:guest|heg)__[a-z0-9_]+', detail):
+                    raise ValueError(f'Invalid detail ID {detail}')
+                source = directory / 'portraitTop' / (detail + '.jpg') if detail else full
+                width, height = jpeg_info(source)[:2]
+                x, y, size = (int(row[key]) for key in ('x', 'y', 'size'))
+                if (size <= 0 or y < 0 or y + size > height
+                        or any(a >= b for a, b in zip(left, right))
+                        or 128 * x + size * min(left) < 0
+                        or 128 * x + size * max(right) > 128 * width):
+                    errors.append(f'Invalid visible crop for {name}: {row}')
+        except (OSError, ValueError) as exc:
+            errors.append(f'{name}: {exc}')
+    print(f'avatars: {len(actual)} files, {len(frames)} registered crops')
+    return errors
+
+
+def check_guest_images():
+    directory = ROOT / RELEASE_IMAGE
+    errors = []
+    if any(path.is_file() for path in (directory / 'guest').rglob('*')):
+        errors.append('Obsolete image/generals/guest files: keep only qiao_guest__<code>.jpg')
+    errors += check_avatars(directory)
+    # Supplemental panels belong to a full illustration, never to the avatar namespace.
+    panels = directory / 'portraitTop'
+    for path in panels.glob('*.jpg'):
+        if not (directory / path.name).is_file():
+            errors.append(f'Missing full illustration for {path.relative_to(ROOT)}')
+        try:
+            jpeg_info(path)
+        except (OSError, ValueError) as exc:
+            errors.append(f'{path.relative_to(ROOT)}: {exc}')
+    for path in directory.rglob(f'{GUEST_PREFIX}*'):
+        if path.parent in (directory / 'avatar', panels) and path.suffix == '.jpg':
+            continue
+        if (path.parent != directory or len(path.stem) > 64
+                or not re.fullmatch(r'qiao_guest__[A-Za-z0-9_]+\.jpg', path.name)):
+            errors.append(f'Invalid guest image path or avatar ID: {path.relative_to(ROOT)}')
     return errors
 
 
@@ -167,8 +226,8 @@ def check_release(zip_path):
             errors.append(f'{len(mismatched)} byte mismatches: {mismatched[:5]}')
         images = [relative for relative in entries if relative.startswith('image/')]
         batch = [relative for relative in images
-                 if relative.startswith('image/generals/') and relative.endswith('.jpg')]
-        guest = [relative for relative in batch if relative.startswith('image/generals/guest/')]
+                 if Path(relative).parent == RELEASE_IMAGE and relative.endswith('.jpg')]
+        guest = [relative for relative in batch if relative.startswith(f'{RELEASE_IMAGE.as_posix()}/{GUEST_PREFIX}')]
         forbidden = [relative for relative in entries
                      if relative.endswith('.gitkeep') or relative.split('/')[0] in ('tests', 'scripts', '.dev')]
         if forbidden:
@@ -225,7 +284,7 @@ def main():
                         help="check a ZIP, defaulting to today's build for the current commit")
     parser.add_argument('--sync', metavar='DIR', help='check a synced package directory')
     args = parser.parse_args()
-    errors = []
+    errors = check_guest_images()
     if args.sync:
         errors += check_sync(args.sync)
     elif args.release is not None:

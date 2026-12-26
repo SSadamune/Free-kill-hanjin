@@ -160,8 +160,8 @@ function M.luoyiValue(ai)
     local card = Fk:getCardById(id)
     if card.trueName == "slash" or card.trueName == "duel" then
       for _, target in ipairs(card:getAvailableTargets(player)) do
-        local before = Cards.attackValue(ai, card, target) or 0
-        local after = Cards.attackValue(ai, card, target, nil, nil, 1) or 0
+        local before = Cards.attackBenefit(ai, card, target) or 0
+        local after = Cards.attackBenefit(ai, card, target, nil, nil, 1) or 0
         best = math.max(best, after - before)
       end
     end
@@ -351,7 +351,7 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_jin003_1-discard-target" then
     return function(target)
       local _, loss = Removal.pick(ai, target, "he", false)
-      if loss and loss > 0 then return ai:isEnemy(target) and ai:hostileScore(target, loss) or loss end
+      if loss and loss > 0 then return ai:isFriend(target) and loss or ai:hostileScore(target, loss) end
     end
   end
   if key == "#qiao__skill_wei010_1-draw" or key == "#qiao__skill_wei010_1-invoke" then
@@ -371,9 +371,8 @@ function M.targetScore(ai, key, use)
   end
   if key == "#qiao__skill_qun002_2-extra" then
     return function(target)
-      if use and use.card and ai:isFriend(use.from) and target:isKongcheng()
-        and Cards.safeDamage(ai, use.card, target, use) then
-        return ai:hostileScore(target, 20 - target.hp)
+      if use and use.card and ai:isFriend(use.from) and target:isKongcheng() then
+        return Cards.attackValue(ai, use.card, target, use)
       end
     end, true
   end
@@ -416,8 +415,7 @@ function M.targetScore(ai, key, use)
     return function(target)
       if ai:isFriend(target) and not target:isHandAreaSealed() then
         local value = Income.unknown(ai, target)
-        -- The common selection layer adds its support bonus after this score.
-        if value > 0 then return value - ai:supportScore(target, 0) + (target == ai.player and 0.001 or 0) end
+        if value > 0 then return value + (target == ai.player and 0.001 or 0) end
       end
     end
   end
@@ -438,7 +436,7 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_wei018_1-target" or key == "#qiao__skill_wei018_1-invoke" then
     return function(target)
       local _, score = Removal.pick(ai, target, "hej", false)
-      if score then return ai:isEnemy(target) and ai:hostileScore(target, score) or score end
+      if score then return ai:isFriend(target) and score or ai:hostileScore(target, score) end
     end
   end
   if key == "#qiao__skill_han009_1-target" or key == "#qiao__skill_han009_1-invoke" then
@@ -493,30 +491,23 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_qun010_1-target" then
     return function(target) return Judgment.leijiTarget(ai, target) end
   end
-  if key == "#qiao__skill_qun023_2-target" then
+  if key == "#qiao__skill_qun023_2-target" or enemyDamageTargets[key] then
     return function(target)
       return Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
-    end
-  end
-  if enemyDamageTargets[key] then
-    return function(target)
-      if not ai:isEnemy(target) then return end
-      local outcome = Damage.assess(ai, target, 1, fk.NormalDamage, { source = ai.player })
-      if Damage.worth(outcome) then return Damage.positionValue(ai, outcome) + Diplomacy.humanPreference(ai, target, false) end
     end
   end
   if key == "#qiao__skill_han008_2-target" or key == "#qiao__skill_han008_2-invoke" then
     local aim = currentData(ai)
     return function(target)
-      if aim and aim.card and Cards.safeDamage(ai, aim.card, target, aim.use) then
-        return ai:hostileScore(target, 20 - target.hp)
+      if aim and aim.card then
+        return Cards.attackValue(ai, aim.card, target, aim.use)
       end
     end
   end
   if key == "#qiao__skill_qun016_1-target" or key == "#qiao__skill_qun016_1-invoke" then
     return function(target)
       local _, payoff = Removal.pick(ai, target, "he", false)
-      if ai:isEnemy(target) and payoff then return ai:hostileScore(target, payoff) end
+      if payoff then return ai:hostileScore(target, payoff) end
     end
   end
   if key == "#qiao__skill_jin012_1-targets" and use and use.card then

@@ -418,6 +418,40 @@ function Testqiao_dual_mounts_metadata:testFormalPackageLoadsAndTemplateEntitySy
   lu.assertEquals(entities[FEIYUN].equip_skill.name, "qiao__feiyun_gaihai_skill")
 end
 
+function Testqiao_dual_mounts:testDistanceLabelsRequireNonRideEffectsInEachDirection()
+  local room, me = FkTest.room, p(1)
+  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local function state(id)
+    return table.find(status.forPlayer(me), function(item) return item.id == id end)
+  end
+  place(me, CHITU)
+  place(me, JUEYING)
+  lu.assertNil(state("attack_distance"))
+  lu.assertNil(state("defense_distance"))
+  inRoom(function() room:handleAddLoseSkills(me, "qiao__skill_shu006_1") end)
+  local attack = state("attack_distance")
+  lu.assertEquals(attack.value, "−2")
+  lu.assertEquals(attack.tooltipLines, {
+    {label = "赤兔 ", value = "−1", tone = "base"},
+    {label = "马术 ", value = "−1", tone = "gain"},
+  })
+  lu.assertNil(state("defense_distance"))
+  inRoom(function() room:handleAddLoseSkills(me, "qiao__skill_qunwu051_1") end)
+  local defense = state("defense_distance")
+  lu.assertEquals(defense.value, "+3")
+  lu.assertEquals(defense.tooltipLines[1], {label = "绝影 ", value = "+1", tone = "base"})
+  lu.assertStrContains(defense.description, "避乱 +2")
+  local feiyun = toHand(me, FEIYUN)
+  inRoom(function()
+    require("packages.qiao.pkg.qiao_mode.rules.mount_placement").put(room, me, feiyun.id, "test", me)
+  end)
+  lu.assertEquals(state("attack_distance").value, "−3")
+  lu.assertEquals(state("defense_distance").value, "+1")
+  inRoom(function() room:setPlayerProperty(me, "chained", true) end)
+  lu.assertEquals(state("attack_distance").value, "−1")
+  lu.assertEquals(state("defense_distance").value, "+3")
+end
+
 function Testqiao_dual_mounts:testClientDistanceUsesPublicRoomState()
   local room, user, other, ally = FkTest.room, p(1), p(2), p(3)
   inRoom(function()

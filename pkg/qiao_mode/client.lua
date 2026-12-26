@@ -14,6 +14,9 @@ local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_
 local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Distance = require "packages.qiao.pkg.qiao_mode.rules.distance_corrections"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
+local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillSources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local SkillSourceLabels = require "packages.qiao.pkg.qiao_mode.rules.skill_source_labels"
@@ -34,6 +37,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Heg = require "packages.hegemony.util"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
+local GeneralMetadata = require "packages.qiao.pkg.qiao_mode.general_metadata"
 
 local function checkSelectedTargets(request, targetValidity)
   local selected = request.selected_targets
@@ -72,6 +76,16 @@ local QiaoActiveSkill = ReqActiveSkill:subclass("QiaoActiveSkill")
 -- The server's AI uses the shared equipment-response handler as well.
 local ResponseCard = require "packages.qiao.pkg.qiao_mode.response_card"
 local QiaoResponseCard = ResponseCard:subclass(ReqResponseCard.name)
+
+-- 取消转化后，selectSkill 会重新展开木牛等牌堆。由 UpdateRequestUI 统一发送
+-- 这批变化，避免原生响应处理器提前再发一次，导致同一实体牌留下第二个界面项。
+local function cancelCardRequest(self)
+  if not self.skill_name then return ReqResponseCard.doCancelButton(self) end
+  self:selectSkill(self.skill_name, { selected = false })
+end
+
+QiaoUseCard.doCancelButton = cancelCardRequest
+QiaoResponseCard.doCancelButton = cancelCardRequest
 
 function QiaoPlayCard:targetValidity(pid)
   return checkCommanderCost(self, ReqPlayCard.targetValidity, function() return ReqPlayCard.targetValidity(self, pid) end)
@@ -163,6 +177,25 @@ function QiaoClient:playerDetailSkills(playerId)
       if SkillSources.isGeneralSkill(skill, player) then append(skill) end
     end
   end
+  -- 只补可见武将牌上另一位置的印刷技能。实际持有的同名技能优先，
+  -- 预览不套用当前角色的动态描述，也不写入角色技能或预亮列表。
+  local function preview(generalName, tag, position)
+    local general = Fk.generals[generalName]
+    if not general or generalName == "anjiang" then return end
+    for _, name in ipairs(general:getSkillNameList()) do
+      local skill = Fk.skills[name]
+      if skill and skill.visible and skill:hasTag(tag) and not listed[name] then
+        listed[name] = true
+        table.insert(skills, {
+          orig_name = name, name = Fk:translate(name), description = Fk:getDescription(name),
+          preview_position = position, preview_general = generalName,
+        })
+      end
+    end
+  end
+  local hidden = self:ownHiddenGenerals(playerId)
+  preview(hidden and hidden[1] or player.general, Skill.DeputyPlace, "deputy")
+  preview(hidden and hidden[2] or player.deputyGeneral, Skill.MainPlace, "main")
   return skills
 end
 
@@ -184,17 +217,56 @@ function QiaoClient:addSkill(data)
 end
 
 function QiaoClient:loseSkill(data)
+  local player = self:getPlayerById(data[1])
   if not data[3] then
-    local player = self:getPlayerById(data[1])
     if player.qiaoPublicDetailSkills then player.qiaoPublicDetailSkills[data[2]] = nil end
   end
   BaseClient.loseSkill(self, data)
+  -- 原生客户端合并同名的明暗技能，撤回暗将通知时可能一并删掉明将条目。
+  -- 仅在公开来源仍在且条目确实消失时恢复，避免重复注册或泄露暗将技能。
+  if data[3] and player.qiaoPublicDetailSkills and player.qiaoPublicDetailSkills[data[2]]
+    and not table.contains(player.player_skills, Fk.skills[data[2]]) then
+    BaseClient.addSkill(self, { data[1], data[2] })
+  end
+end
+
+-- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
+local seatStatusMarks = {
+  [Distance.LANGJI_TARGETED] = true,
+  [SP.TONGXING_MARK] = true,
+  [Han.USED_TRICKS] = true,
+  [History.USE_COUNT] = true,
+  [History.PHASE_USE_COUNT] = true,
+  [History.USE_OR_RESPOND_COUNT] = true,
+  [SP.KUAIJIAN_MARK] = true,
+  [SP.QIMEI_OWNER] = true,
+}
+
+local function isNativeTextMark(mark)
+  return mark:startsWith("@") and not mark:startsWith("@!") and mark ~= "@seat"
+    and mark ~= Ci.MARK and mark ~= Retinues.PUBLIC_MARK
 end
 
 function QiaoClient:handleSetPlayerMark(data)
+  local playerId, mark = data[1], data[2]
+  if mark == SP.QIMEI_PARTNER or mark == SP.QIMEI_HAND_DONE or mark == SP.QIMEI_HP_DONE then
+    local owner = self:getPlayerById(playerId)
+    local oldPartner = owner:getMark(SP.QIMEI_PARTNER)
+    BaseClient.handleSetPlayerMark(self, data)
+    local partner = owner:getMark(SP.QIMEI_PARTNER)
+    self:notifyUI("QiaoSeatStatusChanged", { playerId })
+    if oldPartner ~= 0 and oldPartner ~= partner then self:notifyUI("QiaoSeatStatusChanged", { oldPartner }) end
+    if partner ~= 0 then self:notifyUI("QiaoSeatStatusChanged", { partner }) end
+    return
+  end
   BaseClient.handleSetPlayerMark(self, data)
-  if SkillStatus.watches(data[2]) or data[2] == Han.MARK then
-    self:notifyUI("QiaoSkillStatusChanged", {})
+  if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("QiaoCiChanged", { playerId }) end
+  if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
+    if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
+      self:notifyUI("QiaoSeatStatusChanged", { data[1] })
+    else
+      self:notifyUI("QiaoSkillStatusChanged", {})
+    end
   end
   if data[2] == Commander.DESCRIPTION_MARK then self:notifyUI("QiaoPlayerDetailSkillsChanged", {}) end
   if hiddenGeneralMarks[data[2]] and Self and data[1] == Self.id then
@@ -209,6 +281,7 @@ function QiaoClient:sendDataToUI(data)
     for _, skill in ipairs(player.player_skills) do player.qiaoPublicDetailSkills[skill.name] = true end
   end
   self:notifyUI("QiaoSkillStatusChanged", {})
+  self:notifyUI("QiaoCiChanged", {})
   self:notifyUI("QiaoGuestFactionsChanged", {})
   self:notifyUI("QiaoOwnHiddenGeneralsChanged", {})
   self:notifyUI("QiaoDiscardChanged", {})
@@ -475,8 +548,8 @@ function QiaoClient:playCard(data)
 end
 
 function QiaoClient:getSettings(key)
-  if key == "enableFreeAssign" and Modes.isLocked(BaseClient.getSettings(self, "gameMode")) then
-    return false
+  if key == "enableFreeAssign" and Modes.isHanjin(BaseClient.getSettings(self, "gameMode")) then
+    return Modes.debugEnabled(self)
   end
   return BaseClient.getSettings(self, key)
 end
@@ -539,18 +612,21 @@ function QiaoClient:showSelectionSeats()
 end
 
 --- 战绩与原生总结按座次对齐，包含已死亡的角色。
-function QiaoClient:gameOverFactions()
-  local factions = {}
+function QiaoClient:gameOverSeats()
+  local seats, robotNames = {}, self:robotNames()
   for _, player in ipairs(self.players) do
     if player.seat > 0 then
       local kingdom = Heg.getKingdom(player)
       if player.kingdom == "wild" and not table.contains(Heg.wildKingdoms, kingdom) then
         kingdom = "qiao_game_over_wild"
       end
-      factions[tostring(player.seat)] = kingdom ~= "" and kingdom or "unknown"
+      seats[tostring(player.seat)] = {
+        kingdom = kingdom ~= "" and kingdom or "unknown",
+        robotName = robotNames[tostring(player.id)],
+      }
     end
   end
-  return factions
+  return seats
 end
 
 function QiaoClient:guestIllustrationsEnabled()
@@ -694,18 +770,19 @@ local function isQiaoMode()
   return Modes.inRoom(room)
 end
 
+local function notifyCardUseHistory(client, data)
+  if not isQiaoMode() then return end
+  client:notifyUI("QiaoSeatStatusChanged", { data[1] })
+end
+
 function QiaoClient:addCardUseHistory(data)
   BaseClient.addCardUseHistory(self, data)
-  if isQiaoMode() then
-    self:notifyUI("QiaoSkillStatusChanged", {})
-  end
+  notifyCardUseHistory(self, data)
 end
 
 function QiaoClient:setCardUseHistory(data)
   BaseClient.setCardUseHistory(self, data)
-  if isQiaoMode() then
-    self:notifyUI("QiaoSkillStatusChanged", {})
-  end
+  notifyCardUseHistory(self, data)
 end
 
 function QiaoClient:handleSetCurrent(data)
@@ -824,6 +901,46 @@ function LtkUI:getCardData(id, filterCard)
   return data
 end
 
+-- 个人头像也在大厅加载，不能依赖房间或客将替换开关。SkinBank 按原名取图，
+-- 这里只指定头像所属扩展，不把头像 ID 注册为武将或同名版本。
+local getGeneralData = LtkUI.getGeneralData
+function LtkUI:getGeneralData(name)
+  local data = getGeneralData(self, name)
+  if type(name) == "string" and not Fk.generals[name] and
+      (name:match("^qiao_guest__[%w_]+$") or GeneralMetadata.isStandaloneAvatar(name)) then
+    data.extension = "qiao"
+  end
+  return data
+end
+
+-- 先由原生筛选确定可见范围和顺序。每个字段允许命中原生资料或图鉴资料，
+-- 不同字段仍须同时满足，不能把补查结果直接追加到列表末尾。
+local filterAllGenerals = LtkUI.filterAllGenerals
+local generalFilters = {
+  title = GeneralMetadata.matchesFace,
+  illustrator = GeneralMetadata.matchesFace,
+  audioText = GeneralMetadata.matchesTranscript,
+}
+function LtkUI:filterAllGenerals(filter, generals)
+  local base = table.simpleClone(filter)
+  for field in pairs(generalFilters) do base[field] = "" end
+  local candidates = filterAllGenerals(self, base, generals)
+  for field, matches in pairs(generalFilters) do
+    local text = filter[field]
+    if text ~= "" and #candidates > 0 then
+      -- 核心仅台词字段直接使用 Lua 模式，转义后与图鉴同样按字面检索。
+      base[field] = field == "audioText" and text:gsub("([%.%+%-%*%?%[%^%$%(%)%%])", "%%%1") or text
+      local native = {}
+      for _, id in ipairs(filterAllGenerals(self, base, candidates)) do native[id] = true end
+      base[field] = ""
+      candidates = table.filter(candidates, function(id)
+        return native[id] or matches(id, field, text)
+      end)
+    end
+  end
+  return candidates
+end
+
 local getSameGenerals = LtkUI.getSameGenerals
 function LtkUI:getSameGenerals(name)
   local names = getSameGenerals(self, name)
@@ -900,9 +1017,8 @@ function QiaoClient:notifyUI(command, data)
     return
   end
   if command == "SetPlayerMark" and data[2] == Ci.MARK and isQiaoMode() then
-    -- Both live updates and the rejoin snapshot take this path. The room's
-    -- picture-mark row owns the button, so omit the default text mark.
-    return BaseClient.notifyUI(self, "QiaoCiChanged", { data[1] })
+    -- The dedicated button observes the actual mark update and the room snapshot.
+    return
   end
   if command == "AskForChoices" and data[8] and not data[7]
     and data[3][1] == 1 and data[3][2] == 1 and isQiaoMode() then
@@ -965,12 +1081,15 @@ function QiaoClient:notifyUI(command, data)
     uiCommand = "QiaoMoveCards"
   end
   BaseClient.notifyUI(self, uiCommand, data)
-  local textMark = command == "SetPlayerMark" and data[2]:startsWith("@") and not data[2]:startsWith("@!")
+  if command == "SetPlayerMark" and isNativeTextMark(data[2]) and isQiaoMode() then
+    -- The native 200 ms timer re-presents visible marks, including dynamic QML marks.
+    -- Their display can change in place without changing any gameplay state.
+    BaseClient.notifyUI(self, "QiaoNativeMarkChanged", { data[1] })
+  end
   local statusPropertyChanged = command == "PropertyUpdate"
     and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase"
       or data[2] == "hp" or data[2] == "maxHp" or data[2] == "chained" or data[2] == "general" or data[2] == "deputyGeneral")
-  if (textMark or statusPropertyChanged) and isQiaoMode() then
-    -- A native mark can change in place, and some statuses depend on other seats.
+  if statusPropertyChanged and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
   end
   if (command == "AddSkill" or command == "LoseSkill") and isQiaoMode() then
@@ -981,7 +1100,7 @@ function QiaoClient:notifyUI(command, data)
     BaseClient.notifyUI(self, "QiaoRefreshPrelightButtons", {})
     BaseClient.notifyUI(self, "QiaoOwnHiddenGeneralsChanged", {})
     BaseClient.notifyUI(self, "QiaoPlayerDetailSkillsChanged", {})
-    BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
+    BaseClient.notifyUI(self, "QiaoSkillStatusChanged", { viewChanged = true })
   end
   if pileActionUpdates[command] and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoPileActionChanged", {})

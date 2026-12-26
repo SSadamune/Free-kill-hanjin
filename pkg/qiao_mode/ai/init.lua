@@ -1,4 +1,6 @@
+local Declarations = require "packages.qiao.pkg.qiao_mode.ai.declarations"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
+local GeneralRequests = require "packages.qiao.pkg.qiao_mode.ai.general_requests"
 local Skills = require "packages.qiao.pkg.qiao_mode.ai.skills"
 local ViewAs = require "packages.qiao.pkg.qiao_mode.ai.view_as"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
@@ -184,6 +186,8 @@ function Robot:doOKButton()
 end
 
 function Robot:handleAskForUseCard(data)
+  local heji = Declarations.heji(self, data)
+  if heji ~= nil then return heji end
   if data[1] == "qiao__skill_shuqun038_1" and (data[3] or ""):startsWith("#qiao_duyun-use") then
     return Cards.play(self) or ViewAs.play(self, "damage") or ViewAs.play(self, "disrupt") or Commander.use(self) or ""
   end
@@ -264,12 +268,12 @@ function Robot:handleAskForResponseCard(data)
 end
 
 function Robot:handleAskForCardsAndChoice(data)
-  return BuchenResponse.cardsAndChoice(self, data) or LordFlags.cardsAndChoice(self, data)
+  return GeneralRequests.panel(self, data) or BuchenResponse.cardsAndChoice(self, data) or LordFlags.cardsAndChoice(self, data)
 end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
-  local replacement = GeneralValue.changeReply(self, component)
+  local replacement = GeneralRequests.dialog(self, component) or GeneralValue.changeReply(self, component)
   if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
   if pair then return pair end
@@ -312,11 +316,12 @@ local function boardCards(ai, prompt, groups, mandatory)
 end
 
 function Robot:handleAskForPoxi(data)
+  if data.type == "qiao_jianshu" then return Skills.poxi(self, data) end
   if data.type ~= "AskForCardsChosen" or not data.extra_data then return end
   local pack = Skills.poxi(self, data)
   if pack then return pack end
   local prompt = data.extra_data.prompt
-  local card = boardCards(self, prompt, data.data)
+  local card = boardCards(self, prompt, data.data, data.cancelable == false)
   if card then return card end
   if prompt == "#qiao__sihai_liuqian-choose" then
     local target = self.room:getPlayerById(data.extra_data.to)

@@ -54,7 +54,7 @@ local function resolvePromises(room, target)
     else
       local id = room:askToCards(target, {
         min_num = 1, max_num = 1, cancelable = false, skill_name = FULI,
-        prompt = "#qiao__skill_jin016_1-card",
+        prompt = "#qiao__skill_jin016_1-card:" .. source.id,
       })[1]
       if id == nil or not table.contains(target:getCardIds("h"), id) then return end
       local card = Fk:getCardById(id)

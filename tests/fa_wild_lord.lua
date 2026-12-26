@@ -117,6 +117,59 @@ function Testqiao_fa_wild_lord:testJinSuccessionAndNoConsumableWildMark()
   end)
 end
 
+local function bottomRequest(room, p, command, params, interact)
+  local private = cbor.decode(room:serialize(p).players[p.id].mark)[S.view]
+  lu.assertEquals(private, S.window(room, p))
+  local reply
+  clients.run(room, function(players, client)
+    local me = players[p.seat]
+    me:setMark(S.view, private)
+    lu.assertEquals(S.window(client, me), private)
+    lu.assertEquals(S.window(client, players[2]), {})
+    local board = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+    local handler = board.request_handlers[command]:new(me, params and {
+      params.skill_name, params.pattern, params.prompt, params.cancelable, params.extra_data,
+    })
+    local pattern, notify, current = Fk.currentResponsePattern, ClientInstance.notifyUI, ClientInstance.current_request_handler
+    Fk.currentResponsePattern = params and params.pattern
+    ClientInstance.current_request_handler = handler
+    ClientInstance.notifyUI = function(_, cmd, data)
+      if cmd == "ReplyToServer" then reply = data end
+    end
+    local ok, err = pcall(function()
+      handler:setup()
+      interact(handler)
+    end)
+    handler:_finish()
+    Fk.currentResponsePattern, ClientInstance.notifyUI, ClientInstance.current_request_handler = pattern, notify, current
+    assert(ok, err)
+  end)
+  return reply
+end
+
+local function bottomReply(room, p, ids, name, target, params)
+  return assert(bottomRequest(room, p, params and "AskForUseCard" or "PlayCard", params, function(handler)
+    lu.assertTrue(handler:skillButtonValidity(S.bottom))
+    handler:selectSkill(S.bottom, { selected = true })
+    for _, id in ipairs(ids) do
+      lu.assertTrue(handler:cardValidity(id), "攒势底牌应能用于 " .. name)
+    end
+    handler:update("CardItem", ids[1], "click", { selected = true })
+    local card = handler:getUsingCard()
+    lu.assertEquals(card.trueName, name)
+    if name ~= "peach" then
+      lu.assertEquals(card.skillName, "qiao_battle_royal&")
+      lu.assertEquals(card.subcards, { ids[1] })
+    end
+    if target and #handler.selected_targets == 0 then
+      lu.assertTrue(handler:targetValidity(target.id))
+      handler:update("Photo", target.id, "click", { selected = true })
+    end
+    lu.assertTrue(handler:feasible())
+    handler:update("Button", "OK", "click", {})
+  end))
+end
+
 function Testqiao_fa_wild_lord:testBottomActualUsePrivateReconnectAndResponseScope()
   run(function(room, p, other)
     ascend(room, p)
@@ -127,39 +180,12 @@ function Testqiao_fa_wild_lord:testBottomActualUsePrivateReconnectAndResponseSco
     local cards = S.window(room, p)
     lu.assertEquals(#cards, 3)
     lu.assertEquals(cards[1], id)
-    local private = cbor.decode(room:serialize(p).players[p.id].mark)[S.view]
-    lu.assertEquals(private, cards)
     lu.assertNil(cbor.decode(room:serialize(other).players[p.id].mark)[S.view])
-    local reply
-    clients.run(room, function(players, client)
-      local me = players[p.seat]
-      me:setMark(S.view, private)
-      lu.assertEquals(S.window(client, me), cards)
-      lu.assertEquals(S.window(client, players[other.seat]), {})
-      local board = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
-      local handler = board.request_handlers.PlayCard:new(me)
-      handler:setup()
-      lu.assertTrue(handler:skillButtonValidity(S.bottom))
-      handler:selectSkill(S.bottom, {selected = true})
-      lu.assertTrue(handler:cardValidity(id))
-      handler:update("CardItem", id, "click", {selected = true})
-      if #handler.selected_targets == 0 and handler:targetValidity(me.id) then
-        handler:update("Photo", me.id, "click", {selected = true})
-      end
-      lu.assertTrue(handler:feasible())
-      local notify = ClientInstance.notifyUI
-      ClientInstance.notifyUI = function(_, command, data)
-        if command == "ReplyToServer" then reply = data end
-      end
-      local ok, err = pcall(handler.doOKButton, handler)
-      ClientInstance.notifyUI = notify
-      handler:_finish()
-      assert(ok, err)
-    end)
+    local reply = bottomReply(room, p, { id }, "peach")
     lu.assertFalse(Fk.skills[S.bottom]:enabledAtResponse(p, true))
     lu.assertTrue(Fk.skills[S.bottom]:enabledAtResponse(p, false))
     local hp = p.hp
-    room:handleUseCardReply(p, assert(reply))
+    room:handleUseCardReply(p, reply)
     lu.assertEquals(p.hp, hp + 1)
     lu.assertEquals(room:getCardArea(id), Card.DiscardPile)
     lu.assertEquals(p:getMark(S.used), 1)
@@ -167,6 +193,145 @@ function Testqiao_fa_wild_lord:testBottomActualUsePrivateReconnectAndResponseSco
     room:setPlayerMark(p, S.decrease, 3)
     lu.assertEquals(S.window(room, p), {})
     lu.assertFalse(Fk.skills[S.bottom]:enabledAtPlay(p))
+  end)
+end
+
+local function battleBottom(room, p)
+  fixture.installDualGenerals(room, p, { main = W.general, deputy = "qiao_heg__weishujin028", kingdom = "wild" })
+  room:setPlayerProperty(p, "role", "wild")
+  room:setPlayerMark(p, S.decrease, 1)
+  require("packages.qiao.pkg.qiao_mode.rules.battle_royal").enter(room)
+  p:throwAllCards("h")
+  for _, spec in ipairs({
+    { "qiao__jink", Card.Diamond, 6 }, { "qiao__jink", Card.Diamond, 13 },
+    { "qiao__zhoujun_lingbingyin", Card.Spade, 2 }, { "qiao__guozhan__nullification", Card.Diamond, 12 },
+  }) do
+    room:obtainCard(p, room:printCard(table.unpack(spec)), false, fk.ReasonJustMove)
+  end
+  for _, number in ipairs({ 9, 7 }) do
+    local id = room:printCard("qiao__peach", Card.Heart, number).id
+    room:moveCards { ids = { id }, toArea = Card.DrawPile, drawPilePosition = -1, moveReason = fk.ReasonPut }
+  end
+  local ids = S.window(room, p)
+  lu.assertEquals(#ids, 2)
+  lu.assertEquals(p:getMark(S.used), 0)
+  return ids
+end
+
+function Testqiao_fa_wild_lord:testZanshiBattleRoyalPlayBottomPeachAsSlash()
+  run(function(room, p, other)
+    room.current, p.phase = p, Player.Play
+    local ids = battleBottom(room, p)
+    local hp = other.hp
+    FkTest.setNextReplies(other, { "" })
+    room:handleUseCardReply(p, bottomReply(room, p, ids, "slash", other))
+    lu.assertEquals(other.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(ids[1]), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(ids[2]), Card.DrawPile)
+    lu.assertEquals(p:getMark(S.used), 1)
+    lu.assertEquals(p:usedCardTimes("slash", Player.HistoryPhase), 1)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZanshiBattleRoyalUseBottomPeachAsJink()
+  run(function(room, p, other)
+    room.current, p.phase, other.phase = other, Player.NotActive, Player.Play
+    local ids = battleBottom(room, p)
+    local hp, hand = p.hp, p:getHandcardNum()
+    local replied
+    fixture.withSkillRequests(room, "jink", {
+      askToUseCard = function(r, who, params, ask)
+        lu.assertIs(who, p)
+        replied = bottomReply(r, p, ids, "jink", nil, params)
+        FkTest.setNextReplies(who, { replied })
+        return ask(r, who, params)
+      end,
+    }, function()
+      room:useCard { from = other, tos = { p }, card = Fk:cloneCard("qiao__slash") }
+    end)
+    lu.assertNotNil(replied)
+    lu.assertEquals(p.hp, hp)
+    lu.assertEquals(p:getHandcardNum(), hand)
+    lu.assertEquals(room:getCardArea(ids[1]), Card.DiscardPile)
+    lu.assertEquals(p:getMark(S.used), 1)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZanshiBattleRoyalRequestHonorsPatternAndPassiveRestriction()
+  run(function(room, p)
+    room.current, p.phase = p, Player.Play
+    local ids = battleBottom(room, p)
+    room:loseHp(p, 1)
+    local function inspect(pattern, extra, check)
+      local params = { skill_name = S.bottom, pattern = pattern, cancelable = true, extra_data = extra }
+      bottomRequest(room, p, "AskForUseCard", params, function(handler)
+        handler:selectSkill(S.bottom, { selected = true })
+        check(handler)
+      end)
+    end
+    inspect("peach", {}, function(handler) lu.assertFalse(handler:cardValidity(ids[1])) end)
+    inspect("jink", { not_passive = true }, function(handler) lu.assertFalse(handler:cardValidity(ids[1])) end)
+    inspect("slash,jink", {}, function(handler)
+      local interaction = Fk.skills[S.bottom].interaction
+      lu.assertEquals(interaction.spec.choices, { "qiao__slash", "qiao__jink" })
+      handler:updateInteraction("qiao__jink")
+      handler:update("CardItem", ids[1], "click", { selected = true })
+      lu.assertEquals(handler:getUsingCard().trueName, "jink")
+      lu.assertTrue(handler:feasible())
+    end)
+    lu.assertEquals(p:getMark(S.used), 0)
+    lu.assertEquals(S.window(room, p), ids)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZanshiBattleRoyalDuelCannotRespondWithBottomPeach()
+  run(function(room, p, other)
+    room.current, p.phase, other.phase = other, Player.NotActive, Player.Play
+    local ids = battleBottom(room, p)
+    local hp, asked = p.hp, false
+    fixture.withSkillRequests(room, "slash", {
+      askToResponse = function(r, who, params, ask)
+        lu.assertIs(who, p)
+        lu.assertEquals(params.pattern, "slash")
+        bottomRequest(r, p, "AskForResponseCard", params, function(handler)
+          lu.assertFalse(handler:skillButtonValidity(S.bottom))
+        end)
+        -- 即使回包指定底牌桃，纯打出也不能消耗它。
+        FkTest.setNextReplies(who, { { card = { skill = S.bottom, subcards = { ids[1] } }, targets = {} }, "" })
+        asked = true
+        return ask(r, who, params)
+      end,
+    }, function()
+      room:useCard { from = other, tos = { p }, card = Fk:cloneCard("qiao__duel") }
+    end)
+    lu.assertTrue(asked)
+    lu.assertEquals(p.hp, hp - 1)
+    lu.assertEquals(S.window(room, p), ids)
+    lu.assertEquals(p:getMark(S.used), 0)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testZanshiBattleRoyalRejectsIllegalTargetAndStalePeach()
+  run(function(room, p, other)
+    room.current, p.phase = p, Player.Play
+    local ids = battleBottom(room, p)
+    local reply = bottomReply(room, p, ids, "slash", other)
+    local onlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
+    local function reject()
+      lu.assertEquals(room:handleUseCardReply(p, reply), S.bottom)
+      lu.assertEquals(p:getMark(S.used), 0)
+      lu.assertEquals(room:getCardArea(ids[1]), Card.DrawPile)
+      lu.assertNil(onlyAs.authorizationEntry(room, p))
+    end
+    reply.targets = { p.id }
+    reject()
+    reply.targets = { other.id }
+    for i = 1, 2 do
+      room:moveCards { ids = { room:printCard("qiao__peach", Card.Heart, i).id },
+        toArea = Card.DrawPile, drawPilePosition = -1, moveReason = fk.ReasonPut }
+    end
+    lu.assertFalse(table.contains(S.window(room, p), ids[1]))
+    reject()
   end)
 end
 

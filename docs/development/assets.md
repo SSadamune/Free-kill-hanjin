@@ -25,26 +25,32 @@
 
 ## 客将默认插画
 
-客将是某张武将牌在本局的替换结果。普通与客将默认插画使用相同的程序 ID 文件名，通过目录区分：
+汉晋客将插画放在 `image/generals/`，沿用武将程序 ID 中双下划线后的完整编号。只把前缀换成 `qiao_guest__`，保留版本标记、下划线和字母后缀。以刘夫人为例，普通图和客将图各一份。
 
-```text
-image/generals/qiao_heg__han001.jpg
-image/generals/guest/qiao_heg__han001.jpg
-```
+| 用途 | 文件 |
+| --- | --- |
+| 普通插画 | [`qiao_heg__qun234.jpg`](../../image/generals/qiao_heg__qun234.jpg) |
+| 客将完整插画 | [`qiao_guest__qun234.jpg`](../../image/generals/qiao_guest__qun234.jpg) |
 
-所有客将插画统一放入 `image/generals/guest/`，格式为 `<程序ID>.jpg`。不另加 `_guest`、插画序号或分包层级，不创建新武将 ID，不维护逐将图片路径清单。
+`qiao_guest__<编号>` 只用于图片和个人头像。武将登记、客籍和技能继续使用原武将 ID。默认只维护这一张 JPEG，不建客将子目录，不复制整图作为头像，不在构建时改名。旧版资源包如有自定义客将图，也要迁移到新文件名。
 
-引擎 `Fk/Base/SkinBank.qml:getGeneralExtraPic(name, extra)` 已支持在指定附加目录按程序 ID 读取 `.jpg`。例如：
+图鉴和对局通过 [GuestIllustration.js](../../pkg/qiao_mode/qml/GuestIllustration.js) 调用 `SkinBank.getGeneralExtraPic("qiao_guest__qun234", "")`。空目录参数指向武将插画根目录，缺图时可保留普通插画。何时换图见[显示行为](guest-illustrations.md#显示行为)。
 
-```javascript
-SkinBank.getGeneralExtraPic("qiao_heg__han001", "guest/")
-```
+### 多人武将的对局头像
 
-会查找 `packages/qiao/image/generals/guest/qiao_heg__han001.jpg`。调用中目录参数为 `guest/`，保留末尾斜杠。
+[上段增强图](../../image/generals/portraitTop)用于双将同屏时多人武将牌最上方的人物，也供个人头像生成脚本取景。文件名沿用实际插画 ID，杨奉&韩暹两版原图相同，共用普通版增强图。更换完整插画时同步检查[分段取景](implementation/guest-factions.md#客将插画)和增强图是否仍然匹配。
 
-对局开启「客将替换规则」且附加图存在时使用客将图，否则沿用原有插画流程。新增客将插画只需按实际程序 ID 放置文件。
+本批用内置图像生成工具参考原画重绘客张虎&乐綝、普通和客将两版袁谭&袁尚&袁熙、杨奉&韩暹的上段人物，补齐画外轮廓或改善小脸细节。用 System.Drawing 高质量双三次插值等比缩至宽 256 像素，按 JPEG 质量 95 保存。保留原有完整插画和对局取景坐标。
 
-客将插画已随扩展用于选将、局内头像和武将一览。显示行为见[客将默认插画](guest-illustrations.md)，验证范围见[开发状态](status.md#图片资源保存)。
+### 客将个人头像
+
+玩家输入图片文件名去掉 `.jpg` 后的 ID。编号仅用英文字母、数字和下划线，含前缀的头像 ID 最长 64 个字符。大厅和等候室默认从完整插画裁取头像区域。原生头像框会切掉人脸、使五官紧贴边缘或漏掉多人武将中的角色时，使用[单独取景的头像](../../image/generals/avatar)。普通、客将、翼从和旧编号插画按各自文件名取图。
+
+[坐标表](../../scripts/avatar_crops.csv)中的 `x,y,size` 是原图上正方形取景框的左上角和边长，单位为像素。生成时等比缩至 128×128。多人头像按同一 ID 的行序从左到右拼接。首行铺底，后续行用 `top,bottom` 指定分隔线在头像上、下边缘的横坐标，覆盖线右侧的区域。`detail` 留空时使用完整插画，填写 ID 时取 `portraitTop/` 内的对应图。只有被其他分段遮住的部分允许越界。
+
+更换插画后，在 Windows 上运行 `./scripts/build_avatars.ps1 -Id qiao_guest__wei007` 重建指定头像，省略 `-Id` 则重建整表。检查大厅尺寸下的眼睛、嘴和多人位置。脚本与表均不随安装包分发。
+
+`python scripts/verify_image_assets.py` 按前缀区分本批普通图和客将图，检查编号格式、旧目录残留及标准包登记覆盖。安装包按[发布指南](environment.md#构建用户安装包)核对文件路径与字节，验证范围见[开发状态](status.md#图片资源保存)。
 
 ## 音效资源
 

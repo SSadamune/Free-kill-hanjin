@@ -1,3 +1,15 @@
+local GeneralActions = require "packages.qiao.pkg.qiao_mode.ai.general_actions"
+local BuchenFollowups = require "packages.qiao.pkg.qiao_mode.ai.buchen_followups"
+local Contests = require "packages.qiao.pkg.qiao_mode.ai.contests"
+local activeButtons = table.simpleClone(GeneralActions.stages)
+activeButtons.qiao__skill_wei020_1 = "draw"
+activeButtons.qiao__skill_wu038_1 = "recast"
+activeButtons.qiao__skill_am_wu122_1 = "last"
+activeButtons.qiao__skill_wujin046_1 = "damage"
+for name, stage in pairs(Contests.stages) do activeButtons[name] = stage end
+local GeneralRequests = require "packages.qiao.pkg.qiao_mode.ai.general_requests"
+local BuchenDecisions = require "packages.qiao.pkg.qiao_mode.ai.buchen_decisions"
+local Declarations = require "packages.qiao.pkg.qiao_mode.ai.declarations"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
@@ -35,6 +47,8 @@ local LordFlags = require "packages.qiao.pkg.qiao_mode.ai.lord_flags"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local StandardRetinue = require "packages.qiao.pkg.qiao_mode.ai.standard_retinue"
+local Cooperation = require "packages.qiao.pkg.qiao_mode.ai.cooperation"
+local Followups = require "packages.qiao.pkg.qiao_mode.ai.cooperation_followups"
 local ArraySummon = require "packages.qiao.pkg.qiao_mode.ai.array_summon"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.qiao.pkg.qiao_mode.ai.limited_play"
@@ -44,6 +58,7 @@ local SpPlay = require "packages.qiao.pkg.qiao_mode.ai.sp_play"
 local SpRequests = require "packages.qiao.pkg.qiao_mode.ai.sp_requests"
 local SpTriggers = require "packages.qiao.pkg.qiao_mode.ai.sp_triggers"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+local Unexpectation = require "packages.qiao.pkg.qiao_mode.ai.unexpectation"
 local AttackProtection = require "packages.qiao.pkg.qiao_mode.ai.attack_protection"
 local Fudi = require "packages.qiao.pkg.qiao_generals.skills.skill_qun023_2"
 
@@ -117,9 +132,17 @@ function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
   local fields = prompt:split(":")
   local key, player = fields[1] or "", ai.player
+  local cooperative = Cooperation.invoke(ai, key, fields)
+  if cooperative == nil then cooperative = Followups.invoke(ai, key, fields) end
+  if cooperative ~= nil then return cooperative end
   local flag = LordFlags.invoke(ai, key, M.promptTarget(ai, fields, 3))
   if flag ~= nil then return flag end
   if key == "#qiao__skill_shu019_2-invoke" then return Qianxi.invoke(ai) end
+  if key == "#qiao_huyi-invite" then
+    local ally, victim = M.promptTarget(ai, fields, 2), M.promptTarget(ai, fields, 3)
+    return ally and victim and ai:isFriend(ally) and ai:isEnemy(victim)
+      and Cards.attackValue(ai, Fk:cloneCard("qiao__slash"), victim, nil, ally) ~= nil
+  end
   if key == "#qiao-jinchong-view" then return true end
   if key == "#qiao__skill_wei002_1-invoke" then
     local source = M.promptTarget(ai, fields, 2)
@@ -177,10 +200,16 @@ function M.invoke(ai, data)
   local original = skeleton and skeleton.name or name
   if original == "qiao__skill_hanwu071_1" then return Pindian.jusang(ai) end
   if original == "qiao__zouyu_fan_skill" then return Equipment.fanInvoke(ai, Selection.currentCost(player)) end
+  if original == "qiao__skill_shujin083_1" and key == "" then return ai:isFriend(ai.room.current) end
   local frame = prompt == "" and Selection.currentCost(player)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
   if original == "qiao__skill_qunwu254_1" and key == "" then return RoundSkills.raoxi(ai) end
+  local request = BuchenFollowups.invoke(ai, original, key)
+  if request == nil then request = Contests.invoke(ai, key, fields) end
+  if request == nil then request = GeneralRequests.invoke(ai, original, key, fields) end
+  if request == nil then request = BuchenDecisions.invoke(ai, original) end
+  if request ~= nil then return request end
   local sp = SpTriggers.invoke(ai, original, key, fields)
   if sp ~= nil then return sp end
   local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
@@ -229,6 +258,15 @@ function M.active(ai, data)
     if reply ~= nil then return reply end
   end
   if key == "#qiao-jinchong-replace" then return Pindian.jinchong(ai, M.promptTarget(ai, fields, 3)) or "" end
+  local decision = BuchenFollowups.active(ai, key, fields, extra)
+  if decision == nil then decision = Contests.active(ai, skill, key, extra) end
+  if decision == nil then decision = Declarations.active(ai, skill, key, extra) end
+  if decision == nil then decision = GeneralRequests.active(ai, skill, key, fields, extra, cancelable) end
+  if decision == nil then decision = BuchenDecisions.active(ai, skill, key, fields, extra, cancelable) end
+  if decision ~= nil then return decision end
+  local cooperative = Cooperation.active(ai, key, fields, extra)
+  if cooperative == nil then cooperative = Followups.active(ai, key, fields, extra) end
+  if cooperative ~= nil then return cooperative end
   local sp = SpRequests.active(ai, skill, key, fields, extra, cancelable)
   if sp ~= nil then return sp end
   local limited = LimitedPlay.active(ai, skill, key, fields, extra)
@@ -257,7 +295,7 @@ function M.active(ai, data)
   if pack == nil then pack = Nu.active(ai, skill, key, fields, extra) end
   if pack == nil then pack = Zongheng.active(ai, key, fields, extra) end
   if pack == nil then pack = ZonghengTriggers.active(ai, key, fields) end
-  if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra) end
+  if pack == nil then pack = Buchen.active(ai, skill, key, fields, extra, cancelable) end
   if pack == nil then pack = BuchenResponse.active(ai, skill, key, extra) end
   if pack == nil then pack = BuchenBanner.active(ai, key, extra) end
   if pack == nil then pack = LordFlags.active(ai, key) end
@@ -372,11 +410,11 @@ function M.active(ai, data)
       for _, targetId in ipairs((extra.targetsByCard or {})[tostring(material)] or {}) do
         local to = ai.room:getPlayerById(targetId)
         if owner and ai:isEnemy(to) then
-          local before = Cards.attackValue(ai, use.card, to, use) or 0
-          local after = Cards.attackValue(ai, use.card, to, use, nil, 1)
+          local before = Cards.attackBenefit(ai, use.card, to, use) or 0
+          local after = Cards.attackBenefit(ai, use.card, to, use, nil, 1)
           if after then
             local gear = owner:getVirtualEquip(material) or Fk:getCardById(material)
-            local equipment = owner == ai.player and -Cost.value(ai, material) or 1 + Board.equipScore(gear)
+            local equipment = owner == ai.player and -Removal.equipmentLoss(ai, owner, gear, material) or 1 + Board.equipScore(gear)
             local payoff = after - before + equipment
             if payoff > 0 and (not value or payoff > value) then id, target, value = material, to, payoff end
           end
@@ -499,7 +537,7 @@ function M.active(ai, data)
         if enemyDiscard then
           local card = ai.player:getVirtualEquip(id) or Fk:getCardById(id)
           local score = ai:hostileScore(enemyDiscard.proposer, Board.equipScore(card))
-          if not bestScore or score > bestScore then best, bestScore = id, score end
+          if score and (not bestScore or score > bestScore) then best, bestScore = id, score end
         end
       end
       if not best then return "" end
@@ -579,18 +617,25 @@ function M.active(ai, data)
       budget = Triggers.axeBudget(ai, effect)
       if not budget then return "" end
     elseif key == "#qiao__skill_han012_1-recast" or key == "#qiao__taigong_tactics-recast" then
-      budget = 2
+      return Cost.select(ai, extra.min_num or 1, 2, nil, nil, Cost.replacementValue) and Requests.reply(ai) or ""
     elseif key == "#qiao__retinue_skill_jinfanjun-discard" then
       budget = 3
     elseif key == "#qiao__skill_wei009_1-discard-draw" then
       local player = ai.player
       local gains = {}
       for _, target in ipairs(ai.room:getPresentPlayers()) do
-        local value = Removal.handPressure(ai, target)
-        if value and value > 0 then table.insert(gains, value) end
+        local rank, benefit = Removal.handPressure(ai, target)
+        if rank and rank > 0 then
+          table.insert(gains, { rank = rank, benefit = benefit, seat = target.seat })
+        end
       end
-      table.sort(gains, function(a, b) return a > b end)
-      budget = (gains[1] or 0) + (gains[2] or 0) - Income.drawPhaseCount(ai, player) * Income.unknown(ai, player)
+      -- Price the same two targets the subsequent selection will take.
+      table.sort(gains, function(a, b)
+        if a.rank == b.rank then return a.seat < b.seat end
+        return a.rank > b.rank
+      end)
+      budget = -Income.drawPhaseCount(ai, player) * Income.unknown(ai, player)
+      for i = 1, math.min(2, #gains) do budget = budget + gains[i].benefit end
       if budget <= 0 then return "" end
     elseif key == "#qiao__skill_wei009_1-discard-judge" then
       local player = ai.player
@@ -708,11 +753,13 @@ function M.play(ai, stage)
   if marker then return marker end
   local flag = LordFlags.play(ai, stage)
   if flag then return flag end
+  Declarations.prepare(ai, activeButtons)
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
   for _, button in ipairs(buttons) do
     local name = limitedPolicyName(button)
-    local sp = SpPlay.play(ai, button, stage)
+    local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button) or Declarations.play(ai, button, stage)
+      or SpPlay.play(ai, button, stage)
     if sp then return sp end
     if name == "qiao__skill_em_wu010_3" and stage == "disrupt" then
       local reply = Pindian.zhengjing(ai)
@@ -726,7 +773,7 @@ function M.play(ai, stage)
       if reply then return reply end
     elseif SkillEffects.playsAt(name, stage) then
       local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, name)
-        or Expansion.play(ai, name, button)
+        or Cooperation.play(ai, name, button) or Expansion.play(ai, name, button)
         or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
         or BuchenBanner.play(ai, name, stage) or ArraySummon.play(ai, name, stage)
       if reply then return reply end
@@ -743,6 +790,8 @@ function M.fallbackAlliance(ai)
 end
 
 function M.arrange(ai, data)
+  local ordered = BuchenDecisions.arrange(ai, data)
+  if ordered then return ordered end
   if data.poxi_type == "qiao_shelie" then
     local remaining, chosen, suits = {}, {}, {}
     local cards = table.connect(table.unpack(data.cards))
@@ -767,6 +816,10 @@ function M.arrange(ai, data)
   local immediateDraw = name == "qiao__foresight_skill" or name == "qiao__skill_weiwu050_2"
   if #data.names ~= 2 or data.names[1] ~= "Top" or data.names[2] ~= "Bottom"
     or data.pattern ~= "." or data.poxi_type ~= "" then return end
+  if name == "qiao__skill_shujin083_1" then
+    local arranged = Followups.arrange(ai, data)
+    if arranged then return arranged end
+  end
   if not immediateDraw and (ai.room.current ~= ai.player
     or ai.player.phase == Player.Finish or #ai.player:getCardIds("j") > 0) then return end
   if immediateDraw and ai.player:isHandAreaSealed() then return end
@@ -796,9 +849,17 @@ function M.chosen(ai, data)
   if type(target) == "number" then target = ai.room:getPlayerById(target) end
   local fields = (prompt or ""):split(":")
   local key = fields[1]
+  if key == "#qiao__unexpectation-show" and target then
+    local use = parentData(ai, GameEvent.UseCard)
+    local chosen = Unexpectation.choose(ai, use and use.card, target, use)
+    if chosen then return chosen end
+  end
   local retinueChoice = StandardRetinue.chosen(ai, key, target)
   if retinueChoice ~= nil then return retinueChoice end
   if target then
+    local chosen = BuchenFollowups.chosen(ai, key, target, areas)
+      or GeneralRequests.chosen(ai, key, target, areas) or BuchenDecisions.chosen(ai, key, target, areas)
+    if chosen then return chosen end
     local sp = SpRequests.chosen(ai, key, target, areas)
     if sp ~= nil then return sp end
     local pack = ShiVector.chosen(ai, key, target, areas) or Nu.chosen(ai, key, target, areas)
@@ -806,8 +867,9 @@ function M.chosen(ai, data)
       or Buchen.chosen(ai, key, fields, target, areas) or LordFlags.chosen(ai, key, target, areas)
     if pack then return pack end
   end
-  if key == "#qiao__skill_wu022_1-card" and type(areas) == "string" and target then
-    return Expansion.diaoduCard(ai, target, target:getCardIds(areas))
+  if key == "#qiao__skill_wu022_1-card" and target then
+    local ids = type(areas) == "string" and target:getCardIds(areas) or Requests.publicCards(areas)
+    return require("packages.qiao.pkg.qiao_mode.ai.phase_decisions").diaoduCard(ai, target, ids)
   end
   if type(areas) == "table" and target then
     local ids = {}
@@ -877,14 +939,18 @@ function M.chosen(ai, data)
     if id then return id end
   end
   if not ai:isEnemy(target) then return end
-  if (removal or key == "#qiao__unexpectation-show"
-      or key == "#qiao__retinue_skill_xiyuanjun-card")
+  if (removal or key == "#qiao__retinue_skill_xiyuanjun-card")
     and areas:find("h", 1, true) and not target:isKongcheng() then
     return -1 -- The engine randomly chooses the hidden hand card.
   end
 end
 
 function M.poxi(ai, data)
+  local selected = Contests.poxi(ai, data) or BuchenDecisions.poxi(ai, data)
+  if selected then return selected end
+  local cooperative = Cooperation.poxi(ai, data)
+  if cooperative == nil then cooperative = Followups.poxi(ai, data) end
+  if cooperative ~= nil then return cooperative end
   local sp = SpRequests.poxi(ai, data)
   if sp ~= nil then return sp end
   local limited = LimitedPlay.poxi(ai, data)
@@ -897,8 +963,18 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
+  local decision = BuchenFollowups.choice(ai, skillName, choices)
+    or Contests.choice(ai, fields[1]) or GeneralRequests.choice(ai, skillName, choices, fields)
+    or BuchenDecisions.choice(ai, skillName, choices, fields)
+  if decision ~= nil then return decision == "" and {} or {decision} end
+  local cooperative = Cooperation.choice(ai, choices, fields)
+  if cooperative == nil then cooperative = Followups.choice(ai, choices, fields) end
+  if cooperative then return { cooperative } end
   local sp = SpRequests.choice(ai, choices, fields[1], fields)
   if sp ~= nil then return sp end
+  if prompt == "#HegRevealGenerals" and skillName == "qiao__skill_wei084_1" then
+    return { ZonghengTriggers.revealWanggui(ai, choices) }
+  end
   if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
     return option:startsWith("qiao_wild_ascend::")
   end) then
@@ -908,6 +984,9 @@ function M.choice(ai, data)
   if prompt == "#HegRevealGenerals" or prompt == "#QiaoTurnRevealAlso" then
     local reveal = AttackProtection.reveal(ai, choices, prompt == "#QiaoTurnRevealAlso")
     if reveal then return { reveal } end
+  end
+  if prompt == "#qiao_adaptation_ignore" then
+    return { Adaptation.ignoreChoice(ai, parentData(ai, GameEvent.UseCard), choices) or choices[1] }
   end
   if prompt == "#qiao__bronze_sparrow-choose" then
     local pick = Adaptation.bronzeSparrow(ai, parentData(ai, GameEvent.UseCard), choices)

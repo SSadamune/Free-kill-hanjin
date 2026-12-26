@@ -1,4 +1,5 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
 -- HanJin room rule for the public use-target strategy:
@@ -31,6 +32,24 @@ skill:addEffect("targetmod", {
     if card == nil then return false end
     local rec = C.activePolicy(Fk:currentRoom(), player, card)
     return rec ~= nil and rec.kind == C.KIND_BYPASS_DISTANCE
+  end,
+})
+
+-- Keep the publicly declared individual targets before other skills can replace
+-- or append them. A group representative chooses a side, not each member.
+skill:addEffect(fk.AfterCardUseDeclared, {
+  global = true,
+  can_refresh = function(self, event, target, player, use)
+    return target == player and inQiao(player) and player == player.room.current and player.phase == Player.Play
+      and use.card.type == Card.TypeTrick and not use.toCard and not use.responseToEvent
+      and use.tos and #use.tos > 0
+  end,
+  on_refresh = function(self, event, target, player, use)
+    local extra = use.extra_data or {}
+    if extra.qiao_extra_target_context or extra.fix_targets or extra.must_targets
+      or (extra.qiao_use_targets or {}).kind == C.KIND_EXPLICIT
+      or use.card:getFixedTargets(player, extra) then return end
+    for _, recipient in ipairs(use.tos) do ExtraTargets.recordTrickChoice(use, recipient) end
   end,
 })
 

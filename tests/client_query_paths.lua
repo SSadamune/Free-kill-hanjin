@@ -22,7 +22,9 @@ local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
+local HanLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
 
@@ -64,6 +66,43 @@ Testqiao_client_query_paths = {
     support.clearRoom()
   end,
 }
+
+function Testqiao_client_query_paths:testGuestProfileAvatarChatNames()
+  -- AvatarChatBox 用头像 ID 查译名，和是否有客籍、是否已实装无关。
+  lu.assertEquals(Fk:translate("qiao_guest__han021"), "客曹节")
+  lu.assertEquals(Fk:translate("qiao_heg__han021"), "曹节")
+  lu.assertEquals(Fk:translate("qiao_guest__han014"), "客朱儁")
+  lu.assertEquals(Fk:translate("qiao_guest__qun022b"), "客郭氾")
+  lu.assertEquals(Fk:translate("qiao_guest__han059"), "客董扶")
+  lu.assertEquals(Fk:translate("other_guest__han021"), "other_guest__han021")
+end
+
+function Testqiao_client_query_paths:testStandaloneAvatarsUseOnlyListedIllustrations()
+  for id, name in pairs({ qiao__ys003 = "李意其", qiao__han059 = "董扶", qiao__wu100 = "吴范" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+    lu.assertEquals(Fk:translate(id), name)
+    lu.assertNil(Fk.generals[id])
+  end
+  local fallback = LtkUI:getGeneralData("diaochan")
+  for _, id in ipairs({ "qiao__ys007", "qiao__ys003/extra", "other__ys003" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id), fallback)
+  end
+end
+
+function Testqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
+  local normal = LtkUI:getGeneralData("qiao_heg__qun234")
+  lu.assertEquals(normal.extension, "qiao")
+  lu.assertEquals(normal.package, Fk.generals.qiao_heg__qun234.package.name)
+  for _, id in ipairs({ "qiao_guest__qun234", "qiao_guest__han059", "qiao_guest__qun022b" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+    lu.assertNil(Fk.generals[id])
+  end
+  local fallback = LtkUI:getGeneralData("diaochan")
+  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__/qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("other_guest__qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("qiao_heg__qun234"), normal)
+end
 
 function Testqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableInEitherPosition()
   client_room.run(room(), function(players)
@@ -662,12 +701,106 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       client.replaying, Self = false, me
       client:loseSkill({ other.id, public, true })
       lu.assertEquals(names(other), { public })
+      lu.assertTrue(other:hasShownSkill(public))
+      client:loseSkill({ other.id, public })
+      lu.assertFalse(other:hasShownSkill(public))
+      lu.assertEquals(names(other), {})
       client:loseSkill({ me.id, ownHidden, true })
       client:loseSkill({ me.id, acquired })
       lu.assertEquals(names(me), {})
     end)
     Self, ClientInstance, RoomInstance = savedSelf, savedClient, savedRoom
     if not ok then error(err, 0) end
+  end)
+end
+
+-- 用原生角色详情入口读取同一张武将牌，预览只能影响这个页面。
+local function withDetailClient(fn)
+  client_room.run(room(), function(players)
+    local client = QiaoClient:new(ClientInstance.client)
+    client.players = players
+    function client:notifyUI() end
+    local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
+    Self, ClientInstance, RoomInstance = players[1], client, nil
+    local ok, err = xpcall(function() fn(client, players[1], players[2]) end, debug.traceback)
+    Self, ClientInstance, RoomInstance = savedSelf, savedClient, savedRoom
+    if not ok then error(err, 0) end
+  end)
+end
+
+local function detailByName(client, player)
+  local result = {}
+  for _, entry in ipairs(client:playerDetailData(player.id).skills) do
+    lu.assertNil(result[entry.orig_name], "重复的技能详情 " .. entry.orig_name)
+    result[entry.orig_name] = entry
+  end
+  return result
+end
+
+function Testqiao_client_query_paths:testPlayerDetailPreviewsOppositePositionsAcrossSwap()
+  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local server, owner = room(), room().players[1]
+  local duyu, dengai = "qiao_heg__jin006", "qiao_heg__jin043"
+  local pozhu, wuku = "qiao__skill_jin006_2", "qiao__skill_jin006_3"
+  local jixi, ziliang = "qiao__skill_jin043_2", "qiao__skill_jin043_3"
+  run(function()
+    skill_test.installDualGenerals(server, owner, { main = duyu, deputy = dengai, kingdom = "jin" })
+    server:setPlayerMark(owner, Commander.DESCRIPTION_MARK, 0)
+  end)
+  local function check(mainOnly, deputyOnly, activeMain, activeDeputy)
+    withDetailClient(function(client, me, other)
+      local native = LtkUI:getPlayerSkills(me.id)
+      local shown = detailByName(client, me)
+      lu.assertNotNil(shown[mainOnly], "缺少另一位置的主将技 " .. mainOnly)
+      lu.assertEquals(shown[mainOnly].preview_position, "main")
+      lu.assertEquals(shown[mainOnly].preview_general, me.deputyGeneral)
+      lu.assertEquals(shown[deputyOnly].preview_position, "deputy")
+      lu.assertEquals(shown[deputyOnly].preview_general, me.general)
+      lu.assertEquals(shown[mainOnly].description, Fk:getDescription(mainOnly))
+      lu.assertNil(shown[activeMain].preview_position)
+      lu.assertNil(shown[activeDeputy].preview_position)
+      lu.assertFalse(me:hasSkill(mainOnly, true, true))
+      lu.assertFalse(me:hasSkill(deputyOnly, true, true))
+      lu.assertEquals(LtkUI:getPlayerSkills(me.id), native)
+      Self = other
+      lu.assertEquals(detailByName(client, me)[mainOnly].preview_position, "main")
+    end)
+  end
+  check(jixi, wuku, pozhu, ziliang)
+  run(function()
+    assert(exchange.exchange(server, { player = owner, isDeputy = false }, { player = owner, isDeputy = true }))
+  end)
+  lu.assertEquals(owner.general, dengai)
+  check(pozhu, ziliang, jixi, wuku)
+end
+
+function Testqiao_client_query_paths:testPlayerDetailPreviewsRespectHiddenPositionsAndAcquiredSkills()
+  withDetailClient(function(client, me, other)
+    local dengai, jixi, ziliang = "qiao_heg__jin043", "qiao__skill_jin043_2", "qiao__skill_jin043_3"
+    me.general, me.deputyGeneral = "anjiang", "anjiang"
+    me:setMark("__heg_general", "qiao_heg__jin006")
+    me:setMark("__heg_deputy", dengai)
+    lu.assertNotNil(detailByName(client, me)[jixi])
+    Self = other
+    lu.assertNil(detailByName(client, me)[jixi])
+    Self, client.observing = me, true
+    lu.assertNil(detailByName(client, me)[jixi])
+    client.observing, client.replaying = false, true
+    lu.assertNil(detailByName(client, me)[jixi])
+    client.replaying, me.deputyGeneral = false, dengai
+    Self = other
+    local public = detailByName(client, me)
+    lu.assertEquals(public[jixi].preview_position, "main")
+    lu.assertNil(public.qiao__skill_jin006_3, "只展示明置的副将邓艾，不能泄露暗置杜预")
+    Self = me
+    me.player_skills, me.derivative_skills, me._fake_skills = {}, {}, {}
+    client:addSkill { me.id, jixi }
+    lu.assertNil(detailByName(client, me)[jixi].preview_position)
+    client:loseSkill { me.id, jixi }
+    lu.assertEquals(detailByName(client, me)[jixi].preview_position, "main")
+    lu.assertNil(detailByName(client, me)[ziliang], "不能补回当前位置已失去的副将技")
+    me.deputyGeneral = "qiao_test__jin_2"
+    lu.assertNil(detailByName(client, me)[jixi], "换将后不保留原副将预览")
   end)
 end
 
@@ -851,7 +984,7 @@ function Testqiao_client_query_paths:testClientDerivedRetinueInstancesUsePublicM
   end)
 end
 
-function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHistoryAndPhaseChange()
+function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat()
   client_room.run(room(), function(players)
     local client = QiaoClient:new(ClientInstance.client)
     client.players = players
@@ -859,16 +992,88 @@ function Testqiao_client_query_paths:testClientNotifiesStatusRefreshOnCardUseHis
     local savedClient, savedSelf = ClientInstance, Self
     ClientInstance, Self = client, players[1]
     local baseNotify = client.client.notifyUI
-    client.client.notifyUI = function(_, cmd) table.insert(notices, cmd) end
+    client.client.notifyUI = function(_, cmd, data) table.insert(notices, { cmd, data }) end
+    local function has(cmd, playerId)
+      return table.find(notices, function(notice)
+        return notice[1] == cmd and (playerId == nil or (notice[2] and notice[2][1] == playerId))
+      end) ~= nil
+    end
+    local function assertMarkRefresh(owner, mark, value, expected)
+      notices = {}
+      client:handleSetPlayerMark { owner.id, mark, value }
+      local seats = {}
+      for _, notice in ipairs(notices) do
+        lu.assertNotEquals(notice[1], "QiaoSkillStatusChanged")
+        if notice[1] == "QiaoSeatStatusChanged" then table.insert(seats, notice[2][1]) end
+      end
+      lu.assertItemsEquals(seats, expected)
+    end
     local ok, err = pcall(function()
       client:addCardUseHistory({ players[1].id, "slash", 1 })
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
       notices = {}
       client:setCardUseHistory({ players[1].id, "", 0, Player.HistoryTurn })
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      notices = {}
+      client:handleSetPlayerMark { players[2].id, History.USE_COUNT, 3 }
+      lu.assertTrue(has("QiaoSeatStatusChanged", players[2].id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      local owner, partner, nextPartner = players[1], players[2], players[3]
+      local sunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
+      assertMarkRefresh(owner, sunChen.pile, { "qiao_heg__wei003" }, { owner.id })
+      lu.assertFalse(has("SetPlayerMark", owner.id))
+      assertMarkRefresh(owner, sunChen.factions, { "wei" }, { owner.id })
+      lu.assertFalse(has("SetPlayerMark", owner.id))
+      assertMarkRefresh(owner, sunChen.pile, 0, { owner.id })
+      assertMarkRefresh(owner, sunChen.factions, 0, { owner.id })
+      assertMarkRefresh(owner, SP.QIMEI_PARTNER, partner.id, { owner.id, partner.id })
+      assertMarkRefresh(partner, SP.QIMEI_OWNER, owner.id, { partner.id })
+      for _, mark in ipairs({ SP.QIMEI_HAND_DONE, SP.QIMEI_HP_DONE }) do
+        assertMarkRefresh(owner, mark, 1, { owner.id, partner.id })
+        assertMarkRefresh(owner, mark, 0, { owner.id, partner.id })
+      end
+      assertMarkRefresh(owner, SP.QIMEI_PARTNER, nextPartner.id, { owner.id, partner.id, nextPartner.id })
+      assertMarkRefresh(owner, SP.QIMEI_PARTNER, 0, { owner.id, nextPartner.id })
+      assertMarkRefresh(partner, SP.QIMEI_OWNER, 0, { partner.id })
+      assertMarkRefresh(owner, SP.KUAIJIAN_MARK, 1, { owner.id })
+      assertMarkRefresh(owner, HanLord.USED_TRICKS, { wei = "qiao__command_world" }, { owner.id })
+      -- 引擎每 200 毫秒重发可见标记。真正的标记写入和只重发显示经过不同入口。
+      local nativeMark = "@@qiao_test_native_label"
+      client:handleSetPlayerMark { owner.id, nativeMark, 1 }
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      client:handleSetPlayerMark { partner.id, "@[qiao_ci]", { "qiao_heg__jin088" } }
+      lu.assertTrue(has("QiaoCiChanged", partner.id))
+      notices = {}
+      local alive = client.alive_players
+      client.alive_players = players
+      LtkUI:refreshStatusSkills()
+      client.alive_players = alive
+      lu.assertTrue(has("SetPlayerMark", owner.id))
+      lu.assertTrue(has("QiaoNativeMarkChanged", owner.id))
+      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      lu.assertFalse(has("QiaoCiChanged"))
+      notices = {}
+      client:handleSetPlayerMark { partner.id, "qiao__skill_em_jin001_banner", { "qiao_heg__jin088" } }
+      lu.assertTrue(has("QiaoCiChanged", partner.id))
+      notices = {}
+      client:handleSetPlayerMark { players[1].id, "@qiao_gongqi-turn", 1 }
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
       notices = {}
       client:notifyUI("PropertyUpdate", { players[1].id, "phase", Player.Play })
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
+      lu.assertTrue(has("QiaoSkillStatusChanged"))
+      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      notices = {}
+      client:notifyUI("ChangeSelf", players[1].id)
+      local selfStatus = table.find(notices, function(notice)
+        return notice[1] == "QiaoSkillStatusChanged"
+      end)
+      lu.assertNotNil(selfStatus)
+      lu.assertTrue(selfStatus[2].viewChanged)
+      lu.assertTrue(has("QiaoPlayerDetailSkillsChanged"))
     end)
     client.client.notifyUI = baseNotify
     ClientInstance, Self = savedClient, savedSelf
@@ -900,15 +1105,24 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       local tianfu = "qiao__skill_shu012_2"
       local dizai = "qiao__skill_weihan088_2"
       local jingce = "qiao__skill_wei032_1"
+      local mashu = "qiao__skill_shu006_1"
+      local far = players[4]
+      local base = me:distanceTo(far)
+      lu.assertTrue(base > 1)
       client:addSkill { outsider.id, yingzi }
       client:addSkill { outsider.id, paoxiao }
       client:addSkill { outsider.id, "qiao__skill_shu012_2_rule" }
       me:setMark(History.USE_OR_RESPOND_COUNT, 4)
+      client:addSkill { me.id, mashu, true }
+      lu.assertTrue(me:isFakeSkill(mashu))
+      lu.assertFalse(me:hasShownSkill(mashu), "原生纯状态技的假技能不算明置")
+      lu.assertEquals(me:distanceTo(far), base, "只有暗置马术时不减距")
       for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce }) do
         client:addSkill { me.id, name, true }
         lu.assertTrue(me:hasShownSkill(name), "复现原生客户端的暗置假技能通告：" .. name)
       end
       lu.assertNil(state(me, "draw_count"))
+      lu.assertNil(state(me, "attack_distance"))
       lu.assertNil(state(me, "hand_limit"))
       lu.assertNil(state(me, "slash_count"))
       lu.assertNil(state(me, "card_count"))
@@ -916,12 +1130,22 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       lu.assertNil(state(outsider, "qiao_tianfu_status"))
       lu.assertNil(state(outsider, "attack_range"))
 
-      for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce }) do
+      for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce, mashu }) do
         notices = {}
         client:addSkill { me.id, name }
         lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"), name)
       end
       lu.assertEquals(state(me, "draw_count").value, "3")
+      lu.assertEquals(state(me, "attack_distance").value, "−1")
+      lu.assertEquals(me:distanceTo(far), base - 1, "同名明暗来源并存，公开马术应减距一次")
+      client:loseSkill { me.id, mashu }
+      lu.assertNil(state(me, "attack_distance"))
+      lu.assertEquals(me:distanceTo(far), base)
+      client:loseSkill { me.id, mashu, true }
+      client:addSkill { me.id, mashu }
+      lu.assertEquals(me:distanceTo(far), base - 1)
+      lu.assertEquals(state(me, "attack_distance").value, "−1")
+      client:loseSkill { me.id, mashu }
       lu.assertEquals(state(me, "hand_limit").value, "4")
       lu.assertStrContains(state(me, "slash_count").description, "咆哮 无视次数")
       lu.assertEquals(state(me, "card_count").value, "4")

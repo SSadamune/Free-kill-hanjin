@@ -10,6 +10,8 @@
 
 当刘渊合法使用一张应变牌时，〖跃渊〗允许他无视应变条件触发应变效果。 接线入口为 `fk.AfterCardUseDeclared`、`fk.CardUseFinished`、`targetmod`。 [qiao__skill_hanjin057_1](../../../../../pkg/qiao_buchen/skills/skill_hanjin057_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。按目标数与可移出的敌人数判断无条件应变，结算后重选等量目标。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/han-jin057-liuyuan.md#验收场景)

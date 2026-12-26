@@ -141,6 +141,22 @@ function Testqiao_han014_zhujun:testCuipoUnavailableAtFirstTargetSkipsWholeUse()
   lu.assertEquals(owner:usedSkillTimes(CUICUO, Player.HistoryTurn), 0)
 end
 
+function Testqiao_han014_zhujun:testOwnerInvitesTheOtherBesiegerToAttack()
+  local room, owner, victim, ally = FkTest.room, p(1), p(2), p(3)
+  local first = give(owner, "qiao__slash")
+  local follow = give(ally, "qiao__fire__slash")
+  inRoom(function()
+    room:setCurrent(owner)
+    room:setPlayerProperty(victim, "kingdom", "wei")
+    room:setPlayerProperty(victim, "hp", 4)
+    ally.serverplayer:setState(fk.Player_Robot)
+    owner.serverplayer:setState(fk.Player_Robot)
+    room:useCard { from = owner, tos = { victim }, card = Fk:getCardById(first) }
+  end)
+  lu.assertEquals(room:getCardArea(follow), Card.DiscardPile)
+  lu.assertEquals(owner:usedSkillTimes(HUYI, Player.HistoryTurn), 1)
+end
+
 function Testqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()
   local room, owner, victim, ally = FkTest.room, p(1), p(2), p(3)
   inRoom(function()

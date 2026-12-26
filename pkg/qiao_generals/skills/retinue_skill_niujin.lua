@@ -4,7 +4,7 @@
 -- 同势力角色回合结束时，牛金持有者可以使用基本/锦囊/装备每类至多一张。
 -- 自由用牌窗口同时提供尚未使用的所有类别，取消即结束。用【杀】按公共效果用牌规则判定次数，
 -- 禁止与目标条件照常。来源记录在本次 UseCard.extra_data，
--- Death 时向上追溯本次用牌，避免实体牌复用污染；奖励由房间级延迟监听执行，
+-- Death 时向上追溯本次用牌，避免实体牌复用污染；Deathed 时再发放奖励，
 -- 不绑定持有者之后是否仍有技能。
 local H = require "packages.hegemony.util"
 local FreeUse = require "packages.qiao.pkg.qiao_mode.rules.free_use"
@@ -16,7 +16,6 @@ skill.qiaoImplemented = true
 
 local SOURCE_KEY = "qiao_niujin_source"
 local ACTIVE_MARK = "qiao_niujin_window"
-local REWARD_SKILL = "#qiao_niujin_reward"
 
 local CATEGORIES = { "basic", "trick", "equip" }
 local CATEGORY_LABELS = {
@@ -24,36 +23,6 @@ local CATEGORY_LABELS = {
   trick = "qiao_niujin_trick",
   equip = "qiao_niujin_equip",
 }
-
-local reward_skill
-
----@param room Room
-local function ensureReward(room)
-  if reward_skill == nil then reward_skill = Fk.skills[REWARD_SKILL] end
-  if reward_skill == nil then
-    local skel = fk.CreateSkill { name = REWARD_SKILL }
-    skel:addEffect(fk.Death, {
-      global = true,
-      is_delay_effect = true,
-      can_refresh = function(self, event, target, player, data)
-        local killer = data.killer
-        if killer == nil or player ~= killer or player.dead then return false end
-        if killer:getMark(ACTIVE_MARK) == 0 then return false end
-        local current = player.room.logic:getCurrentEvent()
-        local use = current and current:findParent(GameEvent.UseCard, true)
-        return use ~= nil and use.data ~= nil and use.data.extra_data ~= nil
-          and use.data.extra_data[SOURCE_KEY] == killer.id
-      end,
-      on_refresh = function(self, event, target, player, data)
-        local killer = data.killer
-        killer:drawCards(3, skill.name)
-      end,
-    })
-    reward_skill = skel:createSkill()
-    Fk.skills[REWARD_SKILL] = reward_skill
-  end
-  if not room:hasSkill(REWARD_SKILL) then room:addSkill(reward_skill) end
-end
 
 ---@param player ServerPlayer
 ---@param target ServerPlayer
@@ -90,7 +59,6 @@ skill:addEffect(fk.TurnEnd, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    ensureReward(room)
     local previous = player:getMark(ACTIVE_MARK)
     room:addPlayerMark(player, ACTIVE_MARK, 1)
     local remaining = table.simpleClone(CATEGORIES)
@@ -106,6 +74,35 @@ skill:addEffect(fk.TurnEnd, {
       use = askForCard(player, remaining)
     end
     room:setPlayerMark(player, ACTIVE_MARK, previous)
+  end,
+})
+
+-- 全局延时效果随翼从技能注册，使用牌后即使失去翼从效果也能完成本次奖励。
+skill:addEffect(fk.Death, {
+  global = true,
+  is_delay_effect = true,
+  can_refresh = function(self, event, target, player, data)
+    local killer = data.killer
+    if killer == nil or player ~= killer or player.dead then return false end
+    if killer:getMark(ACTIVE_MARK) == 0 then return false end
+    local current = player.room.logic:getCurrentEvent()
+    local use = current and current:findParent(GameEvent.UseCard, true)
+    return use ~= nil and use.data ~= nil and use.data.extra_data ~= nil
+      and use.data.extra_data[SOURCE_KEY] == killer.id
+  end,
+  on_refresh = function(self, event, target, player, data)
+    data.qiao_niujin_killer = player
+  end,
+})
+skill:addEffect(fk.Deathed, {
+  global = true,
+  is_delay_effect = true,
+  mute = true,
+  can_trigger = function(self, event, target, player, data)
+    return data.qiao_niujin_killer == player and not player.dead and not player:isRemoved()
+  end,
+  on_use = function(self, event, target, player, data)
+    player:drawCards(3, skill.name)
   end,
 })
 

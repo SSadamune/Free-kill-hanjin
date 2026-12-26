@@ -73,7 +73,7 @@ skill:addEffect(fk.Damaged, {
           max_num = count,
           include_equip = true,
           skill_name = skill.name,
-          prompt = "#qiao__skill_han011_1-target_discard",
+          prompt = "#qiao__skill_han011_1-target_discard:" .. player.id .. "::" .. total,
           cancelable = true,
         })
         total = total + #discarded
@@ -95,7 +95,7 @@ Fk:loadTranslationTable {
   ["qiao__skill_han011_1"] = "哀舞",
   [":qiao__skill_han011_1"] = "每回合限一次，当其他角色受到伤害后，你可以弃置至少一张牌，然后其可以弃置至少一张牌，若你与其共计弃置的牌数达到三张，你与其各回复1点体力。",
   ["#qiao__skill_han011_1-discard"] = "哀舞：弃置至少一张牌（发动消耗）",
-  ["#qiao__skill_han011_1-target_discard"] = "哀舞：你可以弃置至少一张牌",
+  ["#qiao__skill_han011_1-target_discard"] = "哀舞：%src 已弃置 %arg 张牌，你可以弃牌，合计至少三张则双方各回复1点体力",
 }
 
 return skill

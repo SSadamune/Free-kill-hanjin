@@ -55,16 +55,27 @@ end
 
 skill:addEffect(fk.Death, {
   global = true,
-  can_trigger = function(self, event, target, player, data)
+  can_refresh = function(self, event, target, player, data)
     return target == player
       and player:hasSkill(skill.name, false, true)
       and data.killer ~= nil
+  end,
+  on_refresh = function(self, event, target, player, data)
+    -- 死亡翻牌后确认何进拥有〖构难〗，埋葬清理技能后不再反查。
+    data.qiao_gounan_source = data.killer
+  end,
+})
+
+skill:addEffect(fk.Deathed, {
+  global = true,
+  can_trigger = function(self, event, target, player, data)
+    return target == player and data.qiao_gounan_source ~= nil
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
     local room = player.room
     ensureDelaySkill(room)
-    room:setPlayerMark(data.killer, MARK, 1)
+    room:setPlayerMark(data.qiao_gounan_source, MARK, 1)
   end,
 })
 

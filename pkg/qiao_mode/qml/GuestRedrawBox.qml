@@ -24,6 +24,9 @@ GraphicsBox {
 
   property alias generalCardList: generalCardList
 
+  SelectionBoxFit { box: root }
+  SelectionGeneralTooltip { box: root }
+
   SelectionAscensionBadges {
     cards: generalCardList
     selectionModel: root.dataModel
@@ -38,6 +41,27 @@ GraphicsBox {
   property var draggingCard: null
 
   property bool waitingForRedraw: false
+
+  readonly property bool twoRows: dataModel.generals.length > 8
+  readonly property int columns: twoRows ? Math.ceil(dataModel.generals.length / 2) : dataModel.generals.length
+  readonly property int cardHeight: 130
+  readonly property int redrawHeight: 26
+  readonly property int redrawGap: 2
+  property int firstRowExtra: 0
+  property int secondRowExtra: 0
+
+  // Only a redrawable slot can receive another redrawable card. Keep its
+  // row stable after a redraw, even if the replacement loses the button.
+  Component.onCompleted: {
+    const { offers, guests } = dataModel.extraData;
+    if (!guests?.length) return;
+    offers.forEach((name, index) => {
+      if (!guests.includes(name)) return;
+      if (index < columns) firstRowExtra = redrawHeight + redrawGap;
+      else secondRowExtra = redrawHeight + redrawGap;
+    });
+    body.forceLayout();
+  }
 
   onShown: arrangeCards()
 
@@ -80,11 +104,10 @@ GraphicsBox {
 
     Item {
       id: generalArea
-      width: {
-        const count = root.dataModel.generals.length;
-        return (count > 8 ? Math.ceil(count / 2) : Math.max(3, count)) * 97;
-      }
-      height: root.dataModel.generals.length > 8 ? 340 : 170
+      readonly property int secondRowY: root.cardHeight + root.firstRowExtra + 8
+      width: Math.max(3, root.columns) * 97
+      height: root.twoRows ? secondRowY + root.cardHeight + root.secondRowExtra
+                           : root.cardHeight + root.firstRowExtra
       z: 1
 
       Repeater {
@@ -94,25 +117,14 @@ GraphicsBox {
         Item {
           required property int index
           width: 93
-          height: 130
+          height: root.cardHeight
           x: {
-            const count = root.dataModel.generals.length;
-            let columns = count;
-            if (columns > 8) {
-              columns = Math.ceil(columns / 2);
-            }
-
-            let ret = (index % columns) * 98;
-            if (count > 8 && index > count / 2 && count % 2 == 1)
+            let ret = (index % root.columns) * 98;
+            if (index >= root.columns && root.dataModel.generals.length % 2 === 1)
               ret += 50;
             return ret;
           }
-          y: {
-            const count = root.dataModel.generals.length;
-            if (count <= 8)
-              return 0;
-            return index < count / 2 ? 0 : 170;
-          }
+          y: index < root.columns ? 0 : generalArea.secondRowY
         }
       }
     }
@@ -120,20 +132,20 @@ GraphicsBox {
     Item {
       id: splitLine
       width: parent.width - 80
-      height: 6
+      height: 12
       anchors.horizontalCenter: parent.horizontalCenter
       clip: true
     }
 
     Item {
       width: parent.width
-      height: 195
+      // A selected guest keeps its redraw button below the card.
+      height: root.cardHeight + Math.max(root.firstRowExtra, root.secondRowExtra) + 12
 
       Row {
         id: resultArea
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: 10
         spacing: 10
 
         Repeater {
@@ -144,7 +156,7 @@ GraphicsBox {
             color: "#1D1E19"
             radius: 3
             width: 93
-            height: 130
+            height: root.cardHeight
           }
         }
       }
@@ -221,9 +233,9 @@ GraphicsBox {
         parent: root
         readonly property string original: root.dataModel.extraData.offers[card.index]
         x: card.x + (card.width - width) / 2
-        y: card.y + card.height + 2
+        y: card.y + card.height + root.redrawGap
         width: 66
-        height: 26
+        height: root.redrawHeight
         z: 4
         visible: !card.dragging && (root.dataModel.extraData.guests || []).indexOf?.(original) >= 0
         enabled: !root.waitingForRedraw

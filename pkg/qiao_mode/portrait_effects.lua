@@ -282,8 +282,8 @@ function M.append(states, player, append)
     end
   end
   local ownTarget = player:getMark(WuHistory.FENXUN_MARK)
-  for _, other in ipairs(room:getPresentPlayers()) do
-    if other.id == ownTarget or other:getMark(WuHistory.FENXUN_MARK) == player.id then
+  for _, other in ipairs(room.alive_players) do
+    if (other.id == ownTarget or other:getMark(WuHistory.FENXUN_MARK) == player.id) and SP.present(other) then
       table.insert(related, other.id)
     end
   end

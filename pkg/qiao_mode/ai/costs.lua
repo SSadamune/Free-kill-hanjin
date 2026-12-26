@@ -124,23 +124,48 @@ local function adaptationBonus(ai, card)
   return math.min(bonus, 3)
 end
 
-function M.value(ai, id, usedAs, excludedPeachTarget)
+-- A card's usual use score and its holding score are different scales. When a
+-- card is actually spent, only a fixed share of its use basis is a real loss;
+-- explicit skill, adaptation and personality adjustments stay additive.
+M.holdRatio = 0.5
+
+-- Cards over the current hand limit are likely to be discarded, so all cards
+-- this robot holds share a smaller holding value. One extra card is 80%, two
+-- are 2/3 and four are 50%; no excess leaves the value unchanged.
+M.handOverflowStep = 0.25
+
+function M.handOverflowFactor(ai)
+  -- SmartAI starts a new memory for each reply. Selecting candidates within
+  -- that reply does not move real cards or change the player's hand limit.
+  local memory = ai.handler and ai.mem
+  if memory and memory.handOverflowFactor then return memory.handOverflowFactor end
+  local excess = math.max(0, ai.player:getHandcardNum() - ai.player:getMaxCards())
+  local factor = 1 / (1 + M.handOverflowStep * excess)
+  if memory then memory.handOverflowFactor = factor end
+  return factor
+end
+
+local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio, replacement)
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
   local bonus = (not owner or owner == player) and Personality.cardBonus(ai, card) or 0
+  local handFactor = not replacement and owner == player and area == Card.PlayerHand and M.handOverflowFactor(ai) or 1
   local equip = area == Card.PlayerEquip and owner and owner:getVirtualEquip(id)
   if WonderMap.matches(equip or card) then
     if area == Card.PlayerEquip and owner then
       return WonderMap.equippedValue(ai, owner) + bonus
     elseif not owner or owner == player then
-      return WonderMap.acquisitionValue(ai, player) + bonus
+      return (WonderMap.acquisitionValue(ai, player) + bonus) * handFactor
     end
   end
+  local function useBase(card, owner)
+    local value = baseValue(ai, card, owner, excludedPeachTarget)
+    if card.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
+    return ratio * value
+  end
   if area == Card.PlayerEquip then return 6 + bonus end
-  local result = baseValue(ai, card, owner, excludedPeachTarget)
-  if card.is_damage_card then result = Health.damage(ai, result / Health.pointsPerHp) end
-  result = result + bonus
+  local result = useBase(card, owner) + bonus
   if owner and owner ~= player then return result end
   if card.type == Card.TypeEquip then
     if M.effectable(player, "qiao__skill_wu008_2") then result = result + 1.5 end
@@ -161,24 +186,40 @@ function M.value(ai, id, usedAs, excludedPeachTarget)
       for _, converted in pairs(options) do
         if converted ~= card and converted.trueName ~= usedAs then
           count = count + 1
-          local value = baseValue(ai, converted, owner)
-          if converted.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
-          value = value + Personality.cardBonus(ai, converted)
+          local value = useBase(converted, owner) + Personality.cardBonus(ai, converted)
           if not best or value > best then best = value end
         end
       end
-      if best then return best + (count > 1 and 0.5 or 0) end
+      if best then return (best + (count > 1 and 0.5 or 0)) * handFactor end
       if usedAs and options[usedAs] then return 0 end
     end
   end
-  return result
+  return result * handFactor
 end
 
-function M.cheapest(ai, accepts, usedAs)
+function M.value(ai, id, usedAs, excludedPeachTarget)
+  return evaluate(ai, id, usedAs, excludedPeachTarget, 1)
+end
+
+-- General holding value used when a real card is spent. It keeps the same
+-- additive skill and personality corrections, but only a share of the usual
+-- use basis is charged.
+function M.holdValue(ai, id, usedAs, excludedPeachTarget)
+  return evaluate(ai, id, usedAs, excludedPeachTarget, M.holdRatio)
+end
+
+-- Replacing a hand card keeps the excess hand size. Price the material on
+-- the same scale as the incoming draw, including its other available uses.
+function M.replacementValue(ai, id, usedAs)
+  return evaluate(ai, id, usedAs, nil, 1, true)
+end
+
+function M.cheapest(ai, accepts, usedAs, price)
+  price = price or M.value
   local best, bestValue
   for _, id in ipairs(ai:getEnabledCards()) do
     if not accepts or accepts(id) then
-      local value = M.value(ai, id, usedAs)
+      local value = price(ai, id, usedAs)
       if not bestValue or value < bestValue or (value == bestValue and id < best) then
         best, bestValue = id, value
       end
@@ -187,9 +228,9 @@ function M.cheapest(ai, accepts, usedAs)
   return best, bestValue
 end
 
-function M.select(ai, count, budget, accepts, usedAs)
+function M.select(ai, count, budget, accepts, usedAs, price)
   for _ = 1, count do
-    local best, bestValue = M.cheapest(ai, accepts, usedAs)
+    local best, bestValue = M.cheapest(ai, accepts, usedAs, price)
     if not best or (budget and bestValue > budget) then return false end
     if budget then budget = budget - bestValue end
     ai:selectCard(best, true)
@@ -204,13 +245,14 @@ function M.discard(ai, count, budget, replacement)
   local function equipped(id) return room:getCardArea(id) == Card.PlayerEquip end
   local equipmentDraw = Income.equipmentLossDraw(ai, player)
   local active = equipmentDraw > 0
+  local materialValue = replacement and M.replacementValue or M.value
   local total = 0
   for _ = 1, count do
     local best, price
     local limit = budget
     if active and not table.find(ai:getSelectedCards(), equipped) then
-      best, price = M.cheapest(ai, function(id) return not equipped(id) end)
-      local gear, gearPrice = M.cheapest(ai, equipped)
+      best, price = M.cheapest(ai, function(id) return not equipped(id) end, nil, materialValue)
+      local gear, gearPrice = M.cheapest(ai, equipped, nil, materialValue)
       if gear then
         gearPrice = math.max(math.min(0, gearPrice), gearPrice - equipmentDraw)
         -- For a replacement effect such as Zhiheng, the fallback is the
@@ -222,9 +264,9 @@ function M.discard(ai, count, budget, replacement)
         end
       end
     elseif active and replacement then
-      best, price = M.cheapest(ai, function(id) return not equipped(id) end)
+      best, price = M.cheapest(ai, function(id) return not equipped(id) end, nil, materialValue)
     else
-      best, price = M.cheapest(ai)
+      best, price = M.cheapest(ai, nil, nil, materialValue)
     end
     if not best or (limit and price > limit) then return false end
     if budget then budget = budget - price end

@@ -12,7 +12,14 @@ local CardRules = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local Heg = require "packages.hegemony.util"
 local Z = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
 
+local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local G = require "packages.qiao.pkg.qiao_mode.ai.general_value"
 local M = {}
+
+local function otherPosition(p)
+  local owner = Exchange.skillOwner(p, "qiao__skill_wei084_1")
+  if owner then return Exchange.actualGeneral(p, false) == owner end
+end
 local shejian, yusui = "qiao__skill_qun060_2", "qiao__skill_wu089_1"
 local wanggui, qiao, yuyan = "qiao__skill_wei084_1", "qiao__skill_shu078_1", "qiao__skill_shu078_2"
 local jizhan = "qiao__skill_jin045_1"
@@ -23,7 +30,7 @@ local function targetFrom(ai, fields, index)
 end
 
 local function damageValue(ai, to, amount)
-  return Damage.enemyValue(ai, to, amount, fk.NormalDamage, { source = ai.player }) or 0
+  return Damage.enemyBenefit(ai, to, amount, fk.NormalDamage, { source = ai.player }) or 0
 end
 
 local function hpValue(ai, target, n)
@@ -47,7 +54,13 @@ function M.invoke(ai, name, key, fields)
     return ai:isEnemy(target) and target:getMark(Z.responseBan) == 0
       and (target:getHandcardNum() > 0 or #target:getCardIds("e") > 0)
   elseif key == "#qiao-wanggui-hide" then
-    return false
+    local deputy = otherPosition(player)
+    if deputy == nil or player:prohibitReveal(deputy) then return false end
+    local value = G.value(ai, Exchange.actualGeneral(player, deputy), player, deputy)
+    -- A hidden card leaves 望归's HP-loss option available next turn.
+    return value <= 3 and table.find(ai.room:getOtherPlayers(player), function(to)
+      return ai:isEnemy(to) and to.hp <= 2
+    end) ~= nil
   elseif name == "qiao__skill_han045_1" or name == "qiao__skill_wu018_3" then
     return Income.unknown(ai, player) > 0
   elseif name == "qiao__skill_shu074_1" or name == wanggui then
@@ -69,7 +82,8 @@ function M.invoke(ai, name, key, fields)
     for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
     local _, discard = Removal.pick(ai, to, "he", false)
     local damage = damageValue(ai, to, 1)
-    return math.max(damage, (discard or 0) * math.min(#hand, #to:getCardIds("he"))) > cost
+    local loss = (discard or 0) * math.min(#hand, #to:getCardIds("he"))
+    return math.max(damage, -ai:attitude(to) * loss) > cost
   elseif name == "qiao__skill_qun078_2" then
     local from, damage = sourceOf(ai, name)
     local to = damage and damage.to
@@ -116,12 +130,31 @@ function M.active(ai, key, fields)
   end
 end
 
+function M.revealWanggui(ai, choices)
+  local p = ai.player
+  local deputy = otherPosition(p)
+  if deputy == nil or p:prohibitReveal(deputy) then return "Cancel" end
+  local key = deputy and "revealDeputy:::" or "revealMain:::"
+  local id = Exchange.actualGeneral(p, deputy)
+  local allies = table.find(ai.room:getOtherPlayers(p), function(to) return ai:isFriend(to) end)
+  if table.contains(choices, key .. id) and (allies or G.value(ai, id, p, deputy) >= 4) then return key .. id end
+  return "Cancel"
+end
+
 function M.choice(ai, name, choices, fields)
   local player = ai.player
   if name == "qiao__skill_han027_2" then
     local to = targetFrom(ai, fields, 3)
-    if ai:isFriend(to) and player.maxHp > 2 and player.hp < player.maxHp
-      and 2 * Income.unknown(ai, to) > Health.damage(ai, 1) then return "qiao-qiongjie-hp" end
+    if not to or not ai:isFriend(to) then return "Cancel" end
+    local gain = Income.drawValue(ai, to, 2)
+    local deputy = Exchange.actualGeneral(player, true)
+    local keep = G.value(ai, deputy, player, true)
+    local hp = player.maxHp > 1 and (player.hp < player.maxHp and Health.baseUnit(ai) / player.maxHp
+      or Health.selfLoss(ai, 1) + 1) or math.huge
+    local remove = table.contains(choices, "qiao-qiongjie-deputy") and keep or math.huge
+    if Exchange.skillOwner(player, name) == deputy then remove = remove + Health.baseUnit(ai) end
+    if gain > remove and remove < hp then return "qiao-qiongjie-deputy" end
+    if gain > hp and table.contains(choices, "qiao-qiongjie-hp") then return "qiao-qiongjie-hp" end
     return "Cancel"
   elseif name == yusui and table.contains(choices, "qiao-yusui-hp") then
     local to = sourceOf(ai, name)
@@ -132,7 +165,7 @@ function M.choice(ai, name, choices, fields)
     local to = sourceOf(ai, name)
     local _, loss
     if to then _, loss = Removal.pick(ai, to, "he", false) end
-    if loss and loss > damageValue(ai, to, 1) then return "qiao-shejian-discard" end
+    if loss and -ai:attitude(to) * loss > damageValue(ai, to, 1) then return "qiao-shejian-discard" end
     return "qiao-shejian-damage"
   elseif name == yuyan and table.contains(choices, "qiao-yuyan-give") then
     local owner = targetFrom(ai, fields, 3)

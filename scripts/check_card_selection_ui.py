@@ -59,6 +59,7 @@ def run(archive):
         engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
         engine.loadData(b"""
           import QtQuick
+          import Fk
           import LunarLtk
           Window {
             id: window
@@ -113,6 +114,7 @@ def run(archive):
         open_box(kind="card", groups=[["Hand", [1, 2]]], visibility={"1": False}, minimum=1, maximum=1)
         assert selected() == [] and reply() is None, (selected(), reply(), warnings)
         hint = visible("qiaoPopupSelectionHint")
+        assert hint.property("font").family() == target_hint.property("font").family() == js("Config.libianName")
         assert hint.property("text") == "需要再选择1张牌" and hint.property("color").name() == "#ff5353"
         assert not visible("qiaoSelectCard-1").property("known")
         click("qiaoSelectCard-1")

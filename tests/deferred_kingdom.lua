@@ -91,7 +91,7 @@ local function opening(pair, fn, guest)
     return replies
   end
   local started, room = pcall(support.createRoom, {mode=Modes.free, realSelection=true, backend=backend,
-    settings={enableFreeAssign=true, qiao_guest_replacement=guest == true, qiao_defer_kingdom=true,
+    settings={qiao_debug_mode=true, qiao_guest_replacement=guest == true, qiao_defer_kingdom=true,
       qiao_faction_ban_enabled=true, qiao_kingdom_limit=4}})
   Selection.ask = original
   assert(started, room)

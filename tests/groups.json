@@ -15,6 +15,7 @@
       "hegemony",
       "faction_ban",
       "qiao_rules",
+      "debug_mode",
       "qiao_scenarios",
       "battle_royal",
       "upstream_battle_royal",
@@ -52,6 +53,7 @@
     "timeout_seconds": 40,
     "suites": [
       "translation_completeness",
+      "general_metadata",
       "client_active_skills",
       "client_query_paths"
     ]
@@ -62,6 +64,10 @@
     "timeout_seconds": 360,
     "suites": [
       "robot_ai",
+      "robot_skill_decisions",
+      "robot_hand_overflow",
+      "robot_removal_diplomacy",
+      "robot_unexpectation_choice",
       "robot_limited_play",
       "robot_limited_trigger",
       "robot_hegemony_resources"

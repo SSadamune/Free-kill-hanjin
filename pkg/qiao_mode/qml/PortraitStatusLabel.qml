@@ -121,7 +121,7 @@ Item {
     id: tooltip
     visible: tag.hovered && tag.hasTooltip
     delay: 300
-    text: tag.tooltipText()
+    text: tag.hovered || visible ? tag.tooltipText() : ""
     palette.toolTipBase: tag.hasBaseLine ? "#332922" : tag.palette.toolTipBase
     palette.toolTipText: tag.hasBaseLine ? "#ffffff" : tag.palette.toolTipText
     font.family: "SimHei"

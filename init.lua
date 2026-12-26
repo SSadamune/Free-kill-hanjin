@@ -2,7 +2,6 @@
 Fk:loadTranslationTable {
   ["qiao"] = "平行时空国战",
 }
-
 Fk:addPostLoadFunc(function()
   local standard = Fk.packages.standard
   for _, page in ipairs(standard and standard.customPages or {}) do
@@ -28,7 +27,7 @@ Fk:addPostLoadFunc(function()
 end)
 
 local modes = require "packages.qiao.pkg.qiao_mode"
-return {
+local packages = {
   (require "packages.qiao.pkg.qiao_generals"),
   (require "packages.qiao.pkg.qiao_bingqing"),
   (require "packages.qiao.pkg.qiao_buchen"),
@@ -37,3 +36,8 @@ return {
   (require "packages.qiao.pkg.qiao_cards"),
   table.unpack(modes),
 }
+
+-- 客将头像沿用各分包已加载的武将译名。
+local GeneralMetadata = require "packages.qiao.pkg.qiao_mode.general_metadata"
+Fk:loadTranslationTable(GeneralMetadata.translations())
+return packages

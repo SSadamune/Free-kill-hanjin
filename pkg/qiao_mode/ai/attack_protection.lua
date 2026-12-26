@@ -1,6 +1,7 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Defense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
@@ -28,12 +29,15 @@ local function attacks(ai)
 end
 
 local function forecast(ai, card, target, options)
+  options = Damage.attackOptions(ai, target, options)
+  if not options then return 0 end
   if Protection.cardImmune(ai, target, card) or Defense.armorBlocks(ai.player, card, target) then return 0 end
   options.source, options.card = ai.player, card
   options.ignoreTargetArmor = Defense.ignoresArmor(ai.player, card)
   local outcome = Damage.assess(ai, target, Damage.cardAmount(card, nil, ai.player), Damage.cardNature(card), options)
   if not Damage.worth(outcome) then return 0 end
-  return Defense.expectedDamage(ai, Damage.positionValue(ai, outcome), ai.player, card, target)
+  local value = Defense.expectedDamage(ai, Damage.value(outcome), ai.player, card, target)
+  return ai:hostileScore(target, value) or 0
 end
 
 local function gainFrom(ai, target, options, candidateCards)
@@ -66,7 +70,7 @@ function M.prepare(ai)
   if #weapons == 0 then return end
   local candidateCards = attacks(ai)
   if #candidateCards == 0 then return end
-  local enemies = table.filter(ai.room:getPresentPlayers(), function(to) return ai:isEnemy(to) end)
+  local enemies = table.filter(ai.room:getPresentPlayers(), function(to) return Diplomacy.canAttack(ai, to) end)
   local best, reply = 0, nil
   for _, card in ipairs(candidateCards) do
     for _, to in ipairs(enemies) do
@@ -102,10 +106,8 @@ function M.multiTarget(ai)
         if guard and forecast(ai, card, to, {}) > 0 then
           ai:selectTarget(to, true)
           local other = Cards.bestTarget(ai, function(p)
-            if ai:isEnemy(p) then
-              local value = forecast(ai, card, p, {})
-              if value > 0 then return value end
-            end
+            local value = forecast(ai, card, p, {})
+            if value > 0 then return value end
           end)
           if other then
             ai:selectTarget(other, true)
@@ -130,7 +132,7 @@ function M.pressure(ai)
     if table.contains(ai:getEnabledCards(), card.id) then
       ai:selectCard(card.id, true)
       local target = Cards.bestTarget(ai, function(to)
-        if not ai:isEnemy(to) or (Cards.attackValue(ai, card, to) or 0) > 0 or to:getHandcardNum() > 0 then return end
+        if not Diplomacy.canAttack(ai, to) or (Cards.attackValue(ai, card, to) or 0) > 0 or to:getHandcardNum() > 0 then return end
         local shield = Protection.yinbing(ai, to) + WuProtection.pending(to)
         if shield ~= 1 then return end
         local hit = Defense.hitChance(player, card, to)
@@ -165,7 +167,7 @@ function M.reveal(ai, choices, also)
   local candidateCards = attacks(ai)
   if #candidateCards == 0 then return end
   local good = table.find(ai.room:getPresentPlayers(), function(to)
-    return ai:isEnemy(to) and gainFrom(ai, to, { revealedSource = true }, candidateCards) >= Income.unknown(ai, ai.player)
+    return Diplomacy.canAttack(ai, to) and gainFrom(ai, to, { revealedSource = true }, candidateCards) >= Income.unknown(ai, ai.player)
   end)
   if not good then return end
   return table.find(choices, function(option)

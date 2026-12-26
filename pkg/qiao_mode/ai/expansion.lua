@@ -1,3 +1,4 @@
+local Phases = require "packages.qiao.pkg.qiao_mode.ai.phase_decisions"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
@@ -35,9 +36,7 @@ local function normalDamage(ai, target, source)
 end
 
 local function damageScore(ai, target)
-  if not ai:isEnemy(target) then return end
-  local outcome = normalDamage(ai, target)
-  if Damage.worth(outcome) then return ai:hostileScore(target, outcome.balance) end
+  return Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
 end
 
 local canHeal = Health.canRecover
@@ -82,6 +81,8 @@ function M.invoke(ai, key, fields)
     return not player:isHandAreaSealed() and player:getHandcardNum() < player.maxHp
   elseif key == "#qiao__skill_wei022_2-invoke" then
     return RoundSkills.yuejian(ai, target)
+  elseif key == "#qiao__skill_jin020_1-change" then
+    return Phases.change(ai, target)
   elseif key == "#qiao__skill_jin020_1-invoke" then
     local recipient = playerAt(ai, fields, 2)
     return ai:isFriend(recipient) and not recipient:isHandAreaSealed()
@@ -111,8 +112,16 @@ function M.invoke(ai, key, fields)
     return ai:isEnemy(target) and payoff ~= nil and not player:isHandAreaSealed() and outcome.enemyDying == 0
       and (outcome.unsafe or payoff >= 7 and payoff > Damage.value(outcome) + 2)
   elseif key == "#qiao__skill_han023_1-invoke" then
-    return player.hp >= 3 and ai:isEnemy(target) and target:isKongcheng()
-      and #target:getHandlyIds(false) == 0 and damageScore(ai, target) ~= nil
+    if not target or not ai:isEnemy(target) or player.hp <= 1 then return false end
+    local payoff = damageScore(ai, target)
+    if not payoff then return false end
+    local guards = #table.filter(player:getCardIds("h"), function(id) return Fk:getCardById(id).trueName == "jink" end)
+    local n = #target:getHandlyIds(false)
+    local chance = 1 - 0.75 ^ n
+    local hits = math.max(0, n * 0.25 - guards)
+    local risk = require("packages.qiao.pkg.qiao_mode.ai.personality").binaryValue(ai, chance,
+      -Health.damage(ai, math.max(0, 1 - guards)) * (player.hp == 2 and 2 or 1))
+    return payoff + risk > Health.damage(ai, math.max(0, hits - chance))
   elseif key == "#qiao__skill_wei020_2-invoke" then
     local damage = trigger(ai)
     return damage ~= nil and not player:isHandAreaSealed()
@@ -208,20 +217,16 @@ function M.targetScore(ai, key, fields)
       if ai:isFriend(target) and score > 0 then return score + 0.25 * math.max(0, 5 - target.hp) end
     end
   elseif key == "#qiao__skill_wu022_1-choose" then
-    return function(target) if target == ai.player then return 1 end end
+    return function(target)
+      local _, gain = Phases.diaoduCard(ai, target, target:getCardIds("e"))
+      return gain
+    end
   end
 end
 
-function M.diaoduCard(ai, target, ids)
-  if target ~= ai.player then return end
-  return table.find(ids, function(id)
-    local card = Fk:getCardById(id)
-    return card.sub_type == Card.SubtypeWeapon and not target:prohibitUse(card)
-      and not target:isProhibited(target, card) and not target:getVirtualEquip(id)
-  end)
-end
-
 function M.active(ai, key, fields)
+  local phase = Phases.active(ai, key)
+  if phase ~= nil then return phase end
   if key == "#qiao__retinue_skill_bazhenbing-target" then
     local current = ai.room.current
     return Requests.targets(ai, function(to)
@@ -267,16 +272,6 @@ function M.active(ai, key, fields)
       return card.type == Card.TypeEquip and Cards.priority(ai, card) ~= nil
     end) then return "" end
     return Requests.targets(ai, function(target) if target == ai.player then return 1 end end)
-  elseif key == "#qiao__skill_shu023_1-give" then
-    if ai.player:getHandcardNum() <= 2 then return "" end
-    if not Cost.select(ai, 1, 4, function(id)
-      local card = Fk:getCardById(id)
-      return ai.room:getCardArea(id) == Card.PlayerHand and card.type == Card.TypeEquip
-    end) then return "" end
-    local card = Fk:getCardById(ai:getSelectedCards()[1])
-    return Requests.targets(ai, function(target)
-      if ai:isFriend(target) and target:hasEmptyEquipSlot(card.sub_type) then return 3 - math.min(target.hp, 2) end
-    end)
   elseif key == "#qiao__skill_shu024_1-give" then
     if not Cost.select(ai, 2, 4) then return "" end
     local slash = Fk:cloneCard("qiao__slash")
@@ -317,6 +312,8 @@ end
 
 function M.choice(ai, choices, fields)
   local key = fields[1]
+  local phase = Phases.choice(ai, key, fields, choices)
+  if phase then return phase end
   if key == "#qiao__skill_han021_2-choice" then
     local target = playerAt(ai, fields, 3)
     return ai:isEnemy(target) and "#qiao__skill_han021_2-discard" or "#qiao__skill_han021_2-draw"
@@ -330,10 +327,7 @@ function M.choice(ai, choices, fields)
   elseif key == "#qiao__skill_wu019_2-adapt" then
     return "#qiao__skill_wu019_2-gain"
   elseif key == "#qiao__skill_wu022_1-action" then
-    local player = ai.player
-    if not player:isHandAreaSealed() and player:canSkip(Player.Play)
-      and M.diaoduCard(ai, player, player:getCardIds("e")) then return "#qiao__skill_wu022_1-obtain" end
-    return "Cancel"
+    return Phases.diaodu(ai, choices)
   elseif key == "#qiao__skill_shu024_1-choose" then
     local source, target = playerAt(ai, fields, 2), playerAt(ai, fields, 3)
     local giveBack = "#qiao__skill_shu024_1-return"
@@ -401,7 +395,7 @@ function M.lowestZoneCard(ai, ids)
 end
 
 function M.jubaoCard(ai, target, areas)
-  if ai:isEnemy(target) then return Removal.pick(ai, target, areas, true) end
+  if ai:isEnemy(target) then return Removal.loot(ai, target, areas) end
   local best, value
   for _, id in ipairs(target:getCardIds("e")) do
     local card = target:getVirtualEquip(id) or Fk:getCardById(id)
@@ -460,31 +454,20 @@ function play.qiao__retinue_skill_feixiongjun(ai)
   local player = ai.player
   return Requests.targets(ai, function(target)
     if not ai:isEnemy(target) then return end
-    local value = 0
+    local score = 0
     if player:canUseTo(snatch, target, bypass) then
-      local _, gain = Removal.pick(ai, target, "hej", true)
-      value = gain or 0
+      score = Removal.optionScore(ai, target, "hej", true) or 0
     end
     if player:canUseTo(slash, target, bypass) then
       local outcome = Cards.damageOutcome(ai, slash, target)
       if outcome and outcome.unsafe then return end
-      value = value + (Cards.attackValue(ai, slash, target) or (outcome and outcome.balance) or 0)
+      score = score + (Cards.attackValue(ai, slash, target) or 0)
     end
-    if value > Health.damage(ai, 1) then return ai:hostileScore(target, value) end
+    if score > Health.damage(ai, 1) then return score end
   end)
 end
 
-function play.qiao__skill_wei020_1(ai)
-  local player = ai.player
-  local hand = player:getCardIds("h")
-  if #hand ~= 1 or Cost.value(ai, hand[1]) > 2 or player:isHandAreaSealed() then return end
-  local card = Fk:cloneCard("qiao__foresight")
-  card:addSubcards(hand)
-  card.skillName = "qiao__skill_wei020_1"
-  if not player:canUse(card) or #card:getAvailableTargets(player) ~= 1 then return end
-  ai.handler:updateInteraction("qiao__foresight")
-  return Requests.reply(ai)
-end
+play.qiao__skill_wei020_1 = Phases.qice
 
 function play.qiao__skill_wei021b_1(ai)
   if ai.player:isHandAreaSealed() or not Cost.select(ai, 1, 2.5, function(id)
@@ -568,7 +551,7 @@ function play.qiao__skill_wu024_2(ai)
         if ai:isFriend(ally) and #ally:getCardIds("e") == 0 and #equipment > 0
           and table.every(equipment, function(id) return Bian.canMoveEquipTo(enemy, ally, id, ai.player) end) then
           local value = ai:supportScore(ally, ai:hostileScore(enemy, #equipment * 3 - ally.hp))
-          if not bestScore or value > bestScore then best, bestScore = { enemy, ally }, value end
+          if value and (not bestScore or value > bestScore) then best, bestScore = { enemy, ally }, value end
         end
       end
       ai:unSelectAllTargets()
@@ -595,9 +578,19 @@ play[WeiLord.HUIBIAN] = function(ai)
   end)
 end
 
+function play.qiao__skill_wu007_2(ai)
+  local id, cost = Cost.cheapest(ai)
+  if not id then return "" end
+  ai:selectCard(id, true)
+  local card = ai.handler:getUsingCard()
+  if card then
+    local values = require "packages.qiao.pkg.qiao_mode.ai.sp_values"
+    return values.selectCardTargets(ai, card, card.skill:getMaxTargetNum(ai.player, card), cost)
+  end
+end
+
 function M.play(ai, name, button)
   if not play[name] then return end
-  if name == "qiao__skill_wei020_1" and ai.player:getHandcardNum() ~= 1 then return end
   ai:selectSkill(button or name, true)
   local result = play[name](ai)
   if result and result ~= "" then return result end

@@ -444,6 +444,59 @@ function Testqiao_sp_batch04:testJin022aHulieMiluanAndHuihua()
   end)
 end
 
+function Testqiao_sp_batch04:testHuihuaCountsWuTargetAddedByMiluan()
+  local room = support.initBlankQiaoRoom { "jin", "wu", "wu", "jin", "shu", "han", "qun", "wei" }
+  local hulie, firstWu, secondWu = table.unpack(room.players, 1, 3)
+  local miluan, huihua = "qiao__skill_jin022a_1", "qiao__skill_jin022a_2"
+  inRoom(function()
+    skill_test.installDualGenerals(room, hulie, {
+      main = "qiao_heg__jin022a", deputy = "qiao_test__jin_2", kingdom = "jin",
+    })
+    for _, player in ipairs(room.players) do clearCards(player) end
+    room:setCurrent(hulie)
+
+    -- 每回合只出一张实体【决斗】，出牌回包只含吴甲。第二回合才同意追加吴乙。
+    for _, addSecond in ipairs({ false, true }) do
+      local duel = give(hulie, "qiao__duel", Card.Spade, 1)
+      local firstHand, secondHand = firstWu:getHandcardNum(), secondWu:getHandcardNum()
+      local firstHp, secondHp = firstWu.hp, secondWu.hp
+      local miluanOffers, huihuaChoices = 0, {}
+      skill_test.withSkillRequests(room, miluan, {
+        askToChoosePlayers = function(_, who, params)
+          lu.assertIs(who, hulie)
+          lu.assertTrue(table.contains(params.targets, secondWu))
+          miluanOffers = miluanOffers + 1
+          return addSecond and { secondWu } or {}
+        end,
+      }, function()
+        skill_test.withSkillRequests(room, huihua, {
+          askToChoice = function(_, who, params)
+            lu.assertIs(who, hulie)
+            local choice = #huihuaChoices == 0 and "wu" or "qiao_sp_huihua_draw"
+            lu.assertTrue(table.contains(params.choices, choice))
+            table.insert(huihuaChoices, choice)
+            return choice
+          end,
+        }, function()
+          FkTest.setNextReplies(hulie, { FkTest.ReplyCard(duel, { firstWu }), "" })
+          GameEvent.Turn:create(TurnData:new(hulie, "game_rule", { Player.Play, Player.Finish })):exec()
+        end)
+      end)
+      lu.assertEquals(miluanOffers, 1)
+      lu.assertEquals(firstWu.hp, firstHp - 1)
+      if addSecond then
+        lu.assertEquals(secondWu.hp, secondHp - 1)
+        lu.assertEquals(huihuaChoices, { "wu", "qiao_sp_huihua_draw" })
+        lu.assertEquals({ firstWu:getHandcardNum(), secondWu:getHandcardNum() }, { firstHand + 1, secondHand + 1 })
+      else
+        lu.assertEquals(secondWu.hp, secondHp)
+        lu.assertEquals(huihuaChoices, {})
+        lu.assertEquals({ firstWu:getHandcardNum(), secondWu:getHandcardNum() }, { firstHand, secondHand })
+      end
+    end
+  end)
+end
+
 function Testqiao_sp_batch04:testJin046TangbinQuezuAndXiangbei()
   local room = support.initBlankQiaoRoom { "jin", "jin", "wei", "wu", "han", "qun", "shu", "wei" }
   local tb, ally, foe1, foe2 = table.unpack(room.players, 1, 4)
@@ -694,6 +747,46 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
     FkTest.setNextReplies(a, { { card = aLateJink.id } })
     room:useCard { from = xhs, tos = { a }, card = testSlash2, extraUse = true }
     lu.assertEquals(a.hp, aHp4, "下回合解除限制后可正常使用闪抵消杀")
+  end)
+end
+
+function Testqiao_sp_batch04:testSPRoomTriggerLabels()
+  local rules = Fk.skills.qiao__sp_rules:getSkeleton()
+  for index, effect in ipairs(rules.effect_spec_list) do
+    if effect[3].can_trigger then
+      local id = rules.effects[index].name
+      local label = Fk:translate(id)
+      lu.assertNotEquals(label, id)
+      lu.assertNotEquals(label, rules.name, id)
+    end
+  end
+end
+
+function Testqiao_sp_batch04:testGuanchaoAndPaoxiaoTriggerChoices()
+  local room = support.initBlankQiaoRoom { "shu", "wei", "wu", "jin", "han", "qun", "wei", "wu" }
+  local user, target = room.players[1], room.players[2]
+  inRoom(function()
+    room.current = user
+    user.phase = Player.Play
+    room:handleAddLoseSkills(user, "qiao__skill_shu003_1")
+    room:setPlayerMark(user, SP.GUANCHAO_MARK, { dir = "inc", locked = false })
+    local first = give(user, "qiao__slash", Card.Club, 3)
+    local second = give(user, "qiao__thunder__slash", Card.Club, 6)
+    local labels
+    FkTest.setRoomBreakpoint(user, "AskForChoices", function(data)
+      if data[6] == "#choose-trigger" then
+        labels = table.map(data[1], function(id) return Fk:translate(id) end)
+        local choice = table.find(data[1], function(id) return Fk:translate(id) == "观潮" end)
+        FkTest.setNextReplies(user, { { choice or data[1][1] } })
+      end
+      return false
+    end)
+    local before = user:getHandcardNum()
+    for _, card in ipairs({ first, second }) do
+      room:useCard { from = user, tos = { target }, card = card, nullifiedTargets = { target } }
+    end
+    lu.assertItemsEquals(labels, { "咆哮", "观潮" })
+    lu.assertEquals(user:getHandcardNum(), before + 1, "两次观潮和一次咆哮各摸一张牌")
   end)
 end
 

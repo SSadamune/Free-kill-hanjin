@@ -24,7 +24,7 @@ skill:addEffect(fk.TargetConfirmed, {
     room:sortByAction(others)
     for _, other in ipairs(others) do
       if M.present(p) and (M.canReveal(other, false) or M.canReveal(other, true)) then
-        local flag = H.askToRevealGenerals(other, { skill_name = skill.name, revealAll = false })
+        local flag = H.askToRevealGenerals(other, { skill_name = skill.name, revealAll = false, prompt = "#qiao_jieshou-reveal:" .. p.id })
         if flag == "m" or flag == "d" then
           other:drawCards(1, skill.name)
           if M.present(p) then
@@ -50,6 +50,7 @@ skill:addEffect(fk.TargetConfirmed, {
   end,
 })
 Fk:loadTranslationTable {
+  ["#qiao_jieshou-reveal"] = "孑守：是否明置一张武将牌，与 %src 各摸一张牌？",
   qiao_jieshou_stop = "本回合〖孑守〗失效",
   qiao_jieshou_hp = "失去1点体力，然后摸两张牌",
 }

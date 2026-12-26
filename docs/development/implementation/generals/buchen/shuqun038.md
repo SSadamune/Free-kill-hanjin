@@ -18,6 +18,8 @@
 
 〖横恣〗令角色移出游戏时，遵守当前回合角色及濒死角色的保护规则。 接线入口为 `fk.CardUseFinished`。 [qiao__skill_shuqun038_2](../../../../../pkg/qiao_buchen/skills/skill_shuqun038_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。按当前回合和手牌数决定是否移出敌人。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/shu-qun038-liyan.md#验收场景)

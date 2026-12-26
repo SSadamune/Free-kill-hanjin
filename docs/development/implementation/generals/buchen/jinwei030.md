@@ -18,6 +18,8 @@
 
 〖恸君〗在其他大势力角色进入濒死状态时发动，用于选择自己的一张手牌与该角色的一张手牌进行交换。 接线入口为 `fk.EnterDying`。 [qiao__skill_jinwei030_2](../../../../../pkg/qiao_buchen/skills/skill_jinwei030_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。比较交牌与取牌价值，友方濒死时优先考虑交出【桃】。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/jin-wei030-simafu.md#验收场景)

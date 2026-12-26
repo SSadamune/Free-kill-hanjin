@@ -111,6 +111,12 @@ end
 
 function M.expectedDamage(ai, value, source, card, target, use, ignoredSkill)
   local chance = M.hitChance(source, card, target, use, ignoredSkill)
+  -- 积弩 only changes offsetting a use, never a pure response. Until
+  -- judgement, black is an even prior and no draw-pile information is used.
+  if source == ai.player and not card:isVirtual() and source:hasShownSkill("qiao__skill_jin076_1")
+    and table.contains(source:getPile("$qiao_nu_jinu"), card.id) then
+    chance = 0.5 + 0.5 * chance
+  end
   if chance == 1 then return value end
   return Personality.binaryValue(ai, chance, value)
 end

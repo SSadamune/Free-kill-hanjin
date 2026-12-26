@@ -56,6 +56,21 @@ function M.active(ai, skill, key, extra)
   end)
 end
 
+-- Only the sole target can collect the original physical card or hit
+-- the current player after using the converted response.
+function M.pofuValue(ai)
+  local effect = Damage.effect(ai, ai.player)
+  local use = effect and (effect.use or effect)
+  if not use or not use.tos or #use.tos ~= 1 or use.tos[1] ~= ai.player then return 0 end
+  local gain = 0
+  for _, id in ipairs(ai.room:getSubcardsByRule(use.card, {Card.Processing})) do
+    gain = gain + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
+  end
+  local current = ai.room.current
+  local damage = current and Damage.enemyBenefit(ai, current, 1, fk.NormalDamage, {source = ai.player}) or 0
+  return math.max(gain, damage)
+end
+
 function M.choice(ai, name, choices)
   if name ~= "qiao__skill_jinwu055_2" or not table.contains(choices, "prey")
     or not table.contains(choices, "damage") then return end
@@ -67,7 +82,7 @@ function M.choice(ai, name, choices)
       gain = gain + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
     end
   end
-  local damage = Damage.enemyValue(ai, ai.room.current, 1, fk.NormalDamage, { source = ai.player }) or 0
+  local damage = Damage.enemyBenefit(ai, ai.room.current, 1, fk.NormalDamage, { source = ai.player }) or 0
   return damage > gain and "damage" or "prey"
 end
 

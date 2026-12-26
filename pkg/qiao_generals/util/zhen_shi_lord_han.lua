@@ -15,6 +15,11 @@ M.PILE_MARK = "qiao_edict"
 M.PILE = "@[" .. M.PILE_MARK .. "]qiao_em_han001_zhaoshu"
 M.MARK = "qiao_em_han001_zhaoshu_mark"
 M.TRICK_BANNER = "qiao_han001_tricks"
+M.USED_TRICKS = "qiao_used_faction_tricks"
+
+function M.hasUsedFactionTrick(player, kingdom)
+  return player:getTableMark(M.USED_TRICKS)[kingdom] ~= nil
+end
 
 --- 君刘协本人（君主专用查询；天授等君主身份效果使用）。
 function M.lord(room)

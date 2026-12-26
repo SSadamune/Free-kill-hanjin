@@ -65,6 +65,39 @@ Room {
   property int skillStatusRevision: 0
   property int discardCount: 0
   property var activePromptSkip: null
+  // null 表示整桌需要刷新，其余情况按角色 ID 合并。
+  property var pendingStatusSeats: ({})
+
+  Timer {
+    id: skillStatusTimer
+    interval: 50
+    repeat: false
+    onTriggered: room.flushSkillStatusRefresh()
+  }
+
+  function requestSkillStatusRefresh(playerId, nativeOnly = false) {
+    if (playerId === undefined) pendingStatusSeats = null;
+    else if (pendingStatusSeats !== null && pendingStatusSeats[playerId] !== "managed")
+      pendingStatusSeats[playerId] = nativeOnly ? "native" : "managed";
+    if (!skillStatusTimer.running) skillStatusTimer.start();
+  }
+
+  function flushSkillStatusRefresh() {
+    const seats = pendingStatusSeats;
+    pendingStatusSeats = ({});
+    if (seats === null) {
+      ++skillStatusRevision;
+      return;
+    }
+    for (let i = 0; i < photoModel.count; ++i) {
+      const photo = photoModel.get(i).modelData.photoItem;
+      if (!photo || !seats[photo.playerid]) continue;
+      const panel = photo.children.find(child => child.objectName === "qiaoPortraitStatusLabels");
+      if (!panel) continue;
+      if (seats[photo.playerid] === "native") ++panel.nativeMarkRevision;
+      else ++panel.statusRevision;
+    }
+  }
 
   function skipActivePrompt() {
     const info = room.activePromptSkip;
@@ -358,9 +391,11 @@ Room {
     PortraitStatusLabels {
       id: panel
       required property Item photo
+      property int statusRevision: 0
+      property int nativeMarkRevision: 0
       readonly property var managedStates: {
         room.skillStatusRevision;
-        room.playerDetailSkillsRevision;
+        panel.statusRevision;
         photo.general;
         photo.deputyGeneral;
         photo.dataModel.hp;
@@ -381,6 +416,7 @@ Room {
       interactive: photo.markArea.enabled
       states: {
         room.skillStatusRevision;
+        panel.nativeMarkRevision;
         if (photo.dead) return [];
         const managed = new Set(managedStates.map(entry => entry.id));
         const plain = value => String(value ?? "").replace(/<[^>]*>/g, "").trim();
@@ -498,18 +534,19 @@ Room {
 
   onPopupItemChanged: {
     if (popupItem?.dataModel instanceof LtkPopupModels.GameOverModel)
-      showGameOverFactions(popupItem.dataModel);
+      showGameOverSeats(popupItem.dataModel);
     roomGeneralAppearance.watch(popupItem);
     Qt.callLater(room.decorateArrangeCards);
   }
 
-  function showGameOverFactions(model) {
+  function showGameOverSeats(model) {
     // 平局的 winner 为空字符串，原生模型不会触发 onWinnerChanged。
     if (model.winner === "" && model.tableModel.rowCount === 1)
       model.loadSummary();
-    const factions = JSON.parse(Lua.ev("json.encode(ClientInstance:gameOverFactions())") ?? "{}");
+    const seats = JSON.parse(Lua.ev("json.encode(ClientInstance:gameOverSeats())") ?? "{}");
     model.tableModel.rows = model.tableModel.rows.map((row, seat) => Object.assign({}, row, {
-      role: seat === 0 ? `<b>${Lua.tr("Kingdom")}</b>` : Lua.tr(factions[seat] ?? "unknown"),
+      role: seat === 0 ? `<b>${Lua.tr("Kingdom")}</b>` : Lua.tr(seats[seat]?.kingdom ?? "unknown"),
+      scname: seats[seat]?.robotName ?? row.scname,
     }));
   }
 
@@ -557,6 +594,9 @@ Room {
           active: Qt.binding(() => room.visible && room.infoPopup.visible && tabs.currentIndex === 0),
           rootText: (catalog, theme) => {
             room.playerDetailSkillsRevision;
+            room.ownHiddenGeneralsRevision;
+            item.dataModel.general;
+            item.dataModel.deputyGeneral;
             const id = item.dataModel.playerid;
             if (id === 0 || id === -1 || id === undefined) return "";
             const detail = JSON.parse(Lua.ev(`json.encode(ClientInstance:playerDetailData(${id}))`));
@@ -785,13 +825,13 @@ Room {
       Qt.callLater(room.refreshPileActions);
     }
     function onCardsMoved() {
-      ++room.skillStatusRevision;
+      room.requestSkillStatusRefresh();
       Qt.callLater(room.bindPhotoExtras);
       Qt.callLater(room.refreshDiscard);
       Qt.callLater(room.decorateProcessingCards);
     }
     function onSeatChanged() {
-      ++room.skillStatusRevision;
+      room.requestSkillStatusRefresh();
       Qt.callLater(room.bindPhotoExtras);
     }
   }
@@ -809,7 +849,7 @@ Room {
     roomGeneralAppearance.watch(room);
     addCallback("QiaoMoveCards", (_, data) => {
       CardMoveVisibility.moveCards(dataModel, data, Ltk.Card, Cpp.self.id, tablePile);
-      ++room.skillStatusRevision;
+      room.requestSkillStatusRefresh();
     });
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoRobotNamesChanged", refreshRobotNames);
@@ -825,7 +865,16 @@ Room {
       selectionHint.cards = data[0];
       selectionHint.targets = data[1];
     });
-    addCallback("QiaoSkillStatusChanged", () => { ++room.skillStatusRevision; });
+    addCallback("QiaoSkillStatusChanged", (_, data) => {
+      room.requestSkillStatusRefresh();
+      if (data?.viewChanged) {
+        // 新视角对各座位的置牌都可能有不同的查看权限。
+        skillStatusTimer.stop();
+        room.flushSkillStatusRefresh();
+      }
+    });
+    addCallback("QiaoSeatStatusChanged", (_, data) => room.requestSkillStatusRefresh(data[0]));
+    addCallback("QiaoNativeMarkChanged", (_, data) => room.requestSkillStatusRefresh(data[0], true));
     addCallback("QiaoPindianStart", () => {
       pindianDisplay.clear();
       App.showToast(Lua.tr("Pindian"));
@@ -835,7 +884,10 @@ Room {
     addCallback("QiaoSingleChoice", room.showSingleChoice);
     addCallback("QiaoCiChanged", () => { ++room.ciRevision; });
     addCallback("QiaoOwnHiddenGeneralsChanged", () => { ++room.ownHiddenGeneralsRevision; });
-    addCallback("QiaoPlayerDetailSkillsChanged", () => { ++room.playerDetailSkillsRevision; });
+    addCallback("QiaoPlayerDetailSkillsChanged", () => {
+      ++room.playerDetailSkillsRevision;
+      room.requestSkillStatusRefresh();
+    });
     addCallback("QiaoRefreshPrelightButtons", room.refreshPrelightButtons);
     addCallback("QiaoPileActionChanged", () => Qt.callLater(room.refreshPileActions));
     addCallback("QiaoOpenEdict", (_, data) => room.showEdictPanel(data[0], true));

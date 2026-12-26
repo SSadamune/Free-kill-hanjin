@@ -153,14 +153,54 @@ function Testqiao_buchen_lower:testLiuzhuanCanCollectOnlyTheDiscardedDiamond()
   end)
 end
 
-function Testqiao_buchen_lower:testLangjiDisplaysDistanceBonusAsPlusOne()
+function Testqiao_buchen_lower:testLangjiDisplaysBothDistanceCorrectionsUntilTargeted()
   play("shu086", function(room, p, other)
-    lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1", "距离加成应显示 +1")
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function check(active)
+      local states = status.forPlayer(p)
+      for _, id in ipairs({ "attack_distance", "defense_distance" }) do
+        local entry = table.find(states, function(item) return item.id == id end)
+        if active then
+          lu.assertEquals(entry.value, "+1")
+          lu.assertStrContains(entry.description, "浪迹 +1")
+          lu.assertEquals(entry.tooltipLines[1].tone, id == "attack_distance" and "loss" or "gain")
+        else
+          lu.assertNil(entry)
+        end
+      end
+      lu.assertEquals(p:getMark("@qiao_langji-turn"), 0)
+    end
+    check(true)
     local use = UseCardData:new { from = other, tos = { p }, card = Fk:cloneCard("qiao__slash") }
     room.logic:trigger(fk.TargetConfirming, p, use)
-    lu.assertEquals(p:getMark("@qiao_langji-turn"), 0)
-    room.logic:trigger(fk.TurnStart, p, {})
-    lu.assertEquals(p:getMark("@qiao_langji-turn"), "+1")
+    check(false)
+    room:setPlayerMark(p, "qiao_liuba_targeted-turn", 0)
+    check(true)
+    room:handleAddLoseSkills(p, "qiao__skill_shu006_1")
+    local attack = table.find(status.forPlayer(p), function(item) return item.id == "attack_distance" end)
+    lu.assertEquals(attack.value, "0")
+    lu.assertEquals(#attack.tooltipLines, 2)
+  end)
+end
+
+function Testqiao_buchen_lower:testIndependentLangjiSourcesApplyToBothEndpoints()
+  play("shu086", function(room, p)
+    -- 二号位复用了一号位的测试副将，改取副将不同的另一名相邻角色。
+    local other = room.players[8]
+    local cards = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local name = "qiao__skill_shu086_2"
+    cards.grant(room, p.deputyGeneral, name)
+    lu.assertFalse(other:hasShownSkill(name))
+    for _, id in ipairs({"attack_distance", "defense_distance"}) do
+      local label = table.find(status.forPlayer(p), function(s) return s.id == id end)
+      lu.assertEquals(label.value, "+2")
+    end
+    lu.assertEquals(other:distanceTo(p), 3)
+    lu.assertEquals(p:distanceTo(other), 3)
+    room:handleAddLoseSkills(other, name)
+    lu.assertEquals(other:distanceTo(p), 4)
+    lu.assertEquals(p:distanceTo(other), 4)
   end)
 end
 
@@ -261,16 +301,23 @@ local function checkXisheDoubleKill(acceptFirst)
     room:setBanner("all_kingdoms", {"wei", "shu", "wu", "qun", "han", "jin"})
     room:setTag(Guest.key, nil)
     local name, sk = "qiao_heg__qun007", "qiao__skill_qun086_1"
-    room.general_pile = {name, "qiao_heg__qun012"}
+    room.general_pile = {}
     local halberd, armor = give(room, p, "halberd"), give(room, p, "eight_diagram")
     room:moveCardTo({halberd.id, armor.id}, Card.PlayerEquip, p, fk.ReasonPut, "test")
     other.hp, third.hp = 1, 1
     room.current, other.phase = other, Player.Start
-    local prompts = 0
+    local prompts, deaths = 0, 0
+    T.observeDeathed(room, function(dead)
+      if dead ~= other and dead ~= third then return end
+      deaths = deaths + 1
+      -- 第六步才有候选，提前判断候选会漏掉第一次询问。
+      if deaths == 1 then room.general_pile = {name, "qiao_heg__qun012"} end
+    end)
     T.withSkillRequests(room, sk, {
       askToDiscard = function() return {armor.id} end,
       askToSkillInvoke = function()
         prompts = prompts + 1
+        lu.assertEquals(deaths, prompts, "每名死者进入死亡后时机，才可询问〖袭射〗变更副将")
         return acceptFirst or prompts == 2
       end,
       askToCustomDialog = function(_, who, req)

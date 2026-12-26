@@ -18,6 +18,8 @@
 
 〖举义〗仅限此武将牌首次明置后触发，其中的卜算、摸牌以及后续成为野心家的身份变化按顺序分段处理。 接线入口为 `fk.GeneralRevealed`。 [qiao__skill_weiwu050_2](../../../../../pkg/qiao_buchen/skills/skill_weiwu050_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L652)。比较卜算、摸牌与主将转为野心家对现有阵营的影响，区分主副将和明置状态。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/wei-wu050-zhugedan.md#验收场景)

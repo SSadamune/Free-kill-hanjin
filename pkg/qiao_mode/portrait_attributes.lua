@@ -1,4 +1,7 @@
 local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
+local Distance = require "packages.qiao.pkg.qiao_mode.rules.distance_corrections"
+local Formation = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
+local MountDistance = require "packages.qiao.pkg.qiao_cards.mount_distance"
 local Marks = require "packages.qiao.pkg.qiao_mode.attribute_marks"
 local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
@@ -47,12 +50,15 @@ end
 
 local function append(states, id, title, base, amount, effects)
   if #effects == 0 then return end
-  local lines = { { label = "默认" .. title .. " ", value = tostring(base), tone = "base" } }
+  local lines = {}
+  if base ~= nil then lines[1] = { label = "默认" .. title .. " ", value = tostring(base), tone = "base" } end
   for _, effect in ipairs(effects) do
     local delta = effect.delta
+    -- 进攻距离越短越有利，只反转配色判断，保留修正值的原符号。
+    local benefit = id == "attack_distance" and -delta or delta
     table.insert(lines, {
       label = Fk:translate(effect.source) .. " ", value = Text.signedNumber(delta),
-      tone = delta > 0 and "gain" or "loss",
+      tone = effect.tone or (benefit > 0 and "gain" or "loss"),
     })
   end
   local description = table.map(lines, function(line) return line.label .. line.value end)
@@ -60,6 +66,39 @@ local function append(states, id, title, base, amount, effects)
     id = id, title = title, value = tostring(amount), parameterized = true,
     description = table.concat(description, "\n"), tooltipLines = lines,
   })
+end
+
+-- 距离修正只归属本席。两人间的 distanceTo 还包含座次、对方修正、固定距离
+-- 和下限，不能用它的差值推算本席的进攻或防御修正。
+local function appendDistances(states, player)
+  local outgoing, incoming = {}, {}
+  local langji = Distance.total(player, Distance.LANGJI)
+  add(outgoing, Distance.MASHU, Distance.total(player, Distance.MASHU))
+  add(outgoing, Distance.TUNTIAN, Distance.total(player, Distance.TUNTIAN))
+  add(incoming, Distance.BILUAN, Distance.total(player, Distance.BILUAN))
+  add(outgoing, Distance.LANGJI, langji)
+  add(incoming, Distance.LANGJI, langji)
+  -- 通形按已建立的后效计数，飞影按公开的独立来源层数计数。
+  add(outgoing, "qiao__skill_jin044_2", -player:getMark(SP.TONGXING_MARK))
+  add(incoming, Formation.FEIYING_SKILL, player:getMark(Formation.FEIYING_LAYERS_MARK))
+  if #outgoing == 0 and #incoming == 0 then return end
+
+  local function addRide(effects, card, delta)
+    if #effects > 0 and delta ~= 0 then
+      table.insert(effects, 1, { source = card.name, delta = delta, tone = "base" })
+    end
+  end
+  MountDistance.eachRide(player, function(_, card, attack, defense)
+    addRide(outgoing, card, attack)
+    addRide(incoming, card, defense)
+  end)
+  local function direction(id, title, effects)
+    local total = 0
+    for _, effect in ipairs(effects) do total = total + effect.delta end
+    append(states, id, title, nil, total == 0 and "0" or Text.signedNumber(total), effects)
+  end
+  direction("attack_distance", "进攻距离", outgoing)
+  direction("defense_distance", "防御距离", incoming)
 end
 
 local function appendMaxCards(states, room, player)
@@ -85,13 +124,13 @@ local function appendMaxCards(states, room, player)
       delta = delta - add(corrections, "qiao__skill_wu037_1", anguo)
       delta = delta - add(corrections, "qiao__skill_jin035_1", player:getMark(SP.QINKE_MARK))
       add(corrections, "qiao__skill_han070_2", delta)
-    else
+    elseif delta ~= 0 then
       add(corrections, sourceFor(modifier, player), delta)
     end
   end
   if fixed ~= nil then add(effects, fixedSource, math.max(fixed, 0) - base) end
   table.insertTable(effects, corrections)
-  append(states, "hand_limit", "手牌上限", base, player:getMaxCards(), effects)
+  if #effects > 0 then append(states, "hand_limit", "手牌上限", base, player:getMaxCards(), effects) end
 end
 
 local function appendRange(states, room, player)
@@ -117,7 +156,7 @@ local function appendRange(states, room, player)
   end
   if initialSource then add(effects, initialSource, initial - base) end
   table.insertTable(effects, corrections)
-  append(states, "attack_range", "攻击范围", base, player:getAttackRange(), effects)
+  if #effects > 0 then append(states, "attack_range", "攻击范围", base, player:getAttackRange(), effects) end
 end
 
 function M.append(states, player)
@@ -126,11 +165,13 @@ function M.append(states, player)
   local amount, effects = DrawCount.forPlayer(player)
   append(states, "draw_count", "摸牌数", DrawCount.BASE, amount, effects)
   appendRange(states, room, player)
+  appendDistances(states, player)
   appendMaxCards(states, room, player)
 end
 
 function M.watches(mark)
   return DrawCount.watches(mark) or mark == Marks.HAND or mark == Quan.JUEYAN_RANGE_MARK
+    or mark == Distance.LANGJI_TARGETED or mark == SP.TONGXING_MARK
     or mark == "qiao_zhoujun_hand" or mark == "qiao_kuangcai_damage-turn" or mark == "qiao_kuangcai_used-turn"
     or mark:startsWith(MarkEnum.AddMaxCards) or mark:startsWith(MarkEnum.MinusMaxCards)
 end
@@ -139,7 +180,7 @@ function M.watchesSkill(name)
   local skill = Fk.skills[name]
   local skeleton = skill and skill:getSkeleton()
   return DrawCount.watchesSkill(name) or (skeleton and table.find(skeleton.effect_spec_list, function(effect)
-    return effect[1] == "maxcards" or effect[1] == "atkrange"
+    return effect[1] == "maxcards" or effect[1] == "atkrange" or effect[1] == "distance"
   end) ~= nil)
 end
 

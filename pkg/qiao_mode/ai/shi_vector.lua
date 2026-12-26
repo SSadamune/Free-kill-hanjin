@@ -75,7 +75,7 @@ end
 
 local function bestCollateralVictim(ai, targets)
   return Cards.bestCandidate(ai, targets, function(victim)
-    if ai:isEnemy(victim) then return ai:hostileScore(victim, 10 - victim.hp) end
+    return ai:hostileScore(victim, 10 - victim.hp)
   end)
 end
 
@@ -90,6 +90,30 @@ local function exchangeValue(ai, first, second, saveFromDying)
   local weightA = saveFromDying and a.hp <= 0 and 0.25 or 1
   local weightB = saveFromDying and b.hp <= 0 and 0.25 or 1
   return side * ((afterA - beforeA) * weightA + (afterB - beforeB) * weightB)
+end
+
+-- The exchange can also unlock a useful conversion of an otherwise marginal
+-- damage card. Only the acting player's own materials enter this estimate.
+local function lingduoConversion(ai)
+  local damage = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
+  local ids = ai.player:getHandlyIds()
+  table.insertTableIfNeed(ids, ai.player:getCardIds("e"))
+  local id, price = Requests.bestCard(ids, function(cid)
+    if damage.isDamageCard(Fk:getCardById(cid)) then return -Cost.value(ai, cid) end
+  end)
+  if not id then return 0 end
+  local best = 0
+  for _, name in ipairs({"qiao__duel", "qiao__fire__slash", "qiao__ice__slash"}) do
+    local card = Fk:cloneCard(name)
+    card:addSubcard(id)
+    if ai.player:canUse(card) then
+      for _, to in ipairs(card:getAvailableTargets(ai.player)) do
+        local gain = Cards.scoreTarget(ai, card, to)
+        if gain then best = math.max(best, gain + price) end
+      end
+    end
+  end
+  return best
 end
 
 local function exchangeScore(ai, a, b, dying)
@@ -131,10 +155,23 @@ end
 
 local function jingchu(ai, to)
   local present, player = ai.room:getPresentPlayers(), ai.player
-  if not ai:isEnemy(to) or #present < 3 then return end
+  if #present < 3 then return end
   if #present == 3 then
+    if not ai:isEnemy(to) then return end
     local remaining = table.find(present, function(p) return p ~= player and p ~= to end)
     if ai:isFriend(remaining) then return 8 end
+  elseif ai:isFriend(to) then
+    return require("packages.qiao.pkg.qiao_mode.ai.zongheng_triggers").lureValue(ai, to)
+  elseif ai:isEnemy(to) then
+    -- Keep an exposed kill target available. Remove a guard to open up
+    -- the next seat or to take a large defensive hand out of this turn.
+    if to.hp + to.shield <= 1 or player.phase > Player.Play then return end
+    local adjacent = to == player:getNextAlive() or to == player:getLastAlive()
+    local beyond = to == player:getNextAlive() and to:getNextAlive() or to:getLastAlive()
+    local opensRange = adjacent and ai:isEnemy(beyond) and not player:inMyAttackRange(beyond)
+    if opensRange or to:getHandcardNum() >= 3 then
+      return ai:hostileScore(to, to:getHandcardNum() + (opensRange and 3 or 0))
+    end
   end
 end
 
@@ -230,7 +267,7 @@ function M.active(ai, key, fields, extra)
         return Adaptation.targetScore(ai, use.card, to, "#qiao_adaptation_remove_target", use)
       end
       if use.card.name ~= collateral then return Cards.scoreTarget(ai, use.card, to, use) end
-      if ai:isEnemy(to) and bestCollateralVictim(ai, ExtraTargets.subCandidates(ai.room, use, to)) then
+      if bestCollateralVictim(ai, ExtraTargets.subCandidates(ai.room, use, to)) then
         return ai:hostileScore(to, 4)
       end
     end)
@@ -340,6 +377,12 @@ function M.choice(ai, name, choices, fields)
     if name == "qiao__skill_jin066_3" then first, second = effect and effect.from, player end
     if name == "qiao__skill_shu091_2" then first = player end
     if name == "qiao__skill_wu027_1" or name == "qiao__skill_han047_2" then first, second = player, effect and effect.from end
+    local bonus = 0
+    if name == "qiao__skill_jin040_2" then
+      local _, attached = Requests.context(ai, "qiao__lingduo_other&")
+      first, second = player, attached and attached.tos[1]
+      bonus = lingduoConversion(ai)
+    end
     local best, score
     for _, selected in ipairs(choices) do
       local entries = selected:split(":")
@@ -352,6 +395,7 @@ function M.choice(ai, name, choices, fields)
             { player = first, general = entries[4], isDeputy = first.deputyGeneral == entries[4] },
             { player = owner, general = entries[5], isDeputy = owner.deputyGeneral == entries[5] },
             name == "qiao__skill_wei044_2")
+          if value then value = value + bonus end
           if value and (not score or value > score) then best, score = selected, value end
         end
       end
@@ -444,12 +488,21 @@ function play.qiao__skill_shu091_1(ai)
   return ""
 end
 
+play["qiao__lingduo_other&"] = function(ai)
+  local bonus = lingduoConversion(ai)
+  return Requests.targets(ai, function(owner)
+    local _, value = Requests.bestOutcome(Shi.pairs(ai.room, ai.player, owner, nil, "qiao_heg__jin040"), function(pair)
+      return exchangeValue(ai, pair[1], pair[2])
+    end)
+    if value and value + bonus >= 1.5 then return value + bonus end
+  end)
+end
+
 play["qiao__chuming_other&"] = function(ai)
   local id, cost = Cost.cheapest(ai)
   if not id or cost > 2.5 then return "" end
   ai:selectCard(id, true)
   return Requests.targets(ai, function(to)
-    if not ai:isEnemy(to) then return end
     local _, value = Removal.pick(ai, to, "he", false)
     if value and value >= 5.5 then return ai:hostileScore(to, value) end
     local use = { from = ai.player, card = Fk:cloneCard(collateral) }

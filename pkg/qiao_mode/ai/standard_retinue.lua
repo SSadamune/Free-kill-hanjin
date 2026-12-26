@@ -4,7 +4,6 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
-local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
@@ -18,11 +17,10 @@ local WENHU_EQUIP = "#qiao__retinue_skill_wenhu-equip"
 local WENHU_JUDGE = "#qiao__retinue_skill_wenhu-judge"
 
 local function duelValue(ai, target, reversed, discardHand)
-  if not ai:isEnemy(target) then return end
   local value = Damage.duel(ai, target, Fk:cloneCard("qiao__duel"), {
     reversed = reversed, discardHand = discardHand,
   })
-  if value and value > 0 then return value + Diplomacy.humanPreference(ai, target, false) end
+  if value and value > 0 then return value end
 end
 M.duelValue = duelValue
 

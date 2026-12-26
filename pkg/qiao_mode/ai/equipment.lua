@@ -50,7 +50,7 @@ function M.target(ai, key, target)
   if key == "#qiao__zouyu-target" then
     local slash = Fk:cloneCard("qiao__slash", nil, nil, Zouyu.name)
     local value = Cards.attackValue(ai, slash, target)
-    if value and value > fanRisk(ai) then return ai:hostileScore(target, value) end
+    if value and value > fanRisk(ai) then return value end
   elseif key == "#wooden_ox-move" then
     local owner = ai.player
     if not ai:isFriend(target) or target:isHandAreaSealed()

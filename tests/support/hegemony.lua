@@ -27,8 +27,8 @@ local function useBlankOpening(logic, kingdoms)
   function logic:chooseGenerals()
     local room = self.room
     local originalAsk = selection.ask
-    local originalFreeAssign = room.settings.enableFreeAssign
-    room.settings.enableFreeAssign = true
+    local originalDebug = room.settings.qiao_debug_mode
+    room.settings.qiao_debug_mode = true
     selection.ask = function(askingRoom, players, ...)
       if askingRoom ~= room then return originalAsk(askingRoom, players, ...) end
       local answers = {}
@@ -41,7 +41,7 @@ local function useBlankOpening(logic, kingdoms)
     end
     local ok, err = pcall(choose, self)
     selection.ask = originalAsk
-    room.settings.enableFreeAssign = originalFreeAssign
+    room.settings.qiao_debug_mode = originalDebug
     if not ok then error(err, 0) end
   end
 end

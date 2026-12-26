@@ -10,9 +10,8 @@ skill:addEffect("atkrange", {
   correct_func = function(self, from)
     local room = Fk:currentRoom()
     if room == nil or room.current == nil then return 0 end
-    for _, holder in ipairs(room:getPresentPlayers()) do
-      if not holder.dead and not holder:isRemoved()
-        and PublicSkills.isShown(holder, TIANFU)
+    for _, holder in ipairs(room.alive_players) do
+      if PublicSkills.isShown(holder, TIANFU) and not holder:isRemoved()
         and H.inFormationRelation(holder, room.current) then
         return 2
       end
