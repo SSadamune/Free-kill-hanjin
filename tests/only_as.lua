@@ -557,6 +557,28 @@ function Testqiao_only_as:testClientViewAsBuildsConvertedCardWithoutServerTag()
   lu.assertNotNil(clientCard:getMark(O.CARD_MARK))
 end
 
+function Testqiao_only_as:testServerConversionIgnoresClientResponseHandler()
+  local player = room().players[1]
+  enterBattleRoyal()
+  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local idle, selectable, responding, after
+  run(function()
+    local saved = ClientInstance.current_request_handler
+    ClientInstance.current_request_handler = {class = ClientInstance.request_handlers["AskForResponseCard"]}
+    idle = O.currentMode(player)
+    selectable = O.cardSelectable(player, peach.id, "qiao__slash", "battle_royal")
+    O.pushRequest(room(), player, "response", "jink")
+    responding = O.currentMode(player)
+    O.popRequest(room())
+    after = O.currentMode(player)
+    ClientInstance.current_request_handler = saved
+  end)
+  lu.assertEquals(idle, "use")
+  lu.assertTrue(selectable)
+  lu.assertEquals(responding, "response")
+  lu.assertEquals(after, "use")
+end
+
 function Testqiao_only_as:testClientRequestHandlerDistinguishesUseAndResponse()
   local player = room().players[1]
   enterBattleRoyal()
