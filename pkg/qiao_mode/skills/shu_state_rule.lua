@@ -1,4 +1,4 @@
-local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
+local Guanxing = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_1"
 -- 观星、空城与放权已经建立的持续结算，不依赖原技能是否仍在。
 local skill = fk.CreateSkill { name = "qiao__shu_state_rule" }
 local Kongcheng = require "packages.qiao.pkg.qiao_generals.skills.skill_shu004_2"
@@ -40,13 +40,12 @@ Selection.addNamedTrigger(skill, fk.EventPhaseStart, "观星：再次卜算", {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local bonuses = player:getTableMark(GUANX)
-    if #bonuses == 0 then bonuses = { 0 } end
+    local sources = player:getTableMark(GUANX)
+    if #sources == 0 then sources = { 0 } end
     room:setPlayerMark(player, GUANX, 0)
-    for _, bonus in ipairs(bonuses) do
-      local n = (#room:getPresentPlayers() < 4 and 3 or 5) + bonus
+    for _, owner in ipairs(sources) do
       room:askToGuanxing(player, {
-        cards = Scry.cards(room, player, n),
+        cards = Guanxing.scryCards(player, owner),
         skill_name = "qiao__skill_shu004_1",
         prompt = "#qiao__skill_shu004_1-finish",
       })

@@ -15,6 +15,16 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+-- 全置底只记录观星的来源。两次卜算分别检查当前主将与承志的加成。
+function skill.scryCards(player, owner)
+  local room = player.room
+  local n = #room:getPresentPlayers() < 4 and 3 or 5
+  if owner == Exchange.publicGeneral(player, false) and player:getMark(BONUS) ~= 0 then
+    n = n + 2
+  end
+  return Scry.cards(room, player, n)
+end
+
 Fk:loadTranslationTable {
   ["qiao__skill_shu004_1"] = "观星",
   [":qiao__skill_shu004_1"] = "准备阶段，你可以卜算5（角色数小于4时改为3），若此次卜算牌均置于牌堆底，本回合结束阶段，你再执行此流程。",
@@ -39,11 +49,8 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local source = self:getSkeleton().name
-    local main = Exchange.publicGeneral(player, false)
-    local bonus = player:getMark(BONUS) == source and Exchange.skillOwner(player, source) == main and 2 or 0
-    local n = (#room:getPresentPlayers() < 4 and 3 or 5) + bonus
-    local cards = Scry.cards(room, player, n)
+    local owner = Exchange.skillOwner(player, self:getSkeleton().name) or 0
+    local cards = skill.scryCards(player, owner)
     local result = room:askToGuanxing(player, {
       cards = cards,
       skill_name = skill.name,
@@ -51,7 +58,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local top = result and (result.top or result[1]) or {}
     local bottom = result and (result.bottom or result[2]) or {}
     if #top == 0 and #bottom == #cards then
-      room:addTableMark(player, GUANX, bonus)
+      room:addTableMark(player, GUANX, owner)
     end
   end,
 })

@@ -248,7 +248,7 @@ local function guanxingPhase(room, player, replies, phase, allBottom)
   return calls
 end
 
-function Testqiao_shu012_jiangwei:testGuanxingKeepsOriginalBonusAfterLosingChengzhi()
+function Testqiao_shu012_jiangwei:testGuanxingLosesBonusButKeepsScryAfterLosingChengzhi()
   local room, player = prepareGuanxing(true, true)
   lu.assertEquals(guanxingPhase(room, player, { "1" }, Player.Start, true),
     { { ZHUGELIANG, JIANGWEI, 7 } })
@@ -256,6 +256,15 @@ function Testqiao_shu012_jiangwei:testGuanxingKeepsOriginalBonusAfterLosingCheng
     room:handleAddLoseSkills(player, "-" .. CHENGZHI, nil, false, true)
   end)
   lu.assertEquals(player:getMark("qiao__skill_shu012_3-guanxing-bonus"), 0)
+  lu.assertEquals(guanxingPhase(room, player, {}, Player.Finish),
+    { { ZHUGELIANG, JIANGWEI, 5 } })
+end
+
+function Testqiao_shu012_jiangwei:testGuanxingGainsBonusWhenJiangweiRevealsBeforeFinish()
+  local room, player = prepareGuanxing(true, false)
+  lu.assertEquals(guanxingPhase(room, player, { "1" }, Player.Start, true),
+    { { ZHUGELIANG, "anjiang", 5 } })
+  inRoom(function() player:revealGeneral(true) end)
   lu.assertEquals(guanxingPhase(room, player, {}, Player.Finish),
     { { ZHUGELIANG, JIANGWEI, 7 } })
 end
