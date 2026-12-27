@@ -6,13 +6,14 @@
 -- “打出”：现有 changeJudge{response=true} 只移牌、不产生 CardRespond 事件，
 -- 因此顺序为 responseCard（skipDrop，避免默认弃置）→ 复核牌已在处理区 →
 -- changeJudge 替换。禁止打出的牌不能选；同一判定只替换一次。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei002_2",
 }
 
 local function playableIds(player)
   local ids = {}
-  for _, id in ipairs(table.simpleClone(player:getCardIds("he"))) do
+  for _, id in ipairs(Materials.withEquip(player)) do
     local card = Fk:getCardById(id)
     if card ~= nil and not player:prohibitResponse(card) then
       table.insert(ids, id)
@@ -33,12 +34,13 @@ skill:addEffect(fk.AskForRetrial, {
       min_num = 1,
       max_num = 1,
       include_equip = true,
+      expand_pile = player:getHandlyIds(false),
       skill_name = skill.name,
       pattern = tostring(Exppattern { id = ids }),
       prompt = "#qiao__skill_wei002_2-ask",
       cancelable = true,
     })
-    if cards == nil or #cards ~= 1 then return false end
+    if cards == nil or #cards ~= 1 or not table.contains(playableIds(player), cards[1]) then return false end
     event:setCostData(self, { cards = cards })
     return true
   end,
@@ -68,7 +70,7 @@ Fk:loadTranslationTable {
   ["qiao__skill_wei002_2"] = "鹰视",
   [":qiao__skill_wei002_2"] = "当一名角色的判定牌生效前，你可以打出一张牌代替之。",
   ["#qiao__skill_wei002_2-invoke"] = "鹰视：是否打出一张牌代替判定牌？",
-  ["#qiao__skill_wei002_2-ask"] = "鹰视：打出一张手牌或装备牌",
+  ["#qiao__skill_wei002_2-ask"] = "鹰视：打出一张牌",
 }
 
 skill.qiaoImplemented = true

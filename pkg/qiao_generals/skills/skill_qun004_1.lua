@@ -24,25 +24,28 @@ end
 
 local function usableHand(player)
   local used = usedSuits(player)
-  return table.filter(player:getCardIds("h"), function(id)
+  return table.filter(player:getHandlyIds(), function(id)
     local card = Fk:getCardById(id)
     return card ~= nil and not table.contains(used, card.suit)
   end)
 end
 
 skill:addEffect("viewas", {
+  handly_pile = true,
   card_num = 2,
   anim_type = "offensive",
   pattern = "archery_attack|.|.|.|" .. ARCHERY,
   prompt = "#qiao__skill_qun004_1-prompt",
   card_filter = function(self, player, to_select, selected)
-    if #selected >= 2 then return false end
-    if not table.contains(player:getCardIds("h"), to_select) then return false end
+    if #selected >= 2 or table.contains(selected, to_select) then return false end
+    if not table.contains(player:getHandlyIds(), to_select) then return false end
     local card = Fk:getCardById(to_select)
     return card ~= nil and not table.contains(usedSuits(player), card.suit)
   end,
   view_as = function(self, player, cards)
-    if #cards ~= 2 then return nil end
+    if #cards ~= 2 or cards[1] == cards[2] then return nil end
+    local available = usableHand(player)
+    if not table.every(cards, function(id) return table.contains(available, id) end) then return nil end
     local card = Fk:cloneCard(ARCHERY)
     card.skillName = skill.name
     card:addSubcards(cards)

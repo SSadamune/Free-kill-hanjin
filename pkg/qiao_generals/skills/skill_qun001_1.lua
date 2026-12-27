@@ -1,9 +1,10 @@
 -- QUN001 华佗 · 济世
 --
 -- 规则基线：docs/rules/generals/qun001-huatuo.md、docs/rules/general-exchange.md。
--- 将自己的红色牌（手牌或装备牌）当【桃】对濒死角色使用，没有回合外限制；
+-- 将自己的红色牌（含可如手牌般使用的牌）当【桃】对濒死角色使用，没有回合外限制；
 -- 濒死结算结束后的客将交换段由模式级 qun_dying_rule 读取本技能记录的救援
 -- 来源后处理，不在客户端预测事件字段。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local Q = require "packages.qiao.pkg.qiao_generals.util.qun_dying"
 
 local skill = fk.CreateSkill {
@@ -13,12 +14,12 @@ skill.qiaoImplemented = true
 -- CardUsing 只记录已经用济世转化的桃，不提供独立的发动机会。
 skill.qiaoCanPrelight = false
 
---- 一张仍然属于该角色且为红色的实体牌。客户端与服务器共用同一校验。
+--- 一张可用作转化材料的红色实体牌。客户端与服务器共用同一校验。
 ---@param player ServerPlayer|ClientPlayer
 ---@param id integer
 ---@return boolean
 local function legalMaterial(player, id)
-  if not table.contains(player:getCardIds("he"), id) then return false end
+  if not table.contains(Materials.withEquip(player), id) then return false end
   local card = Fk:getCardById(id)
   return card ~= nil and card.color == Card.Red
 end
@@ -65,6 +66,7 @@ local function rescuingCurrentDying(player, use)
 end
 
 skill:addEffect("viewas", {
+  handly_pile = true,
   card_num = 1,
   pattern = "peach",
   include_equip = true,

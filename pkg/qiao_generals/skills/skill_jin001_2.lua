@@ -5,6 +5,7 @@
 -- 汉晋 A.isAdaptationCard(card, use) 判断“使用级”应变事实，不把实体材料牌
 -- 的应变条目或 Triggered 成功事件当作条件。条件事实由全局监听记录，因此
 -- 暗置、尚未获得技能或后来才获得技能都不抹去本回合已经发生的用牌。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
@@ -43,11 +44,11 @@ local function clearTurnFact(room)
   room:setTag(TRACK_TAG, false)
 end
 
---- 自己手牌区或装备区中的装备牌。
+--- 能用作转化材料的装备牌。
 ---@param player ServerPlayer
 ---@return integer[]
 local function ownEquipments(player)
-  return table.filter(player:getCardIds("he"), function(id)
+  return table.filter(Materials.withEquip(player), function(id)
     return Fk:getCardById(id).type == Card.TypeEquip
   end)
 end
@@ -93,17 +94,18 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   end,
 })
 
--- 第一项的选牌与选目标入口。牌必须是自己手牌区/装备区的装备牌；目标按
+-- 第一项的选牌与选目标入口。牌必须是能用作转化材料的装备牌；目标按
 -- “一名角色”接入公共目标策略，独立禁止在服务端真正用牌前复核。
 skill:addAuxActiveSkill(AUX, {
   can_use = function(self, player)
     return #ownEquipments(player) > 0
   end,
+  handly_pile = true,
   card_num = 1,
   include_equip = true,
   card_filter = function(self, player, to_select, selected, selected_targets)
     return #selected < 1
-      and table.contains(player:getCardIds("he"), to_select)
+      and table.contains(Materials.withEquip(player), to_select)
       and Fk:getCardById(to_select).type == Card.TypeEquip
   end,
   target_num = 1,
@@ -158,7 +160,7 @@ skill:addEffect(fk.TurnEnd, {
     local id = ret.cards and ret.cards[1]
     local to = ret.targets and ret.targets[1]
     if id == nil or to == nil or player.dead or to.dead or to:isRemoved() then return end
-    if not table.contains(player:getCardIds("he"), id) then return end
+    if not table.contains(Materials.withEquip(player), id) then return end
     if Fk:getCardById(id).type ~= Card.TypeEquip then return end
     if player:isProhibited(to, Fk:cloneCard(PEACH)) then return end
 

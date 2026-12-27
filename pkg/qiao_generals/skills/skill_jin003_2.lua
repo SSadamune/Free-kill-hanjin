@@ -5,6 +5,7 @@
 -- 用出后即使被闪也不进入惩罚。未实际用出才获得其所有手牌，再交给其等同于
 -- 其体力值的自己的牌（不限于刚获得的牌）。目标由效果显式指定，独立禁止仍
 -- 由公共目标策略复核。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 local SLASH = "slash"
 
@@ -44,15 +45,16 @@ skill:addEffect("active", {
     if player == nil or player.dead or user == nil or victim == nil then return end
     if user.dead or victim.dead or user == victim then return end
 
-    -- 被要求者在同一个手牌请求中选择素材或拒绝。
+    -- 基本牌可来自如手牌般使用的牌。拒绝后的收牌范围仍是实际手牌。
     local id = room:askToCards(user, {
       min_num = 1, max_num = 1, cancelable = true,
-      pattern = ".|.|.|hand|.|basic",
+      include_equip = true, expand_pile = user:getHandlyIds(false),
+      pattern = ".|.|.|.|.|basic",
       skill_name = skill.name,
       prompt = "#qiao__skill_jin003_2-require:" .. player.id .. ":" .. victim.id,
     })[1]
     local use
-    if id ~= nil and table.contains(user:getCardIds("h"), id)
+    if id ~= nil and table.contains(Materials.withEquip(user), id)
       and Fk:getCardById(id).type == Card.TypeBasic then
       use = C.useVirtualCard(room, user, SLASH, { id }, { victim },
         skill.name, nil, nil, C.explicit({ other_roles = true }, { names = { SLASH } }))

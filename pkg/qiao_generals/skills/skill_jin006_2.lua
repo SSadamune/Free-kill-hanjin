@@ -15,22 +15,23 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 skill:addEffect("viewas", {
+  handly_pile = true,
   card_num = 1,
   pattern = "unexpectation|.|.|.|" .. UNEXPECTATION,
   prompt = "#qiao__skill_jin006_2-prompt",
   include_equip = false,
   card_filter = function(self, player, to_select, selected)
-    return #selected < 1 and table.contains(player:getCardIds("h"), to_select)
+    return #selected < 1 and table.contains(player:getHandlyIds(), to_select)
   end,
   view_as = function(self, player, cards)
-    if #cards ~= 1 or not table.contains(player:getCardIds("h"), cards[1]) then return end
+    if #cards ~= 1 or not table.contains(player:getHandlyIds(), cards[1]) then return end
     local card = Fk:cloneCard(UNEXPECTATION)
     card.skillName = skill.name
     card:addSubcard(cards[1])
     return card
   end,
   enabled_at_play = function(self, player)
-    return player.phase == Player.Play and #player:getCardIds("h") > 0
+    return player.phase == Player.Play and #player:getHandlyIds() > 0
   end,
   enabled_at_response = Util.FalseFunc,
   before_use = function(self, player, use)

@@ -6,6 +6,7 @@
 -- 本体随后失去，只要本回合的权限已经建立，本骨架仍提供转化入口；回合结束
 -- 时清除标记并移除自身。牌面颜色只在权限建立时记录，之后不因弃置牌离开
 -- 弃牌堆而改变。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local STATE = "qiao__qun_cards_state"
 local DUEL = "qiao__duel"
 local COLOR_MARK = "qiao_shuangxiong_color"
@@ -24,13 +25,14 @@ local function eligibleCards(player)
   local color = colorOf(player)
   if color == nil then return {} end
   local want = color == "red" and Card.Black or Card.Red
-  return table.filter(player:getCardIds("he"), function(id)
+  return table.filter(Materials.withEquip(player), function(id)
     local card = Fk:getCardById(id)
     return card ~= nil and card.color == want
   end)
 end
 
 skill:addEffect("viewas", {
+  handly_pile = true,
   card_num = 1,
   anim_type = "offensive",
   pattern = "duel|.|.|.|" .. DUEL,
@@ -41,7 +43,7 @@ skill:addEffect("viewas", {
     return table.contains(eligibleCards(player), to_select)
   end,
   view_as = function(self, player, cards)
-    if #cards ~= 1 then return nil end
+    if #cards ~= 1 or not table.contains(eligibleCards(player), cards[1]) then return nil end
     local card = Fk:cloneCard(DUEL)
     card.skillName = "qiao__skill_qun005_1"
     card:addSubcard(cards[1])

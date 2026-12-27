@@ -11,15 +11,16 @@ local skill = fk.CreateSkill {
 skill.qiaoImplemented = true
 
 skill:addEffect("viewas", {
+  handly_pile = true,
   card_num = 1,
   pattern = ".",
   prompt = "#qiao__skill_jin006_3-prompt",
   include_equip = true,
   card_filter = function(self, player, to_select, selected)
-    return #selected < 1 and U.isTreasure(Fk:getCardById(to_select))
+    return #selected < 1 and table.contains(U.treasureIds(player), to_select)
   end,
   view_as = function(self, player, cards)
-    if #cards ~= 1 or not U.isTreasure(Fk:getCardById(cards[1])) then return nil end
+    if #cards ~= 1 or not table.contains(U.treasureIds(player), cards[1]) then return nil end
     local last = U.lastUse(player)
     if last == nil then return nil end
     local card = Fk:cloneCard(last)

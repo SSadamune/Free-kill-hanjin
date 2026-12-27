@@ -2,6 +2,7 @@
 -- 三陈“本回合已选目标”与“本阶段已用/已复原次数”用公开 player mark 保存，
 -- 破竹客户端据此计算次数；武库只记录公开的上一张基本/普通锦囊牌名，
 -- 不把服务端历史或私有字段交给客户端。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local U = {}
 
 U.SANCHEN_TARGETS = "qiao_jin006_1_targets"
@@ -98,7 +99,7 @@ function U.isTreasure(card)
 end
 
 function U.treasureIds(player)
-  return table.filter(player:getCardIds("he"), function(id)
+  return table.filter(Materials.withEquip(player), function(id)
     return U.isTreasure(Fk:getCardById(id))
   end)
 end

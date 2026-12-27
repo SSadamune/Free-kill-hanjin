@@ -9,6 +9,7 @@
 -- 但目标须符合【乐不思蜀】原目标条件；弃置分支要求方片与目标判定区牌都能
 -- 被弃置。两项费用在确认后一次性批量移动，避免两次移动之间状态变化只付
 -- 半边。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu006_1",
@@ -23,7 +24,7 @@ local OPT_USE = "qiao__skill_wu006_1-use"
 local OPT_DISCARD = "qiao__skill_wu006_1-discard"
 
 local function diamonds(player)
-  return table.filter(player:getCardIds("he"), function(id)
+  return table.filter(Materials.withEquip(player), function(id)
     return Fk:getCardById(id).suit == Card.Diamond
   end)
 end
@@ -82,6 +83,7 @@ skill:addEffect("active", {
   interaction = function(self, player)
     return UI.ComboBox { choices = choicesFor(player), all_choices = { OPT_USE, OPT_DISCARD } }
   end,
+  handly_pile = true,
   min_card_num = 1,
   max_card_num = 1,
   target_num = 1,

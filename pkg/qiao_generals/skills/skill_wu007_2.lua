@@ -7,6 +7,7 @@
 -- 花色历史由模式级公开标记提供（rules/wu_history.lua），客户端与服务端
 -- 使用同一份数据；不在客户端读取服务端事件树。使用【以逸待劳】后，其
 -- 子牌已进入弃牌堆，再检查四种花色是否均已置入过。
+local Materials = require "packages.qiao.pkg.qiao_generals.util.card_materials"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu007_2",
 }
@@ -29,14 +30,8 @@ end
 
 skill.qiaoBurningTargets = burningTargetsFor
 
-local function materialIds(player)
-  local ids = player:getHandlyIds()
-  table.insertTableIfNeed(ids, player:getCardIds("e"))
-  return ids
-end
-
 local function usableCards(player)
-  return table.filter(materialIds(player), function(id)
+  return table.filter(Materials.withEquip(player), function(id)
     local card = Fk:getCardById(id)
     return (card.suit == Card.Spade or card.suit == Card.Heart
       or card.suit == Card.Club or card.suit == Card.Diamond)
@@ -112,7 +107,7 @@ skill:addEffect("viewas", {
       cancelable = true,
     })
     if picked == nil or #picked ~= x then return end
-    local available = materialIds(target)
+    local available = Materials.withEquip(target)
     for _, id in ipairs(picked) do
       if not table.removeOne(available, id) or not isRed(id) then return end
     end
