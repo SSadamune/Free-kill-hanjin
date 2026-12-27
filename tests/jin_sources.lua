@@ -589,6 +589,38 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
   end)
 end
 
+function Testqiao_jin_sources:testShangshiRejectsCarriageEvenAlongsideAHandCard()
+  local room = prepare("qiao_heg__jin010")
+  local owner, target = p1(), p2()
+  local hand = give(room, owner, { { "qiao__jink" } })[1]
+  give(room, target, { { "qiao__peach" }, { "qiao__peach" } })
+  local stored
+  inRoom(function()
+    local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
+    room:moveCardIntoEquip(owner, ox.id, "test", true, owner)
+    stored = room:printCard("qiao__slash", Card.Club, 7).id
+    owner:addToPile("$sa_carriage", { stored }, false, "test")
+    target.phase = Player.Finish
+  end)
+  lu.assertTrue(table.contains(owner:getHandlyIds(), stored))
+  local asked = 0
+  skill_test.withSkillRequests(room, SHANGSHI, {
+    askToChoice = function() return SHANGSHI_SLASH end,
+    askToCards = function(_, _, params)
+      asked = asked + 1
+      lu.assertEquals(params.max_num, 1)
+      lu.assertNil(params.expand_pile)
+      return { hand, stored }
+    end,
+  }, function()
+    inRoom(function() room.logic:trigger(fk.EventPhaseStart, target, { phase = Player.Finish }) end)
+  end)
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 0)
+  lu.assertEquals(room:getCardArea(hand), Card.PlayerHand)
+  lu.assertTrue(table.contains(owner:getPile("$sa_carriage"), stored))
+end
+
 function Testqiao_jin_sources:testShangshiCanUseTwoCardsWhenSingleSuitIsProhibited()
   local room = prepare("qiao_heg__jin010")
   local owner, target = p1(), p2()

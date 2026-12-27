@@ -216,7 +216,7 @@
 
 [QUN001～010 试稿](../../rulebook/content/generals/standard/qun.md)含[势包董卓](../../rulebook/content/generals/shi/qun.md)、[变包左慈](../../rulebook/content/generals/bian/qun.md)、后天技能〖崩坏〗及[黄巾雷使](../../rulebook/content/retinues.md#黄巾雷使)。
 
-[JIN001～010 试稿](../../rulebook/content/generals/standard/jin.md)含[阵包杜预](../../rulebook/content/generals/zhen/jin.md)及[腹心死士](../../rulebook/content/retinues.md#腹心死士)。〖泰然〗与〖武库〗沿用逐将文档的暂行处理。
+[JIN001～010 试稿](../../rulebook/content/generals/standard/jin.md)含[阵包杜预](../../rulebook/content/generals/zhen/jin.md)及[腹心死士](../../rulebook/content/retinues.md#腹心死士)。〖泰然〗在回合结束前逐次结算，〖武库〗向前追溯最近的合格牌，〖伤逝〗暂限用手牌区里的牌。局部回归 `jin_resources` 16/16、`jin006_duyu` 8/8、`jin_sources` 18/18。
 
 对照[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)，补齐〖鹰视〗、〖鬼道〗、〖济世〗、〖乱击〗、〖双雄〗、〖国色〗、〖兴图〗、〖挟征〗、〖破竹〗、〖武库〗的选牌范围。可用装备的技能与〖度势〗共用[选牌范围](../../pkg/qiao_generals/util/card_materials.lua)。[材料回归](../../tests/handly_materials.lua) 10/10，覆盖【木牛流马】、普通个人牌堆及〖国色〗的弃置分支。关联专项 `qun_retrial` 3/3、`wei_retrial` 3/3、`qun_cards` 14/14、`qun_dying` 8/8、`wu_phases` 22/22、`jin001_simayan` 17/17、`jin006_duyu` 8/8、`jin_reactive` 8/8，合计 93/93。未做客户端人工验收。
 
@@ -278,7 +278,7 @@
 | [蜀势力标准包](implementation/generals/shu-standard.md) | 15 将 26 技能及周仓、白马义从、西凉精骑、象兵四翼从已实装；蜀区主称号、卡面原文同步，持续效果与客户端公开目标条件随扩展发布 | 六套专项共 50 项纳入默认套件 |
 | [吴势力标准包](implementation/generals/wu-standard.md) | 15 将 27 个天生技能、后天涉猎及锦帆军／曲阿小将已实装；吴区卡面数据同步；公开历史、持续效果和整理界面随扩展发布 | 三套专项共 49 项纳入默认套件 |
 | [群势力标准包](implementation/generals/qun-standard.md) | 15 将、27 条技能记录及黄巾雷使已实装，三马术共用现有技能；补齐正式 90 将性别登记，维护男性目标条件；修复六个主动技能的客户端房间读取 | 原群包定向 47 项通过；房间读取修复后 `qun_basic` 15/15 |
-| [晋势力标准包](implementation/generals/jin-standard.md) | 15将29条天生技能记录、腹心死士及文虎均已实装；应期共用魏技能；来源、持续后续、应变与公开信息规则随正式扩展发布 | 八套专项共 65 项通过；泰然后续时机尚未定案，暂按回合结束时逐次结算 |
+| [晋势力标准包](implementation/generals/jin-standard.md) | 15将29条天生技能记录、腹心死士及文虎均已实装；应期共用魏技能；来源、持续后续、应变与公开信息规则随正式扩展发布 | 八套专项共 65 项通过；〖泰然〗在回合结束前逐次结算 |
 | [六势力变包](implementation/generals/bian.md) | 12 名普通武将（22 条技能，其中荀攸【奇策】复用既有共享实现）、君孙权及普通翼从【飞熊军】（李傕统领【火攻】）均已正式接入 `qiao_zhenshi`（角标「变」）；16 张对应卡图由 `qiao__` 迁至 `qiao_heg__`；登记左慈（魏／蜀／吴）、荀攸（汉）、李傕（汉）三张客将；扩展变更副将、拨律覆写应变、个人鏖战、武督公开手牌及变包模式级规则 | 两套变包专项均已纳入默认套件；真实客户端交互、左慈重连私密「魂」与旁观界面、陈骞【忽辱】双人亮牌动画、多人联机与重连待人工验收 |
 | [多次结算](implementation/card-resolution.md) | 普通牌结算循环与使用方法保持已有接线 | 有酒、杀及目标／使用事件次数回归；未实装技能不能因此视为完成 |
 | [额外目标](implementation/extra-targets.md)及[初次用牌目标](implementation/card-use-targets.md) | 默认／无距离／显式策略、借刀副目标、群体上下文及公共入口已接入 | 有选择／宣告复核和真实入口回归；新牌、新技能须各自接入，联网与客户端待人工验收 |
@@ -774,7 +774,7 @@ DSH 执行 `python scripts/test.py --timeout 480`：1020/1020 通过、0 失败�
 
 2026-11-13 司马炎与客户端注册。修复客户端重复初始化和内部规则按钮误入选项，合并〖兴图〗询问。锁定运行时默认套件 507/507 通过。用户实局复测确认未再遇到〖兴图〗的异常，原始误触发原因仍未确认。
 
-2026-11-15 晋势力标准包规则来源。核对 15 张武将牌、29 条技能记录及腹心死士、文虎。〖泰然〗暂按回合结束时逐次结算，最终时机待定。〖柔克〗须实际把牌改为冰【杀】才继续。〖顺流〗遇受伤者仍横置时按两部分各弃一张。〖扼绝〗的失技状态随武将牌交换。见[晋包规则来源](implementation/generals/verification-evidence.md#2026-11-15-晋标准包规则与实现路径审阅)。
+2026-11-15 晋势力标准包规则来源。核对 15 张武将牌、29 条技能记录及腹心死士、文虎。〖泰然〗后续已确定在回合结束前逐次结算。〖柔克〗须实际把牌改为冰【杀】才继续。〖顺流〗遇受伤者仍横置时按两部分各弃一张。〖扼绝〗的失技状态随武将牌交换。见[晋包规则来源](implementation/generals/verification-evidence.md#2026-11-15-晋标准包规则与实现路径审阅)。
 
 <a id="客将显示早期验证2026-11-19-至-2026-11-20"></a>
 

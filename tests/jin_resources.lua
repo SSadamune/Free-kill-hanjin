@@ -154,6 +154,13 @@ function Testqiao_jin_resources:testTairanRecordsAndSettlesAtTurnEnd()
   lu.assertNotNil(status, "泰然应显示待结算状态")
   lu.assertEquals(status.value, "回1摸1")
 
+  -- 进入结束阶段本身不能结算〖泰然〗，仍须等到回合结束前。
+  inRoom(function()
+    p.phase = Player.Finish
+    room.logic:trigger(fk.EventPhaseStart, p, PhaseData:new { who = p, phase = Player.Finish })
+  end)
+  lu.assertEquals(p.hp, p.maxHp - 1)
+  lu.assertEquals(#p:getCardIds("h"), 0)
   triggerTurnEnd(room, p)
   lu.assertEquals(p.hp, p.maxHp)
   lu.assertEquals(#p:getCardIds("h"), 1)
@@ -177,7 +184,7 @@ function Testqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLo
   lu.assertEquals(#p:getTableMark("qiao_jin002_1_records-turn"), 2)
   lu.assertEquals(p.hp, p.maxHp - 2)
 
-  -- 后续不得依赖当前仍有泰然。
+  -- 不经过结束阶段，直接触发回合结束。两份记录均不依赖当前仍有〖泰然〗。
   local jingce = "qiao__skill_wei032_1"
   inRoom(function()
     room:handleAddLoseSkills(p, "-" .. TAIRAN, nil, false, true)

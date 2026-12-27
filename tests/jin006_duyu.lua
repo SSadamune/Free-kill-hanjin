@@ -267,6 +267,11 @@ function Testqiao_jin006_duyu:testWuKuUsesActualCardKindAndClearsAllPlayersHisto
     local use = { card = fire, from = me, tos = { target } }
     A.addEntry(use, { id = "test2", condition = "fujia", effect = "damage" })
     room.logic:trigger(fk.AfterCardUseDeclared, me, use)
+    -- 装备牌、延时锦囊牌均不能覆盖最近的合格用牌。
+    for _, name in ipairs({ "qiao__qinggang_sword", "qiao__indulgence" }) do
+      room.logic:trigger(fk.AfterCardUseDeclared, me, { from = me, card = Fk:cloneCard(name) })
+      lu.assertEquals(U.lastUse(me), "qiao__fire__slash")
+    end
     local converted = skill:viewAs(me, { treasure })
     lu.assertEquals(converted.name, "qiao__fire__slash")
     lu.assertFalse(A.isAdaptationCard(converted))

@@ -112,7 +112,7 @@
 
 **珠联璧合**　司马懿（EM&AM(WEI002/JIN009)、JIN009、WEI002）
 
-**〖伤逝〗**　一名角色的结束阶段开始时，你可选择：1.若其手牌数大于你的手牌数，你对其使用对应的实体牌为你的至少一张手牌的冰【杀】；2.将你的手牌补至X张（X为你已损失的体力值）。
+**〖伤逝〗**　一名角色的结束阶段开始时，你可选择：1.若其手牌数大于你的手牌数，你对其使用对应的实体牌为你的手牌区里的至少一张牌的冰【杀】；2.将你的手牌补至X张（X为你已损失的体力值）。
 
 **〖扼绝〗**　当你造成伤害时❶，若你没有手牌，你可失去你拥有的除〖扼绝〗外的一个武将技能▶你令伤害值+1。
 
@@ -125,11 +125,11 @@
 | 武将 | 取舍与依据 |
 | --- | --- |
 | [司马炎](../../../../docs/rules/generals/jin001-simayan.md) | 〖垂统〗按[装备移动](../../../../docs/rules/equipment-movement.md)处理。〖兴图〗检查[应变牌](../../../../docs/rules/adaptation.md)的使用记录，无须应变成功。 |
-| [司马师](../../../../docs/rules/generals/jin002-simashi.md) | 〖泰然〗暂于[回合结束前](../../../events/turn.md#回合结束前)逐次结算，见[待核定问题](../review.md#tairan)。〖夷灭〗翻倍的是[当前伤害值](../../../events/damage.md#造成伤害时1)。 |
+| [司马师](../../../../docs/rules/generals/jin002-simashi.md) | 〖泰然〗于[回合结束前](../../../events/turn.md#回合结束前)逐次结算。〖夷灭〗翻倍的是[当前伤害值](../../../events/damage.md#造成伤害时1)。 |
 | [司马昭](../../../../docs/rules/generals/jin003-simazhao.md) | 〖昭然〗的[可见](../../../terms/description-terms/kejian.md)包括新得到的手牌。〖挟征〗按[需](../../../terms/description-terms/need.md)处理，使用后被抵消不进入“否则”分支。 |
 | [贾充](../../../../docs/rules/generals/jin004-jiachong.md) | 〖通法〗按[无视条件](../../../../docs/rules/adaptation.md#5-adapt-004无视条件)处理。〖悖弑〗只检查后续用牌对原使用者造成的伤害。 |
 | [羊祜](../../../../docs/rules/generals/jin005-yanghu.md) | 〖柔克〗由使用者决定是否改牌。〖顺流〗在[扣减体力](../../../events/reduce-hp.md)后取横置名单，若受伤角色仍横置，两部分均包括该角色。 |
 | [王元姬](../../../../docs/rules/generals/jin007-wangyuanji.md) | 〖识人〗选人后才[明置](../../../events/change-state.md)，不因势力确定而重选。〖恤下〗在发动前比较[武将牌](../../../terms/card-terms/GeneralCard.md)数。 |
 | [夏侯徽](../../../../docs/rules/generals/jin008-xiahouhui.md) | 〖宜室〗按执行[弃置](../../../terms/card-op-terms/discard.md)的角色判断势力。〖识度〗按获得后全部手牌数计算。 |
 | [司马懿](../../../../docs/rules/generals/jin009-simayi.md) | 〖权变〗区分使用与打出。〖骤霆〗每次结算后重算[在场角色数](../../../../docs/rules/turn-death-and-reveal-timing.md#1-将角色移出游戏)。〖应期〗与[魏司马懿](wei.md#wei002)同文。 |
-| [张春华](../../../../docs/rules/generals/jin010-zhangchunhua.md) | [第702页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p702)的补牌句式。〖伤逝〗的选牌范围见[待核定问题](../review.md#shangshi)。〖扼绝〗可失去一份[翼从技能](../../../../docs/rules/commander-retinue.md)，不移除该翼从。 |
+| [张春华](../../../../docs/rules/generals/jin010-zhangchunhua.md) | [第702页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p702)的补牌句式。〖伤逝〗的[选牌范围](../../../../docs/rules/generals/jin010-zhangchunhua.md#伤逝)暂定。〖扼绝〗可失去一份[翼从技能](../../../../docs/rules/commander-retinue.md)，不移除该翼从。 |

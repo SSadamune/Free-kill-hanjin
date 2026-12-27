@@ -28,4 +28,4 @@
 
 | 武将 | 取舍与依据 |
 | --- | --- |
-| [杜预](../../../../docs/rules/generals/jin006-duyu.md) | 复原〖三陈〗不重置选人限制。〖武库〗暂按[本回合最近一次使用的基本牌或普通锦囊牌](../review.md#wuku)处理，以实际使用的[虚拟牌](../../../terms/card-terms/virtualCard.md)为准。 |
+| [杜预](../../../../docs/rules/generals/jin006-duyu.md) | 复原〖三陈〗不重置选人限制。〖武库〗跳过装备牌和延时锦囊牌，以实际使用的[虚拟牌](../../../terms/card-terms/virtualCard.md)为准。 |

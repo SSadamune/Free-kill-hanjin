@@ -5,7 +5,7 @@
 -- 两项都可放弃。实际失去体力数与实际弃牌数分别记录，回合结束时逐条结算：
 -- 先回复该次失去的体力，再摸该次弃牌数的牌。
 --
--- 后续时机尚未定案，暂按“回合结束时”（fk.TurnEnd）。记录由模式级
+-- 回合结束前（fk.TurnEnd）逐次结算，跳过结束阶段不影响后续。记录由模式级
 -- jin_resources_rule 结算，因此泰然之后失去也不影响已建立的后续效果。
 local R = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
 
