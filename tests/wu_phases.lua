@@ -190,8 +190,11 @@ function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsing
   use(p1, Fk:getCardById(diamondSlash), { p2 })
   use(p1, Fk:getCardById(equip), { p1 })
   use(p1, Fk:getCardById(trick), { p2 })
-  -- 避免谋断的“移动场上一张牌”询问消费发动回复。
+  -- 没有场上牌可移动，只要两项均满足，仍可发动并获得〖涉猎〗。
   clearCards(p1, "e")
+  for _, player in ipairs(room().alive_players) do
+    lu.assertEquals(#player:getCardIds("ej"), 0)
+  end
 
   local beforeHand = p1:getHandcardNum()
   lu.assertTrue(room():hasSkill(H.HISTORY_SKILL))

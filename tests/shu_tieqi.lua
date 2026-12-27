@@ -117,6 +117,31 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
   lu.assertFalse(table.contains(p2:getTableMark("qiao_shu_tieqi_public-turn"), "qiao__skill_shu002_1"))
 end
 
+function Testqiao_shu_tieqi:testEmptyHandCannotPayWithMatchingEquipmentAlone()
+  local p1, p2 = setupFighters()
+  clearCards(p1)
+  clearCards(p2)
+  local slash = give(p1, "qiao__slash", Card.Spade, 8)
+  local sword = give(p2, "qiao__qinggang_sword", Card.Heart, 6)
+  inRoom(function()
+    room().current, p1.phase, p2.hp = p1, Player.Play, p2.maxHp
+    room():moveCardIntoEquip(p2, sword, "test", true, p2)
+    room():moveCardTo(room():printCard("qiao__jink", Card.Heart, 6), Card.DrawPile)
+  end)
+  lu.assertTrue(p2:isKongcheng())
+  FkTest.setNextReplies(p1, { { "#qiao__skill_shu006_2-main" } })
+  skill_test.withSkillRequests(room(), TIEQI, {
+    askToDiscard = function() error("无手牌可展示，不能只弃装备") end,
+  }, function()
+    inRoom(function()
+      room():useCard(UseCardData:new { from = p1, tos = { p2 }, card = Fk:getCardById(slash) })
+    end)
+  end)
+  lu.assertEquals(p1:usedSkillTimes(TIEQI, Player.HistoryGame), 1)
+  lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
+  lu.assertEquals(p2.hp, p2.maxHp - 1)
+end
+
 function Testqiao_shu_tieqi:testMatchingEquipmentCannotBeOmitted()
   local p1, p2 = setupFighters()
   clearCards(p1)

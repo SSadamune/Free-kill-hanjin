@@ -206,6 +206,8 @@
 
 [SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。〖涅槃〗改为轮到庞统响应时询问，保留个人牌堆。两项回归修复前均失败，修复后 `shu_phases.lua` 6/6 通过。
 
+[〖观星〗](../rules/generals/shu004-zhugeliang.md)暂按首次卜算时的〖承志〗加成处理。〖铁骑〗空手不能只弃装备，〖谋断〗符合两项条件时即使未移动牌也获得〖涉猎〗。局部回归 `shu012_jiangwei` 15/15、`shu_tieqi` 7/7、`wu_phases` 22/22。
+
 [HAN001～010 试稿](../../rulebook/content/generals/standard/han.md)含[权包刘宏](../../rulebook/content/generals/quan/han.md)及[穆顺](../../rulebook/content/retinues.md#穆顺)。[〖谋溃〗](implementation/generals/standard/han009.md)已修正多目标【杀】首次放弃后再次询问的问题。新增回归修复前询问两次，修复后 `han009_fuwan.lua` 4/4 通过。
 
 [WU001～010 试稿](../../rulebook/content/generals/standard/wu.md)含[势包孙策](../../rulebook/content/generals/shi/wu.md)、后天技能〖涉猎〗及[锦帆军](../../rulebook/content/retinues.md#锦帆军)。〖克己〗延至弃牌阶段开始时生效。〖魂殇〗在副将已明置时直接发动，预亮时仍可拒绝明置。时机与明置状态回归修复前失败，修复后 `wu_phases.lua` 22/22、`wu010_sunce.lua` 9/9 通过。

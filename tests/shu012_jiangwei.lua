@@ -248,6 +248,18 @@ local function guanxingPhase(room, player, replies, phase, allBottom)
   return calls
 end
 
+function Testqiao_shu012_jiangwei:testGuanxingKeepsOriginalBonusAfterLosingChengzhi()
+  local room, player = prepareGuanxing(true, true)
+  lu.assertEquals(guanxingPhase(room, player, { "1" }, Player.Start, true),
+    { { ZHUGELIANG, JIANGWEI, 7 } })
+  inRoom(function()
+    room:handleAddLoseSkills(player, "-" .. CHENGZHI, nil, false, true)
+  end)
+  lu.assertEquals(player:getMark("qiao__skill_shu012_3-guanxing-bonus"), 0)
+  lu.assertEquals(guanxingPhase(room, player, {}, Player.Finish),
+    { { ZHUGELIANG, JIANGWEI, 7 } })
+end
+
 local function captureOrder(room, player, ...)
   local orders = {}
   local getResult = Request.getResult
