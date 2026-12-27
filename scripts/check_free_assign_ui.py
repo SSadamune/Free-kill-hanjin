@@ -58,7 +58,11 @@ import QtQuick
 QtObject {
   property var client: QtObject { function getSettings(key) { return false } }
   property var fk: ({ extensions: { qiao: ["qiao_generals"] } })
-  function tr(text) { return text === ":qiao__skill_ys006_1_plain" ? "任我普通版" : text }
+  function tr(text) {
+    if (text === "Same General Convert") return "替换武将";
+    if (text === "Show General Detail") return "查看技能";
+    return text === ":qiao__skill_ys006_1_plain" ? "任我普通版" : text;
+  }
   function hasTranslate(text) { return true }
   function ev(code) {
     if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())') {
@@ -102,6 +106,7 @@ QtObject {
   readonly property url cardSuitDir: cardDir + "suit"
   function getCardPicture(name) { return "__GENERALS_DIR__../card/" + name + ".png"; }
   function searchBuiltinPic(folder, name) { return "__RUNTIME__" + folder + name + ".png"; }
+  readonly property string miscDir: "__RUNTIME__/image/misc/"
   readonly property url magatamaDir: "__CARD_DIR__../../photo/magatama/"
   function getGeneralPicture(name) {
     if (!name) return "";
@@ -155,7 +160,7 @@ QtObject {
   }
   function getAllGeneralPack() { return ["qiao_generals"] }
   function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012"] }
-  function getSameGenerals(name) { return [] }
+  function getSameGenerals(name) { return roomScene?.sameNames?.[name] ?? [] }
   function getGeneralData(name) {
     if (/^qiao_heg__ys00[1-6]$/.test(name))
       return { extension: "qiao", package: "qiao_yinshi", kingdom: "unknown", subkingdom: "" };

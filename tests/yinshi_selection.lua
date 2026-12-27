@@ -248,6 +248,32 @@ function Testqiao_yinshi_selection:testRenwoReserveSharesOneSlotWhenBothZhaoVers
   end)
 end
 
+function Testqiao_yinshi_selection:testRenwoSameSlotRequiresPersonalPermissionAndEnabledPack()
+  run(function(room, owner, other)
+    local standard, loyalty, wild = id("jin003"), id("jinwei003"), id("am_jinwei003")
+    local settings = room.getSettings
+    function room:getSettings(key)
+      if key == "disableSameConvert" then return false end
+      return settings(self, key)
+    end
+    room:setPlayerMark(owner, H.mark, 1)
+    -- 普通将池已有标准版时，效忠版只用来切换，不能占用第二个发将牌位。
+    local plan = { kept = { standard }, excluded = { loyalty, wild } }
+    H.reserve(room, plan)
+    lu.assertEquals(room:getTag(H.reserveKey), {})
+    room.disabled_generals = { loyalty, wild }
+    lu.assertTrue(Selection.offered(room, { standard }, loyalty, owner))
+    lu.assertFalse(Selection.offered(room, { standard }, loyalty, other))
+    lu.assertFalse(Selection.offered(room, { standard }, wild, owner))
+    lu.assertFalse(Selection.offered(room, { zhangliao }, loyalty, owner))
+    room.disabled_generals = {}
+    table.insert(room.disabled_packs, Fk.generals[loyalty].package.name)
+    H.reserve(room, plan)
+    lu.assertFalse(H.canConvert(room, owner, loyalty))
+    lu.assertFalse(Selection.offered(room, { standard }, loyalty, owner))
+  end)
+end
+
 function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandidates()
   run(function(room, p, a)
     banWeiShu(room)

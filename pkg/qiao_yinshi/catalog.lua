@@ -2,6 +2,7 @@
 -- 禁用的分包、禁用的武将、君主、野心家替换等限制不受〖任我〗影响。
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local M = { mark = "@@qiao_renwo", reserveKey = "qiao_renwo_reserve" }
+local conversionKey = "qiao_renwo_faction_excluded"
 local codes = {}
 for i = 1, 6 do
   local code = string.format("ys%03d", i)
@@ -46,26 +47,36 @@ function M.extract(room, locked)
   room.general_pile = ordinary
   room.qiaoYinshiDrafted = true
   room:setTag(M.reserveKey, {})
+  room:setTag(conversionKey, {})
   return candidates
 end
 
 function M.reserve(room, plan)
   -- 普通将池先占牌位。开启同名替换时，禁选版本不能再从备牌发给另一席。
-  local extra, occupied = {}, {}
+  local extra, occupied, convertible = {}, {}, {}
   local separate = room:getSettings("disableSameConvert")
   local function slot(g) return separate and g.name or g.trueName end
   for _, name in ipairs(plan.kept) do occupied[slot(Fk.generals[name])] = true end
   for _, name in ipairs(plan.excluded) do
     local g = Fk.generals[name]
-    if g and not occupied[slot(g)] and not codes[name] and g.kingdom ~= "wild"
+    if g and not codes[name] and g.kingdom ~= "wild" and not g.hidden and not g.total_hidden
       and not table.contains(room.disabled_generals or {}, name)
       and not table.contains(room.disabled_packs or {}, g.package.name)
       and table.find(Ban.affiliations(g), function(k) return table.contains(M.kingdoms(room), k) end) then
-      occupied[slot(g)] = true
-      table.insert(extra, name)
+      -- 在合并全房禁用名单前记下仅被势力筛掉的版本。同名牌位已占用时仍可换版，不能再发一张。
+      if not separate then convertible[name] = true end
+      if not occupied[slot(g)] then
+        occupied[slot(g)] = true
+        table.insert(extra, name)
+      end
     end
   end
+  room:setTag(conversionKey, convertible)
   room:setTag(M.reserveKey, extra)
+end
+
+function M.canConvert(room, player, name)
+  return M.renwo(player) and (room:getTag(conversionKey) or {})[name] == true
 end
 
 function M.pool(room, player)

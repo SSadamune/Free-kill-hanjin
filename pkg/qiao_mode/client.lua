@@ -553,7 +553,7 @@ end
 function QiaoClient:initialize(client)
   BaseClient.initialize(self, client)
   installRoomSummary()
-  self.lockedPairing = nil
+  self.selectionPairing = nil
   self:addCallback("QiaoStartRoster", self.syncStartRoster)
   self:addRequestHandler("PlayCard", QiaoPlayCard)
   self:addRequestHandler("AskForUseCard", QiaoUseCard)
@@ -618,6 +618,7 @@ function QiaoClient:handleSetBanner(data)
     self:notifyUI("QiaoDiscardChanged", {})
   end
   if data[1] == "qiao_selection_finished" or data[1] == "RoundCount" then
+    self.selectionPairing = nil
     self:notifyUI("QiaoSelectionFinished", {})
   end
   if data[1] == Personality.nameBanner then
@@ -998,13 +999,15 @@ end
 
 local getSameGenerals = LtkUI.getSameGenerals
 function LtkUI:getSameGenerals(name)
-  local names = getSameGenerals(self, name)
   local room = Fk:currentRoom()
-  local pairing = room and room.lockedPairing
-  if pairing then
-    return table.filter(names, function(alternative) return pairing[alternative] ~= nil end)
-  end
-  return names
+  local pairing = room and room.selectionPairing
+  if not pairing then return getSameGenerals(self, name) end
+  -- 同名弹窗按服务端给本人的配将表列出版本。发动〖任我〗后可切换到禁选势力版本，也可切回。
+  local general = Fk.generals[name]
+  if not general or not pairing[name] then return {} end
+  return table.filter(Fk.same_generals[general.trueName] or {}, function(other)
+    return other ~= name and pairing[other] ~= nil
+  end)
 end
 
 function QiaoClient:virtualCardPicture(name)
@@ -1058,14 +1061,16 @@ function QiaoClient:notifyUI(command, data)
   elseif command == "CancelRequest" or command == "GameOver" or command == "ChangeSelf" then
     BaseClient.notifyUI(self, "QiaoSelectionHint", { 0, 0 })
   end
-  if self.settings and Modes.isLocked(self:getSettings("gameMode")) then
+  if self.settings and Modes.inRoom(self) then
     if command == "CustomDialog" then
       local model = data.component and data.component.model
       local extra = model and model.prop and model.prop.extraData
-      self.lockedPairing = extra and extra.locked and extra.pairing or nil
+      self.selectionPairing = extra and (extra.locked or extra.yinshi) and extra.pairing or nil
+    elseif command == "UpdateMiniGame" and data[1] == "yinshi" then
+      self.selectionPairing = data[2].pairing
     elseif command == "CancelRequest" or command == "GameStart" or command == "GameOver"
       or command == "ChangeSelf" then
-      self.lockedPairing = nil
+      self.selectionPairing = nil
     end
   end
   if command == "SetPlayerMark" and SkillStatus.watches(data[2]) and isQiaoMode() then

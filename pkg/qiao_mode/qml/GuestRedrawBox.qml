@@ -237,7 +237,10 @@ GraphicsBox {
         MetroButton {
           id: convertBtn
           visible: !root.dataModel.convertDisabled
-          enabled: root.choosing && root.dataModel.canConvert
+          // 发动〖任我〗只更新个人配将表，原生 canConvert 依赖的牌名可能完全不变。
+          enabled: root.choosing && (root.yinshi
+            ? root.dataModel.generals.some(name => Ltk.getSameGenerals(name).length > 0)
+            : root.dataModel.canConvert)
           text: Lua.tr("Same General Convert")
           onClicked: {
             root.scene.showInfoPopup(

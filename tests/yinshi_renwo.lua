@@ -1,5 +1,6 @@
 local Support = __dofile("../../../tests/support/hegemony.lua")
 local Heg = require "packages.hegemony.util"
+local LtkUI = require "packages.freekill-core.ltk.client.util"
 local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
@@ -117,12 +118,36 @@ local function play(main, deputy, kingdom, opts, fn)
 end
 
 -- 四人禁晋，乙固定拿到效忠版。甲的嵇康若还能抽到标准版，两席会同时选中司马昭。
-local function checkZhaoSlots(convert)
-  local standard, loyalty, yan, liao = id("jin003"), id("jinwei003"), id("jin001"), id("wei004")
+local standard, loyalty, yan, liao = id("jin003"), id("jinwei003"), id("jin001"), id("wei004")
+
+-- 原生同名弹窗通过 LtkUI 查询。房间禁用名单不变，只替换当前客户端收到的配将表。
+local function checkZhaoPopup(before, after, banned)
+  local client = Fk:getBoardGame("qiao_free_mode").client_klass:new({ notifyUI = function() end })
+  client.settings = { gameMode = "qiao_free_mode" }
+  client.disabled_packs, client.disabled_generals = {}, { standard, loyalty, simazhao }
+  local prior = ClientInstance
+  ClientInstance = client
+  local ok, err = pcall(function()
+    client:notifyUI("CustomDialog", { component = { model = { prop = { extraData = before } } } })
+    lu.assertEquals(LtkUI:getSameGenerals(standard), {})
+    client:notifyUI("UpdateMiniGame", { "yinshi", after })
+    lu.assertEquals(LtkUI:getSameGenerals(standard), banned and {} or { loyalty })
+    if not banned then lu.assertEquals(LtkUI:getSameGenerals(loyalty), { standard }) end
+    client:notifyUI("CancelRequest")
+    lu.assertEquals(LtkUI:getSameGenerals(standard), {})
+  end)
+  ClientInstance = prior
+  assert(ok, err)
+end
+
+local function checkZhaoSlots(opts)
+  local convert, own, banned = opts.convert, opts.ownSlot, opts.banLoyalty == true
+  local liu, guan = id("shu001"), id("shu002")
+  local before, after
   for i = 5, 8 do ClientInstance:removePlayer({ i }) end
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4 })
   backend._session_data = json.encode { qiao_faction_ban_v1 = {
-    version = 1, winners = { "jin", "han" }, banned = {},
+    version = 1, winners = { "jin", own and "wei" or "han" }, banned = {},
   } }
   local slots = 0
   local function configure(room)
@@ -131,16 +156,18 @@ local function checkZhaoSlots(convert)
       shuffle(self, list)
       if done or not self:getTag(Guest.key) then return end
       if drawing then
-        -- 只从实际可抽的牌中调整次序。标准版缺席时，甲收到司马师，仍提交原来的司马昭回包。
-        place(list, table.contains(list, standard) and standard or id("jin002"), #list)
-        place(list, yan, #list - 1)
+        -- 只调整实际可抽的牌。跨席时若标准版缺席，甲收到司马师，仍提交原来的司马昭回包。
+        local cards = own and { standard, liao, liu, guan }
+          or { table.contains(list, standard) and standard or id("jin002"), yan }
+        for i, name in ipairs(cards) do place(list, name, #list + 1 - i) end
         done = true
       elseif table.contains(list, Hermit.ys006) then
         for i = 1, 5 do place(list, Hermit[string.format("ys%03d", i)], i) end
         place(list, Hermit.ys006, #list)
         drawing = true
       elseif #list == #self.general_pile then
-        for i, name in ipairs({ caocao, id("wei003"), loyalty, liao }) do place(list, name, i) end
+        local first = own and { liu, guan } or { caocao, id("wei003"), loyalty, liao }
+        for i, name in ipairs(first) do place(list, name, i) end
       end
     end
     local notify = room.notifyMoveFocus
@@ -153,13 +180,15 @@ local function checkZhaoSlots(convert)
           if Fk.generals[name].trueName == Fk.generals[standard].trueName then slots = slots + 1 end
         end
       end
-      FkTest.setNextReplies(a, { { standard, yan } })
-      FkTest.setNextReplies(b, { { loyalty, liao } })
+      before = req.data[a.id].component.model.prop.extraData
+      FkTest.setNextReplies(a, { own and { loyalty, liao } or { standard, yan } })
+      if not own then FkTest.setNextReplies(b, { { loyalty, liao } }) end
       local send = req._sendPacket
       function req:_sendPacket(p)
         send(self, p)
         if p == self.players[#self.players] then
           self.room:handleUpdateMini(a.id, { "UpdateMiniGame", a.id, "yinshi", "ys006" })
+          after = self.data[a.id].component.model.prop.extraData
         end
       end
       return notify(self, players, command, timeout)
@@ -168,7 +197,8 @@ local function checkZhaoSlots(convert)
   local room = Support.createRoom {
     mode = "qiao_free_mode", realSelection = true, backend = backend, configure = configure,
     settings = { _mode = { qiao_enable_same_convert = convert }, qiao_guest_replacement = false,
-      qiao_kingdom_limit = 4, qiao_defer_kingdom = false, qiao_offer_count = 5 },
+      qiao_kingdom_limit = 4, qiao_defer_kingdom = false, qiao_offer_count = 5,
+      disabledGenerals = banned and { loyalty } or {} },
   }
   lu.assertEquals(room:getSettings("disableSameConvert"), not convert)
   lu.assertFalse(Guest.replacementEnabled(room))
@@ -176,10 +206,23 @@ local function checkZhaoSlots(convert)
   local a, b = room.players[1], room.players[2]
   local fallbacks = room:getTag("qiao_selection_fallbacks")
   lu.assertTrue(Hermit.renwo(a))
+  lu.assertEquals(slots, convert and 1 or 2)
+  if own then
+    lu.assertTrue(table.contains(room:getBanner("qiao_banned_kingdoms"), "wei"))
+    lu.assertEquals(before.offers, { Hermit.ys006, standard, liao, liu, guan })
+    lu.assertNil(before.pairing[loyalty])
+    lu.assertNil(after.pairing[simazhao], "四人局不能换回野心家原版")
+    lu.assertEquals(table.contains(after.pairing[loyalty] or {}, liao), not banned)
+    lu.assertEquals(table.contains(fallbacks, a.id), banned)
+    lu.assertEquals({ Ascension.actual_main(a), Ascension.actual_deputy(a), a:getMark("__heg_kingdom") },
+      banned and { liu, guan, "shu" } or { loyalty, liao, "wei" })
+    if not banned then lu.assertFalse(table.contains(Hermit.pool(room, a), standard)) end
+    checkZhaoPopup(before, after, banned)
+    return
+  end
   lu.assertEquals({ Ascension.actual_main(b), Ascension.actual_deputy(b), b:getMark("__heg_kingdom") },
     { loyalty, liao, "wei" })
   lu.assertFalse(table.contains(fallbacks, b.id))
-  lu.assertEquals(slots, convert and 1 or 2)
   lu.assertEquals(table.contains(fallbacks, a.id), convert)
   lu.assertEquals({ Ascension.actual_main(a), Ascension.actual_deputy(a), a:getMark("__heg_kingdom") },
     { convert and id("jin002") or standard, yan, "jin" })
@@ -187,11 +230,19 @@ local function checkZhaoSlots(convert)
 end
 
 function Testqiao_yinshi_renwo:testSameConvertSharesOneZhaoSlotAcrossSeats()
-  checkZhaoSlots(true)
+  checkZhaoSlots { convert = true }
 end
 
 function Testqiao_yinshi_renwo:testSeparateVersionsLetBothZhaosPlay()
-  checkZhaoSlots(false)
+  checkZhaoSlots { convert = false }
+end
+
+function Testqiao_yinshi_renwo:testSameConvertUsesOwnersRenwo()
+  checkZhaoSlots { convert = true, ownSlot = true }
+end
+
+function Testqiao_yinshi_renwo:testSameConvertRespectsHostBanAfterRenwo()
+  checkZhaoSlots { convert = true, ownSlot = true, banLoyalty = true }
 end
 
 local function ascend(room, p, option)

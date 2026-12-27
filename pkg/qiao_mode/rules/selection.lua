@@ -128,20 +128,21 @@ function M.firstLegalPair(room, names, kingdom, player)
   return M.legalPairs(room, names, kingdom, player)[1]
 end
 
-local function eligibleCandidate(name, dealt)
-  return dealableGeneral(name) and (dealt or Fk:canUseGeneral(name))
+local function eligibleCandidate(room, name, dealt, player)
+  return dealableGeneral(name) and (dealt or Fk:canUseGeneral(name) or Hermit.canConvert(room, player, name))
 end
 
 ---Whether a reply name is an offered card or a legal same-name replacement.
 ---@param room Room
 ---@param offers string[]
 ---@param name any
+---@param player? ServerPlayer
 ---@return boolean
-function M.offered(room, offers, name)
+function M.offered(room, offers, name, player)
   if type(name) ~= "string" then return false end
   local general = Fk.generals[name]
   local dealt = table.contains(offers, name)
-  if not eligibleCandidate(name, dealt) then return false end
+  if not eligibleCandidate(room, name, dealt, player) then return false end
   if dealt then return true end
   return table.find(offers, function(original)
     return not room:getSettings("disableSameConvert")
@@ -156,7 +157,7 @@ end
 function M.pairing(room, offers, kingdom, player)
   local names, seen = {}, {}
   local function add(name, trusted)
-    if not seen[name] and eligibleCandidate(name, trusted) and inKingdom(room, name, kingdom) then
+    if not seen[name] and eligibleCandidate(room, name, trusted, player) and inKingdom(room, name, kingdom) then
       seen[name] = true
       table.insert(names, name)
     end
@@ -167,7 +168,11 @@ function M.pairing(room, offers, kingdom, player)
     -- 误判为不可用。
     add(name, true)
     if not room:getSettings("disableSameConvert") then
-      for _, same in ipairs(Fk:getSameGenerals(name)) do add(same, false) end
+      -- getSameGenerals 已按全房禁用名单过滤，按真名枚举后，候选和回包都按持有者权限筛选。
+      local general = Fk.generals[name]
+      if general then
+        for _, same in ipairs(Fk.same_generals[general.trueName] or {}) do add(same, false) end
+      end
     end
   end
   local pairing = {}
@@ -473,7 +478,7 @@ function M.validate(room, offers, answer, kingdom, player)
       }
     end
   elseif main and deputy and main ~= deputy
-    and M.offered(room, offers, main) and M.offered(room, offers, deputy)
+    and M.offered(room, offers, main, player) and M.offered(room, offers, deputy, player)
     and M.canPair(room, main, deputy, kingdom, player) then
     return {
       main = main, deputy = deputy,

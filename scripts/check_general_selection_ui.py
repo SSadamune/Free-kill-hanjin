@@ -31,6 +31,13 @@ Window {
     anchors.fill: parent
     readonly property Item roomScene: room
     property Item popupItem
+    property Item samePopup
+    property var sameNames: ({})
+    function showInfoPopup(component, args) {
+      samePopup = component.createObject(room, args);
+      samePopup.z = 100;
+      samePopup.finish.connect(() => samePopup.destroy());
+    }
     property var displayCardFactions: ({"qiao_heg__qun001": ["qun"]})
     Item { id: roomArea; width: scene.width; height: scene.height - 233 + 20 }
     onPopupItemChanged: {
@@ -46,6 +53,11 @@ Window {
   property string request
   property string initialDraft
   function refreshDraft(raw) { room.updateMiniGame(null, ["yinshi", JSON.parse(raw)]) }
+  function setSameNames(a, b) {
+    // Lua 的查询结果发生变化时，原生模型没有收到武将名变更信号。
+    room.sameNames[a] = [b];
+    room.sameNames[b] = [a];
+  }
   function badgeList(index) { return card(index).appearance.factions.join("/") }
   function selection() { return model.result.join(",") }
   function ready(card) {
@@ -70,6 +82,7 @@ Window {
     model.extraData = { offers: model.generals.slice(), guests: guests.map(i => model.generals[i]) };
     if (initialDraft) {
       model.extraData = JSON.parse(initialDraft);
+      model.convertDisabled = !model.extraData.allowConvert;
       model.generals = model.extraData.offers.slice();
     }
     model.initialize();
@@ -360,6 +373,30 @@ def check_yinshi(engine):
     print("PASS GuestRedrawBox.qml 曹爽配华佗选满后按〖任我〗合法客籍显示效忠提示")
     scene.close()
 
+    # 只更新〖任我〗权限，五个牌位不变。通过原生同名替换弹窗切换两次。
+    standard, loyalty, liao = "qiao_heg__jin003", "qiao_heg__jinwei003", "qiao_heg__wei004"
+    names = [ji, standard, liao, "qiao_heg__shu001", "qiao_heg__shu002"]
+    draft = {"pending": True, "removed": {}, "seat": 1, "actions": ["ys006", "decline"]}
+    data = {"offers": names, "guests": [], "freeAssign": False, "allowConvert": True, "yinshi": draft}
+    scene, box = draft_scene(engine, data, 960)
+    convert = next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "替换武将")
+    assert not convert.property("enabled")
+    click("ys006")
+    sent("yinshi,ys006")
+    scene.setSameNames(standard, loyalty)
+    refresh(pending=False, renwo=True, actions=[], removed={ji: True})
+    for expected in (loyalty, standard):
+        click(convert)
+        # 左侧的原牌也使用 CompactGeneralCardItem，右侧候选才带有 modelData。
+        choices = [c for c in visible_of_type(scene.contentItem(), "CompactGeneralCardItem") if c.property("modelData")]
+        assert [c.property("modelData") for c in choices] == [expected]
+        click(choices[0])
+        click(scene.card(1))
+        assert scene.selection() == expected, scene.selection()
+        click(scene.card(1))
+    print("PASS GuestRedrawBox.qml 〖任我〗发动后同一牌位可切换效忠版司马昭和标准版")
+    scene.close()
+
     # 带起始手牌重建选将框。未选中的客将重抽应保留双将，已选主将变化后管宁退回候选。
     guests = ["qiao_heg__qun012", "qiao_heg__han014"]
     names = [li, guan, *guests, a]
@@ -402,8 +439,13 @@ def main():
             shutil.copyfile(RUNTIME_ROOT / module / f"{part}.qml", work / "imports" / module / f"{part}.qml")
         # Use the runtime card's own HoverHandler, TapHandler and DragHandler.
         for path in ("LunarLtk/Components/GeneralCardItem.qml", "Fk/Components/Common/MetroButton.qml",
-                     "LunarLtk/Components/CardItem.qml"):
+                     "LunarLtk/Components/CardItem.qml", "LunarLtk/Components/CompactGeneralCardItem.qml"):
             shutil.copyfile(RUNTIME_ROOT / path, work / "imports" / path)
+        info = Path("LunarLtk/Pages/InfoPopups")
+        folder = work / "imports" / info
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "qmldir").write_text("module LunarLtk.Pages.InfoPopups\nSameConvert 1.0 SameConvert.qml\n", encoding="utf-8")
+        shutil.copyfile(RUNTIME_ROOT / info / "SameConvert.qml", folder / "SameConvert.qml")
         popups = Path("LunarLtk/Pages/Popups")
         folder = work / "imports" / popups
         for name in ("GraphicsBox.qml", "ChooseGeneralBox.qml"):
