@@ -4,7 +4,7 @@
 
 ## 内容规则试稿
 
-- [标准包武将牌 · 魏](content/generals/standard/wei.md)　[曹操](content/generals/standard/wei.md#wei001) · [司马懿](content/generals/standard/wei.md#wei002) · [夏侯惇](content/generals/standard/wei.md#wei003) · [张辽](content/generals/standard/wei.md#wei004) · [许褚](content/generals/standard/wei.md#wei005)
+- [标准包武将牌 · 魏](content/generals/standard/wei.md)　[曹操](content/generals/standard/wei.md#wei001) · [司马懿](content/generals/standard/wei.md#wei002) · [夏侯惇](content/generals/standard/wei.md#wei003) · [张辽](content/generals/standard/wei.md#wei004) · [许褚](content/generals/standard/wei.md#wei005) · [郭嘉](content/generals/standard/wei.md#wei006) · [甄姬](content/generals/standard/wei.md#wei007) · [夏侯渊](content/generals/standard/wei.md#wei008) · [张郃](content/generals/standard/wei.md#wei009) · [徐晃](content/generals/standard/wei.md#wei010)
 - [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军)
 
 ## 定义

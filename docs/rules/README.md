@@ -57,6 +57,8 @@
 - [HAN018 蹇硕结算约定](generals/han018-jianshuo.md)记录集兵在同一回合多次发动后的逐次判定。
 - [JIN001 司马炎结算约定](generals/jin001-simayan.md)：垂统的濒死装备移动与兴图的回合用牌检查、选项及转化用桃。
 - [WEI002 司马懿结算约定](generals/wei002-simayi.md)：应期的配将体力贡献、开局判定及多势力／客将依据。
+- [WEI007 甄姬](generals/wei007-zhenji.md)规定〖洛神〗的黑色判定牌留在处理区，待连续判定结束后一次获得。
+- [WEI009 张郃](generals/wei009-zhanghe.md)规定〖巧变②〗由张郃选择获得的手牌。
 - [WEI014 曹丕结算约定](generals/wei014-caopi.md)：放逐的定向叠置／平置。
 - [WEI016 乐进结算约定](generals/wei016-yuejin.md)：骁果弃置基本牌为发动消耗，不能零弃牌发动。
 - [SHU007 黄月英结算约定](generals/shu007-huangyueying.md)：集智包含有对应实体牌且未经转化的普通、延时锦囊；区分玩家文本与规范描述中的“虚拟牌”。
