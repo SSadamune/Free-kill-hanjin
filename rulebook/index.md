@@ -4,6 +4,8 @@
 
 ## 内容规则试稿
 
+现有试稿共95张武将牌、171个具名技能条目，另有14种翼从。标准包90张、160项，其他分包5张、11项。同名技能按武将分别计，计入后天技能〖涉猎〗与〖崩坏〗，①②等分项不另计。下列前十号复核只涵盖六势力各001～010，共60张、108项。
+
 [前十号武将裁定记录](content/generals/review.md) · [发动消耗复核](content/generals/cost-review.md) · [内容条文的取舍](writing-guide.md#内容条文的取舍)
 
 - [标准包武将牌 · 魏](content/generals/standard/wei.md)　[曹操](content/generals/standard/wei.md#wei001) · [司马懿（WEI002）](content/generals/standard/wei.md#wei002) · [夏侯惇](content/generals/standard/wei.md#wei003) · [张辽](content/generals/standard/wei.md#wei004) · [许褚](content/generals/standard/wei.md#wei005) · [郭嘉](content/generals/standard/wei.md#wei006) · [甄姬](content/generals/standard/wei.md#wei007) · [夏侯渊](content/generals/standard/wei.md#wei008) · [张郃](content/generals/standard/wei.md#wei009) · [徐晃](content/generals/standard/wei.md#wei010) · [曹仁](content/generals/standard/wei.md#wei011) · [典韦](content/generals/standard/wei.md#wei012) · [荀彧](content/generals/standard/wei.md#wei013) · [曹丕](content/generals/standard/wei.md#wei014) · [乐进](content/generals/standard/wei.md#wei016)
@@ -112,7 +114,7 @@
 - [“ ”](terms/description-terms/card_mark.md)
 - [【】](terms/description-terms/card_name.md)
 - [渠道](terms/description-terms/channel.md)
-- [选择：1.……2.……](terms/description-terms/choose.md)
+- [选择：1.……；2.……](terms/description-terms/choose.md)
 - [A令B](terms/description-terms/cmd.md)
 - [▶](terms/description-terms/cost_effect.md)
 - [造成（或受到）……点普通/火焰/雷电伤害](terms/description-terms/damage.md)
