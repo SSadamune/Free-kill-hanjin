@@ -69,6 +69,57 @@ function Testqiao_jin_information:testZhaoranVisibilityAndLostLastSuit()
   lu.assertEquals(p:getMark("@qiao_zhaoran-phase"), "♥")
 end
 
+function Testqiao_jin_information:testZhaoranNoInvokeLogWithoutNewSuit()
+  local room = prepare("qiao_heg__jin003")
+  local p = room.players[1]
+  local ids = give(room, p, {
+    { "qiao__jink", Card.Heart, 2 }, { "qiao__jink", Card.Heart, 3 },
+    { "qiao__jink", Card.Diamond, 4 },
+  })
+  local invokes, sendLog = 0, room.sendLog
+  function room:sendLog(log, ...)
+    if log.from == p.id and log.type:startsWith("#InvokeSkill")
+      and type(log.arg) == "string" and Fk:translate(log.arg) == "昭然" then
+      invokes = invokes + 1
+    end
+    return sendLog(self, log, ...)
+  end
+
+  FkTest.setNextReplies(p, { "1" })
+  inRoom(function()
+    room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Play })
+  end)
+  lu.assertEquals(invokes, 1)
+
+  -- 尚有红桃手牌，X 为 0。
+  inRoom(function() room:throwCard({ ids[1] }, "test", p, p) end)
+  lu.assertEquals(invokes, 1)
+
+  -- 同时失去两种花色的最后手牌，一次播报、两次选择。
+  local choices = 0
+  skill_test.withSkillRequests(room, ZHAORAN, {
+    askToChoice = function(_, who, params)
+      lu.assertEquals(#who:getTableMark("qiao_jin003_1_lost_suits-phase"), 2)
+      lu.assertEquals(#who:getCardIds(Player.Hand), choices)
+      lu.assertFalse(params.cancelable)
+      choices = choices + 1
+      return ZHAORAN .. "-draw"
+    end,
+  }, function()
+    inRoom(function() room:throwCard({ ids[2], ids[3] }, "test", p, p) end)
+  end)
+  lu.assertEquals(choices, 2)
+  lu.assertEquals(invokes, 2)
+
+  -- 即使摸回了红桃，再次失去所有红桃手牌时也不再播报。
+  give(room, p, { { "qiao__jink", Card.Heart, 5 } })
+  local hearts = table.filter(p:getCardIds(Player.Hand), function(id)
+    return Fk:getCardById(id).suit == Card.Heart
+  end)
+  inRoom(function() room:throwCard(hearts, "test", p, p) end)
+  lu.assertEquals(invokes, 2)
+end
+
 function Testqiao_jin_information:testSnatchTakesOpenHandCardAfterZhaoranSkillLoss()
   local room = prepare("qiao_heg__jin003")
   local source, receiver, viewer = table.unpack(room.players, 1, 3)
