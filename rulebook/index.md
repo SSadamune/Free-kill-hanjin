@@ -4,7 +4,7 @@
 
 ## 内容规则试稿
 
-[前十号武将裁定记录](content/generals/review.md) · [内容条文的取舍](writing-guide.md#内容条文的取舍)
+[前十号武将裁定记录](content/generals/review.md) · [发动消耗复核](content/generals/cost-review.md) · [内容条文的取舍](writing-guide.md#内容条文的取舍)
 
 - [标准包武将牌 · 魏](content/generals/standard/wei.md)　[曹操](content/generals/standard/wei.md#wei001) · [司马懿](content/generals/standard/wei.md#wei002) · [夏侯惇](content/generals/standard/wei.md#wei003) · [张辽](content/generals/standard/wei.md#wei004) · [许褚](content/generals/standard/wei.md#wei005) · [郭嘉](content/generals/standard/wei.md#wei006) · [甄姬](content/generals/standard/wei.md#wei007) · [夏侯渊](content/generals/standard/wei.md#wei008) · [张郃](content/generals/standard/wei.md#wei009) · [徐晃](content/generals/standard/wei.md#wei010)
 - [标准包武将牌 · 蜀](content/generals/standard/shu.md)　[刘备](content/generals/standard/shu.md#shu001) · [关羽](content/generals/standard/shu.md#shu002) · [张飞](content/generals/standard/shu.md#shu003) · [诸葛亮](content/generals/standard/shu.md#shu004) · [赵云](content/generals/standard/shu.md#shu005) · [马超](content/generals/standard/shu.md#shu006) · [黄月英](content/generals/standard/shu.md#shu007) · [黄忠](content/generals/standard/shu.md#shu008) · [魏延](content/generals/standard/shu.md#shu009) · [庞统](content/generals/standard/shu.md#shu010)

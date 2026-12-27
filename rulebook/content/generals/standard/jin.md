@@ -22,7 +22,7 @@
 
 **统领**　[腹心死士](../../retinues.md#腹心死士)｜红桃【出其不意】〈助战→目标+1〉
 
-**〖泰然〗**　出牌阶段开始时，你可失去至多X点体力（X为你的体力值），然后可弃置至多Y张牌（Y为你此时已损失的体力值）。（→）此回合结束前，你回复A点体力，摸B张牌（A、B分别为此次以此法失去的体力点数和弃置的牌数）。
+**〖泰然〗**　出牌阶段开始时，你可选择一个整数X（X∈[0，你的体力值]）▶若X大于0，你失去X点体力。你可弃置至多Y张牌（Y为你此时已损失的体力值）。（→）此回合结束前，你回复A点体力，摸B张牌（A、B分别为此次以此法实际失去的体力点数和弃置的牌数）。
 
 **〖夷灭〗**　限定技，当你对一名角色造成伤害时❶，若其体力值不小于你的体力值，你可令伤害值翻倍。
 
@@ -128,7 +128,7 @@
 | [司马师](../../../../docs/rules/generals/jin002-simashi.md) | 〖泰然〗于[回合结束前](../../../events/turn.md#回合结束前)逐次结算。〖夷灭〗翻倍的是[当前伤害值](../../../events/damage.md#造成伤害时1)。 |
 | [司马昭](../../../../docs/rules/generals/jin003-simazhao.md) | 〖昭然〗的[可见](../../../terms/description-terms/kejian.md)包括新得到的手牌。〖挟征〗按[需](../../../terms/description-terms/need.md)处理，使用后被抵消不进入“否则”分支。 |
 | [贾充](../../../../docs/rules/generals/jin004-jiachong.md) | 〖通法〗按[无视条件](../../../../docs/rules/adaptation.md#5-adapt-004无视条件)处理。〖悖弑〗只检查后续用牌对原使用者造成的伤害。 |
-| [羊祜](../../../../docs/rules/generals/jin005-yanghu.md) | 〖柔克〗由使用者决定是否改牌。〖顺流〗在[扣减体力](../../../events/reduce-hp.md)后取横置名单，若受伤角色仍横置，两部分均包括该角色。 |
+| [羊祜](../../../../docs/rules/generals/jin005-yanghu.md) | 〖柔克〗由使用者决定是否改牌。〖顺流②〗按[没有消耗](../../../definitions/skill-elements.md#没有消耗)处理，至少有一张可弃置的牌才可发动。在[扣减体力](../../../events/reduce-hp.md)后取横置名单，若受伤角色仍横置，两部分均包括该角色。 |
 | [王元姬](../../../../docs/rules/generals/jin007-wangyuanji.md) | 〖识人〗选人后才[明置](../../../events/change-state.md)，不因势力确定而重选。〖恤下〗在发动前比较[武将牌](../../../terms/card-terms/GeneralCard.md)数。 |
 | [夏侯徽](../../../../docs/rules/generals/jin008-xiahouhui.md) | 〖宜室〗按执行[弃置](../../../terms/card-op-terms/discard.md)的角色判断势力。〖识度〗按获得后全部手牌数计算。 |
 | [司马懿](../../../../docs/rules/generals/jin009-simayi.md) | 〖权变〗区分使用与打出。〖骤霆〗每次结算后重算[在场角色数](../../../../docs/rules/turn-death-and-reveal-timing.md#1-将角色移出游戏)。〖应期〗与[魏司马懿](wei.md#wei002)同文。 |
