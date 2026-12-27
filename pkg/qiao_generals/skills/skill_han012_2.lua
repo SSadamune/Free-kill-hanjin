@@ -9,8 +9,7 @@
 -- 的虚拟牌花色/点数由引擎 addSubcards 按普通多子牌规则确定，不在此手算。
 --
 -- 使用结算结束（fk.CardUseFinished）时，只询问是否将仍在处理区的
--- 全部实体子牌交给选定的一名其他角色。
-local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
+-- 全部实体子牌分给其他角色。首次选择可取消，开始分配后须分完。
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_han012_2",
@@ -150,36 +149,46 @@ skill:addEffect(fk.CardUseFinished, {
     local targets = otherTargets(player)
     if #remaining == 0 or #targets == 0 then return false end
 
-    local chosen = Invoke.ask(room, player, {
-      targets = targets,
-      min_num = 1,
-      max_num = 1,
-      skill_name = skill.name,
-      prompt = "#qiao__skill_han012_2-give",
-      invoke_prompt = "#qiao__skill_han012_2-give-only::" .. targets[1].id,
+    -- 先记录分配，所有材料留在处理区，确认后一次移动。
+    local plan = room:askToYiji(player, {
+      targets = targets, cards = remaining, expand_pile = remaining,
+      min_num = #remaining, max_num = #remaining, cancelable = true, skip = true,
+      skill_name = skill.name, prompt = "#qiao__skill_han012_2-give",
     })
-    if #chosen == 0 then return false end
-    event:setCostData(self, { tos = chosen })
+    local moves, assigned = {}, {}
+    for _, to in ipairs(targets) do
+      local ids = plan[to.id]
+      if ids and #ids > 0 then
+        for _, id in ipairs(ids) do
+          if not table.contains(remaining, id) or not table.insertIfNeed(assigned, id) then return false end
+        end
+        table.insert(moves, {
+          ids = ids, to = to, toArea = Card.PlayerHand, moveReason = fk.ReasonGive,
+          proposer = player, skillName = skill.name, moveVisible = true,
+        })
+      end
+    end
+    if #assigned ~= #remaining then return false end
+    event:setCostData(self, { moves = moves })
     return true
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local to = event:getCostData(self).tos[1]
-    if not table.contains(otherTargets(player), to) then return end
+    local moves = event:getCostData(self).moves
     local remaining = room:getSubcardsByRule(data.card, { Card.Processing })
-    if #remaining > 0 then
-      room:moveCardTo(remaining, Card.PlayerHand, to, fk.ReasonGive, skill.name, nil, true, player)
+    for _, move in ipairs(moves) do
+      if move.to.dead or move.to:isRemoved() then return end
+      if not table.every(move.ids, function(id) return table.contains(remaining, id) end) then return end
     end
+    room:moveCards(table.unpack(moves))
   end,
 })
-
 
 Fk:loadTranslationTable {
   ["qiao__skill_han012_2"] = "博通",
   [":qiao__skill_han012_2"] = "你可以将四种花色或三种类别各一张牌当任意一种基本牌使用，然后你可以将这些牌交给其他角色。",
   ["#qiao__skill_han012_2-prompt"] = "博通：选择四张四种花色的牌，或三张基本/锦囊/装备牌",
-  ["#qiao__skill_han012_2-give"] = "博通：选择一名其他角色，将这些牌交给其",
-  ["#qiao__skill_han012_2-give-only"] = "博通：是否将这些牌交给 %dest？",
+  ["#qiao__skill_han012_2-give"] = "博通：将剩余的材料牌分给其他角色，开始分配后须分完",
 }
 
 return skill

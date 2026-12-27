@@ -8,7 +8,9 @@ local givePrompts = {
   ["#qiao__skill_han005_1-give"] = true,
   ["#qiao_lizhi-give"] = true,
 }
+local BOTONG = "qiao__skill_han012_2"
 local distributeSkills = {
+  [BOTONG] = true,
   qiao__skill_han055_2 = true,
   qiao__skill_wei003_2 = true,
   qiao__sihai_guiping_skill = true,
@@ -61,7 +63,9 @@ local function distribute(ai, extra, cancelable)
   for _, target in ipairs(targets) do
     if (extra.residued_list[tostring(target.id)] or 0) > 0 then
       local id, value = Requests.bestCard(cards, function(id)
-        return transferScore(ai, target, giftValue(ai, target, id), Cost.value(ai, id), 1)
+        -- 〖博通〗的材料已在处理区，分配时无需再次支付留牌价值。
+        local cost = extra.skillName == BOTONG and 0 or Cost.value(ai, id)
+        return transferScore(ai, target, giftValue(ai, target, id), cost, 1)
       end)
       if id then table.insert(candidates, { target = target, id = id, score = value }) end
     end

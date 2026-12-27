@@ -881,7 +881,7 @@ $$
 | HAN011 唐姬 | 〖哀舞〗 `qiao__skill_han011_1` | 专门 | 根据双方回复价值与已弃张数，决定先弃几张或是否补足三张。 | [skill_han011_1](../../../pkg/qiao_generals/skills/skill_han011_1.lua) |
 | HAN011 唐姬 | 〖诀别〗 `qiao__skill_han011_2` | 专门 | 按手牌总价值选择交牌或摸牌。 | [trigger_policies](../../../pkg/qiao_mode/ai/trigger_policies.lua) |
 | HAN012 蔡邕 | 〖铸典〗 `qiao__skill_han012_1` | 专门 | 只重铸低价值牌。 | [skills](../../../pkg/qiao_mode/ai/skills.lua) |
-| HAN012 蔡邕 | 〖博通〗 `qiao__skill_han012_2` | 专门 | 在三类别和四花色之间比较材料成本，计入后续交给友方的收益。 | [skill_han012_2](../../../pkg/qiao_generals/skills/skill_han012_2.lua)、[declarations](../../../pkg/qiao_mode/ai/declarations.lua)、[general_requests](../../../pkg/qiao_mode/ai/general_requests.lua) |
+| HAN012 蔡邕 | 〖博通〗 `qiao__skill_han012_2` | 专门 | 在三类别和四花色之间比较材料成本，按友方收益分配处理区的材料，分配时不重复扣除材料价值。 | [skill_han012_2](../../../pkg/qiao_generals/skills/skill_han012_2.lua)、[declarations](../../../pkg/qiao_mode/ai/declarations.lua)、[transfer](../../../pkg/qiao_mode/ai/transfer.lua) |
 | HAN013 皇甫嵩 | 〖奋钺〗 `qiao__skill_han013_1` | 专门 | 拼点按点数与材料成本；低点立即无响应火杀，高点留给下一张。 | [skills](../../../pkg/qiao_mode/ai/skills.lua)、[play_policies](../../../pkg/qiao_mode/ai/play_policies.lua)、[attack_skills](../../../pkg/qiao_mode/ai/attack_skills.lua) |
 | HAN016 刘宠 | 〖劲弩〗 `qiao__skill_han016_1` | 专门 | 从合法候选中攻击确定敌人。 | [trigger_policies](../../../pkg/qiao_mode/ai/trigger_policies.lua) |
 | HAN016 刘宠 | 〖威屯〗 `qiao__skill_han016_2` | 专门 | 弃牌阶段前，合计省下的弃牌、己方回复与取牌收益。达到保留这次机会的价值才发动，两张锦囊共用同一组目标。 | [trigger_policies](../../../pkg/qiao_mode/ai/trigger_policies.lua) |

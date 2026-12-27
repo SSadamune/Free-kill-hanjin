@@ -207,17 +207,26 @@ function Testqiao_han012:testBotongFourSuitsAndGiveAfterUse()
     { "qiao__peach", Card.Heart, 7 },
   })
   local unrelated = table.remove(cards)
+  local third = room.players[3]
+  setHand(room, third, {})
   local use = FkTest.ReplyUseSkill(BT, { p2() }, cards)
   use.interaction_data = "qiao__slash"
 
   local ask = room.askToUseActiveSkill
   local requests = 0
   room.askToUseActiveSkill = function(self, player, params)
-    if params.skill_name == "choose_players_skill" and params.extra_data.skillName == BT then
+    if params.skill_name == "distribution_select_skill" and params.extra_data.skillName == BT then
       requests = requests + 1
-      local reply = client_room.confirmSelection(room, player, params, {}, { p2() }, function(handler)
+      lu.assertEquals(params.cancelable, requests == 1)
+      lu.assertFalse(table.contains(params.extra_data.targets, p1().id))
+      local ids = requests == 1 and { cards[1] } or { cards[2], cards[3], cards[4] }
+      local to = requests == 1 and p2() or third
+      local reply = client_room.confirmSelection(room, player, params, ids, { to }, function(handler)
         lu.assertFalse(handler:cardValidity(unrelated))
-        for _, id in ipairs(cards) do lu.assertFalse(handler:cardValidity(id)) end
+        if requests == 2 then
+          lu.assertFalse(handler:cardValidity(cards[1]))
+          lu.assertEquals(room:getCardArea(cards[1]), Card.Processing)
+        end
       end)
       FkTest.setNextReplies(player, { reply, "" })
     end
@@ -226,11 +235,15 @@ function Testqiao_han012:testBotongFourSuitsAndGiveAfterUse()
   FkTest.setNextReplies(p2(), { "" })
   runPlayPhase(room, p1(), { use })
   room.askToUseActiveSkill = ask
-  lu.assertEquals(requests, 1)
-  lu.assertEquals(#p2():getCardIds("h"), 4)
-  for _, id in ipairs(cards) do
-    lu.assertTrue(table.contains(p2():getCardIds("h"), id))
-  end
+  lu.assertEquals(requests, 2)
+  local batches = room.logic:getEventsOfScope(GameEvent.MoveCards, 2, function(e)
+    return table.find(e.data, function(move)
+      return move.skillName == BT and move.toArea == Card.PlayerHand and move.moveReason == fk.ReasonGive
+    end) ~= nil
+  end, Player.HistoryGame)
+  lu.assertEquals(#batches, 1)
+  lu.assertEquals(p2():getCardIds("h"), { cards[1] })
+  lu.assertItemsEquals(third:getCardIds("h"), { cards[2], cards[3], cards[4] })
   lu.assertEquals(p1():getCardIds("h"), { unrelated })
 end
 

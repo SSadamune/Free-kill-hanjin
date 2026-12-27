@@ -102,8 +102,7 @@ end
 local function targetScore(ai, key, extra)
   if key == "#qiao__skill_han004_1-choose" then
     return function(to) if hand(to) > 0 then return ai:hostileScore(to, Removal.handLoss(ai, to)) end end
-  elseif key == "#qiao__skill_han012_2-give" or key == "#qiao__skill_han012_2-give-only"
-    or key == "#qiao__skill_wu014_2-target" then
+  elseif key == "#qiao__skill_wu014_2-target" then
     return function(to) if ai:isFriend(to) then return D.draw(ai, to, 2) + 1 / (hand(to) + 1) end end
   elseif key == "#qiao__skill_jin007_1-target" or key == "#qiao__skill_jin007_1-invoke" then
     return function(to) return ai:hostileScore(to, Removal.handLoss(ai, to)) end
