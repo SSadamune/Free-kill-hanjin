@@ -22,7 +22,7 @@ Fk:loadTranslationTable {
   ["#qiao__skill_shu006_2-ask"] = "铁骑：选择 %dest 的一张武将牌，令其非锁定技失效并判定",
   [MAIN] = "主将",
   [DEPUTY] = "副将",
-  ["#qiao__skill_shu006_2-discard"] = "铁骑：展示并弃置判定花色的所有手牌，否则不能响应此【杀】",
+  ["#qiao__skill_shu006_2-discard"] = "铁骑：展示所有手牌并弃置判定花色的所有手牌和装备区里的牌，否则不能响应此【杀】",
 }
 
 skill:addEffect(fk.TargetSpecified, {
@@ -62,7 +62,7 @@ skill:addEffect(fk.TargetSpecified, {
     end
     local suit = judge.card:getSuitString()
     local matches = {}
-    for _, id in ipairs(to:getCardIds("h")) do
+    for _, id in ipairs(to:getCardIds("he")) do
       if Fk:getCardById(id).suit == judge.card.suit then table.insert(matches, id) end
     end
     if to:isKongcheng() then
@@ -74,7 +74,7 @@ skill:addEffect(fk.TargetSpecified, {
     local cards = room:askToDiscard(to, {
       min_num = required,
       max_num = required,
-      include_equip = false,
+      include_equip = true,
       skill_name = skill.name,
       pattern = ".|.|" .. suit,
       prompt = "#qiao__skill_shu006_2-discard:::" .. suit,
@@ -82,7 +82,7 @@ skill:addEffect(fk.TargetSpecified, {
       skip = true,
     })
     if #matches == 0 or not cards or #cards ~= #matches or not table.every(matches, function(id)
-      return table.contains(cards, id) and table.contains(to:getCardIds("h"), id)
+      return table.contains(cards, id) and table.contains(to:getCardIds("he"), id)
         and not to:prohibitDiscard(id)
     end) then
       data:setDisresponsive(to)

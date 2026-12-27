@@ -65,7 +65,9 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
   local heart1 = give(p2, "qiao__jink", Card.Heart, 3)
   local heart2 = give(p2, "qiao__peach", Card.Heart, 4)
   local spadeJink = give(p2, "qiao__jink", Card.Spade, 5)
+  local sword = give(p2, "qiao__qinggang_sword", Card.Heart, 6)
   inRoom(function()
+    room():moveCardIntoEquip(p2, sword, "test", true, p2)
     room().current = p1
     p1.phase = Player.Play
     p2.hp = p2.maxHp
@@ -85,7 +87,10 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
     askToDiscard = function(self, player, params, original)
       if params.skill_name == TIEQI then
         lu.assertTrue(params.skip)
-        return { heart1, heart2 }
+        lu.assertTrue(params.include_equip)
+        lu.assertEquals(params.min_num, 3)
+        lu.assertEquals(params.max_num, 3)
+        return { heart1, heart2, sword }
       end
       return original(self, player, params)
     end,
@@ -96,6 +101,7 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
       })
     end)
   end)
+  lu.assertEquals(room():getCardArea(sword), Card.DiscardPile)
   lu.assertEquals(options, { "#qiao__skill_shu006_2-main", "#qiao__skill_shu006_2-deputy" })
   lu.assertEquals(p2.hp, p2.maxHp) -- 弃干净后仍可用黑桃闪响应
   lu.assertFalse(p2:hasSkill("qiao__skill_shu014_2")) -- 主将再起失效
@@ -109,6 +115,35 @@ function Testqiao_shu_tieqi:testTieqiInvalidatesSelectedPositionAndAllowsJinkAft
   inRoom(function() room():handleAddLoseSkills(p2, "qiao__skill_shu002_1") end)
   lu.assertTrue(p2:hasSkill("qiao__skill_shu002_1")) -- 角色单独获得的同名技能仍生效
   lu.assertFalse(table.contains(p2:getTableMark("qiao_shu_tieqi_public-turn"), "qiao__skill_shu002_1"))
+end
+
+function Testqiao_shu_tieqi:testMatchingEquipmentCannotBeOmitted()
+  local p1, p2 = setupFighters()
+  clearCards(p1)
+  clearCards(p2)
+  local slash = give(p1, "qiao__slash")
+  local heart = give(p2, "qiao__peach", Card.Heart, 4)
+  local jink = give(p2, "qiao__jink", Card.Spade, 5)
+  local sword = give(p2, "qiao__qinggang_sword", Card.Heart, 6)
+  inRoom(function()
+    room().current = p1
+    p1.phase = Player.Play
+    p2.hp = p2.maxHp
+    room():moveCardIntoEquip(p2, sword, "test", true, p2)
+    room():moveCardTo(room():printCard("qiao__jink", Card.Heart, 6), Card.DrawPile)
+  end)
+  FkTest.setNextReplies(p1, { { "#qiao__skill_shu006_2-main" } })
+  FkTest.setNextReplies(p2, { FkTest.ReplyCard(Fk:getCardById(jink)) })
+  skill_test.withSkillRequests(room(), TIEQI, {
+    askToDiscard = function() return { heart } end,
+  }, function()
+    inRoom(function()
+      room():useCard(UseCardData:new { from = p1, tos = { p2 }, card = Fk:getCardById(slash) })
+    end)
+  end)
+  lu.assertEquals(p2.hp, p2.maxHp - 1)
+  lu.assertEquals(room():getCardArea(heart), Card.PlayerHand)
+  lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
 end
 
 function Testqiao_shu_tieqi:testTieqiSparesLordSkillButInvalidatesOtherSkills()
