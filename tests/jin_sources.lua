@@ -519,6 +519,20 @@ function Testqiao_jin_sources:testExtraSkillLossDoesNotTravelWithExchange()
   lu.assertFalse(owner:hasSkill(EXTRA))
 end
 
+function Testqiao_jin_sources:testShangshiDrawToSmallerHandSizeStillCounts()
+  local room = prepare("qiao_heg__jin010")
+  local owner = p1()
+  local cards = give(room, owner, { { "qiao__jink" }, { "qiao__slash" } })
+  FkTest.setNextReplies(owner, { { SHANGSHI_DRAW } })
+  inRoom(function()
+    owner.hp = owner.maxHp - 1
+    owner.phase = Player.Finish
+    room.logic:trigger(fk.EventPhaseStart, owner, { phase = Player.Finish })
+  end)
+  lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 1)
+  lu.assertEquals(owner:getCardIds("h"), cards)
+end
+
 function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCancellation()
   local room = prepare("qiao_heg__jin010")
   local owner, target = p1(), p2()
@@ -531,7 +545,8 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
   local requests = 0
 
   skill_test.withSkillRequests(room, SHANGSHI, {
-    askToChoice = function()
+    askToChoice = function(_, _, params)
+      lu.assertEquals(params.choices, { SHANGSHI_DRAW })
       requests = requests + 1
       return "Cancel"
     end,
@@ -542,7 +557,7 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
     end)
   end)
 
-  lu.assertEquals(requests, 0)
+  lu.assertEquals(requests, 1)
   lu.assertEquals(target.hp, hp)
   lu.assertEquals(#owner:getCardIds("h"), 0)
   lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 0)
@@ -550,7 +565,8 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
   local materials = give(room, owner, { { "qiao__jink" } })
   give(room, target, { { "qiao__peach" } })
   skill_test.withSkillRequests(room, SHANGSHI, {
-    askToChoice = function()
+    askToChoice = function(_, _, params)
+      lu.assertEquals(params.choices, { SHANGSHI_DRAW })
       requests = requests + 1
       return "Cancel"
     end,
@@ -562,11 +578,11 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
       Qianxi.clear(room)
     end)
   end)
-  lu.assertEquals(requests, 0, "唯一手牌受潜袭限制时冰杀项不可用")
+  lu.assertEquals(requests, 2, "唯一手牌受潜袭限制时冰杀项不可用")
 
   skill_test.withSkillRequests(room, SHANGSHI, {
     askToChoice = function(self, player, params, original)
-      lu.assertEquals(params.choices, { SHANGSHI_SLASH })
+      lu.assertEquals(params.choices, { SHANGSHI_SLASH, SHANGSHI_DRAW })
       lu.assertEquals(params.all_choices, { SHANGSHI_SLASH, SHANGSHI_DRAW })
       return original(self, player, params)
     end,

@@ -478,7 +478,19 @@ function Testqiao_wei_damage:testYijiOneEventTwoGives()
   lu.assertEquals(p(1):usedSkillTimes(YIJI, Player.HistoryGame), 1)
 end
 
--- 节命：同一次2点伤害按点数逐次调度两次 ---------------------------------
+-- 节命：已达上限仍可补至，同一次伤害逐点调度。
+function Testqiao_wei_damage:testJiemingCanChoosePlayerAboveDrawLimit()
+  local room, user, target = FkTest.room, p(1), p(2)
+  grant(user, JIEMING)
+  local specs = {}
+  for i = 1, 6 do table.insert(specs, { "qiao__slash", Card.Spade, i }) end
+  local cards = setHand(room, target, specs)
+  FkTest.setNextReplies(user, { FkTest.ReplyChoosePlayer({ target }) })
+  inRoom(function() room:damage { from = p(8), to = user, damage = 1 } end)
+  lu.assertEquals(user:usedSkillTimes(JIEMING, Player.HistoryGame), 1)
+  lu.assertItemsEquals(target:getCardIds("h"), cards)
+end
+
 function Testqiao_wei_damage:testJiemingTriggersPerDamagePoint()
   local room = FkTest.room
   grant(p(1), JIEMING)

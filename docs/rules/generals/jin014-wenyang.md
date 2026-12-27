@@ -4,7 +4,7 @@
 
 ## 膂力
 
-每回合限一次，造成一次伤害后选择一项，不按伤害点数重复发动。第一项摸至当前体力值，按[补至](../../../rulebook/terms/card-op-terms/drawTo.md)取差额。第二项实际弃置全部手牌，然后将体力回复至实际弃置张数，不是回复等量体力，不超过体力上限，也不将高于 X 的体力降为 X，见[回复至](../../../rulebook/terms/description-terms/recover_to.md)。
+每回合限一次，造成一次伤害后选择一项，不按伤害点数重复发动。第一项摸至当前体力值，按[补至](../../../rulebook/terms/card-op-terms/drawTo.md)取差额。手牌数不小于体力值时仍可选择第一项，记录发动且不摸牌。第二项实际弃置全部手牌，然后将体力回复至实际弃置张数，不是回复等量体力，不超过体力上限，也不将高于 X 的体力降为 X，见[回复至](../../../rulebook/terms/description-terms/recover_to.md)。
 
 空手不能执行弃置所有手牌，见[所有牌操作](../../../rulebook/terms/card-op-terms/operateAllCards.md)。选项须核对可执行性与弃牌限制，不把不能全弃时的部分弃置当作已经支付全部要求。
 

@@ -44,10 +44,6 @@ local function canSlash(player, target)
   return false
 end
 
-local function canDraw(player)
-  return lostHp(player) > #player:getCardIds("h")
-end
-
 local function validMaterials(player, cards)
   if cards == nil or #cards == 0 then return false end
   local hand = player:getCardIds("h")
@@ -65,14 +61,13 @@ skill:addEffect(fk.EventPhaseStart, {
     return target ~= nil and not target.dead and not player.dead
       and target.phase == Player.Finish
       and player:hasSkill(skill.name)
-      and (canSlash(player, target) or canDraw(player))
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local choices = {}
     if canSlash(player, target) then table.insert(choices, SLASH) end
-    if canDraw(player) then table.insert(choices, DRAW) end
-    if #choices == 0 then return false end
+    -- 补至可执行，即使无需摸牌。
+    table.insert(choices, DRAW)
     local choice = Selection.askOption(room, player, {
       choices = choices,
       all_choices = { SLASH, DRAW },
@@ -80,7 +75,7 @@ skill:addEffect(fk.EventPhaseStart, {
       skill_name = skill.name,
       prompt = "#qiao__skill_jin010_1-choice::" .. target.id,
     })
-    if choice == DRAW and canDraw(player) then
+    if choice == DRAW then
       event:setCostData(self, { choice = DRAW })
       return true
     end

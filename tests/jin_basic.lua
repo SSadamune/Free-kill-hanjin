@@ -412,7 +412,7 @@ function Testqiao_jin_basic:testLvliSecondOptionAvailabilityAndNoHpReduction()
   lu.assertEquals(p.hp, 3) -- 弃置2张后回复至2，不把较高的体力降为2
 end
 
-function Testqiao_jin_basic:testLvliDrawOptionDisabledWhenHandNotBelowHp()
+function Testqiao_jin_basic:testLvliDrawOptionAllowedWhenHandNotBelowHp()
   local room = prepare("qiao_heg__jin014")
   local p = p1()
   setHand(room, p, { { "slash" }, { "jink" } })
@@ -424,7 +424,7 @@ function Testqiao_jin_basic:testLvliDrawOptionDisabledWhenHandNotBelowHp()
       if player == p and params.skill_name == LVLI then
         seen = table.simpleClone(params.choices)
         lu.assertEquals(params.all_choices, { LVLI_DRAW, LVLI_RECOVER })
-        return LVLI_RECOVER
+        return LVLI_DRAW
       end
       return original(self, player, params)
     end,
@@ -433,8 +433,9 @@ function Testqiao_jin_basic:testLvliDrawOptionDisabledWhenHandNotBelowHp()
     dealDamage(room, p, p2())
   end)
 
-  lu.assertEquals(seen, { LVLI_RECOVER })
-  lu.assertEquals(#p:getCardIds("h"), 0)
+  lu.assertEquals(seen, { LVLI_DRAW, LVLI_RECOVER })
+  lu.assertEquals(#p:getCardIds("h"), 2)
+  lu.assertEquals(p:usedSkillTimes(LVLI, Player.HistoryTurn), 1)
   lu.assertEquals(p.hp, 2)
 end
 
