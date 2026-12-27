@@ -24,12 +24,8 @@ skill:addEffect(fk.EventPhaseStart, {
     return target == player and not player.dead and player:hasSkill(skill.name)
       and data ~= nil and data.phase == Player.Start and player.hp == 1
   end,
-  on_cost = function(self, event, target, player, data)
-    return player.room:askToSkillInvoke(player, {
-      skill_name = skill.name,
-      prompt = "#qiao__skill_wu010_3-invoke",
-    })
-  end,
+  -- 已明置时直接获得技能。预亮的暗置副将由引擎另行询问是否明置。
+  on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
     local room = player.room
     if player.dead then return end

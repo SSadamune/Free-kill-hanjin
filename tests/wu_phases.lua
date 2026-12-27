@@ -158,7 +158,7 @@ function Testqiao_wu_phases:testKejiUsesPlayPhaseColorsOnly()
   -- 两种颜色均使用：不加手牌上限。
   use(p1, Fk:getCardById(black), { p2 })
   use(p1, Fk:getCardById(red), { p2 })
-  triggerPhaseChanging(p1, Player.Discard)
+  triggerPhase(p1, Player.Discard)
   lu.assertEquals(p1:getMark(MarkEnum.AddMaxCardsInTurn), 0)
 
   -- 只使用一种颜色：+4。
@@ -168,6 +168,8 @@ function Testqiao_wu_phases:testKejiUsesPlayPhaseColorsOnly()
   end)
   use(p1, Fk:getCardById(red), { p2 })
   triggerPhaseChanging(p1, Player.Discard)
+  lu.assertEquals(p1:getMark(MarkEnum.AddMaxCardsInTurn), 0, "弃牌阶段开始前仍可能跳过此阶段")
+  triggerPhase(p1, Player.Discard)
   lu.assertEquals(p1:getMark(MarkEnum.AddMaxCardsInTurn), 4)
 end
 

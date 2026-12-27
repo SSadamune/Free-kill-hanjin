@@ -15,7 +15,7 @@ skill.qiaoImplemented = true
 
 local W = require "packages.qiao.pkg.qiao_generals.util.wu_phases"
 
-skill:addEffect(fk.EventPhaseChanging, {
+skill:addEffect(fk.EventPhaseStart, {
   anim_type = "defensive",
   can_trigger = function(self, event, target, player, data)
     if target ~= player or not player:hasSkill(skill.name) then return false end
