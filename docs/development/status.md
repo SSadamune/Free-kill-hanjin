@@ -252,7 +252,7 @@
 
 [〖博通〗](../rules/generals/han012-caiyong.md)可将处理区剩余材料一次分给多名角色。[〖伪溃〗](../rules/generals/wei011-caoren.md)排除空手目标。[〖狂斧〗](../rules/generals/qun017-panfeng.md)弃置装备后有合法目标时须使用【杀】。这些弃置与〖果毅〗、〖除疠〗、〖死谏〗、〖顺流〗均按弃置者的权限检查。[〖随势〗](../rules/generals/qun016-tianfeng.md)不能弃完手牌时失去体力。〖伤逝〗、〖膂力〗与[〖节命〗](../rules/generals/wei013-xunyu.md)均允许执行无需摸牌的补至操作。〖酣战〗并列最大时由两次移牌修正为一次获得。〖曲阿小将〗按本回合内的声明顺序比较目标。
 
-[〖谋断〗](../rules/generals/wu003-lvmeng.md)满足四种花色或三种类别即可发动。无牌可移且无法获得〖涉猎〗时也会询问，确认后记次。[〖看破②〗](../rules/generals/shu011-zhugeliang.md)仅限其他角色的回合。[〖复礼〗](../rules/generals/jin016-zhanghua.md)的战报与发动次数归摸牌角色，收牌者仍是张华。[〖除疠〗](../rules/generals/qun001-huatuo.md)按本次移牌判断失去黑桃牌的角色，涵盖〖天钺〗改写去向。〖谋断〗两项回归修订前失败，修订后 `wu_phases` 23/23 通过。其余专项沿用原结果，`shu_effects` 12/12、`jin_sources` 20/20、`qun_basic` 19/19。
+[〖谋断〗](../rules/generals/wu003-lvmeng.md)有牌可移时满足任一用牌条件即可发动。无牌可移时，须两项均满足且没有〖涉猎〗才可发动。[〖看破②〗](../rules/generals/shu011-zhugeliang.md)仅限其他角色的回合。[〖复礼〗](../rules/generals/jin016-zhanghua.md)的战报与发动次数归摸牌角色，收牌者仍是张华。[〖除疠〗](../rules/generals/qun001-huatuo.md)按本次移牌判断失去黑桃牌的角色，涵盖〖天钺〗改写去向。〖谋断〗专项 `wu_phases` 23/23 通过。其余专项沿用原结果，`shu_effects` 12/12、`jin_sources` 20/20、`qun_basic` 19/19。
 
 与主线 `c1196499` 合并后，〖涅槃〗只弃置三区内可弃的牌，〖顺流〗按羊祜的权限检查弃置。〖鹰视〗和〖鬼道〗在仅有〖积弩〗的“弩”时也询问，选牌时再筛选合法材料。局部验证共87项通过，包括 `shu_phases` 8/8、`jin_chain` 16/16、`wei_damage` 22/22、`wu_phases` 22/22、`handly_materials` 12/12、`wei_retrial` 3/3、`qun_retrial` 4/4。与下列记录重叠的用例不累加。
 

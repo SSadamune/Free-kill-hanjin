@@ -173,7 +173,7 @@ function Testqiao_wu_phases:testKejiUsesPlayPhaseColorsOnly()
   lu.assertEquals(p1:getMark(MarkEnum.AddMaxCardsInTurn), 4)
 end
 
-function Testqiao_wu_phases:testMouduanCanInvokeWithoutMovingOrGainingShelie()
+function Testqiao_wu_phases:testMouduanNeedsMovableCardWithOnlyOneCondition()
   local owner = p(1)
   setGeneral(owner, "qiao_heg__wu003")
   lu.assertFalse(W.hasMovableBoardCard(room()))
@@ -187,29 +187,31 @@ function Testqiao_wu_phases:testMouduanCanInvokeWithoutMovingOrGainingShelie()
     lu.assertEquals(asked, 0)
 
     inRoom(function()
+      owner.phase = Player.Play
       for _, suit in ipairs({ Card.Spade, Card.Heart, Card.Club, Card.Diamond }) do
         H.recordUsed(room(), owner, Fk:cloneCard("qiao__slash", suit, 7))
       end
     end)
     triggerPhase(owner, Player.Finish)
-    lu.assertEquals(asked, 1)
-    lu.assertEquals(owner:usedSkillTimes(MOUDUAN, Player.HistoryGame), 1)
+    lu.assertEquals(asked, 0)
+    lu.assertEquals(owner:usedSkillTimes(MOUDUAN, Player.HistoryGame), 0)
     lu.assertFalse(owner:hasSkill(SHELIE))
 
     inRoom(function()
       H.clear(room())
+      owner.phase = Player.Play
       for _, name in ipairs({ "qiao__slash", "qiao__axe", "qiao__dismantlement" }) do
         H.recordUsed(room(), owner, Fk:cloneCard(name, Card.Spade, 7))
       end
     end)
     triggerPhase(owner, Player.Finish)
-    lu.assertEquals(asked, 2)
-    lu.assertEquals(owner:usedSkillTimes(MOUDUAN, Player.HistoryGame), 2)
+    lu.assertEquals(asked, 0)
+    lu.assertEquals(owner:usedSkillTimes(MOUDUAN, Player.HistoryGame), 0)
     lu.assertFalse(owner:hasSkill(SHELIE))
   end)
 end
 
-function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsingIt()
+function Testqiao_wu_phases:testMouduanGrantsShelieWithoutUsingIt()
   local p1, p2 = p(1), p(2)
   setGeneral(p1, "qiao_heg__wu003")
   clearCards(p1)
@@ -253,9 +255,8 @@ function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsing
     lu.assertEquals(p1:getHandcardNum(), beforeHand)
     asked = false
     triggerPhase(p1, Player.Finish)
-    lu.assertTrue(asked, "已有涉猎且无牌可移时仍可发动")
-    lu.assertEquals(p1:usedSkillTimes(MOUDUAN, Player.HistoryGame), 2)
-    asked = false
+    lu.assertFalse(asked, "已有涉猎且无牌可移时不能发动")
+    lu.assertEquals(p1:usedSkillTimes(MOUDUAN, Player.HistoryGame), 1)
     inRoom(function() room():moveCardIntoEquip(p1, equip, "test", true, p1) end)
     triggerPhase(p1, Player.Finish)
   end)
