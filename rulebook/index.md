@@ -80,6 +80,7 @@
 - [置于/入](terms/card-op-terms/putTo.md)
 - [重铸](terms/card-op-terms/recast.md)
 - [弃](terms/card-op-terms/removeMark.md)
+- [卜算X](terms/card-op-terms/scry.md)
 - [展示](terms/card-op-terms/showCards.md)
 - [洗牌](terms/card-op-terms/shuffleDiscardToDraw.md)
 - [交换](terms/card-op-terms/swap.md)

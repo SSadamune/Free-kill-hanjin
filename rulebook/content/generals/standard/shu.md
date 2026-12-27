@@ -48,11 +48,7 @@
 
 **珠联璧合**　黄月英（SHU007）
 
-**〖观星〗**　准备阶段开始时，你可卜算X▶若你以此法将所有牌置于牌堆底，（→）此回合的结束阶段开始时，你卜算X（每次卜算时，若角色数小于4，X为3，否则X为5）。
-
-◆每次卜算时，若〖承志〗此时对该〖观星〗生效，卜算牌数+2。
-
-◆卜算X，即观看牌堆顶的X张牌，将其中任意数量的牌以任意顺序置于牌堆顶，将其余的牌以任意顺序置于牌堆底。
+**〖观星〗**　准备阶段开始时，你可[卜算](../../../terms/card-op-terms/scry.md)X▶若你以此法将所有卜算牌置于牌堆底，（→）此回合的结束阶段开始时，你卜算X（若卜算时角色数小于4，X为3，否则X为5）。
 
 **〖空城〗**　①主将技，奥秘技，当你选择体力牌时，此武将牌上单独的阴阳鱼个数−1。
 
@@ -219,7 +215,7 @@
 | 〖仁德〗 | [第448页](../../../../assets/docs/sgs-v2.2/05-generals-l.md#p448)以[交给](../../../terms/card-op-terms/give.md)的累计张数判断。一次交给多张牌也只检查一次。 |
 | 〖武圣〗 | [第337页](../../../../assets/docs/sgs-v2.2/05-generals-g.md#p337)的转化句式。汉晋以使用的牌判断花色。第三项须为[执行牌的效果](../../../events/damage.md#造成伤害后)造成的伤害。 |
 | 〖咆哮〗 | [第704页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p704)的两项效果分列。按此回合内[被使用](../../../events/use-card.md#牌被使用时)的先后计数，包含不计入次数限制的【杀】。 |
-| 〖观星〗、〖空城〗 | 对照[第783页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p783)。汉晋再次卜算为[延时类效果](../../../topics/skill-effect-classification.md)，[再次卜算时](../../../../docs/rules/generals/shu004-zhugeliang.md#观星)重新检查[〖承志〗](../../../../docs/rules/generals/shu012-jiangwei.md#承志)的状态类效果。〖空城①〗按[配将体力贡献](../../../../docs/rules/general-principles.md#配将体力贡献与武将状态)处理。〖空城②〗不影响[目标合法性](../../../topics/legal-use-card.md)。 |
+| 〖观星〗、〖空城〗 | 对照[第783页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p783)。汉晋再次卜算为[延时类效果](../../../topics/skill-effect-classification.md)，[每次卜算时按当时的在场角色数确定X](../../../../docs/rules/generals/shu004-zhugeliang.md#观星)。〖空城①〗按[配将体力贡献](../../../../docs/rules/general-principles.md#配将体力贡献与武将状态)处理。〖空城②〗不影响[目标合法性](../../../topics/legal-use-card.md)。 |
 | 〖龙胆〗、〖突阵〗 | [第739页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p739)的【杀】与【闪】互转，汉晋另有【桃】与【酒】。〖突阵〗在[被抵消后](../../../events/use-card.md#被抵消后)核对抵消者。 |
 | 〖马术〗、〖铁骑〗 | [第503页](../../../../assets/docs/sgs-v2.2/05-generals-m.md#p503)的逐目标写法。汉晋先令技能无效，再判定。[弃牌范围](../../../../docs/rules/generals/shu006-machao.md#铁骑)依“[角色的牌](../../../terms/description-terms/limit_card.md)”确定。[不能响应](../../../terms/resolution-terms/response.md) |
 | 〖集智〗、〖藏机〗 | 对照[第394页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p394)的〖集智〗和〖奇才〗。汉晋[〖集智〗](../../../../docs/rules/generals/shu007-huangyueying.md)包括延时锦囊牌。〖藏机〗在[移至目标区域前❷](../../../events/move-card.md#移至目标区域前2)处理。 |
