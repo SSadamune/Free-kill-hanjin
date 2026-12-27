@@ -210,6 +210,8 @@
 
 [WU001～010 试稿](../../rulebook/content/generals/standard/wu.md)含[势包孙策](../../rulebook/content/generals/shi/wu.md)、后天技能〖涉猎〗及[锦帆军](../../rulebook/content/retinues.md#锦帆军)。〖克己〗延至弃牌阶段开始时生效。〖魂殇〗在副将已明置时直接发动，预亮时仍可拒绝明置。时机与明置状态回归修复前失败，修复后 `wu_phases.lua` 22/22、`wu010_sunce.lua` 9/9 通过。
 
+[QUN001～010 试稿](../../rulebook/content/generals/standard/qun.md)含[势包董卓](../../rulebook/content/generals/shi/qun.md)、[变包左慈](../../rulebook/content/generals/bian/qun.md)、后天技能〖崩坏〗及[黄巾雷使](../../rulebook/content/retinues.md#黄巾雷使)。
+
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 
 六势力阵包、势包：依石激桑来源完成 24 张普通武将及两张君主、57 条武将牌技能的来源与结算审阅，关联翼从、旗及所授技能另列。24 张普通武将及两张君主、三种新翼从和五条统领来源均已正式登记，并通过原生集成验收。标准翼从多实例与武将牌后天技能来源也已接入。见[规则索引](../rules/zhen-shi-generals.md)、[阵包实现](implementation/generals/zhen.md)、[势包实现](implementation/generals/shi.md)和[共享验证证据](implementation/generals/verification-evidence.md#阵包与势包分批验证)。2026-11-23 重新核定忘隙、锋械、烈戎、武库及统领代价，见[对应技能条目](../rules/zhen-shi-generals.md)及[统领规则](../rules/commander-retinue.md#牌面规则)。
