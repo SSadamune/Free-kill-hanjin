@@ -3713,6 +3713,8 @@ function Testqiao_robot_ai:testDingjunUsesElementalSlashToHitTwoChainedEnemies()
     local skill = "qiao__skill_shu024_1"
     source.serverplayer:setState(fk.Player_Robot)
     actor.serverplayer:setState(fk.Player_Robot)
+    -- 接牌者的随机起手牌会改变还牌收益，此处只让其持有〖定军〗交来的两张牌。
+    actor:throwAllCards("h")
     room:handleAddLoseSkills(source, skill, nil, false, true)
     room:setPlayerProperty(source, "phase", Player.Draw)
     for _, other in ipairs(room.players) do
