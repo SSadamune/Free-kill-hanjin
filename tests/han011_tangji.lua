@@ -177,6 +177,26 @@ function Testqiao_han011:testAiwuCountsVoidedDiscardTowardHealing()
   lu.assertEquals(p3().hp, 3)
 end
 
+function Testqiao_han011:testAiwuPreventedCostStillOffersDiscardButDoesNotCountForHealing()
+  local room = FkTest.room
+  setHand(room, p1(), {})
+  local sword = addEquip(room, p1(), "qiao__qinggang_sword")
+  local theirs = setHand(room, p3(), { {"qiao__slash"}, {"qiao__jink"} })
+  inRoom(function()
+    room:handleAddLoseSkills(p1(), "qiao__skill_shu007_2", nil, false, true)
+    p1().hp, p1().maxHp = 3, 5
+    p3().hp, p3().maxHp = 3, 5
+  end)
+  FkTest.setNextReplies(p1(), { FkTest.ReplyDiscard({sword}), FkTest.ReplyChooseCards({sword}) })
+  FkTest.setNextReplies(p3(), { FkTest.ReplyDiscard(theirs) })
+  inRoom(function() room:damage { from = p2(), to = p3(), damage = 1 } end)
+  lu.assertEquals(p1():usedSkillTimes(AY, Player.HistoryTurn), 1)
+  lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
+  for _, id in ipairs(theirs) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
+  lu.assertEquals(p1().hp, 3)
+  lu.assertEquals(p3().hp, 2)
+end
+
 function Testqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()
   local room = FkTest.room
   setKingdom(room, p1(), "han")

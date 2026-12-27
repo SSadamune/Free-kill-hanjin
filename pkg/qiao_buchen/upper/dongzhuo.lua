@@ -51,7 +51,7 @@ function M.resolve(p, choice)
   for _, to in ipairs(targets) do
     if not to.dead and not to:isRemoved() then
       if choice == "qiao__mojun_fencheng" then
-        local payment = {min_num = last + 1, discard_mode = "cost", include_equip = true,
+        local payment = {min_num = last + 1, discard_mode = "cost", include_equip = true, skip = true,
           skill_name = choice, cancelable = true, prompt = "#qiao_mojun-burn:::" .. (last + 1)}
         local plan = Discard.check(to, payment)
         local ids = {}
@@ -59,8 +59,9 @@ function M.resolve(p, choice)
           payment.max_num = plan.limits.max
           ids = room:askToDiscard(to, payment)
         end
-        last = #ids
-        if last == 0 then
+        -- 执行弃置即免伤，只有未被防止的牌计入下家的门槛。
+        last = Discard.discardAndCount(to, ids, choice)
+        if #ids == 0 then
           room:damage { from = p, to = to, damage = 2, damageType = fk.FireDamage, skillName = choice }
         end
       else

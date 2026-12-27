@@ -33,7 +33,8 @@ skill:addEffect("active", {
     local player = effect.from
     local cards = effect.cards or {}
     if player == nil or player.dead or #cards == 0 or #cards > player.maxHp then return end
-    local hand = player:getCardIds(Player.Hand)
+    -- 弃光奖励只核对发动前的手牌。改移的牌计入，被防止移动的牌不计入。
+    local hand = table.simpleClone(player:getCardIds(Player.Hand))
     local count, discarded = Discard.discardForCost(player, cards, payment)
     if count == 0 or player.dead then return end
     local allHand = #hand > 0 and table.every(hand, function(id) return discarded[id] end)

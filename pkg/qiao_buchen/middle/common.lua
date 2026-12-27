@@ -1,4 +1,5 @@
 local B = require "packages.qiao.pkg.qiao_buchen.util"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local H = require "packages.hegemony.util"
 local M = { WEIGU_SUITS = "qiao_weigu_suits-turn" }
 
@@ -60,11 +61,15 @@ function M.dyingAid(p, dying, name)
   -- 只选牌，移牌前读取当前有效花色；牌离区后会恢复印刷花色。
   local ids = M.discard(p, name, "#qiao_gongqin-discard::" .. dying.id, "effect", 4, nil, nil, true)
   if #ids == 0 then return end
-  local suits = {}
+  local suitById = {}
   for _, id in ipairs(ids) do
-    table.insertIfNeed(suits, Fk:getCardById(id).suit)
+    suitById[id] = Fk:getCardById(id).suit
   end
-  p.room:throwCard(ids, name, p, p)
+  local _, discarded = Discard.discardAndCount(p, ids, name)
+  local suits = {}
+  for id in pairs(discarded) do
+    table.insertIfNeed(suits, suitById[id])
+  end
   if #suits == 4 and not table.contains(suits, Card.NoSuit) and M.present(dying) and M.present(p) then
     local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
     C.useVirtualCard(p.room, p, "qiao__peach", nil, { dying }, name, true, nil, C.explicit({}))

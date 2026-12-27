@@ -412,6 +412,29 @@ function Testqiao_buchen_middle:testGongqinCountsSuitsOfDiscardActionIncludingVo
   end)
 end
 
+function Testqiao_buchen_middle:testGongqinPreventedSuitDoesNotCompletePeach()
+  play("jinhan092", function(room, p, other)
+    room:handleAddLoseSkills(p, "qiao__skill_shu007_2", nil, false, true)
+    local sword = give(room, p, "qinggang_sword", Card.Spade)
+    room:moveCardTo(sword, Card.PlayerEquip, p, fk.ReasonJustMove)
+    local ids = {sword.id}
+    for _, suit in ipairs({Card.Heart, Card.Club, Card.Diamond}) do
+      table.insert(ids, give(room, p, "jink", suit).id)
+    end
+    other.hp = 0
+    FkTest.setNextReplies(p, { FkTest.ReplyDiscard(ids), FkTest.ReplyChooseCards({sword.id}) })
+    T.withSkillRequests(room, "qiao__skill_jinhan092_1", {
+      askToSkillInvoke = function() return true end,
+    }, function()
+      room.logic:trigger(fk.EnterDying, other, {who = other})
+    end)
+    lu.assertEquals(room:getCardArea(sword.id), Card.PlayerEquip)
+    for i = 2, #ids do lu.assertEquals(room:getCardArea(ids[i]), Card.DiscardPile) end
+    lu.assertEquals(other.hp, 0)
+    lu.assertFalse(table.contains(p:getTableMark("qiao_peach_recipients"), other.id))
+  end)
+end
+
 function Testqiao_buchen_middle:testHiddenJiecaoKeepsPeachHistoryWithoutOfferingAid()
   local skill = "qiao__skill_jinhan092_2"
   local asked = {}

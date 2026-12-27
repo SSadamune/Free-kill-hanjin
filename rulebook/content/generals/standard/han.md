@@ -181,7 +181,7 @@
 | [伏皇后](../../../../docs/rules/generals/han008-fuhuanghou.md) | 〖惴恐〗的未赢包括平局。〖求援〗优先处理[额外目标](../../../../docs/rules/extra-targets.md)的牌效果，目标时机按通常顺序处理。 |
 | 伏完 | 仅于[第一次指定目标后](../../../../docs/rules/general-principles.md#指定目标后的卡面用语)检查，发动时确定目标和选项，按选项编号顺序执行。 |
 | 董承 | [效果指定的用牌目标](../../../../docs/rules/card-use-targets.md)为拼点对方。 |
-| [唐姬](../../../../docs/rules/generals/han011-tangji.md) | 〖哀舞〗合计双方执行弃置操作的牌数。〖诀别〗由死亡角色发动并选择受益者和选项。 |
+| [唐姬](../../../../docs/rules/generals/han011-tangji.md) | 〖哀舞〗按[弃置](../../../terms/card-op-terms/discard.md)合计双方以此法弃置的牌数。〖诀别〗由死亡角色发动并选择受益者和选项。 |
 | [蔡邕](../../../../docs/rules/generals/han012-caiyong.md) | 〖铸典〗执行重铸。〖博通〗只授予使用基本牌的权限，交牌时只取仍在处理区的材料。 |
 | [皇甫嵩](../../../../docs/rules/generals/han013-huangfusong.md) | 〖奋钺〗先建立响应限制，以此法使用的火【杀】也可为下一张牌。 |
 | [刘宠](../../../../docs/rules/generals/han016a-liuchong.md) | 〖劲弩〗检查整个出牌阶段的用牌顺序。〖威屯〗两次使用牌共用所选角色。 |

@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **弃置统计与改移**。按[移动通则](../rules/general-principles.md#改写移动与防止移动)区分消耗支付、弃置对象和到达区域。[公共弃牌接口](../../pkg/qiao_mode/rules/discard_payment.lua)从本次直接移动记录统计弃置，保留改移的牌，排除被防止或取消的牌。适用于〖制衡〗、〖骁果〗、〖定澜夜明珠〗、〖贯石斧〗、〖三尖两刃刀〗、【挟天子以令诸侯】、【号令天下】和“薪”代弃。〖天授〗将装备改置于诏书时保留弃置原因和执行者。原生专项验证了[〖制衡〗混合弃置](../../tests/wu_support.lua)、[〖定澜夜明珠〗](../../tests/qiao_lord_equipment.lua)、[〖天授〗](../../tests/em_han001_liuxie.lua)与[〖天钺〗同批改移](../../tests/em_shu001_liubei.lua)。
+
 - **暗将询问与【酒】的目标判断（2026-12-27）**。双暗时取消〖护援〗、〖离梦〗或〖扫狄〗，公开读条不再泄露技能名和座位。仅本人收到选择框，取消不明置、不计次。机器人在普通【杀】次数用尽后，按〖豹烈〗和〖总戎〗实际允许的首目标评估【酒】。FreeKill 0.5.25 原生专项 `test_support` 7/7、`wei018_caohong` 9/9、`sp_batch07` 10/10、`sp_batch08` 10/10、`sp_skill_interactions` 30/30、`robot_ai` 338/338 通过。[暗将询问回归](../../tests/support/skill_test.lua) · [机器人出牌回归](../../tests/robot_ai.lua)
 
 - **机器人〖放逐〗与暗将判断（2026-12-27）**。曹丕比较各目标因补牌、跳过回合和弃牌平置产生的净收益。受影响者用实际合法候选决定是否弃四张牌。完整机器人组 487/487、锁定势力 19/19 通过。覆盖暗置曹丕受伤、有四张可弃牌、【乐不思蜀】改变目标取舍、无收益放弃及对方暗手牌牌面不影响判断。临时安装包中 8 个相关机器人模块与源码一致。[机器人决策](implementation/robot-ai.md#受伤技能与主动承伤)
@@ -164,7 +166,7 @@
 
 - **基础 233 横查（2026-12-06）**。张华、荀勖暗置时，同势力队友摸牌或使用应变牌分别不会收到〖复礼〗、〖应政〗询问。吕布暗置时，其他角色不能在自己的回合为吕布的【决斗】追加目标。刘氏暗置进入濒死时，曾获其【桃】的角色不会收到〖结草〗询问，明置后仍可使用此前的用牌记录。四处均在原生房间复现。合并验证上述六项本地修复，全量回归 16 组、2,275 个用例全部通过。[张华](implementation/generals/standard/jin016.md) · [荀勖](implementation/generals/bian/jin020.md) · [吕布](implementation/generals/standard/qun002.md) · [刘氏](implementation/generals/buchen/jinhan092.md)
 
-- **大旗代弃边界（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按执行弃置动作时的对象牌计算张数或花色。【固国安邦】移出游戏仍计入对应后效。小乔通过〖结草〗发动〖躬亲〗时，按离手前受〖红颜〗影响的有效花色判断能否使用【桃】。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
+- **大旗代弃边界（#114）**。〖气傲〗先检查宗预本人有牌。〖焚城〗、〖躬亲〗、〖哀舞〗按[移动通则](../rules/general-principles.md#改写移动与防止移动)统计张数或花色。【固国安邦】改为移出游戏仍计入，〖藏机〗防止移动的装备牌不计入。小乔通过〖结草〗发动〖躬亲〗时，按离手前受〖红颜〗影响的有效花色判断能否使用【桃】。[宗预](implementation/generals/zongheng/shu078.md) · [君董卓](implementation/generals/buchen/em_qun006.md) · [刘氏](implementation/generals/buchen/jinhan092.md) · [唐姬](implementation/generals/standard/han011.md)
 
 - **大旗代弃按两类处理（#112）**。消耗弃可用合格的“薪”或回合外获授权的“奇珍”补足；效果弃按实际牌区约束张数。〖奋迅〗、〖潜袭〗、〖进趋〗、〖奋命〗及〖天命〗接入公共弃牌判断。六套定向回归 181/181 通过，含空手群角色在真实【杀】结算中以“奇珍”打出【闪】。定向验收包含〖天命〗异常回包。安装包 1,610 个文件与实测版本一致。[实现与验收](implementation/generals/fa/em-wu010.md) · [原生回归](../../tests/fa_lords_wqj.lua)
 

@@ -289,6 +289,21 @@ function Testqiao_em_han001_liuxie:testZhuanpengReverseSwordStillRequiresDeliver
   checkReverseGift(true)
 end
 
+function Testqiao_em_han001_liuxie:testTianshouDiscardToEdictStillCounts()
+  local room, lord = FkTest.room, p(1)
+  local seal, before, count
+  inRoom(function()
+    seal = room:printCard("qiao__jade_seal", Card.Spade, 1)
+    room:moveCardTo(seal, Card.PlayerEquip, lord, fk.ReasonJustMove)
+    before = lord:getHandcardNum()
+    local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+    count = Discard.discardAndCount(lord, {seal.id}, "test")
+  end)
+  lu.assertEquals(count, 1)
+  lu.assertEquals(room:getCardArea(seal.id), Card.PlayerSpecial)
+  lu.assertEquals(lord:getHandcardNum(), before + 2)
+end
+
 function Testqiao_em_han001_liuxie:testTianshouRedirectsEquipToPileAndDraws()
   local room, lord, other = FkTest.room, p(1), p(4)
   local seal, handBefore

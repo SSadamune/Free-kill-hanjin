@@ -125,7 +125,9 @@ local function checkMixedDiscard(beiFirst)
     room:handleAddLoseSkills(p(1), beiFirst and TIANYI or tianshou, nil, false, true)
     room:handleAddLoseSkills(p(2), beiFirst and tianshou or TIANYI, nil, false, true)
     local start = room.logic.current_event_id
-    room:throwCard({ dragon, seal, jink }, "test", other, other)
+    local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+    local count = Discard.discardAndCount(other, { dragon, seal, jink }, "test")
+    lu.assertEquals(count, 3, "天钺与天授改写去向后仍计入原弃置")
     local mixed = room.logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
       return not e.interrupted and #e.data == 3 and e.data[1].from == other
     end, start)

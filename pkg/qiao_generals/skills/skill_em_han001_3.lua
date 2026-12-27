@@ -30,8 +30,9 @@ end
 local function toZhaoshu(player, infos, move)
   return MoveCardsData:new {
     from = player, to = player, toArea = Card.PlayerSpecial,
-    specialName = P.PILE, moveReason = fk.ReasonPut,
-    proposer = player, skillName = skill.name, moveVisible = true,
+    specialName = P.PILE, moveReason = move.moveReason == fk.ReasonDiscard and fk.ReasonDiscard or fk.ReasonPut,
+    proposer = move.moveReason == fk.ReasonDiscard and move.proposer or player,
+    skillName = skill.name, moveVisible = true,
     moveInfo = infos, moveMark = move.moveMark,
     visiblePlayers = move.visiblePlayers, extra_data = move.extra_data,
   }

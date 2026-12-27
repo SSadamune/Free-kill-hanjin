@@ -149,6 +149,27 @@ function Testqiao_wu_support:testZhihengDiscardingAllHandDrawsOneExtra()
   lu.assertEquals(#p1:getCardIds("h"), 4)
 end
 
+function Testqiao_wu_support:testZhihengCountsRedirectedHandButNotPreventedEquip()
+  local user = p(1)
+  grant(user, ZHI)
+  grant(user, "qiao__skill_shu007_2")
+  local hand = setHand(user, {
+    { "qiao__strengthen_state", Card.Heart, 1 },
+    { "qiao__jink", Card.Club, 2 },
+  })
+  local sword = give(user, "qiao__qinggang_sword")
+  equip(user, sword)
+  setPlayPhase(user)
+  FkTest.setNextReplies(user, { FkTest.ReplyChooseCards({ sword }) })
+  activate(user, ZHI, {}, { hand[1], hand[2], sword })
+  lu.assertEquals(room():getCardArea(hand[1]), Card.Void)
+  lu.assertEquals(room():getCardArea(hand[2]), Card.DiscardPile)
+  lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
+  -- 两张手牌均计入，另加弃光手牌的一张。被防止移动的装备不计入。
+  lu.assertEquals(user:getHandcardNum(), 3)
+  lu.assertEquals(user:usedSkillTimes(ZHI, Player.HistoryPhase), 1)
+end
+
 function Testqiao_wu_support:testYingziDrawAndHandLimit()
   local p1 = p(1)
   grant(p1, YINGZI)

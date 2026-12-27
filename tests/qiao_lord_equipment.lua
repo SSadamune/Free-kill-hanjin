@@ -1025,42 +1025,24 @@ function Testqiao_lord_equipment:testSihaiAllOrNoneWhenTargetTreasureProtected()
   lu.assertTrue(table.contains(target:getCardIds("h"), other.id), "另一张牌也未被拿走")
 end
 function Testqiao_lord_equipment:testLuminousDrawsActualDiscardedCount()
-  local room = FkTest.room
-  local owner = p(1)
+  local room, owner = FkTest.room, p(1)
   local pearl = card("qiao__luminous_pearl")
-  local one = card("qiao__peach", Card.Heart, 4)
-  local two = card("qiao__slash", Card.Club, 4)
-  local skill = Fk.skills["qiao__luminous_pearl_skill"]
-  local cancel = fk.CreateSkill { name = "test_pearl_cancel_partial" }
-  cancel:addEffect(fk.BeforeCardsMove, {
-    global = true,
-    can_trigger = function(self, event, target, player, data)
-      for _, move in ipairs(data or {}) do
-        if move.skillName == "qiao__luminous_pearl_skill" then return true end
-      end
-      return false
-    end,
-    on_use = function(self, event, target, player, data)
-      for _, move in ipairs(data or {}) do
-        if move.skillName == "qiao__luminous_pearl_skill" and #move.moveInfo > 1 then
-          table.remove(move.moveInfo)
-          return
-        end
-      end
-    end,
-  })
+  local trick = card("qiao__strengthen_state", Card.Heart, 1)
+  local sword = card("qiao__qinggang_sword")
+  local before
   FkTest.runInRoom(function()
     give(room, owner, pearl)
     use(room, owner, { owner }, pearl)
-    give(room, owner, one)
-    give(room, owner, two)
-    local cancelSkill = cancel:createSkill()
-    Fk.skills[cancelSkill.name] = cancelSkill
-    room:addSkill(cancelSkill)
-    local before = #owner:getCardIds("h")
-    skill:onUse(room, { from = owner, cards = { one.id, two.id } })
-    lu.assertEquals(#owner:getCardIds("h"), before, "弃一张摸一张，按实际移动数")
+    room:moveCardTo(sword, Card.PlayerEquip, owner, fk.ReasonJustMove)
+    room:handleAddLoseSkills(owner, "qiao__skill_shu007_2", nil, false, true)
+    give(room, owner, trick)
+    before = owner:getHandcardNum()
+    FkTest.setNextReplies(owner, { FkTest.ReplyChooseCards({ sword.id }) })
+    Fk.skills["qiao__luminous_pearl_skill"]:onUse(room, { from = owner, cards = { trick.id, sword.id } })
   end)
+  lu.assertEquals(room:getCardArea(trick.id), Card.Void)
+  lu.assertEquals(room:getCardArea(sword.id), Card.PlayerEquip)
+  lu.assertEquals(owner:getHandcardNum(), before, "改移一张摸一张，藏机保留的装备不计入")
 end
 function Testqiao_lord_equipment:testChixiaoGiveCancelMakesTargetUnableToOffset()
   local room = FkTest.room

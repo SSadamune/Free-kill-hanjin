@@ -721,6 +721,28 @@ function Testqiao_buchen_upper:testFenchengCountsVoidedPaymentForNextThreshold()
   end)
 end
 
+function Testqiao_buchen_upper:testFenchengPreventedDiscardStillAvoidsDamageButDoesNotRaiseThreshold()
+  play("em_qun006", function(room, p, first, second)
+    local M = require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"
+    for i = 4, #room.players do room.players[i].dead = true end
+    for _, to in ipairs({first, second}) do
+      to.hp, to.maxHp = 9, 9
+      to:throwAllCards("he")
+    end
+    room:handleAddLoseSkills(first, "qiao__skill_shu007_2", nil, false, true)
+    local sword = give(room, first, "qinggang_sword", Card.Spade)
+    room:moveCardTo(sword, Card.PlayerEquip, first, fk.ReasonJustMove)
+    local one = give(room, second, "jink", Card.Club)
+    FkTest.setNextReplies(first, { FkTest.ReplyDiscard({sword.id}), FkTest.ReplyChooseCards({sword.id}) })
+    FkTest.setNextReplies(second, { FkTest.ReplyDiscard({one.id}) })
+    M.resolve(p, "qiao__mojun_fencheng")
+    lu.assertEquals(room:getCardArea(sword.id), Card.PlayerEquip)
+    lu.assertEquals(first.hp, 9)
+    lu.assertEquals(room:getCardArea(one.id), Card.DiscardPile)
+    lu.assertEquals(second.hp, 9)
+  end)
+end
+
 function Testqiao_buchen_upper:testMojunOptionsAreConsumedAcrossDifferentAllies()
   play("em_qun006",function(room,p,a,b)
     local M=require "packages.qiao.pkg.qiao_buchen.upper.dongzhuo"

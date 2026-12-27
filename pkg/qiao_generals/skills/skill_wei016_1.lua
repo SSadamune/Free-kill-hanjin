@@ -49,9 +49,9 @@ skill:addEffect(fk.EventPhaseStart, {
     local cost = event:getCostData(self)
     local basics = cost.cards
     local to = cost.to
-    if #basics == 0 or to == nil or to.dead then return end
-    local paid = Discard.discardForCost(player, basics, basicPayment)
-    if paid == 0 or to.dead then return end
+    if to == nil or to.dead or not Discard.canPay(player, basics, basicPayment) then return end
+    local paid = Discard.discardAndCount(player, basics, skill.name)
+    if to.dead then return end
 
     local equipIds = table.filter(to:getCardIds(Player.Equip), function(id) return not to:prohibitDiscard(id) end)
     local discarded = 0

@@ -128,7 +128,7 @@ end
 
 -- 记录这次支付前的持有者和区域，核对同一直接移牌事件中的所有移动分组。
 -- 嵌套弃牌、牌移动后的再利用，以及被取消的移动均不能冒充本次支付。
-local function countActualDiscards(room, payer, name, ids, discard)
+local function countActualDiscards(room, payer, ids, discard)
   local sources = {}
   for _, id in ipairs(ids) do
     local owner = room:getCardOwner(id)
@@ -142,8 +142,8 @@ local function countActualDiscards(room, payer, name, ids, discard)
   logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
     if e.parent ~= parent or e.interrupted then return false end
     for _, move in ipairs(e.data) do
-      if move.proposer == payer and move.skillName == name and move.toArea == Card.DiscardPile
-        and move.moveReason == fk.ReasonDiscard then
+      -- 〖天钺〗、〖天授〗可拆分并改写去向，移动记录的技能名也可能改变。
+      if move.proposer == payer and move.moveReason == fk.ReasonDiscard then
         for _, info in ipairs(move.moveInfo) do
           local source = sources[info.cardId]
           if source and move.from == source.owner and info.fromArea == source.area
@@ -158,6 +158,15 @@ local function countActualDiscards(room, payer, name, ids, discard)
     return count == #ids
   end, before)
   return count, moved
+end
+
+-- 对已选定的合法牌执行一次弃置。改移仍计入，防止或取消的牌不计入。
+-- 返回的张数和实体集合用于后效，不能据此判断消耗是否支付。
+function M.discardAndCount(player, ids, name)
+  if #ids == 0 then return 0, {} end
+  return countActualDiscards(player.room, player, ids, function()
+    player.room:throwCard(ids, name, player, player)
+  end)
 end
 
 -- 服务端按当前牌区、禁弃条件及身份复核选择。重复提交同一实体不能支付两次。
@@ -180,12 +189,10 @@ function M.payDiscardCost(player, ids, params)
   return true
 end
 
--- 用于后续效果明确依赖实际弃入弃牌堆的张数或实体。
+-- 复核选牌并统计以此法弃置的牌。若还要从弃牌堆取牌，调用方须另查牌区。
 function M.discardForCost(player, ids, params)
   if not M.canPay(player, ids, params) then return 0, {} end
-  return countActualDiscards(player.room, player, params.skill_name, ids, function()
-    player.room:throwCard(ids, params.skill_name, player, player)
-  end)
+  return M.discardAndCount(player, ids, params.skill_name)
 end
 
 -- 有代弃牌，或规则要求连同弃他人牌同批移动时，按各自的真实来源构造移动。
@@ -208,7 +215,9 @@ local function moveDiscards(room, payer, name, ids, otherMove)
   end
   if otherMove then table.insert(moves, otherMove) end
   if #shared > 0 and pile == Sun.pile then
-    local paid = countActualDiscards(room, payer, name, shared, function() room:moveCards(table.unpack(moves)) end)
+    local paid = countActualDiscards(room, payer, shared, function()
+      room:moveCards(table.unpack(moves))
+    end)
     if paid > 0 and not payer.dead then payer:drawCards(2, Sun.source) end
   else
     room:moveCards(table.unpack(moves))
