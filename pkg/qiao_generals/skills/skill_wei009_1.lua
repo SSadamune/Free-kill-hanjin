@@ -91,13 +91,18 @@ skill:addEffect(fk.EventPhaseChanging, {
         prompt = "#qiao__skill_wei009_1-gain",
         cancelable = true,
       })
+      room:sortByAction(chosen)
       for _, to in ipairs(chosen) do
         if player.dead then return end
-        if to:isAlive() and not to:isRemoved() then
-          local ids = to:getCardIds("h")
-          if #ids > 0 then
-            local id = ids[room:random(1, #ids)]
-            room:obtainCard(player, id, false, fk.ReasonPrey, to, skill.name)
+        if to:isAlive() and not to:isRemoved() and not to:isKongcheng() then
+          local id = room:askToChooseCard(player, {
+            target = to,
+            flag = "h",
+            skill_name = skill.name,
+            prompt = "#qiao__skill_wei009_1-take:" .. to.id,
+          })
+          if id and id ~= -1 and table.contains(to:getCardIds("h"), id) then
+            room:obtainCard(player, id, false, fk.ReasonPrey, player, skill.name)
           end
         end
       end
@@ -115,6 +120,7 @@ Fk:loadTranslationTable {
   ["#qiao__skill_wei009_1-discard-play"] = "巧变：你可以弃置一张牌并跳过出牌阶段，然后你可以移动场上一张牌",
   ["#qiao__skill_wei009_1-discard-discard"] = "巧变：你可以弃置一张牌并跳过弃牌阶段",
   ["#qiao__skill_wei009_1-gain"] = "巧变：跳过摸牌阶段，选择至多两名其他角色，各获得其一张手牌",
+  ["#qiao__skill_wei009_1-take"] = "巧变：获得 %src 的一张手牌",
 }
 
 skill.qiaoImplemented = true

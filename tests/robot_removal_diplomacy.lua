@@ -222,4 +222,45 @@ function Testqiao_robot_removal_diplomacy:testPlayCardSnatchAndDismantlementFavo
   end)
 end
 
+function Testqiao_robot_removal_diplomacy:testQiaobianSelectsVisibleHandCard()
+  scenario(function(room, player, enemy)
+    clearCards(room)
+    local second = room.players[4]
+    setKingdoms(room, player, { [enemy] = "shu", [second] = "shu" })
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_wei009_1", nil, false, true)
+    give(room, player, "qiao__jink")
+    local peach = give(room, enemy, "qiao__peach")
+    local slash = give(room, enemy, "qiao__slash")
+    give(room, second, "qiao__jink")
+    give(room, second, "qiao__slash")
+    -- 第一名角色的手牌可见，第二名角色的手牌均不可见。
+    local visibility = room.status_skills[VisibilitySkill] or {}
+    room.status_skills[VisibilitySkill] = visibility
+    table.insert(visibility, {
+      moveVisible = function() end,
+      cardVisible = function(_, viewer, card)
+        if viewer == player and (card.id == peach.id or card.id == slash.id) then return true end
+      end,
+    })
+    local replies = {}
+    local choose = player.ai.handleAskForCardChosen
+    function player.ai:handleAskForCardChosen(data)
+      local reply = choose(self, data)
+      if data[2] == "h" then replies[data[1].id] = reply end
+      return reply
+    end
+    local phase = PhaseData:new { who = player, phase = Player.Draw, reason = "game_rule" }
+    room.logic:trigger(fk.EventPhaseChanging, player, phase)
+    player.ai.handleAskForCardChosen = choose
+    table.remove(visibility)
+    lu.assertTrue(phase.skipped)
+    lu.assertEquals(replies[enemy.id], peach.id)
+    lu.assertEquals(replies[second.id], -1)
+    lu.assertEquals(room:getCardOwner(peach.id).id, player.id)
+    lu.assertEquals(room:getCardOwner(slash.id).id, enemy.id)
+    lu.assertEquals(second:getHandcardNum(), 1)
+  end)
+end
+
 return { name = "qiao_robot_removal_diplomacy" }

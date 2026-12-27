@@ -903,6 +903,7 @@ function M.chosen(ai, data)
   if not target then return end
   local obtains = key == "#qiao__chasing_near-choose-prey" or key == "#qiao__skill_wei002_1-choose"
     or key == "#qiao__skill_jin011_1-hand" or key == "#qiao__skill_wei004_1-take"
+    or key == "#qiao__skill_wei009_1-take"
     or (key == "#AskForChooseCard" and fields[4] == "snatch_skill")
   if obtains then return Removal.loot(ai, target, areas) end
   if prompt == "#qiao__skill_wei018_1-card" and target == ai.player and type(areas) == "table" then

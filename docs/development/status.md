@@ -202,7 +202,7 @@
 
 [魏势力前五将试稿](../../rulebook/content/generals/standard/wei.md)已按逐条裁定修订，卡面原文保留。修正[〖奸雄〗](implementation/generals/standard/wei001.md#奸雄)无法获得伤害牌时不能弃牌、[〖刚烈〗](implementation/generals/standard/wei003.md#刚烈)无来源不能判定及未按点数触发、[〖突袭〗](implementation/generals/standard/wei004.md#突袭)取牌后才扣减额定摸牌数、展示牌离手或回合中断后仍受影响的问题。新增六项回归在修复前均失败，修复后 `wei_damage.lua` 18/18、`wei_support.lua` 9/9、`only_as.lua` 33/33 通过。未做真人客户端和联机验收。
 
-[WEI006～010 试稿](../../rulebook/content/generals/standard/wei.md#wei006)收录五名武将的九个技能。[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。`wei_phases.lua` 专项 21/21 通过。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)由张郃选择手牌的裁定待程序同步。
+[WEI006～010 试稿](../../rulebook/content/generals/standard/wei.md#wei006)收录五名武将的九个技能。[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)改为按行动顺序由张郃逐人选牌，托管复用〖突袭〗的选牌策略。局部验收通过 `wei_phases.lua` 22/22、`robot_removal_diplomacy.lua` 8/8。未做真人客户端验收。
 
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 

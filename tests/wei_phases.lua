@@ -434,6 +434,37 @@ function Testqiao_wei_phases:testQiaobianDrawPhaseSkipGainsOneHandCard()
   lu.assertEquals(p1():usedSkillTimes(QB, Player.HistoryGame), 1)
 end
 
+function Testqiao_wei_phases:testQiaobianChoosesEachHandCardInActionOrder()
+  local room, zhanghe = FkTest.room, p1()
+  setHero(room, zhanghe, "qiao_heg__wei009")
+  local cost = setHand(room, zhanghe, { { "qiao__jink", Card.Heart, 2 } })[1]
+  local a = setHand(room, p2(), {
+    { "qiao__slash", Card.Spade, 3 }, { "qiao__peach", Card.Heart, 4 },
+  })
+  local b = setHand(room, p3(), {
+    { "qiao__jink", Card.Club, 5 }, { "qiao__slash", Card.Spade, 6 },
+  })
+  local data = PhaseData:new { who = zhanghe, reason = "game_rule", phase = Player.Draw }
+  local asked = {}
+  FkTest.setRoomBreakpoint(zhanghe, "AskForCardChosen", function(request)
+    table.insert(asked, { request[1].id, request[2] })
+    return false
+  end)
+  -- 故意反向点选角色。两人均有多张手牌，不能用单牌自动取得或随机结果代替选牌。
+  FkTest.setNextReplies(zhanghe, {
+    FkTest.ReplyDiscard({ cost }), FkTest.ReplyChoosePlayer({ p3(), p2() }), a[2], b[1],
+  })
+  inRoom(function()
+    room.current = zhanghe
+    room.logic:trigger(fk.EventPhaseChanging, zhanghe, data)
+  end)
+  lu.assertTrue(data.skipped)
+  lu.assertEquals(asked, { { p2().id, "h" }, { p3().id, "h" } })
+  lu.assertItemsEquals(zhanghe:getCardIds("h"), { a[2], b[1] })
+  lu.assertEquals(p2():getCardIds("h"), { a[1] })
+  lu.assertEquals(p3():getCardIds("h"), { b[2] })
+end
+
 function Testqiao_wei_phases:testQiaobianPlayPhaseMovesBoardCard()
   local room = FkTest.room
   setHero(room, p1(), "qiao_heg__wei009")
