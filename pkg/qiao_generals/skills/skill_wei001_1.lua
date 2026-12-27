@@ -1,8 +1,7 @@
 -- WEI001 曹操 · 奸雄
 --
 -- 当你受到伤害后，你可以摸一张牌，然后你可以弃置一张牌，获得造成此伤害的牌。
--- 先摸后弃：摸一张是发动后的固定步骤；获得伤害牌是第二个可选项，须实际弃足
--- 一张合法牌（手牌或装备区，不含判定区），且伤害牌或其国战标记仍可取得。
+-- 摸牌后可弃一张牌。弃置后再检查伤害牌或国战标记是否仍可取得。
 local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 local obtainOptions = { requireAll = true, skillName = "qiao__skill_wei001_1" }
 local skill = fk.CreateSkill {
@@ -24,9 +23,8 @@ skill:addEffect(fk.Damaged, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     player:drawCards(1, skill.name)
-    if player.dead or not MarkCards.canObtain(room, data.card, obtainOptions) then return end
+    if player.dead then return end
 
-    -- 第二次“可以”：足额弃一张牌是取得伤害牌的可选消耗。
     local cards = room:askToDiscard(player, {
       min_num = 1,
       max_num = 1,
@@ -41,8 +39,8 @@ skill:addEffect(fk.Damaged, {
 })
 
 Fk:loadTranslationTable {
-  ["#qiao__skill_wei001_1-invoke"] = "奸雄：你可以摸一张牌，然后弃置一张牌获得造成此伤害的牌",
-  ["#qiao__skill_wei001_1-discard"] = "奸雄：弃置一张牌，获得造成此伤害的牌",
+  ["#qiao__skill_wei001_1-invoke"] = "奸雄：你可以摸一张牌，然后你可以弃置一张牌，获得造成此伤害的牌",
+  ["#qiao__skill_wei001_1-discard"] = "奸雄：你可以弃置一张牌，即使无法获得造成此伤害的牌",
 }
 
 return skill

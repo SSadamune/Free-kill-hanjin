@@ -148,6 +148,18 @@ function Testqiao_wei_damage:testJianxiongDrawThenDiscardForDamageCard()
   lu.assertEquals(p(1):usedSkillTimes(JIANXIONG, Player.HistoryGame), 1)
 end
 
+function Testqiao_wei_damage:testJianxiongMayDiscardWithoutDamageCard()
+  local room, cao = FkTest.room, p(1)
+  local discard = setHand(room, cao, { { "qiao__peach" } })[1]
+  grant(cao, JIANXIONG)
+  FkTest.setNextReplies(cao, { "1", FkTest.ReplyDiscard({ discard }) })
+  inRoom(function()
+    room:damage { from = p(2), to = cao, damage = 1 }
+  end)
+  lu.assertEquals(room:getCardArea(discard), Card.DiscardPile)
+  lu.assertEquals(cao:getHandcardNum(), 1)
+end
+
 function Testqiao_wei_damage:testJianxiongReceivesDianhouFromConvertedSlash()
   local room, cao, source = FkTest.room, p(1), p(2)
   local discard = setHand(room, cao, { { "qiao__peach" } })[1]
@@ -254,6 +266,31 @@ function Testqiao_wei_damage:testGanglieRedAndBlackBranches()
     room:damage { from = p(2), to = p(1), damage = 1 }
   end)
   lu.assertEquals(room:getCardArea(victim), Card.DiscardPile)
+end
+
+function Testqiao_wei_damage:testGanglieJudgesWithoutSource()
+  local room, dun = FkTest.room, p(1)
+  grant(dun, GANGLIE)
+  local judge = seedDrawPile(room, { { "qiao__peach", Card.Heart, 2 } })[1]
+  FkTest.setNextReplies(dun, { "1" })
+  inRoom(function()
+    room:damage { to = dun, damage = 1 }
+  end)
+  lu.assertEquals(dun:usedSkillTimes(GANGLIE, Player.HistoryGame), 1)
+  lu.assertEquals(room:getCardArea(judge), Card.DiscardPile)
+end
+
+function Testqiao_wei_damage:testGanglieJudgesPerPoint()
+  local room, dun, source = FkTest.room, p(1), p(2)
+  grant(dun, GANGLIE)
+  local hp = source.hp
+  seedDrawPile(room, { { "qiao__peach", Card.Heart, 2 }, { "qiao__peach", Card.Heart, 3 } })
+  FkTest.setNextReplies(dun, { "1", "1" })
+  inRoom(function()
+    room:damage { from = source, to = dun, damage = 2 }
+  end)
+  lu.assertEquals(dun:usedSkillTimes(GANGLIE, Player.HistoryGame), 2)
+  lu.assertEquals(source.hp, hp - 2)
 end
 
 -- 裸衣：摸牌阶段结束弃牌，失去技能后本回合加伤仍有效 --------------------
