@@ -386,10 +386,16 @@ function suite:testPreventedFireSlashDoesNotSpendFirstDamageForZhukou()
   end)
 end
 
+local function playRequest(room, player)
+  local board = Fk:getBoardGame(room:getSettings("gameMode"))
+  local client = board.client_klass:new(ClientInstance.client)
+  return client.request_handlers.PlayCard:new(player)
+end
+
 local function selectSlash(room, owner, target, id, expectsQuezuPrompt)
   local reply
   clientRoom.run(room, function(clients)
-    local request = ReqPlay:new(clients[owner.seat])
+    local request = playRequest(room, clients[owner.seat])
     request:setup()
     lu.assertTrue(request:cardValidity(id))
     request:selectCard(id, { selected = true })
@@ -397,7 +403,7 @@ local function selectSlash(room, owner, target, id, expectsQuezuPrompt)
     if expectsQuezuPrompt ~= nil then
       request.change = {}
       request:updatePrompt()
-      lu.assertEquals(request.prompt == "#qiao__thunder_slash_skill_quezu", expectsQuezuPrompt)
+      lu.assertEquals(request.prompt == "#qiao__slash_quezu", expectsQuezuPrompt)
     end
     reply = confirm(request)
   end)
@@ -441,6 +447,58 @@ end
 
 function suite:testOverLimitSlashConfirmsQuezuWithoutAnotherQuestion()
   playQuezuSlash(1, false)
+end
+
+function suite:testQuezuConfirmsGrantedConvertedSlashOnce()
+  scenario(function(room, owner, target)
+    install(room, owner, "jin046", "jin")
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    for _, p in ipairs(room.players) do clearCards(room, p) end
+    local material = give(room, owner)
+    give(room, owner)
+    owner:addCardUseHistory("slash", 1)
+    local adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    local skill = fk.CreateSkill { name = "qiao_test_granted_slash" }
+    skill:addEffect("viewas", {
+      filter_pattern = { min_num = 1, max_num = 1, pattern = "." },
+      view_as = function(self, player, cards)
+        if #cards ~= 1 then return end
+        local card = Fk:cloneCard("qiao__fire__slash")
+        card.skillName = self.name
+        card:addSubcards(cards)
+        adaptation.setCardEntries(card, { { condition = "gujun", effect = "ignore_times" } })
+        return card
+      end,
+    })
+    Fk:addSkill(skill:createSkill())
+    room:handleAddLoseSkills(owner, skill.name, nil, false, true)
+    local hp, prompts, reply = target.hp, 0
+    clientRoom.run(room, function(clients)
+      local request = playRequest(room, clients[owner.seat])
+      request:setup()
+      lu.assertTrue(request:skillButtonValidity(skill.name))
+      request:selectSkill(skill.name, { selected = true })
+      lu.assertTrue(request:cardValidity(material))
+      request:selectCard(material, { selected = true })
+      lu.assertEquals(request:getUsingCard().name, "qiao__fire__slash")
+      lu.assertTrue(request:targetValidity(target.id))
+      request:selectTarget(target.id, { selected = true })
+      request.change = {}
+      request:updatePrompt()
+      lu.assertEquals(request.prompt, "#qiao__slash_quezu")
+      reply = confirm(request)
+    end)
+    FkTest.setNextReplies(target, { "__cancel" })
+    fixture.withSkillRequests(room, "qiao__skill_jin046_1", {
+      askToSkillInvoke = function() prompts = prompts + 1; return false end,
+    }, function() room:handleUseCardReply(owner, reply) end)
+    lu.assertEquals(prompts, 0)
+    lu.assertEquals(owner:usedSkillTimes("qiao__skill_jin046_1", Player.HistoryTurn), 1)
+    lu.assertEquals(owner:usedCardTimes("slash", Player.HistoryPhase), 1)
+    lu.assertEquals(target.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(material), Card.DiscardPile)
+  end)
 end
 
 local function playBoluSlash(tangHp, spentSlash)

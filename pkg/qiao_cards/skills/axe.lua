@@ -19,7 +19,7 @@ end
 
 skill:addEffect(fk.CardEffectCancelledOut, {
   can_trigger = function(self, event, target, player, data)
-    return player:hasSkill(skill.name) and data.from == player
+    return (self.qiao_borrowed or player:hasSkill(skill.name)) and data.from == player
       and data.card.trueName == "slash" and not data.to.dead
       and Discard.check(player, paymentFor(player)).executable
   end,

@@ -121,8 +121,21 @@ function Testqiao_handly_materials:testXiezhengRequiresBasicCard()
   lu.assertEquals(room:getCardArea(red), Card.DiscardPile)
 end
 
-local function retrial(name, exchange)
-  run(function() room:handleAddLoseSkills(owner, name, nil, false, true) end)
+local function retrial(name, exchange, onlyJinu)
+  run(function()
+    if onlyJinu then
+      fixture.installDualGenerals(room, owner, {
+        main = "qiao_heg__jin076", deputy = "qiao_test__jin_2", kingdom = "jin",
+      })
+      owner:addToPile("$qiao_nu_jinu", { black }, false, "test")
+      room:moveCardTo(ox, Card.DiscardPile, nil, fk.ReasonJustMove, "test")
+    end
+    room:handleAddLoseSkills(owner, name, nil, false, true)
+  end)
+  if onlyJinu then
+    lu.assertTrue(owner:isNude())
+    lu.assertEquals(owner:getHandlyIds(), { black })
+  end
   local original = room:printCard("qiao__jink", Card.Heart, 2)
   local judge = { who = other, reason = "test", pattern = "." }
   local seen = false
@@ -140,6 +153,15 @@ local function retrial(name, exchange)
   lu.assertTrue(seen)
   lu.assertEquals(judge.card.id, black)
   lu.assertEquals(room:getCardArea(original.id), exchange and Card.PlayerHand or Card.DiscardPile)
+end
+
+-- 手、装均空时，不能因保护手牌信息的询问条件漏掉「弩」。
+function Testqiao_handly_materials:testGuidaoWithOnlyJinu()
+  retrial("qiao__skill_qun010_2", true, true)
+end
+
+function Testqiao_handly_materials:testYingshiWithOnlyJinu()
+  retrial("qiao__skill_wei002_2", false, true)
 end
 
 function Testqiao_handly_materials:testGuidao()

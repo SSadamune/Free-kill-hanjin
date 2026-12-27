@@ -17,6 +17,30 @@ import "CardMoveVisibility.js" as CardMoveVisibility
 
 Room {
   id: room
+  // RoomPage loads the native overview directly, bypassing the lobby's custom page.
+  GeneralDetailTabs {
+    property Loader overviewLoader: null
+    readonly property Item overview: overviewLoader?.item ?? null
+    onOverviewChanged: attach(overview)
+    Component.onCompleted: {
+      if (room.parent?.objectName !== "roomGameLoader") return;
+      for (const item of room.parent.parent.data) {
+        if (!(item instanceof Controls.Popup)) continue;
+        overviewLoader = SkillLinks.findChild(item.contentItem,
+          child => child instanceof Loader && "overviewType" in child);
+        if (overviewLoader) break;
+      }
+    }
+  }
+
+  // 本体仅按模式名是否包含 heg_mode 选择体力图标。所有汉晋房间共用国战样式。
+  Binding {
+    target: Config
+    property: "heg"
+    when: room.visible
+    value: true
+  }
+
   property var mountDistanceLabels: ({})
   property bool guestIllustrations: false
   property var displayCardFactions: ({})
@@ -34,18 +58,28 @@ Room {
     ++kingdomGuessRevision;
   }
 
+  function playerGuessOptions(playerId) {
+    kingdomGuessRevision;
+    if (!playerId || playerId === -1) return kingdomGuessOptions;
+    const raw = Lua.ev(`json.encode(ClientInstance:guessableKingdoms(${Number(playerId)}))`);
+    const list = JSON.parse(raw ?? "[]");
+    return Array.isArray(list) ? list : kingdomGuessOptions;
+  }
+
   function localKingdomGuess(playerId) {
     kingdomGuessRevision;
+    const options = playerGuessOptions(playerId);
     if (!playerId || playerId === -1) return [];
     const stored = localKingdomGuesses[playerId];
     const list = Array.isArray(stored) ? stored : (stored ? [stored] : []);
-    return list.filter(kingdom => kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
+    return list.filter(kingdom => kingdom !== "unknown" && options.includes(kingdom));
   }
 
   function setLocalKingdomGuess(playerId, kingdoms) {
     if (!playerId || playerId === -1) return;
+    const options = playerGuessOptions(playerId);
     const list = (Array.isArray(kingdoms) ? kingdoms : (kingdoms ? [kingdoms] : []))
-      .filter(kingdom => kingdom && kingdom !== "unknown" && kingdomGuessOptions.includes(kingdom));
+      .filter(kingdom => kingdom && kingdom !== "unknown" && options.includes(kingdom));
     const next = Object.assign({}, localKingdomGuesses);
     if (list.length === 0) delete next[playerId];
     else next[playerId] = Array.from(new Set(list));
@@ -247,6 +281,37 @@ Room {
     discardPanel.refresh();
   }
 
+  Column {
+    id: yingyanBack
+    property var pending: null
+    width: Math.min(parent.width - 24, Math.max(84, declared.implicitWidth))
+    visible: !!pending
+    enabled: false
+    x: room.tablePile.x + (room.tablePile.width - width) / 2
+    y: room.tablePile.y
+    z: 99
+    spacing: 4
+    Image {
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: 72
+      height: 100
+      fillMode: Image.PreserveAspectFit
+      source: SkinBank.searchBuiltinPic("/image/card/", "card-back")
+    }
+    Text {
+      id: declared
+      width: parent.width
+      horizontalAlignment: Text.AlignHCenter
+      wrapMode: Text.Wrap
+      text: !yingyanBack.pending ? "" : yingyanBack.pending.from + "号位"
+        + (yingyanBack.pending.targets?.length ? "  →  " + yingyanBack.pending.targets.join("、") + "号位" : "")
+      color: "#fff1ce"
+      style: Text.Outline
+      styleColor: "#30241e"
+      font.pixelSize: 16
+    }
+  }
+
   PindianDisplay {
     id: pindianDisplay
     x: room.tablePile.x
@@ -442,6 +507,24 @@ Room {
         target: panel.photo.markArea
         property: "markModel"
         value: []
+      }
+      // 保留旗面原文及原生悬停、点击固定交互，只扩展当前旗标的说明。
+      readonly property string jiupinMark: "@!!qiao__jiupin_zhongzhenggao"
+      readonly property string jiupinSummary: {
+        const marks = Array.from(photo.dataModel.picMarks ?? []);
+        if (!marks.some(mark => mark?.origName === jiupinMark)) return "";
+        room.skillStatusRevision;
+        return Lua.ev("ClientInstance:jiupinSummary()") ?? "";
+      }
+      Binding {
+        target: panel.photo.picMarkArea
+        property: "markModel"
+        value: !panel.jiupinSummary ? panel.photo.dataModel.picMarks
+          : Array.from(panel.photo.dataModel.picMarks ?? []).map(mark =>
+          mark?.origName === panel.jiupinMark
+            ? Object.assign({}, mark, { desc: mark.desc + "<br/><b>当前效果</b><br/>"
+                + panel.jiupinSummary.replace(/\n/g, "<br/>") })
+            : mark)
       }
       Binding {
         target: panel.targetTip
@@ -764,7 +847,7 @@ Room {
         const badge = kingdomGuess.createObject(photo, {
           photo,
           popupParent: room,
-          options: Qt.binding(() => room.kingdomGuessOptions),
+          options: Qt.binding(() => room.playerGuessOptions(photo.playerid)),
           guesses: Qt.binding(() => room.localKingdomGuess(photo.playerid)),
         });
         badge.guessed.connect(kingdoms => room.setLocalKingdomGuess(photo.playerid, kingdoms));
@@ -853,7 +936,10 @@ Room {
     });
     addCallback("QiaoGuestFactionsChanged", refreshGeneralCardPresentation);
     addCallback("QiaoRobotNamesChanged", refreshRobotNames);
+    addCallback("QiaoYingyan", (_, data) => { yingyanBack.pending = data[0] || null; });
+    yingyanBack.pending = JSON.parse(Lua.ev("json.encode(ClientInstance:getBanner('qiao_yingyan_pending') or false)") ?? "false");
     addCallback("QiaoNewGame", () => {
+      yingyanBack.pending = null;
       resetLocalKingdomGuesses();
       room.activePromptSkip = null;
     });

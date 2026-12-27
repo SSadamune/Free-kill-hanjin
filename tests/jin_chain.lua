@@ -453,6 +453,13 @@ end
 -- 先弃受伤者，再弃当时所有横置角色，不按伤害前快照重复纳入。
 function Testqiao_jin_chain:testShunliuDiscardsDamagedAndChainedPlayers()
   local room = prepareShunliu()
+  local asked = false
+  skill_test.withSkillRequests(room, SHUNLIU, {
+    askToSkillInvoke = function() asked = true; return false end,
+  }, function()
+    fireDamage(room)
+  end)
+  lu.assertFalse(asked, "没有角色可被弃牌时不询问〖顺流〗")
   local victimCard = giveHand(room, p(2), { { "qiao__slash", Card.Heart, 2 } })[1]
   local chainedCard = giveHand(room, p(3), { { "qiao__jink", Card.Spade, 4 } })[1]
   local selfCards = giveHand(room, p(1), {

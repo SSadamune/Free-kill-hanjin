@@ -21,19 +21,26 @@ skill:addEffect("viewas", {
   end,
   enabled_at_play = Util.FalseFunc, enabled_at_response = function(self, p, response) return not response end,
 })
+local function followupChoices(room, card)
+  local choices = {}
+  if MarkCards.canObtain(room, card) then table.insert(choices, "prey") end
+  if room.current and not room.current.dead then table.insert(choices, "damage1") end
+  return choices
+end
+
 skill:addEffect(fk.CardUseFinished, {
   is_delay_effect = true,
   can_trigger = function(self, event, target, p, data)
     local against = data.responseToEvent
-    return target == p and table.contains(data.card.skillNames, skill.name) and against and against.card and #against.tos == 1 and against.tos[1] == p
+    return target == p and table.contains(data.card.skillNames, skill.name) and against and against.card
+      and against.tos and #against.tos == 1 and against.tos[1] == p
+      and #followupChoices(p.room, against.card) > 0
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, p, data)
     local room, current = p.room, p.room.current
     local card = data.responseToEvent.card
-    local choices = {}
-    if MarkCards.canObtain(room, card) then table.insert(choices, "prey") end
-    if current and not current.dead then table.insert(choices, "damage") end
+    local choices = followupChoices(room, card)
     if #choices == 0 then return end
     local choice = #choices == 1 and choices[1] or room:askToChoice(p, {choices = choices, skill_name = skill.name, prompt = "#qiao_pofu-choice::" .. current.id})
     if choice == "prey" then MarkCards.obtain(room, p, card, { reason = fk.ReasonPrey, proposer = p, skillName = skill.name })

@@ -17,7 +17,7 @@ Fk:loadTranslationTable {
 
 skill:addEffect(fk.TargetConfirmed, {
   can_trigger = function(self, event, target, player, data)
-    if target ~= player or not player:hasSkill(skill.name) then return false end
+    if target ~= player or not (self.qiao_borrowed or player:hasSkill(skill.name)) then return false end
     if data.card == nil or data.use == nil then return false end
     -- 此牌不是唯一目标：群体牌或多目标牌的其他目标照常结算。
     if #(data.use.tos or {}) <= 1 then return false end

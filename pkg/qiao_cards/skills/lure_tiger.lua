@@ -10,15 +10,11 @@
 --
 -- 接线（集成阶段）：qiao_cards/data/reuse.lua 的 qiao__lure_tiger.skill 须
 -- 指向本技能；否则 qiao_cards/init.lua 的复用适配仍会用上游 lure_tiger_skill。
-local H = require "packages.hegemony.util"
+local Removed = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 
 local skill = fk.CreateSkill {
   name = "qiao__lure_tiger_skill",
 }
-
-local REMOVED_TURN = MarkEnum.PlayerRemoved .. "-turn"
--- 上游/既有八阵兵用例读取的公开显示标记；引擎会按 "-turn" 后缀清理。
-local UI_MARK = "@@lure_tiger-turn"
 
 skill:addEffect("cardskill", {
   prompt = "#qiao__lure_tiger_skill",
@@ -32,17 +28,13 @@ skill:addEffect("cardskill", {
     local target = effect.to
     if target == nil or target.dead or target:isRemoved() then return end
     -- 当前回合角色或濒死角色即将被移出时，防止之；一至两名目标分别判断。
-    if target == room.current or target.hp < 1 then
+    if not Removed.removeForTurn(room, target) then
       room:sendLog {
         type = "#qiao__lure_tiger-prevent",
         to = { target.id },
         toast = true,
       }
-      return
     end
-    room:setPlayerMark(target, REMOVED_TURN, 1)
-    room:setPlayerMark(target, UI_MARK, 1)
-    room.logic:trigger(H.PlayerRemoved, target, { who = target })
   end,
 })
 

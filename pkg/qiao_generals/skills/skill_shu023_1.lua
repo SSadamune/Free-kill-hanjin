@@ -26,10 +26,8 @@ local function hiddenMatchesKingdom(room, target, isDeputy, kingdom)
   if type(actual) ~= "string" or actual == "" then return false end
   -- 延迟确定势力时按候选势力参与响应；仍须确认本次要亮的将牌本身支持
   -- 该势力（免费选将可能出现两张牌没有共同势力）。
-  if Deferred.includes(target, kingdom) then
-    local entry = Guest.factionsOf(room, actual)
-    local ks = entry and entry.kingdoms or Guest.generalKingdoms(room, actual)
-    return type(ks) == "table" and table.contains(ks, kingdom)
+  if Deferred.pending(target) then
+    return Deferred.includes(target, kingdom) and Deferred.cardSupports(target, isDeputy, kingdom)
   end
   local hegKingdom = target:getMark("__heg_kingdom")
   if type(hegKingdom) == "string" and hegKingdom ~= "" and hegKingdom ~= "unknown" then

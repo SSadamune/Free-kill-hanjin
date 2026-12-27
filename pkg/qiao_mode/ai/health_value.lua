@@ -23,13 +23,13 @@ function M.recoveryUnit(ai, player)
   return (not player or player == ai.player) and M.selfLoss(ai, 1) or M.baseUnit(ai)
 end
 
-local function recoveryAllowed(player)
+function M.recoveryAllowed(player)
   return player and player:isAlive() and not player:isRemoved()
     and player:getMark("@@command5_effect-turn") == 0 and player:getMark(Quan.WUDANG_PENDING_MARK) == 0
 end
 
 function M.canRecover(player)
-  return recoveryAllowed(player) and player:isWounded()
+  return M.recoveryAllowed(player) and player:isWounded()
 end
 
 function M.selfRescueCards(player)
@@ -86,7 +86,7 @@ local function bestPeachAlly(ai, card, excluded)
   local best, value
   for _, target in ipairs(ai.room:getPresentPlayers()) do
     if target ~= player and target ~= excluded and target.hp + target.shield <= 2 and ai:isFriend(target)
-      and recoveryAllowed(target) and not player:isProhibited(target, card) then
+      and M.recoveryAllowed(target) and not player:isProhibited(target, card) then
       -- A one-HP ally can need a rescue even when already at their maximum.
       local reaction, protection = recoveryDiscounts(ai, target)
       local score = pointValue(ai, target, target.hp, reaction, protection) * Diplomacy.supportWeight(ai, target)

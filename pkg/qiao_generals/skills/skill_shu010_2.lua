@@ -25,7 +25,10 @@ skill:addEffect(fk.AskForPeaches, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local cards = player:getCardIds("hej")
+    -- 弃置是效果。只处理三区内可弃的牌，即使没有可弃牌也继续复原。
+    local cards = table.filter(player:getCardIds("hej"), function(id)
+      return not player:prohibitDiscard(id)
+    end)
     if #cards > 0 then
       room:throwCard(cards, skill.name, player, player)
     end

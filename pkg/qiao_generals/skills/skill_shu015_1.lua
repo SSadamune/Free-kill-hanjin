@@ -22,19 +22,24 @@ skill:addEffect(fk.TargetConfirmed, {
 })
 
 -- 只在该南蛮整张结算结束后拿一次；自身使用不获得；无实体/已不可取得则不凭空给牌。
+local function obtainable(room, card)
+  local cards = Card:getIdList(card)
+  if #cards > 0 and table.every(cards, function(id)
+    local area = room:getCardArea(id)
+    return area == Card.DiscardPile or area == Card.Processing
+  end) then return cards end
+end
+
 skill:addEffect(fk.CardUseFinished, {
   can_trigger = function(self, event, target, player, data)
     return player:hasSkill(skill.name) and data.card ~= nil
       and data.card.trueName == NANMAN and data.from ~= player
+      and obtainable(player.room, data.card) ~= nil
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local cards = Card:getIdList(data.card)
-    if #cards == 0 then return end
-    if table.every(cards, function(id)
-      local area = room:getCardArea(id)
-      return area == Card.DiscardPile or area == Card.Processing
-    end) then
+    local cards = obtainable(room, data.card)
+    if cards then
       room:obtainCard(player, cards, true, fk.ReasonJustMove, player)
     end
   end,

@@ -47,7 +47,7 @@ skill:addEffect("viewas", {
     local player = effect.from
     local extra = params and params.extra_data or nil
     local rejected = params and self.name or ""
-    if not wine or not player:hasSkill(skill.name) then return rejected end
+    if not wine or not (effect.qiao_borrowed or player:hasSkill(skill.name)) then return rejected end
     if params then
       if not params.pattern or not Exppattern:Parse(params.pattern):match(wine) then return rejected end
       if extra and extra.fix_user and extra.fix_user ~= player.id then return rejected end

@@ -2,7 +2,7 @@
 --
 -- 规则基线：docs/rules/standard-generals.md 群区 QUN010、docs/rules/generals/qun010-zhangjiao.md。
 -- 判定牌生效前打出一张黑色牌替换之；「替换」意味着获得原判定牌，与鹰视的
--- 「代替」不同。可用牌为手牌或装备牌。
+-- 「代替」不同。可用牌包括手牌、装备牌和可如手牌般打出的牌。
 -- 顺序：先真实完成打出（responseCard 进入处理区，skipDrop 避免被默认弃置），
 -- 再用 changeJudge 替换判定牌。changeJudge 的 response=true 只指定移动原因，
 -- 不产生完整的打出事件，所以不能省略前面的 responseCard；exchange=true 才会
@@ -13,6 +13,7 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local RETRIAL_MARK = "__qiao_qun010_2_retrial"
 
 --- 可打出的黑色牌：含可如手牌般打出的牌，排除禁止打出的牌。
@@ -32,19 +33,19 @@ end
 skill:addEffect(fk.AskForRetrial, {
   can_trigger = function(self, event, target, player, data)
     if data == nil or data[RETRIAL_MARK] then return false end
-    return player:hasSkill(skill.name) and #playableIds(player) > 0
+    -- 询问只看相关区域是否有牌，选牌时再筛选，避免泄露暗牌信息。
+    return player:hasSkill(skill.name) and #Materials.withEquip(player) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local ids = playableIds(player)
-    if #ids == 0 then return false end
     local cards = room:askToCards(player, {
       min_num = 1,
       max_num = 1,
       include_equip = true,
       expand_pile = player:getHandlyIds(false),
       skill_name = skill.name,
-      pattern = tostring(Exppattern { id = ids }),
+      pattern = Selection.cardPattern(ids),
       prompt = "#qiao__skill_qun010_2-ask",
       cancelable = true,
     })

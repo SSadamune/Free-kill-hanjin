@@ -300,11 +300,12 @@ function Testqiao_shu_effects:testKanpoRecordsJinkCancellation()
   lu.assertEquals(p3.hp, p3.maxHp)
   lu.assertTrue(p3:getMark("qiao__skill_shu011_3-cancelled-turn") > 0)
 
-  local viewed, selfInvoked = false, false
+  local viewed, selfInvoked, asked = false, false, false
   local oldView = room().viewCards
   local oldInvoke = room().askToSkillInvoke
   room().askToSkillInvoke = function(self, player, params)
     if params.skill_name == KANPO then
+      asked = true
       if self.current == p3 then selfInvoked = true end
       return true
     end
@@ -324,6 +325,12 @@ function Testqiao_shu_effects:testKanpoRecordsJinkCancellation()
     room().current = p1
     room().logic:trigger(fk.TurnEnd, p1, {})
   end)
+  lu.assertFalse(asked, "没有手牌可观看时不询问看破")
+  give(p1, "qiao__jink", Card.Heart, 8)
+  inRoom(function()
+    room().current = p1
+    room().logic:trigger(fk.TurnEnd, p1, {})
+  end)
   room().viewCards = oldView
   room().askToSkillInvoke = oldInvoke
   lu.assertTrue(viewed)
@@ -336,6 +343,7 @@ function Testqiao_shu_effects:testKanpoViewAsAndEndTurnViewAfterRealNullificatio
   clearCards(p3)
   inRoom(function() p2.hp = p2.maxHp end)
   local dismantle = give(p1, "qiao__dismantlement", Card.Club, 3)
+  give(p1, "qiao__jink", Card.Heart, 8)
   give(p2, "qiao__jink", Card.Heart, 4)
   local black = give(p3, "qiao__jink", Card.Spade, 5)
   setPlayPhase(p1)

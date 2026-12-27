@@ -357,6 +357,44 @@ function T:testYixingReplacesArmorAndOnlyReplenishesMissingCompanion()
   end)
 end
 
+function T:testJiupinPortraitAndFlagFollowPublicRankChanges()
+  scenario(function(room, outsider, lord)
+    ascend(room, lord, "wei014")
+    local ally = room.players[7]
+    for _, p in ipairs(room.players) do
+      p:throwAllCards("h")
+      p.hp = 2
+    end
+    card(room, ally, "qiao__slash")
+    room:setPlayerMark(lord, Wei.kills, 1)
+    room:setPlayerMark(outsider, Wei.kills, 1)
+    clientRoom.run(room, function(players)
+      local client = QiaoClient:new(ClientInstance.client)
+      client.players = players
+      local function state(p)
+        return table.find(client:skillStates(p.id), function(s) return s.id == "qiao_jiupin" end)
+      end
+      lu.assertEquals(state(ally).value, "抵+2")
+      lu.assertEquals(state(lord).value, "杀+1")
+      lu.assertNil(state(outsider))
+      lu.assertStrContains(client:jiupinSummary(), "抵消牌后摸牌：" .. Fk:translate("seat#7") .. " +2")
+      lu.assertStrContains(client:jiupinSummary(), "回复量：无")
+      players[7].hp = 3
+      players[7]:setMark(Wei.kills, 2)
+      lu.assertEquals(state(ally).value, "抵+2 杀+2 桃+2")
+      lu.assertNil(state(lord))
+      lu.assertStrContains(client:jiupinSummary(), "回复量：" .. Fk:translate("seat#7") .. " +2")
+      players[2].hp = 3
+      players[2]:setMark(Wei.kills, 2)
+      players[7].player_cards[Player.Hand] = {}
+      lu.assertNil(state(ally))
+      lu.assertNil(state(lord))
+      local _, empty = client:jiupinSummary():gsub("：无", "")
+      lu.assertEquals(empty, 3)
+    end)
+  end)
+end
+
 function T:testHuangchuActualCancellerAndDyingPeachUserReceiveDoubledBonuses()
   scenario(function(room, attacker, lord, dying)
     ascend(room,lord,"wei014")

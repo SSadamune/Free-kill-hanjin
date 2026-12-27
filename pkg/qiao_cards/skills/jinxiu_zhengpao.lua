@@ -46,7 +46,7 @@ end
 
 skill:addEffect(fk.TargetConfirmed, {
   can_trigger = function(self, event, target, player, data)
-    if target ~= player or player.dead or not player:hasSkill(skill.name) then return false end
+    if target ~= player or player.dead or not (self.qiao_borrowed or player:hasSkill(skill.name)) then return false end
     if data.from == player or data.card == nil then return false end
     if not J.isDamageCard(data.card) or not isStandardSuit(data.card) then return false end
     if not missingSuit(player, data.card.suit) then return false end

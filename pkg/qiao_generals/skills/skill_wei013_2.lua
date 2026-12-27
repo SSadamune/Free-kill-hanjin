@@ -9,6 +9,10 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local function drawCount(to)
+  return math.min(to.maxHp, 5) - to:getHandcardNum()
+end
+
 skill:addEffect(fk.Damaged, {
   anim_type = "support",
   trigger_times = function(self, event, target, player, data)
@@ -19,24 +23,26 @@ skill:addEffect(fk.Damaged, {
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
+    local targets = room:getPresentPlayers()
     local tos = room:askToChoosePlayers(player, {
       min_num = 1,
       max_num = 1,
-      targets = room:getPresentPlayers(),
+      targets = targets,
       skill_name = skill.name,
       prompt = "#qiao__skill_wei013_2-choose",
       cancelable = true,
     })
     local to = tos and tos[1]
-    if to == nil then return false end
+    if not to or not table.contains(targets, to) then return false end
     event:setCostData(self, { to = to })
     return true
   end,
   on_use = function(self, event, target, player, data)
     local cost = event:getCostData(self)
     local to = cost and cost.to
-    if to == nil or to.dead then return end
-    local num = math.min(to.maxHp, 5) - to:getHandcardNum()
+    if to == nil or to.dead or to:isRemoved() then return end
+    -- 「补至」在牌数已达标时仍能执行，此时没有摸牌事件。
+    local num = drawCount(to)
     if num > 0 then
       to:drawCards(num, skill.name)
     end

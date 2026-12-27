@@ -101,6 +101,17 @@ local function validConversion(player, targetName, cards)
   return attribute, material
 end
 
+-- 点化在装备、材料同屏的询问中也使用此处的实体与属性校验。
+function skill.conversions(player, id)
+  local cards = {}
+  for _, attr in ipairs(ATTRIBUTE_ORDER) do
+    if validConversion(player, RESULT_CARDS[attr], { id }) then
+      table.insert(cards, buildCard(id, attr))
+    end
+  end
+  return cards
+end
+
 skill:addEffect("viewas", {
   card_num = 1,
   anim_type = "offensive",

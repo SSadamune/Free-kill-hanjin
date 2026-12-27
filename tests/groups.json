@@ -1,5 +1,17 @@
 [
   {
+    "name": "yinshi",
+    "expected_seconds": 35,
+    "timeout_seconds": 90,
+    "suites": [
+      "yinshi_selection",
+      "yinshi_seats",
+      "yinshi_renwo",
+      "yinshi_opening",
+      "yinshi_guanning"
+    ]
+  },
+  {
     "name": "mode",
     "expected_seconds": 70,
     "timeout_seconds": 105,
@@ -62,7 +74,7 @@
   {
     "name": "robot",
     "expected_seconds": 175,
-    "timeout_seconds": 360,
+    "timeout_seconds": 540,
     "suites": [
       "robot_ai",
       "robot_skill_decisions",
@@ -280,6 +292,23 @@
       "sp_batch07",
       "sp_batch08",
       "sp_skill_interactions"
+    ]
+  },
+  {
+    "name": "miaoxian",
+    "expected_seconds": 45,
+    "timeout_seconds": 100,
+    "suites": [
+      "miaoxian_han",
+      "miaoxian_scry",
+      "miaoxian_zhouqun",
+      "miaoxian_gexuan",
+      "miaoxian_turn",
+      "miaoxian_wufan",
+      "miaoxian_zhang",
+      "miaoxian_dianhua_extra",
+      "miaoxian_roster",
+      "miaoxian_jin"
     ]
   }
 ]

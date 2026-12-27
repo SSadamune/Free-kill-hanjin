@@ -58,7 +58,11 @@ import QtQuick
 QtObject {
   property var client: QtObject { function getSettings(key) { return false } }
   property var fk: ({ extensions: { qiao: ["qiao_generals"] } })
-  function tr(text) { return text }
+  function tr(text) {
+    if (text === "Same General Convert") return "替换武将";
+    if (text === "Show General Detail") return "查看技能";
+    return text === ":qiao__skill_ys006_1_plain" ? "任我普通版" : text;
+  }
   function hasTranslate(text) { return true }
   function ev(code) {
     if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())') {
@@ -72,7 +76,7 @@ QtObject {
     if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.general_overview").zhenshiRanks())')
       return "{}";
     if (code.startsWith('json.encode(require("packages.qiao.pkg.qiao_mode.general_metadata").detail('))
-      return "null";
+      return code.includes("qiao_heg__ys006") ? JSON.stringify({ credits: { normal: {}, guest: {} } }) : "null";
     if (code.startsWith("Fk.generals[") && code.endsWith(".qiaoKingdoms)")) {
       if (code.includes('Fk.generals["qiao_heg__weishujin028"]'))
         return '["wei","shu","jin"]'
@@ -87,6 +91,7 @@ import QtQuick
 QtObject {
   property bool banChangeSkin: false
   property string libianName: "Arial"
+  property string li2Name: libianName
   property var enabledSkins: ({})
   property var favoriteGenerals: []
   property real winScale: 1
@@ -98,6 +103,10 @@ QtObject {
   readonly property url generalsDir: "__GENERALS_DIR__"
   readonly property url generalCardDir: "__CARD_DIR__"
   readonly property url cardDir: "__CARD_DIR__../"
+  readonly property url cardSuitDir: cardDir + "suit"
+  function getCardPicture(name) { return "__GENERALS_DIR__../card/" + name + ".png"; }
+  function searchBuiltinPic(folder, name) { return "__RUNTIME__" + folder + name + ".png"; }
+  readonly property string miscDir: "__RUNTIME__/image/misc/"
   readonly property url magatamaDir: "__CARD_DIR__../../photo/magatama/"
   function getGeneralPicture(name) {
     if (!name) return "";
@@ -107,7 +116,7 @@ QtObject {
     if (dir === "portraitTop/" && ["qiao_heg__qun233", "qiao_guest__qun233"].includes(name))
       return generalsDir + dir + name + ".jpg"
     if (dir === "" && ["qiao_guest__qun012", "qiao_guest__han014", "qiao_guest__han055",
-      "qiao_guest__qun001", "qiao_guest__wei007", "qiao_guest__qun233"].includes(name))
+      "qiao_guest__qun001", "qiao_guest__wei007", "qiao_guest__qun233", "qiao_guest__ys006"].includes(name))
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
@@ -151,8 +160,10 @@ QtObject {
   }
   function getAllGeneralPack() { return ["qiao_generals"] }
   function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012"] }
-  function getSameGenerals(name) { return [] }
+  function getSameGenerals(name) { return roomScene?.sameNames?.[name] ?? [] }
   function getGeneralData(name) {
+    if (/^qiao_heg__ys00[1-6]$/.test(name))
+      return { extension: "qiao", package: "qiao_yinshi", kingdom: "unknown", subkingdom: "" };
     if (name === "qiao_heg__hanjin058") return { kingdom: "han", subkingdom: "jin" };
     if (name === "qiao_heg__qunhan026") return { extension: "qiao", kingdom: "qun", subkingdom: "han" };
     if (name === "qiao_heg__han055") return { extension: "qiao", kingdom: "han", subkingdom: "" };
@@ -163,14 +174,20 @@ QtObject {
     return { kingdom: kingdoms[name] ?? "jin", subkingdom: "" };
   }
   function getGeneralDetail(name) {
+    if (name === "qiao_heg__ys006") return Object.assign(getGeneralData(name), {
+      hp: 0, maxHp: 0, companions: [], skill: [{name: "qiao__skill_ys006_1", description: "任我客将版"}]
+    });
     const skill = name === "qiao_heg__jin001" ? [{name: "示例", description: "技能原文<孤军><br/>".repeat(40)}] : [];
+    if (name === "qiao_heg__qunhan026") skill.push({ name: "示例", description: "图鉴技能正文" });
     return Object.assign(getGeneralData(name), { hp: 4, maxHp: 4, companions: [], skill });
   }
   function processPrompt(prompt) { return prompt }
   function chooseGeneralFilter(rule, name, selected) { return !selected.includes(name) }
   function chooseGeneralFeasible() { return true }
+  __CARD_FACTORY__
   function createGeneralCardModel(name, values) {
-    return cardComp.createObject(null, Object.assign({ name, kingdom: getGeneralData(name).kingdom }, values));
+    const hp = name === "qiao_heg__ys005" ? 3 : 0;
+    return cardComp.createObject(null, Object.assign({ name, kingdom: getGeneralData(name).kingdom, hp, maxHp: hp }, values));
   }
   function isCompanionWith(first, second) { return false }
 }
@@ -193,9 +210,12 @@ Item {
     "LunarLtk/Components/CardItem.qml": """import QtQuick
 import Fk
 Item {
-  width: 93
-  height: 130
+  width: 93 * cardScale
+  height: 130 * cardScale
   property real cardScale: 1
+  property bool autoBack: true
+  property bool selectable: true
+  property bool showDetail: true
   property var dataModel
   property url cardFrontSource: SkinBank.getGeneralPicture(dataModel.picName.slice(8))
 }
@@ -285,10 +305,19 @@ Item {
     delegate: GeneralCardItem {
       required property string modelData
       dataModel: Ltk.createGeneralCardModel(modelData)
+      onClicked: {
+        detailLoader.item.general = modelData;
+        detailPopup.open();
+      }
     }
   }
   ToolBar { contentItem: Item { RowLayout { ToolButton { text: "Revert Selection" } } } }
-  Popup { width: 450; height: 400; contentItem: Item { Loader { source: "GeneralDetailPage.qml" } } }
+  Popup {
+    id: detailPopup
+    width: 450; height: 400
+    enter: Transition { PauseAnimation { duration: 60 } }
+    contentItem: Item { Loader { id: detailLoader; anchors.fill: parent; source: "GeneralDetailPage.qml" } }
+  }
 }
 """,
     "LunarLtk/Pages/GeneralDetailPage.qml": """import QtQuick
@@ -297,12 +326,19 @@ import LunarLtk
 import LunarLtk.Components
 Item {
   id: detail
-  property string general: "qiao_heg__qunhan026"
+  property string general: ""
   GeneralCardItem {
     objectName: "catalogDetailCard"
-    dataModel: Ltk.createGeneralCardModel(detail.general)
+    dataModel: Ltk.createGeneralCardModel(detail.general || "qiao_heg__qunhan026")
   }
-  SwipeView { Loader {} }
+  SwipeView {
+    anchors.fill: parent
+    anchors.leftMargin: 100
+    clip: true
+    interactive: false
+    Loader { active: SwipeView.isCurrentItem }
+    Loader { active: SwipeView.isCurrentItem; sourceComponent: Flickable {} }
+  }
 }
 """,
     "LunarLtk/Pages/Popups/GraphicsBox.qml": """import QtQuick
@@ -341,9 +377,29 @@ Window {
 
   Loader { id: overviewLoader; active: false; sourceComponent: Qiao.QiaoGeneralsOverview {} }
 
+  property bool reproducedOffset: false
   function openOverview() {
     overviewLoader.active = true;
-    overviewLoader.item.generalDetailPopup.open();
+    const overview = overviewLoader.item;
+    const tabs = overview.detailTabs;
+    // Reproduce the offset left by Qt 6.10 when the hidden page first becomes visible.
+    overview.generalDetailPopup.openedChanged.connect(() => {
+      if (!overview.generalDetailPopup.opened) return;
+      tabs.contentItem.contentX = -tabs.count * tabs.width;
+      reproducedOffset = tabs.width > 0 && overview.skillLoader.mapToItem(tabs, 0, 0).x >= tabs.width;
+    });
+    overview.standardGrid.forceLayout();
+    overview.standardGrid.itemAtIndex(0).clicked();
+  }
+
+  function overviewSkillsVisible() {
+    const overview = overviewLoader.item;
+    const tabs = overview.detailTabs;
+    const label = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferenceDescription");
+    if (!label?.visible || !label.text.includes("图鉴技能正文")) return false;
+    const point = label.mapToItem(tabs, 0, 0);
+    return tabs.currentIndex === 0 && point.x >= 0 && point.x < tabs.width
+      && point.y >= 0 && point.y < tabs.height;
   }
 
   function overviewLinkTitle(name, showGuests) {
@@ -354,6 +410,7 @@ Window {
     const pane = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferencePane");
     pane.reset();
     const text = find(pane, child => child.objectName === "qiaoSkillReferenceDescription");
+    if (name === "qiao_heg__ys006") return text.getText(0, text.length);
     if (!text.text.includes('href="' + name + '"')) return "missing commander link";
     text.linkActivated(name);
     return text.getText(0, text.length);
@@ -585,12 +642,14 @@ Window {
 """
 
 
-def write_fixture(root):
+def write_fixture(root, *, card_factory=""):
     imports = root / "imports"
     for rel, text in FIXTURE_PARTS.items():
         path = imports / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         text = text.replace("__GENERALS_DIR__", (ROOT / "image/generals").as_uri() + "/")
+        text = text.replace("__RUNTIME__", RUNTIME_ROOT.as_uri())
+        text = text.replace("__CARD_FACTORY__", card_factory)
         text = text.replace("__CARD_DIR__", (RUNTIME_ROOT / "image/card/general").as_uri() + "/")
         text = text.replace("__KINGDOM_DIR__", (ROOT / "image/kingdom").as_uri() + "/")
         text = text.replace("__HIDDEN_PORTRAIT__",
@@ -838,6 +897,11 @@ def main():
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
         scene.openOverview()
+        QTest.qWait(300)
+        if not scene.property("reproducedOffset"):
+            fail("Fixture did not place the selected skill tab outside the viewport")
+        if not scene.overviewSkillsVisible():
+            fail("First catalog skill text is outside the visible tab before switching pages")
         colors = {"qun": "#92959a", "han": "#aa832e", "shu": "#c34f37", "wei": "#477cbd", "wu": "#448b50"}
         for name, printed, guests, has_guest_art in (
             ("qiao_heg__qunhan026", ["qun", "han"], [], False),
@@ -853,6 +917,12 @@ def main():
                 if not title.startswith("／".join(expected) + " ") or cards != [expected_card, expected_card]:
                     fail(f"Wrong catalog appearance for {name}, guest preview={show_guests}: {title!r}, {cards!r}")
 
+        for show_guests in (False, True, False):
+            text = scene.overviewLinkTitle("qiao_heg__ys006", show_guests)
+            if ("任我客将版" if show_guests else "任我普通版") not in text:
+                fail(f"Wrong Renwo description for guest preview={show_guests}: {text!r}")
+        print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")
+
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")
         print("PASS: right-click and long press refresh the portrait, factions and ascension badge in place")
@@ -860,6 +930,7 @@ def main():
         print("PASS: room portraits, role details, private choices, Ci, compact cards and general: cards share both displays")
         print("PASS: own and opposing desktop portraits keep native role markers without card faction badges")
         print("PASS: catalog faction labels, colors and titles follow the guest toggle and artwork fallback")
+        print("PASS: first catalog click shows skill text within the active page without switching tabs")
         print("PASS: room bans, active and inactive guests, wild purple and empty borders")
         print("PASS: native Huyan card keeps three visible health halves across faction bans and restoration")
     finally:

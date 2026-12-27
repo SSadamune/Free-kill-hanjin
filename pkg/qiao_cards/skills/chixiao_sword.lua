@@ -35,7 +35,7 @@ skill.qiaoTargetPreview = canAffect
 
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name)) and canAffect(player, data.to, data.card)
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room

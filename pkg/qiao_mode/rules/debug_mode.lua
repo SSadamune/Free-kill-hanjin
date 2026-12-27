@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 -- 调试操作只由汉晋模式在开局授予真人，独立于主副将的技能来源。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
@@ -184,7 +185,7 @@ register("recover", "回复", "选择一名角色，令其回复任意点体力"
 register("scry", "卜算", "卜算任意值", {
   number = true, deck = true,
   run = function(room, player, data, name)
-    room:askToGuanxing(player, { cards = room:getNCards(data), skill_name = name })
+    room:askToGuanxing(player, { cards = Scry.cards(room, player, data), skill_name = name })
   end,
 })
 register("draw", "抽牌", "抽任意张牌", {

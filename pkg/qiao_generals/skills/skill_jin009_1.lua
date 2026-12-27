@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 -- JIN009 司马懿 · 权变
 --
 -- 规则基线：docs/rules/generals/jin009-simayi.md。
@@ -47,7 +48,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
     if not D.validSuit(suit) then return end
     D.banSuit(room, player, suit)
     room:askToGuanxing(player, {
-      cards = room:getNCards(3),
+      cards = Scry.cards(room, player, 3),
       skill_name = skill.name,
     })
     if not player.dead then

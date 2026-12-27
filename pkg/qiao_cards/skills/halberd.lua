@@ -38,7 +38,7 @@ skill:addAuxActiveSkill("#qiao__halberd_active", {
 
 skill:addEffect(fk.AfterCardTargetDeclared, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and data.card ~= nil and data.card.trueName == "slash"
       and #data:getExtraTargets() > 0
   end,

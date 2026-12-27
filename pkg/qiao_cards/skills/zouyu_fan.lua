@@ -88,13 +88,13 @@ function skill.requestedName(data)
   if pattern:matchExp("jink|0|nosuit|none") then return "jink" end
 end
 
-function skill.isAvailable(player)
-  return player and not player.dead and player:hasSkill(skill.name) and player.room.current ~= player
+function skill.isAvailable(player, borrowed)
+  return player and not player.dead and (borrowed or player:hasSkill(skill.name)) and player.room.current ~= player
     and player:getMark(USED) <= 0 and player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
 end
 
-local function canProvide(player, data, response)
-  if not skill.isAvailable(player) then return false end
+local function canProvide(player, data, response, borrowed)
+  if not skill.isAvailable(player, borrowed) then return false end
   local name = skill.requestedName(data)
   if name == nil then return false end
   local card = Fk:cloneCard(name)
@@ -116,7 +116,7 @@ function skill.slashTargets(player, data, card)
   return card:getAvailableTargets(player, data.extraData or {})
 end
 
-local function chooseResponse(self, event, target, player, data)
+local function chooseResponse(self, event, target, player, data, borrowed)
   local name = skill.requestedName(data)
   local isUse = event:isInstanceOf(fk.AskForCardUse)
   local needsTarget = isUse and name == "slash"
@@ -124,7 +124,7 @@ local function chooseResponse(self, event, target, player, data)
   card.skillName = skill.name
   local targets = needsTarget and skill.slashTargets(player, data, card)
   if needsTarget and #targets == 0 then return false end
-  if not player.room:askToSkillInvoke(player, { skill_name = self.name }) then return false end
+  if not borrowed and not player.room:askToSkillInvoke(player, { skill_name = self.name }) then return false end
   local result = { from = player, card = card }
   if needsTarget then
     result.tos = player.room:askToChoosePlayers(player, {
@@ -139,7 +139,7 @@ local function chooseResponse(self, event, target, player, data)
   elseif isUse then
     result.tos = {}
   end
-  if not canProvide(player, data, not isUse) then return false end
+  if not canProvide(player, data, not isUse, borrowed) then return false end
   if needsTarget and not table.contains(skill.slashTargets(player, data, card), result.tos[1]) then return false end
   event:setCostData(self, { result = result, cardId = equipId(player) or 0 })
   return true
@@ -167,7 +167,7 @@ skill:addEffect(fk.CardUseFinished, promoteEffect)
 skill:addEffect(fk.CardRespondFinished, promoteEffect)
 skill:addEffect(fk.AskForCardUse, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and canProvide(player, data, false)
+    return target == player and canProvide(player, data, false, self.qiao_borrowed)
   end,
   on_cost = chooseResponse,
   on_use = provide,
@@ -175,7 +175,7 @@ skill:addEffect(fk.AskForCardUse, {
 
 skill:addEffect(fk.AskForCardResponse, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and canProvide(player, data, true)
+    return target == player and canProvide(player, data, true, self.qiao_borrowed)
   end,
   on_cost = chooseResponse,
   on_use = provide,

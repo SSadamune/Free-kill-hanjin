@@ -45,7 +45,7 @@ local function captureSpecific(fn)
   local ok, err = pcall(fn)
   current.sendLog = original
   assert(ok, err)
-  return table.filter(logs, function(log) return log.type == "#InvokeSkillQiaoAdaptation" end), logs
+  return table.filter(logs, function(log) return log.type:startsWith("#InvokeSkillQiaoAdaptation") end), logs
 end
 
 local function clearHands(current, player)
@@ -504,6 +504,33 @@ function Testadaptation_display:testReentrantResolutionShowsEachSuccessfulEntryO
   end)
   lu.assertEquals(#specific, 2)
   lu.assertEquals(A.getResult(data).triggered_count, 2)
+end
+
+function Testadaptation_display:testFujiaNamesOnlyTheRemovedTargetInTheTriggerLog()
+  local current = room()
+  local from, kept, removed = current.players[1], current.players[2], current.players[3]
+  local card = Fk:cloneCard("qiao__savage_assault")
+  A.setCardEntries(card, { { condition = "fujia", effect = "remove_target" } })
+  local data = UseCardData:new {
+    from = from, tos = { kept, removed }, subTos = { {}, {} }, card = card, extra_data = {},
+  }
+  local original, specific = current.askToChoosePlayers
+  FkTest.runInRoom(function()
+    clearHands(current, from)
+    current.askToChoosePlayers = function() return { removed } end
+    specific = captureSpecific(function()
+      A.prepare(current, data)
+      A.resolve(current, data)
+    end)
+  end)
+  current.askToChoosePlayers = original
+  lu.assertEquals(#data.tos, 1)
+  lu.assertEquals(data.tos[1].id, kept.id)
+  lu.assertEquals(#specific, 1)
+  lu.assertEquals(specific[1].type, "#InvokeSkillQiaoAdaptationRemoveTarget")
+  lu.assertEquals(specific[1].arg, adaptationArg("fujia", "remove_target"))
+  lu.assertEquals(specific[1].to, { removed.id })
+  lu.assertStrContains(Fk:translate(specific[1].type), "%to")
 end
 
 function Testadaptation_display:testFailedOrCancelledEntriesShowNoTrigger()

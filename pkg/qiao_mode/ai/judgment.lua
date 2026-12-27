@@ -4,7 +4,7 @@ local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
-local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local M = {}
@@ -41,6 +41,52 @@ function M.leijiTarget(ai, target)
   local club = leijiValue(ai, ai.player, target, Card.Club, attack)
   local payoff = Personality.uniformValue(ai, { spade, club, 0, 0 })
   if payoff > 0 then return ai:hostileScore(target, payoff) end
+end
+
+-- Conditional on a Jink. Reserve one unseen card for the response, then
+-- estimate the best black suit available to 鬼道 without inspecting hands.
+local function retrialChances(ai, holder)
+  if not Protection.visible(ai, holder, "qiao__skill_qun010_2") then return 0, 0, 1 end
+  local available = {}
+  for _, id in ipairs(holder:getCardIds("e")) do
+    local card = Fk:getCardById(id)
+    if card.color == Card.Black and not holder:prohibitResponse(card) then available[card.suit] = true end
+  end
+  local n = math.max(0, holder:getHandcardNum() - 1)
+  local chance = 1 - 0.75 ^ n
+  return available[Card.Spade] and 1 or chance, available[Card.Club] and 1 or chance,
+    next(available) and 0 or 0.5 ^ n
+end
+
+function M.leijiForecast(ai, holder)
+  local friendly = ai:isFriend(holder)
+  if not friendly and not ai:isEnemy(holder) then return 0 end
+  local memory = ai.handler and ai.mem
+  if memory then
+    memory.leiji = memory.leiji or {}
+    if memory.leiji[holder.id] then return memory.leiji[holder.id] end
+  end
+  local direction = friendly and 1 or -1
+  local spades, clubs, neither = retrialChances(ai, holder)
+  local best = 0
+  for _, to in ipairs(ai.room:getOtherPlayers(holder)) do
+    if (friendly and ai:isEnemy(to)) or (not friendly and ai:isFriend(to)) then
+      local spade = Protection.visible(ai, to, "qiao__skill_wu011_2") and 0
+        or direction * leijiValue(ai, holder, to, Card.Spade)
+      local club = direction * leijiValue(ai, holder, to, Card.Club)
+      local high, low, first = spade, club, spades
+      if club > spade then high, low, first = club, spade, clubs end
+      -- With only the weaker suit available, keep the better natural
+      -- judgement and replace red only when it improves the outcome.
+      local natural = (high + low) / 4
+      local fallback = natural + 0.5 * math.max(0, low)
+      local value = first * high + (1 - first - neither) * fallback + neither * natural
+      best = math.max(best, value)
+    end
+  end
+  best = Personality.skillValue(ai, best, not friendly)
+  if memory then memory.leiji[holder.id] = best end
+  return best
 end
 
 local function value(ai, data, suit, number)
@@ -86,13 +132,17 @@ local function value(ai, data, suit, number)
 end
 
 function M.choose(ai, ghost)
+  local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
   local frame = Selection.currentCost(ai.player)
   if not frame or not frame.event:isInstanceOf(fk.AskForRetrial) then return false end
   local data = frame.data
   if not data.card or not data.who then return false end
   local current = value(ai, data, data.card.suit, data.card.number)
   if current == nil then return false end
-  local budget = not eightDiagram(data.reason) and (ghost and 3 or 2) or nil
+  -- A spade equipment can cost more than the usual retrial budget even
+  -- after taking the old card. Compare that net cost with the actual swing.
+  local priced = eightDiagram(data.reason) or (ghost and data.reason == "qiao__skill_qun010_1")
+  local budget = not priced and (ghost and 3 or 2) or nil
   local received = 0
   local previous = data.card:getEffectiveId()
   if ghost and previous and ai.room:getCardArea(previous) == Card.Processing then

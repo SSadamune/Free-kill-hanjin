@@ -5,6 +5,7 @@ local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
@@ -268,7 +269,9 @@ function Testqiao_guest_allegiance:testSunCeUsesAllowedGuestFactionWhenWuIsBanne
       settings = { qiao_guest_replacement = enabled },
     }
     lu.assertEquals(room:getBanner("qiao_banned_kingdoms"), { "wu", "qun" })
-    lu.assertEquals(table.contains(room.disabled_generals, sunCe), not enabled)
+    -- 禁选结果在发框前确定。入选的孙策之后可能因隐士重铸而变为不可用。
+    lu.assertEquals(table.contains(room:getTag("qiao_excluded_generals"), sunCe), not enabled)
+    lu.assertEquals(table.contains(room.disabled_generals, sunCe), not enabled or Discard.contains(room, sunCe))
     local entry = room:getTag(Guest.key)[sunCe]
     if enabled then
       lu.assertEquals(entry.source, "guest")
@@ -422,17 +425,25 @@ function Testqiao_guest_allegiance:testBannedOriginalCannotReturnBySameName()
     end
     return false
   end
-  lu.assertTrue(inGame(version))
+  local discarded = Discard.contains(room, version)
+  lu.assertFalse(table.contains(room:getTag("qiao_excluded_generals"), version))
+  lu.assertEquals(inGame(version), not discarded)
   lu.assertFalse(inGame(original))
-  lu.assertFalse(table.contains(room.disabled_generals, version))
-  -- The banned original is hidden from same-name conversion even though the
-  -- version shares its true name; the allowed version itself remains usable.
+  lu.assertFalse(Discard.contains(room, original))
+  lu.assertEquals(table.contains(room.disabled_generals, version), discarded)
+  -- 即便效忠版随后重铸入弃牌堆，也不能通过同名转换取回被禁选的原版。
   FkTest.runInRoom(function()
     lu.assertFalse(Fk:canUseGeneral(original))
     lu.assertFalse(table.contains(Fk:getSameGenerals(version), original))
     lu.assertFalse(Fk:canUseGeneral("qiao_test__wild_1"))
     lu.assertFalse(Fk:canUseGeneral("qiao_test__loyal_5"))
   end)
+end
+
+-- 下列纯客将用例会在开局后重新构造候选和武将牌堆，要求起始弃牌堆为空。
+-- 含隐士开局可能因没有合法双将而先重铸，另测两者共用弃牌堆。
+local function ordinaryGuestRoom()
+  return create { settings = { disabledPack = { "qiao_yinshi" } } }
 end
 
 -- Deliver intermediate messages while the real final-pair request is open.
@@ -456,7 +467,7 @@ local function redrawDuringSelection(player, count)
 end
 
 function Testqiao_guest_allegiance:testChainedGuestRedrawGoesToDiscardAndNeverReturns()
-  local room = create {}
+  local room = ordinaryGuestRoom()
   local player = room.players[1]
   local changes, offers, discarded
   redrawDuringSelection(player, 2)
@@ -540,7 +551,7 @@ function Testqiao_guest_allegiance:testPartialGuestHasNoRedrawButtonOrServerRedr
 end
 
 function Testqiao_guest_allegiance:testFailedReplacementKeepsOriginalCandidate()
-  local room = create {}
+  local room = ordinaryGuestRoom()
   local player = room.players[1]
   local offers, failures
   redrawDuringSelection(player, 1)
@@ -558,7 +569,7 @@ function Testqiao_guest_allegiance:testFailedReplacementKeepsOriginalCandidate()
 end
 
 function Testqiao_guest_allegiance:testTwoPlayersRedrawInOneRound()
-  local room = create {}
+  local room = ordinaryGuestRoom()
   local first, second = room.players[1], room.players[2]
   local offers, changes
   redrawDuringSelection(first, 1)
@@ -584,6 +595,47 @@ function Testqiao_guest_allegiance:testTwoPlayersRedrawInOneRound()
       seen[name] = true
     end
     lu.assertNotNil(Selection.firstLegalPair(room, offers[p]))
+  end
+end
+
+function Testqiao_guest_allegiance:testGuestRedrawAndHermitReforgeShareDiscard()
+  -- 保留分包与真实禁选，单独预留本次请求会用到的测试牌，避免开局先将它们重铸。
+  local room = create { configure = function(current)
+    local makePile = current.makeGeneralPile
+    function current:makeGeneralPile()
+      makePile(self)
+      self.general_pile = table.filter(self.general_pile, function(name) return not name:startsWith("qiao_test__") end)
+    end
+  end }
+  local first, second, third = table.unpack(room.players)
+  local guest, blocked = "qiao_test__guest_dual_1", "qiao_test__wu_2"
+  local before = table.simpleClone(Discard.list(room))
+  local offers = {
+    [first] = { guest, "qiao_test__guest_dual_2", Hermit.ys003 },
+    [second] = { blocked, Hermit.ys002 },
+    [third] = { "qiao_test__wu_3", "qiao_test__wu_4" },
+  }
+  local ordinary = { offers[third][2], offers[third][1] }
+  local picked, kingdoms, fallbacks
+  redrawDuringSelection(first, 1)
+  FkTest.setNextReplies(second, { {} })
+  FkTest.setNextReplies(third, { ordinary })
+  FkTest.runInRoom(function()
+    room.general_pile = { "qiao_test__guest_dual_3", "qiao_test__han_1", "qiao_test__han_2" }
+    picked, kingdoms, fallbacks = Selection.choose(room, { first, second, third }, offers)
+  end)
+  -- 第三人只有普通武将，主动调换主副将仍按本人选择入场。
+  lu.assertEquals(picked[third], ordinary)
+  lu.assertEquals(kingdoms[third], "wu")
+  lu.assertFalse(table.contains(fallbacks, third.id))
+  lu.assertEquals(Discard.list(room), table.connect(before, { guest, blocked }))
+  lu.assertEquals(#room:getTag("qiao_guest_redraws_v1"), 1)
+  lu.assertEquals(offers[first][3], Hermit.ys003)
+  lu.assertEquals(#offers[second], 2)
+  for _, p in ipairs({ first, second }) do
+    lu.assertNotNil(Selection.firstLegalPair(room, offers[p]))
+    lu.assertFalse(table.contains(offers[p], guest))
+    lu.assertFalse(table.contains(offers[p], blocked))
   end
 end
 
@@ -637,7 +689,7 @@ end
 
 function Testqiao_guest_allegiance:testPartialGuestChangeRecordsTheFactionUsed()
   for _, route in ipairs({ { "wu", false }, { "qun", true } }) do
-    local room = create {}
+    local room = ordinaryGuestRoom()
     local player, kingdom = room.players[1], route[1]
     local changed
     FkTest.runInRoom(function()
@@ -970,6 +1022,8 @@ function Testqiao_guest_allegiance:testWildExclusiveGeneralBanIsReportedInOpenin
     end)
     local inGame = {}
     for _, name in ipairs(room.general_pile) do inGame[name] = true end
+    -- 统计通过开局禁选的武将，计入隐士重铸时才进入弃牌堆的原候选。
+    for _, name in ipairs(Discard.list(room)) do inGame[name] = true end
     for _, player in ipairs(room.players) do
       inGame[player:getMark("__heg_general")] = true
       inGame[player:getMark("__heg_deputy")] = true

@@ -10,7 +10,9 @@ local function triggerEach(self, event, target, player, data)
     -- 非翼从来源直接授予技能时，保留“本身一份”语义；真实多实例应同时持有实例。
     return self:doCost(event, target, player, data)
   end
-  return R.triggerEach(self, event, target, player, data)
+  return R.triggerEach(self, event, target, player, data, function()
+    return self:triggerable(event, target, player, data)
+  end)
 end
 
 Fk:loadTranslationTable {
@@ -27,7 +29,7 @@ local takeCard = {
     if target ~= player or not player:hasSkill(skill.name) then return false end
     if data.card == nil or data.card.trueName ~= "jink" then return false end
     local from = data.responseToEvent and data.responseToEvent.from
-    return from ~= nil and from ~= player and from:isAlive()
+    return from ~= nil and from ~= player and from:isAlive() and not from:isRemoved() and not from:isNude()
   end,
   on_cost = function(self, event, target, player, data)
     local from = data.responseToEvent and data.responseToEvent.from

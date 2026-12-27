@@ -34,10 +34,10 @@ local function soldier(name)
 end
 
 -- 移除、〖穿心〗和普通士兵转翼从后，士兵不限制剩余武将牌。
-local function remainingOptions(room, main, deputy)
+local function remainingOptions(room, player, main, deputy)
   local name = soldier(deputy) and main or deputy
   if soldier(name) then return end
-  local entry = Guest.factionsOf(room, name)
+  local entry = Guest.factionsOf(room, name, player)
   if not entry then return end
   if entry.wild then return {"wild"} end
   return entry.kingdoms
@@ -57,7 +57,7 @@ function M.options(room, player)
     if stored.main ~= main or stored.deputy ~= deputy then
       if isUnknown(player.kingdom) and ((soldier(deputy) and stored.main == main)
         or (soldier(main) and stored.deputy == deputy)) then
-        local options = remainingOptions(room, main, deputy)
+        local options = remainingOptions(room, player, main, deputy)
         if options and #options > 0 then
           M.store(room, player, options)
           return options
@@ -74,7 +74,7 @@ function M.options(room, player)
     or type(deputy) ~= "string" or deputy == "" or deputy == "anjiang" then
     return stored
   end
-  local legal = Guest.pairKingdoms(room, main, deputy)
+  local legal = Guest.pairKingdoms(room, main, deputy, nil, player)
   if #legal == 0 then
     M.clear(room, player)
     return nil
@@ -135,9 +135,9 @@ local function currentCard(player, isDeputy)
   return name
 end
 
-local function cardKingdoms(room, name)
+local function cardKingdoms(room, player, name)
   if soldier(name) then return end
-  local entry = name and Guest.factionsOf(room, name)
+  local entry = name and Guest.factionsOf(room, name, player)
   if entry == nil or entry.wild then return nil end
   return entry.kingdoms
 end
@@ -163,12 +163,12 @@ local function revealOptions(room, player, isDeputy)
   end
 
   -- 已经亮出的另一张牌也构成限制。
-  if player.general ~= "anjiang" then restrict(cardKingdoms(room, currentCard(player, false))) end
-  if player.deputyGeneral ~= "anjiang" then restrict(cardKingdoms(room, currentCard(player, true))) end
+  if player.general ~= "anjiang" then restrict(cardKingdoms(room, player, currentCard(player, false))) end
+  if player.deputyGeneral ~= "anjiang" then restrict(cardKingdoms(room, player, currentCard(player, true))) end
   -- 调用发生在引擎明置之前，本次要亮出的位置仍是 anjiang。
   if isDeputy ~= nil then
     local public = isDeputy and player.deputyGeneral or player.general
-    if public == "anjiang" then restrict(cardKingdoms(room, currentCard(player, isDeputy))) end
+    if public == "anjiang" then restrict(cardKingdoms(room, player, currentCard(player, isDeputy))) end
   end
 
   local result = {}
@@ -180,8 +180,8 @@ end
 
 local function recordEntry(room, player, kingdom)
   local main, deputy = currentCard(player, false), currentCard(player, true)
-  Guest.recordEntry(room, main, kingdom)
-  Guest.recordEntry(room, deputy, kingdom)
+  Guest.recordEntry(room, main, kingdom, player)
+  Guest.recordEntry(room, deputy, kingdom, player)
 end
 
 ---本次要亮出的将牌本身是否支持该势力。用于响应时只提供真正可行的
@@ -191,7 +191,7 @@ end
 ---@param kingdom string
 ---@return boolean
 function M.cardSupports(player, isDeputy, kingdom)
-  local kingdoms = cardKingdoms(player.room, currentCard(player, isDeputy))
+  local kingdoms = cardKingdoms(player.room, player, currentCard(player, isDeputy))
   return kingdoms ~= nil and table.contains(kingdoms, kingdom)
 end
 

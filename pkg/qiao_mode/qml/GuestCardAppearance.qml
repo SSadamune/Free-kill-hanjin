@@ -9,7 +9,8 @@ Item {
   anchors.fill: parent
   readonly property var model: card.dataModel
   readonly property var displayFactions: model?.known ? (appearance?.factions ?? []) : []
-  readonly property bool neutralHealth: inRoom && !!appearance && !!model?.known
+  readonly property bool neutralHealth: (inRoom || /^qiao_heg__ys00[1-6]$/.test(model?.name ?? ""))
+    && !!appearance && !!model?.known
     && !!model.name && model.name !== "anjiang" && displayFactions.length === 0
   readonly property var picture: model?.known ? appearance?.picture : undefined
 

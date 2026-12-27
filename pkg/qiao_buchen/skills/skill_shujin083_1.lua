@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 local skill = fk.CreateSkill { name = "qiao__skill_shujin083_1" }
 skill.qiaoImplemented = true
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
@@ -10,7 +11,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, p)
     local room = p.room
-    local result = room:askToGuanxing(p, { cards = room:getNCards(4), skill_name = skill.name })
+    local result = room:askToGuanxing(p, { cards = Scry.cards(room, p, 4), skill_name = skill.name })
     local bottom = result.bottom or result[2] or {}
     if #bottom == 0 then return end
     room:showCards(bottom, p)

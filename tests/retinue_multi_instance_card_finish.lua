@@ -43,6 +43,26 @@ function Testqiao_retinue_multi_instance_card_finish:testXiangbingAndZhoucangCou
   end)
 end
 
+function Testqiao_retinue_multi_instance_card_finish:testXiangbingRechecksBeforeEachInstance()
+  local room, user, victim = FkTest.room, p(1), p(2)
+  local name = "qiao__retinue_skill_xiangbing"
+  inRoom(function()
+    for i = 3, 4 do
+      R.grant(user, {
+        general = "qiao_heg__retinue_xiangbing", skill = name,
+        origin = "shared", shared_from = p(i).id,
+      })
+    end
+    for _, player in ipairs(room.players) do
+      if not player:isNude() then room:throwCard(player:getCardIds("he"), "test", player, player) end
+    end
+    room.current, user.phase, victim.hp = user, Player.Play, 2
+    room:useVirtualCard("qiao__slash", nil, user, victim, "test", true)
+  end)
+  lu.assertTrue(victim.dead)
+  lu.assertEquals(user:usedSkillTimes(name, Player.HistoryGame), 1)
+end
+
 function Testqiao_retinue_multi_instance_card_finish:testDirectSkillWithoutInstanceRemainsOne()
   local me = p(3)
   inRoom(function()

@@ -8,7 +8,6 @@
 -- DamageFinished 时机。弃牌由羊祜选择，目标只提供自己的牌。
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
-
 local From = require "packages.qiao.pkg.qiao_generals.util.discard_from"
 
 local skill = fk.CreateSkill {
@@ -21,9 +20,9 @@ local function canDiscardFrom(player, owner)
   if not owner or owner.dead or owner:isRemoved() then return false end
   -- 他人不能自行弃置的牌仍可由羊祜弃置。自弃时还须检查代弃。
   if owner ~= player then return From.canDiscardFrom(player, owner) end
-  return Discard.discardableCount(player, {
-    include_equip = true, skill_name = skill.name, max_num = 1,
-  }) > 0
+  return Discard.check(player, {
+    min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name,
+  }).executable
 end
 
 local function hasDiscardableCard(player, victim)
