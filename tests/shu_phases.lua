@@ -126,7 +126,9 @@ function Testqiao_shu_phases:testNiepanResetsDrawsAndRecovers()
   grant(p1, NIEPAN)
   clearCards(p1)
   give(p1, "qiao__jink", Card.Heart, 3)
+  local stored = give(p1, "qiao__slash", Card.Club, 7)
   inRoom(function()
+    p1:addToPile("niepan_test", { stored }, false, "test")
     p1.hp = 1
     p1.faceup = false
     p1.chained = true
@@ -135,15 +137,42 @@ function Testqiao_shu_phases:testNiepanResetsDrawsAndRecovers()
   end)
   -- 触发排序请求先要技能 ID，随后才是技能 invoke 的 "1"。
   FkTest.setNextReplies(p1, { NIEPAN, "1" })
-  local oldPeach = room().askToPeach
-  room().askToPeach = function() return nil end
   inRoom(function() room():loseHp(p1, 1, "test") end)
-  room().askToPeach = oldPeach
+  lu.assertEquals(p1:getPile("niepan_test"), { stored })
   lu.assertEquals(p1.hp, 3)
   lu.assertTrue(p1.faceup)
   lu.assertFalse(p1.chained)
   lu.assertEquals(#p1:getCardIds("h"), 3)
   lu.assertEquals(#p1:getCardIds("e"), 0)
+end
+
+function Testqiao_shu_phases:testNiepanNotOfferedWhenEarlierResponderSavesPangtong()
+  local saver, dying = p(1), p(2)
+  grant(dying, NIEPAN)
+  clearCards(dying)
+  local peach = give(saver, "qiao__peach", Card.Heart, 3)
+  setPlayPhase(saver)
+  local offered = false
+  skill_test.withSkillRequests(room(), NIEPAN, {
+    askToSkillInvoke = function() offered = true; return false end,
+  }, function()
+    skill_test.withSkillRequests(room(), "peach", {
+      askToUseCard = function(self, player, params, original)
+        if player == saver then
+          return UseCardData:new { from = saver, card = Fk:getCardById(peach), tos = { dying } }
+        end
+        return original(self, player, params)
+      end,
+    }, function()
+      inRoom(function()
+        dying.hp = 1
+        room():loseHp(dying, 1, "test")
+      end)
+    end)
+  end)
+  lu.assertEquals(dying.hp, 1)
+  lu.assertEquals(room():getCardArea(peach), Card.DiscardPile)
+  lu.assertFalse(offered)
 end
 
 -- 跳过出牌阶段后，失去技能也保留回合末授予额外回合的机会。

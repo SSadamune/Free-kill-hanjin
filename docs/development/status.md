@@ -204,7 +204,7 @@
 
 [WEI006～010 试稿](../../rulebook/content/generals/standard/wei.md#wei006)收录五名武将的九个技能。[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)改为按行动顺序由张郃逐人选牌，托管复用〖突袭〗的选牌策略。局部验收通过 `wei_phases.lua` 22/22、`robot_removal_diplomacy.lua` 8/8。未做真人客户端验收。
 
-[SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。
+[SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。〖涅槃〗改为轮到庞统响应时询问，保留个人牌堆。两项回归修复前均失败，修复后 `shu_phases.lua` 6/6 通过。
 
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 

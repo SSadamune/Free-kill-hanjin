@@ -10,10 +10,11 @@ Fk:loadTranslationTable {
   ["#qiao__skill_shu010_2-invoke"] = "涅槃：是否弃置区域内所有牌、复原武将牌并摸三张牌？",
 }
 
-skill:addEffect(fk.EnterDying, {
+skill:addEffect(fk.AskForPeaches, {
   anim_type = "support",
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and data.who == player and player.hp < 1
+      and player:hasSkill(skill.name)
       and player:usedSkillTimes(skill.name, Player.HistoryGame) == 0
   end,
   on_cost = function(self, event, target, player, data)
@@ -25,9 +26,6 @@ skill:addEffect(fk.EnterDying, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local cards = player:getCardIds("hej")
-    for _, ids in pairs(player.special_cards or {}) do
-      table.insertTable(cards, ids)
-    end
     if #cards > 0 then
       room:throwCard(cards, skill.name, player, player)
     end
