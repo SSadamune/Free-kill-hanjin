@@ -29,6 +29,23 @@ local function alivePlayers()
   return room:getPresentPlayers()
 end
 
+-- 只认本次弃置的直接移动。〖天钺〗可改写去向，后续移牌也可能让牌回到原主手里。
+local function lostByDiscard(logic, parent, before, owner, id)
+  local moves = logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+    if e.parent ~= parent or e.interrupted then return false end
+    return table.find(e.data, function(move)
+      if move.from ~= owner then return false end
+      if move.to == owner and (move.toArea == Card.PlayerHand or move.toArea == Card.PlayerEquip) then
+        return false
+      end
+      return table.find(move.moveInfo, function(info)
+        return info.cardId == id and (info.fromArea == Card.PlayerHand or info.fromArea == Card.PlayerEquip)
+      end) ~= nil
+    end) ~= nil
+  end, before)
+  return #moves > 0
+end
+
 skill:addEffect("active", {
   anim_type = "control",
   prompt = "#qiao__skill_qun001_2",
@@ -90,11 +107,9 @@ skill:addEffect("active", {
           local card = Fk:getCardById(id)
           if card then
             local isSpade = card.suit == Card.Spade
+            local parent, before = room.logic:getCurrentEvent(), room.logic.current_event_id
             room:throwCard({ id }, skill.name, tar, player)
-            -- 只有真实移动、确实离开该角色的牌区，才算「以此法失去」。
-            local area = room:getCardArea(id)
-            local lost = area ~= Card.PlayerHand and area ~= Card.PlayerEquip
-            if lost and isSpade and not tar.dead then
+            if isSpade and not tar.dead and lostByDiscard(room.logic, parent, before, tar, id) then
               table.insert(draw, tar)
             end
           end

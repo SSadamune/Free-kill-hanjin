@@ -13,6 +13,6 @@
 
 ## 除疠
 
-[〖除疠〗](../../../rulebook/content/generals/standard/qun.md#qun001)的[弃置](../../../rulebook/terms/card-op-terms/discard.md)均由华佗执行。华佗须能弃置自己所选的牌。仅禁止其他角色本人弃置的牌，华佗仍可弃置。以此法失去黑桃牌的角色各摸一张牌。
+[〖除疠〗](../../../rulebook/content/generals/standard/qun.md#qun001)的[弃置](../../../rulebook/terms/card-op-terms/discard.md)均由华佗执行。华佗须能弃置自己所选的牌。仅禁止其他角色本人弃置的牌，华佗仍可弃置。以此法[失去](../../../rulebook/terms/card-op-terms/lose.md)黑桃牌的角色各摸一张牌。若〖天钺〗令【飞龙夺凤】改为移入刘备的手牌区，原持牌者仍失去了这张黑桃牌。
 
 实现与验证见[群包总览](../../development/implementation/generals/qun-standard.md)。

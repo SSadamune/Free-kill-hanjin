@@ -180,6 +180,26 @@ function Testqiao_qun_basic:testChuliTwoCandidatesSpadeDraws()
   lu.assertEquals(room():getCardArea(heart), Card.DiscardPile)
 end
 
+function Testqiao_qun_basic:testChuliDrawsWhenTianyueRedirectsSpadeToAnotherHand()
+  local huatuo, target, lord = p(1), p(3), p(5)
+  clearCards(huatuo)
+  clearCards(target)
+  grant(huatuo, CHULI)
+  grant(lord, "qiao__skill_em_shu001_2")
+  local mine = give(huatuo, "qiao__jink", Card.Heart, 2)
+  local dragon = give(target, "qiao__dragon_phoenix", Card.Spade, 2)
+  setPlayPhase(huatuo)
+  withStubs(CHULI, {
+    askToChooseCard = function() return { dragon } end,
+  }, function()
+    runActiveSkill(huatuo, CHULI, { target.id }, { mine })
+  end)
+  lu.assertEquals(room():getCardArea(dragon), Card.PlayerHand)
+  lu.assertIs(room():getCardOwner(dragon), lord)
+  lu.assertEquals(target:getHandcardNum(), 1, "失去黑桃牌的原持牌者摸一张")
+  lu.assertTrue(huatuo:isKongcheng())
+end
+
 function Testqiao_qun_basic:testChuliIgnoresOwnersSelfDiscardProhibition()
   local huatuo, target = p(1), p(3)
   clearCards(huatuo)
