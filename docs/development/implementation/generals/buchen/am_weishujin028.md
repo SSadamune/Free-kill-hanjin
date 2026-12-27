@@ -10,6 +10,8 @@
 
 〖权计〗在钟会每受到 1 点伤害后可以摸两张牌并弃置一张牌；每当钟会弃置牌后，可以将其中一张置于一名本回合尚未选择过的其他角色武将牌旁，称为“权”。 接线入口为 `fk.Damaged`、`fk.AfterCardsMove`、`maxcards`。 [qiao__skill_am_weishujin028_1](../../../../../pkg/qiao_buchen/skills/skill_am_weishujin028_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L177)。受伤后摸牌并弃低价值牌，选刚弃置的牌与本回合尚未选择的角色。
+
 <a id="am-weishujin028-2"></a>
 
 ## 〖纵恣〗
@@ -27,6 +29,8 @@
 > 你可以将一名角色的一张“权”当本回合未使用过的单目标普通锦囊牌使用（仅可指定其为目标）。
 
 〖谋谟〗需作为转化技实现，从一名角色武将牌旁取一张“权”转化为本回合未使用过的单目标普通锦囊牌使用；不能转化为【无懈可击】、【铁索连环】或【火烧连营】，且只能指定该角色为目标，同时仍须符合所转化锦囊牌本身的使用与目标限制。 接线入口为 `viewas`、`prohibit`、`fk.CardUsing`。 [qiao__skill_am_weishujin028_3](../../../../../pkg/qiao_buchen/skills/skill_am_weishujin028_3.lua)
+
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L112)。逐一评估可用的「权」和本回合尚未使用的牌名，仅对持有者使用。
 
 ## 验证
 

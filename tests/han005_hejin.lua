@@ -225,8 +225,13 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
     p3().hp = 20
   end)
 
-  local damages = {}
+  local damages, markBeforeTrigger = {}, nil
   installTestSkill(room, "#han005_damage_probe", {
+    { fk.Deathed, {
+      global = true,
+      can_refresh = function(self, event, target, player) return target == p1() and player == p2() end,
+      on_refresh = function() markBeforeTrigger = p2():getMark(MARK) end,
+    } },
     { fk.Damage, {
       global = true,
       can_refresh = function(self, event, target, player) return target ~= nil and target == player end,
@@ -240,6 +245,7 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
   inRoom(function() p1():hideGeneral(false) end)
   inRoom(function() room:killPlayer { who = p1(), killer = p2() } end)
   lu.assertTrue(p1().dead)
+  lu.assertEquals(markBeforeTrigger, 0, "死亡后技能发动前，〖构难〗尚未生效")
   lu.assertEquals(p2():getMark(MARK), 1)
 
   FkTest.setNextReplies(p3(), { "" })

@@ -69,7 +69,7 @@ skill:addEffect(fk.TurnEnd, {
 -- 野心家效忠与明置武将牌共用 TurnStart 的同一询问，避免准备阶段
 -- 单独弹出效忠选项而暴露暗将身份。入口见 A.on_turn_start。
 
--- 10 人局第 5 人起超员转野：先于 ensure_wild_role（priority 1000）与上游 heg_rule
+-- 10 人局第 5 人起超员转野：先于 ensure_wild_role（priority 1000）与身份同步
 -- （priority 0）修正 kingdom，使随后的 ensure_wild_role 顺带把私有 role 归一为 wild。
 skill:addEffect(fk.GeneralShown, {
   priority = 1100,
@@ -82,9 +82,7 @@ skill:addEffect(fk.GeneralShown, {
 })
 
 -- 溢出转野：引擎在触发 GeneralShown 前已把 kingdom 设为 wild，但溢出角色的
--- 私有 role 仍是初始常规势力。上游 heg_rule 的 GeneralShown 会据此弹出
--- “野心家建国”。必须在 priority 0 的上游处理之前归一 role；这里不返回
--- true，保留上游其余明置流程（首亮、君主拉回、同势力胜负检查等）。
+-- 私有 role 仍是初始常规势力。在明置身份同步前归一，避免普通超员者建国。
 skill:addEffect(fk.GeneralShown, {
   priority = 1000,
   can_trigger = function(self, event, target, player, data)
@@ -92,6 +90,14 @@ skill:addEffect(fk.GeneralShown, {
   end,
   on_trigger = function(self, event, target, player, data)
     A.ensure_wild_role(player)
+  end,
+})
+
+skill:addEffect(fk.GeneralShown, {
+  priority = 0,
+  can_trigger = function(self, event, target, player) return target == player end,
+  on_trigger = function(self, event, target, player, data)
+    return A.on_general_shown(player.room, player, data)
   end,
 })
 
@@ -115,10 +121,10 @@ skill:addEffect(fk.BuryVictim, {
     data.qiaoLordConversion = nil
     A.convert_to_wild(player.room, player, plan.kingdom, plan.country, plan.keepShu)
     local killer = data.killer
-    if plan.country and not data.qiao_fenshi_rewarded and killer and killer:hasShownSkill("qiao__skill_em_am_wei002_jin009_1")
+    if plan.country and killer and killer:hasShownSkill("qiao__skill_em_am_wei002_jin009_1")
       and not table.find(player.room:getPresentPlayers(), function(p) return p.kingdom == plan.kingdom end) then
-      data.qiao_fenshi_rewarded = true
-      require("packages.qiao.pkg.qiao_bingqing.fa_simayi").grantSpoils(player.room, killer, plan.kingdom)
+      -- 仅在保蜀等选择全部结束后记录灭国，奖励由〖嘉平〗在死亡后统一发放。
+      data.qiao_fenshi_extinct = true
     end
     local pending = (player.room:getTag("qiao_pending_lord_conversion") or 1) - 1
     player.room:setTag("qiao_pending_lord_conversion", pending > 0 and pending or nil)
@@ -139,6 +145,9 @@ skill:addEffect(fk.GameOverJudge, {
   on_trigger = function(self, event, target, player, data)
     local room = player.room
     if room:getTag("SkipGameRule") then return false end
+    -- 死者已在阵亡日志前声明势力。普通角色在这里翻牌，君主已在继位前翻牌。
+    if player.general == "anjiang" then player:revealGeneral(false) end
+    if player.deputyGeneral == "anjiang" then player:revealGeneral(true) end
     local winner = room:getGameMode():getWinner(player)
     if winner ~= "" then
       room:gameOver(winner)

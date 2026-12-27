@@ -1,5 +1,4 @@
 local Heg = require "packages.hegemony.util"
-local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local present = require("packages.qiao.pkg.qiao_mode.rules.removed_targets").isPresent
 
@@ -13,12 +12,7 @@ local function options(player)
   local choices = {}
   if player.chained then table.insert(choices, RESET) end
   if table.find(room:getPresentPlayers(), function(other)
-    if other.chained then return false end
-    if Heg.compareKingdomWith(player, other) then return true end
-    -- 暗将先明置。普通十人局已有四魏时，曹叡会转野。
-    return player.kingdom == "unknown" and other.kingdom ~= "unknown"
-      and Heg.compareExpectedKingdomWith(player, other)
-      and not Ascension.population_blocks(room, player, Heg.getKingdom(other))
+    return not other.chained and Heg.compareKingdomWith(player, other)
   end) then
     table.insert(choices, CHAIN)
   end

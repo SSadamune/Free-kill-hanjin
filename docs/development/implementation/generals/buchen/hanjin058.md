@@ -18,6 +18,8 @@
 
 呼延氏受到伤害后，可发动〖雍仪〗选择一名至少有一张明置武将牌的其他角色；士兵、翼从和偏将牌不计入武将牌。可暗置位置只提供 `Quan.canHideGeneralPosition` 判定为可暗置的普通武将牌，君主与专属野心家只能令目标失去体力。 接线入口为 `fk.Damaged`。 [qiao__skill_hanjin058_2](../../../../../pkg/qiao_buchen/skills/skill_hanjin058_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。优先施压敌方，受影响者比较暗置与失去体力，发动者按公开技能价值选位置。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/han-jin058-huyanshi.md#验收场景)

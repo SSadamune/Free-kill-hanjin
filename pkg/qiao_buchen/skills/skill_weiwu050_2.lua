@@ -1,5 +1,6 @@
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local H = require "packages.hegemony.util"
+local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
 local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local skill = fk.CreateSkill { name = "qiao__skill_weiwu050_2" }
 skill.qiaoImplemented = true
@@ -26,10 +27,7 @@ skill:addEffect(fk.GeneralRevealed, {
   end,
   on_use = function(self, event, target, p, data)
     local room = p.room
-    local n = 0
-    for _, count in pairs(H.getKingdomPlayersNum(room)) do
-      if count > 0 then n = n + 1 end
-    end
+    local n = KingdomSize.countPresent()
     if n > 0 then
       room:askToGuanxing(p, { cards = room:getNCards(n), skill_name = skill.name })
       p:drawCards(n, skill.name)

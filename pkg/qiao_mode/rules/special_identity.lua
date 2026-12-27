@@ -31,6 +31,12 @@ function M.printedCover(room, name)
   if cover and enabled(room) then return cover end
 end
 
+-- 假势力只在叛谍单亮副将时生效。预期势力、死亡与终局均按主将的真实势力。
+function M.realKingdom(room, main, choice)
+  if choice and M.printedCover(room, main) == choice then return Fk.generals[main].kingdom end
+  return choice
+end
+
 function M.spyCover(p)
   if not p then return end
   local cover = M.printedCover(Fk:currentRoom(), actualMain(p))
@@ -242,11 +248,6 @@ local function settle(room, state)
     end
   end
   state.resolving = nil
-  if state.resume and not room.game_finished then
-    local resume = state.resume
-    state.resume = nil
-    resume()
-  end
   if state.victim and not room.game_finished then
     local victim = state.victim
     state.victim = nil
@@ -282,39 +283,6 @@ end
 function M.deferWinner(room, victim)
   local state = room:getTag("qiao_rebel_state")
   if state and (state.pending or state.killPending or state.resolving) then state.victim = victim; return true end
-end
-
--- The upstream GeneralShown rule bypasses the mode winner on a unanimous
--- table. Postpone only its unanimity check, preserving its other reveal work.
-function M.installShowRule()
-  local effect = table.find(Fk.skill_skels.heg_rule.effects, function(e) return e.event == fk.GeneralShown end)
-  local trigger, counts = effect.trigger, H.getKingdomPlayersNum
-  local showing = setmetatable({}, {__mode = "k"})
-  function effect:trigger(event, target, p, data)
-    local room = p.room
-    local state = room:getTag("qiao_rebel_state")
-    if not state or not (state.pending or state.killPending or state.resolving) then return trigger(self, event, target, p, data) end
-    local previous, outer = state.inShown, showing[room]
-    showing[room] = state
-    state.inShown = function()
-      for _, n in pairs(counts(room)) do
-        if n == #room.alive_players then return trigger(self, event, target, p, {}) end
-      end
-    end
-    local result = trigger(self, event, target, p, data)
-    state.inShown, showing[room] = previous, outer
-    return result
-  end
-  function H.getKingdomPlayersNum(room, includeDead)
-    local result = counts(room, includeDead)
-    local state = showing[room]
-    if state and state.inShown and not includeDead then
-      for _, n in pairs(result) do
-        if n == #room.alive_players then state.resume = state.inShown; return {} end
-      end
-    end
-    return result
-  end
 end
 
 return M

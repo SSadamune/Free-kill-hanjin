@@ -8,6 +8,7 @@ local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 local M = {}
 M.pointsPerHp = 6
 M.pointsPerCard = 2.4
+M.hiddenBaseHostility = 0.30
 
 function M.sideValue(ai, player)
   if not player or not player:isAlive() or player:isRemoved() then return 0 end
@@ -99,6 +100,12 @@ local function share(own, opponents, faction)
   return own > 0 and own / (own + opponents - faction) or 0
 end
 
+local function factionEffects(own, before, after, value, remaining)
+  local beforeShare = share(own, before, value)
+  local afterShare = share(own, after, remaining)
+  return beforeShare * (value - remaining), remaining * (beforeShare - afterShare)
+end
+
 -- Deltas and ownChange are signed resource changes in the same units as strengths.
 -- Hold own strength fixed in the shares while comparing the same action with waiting.
 function M.score(own, groups, deltas, ownChange, containmentWeight)
@@ -112,11 +119,9 @@ function M.score(own, groups, deltas, ownChange, containmentWeight)
 
   local direct, containment = ownChange, 0
   for key, value in pairs(groups) do
-    local remaining = projected[key]
-    local beforeShare = share(own, before, value)
-    local afterShare = share(own, after, remaining)
-    direct = direct + beforeShare * (value - remaining)
-    containment = containment + remaining * (beforeShare - afterShare)
+    local loss, gain = factionEffects(own, before, after, value, projected[key])
+    direct = direct + loss
+    containment = containment + gain
   end
   return direct + containmentWeight * containment
 end
@@ -125,35 +130,37 @@ function M.containmentWeight(ai)
   return 1 + 0.15 * Personality.axis(ai, "cooperation") + 0.10 * Personality.axis(ai, "strategy")
 end
 
-function M.actionScore(ai, changes, ownChange, presumedEnemy)
+-- Model just this hidden seat as a separate faction gaining one card.
+-- Its own share is unchanged. Only the other factions' containment matters.
+local function hiddenContainment(ai, target)
   local position = currentPosition(ai)
-  local groups = position.groups
-  if presumedEnemy then
-    -- Treat an unconfirmed target as a separate opponent for this candidate alone.
-    groups = table.simpleClone(groups)
-    groups[presumedEnemy] = strength(ai.room, presumedEnemy)
+  if not next(position.groups) then return 0 end
+  local before = total(position.groups) + strength(ai.room, target)
+  local after = before + M.pointsPerCard
+  local containment = 0
+  for _, value in pairs(position.groups) do
+    local _, gain = factionEffects(position.own, before, after, value, value)
+    containment = containment + gain
   end
+  return M.containmentWeight(ai) * containment / M.pointsPerCard
+end
+
+function M.actionScore(ai, changes, ownChange)
+  local position = currentPosition(ai)
   local deltas = {}
   for player, change in pairs(changes) do
     if position.allies[player] then
       ownChange = ownChange + change
     else
-      local group = player == presumedEnemy and player or position.enemies[player]
+      local group = position.enemies[player]
       if group ~= nil then deltas[group] = (deltas[group] or 0) + change end
     end
   end
-  return M.score(position.own, groups, deltas, ownChange, M.containmentWeight(ai))
+  return M.score(position.own, position.groups, deltas, ownChange, M.containmentWeight(ai))
 end
 
 function M.resourceScore(ai, player, change)
   return player and change ~= 0 and M.actionScore(ai, { [player] = change }, 0) or 0
-end
-
-function M.attitude(ai, target)
-  if ai:isFriend(target) then return 1 end
-  if not ai:isEnemy(target) then return 0 end
-  local value = M.actionScore(ai, { [target] = M.pointsPerCard }, 0)
-  return math.max(-1, math.min(1, value / M.pointsPerCard))
 end
 
 -- Keep confirmed teammates above temporary partners and preserve the order
@@ -176,24 +183,62 @@ function M.isHumanSeat(ai, target)
   return target ~= ai.player and state ~= fk.Player_Robot and state ~= fk.Player_Invalid
 end
 
-function M.humanPreference(ai, target, support)
+local function humanAdjustment(ai, target, support)
   if not M.isHumanSeat(ai, target) then return 0 end
+  local base = 0.05
   if Locked.isHumanVsAI(ai.room) then
-    if support then return 0.15 end
-    return Control.isRobot(ai.player) and 0.5 or 0.1
+    base = support and 0.15 or (Control.isRobot(ai.player) and 0.5 or 0.1)
   end
-  local value = Personality.axis(ai, "humanAttitude") * (support and 1 or -1)
-  return 0.05 + 0.3 * value
+  local adjustment = 0.20 * Personality.axis(ai, "humanAttitude")
+  return adjustment + (support and base or -base)
+end
+
+-- Human preference adds to the resulting attitude even at the extremes
+-- of the faction score.
+local function targetAttitude(ai, target)
+  if ai:isFriend(target) then return 1 + humanAdjustment(ai, target, true) end
+  if ai:isEnemy(target) then
+    local value = M.resourceScore(ai, target, M.pointsPerCard) / M.pointsPerCard
+    return math.max(-1, math.min(1, value)) + humanAdjustment(ai, target, false)
+  end
+  local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
+  local side = Hidden.side(ai, target)
+  if not side then return end
+  if side == "friend" then return 1 + humanAdjustment(ai, target, true) end
+  if side == "enemy" then return -1 + humanAdjustment(ai, target, false) end
+  local bias = 0.10 * (1 + Personality.axis(ai, "risk"))
+  return -M.hiddenBaseHostility - bias + hiddenContainment(ai, target) + humanAdjustment(ai, target, false)
+end
+
+function M.attitude(ai, target)
+  return targetAttitude(ai, target) or 0
+end
+
+function M.canAttack(ai, target)
+  local attitude = targetAttitude(ai, target)
+  return attitude ~= nil and attitude <= 0
+end
+
+-- A one-HP payoff gives half the maximum before the small public threat
+-- adjustment. Higher damage and dying bonuses approach the cap smoothly.
+function M.attackPriority(ai, target, tactical)
+  local attitude = targetAttitude(ai, target)
+  if not attitude or not tactical or tactical < 0 then return end
+  local cards = math.min(5, target:getHandcardNum()) + math.min(4, #target:getCardIds("e"))
+  local coefficient = tactical / (tactical + M.pointsPerHp) * (0.85 + 0.15 * cards / 9)
+  return -attitude * coefficient
 end
 
 function M.hostileScore(ai, target, tactical)
-  if ai:isEnemy(target) then
-    return M.actionScore(ai, { [target] = -tactical }, 0) + M.humanPreference(ai, target, false)
-  end
+  if tactical == 0 then return M.canAttack(ai, target) and 0 or nil end
+  local priority = M.attackPriority(ai, target, tactical)
+  -- Convert the same ranking back to card/HP points for cost comparisons.
+  if priority and priority >= 0 then return priority * (2 * M.pointsPerHp) end
 end
 
 function M.supportScore(ai, target, tactical)
-  return ai:isFriend(target) and tactical + M.humanPreference(ai, target, true) or tactical
+  if tactical and ai:isFriend(target) then return tactical * M.attitude(ai, target) end
+  return tactical
 end
 
 return M

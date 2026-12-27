@@ -6,7 +6,9 @@ import QtQuick.Layouts
 import Fk
 import LunarLtk
 import LunarLtk.Pages
+import LunarLtk.Components as Components
 import "SkillReferenceLinks.js" as SkillLinks
+import "GeneralCredits.js" as Credits
 
 GeneralsOverview {
   id: overview
@@ -16,8 +18,26 @@ GeneralsOverview {
   property Popup generalDetailPopup: null
   property Loader generalDetailLoader: null
   readonly property var detailPage: generalDetailLoader?.item
-  readonly property Loader skillLoader: SkillLinks.findChild(detailPage,
-    child => child instanceof SwipeView)?.itemAt(0) ?? null
+  readonly property SwipeView detailTabs: SkillLinks.findChild(detailPage,
+    child => child instanceof SwipeView)
+  readonly property Loader skillLoader: detailTabs?.itemAt(0) ?? null
+  readonly property Flickable audioPage: detailTabs?.itemAt(1)?.item ?? null
+  readonly property var audioLayout: SkillLinks.findChild(audioPage?.contentItem,
+    child => child instanceof ColumnLayout)
+  readonly property var summaryText: {
+    const column = detailPage?.children.find(item => item instanceof ColumnLayout
+      && item.children.some(child => child instanceof Components.GeneralCardItem));
+    return column?.children.find(item => item instanceof Text) ?? null;
+  }
+  readonly property string detailName: detailPage?.general ?? ""
+  readonly property var metadata: {
+    if (!detailName.startsWith("qiao_heg__")) return null;
+    const key = JSON.stringify(detailName);
+    return JSON.parse(Lua.ev(
+      `json.encode(require("packages.qiao.pkg.qiao_mode.general_metadata").detail(${key}))`) ?? "null");
+  }
+  readonly property bool guestFace: !!metadata?.credits?.guest
+    && !!guestPresentation.appearanceFor(detailName).picture
   readonly property bool showingGuests: guestToggle.checked && stat === 0
   readonly property var registeredGuests: showingGuests
     ? (Lua.ev('require("packages.qiao.pkg.qiao_mode.rules.guest_factions").guests') ?? ({})) : ({})
@@ -74,6 +94,42 @@ GeneralsOverview {
   }
 
   onDetailPageChanged: guestPresentation.watch(detailPage)
+  onDetailNameChanged: {
+    if (metadata && audioPage) audioPage.contentY = 0;
+  }
+
+  Binding {
+    target: overview.summaryText
+    property: "text"
+    when: !!overview.summaryText && !!overview.metadata
+    value: {
+      if (!overview.metadata) return "";
+      const data = Ltk.getGeneralData(overview.detailName);
+      const key = "#" + overview.detailName;
+      const title = Lua.tr(key);
+      return Credits.summary(overview.metadata.credits, overview.guestFace, data.package,
+        title === key ? "" : title, data.hidden, key => Lua.tr(key));
+    }
+  }
+
+  // The native tab only creates play buttons for real sound files. Append
+  // selectable text to its layout without replacing its loader or buttons.
+  TextEdit {
+    objectName: "qiaoGeneralTranscript"
+    parent: overview.metadata ? overview.audioLayout : null
+    visible: !!parent
+    Layout.fillWidth: true
+    Layout.minimumWidth: 0
+    Layout.preferredWidth: 1
+    Layout.preferredHeight: implicitHeight + 10
+    readOnly: true
+    selectByMouse: true
+    wrapMode: TextEdit.Wrap
+    textFormat: TextEdit.RichText
+    font.pixelSize: 17
+    color: "#292620"
+    text: parent && overview.metadata ? Credits.transcript(overview.metadata, overview.guestFace) : ""
+  }
 
   GeneralCardPresentation {
     id: guestPresentation

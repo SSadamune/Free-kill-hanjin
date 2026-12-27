@@ -802,7 +802,7 @@ function Testqiao_han001:testMZ06GuestOrChangedKingdomUsesCurrentFaction()
   lu.assertEquals(secretMinimum(p1()), 3)
 end
 
-function Testqiao_han001:testMZ07HiddenGeneralRevealsBeforeLockingX()
+function Testqiao_han001:testMZ07HiddenGeneralLocksXBeforeReveal()
   local room = FkTest.room
   setHand(room, p2(), {})
   setHand(room, p3(), {})
@@ -822,12 +822,12 @@ function Testqiao_han001:testMZ07HiddenGeneralRevealsBeforeLockingX()
     p1():hideGeneral(false)
     p1():prelightSkill(Fk.skills[MZ], true)
   end)
-  lu.assertEquals(secretMinimum(p1()), 2)
-  activateSecret(room, p1(), p2(), { ids[1], ids[2] })
+  lu.assertEquals(secretMinimum(p1()), 3)
+  activateSecret(room, p1(), p2(), ids)
   lu.assertEquals(p1().general, "qiao_heg__han001")
   lu.assertEquals(p1().kingdom, "han")
   lu.assertEquals(p1():usedSkillTimes(MZ, Player.HistoryGame), 1)
-  lu.assertEquals(#p2():getCardIds("h"), 2)
+  lu.assertEquals(#p2():getCardIds("h"), 3)
 end
 
 function Testqiao_han001:testMZ08XZeroStillNeedsOneCard()
@@ -1471,10 +1471,10 @@ function Testqiao_han001:testHG01MainAndDeputySourceAndHiddenReveal()
     p2():prelightSkill(Fk.skills[MZ], true)
     room:setPlayerProperty(p2(), "hp", p2().maxHp)
   end)
-  local ids = setHand(room, p2(), { { "qiao__slash" }, { "qiao__jink" } })
+  local ids = setHand(room, p2(), { { "qiao__slash" }, { "qiao__jink" }, { "qiao__peach" } })
   setHand(room, p3(), {})
   for i = 4, 8 do setHand(room, FkTest.room.players[i], {}) end
-  activateSecret(room, p2(), p3(), { ids[1], ids[2] })
+  activateSecret(room, p2(), p3(), ids)
   lu.assertEquals(p2().deputyGeneral, "qiao_heg__han001")
   lu.assertNotEquals(p2().general, "anjiang")
   lu.assertEquals(p2():usedSkillTimes(MZ, Player.HistoryGame), 1)
@@ -1581,7 +1581,7 @@ function Testqiao_han001:testHG04DoubleHiddenKeepsCorrectSourceAndFaction()
   local room = FkTest.room
   setHand(room, p2(), {})
   for i = 3, 8 do setHand(room, FkTest.room.players[i], {}) end
-  local ids = setHand(room, p1(), { { "qiao__slash" }, { "qiao__jink" } })
+  local ids = setHand(room, p1(), { { "qiao__slash" }, { "qiao__jink" }, { "qiao__peach" } })
   inRoom(function()
     room:setPlayerMark(p1(), "__heg_general", "qiao_heg__han001")
     room:setPlayerMark(p1(), "__heg_deputy", "qiao_test__han_1")
@@ -1595,8 +1595,8 @@ function Testqiao_han001:testHG04DoubleHiddenKeepsCorrectSourceAndFaction()
   end)
   lu.assertEquals(p1().general, "anjiang")
   lu.assertEquals(p1().deputyGeneral, "anjiang")
-  lu.assertEquals(secretMinimum(p1()), 2)
-  activateSecret(room, p1(), p2(), { ids[1], ids[2] })
+  lu.assertEquals(secretMinimum(p1()), 3)
+  activateSecret(room, p1(), p2(), ids)
   lu.assertEquals(p1().general, "qiao_heg__han001")
   lu.assertEquals(p1().deputyGeneral, "anjiang")
   lu.assertEquals(p1().kingdom, "han")
@@ -1633,7 +1633,7 @@ function Testqiao_han001:testMZ31RealClientPlayerWithoutRoomComputesKnownFaction
   end)
 end
 
-function Testqiao_han001:testMZ32ClientWithoutRoomPredictsHiddenOwnFaction()
+function Testqiao_han001:testMZ32ClientWithoutRoomCountsAllFactionsWhileUnknown()
   local room = FkTest.room
   setKingdom(room, p2(), "wei")
   setKingdom(room, p3(), "han")
@@ -1653,17 +1653,17 @@ function Testqiao_han001:testMZ32ClientWithoutRoomPredictsHiddenOwnFaction()
   end)
   setHand(room, p1(), { { "qiao__slash" }, { "qiao__jink" }, { "qiao__peach" } })
   for i = 2, 8 do setHand(room, FkTest.room.players[i], {}) end
-  -- 自身暗置时应按公开标记预测为魏；魏不计入 X，故是汉、蜀、群三个势力。
-  lu.assertEquals(secretMinimum(p1()), 3)
+  -- 未确定势力时计入魏、汉、蜀、群，不读取占位魏来扣减。
+  lu.assertEquals(secretMinimum(p1()), 4)
   asClient(room, function(clients)
     local me = clients[1]
     lu.assertNil(me.room)
     lu.assertEquals(me.kingdom, "unknown")
     lu.assertEquals(me:getMark("__heg_kingdom"), "wei")
     local skill = Fk.skills[MZ]
-    lu.assertEquals(skill:getMinCardNum(me), 3)
-    lu.assertTrue(skill:canUse(me))
-    lu.assertEquals(skill:prompt(me), "#qiao__skill_han001_2-prompt:::3")
+    lu.assertEquals(skill:getMinCardNum(me), 4)
+    lu.assertFalse(skill:canUse(me))
+    lu.assertEquals(skill:prompt(me), "#qiao__skill_han001_2-prompt:::4")
   end)
 end
 

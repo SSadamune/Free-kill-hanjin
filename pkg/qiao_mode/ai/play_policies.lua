@@ -25,15 +25,14 @@ function play.qiao__sihai_liuqian_skill(ai)
   if ai.player:isHandAreaSealed() then return end
   local treasure = Fk:cloneCard("qiao__sihai_liuqian")
   return Request.targets(ai, function(target)
-    if not ai:isEnemy(target) then return end
+    if not Diplomacy.canAttack(ai, target) then return end
     local _, _, outcome = Removal.lootPair(ai, target, "he")
     if not outcome then return end
     -- The target gains the treasure while the actor loses it; keep those
     -- opposite-side changes out of the target's card loss.
     local enemyLoss = outcome.loss - Cost.gainValue(ai, target, treasure)
     local ownGain = outcome.gain - Cost.gainValue(ai, ai.player, treasure)
-    local score = ai:hostileScore(target, enemyLoss) + ownGain
-    if score > 0 then return score end
+    return ai:hostileScore(target, enemyLoss + ownGain)
   end)
 end
 
@@ -99,7 +98,7 @@ function play.qiao__skill_wei012_1(ai)
     or Health.selfLoss(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
   return Request.targets(ai, function(target)
     local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = player })
-    if value and value > cost then return ai:hostileScore(target, value - cost) end
+    if value and value > cost then return value - cost end
   end)
 end
 
@@ -149,7 +148,7 @@ function play.qiao__skill_jin013_2(ai)
   local oldScore = previous and ai:hostileScore(previous, previous:getHandcardNum())
   return Request.targets(ai, function(target)
     local score = ai:hostileScore(target, target:getHandcardNum())
-    if score and (not previous or (ai:attitude(target) < ai:attitude(previous) and score > oldScore)) then
+    if score and (not oldScore or score > oldScore) then
       return score
     end
   end)
@@ -218,7 +217,7 @@ function play.qiao__skill_qun001_2(ai)
   if not Cost.discard(ai, 1, 2.5) then return end
   return Request.targets(ai, function(target)
     local _, payoff = Removal.pick(ai, target, "he", false, true)
-    if ai:isEnemy(target) and payoff and payoff >= 3 then return ai:hostileScore(target, payoff) end
+    if payoff and payoff >= 3 then return ai:hostileScore(target, payoff) end
   end, 3)
 end
 
@@ -247,8 +246,7 @@ end
 
 function play.qiao__retinue_skill_qingzhou_jingrui(ai)
   return Request.targets(ai, function(target)
-    if not ai:isEnemy(target) then return end
-    local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = ai.player })
+    local value = Damage.attackPayoff(ai, target, 1, fk.NormalDamage, { source = ai.player })
     if not value then return end
     if not target:isKongcheng() then value = math.min(value, Removal.handLoss(ai, target)) end
     return ai:hostileScore(target, value)
@@ -271,7 +269,7 @@ end
 
 function play.qiao__skill_shu012_1(ai)
   return Request.targets(ai, function(target)
-    if not ai:isEnemy(target) or not target:isKongcheng() or #target:getHandlyIds(false) > 0
+    if not target:isKongcheng() or #target:getHandlyIds(false) > 0
       or Cost.effectable(target, "qiao__skill_shu002_1") or Cost.effectable(target, "qiao__skill_jin006_3") then return end
     local _, value = Removal.pick(ai, target, "e", false)
     if value and value >= 4 then return ai:hostileScore(target, value) end
@@ -280,11 +278,12 @@ end
 
 function play.qiao__skill_qun003_1(ai)
   if not Cost.discard(ai, 1, 3) then return end
-  local remaining = table.filter(ai:getEnabledTargets(), function(target) return ai:isEnemy(target) end)
+  local remaining = table.simpleClone(ai:getEnabledTargets())
   while #remaining > 0 do
     local target = Cards.bestCandidate(ai, remaining, function(other)
       return ai:hostileScore(other, 8 - other.hp)
     end)
+    if not target then return end
     ai:selectTarget(target, true)
     local user = Cards.bestTarget(ai, function(other)
       return ai:hostileScore(other, 4 / (1 + other:getHandcardNum()))
@@ -329,7 +328,7 @@ end
 function play.qiao__skill_jin011_1(ai)
   if not Cost.discard(ai, 1, 2) then return end
   return Request.targets(ai, function(target)
-    if not ai:isEnemy(target) then return end
+    if not Diplomacy.canAttack(ai, target) then return end
     -- The target chooses hand (the actor obtains it) or equipment (pure
     -- discard). Compare the two branches with only the hand branch carrying
     -- the actor's own gain.
@@ -343,9 +342,27 @@ end
 function play.qiao__skill_em_qun010_3(ai)
   if not ai.player:hasEmptyEquipSlot(Card.SubtypeArmor) then return end
   local peace = table.find(ai.room.discard_pile, function(id) return Fk:getCardById(id).name == "qiao__peace_spell" end)
-  if not peace then return end
+  local change = 0
+  if not peace then
+    local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
+    for _, owner in ipairs(ai.room:getPresentPlayers()) do
+      peace = table.find(owner:getCardIds("ej"), function(id) return Fk:getCardById(id).name == "qiao__peace_spell" end)
+      if peace then
+        change = Board.moveScore(ai, owner, nil, peace) or 0
+        if ai.room:getCardArea(peace) == Card.PlayerEquip then
+          if not Diplomacy.canAttack(ai, owner) then return end
+          local refund = Income.drawValue(ai, owner, 2) - (owner.hp > 1 and Health.damage(ai, 1) or 0)
+          change = change + Diplomacy.resourceScore(ai, owner, refund)
+        end
+        break
+      end
+    end
+  end
+  if not peace or ai.player:isHandAreaSealed() then return end
+  local budget = Cost.gainValue(ai, ai.player, Fk:getCardById(peace)) + change
   if table.find(ai.player:getCardIds("he"), function(id)
-    return Fk:getCardById(id).color == Card.Red and not ai.player:prohibitDiscard(id) and Cost.value(ai, id) <= 2
+    return id ~= peace and Fk:getCardById(id).color == Card.Red and not ai.player:prohibitDiscard(id)
+      and Cost.value(ai, id) < budget
   end) then return Request.reply(ai) end
 end
 

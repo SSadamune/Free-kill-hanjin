@@ -18,6 +18,8 @@
 
 〖矜才〗按所使用普通锦囊牌的颜色分别限制每回合发动一次，无色锦囊拥有独立额度；额外目标的询问使用技能名并提示：该目标可以弃置所有手牌来取消此牌对自己的目标并令彭羕失去 1 点体力。 接线入口为 `fk.AfterCardTargetDeclared`。 [qiao__skill_shuqun072_2](../../../../../pkg/qiao_buchen/skills/skill_shuqun072_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L578)。追加目标时合计主目标与子目标效果，并估算对方弃光手牌取消目标的可能。被追加者比较弃牌、免受效果和令发动者失去体力的收益。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/shu-qun072-pengyang.md#验收场景)

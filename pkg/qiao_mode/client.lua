@@ -37,6 +37,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Heg = require "packages.hegemony.util"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
+local GeneralMetadata = require "packages.qiao.pkg.qiao_mode.general_metadata"
 
 local function checkSelectedTargets(request, targetValidity)
   local selected = request.selected_targets
@@ -75,6 +76,16 @@ local QiaoActiveSkill = ReqActiveSkill:subclass("QiaoActiveSkill")
 -- The server's AI uses the shared equipment-response handler as well.
 local ResponseCard = require "packages.qiao.pkg.qiao_mode.response_card"
 local QiaoResponseCard = ResponseCard:subclass(ReqResponseCard.name)
+
+-- 取消转化后，selectSkill 会重新展开木牛等牌堆。由 UpdateRequestUI 统一发送
+-- 这批变化，避免原生响应处理器提前再发一次，导致同一实体牌留下第二个界面项。
+local function cancelCardRequest(self)
+  if not self.skill_name then return ReqResponseCard.doCancelButton(self) end
+  self:selectSkill(self.skill_name, { selected = false })
+end
+
+QiaoUseCard.doCancelButton = cancelCardRequest
+QiaoResponseCard.doCancelButton = cancelCardRequest
 
 function QiaoPlayCard:targetValidity(pid)
   return checkCommanderCost(self, ReqPlayCard.targetValidity, function() return ReqPlayCard.targetValidity(self, pid) end)
@@ -601,18 +612,21 @@ function QiaoClient:showSelectionSeats()
 end
 
 --- 战绩与原生总结按座次对齐，包含已死亡的角色。
-function QiaoClient:gameOverFactions()
-  local factions = {}
+function QiaoClient:gameOverSeats()
+  local seats, robotNames = {}, self:robotNames()
   for _, player in ipairs(self.players) do
     if player.seat > 0 then
       local kingdom = Heg.getKingdom(player)
       if player.kingdom == "wild" and not table.contains(Heg.wildKingdoms, kingdom) then
         kingdom = "qiao_game_over_wild"
       end
-      factions[tostring(player.seat)] = kingdom ~= "" and kingdom or "unknown"
+      seats[tostring(player.seat)] = {
+        kingdom = kingdom ~= "" and kingdom or "unknown",
+        robotName = robotNames[tostring(player.id)],
+      }
     end
   end
-  return factions
+  return seats
 end
 
 function QiaoClient:guestIllustrationsEnabled()
@@ -892,10 +906,45 @@ end
 local getGeneralData = LtkUI.getGeneralData
 function LtkUI:getGeneralData(name)
   local data = getGeneralData(self, name)
-  if type(name) == "string" and name:match("^qiao_guest__[%w_]+$") and not Fk.generals[name] then
+  if type(name) == "string" and not Fk.generals[name] and
+      (name:match("^qiao_guest__[%w_]+$") or GeneralMetadata.isStandaloneAvatar(name)) then
     data.extension = "qiao"
   end
   return data
+end
+
+-- 先由原生筛选确定可见范围和顺序。每个字段允许命中原生资料或图鉴资料，
+-- 不同字段仍须同时满足，不能把补查结果直接追加到列表末尾。
+local filterAllGenerals = LtkUI.filterAllGenerals
+local generalFilters = {
+  title = GeneralMetadata.matchesFace,
+  illustrator = GeneralMetadata.matchesFace,
+  audioText = GeneralMetadata.matchesTranscript,
+}
+function LtkUI:filterAllGenerals(filter, generals)
+  local base = table.simpleClone(filter)
+  for field in pairs(generalFilters) do base[field] = "" end
+  local candidates = filterAllGenerals(self, base, generals)
+  -- 0.5.25 忽略候选参数。按传入名单取交集，保留其顺序及显式空名单。
+  if generals ~= nil then
+    local matched = {}
+    for _, id in ipairs(candidates) do matched[id] = true end
+    candidates = table.filter(generals, function(id) return matched[id] end)
+  end
+  for field, matches in pairs(generalFilters) do
+    local text = filter[field]
+    if text ~= "" and #candidates > 0 then
+      -- 核心仅台词字段直接使用 Lua 模式，转义后与图鉴同样按字面检索。
+      base[field] = field == "audioText" and text:gsub("([%.%+%-%*%?%[%^%$%(%)%%])", "%%%1") or text
+      local native = {}
+      for _, id in ipairs(filterAllGenerals(self, base, candidates)) do native[id] = true end
+      base[field] = ""
+      candidates = table.filter(candidates, function(id)
+        return native[id] or matches(id, field, text)
+      end)
+    end
+  end
+  return candidates
 end
 
 local getSameGenerals = LtkUI.getSameGenerals

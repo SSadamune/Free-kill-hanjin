@@ -6,7 +6,7 @@ function picture(name, guest) {
   if (!guest || !name || name === "anjiang") return undefined;
   const match = /^qiao(?:_heg)?__([A-Za-z0-9_]+)$/.exec(name);
   if (!match) return Fk.SkinBank.getGeneralExtraPic(name, "guest/");
-  // 与个人头像共用整张插画。缺图时返回 undefined，让牌面保留普通插画。
+  // 牌面始终取完整插画，跳过个人头像目录。缺图时返回 undefined，让牌面保留普通插画。
   return Fk.SkinBank.getGeneralExtraPic("qiao_guest__" + match[1], "");
 }
 

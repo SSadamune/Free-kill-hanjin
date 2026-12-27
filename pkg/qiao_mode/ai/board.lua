@@ -1,5 +1,4 @@
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
-local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 
@@ -20,7 +19,6 @@ end
 local function moveScore(ai, from, to, id)
   local card = from:getVirtualEquip(id) or Fk:getCardById(id)
   local area = ai.room:getCardArea(id)
-  if Diplomacy.sideValue(ai, from) == 0 or to and Diplomacy.sideValue(ai, to) == 0 then return end
   local changes = {}
   if area == Card.PlayerEquip then
     local movable = M.equipScore(card)
@@ -33,18 +31,27 @@ local function moveScore(ai, from, to, id)
   else
     return
   end
-  return Diplomacy.actionScore(ai, changes, 0), changes
+  local score = 0
+  for player, change in pairs(changes) do
+    if change < 0 and not ai:isFriend(player) then
+      local attack = ai:hostileScore(player, -change)
+      if not attack then return end
+      score = score + attack
+    else
+      score = score + ai:attitude(player) * change
+    end
+  end
+  return score, changes
 end
+
+M.moveScore = moveScore
 
 local function pairScore(ai, from, to, zone, allowed)
   if from == to then return end
   local best
   for _, id in ipairs(from:getCardIds(zone or "ej")) do
-    local score, changes = moveScore(ai, from, to, id)
+    local score = moveScore(ai, from, to, id)
     if score and score > 0 and (allowed and allowed(from, to, id) or not allowed and from:canMoveCardInBoardTo(to, id)) then
-      for player, change in pairs(changes) do
-        if change ~= 0 then score = score + Diplomacy.humanPreference(ai, player, change > 0) end
-      end
       if not best or score > best then best = score end
     end
   end

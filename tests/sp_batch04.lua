@@ -750,6 +750,46 @@ function Testqiao_sp_batch04:testWei163XiahoushangTanfengHitMissAndNullified()
   end)
 end
 
+function Testqiao_sp_batch04:testSPRoomTriggerLabels()
+  local rules = Fk.skills.qiao__sp_rules:getSkeleton()
+  for index, effect in ipairs(rules.effect_spec_list) do
+    if effect[3].can_trigger then
+      local id = rules.effects[index].name
+      local label = Fk:translate(id)
+      lu.assertNotEquals(label, id)
+      lu.assertNotEquals(label, rules.name, id)
+    end
+  end
+end
+
+function Testqiao_sp_batch04:testGuanchaoAndPaoxiaoTriggerChoices()
+  local room = support.initBlankQiaoRoom { "shu", "wei", "wu", "jin", "han", "qun", "wei", "wu" }
+  local user, target = room.players[1], room.players[2]
+  inRoom(function()
+    room.current = user
+    user.phase = Player.Play
+    room:handleAddLoseSkills(user, "qiao__skill_shu003_1")
+    room:setPlayerMark(user, SP.GUANCHAO_MARK, { dir = "inc", locked = false })
+    local first = give(user, "qiao__slash", Card.Club, 3)
+    local second = give(user, "qiao__thunder__slash", Card.Club, 6)
+    local labels
+    FkTest.setRoomBreakpoint(user, "AskForChoices", function(data)
+      if data[6] == "#choose-trigger" then
+        labels = table.map(data[1], function(id) return Fk:translate(id) end)
+        local choice = table.find(data[1], function(id) return Fk:translate(id) == "观潮" end)
+        FkTest.setNextReplies(user, { { choice or data[1][1] } })
+      end
+      return false
+    end)
+    local before = user:getHandcardNum()
+    for _, card in ipairs({ first, second }) do
+      room:useCard { from = user, tos = { target }, card = card, nullifiedTargets = { target } }
+    end
+    lu.assertItemsEquals(labels, { "咆哮", "观潮" })
+    lu.assertEquals(user:getHandcardNum(), before + 1, "两次观潮和一次咆哮各摸一张牌")
+  end)
+end
+
 function Testqiao_sp_batch04:testWu052YanjunGuanchaoAndXunxian()
   local room = support.initBlankQiaoRoom { "wu", "wei", "shu", "han", "qun", "jin", "wei", "shu" }
   local yj, a, b, c = table.unpack(room.players, 1, 4)

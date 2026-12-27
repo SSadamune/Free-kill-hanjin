@@ -31,10 +31,10 @@ local function newView()
 end
 
 local function withRobotNameRules(rules, fn)
-  local previousRules = RobotNamePrefixes.rules
-  RobotNamePrefixes.rules = rules
+  local previousRules, previousUnmatched = RobotNamePrefixes.rules, RobotNamePrefixes.unmatchedRules
+  RobotNamePrefixes.rules, RobotNamePrefixes.unmatchedRules = rules, {}
   local ok, err = pcall(fn)
-  RobotNamePrefixes.rules = previousRules
+  RobotNamePrefixes.rules, RobotNamePrefixes.unmatchedRules = previousRules, previousUnmatched
   if not ok then error(err, 0) end
 end
 
@@ -46,7 +46,7 @@ local function expectedRobotNames(room, prefix)
       for _, axis in ipairs({ "tactics", "cooperation", "strategy", "risk", "humanAttitude" }) do
         lu.assertTrue(preferences[axis] >= -1 and preferences[axis] <= 1)
       end
-      expected[tostring(player.id)] = prefix .. Personality.robotName(preferences):match("(%x%x%x%x%x号)$")
+      expected[tostring(player.id)] = prefix .. Personality.robotName(preferences):match("(#%x%x%x%x%x)$")
     end
   end
   return expected
@@ -98,13 +98,17 @@ Teststart_roster = {}
 function Teststart_roster:testRobotNameEncodesTheFiveAxesInOrder()
   lu.assertEquals(Personality.robotName {
     tactics = -1, cooperation = 0.75, strategy = 0, risk = -0.5, humanAttitude = 1,
-  }, "人工智障0d84f号")
+  }, "人工智障#0d84f")
+
+  lu.assertEquals(Personality.robotName({
+    tactics = -0.33, cooperation = 0.33, strategy = 0, risk = 0.47, humanAttitude = 0.20,
+  }, function() return 0 end), "女同事#5a8b9")
 
   for index, digit in ipairs({ "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }) do
     local value = 2 * (index - 1) / 15 - 1
     lu.assertEquals(Personality.robotName {
       tactics = value, cooperation = value, strategy = value, risk = value, humanAttitude = value,
-    }, "人工智障" .. string.rep(digit, 5) .. "号")
+    }, "人工智障#" .. string.rep(digit, 5))
   end
 end
 
@@ -118,7 +122,7 @@ function Teststart_roster:testRobotNamePrefixCombinesMatchingRules()
   }, function()
     local preferences = { tactics = 0.5, cooperation = 0.4, strategy = 0, risk = 0, humanAttitude = 0 }
     local function prefixAt(value)
-      return Personality.robotName(preferences, function() return value end):match("^(.+)%x%x%x%x%x号$")
+      return Personality.robotName(preferences, function() return value end):match("^(.+)#%x%x%x%x%x$")
     end
     lu.assertEquals(prefixAt(0.49), "甲")
     lu.assertEquals(prefixAt(0.50), "乙")
@@ -138,51 +142,74 @@ function Teststart_roster:testRobotNamePrefixCombinesMatchingRules()
     preferences.humanAttitude = 0
     lu.assertEquals(Personality.robotName(preferences, function()
       error("No matching rule should require a random draw")
-    end):match("^(.+)%x%x%x%x%x号$"), "人工智障")
+    end):match("^(.+)#%x%x%x%x%x$"), "人工智障")
   end)
 end
 
 function Teststart_roster:testConfiguredRobotNamePrefixes()
   local cases = {
-    { prefix = "带甲为彩笔", chance = 0.65, axes = { tactics = 0.60, risk = 0.30 } },
-    { prefix = "行思坐忘", chance = 0.40, axes = { risk = 0.70 } },
-    { prefix = "i乔粉头", chance = 0.55, axes = { tactics = -0.60, risk = -0.30 } },
-    { prefix = "凯申物流", chance = 0.60, axes = { cooperation = 0.55, strategy = -0.35, risk = 0.26 } },
-    { prefix = "孙焕佳", chance = 0.45, axes = { strategy = 0.65 } },
-    { prefix = "抗金王小哲", chance = 0.40, axes = { humanAttitude = 0.75, strategy = 0.45 } },
-    { prefix = "宇宙冷漠", chance = 0.40, axes = { humanAttitude = -0.75, strategy = 0.45 } },
-    { prefix = "起千层浪", chance = 0.45, axes = { tactics = 0.60, risk = -0.50 } },
+    { prefix = "带甲为彩笔", chance = 0.70, axes = { tactics = 0.60, risk = 0.30 } },
+    { prefix = "行思坐忘", chance = 0.50, axes = { risk = 0.70 } },
+    { prefix = "i乔粉头", chance = 0.50, axes = { tactics = -0.60, risk = -0.30 } },
+    { prefix = "凯申物流", chance = 0.50, axes = { cooperation = 0.55, strategy = -0.35, risk = 0.26 } },
+    { prefix = "孙焕佳", chance = 0.50, axes = { strategy = 0.75 } },
+    { prefix = "抗金王小哲", chance = 0.50, axes = { humanAttitude = 0.75, strategy = 0.45, cooperation = -0.70 } },
+    { prefix = "宇宙冷漠", chance = 0.50, axes = { humanAttitude = -0.75, strategy = 0.45 } },
+    { prefix = "起千层浪", chance = 0.50, axes = { tactics = 0.60, risk = -0.50 } },
     { prefix = "故障机器人", chance = 0.70, axes = { tactics = -0.40, risk = 0.40 } },
-    { prefix = "勇除塔菲", chance = 0.45, axes = { tactics = 0.55, cooperation = 0.55 } },
+    { prefix = "勇除塔菲", chance = 0.50, axes = { tactics = 0.55, cooperation = 0.55 } },
     { prefix = "恐惧魔王", chance = 0.50, axes = { cooperation = -0.55, strategy = -0.50 } },
+    { prefix = "复黑派", chance = 0.50, axes = { strategy = 0.65, risk = -0.45 } },
+    { prefix = "布谷鸟", chance = 0.50, axes = { cooperation = 0.60, strategy = 0.45, humanAttitude = -0.60 } },
     { prefix = "稳如老狗", chance = 0.35, axes = { tactics = 0.35, strategy = 0.40, risk = 0.25 } },
+    { prefix = "帅气大都督", chance = 0.50, axes = { strategy = -0.35, risk = 0.45 } },
+    { prefix = "冷酷的电脑", chance = 0.70, axes = { humanAttitude = -0.40, risk = -0.40 } },
+    { prefix = "旗鼓相当的对手", chance = 0.50, axes = { humanAttitude = 0.40, strategy = 0.45 } },
+    { prefix = "女同事", chance = 0.50, axes = { cooperation = 0.20, risk = 0.30 } },
+    { prefix = "July是你的谎言", chance = 0.50, axes = { tactics = -0.50, risk = -0.10 } },
+    { prefix = "新三编剧", chance = 0.50, axes = { tactics = 0.50, risk = -0.10 } },
+    { prefix = "素蝶既黑", chance = 0.50, axes = { strategy = 0.50, risk = -0.15 } },
+    { prefix = "增殖的G", chance = 0.50, axes = { strategy = -0.50, risk = -0.15 } },
   }
   local function prefixAt(overrides, roll)
     local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
     for axis, value in pairs(overrides) do preferences[axis] = value end
-    return Personality.robotName(preferences, function() return roll end):match("^(.+)%x%x%x%x%x号$")
+    return Personality.robotName(preferences, function() return roll end):match("^(.+)#%x%x%x%x%x$")
   end
   for _, case in ipairs(cases) do
     lu.assertEquals(prefixAt(case.axes, case.chance - 0.001), case.prefix)
     lu.assertEquals(prefixAt(case.axes, case.chance + 0.001), "人工智障")
   end
   local offensiveAlly = { tactics = 0.60, cooperation = 0.55, risk = 0.70 }
-  lu.assertEquals(prefixAt(offensiveAlly, 0.433), "带甲为彩笔")
-  lu.assertEquals(prefixAt(offensiveAlly, 0.434), "行思坐忘")
-  lu.assertEquals(prefixAt(offensiveAlly, 0.699), "行思坐忘")
-  lu.assertEquals(prefixAt(offensiveAlly, 0.701), "勇除塔菲")
+  lu.assertEquals(prefixAt(offensiveAlly, 70 / 170 - 0.001), "带甲为彩笔")
+  lu.assertEquals(prefixAt(offensiveAlly, 70 / 170 + 0.001), "行思坐忘")
+  lu.assertEquals(prefixAt(offensiveAlly, 120 / 170 - 0.001), "行思坐忘")
+  lu.assertEquals(prefixAt(offensiveAlly, 120 / 170 + 0.001), "勇除塔菲")
   lu.assertEquals(prefixAt(offensiveAlly, 0.999), "勇除塔菲")
 
-  local cautiousDisruptor = { strategy = 0.65, risk = -0.45 }
-  lu.assertEquals(prefixAt(cautiousDisruptor, 0.449), "孙焕佳")
-  lu.assertEquals(prefixAt(cautiousDisruptor, 0.849), "复黑派")
-  lu.assertEquals(prefixAt(cautiousDisruptor, 0.851), "人工智障")
+  lu.assertEquals(prefixAt({ strategy = 0.749 }, 0), "人工智障")
+  local cautiousDisruptor = { strategy = 0.75, risk = -0.45 }
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.499), "孙焕佳")
+  lu.assertEquals(prefixAt(cautiousDisruptor, 0.500), "复黑派")
 
-  local hostileAlly = { cooperation = 0.55, strategy = 0.45, humanAttitude = -0.75 }
-  lu.assertEquals(prefixAt(hostileAlly, 0.399), "宇宙冷漠")
-  lu.assertEquals(prefixAt(hostileAlly, 0.799), "布谷鸟")
-  lu.assertEquals(prefixAt(hostileAlly, 0.801), "人工智障")
+  lu.assertEquals(prefixAt({ cooperation = 0.599, strategy = 0.45, humanAttitude = -0.60 }, 0), "人工智障")
+  lu.assertEquals(prefixAt({ cooperation = 0.60, strategy = 0.45, humanAttitude = -0.599 }, 0), "人工智障")
+  local hostileAlly = { cooperation = 0.60, strategy = 0.45, humanAttitude = -0.75 }
+  lu.assertEquals(prefixAt(hostileAlly, 0.499), "宇宙冷漠")
+  lu.assertEquals(prefixAt(hostileAlly, 0.500), "布谷鸟")
   lu.assertEquals(prefixAt({ strategy = 0.45 }, 0), "人工智障")
+  lu.assertEquals(prefixAt({ humanAttitude = 0.40, tactics = -0.66 }, 0), "July是你的谎言")
+end
+
+function Teststart_roster:testUnmatchedNamesNeverUseAnExistingRulesRemainingChance()
+  local preferences = { tactics = 0.10, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
+  local draws = 0
+  local name = Personality.robotName(preferences, function()
+    draws = draws + 1
+    return 0.36
+  end)
+  lu.assertEquals(draws, 1)
+  lu.assertEquals(name, "人工智障#88888")
 end
 
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
@@ -269,6 +296,17 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
       lu.assertEquals(views[101].robotNames, expectedNames)
       lu.assertEquals(expectedRobotNames(room, prefix), expectedNames)
       lu.assertEquals(views[101].player.player:getScreenName(), nativeName)
+
+      for _, view in ipairs({ views[101], views[102], observerView }) do
+        withClient(view, function()
+          local seats = ClientInstance:gameOverSeats()
+          for _, player in ipairs(room.players) do
+            local seat = seats[tostring(player.seat)]
+            lu.assertNotNil(seat.kingdom)
+            lu.assertEquals(seat.robotName, expectedNames[tostring(player.id)])
+          end
+        end)
+      end
 
       checked = true
       room:gameOver("")

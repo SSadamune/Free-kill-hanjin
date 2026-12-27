@@ -108,12 +108,23 @@ end
 function Testqiao_em_jin001_simayan:testKilledGuestDeputyUsesActiveKingdomForCi()
   local room, victim, killer = FkTest.room, p(4), p(2)
   local weiGeneral = "qiao_heg__wei003"
+  local entered = false
   inRoom(function()
     banShuAndHan(room)
     content.setupRevealed(room, victim, "qiao_heg__wei001", "qiao_heg__shu002", "wei")
-    room.general_pile = { weiGeneral }
+    room.general_pile = {}
+    skill_test.observeDeathed(room, function(dead)
+      if dead ~= victim then return end
+      -- 模拟第五步结束时击杀者势力和剩余武将牌堆均已改变。
+      room:setPlayerProperty(killer, "kingdom", "wild")
+      room.general_pile = { weiGeneral }
+      entered = true
+    end)
   end)
-  skill_test.withSkillRequests(room, BANNER, { askToSkillInvoke = function() return true end }, function()
+  skill_test.withSkillRequests(room, BANNER, { askToSkillInvoke = function()
+    lu.assertTrue(entered, "死亡后才询问取赐")
+    return true
+  end }, function()
     inRoom(function() room:killPlayer { who = victim, killer = killer } end)
   end)
   lu.assertEquals(p(1):getTableMark(CI_MARK), { weiGeneral }, "死者的副将关羽本局按魏取赐")

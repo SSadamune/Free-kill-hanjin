@@ -1,7 +1,6 @@
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
-local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
@@ -29,9 +28,7 @@ end
 local function attackValue(ai, card, target, use, discardId)
   if card.trueName == "slash" then return slashValue(ai, card, target, use) end
   if Protection.cardImmune(ai, target, card) then return 0 end
-  local value = Damage.duel(ai, target, card, { use = use, discardId = discardId })
-  if value and ai:isEnemy(target) then return value + Diplomacy.humanPreference(ai, target, false) end
-  return value
+  return Damage.duel(ai, target, card, { use = use, discardId = discardId })
 end
 
 -- Requests sharing ordinary single-target Slash/Duel semantics can supply

@@ -133,6 +133,8 @@ local function playValue(ai, name, variant, target)
     if hand + draws > 0 and target:getMark(Z.handBan) == 0 then
       value = best * (1 - 0.65 ^ (hand + draws)) - draws * Income.unknown(ai, target)
     end
+    if value > 0.5 then return value end
+    return
   end
   if value > 0.5 then return ai:hostileScore(target, value) end
 end

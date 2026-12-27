@@ -7,6 +7,7 @@
       "room_records",
       "start_roster",
       "array_summon",
+      "deferred_kingdom",
       "console_timeout",
       "locked_factions",
       "general_card_skills",
@@ -53,6 +54,7 @@
     "timeout_seconds": 40,
     "suites": [
       "translation_completeness",
+      "general_metadata",
       "client_active_skills",
       "client_query_paths"
     ]
@@ -63,6 +65,7 @@
     "timeout_seconds": 360,
     "suites": [
       "robot_ai",
+      "robot_skill_decisions",
       "robot_hand_overflow",
       "robot_removal_diplomacy",
       "robot_unexpectation_choice",

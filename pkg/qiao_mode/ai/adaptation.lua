@@ -6,7 +6,6 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Removal = require "packages.qiao.pkg.qiao_mode.ai.removal"
-local SlashDefense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
 local BronzeSparrow = require "packages.qiao.pkg.qiao_cards.skills.bronze_sparrow"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
@@ -161,20 +160,20 @@ local function bronzeBenefit(ai, use, entry)
   local total = 0
   for _, target in ipairs(use.tos) do
     if not table.contains(use.nullifiedTargets or {}, target) then
-      if not ai:isEnemy(target) then return end
-      local before = Cards.attackValue(ai, card, target, use) or 0
+      if not Diplomacy.canAttack(ai, target) then return end
+      local before = Cards.attackBenefit(ai, card, target, use) or 0
       if effect == "damage" or effect == "thunder_damage" then
         local bonus = effect == "damage" and 1 or 0
         local nature = effect == "thunder_damage" and fk.ThunderDamage or nil
         local adjusted = Cards.damageOutcome(ai, card, target, use, nil, bonus, nature)
         if adjusted and adjusted.unsafe then return end
-        local after = adjusted and Damage.worth(adjusted)
-          and SlashDefense.expectedDamage(ai, Damage.positionValue(ai, adjusted), ai.player, card, target, use) or 0
+        local after = Cards.attackBenefit(ai, card, target, use, nil, bonus, nature) or 0
         total = total + after - before
       elseif effect == "disresponsive" then
-        local outcome = Cards.damageOutcome(ai, card, target, use)
-        if card.trueName == "slash" and outcome and Damage.worth(outcome) then
-          total = total + Damage.positionValue(ai, outcome) - before
+        if card.trueName == "slash" then
+          local unopposed = table.simpleClone(use)
+          unopposed.disresponsive = true
+          total = total + (Cards.attackBenefit(ai, card, target, unopposed) or 0) - before
         elseif card.name == "qiao__collateral" and not target:isKongcheng() and not ai.player:isHandAreaSealed()
           and #target:getEquipments(Card.SubtypeWeapon) > 0 and not table.contains(use.disresponsiveList or {}, target) then
           total = total + 2

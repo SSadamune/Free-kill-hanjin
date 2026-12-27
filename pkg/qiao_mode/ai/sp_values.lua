@@ -44,8 +44,7 @@ function M.damage(ai, target, source, amount, nature)
 end
 
 function M.remove(ai, target, flags, obtain)
-  local _, value = Removal.pick(ai, target, flags, obtain)
-  return value or 0
+  return Removal.optionScore(ai, target, flags, obtain) or 0
 end
 
 function M.card(ai, card, target, use)

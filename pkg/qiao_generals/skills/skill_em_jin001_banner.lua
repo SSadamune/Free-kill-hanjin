@@ -52,8 +52,7 @@ end
 skill:addAcquireEffect(refreshFlag)
 skill:addLoseEffect(refreshFlag)
 
-local function drawCi(room, holder, target)
-  local name = deputyName(target)
+local function drawCi(room, holder, name)
   if name == nil or Commander.isSoldier(name) then return end
   local allowed = room:getBanner("all_kingdoms") or {}
   local deputyKingdoms = availableKingdoms(room, name, allowed)
@@ -90,17 +89,26 @@ skill:addEffect(fk.GeneralRevealed, {
   end,
   on_use = function(self, event, target, player, data)
     local holder = lord(target.room)
-    if holder ~= nil then drawCi(target.room, holder, target) end
+    if holder ~= nil then drawCi(target.room, holder, deputyName(target)) end
   end,
 })
 
 skill:addEffect(fk.Death, {
   global = true,
+  can_refresh = function(self, event, target, player, data)
+    local killer = data.killer
+    return target == player and killer and killer ~= target and not killer.dead and killer.kingdom == "jin"
+  end,
+  on_refresh = function(self, event, target, player, data)
+    -- 击杀者可能在奖惩后转野。按击杀时的势力和死亡翻牌后的副将取赐。
+    data.qiao_jin001_death_deputy = deputyName(target)
+  end,
+})
+
+skill:addEffect(fk.Deathed, {
+  global = true,
   can_trigger = function(self, event, target, player, data)
-    if target == nil then return false end
-    local killer = data and data.killer
-    if killer == nil or killer.dead or killer.kingdom ~= "jin" or killer == target then return false end
-    return player == lord(target.room) and target:getMark("qiao_jin001_death_ci") == 0
+    return data.qiao_jin001_death_deputy ~= nil and player == lord(target.room)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -112,8 +120,7 @@ skill:addEffect(fk.Death, {
     local room = target.room
     local holder = lord(room)
     if holder == nil then return end
-    room:setPlayerMark(target, "qiao_jin001_death_ci", 1)
-    drawCi(room, holder, target)
+    drawCi(room, holder, data.qiao_jin001_death_deputy)
   end,
 })
 

@@ -63,6 +63,23 @@ local function removedCounts(room, includeDead)
   return result
 end
 
+--- 只计在场且已确定的势力。按国号或归附关系合并同一阵营，独立野心家各计一次。
+--- @param exclude? Player 排除该角色已确定的势力（〖密诏〗）
+function M.countPresent(exclude)
+  local room = Fk:currentRoom()
+  if not room then return 0 end
+  local own = exclude and H.getKingdom(exclude)
+  local seen, count = {}, 0
+  for _, p in ipairs(room:getPresentPlayers()) do
+    local key = H.getKingdom(p)
+    if key and key ~= "" and key ~= "unknown" and key ~= own and not seen[key] then
+      seen[key] = true
+      count = count + 1
+    end
+  end
+  return count
+end
+
 -- 人数表可保留人数为零的势力键。比较场上最少人数时只计有人的势力。
 function M.isLeastPopulous(room, player)
   local counts = H.getKingdomPlayersNum(room)

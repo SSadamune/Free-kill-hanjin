@@ -18,6 +18,8 @@
 
 〖成略〗在与许攸势力相同的角色使用多目标牌结束后，先令该角色摸一张牌；只有许攸实际受到过这张牌造成的伤害时，才可以再令一名同势力角色获得一枚阴阳鱼标记。 接线入口为 `fk.CardUseFinished`。 [qiao__skill_qunwei066_2](../../../../../pkg/qiao_buchen/skills/skill_qunwei066_2.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。接受同势力摸牌，按阴阳鱼价值与手牌数选择标记受益者。
+
 ## 验证
 
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/qun-wei066-xuyou.md#验收场景)

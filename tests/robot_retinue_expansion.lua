@@ -61,7 +61,7 @@ return function(suite, scenario, give, _, keepPublicOpponents)
       lu.assertTrue(one > 0)
       room:setPlayerProperty(room.players[5], "hp", 3)
       room:setPlayerProperty(ally, "hp", 3)
-      lu.assertEquals(value(), one)
+      lu.assertAlmostEquals(value(), one, 1e-8)
     end)
   end
 

@@ -1,7 +1,7 @@
 -- 汉晋阵法召唤。来源同步只发布明置将牌上的阵法技；选择亮将只在服务端进行。
 local H = require "packages.hegemony.util"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
+local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = { skill = "qiao__array_summon", labels = { formation = "qiao_array_formation", siege = "qiao_array_siege" } }
 
@@ -96,16 +96,17 @@ function M.choices(room, player)
 end
 
 local function respond(room, target, player, kind)
-  -- 叛谍主、副将可响应不同势力的召唤；野心家只能单亮副将响应。
+  -- 延迟确定势力时，双暗角色按全部候选势力参与响应；响应后以发动者的
+  -- 势力完成本次确定，不再单独询问。已确定势力或旧规则沿用原标记。
   local choices = {}
   local main = "revealMain:::" .. target:getMark("__heg_general")
   local deputy = "revealDeputy:::" .. target:getMark("__heg_deputy")
-  if target.general == "anjiang" and target:getMark("__heg_wild") ~= 1 and not target:prohibitReveal()
-    and Identity.revealKingdom(target, false) == player.kingdom then
+  if target.general == "anjiang" and target:getMark("__heg_wild") ~= 1
+    and Deferred.canRespondAs(target, false, player.kingdom) and not target:prohibitReveal() then
     table.insert(choices, main)
   end
-  if target.deputyGeneral == "anjiang" and not target:prohibitReveal(true)
-    and Identity.revealKingdom(target, true) == player.kingdom then
+  if target.deputyGeneral == "anjiang" and Deferred.canRespondAs(target, true, player.kingdom)
+    and not target:prohibitReveal(true) then
     table.insert(choices, deputy)
   end
   local prompt = (#choices == 0 and "#qiao_array_pass_" or "#qiao_array_respond_") .. kind
@@ -118,9 +119,9 @@ local function respond(room, target, player, kind)
     -- v0.5.25 的紧凑单选框会隐藏标题，召唤人及阵法须始终对响应者可见。
     detailed = true, prompt = prompt .. ":" .. player.id,
   })
-  if choice == main then target:revealGeneral(false)
-  elseif choice == deputy then target:revealGeneral(true)
-  elseif choice == "revealAll" then target:revealGenerals()
+  if choice == main then Deferred.revealAs(target, false, player.kingdom)
+  elseif choice == deputy then Deferred.revealAs(target, true, player.kingdom)
+  elseif choice == "revealAll" then Deferred.revealGeneralsAs(target, player.kingdom)
   else return false end
   return H.compareKingdomWith(target, player)
 end

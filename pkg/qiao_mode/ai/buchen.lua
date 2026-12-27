@@ -14,6 +14,7 @@ local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local H = require "packages.hegemony.util"
 local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local SunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
 
 local M = {}
@@ -215,6 +216,67 @@ local function relay(ai)
   end, #targets)
 end
 
+local function xingzhuPlay(ai)
+  local p = ai.player
+  ai.handler:updateInteraction("qiao_xingzhu_use")
+  local best, target, gain = nil, nil, 0
+  local card = Fk:cloneCard("qiao__fight_together")
+  for _, id in ipairs(ai:getEnabledCards()) do
+    ai:selectCard(id, true)
+    local cost = Cost.value(ai, id)
+    local recast = math.max(0, Income.unknown(ai, p) - Cost.replacementValue(ai, id))
+    for _, representative in ipairs(ai:getEnabledTargets()) do
+      local changes = {}
+      for _, to in ipairs(ai.room:getPresentPlayers()) do
+        if H.isBigKingdomPlayer(to) == H.isBigKingdomPlayer(representative)
+          and not p:isProhibited(to, card) then
+          changes[to] = to.chained and Income.drawValue(ai, to, 1) or -(to.hp <= 1 and 4 or 2)
+        end
+      end
+      local value = Diplomacy.actionScore(ai, changes, -cost)
+      if value > gain and value > recast then best, target, gain = id, representative, value end
+    end
+    ai:selectCard(id, false)
+  end
+  if best then
+    ai:selectCard(best, true)
+    ai:selectTarget(target, true)
+    return Requests.reply(ai)
+  end
+  ai.handler:updateInteraction("recast")
+  if Cost.select(ai, 1, Income.unknown(ai, p), nil, nil, Cost.replacementValue) then return Requests.reply(ai) end
+end
+
+local function doubleDuelPlay(ai)
+  if not Cost.select(ai, 2) then return end
+  local card = Fk:cloneCard("qiao__duel")
+  card:addSubcards(ai:getSelectedCards())
+  local cost = 0
+  for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "duel") end
+  local reward = ai.player:hasSkill("qiao__skill_wu003_2", true) and Income.drawValue(ai, ai.player, 2)
+    or (Board.worthMoving(ai) and Income.unknown(ai, ai.player) * 2 or Income.unknown(ai, ai.player))
+  local first, second, best = nil, nil, cost
+  for _, a in ipairs(ai:getEnabledTargets()) do
+    local va = Cards.scoreTarget(ai, card, a)
+    if va and va > 0 then
+      ai:selectTarget(a, true)
+      for _, b in ipairs(ai:getEnabledTargets()) do
+        local vb = Cards.scoreTarget(ai, card, b)
+        if vb and vb > 0 then
+          local both = 0.75 ^ (a:getHandcardNum() + b:getHandcardNum())
+          local score = va + vb + Personality.binaryValue(ai, both, reward)
+          if score > best then best, first, second = score, a, b end
+        end
+      end
+      ai:selectTarget(a, false)
+    end
+  end
+  if not first then return end
+  ai:selectTarget(first, true)
+  ai:selectTarget(second, true)
+  return Requests.reply(ai)
+end
+
 function M.play(ai, name, button)
   ai:selectSkill(button or name, true)
   local player, reply = ai.player, nil
@@ -251,22 +313,12 @@ function M.play(ai, name, button)
       end)
     end
   elseif name == xingzhu then
-    ai.handler:updateInteraction("recast")
-    if Cost.select(ai, 1, Income.unknown(ai, player), nil, nil, Cost.replacementValue) then reply = Requests.reply(ai) end
+    reply = xingzhuPlay(ai)
   elseif name == fenao then
     ai.handler:updateInteraction("ex_nihilo")
     if Cost.select(ai, 1, 2 * Income.unknown(ai, player), nil, "ex_nihilo", Cost.replacementValue) then reply = Requests.reply(ai) end
   elseif name == doubleDuel then
-    if Cost.select(ai, 2) then
-      local card = Fk:cloneCard("qiao__duel")
-      card:addSubcards(ai:getSelectedCards())
-      local cost = 0
-      for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "duel") end
-      reply = Requests.targets(ai, function(to)
-        local value = Cards.scoreTarget(ai, card, to)
-        if value and value > cost / 2 then return value end
-      end, 2)
-    end
+    reply = doubleDuelPlay(ai)
   elseif name == huilan then
     reply = Requests.targets(ai, function(to)
       local score = huilanValue(ai, to, 0)
@@ -295,8 +347,16 @@ function M.play(ai, name, button)
     local hand, cost = player:getCardIds("h"), 0
     for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
     local benefit = #player:getTableMark(SunChen.factions) * Income.unknown(ai, player)
-    if #hand > 0 and benefit > cost and not table.contains(player:getTableMark("qiao_shilu-phase"), "qiao_shilu_draw") then
-      ai.handler:updateInteraction("qiao_shilu_draw")
+    local item = ai.handler.scene:getAllItems("Interaction")["1"]
+    local choices = item and item.spec.choices or {}
+    local draw = table.contains(choices, "qiao_shilu_draw") and benefit - cost or 0
+    -- A replacement can fail before the option is marked (e.g. no legal
+    -- general remains). Never repeat that action in the same phase.
+    local change = table.contains(choices, "qiao_shilu_change")
+      and player:usedSkillTimes(name, Player.HistoryPhase) <= #player:getTableMark("qiao_shilu-phase")
+      and require("packages.qiao.pkg.qiao_mode.ai.phase_decisions").change(ai, player)
+    if draw > 0 or change then
+      ai.handler:updateInteraction(change and draw <= 0 and "qiao_shilu_change" or "qiao_shilu_draw")
       reply = Requests.reply(ai)
     end
   elseif name == command then
@@ -346,7 +406,7 @@ local function targetsToCancel(ai, use)
   end)
 end
 
-function M.active(ai, skill, key, fields, extra)
+function M.active(ai, skill, key, fields, extra, cancelable)
   if key == "#qiao_guangao-nullify" or key == "#qiao_lishang-cancel" then
     local use = currentUse(ai)
     if not use then return "" end
@@ -370,8 +430,12 @@ function M.active(ai, skill, key, fields, extra)
       end
       local value = Cards.scoreTarget(ai, card, to)
       if value then return value end
-      return Damage.value(Damage.assess(ai, to, Damage.cardAmount(card, nil, ai.player), fk.NormalDamage,
-        { source = ai.player, card = card }))
+      -- A compulsory use still needs a legal fallback. It must not outrank
+      -- an eligible attack on the basis of unweighted damage.
+      if not cancelable then
+        return math.min(0, Damage.value(Damage.assess(ai, to, Damage.cardAmount(card, nil, ai.player), fk.NormalDamage,
+          { source = ai.player, card = card })))
+      end
     end)
   elseif key == "#qiao_xieshu-damage" then
     return Requests.targets(ai, function(to)
@@ -379,20 +443,19 @@ function M.active(ai, skill, key, fields, extra)
       local trigger = event and event:findParent(GameEvent.SkillEffect, true)
       local data = trigger and trigger.data.skill_data
       local source = data and data.tos and data.tos[1]
-      return Damage.positionValue(ai, Damage.assess(ai, to, 1, fk.NormalDamage, { source = source }))
+      return Damage.enemyValue(ai, to, 1, fk.NormalDamage, { source = source })
     end)
   elseif key == "#qiao_huaiyi-take" or key == "#qiao_huaier-take" then
     local values = {}
     for _, to in ipairs(ai:getEnabledTargets()) do
-      local _, value = Removal.pick(ai, to, "he", true)
-      if ai:isEnemy(to) and value then table.insert(values, value) end
+      local value = Removal.optionScore(ai, to, "he", true)
+      if value then table.insert(values, value) end
     end
     table.sort(values, function(a, b) return a > b end)
     local limit = extra.num
     if key == "#qiao_huaiyi-take" and (values[2] or 0) < Health.harm(ai, ai.player, 0, 1) then limit = 1 end
     return Requests.targets(ai, function(to)
-      local _, value = Removal.pick(ai, to, "he", true)
-      if ai:isEnemy(to) then return value end
+      return Removal.optionScore(ai, to, "he", true)
     end, limit)
   elseif key == "#qiao_huaier-remove" then
     return Requests.targets(ai, function(to) return ai:hostileScore(to, 2) or 0 end)
@@ -519,8 +582,8 @@ function M.invoke(ai, name, key, fields)
     local _, harm = Removal.pick(ai, to, "he", false)
     local value = 0
     if use.card.is_damage_card then
-      value = (Cards.attackValue(ai, use.card, to, use, player, 1) or 0)
-        - (Cards.attackValue(ai, use.card, to, use, player) or 0)
+      value = (Cards.attackBenefit(ai, use.card, to, use, player, 1) or 0)
+        - (Cards.attackBenefit(ai, use.card, to, use, player) or 0)
     end
     return (harm or 0) + value > cost
   elseif key == "#qiao_dizai-guard" then

@@ -10,6 +10,8 @@
 
 〖问计〗会标记其他角色展示并交给刘琦的那一张牌，本回合刘琦使用该牌时不能被其他角色响应；若对方与刘琦势力不同，刘琦交还给对方的必须是另一张牌。 接线入口为 `fk.EventPhaseStart`、`fk.CardUsing`。 [qiao__skill_qunshu072_1](../../../../../pkg/qiao_buchen/skills/skill_qunshu072_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。按手牌数和敌友关系选人，分别处理展示交牌与异势力回赠。
+
 <a id="qunshu072-2"></a>
 
 ## 〖屯江〗

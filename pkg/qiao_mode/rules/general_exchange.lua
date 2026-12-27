@@ -230,7 +230,8 @@ function M.isWildGeneral(name)
 end
 
 function M.isRemovalProtected(player, isDeputy)
-  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.publicGeneral(player, isDeputy)) or Identity.publiclyProtected(player, isDeputy)
+  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.actualGeneral(player, isDeputy))
+    or Identity.publiclyProtected(player, isDeputy)
 end
 
 ---@param skillName string

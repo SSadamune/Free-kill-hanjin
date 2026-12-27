@@ -57,8 +57,19 @@ skill:addEffect(fk.Damage, {
   end,
 })
 skill:addEffect(fk.Death, {
+  can_refresh = function(self, event, target, p, data)
+    return p:hasShownSkill(skill.name) and data.killer and data.killer ~= target
+      and Han.holds(p, target) and Han.holds(p, data.killer)
+  end,
+  on_refresh = function(self, event, target, p, data)
+    -- 在死者清标记前记录二人属于同一面大旗，技能卡归属留到死亡后再改。
+    data.qiao_zhongping_lord = p
+  end,
+})
+skill:addEffect(fk.Deathed, {
   can_trigger = function(self, event, target, p, data)
-    return p:hasShownSkill(skill.name) and data.killer and data.killer ~= target and not data.killer.dead
+    return data.qiao_zhongping_lord == p and not p:isRemoved() and p:hasShownSkill(skill.name)
+      and not data.killer.dead and not data.killer:isRemoved()
       and Han.holds(p, target) and Han.holds(p, data.killer)
   end,
   on_cost = Util.TrueFunc,

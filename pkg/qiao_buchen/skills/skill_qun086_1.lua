@@ -32,17 +32,28 @@ skill:addEffect(fk.CardUsing, {
 })
 skill:addEffect(fk.Death, {
   is_delay_effect = true,
-  can_trigger = function(self, event, target, p, data)
+  can_refresh = function(self, event, target, p, data)
     local d = data.damage
-    return d and d.from == p and not p.dead and d.card and table.contains(d.card.skillNames, skill.name)
-      and d.card:getMark(sourceMark) ~= 0 and not p.room:getTag(d.card:getMark(sourceMark))
+    return d and d.from == p and data.killer == p and d.card and table.contains(d.card.skillNames, skill.name)
+      and d.card:getMark(sourceMark) ~= 0
+  end,
+  on_refresh = function(self, event, target, p, data)
+    -- 只记录本次击杀对应的黄祖武将牌，候选和变更次数到死亡后再查。
+    data.qiao_xishe_source = data.damage.card:getMark(sourceMark)
+  end,
+})
+skill:addEffect(fk.Deathed, {
+  is_delay_effect = true,
+  can_trigger = function(self, event, target, p, data)
+    return data.killer == p and data.qiao_xishe_source and not p.dead and not p:isRemoved()
+      and not p.room:getTag(data.qiao_xishe_source)
       and #Change.candidates(p.room, p, true, {}) > 0
   end,
   on_cost = function(self, event, target, p)
     return p.room:askToSkillInvoke(p, { skill_name = skill.name, prompt = "#qiao_xishe-deputy" })
   end,
   on_use = function(self, event, target, p, data)
-    Change.performSkillChangeDeputy(p.room, p, p, skill.name, {hidden = true}, data.damage.card:getMark(sourceMark))
+    Change.performSkillChangeDeputy(p.room, p, p, skill.name, {hidden = true}, data.qiao_xishe_source)
   end,
 })
 

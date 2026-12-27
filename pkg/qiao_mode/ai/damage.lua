@@ -84,10 +84,8 @@ local function summarize(ai, hits, partner, forced)
   result.positionChanges, result.positionBalance = {}, 0
   for player, hit in pairs(hits) do
     if hit.damage > 0 or hit.hpLoss > 0 then
-      -- A hidden target is evaluated once as an enemy and once as a friend.
-      -- The caller combines those two real outcomes with the public
-      -- probability and the seat's risk preference. Other hits keep using
-      -- only confirmed relations.
+      -- Only the primary target is priced as hostile for attack ranking.
+      -- Bystanders keep their actual known or unknown relation.
       local side = forced and forced.player == player and forced.side or nil
       local friendly = side == "friend" or (not side and (ai:isFriend(player) or (partner and partner:isFriend(player))))
       local enemy = side == "enemy" or (not side and ai:isEnemy(player) and (not partner or partner:isEnemy(player)))
@@ -230,6 +228,16 @@ function M.assess(ai, target, amount, nature, options)
   return result
 end
 
+-- Estimate the tactical payoff of a hit, independently of the allegiance
+-- weight applied by hostileScore. Never change the actual faction relation.
+function M.attackOptions(ai, target, options)
+  if not Diplomacy.canAttack(ai, target) then return end
+  if ai:isEnemy(target) then return options or {} end
+  local result = table.simpleClone(options or {})
+  result.forced = { player = target, side = "enemy" }
+  return result
+end
+
 -- In a Duel the target responds first. Visible cards are known, each unseen
 -- hand card has an estimated one-in-four chance of being a Slash.
 function M.duel(ai, target, card, options)
@@ -255,7 +263,9 @@ function M.duel(ai, target, card, options)
   end
 
   local amount = options.hitAmount or (options.use and M.cardAmount(card, options.use) or 1)
-  local hit = M.assess(ai, target, amount, fk.NormalDamage, { source = ai.player, card = card, use = options.use })
+  local hitOptions = { source = ai.player, card = card, use = options.use }
+  local attack = not options.resolving and M.attackOptions(ai, target, hitOptions)
+  local hit = M.assess(ai, target, amount, fk.NormalDamage, attack or hitOptions)
   local missAmount = options.missAmount or (options.use and M.cardAmount(card, {
     from = target, additionalDamage = options.use.additionalDamage,
   }) or 1)
@@ -270,7 +280,12 @@ function M.duel(ai, target, card, options)
   end
   local missValue = M.positionValue(ai, miss)
   if not options.resolving and not options.use and miss.unsafe then missValue = missValue + 100 end
-  return Personality.binaryValue(ai, math.min(1, win), M.positionValue(ai, hit), missValue) - spent
+  local hitValue = attack and M.value(hit) or M.positionValue(ai, hit)
+  local payoff = Personality.binaryValue(ai, math.min(1, win), hitValue, missValue) - spent
+  if options.resolving then return payoff end
+  if not attack then return math.min(0, payoff) end
+  if payoff > 0 then return ai:hostileScore(target, payoff) end
+  return payoff
 end
 function M.shouldAnswerDuel(ai, effect)
   local player, card = ai.player, effect.card
@@ -374,11 +389,11 @@ function M.addPositionChanges(result, changes, scale)
   return scale * (M.value(result) - result.positionBalance)
 end
 
-function M.positionValue(ai, result, target, priority, presumedEnemy)
+function M.positionValue(ai, result, target, priority)
   local changes = {}
   local ownChange = M.addPositionChanges(result, changes, 1)
   if target and priority then changes[target] = (changes[target] or 0) - priority end
-  return Diplomacy.actionScore(ai, changes, ownChange, presumedEnemy)
+  return Diplomacy.actionScore(ai, changes, ownChange)
 end
 
 -- Price the other seats in the same projected outcome, including the
@@ -406,10 +421,22 @@ function M.avoidsFriendlyDamage(ai, chooser, target, outcome)
   return gain <= 0
 end
 
-function M.enemyValue(ai, target, amount, nature, options)
-  if not ai:isEnemy(target) then return end
+function M.attackPayoff(ai, target, amount, nature, options)
+  options = M.attackOptions(ai, target, options)
+  if not options then return end
   local result = M.assess(ai, target, amount, nature, options)
   if M.worth(result) then return M.value(result) end
+end
+
+function M.enemyValue(ai, target, amount, nature, options)
+  local value = M.attackPayoff(ai, target, amount, nature, options)
+  if value then return ai:hostileScore(target, value) end
+end
+
+-- Compare the benefit on a fixed target with a card or other opportunity.
+function M.enemyBenefit(ai, target, amount, nature, options)
+  local value = M.attackPayoff(ai, target, amount, nature, options)
+  if value then return -ai:attitude(target) * value end
 end
 
 function M.effect(ai, target)

@@ -2,6 +2,7 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local WonderMap = require "packages.qiao.pkg.qiao_mode.ai.wonder_map"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
@@ -19,8 +20,12 @@ function M.isCard(card)
   return removal[card.name]
 end
 
+local function offensiveTarget(ai, target)
+  return ai:isEnemy(target) or Diplomacy.canAttack(ai, target)
+end
+
 local function lossValue(ai, target, value)
-  return ai:isEnemy(target) and value * (1 + Personality.resourcePressure(ai)) or value
+  return offensiveTarget(ai, target) and value * (1 + Personality.resourcePressure(ai)) or value
 end
 
 function M.handLoss(ai, target, size)
@@ -32,10 +37,10 @@ end
 
 function M.handPressure(ai, target)
   local loss = M.handLoss(ai, target)
-  if loss > 0 and ai:isEnemy(target) then
-    -- Taking one card is the target's loss plus the actor's own gain. Only the
-    -- loss belongs in the hostile delta; the gain is an own-side change.
-    return ai:hostileScore(target, loss) + Income.unknown(ai, ai.player)
+  if loss > 0 then
+    local gain = Income.unknown(ai, ai.player)
+    local rank = ai:hostileScore(target, loss + gain)
+    if rank then return rank, gain - ai:attitude(target) * loss end
   end
 end
 
@@ -89,9 +94,11 @@ local function equipmentLoss(ai, target, card, id)
     or card.sub_type == Card.SubtypeDefensiveRide and 5.5
     or card.sub_type == Card.SubtypeWeapon and 4.5 or 3.5
   local rebound = Income.equipmentLossDraw(ai, target)
-  if ai:isEnemy(target) then rebound = Personality.skillValue(ai, rebound, true) end
+  if offensiveTarget(ai, target) then rebound = Personality.skillValue(ai, rebound, true) end
   return score - rebound + Protection.equipmentLoss(ai, target, id)
 end
+
+M.equipmentLoss = equipmentLoss
 
 function M.discardLoss(ai, target, count, excluded)
   local handCosts, equipCosts = {}, {}
@@ -163,7 +170,7 @@ function M.maxLoss(ai, target, obtains, chooser)
 end
 
 function M.iceCard(ai, target, skipped)
-  local enemy = ai:isEnemy(target)
+  local enemy = offensiveTarget(ai, target)
   if not enemy and not ai:isFriend(target) then return end
   local best, value
   local function offer(id, loss)
@@ -194,7 +201,7 @@ function M.iceValue(ai, target)
 end
 
 function M.pick(ai, target, areas, obtains, refundSpade, skipped, valued)
-  local friend, enemy = ai:isFriend(target), ai:isEnemy(target)
+  local friend, enemy = ai:isFriend(target), offensiveTarget(ai, target)
   if not friend and not enemy then return end
   local offered, visibility
   if type(areas) == "table" then
@@ -208,7 +215,7 @@ function M.pick(ai, target, areas, obtains, refundSpade, skipped, valued)
     local combined = raw
     if combined == nil then combined = (loss or 0) + (gain or 0) end
     local score = combined
-    if valued and enemy then score = ai:hostileScore(target, loss or 0) + (gain or 0) end
+    if valued and enemy then score = ai:hostileScore(target, combined) end
     if (id == -1 or available(id)) and score
       and (not best or score > bestScore or (score == bestScore and id < best)) then
       best, value, bestLoss, bestGain, bestScore = id, combined, loss or 0, gain or 0, score
@@ -337,16 +344,13 @@ function M.optionScore(ai, target, areas, obtains, refundSpade)
   return outcome and outcome.score
 end
 
--- Keep the combined tactical value for existing callers. Target scoring must
--- use effectScore instead so the actor's own gain is not passed as the
--- target's loss.
+-- Raw payoff for callers that still have costs or other effects to include.
 function M.effectValue(ai, card, target)
   local outcome = effectOutcome(ai, card, target, false)
   return outcome and outcome.value
 end
 
--- Single interface for Cards.scoreTarget: enemy loss enters the diplomacy
--- model as the hostile delta, while the actor's own gain is an own-side change.
+-- Rank the entire removal once, including any card the actor receives.
 function M.effectScore(ai, card, target)
   local outcome = effectOutcome(ai, card, target, true)
   return outcome and outcome.score

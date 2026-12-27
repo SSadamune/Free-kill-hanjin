@@ -36,15 +36,14 @@ local function actual(player,deputy)
   if name=="anjiang" then return player:getMark(deputy and "__heg_deputy" or "__heg_general") end
   return name
 end
--- 原生明置先查主将，再查副将。预判时仅需本人两张武将牌的信息。
-function M.printedRevealPosition(player, name)
-  for _, deputy in ipairs({false, true}) do
-    local public = deputy and player.deputyGeneral or player.general
-    local general = Fk.generals[actual(player, deputy)]
-    if public == "anjiang" and general and table.contains(general:getSkillNameList(true), name) then
-      return deputy
-    end
+local function printedAt(player,skillName,hiddenOnly)
+  for _,deputy in ipairs({false,true}) do
+    local public=deputy and player.deputyGeneral or player.general
+    local general=Fk.generals[actual(player,deputy)]
+    if general and (not hiddenOnly or public=="anjiang")
+      and table.contains(general:getSkillNameList(true),skillName) then return true end
   end
+  return false
 end
 local function otherSource(player,skill,source)
   if table.contains(player.player_skills,skill) then return true end
@@ -130,7 +129,7 @@ function M.sync(room)
         if not desired[skill.name] then M.detachSource(room,player,skill.name,source) end
       end
       for name in pairs(previous[player.id] or {}) do
-        if not hidden[name] and M.printedRevealPosition(player, name) == nil and player:isFakeSkill(name) then
+        if not hidden[name] and not printedAt(player,name,true) and player:isFakeSkill(name) then
           player:prelightSkill(name,false)
           player:loseFakeSkill(name)
         end
@@ -178,8 +177,22 @@ function M.revealPosition(player, name)
   if instancePosition ~= nil then return instancePosition end
   local deputy = acquiredRevealPosition(player, name)
   if deputy ~= nil then return deputy end
-  return M.printedRevealPosition(player, name)
+  for _, slot in ipairs({ false, true }) do
+    local public = slot and player.deputyGeneral or player.general
+    local general = Fk.generals[actual(player, slot)]
+    if public == "anjiang" and general and table.contains(general:getSkillNameList(true), name) then
+      return slot
+    end
+  end
 end
+
+-- 只在技能实际发动时处理。武将牌来源沿用明置前的选势力请求，角色直接
+-- 获得的技能没有要明置的来源，此时须另行声明，不能按选将占位值结算。
+local precheck = {
+  qiao__skill_qun013_2 = true, -- 〖雄异〗
+  qiao__skill_shu023_1 = true, -- 〖将略〗
+  qiao__skill_qun024_1 = true, -- 〖穿心〗
+}
 
 function M.installRevealAdapter()
   local ServerPlayer=require "ltk.server.serverplayer"
@@ -190,6 +203,12 @@ function M.installRevealAdapter()
     if Modes.inRoom(player.room) then
       local effect=Fk.skills[name]
       local root=effect and effect:getSkeleton().name or name
+      if precheck[root] and player.kingdom == "unknown" and M.revealPosition(player, root) == nil then
+        local pending = require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").options(player.room, player)
+        if pending then
+          require("packages.qiao.pkg.qiao_mode.rules.ascension").determineForEffect(player.room, player, pending)
+        end
+      end
       local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
       local deputy = sameName.revealPosition(player, root)
       if deputy == nil then deputy = acquiredRevealPosition(player, root) end

@@ -1,6 +1,7 @@
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local M = {}
 
@@ -23,7 +24,7 @@ function M.cardCapacity(ai, card, options)
   local extra = { bypass_times = true, bypass_distances = options.far }
   local best
   for _, target in ipairs(ai.room:getPresentPlayers()) do
-    if ai:isEnemy(target) and ai.player:canUseTo(card, target, extra)
+    if Diplomacy.canAttack(ai, target) and ai.player:canUseTo(card, target, extra)
       and (not options.safe or options.safe(ai, card, target)) then
       best = math.max(best or 0, capacity(ai, card, target, options.future))
     end

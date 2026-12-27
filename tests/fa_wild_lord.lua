@@ -37,6 +37,61 @@ local function ascend(room, p)
   lu.assertEquals(p:getMark("@!!wild"), oldMark)
 end
 
+local function checkFactionCounts(joined)
+  run(function(room, lord, owner, other, opponent)
+    local mz, fy, zz = "qiao__skill_han001_2", "qiao__skill_han013_1", "qiao__skill_han050_1"
+    local limits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
+    ascend(room, lord)
+    fixture.installDualGenerals(room, owner, {main="qiao_heg__han001", deputy="qiao_heg__han013"})
+    for i = 5, 8 do room:setPlayerProperty(room.players[i], "kingdom", "shu") end
+    room:setPlayerProperty(opponent, "kingdom", "han")
+    if joined then
+      other:hideGeneral(false)
+      other:hideGeneral(true)
+      room:setPlayerProperty(other, "kingdom", "unknown")
+      other:revealGeneral(false)
+    else
+      room:setPlayerProperty(other, "kingdom", "wild")
+      room:setPlayerProperty(other, "role_shown", false)
+    end
+    lu.assertEquals(other.kingdom, "wild")
+    lu.assertEquals(H.compareKingdomWith(lord, other), joined)
+    room:setCurrent(owner)
+    owner.phase = Player.Play
+    local n = joined and 3 or 4
+    local function check(me)
+      lu.assertEquals(Fk.skills[mz]:getMinCardNum(me), n - 1)
+      for _, name in ipairs({fy, zz}) do
+        lu.assertEquals(Fk.skill_skels[name]:getMaxUseTime(me, Player.HistoryPhase), n)
+      end
+    end
+    check(owner)
+    clients.run(room, function(ps) check(ps[owner.seat]) end)
+    local hand = owner:getCardIds("h")
+    lu.assertEquals(limits.validReply(room, owner, FkTest.ReplyUseSkill(mz, {opponent}, {hand[1], hand[2]})), joined)
+    lu.assertTrue(limits.validReply(room, owner, FkTest.ReplyUseSkill(mz, {opponent}, {hand[1], hand[2], hand[3]})))
+    owner:setSkillUseHistory(fy, 3, Player.HistoryPhase)
+    local a = room:printCard("qiao__slash", Card.Spade, 13).id
+    local b = room:printCard("qiao__jink", Card.Heart, 2).id
+    room:obtainCard(owner, a, false, fk.ReasonJustMove)
+    room:obtainCard(opponent, b, false, fk.ReasonJustMove)
+    FkTest.setNextReplies(owner, {FkTest.ReplyChooseCards({a})})
+    FkTest.setNextReplies(opponent, {FkTest.ReplyChooseCards({b})})
+    room:handleUseCardReply(owner, FkTest.ReplyUseSkill(fy, {opponent}, {}))
+    lu.assertEquals(owner:usedSkillTimes(fy, Player.HistoryPhase), n)
+    lu.assertEquals(table.contains(owner:getCardIds("h"), a), joined)
+    lu.assertEquals(table.contains(opponent:getCardIds("h"), b), joined)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testJoinedWildsCountAsOneFaction()
+  checkFactionCounts(true)
+end
+
+function Testqiao_fa_wild_lord:testIndependentWildsCountSeparately()
+  checkFactionCounts(false)
+end
+
 function Testqiao_fa_wild_lord:testOnlyOneVersionBothFamiliesAndNaturalWildJoins()
   run(function(room, p, jin, ally, exclusive)
     for _, name in ipairs({"wei002","jin009"}) do lu.assertEquals(V.lord_version("qiao_heg__" .. name), W.general) end
@@ -373,6 +428,66 @@ function Testqiao_fa_wild_lord:testBorrowOnlyPresentFactionsAndPermanentGiftForL
   end)
 end
 
+-- 在死亡后技能发动前观察，避免只检查最终结果而漏掉提前发奖。
+local function observeBeforeSpoils(room, p, victim, gift)
+  local state = {}
+  local observer = fk.CreateSkill {name = "#qiao_fenshi_death_probe"}
+  observer:addEffect(fk.Deathed, {
+    global = true,
+    can_refresh = function(self, event, target, player) return target == victim and player == p end,
+    on_refresh = function()
+      state.owned = p:hasSkill(gift)
+      state.hand = p:getHandcardNum()
+    end,
+  })
+  room:addSkill(observer:createSkill())
+  return state
+end
+
+local function killHiddenHan(room, p, victim, ownsLianji)
+  fixture.installDualGenerals(room, p, {main = "qiao_heg__wei002", deputy = "qiao_heg__weiwu050", kingdom = "wei"})
+  lu.assertTrue(A.ascend(room, p, W.general, "wei", {kind = "lord"}))
+  lu.assertTrue(p:hasSkill("qiao__skill_weiwu050_1"))
+  if ownsLianji then room:handleAddLoseSkills(p, S.gifts.han) end
+  lu.assertEquals(p:hasSkill(S.gifts.han), ownsLianji)
+  victim:hideGeneral(false)
+  victim:hideGeneral(true)
+  room:setPlayerProperty(victim, "kingdom", "unknown")
+  room:setPlayerMark(victim, "__heg_kingdom", "han")
+  lu.assertEquals({victim.general, victim.deputyGeneral}, {"anjiang", "anjiang"})
+  local hand = p:getHandcardNum()
+  local beforeReward = observeBeforeSpoils(room, p, victim, S.gifts.han)
+  room:killPlayer {who = victim, killer = p}
+  lu.assertEquals(beforeReward, {owned = ownsLianji, hand = hand}, "进入死亡后时机前不得获技或摸牌")
+  lu.assertEquals(victim.kingdom, "han")
+  lu.assertTrue(table.contains(p:getTableMark("qiao_gongao_dead-turn"), victim.id))
+  return p:getHandcardNum() - hand
+end
+
+function Testqiao_fa_wild_lord:testHiddenSoloHanGrantsLianjiDespiteGongao()
+  run(function(room, p)
+    lu.assertEquals(killHiddenHan(room, p, room.players[5], false), 0)
+    lu.assertTrue(p:hasSkill(S.gifts.han))
+  end)
+end
+
+function Testqiao_fa_wild_lord:testHiddenSoloHanDrawsThreeForOwnedLianjiDespiteGongao()
+  run(function(room, p)
+    lu.assertEquals(killHiddenHan(room, p, room.players[5], true), 3)
+  end)
+end
+
+function Testqiao_fa_wild_lord:testHiddenHanWithAllyOnlyTriggersGongao()
+  run(function(room, p, victim)
+    local ally = room.players[5]
+    fixture.installDualGenerals(room, victim, {main = "qiao_test__han_3", deputy = "qiao_test__han_4"})
+    local hp = ally.hp
+    lu.assertEquals(killHiddenHan(room, p, victim, false), 0)
+    lu.assertEquals(ally.hp, hp - 1)
+    lu.assertFalse(p:hasSkill(S.gifts.han))
+  end)
+end
+
 function Testqiao_fa_wild_lord:testRealDyingWindowBorrowsWanshaAndPutsPaymentOnBottom()
   local dying = require "packages.qiao.pkg.qiao_generals.util.qun_dying"
   run(function(room, p, target, witness)
@@ -527,6 +642,7 @@ local function shuSuccession(keep)
   run(function(room, p, victim, member)
     ascend(room, p)
     fixture.installDualGenerals(room, victim, {main = "qiao_heg__em_shu013", deputy = "qiao_test__shu_2"})
+    local beforeReward = observeBeforeSpoils(room, p, victim, S.gifts.shu)
     local asked = {}
     fixture.withSkillRequests(room, shu.yanxi, {
       askToSkillInvoke = function(_, who, params)
@@ -543,6 +659,7 @@ local function shuSuccession(keep)
     lu.assertTrue(asked[other.id])
     lu.assertTrue(H.compareKingdomWith(other, p))
     lu.assertEquals(member.kingdom, keep and "shu" or "wild")
+    lu.assertFalse(beforeReward.owned, "君死转野完成后须等到死亡后技能发动时才可获得〖集智〗")
     lu.assertEquals(p:hasSkill(S.gifts.shu), not keep)
     lu.assertEquals(member:hasSkill(shu.zhanjue), keep)
   end)

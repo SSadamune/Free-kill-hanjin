@@ -106,7 +106,7 @@ function T:testXinggongResetsOnlyChain()
   end)
 end
 
-function T:testHiddenXinggongOptionsFollowTenPlayerRevealLimit()
+function T:testHiddenXinggongOptionsUseCurrentAllegiance()
   rooms.clearRoom()
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 })
   -- 原生测试客户端默认登记八席，补同步十人房的后两席。
@@ -137,7 +137,8 @@ function T:testHiddenXinggongOptionsFollowTenPlayerRevealLimit()
       end)
     end
 
-    expectOptions({ "qiao-xinggong-reset", "qiao-xinggong-chain" })
+    -- 未定势力时，即便明置有名额也不能预先把魏角色当作同势力。
+    expectOptions({ "qiao-xinggong-reset" })
     fixture.installDualGenerals(room, room.players[5], { main = "qiao_test__wei_1", deputy = "qiao_test__wei_2" })
     expectOptions({ "qiao-xinggong-reset" })
     cao:setChainState(false)

@@ -44,7 +44,7 @@ function M.canHideGeneralPosition(player, isDeputy)
   return true
 end
 
---- 指定位置是否为可被移除的普通武将牌（排除空位、士兵/翼从/偏将、君主及明置专属野心家；暗置普通武将牌允许移除）。
+--- 指定位置是否为可被移除的普通武将牌（排除空位、士兵/翼从/偏将、君主及专属野心家；暗置普通武将牌允许移除）。
 function M.canRemoveOrdinaryPosition(player, isDeputy)
   if player == nil or player.dead then return false end
   local actual = Exchange.actualGeneral(player, isDeputy)

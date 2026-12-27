@@ -22,21 +22,25 @@ local function good(reason, suit, number)
   if reason == "qiao__skill_wei007_2" then return suit == Card.Spade or suit == Card.Club end
 end
 
-local function leijiValue(ai, source, target, suit)
+local function leijiValue(ai, source, target, suit, attack)
   local amount = suit == Card.Spade and 2 or suit == Card.Club and 1 or 0
-  local hit = Damage.assess(ai, target, amount, fk.ThunderDamage, { source = source })
+  local hit = Damage.assess(ai, target, amount, fk.ThunderDamage, attack or { source = source })
+  if attack then
+    return Damage.value(hit) + (suit == Card.Club and Health.recovery(ai, source, 1) or 0)
+  end
   local changes = {}
   if suit == Card.Club then changes[source] = Health.recovery(ai, source, 1) end
   return Diplomacy.actionScore(ai, changes, Damage.addPositionChanges(hit, changes, 1))
 end
 
 function M.leijiTarget(ai, target)
-  if not ai:isEnemy(target) then return end
+  local attack = Damage.attackOptions(ai, target, { source = ai.player })
+  if not attack then return end
   local spade = Cost.effectable(target, "qiao__skill_wu011_2") and 0
-    or leijiValue(ai, ai.player, target, Card.Spade)
-  local club = leijiValue(ai, ai.player, target, Card.Club)
+    or leijiValue(ai, ai.player, target, Card.Spade, attack)
+  local club = leijiValue(ai, ai.player, target, Card.Club, attack)
   local payoff = Personality.uniformValue(ai, { spade, club, 0, 0 })
-  if payoff > 0 then return payoff + Diplomacy.humanPreference(ai, target, false) end
+  if payoff > 0 then return ai:hostileScore(target, payoff) end
 end
 
 local function value(ai, data, suit, number)

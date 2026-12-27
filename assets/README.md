@@ -15,6 +15,7 @@
 | 《三国杀规则集》来源副本 | [assets/docs/rules/README.md](docs/rules/README.md) | 外部规则参考资料；项目日常条文引用以 `rulebook/` 为准 |
 | 势备应变牌堆与君主装备 | [assets/bilibili articles/cards](bilibili%20articles/cards/) | 图鉴公开图文的牌面、花色点数、牌堆差异、君主装备结算，以及诏书和势力锦囊；不是项目裁定 |
 | B 站牌面来源清单 | [manifest.tsv](bilibili%20articles/cards/manifest.tsv) | 记录每张图的相对路径、字节数和源 URL |
+| 汉晋专栏武将资料 | [武将资料-完整版.json](bilibili%20articles/generals/武将资料-完整版.json) | 紫髯的小乔的 21 篇图鉴及两篇旧专栏的署名、台词与插画比对整理稿。保留原始出处和复核记录。仅按[导入范围](../docs/development/implementation/skill-ui.md#图鉴署名与文字台词)提取展示资料。 |
 
 ## 素材原稿
 

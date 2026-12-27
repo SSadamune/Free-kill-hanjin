@@ -1,3 +1,4 @@
+local Declarations = require "packages.qiao.pkg.qiao_mode.ai.declarations"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
@@ -63,6 +64,10 @@ local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
     if scoreTarget then return scoredTargets(ai, card, function(target) return scoreTarget(card, target) end) end
     return targetedReply(ai, card, cost, name)
   end
+  local pofu = "qiao__skill_jinwu055_2"
+  if (result == "jink" or result == "nullification") and ai.command == "AskForUseCard" then
+    Declarations.prepare(ai, {[pofu] = true})
+  end
   local enabled = ai:getEnabledSkills()
   for _, name in ipairs(SkillEffects.viewAs[result]) do
     if table.contains(enabled, name) and (name ~= dianjun or ai.player.hp >= 3) then
@@ -88,6 +93,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
         end
         ai:unSelectAllTargets()
       end
+      local bonus = name == pofu and BuchenResponse.pofuValue(ai) or 0
       local cards = ai:getEnabledCards()
       table.sort(cards, function(a, b)
         local va, vb = Cost.value(ai, a, result), Cost.value(ai, b, result)
@@ -95,7 +101,7 @@ local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
       end)
       for _, id in ipairs(cards) do
         local cost = Cost.value(ai, id, result)
-        if budget and name ~= BattleRoyal.SKILL and cost > budget then break end
+        if budget and name ~= BattleRoyal.SKILL and cost > budget + bonus then break end
         ai:selectCard(id, true)
         local card = ai.handler:getUsingCard()
         if card and card.trueName == result and (not useTarget or scoreTarget or Cards.priority(ai, card))
@@ -141,7 +147,7 @@ local function spearSlash(ai, useTarget, budget, cuipoIndex)
         for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "slash") end
         local reply = Requests.targets(ai, function(target)
           local value = Cards.attackValue(ai, card, target)
-          if value and value > cost then return ai:hostileScore(target, value) end
+          if value and value > cost then return value end
         end)
         if reply ~= "" then return reply end
       end
@@ -156,8 +162,8 @@ function M.wineGain(ai, excluded)
     local slash = Fk:getCardById(id)
     if id ~= excluded and slash.trueName == "slash" then
       for _, target in ipairs(slash:getAvailableTargets(player)) do
-        local before = Cards.attackValue(ai, slash, target) or 0
-        local after = Cards.attackValue(ai, slash, target, nil, nil, 1)
+        local before = Cards.attackBenefit(ai, slash, target) or 0
+        local after = Cards.attackBenefit(ai, slash, target, nil, nil, 1)
         if after then best = math.max(best, after - before) end
       end
     end
@@ -294,12 +300,12 @@ function M.fiveElements(ai)
       local card = ai.handler:getUsingCard()
       if card then
         local reply = Requests.targets(ai, function(target)
-          local value = Cards.slashPlayValue(ai, card, target)
-          if value and (not physical or value >= physical + 2) then return value end
+          local rank, value = Cards.slashPlayValue(ai, card, target)
+          if value and (not physical or value >= physical + 2) then return rank end
         end)
         local target = ai:getSelectedTargets()[1]
         if reply ~= "" and target then
-          local value = Cards.slashPlayValue(ai, card, target)
+          local _, value = Cards.slashPlayValue(ai, card, target)
           if not bestValue or value > bestValue then best, bestValue = reply, value end
         end
       end
@@ -325,15 +331,18 @@ local function tianbing(ai, useTarget, cuipoIndex)
         if result ~= "" then return result end
       else
         local function score(to)
-          local gain = Cards.slashPlayValue(ai, card, to)
-          if gain and gain > cost then return gain - cost end
+          local rank, gain = Cards.slashPlayValue(ai, card, to)
+          if gain and gain > cost then return rank, gain - cost end
         end
         local result = scoredTargets(ai, card, score)
         if result ~= "" then
           local gain = 0
           local targets = ai:getSelectedTargets()
           if #targets == 0 then targets = card:getFixedTargets(ai.player, ai.handler.extra_data) or {} end
-          for _, to in ipairs(targets) do gain = gain + (score(to) or 0) end
+          for _, to in ipairs(targets) do
+            local _, net = score(to)
+            gain = gain + (net or 0)
+          end
           if not value or gain > value then best, value = result, gain end
         end
       end
@@ -421,7 +430,7 @@ end
 
 function M.slash(ai)
   return convert(ai, "slash", Health.damage(ai, 0.5), true) or tianbing(ai, true) or ironSpine(ai)
-    or spearSlash(ai, true) or SpViewAs.answer(ai, "slash")
+    or spearSlash(ai, true) or SpViewAs.answer(ai, "slash") or Declarations.answer(ai, "slash")
 end
 
 function M.wine(ai) return wine(ai, false) end
@@ -457,8 +466,8 @@ function M.dianhou(ai, pattern, useTarget, score)
   if card and card.trueName == pattern then
     if useTarget then
       reply = scoredTargets(ai, card, score and function(target) return score(card, target) end or function(target)
-        local value = Cards.dianhouSlashValue(ai, card, target)
-        if value and (not ordinary or value >= ordinary) then return value end
+        local rank, value = Cards.dianhouSlashValue(ai, card, target)
+        if value and (not ordinary or value >= ordinary) then return rank end
       end)
     else
       reply = Requests.reply(ai)
@@ -497,6 +506,7 @@ function M.response(ai, pattern)
     or (pattern == "slash" and tianbing(ai, false))
     or (pattern == "slash" and spearSlash(ai, false, budget))
     or (pattern == "jink" and keshou(ai, "qiao__jink", budget)) or SpViewAs.answer(ai, pattern, budget)
+    or Declarations.answer(ai, pattern, budget)
 end
 
 function M.previewAnswer(ai, name, command, data, excluded)
@@ -582,7 +592,8 @@ function M.nullification(ai, effect)
   end
   local budget = threat - 0.000001
   return convert(ai, "nullification", budget, false) or zhongqinReply(ai, threat, national)
-    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget) or "", threat, national
+    or keshou(ai, "qiao__nullification", budget) or SpViewAs.answer(ai, "nullification", budget)
+    or Declarations.answer(ai, "nullification", budget) or "", threat, national
 end
 
 function M.rescue(ai, data)
@@ -609,7 +620,7 @@ function M.rescue(ai, data)
   local budget = benefit - 1e-8
   return (target ~= ai.player and Cards.respond(ai, data[2], benefit, price)) or convert(ai, "peach", budget, false)
     or HegemonyMarks.rescue(ai, target, benefit)
-    or SpViewAs.answer(ai, "peach", budget)
+    or SpViewAs.answer(ai, "peach", budget) or Declarations.answer(ai, "peach", budget)
     or (target == ai.player and data[2]:find("analeptic", 1, true) and wine(ai, true))
     or (ai:isFriend(target) and BuchenResponse.aocai(ai)) or "",
     target == ai.player and recovery

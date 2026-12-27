@@ -10,6 +10,8 @@
 
 〖空吟〗在牌置入弃牌堆后触发，需先检查这些牌在进入弃牌堆之前是否仍属于其他角色；来源区域仅检查手牌区（`Card.PlayerHand`）与装备区（`Card.PlayerEquip`），排除判定区及武将牌上／旁、君主大旗牌堆（如“烽火”“薪”）。接线入口为 `fk.AfterCardsMove`、`fk.EventPhaseStart`、`maxcards`。 [qiao__skill_jinqun078_1](../../../../../pkg/qiao_buchen/skills/skill_jinqun078_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。按装备价值安排置入顺序和弃牌，按当前手牌上限选择摸牌或提高上限。
+
 <a id="jinqun078-2"></a>
 
 ## 〖有化〗

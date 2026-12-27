@@ -11,7 +11,7 @@ local M = {}
 
 function M.hitValue(ai, target, color, discarded)
   local player = ai.player
-  if not ai:isEnemy(target) or (color ~= Card.Red and color ~= Card.Black) then return 0 end
+  if color ~= Card.Red and color ~= Card.Black then return 0 end
   local event = ai.room.logic:getCurrentEvent()
   local turn = event and event:findParent(GameEvent.Turn, true)
   if turn and not player:canSkip(Player.Play) then return 0 end
@@ -40,7 +40,9 @@ end
 local function discardValue(ai, id, targets)
   local color = Fk:getCardById(id).color
   local hit = 0
-  for _, target in ipairs(targets) do hit = math.max(hit, M.hitValue(ai, target, color, id)) end
+  for _, target in ipairs(targets) do
+    hit = math.max(hit, ai:hostileScore(target, M.hitValue(ai, target, color, id)) or 0)
+  end
   return hit - Cost.value(ai, id)
 end
 

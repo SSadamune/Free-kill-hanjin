@@ -103,13 +103,12 @@ local function matchesRanges(preferences, ranges)
   return true
 end
 
-local function robotNamePrefix(preferences, random)
-  local default = "人工智障"
-  if not random then return default end
+local defaultName = "人工智障"
 
+local function drawNamePrefix(rules, preferences, random)
   local total = 0
   local prefixes, weights = {}, {}
-  for _, rule in ipairs(RobotNamePrefixes.rules) do
+  for _, rule in ipairs(rules) do
     if rule.chance > 0 and matchesRanges(preferences, rule.ranges) then
       local prefix = rule.prefix
       if weights[prefix] == nil then
@@ -120,7 +119,7 @@ local function robotNamePrefix(preferences, random)
       total = total + rule.chance
     end
   end
-  if total == 0 then return default end
+  if total == 0 then return nil end
 
   local roll = random() * math.max(total, 100)
   local cumulative = 0
@@ -128,7 +127,8 @@ local function robotNamePrefix(preferences, random)
     cumulative = cumulative + weights[prefix]
     if roll < cumulative then return prefix end
   end
-  return default
+  -- A missed roll keeps the default name and must not enter another draw.
+  return defaultName
 end
 
 function M.robotName(preferences, random)
@@ -137,7 +137,12 @@ function M.robotName(preferences, random)
     local digit = math.floor((preferences[axis] + 1) * 7.5 + 0.5)
     digits[i] = string.format("%x", digit)
   end
-  return robotNamePrefix(preferences, random) .. table.concat(digits) .. "号"
+  local prefix
+  if random then
+    prefix = drawNamePrefix(RobotNamePrefixes.rules, preferences, random)
+      or drawNamePrefix(RobotNamePrefixes.unmatchedRules, preferences, random)
+  end
+  return (prefix or defaultName) .. "#" .. table.concat(digits)
 end
 
 M.standardOrder = { "draw", "setup", "support", "disrupt", "damage", "delayed" }

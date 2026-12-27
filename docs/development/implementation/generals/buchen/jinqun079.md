@@ -10,6 +10,8 @@
 
 发动〖行慎〗时，计算最低弃牌数 X 要将本次发动计入在内，且发动次数按回合重新计数。 接线入口为 `fk.Damaged`。 [qiao__skill_jinqun079_1](../../../../../pkg/qiao_buchen/skills/skill_jinqun079_1.lua)
 
+[机器人策略](../../robot-ai.md#逐技能策略总表)。将摸牌和本回合逐次增加的弃牌费用比较。
+
 <a id="jinqun079-2"></a>
 
 ## 〖离伤〗

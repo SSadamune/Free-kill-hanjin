@@ -156,8 +156,8 @@ local function wineBurst(ai)
     if card.trueName == "slash" then
       for _, target in ipairs(card:getAvailableTargets(player)) do
         if ai:isEnemy(target) then
-          local before = Cards.attackValue(ai, card, target, nil, player) or 0
-          local after = Cards.attackValue(ai, card, target, nil, player, extra) or 0
+          local before = Cards.attackBenefit(ai, card, target, nil, player) or 0
+          local after = Cards.attackBenefit(ai, card, target, nil, player, extra) or 0
           best = math.max(best, after - before)
         end
       end
@@ -262,9 +262,8 @@ function M.controlledPlay(ai, controller)
     local card = Fk:getCardById(id)
     if card.trueName == "slash" then
       for _, to in ipairs(card:getAvailableTargets(ai.player, extra)) do
-        if to ~= ai.player and relation:isEnemy(to) then
-          local damage = Cards.attackValue(relation, card, to, nil, ai.player)
-          local score = damage and damage > 0 and relation:hostileScore(to, damage + 0.25 * math.max(0, 5 - to.hp))
+        if to ~= ai.player then
+          local score = Cards.attackValue(relation, card, to, nil, ai.player)
           if score and (not bestScore or score > bestScore) then best, bestScore = { id = id, to = to }, score end
         end
       end

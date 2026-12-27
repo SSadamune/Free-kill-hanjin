@@ -80,10 +80,16 @@ function T:testHanDistributionOwnershipKillsAndExpiry()
     }, function() trigger(room, lord, Player.Start) end)
     lu.assertEquals(step, 3)
     for i, id in ipairs(Han.defaults) do lu.assertTrue(ordered[i]:hasShownSkill(id)) end
+    local ownersBeforeTransfer = {}
+    fixture.observeDeathed(room, function(dead)
+      ownersBeforeTransfer[dead.id] = Han.owners(lord)
+    end)
     room:killPlayer{who = second, killer = first}
+    lu.assertEquals(ownersBeforeTransfer[second.id][Han.defaults[2]], second.id)
     lu.assertTrue(first:hasShownSkill(Han.defaults[2]))
     lu.assertFalse(Han.collected(lord, first))
     room:killPlayer{who = third, killer = first}
+    lu.assertEquals(ownersBeforeTransfer[third.id][Han.defaults[3]], third.id)
     lu.assertTrue(Han.collected(lord, first))
     assertHanLabels(room, first, Han.defaults)
     room:handleAddLoseSkills(lord, "-" .. Han.skill)

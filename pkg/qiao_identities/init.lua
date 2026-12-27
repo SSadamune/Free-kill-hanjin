@@ -36,7 +36,6 @@ Fk:addPostLoadFunc(function()
     retinues = {"qiao_heg__retinue_xianzhenying"}, card = "qiao__analeptic",
     card_text = "酒（仅可于濒死状态使用）", dying_only = true,
   })
-  Identity.installShowRule()
 end)
 
 Fk:loadTranslationTable {
