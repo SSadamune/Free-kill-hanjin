@@ -42,7 +42,7 @@
 
 **〖谋诛〗**　出牌阶段限一次，你可令一名其他角色将一张手牌交给你▶若其手牌数小于你的手牌数，其使用无对应实体牌的普【杀】或【决斗】。（→）当此牌被使用时，若此牌的目标对应的角色中有与你势力相同的角色，使用者弃置一张牌。
 
-**〖构难〗**　锁定技，当你死亡后，（→）当一名角色受到伤害时❷，若渠道为普【杀】且{你死亡的来源为此伤害的来源或受伤角色}，伤害值+1。
+**〖构难〗**　锁定技，当你死亡后，若有杀死你的角色，（→）当其造成渠道为普【杀】的伤害时❶，伤害值+1；当其受到渠道为普【杀】的伤害时❷，伤害值+1。
 
 <a id="han006"></a>
 
@@ -109,7 +109,7 @@
 | [刘协](../../../../docs/rules/generals/han001-liuxie.md) | 对照[第462页](../../../../assets/docs/sgs-v2.2/05-generals-l.md#p462)。〖天命〗以[空消耗](../../../definitions/skill-elements.md#空消耗)发动，弃置手牌按[效果弃](../../../../docs/rules/general-principles.md#大旗代弃)处理。〖密诏〗于明置前确定交牌下限，[拼点](../../../events/pindian.md)在交牌后处理。 |
 | 刘辩 | 〖诗怨〗参照[萌娘百科《三国杀：刘辩》](https://zh.moegirl.org.cn/%E4%B8%89%E5%9B%BD%E6%9D%80:%E5%88%98%E8%BE%A9)的仿写句式。汉晋按[选项](../../../terms/description-terms/choose.md)计次，体力值相等与大于使用者共用第二项。〖毒逝〗在[死亡时](../../../events/death.md#死亡时)授予来源角色。 |
 | [张让](../../../../docs/rules/generals/han004-zhangrang.md) | [明置](../../../events/change-state.md)为消耗。回合内各次指定的角色合并去重，只在[回合结束前](../../../events/turn.md#回合结束前)处理一次。 |
-| [何进](../../../../docs/rules/generals/han005-hejin.md) | 〖谋诛〗参照[第372页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p372)将令对方交牌写作消耗。汉晋按[牌被使用时](../../../events/use-card.md#牌被使用时)的目标检查势力。〖构难〗在[死亡后](../../../events/death.md#死亡后)生效。 |
+| [何进](../../../../docs/rules/generals/han005-hejin.md) | 〖谋诛〗参照[第372页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p372)将令对方交牌写作消耗。汉晋按[牌被使用时](../../../events/use-card.md#牌被使用时)的目标检查势力。〖构难〗在[死亡后](../../../events/death.md#死亡后)确定[杀死](../../../terms/description-terms/killer.md)你的角色。加伤时机参照[〖骄恣〗，第550页](../../../../assets/docs/sgs-v2.2/05-generals-q.md#p550)分列。 |
 | 王允 | 〖连计〗只计实际受到的[伤害](../../../events/damage.md)。〖定著②〗以本回合的[得牌记录](../../../events/move-card.md)为准。 |
 | [王荣](../../../../docs/rules/generals/han007-wangrong.md) | 〖追德〗提供的[额外发动](../../../../docs/rules/general-principles.md)不占用出牌阶段的次数。 |
 | [伏皇后](../../../../docs/rules/generals/han008-fuhuanghou.md) | 〖惴恐〗的未赢包括平局。〖求援〗优先处理[额外目标](../../../../docs/rules/extra-targets.md)的牌效果，目标时机按通常顺序处理。 |
