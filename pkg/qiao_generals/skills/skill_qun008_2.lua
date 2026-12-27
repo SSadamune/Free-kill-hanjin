@@ -8,6 +8,7 @@
 --     后续目标仍照常结算。
 --   * 弃置的不是基本牌：仅该目标不能响应此【杀】，其他目标不受影响。
 -- 「不能被其响应」使用与锁定烈勇相同的 AimData:setDisresponsive 接口。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun008_2",
@@ -52,11 +53,10 @@ skill:addEffect(fk.TargetSpecified, {
     local to, id = cost.to, cost.id
     if to == nil or id == nil or to.dead or to:isRemoved() then return end
     if not table.contains(to:getCardIds("he"), id) then return end
-    local card = Fk:getCardById(id)
-    if card == nil then return end
-    local isBasic = card.type == Card.TypeBasic
-    room:throwCard({ id }, skill.name, to, player)
-    if isBasic then
+    local moves = Discard.discardFrom(player, to, { id }, skill.name)
+    if #moves == 0 then return end
+    local card = Fk:getCardById(moves[1].moveInfo[1].cardId)
+    if card.type == Card.TypeBasic then
       MarkCards.obtain(room, to, data.card, { areas = {}, proposer = player, skillName = skill.name })
     else
       data:setDisresponsive(to)

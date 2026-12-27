@@ -64,7 +64,6 @@ skill:addEffect(fk.Damaged, {
     return true
   end,
   on_use = function(self, event, target, player, data)
-    local room = player.room
     local to = event:getCostData(self).to
     if to == nil or to.dead then return end
 
@@ -84,8 +83,8 @@ skill:addEffect(fk.Damaged, {
       cancelable = true,
     }
     if not Discard.check(to, params).executable then return end
-    local cards = room:askToDiscard(to, params)
-    if #cards ~= 4 then return end
+    local cards, selected = Discard.askAndDiscard(to, params)
+    if #selected ~= 4 or to.dead then return end
 
     flatTo(to)
     local sum = 0
@@ -93,7 +92,7 @@ skill:addEffect(fk.Damaged, {
       sum = sum + cardNameLength(Fk:getCardById(id))
     end
     if sum > 7 and not to.dead then
-      room:loseHp(to, 1, skill.name)
+      player.room:loseHp(to, 1, skill.name)
     end
   end,
 })

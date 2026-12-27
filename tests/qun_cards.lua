@@ -543,6 +543,26 @@ function Testqiao_qun_cards:testXiaomengWithoutExtraTargetCanOnlyCancel()
   lu.assertEquals(original.hp, hp - 1)
 end
 
+function Testqiao_qun_cards:testShuangxiongPreventedDiscardPaysWithoutColor()
+  local owner = p(1)
+  clearCards(owner)
+  grant(owner, SHUANGXIONG)
+  grant(owner, "qiao__skill_shu007_2")
+  local sword = give(owner, "qiao__qinggang_sword", Card.Heart, 5)
+  inRoom(function() room():moveCardTo(sword, Card.PlayerEquip, owner, fk.ReasonPut) end)
+  FkTest.setNextReplies(owner, { FkTest.ReplyDiscard({ sword }), FkTest.ReplyChooseCards({ sword }) })
+  inRoom(function()
+    room().current = owner
+    room().logic:trigger(fk.EventPhaseEnd, owner, PhaseData:new {
+      who = owner, reason = "game_rule", phase = Player.Draw,
+    })
+  end)
+  lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
+  lu.assertEquals(owner:usedSkillTimes(SHUANGXIONG, Player.HistoryGame), 1)
+  lu.assertEquals(owner:getMark("qiao_shuangxiong_color"), 0)
+  lu.assertFalse(owner:hasSkill(STATE))
+end
+
 function Testqiao_qun_cards:testShuangxiongCombinesPermissionsUntilTurnEnd()
   local owner = p(1)
   clearCards(owner)

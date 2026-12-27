@@ -19,7 +19,7 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local function discardColor(room, cards)
+local function discardColor(cards)
   if cards == nil or #cards == 0 then return nil end
   local card = Fk:getCardById(cards[1])
   if card == nil then return nil end
@@ -37,9 +37,8 @@ skill:addEffect(fk.EventPhaseEnd, {
       and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
   end,
   on_cost = function(self, event, target, player, data)
-    local room = player.room
     -- 弃牌请求本身即发动确认；取消请求即不发动。
-    local cards = room:askToDiscard(player, {
+    local cards, selected = Discard.askAndDiscard(player, {
       min_num = 1,
       max_num = 1,
       include_equip = true,
@@ -47,8 +46,8 @@ skill:addEffect(fk.EventPhaseEnd, {
       prompt = "#qiao__skill_qun005_1-discard",
       cancelable = true,
     })
-    if cards == nil or #cards == 0 then return false end
-    event:setCostData(self, { color = discardColor(room, cards) })
+    if #selected ~= 1 then return false end
+    event:setCostData(self, { color = discardColor(cards) })
     return true
   end,
   on_use = function(self, event, target, player, data)

@@ -282,6 +282,28 @@ function Testqiao_qun_basic:testMenghanBasicObtainsSlashAndUseContinues()
   lu.assertEquals(room():getCardArea(basic), Card.DiscardPile)
 end
 
+function Testqiao_qun_basic:testMenghanPreventedDiscardAllowsJink()
+  local user, to = p(1), p(2)
+  clearCards(user)
+  clearCards(to)
+  grant(user, MENGHAN)
+  grant(to, "qiao__skill_shu007_2")
+  local slash = give(user, "qiao__slash", Card.Spade, 7)
+  local sword = give(to, "qiao__qinggang_sword", Card.Club, 5)
+  local jink = give(to, "qiao__jink", Card.Heart, 6)
+  inRoom(function() room():moveCardTo(sword, Card.PlayerEquip, to, fk.ReasonPut) end)
+  local hp = to.hp
+  FkTest.setNextReplies(to, { FkTest.ReplyChooseCards({ sword }), FkTest.ReplyCard(Fk:getCardById(jink)) })
+  withStubs(MENGHAN, {
+    askToSkillInvoke = function() return true end,
+    askToChooseCard = function() return { sword } end,
+  }, function() useCard(user, Fk:getCardById(slash), { to }) end)
+  lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
+  lu.assertEquals(room():getCardArea(jink), Card.DiscardPile)
+  lu.assertEquals(room():getCardArea(slash), Card.DiscardPile)
+  lu.assertEquals(to.hp, hp)
+end
+
 -- 雷击：一次「使用闪」与一次「打出闪」各只询问一次，黑桃造成 2 点雷电伤害。
 function Testqiao_qun_basic:testLeijiOneAskPerJinkAndSpadeDamage()
   local p1, p2, p3 = p(1), p(2), p(3)

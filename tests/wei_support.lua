@@ -485,6 +485,29 @@ function Testqiao_wei_support:testTuxiExpiresOnInterruptedTurn()
 end
 
 -- 放逐：叠置并摸2，足额弃4平置，牌名字数>7失去体力；不足4不进入弃牌分支 --
+function Testqiao_wei_support:testFangzhuCountsOnlyMovedCardsButStillFlattens()
+  local r, owner, to = FkTest.room, p(1), p(2)
+  grant(owner, FANGZHU)
+  grant(to, "qiao__skill_shu007_2")
+  local ids = setHand(r, to, {
+    { "qiao__duel", Card.Spade, 1 }, { "qiao__duel", Card.Heart, 2 }, { "qiao__duel", Card.Club, 3 },
+  })
+  local sword, hp = nil, to.hp
+  inRoom(function()
+    sword = r:printCard("qiao__qinggang_sword", Card.Club, 5).id
+    r:moveCardTo(sword, Card.PlayerEquip, to, fk.ReasonPut)
+  end)
+  FkTest.setNextReplies(owner, { FkTest.ReplyChoosePlayer({ to }) })
+  FkTest.setNextReplies(to, {
+    FkTest.ReplyDiscard({ ids[1], ids[2], ids[3], sword }), FkTest.ReplyChooseCards({ sword }),
+  })
+  inRoom(function() r:damage { from = p(3), to = owner, damage = 1 } end)
+  for _, id in ipairs(ids) do lu.assertEquals(r:getCardArea(id), Card.DiscardPile) end
+  lu.assertEquals(r:getCardArea(sword), Card.PlayerEquip)
+  lu.assertTrue(to.faceup)
+  lu.assertEquals(to.hp, hp) -- 实际弃置三张【决斗】，共六字。
+end
+
 function Testqiao_wei_support:testFangzhuStackDrawDiscardAndHpLoss()
   local room = FkTest.room
   grant(p(1), FANGZHU)

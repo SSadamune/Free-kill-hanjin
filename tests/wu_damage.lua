@@ -1114,6 +1114,29 @@ function Testqiao_wu_damage:testDimengClientAllowsZeroDiff()
 end
 
 -- 锦帆军：弃置他人牌后按颜色弃牌并摸两张，颜色次数记录 ------------------
+function Testqiao_wu_damage:testJinfanjunCardText()
+  lu.assertEquals(Fk:translate(":" .. JINFANJUN),
+    "每回合每颜色限一次，你弃置任意角色的牌后，你可以弃置一张其中包含的颜色的牌，然后摸两张牌。")
+end
+
+function Testqiao_wu_damage:testJinfanjunUsesColorEvenWhenDiscardPrevented()
+  local r, owner = FkTest.room, p(1)
+  grant(owner, JINFANJUN)
+  grant(owner, "qiao__skill_shu007_2")
+  setHand(r, owner, {})
+  local sword
+  inRoom(function()
+    sword = r:printCard("qiao__qinggang_sword", Card.Heart, 5).id
+    r:moveCardTo(sword, Card.PlayerEquip, owner, fk.ReasonPut)
+  end)
+  local victim = setHand(r, p(2), { { "qiao__slash", Card.Diamond, 3 } })[1]
+  FkTest.setNextReplies(owner, { FkTest.ReplyDiscard({ sword }), FkTest.ReplyChooseCards({ sword }) })
+  inRoom(function() r:throwCard({ victim }, "test", p(2), owner) end)
+  lu.assertEquals(r:getCardArea(sword), Card.PlayerEquip)
+  lu.assertEquals(owner:getMark("qiao__retinue_skill_jinfanjun_red-turn"), 1)
+  lu.assertEquals(owner:getHandcardNum(), 2)
+end
+
 function Testqiao_wu_damage:testJinfanjunDiscardsColorThenDraws()
   local room = FkTest.room
   grant(p(1), JINFANJUN)
