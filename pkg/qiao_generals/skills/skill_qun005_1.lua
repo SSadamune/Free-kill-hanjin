@@ -56,8 +56,13 @@ skill:addEffect(fk.EventPhaseEnd, {
     if player.dead then return end
     local color = event:getCostData(self) and event:getCostData(self).color
     if color == nil then return end
+    -- 同色重复不改变可选范围，异色并存时红、黑均可转化。
+    local previous = player:getMark(COLOR_MARK)
+    if previous ~= 0 and previous ~= color then color = "both" end
     room:setPlayerMark(player, COLOR_MARK, color)
-    room:handleAddLoseSkills(player, STATE, STATE, false, true)
+    if previous == 0 then
+      room:handleAddLoseSkills(player, STATE, STATE, false, true)
+    end
   end,
 })
 

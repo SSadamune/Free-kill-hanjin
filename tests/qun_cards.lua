@@ -426,6 +426,49 @@ function Testqiao_qun_cards:testXiaomengWithoutExtraTargetCanOnlyCancel()
   lu.assertEquals(original.hp, hp - 1)
 end
 
+function Testqiao_qun_cards:testShuangxiongCombinesPermissionsUntilTurnEnd()
+  local owner = p(1)
+  clearCards(owner)
+  grant(owner, SHUANGXIONG)
+  local red = give(owner, "qiao__peach", Card.Heart, 2)
+  local black = give(owner, "qiao__slash", Card.Spade, 3)
+  local state = Fk.skills[STATE]
+  local function activate(suit)
+    local cost = give(owner, "qiao__jink", suit, 5)
+    FkTest.setNextReplies(owner, { FkTest.ReplyDiscard({ cost }) })
+    inRoom(function()
+      room().current = owner
+      room().logic:trigger(fk.EventPhaseEnd, owner, PhaseData:new {
+        who = owner, reason = "game_rule", phase = Player.Draw,
+      })
+    end)
+    lu.assertEquals(room():getCardArea(cost), Card.DiscardPile)
+  end
+  activate(Card.Heart)
+  activate(Card.Diamond)
+  lu.assertFalse(state:cardFilter(owner, red, {}, {}))
+  lu.assertTrue(state:cardFilter(owner, black, {}, {}))
+  activate(Card.Spade)
+  inRoom(function()
+    room():handleAddLoseSkills(owner, "-" .. SHUANGXIONG, nil, false, true)
+  end)
+  for _, id in ipairs({ black, red }) do
+    lu.assertTrue(state:cardFilter(owner, id, {}, {}))
+    lu.assertEquals(state:viewAs(owner, { id }).trueName, "duel")
+  end
+  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local label = table.find(status.forPlayer(owner), function(entry)
+    return entry.id == "qiao_shuangxiong_color"
+  end)
+  lu.assertEquals(label.value, "红色、黑色")
+  inRoom(function()
+    room().logic:trigger(fk.TurnEnd, owner, TurnData:new(owner, "game_rule"))
+  end)
+  lu.assertFalse(owner:hasSkill(STATE, true))
+  lu.assertFalse(state:cardFilter(owner, red, {}, {}))
+  lu.assertFalse(state:cardFilter(owner, black, {}, {}))
+end
+
 -- 双雄：真实摸牌阶段结束弃红牌，本回合将黑色牌当【决斗】使用；决斗令自己
 -- 受到伤害后，结束阶段收回该伤害牌的实体牌。覆盖转化权限与独立收牌。
 function Testqiao_qun_cards:testShuangxiongConvertDuelAndRetrieveDamageCard()

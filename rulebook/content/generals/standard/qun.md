@@ -60,7 +60,7 @@
 
 **珠联璧合**　袁绍（EM(QUN004)、QUN004）
 
-**〖双雄〗**　①摸牌阶段结束时，你可弃置一张牌▶（→）当你于此回合内需要使用【决斗】时❸，你可使用对应的实体牌为你的一张与此牌颜色不同的牌的【决斗】。
+**〖双雄〗**　①摸牌阶段结束时，你可弃置一张牌▶（→）当你于此回合内需要使用【决斗】时❸，你可使用对应的实体牌为你的一张与此次弃置的牌颜色不同的牌的【决斗】。
 
 ②结束阶段开始时，你可获得弃牌堆里所有曾与此回合内对你造成过伤害的牌对应的实体牌。
 
@@ -114,7 +114,7 @@
 | [吕布](../../../../docs/rules/generals/qun002-lvbu.md) | 对照[第489页](../../../../assets/docs/sgs-v2.2/05-generals-l.md#p489)。汉晋〖无双〗在原数量上增加一张。回合外的〖虓猛〗须已明置，由当前回合角色选择[额外目标](../../../../docs/rules/extra-targets.md)。 |
 | 貂蝉 | [第296页](../../../../assets/docs/sgs-v2.2/05-generals-d.md#p296)的使用者与目标分列。不能抵消此【决斗】不影响[打出](../../../events/drop-card.md)【杀】。 |
 | 袁绍 | 依[第687页](../../../../assets/docs/sgs-v2.2/05-generals-y.md#p687)国战版核对先前所选花色。本次两张牌可同花色。[打出结算结束后](../../../events/drop-card.md#打出结算结束后) |
-| 颜良&文丑 | [第675页](../../../../assets/docs/sgs-v2.2/05-generals-y.md#p675)的异色转化。多次发动见[待核定问题](../review.md#shuangxiong)。汉晋第二项独立发动，按[渠道](../../../terms/description-terms/channel.md)查找牌。 |
+| 颜良&文丑 | [第675页](../../../../assets/docs/sgs-v2.2/05-generals-y.md#p675)的异色转化。每次发动产生的[转化许可](../../../../docs/rules/generals/qun005-yanliangwenchou.md#双雄)于此回合内并存。汉晋第二项独立发动，按[渠道](../../../terms/description-terms/channel.md)查找牌。 |
 | 贾诩 | 〖完杀〗仅限[该次濒死结算](../../../events/dying.md)。〖乱武〗以全部其他角色计算[距离](../../../terms/value-terms/distance.md)，再检查合法性。 |
 | 庞德 | 〖马术〗与[马超](shu.md#shu006)同文。〖猛撼〗的[获得](../../../terms/card-op-terms/obtain.md#汉晋差异)不终止【杀】的使用流程。 |
-| [张角](../../../../docs/rules/generals/qun010-zhangjiao.md) | [第713页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p713)的〖鬼道〗。与[〖鹰视〗](wei.md#wei002)相比，替换者获得原判定牌。 |
+| [张角](../../../../docs/rules/generals/qun010-zhangjiao.md) | [第713页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p713)的〖鬼道〗。与[〖鹰视〗](wei.md#wei002)在[同一时机](../../../events/judge.md#判定结果确定前)发动，替换者获得原判定牌。 |

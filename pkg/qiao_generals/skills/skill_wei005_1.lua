@@ -47,9 +47,8 @@ skill:addEffect(fk.EventPhaseEnd, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     room:throwCard(event:getCostData(self).cards, skill.name, player, player)
-    -- 展示每次发动，延时加伤仍沿用原有的回合标记。
-    room:addPlayerMark(player, Status.luoyiCount, 1)
-    room:setPlayerMark(player, MARK, 1)
+    -- 每次发动均令此回合内的每次符合条件的伤害值+1。
+    room:addPlayerMark(player, MARK, 1)
   end,
 })
 
@@ -57,12 +56,16 @@ skill:addEffect(fk.EventPhaseEnd, {
 skill:addEffect(fk.DamageCaused, {
   anim_type = "offensive",
   is_delay_effect = true,
+  -- 每份延时效果独立执行，允许在两次加伤之间发动同一时机的其他技能。
+  trigger_times = function(self, event, target, player)
+    return player:getMark(MARK)
+  end,
   can_trigger = function(self, event, target, player, data)
     return target == player and player:getMark(MARK) > 0
       and data.by_user and isDamageCard(data.card)
   end,
   on_use = function(self, event, target, player, data)
-    data:changeDamage(player:getMark(MARK))
+    data:changeDamage(1)
   end,
 })
 

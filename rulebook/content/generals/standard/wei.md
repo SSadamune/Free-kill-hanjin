@@ -65,6 +65,8 @@
 
 **〖裸衣〗**　摸牌阶段结束时，你可弃置一张牌▶（→）当你于此回合内因执行【杀】或【决斗】的效果而对一名角色造成伤害时❶，若使用者为你，你令伤害值+1。
 
+◆于同一回合内多次发动〖裸衣〗所产生的延时类效果分别执行。
+
 <a id="wei006"></a>
 
 ## WEI006　郭嘉
@@ -138,7 +140,7 @@
 | 条目 | 取舍与依据 |
 | --- | --- |
 | 〖奸雄〗 | [第235页](../../../../assets/docs/sgs-v2.2/05-generals-c.md#p235)借用“渠道”及“对应的所有实体牌”的写法。[汉晋裁定](../../../../docs/rules/generals/wei001-caocao.md#奸雄)先摸牌，再决定是否弃牌。[渠道](../../../terms/description-terms/channel.md) · [执行前项](../../../terms/description-terms/then.md) · [获得国战标记](../../../terms/card-op-terms/obtain.md#汉晋差异) |
-| 〖狼顾〗、〖鹰视〗 | 分别参照[第563页的〖反馈〗](../../../../assets/docs/sgs-v2.2/05-generals-s.md#p563)和[第561页的〖鬼才〗](../../../../assets/docs/sgs-v2.2/05-generals-s.md#p561)。[来源](../../../terms/description-terms/source.md)的[牌](../../../terms/description-terms/limit_card.md)包括手牌与装备区里的牌。汉晋[打出](../../../events/drop-card.md)的默认牌区与“代替”的含义依[通用约定](../../../../docs/rules/general-principles.md)。 |
+| 〖狼顾〗、〖鹰视〗 | 分别参照[第563页的〖反馈〗](../../../../assets/docs/sgs-v2.2/05-generals-s.md#p563)和[第561页的〖鬼才〗](../../../../assets/docs/sgs-v2.2/05-generals-s.md#p561)。[来源](../../../terms/description-terms/source.md)的[牌](../../../terms/description-terms/limit_card.md)包括手牌与装备区里的牌。汉晋[打出](../../../events/drop-card.md)的默认牌区与“代替”的含义依[通用约定](../../../../docs/rules/general-principles.md)。与〖鬼道〗同在[判定结果确定前](../../../events/judge.md#判定结果确定前)发动。 |
 | 〖应期〗 | [选择体力牌](../../../../assets/docs/sgs-v2.2/04-modes.md#p084)时按[奥秘技](../../../terms/description-terms/secret.md)处理。[配将修正](../../../../docs/rules/generals/wei002-simayi.md)与[客将身份](../../../../docs/rules/guest-factions.md#技能中的客将身份)分开判断。修正记在司马懿这张武将牌上。 |
 | 〖刚烈〗、〖持重〗 | 对照[第633页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p633)。汉晋〖刚烈〗依[逐将裁定](../../../../docs/rules/generals/wei003-xiahoudun.md#刚烈)按[伤害点数](../../../events/damage.md#受到伤害后)计次。〖持重〗沿用[得到牌后❷](../../../events/move-card.md)的时机，按[逐将裁定](../../../../docs/rules/generals/wei003-xiahoudun.md#持重)确定张数，按[交给](../../../terms/card-op-terms/give.md)分配。 |
 | 〖突袭〗 | [第717页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p717)的[额定摸牌数](../../../terms/value-terms/drawCount.md)修正和选人写法。[维系区域](../../../terms/zone-terms/sustainArea.md)适用于[两项效果](../../../../docs/rules/generals/wei004-zhangliao.md#突袭)。[需要使用](../../../events/use-card.md#其需要使用此牌时3)与[需要打出](../../../events/drop-card.md#其需要打出此牌时3)的❸分别见[第86页](../../../../assets/docs/sgs-v2.2/04-events.md#p086)和[第98页](../../../../assets/docs/sgs-v2.2/04-events.md#p098)。 |
@@ -148,8 +150,3 @@
 | 〖神速〗、〖设变〗 | [第639页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p639)的三个时机分别决定是否发动。汉晋将[跳过阶段](../../../terms/game-flow-terms/phase.md)列入消耗，第三项失去1点体力。[视为使用](../../../terms/card-op-terms/viewas.md)仍须选择[合法目标](../../../topics/legal-use-card.md)。〖设变〗沿用[第114页](../../../../assets/docs/sgs-v2.2/04-events.md#p114)的“失去体力后”，在扣减体力结算后。[失去体力事件底稿](../../../events/lose-hp.md)尚未单列此时机。 |
 | 〖巧变〗 | 依[第708页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p708)分列。汉晋可弃置[自己的一张牌](../../../terms/description-terms/limit_card.md)。[取得手牌的选择权](../../../../docs/rules/generals/wei009-zhanghe.md#巧变)与〖突袭〗相同。〖巧变③〗与〖设变〗均按[置入](../../../terms/card-op-terms/putTo.md)处理。 |
 | 〖断粮〗、〖长驱〗 | [第646页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p646)的转化句式。即使提前决定跳过[摸牌阶段](../../../events/phase.md#摸牌阶段)，也要等回合流程行至该阶段并确定跳过后，才是〖断粮②〗的发动时机。〖长驱〗逐目标检查此回合的[伤害](../../../events/damage.md)，只免除[距离关系限制](../../../topics/legal-use-card.md)，不改变[距离](../../../terms/value-terms/distance.md)。 |
-
-### 待核定
-
-- **〖鹰视〗**　[第111页](../../../../assets/docs/sgs-v2.2/04-events.md#p111)将改判列在同一时机。[判定事件底稿](../../../events/judge.md)列“判定结果确定前❶、❷”，未分配技能。试稿暂用原书的单一时机，尚未据此改动公共流程。
-- **〖裸衣〗**　若同一回合内有两个摸牌阶段，许褚在两个阶段结束时均发动此技能，随后使用【杀】造成伤害，两次延时类效果是否各令伤害值+1，尚待核定。

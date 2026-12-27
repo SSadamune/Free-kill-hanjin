@@ -320,7 +320,7 @@ function Testqiao_wei_damage:testLuoyiBonusSurvivesSkillLoss()
   lu.assertEquals(p(2).hp, hp2 - 2)
 end
 
-function Testqiao_wei_damage:testLuoyiDisplaysEachActivation()
+function Testqiao_wei_damage:testLuoyiEachActivationAddsDamageAndDisplaysOneLabel()
   local room = FkTest.room
   local player = p(1)
   local ids = setHand(room, player, {
@@ -338,7 +338,59 @@ function Testqiao_wei_damage:testLuoyiDisplaysEachActivation()
     lu.assertEquals(label.value, "")
     lu.assertFalse(label.parameterized)
   end
-  lu.assertEquals(player:getMark(SkillStatus.luoyi), 1)
+  local attacks = setHand(room, player, {
+    { "qiao__slash", Card.Spade, 5 }, { "qiao__duel", Card.Club, 6 },
+  })
+  for i, id in ipairs(attacks) do
+    local victim = p(i + 1)
+    setHand(room, victim, {})
+    local hp = victim.hp
+    inRoom(function()
+      room:useCard { from = player, tos = { victim }, card = Fk:getCardById(id) }
+    end)
+    lu.assertEquals(victim.hp, hp - 3, "两次裸衣均应对本回合的每次伤害生效")
+  end
+  lu.assertEquals(player:getMark(SkillStatus.luoyi), 2)
+end
+
+function Testqiao_wei_damage:testYimieCanResolveBetweenTwoLuoyiBonuses()
+  local room, player, victim = FkTest.room, p(1), p(2)
+  local yimie = "qiao__skill_jin002_2"
+  grant(player, LUOYI)
+  grant(player, yimie)
+  local ids = setHand(room, player, {
+    { "qiao__peach", Card.Heart, 2 }, { "qiao__jink", Card.Club, 4 },
+    { "qiao__slash", Card.Spade, 5 },
+  })
+  setHand(room, victim, {})
+  for i = 1, 2 do
+    FkTest.setNextReplies(player, { FkTest.ReplyDiscard({ ids[i] }) })
+    triggerPhase(room, player, Player.Draw, fk.EventPhaseEnd)
+  end
+  local orders = 0
+  skill_test.withSkillRequests(room, "trigger", {
+    askToChoices = function(_, who, params)
+      lu.assertIs(who, player)
+      orders = orders + 1
+      local want = orders == 1 and "裸衣" or "夷灭"
+      local chosen = table.find(params.choices, function(choice)
+        return Fk:translate(choice):find(want, 1, true) or choice:find(orders == 1 and LUOYI or yimie, 1, true)
+      end)
+      assert(chosen, table.concat(params.choices, ","))
+      return { chosen }
+    end,
+  }, function()
+    skill_test.withSkillRequests(room, yimie, {
+      askToSkillInvoke = function() return true end,
+    }, function()
+      inRoom(function()
+        victim.maxHp, victim.hp = 8, 8
+        room:useCard { from = player, tos = { victim }, card = Fk:getCardById(ids[3]) }
+      end)
+    end)
+  end)
+  lu.assertEquals(orders, 2)
+  lu.assertEquals(victim.hp, 3, "伤害值应为（1+1）×2+1")
 end
 
 -- 裸衣：取消唯一弃牌请求即不发动；请求提示写明消耗与加伤 -----------------

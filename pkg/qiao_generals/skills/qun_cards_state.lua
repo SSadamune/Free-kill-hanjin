@@ -15,19 +15,14 @@ local skill = fk.CreateSkill {
   name = STATE,
 }
 
-local function colorOf(player)
-  local mark = player:getMark(COLOR_MARK)
-  if mark == "red" or mark == "black" then return mark end
-  return nil
-end
-
 local function eligibleCards(player)
-  local color = colorOf(player)
-  if color == nil then return {} end
-  local want = color == "red" and Card.Black or Card.Red
+  local discarded = player:getMark(COLOR_MARK)
+  if discarded == 0 then return {} end
   return table.filter(Materials.withEquip(player), function(id)
     local card = Fk:getCardById(id)
-    return card ~= nil and card.color == want
+    if not card then return false end
+    return (card.color == Card.Red and (discarded == "black" or discarded == "both"))
+      or (card.color == Card.Black and (discarded == "red" or discarded == "both"))
   end)
 end
 

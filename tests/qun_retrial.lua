@@ -69,6 +69,41 @@ Testqiao_qun_retrial.setup = function()
   end)
 end
 
+function Testqiao_qun_retrial:testYingshiAndGuidaoFollowCurrentPlayerOrder()
+  local sima, zhang = p(2), p(3)
+  local yingshi = "qiao__skill_wei002_2"
+  grant(sima, yingshi)
+  grant(zhang, SKILL)
+  for _, first in ipairs({ sima, zhang }) do
+    local second = first == sima and zhang or sima
+    clearHand(sima)
+    clearHand(zhang)
+    local replacements = {
+      [sima] = give(sima, "qiao__jink", Card.Diamond, 4),
+      [zhang] = give(zhang, "qiao__slash", Card.Club, 7),
+    }
+    local original = seedJudgeCard("qiao__peach", Card.Heart, 3)
+    local order, r = {}, room()
+    inRoom(function() r.current = first end)
+    local ask = r.askToCards
+    r.askToCards = function(self, who, params)
+      if params.skill_name ~= SKILL and params.skill_name ~= yingshi then
+        return ask(self, who, params)
+      end
+      table.insert(order, who.id)
+      return { replacements[who] }
+    end
+    local ok, judge = pcall(runJudge, p(1))
+    r.askToCards = ask
+    assert(ok, judge)
+    lu.assertEquals(order, { first.id, second.id })
+    lu.assertEquals(judge.card.id, replacements[second])
+    local gained = first == zhang and original or replacements[sima]
+    lu.assertTrue(table.contains(zhang:getCardIds("h"), gained))
+    lu.assertEquals(r:getCardArea(first == sima and original or replacements[zhang]), Card.DiscardPile)
+  end
+end
+
 function Testqiao_qun_retrial:testGuidaoBlackCardReplacesAndObtainsOldJudge()
   local p1, p2 = p(1), p(2)
   grant(p2, SKILL)

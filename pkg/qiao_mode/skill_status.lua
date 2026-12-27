@@ -48,7 +48,6 @@ local fuli = table.map(suits, M.fuliSuitMark)
 
 M.hengjiang = "qiao_hengjiang_limit-turn"
 M.luoyi = "qiao_wei005_luoyi-turn"
-M.luoyiCount = "qiao_wei005_luoyi_activations-turn"
 
 M.tianshuLast = "qiao_tianshu_last"
 local jiliSkills = { "qiao__skill_shu020_1", "ld__jilis" }
@@ -130,7 +129,7 @@ local entries = {
   { "qiao_jin017_2_cruise", "qiao__skill_jin017_2", "杀死角色的奖惩改为摸3张牌。" },
   { M.luoyi, "qiao__skill_wei005_1", "使用【杀】或【决斗】造成的伤害+1。" },
   { "qiao_shuangxiong_color", "qiao__qun_cards_state", function(value)
-    local color = value == "red" and "黑色" or value == "black" and "红色"
+    local color = value == "red" and "黑色" or value == "black" and "红色" or value == "both" and "红色、黑色"
     if color then return "可以将" .. color .. "牌当【决斗】使用。", color end
   end },
   { "qiao__skill_shu004_1_finish-turn", "qiao__skill_shu004_1", function(value)
@@ -347,7 +346,6 @@ local watched = {
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
-  [M.luoyiCount] = true,
   ["qiao_luanchang_count-turn"] = true,
   qiao_zhoujun_draw = true, qiao_zhoujun_slash = true, qiao_zhoujun_hand = true,
   [Deck.BAN_DISPLAY] = true,
@@ -625,7 +623,6 @@ function M.forPlayer(player, own)
           -- Constant binary effects can repeat. A renderer may intentionally
           -- leave a single charge unparameterized.
           local count = type(render) == "string" and type(value) == "number" and math.max(1, value) or 1
-          if mark == M.luoyi then count = math.max(count, player:getMark(M.luoyiCount)) end
           for _ = 1, count do append(states, mark, skill, description, nil, entry.displayTitle) end
         end
       end
