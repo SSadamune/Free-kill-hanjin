@@ -349,12 +349,11 @@ function Testqiao_jin_chain:testRoukeFollowUpSurvivesSkillLoss()
   lu.assertTrue(p(2).chained)
 end
 
--- 顺流：属性伤害后先弃受伤者，再弃当时所有横置角色；受伤者已在 ChangeHp 重置，
--- 不按伤害前快照重复纳入，也不使用 DamageFinished。
-function Testqiao_jin_chain:testShunliuDiscardsDamagedAndChainedPlayers()
+local function prepareShunliu()
   local room = support.initQiaoRoom()
   inRoom(function()
-    skill_test.installBlankGenerals(room, { "jin", "jin", "jin", "jin" })
+    -- 保留异势力角色，避免羊祜明置后立即触发终局。
+    skill_test.installBlankGenerals(room, { "jin", "jin", "shu", "wu" })
     skill_test.installDualGenerals(room, p(1), {
       main = "qiao_test__jin_1",
       deputy = "qiao_heg__jin005",
@@ -364,7 +363,95 @@ function Testqiao_jin_chain:testShunliuDiscardsDamagedAndChainedPlayers()
     p(1).phase = Player.Play
   end)
   for i = 1, 4 do clearCards(room, p(i)) end
+  return room
+end
 
+local function fireDamage(room)
+  inRoom(function()
+    room:damage { from = p(1), to = p(2), damage = 1, damageType = fk.FireDamage, skillName = "test" }
+  end)
+end
+
+local function prohibitSelfDiscard(room, owner, id)
+  local skel = fk.CreateSkill { name = "#qiao_shunliu_test_prohibit_" .. owner.id }
+  skel:addEffect("prohibit", {
+    prohibit_discard = function(_, player, card)
+      return player == owner and card.id == id
+    end,
+  })
+  local skill = skel:createSkill()
+  Fk.skills[skill.name] = skill
+  inRoom(function() room:addSkill(skill) end)
+  lu.assertTrue(owner:prohibitDiscard(id))
+end
+
+-- 预亮的副将不能靠无牌可弃的〖顺流〗明置。判定区和未横置的旁人都不提供候选。
+function Testqiao_jin_chain:testShunliuHiddenNeedsDiscardableCardBeforeReveal()
+  local room = prepareShunliu()
+  local yang, victim, chained = p(1), p(2), p(3)
+  place(room, victim, Card.PlayerJudge, "qiao__indulgence")
+  giveHand(room, p(4), { { "qiao__jink" } })
+  inRoom(function()
+    chained:setChainState(true)
+    yang:hideGeneral(true)
+    yang:prelightSkill(SHUNLIU, true)
+  end)
+  local asks, choices, equip = 0, {}, nil
+  skill_test.withSkillRequests(room, SHUNLIU, {
+    askToSkillInvoke = function(_, who, params)
+      if params.prompt == "#qiao__skill_jin005_2-invoke" then asks = asks + 1 end
+      return true
+    end,
+    askToChooseCard = function(_, who, params)
+      table.insert(choices, { who.id, params.target.id })
+      return equip
+    end,
+  }, function()
+    fireDamage(room)
+    lu.assertEquals(asks, 0)
+    lu.assertFalse(yang:hasShownSkill(SHUNLIU))
+    lu.assertEquals(yang:usedSkillTimes(SHUNLIU, Player.HistoryGame), 0)
+    equip = place(room, chained, Card.PlayerEquip, "qiao__qinggang_sword")
+    fireDamage(room)
+  end)
+  lu.assertEquals(asks, 1)
+  lu.assertTrue(yang:hasShownSkill(SHUNLIU))
+  lu.assertEquals(yang:usedSkillTimes(SHUNLIU, Player.HistoryGame), 1)
+  lu.assertEquals(choices, { { yang.id, chained.id } })
+  lu.assertEquals(room:getCardArea(equip), Card.DiscardPile)
+end
+
+function Testqiao_jin_chain:testShunliuCannotStartWithOnlyProhibitedSelfCard()
+  local room = prepareShunliu()
+  local card = giveHand(room, p(1), { { "qiao__jink" } })[1]
+  inRoom(function() p(1):setChainState(true) end)
+  prohibitSelfDiscard(room, p(1), card)
+  local asks = 0
+  skill_test.withSkillRequests(room, SHUNLIU, {
+    askToSkillInvoke = function() asks = asks + 1; return false end,
+  }, function() fireDamage(room) end)
+  lu.assertEquals(asks, 0)
+  lu.assertEquals(room:getCardArea(card), Card.PlayerHand)
+end
+
+function Testqiao_jin_chain:testShunliuCanDiscardVictimsSelfProhibitedCard()
+  local room = prepareShunliu()
+  local card = giveHand(room, p(2), { { "qiao__jink" } })[1]
+  prohibitSelfDiscard(room, p(2), card)
+  skill_test.withSkillRequests(room, SHUNLIU, {
+    askToSkillInvoke = function() return true end,
+    askToChooseCard = function(_, who, params)
+      lu.assertIs(who, p(1))
+      lu.assertIs(params.target, p(2))
+      return card
+    end,
+  }, function() fireDamage(room) end)
+  lu.assertEquals(room:getCardArea(card), Card.DiscardPile)
+end
+
+-- 先弃受伤者，再弃当时所有横置角色，不按伤害前快照重复纳入。
+function Testqiao_jin_chain:testShunliuDiscardsDamagedAndChainedPlayers()
+  local room = prepareShunliu()
   local victimCard = giveHand(room, p(2), { { "qiao__slash", Card.Heart, 2 } })[1]
   local chainedCard = giveHand(room, p(3), { { "qiao__jink", Card.Spade, 4 } })[1]
   local selfCards = giveHand(room, p(1), {
