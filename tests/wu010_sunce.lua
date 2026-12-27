@@ -114,6 +114,15 @@ function Testqiao_wu010_sunce:testJiangNormalVirtualThenConvertedDisables()
   end
 
   local probe = fk.CreateSkill { name = "#qiao_wu010_jiang_probe" }
+  probe:addEffect(fk.BeforeDrawCard, {
+    global = true,
+    can_refresh = function(self, event, who, observer, data)
+      return who == player and observer == who and data.skillName == JIANG
+    end,
+    on_refresh = function(self, event, who, observer, data)
+      captured[data.num] = player:getMark(DISABLED) > 0
+    end,
+  })
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, who, data)
@@ -154,6 +163,8 @@ function Testqiao_wu010_sunce:testJiangNormalVirtualThenConvertedDisables()
   end)
 
   lu.assertEquals(captured.afterNormal, 1)
+  lu.assertFalse(captured[1])
+  lu.assertTrue(captured[2])
   lu.assertFalse(captured.disabledAfterNormal)
   lu.assertEquals(captured.afterConverted, 2)
   lu.assertTrue(captured.disabledAfterConverted)

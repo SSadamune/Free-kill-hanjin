@@ -391,4 +391,31 @@ function Testqiao_han007:testZhuideHiddenGeneralAllowsExtraMinsiAndKeepsPhaseLim
   lu.assertEquals(p2():usedSkillTimes(MS, Player.HistoryGame), 1)
 end
 
+function Testqiao_han007:testZhuideOffersMinsiEvenWhenDrawIsPrevented()
+  local room, giver, recipient = FkTest.room, p1(), p2()
+  local heart = setHand(room, giver, { { "qiao__slash", Card.Heart, 13 } })[1]
+  setHand(room, recipient, {})
+  local blocked = false
+  local probe = fk.CreateSkill { name = "#qiao_zhuide_test_prevent_draw" }
+  probe:addEffect(fk.BeforeDrawCard, {
+    global = true,
+    can_refresh = function(self, event, target, player, data)
+      return target == recipient and player == recipient and data.skillName == ZD
+    end,
+    on_refresh = function(self, event, target, player, data)
+      blocked = true
+      data.num = 0
+    end,
+  })
+  FkTest.setNextReplies(giver, { FkTest.ReplyUseSkill(ZD_AUX, { recipient }, { heart }) })
+  FkTest.setNextReplies(recipient, { FkTest.ReplyUseSkill(MS_AUX, {}, { heart }) })
+  inRoom(function()
+    room:addSkill(probe:createSkill())
+    room:killPlayer { who = giver, extra_data = { ignorePunishment = true } }
+  end)
+  lu.assertTrue(blocked)
+  lu.assertEquals(room:getCardArea(heart), Card.DiscardPile)
+  lu.assertEquals(recipient:getHandcardNum(), 2)
+end
+
 return { name = "qiao_han007" }
