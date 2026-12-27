@@ -8,6 +8,7 @@
 -- 规则依据：docs/rules/generals/han007-wangrong.md、docs/rules/general-principles.md。
 -- 弃置的牌可以是自己的手牌或装备区里的牌；点数之和必须正好为 13。
 -- 只有此次摸到的红桃牌本回合不计入手牌上限，其他来源的红桃牌不受影响。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local M = {}
 
 --- 点数之和为 13 的目标值。
@@ -169,10 +170,10 @@ function M.perform(room, player, cards, skillName)
   end
   if #chosen == 0 or M.sumOf(chosen) ~= M.TARGET then return false end
 
-  room:throwCard(chosen, skillName, player, player)
-  if player.dead then return true end
+  local count = Discard.discardAndCount(player, chosen, skillName)
+  if player.dead or count == 0 then return true end
 
-  local drawn = player:drawCards(2 * #chosen, skillName)
+  local drawn = player:drawCards(2 * count, skillName)
   if player.dead then return true end
 
   -- 「展示之」：展示过程不移动牌，随后仅给本次摸到的红桃牌加上本回合

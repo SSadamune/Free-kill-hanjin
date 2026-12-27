@@ -217,6 +217,22 @@ function Testqiao_han007:testMinsiAllowsHandAndEquipmentCards()
   lu.assertEquals(p1():usedSkillTimes(MS, Player.HistoryGame), 1)
 end
 
+function Testqiao_han007:testMinsiCountsRedirectedCardAndExcludesPreventedEquip()
+  local room = FkTest.room
+  local hand = setHand(room, p1(), { { "qiao__strengthen_state", Card.Heart, 1 } })
+  local sword = addEquip(room, p1(), "qiao__qinggang_sword", Card.Spade, 12)
+  inRoom(function() room:handleAddLoseSkills(p1(), "qiao__skill_shu007_2", nil, false, true) end)
+  runPlayPhase(room, p1(), {
+    FkTest.ReplyUseSkill(MS, {}, { hand[1], sword }),
+    FkTest.ReplyChooseCards({ sword }),
+    "",
+  })
+  lu.assertEquals(room:getCardArea(hand[1]), Card.Void)
+  lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
+  lu.assertEquals(p1():getHandcardNum(), 2)
+  lu.assertEquals(p1():usedSkillTimes(MS, Player.HistoryGame), 1)
+end
+
 function Testqiao_han007:testMinsiDrawnHeartsDoNotCountForHandLimit()
   local room = FkTest.room
   p1().hp = 1

@@ -9,8 +9,9 @@ skill:addEffect(fk.TargetConfirmed, {
   end,
   on_use = function(self, event, target, p, data)
     local room, to = p.room, data.from
+    if not Hand.canDiscardAllHand(p) then return end
     local count = Hand.discardAllHand(room, p, skill.name)
-    if count == 0 or p.dead or to.dead then return end
+    if p.dead or to.dead then return end
     local n = math.min(count, #to:getCardIds("he"))
     local choices = { "qiao-shejian-damage" }
     if n > 0 then table.insert(choices, "qiao-shejian-discard") end

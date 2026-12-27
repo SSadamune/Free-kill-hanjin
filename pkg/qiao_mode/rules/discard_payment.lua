@@ -169,6 +169,15 @@ function M.discardAndCount(player, ids, name)
   end)
 end
 
+-- 只在后效需要本次弃置的实体时使用。普通 askToDiscard 返回的是所选牌。
+function M.askAndDiscard(player, params)
+  local request = table.simpleClone(params)
+  request.skip = true
+  local ids = player.room:askToDiscard(player, request)
+  local _, discarded = M.discardAndCount(player, ids, params.skill_name)
+  return table.filter(ids, function(id) return discarded[id] end)
+end
+
 -- 服务端按当前牌区、禁弃条件及身份复核选择。重复提交同一实体不能支付两次。
 function M.canPay(player, ids, params)
   if #ids == 0 then return false end

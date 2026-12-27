@@ -65,7 +65,7 @@ skill:addEffect("active", {
     target:drawCards(3, skill.name)
     if target.dead then return end
 
-    local ids = room:askToDiscard(target, {
+    local ids = Discard.askAndDiscard(target, {
       min_num = 3,
       max_num = 3,
       discard_mode = "effect",

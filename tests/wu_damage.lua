@@ -1130,6 +1130,18 @@ function Testqiao_wu_damage:testJinfanjunDiscardsColorThenDraws()
   lu.assertEquals(p(1):getMark("qiao__retinue_skill_jinfanjun_black-turn"), 0)
 end
 
+function Testqiao_wu_damage:testJinfanjunRecognizesRedirectedDiscardColor()
+  local room = FkTest.room
+  grant(p(1), JINFANJUN)
+  local cost = setHand(room, p(1), { { "qiao__jink", Card.Heart, 2 } })[1]
+  local trick = setHand(room, p(2), { { "qiao__strengthen_state", Card.Heart, 1 } })[1]
+  FkTest.setNextReplies(p(1), { FkTest.ReplyDiscard({ cost }) })
+  inRoom(function() room:throwCard({ trick }, "test", p(2), p(1)) end)
+  lu.assertEquals(room:getCardArea(trick), Card.Void)
+  lu.assertEquals(room:getCardArea(cost), Card.DiscardPile)
+  lu.assertEquals(p(1):getHandcardNum(), 2)
+end
+
 function Testqiao_wu_damage:testQuaxiaoNeverComparesCardsAcrossTurns()
   local room, user, common = FkTest.room, p(1), p(2)
   grant(user, QUAXIAO)

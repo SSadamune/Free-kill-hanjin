@@ -8,6 +8,7 @@
 -- 回合结束前（fk.TurnEnd）逐次结算，跳过结束阶段不影响后续。记录由模式级
 -- jin_resources_rule 结算，因此泰然之后失去也不影响已建立的后续效果。
 local R = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin002_1",
@@ -54,14 +55,14 @@ skill:addEffect(fk.EventPhaseStart, {
     local maxDiscard = math.max(0, player.maxHp - player.hp)
     local discarded = {}
     if maxDiscard > 0 then
-      discarded = room:askToDiscard(player, {
+      discarded = Discard.askAndDiscard(player, {
         min_num = 0,
         max_num = maxDiscard,
         include_equip = true,
         skill_name = skill.name,
         prompt = "#qiao__skill_jin002_1-discard:::" .. maxDiscard,
         cancelable = true,
-      }) or {}
+      })
     end
 
     local count = #discarded

@@ -4,6 +4,7 @@
 -- 准备阶段，你可以弃置所有手牌，然后若弃牌数大于等于体力值，你回复1点体力。
 -- 发动消耗至少一张手牌，且必须能足额弃置全部手牌；结算按实际弃置张数与
 -- 当时体力值比较。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu016_2",
 }
@@ -41,8 +42,7 @@ skill:addEffect(fk.EventPhaseStart, {
     for _, id in ipairs(ids) do
       if player:prohibitDiscard(id) then return end
     end
-    local count = #ids
-    room:throwCard(ids, skill.name, player, player)
+    local count = Discard.discardAndCount(player, ids, skill.name)
     if player.dead then return end
     if count >= player.hp then
       room:recover {

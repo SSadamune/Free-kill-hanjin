@@ -90,7 +90,7 @@ function Testqiao_jin006_duyu:testSanChenDrawDiscardRestoreMainFlow()
     end
     skill_test.withSkillRequests(FkTest.room, SANCHEN, {
       askToDiscard = function(self, player, params)
-        FkTest.room:throwCard(ids, SANCHEN, player, player)
+        lu.assertTrue(params.skip)
         return ids
       end,
       askToChoice = function(_, _, params)

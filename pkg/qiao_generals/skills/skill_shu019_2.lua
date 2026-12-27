@@ -40,7 +40,7 @@ skill:addEffect(fk.EventPhaseStart, {
     room:filterCard(id, player)
     local card = Fk:getCardById(id)
     local color = card and card.color or nil
-    room:throwCard({ id }, skill.name, player, player)
+    if Discard.discardAndCount(player, discarded, skill.name) == 0 then return end
     if color ~= Card.Red and color ~= Card.Black then return end
 
     local targets = Q.candidates(room, player)

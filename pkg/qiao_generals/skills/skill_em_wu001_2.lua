@@ -5,6 +5,7 @@
 -- 并获得同文制衡。
 local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 local History = require "packages.qiao.pkg.qiao_generals.util.han_history"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 
 local skill = fk.CreateSkill {
@@ -81,7 +82,7 @@ skill:addEffect("active", {
     local discarded = Fk:getCardById(cards[1], true)
     if discarded == nil then return end
     local cardType = discarded.type
-    room:throwCard(cards, skill.name, player, player)
+    local count = Discard.discardAndCount(player, cards, skill.name)
     if player.dead then return end
 
     local x = rangeUnionCount(room)
@@ -90,7 +91,7 @@ skill:addEffect("active", {
       room:turnOverCardsFromDrawPile(player, shown, skill.name)
       local toGet = table.filter(shown, function(id)
         local card = Fk:getCardById(id, true)
-        return card ~= nil and card.type == cardType
+        return count > 0 and card ~= nil and card.type == cardType
           and room:getCardArea(id) == Card.Processing
       end)
       if #toGet > 0 then

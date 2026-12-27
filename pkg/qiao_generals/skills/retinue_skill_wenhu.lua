@@ -7,6 +7,7 @@
 -- 至少实际弃置一个区域。决斗的其他目标条件沿用原牌，不因本技能放宽距离。
 -- 限一取得与统领能力次数由统领公共规则处理，本技能不另建限一逻辑。
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 
 local skill = fk.CreateSkill {
@@ -97,22 +98,14 @@ skill:addEffect("active", {
     end
     if #allIds == 0 then return end
 
-    room:throwCard(allIds, skill.name, player, player)
+    local _, discarded = Discard.discardAndCount(player, allIds, skill.name)
     if player.dead then return end
 
-    -- X 按“真弃的完整选中区”计算：只检查选择时固定的原始牌是否仍留在原区域，
-    -- 不因弃牌触发技后来摸到的新牌而改变区域是否完整的判断。
+    -- 只按本次弃置的实体判断完整区域，后续获得或移走牌不改变结果。
     local x = 0
     for _, zone in ipairs(selected) do
       local original = selectedIds[zone] or {}
-      local now = player:getCardIds(zone)
-      local complete = #original > 0
-      for _, id in ipairs(original) do
-        if table.contains(now, id) then
-          complete = false
-          break
-        end
-      end
+      local complete = #original > 0 and table.every(original, function(id) return discarded[id] end)
       if complete then x = x + 1 end
     end
     if x < 1 then return end

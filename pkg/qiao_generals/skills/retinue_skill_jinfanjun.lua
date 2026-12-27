@@ -42,14 +42,14 @@ local function discardableOfColor(player, color)
   return Discard.discardableCards(player, {include_equip = true, pattern = pattern, skill_name = skill.name})
 end
 
---- 本次移动事件中，由甘宁弃置到弃牌堆的牌所包含的颜色。
+--- 本次由甘宁弃置的牌所包含的颜色，改移去向不改变弃置原因。
 local function discardedColors(player, data)
   local colors = {}
   for _, move in ipairs(data or {}) do
-    if move.moveReason == fk.ReasonDiscard and move.toArea == Card.DiscardPile
+    if move.moveReason == fk.ReasonDiscard
       and move.proposer == player and move.skillName ~= skill.name then
       for _, info in ipairs(move.moveInfo or {}) do
-        local card = Fk:getCardById(info.cardId)
+        local card = info.beforeCard or Fk:getCardById(info.cardId)
         if card ~= nil and (card.color == Card.Red or card.color == Card.Black) then
           colors[card.color] = true
         end

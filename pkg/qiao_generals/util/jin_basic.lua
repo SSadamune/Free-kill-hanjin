@@ -4,6 +4,7 @@
 -- 仍由各技能自行判断。客户端可能调用其中的纯查询函数，因此不读取
 -- `player.room` 私有字段，势力比较复用 hegemony 公共工具。
 local H = require "packages.hegemony.util"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local M = {}
 
@@ -48,8 +49,8 @@ end
 function M.discardAllHand(room, player, skillName)
   if room == nil or not M.canDiscardAllHand(player) then return 0 end
   local ids = player:getCardIds(Player.Hand)
-  room:throwCard(ids, skillName, player, player)
-  return #ids
+  local count = Discard.discardAndCount(player, ids, skillName)
+  return count
 end
 
 --- 将体力回复至 targetHp：受体力上限限制，且不低于当前体力。
