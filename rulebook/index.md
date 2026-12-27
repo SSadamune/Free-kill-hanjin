@@ -2,6 +2,11 @@
 
 本表按条文所在目录分组。底稿的适用范围和来源见[维护说明](README.md#改编与维护)。
 
+## 内容规则试稿
+
+- [标准包武将牌 · 魏](content/generals/standard/wei.md)　[曹操](content/generals/standard/wei.md#wei001) · [司马懿](content/generals/standard/wei.md#wei002) · [夏侯惇](content/generals/standard/wei.md#wei003) · [张辽](content/generals/standard/wei.md#wei004) · [许褚](content/generals/standard/wei.md#wei005)
+- [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军)
+
 ## 定义
 
 - [结算的原则](definitions/settlement-principles.md)

@@ -17,6 +17,8 @@
 
 转换仍须满足相应效果的时机、牌区、目标、距离、次数及禁止使用／打出等条件。规则限制不得仅凭牌来自技能、带有技能来源记录，或不在手牌区，就判断其属于转化牌。
 
+若一项效果指定了[维系区域](../../rulebook/terms/zone-terms/sustainArea.md)，先确定其仍能辨认的牌，再对这些牌同时适用上述两项约束。见[张辽〖突袭〗](generals/wei004-zhangliao.md#突袭)。
+
 ## 开发资料
 
 接口、接线及验收依据见[实现文档](../development/implementation/only-as.md)；当前完成度与验证记录统一见[开发状态](../development/status.md)。实现资料不构成新增游戏规则。
