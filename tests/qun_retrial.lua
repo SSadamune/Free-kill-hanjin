@@ -100,12 +100,18 @@ function Testqiao_qun_retrial:testGuidaoRedCardCannotReplace()
   local invoked = 0
   local oldInvoke, oldAsk = room().askToSkillInvoke, room().askToCards
   room().askToSkillInvoke = function() invoked = invoked + 1; return true end
-  room().askToCards = function() invoked = invoked + 1; return { chosen } end
+  room().askToCards = function(_, _, params)
+    invoked = invoked + 1
+    lu.assertTrue(params.cancelable)
+    lu.assertFalse(Exppattern:Parse(params.pattern):match(Fk:getCardById(chosen)))
+    return { chosen }
+  end
   local ok, judge = pcall(function() return runJudge(p1) end)
   room().askToSkillInvoke, room().askToCards = oldInvoke, oldAsk
   assert(ok, judge)
 
-  lu.assertEquals(invoked, 0)
+  lu.assertEquals(invoked, 1)
+  lu.assertEquals(p2:usedSkillTimes(SKILL, Player.HistoryGame), 0)
   lu.assertEquals(judge.card.id, original)
   lu.assertTrue(table.contains(p2:getCardIds("h"), chosen))
 end

@@ -381,7 +381,7 @@ function suite:testShouzhongRangeLimitNormalAndElementalDamage()
     lu.assertFalse(p:inMyAttackRange(far))
     lu.assertTrue(p:canUseTo(card, far))
     far:setChainState(true)
-    lu.assertNil(p:canUseTo(card, far))
+    lu.assertEvalToFalse(p:canUseTo(card, far))
     far:setChainState(false)
     local n, m, calls = p:getHandcardNum(), far:getHandcardNum(), 0
     fixture.withSkillRequests(room, "qiao__shouzhong", {askToSkillInvoke = function(_, who)

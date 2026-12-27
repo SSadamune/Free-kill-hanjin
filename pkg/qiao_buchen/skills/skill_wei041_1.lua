@@ -29,6 +29,10 @@ skill:addEffect(fk.BuryVictim, {
   on_refresh = function(self, event, target, p) discardRecommendations(p) end,
 })
 skill:addEffect(fk.Damaged, {
+  can_trigger = function(self, event, target, p)
+    return target == p and p:hasSkill(skill.name)
+      and #Change.skillAvailablePool(p.room, { any_kingdom = true, limit = 3 }) == 3
+  end,
   on_use = function(self, event, target, p)
     local room = p.room
     local pile = p:getTableMark(J.mark)

@@ -152,7 +152,7 @@ function M.choice(ai, name, choices, key)
       local position, value = "Cancel", -(cost or -math.huge)
       local flag = Fk.skills[name]:getSkeleton()
       for _, candidate in ipairs(flag.qiaoHideCandidates(ai.room, player)) do
-        local choice = candidate.isDeputy and "d" or "m"
+        local choice = candidate.isDeputy and "deputyGeneral" or "mainGeneral"
         local _, gain = weiSkill(ai, candidate.skills)
         local lost = #Fk.generals[candidate.general]:getSkillNameList()
         local score = gain - lost * Income.unknown(ai, player) * 0.65

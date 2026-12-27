@@ -41,7 +41,7 @@ skill:addEffect("active", {
       return false
     end, Player.HistoryTurn)
     if #available > 0 then
-      local chosen = room:askToChooseCard(p, { target = p, flag = { card_data = {{ "$DiscardPile", available }} }, skill_name = skill.name,
+      local chosen = room:askToChooseCard(p, { target = p, flag = { card_data = {{ "pile_discard", available }} }, skill_name = skill.name,
         prompt = "#qiao_shanji-obtain::" .. to.id })
       if table.contains(available, chosen) and room:getCardArea(chosen) == Card.DiscardPile then room:obtainCard(p, chosen, true, fk.ReasonPrey, p, skill.name) end
     end

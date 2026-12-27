@@ -191,6 +191,31 @@ function Testqiao_bian_han_wei_shu:testHan023XinjiPersonalBattleRoyalAndDyingSel
 end
 
 -- HAN024 灵雎：竭缘（装备区红牌 +1/-1 防伤）与焚心（额外异势力 3 候选 + 势力不变 + 伪限定）
+function Testqiao_bian_han_wei_shu:testJieyuanKeepsPromptWithOnlyBlackHand()
+  local room, owner, other = FkTest.room, p(1), p(2)
+  local asked = 0
+  inRoom(function()
+    skill_test.installBlankGenerals(room, { "han", "wei", "wu", "shu" })
+    skill_test.installDualGenerals(room, owner, {
+      main = "qiao_heg__han024", deputy = "qiao_test__han_2", kingdom = "han", hp = 2,
+    })
+    owner:throwAllCards("he")
+    local black = room:printCard("qiao__slash", Card.Spade, 8)
+    room:obtainCard(owner, black, false, fk.ReasonJustMove)
+    other.hp = 3
+    skill_test.withSkillRequests(room, "#qiao__skill_han024_1_select", {
+      askToUseActiveSkill = function()
+        asked = asked + 1
+        return true, {cards = {black.id}, interaction = "#qiao__skill_han024_1-plus"}
+      end,
+    }, function() room:damage { from = owner, to = other, damage = 1 } end)
+    lu.assertEquals(room:getCardArea(black.id), Card.PlayerHand)
+  end)
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(other.hp, 2)
+  lu.assertEquals(owner:usedSkillTimes("qiao__skill_han024_1", Player.HistoryGame), 0)
+end
+
 function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
   local room = FkTest.room
   local lingju, victim, victim2 = p(1), p(2), p(3)
@@ -272,7 +297,7 @@ function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
   lu.assertEquals(lingju.hp, ljBefore, "竭缘减 1 点伤害至 0 应防止本次伤害")
   lu.assertEquals(lingju:getCardIds("h"), { blackHand.id }, "只弃置选中的那一张红色手牌")
 
-  -- 无合法红色牌时不应发出询问
+  -- 只剩黑色手牌时，受到伤害也保留同一次询问。
   local noRedAsked = 0
   skill_test.withSkillRequests(room, "#qiao__skill_han024_1_select", {
     askToUseActiveSkill = function() noRedAsked = noRedAsked + 1; return false end,
@@ -282,7 +307,8 @@ function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
       lingju.hp = ljBefore
     end)
   end)
-  lu.assertEquals(noRedAsked, 0, "仅有黑牌无合法红色费用时不应询问竭缘")
+  lu.assertEquals(noRedAsked, 1)
+  lu.assertEquals(lingju:getCardIds("h"), { blackHand.id })
 
   -- 焚心：击杀副将为魏势力的 victim，候选应合并汉 + 魏并允许变更为魏将且保持灵雎汉势力。
   local offeredCandidates

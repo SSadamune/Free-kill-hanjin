@@ -81,7 +81,7 @@ ColumnLayout {
 
   MetroButton {
     Layout.alignment: Qt.AlignHCenter
-    text: Lua.tr("Close")
+    text: Lua.tr("qiao_fenshi_close")
     onClicked: Ltk.roomScene.closeInfoPopup()
   }
 }

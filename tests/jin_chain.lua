@@ -365,6 +365,15 @@ function Testqiao_jin_chain:testShunliuDiscardsDamagedAndChainedPlayers()
   end)
   for i = 1, 4 do clearCards(room, p(i)) end
 
+  local asked = false
+  skill_test.withSkillRequests(room, SHUNLIU, {
+    askToSkillInvoke = function() asked = true; return false end,
+  }, function()
+    inRoom(function()
+      room:damage {from = p(1), to = p(2), damage = 1, damageType = fk.FireDamage, skillName = "test"}
+    end)
+  end)
+  lu.assertFalse(asked, "没有角色可被弃牌时不询问顺流")
   local victimCard = giveHand(room, p(2), { { "qiao__slash", Card.Heart, 2 } })[1]
   local chainedCard = giveHand(room, p(3), { { "qiao__jink", Card.Spade, 4 } })[1]
   local selfCards = giveHand(room, p(1), {

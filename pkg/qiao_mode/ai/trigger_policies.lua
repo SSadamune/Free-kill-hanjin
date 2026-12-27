@@ -18,6 +18,7 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 local Heg = require "packages.hegemony.util"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+local Fangzhu = require "packages.qiao.pkg.qiao_mode.ai.fangzhu"
 
 local M = {}
 
@@ -344,6 +345,28 @@ local function weitunTargets(ai)
   return function(to) if total >= reserve then return values[to] end end, true
 end
 
+-- 奋激 draws before losing HP. Only our own hand is known. Reserve some
+-- value even for a successful 不屈 because it consumes another suit.
+local function fenjiCost(ai, target)
+  local p = ai.player
+  local loss, dying = Health.harm(ai, p, 0, 1)
+  if dying then loss = loss + Health.selfLoss(ai, 1) end
+  if p.hp == 2 then loss = loss + 2 end
+  if not Cost.effectable(p, "qiao__skill_wu013_1") or not Health.recoveryAllowed(p) then
+    return loss
+  end
+  local suits = {}
+  for _, id in ipairs(p:getPile("创")) do table.insertIfNeed(suits, Fk:getCardById(id).suit) end
+  local fresh = table.find(p:getCardIds("he"), function(id)
+    return not table.contains(suits, Fk:getCardById(id).suit)
+  end)
+  local draws = p:getMark("qiao__skill_wu013_1_dying-turn") + 1 + (target == p and 2 or 0)
+  if p:isHandAreaSealed() then draws = 0 end
+  local chance = fresh and 1 or 1 - (math.min(4, #suits) / 4) ^ draws
+  local protected = dying and Diplomacy.pointsPerCard or loss * 0.5
+  return -Personality.binaryValue(ai, chance, -protected, -loss)
+end
+
 function M.targetScore(ai, key, use)
   if key == "#qiao__skill_han016_2-targets" or key == "#qiao__skill_han016_2-invoke" then
     return weitunTargets(ai)
@@ -420,13 +443,7 @@ function M.targetScore(ai, key, use)
     end
   end
   if key == "#qiao__skill_wei014_2-choose" or key == "#qiao__skill_wei014_2-invoke" then
-    return function(target)
-      if ai:isFriend(target) and target ~= ai.player and not target.faceup
-        and not target:isHandAreaSealed() then return 2 * Income.unknown(ai, target) end
-      if target.faceup and #target:getCardIds("e") + target:getHandcardNum() <= 1 then
-        return ai:hostileScore(target, 8 - 2 * Income.unknown(ai, target))
-      end
-    end
+    return function(target) return Fangzhu.score(ai, target) end
   end
   if key == "#qiao__skill_wu016_1-extra" then
     return function(target)
@@ -448,10 +465,10 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_wu013_2-target" or key == "#qiao__skill_wu013_2-invoke" then
     local player = ai.player
     return function(target)
-      if player.hp <= 1 or not ai:isFriend(target) then return end
-      local trade = Cost.zhaxiangTrade(player) and 3 * Income.unknown(ai, player) or 0
-      local value = 2 * Income.unknown(ai, target) + trade - Health.harm(ai, player, 0, 1)
-      if value > (player.hp <= 2 and 2 or 0) then return value end
+      if not ai:isFriend(target) then return end
+      local trade = Cost.zhaxiangTrade(player) and Income.drawValue(ai, player, 3) or 0
+      local value = Income.drawValue(ai, target, 2) + trade - fenjiCost(ai, target)
+      if value > 0 then return value end
     end
   end
   if key == "#qiao__retinue_skill_xiyuanjun-target" or key == "#qiao__retinue_skill_xiyuanjun-invoke" then

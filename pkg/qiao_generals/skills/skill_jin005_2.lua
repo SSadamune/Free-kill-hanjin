@@ -7,6 +7,7 @@
 -- 纳入，不做全局去重。读取当前横置状态，不使用伤害前快照，也不使用
 -- DamageFinished 时机。弃牌由羊祜选择，目标只提供自己的牌。
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin005_2",
@@ -14,12 +15,21 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local function canDiscardFrom(player, to)
+  if not to or to.dead or to:isRemoved() then return false end
+  if to == player then
+    return Discard.check(player, {include_equip = true, skill_name = skill.name}).executable
+  end
+  -- 他人选弃不受目标自身的禁弃限制。
+  return not to:isNude()
+end
+
 --- 羊祜从一名角色手牌或装备区选择一张可弃置的牌弃置。
 ---@param room Room
 ---@param player ServerPlayer @ 羊祜
 ---@param target ServerPlayer
 local function discardOne(room, player, target)
-  if target == nil or target.dead or target:isRemoved() then return end
+  if not canDiscardFrom(player, target) then return end
   if target == player then
     room:askToDiscard(player, {
       min_num = 1, max_num = 1, include_equip = true, cancelable = false,
@@ -28,10 +38,7 @@ local function discardOne(room, player, target)
     })
     return
   end
-  local ids = table.filter(target:getCardIds("he"), function(id)
-    return not target:prohibitDiscard(id)
-  end)
-  if #ids == 0 then return end
+  local ids = target:getCardIds("he")
   local id = room:askToChooseCard(player, {
     target = target,
     flag = "he",
@@ -48,6 +55,9 @@ skill:addEffect(fk.Damage, {
     return target == player and not player.dead and player:hasSkill(skill.name)
       and data ~= nil and data.from == player
       and J.isAttributeDamage(data.damageType)
+      and (canDiscardFrom(player, data.to) or table.find(J.chainedAlivePlayers(player.room), function(to)
+        return canDiscardFrom(player, to)
+      end) ~= nil)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {

@@ -74,7 +74,7 @@ return {
       id = "qiao_heg__qun033", name = "蔡夫人",
       title = "梅谢未霜、襄江的蒲苇", kingdom = "qun",
       hp = 3, gender = "female",
-      guests = { "wei" }, companions = { "qiao_heg__qun_han030" },
+      guests = { "wei" }, companions = { "qiao_heg__qunhan030" },
       skills = {
         {
           id = "qiao__skill_qun033_1", name = "窃听",

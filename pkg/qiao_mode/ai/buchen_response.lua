@@ -73,7 +73,7 @@ end
 
 function M.choice(ai, name, choices)
   if name ~= "qiao__skill_jinwu055_2" or not table.contains(choices, "prey")
-    or not table.contains(choices, "damage") then return end
+    or not table.contains(choices, "damage1") then return end
   local event = Requests.context(ai, name)
   local responseTo = event and event.data.responseToEvent
   local gain = 0
@@ -83,7 +83,7 @@ function M.choice(ai, name, choices)
     end
   end
   local damage = Damage.enemyBenefit(ai, ai.room.current, 1, fk.NormalDamage, { source = ai.player }) or 0
-  return damage > gain and "damage" or "prey"
+  return damage > gain and "damage1" or "prey"
 end
 
 return M
