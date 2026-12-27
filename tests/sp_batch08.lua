@@ -340,6 +340,10 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     lu.assertEquals(bly:usedSkillTimes("qiao__skill_jin058_2", Player.HistoryGame), 0)
     lu.assertEquals(room:getCardArea(only.id), Card.PlayerHand)
 
+    local limeng = "qiao__skill_jin058_2"
+    skill_test.cancelHiddenSkill(room, bly, limeng, "#qiao__skill_jin058_2_select")
+    lu.assertEquals(room:getCardArea(only.id), Card.PlayerHand)
+
     -- (c) 实际发动〖离梦〗：弃置 1 张装备牌，选君刘备与 p1 依次互造 1 点伤害
     room:setPlayerProperty(cur, "hp", 3)
     room:setPlayerProperty(p1, "hp", 3)
@@ -349,6 +353,9 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     })
     bly.phase = Player.Finish
     room.logic:trigger(fk.EventPhaseStart, bly, { phase = Player.Finish })
+    lu.assertEquals(bly.general, "qiao_heg__jin058")
+    lu.assertEquals(bly:usedSkillTimes(limeng, Player.HistoryGame), 1)
+    lu.assertEquals(room:getCardArea(eq.id), Card.DiscardPile)
     lu.assertEquals(cur.hp, 2)
     lu.assertEquals(p1.hp, 2)
   end)

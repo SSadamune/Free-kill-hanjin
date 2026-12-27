@@ -60,7 +60,7 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
       prompt = "#qiao__skill_wei085_1-choose:::" .. data.card:toLogString(),
       cancelable = true,
       no_indicate = false,
-      extra_data = { cw = cw, ccw = ccw },
+      extra_data = { skillName = skill.name, cw = cw, ccw = ccw },
     })
     if ok and dat and dat.targets and #dat.targets > 0 then
       event:setCostData(self, { tos = dat.targets })

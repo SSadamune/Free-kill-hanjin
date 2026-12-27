@@ -182,6 +182,22 @@ function Testqiao_sp_batch07:testWei085TianyuSaodiAndYuanzhen()
   end)
 end
 
+function Testqiao_sp_batch07:testHiddenSaodiKeepsDuelSelectorPrivate()
+  inRoom(function()
+    local room = FkTest.room
+    local ty, target = room.players[1], room.players[4]
+    skill_test.installDualGenerals(room, ty, { main = "qiao_heg__wei085", deputy = "qiao_test__wei_2", kingdom = "wei" })
+    for _, p in ipairs(room.players) do clearCards(p) end
+    local duel = give(ty, "qiao__duel", Card.Spade, 1)
+    local hp = target.hp
+    skill_test.cancelHiddenSkill(room, ty, "qiao__skill_wei085_1", "#qiao__skill_wei085_1_select", function()
+      ty.phase = Player.Play
+      room:useCard { from = ty, tos = { target }, card = duel }
+    end)
+    lu.assertEquals(target.hp, hp - 1)
+  end)
+end
+
 function Testqiao_sp_batch07:testWei085SaodiClientAddsDuelTargetsOnShortestPath()
   local room = FkTest.room
   local players = room.players

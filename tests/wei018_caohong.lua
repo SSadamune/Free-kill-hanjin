@@ -137,6 +137,15 @@ local function discardWithHuyuan(room, player, owner, recipient, reply)
   return flag, uiData
 end
 
+function Testqiao_wei018_caohong:testEmptyHandHuyuanKeepsHiddenFocusPrivate()
+  lu.assertTrue(p(1):isNude())
+  local ok, err
+  inRoom(function()
+    ok, err = pcall(skill_test.cancelHiddenSkill, FkTest.room, p(1), HUYUAN, "#qiao__skill_wei018_1_active")
+  end)
+  assert(ok, err)
+end
+
 function Testqiao_wei018_caohong:testHuyuanPromptsButRejectsBasicCards()
   local room, player = FkTest.room, p(1)
   local id = give(player, "qiao__jink")

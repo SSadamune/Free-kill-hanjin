@@ -208,14 +208,21 @@ function M.dianhouSlashValue(ai, card, target)
   if net > 0 then return rank, net end
 end
 
+local function slashTargetMatches(ai, card, predicate)
+  local player, extra = ai.player, ai.handler.extra_data
+  local skill, ids = card:getSkill(player), Card:getIdList(card)
+  -- 候选列表不检查〖豹烈〗等技能对首目标的次数限制。
+  return table.find(card:getAvailableTargets(player, extra), function(target)
+    return skill:targetFilter(player, target, {}, ids, card, extra) and predicate(card, target)
+  end) ~= nil
+end
+
 local function dianhouSlashMatches(ai, predicate)
   if ai.command ~= "PlayCard" or ai.player:getMark(Dianhou.mark) <= 0
     or not table.contains(ai:getEnabledSkills(), Dianhou.skill) then return false end
   local card = Fk:cloneCard("qiao__slash")
   card.skillName = Dianhou.skill
-  return table.find(card:getAvailableTargets(ai.player, ai.handler.extra_data), function(target)
-    return predicate(card, target)
-  end) ~= nil
+  return slashTargetMatches(ai, card, predicate)
 end
 
 function M.hasDianhouSlash(ai)
@@ -234,10 +241,7 @@ local function analepticWorth(ai, analeptic)
     return after and after - cost - before >= price
   end
   return table.find(ai:getEnabledCards("slash"), function(id)
-    local card = Fk:getCardById(id)
-    return table.find(card:getAvailableTargets(ai.player, ai.handler.extra_data), function(target)
-      return gainsEnough(card, target)
-    end) ~= nil
+    return slashTargetMatches(ai, Fk:getCardById(id), gainsEnough)
   end) ~= nil or dianhouSlashMatches(ai, gainsEnough)
 end
 

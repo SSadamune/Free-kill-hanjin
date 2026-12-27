@@ -1,5 +1,5 @@
 -- Shared deterministic national-war fixtures for skill suites.
--- Public API: installDualGenerals, installBlankGenerals, observeDeathed, withSkillRequests.
+-- Public API: installDualGenerals, installBlankGenerals, cancelHiddenSkill, observeDeathed, withSkillRequests.
 -- Return values are not part of the API; callers must not rely on them.
 -- Room-mutating helpers must be called inside FkTest.runInRoom; they never
 -- install process globals of their own.
@@ -73,6 +73,39 @@ function M.installBlankGenerals(room, kingdoms)
       kingdom = kingdom,
     })
   end
+end
+
+--- Observe the native selector and its public focus before a hidden skill is cancelled.
+function M.cancelHiddenSkill(room, player, name, selector, trigger)
+  checkRoom(room)
+  player:hideGeneral(true)
+  player:hideGeneral(false)
+  room:setPlayerProperty(player, "kingdom", "unknown")
+  player:prelightSkill(name, true)
+  room:setCurrent(player)
+  local private, public = {}, {}
+  FkTest.setRoomBreakpoint(player, "AskForUseActiveSkill", function(data)
+    table.insert(private, { data[1], data[3] })
+    return false
+  end)
+  local broadcast = room.doBroadcastNotify
+  function room:doBroadcastNotify(command, data, recipients)
+    if command == "MoveFocus" and self.current_request.command == "AskForUseActiveSkill" then
+      table.insert(public, { data[1], data[2] })
+    end
+    return broadcast(self, command, data, recipients)
+  end
+  FkTest.setNextReplies(player, { "__cancel" })
+  local ok, err = pcall(trigger or function()
+    player.phase = Player.Finish
+    room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Finish })
+  end)
+  room.doBroadcastNotify = broadcast
+  if not ok then error(err, 0) end
+  lu.assertEquals(private, { { selector, true } })
+  lu.assertEquals(public, { { table.map(room.alive_players, Util.IdMapper), "" } })
+  lu.assertEquals({ player.general, player.deputyGeneral }, { "anjiang", "anjiang" })
+  lu.assertEquals(player:usedSkillTimes(name, Player.HistoryGame), 0)
 end
 
 --- Observe each death once after burial and rewards, before any Deathed skill triggers.

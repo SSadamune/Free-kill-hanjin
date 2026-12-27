@@ -30,6 +30,7 @@ skill:addEffect(fk.EventPhaseStart, {
       skill_name = "#qiao__skill_jin058_2_select",
       prompt = "#qiao__skill_jin058_2-ask",
       cancelable = true,
+      extra_data = { skillName = skill.name },
     })
     if ok and dat and #(dat.cards or {}) == 1 and #(dat.targets or {}) == 2
       and SharedDiscard.canPay(player, dat.cards, SP.LIMENG_COST)

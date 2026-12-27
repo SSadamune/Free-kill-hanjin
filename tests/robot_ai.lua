@@ -2242,6 +2242,60 @@ function Testqiao_robot_ai:testFenyueChoosesLowPindianCardForForcedFireSlash()
   end)
 end
 
+local function restrictedSlashWine(general, kingdom, chained)
+  scenario(function(room, player, enemy, ally)
+    skillTest.installDualGenerals(room, player, {
+      main = general, deputy = "qiao_test__" .. kingdom .. "_2", kingdom = kingdom, hp = 3,
+    })
+    player.serverplayer:setState(fk.Player_Robot)
+    for _, other in ipairs(room:getOtherPlayers(player)) do
+      other:throwAllCards("he")
+      room:setPlayerProperty(other, "hp", 2)
+      room:setPlayerProperty(other, "shield", 0)
+      if other ~= enemy then
+        room:setPlayerProperty(other, "kingdom", other == ally and kingdom or "unknown")
+      end
+    end
+    room:setPlayerProperty(ally, "hp", 3)
+    if chained then
+      player:setSkillUseHistory("qiao__skill_jin017_2", 1, Player.HistoryGame) -- 排除〖遄征〗
+      ally:setChainState(true)
+    end
+    player:addCardUseHistory("slash", 1)
+    local slash = give(room, player, "qiao__thunder__slash", 8, Card.Club)
+    local wine = give(room, player, "qiao__analeptic", 9, Card.Spade)
+    lu.assertTrue(player:canUseTo(slash, ally))
+    lu.assertNotIsTrue(player:canUseTo(slash, enemy))
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+    lu.assertEquals(room:getCardArea(wine.id), Card.PlayerHand)
+
+    -- Shift the bypass to the enemy without changing the cards or resetting use history.
+    if chained then
+      ally:setChainState(false)
+      enemy:setChainState(true)
+    else
+      room:setPlayerProperty(enemy, "hp", 3)
+    end
+    local hp = enemy.hp
+    local drink = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(drink.card, wine.id)
+    room:useCard(room:handleUseCardReply(player, drink))
+    local attack = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(attack.card, slash.id)
+    lu.assertEquals(attack.targets, { enemy.id })
+    room:useCard(room:handleUseCardReply(player, attack))
+    lu.assertEquals(enemy.hp, hp - 2)
+  end)
+end
+
+function Testqiao_robot_ai:testAnalepticChecksBaolieFirstTarget()
+  restrictedSlashWine("qiao_heg__shuwei041", "wei", false)
+end
+
+function Testqiao_robot_ai:testAnalepticChecksZongrongFirstTarget()
+  restrictedSlashWine("qiao_heg__jin017", "jin", true)
+end
+
 function Testqiao_robot_ai:testAnalepticRequiresEnoughExpectedExtraDamage()
   scenario(function(room, player, enemy)
     local alternative = slashArmorTargets(room, player, enemy, "qiao__eight_diagram")

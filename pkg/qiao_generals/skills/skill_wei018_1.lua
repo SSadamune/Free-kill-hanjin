@@ -94,6 +94,7 @@ skill:addEffect(fk.EventPhaseStart, {
       skill_name = AUX,
       prompt = "#qiao__skill_wei018_1-place",
       cancelable = true,
+      extra_data = { skillName = skill.name },
     })
     if success and dat and #dat.targets == 1 and #dat.cards == 1
       and table.contains(player:getCardIds("he"), dat.cards[1]) and canPlace(dat.targets[1], dat.cards[1]) then
