@@ -131,13 +131,10 @@ skill:addEffect("active", {
           return table.contains(t:getCardIds("he"), cid)
         end)
         if #presentIds > 0 then
-          local before = {}
-          for _, cid in ipairs(presentIds) do before[cid] = true end
-          room:throwCard(presentIds, skill.name, t, player)
-          local after = t:getCardIds("he")
-          for cid in pairs(before) do
-            if not table.contains(after, cid) then
-              actual = actual + 1
+          for _, move in ipairs(SharedDiscard.discardFrom(player, t, presentIds, skill.name)) do
+            if move.from == t and not (move.to == t and
+              (move.toArea == Card.PlayerHand or move.toArea == Card.PlayerEquip)) then
+              actual = actual + #move.moveInfo
             end
           end
         end

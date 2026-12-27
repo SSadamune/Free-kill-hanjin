@@ -221,6 +221,28 @@ function Testqiao_qun_cards:testKuangfuChecksActorAndRequiresSlash()
   lu.assertEquals(room():getCardArea(mine), Card.PlayerEquip)
 end
 
+function Testqiao_qun_cards:testKuangfuPreventedDiscardStillSlashesWithoutDraw()
+  local user, target = p(1), p(2)
+  grant(user, KUANGFU)
+  grant(user, "qiao__skill_shu007_2")
+  clearCards(user)
+  clearCards(target)
+  local sword = give(user, "qiao__qinggang_sword", Card.Spade, 6)
+  inRoom(function()
+    room():moveCardTo({ sword }, Card.PlayerEquip, user, fk.ReasonPut, "test", nil, true)
+    room().current, user.phase = user, Player.Play
+    target.hp = target.maxHp
+  end)
+  FkTest.setNextReplies(target, { "" })
+  FkTest.setNextReplies(user, { FkTest.ReplyChooseCards({ sword }), FkTest.ReplyChoosePlayer({target}) })
+  skill_test.withSkillRequests(room(), KUANGFU, {
+    askToChooseCard = function() return sword end,
+  }, function() runActiveSkill(user, KUANGFU, {}, {}) end)
+  lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
+  lu.assertEquals(target.hp, target.maxHp - 1)
+  lu.assertEquals(user:getHandcardNum(), 0)
+end
+
 -- 狂斧弃置自己的装备且本次【杀】造成伤害：摸两张牌。
 function Testqiao_qun_cards:testKuangfuOwnEquipmentDamageDrawsTwo()
   local p1, p2 = p(1), p(2)

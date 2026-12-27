@@ -4,6 +4,7 @@ local A = {}
 local Config = require "packages.qiao.pkg.qiao_mode.rules.config"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
 local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local states = setmetatable({}, { __mode = "k" })
 local supportContexts = setmetatable({}, { __mode = "k" })
 local conditions = { "fujia", "canqu", "zhuzhan", "kongchao", "gujun" }
@@ -515,15 +516,16 @@ function A.askForSupport(room, use, entry, onlyFrom)
     if not winner then return false end
     local id, top = validSupportCard(winner, use, req:getResult(winner))
     if id then
+      local discarded = 0
       if top or winner == use.from then
         room:useSkill(winner, Fk.skills[JIEZHAO], function()
           if top then room:moveCardTo(id, Card.DrawPile, nil, fk.ReasonPut, JIEZHAO, nil, false, winner)
-          else room:throwCard(id, JIEZHAO, winner, winner) end
+          else discarded = Discard.discardAndCount(winner, {id}, JIEZHAO) end
         end)
       else
-        room:throwCard(id, "#qiao_adaptation_rule", winner, winner)
+        discarded = Discard.discardAndCount(winner, {id}, "#qiao_adaptation_rule")
       end
-      if (top and room:getCardArea(id) == Card.DrawPile) or (not top and not table.contains(winner:getCardIds("h"), id)) then
+      if (top and room:getCardArea(id) == Card.DrawPile) or discarded > 0 then
         return true, { player = winner.id, card = id }
       end
     end

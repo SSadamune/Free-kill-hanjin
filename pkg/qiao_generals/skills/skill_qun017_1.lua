@@ -9,6 +9,7 @@
 --   * 是自己的牌且造成伤害：摸两张牌。
 -- 不以本回合其他【杀】的伤害代替，也不在声明用牌时提前终止。
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun017_1",
@@ -97,8 +98,9 @@ skill:addEffect("active", {
       prompt = "#qiao__skill_qun017_1-card",
     })
     if not table.contains(availableEquipment(player, owner), cardId) then return end
-    local fromSelf = owner == player
-    room:throwCard({ cardId }, skill.name, owner, player)
+    local moves = Discard.discardFrom(player, owner, { cardId }, skill.name)
+    -- 移动被防止仍须用杀，但没有弃置过的牌可建立后续分支。
+    local mark = moves[1] and { user = player.id, self = moves[1].from == player }
 
     -- 弃置后重新计算目标与最大目标数（可能失去方天画戟等来源）。
     local targets = slashTargets(room, player)
@@ -118,7 +120,7 @@ skill:addEffect("active", {
     if tos == nil or #tos == 0 then return end
 
     C.useVirtualCard(room, player, SLASH, nil, tos, skill.name, nil, {
-      [MARK] = { user = player.id, self = fromSelf },
+      [MARK] = mark,
     }, slashPolicy())
   end,
 })

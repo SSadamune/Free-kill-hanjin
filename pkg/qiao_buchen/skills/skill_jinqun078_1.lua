@@ -1,4 +1,5 @@
 local Placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_jinqun078_1", tags = { Skill.Compulsory } }
 skill.qiaoImplemented = true
 local function equipments(room, data, p)
@@ -36,8 +37,8 @@ local function discardEquip(p, n)
       }
     )
   end
-  p.room:throwCard(ids, skill.name, p, p)
-  return table.filter(ids, function(id) return not table.contains(p:getCardIds("e"), id) end)
+  local _, discarded = Discard.discardAndCount(p, ids, skill.name)
+  return table.filter(ids, function(id) return discarded[id] end)
 end
 skill:addEffect(fk.AfterCardsMove, {
   can_trigger = function(self, event, target, p, data)

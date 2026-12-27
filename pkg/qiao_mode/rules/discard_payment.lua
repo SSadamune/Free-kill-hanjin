@@ -126,6 +126,31 @@ function M.discardSkillPile(skill, player)
   return cards
 end
 
+-- 只查这次操作的直接移动。〖天钺〗、〖天授〗可拆分并改写去向和技能名。
+local function discardMoves(room, actor, discard)
+  local logic = room.logic
+  local before, parent = logic.current_event_id, logic:getCurrentEvent()
+  discard()
+  local moves = {}
+  logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+    if e.parent ~= parent or e.interrupted then return false end
+    for _, move in ipairs(e.data) do
+      if move.proposer == actor and move.moveReason == fk.ReasonDiscard and #move.moveInfo > 0 then
+        table.insert(moves, move)
+      end
+    end
+    return #moves > 0
+  end, before)
+  return moves
+end
+
+-- 指定角色为弃置执行者。发生〖挽危〗等替换时，以移动记录中的持有者和实体为准。
+function M.discardFrom(actor, owner, ids, name)
+  return discardMoves(actor.room, actor, function()
+    actor.room:throwCard(ids, name, owner, actor)
+  end)
+end
+
 -- 记录这次支付前的持有者和区域，核对同一直接移牌事件中的所有移动分组。
 -- 嵌套弃牌、牌移动后的再利用，以及被取消的移动均不能冒充本次支付。
 local function countActualDiscards(room, payer, ids, discard)
@@ -135,28 +160,18 @@ local function countActualDiscards(room, payer, ids, discard)
     local area = room:getCardArea(id)
     sources[id] = {owner = owner, area = area, pile = area == Card.PlayerSpecial and owner:getPileNameOfId(id)}
   end
-  local logic = room.logic
-  local before, parent = logic.current_event_id, logic:getCurrentEvent()
-  discard()
   local count, moved = 0, {}
-  logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
-    if e.parent ~= parent or e.interrupted then return false end
-    for _, move in ipairs(e.data) do
-      -- 〖天钺〗、〖天授〗可拆分并改写去向，移动记录的技能名也可能改变。
-      if move.proposer == payer and move.moveReason == fk.ReasonDiscard then
-        for _, info in ipairs(move.moveInfo) do
-          local source = sources[info.cardId]
-          if source and move.from == source.owner and info.fromArea == source.area
-            and (source.area ~= Card.PlayerSpecial or info.fromSpecialName == source.pile) then
-            count = count + 1
-            moved[info.cardId] = true
-            sources[info.cardId] = nil
-          end
-        end
+  for _, move in ipairs(discardMoves(room, payer, discard)) do
+    for _, info in ipairs(move.moveInfo) do
+      local source = sources[info.cardId]
+      if source and move.from == source.owner and info.fromArea == source.area
+        and (source.area ~= Card.PlayerSpecial or info.fromSpecialName == source.pile) then
+        count = count + 1
+        moved[info.cardId] = true
+        sources[info.cardId] = nil
       end
     end
-    return count == #ids
-  end, before)
+  end
   return count, moved
 end
 

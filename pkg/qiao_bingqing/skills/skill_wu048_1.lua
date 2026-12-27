@@ -23,7 +23,7 @@ skill:addEffect("active", {
     end)[1]
     if not discard or discard.interrupted then return end
     local discardedJink = table.find(discard.data, function(move)
-      return move.skillName == skill.name and move.moveReason == fk.ReasonDiscard and move.toArea == Card.DiscardPile
+      return move.proposer == p and move.moveReason == fk.ReasonDiscard
         and table.find(move.moveInfo, function(info) return info.beforeCard.trueName == "jink" end)
     end)
     if not discardedJink and not (before and not to:inMyAttackRange(p)) then return end
