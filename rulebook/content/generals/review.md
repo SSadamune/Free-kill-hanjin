@@ -9,7 +9,7 @@
 | <a id="shuangxiong"></a>1 | [群 QUN005 颜良&文丑〖双雄〗](standard/qun.md#qun005) | 同一回合先后弃置红、黑牌后，[两种转化许可并存](../../../docs/rules/generals/qun005-yanliangwenchou.md#双雄)。 |
 | <a id="guanxing"></a>2 | [蜀 SHU004 诸葛亮〖观星〗](standard/shu.md#shu004) | 每次卜算时重算在场角色数，并[检查〖承志〗是否仍对该〖观星〗生效](../../../docs/rules/generals/shu004-zhugeliang.md#观星)。 |
 | <a id="tieqi"></a>3 | [蜀 SHU006 马超〖铁骑〗](standard/shu.md#shu006) | 没有手牌时不能完成展示，[不能仅弃置装备来保留响应资格](../../../docs/rules/generals/shu006-machao.md#铁骑)。 |
-| <a id="mouduan"></a>4 | [吴 WU003 吕蒙〖谋断〗](standard/wu.md#wu003) | 两项条件均满足且没有〖涉猎〗时，[即使无牌可移动也可发动并获得〖涉猎〗](../../../docs/rules/generals/wu003-lvmeng.md)。 |
+| <a id="mouduan"></a>4 | [吴 WU003 吕蒙〖谋断〗](standard/wu.md#wu003) | [满足任一用牌条件即可发动](../../../docs/rules/generals/wu003-lvmeng.md)。发动后可不移牌。两项均满足且没有〖涉猎〗时，获得〖涉猎〗。 |
 | <a id="tairan"></a>5 | [晋 JIN002 司马师〖泰然〗](standard/jin.md#jin002) | [回合结束前逐次结算](../../../docs/rules/generals/jin002-simashi.md#泰然)，跳过结束阶段不影响后续。 |
 | <a id="wuku"></a>6 | [晋 JIN006 杜预〖武库〗](zhen/jin.md#jin006) | [向前追溯本回合最近使用的基本牌或普通锦囊牌](../../../docs/rules/generals/jin006-duyu.md#武库)，跳过装备牌和延时锦囊牌。 |
 | <a id="shangshi"></a>7 | [晋 JIN010 张春华〖伤逝〗](standard/jin.md#jin010) | [转化冰【杀】](../../../docs/rules/generals/jin010-zhangchunhua.md#伤逝)时可单用【木牛流马】上的“辎”或与手牌合用。比较手牌数时不计入“辎”。 |
