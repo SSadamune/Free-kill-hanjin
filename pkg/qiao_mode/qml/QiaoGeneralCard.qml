@@ -6,8 +6,14 @@ GeneralCardItem {
   id: card
   required property string generalName
   property var scene
-  readonly property var appearance: Ltk.roomScene?.generalCardPresentation?.appearanceFor(dataModel?.known
-    ? dataModel.name : "")
+  property var personalFactions
+  readonly property var appearance: {
+    const name = dataModel?.known ? dataModel.name : "";
+    const normal = Ltk.roomScene?.generalCardPresentation?.appearanceFor(name);
+    if (name && personalFactions !== undefined)
+      return { picture: normal?.picture, factions: personalFactions };
+    return normal;
+  }
 
   dataModel: Ltk.createGeneralCardModel(generalName)
 

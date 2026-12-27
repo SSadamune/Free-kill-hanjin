@@ -1,5 +1,6 @@
 -- 汉晋使用引擎的客户端注册接口提供技能交互，不修改本体请求处理类。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local BaseClient = require "ltk.client.client"
 local AbstractRoom = require "ltk.core.room.abstract_room"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
@@ -260,6 +261,7 @@ function QiaoClient:handleSetPlayerMark(data)
     return
   end
   BaseClient.handleSetPlayerMark(self, data)
+  if mark == "@@qiao_renwo" then self:notifyUI("QiaoGuestFactionsChanged", {}) end
   if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("QiaoCiChanged", { playerId }) end
   if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
     if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
@@ -543,10 +545,18 @@ function QiaoClient:syncStartRoster(data)
   self:notifyUI("QiaoNewGame", {})
 end
 
+function QiaoClient:arrangeSeats(circle)
+  BaseClient.arrangeSeats(self, circle)
+  -- 引擎只重排 players 与 next。选将期间〖肇始〗还要同步按存活座次取人的查询。
+  if self.settings and Modes.inRoom(self) and not self:getBanner("qiao_selection_finished") then
+    self.alive_players = table.filter(self.players, function(player) return not player.dead end)
+  end
+end
+
 function QiaoClient:initialize(client)
   BaseClient.initialize(self, client)
   installRoomSummary()
-  self.lockedPairing = nil
+  self.selectionPairing = nil
   self:addCallback("QiaoStartRoster", self.syncStartRoster)
   self:addRequestHandler("PlayCard", QiaoPlayCard)
   self:addRequestHandler("AskForUseCard", QiaoUseCard)
@@ -612,6 +622,7 @@ function QiaoClient:handleSetBanner(data)
     self:notifyUI("QiaoDiscardChanged", {})
   end
   if data[1] == "qiao_selection_finished" or data[1] == "RoundCount" then
+    self.selectionPairing = nil
     self:notifyUI("QiaoSelectionFinished", {})
   end
   if data[1] == Personality.nameBanner then
@@ -673,8 +684,10 @@ function QiaoClient:displayCardFactions()
   return result
 end
 
-function QiaoClient:guessableKingdoms()
+function QiaoClient:guessableKingdoms(playerId)
   local allowed = self:getBanner("all_kingdoms")
+  local player = playerId and self:getPlayerById(playerId)
+  if Hermit.renwo(player) then allowed = Hermit.kingdoms(self) end
   if type(allowed) ~= "table" or #allowed == 0 then return {} end
   local result = { "unknown" }
   for _, kingdom in ipairs(allowed) do
@@ -786,6 +799,18 @@ local function isQiaoMode()
   local room = Fk:currentRoom()
   if room == nil or type(room.getSettings) ~= "function" then return false end
   return Modes.inRoom(room)
+end
+
+-- 选将悬浮框和原生详情都不传 player，不能仅依赖技能的 dynamic_desc。
+local getGeneralDetail = LtkUI.getGeneralDetail
+function LtkUI:getGeneralDetail(name)
+  local detail = getGeneralDetail(self, name)
+  if name == Hermit.ys006 and isQiaoMode() and not Guest.replacementEnabled(Fk:currentRoom()) then
+    for _, skill in ipairs(detail.skill) do
+      if skill.name == "qiao__skill_ys006_1" then skill.description = Fk:translate(":" .. skill.name .. "_plain") end
+    end
+  end
+  return detail
 end
 
 local function notifyCardUseHistory(client, data)
@@ -978,13 +1003,15 @@ end
 
 local getSameGenerals = LtkUI.getSameGenerals
 function LtkUI:getSameGenerals(name)
-  local names = getSameGenerals(self, name)
   local room = Fk:currentRoom()
-  local pairing = room and room.lockedPairing
-  if pairing then
-    return table.filter(names, function(alternative) return pairing[alternative] ~= nil end)
-  end
-  return names
+  local pairing = room and room.selectionPairing
+  if not pairing then return getSameGenerals(self, name) end
+  -- 同名弹窗按服务端给本人的配将表列出版本。发动〖任我〗后可切换到禁选势力版本，也可切回。
+  local general = Fk.generals[name]
+  if not general or not pairing[name] then return {} end
+  return table.filter(Fk.same_generals[general.trueName] or {}, function(other)
+    return other ~= name and pairing[other] ~= nil
+  end)
 end
 
 function QiaoClient:virtualCardPicture(name)
@@ -1038,14 +1065,16 @@ function QiaoClient:notifyUI(command, data)
   elseif command == "CancelRequest" or command == "GameOver" or command == "ChangeSelf" then
     BaseClient.notifyUI(self, "QiaoSelectionHint", { 0, 0 })
   end
-  if self.settings and Modes.isLocked(self:getSettings("gameMode")) then
+  if self.settings and Modes.inRoom(self) then
     if command == "CustomDialog" then
       local model = data.component and data.component.model
       local extra = model and model.prop and model.prop.extraData
-      self.lockedPairing = extra and extra.locked and extra.pairing or nil
+      self.selectionPairing = extra and (extra.locked or extra.yinshi) and extra.pairing or nil
+    elseif command == "UpdateMiniGame" and data[1] == "yinshi" then
+      self.selectionPairing = data[2].pairing
     elseif command == "CancelRequest" or command == "GameStart" or command == "GameOver"
       or command == "ChangeSelf" then
-      self.lockedPairing = nil
+      self.selectionPairing = nil
     end
   end
   if command == "SetPlayerMark" and SkillStatus.watches(data[2]) and isQiaoMode() then

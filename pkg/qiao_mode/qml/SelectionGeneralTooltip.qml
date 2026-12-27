@@ -67,7 +67,7 @@ Rectangle {
       text: {
         if (!tip.visible) return "";
         const name = tip.general;
-        const factions = Ltk.roomScene?.generalCardPresentation?.appearanceFor(name).factions;
+        const factions = tip.card?.personalFactions ?? Ltk.roomScene?.generalCardPresentation?.appearanceFor(name).factions;
         return Links.generalText(null, null, [{name, factions, detail: Ltk.getGeneralDetail(name)}],
           key => Lua.tr(key), true);
       }

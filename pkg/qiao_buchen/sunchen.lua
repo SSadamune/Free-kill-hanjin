@@ -1,4 +1,5 @@
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local M = { pile = "@qiao_shilu", factions = "@qiao_shilu_factions" }
 
@@ -10,7 +11,7 @@ function M.store(room, player, names, skill)
   local cards = table.simpleClone(player:getTableMark(M.pile))
   for _, name in ipairs(names) do
     table.insertIfNeed(cards, name)
-    while table.removeOne(room.general_pile, name) do end
+    Hermit.take(room, name)
   end
   local choices, factions
   repeat

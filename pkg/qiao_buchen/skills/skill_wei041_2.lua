@@ -44,7 +44,7 @@ skill:addEffect(fk.EventPhaseEnd, {
     local room, to = p.room, event:getCostData(self).tos[1]
     local pile = p:getTableMark(J.mark)
     local choices = table.filter(pile, function(name)
-      return table.contains(J.kingdoms(room, name), to.kingdom)
+      return table.contains(J.kingdoms(room, name, to), to.kingdom)
     end)
     if
       not Exchange.isLordPosition(to, false)

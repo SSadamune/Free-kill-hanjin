@@ -45,6 +45,8 @@ QtObject {
     if (cover) {
       return { factions: [Ltk.getGeneralData(name).kingdom], cover: cover };
     }
+    if (/^qiao_heg__ys00[1-6]$/.test(name))
+      return { picture: GuestIllustration.picture(name, enabledInContext), factions: [] };
     if (inRoom) {
       const resolved = factions?.[name];
       return {

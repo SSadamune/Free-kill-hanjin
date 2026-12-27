@@ -148,14 +148,16 @@ function M.first_lord(kingdom)
 end
 
 --- 君主与所属势力的武将成对。房间内采用本局可用的主客势力。
-function M.lord_companion(lord, other, room, kingdom)
+function M.lord_companion(lord, other, room, kingdom, player)
   local version = M.lords[lord.name]
   if not version or lord == other then return false end
   local allowed = room and room:getBanner("all_kingdoms")
   local factions = Ban.affiliations(other)
   if version.wildLord then return #factions > 1 end
   if allowed and #allowed > 0 then
-    local resolved = Guest.resolve(other.name, allowed, Guest.replacementEnabled(room))
+    local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
+    local resolved = Hermit.renwo(player) and Guest.personal(room, other.name, false)
+      or Guest.resolve(other.name, allowed, Guest.replacementEnabled(room))
     factions = resolved and resolved.kingdoms or {}
   end
   return table.find(version.kingdoms, function(faction)

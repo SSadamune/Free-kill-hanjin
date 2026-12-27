@@ -98,6 +98,7 @@ def run():
             return name === "武将1" ? {kingdom: "wei", subkingdom: "wu", package: "君临天下", prefix: "势", maxHp: 3}
               : {kingdom: "shu", package: "标准包", prefix: "标", maxHp: 4};
           }
+          function getGeneralDetail(name) { return {kingdom: getGeneralData(name).kingdom, companions: [], skill: []}; }
           function createGeneralCardModel(name) { return {name: name}; }
         """), encoding="utf-8")
         (directory / "Fk/Lua.qml").write_text("""pragma Singleton
@@ -122,6 +123,7 @@ QtObject {
         (qml / "QiaoGeneralCard.qml").write_text("""import QtQuick
 Item {
   required property string generalName
+  property var personalFactions
   property bool selectable
   property bool selected
   property bool chosenInBox
@@ -220,6 +222,13 @@ Item {
         js("reopened.destroy(); reopened = changeDialog.createObject(contentItem)")
         QTest.qWait(60)
         assert not any(i.property("text") == "刷新" for i in visible_items(window.contentItem()))
+        # Renwo can override the factions for one candidate without changing the catalog.
+        assert js("reopened.descriptionFor('武将1')") == "<b>魏 武将1</b>"
+        js("reopened.personalFactions = {'武将1': ['jin', 'wu']}")
+        assert js("reopened.descriptionFor('武将1')") == "<b>晋／吴 武将1</b>"
+        assert js("reopened.descriptionFor('武将2')") == "<b>蜀 武将2</b>"
+        js("reopened.personalFactions = ({})")
+        assert js("reopened.descriptionFor('武将1')") == "<b>魏 武将1</b>"
         field = next(i for i in visible_items(window.contentItem()) if i.objectName() == "debugGeneralSearch")
         assert center(field).x() > window.width() / 2
         for query, expected in (("武将12", 1), ("魏", 2), ("势力:晋&势包", 1),

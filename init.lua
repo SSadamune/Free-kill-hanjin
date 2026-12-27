@@ -36,6 +36,7 @@ local packages = {
   (require "packages.qiao.pkg.qiao_miaoxian"),
   (require "packages.qiao.pkg.qiao_identities"),
   (require "packages.qiao.pkg.qiao_cards"),
+  (require "packages.qiao.pkg.qiao_yinshi"),
   table.unpack(modes),
 }
 
