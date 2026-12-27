@@ -49,15 +49,20 @@ function M.extract(room, locked)
   return candidates
 end
 
-function M.reserve(room, names)
-  local extra = {}
-  for _, name in ipairs(names) do
+function M.reserve(room, plan)
+  -- 普通将池先占牌位。开启同名替换时，禁选版本不能再从备牌发给另一席。
+  local extra, occupied = {}, {}
+  local separate = room:getSettings("disableSameConvert")
+  local function slot(g) return separate and g.name or g.trueName end
+  for _, name in ipairs(plan.kept) do occupied[slot(Fk.generals[name])] = true end
+  for _, name in ipairs(plan.excluded) do
     local g = Fk.generals[name]
-    if g and not codes[name] and g.kingdom ~= "wild"
+    if g and not occupied[slot(g)] and not codes[name] and g.kingdom ~= "wild"
       and not table.contains(room.disabled_generals or {}, name)
       and not table.contains(room.disabled_packs or {}, g.package.name)
       and table.find(Ban.affiliations(g), function(k) return table.contains(M.kingdoms(room), k) end) then
-      table.insertIfNeed(extra, name)
+      occupied[slot(g)] = true
+      table.insert(extra, name)
     end
   end
   room:setTag(M.reserveKey, extra)

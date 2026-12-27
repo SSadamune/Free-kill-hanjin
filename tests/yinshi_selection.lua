@@ -229,6 +229,25 @@ function Testqiao_yinshi_selection:testRenwoDeclineReplacesOnlyInvalid()
   end)
 end
 
+function Testqiao_yinshi_selection:testRenwoReserveSharesOneSlotWhenBothZhaoVersionsAreBanned()
+  run(function(room)
+    local standard, loyalty = id("jin003"), id("jinwei003")
+    room:setBanner("all_kingdoms", { "shu", "wu", "qun", "han" })
+    local settings = room.getSettings
+    function room:getSettings(key)
+      if key == "disableSameConvert" or key == "qiao_guest_replacement" then return false end
+      return settings(self, key)
+    end
+    local plan = { kept = {}, excluded = { standard, loyalty } }
+    H.reserve(room, plan)
+    lu.assertEquals(#room:getTag(H.reserveKey), 1)
+    -- 被房主禁用的牌不占牌位，仍可发同名的另一版。
+    room.disabled_generals = { standard }
+    H.reserve(room, plan)
+    lu.assertEquals(room:getTag(H.reserveKey), { loyalty })
+  end)
+end
+
 function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandidates()
   run(function(room, p, a)
     banWeiShu(room)
@@ -238,7 +257,7 @@ function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandid
       return settings(self, key)
     end
     room.general_pile = { huatuo, lvbu }
-    H.reserve(room, { caocao, xiahou })
+    H.reserve(room, { kept = room.general_pile, excluded = { caocao, xiahou } })
     room.disabled_generals = { caocao, xiahou }
     local session = request(room, { [p] = { H.ys006, caocao, xiahou, huatuo, lvbu } })
     lu.assertTrue(act(p, "ys006"))
@@ -270,7 +289,7 @@ function Testqiao_yinshi_selection:testShiluConsumesRenwoReserveBeforeDiscard()
     room:setPlayerMark(p, "__heg_wild", 1)
     room:setBanner("all_kingdoms", { "wu", "shu", "qun", "jin" })
     room.general_pile = { chosen, id("shu004") }
-    H.reserve(room, { xiahou, caocao })
+    H.reserve(room, { kept = room.general_pile, excluded = { xiahou, caocao } })
     room.disabled_generals = { xiahou, caocao }
     Discard.add(room, { caocao })
     lu.assertEquals(room:getTag(H.reserveKey), { xiahou })

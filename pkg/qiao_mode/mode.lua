@@ -249,7 +249,7 @@ function M.create(base, name)
       end
       room:setBanner("all_kingdoms", plan.allowed)
       room:setBanner("qiao_banned_kingdoms", plan.banned)
-      if table.contains(hermits, Hermit.ys006) then Hermit.reserve(room, plan.excluded) end
+      if table.contains(hermits, Hermit.ys006) then Hermit.reserve(room, plan) end
       local built = Pool.resolve(room, plan)
       Pool.apply(room, built)
       -- Also hide banned/excluded generals from same-name conversion and later random general requests.
