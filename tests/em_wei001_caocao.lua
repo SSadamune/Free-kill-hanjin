@@ -1607,8 +1607,8 @@ function Testqiao_em_wei001_caocao:testXiaoguoSelfDiscardAndReplacement()
     local hp, hand = lord.hp, user:getHandcardNum()
     local sword = activate(lord, "qiao__chixiao_sword")
     lu.assertTrue(table.contains(lord:getPile(han.PILE), sword))
-    lu.assertEquals(lord.hp, hp - 1, "赤霄剑被天授改置于诏书，实际弃装备为零")
-    lu.assertEquals(user:getHandcardNum(), hand, "造成伤害分支不摸牌")
+    lu.assertEquals(lord.hp, hp, "【赤霄剑】经〖天授〗改置于诏书仍计入弃置的装备牌")
+    lu.assertEquals(user:getHandcardNum(), hand + 1, "双方各弃一张，〖骁果〗发动者摸一张牌")
   end)
 end
 
