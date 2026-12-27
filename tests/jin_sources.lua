@@ -302,20 +302,20 @@ end
 function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
   local room = prepare("qiao_heg__jin016")
   local zhangHua, drawer = p1(), p2()
-  local sendLog, invocations = room.sendLog, {}
+  local sendLog, invocations, asked = room.sendLog, {}, nil
   room.sendLog = function(self, log, ...)
     if log.type == "#InvokeSkill" then
       local sk = Fk.skills[log.arg]
       local name = sk and sk:getSkeleton().name
       if name == FULI or name == "qiao__jin_sources_rule" then
-        table.insert(invocations, name)
+        table.insert(invocations, { name, log.from })
       end
     end
     return sendLog(self, log, ...)
   end
   local shown
   skill_test.withSkillRequests(room, FULI, {
-    askToSkillInvoke = function() return true end,
+    askToSkillInvoke = function(_, who) asked = who; return true end,
     askToCards = function(self, player, params, original)
       shown = player:getCardIds("h")[1]
       return { shown }
@@ -331,7 +331,12 @@ function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
   end)
 
   room.sendLog = sendLog
-  lu.assertEquals(invocations, { FULI })
+  lu.assertIs(asked, drawer)
+  lu.assertEquals(invocations, { { FULI, drawer.id } })
+  lu.assertEquals(drawer:usedSkillTimes(FULI, Player.HistoryGame), 1)
+  lu.assertEquals(zhangHua:usedSkillTimes(FULI, Player.HistoryGame), 0)
+  lu.assertTrue(zhangHua:hasSkill(FULI))
+  lu.assertFalse(drawer:hasSkill(FULI))
   lu.assertNotNil(shown)
   lu.assertTrue(table.contains(zhangHua:getCardIds("h"), shown))
   lu.assertEquals(drawer:getMark("qiao_jin016_1_suit" .. Fk:getCardById(shown).suit .. "-turn"), 1)
@@ -667,6 +672,34 @@ function Testqiao_jin_sources:testShangshiCanUseTwoCardsWhenSingleSuitIsProhibit
   end)
   lu.assertEquals(target.hp, hp - 1)
   lu.assertEquals(#owner:getCardIds("h"), 0)
+end
+
+function Testqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
+  local room = prepare("qiao_heg__jin016")
+  local owner, drawer = p1(), p2()
+  local asked, shown = {}, nil
+  inRoom(function()
+    room:setCurrent(drawer)
+    room:handleAddLoseSkills(drawer, FULI, nil, false, true)
+    skill_test.withSkillRequests(room, FULI, {
+      askToSkillInvoke = function(_, who, params)
+        lu.assertIs(who, drawer)
+        table.insert(asked, params.prompt)
+        return #asked == 2
+      end,
+      askToCards = function(_, who)
+        shown = who:getCardIds("h")[1]
+        return { shown }
+      end,
+    }, function()
+      GameEvent.Phase:create(PhaseData:new { who = drawer, phase = Player.Draw }):exec()
+    end)
+  end)
+  lu.assertEquals(asked, { "#" .. FULI .. "-invoke:" .. drawer.id, "#" .. FULI .. "-invoke:" .. owner.id })
+  lu.assertEquals(drawer:usedSkillTimes(FULI, Player.HistoryGame), 1)
+  lu.assertEquals(owner:usedSkillTimes(FULI, Player.HistoryGame), 0)
+  lu.assertNotNil(shown)
+  lu.assertIs(room:getCardOwner(shown), owner)
 end
 
 function Testqiao_jin_sources:testFuliPromiseStillResolvesAfterSkillLost()

@@ -19,28 +19,46 @@ local function ensureRule(room)
   if rule ~= nil then room:addSkill(rule) end
 end
 
+-- 摸牌者发动，张华只提供技能并收牌。按来源分别询问，拒绝一份不影响其他来源。
+local function pendingOwners(self, event, drawer)
+  local asked = event:getSkillData(self, "asked") or {}
+  return table.filter(drawer.room:getPresentPlayers(), function(owner)
+    return not asked[owner.id] and owner:hasSkill(skill.name)
+      and (owner == drawer or owner:hasShownSkill(skill.name))
+      and B.sameKingdom(drawer, owner)
+  end)
+end
+
 skill:addEffect(fk.DrawNCards, {
   global = true,
-  can_trigger = function(self, event, target, player, data)
-    return target ~= nil and not target.dead and not player.dead
-      and player:hasSkill(skill.name)
-      and (target == player or player:hasShownSkill(skill.name))
-      and target.kingdom ~= "unknown"
-      and B.sameKingdom(target, player)
-      and data ~= nil and data.n ~= nil
+  trigger_times = function(self, event, target, player, data)
+    if target ~= player or player.dead or player:isRemoved() or player.kingdom == "unknown"
+      or not data or data.n == nil then return 0 end
+    return #pendingOwners(self, event, player) + (event.invoked_times[self.name] or 0)
   end,
-  on_cost = function(self, event, target, player, data)
-    return player.room:askToSkillInvoke(target, {
-      skill_name = skill.name,
-      prompt = "#qiao__skill_jin016_1-invoke:" .. player.id,
-    })
+  on_cost = function(self, event, target, player)
+    local owners = pendingOwners(self, event, player)
+    player.room:sortByAction(owners)
+    local asked = event:getSkillData(self, "asked") or {}
+    event:setSkillData(self, "asked", asked)
+    for _, owner in ipairs(owners) do
+      asked[owner.id] = true
+      if player.room:askToSkillInvoke(player, {
+        skill_name = skill.name,
+        prompt = "#qiao__skill_jin016_1-invoke:" .. owner.id,
+      }) then
+        event:setCostData(self, { source = owner.id })
+        return true
+      end
+    end
+    return false
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
     DrawCount.set(target, data, skill.name, data.n + 1)
     ensureRule(room)
     local list = room:getTag("qiao_jin016_1_promises") or {}
-    table.insert(list, { target = target.id, source = player.id })
+    table.insert(list, { target = target.id, source = event:getCostData(self).source })
     room:setTag("qiao_jin016_1_promises", list)
   end,
 })
