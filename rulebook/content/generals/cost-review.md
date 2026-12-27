@@ -13,7 +13,7 @@
 | JIN002 司马师 | [〖泰然〗](standard/jin.md#jin002) | 选定点数 | 选定0仍算发动。失去体力及可能插入的濒死流程结束后确定弃牌上限。[延时类效果](../../../docs/rules/generals/jin002-simashi.md#泰然)取实际数值。 |
 | HAN001 刘协 | [〖天命〗](standard/han.md#han001) | [空消耗](../../definitions/skill-elements.md#空消耗) | 只弃手牌，按[效果弃](../../../docs/rules/general-principles.md#大旗代弃)结算。无手牌也可发动。 |
 | SHU010 庞统 | [〖涅槃〗](standard/shu.md#shu010) | 空消耗 | 三区均无牌也可发动。 |
-| WU003 吕蒙 | [〖谋断〗](standard/wu.md#wu003) | 空消耗 | 发动后另行决定是否移牌。[未移牌仍可获得〖涉猎〗](../../../docs/rules/generals/wu003-lvmeng.md)。 |
+| WU003 吕蒙 | [〖谋断〗](standard/wu.md#wu003) | 空消耗 | 须能移牌或能获得〖涉猎〗。发动后另行决定是否移牌。[未移牌仍可获得〖涉猎〗](../../../docs/rules/generals/wu003-lvmeng.md)。 |
 | JIN005 羊祜 | [〖顺流②〗](standard/jin.md#jin005) | [没有消耗](../../definitions/skill-elements.md#没有消耗)，须能执行唯一效果 | [至少有一张可弃置的牌](../../../docs/rules/generals/jin005-yanghu.md#顺流)即可。受伤角色无牌时，仍可因连环角色有可弃的牌而发动。 |
 
 ## 保留现有结构的情形

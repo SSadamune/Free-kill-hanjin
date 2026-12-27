@@ -300,6 +300,8 @@ function Testqiao_shu_effects:testKanpoRecordsJinkCancellation()
   lu.assertEquals(p3.hp, p3.maxHp)
   lu.assertTrue(p3:getMark("qiao__skill_shu011_3-cancelled-turn") > 0)
 
+  -- 本人仍有手牌时也不询问，排除空手这一独立原因。
+  give(p3, "qiao__jink", Card.Club, 9)
   local viewed, selfInvoked, asked = false, false, false
   local oldView = room().viewCards
   local oldInvoke = room().askToSkillInvoke

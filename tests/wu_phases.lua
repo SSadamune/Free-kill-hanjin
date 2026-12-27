@@ -173,6 +173,30 @@ function Testqiao_wu_phases:testKejiUsesPlayPhaseColorsOnly()
   lu.assertEquals(p1:getMark(MarkEnum.AddMaxCardsInTurn), 4)
 end
 
+function Testqiao_wu_phases:testMouduanNeedsMovableCardWithOnlyFourSuits()
+  local owner = p(1)
+  setGeneral(owner, "qiao_heg__wu003")
+  inRoom(function()
+    H.clear(room())
+    for _, suit in ipairs({ Card.Spade, Card.Heart, Card.Club, Card.Diamond }) do
+      H.recordUsed(room(), owner, Fk:cloneCard("qiao__slash", suit, 7))
+    end
+  end)
+  local suits, types = W.mouduanConditions(owner)
+  lu.assertTrue(suits)
+  lu.assertFalse(types)
+  lu.assertFalse(W.hasMovableBoardCard(room()))
+  local asked = false
+  skill_test.withSkillRequests(room(), MOUDUAN, {
+    askToSkillInvoke = function() asked = true; return true end,
+  }, function()
+    triggerPhase(owner, Player.Finish)
+  end)
+  lu.assertFalse(asked)
+  lu.assertEquals(owner:usedSkillTimes(MOUDUAN, Player.HistoryGame), 0)
+  lu.assertFalse(owner:hasSkill(SHELIE))
+end
+
 function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsingIt()
   local p1, p2 = p(1), p(2)
   setGeneral(p1, "qiao_heg__wu003")
@@ -217,6 +241,9 @@ function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsing
     lu.assertTrue(p1:hasSkill(SHELIE))
     lu.assertEquals(p1:getHandcardNum(), beforeHand)
     asked = false
+    triggerPhase(p1, Player.Finish)
+    lu.assertFalse(asked, "已有涉猎且无牌可移时不能发动")
+    lu.assertEquals(p1:usedSkillTimes(MOUDUAN, Player.HistoryGame), 1)
     inRoom(function() room():moveCardIntoEquip(p1, equip, "test", true, p1) end)
     triggerPhase(p1, Player.Finish)
   end)
