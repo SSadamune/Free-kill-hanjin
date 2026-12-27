@@ -93,6 +93,7 @@ skill:addEffect(fk.PindianCardsDisplayed, {
           max_num = 1,
           include_equip = true,
           discard_mode = "effect",
+          skip = true,
           skill_name = skill.name,
           cancelable = false,
           prompt = "#qiao__skill_han028_2-discard",
@@ -100,7 +101,7 @@ skill:addEffect(fk.PindianCardsDisplayed, {
         if ids and #ids > 0 then
           local card = Fk:getCardById(ids[1])
           local pts = card and card.number or 0
-          if pts > 0 then
+          if SharedDiscard.discardAndCount(actor, ids, skill.name) > 0 and pts > 0 then
             if sideOf[actor] == "from" then
               bonusFrom = bonusFrom + pts
             else

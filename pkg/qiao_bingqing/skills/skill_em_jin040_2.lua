@@ -1,3 +1,4 @@
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_em_jin040_2" }
 skill.qiaoImplemented = true
 local function banners(room,data)
@@ -27,23 +28,9 @@ skill:addEffect(fk.AfterCardsMove,{
       room:sortByAction(participants)
       for _,to in ipairs(participants) do
         if not to.dead and not to:isRemoved() and not to:isNude() then
-          local before = room.logic.current_event_id
-          local selected = room:askToDiscard(to,{min_num=1,max_num=#to:getCardIds("he"),include_equip=true,
+          -- 比较弃置张数时计入改移的牌，取得其他人的牌时再检查弃牌堆。
+          local ids = Discard.askAndDiscard(to,{min_num=1,max_num=#to:getCardIds("he"),include_equip=true,
             cancelable=true,skill_name=skill.name,prompt="#qiao-shilu-bid"})
-          local ids = {}
-          if #selected > 0 then
-            room.logic:getEventsByRule(GameEvent.MoveCards,1,function(e)
-              for _,move in ipairs(e.data) do
-                if move.proposer == to and move.moveReason == fk.ReasonDiscard and move.toArea == Card.DiscardPile
-                  and move.skillName == skill.name then
-                  for _,info in ipairs(move.moveInfo) do
-                    if table.contains(selected,info.cardId) then table.insertIfNeed(ids,info.cardId) end
-                  end
-                end
-              end
-              return false
-            end,before)
-          end
           paid[to] = ids
           if #ids > most then most,winner = #ids,to elseif #ids == most then winner = nil end
         end

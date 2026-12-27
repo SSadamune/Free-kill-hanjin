@@ -124,7 +124,7 @@ function Testqiao_buchen_middle:testWeiguUsesSuitOfDiscardAndOnlyBansUse()
         return "discard1"
       end,
       askToDiscard = function(_, who, params)
-        room:throwCard(heart, params.skill_name, who, who)
+        lu.assertTrue(params.skip)
         return { heart.id }
       end,
     }, function()

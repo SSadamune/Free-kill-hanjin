@@ -23,9 +23,9 @@ skill:addEffect(fk.EventPhaseEnd, {
   on_use = function(self, event, target, p)
     local room, ids = p.room, event:getCostData(self).cards
     local both = Fk:getCardById(ids[1]).suit == suit(room, target)
-    room:throwCard(ids, skill.name, p, p)
+    local count = Discard.discardAndCount(p, ids, skill.name)
     if target.dead then return end
-    if both then
+    if both and count > 0 then
       target:gainAnExtraPhase(Player.Draw, skill.name, false)
       if not target.dead then target:gainAnExtraPhase(Player.Play, skill.name, false) end
     else

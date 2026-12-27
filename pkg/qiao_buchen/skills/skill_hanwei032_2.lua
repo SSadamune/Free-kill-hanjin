@@ -14,10 +14,11 @@ skill:addEffect(fk.Damaged, {
   end,
   on_use = function(self, event, target, p, data)
     local room, ids = p.room, event:getCostData(self).cards
-    local red = #table.filter(ids, function(id) return Fk:getCardById(id).color == Card.Red end)
-    room:throwCard(ids, skill.name, p, p)
-    if p.dead then return end
-    p:drawCards(#ids, skill.name)
+    local redIds = table.filter(ids, function(id) return Fk:getCardById(id).color == Card.Red end)
+    local count, discarded = Discard.discardAndCount(p, ids, skill.name)
+    if p.dead or count == 0 then return end
+    local red = #table.filter(redIds, function(id) return discarded[id] end)
+    p:drawCards(count, skill.name)
     local source = data.from
     if red == 0 or p.dead or not source or source.dead then return end
     local payment = {min_num = red, max_num = red, discard_mode = "cost", include_equip = true,

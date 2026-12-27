@@ -1,4 +1,5 @@
 local M = { pile = "@qiao_huaier_generals" }
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 function M.targets(player, skill, bothColors)
   local room = player.room
@@ -22,14 +23,14 @@ function M.targets(player, skill, bothColors)
     choices = choices, skill_name = skill, prompt = "#qiao_buchen-color:::" .. skill,
   })
   local cards = discardable[color]
-  room:throwCard(cards, skill, player, player)
-  if player.dead then return {} end
+  local count = Discard.discardAndCount(player, cards, skill)
+  if count == 0 or player.dead then return {} end
   local targets = table.filter(room:getPresentPlayers(), function(p)
     return (not bothColors or p ~= player) and not p:isNude()
   end)
   if #targets == 0 then return {} end
   local chosen = room:askToChoosePlayers(player, {
-    targets = targets, min_num = 1, max_num = math.min(#cards, #targets), cancelable = true,
+    targets = targets, min_num = 1, max_num = math.min(count, #targets), cancelable = true,
     skill_name = skill, prompt = bothColors and "#qiao_huaiyi-take" or "#qiao_huaier-take",
   })
   room:sortByAction(chosen)

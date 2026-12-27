@@ -1,4 +1,5 @@
 local Extra = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill { name = "qiao__skill_qun233_1" }
 skill.qiaoImplemented = true
 local branch = "@qiao_neifa-turn"
@@ -10,7 +11,7 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, p)
     p:drawCards(1, skill.name)
     if p.dead then return end
-    local ids = p.room:askToDiscard(p, { min_num = 1, max_num = 1, include_equip = true,
+    local ids = Discard.askAndDiscard(p, { min_num = 1, max_num = 1, include_equip = true,
       skill_name = skill.name, cancelable = false })
     if ids[1] then
       p.room:setPlayerMark(p, branch, Fk:getCardById(ids[1], true).type == Card.TypeBasic and "basic" or "qiao_neifa_nonbasic")

@@ -56,6 +56,23 @@ function Testqiao_buchen_upper:testXingwuChecksKingdomsOnEachDamage()
   end)
 end
 
+function Testqiao_buchen_upper:testLiejieExcludesPreventedRedEquipFromBothCounts()
+  play("hanwei032", function(room, p, source)
+    room:handleAddLoseSkills(p, "qiao__skill_shu007_2", nil, false, true)
+    p:throwAllCards("he")
+    local black = give(room, p, "slash", Card.Spade)
+    local red = give(room, p, "qinggang_sword", Card.Heart)
+    room:moveCardTo(red, Card.PlayerEquip, p, fk.ReasonJustMove)
+    FkTest.setNextReplies(p, { FkTest.ReplyDiscard({black.id, red.id}), FkTest.ReplyChooseCards({red.id}) })
+    T.withSkillRequests(room, "qiao__skill_hanwei032_2", {
+      askToChoice = function() error("被防止的红牌不应要求来源选择") end,
+    }, function() room:damage{from = source, to = p, damage = 1} end)
+    lu.assertEquals(room:getCardArea(black.id), Card.DiscardPile)
+    lu.assertEquals(room:getCardArea(red.id), Card.PlayerEquip)
+    lu.assertEquals(p:getHandcardNum(), 1)
+  end)
+end
+
 function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
   play("weijin053", function(room, p)
     local skill = "qiao__skill_weijin053_2"
@@ -78,7 +95,7 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
         lu.assertStrContains(prompt, "弃置至少 3 张手牌")
         lu.assertStrContains(prompt, "〖奇制〗可发动次数和你的手牌上限各+1")
         local ids = { who:getCardIds("h")[1], who:getCardIds("h")[2], who:getCardIds("h")[3] }
-        room:throwCard(ids, skill, who, who)
+        lu.assertTrue(params.skip)
         return ids
       end,
     }, function() room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Start }) end)
@@ -98,7 +115,7 @@ function Testqiao_buchen_upper:testJinquHandLimitAndExtraQizhiQuota()
         lu.assertEquals(params.min_num, 2)
         lu.assertEquals(params.prompt, "#qiao__skill_weijin053_2-discard:::2")
         local ids = table.slice(who:getCardIds("h"), 1, 5)
-        room:throwCard(ids, skill, who, who)
+        lu.assertTrue(params.skip)
         return ids
       end,
     }, function() room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Start }) end)

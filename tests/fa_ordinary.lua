@@ -343,8 +343,8 @@ function T:testChouhaiDoesNotCreateRewardForKillingAlly() killWithSun(false, tru
 local function startNeifa(room, p, discard)
   fixture.withSkillRequests(room, neifa, {
     askToSkillInvoke = function() return true end,
-    askToDiscard = function(self, who)
-      self:throwCard(discard, neifa, who, who)
+    askToDiscard = function(self, who, params)
+      lu.assertTrue(params.skip)
       return { discard }
     end,
   }, function() room.logic:trigger(fk.EventPhaseStart, p, { phase = Player.Play }) end)

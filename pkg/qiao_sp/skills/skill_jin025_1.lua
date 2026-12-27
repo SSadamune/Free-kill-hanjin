@@ -2,6 +2,7 @@
 -- 出牌阶段限一次，你可以摸牌至X张（X为全场最大的手牌数+1，至多摸五张），然后将手牌弃置至全场最少。
 -- 若如此做，你指定一名手牌数小于等于以此法弃牌数的角色，用所有弃置牌交换其手牌。
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin025_1",
@@ -56,7 +57,7 @@ skill:addEffect("active", {
     end
     local discardNeed = player:getHandcardNum() - minHand
     if discardNeed <= 0 then return end
-    local discarded = room:askToDiscard(player, {
+    local discarded = Discard.askAndDiscard(player, {
       min_num = discardNeed,
       max_num = discardNeed,
       include_equip = false,

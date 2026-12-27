@@ -19,7 +19,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local available = Discard.check(p, discard).limits.max
     if available == 0 then return end
     discard.max_num = math.max(n, available)
-    local ids = p.room:askToDiscard(p, discard)
+    local ids = Discard.askAndDiscard(p, discard)
     p.room:addPlayerMark(p, "qiao_jinqu-turn", #ids)
   end,
 })

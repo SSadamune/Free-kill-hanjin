@@ -7,11 +7,12 @@ skill.qiaoImplemented = true
 
 local function count(p)
   local n, suits, distinct = 0, {}, true
-  M.events(p.room, GameEvent.MoveCards, Player.HistoryPhase, function(moves)
+  M.events(p.room, GameEvent.MoveCards, Player.HistoryPhase, function(moves, event)
+    if event.interrupted then return end
     for _, m in ipairs(moves) do
-      if m.proposer == p and m.moveReason == fk.ReasonDiscard and m.toArea == Card.DiscardPile then
+      if m.proposer == p and m.moveReason == fk.ReasonDiscard then
         for _, info in ipairs(m.moveInfo) do
-          local suit = Fk:getCardById(info.cardId).suit
+          local suit = (info.beforeCard or Fk:getCardById(info.cardId)).suit
           if suits[suit] or suit == Card.NoSuit then
             distinct = false
           end

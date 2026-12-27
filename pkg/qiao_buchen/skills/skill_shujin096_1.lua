@@ -11,11 +11,12 @@ skill:addEffect(fk.DamageInflicted, {
     if maximum == 0 then return end
     local cards = p.room:askToDiscard(p, {
       min_num = 1, max_num = maximum, include_equip = true,
-      cancelable = false, skill_name = skill.name,
+      cancelable = false, skill_name = skill.name, skip = true,
       prompt = "#qiao__skill_shujin096_1-discard:::" .. data.damage,
     })
     if #cards == 0 then return end
-    data:changeDamage(-math.min(data.damage, #cards))
+    local count = Discard.discardAndCount(p, cards, skill.name)
+    if count > 0 then data:changeDamage(-math.min(data.damage, count)) end
     if not p.dead and (p:isKongcheng() or p.hp == 1) then
       if p.chained then p:setChainState(false) end
       if not p.faceup then p:turnOver() end

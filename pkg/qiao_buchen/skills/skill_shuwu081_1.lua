@@ -7,23 +7,24 @@ local function resolve(self, event, target, p, data)
   local payment = {min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name,
     discard_mode = "cost", cancelable = false, prompt = "#qiao_weigu-discard"}
   local canDiscard = Discard.check(p, payment).executable
-  local ids
+  local suit
   if
     canDiscard
     and p.room:askToChoice(p, { choices = { "draw1", "discard1" }, skill_name = skill.name, prompt = "#qiao_weigu-choice" }) == "discard1"
   then
-    ids = p.room:askToDiscard(p, payment)
+    payment.skip = true
+    local ids = p.room:askToDiscard(p, payment)
+    if not ids[1] then return end
+    suit = Fk:getCardById(ids[1]).suit
+    if Discard.discardAndCount(p, ids, skill.name) == 0 then return end
   else
-    ids = p:drawCards(1, skill.name)
+    local ids = p:drawCards(1, skill.name)
     if #ids > 0 and M.present(p) then
       p:showCards(ids)
     end
+    if ids[1] then suit = Fk:getCardById(ids[1]).suit end
   end
-  if ids[1] then
-    local suit = Fk:getCardById(ids[1]).suit
-    if suit == Card.NoSuit then
-      return
-    end
+  if suit and suit ~= Card.NoSuit then
     for _, to in ipairs({ data.from, data.to }) do
       p.room:addTableMarkIfNeed(to, M.WEIGU_SUITS, suit)
     end
