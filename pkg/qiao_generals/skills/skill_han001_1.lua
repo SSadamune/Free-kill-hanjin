@@ -39,11 +39,13 @@ skill:addEffect(fk.TargetConfirmed, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local cost = event:getCostData(self)
-    local cards = cost and cost.cards or {}
-    if #cards > 0 then
-      if not Discard.canPay(player, cards, payment) then return end
-      room:throwCard(cards, skill.name, player, player)
+    if player.dead then return end
+    -- 效果弃沿用明置前的选择。逐张复核，失效的选择不阻断其余弃牌和摸牌。
+    local cards = {}
+    for _, id in ipairs(cost and cost.cards or {}) do
+      if Discard.canSelect(player, id, cards, payment) then table.insert(cards, id) end
     end
+    if #cards > 0 then room:throwCard(cards, skill.name, player, player) end
     if player.dead then return end
     player:drawCards(2, skill.name)
   end,
