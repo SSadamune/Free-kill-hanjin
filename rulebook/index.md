@@ -5,7 +5,8 @@
 ## 内容规则试稿
 
 - [标准包武将牌 · 魏](content/generals/standard/wei.md)　[曹操](content/generals/standard/wei.md#wei001) · [司马懿](content/generals/standard/wei.md#wei002) · [夏侯惇](content/generals/standard/wei.md#wei003) · [张辽](content/generals/standard/wei.md#wei004) · [许褚](content/generals/standard/wei.md#wei005) · [郭嘉](content/generals/standard/wei.md#wei006) · [甄姬](content/generals/standard/wei.md#wei007) · [夏侯渊](content/generals/standard/wei.md#wei008) · [张郃](content/generals/standard/wei.md#wei009) · [徐晃](content/generals/standard/wei.md#wei010)
-- [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军)
+- [标准包武将牌 · 蜀](content/generals/standard/shu.md)　[刘备](content/generals/standard/shu.md#shu001) · [关羽](content/generals/standard/shu.md#shu002) · [张飞](content/generals/standard/shu.md#shu003) · [诸葛亮](content/generals/standard/shu.md#shu004) · [赵云](content/generals/standard/shu.md#shu005) · [马超](content/generals/standard/shu.md#shu006) · [黄月英](content/generals/standard/shu.md#shu007) · [黄忠](content/generals/standard/shu.md#shu008) · [魏延](content/generals/standard/shu.md#shu009) · [庞统](content/generals/standard/shu.md#shu010)
+- [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军) · [周仓](content/retinues.md#周仓) · [白马义从](content/retinues.md#白马义从) · [西凉精骑](content/retinues.md#西凉精骑)
 
 ## 定义
 

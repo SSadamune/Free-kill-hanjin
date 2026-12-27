@@ -204,6 +204,8 @@
 
 [WEI006～010 试稿](../../rulebook/content/generals/standard/wei.md#wei006)收录五名武将的九个技能。[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)改为按行动顺序由张郃逐人选牌，托管复用〖突袭〗的选牌策略。局部验收通过 `wei_phases.lua` 22/22、`robot_removal_diplomacy.lua` 8/8。未做真人客户端验收。
 
+[SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。
+
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 
 六势力阵包、势包：依石激桑来源完成 24 张普通武将及两张君主、57 条武将牌技能的来源与结算审阅，关联翼从、旗及所授技能另列。24 张普通武将及两张君主、三种新翼从和五条统领来源均已正式登记，并通过原生集成验收。标准翼从多实例与武将牌后天技能来源也已接入。见[规则索引](../rules/zhen-shi-generals.md)、[阵包实现](implementation/generals/zhen.md)、[势包实现](implementation/generals/shi.md)和[共享验证证据](implementation/generals/verification-evidence.md#阵包与势包分批验证)。2026-11-23 重新核定忘隙、锋械、烈戎、武库及统领代价，见[对应技能条目](../rules/zhen-shi-generals.md)及[统领规则](../rules/commander-retinue.md#牌面规则)。
