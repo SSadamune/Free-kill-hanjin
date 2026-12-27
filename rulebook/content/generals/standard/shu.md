@@ -120,7 +120,7 @@
 
 **〖狂骨〗**　当你对一名角色造成伤害后，若你至其的距离于其因受到此伤害而扣减体力前小于2，你可选择：1.摸一张牌；2.回复1点体力。
 
-◆若你于此回合内上次发动此技能所选的项与此次不同，于执行此次所选项前，你于此回合内使用【杀】的次数上限+1。
+◆若此次并非你于此回合内首次发动此技能且所选项与上次不同，于执行此次所选项前，你于此回合内使用【杀】的次数上限+1。
 
 <a id="shu010"></a>
 
@@ -147,9 +147,9 @@
 | 〖仁德〗 | [第448页](../../../../assets/docs/sgs-v2.2/05-generals-l.md#p448)以[交给](../../../terms/card-op-terms/give.md)的累计张数判断。一次交给多张牌也只检查一次。 |
 | 〖武圣〗 | [第337页](../../../../assets/docs/sgs-v2.2/05-generals-g.md#p337)的转化句式。汉晋以使用的牌判断花色。第三项须为[执行牌的效果](../../../events/damage.md#造成伤害后)造成的伤害。 |
 | 〖咆哮〗 | [第704页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p704)的两项效果分列。按此回合内[被使用](../../../events/use-card.md#牌被使用时)的先后计数，包含不计入次数限制的【杀】。 |
-| 〖观星〗、〖空城〗 | 对照[第783页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p783)。汉晋再次卜算为[延时类效果](../../../topics/skill-effect-classification.md)，张数另受[〖承志〗](../../../../docs/rules/generals/shu012-jiangwei.md#承志)修正。〖空城①〗按[配将体力贡献](../../../../docs/rules/general-principles.md#配将体力贡献与武将状态)处理。〖空城②〗不影响[目标合法性](../../../topics/legal-use-card.md)。 |
+| 〖观星〗、〖空城〗 | 对照[第783页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p783)。汉晋再次卜算为[延时类效果](../../../topics/skill-effect-classification.md)，张数另受[〖承志〗](../../../../docs/rules/generals/shu012-jiangwei.md#承志)修正。再次卜算暂沿用首次卜算时的加成，见[待核定问题](../review.md#guanxing)。〖空城①〗按[配将体力贡献](../../../../docs/rules/general-principles.md#配将体力贡献与武将状态)处理。〖空城②〗不影响[目标合法性](../../../topics/legal-use-card.md)。 |
 | 〖龙胆〗、〖突阵〗 | [第739页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p739)的【杀】与【闪】互转，汉晋另有【桃】与【酒】。〖突阵〗在[被抵消后](../../../events/use-card.md#被抵消后)核对抵消者。 |
-| 〖马术〗、〖铁骑〗 | [第503页](../../../../assets/docs/sgs-v2.2/05-generals-m.md#p503)的逐目标写法。汉晋先令技能无效，再判定。[弃牌范围](../../../../docs/rules/generals/shu006-machao.md#铁骑)依“[角色的牌](../../../terms/description-terms/limit_card.md)”确定。[不能响应](../../../terms/resolution-terms/response.md) |
+| 〖马术〗、〖铁骑〗 | [第503页](../../../../assets/docs/sgs-v2.2/05-generals-m.md#p503)的逐目标写法。汉晋先令技能无效，再判定。[弃牌范围](../../../../docs/rules/generals/shu006-machao.md#铁骑)依“[角色的牌](../../../terms/description-terms/limit_card.md)”确定。无手牌时见[待核定问题](../review.md#tieqi)。[不能响应](../../../terms/resolution-terms/response.md) |
 | 〖集智〗、〖藏机〗 | 对照[第394页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p394)的〖集智〗和〖奇才〗。汉晋[〖集智〗](../../../../docs/rules/generals/shu007-huangyueying.md)包括延时锦囊牌。〖藏机〗在[移至目标区域前❷](../../../events/move-card.md#移至目标区域前2)处理。 |
 | 〖烈勇〗 | 参照[第399页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p399)的〖烈弓〗。汉晋在[指定目标后](../../../events/use-card.md#连续若干个指定目标后)逐目标选择一项。 |
 | 〖狂骨〗 | [第616页](../../../../assets/docs/sgs-v2.2/05-generals-w.md#p616)的距离判定时点。汉晋按[伤害事件](../../../events/damage.md#造成伤害后)发动。 |
