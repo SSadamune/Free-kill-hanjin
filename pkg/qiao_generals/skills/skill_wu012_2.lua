@@ -1,7 +1,7 @@
 -- WU012 太史慈 · 酣战
 --
 -- 你拼点后，可以获得拼点牌之中点数最大的【杀】。拼点结束时牌仍在处理区，
--- 这里在该时机取得；点数相同的最大【杀】有多张时由你选择一张。
+-- 这里在该时机取得；点数并列最大的【杀】在同一移动事件中全部获得。
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu012_2",
 }
@@ -53,12 +53,7 @@ skill:addEffect(fk.PindianFinished, {
     local room = player.room
     local ids = bestSlashCards(data, room)
     if #ids == 0 then return end
-    -- 原文没有“一张”限制：点数最大的【杀】若并列，全部取得。
-    for _, id in ipairs(ids) do
-      if room:getCardArea(id) == Card.Processing then
-        room:obtainCard(player, id, true, fk.ReasonPrey, player, skill.name)
-      end
-    end
+    room:obtainCard(player, ids, true, fk.ReasonPrey, player, skill.name)
   end,
 })
 

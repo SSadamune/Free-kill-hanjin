@@ -49,13 +49,18 @@ end
 ---@return UseCardData?
 local function previousUse(player, currentData)
   local logic = player.room.logic
-  local events = logic and logic.event_recorder[GameEvent.UseCard] or {}
-  -- 当前本次 UseCard 已写入 recorder；按数据对象排除它，再取该角色更早一条。
+  local current = logic:getCurrentEvent()
+  local turn = current and current:findParent(GameEvent.Turn, true)
+  local events = logic.event_recorder[GameEvent.UseCard] or {}
+  -- 先定位本次声明，跳过其结算期间嵌套的用牌，再向前查到回合开始为止。
+  local beforeCurrent = false
   for i = #events, 1, -1 do
     local event = events[i]
-    if event.data ~= nil and event.data ~= currentData
-      and event.data.from == player then
-      return event.data
+    if turn and event.id <= turn.id then break end
+    if event.data == currentData then
+      beforeCurrent = true
+    elseif beforeCurrent and event.data and event.data.from == player then
+      if event:findParent(GameEvent.Turn) == turn then return event.data end
     end
   end
 end

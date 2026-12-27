@@ -695,6 +695,12 @@ function Testqiao_wu_damage:testHanzhanTakesAllTiedHighestSlash()
   FkTest.setNextReplies(p(2), { FkTest.ReplyChooseCards({ theirs }) })
   activate(room, p(1), TIANYI, { p(2) }, {})
 
+  local batches = room.logic:getEventsOfScope(GameEvent.MoveCards, 2, function(e)
+    return table.find(e.data, function(move)
+      return move.skillName == HANZHAN and move.toArea == Card.PlayerHand
+    end) ~= nil
+  end, Player.HistoryGame)
+  lu.assertEquals(#batches, 1)
   lu.assertTrue(table.contains(p(1):getCardIds(Player.Hand), mine))
   lu.assertTrue(table.contains(p(1):getCardIds(Player.Hand), theirs))
   lu.assertEquals(p(1):usedSkillTimes(HANZHAN, Player.HistoryGame), 1)
@@ -1102,6 +1108,28 @@ function Testqiao_wu_damage:testJinfanjunDiscardsColorThenDraws()
   lu.assertEquals(#p(1):getCardIds(Player.Hand), 2)
   lu.assertEquals(p(1):getMark("qiao__retinue_skill_jinfanjun_red-turn"), 1)
   lu.assertEquals(p(1):getMark("qiao__retinue_skill_jinfanjun_black-turn"), 0)
+end
+
+function Testqiao_wu_damage:testQuaxiaoNeverComparesCardsAcrossTurns()
+  local room, user, common = FkTest.room, p(1), p(2)
+  grant(user, QUAXIAO)
+  local asks = 0
+  skill_test.withSkillRequests(room, QUAXIAO, {
+    askToSkillInvoke = function() asks = asks + 1; return false end,
+  }, function()
+    inRoom(function()
+      for _, tos in ipairs({ { common }, { common, p(3) } }) do
+        local turn = GameEvent.Turn:create(TurnData:new(user, "game_rule", {}))
+        function turn:main()
+          room:useCard { from = user, tos = tos, card = Fk:cloneCard("qiao__iron_chain") }
+        end
+        turn:exec()
+      end
+    end)
+  end)
+  lu.assertTrue(p(3).chained)
+  lu.assertFalse(common.chained)
+  lu.assertEquals(asks, 0)
 end
 
 -- 曲阿小将：相邻两次用牌目标不完全相同，重合目标各受1点伤害 ------------
