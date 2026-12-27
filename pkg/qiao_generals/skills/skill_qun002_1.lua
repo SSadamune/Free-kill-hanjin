@@ -15,26 +15,15 @@ local function addOne(data, target)
   data:setResponseTimes((data:getResponseTimes(target) or 1) + 1, target)
 end
 
--- 使用【杀】指定目标后：该目标需多一张【闪】。
+-- 首次指定时发动一次。后续目标由房间规则沿用本次用牌的发动结果。
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
-      and data.card ~= nil and data.card.trueName == "slash"
-      and data.to ~= nil and data.to ~= player
+    return target == player and data.firstTarget and player:hasSkill(skill.name)
+      and data.card ~= nil and (data.card.trueName == "slash" or data.card.trueName == "duel")
+      and data.use ~= nil and data.to ~= nil
   end,
   on_use = function(self, event, target, player, data)
-    addOne(data, data.to)
-  end,
-})
-
--- 使用【决斗】指定目标后：对方（目标）每次需多打出一张【杀】。
-skill:addEffect(fk.TargetSpecified, {
-  can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
-      and data.card ~= nil and data.card.trueName == "duel"
-      and data.to ~= nil and data.to ~= player
-  end,
-  on_use = function(self, event, target, player, data)
+    data.use.qiao_wushuang = true
     addOne(data, data.to)
   end,
 })

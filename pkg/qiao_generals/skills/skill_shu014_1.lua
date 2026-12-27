@@ -25,18 +25,13 @@ skill:addEffect(fk.TargetConfirmed, {
 -- 南蛮指定目标后记录祸首为本次伤害来源；不改 AimData.from（使用者）。
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target ~= player and player:hasSkill(skill.name) and data.card ~= nil
-      and data.card.trueName == NANMAN and data.use ~= nil
+    return target ~= player and data.firstTarget and player:hasSkill(skill.name)
+      and data.card ~= nil and data.card.trueName == NANMAN and data.use ~= nil
   end,
   on_use = function(self, event, target, player, data)
-    local room = player.room
-    local current = room.logic:getCurrentEvent()
-    local useEvent = current and current:findParent(GameEvent.UseCard, true)
-    local use = useEvent and useEvent.data
-    if use ~= nil then
-      use.extra_data = use.extra_data or {}
-      use.extra_data["qiao__skill_shu014_1_source"] = player
-    end
+    -- 指定结束时引擎会把 AimData.extra_data 写回本次用牌。
+    data.extra_data = data.extra_data or {}
+    data.extra_data["qiao__skill_shu014_1_source"] = player
   end,
 })
 

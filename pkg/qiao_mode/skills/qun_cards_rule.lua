@@ -6,7 +6,7 @@
 --   * 狂斧：按本次【杀】的 damageDealt 结算摸两张/弃两张手牌；
 --   * 骁逆：按本次【杀】的 damageDealt 选择未受伤原目标弃两张牌；
 --   * 乱击花色记录：每回合结束无条件清理（不要求袁绍仍在场）。
--- 所有后续效果都从 use.extra_data 定位原发动者并只结算一次。
+--   * 无双：同一次用牌中，后续目标各按本身所需的响应数加一。
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local Heg = require "packages.hegemony.util"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
@@ -22,6 +22,18 @@ local skill = fk.CreateSkill {
   name = "qiao__qun_cards_rule",
   tags = { Skill.Compulsory },
 }
+
+-- 每个目标有独立的 AimData。后续指定不再检查吕布是否拥有技能。
+skill:addEffect(fk.TargetSpecified, {
+  global = true,
+  can_refresh = function(self, event, target, player, data)
+    return target == player and not data.firstTarget and data.use ~= nil
+      and data.use.qiao_wushuang and data.to ~= nil
+  end,
+  on_refresh = function(self, event, target, player, data)
+    data:setResponseTimes(data:getResponseTimes(data.to) + 1, data.to)
+  end,
+})
 
 local function isCardSkill(card, skillName)
   return card ~= nil

@@ -57,12 +57,13 @@ function Testqiao_shu_savage:testHuoshouNanmanSourceAndImmunity()
   end
   inRoom(function()
     room():useCard(UseCardData:new {
-      from = p2, tos = { p1, p3 }, card = Fk:getCardById(nanman), extra_data = {},
+      from = p2, tos = { p1, p3 }, card = Fk:getCardById(nanman),
     })
   end)
   room().damage = oldDamage
   lu.assertEquals(p1.hp, p1.maxHp) -- 南蛮对祸首无效
   lu.assertEquals(p3.hp, p3.maxHp - 1)
+  lu.assertEquals(p1:usedSkillTimes(HUOSHOU, Player.HistoryGame), 2) -- 无效与改来源各一次
   lu.assertEquals(#sources, 1)
   lu.assertIs(sources[1], p1) -- 伤害来源为祸首，而不是使用者 p2
 end

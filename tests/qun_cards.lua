@@ -71,6 +71,48 @@ end
 
 Testqiao_qun_cards = { setup = prepare, tearDown = teardown }
 
+-- 在相邻两次指定之间改变技能归属，观察各目标自己的响应基数。
+local function checkWushuangTargets(name, change, expected)
+  local user, a, b = p(1), p(2), p(3)
+  for _, who in ipairs({ user, a, b }) do clearCards(who) end
+  if change ~= "gain" then grant(user, WUSHUANG) end
+  local id = give(user, name)
+  local counts = {}
+  inRoom(function()
+    local r = room()
+    r.current = user
+    local trigger = r.logic.trigger
+    r.logic.trigger = function(self, event, target, data, ...)
+      if event ~= fk.TargetSpecified or data.card.id ~= id then
+        return trigger(self, event, target, data, ...)
+      end
+      if data.to == b then data:setResponseTimes(2, b) end
+      local result = trigger(self, event, target, data, ...)
+      counts[data.to.id] = data:getResponseTimes(data.to)
+      if data.firstTarget and change then
+        r:handleAddLoseSkills(user, change == "gain" and WUSHUANG or "-" .. WUSHUANG)
+      end
+      return result
+    end
+    r:useCard(UseCardData:new { from = user, tos = { a, b }, card = Fk:getCardById(id) })
+    r.logic.trigger = trigger
+  end)
+  lu.assertEquals({ counts[a.id], counts[b.id] }, expected)
+  if not change then lu.assertEquals(user:usedSkillTimes(WUSHUANG, Player.HistoryGame), 1) end
+end
+
+function Testqiao_qun_cards:testWushuangOncePerSlash()
+  checkWushuangTargets("qiao__slash", nil, { 2, 3 })
+end
+
+function Testqiao_qun_cards:testWushuangLostBetweenDuelTargets()
+  checkWushuangTargets("qiao__duel", "lose", { 2, 3 })
+end
+
+function Testqiao_qun_cards:testWushuangGainedBetweenSlashTargets()
+  checkWushuangTargets("qiao__slash", "gain", { 1, 2 })
+end
+
 -- 无双按当前响应数 +1，短兵再 +1：目标需要三张【闪】；只给两张仍会受到伤害。
 function Testqiao_qun_cards:testWushuangStacksWithDuanbing()
   local p1, p2 = p(1), p(2)
