@@ -65,8 +65,6 @@
 
 **〖裸衣〗**　摸牌阶段结束时，你可弃置一张牌▶（→）当你于此回合内因执行【杀】或【决斗】的效果而对一名角色造成伤害时❶，若使用者为你，你令伤害值+1。
 
-◆于同一回合内多次发动〖裸衣〗所产生的延时类效果分别执行。
-
 <a id="wei006"></a>
 
 ## WEI006　郭嘉
@@ -196,7 +194,7 @@
 | 〖应期〗 | [选择体力牌](../../../../assets/docs/sgs-v2.2/04-modes.md#p084)时按[奥秘技](../../../terms/description-terms/secret.md)处理。[配将修正](../../../../docs/rules/generals/wei002-simayi.md)与[客将身份](../../../../docs/rules/guest-factions.md#技能中的客将身份)分开判断。修正记在司马懿这张武将牌上。 |
 | 〖刚烈〗、〖持重〗 | 对照[第633页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p633)。汉晋〖刚烈〗依[逐将裁定](../../../../docs/rules/generals/wei003-xiahoudun.md#刚烈)按[伤害点数](../../../events/damage.md#受到伤害后)计次。〖持重〗沿用[得到牌后❷](../../../events/move-card.md)的时机，按[逐将裁定](../../../../docs/rules/generals/wei003-xiahoudun.md#持重)确定张数，按[交给](../../../terms/card-op-terms/give.md)分配。 |
 | 〖突袭〗 | [第717页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p717)的[额定摸牌数](../../../terms/value-terms/drawCount.md)修正和选人写法。[维系区域](../../../terms/zone-terms/sustainArea.md)适用于[两项效果](../../../../docs/rules/generals/wei004-zhangliao.md#突袭)。[需要使用](../../../events/use-card.md#其需要使用此牌时3)与[需要打出](../../../events/drop-card.md#其需要打出此牌时3)的❸分别见[第86页](../../../../assets/docs/sgs-v2.2/04-events.md#p086)和[第98页](../../../../assets/docs/sgs-v2.2/04-events.md#p098)。 |
-| 〖裸衣〗 | [第661页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p661)的[延时类效果](../../../topics/skill-effect-classification.md)。汉晋改在[摸牌阶段结束时](../../../events/phase.md#摸牌阶段结束时)弃牌发动。 |
+| 〖裸衣〗 | [第661页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p661)的[延时类效果](../../../topics/skill-effect-classification.md)。汉晋改在[摸牌阶段结束时](../../../events/phase.md#摸牌阶段结束时)弃牌发动。同回合多次发动产生的延时类效果分别执行。 |
 | 〖轻辎〗、〖遗计〗 | 〖轻辎〗授予[角色](../../../terms/card-terms/GeneralCard.md)的技能持续至[该角色的下回合结束](../../../events/turn.md#回合结束后)。〖遗计〗参照[第358页](../../../../assets/docs/sgs-v2.2/05-generals-g.md#p358)按伤害事件发动。汉晋只[观看](../../../terms/card-op-terms/watch.md)牌堆顶的牌，两次[交给](../../../terms/card-op-terms/give.md)均可选择自己。 |
 | 〖倾国〗、〖洛神〗 | [第748页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p748)的国战版。〖倾国〗的材料适用[如手牌般使用或打出](../../../terms/card-op-terms/likeHandTo.md)。〖洛神〗依[逐将裁定](../../../../docs/rules/generals/wei007-zhenji.md#洛神)在连续[判定](../../../events/judge.md)结束后一次获得。 |
 | 〖神速〗、〖设变〗 | [第639页](../../../../assets/docs/sgs-v2.2/05-generals-x.md#p639)的三个时机分别决定是否发动。汉晋将[跳过阶段](../../../terms/game-flow-terms/phase.md)列入消耗，第三项失去1点体力。[视为使用](../../../terms/card-op-terms/viewas.md)仍须选择[合法目标](../../../topics/legal-use-card.md)。〖设变〗沿用[第114页](../../../../assets/docs/sgs-v2.2/04-events.md#p114)的“失去体力后”，在扣减体力结算后。[失去体力事件底稿](../../../events/lose-hp.md)尚未单列此时机。 |
