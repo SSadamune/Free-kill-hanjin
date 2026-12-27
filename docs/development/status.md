@@ -266,7 +266,9 @@
 
 [SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。〖涅槃〗改为轮到庞统响应时询问，保留个人牌堆。两项回归修复前均失败，修复后 `shu_phases.lua` 6/6 通过。
 
-[〖观星〗](../rules/generals/shu004-zhugeliang.md)每次卜算时按来源重新检查〖承志〗。失去〖承志〗后仍执行已安排的卜算，牌数不再+2。〖铁骑〗空手不能只弃装备，〖谋断〗符合两项条件时即使未移动牌也获得〖涉猎〗。局部回归 `shu012_jiangwei` 16/16、`shu_phases` 8/8、`shu_tieqi` 7/7、`wu_phases` 22/22。
+[〖狂骨〗](../rules/generals/shu009-weiyan.md)原先在摸牌或回复体力前增加【杀】的次数上限，现改为在该操作及其引发的结算结束后增加。[结算顺序回归](implementation/generals/standard/shu009.md#狂骨)修复前失败，修复后 `shu_effects.lua` 12/12 通过。
+
+[〖观星〗](../rules/generals/shu004-zhugeliang.md)每次卜算时按来源重新检查〖承志〗。失去〖承志〗后仍执行已安排的卜算，牌数不再+2。〖铁骑〗空手不能只弃装备。局部回归 `shu012_jiangwei` 16/16、`shu_phases` 8/8、`shu_tieqi` 7/7。
 
 [HAN001～010 试稿](../../rulebook/content/generals/standard/han.md)含[权包刘宏](../../rulebook/content/generals/quan/han.md)及[穆顺](../../rulebook/content/retinues.md#穆顺)。[〖谋溃〗](implementation/generals/standard/han009.md)已修正多目标【杀】首次放弃后再次询问的问题。新增回归修复前询问两次，修复后 `han009_fuwan.lua` 4/4 通过。
 

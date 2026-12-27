@@ -9,7 +9,7 @@
 | 武将 | 技能 | 发动时须完成的操作 | 对结算的影响 |
 | --- | --- | --- | --- |
 | WEI009 张郃 | [〖巧变〗](standard/wei.md#wei009) | 弃置一张牌 | 只可在未跳过的阶段发动。三项均先弃置，再跳过阶段。参照 [V2.2 第708页](../../../assets/docs/sgs-v2.2/05-generals-z.md#p708)。 |
-| SHU009 魏延 | [〖狂骨〗](standard/shu.md#shu009) | [选择](../../terms/description-terms/choose.md)一项能执行的操作 | 先比较选项并修正【杀】的次数上限，再执行所选项。顺序由正文确定，无须用“◆”补充。 |
+| SHU009 魏延 | [〖狂骨〗](standard/shu.md#shu009) | [空消耗](../../definitions/skill-elements.md#空消耗) | 先[选择](../../terms/description-terms/choose.md)摸牌或回复体力，结算后再按本回合相邻两次的选择修正【杀】的次数上限。 |
 | JIN002 司马师 | [〖泰然〗](standard/jin.md#jin002) | 选定点数 | 选定0仍算发动。失去体力及可能插入的濒死流程结束后确定弃牌上限。[延时类效果](../../../docs/rules/generals/jin002-simashi.md#泰然)取实际数值。 |
 | HAN001 刘协 | [〖天命〗](standard/han.md#han001) | [空消耗](../../definitions/skill-elements.md#空消耗) | 只弃手牌，按[效果弃](../../../docs/rules/general-principles.md#大旗代弃)结算。无手牌也可发动。 |
 | SHU010 庞统 | [〖涅槃〗](standard/shu.md#shu010) | 空消耗 | 三区均无牌也可发动。 |

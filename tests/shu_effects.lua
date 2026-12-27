@@ -243,12 +243,37 @@ function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
   local p1, p2 = p(1), p(2)
   grant(p1, KUANGGU)
   inRoom(function() p1.hp = 2; p2.hp = p2.maxHp end)
+  local residue = MarkEnum.SlashResidue or "__slash_residue"
+  local during = {}
+  local observer = fk.CreateSkill { name = "#qiao_test_kuanggu_order" }
+  observer:addEffect(fk.HpRecover, {
+    global = true,
+    can_refresh = function(self, event, target, player, data)
+      return player == p1 and target == p1 and data.skillName == KUANGGU
+    end,
+    on_refresh = function()
+      table.insert(during, { "recover", p1:getMark(residue .. "-turn") })
+    end,
+  })
+  observer:addEffect(fk.AfterCardsMove, {
+    global = true,
+    can_refresh = function(self, event, target, player, data)
+      return player == p1 and table.find(data, function(move)
+        return move.to == p1 and move.moveReason == fk.ReasonDraw and move.skillName == KUANGGU
+      end)
+    end,
+    on_refresh = function()
+      table.insert(during, { "draw", p1:getMark(residue .. "-turn") })
+    end,
+  })
+  inRoom(function() room():addSkill(observer:createSkill()) end)
   local choices = {
     "#qiao__skill_shu009_1-draw",
     "#qiao__skill_shu009_1-recover",
+    "#qiao__skill_shu009_1-draw",
   }
   local index = 0
-  FkTest.setNextReplies(p1, { "1", "1" })
+  FkTest.setNextReplies(p1, { "1", "1", "1" })
   skill_test.withSkillRequests(room(), KUANGGU, {
     askToChoice = function(self, player, params)
       index = index + 1
@@ -258,12 +283,13 @@ function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
     inRoom(function()
       room():damage { from = p1, to = p2, damage = 1, skillName = "test" }
       room():damage { from = p1, to = p2, damage = 1, skillName = "test" }
+      room():damage { from = p1, to = p(8), damage = 1, skillName = "test" }
     end)
   end)
-  lu.assertEquals(index, 2)
-  -- 第一次没有“上次”，不加次数；第二次与上次不同，+1。
-  local residue = MarkEnum.SlashResidue or "__slash_residue"
-  lu.assertEquals(p1:getMark(residue .. "-turn"), 1)
+  lu.assertEquals(index, 3)
+  -- 摸牌或回复引发的结算只能看到此前已生效的加成。
+  lu.assertEquals(during, { { "draw", 0 }, { "recover", 0 }, { "draw", 1 } })
+  lu.assertEquals(p1:getMark(residue .. "-turn"), 2)
 
   local probe
   inRoom(function()
@@ -273,12 +299,12 @@ function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
     local card = room():printCard("qiao__slash", Card.Spade, 9)
     room():obtainCard(p1, card, false, fk.ReasonJustMove)
     probe = card.id
-    -- 通常额度已用完，但狂骨的回合次数+1使【杀】仍可使用。
+    -- 通常额度已用完，但狂骨增加的次数使【杀】仍可使用。
     lu.assertTrue(p1:canUse(card))
   end)
   inRoom(function() p1.hp = 3 end)
   revoke(p1, KUANGGU)
-  lu.assertEquals(p1:getMark(residue .. "-turn"), 1)
+  lu.assertEquals(p1:getMark(residue .. "-turn"), 2)
   -- 失去狂骨后已建立的次数加成仍生效。
   inRoom(function()
     lu.assertTrue(p1:canUse(Fk:getCardById(probe)))

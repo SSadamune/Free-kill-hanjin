@@ -1,6 +1,6 @@
 -- SHU009 魏延 · 狂骨
 --
--- 规则基线：docs/rules/standard-generals.md 蜀区 SHU009。
+-- 规则基线：docs/rules/generals/shu009-weiyan.md。
 -- 当你对距离1以内的角色造成伤害后，你可以选择摸一张牌或回复1点体力；
 -- 若选择项与本回合上次不同，你本回合使用【杀】的次数+1。
 -- 每次伤害事件只发动一次（不按伤害点数逐点触发）。首次发动没有“上次”，
@@ -57,10 +57,8 @@ skill:addEffect(fk.Damage, {
     local room = player.room
     local choice = (event:getCostData(self) or {}).choice
     if choice == nil or player.dead then return end
+    -- 若摸牌或回复期间再次发动〖狂骨〗，需以上一次已选定的选项作比较。
     local last = player:getMark(LAST)
-    if last ~= 0 and last ~= choice then
-      room:addPlayerMark(player, SLASH_RESIDUE .. "-turn", 1)
-    end
     room:setPlayerMark(player, LAST, choice)
     if choice == OPT_RECOVER then
       if player.hp < player.maxHp then
@@ -73,6 +71,9 @@ skill:addEffect(fk.Damage, {
       end
     else
       player:drawCards(1, skill.name)
+    end
+    if last ~= 0 and last ~= choice then
+      room:addPlayerMark(player, SLASH_RESIDUE .. "-turn", 1)
     end
   end,
 })
