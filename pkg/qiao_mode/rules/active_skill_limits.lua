@@ -15,6 +15,7 @@ local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
 local Array = require "packages.qiao.pkg.qiao_mode.rules.array_summon"
 local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
+local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Edict = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
@@ -156,14 +157,16 @@ function M.validReply(room, player, reply)
     if not check(skill, player) then return false end
   end
   if not Selection.validDirectOption(skill, player, reply) then return false end
-  if name == "qiao__skill_han001_2" then
-    -- 客户端和服务端都在亮将前检查交牌消耗，拒绝旧回包时不消耗次数。
+  local mouzhu = SameName.canonicalHistoryKey(name) == "qiao__skill_han005_1"
+  if name == "qiao__skill_han001_2" or mouzhu then
+    -- 〖密诏〗和各来源的〖谋诛〗都在明置前复核交牌消耗，拒绝旧回包时不消耗次数。
     local to = #targets == 1 and room:getPlayerById(targets[1])
     if not to or player.dead or not skill:targetFilter(player, to, {}, cards)
       or not skill:isEffectable(player) or not (player:hasSkill(name) or player:isFakeSkill(name))
       or #cards < skill:getMinCardNum(player) then return false end
     local deputy = require("packages.qiao.pkg.qiao_mode.rules.general_card_skills").revealPosition(player, name)
     if deputy ~= nil and player:prohibitReveal(deputy) then return false end
+    if mouzhu then return #cards == 0 end
     local owned, seen = player:getCardIds("he"), {}
     for _, id in ipairs(cards) do
       if seen[id] or not table.contains(owned, id) then return false end

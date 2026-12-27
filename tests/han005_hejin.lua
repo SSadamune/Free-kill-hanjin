@@ -3,6 +3,7 @@
 -- docs/development/implementation/card-use-targets.md。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 
 local MZ = "qiao__skill_han005_1"
@@ -106,6 +107,109 @@ end
 
 Testqiao_han005.setup = function() prepare() end
 Testqiao_han005.tearDown = support.clearRoom
+
+-- 何进自己的手牌、其他角色的装备都不能用于支付〖谋诛〗。
+function Testqiao_han005:testMouzhuRequiresAnotherPlayersHandCard()
+  local room = FkTest.room
+  for _, p in ipairs(room.players) do clearCards(room, p) end
+  setHand(room, p1(), { { "qiao__jink" } })
+  inRoom(function()
+    room.current = p1()
+    p1().phase = Player.Play
+    local weapon = room:printCard("qiao__axe", Card.Diamond, 5)
+    room:moveCardTo(weapon, Card.PlayerEquip, p2(), fk.ReasonJustMove, "test", nil, true)
+  end)
+  lu.assertFalse(inRoom(function() return Fk.skills[MZ]:canUse(p1()) end))
+  client_room.run(room, function(players)
+    local handler = ReqPlayCard:new(players[1])
+    handler:setup()
+    lu.assertFalse(handler:skillButtonValidity(MZ))
+    handler:_finish()
+  end)
+  setHand(room, p3(), { { "qiao__slash" } })
+  lu.assertTrue(inRoom(function() return Fk.skills[MZ]:canUse(p1()) end))
+  client_room.run(room, function(players)
+    local handler = ReqPlayCard:new(players[1])
+    handler:setup()
+    lu.assertTrue(handler:skillButtonValidity(MZ))
+    handler:selectSkill(MZ, { selected = true })
+    lu.assertFalse(handler:targetValidity(players[2].id))
+    lu.assertTrue(handler:targetValidity(players[3].id))
+    handler:_finish()
+  end)
+end
+
+-- 选定后最后一张手牌已移走，即使还有别的合法目标，也须拒绝旧回包。
+function Testqiao_han005:testMouzhuStaleTargetCannotRevealOrSpendUse()
+  local room = FkTest.room
+  setHand(room, p1(), { { "qiao__jink" } })
+  setHand(room, p2(), { { "qiao__slash" } })
+  setHand(room, p3(), { { "qiao__jink" } })
+  local reply = FkTest.ReplyUseSkill(MZ, { p2() }, {})
+  inRoom(function()
+    room.current = p1()
+    p1().phase = Player.Play
+    p1():hideGeneral(false)
+    p1():prelightSkill(Fk.skills[MZ], true)
+  end)
+  clearCards(room, p2())
+  FkTest.setNextReplies(p2(), { virtualUse(p3(), "qiao__slash") })
+  FkTest.setNextReplies(p3(), { "" })
+  inRoom(function() room:handleUseCardReply(p1(), reply) end)
+  lu.assertEquals(p1():usedSkillTimes(MZ, Player.HistoryPhase), 0)
+  lu.assertEquals(p1().general, "anjiang")
+  lu.assertEquals(p3().hp, p3().maxHp)
+end
+
+function Testqiao_han005:testMouzhuConfirmsGiftBeforeRevealAndMovesAfterReveal()
+  local room, owner, giver = FkTest.room, p1(), p2()
+  setHand(room, owner, {})
+  local gift = setHand(room, giver, { { "qiao__slash" }, { "qiao__jink" } })[2]
+  inRoom(function()
+    room.current = owner
+    owner.phase = Player.Play
+    owner:hideGeneral(false)
+    owner:prelightSkill(Fk.skills[MZ], true)
+  end)
+  local atSelection, atTransfer
+  installTestSkill(room, "test_mouzhu_gift_reveal", {
+    { fk.AfterCardsMove, {
+      global = true,
+      can_refresh = function(_, _, _, player)
+        return player == owner and not atTransfer and room:getCardOwner(gift) == owner
+      end,
+      on_refresh = function() atTransfer = owner.general end,
+    } },
+  })
+  skill_test.withSkillRequests(room, MZ, {
+    askToCards = function(_, who, params)
+      lu.assertIs(who, giver)
+      atSelection = owner.general
+      return { gift }
+    end,
+  }, function()
+    inRoom(function() room:handleUseCardReply(owner, FkTest.ReplyUseSkill(MZ, { giver }, {})) end)
+  end)
+  lu.assertEquals(atSelection, "anjiang")
+  lu.assertEquals(atTransfer, "qiao_heg__han005")
+  lu.assertIs(room:getCardOwner(gift), owner)
+  lu.assertEquals(owner:usedSkillTimes(MZ, Player.HistoryPhase), 1)
+end
+
+-- 交出最后一张手牌后才空手，仍须按此时的手牌数使用牌。
+function Testqiao_han005:testMouzhuGivingLastHandCardStillLeadsToDuel()
+  local room = FkTest.room
+  setHand(room, p1(), {})
+  local gift = setHand(room, p2(), { { "qiao__jink" } })[1]
+  setHand(room, p3(), {})
+  -- 强制交牌只有一个候选时自动选定，首个请求是使用牌。
+  FkTest.setNextReplies(p2(), { virtualUse(p3(), "qiao__duel") })
+  FkTest.setNextReplies(p3(), { "" })
+  runPlayPhase(room, p1(), { FkTest.ReplyUseSkill(MZ, { p2() }, {}), "" })
+  lu.assertIs(room:getCardOwner(gift), p1())
+  lu.assertTrue(p2():isKongcheng())
+  lu.assertEquals(p3().hp, p3().maxHp - 1)
+end
 
 function Testqiao_han005:testMouzhuGiveThenDifferentKingdomTargetNoDiscard()
   local room = FkTest.room

@@ -212,6 +212,8 @@
 
 [HAN001～010 试稿](../../rulebook/content/generals/standard/han.md)含[权包刘宏](../../rulebook/content/generals/quan/han.md)及[穆顺](../../rulebook/content/retinues.md#穆顺)。[〖谋溃〗](implementation/generals/standard/han009.md)已修正多目标【杀】首次放弃后再次询问的问题。新增回归修复前询问两次，修复后 `han009_fuwan.lua` 4/4 通过。
 
+[〖谋诛〗](implementation/generals/standard/han005.md#han005-1)改为以令对方交出一张手牌为消耗。空手角色不可选，目标已无手牌时拒绝旧回包。暗置何进时，先选定手牌，明置后移牌。局部回归 `han005_hejin` 9/9、`fa_lords_hws` 16/16、`han001_liuxie` 59/59，覆盖交出最后一张手牌后的用牌、大旗授予与自带技能的独立计次及〖密诏〗共用的出牌校验。
+
 [WU001～010 试稿](../../rulebook/content/generals/standard/wu.md)含[势包孙策](../../rulebook/content/generals/shi/wu.md)、后天技能〖涉猎〗及[锦帆军](../../rulebook/content/retinues.md#锦帆军)。〖克己〗延至弃牌阶段开始时生效。〖魂殇〗在副将已明置时直接发动，预亮时仍可拒绝明置。时机与明置状态回归修复前失败，修复后 `wu_phases.lua` 22/22、`wu010_sunce.lua` 9/9 通过。
 
 [QUN001～010 试稿](../../rulebook/content/generals/standard/qun.md)含[势包董卓](../../rulebook/content/generals/shi/qun.md)、[变包左慈](../../rulebook/content/generals/bian/qun.md)、后天技能〖崩坏〗及[黄巾雷使](../../rulebook/content/retinues.md#黄巾雷使)。

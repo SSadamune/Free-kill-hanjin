@@ -1,14 +1,8 @@
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- HAN005 何进 · 谋诛
 --
--- 规则基线：docs/rules/standard-generals.md 汉区 HAN005、docs/rules/general-principles.md、
--- docs/development/implementation/card-use-targets.md。出牌阶段限一次：令一名
--- 其他角色交给你一张手牌；交牌后若其手牌数小于你，其视为使用一张【杀】或
--- 【决斗】。此牌按其正常牌面目标条件选择目标，不设技能指定的目标例外。
--- 若该牌的目标与何进势力相同，使用者弃置一张牌。
---
--- 交牌是被令角色的效果，不是何进的发动消耗；何进不因此弃牌。交牌后即使
--- 其无法使用牌，也不返还牌或追加其他代价。
+-- 规则依据：docs/rules/generals/han005-hejin.md。
+-- 令对方交牌是消耗。明置前由对方选定手牌，明置后执行交牌。
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local skill = fk.CreateSkill {
   name = "qiao__skill_han005_1",
 }
@@ -17,15 +11,9 @@ skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
---- 其他存活角色；技能只要求一名其他角色，不把“交牌能否执行”当作
---- 发动者消耗或目标限制。
----@param player ServerPlayer | ClientPlayer
----@return ServerPlayer[]
-local function eligibleTargets(player)
-  local room = Fk:currentRoom()
-  return table.filter(room:getPresentPlayers(), function(p)
-    return p ~= player and p:isAlive() and not p:isRemoved()
-  end)
+local function canGive(player, target)
+  return target and target ~= player and target:isAlive() and not target:isRemoved()
+    and not target:isKongcheng()
 end
 
 skill:addEffect("active", {
@@ -35,41 +23,35 @@ skill:addEffect("active", {
   card_num = 0,
   target_num = 1,
   target_filter = function(self, player, to_select, selected)
-    return #selected == 0 and to_select ~= player
-      and to_select:isAlive() and not to_select:isRemoved()
+    return #selected == 0 and canGive(player, to_select)
   end,
   can_use = function(self, player)
     return self:withinTimesLimit(player, Player.HistoryPhase)
-      and #eligibleTargets(player) > 0
+      and table.find(Fk:currentRoom():getPresentPlayers(), function(p)
+        return canGive(player, p)
+      end) ~= nil
+  end,
+  on_cost = function(self, player, use)
+    local target = use.tos[1]
+    if not canGive(player, target) then return end
+    local chosen = player.room:askToCards(target, {
+      min_num = 1,
+      max_num = 1,
+      include_equip = false,
+      skill_name = skill.name,
+      prompt = "#qiao__skill_han005_1-give::" .. player.id,
+      cancelable = false,
+    })
+    -- 记录对方选定的牌，不将其作为何进的技能牌提交。
+    return { gift = chosen[1] }
   end,
   on_use = function(self, room, effect)
-    local player = effect.from
-    local target = effect.tos and effect.tos[1]
-    if player == nil or target == nil or player.dead
-      or target.dead or target:isRemoved() then
-      return
-    end
-    if target == player then return end
-
-    -- 由被令角色选择交给哪一张手牌；这是其效果，不是何进的消耗。
-    -- 目标没有手牌时交牌不能执行，但不否定已发动的技能：继续“然后”的
-    -- 手牌比较与后续能执行的效果。
-    if #target:getCardIds(Player.Hand) > 0 then
-      local chosen = room:askToCards(target, {
-        min_num = 1,
-        max_num = 1,
-        include_equip = false,
-        skill_name = skill.name,
-        prompt = "#qiao__skill_han005_1-give::" .. player.id,
-        cancelable = false,
-      })
-      local give = chosen and chosen[1]
-      if give ~= nil and table.contains(target:getCardIds(Player.Hand), give) then
-        room:moveCardTo({ give }, Card.PlayerHand, player, fk.ReasonGive,
-          skill.name, nil, false, target)
-        if player.dead then return end
-      end
-    end
+    local player, target = effect.from, effect.tos[1]
+    local gift = effect.cost_data and effect.cost_data.gift
+    if player.dead or not canGive(player, target) or not gift
+      or not table.contains(target:getCardIds(Player.Hand), gift) then return end
+    room:moveCardTo({ gift }, Card.PlayerHand, player, fk.ReasonGive, skill.name, nil, false, target)
+    if player.dead or target.dead or target:isRemoved() then return end
 
     -- 交牌之后再比较双方当前手牌数。
     if #target:getCardIds(Player.Hand) >= #player:getCardIds(Player.Hand) then
