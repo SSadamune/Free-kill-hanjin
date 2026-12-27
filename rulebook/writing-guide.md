@@ -116,7 +116,7 @@
 8. **把限定语写在生效的操作上。** [〖神速〗](content/generals/standard/wei.md#wei008)在选择合法目标处注明“无距离关系的限制”，在使用此【杀】处注明“无对应实体牌”。几个分项可独立发动时，各项须能单独读出完整的消耗与效果。能随操作写明的限定不另列“◆”。
 9. **区分检查次数和发动次数。** 按[指定目标后的卡面用语](../docs/rules/general-principles.md#指定目标后的卡面用语)，[〖谋溃〗](content/generals/standard/han.md#han009)写“指定第一个目标后”，放弃即错过时机。[〖铁骑〗](content/generals/standard/shu.md#shu006)写“指定目标后”，逐目标检查。校读时令第一名目标不满足条件或让发动者放弃，再检查第二名目标。
 10. **按操作确定牌区。** [角色的牌](terms/description-terms/limit_card.md)、[区域里的牌](terms/zone-terms/juesequyu.md)和手牌各有范围。即使连续操作，也要分别确定对象。〖铁骑〗展示所有手牌，弃置的牌还包括相应花色的装备。使用或打出牌时另查[如手牌般使用或打出](terms/card-op-terms/likeHandTo.md)的数量和区域条件，不能把这一许可沿用到弃置或重铸。
-11. **区分阶段与回合的边界。** 先按事件表找到对应时机，再用跳过阶段的局面核对。写[延时类效果](topics/skill-effect-classification.md)时，分别确定哪些量取自本次发动，哪些量到执行时才计算。同回合多次发动时，逐次核对先前效果是否仍然有效。
+11. **区分阶段与回合的边界。** 先按事件表找到对应时机，再用跳过阶段的局面核对。写[延时类效果](topics/skill-effect-classification.md)时，分别确定哪些量取自本次发动，哪些量到执行时才计算。同回合多次发动时，逐次核对先前效果是否仍然有效。区分[〖双雄〗](content/generals/standard/qun.md#qun005)的转化许可并存与[〖裸衣〗](content/generals/standard/wei.md#wei005)的加伤分别执行。核对后者时，在两次加伤之间插入同一时机的〖夷灭〗，检验操作次序。
 
 ### 游戏牌
 
