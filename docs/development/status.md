@@ -280,7 +280,7 @@
 
 [QUN001～010 试稿](../../rulebook/content/generals/standard/qun.md)含[势包董卓](../../rulebook/content/generals/shi/qun.md)、[变包左慈](../../rulebook/content/generals/bian/qun.md)、后天技能〖崩坏〗及[黄巾雷使](../../rulebook/content/retinues.md#黄巾雷使)。
 
-[JIN001～010 试稿](../../rulebook/content/generals/standard/jin.md)含[阵包杜预](../../rulebook/content/generals/zhen/jin.md)及[腹心死士](../../rulebook/content/retinues.md#腹心死士)。〖泰然〗在回合结束前逐次结算，〖武库〗向前追溯最近的合格牌，〖伤逝〗暂限用手牌区里的牌。[〖顺流②〗](implementation/generals/standard/jin005.md#jin005-2)须至少有一张羊祜能弃置的牌才可发动，区分自弃与弃他人牌的限制。局部回归 `jin_chain` 15/15、`jin_resources` 16/16、`jin006_duyu` 8/8、`jin_sources` 18/18。
+[JIN001～010 试稿](../../rulebook/content/generals/standard/jin.md)含[阵包杜预](../../rulebook/content/generals/zhen/jin.md)及[腹心死士](../../rulebook/content/retinues.md#腹心死士)。〖泰然〗在回合结束前逐次结算，〖武库〗向前追溯最近的合格牌，[〖伤逝〗](../rules/generals/jin010-zhangchunhua.md#伤逝)可单用【木牛流马】上的“辎”或与手牌合用，手牌数仍只计手牌区里的牌。[〖顺流②〗](implementation/generals/standard/jin005.md#jin005-2)须至少有一张羊祜能弃置的牌才可发动，区分自弃与弃他人牌的限制。局部回归 `jin_chain` 15/15、`jin_resources` 16/16、`jin006_duyu` 8/8、`jin_sources` 21/21。
 
 对照[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)，补齐〖鹰视〗、〖鬼道〗、〖济世〗、〖乱击〗、〖双雄〗、〖国色〗、〖兴图〗、〖挟征〗、〖破竹〗、〖武库〗的选牌范围。可用装备的技能与〖度势〗共用[选牌范围](../../pkg/qiao_generals/util/card_materials.lua)。[材料回归](../../tests/handly_materials.lua) 10/10，覆盖【木牛流马】、普通个人牌堆及〖国色〗的弃置分支。关联专项 `qun_retrial` 3/3、`wei_retrial` 3/3、`qun_cards` 14/14、`qun_dying` 8/8、`wu_phases` 22/22、`jin001_simayan` 17/17、`jin006_duyu` 8/8、`jin_reactive` 8/8，合计 93/93。未做客户端人工验收。
 

@@ -112,7 +112,7 @@
 
 **珠联璧合**　司马懿（EM&AM(WEI002/JIN009)、JIN009、WEI002）
 
-**〖伤逝〗**　一名角色的结束阶段开始时，你可选择：1.若其手牌数大于你的手牌数，你对其使用对应的实体牌为你的手牌区里的至少一张牌的冰【杀】；2.将你的手牌补至X张（X为你已损失的体力值）。
+**〖伤逝〗**　一名角色的结束阶段开始时，你可选择：1.若其手牌数大于你的手牌数，你对其使用对应的实体牌为你的至少一张手牌的冰【杀】；2.将你的手牌补至X张（X为你已损失的体力值）。
 
 **〖扼绝〗**　当你造成伤害时❶，若你没有手牌，你可失去你拥有的除〖扼绝〗外的一个武将技能▶你令伤害值+1。
 
@@ -199,7 +199,7 @@
 | [王元姬](../../../../docs/rules/generals/jin007-wangyuanji.md) | 〖识人〗选人后才[明置](../../../events/change-state.md)，不因势力确定而重选。〖恤下〗在发动前比较[武将牌](../../../terms/card-terms/GeneralCard.md)数。 |
 | [夏侯徽](../../../../docs/rules/generals/jin008-xiahouhui.md) | 〖宜室〗按执行[弃置](../../../terms/card-op-terms/discard.md)的角色判断势力。〖识度〗的拼点消耗参照[〖烈刃〗，第792页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p792)。依[拼点](../../../events/pindian.md)确定合法目标，按获得后全部手牌数计算交还张数。 |
 | [司马懿](../../../../docs/rules/generals/jin009-simayi.md) | 〖权变〗区分使用与打出。〖骤霆〗每次结算后重算[在场角色数](../../../../docs/rules/turn-death-and-reveal-timing.md#1-将角色移出游戏)。〖应期〗与[魏司马懿](wei.md#wei002)同文。 |
-| [张春华](../../../../docs/rules/generals/jin010-zhangchunhua.md) | [第702页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p702)的补牌句式。〖伤逝〗的[选牌范围](../../../../docs/rules/generals/jin010-zhangchunhua.md#伤逝)暂定。〖扼绝〗可失去一份[翼从技能](../../../../docs/rules/commander-retinue.md)，不移除该翼从。 |
+| [张春华](../../../../docs/rules/generals/jin010-zhangchunhua.md) | [第702页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p702)的补牌句式。〖伤逝〗的[选牌范围](../../../../docs/rules/generals/jin010-zhangchunhua.md#伤逝)包括[可如手牌般使用的牌](../../../terms/card-op-terms/likeHandTo.md)，比较手牌数时只计手牌区里的牌。〖扼绝〗可失去一份[翼从技能](../../../../docs/rules/commander-retinue.md)，不移除该翼从。 |
 | [张虎&乐綝](../../../../docs/rules/generals/jin011-zhanghu-yuechen.md) | 〖果毅〗由各目标选择，选牌、弃置和获得均由发动者执行。所有目标处理完毕后检查选项。 |
 | [羊徽瑜](../../../../docs/rules/generals/jin012-yanghuiyu.md) | 〖慈威〗按使用牌计次。〖弘训〗满足至少一项条件时以[空消耗](../../../definitions/skill-elements.md#空消耗)发动，结算时逐项检查，两项可同时满足。 |
 | [王濬](../../../../docs/rules/generals/jin013-wangjun.md) | 〖乘流②〗不要求富甲生效。〖克清〗的目标重置后再横置仍受此效果影响。 |

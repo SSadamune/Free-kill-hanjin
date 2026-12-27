@@ -623,11 +623,13 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
   end)
 end
 
-function Testqiao_jin_sources:testShangshiRejectsCarriageEvenAlongsideAHandCard()
+local function checkShangshiCarriage(withHand)
   local room = prepare("qiao_heg__jin010")
   local owner, target = p1(), p2()
-  local hand = give(room, owner, { { "qiao__jink" } })[1]
-  give(room, target, { { "qiao__peach" }, { "qiao__peach" } })
+  local cards = withHand and give(room, owner, { { "qiao__jink" } }) or {}
+  -- 若把“辎”计入手牌，双方手牌数就会相等，第一项会被错误禁用。
+  give(room, target, { { "qiao__peach" } })
+  if withHand then give(room, target, { { "qiao__peach" } }) end
   local stored
   inRoom(function()
     local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
@@ -637,22 +639,37 @@ function Testqiao_jin_sources:testShangshiRejectsCarriageEvenAlongsideAHandCard(
     target.phase = Player.Finish
   end)
   lu.assertTrue(table.contains(owner:getHandlyIds(), stored))
+  table.insert(cards, stored)
+  local hp = target.hp
   local asked = 0
+  FkTest.setNextReplies(owner, { { SHANGSHI_SLASH }, FkTest.ReplyChooseCards(cards), "" })
   skill_test.withSkillRequests(room, SHANGSHI, {
-    askToChoice = function() return SHANGSHI_SLASH end,
-    askToCards = function(_, _, params)
+    askToChoice = function(self, who, params, original)
+      lu.assertEquals(params.choices, { SHANGSHI_SLASH, SHANGSHI_DRAW })
+      return original(self, who, params)
+    end,
+    askToCards = function(self, who, params, original)
       asked = asked + 1
-      lu.assertEquals(params.max_num, 1)
-      lu.assertNil(params.expand_pile)
-      return { hand, stored }
+      lu.assertEquals(params.max_num, #cards)
+      lu.assertEquals(params.expand_pile, { stored })
+      lu.assertTrue(Exppattern:Parse(params.pattern):match(Fk:getCardById(stored)))
+      return original(self, who, params)
     end,
   }, function()
     inRoom(function() room.logic:trigger(fk.EventPhaseStart, target, { phase = Player.Finish }) end)
   end)
   lu.assertEquals(asked, 1)
-  lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 0)
-  lu.assertEquals(room:getCardArea(hand), Card.PlayerHand)
-  lu.assertTrue(table.contains(owner:getPile("$sa_carriage"), stored))
+  lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 1)
+  lu.assertEquals(target.hp, hp - 1)
+  for _, id in ipairs(cards) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
+end
+
+function Testqiao_jin_sources:testShangshiUsesCarriageWithoutHandCards()
+  checkShangshiCarriage(false)
+end
+
+function Testqiao_jin_sources:testShangshiCombinesCarriageAndHand()
+  checkShangshiCarriage(true)
 end
 
 function Testqiao_jin_sources:testShangshiCanUseTwoCardsWhenSingleSuitIsProhibited()
