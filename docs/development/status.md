@@ -200,6 +200,12 @@
 
 ## 规则资料编纂
 
+[六势力标准包试稿](../../rulebook/index.md#内容规则试稿)已按[武将表](../rules/standard-generals.md)补齐35名武将的63个技能和5种翼从。现收录90名武将的159个天生技能条目、后天技能〖涉猎〗及14种翼从。其他分包的五名已编武将另列。编纂时按[书写规范](../../rulebook/writing-guide.md#内容条文的取舍)区分操作的执行者与持牌者、可执行性与实际移牌结果。
+
+[〖博通〗](../rules/generals/han012-caiyong.md)可将处理区剩余材料一次分给多名角色。[〖伪溃〗](../rules/generals/wei011-caoren.md)排除空手目标。[〖狂斧〗](../rules/generals/qun017-panfeng.md)弃置装备后有合法目标时须使用【杀】。这些弃置与〖果毅〗、〖除疠〗、〖死谏〗、〖顺流〗均按弃置者的权限检查。[〖随势〗](../rules/generals/qun016-tianfeng.md)不能弃完手牌时失去体力。〖伤逝〗、〖膂力〗与[〖节命〗](../rules/generals/wei013-xunyu.md)均允许执行无需摸牌的补至操作。〖酣战〗并列最大时由两次移牌修正为一次获得。〖曲阿小将〗按本回合内的声明顺序比较目标。
+
+标准包本批局部验证合计230项通过。`han012_caiyong` 4/4、`wei_active` 10/10、`wei_damage` 20/20、`wu_damage` 37/37、`qun_basic` 18/18、`qun_cards` 16/16、`jin_basic` 19/19、`jin_chain` 16/16、`jin_sources` 19/19、`robot_skill_decisions` 66/66，另从 `robot_ai` 选取〖膂力〗、〖随势〗、〖除疠〗和〖曲阿小将〗的5项用例，5/5通过。未跑全量，未做真人联机验收。
+
 [魏势力前五将试稿](../../rulebook/content/generals/standard/wei.md)已按逐条裁定修订，卡面原文保留。修正[〖奸雄〗](implementation/generals/standard/wei001.md#奸雄)无法获得伤害牌时不能弃牌、[〖刚烈〗](implementation/generals/standard/wei003.md#刚烈)无来源不能判定及未按点数触发、[〖突袭〗](implementation/generals/standard/wei004.md#突袭)取牌后才扣减额定摸牌数、展示牌离手或回合中断后仍受影响的问题。新增六项回归在修复前均失败，修复后 `wei_damage.lua` 18/18、`wei_support.lua` 9/9、`only_as.lua` 33/33 通过。未做真人客户端和联机验收。
 
 [WEI006～010 试稿](../../rulebook/content/generals/standard/wei.md#wei006)收录五名武将的九个技能。[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)改为按行动顺序由张郃逐人选牌，托管复用〖突袭〗的选牌策略。局部验收通过 `wei_phases.lua` 22/22、`robot_removal_diplomacy.lua` 8/8。未做真人客户端验收。
