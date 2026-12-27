@@ -65,6 +65,8 @@ skill:addEffect(fk.DrawNCards, {
       invoke_prompt = "#qiao__skill_wei004_1-invoke:::" .. data.n,
     })
     if #tos == 0 then return false end
+    -- 确认目标即支付少摸的消耗，取牌期间的结算应读到扣减后的数值。
+    DrawCount.set(player, data, skill.name, data.n - #tos)
     room:sortByAction(tos)
     event:setCostData(self, { tos = tos })
     return true
@@ -90,7 +92,6 @@ skill:addEffect(fk.DrawNCards, {
         end
       end
     end
-    DrawCount.set(player, data, skill.name, math.max(0, data.n - #tos))
     obtained = retainedCards(player, obtained, start)
     if #obtained == 0 or player.dead then return end
     if not room:askToSkillInvoke(player, {

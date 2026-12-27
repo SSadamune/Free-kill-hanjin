@@ -187,6 +187,33 @@ function Testqiao_wei_support:testChizhongCanCancelAndDistributesExactExcess()
   lu.assertEquals(p(1):usedSkillTimes(CHIZHONG, Player.HistoryTurn), 1)
 end
 
+function Testqiao_wei_support:testTuxiPaysDrawCostBeforeChoosingCard()
+  local room, liao, target = FkTest.room, p(1), p(2)
+  grant(liao, TUXI)
+  setHand(room, liao, {})
+  -- 留两张手牌，确保取得前会发出选牌请求。
+  local cards = setHand(room, target, {
+    { "qiao__jink", Card.Heart, 2 }, { "qiao__peach", Card.Diamond, 3 },
+  })
+  local data = DrawNCardsData:new { who = liao, reason = "game_rule", phase = Player.Draw, n = 2 }
+  FkTest.setNextReplies(liao, { "" })
+  inRoom(function() room.logic:trigger(fk.DrawNCards, liao, data) end)
+  lu.assertEquals(data.n, 2)
+  lu.assertEquals(#target:getCardIds("h"), 2)
+
+  local countAtChoice
+  FkTest.setRoomBreakpoint(liao, "AskForCardChosen", function(request)
+    if request[1] == target and request[2] == "h" then countAtChoice = data.n end
+    return false
+  end)
+  FkTest.setNextReplies(liao, { FkTest.ReplyChoosePlayer({ target }), cards[1], "" })
+  inRoom(function() room.logic:trigger(fk.DrawNCards, liao, data) end)
+  lu.assertEquals(countAtChoice, 1, "选择要获得的手牌时，应已扣减额定摸牌数")
+  lu.assertEquals(data.n, 1)
+  lu.assertEquals(liao:getCardIds("h"), { cards[1] })
+  lu.assertFalse(O.isForbidden(liao, Fk:getCardById(cards[1])), "未展示不产生限制")
+end
+
 -- 突袭：少摸等量张并获得手牌；展示后仅当杀，失技能不撤销 -----------------
 function Testqiao_wei_support:testTuxiDrawReductionAndTurnRestriction()
   local room = FkTest.room
