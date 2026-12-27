@@ -60,7 +60,10 @@ skill:addEffect(fk.Damage, {
     if #data.to:getCardIds("e") == 0 then return false end
     local use = currentUse(player.room)
     if use == nil or use.card == nil or use.card.suit ~= Card.Heart then return false end
-    return use:isOnlyTarget(data.to) and use.card.trueName == data.card.trueName
+    if not use:isOnlyTarget(data.to) or use.card.trueName ~= data.card.trueName then return false end
+    local drowning = Fk:cloneCard(DROWNING)
+    drowning.skillName = skill.name
+    return C.canEffectUseTo(player, drowning, data.to)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {

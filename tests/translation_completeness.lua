@@ -180,6 +180,23 @@ function Testqiao_translation_completeness:testPublicPromptsAreTranslated()
   end
 end
 
+function Testqiao_translation_completeness:testChineseChoiceAndPanelLabels()
+  for key, expected in pairs {
+    qiao_fenshi_close = "关闭", damage1 = "造成1点伤害",
+    mainGeneral = "主将", deputyGeneral = "副将",
+    ["$Hand"] = "手牌区", qiao_zongyu_candidates = "候选牌", pile_discard = "弃牌堆",
+  } do
+    lu.assertEquals(Fk:translate(key, "zh_CN"), expected, key)
+  end
+end
+
+function Testqiao_translation_completeness:testCaiFurenAndLiuBiaoAreCompanions()
+  local cai, liu = Fk.generals.qiao_heg__qun033, Fk.generals.qiao_heg__qunhan030
+  lu.assertTrue(cai:isCompanionWith(liu))
+  lu.assertTrue(liu:isCompanionWith(cai))
+  lu.assertEquals(Fk:translate(liu.name, "zh_CN"), "刘表")
+end
+
 function Testqiao_translation_completeness:testPublicPilesAndMarksHaveReadableText()
   for _, name in ipairs(PUBLIC_PILES) do
     lu.assertNotEquals(Fk:translate(name), name, "公开牌堆缺本地化：" .. name)
@@ -206,6 +223,9 @@ function Testqiao_translation_completeness:testFormalContentHasText()
     if table.contains(published, general.package.name) then
       check(id)
       check(general.kingdom)
+      for _, companion in ipairs(general.companions) do
+        if companion:startsWith("qiao_heg__") then check(companion) end
+      end
       if general.subkingdom and general.subkingdom ~= "" then check(general.subkingdom) end
       if general.prefix and general.prefix ~= "" then check(general.prefix) end
       for _, skill in ipairs(general:getSkillNameList(true, true)) do
@@ -228,6 +248,7 @@ function Testqiao_translation_completeness:testDelayedEffectsHaveTheirSourceName
     ["#qiao_jin017_cruise"] = "遄征",
     qiao__han019_1_rule = "烈医",
     qiao__jin_adaptation_rule = "前驱",
+    qiao__jin_sources_rule = "复礼",
     qiao__skill_em_wu001_rule = "缘江烽火图",
     qiao__wei023_hengjiang_rule = "横江",
     qiao__wu020_pojun_rule = "破军",

@@ -8,6 +8,7 @@ local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local MarkerValue = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
 
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Fangzhu = require "packages.qiao.pkg.qiao_mode.ai.fangzhu"
 
 local M = {}
 
@@ -147,13 +148,15 @@ function M.benefit(ai, player, source, amount, card, side)
       if canDraw(other) and Heg.compareKingdomWith(player, other) then result = result + Income.unknown(ai, other) end
     end
   end
-  if Cost.effectable(player, "qiao__skill_wei014_2") then
+  if (player == ai.player or player:hasShownSkill("qiao__skill_wei014_2"))
+    and Cost.effectable(player, "qiao__skill_wei014_2") then
     local best = 0
     for _, other in ipairs(ai.room:getPresentPlayers()) do
-      if other ~= player and ally(ai, player, other) and not other.faceup then
-        best = math.max(best, 2 * Income.unknown(ai, other))
-      elseif enemy(ai, player, other) and other.faceup and #other:getCardIds("e") + other:getHandcardNum() <= 1 then
-        best = math.max(best, 8 - 2 * Income.unknown(ai, other))
+      if player == ai.player then
+        best = math.max(best, Fangzhu.score(ai, other) or 0)
+      elseif other ~= player then
+        local sign = ally(ai, player, other) and 1 or (enemy(ai, player, other) and -1 or 0)
+        if sign ~= 0 then best = math.max(best, sign * Fangzhu.netToTarget(ai, other)) end
       end
     end
     result = result + best

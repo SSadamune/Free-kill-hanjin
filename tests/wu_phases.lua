@@ -188,9 +188,6 @@ function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsing
   use(p1, Fk:getCardById(diamondSlash), { p2 })
   use(p1, Fk:getCardById(equip), { p1 })
   use(p1, Fk:getCardById(trick), { p2 })
-  -- 避免谋断的“移动场上一张牌”询问消费发动回复。
-  clearCards(p1, "e")
-
   local beforeHand = p1:getHandcardNum()
   lu.assertTrue(room():hasSkill(H.HISTORY_SKILL))
   lu.assertEquals(#W.usedThisTurn(p1), 4)
@@ -203,8 +200,23 @@ function Testqiao_wu_phases:testMoudanCountsWholeTurnAndGrantsShelieWithoutUsing
   lu.assertNotNil(Fk.skill_skels[MOUDUAN])
   lu.assertNotNil(Fk.skill_skels[SHELIE])
   lu.assertFalse(p1:hasSkill(SHELIE))
-  FkTest.setNextReplies(p1, { "1" })
-  triggerPhase(p1, Player.Finish)
+  local asked = false
+  skill_test.withSkillRequests(room(), MOUDUAN, {
+    askToSkillInvoke = function() asked = true; return true end,
+    askToChooseToMoveCardInBoard = function() return {p1, p2} end,
+    askToChooseCards = function() return {equip} end,
+  }, function()
+    clearCards(p1, "e")
+    triggerPhase(p1, Player.Finish)
+    lu.assertTrue(asked)
+    lu.assertTrue(p1:hasSkill(SHELIE))
+    lu.assertEquals(p1:getHandcardNum(), beforeHand)
+    asked = false
+    inRoom(function() room():moveCardIntoEquip(p1, equip, "test", true, p1) end)
+    triggerPhase(p1, Player.Finish)
+  end)
+  lu.assertTrue(asked)
+  lu.assertTrue(table.contains(p2:getCardIds("e"), equip))
 
   lu.assertTrue(p1:hasSkill(SHELIE))
   -- 只获得技能，不在此次结算中额外发动涉猎。

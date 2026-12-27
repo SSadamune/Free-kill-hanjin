@@ -19,6 +19,104 @@ local function give(room, p, name, suit)
   return card
 end
 
+function Testqiao_buchen_lower:testBingjieExplainsEachCommandAndTurnProgress()
+  play("han086", function(room, p)
+    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function current()
+      return table.find(status.forPlayer(p), function(entry) return entry.id == "qiao_bingjie_command" end)
+    end
+    for i = 1, 6 do
+      local key = "command" .. i
+      room:setPlayerMark(p, "qiao_bingjie_command", key)
+      local state = current()
+      lu.assertEquals(state.value, Fk:translate(key))
+      lu.assertNotEquals(Fk:translate(":" .. key), ":" .. key)
+      lu.assertStrContains(state.description, Fk:translate(":" .. key))
+      lu.assertStrContains(state.description, "尚未触发")
+    end
+    room:setPlayerMark(p, "qiao_bingjie_checked-turn", 1)
+    lu.assertStrContains(current().description, "本回合已触发")
+    room:setPlayerMark(p, "qiao_bingjie_command", 0)
+    lu.assertNil(current())
+    for _, key in ipairs({"command4", "command5"}) do
+      local mark = "@@" .. key .. "_effect-turn"
+      room:setPlayerMark(p, mark, 1)
+      local effect = table.find(status.forPlayer(p), function(entry) return entry.id == mark end)
+      lu.assertStrContains(effect.description, Fk:translate(":" .. key))
+    end
+  end)
+end
+
+function Testqiao_buchen_lower:testZhuanxingChecksActualSlashMaterialAndSupply()
+  play("wu122", function(room, p, other)
+    local name = "qiao__skill_wu122_1"
+    local effect = table.find(Fk.skills[name]:getSkeleton().effects, function(e) return e.event == fk.EventPhaseStart end)
+    T.installDualGenerals(room, other, {main = "qiao_test__wu_1", deputy = "qiao_test__wu_2", kingdom = "wu"})
+    p:throwAllCards("he")
+    local red = give(room, p, "jink")
+    local phase = {phase = Player.Start}
+    local function checkDisabled(target)
+      room.current, target.phase = target, Player.Start
+      local asked, before = 0, p:usedSkillTimes(name, Player.HistoryGame)
+      T.withSkillRequests(room, name, {
+        askToOptions = function(_, _, req)
+          asked = asked + 1
+          lu.assertEquals(req.options, {})
+          lu.assertEquals(req.all_options, {"qiao_zhuanxing_slash", "qiao_zhuanxing_supply"})
+          lu.assertTrue(req.cancelable)
+          return {"qiao_zhuanxing_slash"}
+        end,
+        askToCards = function() error("不可选的专行选项不能继续索取素材") end,
+      }, function() room.logic:trigger(fk.EventPhaseStart, target, phase) end)
+      lu.assertEquals(asked, 1)
+      lu.assertEquals(p:usedSkillTimes(name, Player.HistoryGame), before)
+    end
+    checkDisabled(p)
+    local original = p.prohibitUse
+    p.prohibitUse = function(self, card)
+      return card.trueName == "slash" and table.contains(card.subcards, red.id) or original(self, card)
+    end
+    checkDisabled(other)
+    p.prohibitUse = original
+    lu.assertTrue(effect:triggerable(nil, other, p, phase))
+    room.current, other.phase = other, Player.Start
+    local victim, hp = room.players[3], room.players[3].hp
+    T.withSkillRequests(room, name, {
+      askToOptions = function(_, _, req)
+        lu.assertEquals(req.options, {"qiao_zhuanxing_slash"})
+        return req.options
+      end,
+      askToCards = function() return {red.id} end,
+      askToChoosePlayers = function() return {victim} end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, other, phase) end)
+    lu.assertEquals(room:getCardArea(red.id), Card.DiscardPile)
+    lu.assertEquals(victim.hp, hp - 1)
+    local black = give(room, p, "jink", Card.Spade)
+    room.current, p.phase = p, Player.Start
+    T.withSkillRequests(room, name, {
+      askToOptions = function(_, _, req)
+        lu.assertEquals(req.options, {"qiao_zhuanxing_supply"})
+        return req.options
+      end,
+      askToCards = function() return {black.id} end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, p, phase) end)
+    lu.assertEquals(room:getCardArea(black.id), Card.PlayerJudge)
+    checkDisabled(p)
+  end)
+end
+
+function Testqiao_buchen_lower:testZhangdingNoDiscardKeepsDrawBonus()
+  play("jinwei030", function(room, p)
+    p:throwAllCards("he")
+    p.hp, p.phase = 5, Player.Draw
+    room.logic:trigger(fk.EventPhaseStart, p, {phase = Player.Draw})
+    lu.assertEquals(p:usedSkillTimes("qiao__skill_jinwei030_1", Player.HistoryGame), 0)
+    local draw = {n = 2}
+    room.logic:trigger(fk.DrawNCards, p, draw)
+    lu.assertEquals(draw.n, 5)
+  end)
+end
+
 function Testqiao_buchen_lower:testZhangdingCountsTiedMaximaAndAddsThreeDraws()
   play("jinwei030", function(room, p, other)
     for i = 1, 3 do give(room, p, "slash") end
@@ -107,6 +205,20 @@ function Testqiao_buchen_lower:testXueluConsumesDiscardBeforeIncreasingSlashQuot
     room:throwCard(p:getCardIds("he"), "test", p, p)
     room.logic:trigger(fk.CardUseFinished, p, {from = p, tos = {}, card = Fk:cloneCard("qiao__duel")})
     lu.assertEquals(p:getMark("qiao_xuelu-turn"), 1)
+  end)
+end
+
+function Testqiao_buchen_lower:testZhongjueWithoutDiscardCannotReset()
+  play("shujin096", function(room, p, other)
+    if not p:isNude() then room:throwCard(p:getCardIds("he"), "test", p, p) end
+    p:setChainState(true)
+    p:turnOver()
+    local hp = p.hp
+    room:damage {from = other, to = p, damage = 1}
+    lu.assertEquals(p.hp, hp - 1)
+    lu.assertFalse(p.faceup)
+    lu.assertTrue(p.chained)
+    lu.assertEquals(p:usedSkillTimes("qiao__skill_shujin096_1", Player.HistoryGame), 0)
   end)
 end
 
@@ -294,6 +406,22 @@ function Testqiao_buchen_lower:testHuhuReturnsUnspentCardsToHand()
   end)
 end
 
+function Testqiao_buchen_lower:testXisheSkipsProhibitedEquipment()
+  play("qun086", function(room, p, other)
+    local armor = give(room, p, "eight_diagram")
+    room:moveCardTo(armor.id, Card.PlayerEquip, p, fk.ReasonPut, "test")
+    room.current, other.phase = other, Player.Start
+    local previous, asked = p.prohibitDiscard, false
+    p.prohibitDiscard = function() return true end
+    T.withSkillRequests(room, "qiao__skill_qun086_1", {
+      askToDiscard = function() asked = true return {} end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, other, {phase = Player.Start}) end)
+    p.prohibitDiscard = previous
+    lu.assertFalse(asked)
+    lu.assertEquals(room:getCardArea(armor.id), Card.PlayerEquip)
+  end)
+end
+
 local function checkXisheDoubleKill(acceptFirst)
   play("qun086", function(room, p, other, third)
     T.installDualGenerals(room, p, {main = "qiao_test__qun_1", deputy = "qiao_heg__qun086", kingdom = "qun"})
@@ -410,6 +538,31 @@ function Testqiao_buchen_lower:testZhongyiRecoversOnlyOncePerConvertedDamagingUs
     room.logic:trigger(fk.CardUseFinished, p, use)
     lu.assertEquals(p.hp, 2)
   end)
+end
+
+function Testqiao_buchen_lower:testYingshouPublicPortraitFollowsFormationAndHiding()
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local done = false
+  play("shuhan077", function(room, p, ally, third)
+    room:setPlayerProperty(third, "kingdom", "wu")
+    room:setPlayerProperty(ally, "kingdom", p.kingdom)
+    local function check(ownerValue, allyValue)
+      clientRoom.run(room, function(players)
+        for i = 1, 3 do
+          local entry = table.find(status.forPlayer(players[i]), function(s) return s.id == "qiao_yingshou_" .. p.id end)
+          lu.assertEquals(entry and entry.value, ({ ownerValue, allyValue })[i], "seat " .. i)
+        end
+      end)
+    end
+    check("摸1", "摸1")
+    room:setPlayerProperty(ally, "kingdom", "wei")
+    check("♥锦囊当杀", nil)
+    p:hideGeneral(false)
+    check(nil, nil)
+    done = true
+  end)
+  lu.assertTrue(done)
 end
 
 function Testqiao_buchen_lower:testJuyiCancelsOnlyTheOneHpTarget()

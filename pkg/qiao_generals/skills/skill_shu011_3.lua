@@ -54,7 +54,8 @@ skill:addEffect(fk.CardEffectCancelledOut, {
 skill:addEffect(fk.TurnEnd, {
   can_trigger = function(self, event, target, player, data)
     return player:hasSkill(skill.name) and player:getMark(CANCELLED) > 0
-      and target ~= nil and target ~= player and not target.dead
+      and target ~= nil and target ~= player and not target.dead and not target:isRemoved()
+      and not target:isKongcheng()
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {

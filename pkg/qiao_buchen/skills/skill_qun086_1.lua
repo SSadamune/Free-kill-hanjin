@@ -2,12 +2,17 @@ local skill = fk.CreateSkill { name = "qiao__skill_qun086_1" }
 skill.qiaoImplemented = true
 local L = require "packages.qiao.pkg.qiao_buchen.lower.util"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local sourceMark = "qiao_xishe_source"
+local payment = {include_equip = true, pattern = ".|.|.|equip", skill_name = skill.name}
+local function canPay(p)
+  return Discard.check(p, payment).executable
+end
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, p)
-    return target ~= p and target.phase == Player.Start and p:hasSkill(skill.name) and #p:getCardIds("e") > 0
+    return target ~= p and target.phase == Player.Start and p:hasSkill(skill.name) and canPay(p)
   end,
-  on_cost = function(self, event, target, p) return L.costDiscard(self, event, p, "#qiao_xishe-slash::" .. target.id, ".|.|.|equip") end,
+  on_cost = function(self, event, target, p) return L.costDiscard(self, event, p, "#qiao_xishe-slash::" .. target.id, payment.pattern) end,
   on_use = function(self, event, target, p)
     local room, cards = p.room, event:getCostData(self).cards
     local sourceKey = Change.skillChangeSourceKey(room, p, skill.name)
@@ -15,9 +20,9 @@ skill:addEffect(fk.EventPhaseStart, {
       room:throwCard(cards, skill.name, p, p)
       if p.dead or target.dead then return end
       L.slash(room, p, target, skill.name, {qiao_xishe_no_response = target.hp < p.hp, [sourceMark] = sourceKey})
-      if p.dead or target.dead or #p:getCardIds("e") == 0 then break end
+      if p.dead or target.dead or not canPay(p) then break end
       cards = room:askToDiscard(p, {
-        min_num = 1, max_num = 1, include_equip = true, pattern = ".|.|.|equip", skill_name = skill.name, cancelable = true, skip = true,
+        min_num = 1, max_num = 1, include_equip = true, pattern = payment.pattern, skill_name = skill.name, cancelable = true, skip = true,
         prompt = "#qiao_xishe-slash::" .. target.id,
       })
     end

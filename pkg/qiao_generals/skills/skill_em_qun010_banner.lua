@@ -3,7 +3,6 @@
 -- 持有者将失去体力时，可移去一张天兵防止整个失去体力事件；
 -- 旗存在期间，当前群势力角色（含持旗者）获得“天兵当雷【杀】”的视技入口。
 local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
-local H = require "packages.hegemony.util"
 local Flags = require "packages.qiao.pkg.qiao_mode.rules.lord_flag_display"
 
 local skill = fk.CreateSkill {
@@ -15,6 +14,7 @@ skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target == player and not player.dead and player.phase == Player.Start
       and P.flagActive(player) and P.count(player) == 0
+      and P.kingdomCount(player.room, "qun") > 0
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -24,7 +24,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local count = H.getKingdomPlayersNum(room, false)["qun"] or 0
+    local count = P.kingdomCount(room, "qun")
     if count <= 0 then return end
     local ids = room:getNCards(count)
     P.add(player, ids, skill.name)

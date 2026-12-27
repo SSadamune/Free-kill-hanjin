@@ -12,6 +12,7 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local RETRIAL_MARK = "__qiao_qun010_2_retrial"
 
 --- 可打出的黑色牌：手牌区或装备区，排除禁止打出的牌。
@@ -31,18 +32,17 @@ end
 skill:addEffect(fk.AskForRetrial, {
   can_trigger = function(self, event, target, player, data)
     if data == nil or data[RETRIAL_MARK] then return false end
-    return player:hasSkill(skill.name) and #playableIds(player) > 0
+    return player:hasSkill(skill.name) and not player:isNude()
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local ids = playableIds(player)
-    if #ids == 0 then return false end
     local cards = room:askToCards(player, {
       min_num = 1,
       max_num = 1,
       include_equip = true,
       skill_name = skill.name,
-      pattern = tostring(Exppattern { id = ids }),
+      pattern = Selection.cardPattern(ids),
       prompt = "#qiao__skill_qun010_2-ask",
       cancelable = true,
     })

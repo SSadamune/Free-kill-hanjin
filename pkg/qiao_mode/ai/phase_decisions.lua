@@ -4,9 +4,8 @@ local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local D = require "packages.qiao.pkg.qiao_mode.ai.skill_decisions"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local G = require "packages.qiao.pkg.qiao_mode.ai.general_value"
-local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
+local Fangzhu = require "packages.qiao.pkg.qiao_mode.ai.fangzhu"
 local H = require "packages.hegemony.util"
-local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local R = require "packages.qiao.pkg.qiao_mode.ai.requests"
 local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
 
@@ -37,35 +36,9 @@ function M.choice(ai, key, fields, choices)
   end
 end
 
--- Keep the cheapest combination per card count and translated name length.
--- Length eight and above has the same HP penalty.
 local function fangzhu(ai)
-  local p = ai.player
-  if p.faceup then return "" end
-  local dp = {[0] = {[0] = {price = 0, ids = {}}}, {}, {}, {}, {}}
-  for _, id in ipairs(ai:getEnabledCards()) do
-    local text = Fk:translate(Fk:getCardById(id).name)
-    local size, price = utf8.len(text) or #text, Cost.value(ai, id)
-    for n = 4, 1, -1 do
-      for length, plan in pairs(dp[n-1]) do
-        local total = math.min(8, size + length)
-        if not dp[n][total] or dp[n][total].price > plan.price + price then
-          local ids = table.simpleClone(plan.ids)
-          table.insert(ids, id)
-          dp[n][total] = {ids = ids, price = plan.price + price}
-        end
-      end
-    end
-  end
-  local best, budget = nil, Income.drawValue(ai, p, Income.drawPhaseCount(ai, p))
-    + Health.damage(ai, 1) + math.max(0, p:getHandcardNum() - p:getMaxCards())
-  for length = 4, 8 do
-    local plan = dp[4][length]
-    if plan and (length < 8 or p.hp > 1) then
-      local cost = plan.price + (length > 7 and Health.selfLoss(ai, 1) or 0)
-      if cost < budget then best, budget = plan.ids, cost end
-    end
-  end
+  if ai.player.faceup then return "" end
+  local best = Fangzhu.payment(ai)
   if not best then return "" end
   for _, id in ipairs(best) do ai:selectCard(id, true) end
   return R.reply(ai)

@@ -349,6 +349,26 @@ function Testqiao_shu_conversion:testWushengViewAsAndDiamondIgnoresDistance()
   lu.assertTrue(p1:canUseTo(Fk:getCardById(diamondSnatch), p4))
 end
 
+function Testqiao_shu_conversion:testWushengNoPromptWhenDrowningProhibited()
+  local user, target = p(1), p(2)
+  grant(user, WUSHENG)
+  clearCards(user)
+  clearCards(target)
+  equip(target, give(target, "qiao__qinggang_sword", Card.Spade, 5))
+  local slash = give(user, "qiao__slash", Card.Heart, 5)
+  setPlayPhase(user)
+  local original, asked = user.prohibitUse, false
+  user.prohibitUse = function(self, card)
+    return card.name == "qiao__drowning" or original(self, card)
+  end
+  skill_test.withSkillRequests(room(), WUSHENG, {
+    askToSkillInvoke = function() asked = true; return false end,
+  }, function() use(user, Fk:getCardById(slash), { target }) end)
+  user.prohibitUse = original
+  lu.assertEquals(target.hp, target.maxHp - 1)
+  lu.assertFalse(asked)
+end
+
 function Testqiao_shu_conversion:testWushengHeartCardDamageTriggersDrowning()
   local p1, p2 = p(1), p(2)
   grant(p1, WUSHENG)

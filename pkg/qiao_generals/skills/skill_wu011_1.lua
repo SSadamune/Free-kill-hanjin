@@ -7,6 +7,7 @@
 -- 这是“防止原伤害后另造成伤害/失去体力”，不是旧式伤害转移。弃置的红桃牌
 -- 在费用阶段支付；红颜的黑桃视为红桃通过锁视过滤在选牌时生效。
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local skill = fk.CreateSkill {
   name = "qiao__skill_wu011_1",
 }
@@ -43,18 +44,17 @@ skill:addEffect(fk.DamageInflicted, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name) and not player.dead
       and data ~= nil and data.damage > 0 and not data.prevented
-      and #otherPlayers(player) > 0 and Discard.check(player, payment).executable
+      and #otherPlayers(player) > 0 and (not player:isKongcheng() or Discard.check(player, payment).executable)
       and #skill.availableOptions(player, data) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local plan = Discard.check(player, payment)
-    if not plan.executable then return false end
     local chosen = room:askToCards(player, {
       min_num = 1,
       max_num = 1,
       include_equip = true,
-      pattern = tostring(Exppattern { id = plan.cards }),
+      pattern = Selection.cardPattern(plan.cards),
       expand_pile = plan.shared,
       skill_name = skill.name,
       prompt = "#qiao__skill_wu011_1-discard",

@@ -3,6 +3,9 @@ local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
+local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
+local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Marker = require "packages.qiao.pkg.qiao_mode.ai.marker_value"
@@ -387,6 +390,39 @@ local function specialize(ai, choices)
   end, 0)
 end
 
+local function zifengValue(ai)
+  local p, current = ai.player, ai.room.current
+  local reversed = Delayed.hasJuxian(ai, p)
+  local heart = Cost.effectable(p, "qiao__skill_wu011_2") and 0.5 or 0.25
+  local skip = reversed and heart or 1 - heart
+  local reward = 0
+  if reversed then
+    reward = Income.drawValue(ai, p, 1)
+    local _, payment = R.bestCard(p:getCardIds("he"), function(id)
+      if not p:prohibitDiscard(id) then return -Cost.value(ai, id) end
+    end)
+    if payment then
+      for _, to in ipairs(ai.room:getOtherPlayers(p)) do
+        local hit = Damage.enemyBenefit(ai, to, 1, fk.NormalDamage, { source = p })
+        if hit then reward = math.max(reward, hit + payment) end
+      end
+    end
+  end
+  local phase = 2 + math.min(hand(p), 6) + 1.5 * Income.unknown(ai, p)
+  local pending = reward + Personality.binaryValue(ai, skip, -phase)
+  -- Once per turn. Only intervening turns can offer a new Jink before
+  -- our next judgement. Each gives an estimated 20% chance to reclaim.
+  local turns = 0
+  if current and (current ~= p or p.phase > Player.Judge) then
+    local seat = current:getNextAlive()
+    while seat ~= p and seat ~= current and turns < #ai.room.players do
+      turns = turns + 1
+      seat = seat:getNextAlive()
+    end
+  end
+  return Personality.binaryValue(ai, 1 - 0.8 ^ turns, Income.drawValue(ai, p, 1), pending)
+end
+
 function M.choice(ai, name, choices, fields)
   local p, key = ai.player, fields[1]
   if key == "#qiao_shanzhuan-choice" then
@@ -424,7 +460,7 @@ function M.choice(ai, name, choices, fields)
   elseif table.contains(choices, "qiao_zifeng_take") then
     return "qiao_zifeng_take"
   elseif table.contains(choices, "qiao_zifeng_place") then
-    return p.phase > Player.Judge and p.phase <= Player.Finish and hand(p) < 3 and "qiao_zifeng_place" or ""
+    return zifengValue(ai) > 0 and "qiao_zifeng_place" or ""
   elseif key == "#qiao_guanwei-phase" then
     local to = D.player(ai, fields[3])
     return hand(to) > 3 and "phase_play" or "phase_draw"

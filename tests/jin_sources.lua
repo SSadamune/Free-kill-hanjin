@@ -302,6 +302,17 @@ end
 function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
   local room = prepare("qiao_heg__jin016")
   local zhangHua, drawer = p1(), p2()
+  local sendLog, invocations = room.sendLog, {}
+  room.sendLog = function(self, log, ...)
+    if log.type == "#InvokeSkill" then
+      local sk = Fk.skills[log.arg]
+      local name = sk and sk:getSkeleton().name
+      if name == FULI or name == "qiao__jin_sources_rule" then
+        table.insert(invocations, name)
+      end
+    end
+    return sendLog(self, log, ...)
+  end
   local shown
   skill_test.withSkillRequests(room, FULI, {
     askToSkillInvoke = function() return true end,
@@ -319,6 +330,8 @@ function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
     end)
   end)
 
+  room.sendLog = sendLog
+  lu.assertEquals(invocations, { FULI })
   lu.assertNotNil(shown)
   lu.assertTrue(table.contains(zhangHua:getCardIds("h"), shown))
   lu.assertEquals(drawer:getMark("qiao_jin016_1_suit" .. Fk:getCardById(shown).suit .. "-turn"), 1)

@@ -29,10 +29,17 @@ local function movedToDiscard(room, skillName, ids)
   return events[1] ~= nil
 end
 
+local function equippedCards(player)
+  return table.filter(player:getCardIds("e"), function(id)
+    return (player:getVirtualEquip(id) or Fk:getCardById(id)).name == skill.attached_equip
+  end)
+end
+
 skill:addEffect(fk.DamageInflicted, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
       and (data.damage > 1 or data.damage >= player.hp)
+      and #equippedCards(player) > 0
   end,
   on_cost = function(self, event, target, player)
     return player.room:askToSkillInvoke(player, {
@@ -42,9 +49,7 @@ skill:addEffect(fk.DamageInflicted, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local cards = table.filter(player:getCardIds("e"), function(id)
-      return Fk:getCardById(id).name == skill.attached_equip
-    end)
+    local cards = equippedCards(player)
     if #cards == 0 then return end
     room:moveCardTo(cards, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,
       skill.name, nil, true, player)

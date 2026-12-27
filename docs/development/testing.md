@@ -37,6 +37,8 @@ PR 正文和项目文档按[记录粒度](README.md#记录粒度)汇总最终交
 
 ### 全量分组与重跑
 
+机器人组默认超时为 540 秒，单独执行和全量执行共用 [groups.json](../../tests/groups.json) 中的配置。
+
 | 命令 | 用途 |
 | --- | --- |
 | `python scripts/test.py` | 依次运行所有组，也接受旧写法 `--file tests/all.lua` |

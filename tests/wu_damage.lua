@@ -335,6 +335,26 @@ function Testqiao_wu_damage:testTianxiangPreventsThenTargetLosesHpAndObtainsCard
   lu.assertTrue(table.contains(p(4):getCardIds(Player.Hand), heart))
 end
 
+function Testqiao_wu_damage:testTianxiangKeepsPromptWithoutHearts()
+  local room = FkTest.room
+  local card = setHand(room, p(1), { { "qiao__slash", Card.Club, 2 } })[1]
+  grant(p(1), TIANXIANG)
+  local hp, asked, original = p(1).hp, 0, room.askToCards
+  room.askToCards = function(self, player, params)
+    if params.skill_name ~= TIANXIANG then return original(self, player, params) end
+    asked = asked + 1
+    lu.assertTrue(params.cancelable)
+    lu.assertFalse(Exppattern:Parse(params.pattern):match(Fk:getCardById(card)))
+    return { card }
+  end
+  inRoom(function() room:damage { from = p(2), to = p(1), damage = 1 } end)
+  room.askToCards = original
+  lu.assertEquals(asked, 1)
+  lu.assertEquals(p(1):usedSkillTimes(TIANXIANG, Player.HistoryGame), 0)
+  lu.assertEquals(p(1).hp, hp - 1)
+  lu.assertEquals(room:getCardArea(card), Card.PlayerHand)
+end
+
 function Testqiao_wu_damage:testTianxiangCanDeclineWhenOnlyOneHeartIsAvailable()
   local room = FkTest.room
   local heart = setHand(room, p(1), { { "qiao__peach", Card.Heart, 2 } })[1]

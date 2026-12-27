@@ -9,6 +9,7 @@ local WuHistory = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
 local WeiHistory = require "packages.qiao.pkg.qiao_mode.rules.wei_history"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local JinFlag = require "packages.qiao.pkg.qiao_bingqing.fa_jin040"
+local Wei = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
 
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
@@ -93,7 +94,6 @@ local entries = {
   { "qiao_kangrui_damage-turn", "qiao__skill_shu054_2", function(value)
     return ("下次造成的伤害+%d，然后手牌上限为0。"):format(value), "加伤"
   end },
-  { "qiao_kangrui_limit-turn", "qiao__skill_shu054_2", "手牌上限为0。" },
   { WuFlag.REDUCE, WuFlag.FLAG, function(value)
     return ("下次受到伤害时，伤害−1。剩余%d次。"):format(value), "减伤"
   end, displayTitle = "烽火图" },
@@ -108,8 +108,8 @@ local entries = {
     local command = Fk:translate(value)
     local progress = player:getMark("qiao_bingjie_checked-turn") > 0 and "本回合已触发。" or "本回合尚未触发。"
     local holder = seat(player)
-    return ("每回合首次成为其他角色伤害牌的目标时，%s向用牌者发起%s。用牌者不执行则取消对%s的指定。%s")
-      :format(holder, command, holder, progress), command
+    return ("%s：%s。\n每回合首次成为其他角色伤害牌的目标时，%s向用牌者发起此军令。用牌者不执行则取消对%s的指定。%s")
+      :format(command, Fk:translate(":" .. value), holder, holder, progress), command
   end },
   { "qiao__skill_han018_1_x-turn", "qiao__skill_han018_1", function(value)
     return "回合结束时检查各次门槛（" .. table.concat(value, "、") .. "）。本回合造成的伤害每有一项未达到，失去1点体力。"
@@ -146,12 +146,6 @@ local entries = {
   { SP.MINZE_TWICE, "qiao__skill_han016b_1", "每个出牌阶段至多发动两次。" },
   { "qiao_jici-turn", "qiao_portrait_gushe", "本回合〖鼓舌〗的发动上限为两次。", nil,
     function(player) return PublicSkills.isShown(player, "qiao__skill_wei058_1") end },
-  { MarkEnum.MinusMaxCards, "qiao__skill_jin027_1", function(value)
-    return ("手牌上限累计−%d。"):format(value), "−" .. value
-  end },
-  { "qiao_kongyin-turn", "qiao__skill_jinqun078_1", function(value)
-    return ("手牌上限+%d。"):format(value), "+" .. value
-  end },
   { "qiao_lieyi_prevent-turn", "qiao__skill_han019_1", function(_, player)
     return "防止" .. seat(player) .. "造成的伤害。"
   end },
@@ -249,9 +243,50 @@ local function appendReveal(states, player, append)
     Text.generalPositionLabel(blocked.m, blocked.d))
 end
 
+-- 旗标汇总与受益者标签共用结算的排名，不保存上一次的领先者。
+local jiupin = {
+  { kind = "hand", short = "抵", effect = "抵消牌后摸牌" },
+  { kind = "kills", short = "杀", effect = "使用【杀】次数上限" },
+  { kind = "hp", short = "桃", effect = "对濒死角色使用【桃】回复量" },
+}
+
+function M.jiupinSummary(room)
+  local lines = {}
+  local players = room:getPresentPlayers()
+  for _, item in ipairs(jiupin) do
+    local result = "无"
+    for _, player in ipairs(players) do
+      local n = Wei.rank(room, player, item.kind)
+      if n > 0 then
+        result = seat(player) .. " +" .. n
+        break
+      end
+    end
+    table.insert(lines, item.effect .. "：" .. result)
+  end
+  return table.concat(lines, "\n")
+end
+
+local function appendJiupin(room, states, player, append)
+  if player.kingdom ~= "wei" then return end
+  local labels, details = {}, {}
+  for _, item in ipairs(jiupin) do
+    local n = Wei.rank(room, player, item.kind)
+    if n > 0 then
+      table.insert(labels, item.short .. "+" .. n)
+      table.insert(details, item.effect .. "+" .. n .. "。")
+    end
+  end
+  if #labels > 0 then
+    append(states, "qiao_jiupin", "qiao__jiupin_zhongzhenggao",
+      table.concat(details, "\n"), table.concat(labels, " "), "九品")
+  end
+end
+
 function M.append(states, player, append)
   local room = Fk:currentRoom()
   if not room or not SP.present(player) then return end
+  appendJiupin(room, states, player, append)
   for _, entry in ipairs(entries) do
     local mark, name, render, value, enabled = table.unpack(entry, 1, 5)
     local state = player:getMark(mark)

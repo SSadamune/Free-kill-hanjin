@@ -25,6 +25,20 @@ local function give(room, p, name, suit)
   return card
 end
 
+function Testqiao_buchen_upper:testPofuNeedsAnAvailableFollowup()
+  play("jinwu055", function(room, p, other)
+    local name = "qiao__skill_jinwu055_2"
+    local effect = table.find(Fk.skills[name]:getSkeleton().effects, function(e) return e.event == fk.CardUseFinished end)
+    local jink = Fk:cloneCard("qiao__jink")
+    jink.skillName = name
+    local data = {card = jink, responseToEvent = {card = Fk:cloneCard("qiao__slash"), tos = {p}}}
+    room.current = nil
+    lu.assertFalse(effect:triggerable(nil, p, p, data))
+    room.current = other
+    lu.assertTrue(effect:triggerable(nil, p, p, data))
+  end)
+end
+
 function Testqiao_buchen_upper:testXingwuChecksKingdomsOnEachDamage()
   play("hanwei032", function(room, p, other, victim)
     local name = "qiao__skill_hanwei032_1"
