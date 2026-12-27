@@ -9,6 +9,8 @@
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_chain"
 
+local From = require "packages.qiao.pkg.qiao_generals.util.discard_from"
+
 local skill = fk.CreateSkill {
   name = "qiao__skill_jin005_2",
   tags = { Skill.DeputyPlace },
@@ -17,8 +19,8 @@ skill.qiaoImplemented = true
 
 local function canDiscardFrom(player, owner)
   if not owner or owner.dead or owner:isRemoved() then return false end
-  -- 他人不能自行弃置的牌仍可由羊祜弃置。仅自弃时检查禁弃和代弃。
-  if owner ~= player then return #owner:getCardIds("he") > 0 end
+  -- 他人不能自行弃置的牌仍可由羊祜弃置。自弃时还须检查代弃。
+  if owner ~= player then return From.canDiscardFrom(player, owner) end
   return Discard.discardableCount(player, {
     include_equip = true, skill_name = skill.name, max_num = 1,
   }) > 0
@@ -45,13 +47,8 @@ local function discardOne(room, player, target)
     })
     return
   end
-  local id = room:askToChooseCard(player, {
-    target = target,
-    flag = "he",
-    skill_name = skill.name,
-    prompt = "#qiao__skill_jin005_2-discard::" .. target.id,
-  })
-  if not id or target.dead or target:isRemoved() or not table.contains(target:getCardIds("he"), id) then return end
+  local id = From.choose(room, player, target, skill.name, "#qiao__skill_jin005_2-discard::" .. target.id)
+  if not id or target.dead or target:isRemoved() then return end
   room:throwCard({ id }, skill.name, target, player)
 end
 

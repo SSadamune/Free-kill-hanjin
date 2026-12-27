@@ -23,11 +23,14 @@ local function basicCardIds(player)
   end)
 end
 
---- “有牌”按技能后续两个分支可执行的范围理解：手牌区或装备区至少有一张。
----@param player Player
----@return boolean
-local function hasCards(player)
-  return #player:getCardIds(Player.Hand) > 0 or #player:getCardIds(Player.Equip) > 0
+local function discardableEquipment(player, to)
+  return table.filter(to:getCardIds(Player.Equip), function(id)
+    return not player:prohibitDiscard(id)
+  end)
+end
+
+local function hasOption(player, to)
+  return not to:isKongcheng() or #discardableEquipment(player, to) > 0
 end
 
 ---@return ServerPlayer[] | ClientPlayer[]
@@ -42,7 +45,7 @@ end
 ---@return Player[]
 local function candidateTargets(player)
   return table.filter(alivePlayers(), function(p)
-    return p ~= player and not p.dead and not p:isRemoved() and hasCards(p)
+    return p ~= player and not p.dead and not p:isRemoved() and hasOption(player, p)
   end)
 end
 
@@ -54,9 +57,7 @@ end
 ---@return boolean? choseEquip
 ---@return boolean? choseHand
 local function resolveTarget(room, player, to)
-  local equipIds = table.filter(to:getCardIds(Player.Equip), function(id)
-    return not to:prohibitDiscard(id)
-  end)
+  local equipIds = discardableEquipment(player, to)
   local handIds = to:getCardIds(Player.Hand)
 
   local equipment = OPTION_EQUIP .. ":" .. player.id
@@ -81,12 +82,12 @@ local function resolveTarget(room, player, to)
     if #equipIds > 1 then
       id = room:askToChooseCard(player, {
         target = to,
-        flag = "e",
+        flag = #equipIds == #to:getCardIds("e") and "e" or { card_data = { { "$Equip", equipIds } } },
         skill_name = skill.name,
         prompt = "#qiao__skill_jin011_1-equip::" .. to.id,
       })
     end
-    if id ~= nil and id ~= -1 and table.contains(to:getCardIds(Player.Equip), id) then
+    if id ~= nil and id ~= -1 and table.contains(discardableEquipment(player, to), id) then
       room:throwCard({ id }, skill.name, to, player)
     end
   elseif choseHand then
@@ -122,7 +123,7 @@ skill:addEffect("active", {
   target_filter = function(self, player, to_select, selected)
     if to_select == player or to_select.dead or to_select:isRemoved() then return false end
     if #selected >= #candidateTargets(player) then return false end
-    return hasCards(to_select)
+    return hasOption(player, to_select)
   end,
   -- 客户端确认键的正式过滤：已选目标数必须与已选基本牌数相等。
   feasible = function(self, player, selected, selected_cards)

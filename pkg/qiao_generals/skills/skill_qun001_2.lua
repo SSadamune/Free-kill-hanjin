@@ -7,6 +7,8 @@
 -- 判定在全部弃置完成后进行，因此后弃置的黑桃牌不会漏记。
 local H = require "packages.hegemony.util"
 
+local From = require "packages.qiao.pkg.qiao_generals.util.discard_from"
+
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun001_2",
 }
@@ -80,23 +82,15 @@ skill:addEffect("active", {
     local draw = {}
     for _, tar in ipairs(targets) do
       if not tar.dead and not tar:isNude() then
-        local chosen = cards[1]
+        local id = cards[1]
         if tar ~= player then
-          chosen = room:askToChooseCard(player, {
-            target = tar,
-            flag = "he",
-            skill_name = skill.name,
-            prompt = "#qiao__skill_qun001_2-card::" .. tar.id,
-          })
+          id = From.choose(room, player, tar, skill.name, "#qiao__skill_qun001_2-card::" .. tar.id)
         end
-        local ids = Card:getIdList(chosen)
-        local id = ids[1]
-        -- 弃置者始终是华佗。只有弃自己的牌时才检查本人禁弃。
-        if id ~= nil and #ids == 1 and table.contains(tar:getCardIds("he"), id) then
+        if id and table.contains(tar:getCardIds("he"), id) and not player:prohibitDiscard(id) then
           local card = Fk:getCardById(id)
-          if card ~= nil and (tar ~= player or not player:prohibitDiscard(id)) then
+          if card then
             local isSpade = card.suit == Card.Spade
-            room:throwCard(ids, skill.name, tar, player)
+            room:throwCard({ id }, skill.name, tar, player)
             -- 只有真实移动、确实离开该角色的牌区，才算「以此法失去」。
             local area = room:getCardArea(id)
             local lost = area ~= Card.PlayerHand and area ~= Card.PlayerEquip

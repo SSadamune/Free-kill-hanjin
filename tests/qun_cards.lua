@@ -1,6 +1,7 @@
 -- 群势力标准包：用牌/目标技能批次的核心真实主流程测试。
 -- 覆盖：无双与短兵的响应数叠加、乱武真实用杀且包含最近目标、狂斧按本次
 -- 用牌结果结算。本文件已加入 tests/all.lua，纳入默认国战套件。
+local prohibitDiscard = __dofile("../../../tests/support/prohibit_discard.lua")
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
@@ -166,6 +167,58 @@ function Testqiao_qun_cards:testLuanwuRealSlashIncludesNearest()
   lu.assertEquals(uses, 1)
   lu.assertEquals(room():getCardArea(slash), Card.DiscardPile)
   for i = 3, 8 do lu.assertEquals(p(i).hp, p(i).maxHp - 1) end
+end
+
+function Testqiao_qun_cards:testKuangfuChecksActorAndRequiresSlash()
+  local user, owner = p(1), p(2)
+  grant(user, KUANGFU)
+  clearCards(user)
+  clearCards(owner)
+  local function equip(who, name)
+    local id = give(who, name, Card.Heart, 5)
+    inRoom(function()
+      room():moveCardTo({ id }, Card.PlayerEquip, who, fk.ReasonPut, "test", nil, true)
+    end)
+    return id
+  end
+  inRoom(function()
+    room().current = user
+    user.phase = Player.Play
+  end)
+  local mine = equip(user, "qiao__chitu")
+  prohibitDiscard(room(), user, mine)
+  local protected = equip(owner, "qiao__jueying")
+  prohibitDiscard(room(), nil, protected)
+  local function canUse()
+    return inRoom(function() return Fk.skills[KUANGFU]:canUse(user) end)
+  end
+  lu.assertFalse(canUse())
+  local theirs = equip(owner, "qiao__chitu")
+  prohibitDiscard(room(), owner, theirs)
+  lu.assertFalse(user:prohibitDiscard(theirs))
+  lu.assertEquals(room():getCardArea(theirs), Card.PlayerEquip)
+  lu.assertTrue(canUse())
+  local hp, asked = owner.hp, false
+  FkTest.setNextReplies(owner, { "" })
+  skill_test.withSkillRequests(room(), KUANGFU, {
+    askToChooseCard = function(_, _, params)
+      lu.assertEquals(params.flag.card_data, { { "$Equip", { theirs } } })
+      return theirs
+    end,
+    askToChoosePlayers = function(self, chooser, params)
+      lu.assertEquals(params.prompt, "#qiao__skill_qun017_1-target")
+      lu.assertFalse(params.cancelable)
+      asked = true
+      return { owner }
+    end,
+  }, function()
+    runActiveSkill(user, KUANGFU, {}, {})
+  end)
+  lu.assertTrue(asked)
+  lu.assertEquals(owner.hp, hp - 1)
+  lu.assertEquals(room():getCardArea(theirs), Card.DiscardPile)
+  lu.assertEquals(room():getCardArea(protected), Card.PlayerEquip)
+  lu.assertEquals(room():getCardArea(mine), Card.PlayerEquip)
 end
 
 -- 狂斧弃置自己的装备且本次【杀】造成伤害：摸两张牌。

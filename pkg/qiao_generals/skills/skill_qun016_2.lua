@@ -6,7 +6,7 @@
 --      未造成伤害的体力流失（来源为 nil）不摸牌。来源与濒死角色是两个不同的
 --      角色，不能把「与自己同势力的濒死角色」当成来源条件。
 --   2. 与自己势力相同的其他角色死亡时，自己选择：失去 1 点体力，或弃置所有
---      手牌。不是强制失去体力；两个选项都必须提供，即使当前没有手牌。
+--      手牌。只有手牌非空且可全部弃置时，才能选择弃置。
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local H = require "packages.hegemony.util"
 
@@ -35,6 +35,11 @@ skill:addEffect(fk.EnterDying, {
   end,
 })
 
+local function canDiscardHand(player)
+  local ids = player:getCardIds("h")
+  return #ids > 0 and table.every(ids, function(id) return not player:prohibitDiscard(id) end)
+end
+
 skill:addEffect(fk.Death, {
   anim_type = "negative",
   can_trigger = function(self, event, target, player, data)
@@ -43,6 +48,10 @@ skill:addEffect(fk.Death, {
     return H.compareKingdomWith(target, player)
   end,
   on_cost = function(self, event, target, player, data)
+    if not canDiscardHand(player) then
+      event:setCostData(self, { choice = OPT_LOSE_HP })
+      return true
+    end
     local choice = Selection.askOption(player.room, player, {
       choices = { OPT_LOSE_HP, OPT_DISCARD },
       skill_name = skill.name,
@@ -55,15 +64,11 @@ skill:addEffect(fk.Death, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local choice = (event:getCostData(self) or {}).choice
-    if choice == OPT_LOSE_HP then
-      if not player.dead then
-        room:loseHp(player, 1, skill.name)
-      end
+    if player.dead then return end
+    if choice == OPT_DISCARD and canDiscardHand(player) then
+      room:throwCard(player:getCardIds("h"), skill.name, player, player)
     else
-      local ids = player:getCardIds("h")
-      if #ids > 0 then
-        room:throwCard(ids, skill.name, player, player)
-      end
+      room:loseHp(player, 1, skill.name)
     end
   end,
 })

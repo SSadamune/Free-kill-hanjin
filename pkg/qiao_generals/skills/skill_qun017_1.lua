@@ -22,10 +22,14 @@ local function slashPolicy()
   return C.bypassDistance({ names = { SLASH } })
 end
 
-local function equipmentOwners(room)
+local function availableEquipment(player, owner)
+  return table.filter(owner:getCardIds("e"), function(id) return not player:prohibitDiscard(id) end)
+end
+
+local function equipmentOwners(room, player)
   if room == nil then return {} end
   return table.filter(room:getPresentPlayers(), function(p)
-    return not p:isRemoved() and #p:getCardIds("e") > 0
+    return not p:isRemoved() and #availableEquipment(player, p) > 0
   end)
 end
 
@@ -61,14 +65,14 @@ skill:addEffect("active", {
     local room = Fk:currentRoom()
     return player.phase == Player.Play
       and player:usedSkillTimes(skill.name, Player.HistoryPhase) == 0
-      and #equipmentOwners(room) > 0
+      and #equipmentOwners(room, player) > 0
       and hasSlashTarget(room, player)
   end,
   on_use = function(self, room, effect)
     local player = effect.from
     if player == nil or player.dead then return end
 
-    local owners = equipmentOwners(room)
+    local owners = equipmentOwners(room, player)
     if #owners == 0 then return end
     local owner = owners[1]
     if #owners > 1 then
@@ -78,19 +82,21 @@ skill:addEffect("active", {
         targets = owners,
         skill_name = skill.name,
         prompt = "#qiao__skill_qun017_1-owner",
-        cancelable = true,
+        cancelable = false,
       })
       owner = chosen and chosen[1]
     end
     if owner == nil or owner.dead or owner:isRemoved() then return end
 
+    local ids = availableEquipment(player, owner)
+    if #ids == 0 then return end
     local cardId = room:askToChooseCard(player, {
       target = owner,
-      flag = "e",
+      flag = #ids == #owner:getCardIds("e") and "e" or { card_data = { { "$Equip", ids } } },
       skill_name = skill.name,
       prompt = "#qiao__skill_qun017_1-card",
     })
-    if cardId == nil or not table.contains(owner:getCardIds("e"), cardId) then return end
+    if not table.contains(availableEquipment(player, owner), cardId) then return end
     local fromSelf = owner == player
     room:throwCard({ cardId }, skill.name, owner, player)
 
@@ -107,7 +113,7 @@ skill:addEffect("active", {
       targets = targets,
       skill_name = skill.name,
       prompt = "#qiao__skill_qun017_1-target",
-      cancelable = true,
+      cancelable = false,
     })
     if tos == nil or #tos == 0 then return end
 

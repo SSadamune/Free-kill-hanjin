@@ -1,6 +1,7 @@
 -- 魏势力主动/距离技能：长驱、伪溃、强袭、驱虎。
 -- 夹具使用明确白板双将并重算 hp，避免随机真实双将的技能在嵌套【杀】时额外询问。
 -- 输入通过官方 FkTest 回复队列；不替换 useVirtualCard/room:useCard/damage。
+local prohibitDiscard = __dofile("../../../tests/support/prohibit_discard.lua")
 local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
@@ -246,6 +247,14 @@ function Testqiao_wei_active:testQiangxiDiscardEquippedWeaponPaysOnce()
   lu.assertEquals(moved, 1, "装备区武器只应实际移动一次")
 end
 
+function Testqiao_wei_active:testWeikuiRejectsEmptyHand()
+  local owner, to = p(1), p(2)
+  grant(owner, WEIKUI)
+  clearCards(to)
+  setPlayPhase(owner)
+  lu.assertFalse(Fk.skills[WEIKUI]:targetFilter(owner, to, {}, {}))
+end
+
 function Testqiao_wei_active:testWeikuiDiscardsWithoutJink()
   local p1, p2 = p(1), p(2)
   grant(p1, WEIKUI)
@@ -253,6 +262,7 @@ function Testqiao_wei_active:testWeikuiDiscardsWithoutJink()
   clearCards(p2)
   local first = give(p2, "qiao__slash")
   local kept = give(p2, "qiao__slash")
+  prohibitDiscard(room(), p2, first)
   setPlayPhase(p1)
   inRoom(function() p1.hp = p1.maxHp end)
 

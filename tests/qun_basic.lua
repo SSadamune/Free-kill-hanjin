@@ -2,6 +2,7 @@
 -- 本文件已加入 tests/all.lua，纳入默认国战套件。
 -- 规则依据：docs/rules/standard-generals.md 群区、docs/rules/generals/qun016-tianfeng.md、
 -- docs/development/implementation/generals/qun-standard.md。
+local prohibitDiscard = __dofile("../../../tests/support/prohibit_discard.lua")
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
@@ -186,25 +187,23 @@ function Testqiao_qun_basic:testChuliIgnoresOwnersSelfDiscardProhibition()
   grant(huatuo, CHULI)
   local mine = give(huatuo, "qiao__jink", Card.Heart, 2)
   local spade = give(target, "qiao__jink", Card.Spade, 3)
-  local skel = fk.CreateSkill { name = "#qiao_chuli_test_prohibit_self" }
-  skel:addEffect("prohibit", {
-    prohibit_discard = function(_, player, card)
-      return player == target and card.id == spade
-    end,
-  })
-  local skill = skel:createSkill()
-  Fk.skills[skill.name] = skill
-  inRoom(function() room():addSkill(skill) end)
-  lu.assertTrue(target:prohibitDiscard(spade))
+  local protected = give(target, "qiao__slash", Card.Club, 4)
+  prohibitDiscard(room(), nil, protected)
+  prohibitDiscard(room(), target, spade)
   setPlayPhase(huatuo)
   withStubs(CHULI, {
-    askToChooseCard = function() return { spade } end,
+    askToChooseCard = function(_, params)
+      lu.assertEquals(params.flag.card_data, { { "$Hand", { spade } } })
+      lu.assertFalse(params.flag.visible_data[tostring(spade)])
+      return { spade }
+    end,
   }, function()
     runActiveSkill(huatuo, CHULI, { target.id }, { mine })
   end)
   lu.assertEquals(room():getCardArea(mine), Card.DiscardPile)
   lu.assertEquals(room():getCardArea(spade), Card.DiscardPile)
-  lu.assertEquals(target:getHandcardNum(), 1)
+  lu.assertEquals(room():getCardArea(protected), Card.PlayerHand)
+  lu.assertEquals(target:getHandcardNum(), 2)
 end
 
 -- 离间：使用正式 qiao__duel，由后选男性使用、先选者为目标；
@@ -552,13 +551,17 @@ function Testqiao_qun_basic:testSijianLastHandcardDiscardsOtherCard()
   grant(p1, SIJIAN)
   local mine = give(p1, "qiao__slash", Card.Spade, 3)
   local victim = give(p2, "qiao__jink", Card.Heart, 4)
-  give(p2, "qiao__peach", Card.Heart, 5)
+  prohibitDiscard(room(), p2, victim)
+  prohibitDiscard(room(), nil, give(p2, "qiao__peach", Card.Heart, 5))
 
   local invoked = 0
   withStubs(SIJIAN, {
     askToSkillInvoke = function() invoked = invoked + 1; return true end,
     askToChoosePlayers = function() invoked = invoked + 1; return { p2 } end,
-    askToChooseCard = function() return { victim } end,
+    askToChooseCard = function(_, params)
+      lu.assertEquals(params.flag.card_data, { { "$Hand", { victim } } })
+      return { victim }
+    end,
   }, function()
     inRoom(function() room():throwCard({ mine }, "test", p1, p1) end)
   end)
@@ -600,6 +603,34 @@ function Testqiao_qun_basic:testSuishiEnterDyingDrawsForSameKingdomKiller()
     room():enterDying { who = p2, killer = p1, ignoreDeath = true }
   end)
   lu.assertEquals(p1:getHandcardNum(), before + 1)
+end
+
+local function checkSuishiCannotDiscardAll(blocked)
+  local owner, ally = p(1), p(2)
+  grant(owner, SUISHI)
+  clearCards(owner)
+  if blocked then
+    give(owner, "qiao__slash", Card.Spade, 3)
+    prohibitDiscard(room(), owner, give(owner, "qiao__jink", Card.Heart, 4))
+  end
+  local hp, hand = owner.hp, owner:getCardIds("h")
+  skill_test.withSkillRequests(room(), SUISHI, {
+    askToChoice = function() return "#qiao__skill_qun016_2-discard" end,
+  }, function()
+    inRoom(function()
+      room():killPlayer { who = ally, killer = p(3), extra_data = { ignorePunishment = true } }
+    end)
+  end)
+  lu.assertEquals(owner.hp, hp - 1)
+  lu.assertItemsEquals(owner:getCardIds("h"), hand)
+end
+
+function Testqiao_qun_basic:testSuishiEmptyHandForcesHpLoss()
+  checkSuishiCannotDiscardAll(false)
+end
+
+function Testqiao_qun_basic:testSuishiOneProtectedHandCardForcesHpLoss()
+  checkSuishiCannotDiscardAll(true)
 end
 
 -- 随势：同势力其他角色死亡时，本人在失去体力和弃置所有手牌中选择。

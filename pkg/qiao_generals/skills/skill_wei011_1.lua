@@ -17,7 +17,7 @@ local function eligible(player)
   local room = Fk:currentRoom()
   if room == nil then return false end
   return table.find(room:getPresentPlayers(), function(p)
-    return p ~= player and p:isAlive() and not p:isRemoved()
+    return p ~= player and p:isAlive() and not p:isRemoved() and not p:isKongcheng()
   end) ~= nil
 end
 
@@ -28,7 +28,7 @@ skill:addEffect("active", {
   max_phase_use_time = 1,
   target_filter = function(self, player, to_select, selected)
     return #selected == 0 and to_select ~= player
-      and to_select:isAlive() and not to_select:isRemoved()
+      and to_select:isAlive() and not to_select:isRemoved() and not to_select:isKongcheng()
   end,
   can_use = function(self, player)
     -- 失去 1 点体力是发动消耗：体力不足 1 时不能支付。
@@ -39,6 +39,7 @@ skill:addEffect("active", {
     local target = effect.tos and effect.tos[1]
     if player == nil or target == nil or player.dead or target.dead or target:isRemoved() then return end
 
+    if target == player or player.hp < 1 or target:isKongcheng() then return end
     room:loseHp(player, 1, skill.name)
     if player.dead or target.dead or target:isRemoved() then return end
 
@@ -48,7 +49,7 @@ skill:addEffect("active", {
       return Fk:getCardById(id).trueName == "jink"
     end) ~= nil
     local candidates = not hasJink and table.filter(hand, function(id)
-      return not target:prohibitDiscard(id)
+      return not player:prohibitDiscard(id)
     end) or {}
 
     local id
@@ -79,7 +80,7 @@ skill:addEffect("active", {
       room:setPlayerMark(player, H.WEIKUI_DISTANCE_MARK, target.id)
       C.useVirtualCard(room, player, "qiao__slash", nil, { target }, skill.name, nil, nil,
         C.explicit({ other_roles = true }, { names = { "qiao__slash" } }))
-    elseif id and table.contains(target:getCardIds(Player.Hand), id) and not target:prohibitDiscard(id) then
+    elseif id and table.contains(target:getCardIds(Player.Hand), id) and not player:prohibitDiscard(id) then
       room:throwCard({ id }, skill.name, target, player)
     end
   end,

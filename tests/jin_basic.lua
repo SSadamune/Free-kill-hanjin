@@ -1,6 +1,7 @@
 -- JIN011/JIN012/JIN014 晋标准包首批：果毅、慈威、弘训、膂力、夺气。
 -- 规则依据：docs/rules/generals/jin011-zhanghu-yuechen.md、
 -- docs/rules/generals/jin012-yanghuiyu.md、docs/rules/generals/jin014-wenyang.md。
+local prohibitDiscard = __dofile("../../../tests/support/prohibit_discard.lua")
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
@@ -141,6 +142,7 @@ function Testqiao_jin_basic:testGuoyiBothBranchesAndDamage()
   local p = p1()
   local basics = setHand(room, p, { { "slash" }, { "jink" } })
   local equip = addEquip(room, p2(), "jueying")
+  prohibitDiscard(room, p2(), equip)
   local hand = setHand(room, p3(), { { "peach" } })[1]
   inRoom(function() p3().hp = p3().maxHp end)
   local before = p2().hp

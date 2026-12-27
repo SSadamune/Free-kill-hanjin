@@ -7,6 +7,7 @@
 --   2. 体力值变化为 1 后：比较变化前后，只有从非 1 变为 1 才触发；维持在 1 或
 --      变为 0 都不触发，也不要求这次变化是失去体力。
 -- 效果：弃置一名其他角色的一张牌，只含手牌和装备（不含判定区），不附带回复。
+local From = require "packages.qiao.pkg.qiao_generals.util.discard_from"
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun016_1",
@@ -16,7 +17,7 @@ skill.qiaoImplemented = true
 --- 有牌可弃置的其他角色（手牌或装备区）。
 local function discardablePlayers(player)
   return table.filter(player.room:getOtherPlayers(player, false), function(p)
-    return not p.dead and not p:isRemoved() and #p:getCardIds("he") > 0
+    return not p.dead and not p:isRemoved() and From.canDiscardFrom(player, p)
   end)
 end
 
@@ -33,7 +34,7 @@ local function onCost(self, event, target, player)
     invoke_prompt = "#qiao__skill_qun016_1-invoke",
   })
   local to = chosen and chosen[1]
-  if to == nil or to.dead or to:isRemoved() or #to:getCardIds("he") == 0 then return false end
+  if to == nil or to.dead or to:isRemoved() or not From.canDiscardFrom(player, to) then return false end
   event:setCostData(self, { to = to })
   return true
 end
@@ -42,17 +43,8 @@ local function onUse(self, event, target, player)
   local room = player.room
   local to = (event:getCostData(self) or {}).to
   if to == nil or to.dead or to:isRemoved() then return end
-  local ids = to:getCardIds("he")
-  if #ids == 0 then return end
-  local chosen = room:askToChooseCard(player, {
-    target = to,
-    flag = "he",
-    skill_name = skill.name,
-    prompt = "#qiao__skill_qun016_1-card::" .. to.id,
-  })
-  local chosenIds = Card:getIdList(chosen)
-  if #chosenIds ~= 1 or not table.contains(ids, chosenIds[1]) then return end
-  room:throwCard(chosenIds, skill.name, to, player)
+  local id = From.choose(room, player, to, skill.name, "#qiao__skill_qun016_1-card::" .. to.id)
+  if id then room:throwCard({ id }, skill.name, to, player) end
 end
 
 -- 时机 1：失去最后的手牌后。

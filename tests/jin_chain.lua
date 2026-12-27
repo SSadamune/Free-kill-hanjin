@@ -372,17 +372,18 @@ local function fireDamage(room)
   end)
 end
 
-local function prohibitSelfDiscard(room, owner, id)
-  local skel = fk.CreateSkill { name = "#qiao_shunliu_test_prohibit_" .. owner.id }
-  skel:addEffect("prohibit", {
-    prohibit_discard = function(_, player, card)
-      return player == owner and card.id == id
-    end,
-  })
-  local skill = skel:createSkill()
-  Fk.skills[skill.name] = skill
-  inRoom(function() room:addSkill(skill) end)
-  lu.assertTrue(owner:prohibitDiscard(id))
+local prohibitDiscard = __dofile("../../../tests/support/prohibit_discard.lua")
+
+function Testqiao_jin_chain:testShunliuCannotStartWithOnlyProtectedVictimCard()
+  local room = prepareShunliu()
+  local card = giveHand(room, p(2), { { "qiao__jink" } })[1]
+  prohibitDiscard(room, nil, card)
+  local asks = 0
+  skill_test.withSkillRequests(room, SHUNLIU, {
+    askToSkillInvoke = function() asks = asks + 1; return false end,
+  }, function() fireDamage(room) end)
+  lu.assertEquals(asks, 0)
+  lu.assertEquals(room:getCardArea(card), Card.PlayerHand)
 end
 
 -- 预亮的副将不能靠无牌可弃的〖顺流〗明置。判定区和未横置的旁人都不提供候选。
@@ -425,7 +426,7 @@ function Testqiao_jin_chain:testShunliuCannotStartWithOnlyProhibitedSelfCard()
   local room = prepareShunliu()
   local card = giveHand(room, p(1), { { "qiao__jink" } })[1]
   inRoom(function() p(1):setChainState(true) end)
-  prohibitSelfDiscard(room, p(1), card)
+  prohibitDiscard(room, p(1), card)
   local asks = 0
   skill_test.withSkillRequests(room, SHUNLIU, {
     askToSkillInvoke = function() asks = asks + 1; return false end,
@@ -437,7 +438,7 @@ end
 function Testqiao_jin_chain:testShunliuCanDiscardVictimsSelfProhibitedCard()
   local room = prepareShunliu()
   local card = giveHand(room, p(2), { { "qiao__jink" } })[1]
-  prohibitSelfDiscard(room, p(2), card)
+  prohibitDiscard(room, p(2), card)
   skill_test.withSkillRequests(room, SHUNLIU, {
     askToSkillInvoke = function() return true end,
     askToChooseCard = function(_, who, params)
