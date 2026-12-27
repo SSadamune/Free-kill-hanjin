@@ -1,9 +1,7 @@
 -- WEI007 甄姬 · 洛神
 --
--- 规则基线：docs/rules/standard-generals.md 魏区 WEI007、rulebook/events/judge.md。
--- 准备阶段判定；若为黑色可以重复，全部判定结束后统一获得所有黑色判定牌。
--- 一次性获得：先收集仍在可被取得区域（处理区/弃牌堆）的黑色判定牌，最后用
--- 一次 obtainCard 移动，避免逐张入手产生多次得到事件。
+-- 规则基线：docs/rules/generals/wei007-zhenji.md、rulebook/events/judge.md。
+-- 黑色判定牌留在处理区，全部判定结束后一次取得仍在处理区的牌。
 --
 -- room:judge 的返回值不是 JudgeData：JudgeEventWrappers:judge 用 JudgeData:new
 -- 包装传入的 spec，TriggerData 以原表为 _data，因此判定结果写回传入的 judge
@@ -14,13 +12,15 @@ local skill = fk.CreateSkill {
 
 local BLACK = ".|.|black"
 
----@param room Room
----@param card Card
----@return boolean
-local function obtainable(room, card)
-  local area = room:getCardArea(card)
-  return area == Card.DiscardPile or area == Card.Processing
-end
+-- 改判结束后才确定颜色。其余判定牌仍由 Judge:clear 正常处理。
+skill:addEffect(fk.FinishJudge, {
+  can_refresh = function(self, event, target, player, data)
+    return target == player and data.reason == skill.name and data.card and data.card.color == Card.Black
+  end,
+  on_refresh = function(self, event, target, player, data)
+    data.skipDrop = true
+  end,
+})
 
 skill:addEffect(fk.EventPhaseStart, {
   anim_type = "drawcard",
@@ -36,6 +36,10 @@ skill:addEffect(fk.EventPhaseStart, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local blacks = {}
+    -- 若甄姬死亡或后续判定中断，清理前面已保留的判定牌。
+    room.logic:getCurrentEvent():addCleaner(function()
+      room:cleanProcessingArea(blacks, skill.name)
+    end)
     while not player.dead do
       local judge = {
         who = player,
@@ -46,7 +50,8 @@ skill:addEffect(fk.EventPhaseStart, {
       local card = judge.card
       if card == nil then break end
       if card.color ~= Card.Black then break end
-      table.insert(blacks, card)
+      local id = card:getEffectiveId()
+      if id and room:getCardArea(id) == Card.Processing then table.insert(blacks, id) end
       if player.dead then break end
       -- 黑色才可以选择重复此流程。
       if not room:askToSkillInvoke(player, {
@@ -58,14 +63,7 @@ skill:addEffect(fk.EventPhaseStart, {
     end
 
     if player.dead or #blacks == 0 then return end
-    -- 全部判定结束后，只收集当前仍在可被取得区域的黑色判定牌，一次性获得。
-    local ids = {}
-    for _, card in ipairs(blacks) do
-      if obtainable(room, card) then
-        local id = card:getEffectiveId()
-        if id ~= nil then table.insert(ids, id) end
-      end
-    end
+    local ids = table.filter(blacks, function(id) return room:getCardArea(id) == Card.Processing end)
     if #ids == 0 then return end
     room:obtainCard(player, ids, true, fk.ReasonJustMove, nil, skill.name)
   end,
