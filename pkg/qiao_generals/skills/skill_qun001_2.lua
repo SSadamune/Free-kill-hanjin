@@ -3,7 +3,7 @@
 -- 规则基线：docs/rules/standard-generals.md 群区 QUN001、群包审阅
 -- docs/development/implementation/generals/qun-standard.md。
 -- 选择至多三名其他角色，候选彼此不为同势力（不要求与华佗不同）；随后华佗
--- 与这些角色各弃置一张牌。按实际失去的牌判定：失去黑桃牌的角色各摸一张，
+-- 弃置自己和这些角色的各一张牌。按实际失去的牌判定：失去黑桃牌的角色各摸一张，
 -- 判定在全部弃置完成后进行，因此后弃置的黑桃牌不会漏记。
 local H = require "packages.hegemony.util"
 
@@ -91,10 +91,10 @@ skill:addEffect("active", {
         end
         local ids = Card:getIdList(chosen)
         local id = ids[1]
-        -- 合法素材复核：牌仍在该角色的手牌/装备区，且未被禁止弃置。
+        -- 弃置者始终是华佗。只有弃自己的牌时才检查本人禁弃。
         if id ~= nil and #ids == 1 and table.contains(tar:getCardIds("he"), id) then
           local card = Fk:getCardById(id)
-          if card ~= nil and not tar:prohibitDiscard(card) then
+          if card ~= nil and (tar ~= player or not player:prohibitDiscard(id)) then
             local isSpade = card.suit == Card.Spade
             room:throwCard(ids, skill.name, tar, player)
             -- 只有真实移动、确实离开该角色的牌区，才算「以此法失去」。

@@ -88,7 +88,7 @@
 
 **〖宜室〗**　当一名与你势力相同的角色弃置一名角色的牌后❷，若你于此回合内未发动过此技能，你可将其中一张牌交给前者▶你获得其余牌中的一张牌。
 
-**〖识度〗**　出牌阶段限一次，你可与一名其他角色拼点▶若你赢，你获得其所有手牌，将X张手牌交给其（X为你此时的手牌数的一半，向下取整）。
+**〖识度〗**　出牌阶段限一次，你可与一名角色拼点▶若你赢，你获得其所有手牌▷你将X张手牌交给其（X为你此时的手牌数的一半，向下取整）。
 
 <a id="jin009"></a>
 
@@ -130,6 +130,6 @@
 | [贾充](../../../../docs/rules/generals/jin004-jiachong.md) | 〖通法〗按[无视条件](../../../../docs/rules/adaptation.md#5-adapt-004无视条件)处理。〖悖弑〗只检查后续用牌对原使用者造成的伤害。 |
 | [羊祜](../../../../docs/rules/generals/jin005-yanghu.md) | 〖柔克〗由使用者决定是否改牌。〖顺流②〗按[没有消耗](../../../definitions/skill-elements.md#没有消耗)处理，至少有一张可弃置的牌才可发动。在[扣减体力](../../../events/reduce-hp.md)后取横置名单，若受伤角色仍横置，两部分均包括该角色。 |
 | [王元姬](../../../../docs/rules/generals/jin007-wangyuanji.md) | 〖识人〗选人后才[明置](../../../events/change-state.md)，不因势力确定而重选。〖恤下〗在发动前比较[武将牌](../../../terms/card-terms/GeneralCard.md)数。 |
-| [夏侯徽](../../../../docs/rules/generals/jin008-xiahouhui.md) | 〖宜室〗按执行[弃置](../../../terms/card-op-terms/discard.md)的角色判断势力。〖识度〗按获得后全部手牌数计算。 |
+| [夏侯徽](../../../../docs/rules/generals/jin008-xiahouhui.md) | 〖宜室〗按执行[弃置](../../../terms/card-op-terms/discard.md)的角色判断势力。〖识度〗的拼点消耗参照[〖烈刃〗，第792页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p792)。依[拼点](../../../events/pindian.md)确定合法目标，按获得后全部手牌数计算交还张数。 |
 | [司马懿](../../../../docs/rules/generals/jin009-simayi.md) | 〖权变〗区分使用与打出。〖骤霆〗每次结算后重算[在场角色数](../../../../docs/rules/turn-death-and-reveal-timing.md#1-将角色移出游戏)。〖应期〗与[魏司马懿](wei.md#wei002)同文。 |
 | [张春华](../../../../docs/rules/generals/jin010-zhangchunhua.md) | [第702页](../../../../assets/docs/sgs-v2.2/05-generals-z.md#p702)的补牌句式。〖伤逝〗的[选牌范围](../../../../docs/rules/generals/jin010-zhangchunhua.md#伤逝)暂定。〖扼绝〗可失去一份[翼从技能](../../../../docs/rules/commander-retinue.md)，不移除该翼从。 |

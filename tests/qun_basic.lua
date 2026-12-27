@@ -179,6 +179,34 @@ function Testqiao_qun_basic:testChuliTwoCandidatesSpadeDraws()
   lu.assertEquals(room():getCardArea(heart), Card.DiscardPile)
 end
 
+function Testqiao_qun_basic:testChuliIgnoresOwnersSelfDiscardProhibition()
+  local huatuo, target = p(1), p(3)
+  clearCards(huatuo)
+  clearCards(target)
+  grant(huatuo, CHULI)
+  local mine = give(huatuo, "qiao__jink", Card.Heart, 2)
+  local spade = give(target, "qiao__jink", Card.Spade, 3)
+  local skel = fk.CreateSkill { name = "#qiao_chuli_test_prohibit_self" }
+  skel:addEffect("prohibit", {
+    prohibit_discard = function(_, player, card)
+      return player == target and card.id == spade
+    end,
+  })
+  local skill = skel:createSkill()
+  Fk.skills[skill.name] = skill
+  inRoom(function() room():addSkill(skill) end)
+  lu.assertTrue(target:prohibitDiscard(spade))
+  setPlayPhase(huatuo)
+  withStubs(CHULI, {
+    askToChooseCard = function() return { spade } end,
+  }, function()
+    runActiveSkill(huatuo, CHULI, { target.id }, { mine })
+  end)
+  lu.assertEquals(room():getCardArea(mine), Card.DiscardPile)
+  lu.assertEquals(room():getCardArea(spade), Card.DiscardPile)
+  lu.assertEquals(target:getHandcardNum(), 1)
+end
+
 -- 离间：使用正式 qiao__duel，由后选男性使用、先选者为目标；
 -- 原生 unoffsetable 覆盖该决斗，决斗内仍可打【杀】。
 function Testqiao_qun_basic:testLijianFormalDuelUsedBySelectedMale()

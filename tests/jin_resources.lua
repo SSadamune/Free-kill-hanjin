@@ -446,6 +446,56 @@ function Testqiao_jin_resources:testShiduWinsThenGivesHalfCurrentHand()
   lu.assertTrue(table.contains(target:getCardIds("h"), high[2]))
 end
 
+function Testqiao_jin_resources:testShiduWinAgainstLastHandCardSkipsReturn()
+  local room = prepare()
+  local p, target = p1(), p2()
+  install(room, p, "qiao_heg__jin008")
+  local mine = setHand(room, p, {
+    { "jink", Card.Spade, 13 }, { "peach" }, { "jink" }, { "slash" }, { "jink" },
+  })
+  local theirs = setHand(room, target, { { "slash", Card.Spade, 2 } })
+  FkTest.setNextReplies(p, { FkTest.ReplyChooseCards({ mine[1] }) })
+  FkTest.setNextReplies(target, { FkTest.ReplyChooseCards({ theirs[1] }) })
+  inRoom(function()
+    room.current = p
+    room:handleUseCardReply(p, FkTest.ReplyUseSkill(SHIDU, { target }, {}))
+  end)
+  lu.assertEquals(#p:getCardIds("h"), 4)
+  lu.assertEquals(#target:getCardIds("h"), 0)
+end
+
+function Testqiao_jin_resources:testShiduNoReturnWhenGainIsPrevented()
+  local room = prepare()
+  local p, target = p1(), p2()
+  install(room, p, "qiao_heg__jin008")
+  local mine = setHand(room, p, { { "jink", Card.Spade, 13 }, { "peach" }, { "jink" } })
+  local theirs = setHand(room, target, { { "slash", Card.Spade, 2 }, { "jink" } })
+  local blocked = false
+  local probe = fk.CreateSkill { name = "#qiao_shidu_test_prevent_gain" }
+  probe:addEffect(fk.BeforeCardsMove, {
+    global = true,
+    can_refresh = function(self, event, who, observer) return observer == p end,
+    on_refresh = function(self, event, who, observer, data)
+      for _, move in ipairs(data) do
+        if move.skillName == SHIDU and move.moveReason == fk.ReasonPrey and move.to == p then
+          move.moveInfo = {}
+          blocked = true
+        end
+      end
+    end,
+  })
+  FkTest.setNextReplies(p, { FkTest.ReplyChooseCards({ mine[1] }) })
+  FkTest.setNextReplies(target, { FkTest.ReplyChooseCards({ theirs[1] }) })
+  inRoom(function()
+    room.current = p
+    room:addSkill(probe:createSkill())
+    room:handleUseCardReply(p, FkTest.ReplyUseSkill(SHIDU, { target }, {}))
+  end)
+  lu.assertTrue(blocked)
+  lu.assertEquals(#p:getCardIds("h"), 2)
+  lu.assertEquals(target:getCardIds("h"), { theirs[2] })
+end
+
 function Testqiao_jin_resources:testShiduTieDoesNotGainHand()
   local room = prepare()
   local p, target = p1(), p2()

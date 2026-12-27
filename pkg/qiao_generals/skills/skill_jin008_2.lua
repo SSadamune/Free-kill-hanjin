@@ -46,12 +46,19 @@ skill:addEffect("active", {
     local result = pindian.results and pindian.results[to]
     if result == nil or result.winner ~= player then return end
 
-    -- 实际获得其所有手牌，再以获得后的自己全部手牌数计算交还数量。
+    -- 以本次获得的移牌记录判断是否执行交还，已经获得又移出的牌仍算获得过。
     local hand = to:getCardIds(Player.Hand)
-    if #hand > 0 and to:isAlive() then
-      room:moveCardTo(hand, Card.PlayerHand, player, fk.ReasonPrey,
-        skill.name, nil, false, player)
-    end
+    if #hand == 0 or to.dead or player.dead then return end
+    local parent, before = room.logic:getCurrentEvent(), room.logic.current_event_id
+    room:moveCardTo(hand, Card.PlayerHand, player, fk.ReasonPrey,
+      skill.name, nil, false, player)
+    local gained = room.logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+      return e.parent == parent and not e.interrupted and table.find(e.data, function(move)
+        return move.from == to and move.to == player and move.toArea == Card.PlayerHand
+          and move.skillName == skill.name and move.moveReason == fk.ReasonPrey and #move.moveInfo > 0
+      end) ~= nil
+    end, before)
+    if #gained == 0 or player.dead then return end
 
     local total = #player:getCardIds(Player.Hand)
     local giveCount = math.floor(total / 2)
