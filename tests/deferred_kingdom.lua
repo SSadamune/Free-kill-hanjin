@@ -21,10 +21,8 @@ local DUAL_B = "qiao_test__guest_dual_2"
 
 local function fakeRoom(mode, value)
   return {
-    getSettings = function(_, key)
-      if key == "gameMode" then return mode end
-      if key == Deferred.settingKey then return value end
-    end,
+    settings = { gameMode = mode, [Deferred.settingKey] = value },
+    getSettings = Client.getSettings,
   }
 end
 

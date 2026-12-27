@@ -61,6 +61,7 @@ QtObject {
   function tr(text) {
     if (text === "Same General Convert") return "替换武将";
     if (text === "Show General Detail") return "查看技能";
+    if (text === ":qiao__skill_ys006_1") return "任我客将版";
     return text === ":qiao__skill_ys006_1_plain" ? "任我普通版" : text;
   }
   function hasTranslate(text) { return true }
@@ -175,7 +176,7 @@ QtObject {
   }
   function getGeneralDetail(name) {
     if (name === "qiao_heg__ys006") return Object.assign(getGeneralData(name), {
-      hp: 0, maxHp: 0, companions: [], skill: [{name: "qiao__skill_ys006_1", description: "任我客将版"}]
+      hp: 0, maxHp: 0, companions: [], skill: [{name: "qiao__skill_ys006_1", description: roomScene.renwoDescription}]
     });
     const skill = name === "qiao_heg__jin001" ? [{name: "示例", description: "技能原文<孤军><br/>".repeat(40)}] : [];
     if (name === "qiao_heg__qunhan026") skill.push({ name: "示例", description: "图鉴技能正文" });
@@ -378,6 +379,7 @@ Window {
   Loader { id: overviewLoader; active: false; sourceComponent: Qiao.QiaoGeneralsOverview {} }
 
   property bool reproducedOffset: false
+  property string renwoDescription: "任我客将版"
   function openOverview() {
     overviewLoader.active = true;
     const overview = overviewLoader.item;
@@ -917,10 +919,13 @@ def main():
                 if not title.startswith("／".join(expected) + " ") or cards != [expected_card, expected_card]:
                     fail(f"Wrong catalog appearance for {name}, guest preview={show_guests}: {title!r}, {cards!r}")
 
-        for show_guests in (False, True, False):
-            text = scene.overviewLinkTitle("qiao_heg__ys006", show_guests)
-            if ("任我客将版" if show_guests else "任我普通版") not in text:
-                fail(f"Wrong Renwo description for guest preview={show_guests}: {text!r}")
+        # The lobby preview must also work after leaving a room that disabled guests.
+        for initial in ("任我客将版", "任我普通版"):
+            scene.setProperty("renwoDescription", initial)
+            for show_guests in (False, True, False):
+                text = scene.overviewLinkTitle("qiao_heg__ys006", show_guests)
+                if ("任我客将版" if show_guests else "任我普通版") not in text:
+                    fail(f"Wrong Renwo description for {initial=}, guest preview={show_guests}: {text!r}")
         print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")
 
         if any("font" not in warning.lower() for warning in warnings):

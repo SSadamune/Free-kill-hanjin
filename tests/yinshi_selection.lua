@@ -518,6 +518,21 @@ function Testqiao_yinshi_selection:testHuminReservesReforgeUntilTimeout()
   end)
 end
 
+function Testqiao_yinshi_selection:testRenwoDetailBeforeEnteringRoom()
+  local Ltk = require "packages.freekill-core.ltk.client.util"
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local lobby = Client:new(ClientInstance.client)
+  lu.assertNil(lobby.settings)
+  clientRoom.run(lobby, function()
+    for _, previous in ipairs({ H.ys005, H.ys004 }) do
+      lu.assertNotEquals(Ltk:getGeneralDetail(previous).skill[1].name, "qiao__skill_ys006_1")
+      local skill = Ltk:getGeneralDetail(H.ys006).skill[1]
+      lu.assertEquals(skill.name, "qiao__skill_ys006_1")
+      lu.assertEquals(skill.description, Fk:translate(":" .. skill.name))
+    end
+  end)
+end
+
 function Testqiao_yinshi_selection:testRenwoDetailMatchesTheDeck()
   local Ltk = require "packages.freekill-core.ltk.client.util"
   run(function(room)

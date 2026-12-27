@@ -152,10 +152,10 @@ GeneralsOverview {
           const name = skillPane.referenceKey;
           if (!name) return "";
           const detail = Ltk.getGeneralDetail(name);
-          if (name === "qiao_heg__ys006" && !overview.guestFace) {
-            for (const skill of detail.skill) {
-              if (skill.name === "qiao__skill_ys006_1") skill.description = Lua.tr(":" + skill.name + "_plain");
-            }
+          if (name === "qiao_heg__ys006") {
+            // 图鉴按当前牌面预览两版〖任我〗，不沿用上一间房的客将设置。
+            const renwo = detail.skill.find(skill => skill.name === "qiao__skill_ys006_1");
+            if (renwo) renwo.description = Lua.tr(":" + renwo.name + (overview.guestFace ? "" : "_plain"));
           }
           const groups = [{ name, detail }];
           return SkillLinks.generalText(catalog, theme, groups, key => Lua.tr(key), false);

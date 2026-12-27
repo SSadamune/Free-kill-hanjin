@@ -31,7 +31,8 @@ function M.isHanjin(name)
 end
 
 function M.inRoom(room)
-  return room ~= nil and type(room.getSettings) == "function"
+  -- 大厅的 currentRoom() 已是客户端实例，进房后才有 getSettings 依赖的设置表。
+  return room ~= nil and room.settings ~= nil and type(room.getSettings) == "function"
     and M.isHanjin(room:getSettings("gameMode"))
 end
 

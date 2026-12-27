@@ -796,9 +796,7 @@ local function stripRichText(text)
 end
 
 local function isQiaoMode()
-  local room = Fk:currentRoom()
-  if room == nil or type(room.getSettings) ~= "function" then return false end
-  return Modes.inRoom(room)
+  return Modes.inRoom(Fk:currentRoom())
 end
 
 -- 选将悬浮框和原生详情都不传 player，不能仅依赖技能的 dynamic_desc。
