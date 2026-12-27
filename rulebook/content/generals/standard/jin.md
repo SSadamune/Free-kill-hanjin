@@ -34,9 +34,7 @@
 
 **珠联璧合**　司马师（JIN002）
 
-**〖昭然〗**　出牌阶段开始时，你可令你的手牌于此阶段内对所有角色可见▶（→）当你于此阶段内首次失去每种花色的最后的手牌后❷，你选择：1.摸一张牌；2.弃置一名其他角色的一张牌。
-
-◆同时失去多种花色的最后的手牌，每种符合条件的花色各结算一次。
+**〖昭然〗**　出牌阶段开始时，你可发动此技能▶你的手牌于此阶段内可见→当你于此阶段内失去手牌后❷，你记录这些牌中的所有{你于此阶段内未以此法记录过且你的手牌中没有}的花色▷你重复X次此流程：{你选择：1.弃置一名其他角色的一张牌；2.摸一张牌}。（X为你此次以此法记录的花色数）
 
 **〖挟征〗**　限定技，出牌阶段，你可选择两名角色A、B▶A需对B使用对应的实体牌为其一张基本牌的普【杀】，否则你获得A的所有手牌，将X张牌交给A（X为A的体力值）。
 
@@ -193,7 +191,7 @@
 | --- | --- |
 | [司马炎](../../../../docs/rules/generals/jin001-simayan.md) | 〖垂统〗按[装备移动](../../../../docs/rules/equipment-movement.md)处理。〖兴图〗检查[应变牌](../../../../docs/rules/adaptation.md)的使用记录，无须应变成功。 |
 | [司马师](../../../../docs/rules/generals/jin002-simashi.md) | 〖泰然〗于[回合结束前](../../../events/turn.md#回合结束前)逐次结算。〖夷灭〗翻倍的是[当前伤害值](../../../events/damage.md#造成伤害时1)。 |
-| [司马昭](../../../../docs/rules/generals/jin003-simazhao.md) | 〖昭然〗的[可见](../../../terms/description-terms/kejian.md)包括新得到的手牌。〖挟征〗按[需](../../../terms/description-terms/need.md)处理，使用后被抵消不进入“否则”分支。 |
+| [司马昭](../../../../docs/rules/generals/jin003-simazhao.md) | 〖昭然〗的[可见](../../../terms/description-terms/kejian.md)包括新得到的手牌。按此次记录的花色数[重复选择](../../../terms/description-terms/repeat_flow.md)。〖挟征〗按[需](../../../terms/description-terms/need.md)处理，使用后被抵消不进入“否则”分支。 |
 | [贾充](../../../../docs/rules/generals/jin004-jiachong.md) | 〖通法〗按[无视条件](../../../../docs/rules/adaptation.md#5-adapt-004无视条件)处理。〖悖弑〗只检查后续用牌对原使用者造成的伤害。 |
 | [羊祜](../../../../docs/rules/generals/jin005-yanghu.md) | 〖柔克〗由使用者决定是否改牌。〖顺流②〗按[没有消耗](../../../definitions/skill-elements.md#没有消耗)处理，至少有一张可弃置的牌才可发动。在[扣减体力](../../../events/reduce-hp.md)后取横置名单，若受伤角色仍横置，两部分均包括该角色。 |
 | [王元姬](../../../../docs/rules/generals/jin007-wangyuanji.md) | 〖识人〗选人后才[明置](../../../events/change-state.md)，不因势力确定而重选。〖恤下〗在发动前比较[武将牌](../../../terms/card-terms/GeneralCard.md)数。 |

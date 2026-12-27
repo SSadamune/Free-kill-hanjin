@@ -143,6 +143,7 @@
 - [&lt;一名角色&gt;将体力回复至&lt;X&gt;点](terms/description-terms/recover_to.md)
 - [扣减体力](terms/description-terms/reduce_hp.md)
 - [依次&lt;操作&gt;&lt;X&gt;张……牌](terms/description-terms/repeat.md)
+- [你重复X次此流程：{……}](terms/description-terms/repeat_flow.md)
 - [奥秘技](terms/description-terms/secret.md)
 - [失去&lt;一名角色的&gt;所有武将技能](terms/description-terms/shiqujineng.md)
 - [普通/属性伤害](terms/description-terms/shuxingshanghai.md)
