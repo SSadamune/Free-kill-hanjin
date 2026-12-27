@@ -29,22 +29,20 @@ local function ensureDelaySkill(room)
   if delay_skill == nil then delay_skill = Fk.skills[DELAY_SKILL_NAME] end
   if delay_skill == nil then
     local skel = fk.CreateSkill { name = DELAY_SKILL_NAME }
-    skel:addEffect(fk.DamageInflicted, {
-      global = true,
-      can_refresh = function(self, event, target, player, data)
-        if data.damage <= 0 or data.card == nil or data.card.name ~= NORMAL_SLASH then
-          return false
-        end
-        if data.qiao_skill_han005_2_boosted then return false end
-        local from, to = data.from, data.to
-        return (from ~= nil and from:getMark(MARK) > 0)
-          or (to ~= nil and to:getMark(MARK) > 0)
-      end,
-      on_refresh = function(self, event, target, player, data)
-        data:changeDamage(1)
-        data.qiao_skill_han005_2_boosted = true
-      end,
-    })
+    -- 两个时机的事件目标分别是伤害来源、受到伤害的角色。每个时机只检查
+    -- 该角色一次，同一角色兼具两种身份时两项加伤均执行。
+    for _, timing in ipairs({ fk.DamageCaused, fk.DamageInflicted }) do
+      skel:addEffect(timing, {
+        global = true,
+        can_refresh = function(self, event, target, player, data)
+          return target == player and player:getMark(MARK) > 0
+            and data.damage > 0 and data.card ~= nil and data.card.name == NORMAL_SLASH
+        end,
+        on_refresh = function(self, event, target, player, data)
+          data:changeDamage(1)
+        end,
+      })
+    end
     delay_skill = skel:createSkill()
     Fk.skills[DELAY_SKILL_NAME] = delay_skill
   end

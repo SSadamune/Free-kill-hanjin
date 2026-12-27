@@ -314,6 +314,43 @@ function Testqiao_han005:testMouzhuSameKingdomTargetForcesDiscard()
   lu.assertEquals(#mine, 2)
 end
 
+-- 在造成、受到两段各自结束前取值，不能只比对最终扣减的体力。
+function Testqiao_han005:testGounanAppliesAtEachMatchingDamageStage()
+  local room, killer, other = FkTest.room, p2(), p3()
+  local caused, inflicted = {}, {}
+  local function probe(values)
+    return {
+      global = true,
+      can_refresh = function(_, _, target, player, data)
+        return target == player and data.skillName == "test_gounan_stages"
+      end,
+      on_refresh = function(_, _, _, _, data) table.insert(values, data.damage) end,
+    }
+  end
+  installTestSkill(room, "#han005_stage_probe", {
+    { fk.DetermineDamageCaused, probe(caused) },
+    { fk.DetermineDamageInflicted, probe(inflicted) },
+  })
+  inRoom(function()
+    killer.hp, killer.maxHp = 20, 20
+    other.hp, other.maxHp = 20, 20
+    room:killPlayer { who = p1(), killer = killer }
+    local function damage(from, to)
+      room:damage {
+        from = from, to = to, damage = 1, card = Fk:cloneCard("qiao__slash"),
+        skillName = "test_gounan_stages",
+      }
+    end
+    damage(killer, other)
+    damage(other, killer)
+    damage(killer, killer)
+  end)
+  lu.assertEquals(caused, { 2, 1, 2 })
+  lu.assertEquals(inflicted, { 2, 2, 3 })
+  lu.assertEquals(killer.hp, 15)
+  lu.assertEquals(other.hp, 18)
+end
+
 function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExcluded()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
