@@ -227,6 +227,29 @@ function Testqiao_wei_support:testTuxiDrawReductionAndTurnRestriction()
   lu.assertTrue(table.contains(O.availableTargets(room, p(1), c2, "use"), "qiao__slash"))
 end
 
+function Testqiao_wei_support:testTuxiShownCardInWoodenOx()
+  local room, liao = FkTest.room, p(1)
+  local jink, peach = tuxiDraw(room)
+  grant(liao, "qiao__wooden_ox_skill")
+  inRoom(function()
+    liao:addToPile("$sa_carriage", peach, false, "qiao__wooden_ox_skill")
+  end)
+  lu.assertFalse(table.contains(liao:getCardIds("h"), peach))
+  lu.assertTrue(table.contains(liao:getHandlyIds(true), peach))
+  local function checkRestrictionEnded()
+    lu.assertFalse(O.isForbidden(liao, Fk:getCardById(peach)))
+    for _, mode in ipairs({ "use", "response" }) do
+      lu.assertFalse(table.contains(O.availableTargets(room, liao, peach, mode), "qiao__slash"))
+      lu.assertTrue(table.contains(O.availableTargets(room, liao, jink, mode), "qiao__slash"))
+    end
+    lu.assertTrue(O.isForbidden(liao, Fk:getCardById(jink)))
+  end
+  checkRestrictionEnded()
+  inRoom(function() room:obtainCard(liao, peach, false, fk.ReasonJustMove) end)
+  lu.assertTrue(table.contains(liao:getCardIds("h"), peach))
+  checkRestrictionEnded()
+end
+
 -- 突袭：真实客户端 PlayCard / 响应 handler 的入口、材料与虚拟杀 -------------
 function Testqiao_wei_support:testTuxiStateClientEntriesAndHandHint()
   local room = FkTest.room
@@ -382,7 +405,7 @@ function Testqiao_wei_support:testTuxiStateHintClearsOnLeaveAndTurnEnd()
   end)
   lu.assertEquals(markOf(c2), 0, "离手后应清理提示")
 
-  -- 展示期间被移出的牌不得在 stamp 时补回提示（来源仍含该牌但已不在合法牌区）。
+  -- 已经离手的牌不得在 stamp 时补回提示。
   local resent = 0
   inRoom(function()
     local original = room.doBroadcastNotify

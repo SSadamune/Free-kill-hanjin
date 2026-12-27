@@ -33,10 +33,34 @@ local function syncMark(room, player, card, value)
   room:doBroadcastNotify("SetCardMark", { card.id, MARK, value }, { player })
 end
 
---- 展示期间可能触发其他技能移动获得的牌；只在牌仍位于持有者的手牌/手牌般
---- 牌堆、且对应 tuxi 来源仍有效时标记，避免把提示留在已离手或失来源的牌上。
+-- 手牌区为维系区域。撤销对应单张牌的来源，回手后不恢复，其他牌不受影响。
+skill:addEffect(fk.AfterCardsMove, {
+  can_refresh = function(self, event, target, player, data)
+    return player:hasSkill(STATE, true) and table.find(data, function(move)
+      return move.from == player and table.find(move.moveInfo, function(info)
+        return info.fromArea == Card.PlayerHand
+      end)
+    end)
+  end,
+  on_refresh = function(self, event, target, player, data)
+    local left = {}
+    for _, move in ipairs(data) do
+      if move.from == player then
+        for _, info in ipairs(move.moveInfo) do
+          if info.fromArea == Card.PlayerHand then left[info.cardId] = true end
+        end
+      end
+    end
+    for _, source in ipairs(OnlyAs.activeSources(player)) do
+      if source.def == "tuxi" and source.cards and left[source.cards[1]] then
+        OnlyAs.removeSource(player.room, source.uid)
+      end
+    end
+  end,
+})
+
 local function stillValid(player, id)
-  if not OnlyAs.cardInZones(player, id, { "hand", "handly" }) then return false end
+  if not OnlyAs.cardInZones(player, id, { "hand" }) then return false end
   for _, source in ipairs(OnlyAs.activeSources(player)) do
     if source.def == "tuxi" and table.contains(source.cards or {}, id) then return true end
   end
@@ -56,7 +80,7 @@ end
 --- 清理仍在手牌/手牌般牌堆中的提示。已经离手或转移的牌由 -inhand 清理。
 local function clearMarks(room, player)
   local seen = {}
-  for _, id in ipairs(player:getHandlyIds(true)) do
+  for _, id in ipairs(player:getCardIds("h")) do
     if not seen[id] then
       seen[id] = true
       local card = Fk:getCardById(id, true)

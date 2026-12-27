@@ -5,7 +5,7 @@
 -- 少摸数与实际选择的其他角色数相同。展示后以公共 only-as 机制的 tuxi 来源
 -- 限定这批实体牌（cards 集合 / duration = turn）：直接使用/打出被禁止，仅开放
 -- 【杀】的使用与打出用途；其他来源的转化权限不因此失效。来源不绑定技能，
--- 失去突袭不会撤销本回合已产生的限制。
+-- 失去突袭不撤销效果；每张牌离开手牌区时单独失效。
 --
 -- 转换入口与卡面提示由独立状态骨架 qiao__wei_tuxi_state 提供（复用双刃的
 -- 接线方式）：失去突袭后仍可把这批牌当【杀】使用或打出；骨架只给本次获得的
@@ -20,6 +20,23 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_wei004_1",
 }
 skill.qiaoImplemented = true
+
+-- 获得、展示期间均可能插入移牌。只认最后一次移动仍是本次突袭取得的牌。
+local function retainedCards(player, ids, start)
+  local hand, logic = player:getCardIds("h"), player.room.logic
+  return table.filter(ids, function(id)
+    if not table.contains(hand, id) then return false end
+    local last
+    logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+      if e.interrupted then return false end
+      last = table.find(e.data, function(move)
+        return table.find(move.moveInfo, function(info) return info.cardId == id end)
+      end)
+      return last ~= nil
+    end, start)
+    return last and last.to == player and last.toArea == Card.PlayerHand and last.skillName == skill.name
+  end)
+end
 
 local function handTargets(player)
   local room = player.room
@@ -55,7 +72,7 @@ skill:addEffect(fk.DrawNCards, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local tos = event:getCostData(self).tos
-    local obtained = {}
+    local obtained, start = {}, room.logic.current_event_id
     for _, to in ipairs(tos) do
       if player.dead then break end
       if to.dead or to:isRemoved() or to:isKongcheng() then
@@ -69,11 +86,12 @@ skill:addEffect(fk.DrawNCards, {
         })
         if cid ~= nil and cid ~= -1 and table.contains(to:getCardIds(Player.Hand), cid) then
           room:obtainCard(player, cid, false, fk.ReasonPrey, player, skill.name)
-          table.insert(obtained, cid)
+          table.insertIfNeed(obtained, cid)
         end
       end
     end
     DrawCount.set(player, data, skill.name, math.max(0, data.n - #tos))
+    obtained = retainedCards(player, obtained, start)
     if #obtained == 0 or player.dead then return end
     if not room:askToSkillInvoke(player, {
       skill_name = skill.name,
@@ -82,13 +100,14 @@ skill:addEffect(fk.DrawNCards, {
       return
     end
     room:showCards(obtained, player)
-    OnlyAs.addSource(room, {
-      def = "tuxi",
-      holder = player,
-      cards = obtained,
-      duration = "turn",
-      reason = skill.name,
-    })
+    obtained = retainedCards(player, obtained, start)
+    if #obtained == 0 or player.dead then return end
+    for _, id in ipairs(obtained) do
+      OnlyAs.addSource(room, {
+        def = "tuxi", holder = player, cards = { id }, duration = "turn", reason = skill.name,
+        direct_zones = { "hand" }, view_zones = { "hand" },
+      })
+    end
     -- 独立回合状态提供转换入口与本次获得的牌的卡面提示；不绑定突袭本体，
     -- 因此失去突袭后仍可当【杀】使用或打出。
     room:handleAddLoseSkills(player, STATE, STATE, false, true)
