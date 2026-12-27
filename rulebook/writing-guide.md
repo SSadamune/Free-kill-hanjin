@@ -126,6 +126,7 @@
 16. **操作本身已有最低数量要求时，不将该要求重复写入变量定义。** 〖密诏〗的X为与你不同的势力数，可以为0。依[交给](terms/card-op-terms/give.md)的定义，每名收牌者至少得到一张牌，故即使X为0也须交给对方至少一张牌。
 17. **用句号分隔各项操作，用[花括号](terms/description-terms/function.md)明确共同的作用范围。** 多个完整句子共用一个条件或执行时机，且其作用范围可能产生歧义时，用花括号括起这些句子。[〖滔乱〗](content/generals/standard/han.md#han004)每次发动均使用牌，仅首次发动时建立延时类效果。花括号内的操作均于此回合结束前执行。
 18. **发动消耗可以是令其他角色执行某项操作。** 若该操作构成消耗，目标须能执行该操作，不重复写出由此可推出的目标限制。[〖谋诛〗](content/generals/standard/han.md#han005)写“你可令一名其他角色将一张手牌交给你▶”，已排除没有手牌的角色。若该操作属于效果，而发动时仍须限制目标，则将限制写在选择目标处，参见[〖义绝〗，第343页](../assets/docs/sgs-v2.2/05-generals-g.md#p343)。
+19. **按操作在技能结算中的作用区分消耗与效果。** 同一操作既可作为发动消耗，也可作为效果。不得仅凭操作种类判断其性质，也不得预设所有触发类技能都有消耗。[〖识度〗](content/generals/standard/jin.md#jin008)以拼点为消耗，赢是执行后续效果的条件。[〖密诏〗](content/generals/standard/han.md#han001)以交牌为消耗，拼点是效果。参见[技能的要素](definitions/skill-elements.md)、[第25页](../assets/docs/sgs-v2.2/02-rules.md#p025)、[第462页](../assets/docs/sgs-v2.2/05-generals-l.md#p462)和[第792页](../assets/docs/sgs-v2.2/05-generals-z.md#p792)。
 
 ### 游戏牌
 

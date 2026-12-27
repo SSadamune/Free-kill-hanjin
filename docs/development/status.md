@@ -216,6 +216,8 @@
 
 [〖构难〗](implementation/generals/standard/han005.md#han005-2)按造成伤害时❶和受到伤害时❷分别加伤。新增回归在修复前观察到造成伤害阶段未加伤，修复后两个时机均符合时，伤害值由1依次变为2、3。何进专项 `han005_hejin` 10/10。
 
+复核六势力各前十号武将后，修正[〖除疠〗](implementation/generals/standard/qun001.md#qun001-2)误用目标本人禁弃限制和[〖识度〗](implementation/generals/standard/jin008.md#jin008-2)未获得手牌仍交还的问题。[〖激昂〗](implementation/generals/shi/wu010.md#激昂)的转化牌分支按现行程序先失效再摸两张牌。[〖空城②〗](../rules/generals/shu004-zhugeliang.md#空城)保留持续期间不能再次发动的裁定。局部回归 `qun_basic` 16/16、`jin_resources` 18/18、`wu010_sunce` 9/9。另核对[〖追德〗](implementation/generals/standard/han007.md#han007-2)，执行摸牌后即使没有摸到牌也可额外发动〖敏思〗，`han007_wangrong` 7/7。
+
 [WU001～010 试稿](../../rulebook/content/generals/standard/wu.md)含[势包孙策](../../rulebook/content/generals/shi/wu.md)、后天技能〖涉猎〗及[锦帆军](../../rulebook/content/retinues.md#锦帆军)。〖克己〗延至弃牌阶段开始时生效。〖魂殇〗在副将已明置时直接发动，预亮时仍可拒绝明置。时机与明置状态回归修复前失败，修复后 `wu_phases.lua` 22/22、`wu010_sunce.lua` 9/9 通过。
 
 [QUN001～010 试稿](../../rulebook/content/generals/standard/qun.md)含[势包董卓](../../rulebook/content/generals/shi/qun.md)、[变包左慈](../../rulebook/content/generals/bian/qun.md)、后天技能〖崩坏〗及[黄巾雷使](../../rulebook/content/retinues.md#黄巾雷使)。
