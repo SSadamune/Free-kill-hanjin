@@ -259,13 +259,14 @@ skill:addEffect(fk.EventLoseSkill, {
   on_cost = Util.TrueFunc,
   on_use = refreshTrigger,
 })
+-- 回合中断时 Turn:clear 只执行刷新。正常回合也等回合结束时的技能结算完再清理。
 skill:addEffect(fk.TurnEnd, {
   global = true,
   priority = 0,
   mute = true,
-  can_trigger = function(self, event, target, player) return target == player and inQiao(player) end,
-  on_cost = Util.TrueFunc,
-  on_use = function(self, event, target, player)
+  late_refresh = true,
+  can_refresh = function(self, event, target, player) return target == player and inQiao(player) end,
+  on_refresh = function(self, event, target, player)
     O.clearAuthorization(player.room, player)
     O.expireTurn(player.room)
   end,

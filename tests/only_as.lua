@@ -100,9 +100,8 @@ function Testqiao_only_as:testTurnExpiryAndIndependentSources()
   local player = room().players[1]
   enterBattleRoyal()
   local material = give(player, "qiao__jink", Card.Spade, 4)
-  local uid
   run(function()
-    uid = O.addSource(room(), {
+    O.addSource(room(), {
       def = "tuxi",
       holder = player,
       duration = "turn",
@@ -112,18 +111,12 @@ function Testqiao_only_as:testTurnExpiryAndIndependentSources()
   lu.assertTrue(hasTarget(O.availableTargets(room(), player, material.id, "use"), "qiao__slash"))
   local other = give(player, "qiao__jink", Card.Spade, 5)
   lu.assertFalse(hasTarget(O.availableTargets(room(), player, other.id, "use"), "qiao__slash"))
-  run(function()
-    local event = fk.TurnEnd:new(room(), player, {})
-    for _, s in ipairs(room().logic.skill_table[fk.TurnEnd] or {}) do
-      if s:getSkeleton() ~= nil and s:getSkeleton().name == O.RULE_SKILL then
-        s:trigger(event, player, player, {})
-      end
-    end
-  end)
+  run(function() room().logic:trigger(fk.TurnEnd, player, {}) end)
   lu.assertFalse(hasTarget(O.availableTargets(room(), player, material.id, "use"), "qiao__slash"))
   lu.assertFalse(O.isForbidden(player, material))
   local mark = markSources(player)
   for _, rec in ipairs(mark) do lu.assertNotEquals(rec.def, "tuxi") end
+  lu.assertNotNil(table.find(mark, function(rec) return rec.def == "battle_royal" end))
 end
 
 function Testqiao_only_as:testInternalRuleTriggersAreNotPlayerChoiceEntries()

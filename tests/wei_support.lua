@@ -461,7 +461,27 @@ function Testqiao_wei_support:testTuxiStateHintClearsOnLeaveAndTurnEnd()
   end)
   lu.assertFalse(p1:hasSkill(TUXI_STATE), "回合结束应移除突袭状态")
   lu.assertEquals(markOf(c3), 0, "回合结束应清理剩余提示")
+  lu.assertFalse(O.isForbidden(p1, Fk:getCardById(c3)))
+  lu.assertFalse(table.contains(O.availableTargets(room, p1, c3, "use"), "qiao__slash"))
   lu.assertEquals(ended, 1)
+end
+
+function Testqiao_wei_support:testTuxiExpiresOnInterruptedTurn()
+  local room, liao = FkTest.room, p(1)
+  local jink, peach = tuxiDraw(room)
+  lu.assertTrue(O.isForbidden(liao, Fk:getCardById(jink)))
+  lu.assertTrue(table.contains(O.availableTargets(room, liao, peach, "response"), "qiao__slash"))
+
+  -- Turn:clear 在回合中断时只执行刷新。下一回合开始前，两项效果都应已失效。
+  inRoom(function() room.logic:trigger(fk.TurnEnd, liao, {}, true) end)
+  lu.assertFalse(liao:hasSkill(TUXI_STATE))
+  for _, id in ipairs({ jink, peach }) do
+    lu.assertEquals(markOf(id), 0)
+    lu.assertFalse(O.isForbidden(liao, Fk:getCardById(id)))
+    for _, mode in ipairs({ "use", "response" }) do
+      lu.assertFalse(table.contains(O.availableTargets(room, liao, id, mode), "qiao__slash"))
+    end
+  end
 end
 
 -- 放逐：叠置并摸2，足额弃4平置，牌名字数>7失去体力；不足4不进入弃牌分支 --

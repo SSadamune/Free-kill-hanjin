@@ -200,7 +200,7 @@
 
 ## 规则资料编纂
 
-[魏势力前五将试稿](../../rulebook/content/generals/standard/wei.md)已按逐条裁定修订，卡面原文保留。修正[〖奸雄〗](implementation/generals/standard/wei001.md#奸雄)无法获得伤害牌时不能弃牌、[〖刚烈〗](implementation/generals/standard/wei003.md#刚烈)无来源不能判定及未按点数触发、[〖突袭〗](implementation/generals/standard/wei004.md#突袭)取牌后才扣减额定摸牌数及展示牌离手后仍受影响的问题。新增五项回归在修复前均失败，修复后 `wei_damage.lua` 18/18、`wei_support.lua` 8/8 通过。未做真人客户端和联机验收。
+[魏势力前五将试稿](../../rulebook/content/generals/standard/wei.md)已按逐条裁定修订，卡面原文保留。修正[〖奸雄〗](implementation/generals/standard/wei001.md#奸雄)无法获得伤害牌时不能弃牌、[〖刚烈〗](implementation/generals/standard/wei003.md#刚烈)无来源不能判定及未按点数触发、[〖突袭〗](implementation/generals/standard/wei004.md#突袭)取牌后才扣减额定摸牌数、展示牌离手或回合中断后仍受影响的问题。新增六项回归在修复前均失败，修复后 `wei_damage.lua` 18/18、`wei_support.lua` 9/9、`only_as.lua` 33/33 通过。未做真人客户端和联机验收。
 
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 
