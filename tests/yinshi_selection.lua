@@ -27,6 +27,8 @@ local function run(fn)
     Guest.store(room, {})
     room.general_pile = { id("wei002"), id("wei005"), id("shu006"), id("wu002"), id("wu003"), id("qun006"), id("qun007") }
     room.disabled_generals = {}
+    -- 空白开局直接代答，未经过 Draft.finish。自设牌堆时清掉随机发框留下的预留牌。
+    room.qiaoYinshiReserves = nil
     room:setTag(H.reserveKey, {})
     ok, err = pcall(fn, room, table.unpack(room.players))
   end)
@@ -253,7 +255,8 @@ function Testqiao_yinshi_selection:testRenwoSameSlotRequiresPersonalPermissionAn
     local standard, loyalty, wild = id("jin003"), id("jinwei003"), id("am_jinwei003")
     local settings = room.getSettings
     function room:getSettings(key)
-      if key == "disableSameConvert" then return false end
+      -- 关闭客将，避免标准版司马昭按魏客籍直接配张辽。
+      if key == "disableSameConvert" or key == "qiao_guest_replacement" then return false end
       return settings(self, key)
     end
     room:setPlayerMark(owner, H.mark, 1)
@@ -266,11 +269,68 @@ function Testqiao_yinshi_selection:testRenwoSameSlotRequiresPersonalPermissionAn
     lu.assertFalse(Selection.offered(room, { standard }, loyalty, other))
     lu.assertFalse(Selection.offered(room, { standard }, wild, owner))
     lu.assertFalse(Selection.offered(room, { zhangliao }, loyalty, owner))
+    lu.assertNil(Selection.firstLegalPair(room, { standard, zhangliao }, nil, other))
     room.disabled_generals = {}
     table.insert(room.disabled_packs, Fk.generals[loyalty].package.name)
     H.reserve(room, plan)
     lu.assertFalse(H.canConvert(room, owner, loyalty))
     lu.assertFalse(Selection.offered(room, { standard }, loyalty, owner))
+    lu.assertNil(Selection.firstLegalPair(room, { standard, zhangliao }, nil, owner))
+  end)
+end
+
+local function prepareZhaoConversion(room)
+  local standard, loyalty = id("jin003"), id("jinwei003")
+  room:setBanner("all_kingdoms", { "shu", "wu", "qun", "han" })
+  local settings = room.getSettings
+  function room:getSettings(key)
+    if key == "disableSameConvert" or key == "qiao_guest_replacement" then return false end
+    return settings(self, key)
+  end
+  H.reserve(room, { kept = {}, excluded = { standard, loyalty, zhangliao } })
+  room.disabled_generals = { standard, loyalty, id("am_jinwei003"), zhangliao }
+  H.take(room, zhangliao)
+  return standard, loyalty
+end
+
+function Testqiao_yinshi_selection:testRenwoConvertedDefaultRequiresTwoSlotsAndPersonalPermission()
+  run(function(room, p, other)
+    local standard, loyalty = prepareZhaoConversion(room)
+    H.take(room, standard)
+    local names = { standard, zhangliao, id("shu001"), lvbu }
+    room.general_pile = { id("wu003") }
+    for i = 1, 10 do table.insert(room.general_pile, "qiao_test__shu_" .. i) end
+    local session, req = request(room, { [p] = table.connect({ H.ys006 }, names) })
+    lu.assertTrue(act(p, "ys006"))
+    local state = session.states[p]
+    lu.assertFalse(Offers.reforge(p, state))
+    lu.assertEquals({ state.offers[p], #room.general_pile, Discard.list(room) }, { names, 11, {} })
+    lu.assertEquals(req.default_reply[p.id], { loyalty, zhangliao })
+    -- 非法回包也必须回退到同一对，不能把一个牌位的两个版本选作双将。
+    local result = Selection.validate(room, names, { standard, loyalty }, nil, p)
+    lu.assertEquals({ result.main, result.deputy, result.kingdoms, result.fallback },
+      { loyalty, zhangliao, { "wei" }, true })
+    lu.assertNil(Selection.firstLegalPair(room, { standard, lvbu }, nil, p))
+    lu.assertNil(Selection.firstLegalPair(room, names, nil, other))
+    local ordinary = Selection.firstLegalPair(room, { standard, zhangliao, caocao }, nil, p)
+    lu.assertEquals({ ordinary.main, ordinary.deputy }, { zhangliao, caocao })
+  end)
+end
+
+function Testqiao_yinshi_selection:testRenwoTinyReforgeTakesPrintedCardBeforeConversion()
+  run(function(room, p)
+    local standard, loyalty = prepareZhaoConversion(room)
+    room.general_pile = {}
+    local session, req = request(room, { [p] = { H.ys006, zhangliao } })
+    lu.assertTrue(act(p, "ys006"))
+    lu.assertEquals(H.pool(room, p), { standard })
+    local fill = Selection.replacements(room, {}, { 1, 2 }, p, nil, false, { standard, zhangliao })
+    lu.assertItemsEquals(fill, { standard, zhangliao })
+    lu.assertTrue(act(p, "reforge"))
+    lu.assertEquals(session.states[p].offers[p], { zhangliao, standard })
+    lu.assertEquals(req.default_reply[p.id], { zhangliao, loyalty })
+    lu.assertEquals(H.pool(room, p), {})
+    lu.assertEquals(Discard.list(room), {})
   end)
 end
 

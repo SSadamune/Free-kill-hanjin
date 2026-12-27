@@ -17,7 +17,7 @@
 
 [模式入口](../../../../pkg/qiao_mode/mode.lua)先将隐士与普通候选分开，沿用原有禁选、锁定势力和版本规则。[候选分配](../../../../pkg/qiao_yinshi/offers.lua)决定隐士位置并备齐其余武将。斗地主、二对二和人机对抗都不发隐士。选将时移去或未选用的隐士不进入普通武将牌堆或武将弃牌堆。上场后的管宁被变更时进入武将弃牌堆，不能再从普通武将牌堆或技能候选中取得。
 
-当有人抽到隐士时，全桌使用同一个 [`Request`](../../../../pkg/qiao_yinshi/draft.lua)。[选将框](../../../../pkg/qiao_mode/qml/GuestRedrawBox.qml)和[隐士操作区](../../../../pkg/qiao_mode/qml/YinshiChoices.qml)按玩家自己的候选、座次、手牌与重摸进度更新。涉及本人的操作直接送到该席位。结算时由服务端复核当前候选和已消耗的位置。不因移去隐士自动补牌，确实无法配将时才提供展示并重铸。超时采用合法默认组合，不自动发动可选隐士技能。
+当有人抽到隐士时，全桌使用同一个 [`Request`](../../../../pkg/qiao_yinshi/draft.lua)。[选将框](../../../../pkg/qiao_mode/qml/GuestRedrawBox.qml)和[隐士操作区](../../../../pkg/qiao_mode/qml/YinshiChoices.qml)按玩家自己的候选、座次、手牌与重摸进度更新。涉及本人的操作直接送到该席位。结算时由服务端复核当前候选和已消耗的位置。移去隐士不自动补牌。开启[同名替换](../../../rules/faction-ban.md#3-ban-002武将筛选和选将)时，只有本人在不同牌位上可选的版本都无法组成双将，才可展示并重铸。超时优先采用原候选能组成的双将，必要时换用同名版本，不自动发动可选隐士技能。
 
 [起手处理](../../../../pkg/qiao_yinshi/opening.lua)复用[开局发牌](../../../../pkg/qiao_mode/rules/initial_hand.lua)。[个人势力范围](../../../../pkg/qiao_yinshi/catalog.lua)和[客籍判定](../../../../pkg/qiao_mode/rules/guest_factions.lua)随本局和操作者计算。图鉴继续支持旧头像，嵇康的两张牌面分别显示对应技能原文。
 

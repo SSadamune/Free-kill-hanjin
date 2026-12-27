@@ -121,7 +121,8 @@ local function reforgePlan(player, state, list, pool)
       local fill = Selection.replacements(room, keep, required, player, state.kingdom, false, pool)
       if fill then
         local pair = Selection.firstLegalPair(room, table.connect(keep, fill), state.kingdom, player)
-        replacement = { pair.main, pair.deputy }
+        -- 换版只决定可选组合。补牌及回收仍按牌堆中的实体版本处理。
+        replacement = pair.slots or { pair.main, pair.deputy }
         for _, name in ipairs(table.connect(keep, fill)) do
           if #replacement < count then table.insertIfNeed(replacement, name) end
         end

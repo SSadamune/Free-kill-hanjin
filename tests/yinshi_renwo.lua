@@ -143,7 +143,9 @@ end
 local function checkZhaoSlots(opts)
   local convert, own, banned = opts.convert, opts.ownSlot, opts.banLoyalty == true
   local liu, guan = id("shu001"), id("shu002")
-  local before, after
+  -- 禁晋、魏时，吕布与刘备不能配将，只有换成效忠版司马昭才能配张辽。
+  local fourth = opts.onlyByConversion and id("qun002") or guan
+  local before, after, request, state, reforge
   for i = 5, 8 do ClientInstance:removePlayer({ i }) end
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4 })
   backend._session_data = json.encode { qiao_faction_ban_v1 = {
@@ -157,7 +159,7 @@ local function checkZhaoSlots(opts)
       if done or not self:getTag(Guest.key) then return end
       if drawing then
         -- 只调整实际可抽的牌。跨席时若标准版缺席，甲收到司马师，仍提交原来的司马昭回包。
-        local cards = own and { standard, liao, liu, guan }
+        local cards = own and { standard, liao, liu, fourth }
           or { table.contains(list, standard) and standard or id("jin002"), yan }
         for i, name in ipairs(cards) do place(list, name, #list + 1 - i) end
         done = true
@@ -167,6 +169,11 @@ local function checkZhaoSlots(opts)
         drawing = true
       elseif #list == #self.general_pile then
         local first = own and { liu, guan } or { caocao, id("wei003"), loyalty, liao }
+        if opts.onlyByConversion then
+          -- 先给其余三席各配两张，再将吕布留在普通牌堆中间，供甲实际抽取。
+          for i = 1, 6 do table.insert(first, "qiao_test__shu_" .. i) end
+          place(list, fourth, #list // 2)
+        end
         for i, name in ipairs(first) do place(list, name, i) end
       end
     end
@@ -181,7 +188,8 @@ local function checkZhaoSlots(opts)
         end
       end
       before = req.data[a.id].component.model.prop.extraData
-      FkTest.setNextReplies(a, { own and { loyalty, liao } or { standard, yan } })
+      request = req
+      if not opts.timeout then FkTest.setNextReplies(a, { own and { loyalty, liao } or { standard, yan } }) end
       if not own then FkTest.setNextReplies(b, { { loyalty, liao } }) end
       local send = req._sendPacket
       function req:_sendPacket(p)
@@ -189,6 +197,11 @@ local function checkZhaoSlots(opts)
         if p == self.players[#self.players] then
           self.room:handleUpdateMini(a.id, { "UpdateMiniGame", a.id, "yinshi", "ys006" })
           after = self.data[a.id].component.model.prop.extraData
+          state = a.mini_game_data
+          if opts.reforge then
+            reforge = require("packages.qiao.pkg.qiao_yinshi.draft").update(a, { "yinshi", "reforge" })
+          end
+          if opts.timeout then self.timeout = 0 end
         end
       end
       return notify(self, players, command, timeout)
@@ -209,10 +222,17 @@ local function checkZhaoSlots(opts)
   lu.assertEquals(slots, convert and 1 or 2)
   if own then
     lu.assertTrue(table.contains(room:getBanner("qiao_banned_kingdoms"), "wei"))
-    lu.assertEquals(before.offers, { Hermit.ys006, standard, liao, liu, guan })
+    lu.assertEquals(before.offers, { Hermit.ys006, standard, liao, liu, fourth })
     lu.assertNil(before.pairing[loyalty])
     lu.assertNil(after.pairing[simazhao], "四人局不能换回野心家原版")
     lu.assertEquals(table.contains(after.pairing[loyalty] or {}, liao), not banned)
+    if opts.onlyByConversion then
+      if opts.reforge then lu.assertFalse(reforge) end
+      if opts.timeout then lu.assertTrue(table.contains(request.overtimes, a)) end
+      lu.assertEquals(state.offers[a], { standard, liao, liu, fourth })
+      lu.assertFalse(table.contains(after.yinshi.actions, "reforge"))
+      lu.assertEquals(request.default_reply[a.id], { loyalty, liao })
+    end
     lu.assertEquals(table.contains(fallbacks, a.id), banned)
     lu.assertEquals({ Ascension.actual_main(a), Ascension.actual_deputy(a), a:getMark("__heg_kingdom") },
       banned and { liu, guan, "shu" } or { loyalty, liao, "wei" })
@@ -239,6 +259,18 @@ end
 
 function Testqiao_yinshi_renwo:testSameConvertUsesOwnersRenwo()
   checkZhaoSlots { convert = true, ownSlot = true }
+end
+
+function Testqiao_yinshi_renwo:testRenwoOnlyConvertedPairCanBeChosen()
+  checkZhaoSlots { convert = true, ownSlot = true, onlyByConversion = true }
+end
+
+function Testqiao_yinshi_renwo:testRenwoOnlyConvertedPairRejectsReforge()
+  checkZhaoSlots { convert = true, ownSlot = true, onlyByConversion = true, reforge = true }
+end
+
+function Testqiao_yinshi_renwo:testRenwoTimeoutUsesOnlyConvertedPair()
+  checkZhaoSlots { convert = true, ownSlot = true, onlyByConversion = true, timeout = true }
 end
 
 function Testqiao_yinshi_renwo:testSameConvertRespectsHostBanAfterRenwo()

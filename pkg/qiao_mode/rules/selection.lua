@@ -121,13 +121,6 @@ function M.legalPairs(room, names, kingdom, player)
   return result
 end
 
----@param room Room
----@param names string[]
----@return table?
-function M.firstLegalPair(room, names, kingdom, player)
-  return M.legalPairs(room, names, kingdom, player)[1]
-end
-
 local function eligibleCandidate(room, name, dealt, player)
   return dealableGeneral(name) and (dealt or Fk:canUseGeneral(name) or Hermit.canConvert(room, player, name))
 end
@@ -150,15 +143,12 @@ function M.offered(room, offers, name, player)
   end) ~= nil
 end
 
----Pairing map for the client rule, including legal same-name conversion targets.
----@param room Room
----@param offers string[]
----@return string[], table<string, string[]>
-function M.pairing(room, offers, kingdom, player)
-  local names, seen = {}, {}
-  local function add(name, trusted)
-    if not seen[name] and eligibleCandidate(room, name, trusted, player) and inKingdom(room, name, kingdom) then
-      seen[name] = true
+-- 选将框与自动配将使用同一份可选版本。记录版本对应的实体牌，换牌时仍从原牌位取牌。
+local function candidates(room, offers, kingdom, player)
+  local names, slots = {}, {}
+  local function add(name, original)
+    if not slots[name] and eligibleCandidate(room, name, name == original, player) and inKingdom(room, name, kingdom) then
+      slots[name] = original
       table.insert(names, name)
     end
   end
@@ -166,15 +156,35 @@ function M.pairing(room, offers, kingdom, player)
     -- 候选牌已由本房间将池和禁选流程筛过；这里不能再用 canUseGeneral
     -- 过滤，否则 currentRoom 状态不稳定时会把整组候选（含野心家主将）
     -- 误判为不可用。
-    add(name, true)
+    add(name, name)
     if not room:getSettings("disableSameConvert") then
       -- getSameGenerals 已按全房禁用名单过滤，按真名枚举后，候选和回包都按持有者权限筛选。
       local general = Fk.generals[name]
       if general then
-        for _, same in ipairs(Fk.same_generals[general.trueName] or {}) do add(same, false) end
+        for _, same in ipairs(Fk.same_generals[general.trueName] or {}) do add(same, name) end
       end
     end
   end
+  return names, slots
+end
+
+-- 优先保留原候选能组成的双将。仅在无解时检查换版，canPair 负责排除同一真名占用两个位置。
+---@return table? @ main、deputy 是选用版本。换版时 slots 保存对应的两张原候选。
+function M.firstLegalPair(room, offers, kingdom, player)
+  local pair = M.legalPairs(room, offers, kingdom, player)[1]
+  if pair or #offers < 2 or room:getSettings("disableSameConvert") then return pair end
+  local names, slots = candidates(room, offers, kingdom, player)
+  pair = M.legalPairs(room, names, kingdom, player)[1]
+  if pair then pair.slots = { slots[pair.main], slots[pair.deputy] } end
+  return pair
+end
+
+---Pairing map for the client rule, including legal same-name conversion targets.
+---@param room Room
+---@param offers string[]
+---@return string[], table<string, string[]>
+function M.pairing(room, offers, kingdom, player)
+  local names = candidates(room, offers, kingdom, player)
   local pairing = {}
   for _, name in ipairs(names) do pairing[name] = {} end
   for i = 1, #names do
@@ -580,12 +590,11 @@ function M.replacements(room, offers, removing, player, kingdom, allowUnpaired, 
     if #result == k then return result end
   end
 
-  -- Pairs using one offered card and one replacement. Wild cards may only be
-  -- main generals, so try both orientations before rejecting the pair.
+  -- 两种补牌方式都要复核主副将顺序和可换版本，实际补入的仍是 available 中的牌。
   if k >= 1 then
     for _, first in ipairs(remaining) do
       for _, second in ipairs(available) do
-        if M.canPair(room, first, second, kingdom, player) or M.canPair(room, second, first, kingdom, player) then
+        if M.firstLegalPair(room, { first, second }, kingdom, player) then
           local rest = extras({ second })
           if rest then
             table.insert(rest, second)
@@ -599,8 +608,7 @@ function M.replacements(room, offers, removing, player, kingdom, allowUnpaired, 
   if k >= 2 then
     for i = 1, #available do
       for j = i + 1, #available do
-        if M.canPair(room, available[i], available[j], kingdom, player)
-          or M.canPair(room, available[j], available[i], kingdom, player) then
+        if M.firstLegalPair(room, { available[i], available[j] }, kingdom, player) then
           local rest = extras({ available[i], available[j] })
           if rest then
             table.insert(rest, available[i])
