@@ -13,7 +13,7 @@ skill.qiaoTargetPreview = canAffect
 
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name) and canAffect(player, data.to, data.card)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name)) and canAffect(player, data.to, data.card)
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -48,7 +48,7 @@ end
 
 skill:addEffect(fk.EnterDying, {
   can_trigger = function(self, event, target, player, data)
-    if not player:hasSkill(skill.name) then return false end
+    if not (self.qiao_borrowed or player:hasSkill(skill.name)) then return false end
     local effect = slashDamageEffect(player.room, data.damage, target, player)
     return effect ~= nil and #target:getCardIds(Player.Hand) > 0
   end,

@@ -1062,4 +1062,55 @@ function suite:testOnlyCoveredPairPreventsForeignMainRemovalEvenWhileHidden()
   end)
 end
 
+local function checkFenye(main, kingdom, canTurn)
+  scene(function(room, weiSeat, qunSeat, dying, _, _, dongfu)
+    local to = kingdom == "wei" and weiSeat or qunSeat
+    install(room, dongfu, "qiao_heg__han059", "han")
+    install(room, to, main, kingdom)
+    if main == spy and kingdom == "qun" then
+      hide(room, to)
+      room:setPlayerMark(to, "__heg_kingdom", "wei")
+      to:revealGeneral(true)
+      lu.assertEquals({ to.general, to.kingdom }, { "anjiang", "qun" })
+    end
+    local name, prompts = "qiao__skill_han059_2", 0
+    local role, stored, departed = to.role, to:getMark("__heg_kingdom"), to.tag.qiao_departed_kingdom
+    local before, data = to:getHandcardNum(), { who = dying }
+    fixture.withSkillRequests(room, name, {
+      askToChoosePlayers = function(_, _, params)
+        lu.assertTrue(table.contains(params.targets, to))
+        return { to }
+      end,
+      askToSkillInvoke = function()
+        prompts = prompts + 1
+        return true
+      end,
+    }, function()
+      room.logic:trigger(fk.EnterDying, dying, data)
+      room.logic:trigger(fk.AfterDying, dying, data)
+    end)
+    lu.assertEquals(to:getHandcardNum(), before + 1)
+    lu.assertTrue(dongfu:hasSkill(name))
+    if canTurn then
+      lu.assertEquals({ prompts, to.kingdom, to.role, to:getMark("__heg_kingdom") }, { 1, "wild", "wild", "wild" })
+      lu.assertEquals(to.tag.qiao_departed_kingdom, kingdom)
+    else
+      lu.assertEquals({ prompts, to.kingdom, to.role, to:getMark("__heg_kingdom") }, { 0, kingdom, role, stored })
+      lu.assertEquals(to.tag.qiao_departed_kingdom, departed)
+    end
+  end)
+end
+
+function suite:testFenyeRebelDrawsWithoutTurningWild()
+  checkFenye(zhang, "qun", false)
+end
+
+function suite:testFenyeCoveredSpyDrawsWithoutTurningWild()
+  checkFenye(spy, "qun", false)
+end
+
+function suite:testFenyeOrdinaryWeiPairCanTurnWild()
+  checkFenye(spy, "wei", true)
+end
+
 return {name="qiao_rebel_spy"}

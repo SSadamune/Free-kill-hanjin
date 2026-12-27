@@ -327,13 +327,14 @@ function E.recordTrickChoice(use, target)
   end
 end
 
---- Add one extra target and its attached target only after both replies are rechecked.
-function E.addTarget(room, use, opts)
+--- 先完成所有选人询问，允许触发技在支付代价时选择、生效时再加入目标。
+function E.chooseTarget(room, use, opts)
   if use == nil or use.from == nil or use.card == nil then return false end
   if use.from.dead then return false end
   opts = opts or {}
   local rule = E.ruleFor(use.card)
   local candidates = E.candidates(room, use, opts)
+  if opts.eligible then candidates = table.filter(candidates, opts.eligible) end
   if #candidates == 0 then return false end
   local skill_name = opts.skill_name or "#qiao_adaptation_rule"
   local prompt = opts.prompt or "#qiao_adaptation_add_target"
@@ -347,18 +348,13 @@ function E.addTarget(room, use, opts)
     extra_data = TargetRoles.extraForCollateral(use.card),
   })
   local main = chosen and chosen[1]
-  if main == nil or use.from.dead or not E.isCandidate(room, use, main, opts) then return false end
+  if not table.contains(candidates, main) or use.from.dead or not E.isCandidate(room, use, main, opts) then return false end
 
   if rule ~= nil and rule.sub_candidates ~= nil then
     local subs = E.subCandidates(room, use, main, opts)
     if #subs == 0 then
       if rule.allow_no_sub then
-        -- No legal attached target: add the main target alone and never inherit
-        -- another main target's sub targets.
-        use:addTarget(main)
-        use.subTos[#use.tos] = {}
-        E.recordTrickChoice(use, main)
-        return true
+        return { main = main, noSub = true }
       end
       return false
     end
@@ -373,12 +369,28 @@ function E.addTarget(room, use, opts)
     -- changed while the second request was being answered.
     if not E.isCandidate(room, use, main, opts) then return false end
     if not table.contains(E.subCandidates(room, use, main, opts), sub) then return false end
+    return { main = main, sub = sub }
+  end
+  return { main = main }
+end
+
+function E.applyTarget(room, use, choice, opts)
+  if not choice or use.from.dead then return false end
+  local main, sub = choice.main, choice.sub
+  if not E.isCandidate(room, use, main, opts) or (opts and opts.eligible and not opts.eligible(main)) then return false end
+  if sub then
+    if not table.contains(E.subCandidates(room, use, main, opts), sub) then return false end
     use:addTarget(main, { sub })
   else
     use:addTarget(main)
+    if choice.noSub then use.subTos[#use.tos] = {} end
   end
   E.recordTrickChoice(use, main)
   return true
+end
+
+function E.addTarget(room, use, opts)
+  return E.applyTarget(room, use, E.chooseTarget(room, use, opts), opts)
 end
 
 Fk:loadTranslationTable {

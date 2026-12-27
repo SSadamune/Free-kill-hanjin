@@ -1,7 +1,8 @@
-"""Exercise the installed selection popup with real Qt card and button clicks."""
+"""Exercise the card selection and Yingyan popups with real Qt card and button clicks."""
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -35,32 +36,50 @@ def run(archive):
           property Item roomScene
           property var answer: null
           property var roomModel: ({ replyToServer: reply => { answer = reply; } })
-          property var cards: ({1: { name: "qiao__slash" }, 2: { name: "qiao__jink" }, 3: { name: "qiao__peach" }})
+          property var cards: ({1: { name: "qiao__slash" }, 2: { name: "qiao__jink" }, 3: { name: "qiao__fire__slash" },
+                                4: { name: "qiao__spear" }, 5: { name: "qiao__peach" }, 6: { name: "qiao__five_elements_fan" }})
           function processPrompt(text) { return text; }
           function getPlayerStr(id) { return String(id); }
           function getVirtualEquipData(owner, id) { return null; }
           function poxiPrompt() { return "选牌"; }
           function poxiFilter(type, id, prefix, groups, extra) {
+            // Fixture for the equipment choices below. Native Lua tests cover the rule itself.
+            if (type === "qiao_dianhua_select") {
+              if (!prefix.length) return groups[0][1].includes(id);
+              const { count, materials } = extra.options[prefix[0]];
+              if (prefix.length > count) return false;
+              return prefix.length === 1 ? !!materials[id] : !!materials[prefix[1]]?.includes(id);
+            }
             return prefix.length < extra.max && !extra.disabled.includes(id);
           }
-          function poxiFeasible(type, ids, groups, extra) { return ids.length >= extra.min && ids.length <= extra.max; }
+          function poxiFeasible(type, ids, groups, extra) {
+            if (type === "qiao_dianhua_select") return ids.length === extra.options[ids[0]]?.count + 1;
+            return ids.length >= extra.min && ids.length <= extra.max;
+          }
         """)
         ltk.write_text(text, encoding="utf-8")
         lua = work / "Fk/Lua.qml"
         lua.write_text(lua.read_text(encoding="utf-8").replace("function tr(text) { return text; }", """
           function fn(name) { return (ids, choice, extra) => ids.includes(2); }
           function tr(text) {
-            return ({qiao_choose_more_cards: "需要再选择%arg张牌", qiao_choose_more_targets: "再选择%arg个角色"})[text] ?? text;
+            return ({qiao_choose_more_cards: "需要再选择%arg张牌", qiao_choose_more_targets: "再选择%arg个角色",
+                     qiao__luminous_pearl: "定澜夜明珠", equip: "装备", hand_card: "手牌"})[text] ?? text;
           }"""), encoding="utf-8")
+        def source(relative):
+            return archive.read(f"qiao/{relative}") if archive else (ROOT / relative).read_bytes()
+
         for filename in ("CardSelectionState.qml", "QiaoCardSelectionBox.qml", "SelectionHint.qml"):
-            relative = f"pkg/qiao_mode/qml/{filename}"
-            (work / filename).write_bytes(archive.read(f"qiao/{relative}") if archive else (ROOT / relative).read_bytes())
+            (work / filename).write_bytes(source(f"pkg/qiao_mode/qml/{filename}"))
+        for relative in ("qiao_miaoxian/YingyanGuess.qml", "qiao_mode/qml/SelectionBoxFit.qml"):
+            (work / relative).parent.mkdir(parents=True, exist_ok=True)
+            (work / relative).write_bytes(source(f"pkg/{relative}"))
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
         engine.loadData(b"""
           import QtQuick
           import Fk
           import LunarLtk
+          import "qiao_miaoxian" as Miaoxian
           Window {
             id: window
             visible: true; width: 850; height: 600
@@ -71,12 +90,20 @@ def run(archive):
               anchors.top: parent.top
               targets: 2
             }
-            function open(spec) {
+            function open(spec, guess = false) {
               selection?.destroy();
               Ltk.answer = null;
-              selection = box.createObject(contentItem, spec);
+              selection = (guess ? yingyan : box).createObject(contentItem, spec);
+              if (guess) {
+                // Match the runtime's RoomBase.showPopup placement and signal order.
+                selection.x = Math.round((width - selection.width) / 2);
+                selection.y = Math.round((height - 233 + 20) * .67 - selection.height / 2);
+                selection.finished.connect(() => selection.destroy());
+                selection.shown();
+              }
             }
             Component { id: box; QiaoCardSelectionBox {} }
+            Component { id: yingyan; Miaoxian.YingyanGuess {} }
           }
         """, QUrl.fromLocalFile(str(work / "SelectionWindow.qml")))
         assert engine.rootObjects(), warnings
@@ -96,11 +123,13 @@ def run(archive):
         def visible(name):
             return next(item for item in visible_items(window.contentItem()) if item.objectName() == name)
 
-        def click(name):
-            item = visible(name)
+        def tap(item):
             point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
             QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
             QTest.qWait(30)
+
+        def click(name):
+            tap(visible(name))
 
         def selected():
             return json.loads(js("JSON.stringify(selection.selectedIds)"))
@@ -151,6 +180,64 @@ def run(archive):
         assert selected() == [1] and not js("selection.canConfirm")
         assert visible("qiaoPopupSelectionHint").property("text") == "需要再选择1张牌"
 
+        # 〖点化〗保留原实体牌，装备显示座次和虚拟牌名，手牌只作为自己的转化材料。
+        open_box(kind="poxi", poxiType="qiao_dianhua_select", cancelable=True,
+                 groups=[["equip", [4, 5, 6]], ["hand_card", [1, 2, 3]]], minimum=1, maximum=3,
+                 extra={"min": 1, "max": 3, "equipLabels": {"4": "3号位", "5": "10号位", "6": "6号位"},
+                        "virtualNames": {"5": "qiao__luminous_pearl"},
+                        "options": {"4": {"count": 2, "materials": {"1": [2, 3], "2": [1, 3], "3": [1, 2]}},
+                                    "5": {"count": 0}, "6": {"count": 1, "materials": {"3": True}}}})
+        spear, pearl = visible("qiaoSelectCard-4"), visible("qiaoSelectCard-5")
+        first = visible("qiaoSelectCard-1")
+        assert spear.mapToScene(QPointF(0, spear.height())).y() < first.mapToScene(QPointF()).y()
+
+        def label(card, text):
+            item = next(i for i in visible_items(card) if i.property("text") == text)
+            point = item.mapToItem(card, QPointF())
+            assert 0 <= point.x() <= card.width() - item.width()
+            assert 0 <= point.y() <= card.height() - item.height()
+            return point.y(), point.y() + item.height()
+
+        label(spear, "3号位")
+        assert label(pearl, "定澜夜明珠")[1] < label(pearl, "10号位")[0]
+        assert not any(str(i.property("text")).endswith("号位") for i in visible_items(first))
+        assert not first.property("selectable") and not selected()
+        click("qiaoSelectCard-5")
+        assert selected() == [5] and js("selection.canConfirm") and not first.property("selectable")
+        click("qiaoSelectCard-5")
+        click("qiaoSelectCard-6")
+        assert selected() == [6, 3] and js("selection.canConfirm") and reply() is None
+        assert not first.property("selectable")
+        click("qiaoSelectCard-6")
+        click("qiaoSelectCard-4")
+        assert first.property("selectable") and visible("qiaoSelectCard-2").property("selectable")
+        assert visible("qiaoPopupSelectionHint").property("text") == "需要再选择2张牌"
+        click("qiaoSelectCard-1")
+        click("qiaoSelectAction-0")
+        assert selected() == [4, 1] and not js("selection.canConfirm") and reply() is None
+        assert visible("qiaoPopupSelectionHint").property("text") == "需要再选择1张牌"
+        click("qiaoSelectCard-3")
+        assert selected() == [4, 1, 3] and js("selection.canConfirm")
+        click("qiaoSelectCard-4")
+        assert selected() == [] and not js("selection.canConfirm")
+        for card_id in (4, 3, 1):
+            click(f"qiaoSelectCard-{card_id}")
+        click("qiaoSelectAction-0")
+        assert reply() == [4, 3, 1]
+
+        # 仅有一件装备、两张可用材料时，自动选中完整组合，但仍可取消。
+        open_box(kind="poxi", poxiType="qiao_dianhua_select", cancelable=True,
+                 groups=[["equip", [4]], ["hand_card", [1, 2, 3]]], minimum=1, maximum=3,
+                 extra={"min": 1, "max": 3, "equipLabels": {"4": "3号位"},
+                        "options": {"4": {"count": 2, "materials": {"1": [3], "3": [1]}}}})
+        assert selected() == [4, 1, 3] and js("selection.canConfirm") and reply() is None
+        assert not visible("qiaoSelectCard-2").property("selectable")
+        click("qiaoSelectCard-3")
+        assert selected() == [4, 1] and not js("selection.canConfirm")
+        assert visible("qiaoPopupSelectionHint").property("text") == "需要再选择1张牌"
+        tap(next(i for i in visible_items(window.contentItem()) if i.property("text") == "Cancel"))
+        assert reply() == []
+
         open_box(kind="choice", groups=[["", [1, 2, 3]]], minimum=1, maximum=1,
                  choices=["first", "second"], filterSkill="test", disabledCards=[1])
         assert selected() == []
@@ -181,10 +268,59 @@ def run(archive):
         assert hint.x() >= 0 and hint.x() + hint.width() <= js("selection.width")
         assert hint.y() + hint.height() < js("selection.title.y")
         assert js("selection.title.lineCount > 1 && selection.title.paintedWidth <= selection.title.width")
+
+        # 〖应验〗按正式牌表提供一组菜单数据。Qt 使用原生分页、滚动和点击，房间回包由夹具接收。
+        cards = source("pkg/qiao_cards/data/cards.lua").decode("utf-8")
+        names = {}
+        for card, label, category in re.findall(r'id = "(\w+)", display = "([^"]+)", type = "(\w+)"', cards):
+            key = card.split("__")[-1]
+            names.setdefault(key, dict(name=key, label=label, category=category))
+        equipment = [entry for entry in names.values() if entry["category"] == "equip"]
+        assert len(equipment) > 30
+
+        def button(text):
+            return next(i for i in visible_items(window.contentItem())
+                        if i.inherits("QQuickAbstractButton") and i.property("text") == text)
+
+        def guess(attempt, targets, width, height):
+            window.resize(width, height)
+            QTest.qWait(50)
+            spec = dict(names=list(names.values()), pending={"from": 2, "targets": targets}, attempt=attempt)
+            js(f"open({json.dumps(spec)}, true)")
+            QTest.qWait(70)
+            assert js("selection !== null") and reply() is None, warnings
+            assert js("selection.x >= 0 && selection.y >= 0 && selection.x + selection.width <= width"
+                      " && selection.y + selection.height <= height")
+            title = js("selection.title.text")
+            assert f"{attempt}/5" in title and "2号位" in title and "决斗" not in title, title
+            if targets:
+                assert "、".join(map(str, targets)) in title
+            else:
+                assert "→" not in title
+            assert js("!selection.title.truncated && selection.title.paintedWidth <= selection.title.width")
+            assert button("基本牌").mapToScene(QPointF()).y() > js(
+                "selection.y + selection.title.y + selection.title.height")
+
+        guess(1, [3], 850, 540)
+        tap(button("锦囊牌"))
+        assert reply() is None
+        tap(button("决斗"))
+        assert reply() == {"name": "duel"} and js("!selection")
+        guess(2, {}, 850, 540)
+        tap(button("杀"))
+        assert reply() == {"name": "slash"}
+        guess(5, [1, 3, 4, 5, 6, 7, 8, 9, 10], 320, 480)
+        tap(button("装备牌"))
+        grid = next(i for i in visible_items(window.contentItem()) if i.inherits("QQuickGridView"))
+        assert grid.property("contentHeight") > grid.height() and grid.property("count") == len(equipment)
+        grid.positionViewAtEnd()
+        QTest.qWait(90)
+        tap(button(equipment[-1]["label"]))
+        assert reply() == {"name": equipment[-1]["name"]} and js("!selection")
         assert not warnings, warnings
         window.close()
         app.processEvents()
-    print("Card selection: visibility, defaults, switching, disabled actions and native replies passed")
+    print("Card selection: visibility, defaults, switching, Dianhua materials and Yingyan guesses passed")
 
 
 if __name__ == "__main__":

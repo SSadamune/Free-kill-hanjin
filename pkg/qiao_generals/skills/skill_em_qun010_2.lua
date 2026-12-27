@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 -- EM(QUN010) 张角 · 悟心
 -- 观察天兵旗实际移入/移出；数量增加或减至0后，通过正常触发成本询问，
 -- 由技能效果执行卜算，不直接绕过 SkillEffect 询问暗将。
@@ -44,7 +45,7 @@ skill:addEffect(fk.AfterCardsMove, {
     local x = P.largeCount(player.room)
     if x <= 0 or player.dead then return end
     player.room:askToGuanxing(player, {
-      cards = player.room:getNCards(x),
+      cards = Scry.cards(player.room, player, x),
       skill_name = skill.name,
     })
   end,

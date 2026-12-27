@@ -323,6 +323,21 @@ return {
     { kind = "技能", owner = "浴佛", condition = "常规", text = "往生极乐，怎可没有你的奉献！", skill = "qiao__skill_han056_1", source = "HAN056:1187767553580072980:124:2" },
     { kind = "阵亡", owner = "笮融", condition = "常规", text = "这就是……现世的……报应吗？", source = "HAN056:1187767553580072980:125:1" },
   },
+  qiao_heg__han059 = {
+    { kind = "技能", owner = "望气", condition = "常规", text = "忠法人，敬法天，文法地。", skill = "qiao__skill_han059_1", source = "HAN059:1120612995420913730:96:1" },
+    { kind = "技能", owner = "望气", condition = "常规", text = "京师将乱，益州分野有天子气。", skill = "qiao__skill_han059_1", source = "HAN059:1120612995420913730:96:2" },
+    { kind = "技能", owner = "分野", condition = "常规", text = "臣已年迈，乞为属国都尉。", skill = "qiao__skill_han059_2", source = "HAN059:1120612995420913730:97:1" },
+    { kind = "技能", owner = "分野", condition = "常规", text = "蜀郡名士甚众，足为君助。", skill = "qiao__skill_han059_2", source = "HAN059:1120612995420913730:97:2" },
+    { kind = "阵亡", owner = "董扶", condition = "常规", text = "臣力尽于此，后事在君矣。", source = "HAN059:1120612995420913730:98:1" },
+  },
+  qiao_heg__han061 = {
+    { kind = "技能", owner = "正一", condition = "常规", text = "正以治邪，一以统万。", skill = "qiao__skill_han061_1", source = "HAN061:1120612995420913730:110:1" },
+    { kind = "技能", owner = "正一", condition = "常规", text = "伐诛邪伪，整理鬼气。", skill = "qiao__skill_han061_1", source = "HAN061:1120612995420913730:110:2" },
+    { kind = "技能", owner = "道法", condition = "火攻", text = "授之以火，焚邪灭崇。", skill = "qiao__skill_han061_2", source = "HAN061:1120612995420913730:111:1" },
+    { kind = "技能", owner = "道法", condition = "水淹七军", text = "授之以水，荡秽除氛。", skill = "qiao__skill_han061_2", source = "HAN061:1120612995420913730:111:2" },
+    { kind = "技能", owner = "道法", condition = "无中生有", text = "三生万物，道法自然。", skill = "qiao__skill_han061_2", source = "HAN061:1120612995420913730:111:3" },
+    { kind = "阵亡", owner = "张陵", condition = "常规", text = "远离尘世，脱俗成仙。", source = "HAN061:1120612995420913730:112:1" },
+  },
   qiao_heg__han064 = {
     { kind = "技能", owner = "近宠", condition = "换队友", text = "大汉势微，臣妾愿尽绵薄之力。", skill = "qiao__skill_han064_1", source = "HAN064:1181833308925853766:96:1" },
     { kind = "技能", owner = "近宠", condition = "换相邻", text = "此乃内宫重地，外人休得胡来。", skill = "qiao__skill_han064_1", source = "HAN064:1181833308925853766:97:1" },
@@ -504,6 +519,13 @@ return {
     { kind = "技能", owner = "襄北", condition = "常规", text = "开拓北境，却敌千里。", skill = "qiao__skill_jin046_2", source = "JIN046:1187767553580072980:255:2" },
     { kind = "阵亡", owner = "唐彬", condition = "常规", text = "委任方隅，信誉两代。", source = "JIN046:1187767553580072980:256:1" },
   },
+  qiao_heg__jin061 = {
+    { kind = "技能", owner = "上清", condition = "常规", text = "清规戒律，终将飞升紫虚元君。", skill = "qiao__skill_jin061_1", source = "JIN061:1120612995420913730:226:1" },
+    { kind = "技能", owner = "上清", condition = "常规", text = "潜心学道，尚可觐见扶桑大帝。", skill = "qiao__skill_jin061_1", source = "JIN061:1120612995420913730:226:2" },
+    { kind = "技能", owner = "存思", condition = "常规", text = "谨守明法，足以领略方术要诀。", skill = "qiao__skill_jin061_2", source = "JIN061:1120612995420913730:227:1" },
+    { kind = "技能", owner = "存思", condition = "常规", text = "昼夜诵习，方能洞观三魂五魄。", skill = "qiao__skill_jin061_2", source = "JIN061:1120612995420913730:227:2" },
+    { kind = "阵亡", owner = "魏华存", condition = "常规", text = "道法之思，皆在黄庭内景之中。", source = "JIN061:1120612995420913730:228:1" },
+  },
   qiao_heg__jin066 = {
     { kind = "技能", owner = "威惠", condition = "常规", text = "督诸军，联六路，进江北，伐孙吴！", skill = "qiao__skill_jin066_1", source = "JIN066:1180345691175649301:187:1" },
     { kind = "技能", owner = "威惠", condition = "常规", text = "杀贼寇，传书声，兼文武，据边疆！", skill = "qiao__skill_jin066_1", source = "JIN066:1180345691175649301:187:2" },
@@ -540,6 +562,15 @@ return {
     { kind = "技能", owner = "达显", condition = "常规", text = "翎羽震屏，如彰其显。", skill = "qiao__skill_jin086_2", source = "JIN086:1182953049838059545:284:1" },
     { kind = "技能", owner = "达显", condition = "势力锦囊", text = "展屏为君故，士为知己死。", skill = "qiao__skill_jin086_2", source = "JIN086:1182953049838059545:284:2" },
     { kind = "阵亡", owner = "傅嘏", condition = "常规", text = "百鸟同凤归，吾今与君去……", source = "JIN086:1182953049838059545:285:1" },
+  },
+  qiao_heg__jin101 = {
+    { kind = "技能", owner = "渡劫", condition = "常规", text = "此处灵气极盛，可助老夫飞升。", skill = "qiao__skill_jin101_1", source = "JIN101:1120612995420913730:243:1" },
+    { kind = "技能", owner = "渡劫", condition = "常规", text = "祖天师在上，佑老夫脱此劫难。", skill = "qiao__skill_jin101_1", source = "JIN101:1120612995420913730:243:2" },
+    { kind = "技能", owner = "渡劫", condition = "常规", text = "天雷已至，造化已成！", skill = "qiao__skill_jin101_1", source = "JIN101:1120612995420913730:243:3" },
+    { kind = "技能", owner = "寻道", condition = "常规", text = "龙虎寻道，不负天师之名。", skill = "qiao__skill_jin101_2", source = "JIN101:1120612995420913730:244:1" },
+    { kind = "技能", owner = "寻道", condition = "常规", text = "修坛建祠，赓续万世基业。", skill = "qiao__skill_jin101_2", source = "JIN101:1120612995420913730:244:2" },
+    { kind = "阵亡", owner = "张盛", condition = "常规", text = "历劫尘世，老夫已修得正果。", source = "JIN101:1120612995420913730:245:1" },
+    { kind = "阵亡", owner = "张盛", condition = "因【闪电】而死亡", text = "天劫的传说竟是真的？", source = "JIN101:1120612995420913730:246:1" },
   },
   qiao_heg__jinhan092 = {
     { kind = "技能", owner = "躬亲", condition = "常规", text = "乖孙孙，奶奶抱抱，别伤着了。", skill = "qiao__skill_jinhan092_1", source = "JIN&HAN092:1184437545159622694:93:1" },
@@ -603,6 +634,13 @@ return {
     { kind = "技能", owner = "凶铃", condition = "常规", text = "我有三万神兵，又何惧区区蜀军？", skill = "qiao__skill_qun209_2", source = "QUN209:1188515367511654420:265:1" },
     { kind = "技能", owner = "凶铃", condition = "常规", text = "风雨雷电可揽天时，现在优势在我。", skill = "qiao__skill_qun209_2", source = "QUN209:1188515367511654420:265:2" },
     { kind = "阵亡", owner = "木鹿大王", condition = "常规", text = "魑魅魍魉也能为我所用了。", source = "QUN209:1188515367511654420:266:1" },
+  },
+  qiao_heg__qun240 = {
+    { kind = "技能", owner = "饮丹", condition = "常规", text = "太上景电必来降，玄气徘徊为我用。", skill = "qiao__skill_qun240_1", source = "QUN240:1120612995420913730:212:1" },
+    { kind = "技能", owner = "饮丹", condition = "常规", text = "饮神丹者，与天地相毕、日月同光。", skill = "qiao__skill_qun240_1", source = "QUN240:1120612995420913730:212:2" },
+    { kind = "技能", owner = "敕鬼", condition = "常规", text = "天道者，以鬼助神施炁。", skill = "qiao__skill_qun240_2", source = "QUN240:1120612995420913730:213:1" },
+    { kind = "技能", owner = "敕鬼", condition = "常规", text = "画符施咒，以敕鬼神。", skill = "qiao__skill_qun240_2", source = "QUN240:1120612995420913730:213:2" },
+    { kind = "阵亡", owner = "葛玄", condition = "常规", text = "尸解术已成，正候白日飞升。", source = "QUN240:1120612995420913730:214:1" },
   },
   qiao_heg__qunhan026 = {
     { kind = "技能", owner = "逐塞", condition = "常规", text = "炬昭炎汉景明，不燃王庭誓不休。", skill = "qiao__skill_qunhan026_1", source = "QUN&HAN026:1184437545159622694:75:1" },
@@ -680,6 +718,14 @@ return {
     { kind = "技能", owner = "翊善", condition = "常规", text = "身在中宫，幸与陛下同尊，亦当与陛下共苦。", skill = "qiao__skill_shu042_2", source = "SHU042:1187767553580072980:176:1" },
     { kind = "技能", owner = "翊善", condition = "常规", text = "妾常蒙先人念念，毕全力以匡我大汉。", skill = "qiao__skill_shu042_2", source = "SHU042:1187767553580072980:176:2" },
     { kind = "阵亡", owner = "张星彩", condition = "常规", text = "阿姊将去，小妹多宜顾护主上。", source = "SHU042:1187767553580072980:177:1" },
+  },
+  qiao_heg__shu056 = {
+    { kind = "技能", owner = "运转", condition = "首次明置", text = "天象所述，臣已纳入签中。", skill = "qiao__skill_shu056_1", source = "SHU056:1120612995420913730:159:1" },
+    { kind = "技能", owner = "运转", condition = "造成或受到伤害", text = "物极必反，此乃常识。", skill = "qiao__skill_shu056_1", source = "SHU056:1120612995420913730:159:2" },
+    { kind = "技能", owner = "运转", condition = "造成或受到伤害", text = "臣得白猿相助，更善天算之术。", skill = "qiao__skill_shu056_1", source = "SHU056:1120612995420913730:159:3" },
+    { kind = "技能", owner = "求签", condition = "常规", text = "抽而视之，遇而安之。", skill = "qiao__skill_shu056_2", source = "SHU056:1120612995420913730:160:1" },
+    { kind = "技能", owner = "求签", condition = "常规", text = "天机诚难卜，妙算预吉凶。", skill = "qiao__skill_shu056_2", source = "SHU056:1120612995420913730:160:2" },
+    { kind = "阵亡", owner = "周群", condition = "常规", text = "谶纬有言，汉将亡矣……", source = "SHU056:1120612995420913730:161:1" },
   },
   qiao_heg__shu091 = {
     { kind = "技能", owner = "度断", condition = "杀", text = "丞相既丧，吾意暂退汉中，以待良机。", skill = "qiao__skill_shu091_1", source = "SHU091:1180345691175649301:103:1" },

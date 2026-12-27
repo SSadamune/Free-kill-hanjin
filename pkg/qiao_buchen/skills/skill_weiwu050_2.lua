@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local H = require "packages.hegemony.util"
 local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
@@ -29,7 +30,7 @@ skill:addEffect(fk.GeneralRevealed, {
     local room = p.room
     local n = KingdomSize.countPresent()
     if n > 0 then
-      room:askToGuanxing(p, { cards = room:getNCards(n), skill_name = skill.name })
+      room:askToGuanxing(p, { cards = Scry.cards(room, p, n), skill_name = skill.name })
       p:drawCards(n, skill.name)
     end
     if

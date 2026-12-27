@@ -9,7 +9,7 @@ local skill = fk.CreateSkill {
 
 skill:addEffect(fk.DrawNCards, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name)
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and player.phase == Player.Draw
   end,
   on_use = function(self, event, target, player, data)

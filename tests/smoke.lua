@@ -52,6 +52,7 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
     "qiao_buchen",
     "qiao_zongheng",
     "qiao_sp",
+    "qiao_miaoxian",
   }
   lu.assertEquals(#visible, #expected)
   for i, name in ipairs(expected) do lu.assertEquals(visible[i], name) end

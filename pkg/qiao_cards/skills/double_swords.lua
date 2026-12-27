@@ -6,7 +6,7 @@ local skill = fk.CreateSkill {
 
 skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
-    return target == player and player:hasSkill(skill.name) and data.card and data.card.trueName == "slash"
+    return target == player and (self.qiao_borrowed or player:hasSkill(skill.name)) and data.card and data.card.trueName == "slash"
       and player:compareGenderWith(data.to, true)
   end,
   on_use = function(self, event, target, player, data)

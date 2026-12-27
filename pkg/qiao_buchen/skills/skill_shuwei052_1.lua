@@ -1,3 +1,4 @@
+local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
@@ -18,7 +19,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if not source then
       return
     end
-    local cards = room:getNCards(3)
+    local cards = Scry.cards(room, p, 3)
     if #cards == 0 then
       return
     end
