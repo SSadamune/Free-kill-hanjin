@@ -136,7 +136,7 @@
 
 ②出牌阶段，你可重铸你的一张梅花手牌。
 
-**〖涅槃〗**　限定技，当你处于濒死状态时，你可依次执行下列操作：弃置你的区域里的所有牌，复原，摸三张牌，将体力回复至3点。
+**〖涅槃〗**　限定技，当你处于濒死状态时，你可发动此技能▶你弃置你的区域里的所有牌，复原，摸三张牌，将体力回复至3点。
 
 ---
 
@@ -155,4 +155,4 @@
 | 〖集智〗、〖藏机〗 | 对照[第394页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p394)的〖集智〗和〖奇才〗。汉晋[〖集智〗](../../../../docs/rules/generals/shu007-huangyueying.md)包括延时锦囊牌。〖藏机〗在[移至目标区域前❷](../../../events/move-card.md#移至目标区域前2)处理。 |
 | 〖烈勇〗 | 参照[第399页](../../../../assets/docs/sgs-v2.2/05-generals-h.md#p399)的〖烈弓〗。汉晋在[指定目标后](../../../events/use-card.md#连续若干个指定目标后)逐目标选择一项。 |
 | 〖狂骨〗 | [第616页](../../../../assets/docs/sgs-v2.2/05-generals-w.md#p616)的距离判定时点。汉晋按[伤害事件](../../../events/damage.md#造成伤害后)发动。 |
-| 〖连环〗、〖涅槃〗 | [第545页](../../../../assets/docs/sgs-v2.2/05-generals-p.md#p545)将[重铸](../../../terms/card-op-terms/recast.md)与转化使用分列。〖涅槃〗按[逐将裁定](../../../../docs/rules/generals/shu010-pangtong.md#涅槃)确定响应时机和弃牌范围。[复原](../../../terms/general-op-terms/restore.md) |
+| 〖连环〗、〖涅槃〗 | [第545页](../../../../assets/docs/sgs-v2.2/05-generals-p.md#p545)将[重铸](../../../terms/card-op-terms/recast.md)与转化使用分列。〖涅槃〗用[空消耗](../../../definitions/skill-elements.md#空消耗)取代原书的“湿”标记，按[逐将裁定](../../../../docs/rules/generals/shu010-pangtong.md#涅槃)确定响应时机和弃牌范围。[复原](../../../terms/general-op-terms/restore.md) |
