@@ -5,6 +5,7 @@
 --   python scripts/test.py --file tests/han009_fuwan.lua --timeout 120
 local support = __dofile("../../../tests/support/hegemony.lua")
 
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local MC = "qiao__skill_han009_1"
 local OPTION_DRAW = "#qiao__skill_han009_1-draw"
 local OPTION_DISCARD = "#qiao__skill_han009_1-discard"
@@ -182,6 +183,25 @@ function Testqiao_han009:testMoukuiOtherTargetCancelsNoCounter()
   lu.assertEquals(room:getCardArea(p2card), Card.DiscardPile)
   lu.assertTrue(table.contains(p1():getCardIds("h"), extra))
   lu.assertEquals(p1():usedSkillTimes(MC, Player.HistoryGame), 1)
+end
+
+function Testqiao_han009:testMoukuiDecliningFirstTargetEndsOpportunity()
+  local room = FkTest.room
+  local prompts = 0
+  setHand(room, p2(), {})
+  setHand(room, p3(), {})
+  skill_test.withSkillRequests(room, MC, {
+    askToChoosePlayers = function()
+      prompts = prompts + 1
+      return {}
+    end,
+  }, function()
+    inRoom(function()
+      room:useCard { from = p1(), tos = { p2(), p3() }, card = Fk:cloneCard("qiao__slash") }
+    end)
+  end)
+  lu.assertEquals(prompts, 1)
+  lu.assertEquals(p1():usedSkillTimes(MC, Player.HistoryGame), 0)
 end
 
 return { name = "qiao_han009" }

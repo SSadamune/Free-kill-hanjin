@@ -206,6 +206,8 @@
 
 [SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。〖涅槃〗改为轮到庞统响应时询问，保留个人牌堆。两项回归修复前均失败，修复后 `shu_phases.lua` 6/6 通过。
 
+[HAN001～010 试稿](../../rulebook/content/generals/standard/han.md)含[权包刘宏](../../rulebook/content/generals/quan/han.md)及[穆顺](../../rulebook/content/retinues.md#穆顺)。[〖谋溃〗](implementation/generals/standard/han009.md)已修正多目标【杀】首次放弃后再次询问的问题。新增回归修复前询问两次，修复后 `han009_fuwan.lua` 4/4 通过。
+
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 
 六势力阵包、势包：依石激桑来源完成 24 张普通武将及两张君主、57 条武将牌技能的来源与结算审阅，关联翼从、旗及所授技能另列。24 张普通武将及两张君主、三种新翼从和五条统领来源均已正式登记，并通过原生集成验收。标准翼从多实例与武将牌后天技能来源也已接入。见[规则索引](../rules/zhen-shi-generals.md)、[阵包实现](implementation/generals/zhen.md)、[势包实现](implementation/generals/shi.md)和[共享验证证据](implementation/generals/verification-evidence.md#阵包与势包分批验证)。2026-11-23 重新核定忘隙、锋械、烈戎、武库及统领代价，见[对应技能条目](../rules/zhen-shi-generals.md)及[统领规则](../rules/commander-retinue.md#牌面规则)。

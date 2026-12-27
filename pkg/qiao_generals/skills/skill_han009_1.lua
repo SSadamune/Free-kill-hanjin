@@ -4,8 +4,7 @@
 --   1. 摸一张牌；2. 弃置其一张牌。
 -- 若选择了两项，当其抵消此【杀】时，其弃置你一张牌。
 --
--- 一张【杀】只发动一次谋溃：第一次 TargetSpecified 时在本次 UseCardData 上
--- 记录“已发动”和目标，后续目标事件不再询问。双选后的反弃绑定该 use 与
+-- 仅在第一次 TargetSpecified 时询问，放弃后不再询问。双选后的反弃绑定该 use 与
 -- 被选中的目标；其他目标抵消不触发。反弃由房间级延迟监听处理，不依赖
 -- 伏完是否仍有谋溃。
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
@@ -15,7 +14,6 @@ local skill = fk.CreateSkill {
   name = "qiao__skill_han009_1",
 }
 
-local USED = "qiao_skill_han009_1_used"
 local COUNTER = "qiao_skill_han009_1_counter"
 local OPTION_DRAW = "#qiao__skill_han009_1-draw"
 local OPTION_DISCARD = "#qiao__skill_han009_1-discard"
@@ -72,9 +70,7 @@ skill:addEffect(fk.TargetSpecified, {
   can_trigger = function(self, event, target, player, data)
     if target ~= player or not player:hasSkill(skill.name) then return false end
     if data.card == nil or data.card.trueName ~= "slash" or data.use == nil then return false end
-    local use = data.use
-    if use[USED] then return false end
-    return #(use.tos or {}) > 0
+    return data.firstTarget and #(data.use.tos or {}) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
@@ -105,9 +101,7 @@ skill:addEffect(fk.TargetSpecified, {
     local picked = sets[choice]
     if picked == nil then return false end
 
-    -- extra_data 会在目标事件结束时被 AimData 的旧值覆盖，故把本次发动
-    -- 与反弃绑定记录挂在 UseCardData 自身字段上。
-    use[USED] = true
+    -- extra_data 会在目标事件结束时被 AimData 的旧值覆盖，故把反弃记录挂在 UseCardData 自身字段上。
     use[COUNTER] = {
       target = to.id,
       two = table.contains(picked, OPTION_DRAW) and table.contains(picked, OPTION_DISCARD),
