@@ -1,3 +1,4 @@
 .dev/
 *.log
 __pycache__/
+/assets/docs/三国杀官方规则集V2.2.pdf

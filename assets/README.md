@@ -13,6 +13,7 @@
 | 《缘江烽火图》完整牌面 | [用户提供图片](docs/缘江烽火图-用户牌面.png) | 用户于 2026-11-17 提供；包含烽火置牌／范围、准备阶段授技、受伤后移去烽火与后续减伤；补充 JSON 仅有第一段的记录，图片原字节保留 |
 | 《攻心》技能牌面 | [用户提供图片](docs/攻心-用户牌面.png) | 用户于 2026-11-17 提供；《缘江烽火图》所授攻心的版本依据，图片原字节保留 |
 | 《三国杀规则集》来源副本 | [assets/docs/rules/README.md](docs/rules/README.md) | 外部规则参考资料；项目日常条文引用以 `rulebook/` 为准 |
+| 《三国杀官方规则集 V2.2》扫描本 | [全文转写、索引与页图](docs/sgs-v2.2/README.md) | 用户提供的《三国杀游戏机制的创建与研究》第二版，V2.2 沿用文件名。原 PDF 仅在本地保存。转写稿供检索与写法研究，引用前核对页图。与上一行副本分别登记。 |
 | 势备应变牌堆与君主装备 | [assets/bilibili articles/cards](bilibili%20articles/cards/) | 图鉴公开图文的牌面、花色点数、牌堆差异、君主装备结算，以及诏书和势力锦囊；不是项目裁定 |
 | B 站牌面来源清单 | [manifest.tsv](bilibili%20articles/cards/manifest.tsv) | 记录每张图的相对路径、字节数和源 URL |
 | 汉晋专栏武将资料 | [武将资料-完整版.json](bilibili%20articles/generals/武将资料-完整版.json) | 紫髯的小乔的 21 篇图鉴及两篇旧专栏的署名、台词与插画比对整理稿。保留原始出处和复核记录。仅按[导入范围](../docs/development/implementation/skill-ui.md#图鉴署名与文字台词)提取展示资料。 |
