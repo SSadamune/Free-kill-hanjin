@@ -598,8 +598,18 @@ local function withEdictRequest(room, actor, fn)
     client.players = clients
     client.banners = table.simpleClone(room.banners)
     clientRoom.banners = client.banners
-    local notices = {}
-    client.notifyUI = function(_, command, data) notices[command] = data end
+    local notices = { expanded = {} }
+    client.notifyUI = function(_, command, data)
+      notices[command] = data
+      if command ~= "UpdateRequestUI" then return end
+      -- DashboardModel 在每条通知内先删除、后追加，同一 ID 也可能留下副本。
+      for _, item in ipairs(data._delete or {}) do
+        if item.type == "CardItem" then table.removeOne(notices.expanded, item.id) end
+      end
+      for _, item in ipairs(data._new or {}) do
+        if item.type == "CardItem" then table.insert(notices.expanded, item.data.id) end
+      end
+    end
     ClientInstance, Self = client, clients[actor.seat]
     local ok, err = xpcall(function()
       client:playCard({})
@@ -694,6 +704,39 @@ end
 
 function Testqiao_em_han001_liuxie:testClientBannerConsumeAvailability()
   verifyClientEdictConsumption(FkTest.room, p(1))
+end
+
+function Testqiao_em_han001_liuxie:testEdictTakeDoesNotReopenWoodenOx()
+  local room, holder, cargo = FkTest.room, p(1), {}
+  inRoom(function()
+    holder.phase = Player.Play
+    local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
+    room:moveCardIntoEquip(holder, ox, "test", true, holder)
+    for _, card in ipairs({ room:printCard("qiao__jade_seal", Card.Club, 1),
+        room:printCard("qiao__god_salvation", Card.Heart, 1) }) do
+      holder:addToPile("$sa_carriage", card.id, false, "qiao__wooden_ox_skill")
+      table.insert(cargo, card.id)
+    end
+    for i, suit in ipairs({ Card.Club, Card.Heart, Card.Diamond, Card.Spade }) do
+      holder:addToPile(P.PILE, room:printCard("qiao__jink", suit, i).id, true, BANNER)
+    end
+    room:obtainCard(holder, room:printCard("qiao__jink", Card.Heart, 6), false, fk.ReasonJustMove)
+  end)
+  local reply = withEdictRequest(room, holder, function(client, play, notices)
+    lu.assertEquals(notices.expanded, cargo)
+    UpdateRequestUI("QiaoEdict", holder.id, "open", {})
+    lu.assertEquals(notices.expanded, {})
+    UpdateRequestUI("QiaoEdict", holder.id, "cancel", {})
+    lu.assertEquals(notices.expanded, cargo)
+    UpdateRequestUI("QiaoEdict", holder.id, "open", {})
+    UpdateRequestUI("CardItem", Self:getCardIds("h")[1], "click", { selected = true })
+    lu.assertTrue(client:edictPanelState(holder.id).canTake)
+    UpdateRequestUI("QiaoEdict", holder.id, "take", {})
+    lu.assertTrue(play.finished)
+    lu.assertEquals(notices.expanded, {}, "取锦囊结束后不应留下木牛牌")
+    lu.assertEquals(Self:getPile("$sa_carriage"), cargo)
+  end)
+  lu.assertEquals(reply.card, { skill = P.CONSUME, subcards = {} })
 end
 
 

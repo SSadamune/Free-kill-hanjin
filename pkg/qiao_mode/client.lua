@@ -451,11 +451,13 @@ function QiaoPlayCard:updateEdict(holderId, action)
     -- Opening and closing the pile only change this request's selection.
     self:closeEdictSelection()
   elseif (action == "place" and state.canPlace) or (action == "take" and state.canTake) then
+    self.edictSelection = nil
     if action == "take" then
-      self:closeEdictSelection()
+      -- 直接切到取锦囊。按取消处理会先重开普通出牌的木牛等牌堆，
+      -- 同一批通知又收回它们，客户端先删后加便会留下副本。
+      self.scene:update("SkillButton", Han.BANNER, { selected = false })
       self:selectSkill(Han.CONSUME, { selected = true })
     end
-    self.edictSelection = nil
     ReqPlayCard.update(self, "Button", "OK", action, {})
     return true
   end
