@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **[角色获得的衍生技能](implementation/skill-ui.md#角色获得的衍生技能)**　原先部分授技各占一枚标签，部分缺少来源提示。现在角色后天获得且不归属武将牌的武将技能共用「拥有」标签，悬停查看描述，点击查看授予者及来源技。原生定向回归 57/57 通过，覆盖同名来源独立撤销、武将牌归属、额外翼从、阵法、大旗、纵横及重连快照。离屏 Qt 使用安装包组件和模拟数据验证悬停、点击、滚动、技能增减与头像切换。未进行真人联机和重连操作。
+
 - **〖挽危〗替换牌与暗置发动〖双雄〗**　[〖识度〗](implementation/generals/standard/jin008.md#识度)与[〖危盟〗](implementation/generals/zongheng/shu074.md#危盟)取得替代牌后仍向原目标交牌。[〖突袭〗](implementation/generals/standard/wei004.md#突袭)和[【权欲之厉阶】](implementation/generals/fa/em-jin040.md)按实际获得的牌展示并处理后效。[〖除疠〗](implementation/generals/standard/qun001.md#除疠)让实际失去黑桃牌的角色各摸一张。[〖双雄〗](implementation/generals/standard/qun005.md#双雄)明置后才弃牌，实际弃置后登记异色转化许可。原生房间定向回归 83/83 通过，含 `jin_resources` 19 项、`qun_cards` 24 项、`wei_support` 12 项、`qun_basic` 24 项及 `fa_lords_wqj`、`zongheng_generals` 中的 `Quanyu`、`Weimeng` 各 2 项。下列全量结果仅覆盖所列提交。
 
 - **[PR #144](https://github.com/SSadamune/Free-kill-hanjin/pull/144) 全量回归**　开发分支 `docs/rulebook` 在 `ebf32b8c` 上运行 `python scripts/test.py`，19 组、3,020 项全部通过，无失败、错误或跳过。机器人组 492 项已计入总数。房间设置与多人头像另通过离屏 Qt 检查，尚未验证真人联机和重连。
