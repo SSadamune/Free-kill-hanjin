@@ -6562,11 +6562,19 @@ function Testqiao_robot_ai:testSlashHoldingValueKeepsUseBasisBelowEffectAndSkill
     lu.assertEquals(strong.card, slash.id)
     lu.assertEquals(strong.targets, { enemy.id })
 
-    -- The same slash into a defended, full-hand target is too weak to spend.
+    -- A defended target is still worth trying with a Slash lost to discard.
     room:setPlayerProperty(enemy, "hp", 4)
     enemy:throwAllCards("h")
     for _ = 1, 3 do give(room, enemy, "qiao__lightning") end
     room:moveCardTo(give(room, enemy, "qiao__eight_diagram"), Card.PlayerEquip, enemy, fk.ReasonPut)
+    local surplus = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(surplus.card, slash.id)
+    lu.assertEquals(surplus.targets, { enemy.id })
+    -- With room to keep the same Slash, the same attack is too weak.
+    room:throwCard(table.filter(player:getCardIds("h"), function(id)
+      return id ~= slash.id and Fk:getCardById(id).trueName ~= "nullification"
+    end), "test", player, player)
+    lu.assertEquals(player:getHandcardNum(), player:getMaxCards())
     lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
 
     -- Check the additive adjustments separately with room to retain the card.

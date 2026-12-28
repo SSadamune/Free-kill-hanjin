@@ -233,12 +233,16 @@ function M.hasDianhouSlash(ai)
 end
 
 local function analepticWorth(ai, analeptic)
-  local price = Cost.value(ai, analeptic.id)
   local function gainsEnough(card, target)
     local cost = card.skillName == Dianhou.skill and MarkerValue.dianhou(ai.room, ai.player) or 0
     local before = math.max(0, (M.attackBenefit(ai, card, target) or 0) - cost)
     local after = M.attackBenefit(ai, card, target, nil, nil, 1)
-    return after and after - cost - before >= price
+    if not after or after - cost <= before then return false end
+    -- Both lines spend the Slash. Only the additional loss is due to wine.
+    local ids = Card:getIdList(card)
+    local alone = Cost.playCost(ai, ids)
+    local together = Cost.playCost(ai, table.connect(ids, { analeptic.id }))
+    return after - cost - before >= together - alone
   end
   return table.find(ai:getEnabledCards("slash"), function(id)
     return slashTargetMatches(ai, Fk:getCardById(id), gainsEnough)
@@ -457,13 +461,8 @@ function M.slashPlayValue(ai, card, target)
 end
 
 local function attackCost(ai, card)
-  local total = 0
-  for _, id in ipairs(Card:getIdList(card)) do
-    if ai.room:getCardOwner(id) == ai.player then
-      total = total + math.max(0, Cost.holdValue(ai, id, card.trueName))
-    end
-  end
-  return total
+  local ids = table.filter(Card:getIdList(card), function(id) return ai.room:getCardOwner(id) == ai.player end)
+  return math.max(0, Cost.playCost(ai, ids, card.trueName, true))
 end
 
 local function playBestSlash(ai, candidates)

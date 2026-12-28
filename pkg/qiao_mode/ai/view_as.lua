@@ -94,13 +94,14 @@ local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
         ai:unSelectAllTargets()
       end
       local bonus = name == pofu and BuchenResponse.pofuValue(ai) or 0
-      local cards = ai:getEnabledCards()
+      local cards, prices = ai:getEnabledCards(), {}
+      for _, id in ipairs(cards) do prices[id] = Cost.playCost(ai, { id }, result) end
       table.sort(cards, function(a, b)
-        local va, vb = Cost.value(ai, a, result), Cost.value(ai, b, result)
+        local va, vb = prices[a], prices[b]
         return va == vb and a < b or va < vb
       end)
       for _, id in ipairs(cards) do
-        local cost = Cost.value(ai, id, result)
+        local cost = prices[id]
         if budget and name ~= BattleRoyal.SKILL and cost > budget + bonus then break end
         ai:selectCard(id, true)
         local card = ai.handler:getUsingCard()
@@ -120,7 +121,7 @@ end
 local function ironSpine(ai, cuipoIndex)
   if not table.contains(ai:getEnabledSkills(), tieji) then return end
   ai:selectSkill(tieji, true)
-  if Cost.select(ai, 2, 5, nil, "slash") then
+  if Cost.selectForPlay(ai, 2, 5, "slash") then
     local card = ai.handler:getUsingCard()
     if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
       local reply = targetedReply(ai, card, 5, tieji)
@@ -136,15 +137,14 @@ end
 local function spearSlash(ai, useTarget, budget, cuipoIndex)
   if not table.contains(ai:getEnabledSkills(), spear) then return end
   ai:selectSkill(spear, true)
-  if Cost.select(ai, 2, budget, nil, "slash") then
+  local selected, cost = Cost.selectForPlay(ai, 2, budget, "slash")
+  if selected then
     local card = ai.handler:getUsingCard()
     if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
       if not useTarget then
         local reply = Requests.reply(ai)
         if reply ~= "" then return reply end
       else
-        local cost = 0
-        for _, id in ipairs(ai:getSelectedCards()) do cost = cost + Cost.value(ai, id, "slash") end
         local reply = Requests.targets(ai, function(target)
           local value = Cards.attackValue(ai, card, target)
           if value and value > cost then return value end
@@ -272,7 +272,7 @@ local function luanji(ai, cuipoIndex)
   local name = "qiao__skill_qun004_1"
   if not table.contains(ai:getEnabledSkills(), name) then return end
   ai:selectSkill(name, true)
-  if Cost.select(ai, 2, 4) then
+  if Cost.selectForPlay(ai, 2, 4) then
     local card = ai.handler:getUsingCard()
     if card and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
       local outcome = Cards.groupOutcome(ai, card)
@@ -364,10 +364,10 @@ local function bafang(ai, stage)
   local item = ai.handler.scene:getAllItems("Interaction")["1"]
   if item and table.contains(item.spec.choices, name) then
     ai.handler:updateInteraction(name)
-    if Cost.select(ai, index) then
-      local material, cost, hand = ai:getSelectedCards(), 0, player:getHandcardNum()
+    local selected, cost = Cost.selectForPlay(ai, index)
+    if selected then
+      local material, hand = ai:getSelectedCards(), player:getHandcardNum()
       for _, id in ipairs(material) do
-        cost = cost + Cost.value(ai, id)
         if ai.room:getCardArea(id) == Card.PlayerHand then hand = hand - 1 end
       end
       local card = ai.handler:getUsingCard()

@@ -50,6 +50,72 @@ function Testqiao_robot_hand_overflow:testTwoCardConversionsDoNotMakeTheOnlySlas
   end)
 end
 
+function Testqiao_robot_hand_overflow:testPlayCostOnlyCreditsDiscardsActuallySaved()
+  scenario(function(room)
+    local player = room.players[1]
+    player:throwAllCards("he")
+    room:setPlayerProperty(player, "hp", 2)
+    local cheap = give(room, player, "qiao__lightning")
+    local wine = give(room, player, "qiao__analeptic")
+    local counter = give(room, player, "qiao__nullification")
+    local ai = player.ai
+    ai.command = "PlayCard"
+    lu.assertEquals(Cost.playCost(ai, { cheap.id }), 0)
+    lu.assertEquals(Cost.playCost(ai, { wine.id }), 4)
+    lu.assertEquals(Cost.playCost(ai, { wine.id, cheap.id }), 5)
+    lu.assertEquals(Cost.playCost(ai, { wine.id, counter.id }), 11)
+    lu.assertEquals(Cost.replacementValue(ai, cheap.id), 1)
+    room:setPlayerProperty(player, "hp", 1)
+    lu.assertEquals(Cost.playCost(ai, { wine.id, cheap.id }), 0)
+    lu.assertEquals(Cost.playCost(ai, { counter.id }), 2)
+    ai.command = "AskForUseCard"
+    lu.assertTrue(Cost.playCost(ai, { cheap.id }) > 0)
+    ai.command = nil
+  end)
+end
+
+function Testqiao_robot_hand_overflow:testExemptCardsNeitherCauseNorPayForOverflow()
+  scenario(function(room)
+    local player = room.players[1]
+    player:throwAllCards("he")
+    room:setPlayerProperty(player, "hp", 1)
+    room:handleAddLoseSkills(player, "qiao__skill_han007_1", nil, false, true)
+    local minsi = require "packages.qiao.pkg.qiao_generals.util.minsi"
+    local free = give(room, player, "qiao__jink")
+    room:setCardMark(free, minsi.markName(player), 1)
+    local wine = give(room, player, "qiao__analeptic")
+    player.ai.command = "PlayCard"
+    lu.assertEquals(Cost.playCost(player.ai, { wine.id }), 5)
+    give(room, player, "qiao__nullification")
+    lu.assertEquals(Cost.playCost(player.ai, { wine.id }), 0)
+    lu.assertEquals(Cost.playCost(player.ai, { free.id }), 6)
+    player.ai.command = nil
+  end)
+end
+
+function Testqiao_robot_hand_overflow:testSpearUsesTwoSurplusCardsButKeepsTheLastDefense()
+  scenario(function(room)
+    local player, enemy = room.players[1], room.players[2]
+    for _, actor in ipairs(room.players) do actor:throwAllCards("he") end
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(enemy, "hp", 4)
+    room:setPlayerProperty(player, "hp", 3)
+    room:moveCardTo(give(room, player, "qiao__spear"), Card.PlayerEquip, player, fk.ReasonPut)
+    local wine = give(room, player, "qiao__analeptic")
+    local defense = give(room, player, "qiao__jink")
+    local kept = give(room, player, "qiao__nullification")
+    lu.assertEquals(Request:new(player, "PlayCard"):getResult(player), "")
+    room:setPlayerProperty(player, "hp", 1)
+    local action = Request:new(player, "PlayCard"):getResult(player)
+    lu.assertEquals(action.card.skill, "qiao__spear_skill")
+    lu.assertItemsEquals(action.card.subcards, { wine.id, defense.id })
+    lu.assertEquals(action.targets, { enemy.id })
+    room:handleUseCardReply(player, action)
+    lu.assertEquals(enemy.hp, 3)
+    lu.assertEquals(player:getCardIds("h"), { kept.id })
+  end)
+end
+
 local function expectedFactor(hand, limit)
   return 1 / (1 + Cost.handOverflowStep * math.max(0, hand - limit))
 end

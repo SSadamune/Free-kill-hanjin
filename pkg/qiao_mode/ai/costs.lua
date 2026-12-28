@@ -23,8 +23,8 @@ function M.zhaxiangTrade(player)
   return player.hp >= 3 and M.effectable(player, "qiao__skill_wu004_2")
 end
 
-local function copies(ai, card)
-  local selected = ai.handler and (ai.command == "AskForUseActiveSkill" or ai.command == "PlayCard")
+local function copies(ai, card, wholeHand)
+  local selected = not wholeHand and ai.handler and (ai.command == "AskForUseActiveSkill" or ai.command == "PlayCard")
     and ai:getSelectedCards() or {}
   return CardOptions.copies(ai, card.trueName, selected)
 end
@@ -39,14 +39,14 @@ local function jinkValue(ai, count)
   return Health.baseUnit(ai) * (count > 1 and 0.5 or 1)
 end
 
-local function baseValue(ai, card, owner, excludedPeachTarget)
+local function baseValue(ai, card, owner, excludedPeachTarget, wholeHand)
   if card.trueName == "peach" then
     if not BattleRoyal.inBattleRoyal(ai.room, ai.player) then
       return owner == ai.player and Health.peachValue(ai, card, excludedPeachTarget) or Health.recoveryUnit(ai, owner)
     end
     local slash, jink = Fk:cloneCard("qiao__slash"), Fk:cloneCard("qiao__jink")
-    local attack = Health.damage(ai, slashValue(ai, slash, copies(ai, slash) + 1) / Health.pointsPerHp)
-    local defense = jinkValue(ai, copies(ai, jink) + 1) + Personality.cardBonus(ai, jink)
+    local attack = Health.damage(ai, slashValue(ai, slash, copies(ai, slash, wholeHand) + 1) / Health.pointsPerHp)
+    local defense = jinkValue(ai, copies(ai, jink, wholeHand) + 1) + Personality.cardBonus(ai, jink)
     return math.max(attack, defense)
   end
   if card.trueName == "god_salvation" then return Health.recoveryUnit(ai) * 0.5 end
@@ -63,8 +63,8 @@ local function baseValue(ai, card, owner, excludedPeachTarget)
     local enemies = #table.filter(formation, function(player) return ai:isEnemy(player) end)
     return 4.5 + math.min(2.5, enemies)
   end
-  if card.trueName == "jink" then return jinkValue(ai, copies(ai, card)) end
-  if card.trueName == "slash" then return slashValue(ai, card, copies(ai, card)) end
+  if card.trueName == "jink" then return jinkValue(ai, copies(ai, card, wholeHand)) end
+  if card.trueName == "slash" then return slashValue(ai, card, copies(ai, card, wholeHand)) end
   if card.type == Card.TypeEquip then
     return ai.player:hasEmptyEquipSlot(card.sub_type) and 4 or 1
   end
@@ -145,12 +145,13 @@ function M.handOverflowFactor(ai)
   return factor
 end
 
-local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio, replacement)
+local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio, mode)
+  local wholeHand = mode == "play"
   local card, player = Fk:getCardById(id), ai.player
   local area = ai.room:getCardArea(id)
   local owner = ai.room:getCardOwner(id)
   local bonus = (not owner or owner == player) and Personality.cardBonus(ai, card) or 0
-  local handFactor = not replacement and owner == player and area == Card.PlayerHand and M.handOverflowFactor(ai) or 1
+  local handFactor = not mode and owner == player and area == Card.PlayerHand and M.handOverflowFactor(ai) or 1
   local equip = area == Card.PlayerEquip and owner and owner:getVirtualEquip(id)
   if WonderMap.matches(equip or card) then
     if area == Card.PlayerEquip and owner then
@@ -160,7 +161,7 @@ local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio, replacement)
     end
   end
   local function useBase(card, owner)
-    local value = baseValue(ai, card, owner, excludedPeachTarget)
+    local value = baseValue(ai, card, owner, excludedPeachTarget, wholeHand)
     if card.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
     return ratio * value
   end
@@ -211,7 +212,75 @@ end
 -- Replacing a hand card keeps the excess hand size. Price the material on
 -- the same scale as the incoming draw, including its other available uses.
 function M.replacementValue(ai, id, usedAs)
-  return evaluate(ai, id, usedAs, nil, 1, true)
+  return evaluate(ai, id, usedAs, nil, 1, "replace")
+end
+
+-- Compare ending play now with spending a set of materials. Only cards that
+-- count against the limit can save a discard. A protected card still counts.
+local function discardPlan(ai)
+  local player, room = ai.player, ai.room
+  local plan = { counted = {}, choices = {}, excess = 0 }
+  local limit = player:getMaxCards()
+  if player:getHandcardNum() <= limit then return plan end
+  local current = room.logic:getCurrentEvent()
+  if current and current:findParent(GameEvent.Turn, true) and not player:canSkip(Player.Discard) then
+    return plan
+  end
+  local count = 0
+  for _, id in ipairs(player:getCardIds("h")) do
+    local card = Fk:getCardById(id)
+    if table.every(room.status_skills[MaxCardsSkill] or Util.DummyTable, function(skill)
+      return not skill:excludeFrom(player, card)
+    end) then
+      count = count + 1
+      plan.counted[id] = true
+      if not player:prohibitDiscard(id) then
+        local value = evaluate(ai, id, nil, nil, 1, "play")
+        table.insert(plan.choices, { id = id, value = value })
+      end
+    end
+  end
+  plan.excess = math.max(0, count - limit)
+  table.sort(plan.choices, function(a, b) return a.value == b.value and a.id < b.id or a.value < b.value end)
+  return plan
+end
+
+local function discardLoss(ai, plan, spent, holding)
+  local remaining, loss = plan.excess, 0
+  for id in pairs(spent) do
+    if plan.counted[id] then remaining = remaining - 1 end
+  end
+  for _, item in ipairs(plan.choices) do
+    if remaining <= 0 then break end
+    if not spent[item.id] then
+      remaining = remaining - 1
+      if holding and not item.hold then item.hold = evaluate(ai, item.id, nil, nil, M.holdRatio, "play") end
+      loss = loss + (holding and item.hold or item.value)
+    end
+  end
+  return loss
+end
+
+-- PlayCard only. Do not give a second material the same saved discard or
+-- reduce the price of a response, a card exchange or an equipped card.
+function M.playCost(ai, ids, usedAs, holding)
+  local price = holding and M.holdValue or M.value
+  local active = ai.command == "PlayCard" and ai.room.current == ai.player and ai.player.phase == Player.Play
+  local total, hand, spent = 0, 0, {}
+  for _, id in ipairs(ids) do
+    if active and ai.room:getCardOwner(id) == ai.player and ai.room:getCardArea(id) == Card.PlayerHand then
+      spent[id] = true
+      hand = hand + evaluate(ai, id, usedAs, nil, holding and M.holdRatio or 1, "play")
+    else
+      total = total + price(ai, id, usedAs)
+    end
+  end
+  if not next(spent) then return total end
+  local memory = ai.handler and ai.mem
+  local plan = memory and memory.discardPlan or discardPlan(ai)
+  if memory then memory.discardPlan = plan end
+  local saved = discardLoss(ai, plan, {}, holding) - discardLoss(ai, plan, spent, holding)
+  return total + math.max(0, hand - math.max(0, saved))
 end
 
 function M.cheapest(ai, accepts, usedAs, price)
@@ -236,6 +305,32 @@ function M.select(ai, count, budget, accepts, usedAs, price)
     ai:selectCard(best, true)
   end
   return true
+end
+
+-- Reprice the selected set after every native selection. Among equally
+-- affordable sets spend the lower-value material first.
+function M.selectForPlay(ai, count, budget, usedAs)
+  if ai.command ~= "PlayCard" then
+    if M.select(ai, count, budget, nil, usedAs) then
+      return true, M.playCost(ai, ai:getSelectedCards(), usedAs)
+    end
+    return false
+  end
+  local cost
+  for _ = 1, count do
+    local selected, best, keep = ai:getSelectedCards()
+    cost = nil
+    for _, id in ipairs(ai:getEnabledCards()) do
+      local loss = M.playCost(ai, table.connect(selected, { id }), usedAs)
+      local value = M.replacementValue(ai, id, usedAs)
+      if not cost or loss < cost or (loss == cost and (value < keep or (value == keep and id < best))) then
+        best, cost, keep = id, loss, value
+      end
+    end
+    if not best or (budget and cost > budget) then return false end
+    ai:selectCard(best, true)
+  end
+  return true, cost
 end
 
 -- Only a genuine discard gets Xiaoji credit. Transfers, view-as materials
