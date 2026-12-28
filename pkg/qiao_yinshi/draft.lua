@@ -62,7 +62,7 @@ local function personalFactions(player, state, extra)
     local usable = Guest.factionsOf(room, name, player)
     legal[name] = Guest.resolvedFactions(usable)
     if Hermit.code(name) then return end
-    if not usable then blocked[name] = true end
+    if not usable and not extra.freeAssign then blocked[name] = true end
     local entry = Guest.personal(room, name, false)
     if not entry or entry.wild then return end
     local factions = table.simpleClone(entry.kingdoms)
@@ -81,10 +81,7 @@ end
 
 function M.refresh(player, state, send, reason)
   local room, list = player.room, state.offers[player]
-  local guests = table.filter(Guest.guestCandidates(room, list, player), function(name)
-    return not state.failed[name]
-  end)
-  local data = Selection.askData(room, list, guests, state.kingdom, player.seat, player)
+  local data = Selection.askData(room, list, state.failed, state.kingdom, player.seat, player)
   data.component.url = Selection.redraw_url
   local prop = data.component.model.prop
   local extra = prop.extraData
@@ -130,22 +127,19 @@ local function rotate(player, state)
   return true
 end
 
-local function redraw(player, state, message)
+local function changeSlot(player, state, message)
   local slot, original = tonumber(message[2]), message[3]
   local room = player.room
   local opening = Opening.view(room, player)
-  if state.kingdom or (opening and opening.running)
-    or not slot or not original or state.slots[slot] ~= original or state.failed[original]
-    or state.removed[original] then return false end
-  if not Guest.canRedraw(room, original, player) then return Offers.redrawBlocked(player, state, original) end
-  local ok = Selection.applyRedraw(room, player, state.offers, { original })
-  if not ok then state.failed[original] = true end
-  return ok
+  if state.kingdom or (opening and opening.running) then return false end
+  if message[1] == "redraw" then return Selection.redrawSlot(player, state, slot, original) end
+  if not slot or not original or state.slots[slot] ~= original or state.removed[original] then return false end
+  return Offers.assign(player, state, original, message[4])
 end
 
 local function operate(player, state, message)
   local room, action = player.room, message[2]
-  if message[1] == "redraw" then return redraw(player, state, message) end
+  if message[1] == "redraw" or message[1] == "assign" then return changeSlot(player, state, message) end
   if message[1] ~= "yinshi" or not table.contains(actions(player, state, Opening.view(room, player)), action) then
     return false
   end
@@ -171,7 +165,7 @@ function M.update(player, message)
   state.busy = true
   local ok = operate(player, state, message)
   state.busy = false
-  if not (ok and message[2] == "ys001") then
+  if not (ok and message[1] == "yinshi" and message[2] == "ys001") then
     M.refresh(player, state, true, not ok and "操作条件已变化，请重新选择" or nil)
   end
   return ok
@@ -180,25 +174,29 @@ end
 -- 该钩子只包本次多人请求，不改变引擎排队顺序。机器人的超时默认值不会抢先关闭窗口。
 function M.begin(room, players, offers, assigned, req)
   local session = { players = table.simpleClone(players), states = {}, rotated = false, confirmed = false }
+  local free = Selection.freeAssign(room)
   for _, player in ipairs(players) do
     local state = {
       type = "qiao_guest_selection", yinshi = true, req = req, offers = offers, session = session,
       kingdom = assigned and assigned[player], failed = {}, removed = {}, slots = table.simpleClone(offers[player]),
     }
+    if free then state.copies, state.spent = {}, {} end
     session.states[player] = state
     player.mini_game_data = state
-    if table.contains(offers[player], Hermit.ys001) then session.nanhua = player end
   end
   for _, player in ipairs(players) do M.refresh(player, session.states[player], false) end
   local check = req._checkReply
-  if session.nanhua and check then
+  if check and (free or table.find(players, function(p) return table.contains(offers[p], Hermit.ys001) end)) then
     function req:_checkReply(player, useAI)
       local reply = check(self, player, useAI)
-      local p = session.nanhua
-      if not session.confirmed and not session.rotated and player ~= p and live(session.states[p], p)
-        and validReply(player, session.states[player], reply) then
+      if not session.confirmed and not session.rotated and validReply(player, session.states[player], reply) then
         session.confirmed = true
-        M.refresh(p, session.states[p], true)
+        -- 调试桌可能中途换入南华老仙，也可能有多名持有者。
+        for _, p in ipairs(session.players) do
+          if p ~= player and live(session.states[p], p) and table.contains(offers[p], Hermit.ys001) then
+            M.refresh(p, session.states[p], true)
+          end
+        end
       end
       return reply
     end
@@ -212,7 +210,10 @@ function M.finish(room, session)
     local state = session.states[player]
     local reply = state.req:getResult(player)
     -- 先按收到回包时的状态确认。自动重铸后不能让旧回包突然合法。
-    if not validReply(player, state, reply) then
+    local valid = validReply(player, state, reply)
+    -- 自选副本可经自由配将回包落将，但不能计入待回收的实体牌。
+    state.offers[player] = Hermit.physical(state, state.offers[player])
+    if not valid then
       reply = {}
       if not Offers.canPair(player, state) then Offers.reforge(player, state) end
     end

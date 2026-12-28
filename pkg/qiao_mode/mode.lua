@@ -295,7 +295,7 @@ function M.create(base, name)
         local kingdom = kingdoms[player]
         local freeAssigned = freeAssign and not table.contains(fallbacks, player.id)
         local normal = normalPairs[player]
-        local freeFallback = freeAssigned and #normal == 0
+        local freeFallback = freeAssign and #normal == 0
         local legal = normal
         if freeFallback then
           legal = Guest.freePairKingdoms(room, main, deputy)

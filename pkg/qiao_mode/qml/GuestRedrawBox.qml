@@ -42,6 +42,7 @@ GraphicsBox {
   property var draggingCard: null
 
   property bool waitingForRedraw: false
+  property int assigning: -1
   readonly property var yinshi: dataModel.extraData.yinshi
   readonly property bool choosing: !waitingForRedraw && !exchanging && !yinshi?.opening?.running
   property bool exchanging: false
@@ -85,9 +86,8 @@ GraphicsBox {
   // 隐士换牌可能带来新客将。仅为出现过重抽按钮的行留位，重抽后不收起。
   function reserveRedrawSpace() {
     const { offers, guests } = dataModel.extraData;
-    const blocked = yinshi?.blocked;
     offers.forEach((name, index) => {
-      if (!guests?.includes?.(name) && !blocked?.[name]) return;
+      if (!guests?.includes?.(name)) return;
       if (index < columns) firstRowExtra = redrawHeight + redrawGap;
       else secondRowExtra = redrawHeight + redrawGap;
     });
@@ -105,12 +105,13 @@ GraphicsBox {
       reserveRedrawSpace();
       update.offers.forEach((name, i) => {
         if (before[i] !== name) {
-          dataModel.moveGeneral(i, false);
+          if (assigning !== i) dataModel.moveGeneral(i, false);
           dataModel.changeGeneral(i, Ltk.createGeneralCardModel(name));
         }
       });
       // 旁人发动〖肇始〗只更新座次和补偿，保留本人的配将与护民草选。
       if (waitingForRedraw) stopExchange();
+      assigning = -1;
       waitingForRedraw = false;
       Qt.callLater(arrangeCards);
       return;
@@ -137,7 +138,14 @@ GraphicsBox {
 
   Component {
     id: freeAssignment
-    QiaoFreeAssign {}
+    QiaoFreeAssign {
+      onAssigned: name => {
+        if (!root.choosing || !root.freeAssignmentEnabled || root.dataModel.extraData.offers[index] !== original) return;
+        root.assigning = index;
+        root.waitingForRedraw = true;
+        ClientInstance.notifyServer("PushRequest", ["updatemini", "assign", index + 1, original, name].join(","));
+      }
+    }
   }
 
   title.text: dataModel.promptText
@@ -369,7 +377,7 @@ GraphicsBox {
         height: root.redrawHeight
         z: 4
         visible: !card.dragging && !root.exchanging && !card.consumed
-          && (card.blocked || !!root.dataModel.extraData.guests?.includes?.(card.original))
+          && !!root.dataModel.extraData.guests?.includes?.(card.original)
         enabled: root.choosing && !card.consumed
         text: "重抽"
         onClicked: {
@@ -397,9 +405,9 @@ GraphicsBox {
       }
 
       onRightClicked: {
-        if (root.freeAssignmentEnabled && root.choosing && !hermitCode) {
+        if (root.freeAssignmentEnabled && root.choosing && !consumed) {
           root.scene.showInfoPopup(freeAssignment, {
-            dataModel: root.dataModel, index,
+            index, original,
           });
         }
       }

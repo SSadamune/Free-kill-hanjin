@@ -424,7 +424,7 @@ def check_yinshi(engine):
         names.insert(7, ji)
         names[0], names[3], names[5] = "qiao_heg__wei003", "qiao_heg__wei001", "qiao_heg__wei005"
         draft = {"actions": ["ys006"], "removed": {}, "blocked": {names[0]: True, names[5]: True}}
-        data = {"offers": names, "guests": [names[3]], "yinshi": draft, "freeAssign": False}
+        data = {"offers": names, "guests": [names[0], names[3], names[5]], "yinshi": draft, "freeAssign": False}
         scene, box = draft_scene(engine, data, 960)
         check_bounds()
         button = named("qiaoYinshiSlot-7")
@@ -454,6 +454,7 @@ def check_yinshi(engine):
             click(named("qiaoGuestRedraw-0"))
             sent(f"redraw,1,{names[0]}")
             names[0] = "qiao_heg__jin009"
+            data["guests"] = [names[3], names[5]]
             refresh(blocked={names[5]: True})
             assert scene.card(0).property("generalName") == names[0] and scene.selection() == pair
             click(7, touch=True)

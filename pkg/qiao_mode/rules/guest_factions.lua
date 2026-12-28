@@ -7,6 +7,7 @@
 -- dealing, the selection UI, server-side pairing checks, the initial kingdom
 -- choice and later general draws all read the same decision.
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local M = {}
 
@@ -225,14 +226,18 @@ function M.isGuest(room, name)
   return #activeGuestKingdoms(M.factionsOf(room, name)) > 0
 end
 
---- 只有原有主势力全部不可用、按纯客籍入池的武将可以重抽。多势力武将
---- 仍有可用原有主势力时（source == "mixed"）按普通武将进入选将，不提供重抽。
----@param room Room
----@param name string
----@return boolean
+function M.redrawEnabled(room)
+  return not Modes.isLocked(room:getSettings("gameMode"))
+end
+
+-- 发牌、自由换入和重抽后的候选都按印刷主势力判断。客籍只影响配将资格。
 function M.canRedraw(room, name, player)
-  local entry = M.factionsOf(room, name, player)
-  return entry ~= nil and entry.source == "guest"
+  local general = Fk.generals[name]
+  if not general or general.kingdom == "wild" or Hermit.code(name) or Hermit.renwo(player)
+    or not M.redrawEnabled(room) then return false end
+  local printed = Ban.affiliations(general)
+  local allowed = room:getBanner("all_kingdoms") or {}
+  return #printed > 0 and not table.find(printed, function(k) return table.contains(allowed, k) end)
 end
 
 --- 记录武将牌在本局按客籍进入场上的身份。交换、明暗置和角色势力变化不重记。
@@ -257,8 +262,10 @@ end
 ---@param room Room
 ---@param names string[]
 ---@return string[]
-function M.guestCandidates(room, names, player)
-  return table.filter(names, function(name) return M.canRedraw(room, name, player) end)
+function M.redrawCandidates(room, names, player, failed)
+  return table.filter(names, function(name)
+    return not (failed and failed[name]) and M.canRedraw(room, name, player)
+  end)
 end
 
 ---Legal initial kingdoms for a selected main/deputy pair.

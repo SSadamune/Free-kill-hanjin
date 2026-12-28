@@ -93,7 +93,7 @@ function Testqiao_guest_allegiance:testMixedGeneralCanPairButCannotRedraw()
   Guest.store(room, map)
   lu.assertEquals(Guest.pairKingdoms(room, name, "qiao_test__wu_1"), { "wu" })
   lu.assertEquals(Guest.pairKingdoms(room, name, "qiao_test__qun_1"), { "qun" })
-  lu.assertEquals(Guest.guestCandidates(room, {name, "qiao_test__wu_1"}), {})
+  lu.assertEquals(Guest.redrawCandidates(room, {name, "qiao_test__wu_1"}), {})
   lu.assertFalse(Guest.canRedraw(room, name), "仍有可用原有主势力的多势力武将不提供重抽")
   Guest.recordEntry(room, name, "wu")
   lu.assertFalse(Guest.enteredAsGuest(room, name))
@@ -280,7 +280,7 @@ function Testqiao_guest_allegiance:testSunCeUsesAllowedGuestFactionWhenWuIsBanne
         local offers = { sunCe, zhuJun, qun }
         local extra = Selection.askData(room, offers).component.model.prop.extraData
         lu.assertEquals(extra.guestFactions[sunCe], { "qun", "han" })
-        lu.assertEquals(extra.guests, { sunCe })
+        lu.assertEquals(extra.guests, { sunCe, qun })
         lu.assertEquals(Guest.pairKingdoms(room, sunCe, zhuJun), { "han" })
         lu.assertEquals(Guest.pairKingdoms(room, sunCe, qun), {})
       end)
@@ -827,7 +827,7 @@ function Testqiao_guest_allegiance:testLiuBeiDraftShowsBannedGuestFactionWithout
     local offers = { name, han, qun }
     local extra = Selection.askData(room, offers).component.model.prop.extraData
     lu.assertEquals(extra.guestFactions[name], { "han", "qun", "wei", "wu" })
-    lu.assertEquals(extra.guests, { name })
+    lu.assertEquals(extra.guests, { name, qun })
     lu.assertEquals(Guest.factionsOf(room, name).kingdoms, { "han", "wei", "wu" })
     lu.assertEquals(Guest.pairKingdoms(room, name, han), { "han" })
     lu.assertEquals(Guest.pairKingdoms(room, name, qun), {})

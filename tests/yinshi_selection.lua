@@ -221,6 +221,8 @@ function Testqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation
     local extra = prop.extraData
     local rule = Fk.choose_general_rule.qiao_heg_pair
     lu.assertEquals(extra.yinshi.blocked, { [caocao] = true, [xiahou] = true })
+    lu.assertEquals(extra.guests, { caocao, xiahou })
+    lu.assertFalse(Draft.update(p, { "assign", "5", huatuo, H.ys004 }))
     lu.assertFalse(rule.card_filter(caocao, {}, nil, extra))
     lu.assertTrue(rule.feasible({ huatuo, lvbu }, nil, extra))
     lu.assertTrue(table.contains(extra.yinshi.actions, "ys001"))
@@ -237,6 +239,7 @@ function Testqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation
     lu.assertTrue(act(p, "ys006"))
     lu.assertEquals(list, { replacement, H.ys001, xiahou, huatuo, lvbu, xiaoqiao })
     lu.assertEquals(updates[p].yinshi.blocked, {})
+    lu.assertEquals(updates[p].guests, {})
     lu.assertTrue(updates[p].yinshi.removed[H.ys006])
     lu.assertTrue(rule.card_filter(xiahou, {}, nil, updates[p]))
     lu.assertTrue(rule.feasible({ huatuo, lvbu }, nil, updates[p]))
@@ -253,7 +256,7 @@ function Testqiao_yinshi_selection:testRenwoRedrawWithNoPairAndGuestEnabled()
     local list = { H.ys006, caocao, xiahou }
     local session, req, updates = request(room, { [p] = list })
     local extra = req.data[p.id].component.model.prop.extraData
-    lu.assertEquals(extra.guests, { caocao })
+    lu.assertEquals(extra.guests, { caocao, xiahou })
     lu.assertEquals(extra.yinshi.blocked, { [xiahou] = true })
     lu.assertEquals(req.default_reply[p.id], {})
     lu.assertTrue(Draft.update(p, { "redraw", "3", xiahou }))

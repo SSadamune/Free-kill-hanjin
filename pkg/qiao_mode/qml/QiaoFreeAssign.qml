@@ -7,14 +7,14 @@ import QtQuick.Layouts
 import Fk
 import LunarLtk
 import LunarLtk.Components
-import LunarLtk.Models.Popups
 
 Item {
   id: root
   anchors.fill: parent
 
-  required property ChooseGeneralModel dataModel
   required property int index
+  required property string original
+  signal assigned(string name)
   signal finish()
 
   readonly property var packageGroups: {
@@ -161,7 +161,7 @@ Item {
         generalName: modelData
 
         onClicked: {
-          root.dataModel.changeGeneral(root.index, Ltk.createGeneralCardModel(modelData));
+          root.assigned(modelData);
           root.finish();
         }
       }

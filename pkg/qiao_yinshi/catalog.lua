@@ -84,6 +84,25 @@ function M.pool(room, player)
   return table.connect(room.general_pile, room:getTag(M.reserveKey) or {})
 end
 
+-- 本席被挤出的实体牌仍可供本席补牌，不提前释放给其他席位。
+function M.personalPool(player)
+  local room = player.room
+  local pool = table.simpleClone(M.pool(room, player))
+  local saved = room.qiaoYinshiReserves and room.qiaoYinshiReserves[player] or {}
+  for _, name in ipairs(saved) do
+    if M.renwo(player) or not table.contains(room.disabled_generals, name) then
+      table.insertIfNeed(pool, name)
+    end
+  end
+  return pool, saved
+end
+
+-- 自由选将可以指定将池外的牌，包括已发给其他人的牌。其副本不能进入实体牌堆。
+function M.physical(state, names)
+  if not state or not state.copies then return names end
+  return table.filter(names, function(name) return not state.copies[name] end)
+end
+
 function M.take(room, name)
   while table.removeOne(room.general_pile, name) do end
   local extra = room:getTag(M.reserveKey)
