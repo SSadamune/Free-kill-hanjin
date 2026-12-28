@@ -629,9 +629,7 @@ function M.costCandidates(player, source)
   for _, isDeputy in ipairs({ false, true }) do
     local general = positionName(player, isDeputy)
     if type(general) == "string" and general ~= "" and not M.isSoldier(general)
-      -- 君主无论明暗、野心家专属牌已经明置时都不能支付移将代价。
-      and not Exchange.isRemovalProtected(player, isDeputy)
-      and (isDeputy or not require("packages.qiao.pkg.qiao_mode.rules.special_identity").spyCover(player)) then
+      and not Exchange.isRemovalProtected(player, isDeputy) then
       -- 代价不得是本次提供能力的统领本身；自己的其他统领可以作为代价。
       if not (source.holder_id == player.id and source.general == general) then
         table.insert(result, isDeputy)

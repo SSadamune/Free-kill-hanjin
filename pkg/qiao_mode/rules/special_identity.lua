@@ -55,13 +55,26 @@ function M.publiclyProtected(p, deputy)
   return not deputy and p and (p.general ~= "anjiang" and (M.isRebel(p) or M.spyCover(p) ~= nil)) or false
 end
 
-function M.selfProtected(p, deputy)
-  if deputy or not M.spyCover(p) then return false end
+local function ownOperation(p)
   if not (ServerPlayer and p:isInstanceOf(ServerPlayer)) then return p == Self end
   local logic = p.room.logic
   local event = logic and logic:getCurrentEvent()
   local skill = event and event:findParent(GameEvent.SkillEffect, true)
-  return skill and skill.data.who == p
+  return skill ~= nil and skill.data.who == p
+end
+
+function M.selfProtected(p, deputy)
+  return not deputy and M.spyCover(p) ~= nil and ownOperation(p)
+end
+
+-- 移除保护只看主将牌本身。变更、交换和势力限制仍按是否启用叛谍能力判断。
+function M.isSpyMain(p, deputy)
+  return not deputy and M.printedCover(Fk:currentRoom(), actualMain(p)) ~= nil
+end
+
+-- 他人选择暗置位置时不泄露牌名，实际尝试移除时才明置。
+function M.revealsOnRemoval(p, deputy)
+  return p.general == "anjiang" and M.isSpyMain(p, deputy) and not ownOperation(p)
 end
 
 function M.preventOperation(p, deputy)

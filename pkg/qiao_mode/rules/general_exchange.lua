@@ -231,7 +231,14 @@ end
 
 function M.isRemovalProtected(player, isDeputy)
   return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.actualGeneral(player, isDeputy))
-    or Identity.publiclyProtected(player, isDeputy)
+    or Identity.isSpyMain(player, isDeputy) or Identity.publiclyProtected(player, isDeputy)
+end
+
+-- 普通移除与直接创建的移除事件都须在换成士兵或收纳武将牌前处理明置。
+function M.preventRemoval(player, isDeputy)
+  if not M.isRemovalProtected(player, isDeputy) then return false end
+  if Identity.revealsOnRemoval(player, isDeputy) then player:revealGeneral(false) end
+  return true
 end
 
 ---@param skillName string
@@ -1283,7 +1290,7 @@ function M.installLordProtection()
   if type(originalRemove) == "function" then
     util.removeGeneral = function(player, isDeputy)
       local room = player and player.room
-      if isQiaoRoom(room) and (Identity.preventOperation(player, isDeputy == true) or M.isRemovalProtected(player, isDeputy == true)) then
+      if isQiaoRoom(room) and M.preventRemoval(player, isDeputy == true) then
         return false
       end
       return originalRemove(player, isDeputy)

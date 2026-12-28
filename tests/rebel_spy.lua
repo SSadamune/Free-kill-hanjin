@@ -988,46 +988,124 @@ local function openingWithSpy(partner, fn)
   assert(ok, err or "房间未完成结算")
 end
 
-local function removeUndecidedMain(choice)
+function suite:testForeignRemovalRevealsUndecidedSpyMainAndKeepsZhanglu()
   openingWithSpy(zhanglu, function(room, p)
     local events = trackIdentityAnimations(room)
     lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {"anjiang","anjiang","unknown"})
     lu.assertItemsEquals(Deferred.options(room,p), {"wei","qun"})
     lu.assertNil(I.spyCover(p))
-    local asked, ask = 0, S.askKingdom
-    S.askKingdom = function(r, who, options)
-      if who == p then
-        asked = asked + 1
-        lu.assertItemsEquals(options, {"qun","wei"})
-      end
-      return ask(r, who, options)
-    end
-    local ok, failure = xpcall(function()
-      room:setCurrent(room.players[2])
-      H.removeGeneral(p, false)
-      lu.assertTrue(Exchange.isSoldier(p.general))
-      lu.assertTrue(require("packages.qiao.pkg.qiao_mode.rules.general_discard").contains(room, spy))
-      lu.assertEquals({asked,p.deputyGeneral,p.kingdom}, {0,"anjiang","unknown"})
-      lu.assertEquals(p:getMark("hasShownMainGeneral"), 0)
-      lu.assertItemsEquals(Deferred.options(room,p), {"wei","qun"})
-      FkTest.setNextReplies(p, {{choice}})
-      p:revealGeneral(true)
-      lu.assertEquals({asked,p.deputyGeneral,p.kingdom}, {1,zhanglu,choice})
-      lu.assertNil(Deferred.options(room,p))
-      lu.assertNil(I.spyCover(p))
-      lu.assertEquals(events, {})
-    end,debug.traceback)
-    S.askKingdom = ask
-    assert(ok,failure)
+    room:setCurrent(room.players[2])
+    H.removeGeneral(p, false)
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {spy,"anjiang","wei"})
+    lu.assertFalse(require("packages.qiao.pkg.qiao_mode.rules.general_discard").contains(room, spy))
+    lu.assertNil(Deferred.options(room,p))
+    lu.assertNil(I.spyCover(p))
+    p:revealGeneral(true)
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {spy,zhanglu,"wei"})
+    lu.assertEquals(events, {})
   end)
 end
 
-function suite:testRemovedUndecidedSpyLeavesZhangluFreeToChooseQun()
-  removeUndecidedMain("qun")
+function suite:testOrdinaryWeiSpyMainResistsRemovalWithoutGainingSpyIdentity()
+  openingWithSpy("qiao_test__wei_2", function(room, p)
+    local events = trackIdentityAnimations(room)
+    room:setCurrent(room.players[2])
+    H.removeGeneral(p, false)
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {spy,"anjiang","wei"})
+    lu.assertNil(I.spyCover(p))
+    lu.assertFalse(I.publiclyProtected(p, false)) -- 变更、交换仍按普通配法
+    lu.assertTrue(Exchange.isRemovalProtected(p, false))
+    H.removeGeneral(p, false)
+    lu.assertEquals(p.general, spy)
+    lu.assertEquals(events, {})
+  end)
 end
 
-function suite:testRemovedUndecidedSpyLeavesZhangluFreeToChooseWei()
-  removeUndecidedMain("wei")
+function suite:testHanSpyDiaochanCannotBeRemovedEvenByDirectEvent()
+  scene(function(room, p, other)
+    local discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
+    install(room,p,diaochan,"han")
+    hide(room,p)
+    room:setCurrent(other)
+    local received
+    discard.removeTo(p, false, "test", function(name) received = name end)
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {diaochan,"anjiang","han"})
+    lu.assertNil(received)
+    lu.assertFalse(discard.contains(room,diaochan))
+    lu.assertNil(I.spyCover(p))
+    H.removeGeneral(p, false)
+    lu.assertEquals(p.general,diaochan)
+  end)
+end
+
+function suite:testPrintedSpyDoesNotProtectDeputyOrOrdinaryDiaochan()
+  scene(function(room,p,other)
+    fixture.installDualGenerals(room,p,{main="qiao_test__wei_1",deputy=spy,kingdom="wei"})
+    room:setCurrent(other)
+    H.removeGeneral(p, true)
+    lu.assertTrue(Exchange.isSoldier(p.deputyGeneral))
+    install(room,other,ordinary,"qun")
+    H.removeGeneral(other, false)
+    lu.assertTrue(Exchange.isSoldier(other.general))
+  end)
+end
+
+function suite:testHiddenPrintedSpyExcludedFromCommanderCostBeforeDeclaration()
+  openingWithSpy(zhanglu, function(room,p)
+    local commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+    local source = {holder_id=room.players[2].id}
+    lu.assertTrue(Exchange.isRemovalProtected(p,false))
+    lu.assertEquals(commander.costCandidates(p,source), {true})
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {"anjiang","anjiang","unknown"})
+    lu.assertItemsEquals(Deferred.options(room,p), {"wei","qun"})
+    FkTest.setNextReplies(p, {{"wei"}})
+    p:revealGeneral(true)
+    lu.assertNil(I.spyCover(p))
+    lu.assertEquals(commander.costCandidates(p,source), {true})
+    p:revealGeneral(false)
+    lu.assertEquals(commander.costCandidates(p,source), {true})
+  end)
+end
+
+function suite:testFeiluCanChooseHiddenMainThenRevealsAndPreventsRemoval()
+  scene(function(room,p,other)
+    install(room,p,spy,"wei")
+    hide(room,p)
+    install(room,other,"qiao_heg__jin024","jin")
+    room:setCurrent(other)
+    local choices
+    p.hp = 0
+    fixture.withSkillRequests(room,"qiao__skill_jin024_2",{
+      askToSkillInvoke = function() return true end,
+      askToOptions = function() return {"#qiao__skill_jin024_2-opt1"} end,
+      askToChoice = function(_, who, params)
+        lu.assertEquals(who.id, other.id)
+        choices = params.choices
+        return "mainGeneral"
+      end,
+    },function() room.logic:trigger(fk.EnterDying, p, {who=p}) end)
+    lu.assertEquals(choices, {"mainGeneral","deputyGeneral"})
+    lu.assertEquals({p.general,p.deputyGeneral,p.kingdom}, {spy,"anjiang","wei"})
+    lu.assertFalse(require("packages.qiao.pkg.qiao_generals.util.quan_common").canRemoveOrdinaryPosition(p,false))
+  end)
+end
+
+function suite:testOwnFeiluCannotSelectOrRevealHiddenSpyMain()
+  scene(function(room,p)
+    install(room,p,spy,"wei")
+    p:hideGeneral(false)
+    room:setCurrent(p)
+    local skill = "qiao__skill_jin024_2"
+    room:handleAddLoseSkills(p,skill)
+    p.hp = 0
+    fixture.withSkillRequests(room,skill,{
+      askToSkillInvoke = function() return true end,
+      askToOptions = function() return {"#qiao__skill_jin024_2-opt1"} end,
+      askToChoice = function() error("仅副将可移除，不应再询问位置") end,
+    },function() room.logic:trigger(fk.EnterDying, p, {who=p}) end)
+    lu.assertEquals({p.general,Exchange.actualGeneral(p,false)}, {"anjiang",spy})
+    lu.assertTrue(Exchange.isSoldier(p.deputyGeneral))
+  end)
 end
 
 local function keepUndecidedMain(choice)

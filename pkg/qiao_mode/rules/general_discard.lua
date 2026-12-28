@@ -134,7 +134,7 @@ function M.install()
     local room, data = self.room, self.data
     if not active(room) then return originalMain(self) end
     local player, deputy = data.who, data.isDeputy == true
-    if Exchange.isRemovalProtected(player, deputy) then return false end
+    if Exchange.preventRemoval(player, deputy) then return false end
     if player.kingdom == "unknown" and Exchange.publicGeneral(player, deputy) == "anjiang"
       and require("packages.qiao.pkg.qiao_mode.rules.deferred_kingdom").pending(player) then
       local orig = Exchange.actualGeneral(player, deputy)
