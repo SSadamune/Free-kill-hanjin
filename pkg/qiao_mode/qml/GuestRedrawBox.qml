@@ -43,7 +43,8 @@ GraphicsBox {
 
   property bool waitingForRedraw: false
   readonly property var yinshi: dataModel.extraData.yinshi
-  readonly property bool choosing: !waitingForRedraw && !exchanging && !yinshi?.pending && !yinshi?.opening?.running
+  readonly property bool decidingRenwo: !!yinshi?.pending
+  readonly property bool choosing: !waitingForRedraw && !exchanging && !decidingRenwo && !yinshi?.opening?.running
   property bool exchanging: false
   property var exchangeCards: []
 
@@ -84,19 +85,19 @@ GraphicsBox {
   property int firstRowExtra: 0
   property int secondRowExtra: 0
 
-  // Only a redrawable slot can receive another redrawable card. Keep its
-  // row stable after a redraw, even if the replacement loses the button.
-  Component.onCompleted: {
+  // 隐士换牌可能带来新客将。仅为出现过重抽按钮的行留位，重抽后不收起。
+  function reserveRedrawSpace() {
     const { offers, guests } = dataModel.extraData;
-    if (!guests?.length && !yinshi) return;
+    if (decidingRenwo || !guests?.length) return;
     offers.forEach((name, index) => {
-      if (!yinshi && !guests.includes(name)) return;
+      if (!guests.includes(name)) return;
       if (index < columns) firstRowExtra = redrawHeight + redrawGap;
       else secondRowExtra = redrawHeight + redrawGap;
     });
     body.forceLayout();
   }
 
+  Component.onCompleted: reserveRedrawSpace()
   onShown: arrangeCards()
 
   function updateData(message) {
@@ -105,6 +106,7 @@ GraphicsBox {
       const before = dataModel.extraData.offers;
       const previous = yinshi;
       dataModel.extraData = update;
+      reserveRedrawSpace();
       update.offers.forEach((name, i) => {
         if (before[i] !== name) {
           dataModel.moveGeneral(i, false);
@@ -142,7 +144,7 @@ GraphicsBox {
     QiaoFreeAssign {}
   }
 
-  title.text: dataModel.promptText
+  title.text: decidingRenwo ? dataModel.promptText.replace(/^选择主将与副将/, "嵇康〖任我〗") : dataModel.promptText
   width: generalArea.width + body.anchors.leftMargin + body.anchors.rightMargin
   height: body.implicitHeight + body.anchors.topMargin +
           body.anchors.bottomMargin
@@ -189,6 +191,8 @@ GraphicsBox {
     }
 
     Item {
+      objectName: "qiaoSelectionSlots"
+      visible: !root.decidingRenwo
       width: parent.width
       // A selected guest keeps its redraw button below the card.
       height: root.cardHeight + Math.max(root.firstRowExtra, root.secondRowExtra) + 12
@@ -214,6 +218,7 @@ GraphicsBox {
     }
 
     YinshiChoices {
+      id: yinshiChoices
       width: generalArea.width
       visible: !!root.yinshi
       draft: root.yinshi
@@ -226,6 +231,7 @@ GraphicsBox {
 
     Item {
       id: buttonArea
+      visible: !root.decidingRenwo
       width: parent.width
       height: 40
 
@@ -285,7 +291,10 @@ GraphicsBox {
       generalName: dataModel.name
       readonly property string original: root.dataModel.extraData.offers[index] ?? ""
       readonly property string hermitCode: root.codeFor(original)
-      readonly property bool consumed: !!root.yinshi?.removed?.[original]
+      readonly property var removal: root.yinshi?.removed?.[original]
+      readonly property bool consumed: !!removal
+      readonly property bool activated: removal === true && hermitCode !== "" && hermitCode !== "ys005"
+      readonly property bool declined: hermitCode === "ys006" && !root.decidingRenwo && !consumed
       personalFactions: root.yinshi?.factions?.[generalName]
       chosenInBox: root.exchanging && root.exchangeCards.includes(original)
       selectable: {
@@ -301,25 +310,85 @@ GraphicsBox {
       draggable: root.choosing && !consumed && (!hermitCode || hermitCode === "ys005")
         && (!root.draggingCard || root.draggingCard === this)
 
-      MetroButton {
-        // The card may be dimmed or moving between the offer and result areas.
-        // Keep its action independently clickable and attached to its position.
+      // 与武将牌平级，圆钮独立接收触摸，避免同时打开牌面详情。
+      YinshiSkillButton {
         parent: root
-        readonly property string action: card.hermitCode
-        readonly property bool guest: (root.dataModel.extraData.guests || []).indexOf?.(card.original) >= 0
         objectName: "qiaoYinshiSlot-" + card.index
+        x: card.x + (card.width - width) / 2
+        y: card.y + card.height - height - 8
+        z: 4
+        text: ({ ys001: "肇始", ys002: "护民", ys003: "纡料", ys004: "谦示", ys006: "任我" })[card.hermitCode] ?? ""
+        visible: text !== "" && !card.consumed && !root.exchanging
+          && (root.decidingRenwo ? card.hermitCode === "ys006" : card.hermitCode !== "ys006")
+        enabled: !root.waitingForRedraw && yinshiChoices.choices.includes(card.hermitCode)
+        onClicked: root.act(card.hermitCode)
+      }
+
+      Rectangle {
+        parent: root
+        x: card.x + (card.width - width) / 2
+        y: card.y + card.height - height - 17
+        z: 4
+        width: statusText.implicitWidth + 12
+        height: 22
+        radius: 4
+        color: "#dd25190f"
+        visible: !root.decidingRenwo && !root.exchanging && !card.dragging && !card.activated
+          && (card.consumed || card.hermitCode === "ys005")
+        Text {
+          id: statusText
+          objectName: "qiaoYinshiStatus-" + card.index
+          anchors.centerIn: parent
+          font.pixelSize: 15
+          color: "#ffe4ac"
+          text: card.consumed ? "已移去" : "仅副将"
+        }
+      }
+
+      Rectangle {
+        objectName: "qiaoRenwoMask-" + card.index
+        anchors.fill: parent
+        visible: card.declined
+        z: 3
+        color: "black"
+        opacity: 0.48
+      }
+
+      // 沿用原生 CardItem.prohibitText 的竖排水印，独立于武将牌的置灰和蒙版。
+      Text {
+        parent: root
+        objectName: "qiaoYinshiWatermark-" + card.index
+        visible: card.activated || card.declined
+        x: card.x + (card.width - width) / 2
+        y: card.y + (card.height - height) / 2
+        z: 4
+        width: 20
+        font.family: Config.libianName
+        font.pixelSize: 18
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WrapAnywhere
+        lineHeight: 18
+        lineHeightMode: Text.FixedHeight
+        opacity: 0.9
+        color: "snow"
+        style: Text.Outline
+        styleColor: card.activated ? "#00ac49" : "red"
+        text: card.activated ? "已发动" : "已拒绝发动"
+      }
+
+      MetroButton {
+        parent: root
+        objectName: "qiaoGuestRedraw-" + card.index
         x: card.x + (card.width - width) / 2
         y: card.y + card.height + root.redrawGap
         width: 80
         height: root.redrawHeight
         z: 4
-        visible: !card.dragging && !root.exchanging && (guest || action !== "")
-        enabled: root.choosing && !card.consumed && (guest || !!root.yinshi?.actions?.includes?.(action))
-        text: card.consumed ? "已移去" : (guest ? "重抽"
-          : ({ ys001: "肇始", ys002: "护民", ys003: "纡料", ys004: "谦示",
-               ys005: "仅副将", ys006: root.yinshi?.pending ? "任我" : "已保留" })[action] ?? "")
+        visible: !card.dragging && !root.decidingRenwo && !root.exchanging
+          && !!root.dataModel.extraData.guests?.includes?.(card.original)
+        enabled: root.choosing && !card.consumed
+        text: "重抽"
         onClicked: {
-          if (!guest) { root.act(action); return; }
           root.waitingForRedraw = true;
           ClientInstance.notifyServer("PushRequest", "updatemini,redraw," + (card.index + 1) + "," + card.original);
         }

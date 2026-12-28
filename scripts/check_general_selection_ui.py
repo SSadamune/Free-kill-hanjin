@@ -8,6 +8,7 @@ from check_free_assign_ui import (
     ROOT, RUNTIME_ROOT, QGuiApplication, QQmlApplicationEngine, QPoint, QPointF, Qt, QTest,
     center_point, visible_of_type, walk, write_fixture,
 )
+from PySide6.QtGui import QFontDatabase
 
 def runtime_function(file, name):
     """Keep the locked runtime's popup positioning, refresh and card factory intact."""
@@ -34,6 +35,10 @@ Window {
     property Item samePopup
     property var sameNames: ({})
     function showInfoPopup(component, args) {
+      if (args.generals) {
+        scene.preview = args.generals[0];
+        return;
+      }
       samePopup = component.createObject(room, args);
       samePopup.z = 100;
       samePopup.finish.connect(() => samePopup.destroy());
@@ -51,8 +56,20 @@ Window {
   }
   property bool confirmed: false
   property string request
+  property string preview
   property string initialDraft
-  function refreshDraft(raw) { room.updateMiniGame(null, ["yinshi", JSON.parse(raw)]) }
+  // Fk.Base.Mediator.commandGot crosses a QVariant boundary, including nested lists.
+  signal commandGot(variant sender, string command, variant data)
+  onCommandGot: (sender, command, data) => {
+    if (command === "UpdateMiniGame") {
+      room.updateMiniGame(sender, data);
+    } else {
+      model.extraData = data.extraData;
+      model.convertDisabled = !model.extraData.allowConvert;
+      model.generals = data.generals;
+    }
+  }
+  function refreshDraft(raw) { commandGot(null, "UpdateMiniGame", ["yinshi", JSON.parse(raw)]) }
   function setSameNames(a, b) {
     // Lua 的查询结果发生变化时，原生模型没有收到武将名变更信号。
     room.sameNames[a] = [b];
@@ -81,9 +98,8 @@ Window {
     model.generals = Array.from({length: count}, (_, i) => "qiao_heg__jin0" + String(i + 1).padStart(2, "0"));
     model.extraData = { offers: model.generals.slice(), guests: guests.map(i => model.generals[i]) };
     if (initialDraft) {
-      model.extraData = JSON.parse(initialDraft);
-      model.convertDisabled = !model.extraData.allowConvert;
-      model.generals = model.extraData.offers.slice();
+      const extraData = JSON.parse(initialDraft);
+      commandGot(null, "CustomDialog", { extraData, generals: extraData.offers.slice() });
     }
     model.initialize();
     const component = Qt.createComponent(url);
@@ -248,16 +264,24 @@ def check_yinshi(engine):
     scene, box = draft_scene(engine, data, 960)
 
     def named(key):
-        return next(item for item in walk(box) if item.objectName() == key and item.isVisible())
+        item = next((item for item in walk(box) if item.objectName() == key and item.isVisible()), None)
+        assert item, (key, [b.property("text") for b in visible_of_type(box, "MetroButton")])
+        return item
 
-    def click(item):
+    def click(item, *, touch=False):
         if isinstance(item, str):
             item = named("qiaoYinshiAction-" + item)
         elif isinstance(item, int):
             item = named(f"qiaoYinshiSlot-{item}")
-        assert item.property("enabled") and item.isVisible(), item.objectName()
+        assert item.property("enabled") and item.isVisible() and item.opacity() > 0, item.objectName()
         scene.setProperty("request", "")
-        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(item))
+        point = center_point(item)
+        if touch:
+            device = QTest.createTouchDevice()
+            QTest.touchEvent(scene, device).press(0, point, scene).commit()
+            QTest.touchEvent(scene, device).release(0, point, scene).commit()
+        else:
+            QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, point)
         QTest.qWait(50)
 
     def sent(suffix):
@@ -269,6 +293,40 @@ def check_yinshi(engine):
         end = box.mapToScene(QPointF(box.width(), box.height()))
         assert 0 <= start.y() < end.y() <= scene.height(), (start, end, box.height(), box.scale())
         assert 0 <= start.x() < end.x() <= scene.width(), (start, end, box.width(), box.scale())
+        pending = draft.get("pending", False)
+        slots = next(x for x in walk(box) if x.objectName() == "qiaoSelectionSlots")
+        assert slots.isVisible() != pending
+        if pending:
+            labels = {b.property("text") for b in visible_of_type(box, "MetroButton")}
+            assert labels == {"发动任我", "拒绝发动"}, labels
+        for index, name in enumerate(data["offers"]):
+            removed = draft.get("removed", {}).get(name)
+            fired = removed is True and name in (first, hu, li, gao, ji)
+            declined = name == ji and not pending and not removed
+            card = scene.card(index)
+            mask = next(x for x in walk(card) if x.objectName() == f"qiaoRenwoMask-{index}")
+            assert mask.isVisible() == declined
+            if declined:
+                assert mask.size() == card.size() and mask.property("color").name() == "#000000"
+                assert 0 < mask.opacity() < 1
+            mark = next(x for x in walk(box) if x.objectName() == f"qiaoYinshiWatermark-{index}")
+            assert mark.isVisible() == (fired or declined)
+            if mark.isVisible():
+                label = "已发动" if fired else "已拒绝发动"
+                assert mark.property("text") == label and mark.property("lineCount") == len(label)
+                assert mark.property("styleColor").name() == ("#00ac49" if fired else "#ff0000")
+                assert (center_point(mark) - center_point(card)).manhattanLength() <= 2
+                assert mark.height() <= card.height() and mark.opacity() > 0.8
+        for item in walk(box):
+            if not item.isVisible() or not item.objectName().startswith("qiaoYinshiSlot-"):
+                continue
+            card = scene.card(int(item.objectName().split("-")[-1]))
+            pos = item.mapToItem(card, QPointF(item.width() / 2, item.height() / 2))
+            assert item.width() == item.height() == 56
+            assert abs(pos.x() - card.width() / 2) < 1 and 0.65 < pos.y() / card.height() < 0.8
+            assert pos.y() + item.height() / 2 <= card.height()
+            if pending:
+                assert item.property("text") == "任我"
         for item in visible_of_type(box, "MetroButton"):
             pos = item.mapToItem(box, QPointF())
             assert 0 <= pos.x() <= box.width() - item.width() + 1, item.property("text")
@@ -291,8 +349,6 @@ def check_yinshi(engine):
 
     check_bounds()
     assert not box.property("choosing")
-    assert not named("qiaoYinshiSlot-0").property("enabled")
-    assert not named("qiaoYinshiSlot-4").property("enabled")
     assert not scene.card(6).property("draggable")
     assert scene.badgeList(4) == "" and scene.badgeList(6) == "/".join(faces)
     QTest.mouseMove(scene, center_point(scene.card(6)))
@@ -304,13 +360,19 @@ def check_yinshi(engine):
     sent("yinshi,ys006")
     refresh(pending=False, renwo=True, actions=["ys001", "ys002", "ys003", "ys004"], removed={ji: True})
     assert scene.card(5).property("consumed") and not scene.card(5).property("selectable")
-    assert named("qiaoYinshiSlot-5").property("text") == "已移去"
+    assert named("qiaoYinshiStatus-4").property("text") == "仅副将"
     click(1)
     assert box.property("exchanging")
     click(scene.card(6))
     assert scene.card(6).property("chosenInBox")
     assert not scene.card(7).property("selectable")
     assert not scene.card(9).property("selectable")
+    click(scene.card(6))
+    assert not scene.card(6).property("chosenInBox") and scene.card(7).property("selectable")
+    click("cancel")
+    assert not box.property("exchanging") and not scene.property("request")
+    click(1)
+    click(scene.card(6))
     refresh(rotated=True, seat=5, actions=["ys002", "ys003", "ys004"])
     assert box.property("exchanging") and scene.card(6).property("chosenInBox")
     assert any("你现在是 5 号位" in str(x.property("text")) for x in visible_of_type(box, "Text"))
@@ -321,7 +383,7 @@ def check_yinshi(engine):
     refresh(removed={ji: True, hu: True}, actions=["ys003", "ys004"])
     assert not box.property("exchanging") and scene.card(6).property("generalName") == names[6]
     assert not named("qiaoYinshiSlot-0").property("enabled")
-    click(2)
+    click(2, touch=True)
     sent("yinshi,ys003")
     refresh(removed={ji: True, hu: True, li: True}, actions=["ys004", "keep", "luck"],
             opening={"hand": [16, 25, 36, 47], "luck": 1})
@@ -332,16 +394,25 @@ def check_yinshi(engine):
     click("luck")
     sent("yinshi,luck")
     refresh(opening={"hand": [17, 27, 37, 47], "luck": 0}, actions=["ys004"])
-    click(3)
+    click(3, touch=True)
     sent("yinshi,ys004")
-    refresh(removed={ji: True, hu: True, li: True, gao: True}, actions=["stop", "qianshi"],
-            opening={"hand": [17, 27, 37, 47], "running": True})
+    refresh(removed={ji: True, hu: True, li: True, gao: True}, actions=["keep", "qianshi"])
+    assert named("qiaoYinshiAction-qianshi").property("text") == "发动〖谦示〗"
+    click("qianshi")
+    sent("yinshi,qianshi")
+    refresh(actions=["stop", "qianshi"], opening={"hand": [19, 23, 31, 47], "running": True})
+    assert named("qiaoYinshiAction-qianshi").property("text") == "继续〖谦示〗"
     assert not box.property("choosing")
     click("qianshi")
     sent("yinshi,qianshi")
-    refresh(actions=[], opening={"hand": [20, 30, 40, 50], "fixed": True})
+    refresh(actions=["stop", "qianshi"],
+            opening={"hand": [17, 27, 37, 47], "running": True})
+    assert not box.property("choosing")
+    click("stop", touch=True)
+    sent("yinshi,stop")
+    refresh(actions={}, opening={"hand": [17, 27, 37, 47]})
     click(scene.card(7))
-    click(scene.card(4))
+    click(scene.card(4), touch=True)
     assert scene.selection() == f"{b},{guan}"
     refresh()
     assert scene.selection() == f"{b},{guan}"
@@ -352,6 +423,79 @@ def check_yinshi(engine):
     click(next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "OK"))
     assert scene.property("confirmed")
     print("PASS GuestRedrawBox.qml 任我、护民、座次更新、纡料、手气卡、谦示和管宁副将")
+    scene.close()
+
+    # 反馈中的九张候选，嵇康位于第二排第三张。两种选择都必须能解锁选将。
+    for remove in (True, False):
+        names = [f"qiao_heg__jin{i:03}" for i in range(1, 9)]
+        names.insert(7, ji)
+        draft = {"pending": True, "actions": ["ys006", "decline"], "removed": {}}
+        data = {"offers": names, "guests": [], "yinshi": draft, "freeAssign": False}
+        scene, box = draft_scene(engine, data, 960)
+        check_bounds()
+        compact_height = box.height()
+        button = named("qiaoYinshiSlot-7")
+        assert button.property("text") == "任我"
+        assert button.contains(QPointF(28, 28)) and not button.contains(QPointF(1, 1))
+        point = button.mapToScene(QPointF(2, 2)).toPoint()
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, point)
+        assert scene.property("preview") == ji and not scene.property("request")
+        scene.setProperty("preview", "")
+        assert named("qiaoYinshiAction-ys006").property("text") == "发动任我"
+        assert named("qiaoYinshiAction-decline").property("text") == "拒绝发动"
+        assert any(x.property("text") == "移去嵇康发动〖任我〗，或拒绝发动继续选将"
+                   for x in visible_of_type(box, "Text"))
+        click(7 if remove else "decline", touch=True)
+        sent("yinshi,ys006" if remove else "yinshi,decline")
+        assert not scene.property("preview")
+        assert not button.isEnabled()
+        assert not any(b.property("enabled") for b in visible_of_type(box, "MetroButton"))
+        if not remove:
+            names[0] = "qiao_heg__qun012"
+            data["guests"] = [names[0]]
+        refresh(pending=False, actions=[], removed={ji: True} if remove else {}, renwo=remove)
+        click(named("qiaoYinshiWatermark-7"))
+        assert scene.property("preview") == ("" if remove else ji)
+        assert not scene.property("request") and not scene.selection()
+        assert not button.isVisible() and box.height() > compact_height + 100
+        assert any(x.property("text") == "查看技能" for x in visible_of_type(box, "MetroButton"))
+        assert box.property("choosing") and scene.card(0).property("generalName") == names[0]
+        if not remove:
+            redraw = named("qiaoGuestRedraw-0")
+            assert scene.card(0).y() + scene.card(0).height() < redraw.y()
+            assert redraw.y() + redraw.height() < scene.card(5).y()
+        click(scene.card(0))
+        click(scene.card(1))
+        click(next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "OK"))
+        assert scene.property("confirmed") and scene.selection() == ",".join(names[:2])
+        print("PASS GuestRedrawBox.qml 九候选触摸" + ("任我" if remove else "拒绝发动") + "后确认双将")
+        scene.close()
+
+    draft = {"seat": 4, "actions": ["ys001", "reforge"], "removed": {}}
+    data = {"offers": [first, a, "qiao_heg__wei004"], "guests": [], "yinshi": draft}
+    scene, box = draft_scene(engine, data, 640)
+    click(0, touch=True)
+    sent("yinshi,ys001")
+    refresh(rotated=True, seat=1, actions=["reforge"], removed={first: True})
+    assert any("你现在是 1 号位" in str(x.property("text")) for x in visible_of_type(box, "Text"))
+    click("reforge")
+    sent("yinshi,reforge")
+    data.update(offers=[first, b, c], pairing={b: [c], c: [b]}, yingqiPairs={b: {c: "active"}})
+    refresh(actions=[])
+    assert named("qiaoPairBonusBadge").property("caption") == "qiao_selection_can_yingqi"
+    click(scene.card(1))
+    click(scene.card(2))
+    assert scene.selection() == f"{b},{c}"
+    print("PASS GuestRedrawBox.qml 肇始换座、重铸、配将提示和重新选择")
+    scene.close()
+
+    # 小将池重铸后，未发动技能的隐士也可能留下不可选的空位。
+    draft = {"removed": {hu: "reforge", li: "reforge"}, "actions": []}
+    data = {"offers": [a, hu, li, b], "guests": [], "yinshi": draft}
+    scene, box = draft_scene(engine, data, 640)
+    check_bounds()
+    assert not scene.card(1).property("selectable") and not scene.card(2).property("selectable")
+    print("PASS GuestRedrawBox.qml 重铸空位不显示已发动")
     scene.close()
 
     # 魏、群均可用，华佗依〖任我〗以魏客籍配曹爽。禁魏的对照组仍有牌面魏字。
@@ -379,12 +523,12 @@ def check_yinshi(engine):
     draft = {"pending": True, "removed": {}, "seat": 1, "actions": ["ys006", "decline"]}
     data = {"offers": names, "guests": [], "freeAssign": False, "allowConvert": True, "yinshi": draft}
     scene, box = draft_scene(engine, data, 960)
-    convert = next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "替换武将")
-    assert not convert.property("enabled")
+    check_bounds()
     click("ys006")
     sent("yinshi,ys006")
     scene.setSameNames(standard, loyalty)
     refresh(pending=False, renwo=True, actions=[], removed={ji: True})
+    convert = next(x for x in visible_of_type(box, "MetroButton") if x.property("text") == "替换武将")
     for expected in (loyalty, standard):
         click(convert)
         # 左侧的原牌也使用 CompactGeneralCardItem，右侧候选才带有 modelData。
@@ -407,13 +551,13 @@ def check_yinshi(engine):
     check_bounds()
     click(scene.card(2))
     click(scene.card(1))
-    click(3)
+    click(named("qiaoGuestRedraw-3"))
     sent(f"redraw,4,{guests[1]}")
     names[3] = b
     guests.pop()
     refresh()
     assert scene.selection() == f"{guests[0]},{guan}" and scene.card(3).property("generalName") == b
-    click(2)
+    click(named("qiaoGuestRedraw-2"))
     sent(f"redraw,3,{guests[0]}")
     names[2] = c
     guests.clear()
@@ -424,12 +568,22 @@ def check_yinshi(engine):
         refresh(opening={"hand": hand, "luck": 1})
     click("keep")
     sent("yinshi,keep")
+    refresh(actions=[], opening={"hand": [2, 4, 7, 13], "fixed": True})
+    assert any("已保留" in str(x.property("text")) for x in visible_of_type(box, "Text"))
+    assert not any(x.objectName().startswith("qiaoYinshiAction-") for x in visible_of_type(box, "MetroButton"))
     print("PASS GuestRedrawBox.qml 窄窗重开、原生手牌、重抽后保留与回退")
     scene.close()
 
 
 def main():
     app = QGuiApplication([])
+    # Use the bundled Chinese font even on offscreen platforms without system fonts.
+    font_id = QFontDatabase.addApplicationFont(str(RUNTIME_ROOT / "fonts/FZLBGBK.ttf"))
+    families = QFontDatabase.applicationFontFamilies(font_id)
+    if families:
+        font = app.font()
+        font.setFamily(families[0])
+        app.setFont(font)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         write_fixture(work, card_factory=CARD_FACTORY)

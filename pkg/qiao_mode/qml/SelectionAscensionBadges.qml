@@ -36,7 +36,7 @@ QtObject {
   function isLegalPair(a, b) {
     if (!a || !b || a === b) return false;
     const partners = root.pairing?.[a];
-    return Array.isArray(partners) && partners.includes(b);
+    return !!partners?.includes?.(b);
   }
 
   function hasLegalCompanion(cardIndex, cardName) {
