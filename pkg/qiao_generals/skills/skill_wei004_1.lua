@@ -13,6 +13,7 @@
 local DrawCount = require "packages.qiao.pkg.qiao_mode.draw_count_status"
 local Invoke = require "packages.qiao.pkg.qiao_generals.util.invoke_targets"
 local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
+local Prey = require "packages.qiao.pkg.qiao_mode.rules.prey"
 
 local STATE = "qiao__wei_tuxi_state"
 
@@ -21,20 +22,21 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
--- 获得、展示期间均可能插入移牌。只认最后一次移动仍是本次突袭取得的牌。
-local function retainedCards(player, ids, start)
+-- 从每张牌实际入手的事件开始检查，展示前后离手再返回均不恢复。
+local function retainedCards(player, ids, acquiredAt)
   local hand, logic = player:getCardIds("h"), player.room.logic
   return table.filter(ids, function(id)
     if not table.contains(hand, id) then return false end
-    local last
-    logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+    local left = logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
       if e.interrupted then return false end
-      last = table.find(e.data, function(move)
-        return table.find(move.moveInfo, function(info) return info.cardId == id end)
+      return table.find(e.data, function(move)
+        return move.from == player and (move.to ~= player or move.toArea ~= Card.PlayerHand)
+          and table.find(move.moveInfo, function(info)
+            return info.cardId == id and info.fromArea == Card.PlayerHand
+          end)
       end)
-      return last ~= nil
-    end, start)
-    return last and last.to == player and last.toArea == Card.PlayerHand and last.skillName == skill.name
+    end, acquiredAt[id])
+    return #left == 0
   end)
 end
 
@@ -74,7 +76,7 @@ skill:addEffect(fk.DrawNCards, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local tos = event:getCostData(self).tos
-    local obtained, start = {}, room.logic.current_event_id
+    local obtained, acquiredAt = {}, {}
     for _, to in ipairs(tos) do
       if player.dead then break end
       if to.dead or to:isRemoved() or to:isKongcheng() then
@@ -87,12 +89,15 @@ skill:addEffect(fk.DrawNCards, {
           prompt = "#qiao__skill_wei004_1-take:" .. to.id,
         })
         if cid ~= nil and cid ~= -1 and table.contains(to:getCardIds(Player.Hand), cid) then
-          room:obtainCard(player, cid, false, fk.ReasonPrey, player, skill.name)
-          table.insertIfNeed(obtained, cid)
+          local ids, eventId = Prey.obtain(room, player, cid, skill.name)
+          for _, id in ipairs(ids) do
+            table.insertIfNeed(obtained, id)
+            acquiredAt[id] = eventId
+          end
         end
       end
     end
-    obtained = retainedCards(player, obtained, start)
+    obtained = retainedCards(player, obtained, acquiredAt)
     if #obtained == 0 or player.dead then return end
     if not room:askToSkillInvoke(player, {
       skill_name = skill.name,
@@ -101,7 +106,7 @@ skill:addEffect(fk.DrawNCards, {
       return
     end
     room:showCards(obtained, player)
-    obtained = retainedCards(player, obtained, start)
+    obtained = retainedCards(player, obtained, acquiredAt)
     if #obtained == 0 or player.dead then return end
     for _, id in ipairs(obtained) do
       OnlyAs.addSource(room, {

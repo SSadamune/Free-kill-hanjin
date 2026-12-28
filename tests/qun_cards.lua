@@ -543,6 +543,67 @@ function Testqiao_qun_cards:testXiaomengWithoutExtraTargetCanOnlyCancel()
   lu.assertEquals(original.hp, hp - 1)
 end
 
+local function checkShuangxiongReveal(hidden, lastCard)
+  local r, owner = room(), p(1)
+  inRoom(function()
+    -- 保留敌方，避免明置时全场同势力令对局提前结束。
+    skill_test.installDualGenerals(r, p(2), {
+      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    skill_test.installDualGenerals(r, owner, {
+      main = "qiao_heg__qun005", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    if hidden then
+      owner:hideGeneral(false)
+      owner:prelightSkill(SHUANGXIONG, true)
+    end
+  end)
+  clearCards(owner)
+  local red = give(owner, "qiao__jink", Card.Heart, 2)
+  local black = not lastCard and give(owner, "qiao__slash", Card.Spade, 3)
+  local atDiscard
+  local probe = fk.CreateSkill { name = "#qiao_shuangxiong_reveal_test" }
+  probe:addEffect(fk.AfterCardsMove, {
+    global = true,
+    can_refresh = function(self, event, target, player) return player == owner end,
+    on_refresh = function(self, event, target, player, moves)
+      for _, move in ipairs(moves) do
+        if move.skillName == SHUANGXIONG and move.moveReason == fk.ReasonDiscard then
+          atDiscard = owner.general
+        end
+      end
+    end,
+  })
+  FkTest.setNextReplies(owner, { FkTest.ReplyDiscard({ red }) })
+  inRoom(function()
+    r.current = owner
+    r:addSkill(probe:createSkill())
+    r.logic:trigger(fk.EventPhaseEnd, owner, PhaseData:new {
+      who = owner, reason = "game_rule", phase = Player.Draw,
+    })
+  end)
+  lu.assertEquals(r:getCardArea(red), Card.DiscardPile)
+  lu.assertEquals(atDiscard, "qiao_heg__qun005")
+  lu.assertEquals(owner:usedSkillTimes(SHUANGXIONG, Player.HistoryTurn), 1)
+  lu.assertEquals(owner:getMark("qiao_shuangxiong_color"), "red")
+  lu.assertTrue(owner:hasSkill(STATE))
+  black = black or give(owner, "qiao__slash", Card.Spade, 3)
+  lu.assertTrue(Fk.skills[STATE]:cardFilter(owner, black, {}, {}))
+  lu.assertEquals(Fk.skills[STATE]:viewAs(owner, { black }).trueName, "duel")
+end
+
+function Testqiao_qun_cards:testShuangxiongRevealsBeforeDiscard()
+  checkShuangxiongReveal(true, false)
+end
+
+function Testqiao_qun_cards:testShuangxiongRevealsBeforeDiscardingLastCard()
+  checkShuangxiongReveal(true, true)
+end
+
+function Testqiao_qun_cards:testShownShuangxiongDiscardsLastCard()
+  checkShuangxiongReveal(false, true)
+end
+
 function Testqiao_qun_cards:testShuangxiongPreventedDiscardPaysWithoutColor()
   local owner = p(1)
   clearCards(owner)

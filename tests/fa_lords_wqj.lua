@@ -241,6 +241,25 @@ function T:testQuanyuPortraitKeepsOriginalCardCountDuringThePhase()
   end)
 end
 
+function T:testQuanyuShowsAndCountsWanweiReplacement()
+  scenario("jin", J.lord, function(room, lord, a, b, target, bian)
+    fixture.installDualGenerals(room, bian, { main = "qiao_heg__wei022", deputy = "qiao_test__wei_2" })
+    local original = give(room, target, "qiao__jink")
+    local replacement = give(room, bian, "qiao__peach")
+    FkTest.setNextReplies(bian, { FkTest.ReplyChooseCards({ replacement }) })
+    fixture.withSkillRequests(room, J.flag, {
+      askToChoosePlayers = function() return { target } end,
+      askToChooseCard = function() return original end,
+    }, function() room.logic:trigger(fk.EventPhaseStart, lord, { phase = Player.Play }) end)
+    lu.assertIs(room:getCardOwner(original), target)
+    lu.assertIs(room:getCardOwner(replacement), lord)
+    lu.assertEquals(lord:getTableMark(J.shown), { replacement })
+    local hp = lord.hp
+    room.logic:trigger(fk.EventPhaseEnd, lord, { phase = Player.Play })
+    lu.assertEquals(lord.hp, hp - 1)
+  end)
+end
+
 function T:testShiluCountsRealDiscardsAndLeavesWinnersOwnCards()
   scenario("jin",J.lord,function(room,lord,a,b,original)
     local banner = give(room,original,"qiao__zouyu_fan")

@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **〖挽危〗替换牌与暗置发动〖双雄〗**　[〖识度〗](implementation/generals/standard/jin008.md#识度)与[〖危盟〗](implementation/generals/zongheng/shu074.md#危盟)取得替代牌后仍向原目标交牌。[〖突袭〗](implementation/generals/standard/wei004.md#突袭)和[【权欲之厉阶】](implementation/generals/fa/em-jin040.md)按实际获得的牌展示并处理后效。[〖除疠〗](implementation/generals/standard/qun001.md#除疠)让实际失去黑桃牌的角色各摸一张。[〖双雄〗](implementation/generals/standard/qun005.md#双雄)明置后才弃牌，实际弃置后登记异色转化许可。原生房间定向回归 83/83 通过，含 `jin_resources` 19 项、`qun_cards` 24 项、`wei_support` 12 项、`qun_basic` 24 项及 `fa_lords_wqj`、`zongheng_generals` 中的 `Quanyu`、`Weimeng` 各 2 项。下列全量结果仅覆盖所列提交。
+
 - **[PR #144](https://github.com/SSadamune/Free-kill-hanjin/pull/144) 全量回归**　开发分支 `docs/rulebook` 在 `ebf32b8c` 上运行 `python scripts/test.py`，19 组、3,020 项全部通过，无失败、错误或跳过。机器人组 492 项已计入总数。房间设置与多人头像另通过离屏 Qt 检查，尚未验证真人联机和重连。
 
 - **[人机对抗设置](implementation/mode-rules.md)**　「后置位补偿」与平行全时空共用选项，默认无补偿。「AI对人仇恨度」提供不痛不痒、略微针对、仇视人类、智械危机四档，默认略微针对（0.15）。四档调整后复测[锁定势力](../../tests/locked_factions.lua)及[机器人](../../tests/robot_ai.lua)相关用例 29/29 通过。后置位补偿另通过 FAQ 和房间规则专项 40/40。离屏大厅验证了默认值、独立保存与改房请求。

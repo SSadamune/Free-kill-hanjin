@@ -1,4 +1,5 @@
 local J = require "packages.qiao.pkg.qiao_bingqing.fa_jin040"
+local Prey = require "packages.qiao.pkg.qiao_mode.rules.prey"
 local skill = fk.CreateSkill { name = J.flag }
 skill.qiaoImplemented = true
 local pending = "qiao_quanyu_cost-phase"
@@ -41,19 +42,12 @@ skill:addEffect(fk.EventPhaseStart,{
       if not to.dead and not to:isRemoved() and not to:isKongcheng() then
         local id = room:askToChooseCard(p,{target=to,flag="h",skill_name=skill.name})
         if table.contains(to:getCardIds("h"),id) then
-          local before = room.logic.current_event_id
-          room:obtainCard(p,id,false,fk.ReasonPrey,p,skill.name)
-          local gained = room.logic:getEventsByRule(GameEvent.MoveCards,1,function(e)
-            return table.find(e.data,function(move)
-              return move.to == p and move.from == to and move.toArea == Card.PlayerHand and move.skillName == skill.name
-                and table.find(move.moveInfo,function(info) return info.cardId == id end)
-            end) ~= nil
-          end,before)
-          if #gained > 0 then
-            room:addTableMarkIfNeed(p,J.taken,id)
-            if table.contains(p:getCardIds("h"),id) then
-              p:showCards(id)
-              room:addTableMarkIfNeed(p,J.shown,id)
+          local gained = Prey.obtain(room, p, id, skill.name)
+          for _, cardId in ipairs(gained) do
+            room:addTableMarkIfNeed(p,J.taken,cardId)
+            if table.contains(p:getCardIds("h"),cardId) then
+              p:showCards(cardId)
+              room:addTableMarkIfNeed(p,J.shown,cardId)
             end
           end
         end

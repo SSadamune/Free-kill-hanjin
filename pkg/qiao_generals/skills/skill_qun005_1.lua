@@ -19,8 +19,14 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
+local function discardParams()
+  return {
+    min_num = 1, max_num = 1, include_equip = true, skill_name = skill.name,
+    prompt = "#qiao__skill_qun005_1-discard", cancelable = true, skip = true,
+  }
+end
+
 local function discardColor(cards)
-  if cards == nil or #cards == 0 then return nil end
   local card = Fk:getCardById(cards[1])
   if card == nil then return nil end
   if card.color == Card.Red then return "red" end
@@ -34,27 +40,22 @@ skill:addEffect(fk.EventPhaseEnd, {
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
       and data.phase == Player.Draw
-      and Discard.discardableCount(player, {include_equip = true, skill_name = skill.name}) > 0
+      and Discard.discardableCount(player, discardParams()) > 0
   end,
   on_cost = function(self, event, target, player, data)
-    -- 弃牌请求本身即发动确认；取消请求即不发动。
-    local cards, selected = Discard.askAndDiscard(player, {
-      min_num = 1,
-      max_num = 1,
-      include_equip = true,
-      skill_name = skill.name,
-      prompt = "#qiao__skill_qun005_1-discard",
-      cancelable = true,
-    })
-    if #selected ~= 1 then return false end
-    event:setCostData(self, { color = discardColor(cards) })
+    -- 选定牌即确认发动，暗置时须先明置并确认势力，再执行弃置。
+    local cards = player.room:askToDiscard(player, discardParams())
+    if #cards ~= 1 then return false end
+    event:setCostData(self, { cards = cards })
     return true
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
     if player.dead then return end
-    local color = event:getCostData(self) and event:getCostData(self).color
-    if color == nil then return end
+    local cards = event:getCostData(self).cards
+    local color = discardColor(cards)
+    local count = Discard.discardForCost(player, cards, discardParams())
+    if count == 0 or player.dead or color == nil then return end
     -- 同色重复不改变可选范围，异色并存时红、黑均可转化。
     local previous = player:getMark(COLOR_MARK)
     if previous ~= 0 and previous ~= color then color = "both" end

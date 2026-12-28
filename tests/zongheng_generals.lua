@@ -193,6 +193,28 @@ function T:testWeimengUsesActualTakeAndDifferentCaps()
   end)
 end
 
+function T:testWeimengReturnsOneForWanweiReplacingTwo()
+  run(function(room, p, bian, to)
+    general(room, p, "shu074")
+    general(room, bian, "wei022")
+    local name = id("shu074_2")
+    local first, second = card(room, to, "qiao__slash"), card(room, to, "qiao__jink")
+    local replacement = card(room, bian, "qiao__peach")
+    local gift = card(room, p, "qiao__jink")
+    FkTest.setNextReplies(bian, { FkTest.ReplyChooseCards({ replacement.id }) })
+    fixture.withSkillRequests(room, name, {
+      askToChooseCards = function(_, chooser, params)
+        if params.target == to then return { first.id, second.id } end
+        lu.assertEquals({ params.min, params.max }, { 1, 1 })
+        return { gift.id }
+      end,
+      askToChoosePlayers = function() return {} end,
+    }, function() activate(room, p, name, to) end)
+    lu.assertTrue(table.contains(p:getCardIds("h"), replacement.id))
+    for _, c in ipairs({ first, second, gift }) do lu.assertTrue(table.contains(to:getCardIds("h"), c.id)) end
+  end)
+end
+
 function T:testAnyongLivingWithBothGeneralsShown()
   run(function(room, p, ally, victim)
     general(room, p, "qun078")

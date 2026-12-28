@@ -4,6 +4,7 @@
 -- 此前已定向运行本文件（真实伤害/翻面/请求入口，无 mock）：
 --   python scripts/test.py --file tests/wei_support.lua --timeout 180
 local support = __dofile("../../../tests/support/hegemony.lua")
+local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local O = require "packages.qiao.pkg.qiao_mode.rules.only_as"
 
 local CHIZHONG = "qiao__skill_wei003_2"
@@ -252,6 +253,59 @@ function Testqiao_wei_support:testTuxiDrawReductionAndTurnRestriction()
   lu.assertTrue(p(1):hasSkill(TUXI_STATE), "失去突袭不应移除已建立的回合状态")
   lu.assertTrue(O.isForbidden(p(1), Fk:getCardById(c2)))
   lu.assertTrue(table.contains(O.availableTargets(room, p(1), c2, "use"), "qiao__slash"))
+end
+
+local function checkTuxiWanwei(leaveDuringShow)
+  local room, liao, target, bian = FkTest.room, p(1), p(2), p(3)
+  inRoom(function()
+    skill_test.installDualGenerals(room, liao, {
+      main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+  end)
+  grant(liao, TUXI)
+  grant(bian, "qiao__skill_wei022_1")
+  setHand(room, liao, {})
+  local original = setHand(room, target, { { "qiao__jink", Card.Heart, 2 } })[1]
+  local peach = setHand(room, bian, { { "qiao__peach", Card.Diamond, 3 } })[1]
+  local data = DrawNCardsData:new { who = liao, reason = "game_rule", phase = Player.Draw, n = 2 }
+  local asked, shown = false, {}
+  FkTest.setRoomBreakpoint(liao, "AskForSkillInvoke", function(request)
+    if request[2] == "#" .. TUXI .. "-reveal" then asked = true end
+    return false
+  end)
+  FkTest.setNextReplies(liao, { FkTest.ReplyChoosePlayer({ target }), original, "1" })
+  FkTest.setNextReplies(bian, { FkTest.ReplyChooseCards({ peach }) })
+  inRoom(function()
+    local show = room.showCards
+    function room:showCards(ids, from, ...)
+      show(self, ids, from, ...)
+      if from ~= liao then return end
+      shown = table.simpleClone(ids)
+      if leaveDuringShow then
+        self:moveCardTo(peach, Card.DiscardPile, nil, fk.ReasonJustMove, "test")
+        self:obtainCard(liao, peach, false, fk.ReasonJustMove)
+      end
+    end
+    room.logic:trigger(fk.DrawNCards, liao, data)
+    room.showCards = show
+  end)
+  lu.assertEquals(data.n, 1)
+  lu.assertEquals(target:getCardIds("h"), { original })
+  lu.assertEquals(liao:getCardIds("h"), { peach })
+  lu.assertTrue(asked)
+  lu.assertEquals(shown, { peach })
+  lu.assertEquals(O.isForbidden(liao, Fk:getCardById(peach)), not leaveDuringShow)
+  for _, mode in ipairs({ "use", "response" }) do
+    lu.assertEquals(table.contains(O.availableTargets(room, liao, peach, mode), "qiao__slash"), not leaveDuringShow)
+  end
+end
+
+function Testqiao_wei_support:testTuxiShowsWanweiReplacement()
+  checkTuxiWanwei(false)
+end
+
+function Testqiao_wei_support:testTuxiWanweiReplacementLeavesAndReturnsDuringShow()
+  checkTuxiWanwei(true)
 end
 
 function Testqiao_wei_support:testTuxiShownCardInWoodenOx()

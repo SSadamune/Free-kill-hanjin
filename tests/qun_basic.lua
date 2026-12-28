@@ -180,6 +180,45 @@ function Testqiao_qun_basic:testChuliTwoCandidatesSpadeDraws()
   lu.assertEquals(room():getCardArea(heart), Card.DiscardPile)
 end
 
+local function checkChuliWanwei(selfReplace, originalSuit, replacementSuit)
+  local huatuo, bian = p(1), p(4)
+  local target = selfReplace and bian or p(3)
+  for _, who in ipairs({ huatuo, p(3), bian }) do clearCards(who) end
+  grant(huatuo, CHULI)
+  grant(bian, "qiao__skill_wei022_1")
+  local mine = give(huatuo, "qiao__jink", Card.Heart, 2)
+  local original = give(target, "qiao__jink", originalSuit, 3)
+  local replacement = give(bian, "qiao__slash", replacementSuit, 4)
+  setPlayPhase(huatuo)
+  FkTest.setNextReplies(bian, { FkTest.ReplyChooseCards({ replacement }) })
+  skill_test.withSkillRequests(room(), CHULI, {
+    askToChooseCard = function() return original end,
+  }, function()
+    runActiveSkill(huatuo, CHULI, { target.id }, { mine })
+  end)
+  lu.assertIs(room():getCardOwner(original), target)
+  lu.assertEquals(room():getCardArea(replacement), Card.DiscardPile)
+  lu.assertEquals(bian:getHandcardNum(), (selfReplace and 1 or 0) + (replacementSuit == Card.Spade and 1 or 0))
+  if not selfReplace then lu.assertEquals(target:getCardIds("h"), { original }) end
+  lu.assertTrue(huatuo:isKongcheng())
+end
+
+function Testqiao_qun_basic:testChuliWanweiSpadeForAlly()
+  checkChuliWanwei(false, Card.Heart, Card.Spade)
+end
+
+function Testqiao_qun_basic:testChuliWanweiSpadeForSelf()
+  checkChuliWanwei(true, Card.Heart, Card.Spade)
+end
+
+function Testqiao_qun_basic:testChuliWanweiChangesSpadeOwner()
+  checkChuliWanwei(false, Card.Spade, Card.Spade)
+end
+
+function Testqiao_qun_basic:testChuliWanweiReplacesSpadeWithHeart()
+  checkChuliWanwei(false, Card.Spade, Card.Heart)
+end
+
 function Testqiao_qun_basic:testChuliDrawsWhenTianyueRedirectsSpadeToAnotherHand()
   local huatuo, target, lord = p(1), p(3), p(5)
   clearCards(huatuo)

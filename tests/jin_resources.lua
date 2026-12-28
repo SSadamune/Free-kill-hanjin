@@ -446,6 +446,28 @@ function Testqiao_jin_resources:testShiduWinsThenGivesHalfCurrentHand()
   lu.assertTrue(table.contains(target:getCardIds("h"), high[2]))
 end
 
+function Testqiao_jin_resources:testShiduReturnsToOpponentAfterWanwei()
+  local room = prepare()
+  local hui, target, bian = p1(), p2(), p3()
+  install(room, hui, "qiao_heg__jin008")
+  install(room, target, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+  install(room, bian, "qiao_heg__wei022", "qiao_test__wei_2", "wei")
+  local mine = setHand(room, hui, { { "jink", Card.Spade, 13 }, { "peach" } })
+  local theirs = setHand(room, target, { { "slash", Card.Spade, 2 }, { "jink" }, { "slash" } })
+  local replacement = setHand(room, bian, { { "jink" } })[1]
+  FkTest.setNextReplies(hui, { FkTest.ReplyChooseCards({ mine[1] }), FkTest.ReplyChooseCards({ mine[2] }) })
+  FkTest.setNextReplies(target, { FkTest.ReplyChooseCards({ theirs[1] }) })
+  FkTest.setNextReplies(bian, { FkTest.ReplyChooseCards({ replacement }) })
+  inRoom(function()
+    room.current = hui
+    room:handleUseCardReply(hui, FkTest.ReplyUseSkill(SHIDU, { target }, {}))
+  end)
+  lu.assertIs(room:getCardOwner(replacement), hui)
+  lu.assertItemsEquals(target:getCardIds("h"), { theirs[2], theirs[3], mine[2] })
+  lu.assertEquals(hui:getCardIds("h"), { replacement })
+  lu.assertTrue(bian:isKongcheng())
+end
+
 function Testqiao_jin_resources:testShiduWinAgainstLastHandCardSkipsReturn()
   local room = prepare()
   local p, target = p1(), p2()
