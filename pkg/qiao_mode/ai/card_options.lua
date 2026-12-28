@@ -66,7 +66,7 @@ function M.forAI(ai)
 end
 
 function M.copies(ai, name, selected)
-  local found, other = 0, 0
+  local found = 0
   local bait = false
   local player, options = ai.player, M.forAI(ai)
   for _, id in ipairs(player:getCardIds("h")) do
@@ -75,20 +75,15 @@ function M.copies(ai, name, selected)
       local converted = choices and choices[name]
       if converted and converted.skillName == XIEWEI then
         bait = true
-        other = other + 1
       elseif converted or (not choices and Fk:getCardById(id).trueName == name) then
         found = found + 1
-      else
-        other = other + 1
       end
     end
   end
-  if bait then found, other = found + 1, other - 1 end
-  if name == "slash" and other >= 2 and (SkillEffects.effectable(player, "qiao__spear_skill")
-    or SkillEffects.effectable(player, "qiao__skill_wu027_1")) then
-    found = found + 1
-  elseif name == "jink" and (SkillEffects.effectable(player, "qiao__eight_diagram_skill")
-    or (other >= 2 and SkillEffects.effectable(player, "qiao__skill_wu019_2"))) then
+  if bait then found = found + 1 end
+  -- Only independently usable cards count as spares. Two-card conversions
+  -- compete for materials and are priced when the actual skill is selected.
+  if name == "jink" and SkillEffects.effectable(player, "qiao__eight_diagram_skill") then
     found = found + 1
   end
   return found

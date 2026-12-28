@@ -24,7 +24,7 @@ function M.zhaxiangTrade(player)
 end
 
 local function copies(ai, card)
-  local selected = (ai.command == "AskForUseActiveSkill" or ai.command == "PlayCard")
+  local selected = ai.handler and (ai.command == "AskForUseActiveSkill" or ai.command == "PlayCard")
     and ai:getSelectedCards() or {}
   return CardOptions.copies(ai, card.trueName, selected)
 end

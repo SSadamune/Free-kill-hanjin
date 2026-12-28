@@ -25,6 +25,31 @@ local function give(room, player, name, number, suit)
   return card
 end
 
+function Testqiao_robot_hand_overflow:testTwoCardConversionsDoNotMakeTheOnlySlashSpare()
+  scenario(function(room)
+    local player = room.players[1]
+    player:throwAllCards("he")
+    player.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(player, "hp", 4)
+    local spear = give(room, player, "qiao__spear")
+    room:moveCardTo(spear, Card.PlayerEquip, player, fk.ReasonPut)
+    local slash = give(room, player, "qiao__thunder__slash")
+    local trick = give(room, player, "qiao__dismantlement")
+    give(room, player, "qiao__nullification")
+    lu.assertEquals(Cost.value(player.ai, slash.id), 4)
+    room:askToDiscard(player, { min_num = 1, max_num = 1, cancelable = false, skill_name = "phase_discard" })
+    lu.assertEquals(room:getCardArea(trick.id), Card.DiscardPile)
+    room:throwCard(spear.id, "test", player, player)
+    room:handleAddLoseSkills(player, "qiao__skill_wu027_1", nil, false, true)
+    local jink = give(room, player, "qiao__jink")
+    lu.assertEquals(Cost.value(player.ai, slash.id), 4)
+    room:handleAddLoseSkills(player, "qiao__skill_wu019_2", nil, false, true)
+    lu.assertEquals(Cost.value(player.ai, jink.id), 6)
+    give(room, player, "qiao__slash")
+    lu.assertEquals(Cost.value(player.ai, slash.id), 2)
+  end)
+end
+
 local function expectedFactor(hand, limit)
   return 1 / (1 + Cost.handOverflowStep * math.max(0, hand - limit))
 end
