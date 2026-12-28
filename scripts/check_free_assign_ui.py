@@ -228,13 +228,24 @@ Item {
   id: photo
   property string general
   property string deputyGeneral
+  property alias artwork: artwork
   property Item photoMask: Item { width: 100; height: 160; x: 20 }
   Item {
     property Item maskSource: photo.photoMask
-    property Item source: Item {
-      Image { source: SkinBank.getGeneralPicture(photo.general) }
+    property Item source: artwork
+    Item {
+      id: artwork
+      visible: false
+      width: 206; height: 332
+      Image {
+        width: 103; height: 332; fillMode: Image.PreserveAspectCrop
+        source: SkinBank.getGeneralPicture(photo.general)
+      }
       SkinMedia {}
-      Image { source: SkinBank.getGeneralPicture(photo.deputyGeneral) }
+      Image {
+        x: 103; width: 103; height: 332; fillMode: Image.PreserveAspectCrop
+        source: SkinBank.getGeneralPicture(photo.deputyGeneral)
+      }
       SkinMedia {}
     }
   }
@@ -436,6 +447,17 @@ Window {
       qiao_heg__hanjin058: ["han", "shu"],
     })
   }
+
+  // PhotoBase keeps the source of its opacity mask hidden. Sample the same
+  // subtree without the decorative rounded corners, at native texture size.
+  ShaderEffectSource {
+    id: sampledPhoto
+    visible: false
+    z: 1000
+    width: 206; height: 332
+    sourceItem: visible ? battlefield.artwork : null
+  }
+  function samplePhoto(enabled) { sampledPhoto.visible = enabled }
 
   Item {
     id: previews
@@ -834,6 +856,18 @@ def main():
         if scene.portraitCenters().toVariant() != [186, 0]:
             fail("Guest Zhen Ji did not recover her crop")
         duo, trio = "qiao_heg__jin037", "qiao_heg__qun233"
+        scene.changePortraits("anjiang", "anjiang")
+        scene.samplePhoto(True)
+        scene.changePortraits("qiao_heg__wu023", "anjiang")
+        QTest.qWait(150)
+        frame = scene.grabWindow().scaled(scene.width(), scene.height())
+        scene.samplePhoto(False)
+        # The gold divider must survive mask sampling, including its slope.
+        for x in (15, 51, 87):
+            y = round(150 + (x - 51.5) * 0.38)
+            pixels = [frame.pixelColor(x, row).getRgb()[:3] for row in range(y - 2, y + 3)]
+            if not any(max(abs(a - b) for a, b in zip(rgb, (219, 186, 121))) < 30 for rgb in pixels):
+                fail(f"Missing WU023 portrait divider at {x},{y}: {pixels}")
         cheng = ["qiao_heg__jin037.jpg", 2, 198, ""]
         yuan = ["qiao_heg__qun233.jpg", 3, 216, "portraitTop/qiao_heg__qun233.jpg"]
         guest_yuan = ["qiao_guest__qun233.jpg", 3, 130, "portraitTop/qiao_guest__qun233.jpg"]

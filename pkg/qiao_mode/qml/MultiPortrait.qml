@@ -13,7 +13,6 @@ Item {
     return id ? (SkinBank.getGeneralExtraPic(id, "portraitTop/") ?? "") : "";
   }
   clip: true
-  layer.enabled: true
 
   Item {
     width: 103
@@ -41,31 +40,40 @@ Item {
           transformOrigin: Item.Bottom
           rotation: panel.angle
           clip: true
-          layer.enabled: panel.angle !== 0
-
+          // PhotoBase 隐藏原图层供遮罩采样，隐式 layer 会随之隐藏。
+          // 斜切段显式取纹理再旋转，末段直接绘制。
+          ShaderEffectSource {
+            anchors.fill: parent
+            sourceItem: panel.angle !== 0 ? slice : null
+            hideSource: true
+          }
           Item {
-            x: parent.width / 2
-            y: parent.height
-            transformOrigin: Item.TopLeft
-            rotation: -panel.angle
-            Image {
-              source: portrait.source
-              x: -panel.modelData[0] * panel.zoom
-              y: panel.topY - panel.bottomY - panel.modelData[1] * panel.zoom
-              width: 250 * panel.zoom
-              height: 292 * panel.zoom
-            }
-            // 上段小脸的增强图覆盖原画，沿用同一斜切框。缺图或加载失败时保留原画。
-            Image {
-              objectName: "qiaoPortraitDetail"
-              source: panel.index === 0 ? portrait.topPicture : ""
-              visible: status === Image.Ready
-              x: -51.5
-              y: -panel.bottomY
-              width: 103
-              height: panel.bottomY + 51.5 * Math.abs(panel.modelData[4] ?? 0)
-              fillMode: Image.PreserveAspectCrop
-              clip: true
+            id: slice
+            anchors.fill: parent
+            Item {
+              x: parent.width / 2
+              y: parent.height
+              transformOrigin: Item.TopLeft
+              rotation: -panel.angle
+              Image {
+                source: portrait.source
+                x: -panel.modelData[0] * panel.zoom
+                y: panel.topY - panel.bottomY - panel.modelData[1] * panel.zoom
+                width: 250 * panel.zoom
+                height: 292 * panel.zoom
+              }
+              // 上段小脸的增强图覆盖原画，沿用同一斜切框。缺图或加载失败时保留原画。
+              Image {
+                objectName: "qiaoPortraitDetail"
+                source: panel.index === 0 ? portrait.topPicture : ""
+                visible: status === Image.Ready
+                x: -51.5
+                y: -panel.bottomY
+                width: 103
+                height: panel.bottomY + 51.5 * Math.abs(panel.modelData[4] ?? 0)
+                fillMode: Image.PreserveAspectCrop
+                clip: true
+              }
             }
           }
         }
