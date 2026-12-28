@@ -185,16 +185,17 @@ function M.ensure(room, names)
   return map
 end
 
--- 选将时可按全部本籍和未禁客籍配将。局中变更另按作者裁定开放被禁客籍。
+-- 〖任我〗的“禁选势力的武将”包括该势力的客将。选将和变更均按候选势力取客籍。
 -- 不重写全局的客籍表；同一张牌对另一位玩家仍按通常规则判断。
-function M.personal(room, name, changing)
+function M.personal(room, name, selecting)
   local g = Fk.generals[name]
   if not g or Hermit.code(name) then return nil end
   if g.kingdom == "wild" then return { name = name, source = "wild", kingdoms = {}, wild = true } end
   local all = Hermit.kingdoms(room)
-  local allowed = changing and all or room:getBanner("all_kingdoms") or {}
-  -- 局中按被禁客籍换入后，升变、珠联、效忠只补回该牌入场时实际使用的客籍。
-  local entered = room:getBanner("qiao_selection_finished") and (room:getTag(enteredKey) or {})[name]
+  local settled = room:getBanner("qiao_selection_finished") and not selecting
+  local allowed = settled and (room:getBanner("all_kingdoms") or {}) or all
+  -- 确定势力后，升变、珠联、效忠只补回该牌入场时实际使用的禁选客籍。
+  local entered = settled and (room:getTag(enteredKey) or {})[name]
   local kingdoms = table.filter(Ban.affiliations(g), function(k) return table.contains(all, k) end)
   local guests = M.replacementEnabled(room) and table.filter(M.guests[name] or {}, function(k)
     return (k == entered or table.contains(allowed, k)) and not table.contains(kingdoms, k)
@@ -212,7 +213,10 @@ function M.factionsOf(room, name, player, changing)
   if name == Hermit.ys005 then
     return { name = name, source = "deputy", kingdoms = Hermit.allowedFor(room, player) }
   end
-  if Hermit.renwo(player) then return M.personal(room, name, changing) end
+  if Hermit.renwo(player) then
+    local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+    return M.personal(room, name, changing or Deferred.awaitingDeclaration(room, player, name))
+  end
   local map = room:getTag(M.key)
   if map and map[name] then return map[name] end
   local allowed = room:getBanner("all_kingdoms") or {}

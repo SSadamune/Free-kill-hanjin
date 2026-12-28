@@ -33,6 +33,13 @@ local function soldier(name)
   return require("packages.qiao.pkg.qiao_mode.rules.general_exchange").isSoldier(name)
 end
 
+-- 首次声明前，当前双将仍须按选将权限核对客籍。不能调用会重新计算配将的 options。
+function M.awaitingDeclaration(room, player, name)
+  local map = room:getTag(M.tagKey)
+  return map and map[player.id] ~= nil
+    and (player:getMark("__heg_general") == name or player:getMark("__heg_deputy") == name)
+end
+
 -- 移除、〖穿心〗和普通士兵转翼从后，士兵不限制剩余武将牌。
 local function remainingOptions(room, player, main, deputy)
   local name = soldier(deputy) and main or deputy

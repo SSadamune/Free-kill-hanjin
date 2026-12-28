@@ -36,6 +36,8 @@ local function run(fn)
 end
 
 local function request(room, special, assigned)
+  -- 白板房间已走完开局。重新发框时恢复选将阶段，不能沿用局中入场身份。
+  room:setBanner("qiao_selection_finished", false)
   local offers, updates = {}, {}
   for _, p in ipairs(room.players) do
     offers[p] = special[p] or { caocao, xiahou, huangzhong, xiaoqiao, huatuo, lvbu }
@@ -192,7 +194,7 @@ function Testqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
     lu.assertFalse(Selection.canPair(room, caocao, lvbu, nil, a))
     lu.assertEquals(state.offers[p], { H.ys002, huatuo, caocao, lvbu })
     lu.assertTrue(table.contains(updates[p].pairing[caocao], lvbu))
-    lu.assertItemsEquals(updates[p].yinshi.legalFactions[huatuo], { "qun", "wei", "wu" })
+    lu.assertItemsEquals(updates[p].yinshi.legalFactions[huatuo], { "qun", "wei", "wu", "han", "shu" })
     lu.assertEquals(#updates[p].yinshi.factions[huatuo], 5)
     local answer = Selection.validate(room, state.offers[p], { caocao, lvbu }, nil, p)
     lu.assertFalse(answer.fallback)

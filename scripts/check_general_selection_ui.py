@@ -625,11 +625,11 @@ def check_yinshi(engine):
     print("PASS GuestRedrawBox.qml 重铸空位不显示已发动")
     scene.close()
 
-    # 魏、群均可用，华佗依〖任我〗以魏客籍配曹爽。禁魏的对照组仍有牌面魏字。
+    # 禁魏，华佗依〖任我〗以魏客籍配曹爽。对照发动前后相同牌面的效忠提示。
     cao, hua = "qiao_heg__am_wei077", "qiao_heg__qun001"
-    draft = {"renwo": True, "seat": 1, "actions": [], "removed": {ji: True},
+    draft = {"renwo": False, "seat": 1, "actions": ["ys006"], "removed": {},
              "factions": {hua: ["qun", "wei", "shu", "wu", "han"]},
-             "legalFactions": {hua: ["qun", "wei", "wu"]}}
+             "legalFactions": {hua: ["qun"]}}
     data = {"offers": [ji, cao, hua], "guests": [], "freeAssign": False, "yinshi": draft,
             "ascensions": {cao: True}, "loyaltyAscensions": {cao: ["wei"]},
             "pairing": {cao: [hua]}, "wild": {cao: True}}
@@ -638,9 +638,12 @@ def check_yinshi(engine):
     click(scene.card(2))
     assert scene.selection() == f"{cao},{hua}"
     badge = next(x for x in walk(scene.card(1)) if x.objectName() == "qiaoAscensionBadge")
+    assert not badge.isVisible()
+    click(0)
+    sent("yinshi,ys006")
+    refresh(renwo=True, actions=[], removed={ji: True}, legalFactions=draft["factions"])
+    assert scene.selection() == f"{cao},{hua}"
     assert badge.isVisible() and "wei" in badge.property("caption"), badge.property("caption")
-    refresh(legalFactions={hua: ["qun", "wu"]})
-    assert scene.selection() == f"{cao},{hua}" and not badge.isVisible()
     print("PASS GuestRedrawBox.qml 曹爽配华佗选满后按〖任我〗合法客籍显示效忠提示")
     scene.close()
 

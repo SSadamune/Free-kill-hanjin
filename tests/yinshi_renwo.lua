@@ -329,6 +329,34 @@ function Testqiao_yinshi_renwo:testImmediateDeclarationKeepsPersonalFactions()
   end)
 end
 
+function Testqiao_yinshi_renwo:testLiyanAndLiushiShareBannedShu()
+  local liyan, liushi = id("shuqun038"), id("jinhan092")
+  play(liyan, liushi, "shu", { bans = { "wei", "shu" } }, function(room, p, extra)
+    local rule = Fk.choose_general_rule.qiao_heg_pair
+    lu.assertTrue(rule.card_filter(liushi, { liyan }, nil, extra))
+    lu.assertTrue(rule.feasible({ liyan, liushi }, nil, extra))
+    lu.assertItemsEquals(extra.yinshi.legalFactions[liushi], { "jin", "han", "shu" })
+    lu.assertEquals(Deferred.options(room, p), { "shu" })
+    lu.assertEquals(Guest.pairKingdoms(room, liyan, liushi, nil, room.players[2]), {})
+    p:revealGeneral(true)
+    lu.assertEquals(p.kingdom, "shu")
+    lu.assertTrue(Guest.enteredAsGuest(room, liushi))
+    lu.assertFalse(Guest.enteredAsGuest(room, liyan))
+  end)
+end
+
+function Testqiao_yinshi_renwo:testDeferredBannedGuestIsNotLostToFirstOption()
+  play(huatuo, guanning, "wei", {}, function(room, p, _, declarations)
+    lu.assertFalse(Guest.enteredAsGuest(room, huatuo))
+    lu.assertTrue(Deferred.cardSupports(p, false, "wei"))
+    p:revealGeneral(true)
+    lu.assertTrue(table.contains(declarations[1], "wei"))
+    lu.assertEquals(p.kingdom, "wei")
+    lu.assertTrue(Guest.enteredAsGuest(room, huatuo))
+    lu.assertFalse(table.contains(Guest.factionsOf(room, huatuo, p).kingdoms, "han"))
+  end)
+end
+
 function Testqiao_yinshi_renwo:testGuestEvenWhenBothOriginalFactionsAreAvailable()
   play(mengda, guanning, "qun", { bans = { "wu", "han" } }, function(room, p)
     lu.assertFalse(Guest.enteredAsGuest(room, mengda))
@@ -430,7 +458,7 @@ function Testqiao_yinshi_renwo:testWildLordOriginFollowsGuestEntry()
   end)
 end
 
--- 禁魏时不能以魏客籍选华佗，但局中可以换入。换入后只保留此次实际使用的禁选客籍。
+-- 势力确定后，换入华佗只补回此次实际使用的禁选客籍。
 local function withChangedGuest(main, fn)
   play(main, guanning, "wei", { spare = huatuo }, function(room, p)
     lu.assertTrue(table.contains(room.general_pile, huatuo))
