@@ -1,6 +1,8 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local H = require "packages.hegemony.util"
@@ -185,6 +187,7 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
         lu.assertNotEquals(row._settingsKey, Ban.enabledKey)
         if name ~= Modes.humanVsAI then
           lu.assertNotEquals(row._settingsKey, Locked.hostilityKey)
+          lu.assertNotEquals(row._settingsKey, FaqRules.seatLuckSetting)
         end
         if name ~= Modes.landlord then
           lu.assertNotEquals(row._settingsKey, Locked.extraOffersKey)
@@ -211,15 +214,18 @@ function Testlocked_factions:testHumanVsAISettings()
   local free = rows(Modes.free)
   lu.assertNil(free[Locked.hostilityKey])
   lu.assertNil(rows(Modes.collection)[Locked.hostilityKey])
+  lu.assertEquals(defaults[FaqRules.seatLuckSetting].model, free[FaqRules.seatLuckSetting].model)
+  lu.assertEquals(defaults[FaqRules.seatLuckSetting].value, FaqRules.seatLuckNone)
   local hostility = defaults[Locked.hostilityKey]
   lu.assertEquals(Fk:translate(hostility.title), "AI对人仇恨度")
   lu.assertEquals(Fk:translate(hostility.value), "略微针对")
   lu.assertEquals(table.map(hostility.model, function(key) return Fk:translate(key) end),
     { "不痛不痒", "略微针对", "仇视人类", "智械危机" })
   local saved = rows(Modes.humanVsAI, {
-    [Locked.hostilityKey] = "qiao_hostility_crisis",
+    [Locked.hostilityKey] = "qiao_hostility_crisis", [FaqRules.seatLuckSetting] = FaqRules.seatDianhou,
   })
   lu.assertEquals(saved[Locked.hostilityKey].value, "qiao_hostility_crisis")
+  lu.assertEquals(saved[FaqRules.seatLuckSetting].value, FaqRules.seatDianhou)
 end
 
 function Testlocked_factions:testCreationChecksTheActiveBanSchemeAndHidesWildCount()
@@ -536,8 +542,8 @@ function Testlocked_factions:testClientConversionRespectsAssignment()
   assert(ok, err)
 end
 
-local function startHumanVsAI(humanCount, robotCount, noReply)
-  local defaults = {}
+local function startHumanVsAI(humanCount, robotCount, noReply, compensation)
+  local defaults, luckPrompts = {}, {}
   local count = humanCount + robotCount
   local ids = {}
   for id = 1, count do table.insert(ids, id) end
@@ -551,13 +557,14 @@ local function startHumanVsAI(humanCount, robotCount, noReply)
 
   local room = support.createRoom {
     mode = Modes.humanVsAI, backend = backend, realSelection = true,
-    settings = { _mode = { qiao_offer_count = 2, generalTimeout = 1 } },
+    settings = { luckTime = 5, _mode = {
+      qiao_offer_count = 2, generalTimeout = 1, [FaqRules.seatLuckSetting] = compensation,
+    } },
     configure = function(current)
       local notify = current.notifyMoveFocus
       function current:notifyMoveFocus(players, command, timeout)
         local req = self.current_request
         if command == "AskForGeneral" and req and req.command == "CustomDialog" then
-          self.notifyMoveFocus = notify
           for _, player in ipairs(req.players) do
             local prop = req.data[player.id].component.model.prop
             lu.assertTrue(prop.prompt:startsWith("#QiaoChooseLockedKingdomNoWild:::"))
@@ -567,6 +574,10 @@ local function startHumanVsAI(humanCount, robotCount, noReply)
             if not noReply and player.serverplayer:getState() ~= fk.Player_Robot then
               FkTest.setNextReplies(player, { req.default_reply[player.id] })
             end
+          end
+        elseif command == "AskForLuckCard" then
+          for _, player in ipairs(req.players) do
+            luckPrompts[player.seat] = req.data[player.id][2]
           end
         end
         return notify(self, players, command, timeout)
@@ -600,7 +611,23 @@ local function startHumanVsAI(humanCount, robotCount, noReply)
   table.sort(humans)
   table.sort(robots)
   lu.assertEquals(#room:getBanner("all_kingdoms"), #humans + #robots)
-  return room, humans, robots
+  return room, humans, robots, luckPrompts
+end
+
+function Testlocked_factions:testHumanVsAISeatLuck()
+  local _, _, _, prompts = startHumanVsAI(7, 1, false, FaqRules.seatLuckCard)
+  lu.assertEquals(prompts, { [7] = "#AskForLuckCard:::1", [8] = "#AskForLuckCard:::1" })
+end
+
+function Testlocked_factions:testHumanVsAISeatDianhou()
+  local room, _, _, prompts = startHumanVsAI(4, 4, false, FaqRules.seatDianhou)
+  lu.assertEquals(prompts, {})
+  FkTest.runInRoom(function()
+    room.logic:trigger(fk.GameStart, room.players[1], {})
+    for _, player in ipairs(room.players) do
+      lu.assertEquals(player:getMark(Dianhou.mark), player.seat >= 7 and 1 or 0)
+    end
+  end)
 end
 
 function Testlocked_factions:testLandlordTwoSlotsSkipAllHermitsOnTimeout()
@@ -617,7 +644,8 @@ function Testlocked_factions:testHumanVsAITwoSlotsSkipAllHermitsOnTimeout()
 end
 
 function Testlocked_factions:testHumanVsAIEqualFactionsExceedNormalCapWithoutTurningWild()
-  local room, humans, robots = startHumanVsAI(5, 5)
+  local room, humans, robots, prompts = startHumanVsAI(5, 5)
+  lu.assertEquals(prompts, {})
   lu.assertEquals(humans, { 5 })
   lu.assertEquals(robots, { 5 })
   lu.assertTrue(room:getBanner("qiao_wild_generals_banned"))

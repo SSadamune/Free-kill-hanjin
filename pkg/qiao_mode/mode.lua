@@ -605,7 +605,7 @@ function M.create(base, name)
     row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
     table.insert(ruleSettings, row)
   end
-  if name == Modes.free then
+  if name == Modes.free or name == Modes.humanVsAI then
     addChoice {
       _settingsKey = FaqRules.seatLuckSetting, title = FaqRules.seatLuckSetting,
       model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard, FaqRules.seatDianhou },

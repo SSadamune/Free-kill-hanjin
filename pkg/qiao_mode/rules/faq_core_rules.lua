@@ -1,6 +1,6 @@
 -- 汉晋 FAQ 公共硬规则：
 -- 1. 10 人（及以上）局同势力上限 4 人（第 5 人起转野），统一明置、效忠与升变预演；
--- 2. 启用后置位补偿时，7 人及以上局的 7 号位起各有 1 次额外手气卡；
+-- 2. 7 人及以上局的 7 号位起按模式及设置获得手气卡或殿后标记；
 -- 3. 4 人及以下局，君主不可普通升变或死亡继位，首亮角色不获得「先驱」标记；
 -- 4. 阴阳鱼标记通用获得上限为 5 枚，统一约束所有来源。
 --
@@ -29,7 +29,7 @@ function M.seat_compensation(value)
 end
 
 function M.grant_seat_dianhou(room)
-  if room:getSettings("gameMode") ~= Modes.free or room:getSettings(M.seatLuckSetting) ~= M.seatDianhou then return end
+  if #room.players < M.MIN_COMPENSATION_SEAT or Initial.seatCompensation(room) ~= M.seatDianhou then return end
   for _, player in ipairs(room.players) do
     if player.seat >= M.MIN_COMPENSATION_SEAT then Dianhou.grant(room, player) end
   end

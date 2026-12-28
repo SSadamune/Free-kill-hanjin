@@ -1,5 +1,6 @@
 -- 通常发牌和选将时提前发牌共用本局牌堆、房间修正与手气卡额度。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local M = {
   MIN_COMPENSATION_SEAT = 7,
   seatLuckSetting = "qiao_late_seat_compensation",
@@ -94,13 +95,19 @@ function M.discard(room, player, shown)
   room:syncDrawPile()
 end
 
+function M.seatCompensation(room)
+  local mode = room:getSettings("gameMode")
+  if mode == Modes.free or Locked.isHumanVsAI(room) then
+    return room:getSettings(M.seatLuckSetting)
+  end
+  if mode == Modes.collection then return M.seatLuckCard end
+end
+
 function M.luckTime(room, player, data)
   if player.id < 0 then return 0 end
-  local mode = room:getGameMode()
-  local collection = mode.name == Modes.collection or Modes.isLocked(mode.name)
-  local base = collection and 0 or math.max(0, room:getSettings("luckTime") or 0)
+  local base = room:getSettings("gameMode") == Modes.free and math.max(0, room:getSettings("luckTime") or 0) or 0
   local late = #room.players >= M.MIN_COMPENSATION_SEAT and player.seat >= M.MIN_COMPENSATION_SEAT
-    and (collection or room:getSettings(M.seatLuckSetting) == M.seatLuckCard)
+    and M.seatCompensation(room) == M.seatLuckCard
   return base + (late and 1 or 0) + math.max(0, tonumber(data.extra_luck_time) or 0)
 end
 
