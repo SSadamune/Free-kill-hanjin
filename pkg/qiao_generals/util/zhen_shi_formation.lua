@@ -11,6 +11,7 @@
 -- 同步；距离层数由 feiyingLayers 读取真实派生来源数计算。
 local H = require "packages.hegemony.util"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
+local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
 
 local M = {}
 
@@ -86,13 +87,14 @@ end
 
 --- 按来源授予真实飞影。角色已有同名技能时，用 Player:addSkill 只追加派生
 --- 来源；首次取得时走正式 addSkill 流程。
-local function grantFeiying(target, sourceId)
+local function grantFeiying(target, sourceId, holder)
   local source = M.sourceSkill(sourceId)
   if target:hasSkill(M.FEIYING_SKILL, true, true) then
     target:addSkill(M.FEIYING_SKILL, source)
   else
     target.room:handleAddLoseSkills(target, M.FEIYING_SKILL, source, false, true)
   end
+  Derived.record(target, M.FEIYING_SKILL, source.name, M.HEYI_SKILL, { holder.id })
 end
 
 --- 按来源撤销，外部来源/其他鹤翼来源不受影响。
@@ -112,12 +114,13 @@ function M.refreshFormationSources(room)
     for i, player in ipairs(room.players) do slots[player] = tostring(i) end
     room:setTag(SOURCE_SLOTS, slots)
   end
-  local desired = {}
+  local desired, holders = {}, {}
   for _, holder in ipairs(room.players) do
     local active = holder ~= nil and not holder.dead and not holder:isRemoved()
       and holder:hasShownSkill(M.HEYI_SKILL) and M.inFormation(holder)
     if active then
       local sourceId = slots[holder]
+      holders[sourceId] = holder
       local function cover(p)
         if p == nil or p.dead or p:isRemoved() then return end
         desired[p.id] = desired[p.id] or {}
@@ -134,7 +137,7 @@ function M.refreshFormationSources(room)
     local nextSources = desired[p.id] or {}
     -- 先补新来源，再撤旧来源；过程中始终有真实技能可依。
     for sourceId in pairs(nextSources) do
-      if not current[sourceId] then grantFeiying(p, sourceId) end
+      if not current[sourceId] then grantFeiying(p, sourceId, holders[sourceId]) end
     end
     for sourceId in pairs(current) do
       if not nextSources[sourceId] then revokeFeiying(p, sourceId) end

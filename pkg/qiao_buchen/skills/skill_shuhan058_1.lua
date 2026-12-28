@@ -3,6 +3,7 @@ skill.qiaoImplemented = true
 local B = require "packages.qiao.pkg.qiao_buchen.util"
 local H = require "packages.hegemony.util"
 local F = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
+local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
 local pile = "qiao_zilei_assets"
 skill.derived_piles = { pile }
 local function full(p)
@@ -20,9 +21,13 @@ local function refresh(room)
   local source, flying = Fk.skills[skill.name], Fk.skills[F.FEIYING_SKILL]
   for _, to in ipairs(room.players) do
     local has = table.contains(to.derivative_skills[source] or {}, flying)
-    local want = not to.dead
-      and not to:isRemoved()
-      and table.find(owners, function(p) return B.same(p, to) end) ~= nil
+    local providers = {}
+    if not to.dead and not to:isRemoved() then
+      for _, p in ipairs(owners) do
+        if B.same(p, to) then table.insert(providers, p.id) end
+      end
+    end
+    local want = #providers > 0
     if want and not has then
       if to:hasSkill(flying, true, true) then
         to:addSkill(flying, source)
@@ -32,6 +37,7 @@ local function refresh(room)
     elseif has and not want then
       room:handleAddLoseSkills(to, "-" .. F.FEIYING_SKILL, source, false, true)
     end
+    if want then Derived.record(to, F.FEIYING_SKILL, skill.name, skill.name, providers) end
   end
   F.refreshLayers(room)
 end

@@ -27,7 +27,7 @@ local function setHolders(room, lord, owners)
   for name, id in pairs(owners) do
     if id ~= old[name] then
       local p = room:getPlayerById(id)
-      G.attach(room, p, name, M.skill)
+      G.attach(room, p, name, M.skill, "qiao__yunei_quhengquan", lord)
       if old[name] and old[name] ~= lord.id then room:addTableMarkIfNeed(p, gainMark(lord), name) end
     end
   end

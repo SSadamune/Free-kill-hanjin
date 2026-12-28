@@ -83,6 +83,9 @@ end
 function M.addTempSkill(room, player, skillName)
   if room == nil or player == nil or Fk.skills[skillName] == nil then return end
   room:handleAddLoseSkills(player, skillName, M.SOURCE, false, true)
+  local lord = M.lord(room)
+  require("packages.qiao.pkg.qiao_mode.rules.derived_skills").record(
+    player, skillName, M.SOURCE, M.FLAG, { (lord or player).id })
   local list = table.simpleClone(room:getTag(M.TEMP) or {})
   list[player.id] = list[player.id] or {}
   table.insertIfNeed(list[player.id], skillName)

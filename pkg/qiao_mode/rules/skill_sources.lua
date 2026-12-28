@@ -1,5 +1,6 @@
 -- 汉晋的武将牌撤技与角色直接授技共用原生接口，分别保留来源。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
 local M = {}
 M.DIRECT = "qiao__role_skill_source"
 local hiding = setmetatable({}, { __mode = "k" })
@@ -70,6 +71,7 @@ function M.install(room)
 
   if not M.installed then
     M.installed = true
+    Retinues.addChangeListener(Derived.retinues)
     addPrinted = class.addSkill
     local lose = class.loseSkill
     local getSkillNameList = class.getSkillNameList
@@ -95,7 +97,11 @@ function M.install(room)
         and (table.contains(self.player_skills, object) or not printedOnShownCard(self, object.name)) then
         source = M.DIRECT
       end
-      return addPrinted(self, skill, source)
+      local result = addPrinted(self, skill, source)
+      if source and Modes.inRoom(self.room) then
+        Derived.added(self, object, skillObject(source))
+      end
+      return result
     end
 
     function class:loseSkill(skill, source)
@@ -114,9 +120,12 @@ function M.install(room)
           table.removeOne(skills, object)
           if #skills == 0 then self.derivative_skills[origin] = nil end
         end
+        Derived.prune(self)
         return {}
       end
-      return lose(self, skill, resolved)
+      local result = lose(self, skill, resolved)
+      Derived.prune(self)
+      return result
     end
     local hide = class.hideGeneral
     function class:hideGeneral(deputy)

@@ -30,6 +30,7 @@ function M.offer(room, owner, candidates, base, mandatory)
   grants[base] = M.turnId(room)
   room:setPlayerMark(to, M.grants, grants)
   room:handleAddLoseSkills(to, variant, M.rule)
+  require("packages.qiao.pkg.qiao_mode.rules.derived_skills").record(to, variant, M.rule, base, { owner.id })
 end
 
 -- 交牌者自行挑选；“区域内”包含判定区，其余交牌使用手牌或装备牌。

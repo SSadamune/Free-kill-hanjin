@@ -61,6 +61,7 @@ function M.detachSource(room,player,name,source,noTrigger)
   if otherSource(player,skill,source) then
     table.removeOne(list,skill)
     if #list==0 then player.derivative_skills[source]=nil end
+    require("packages.qiao.pkg.qiao_mode.rules.derived_skills").prune(player)
   else
     room:handleAddLoseSkills(player,"-"..name,source,false,noTrigger or false)
   end

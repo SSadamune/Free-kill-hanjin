@@ -1,4 +1,5 @@
 local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
+local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
 local Snapshot = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
@@ -38,7 +39,7 @@ local function addVisibleGrants(room, snapshot)
   end
 end
 
-function M.attach(room, holder, name, source)
+function M.attach(room, holder, name, source, via, grantor)
   room.qiaoFaLordGrants = true
   Snapshot.registerSnapshotFilter(room, addVisibleGrants)
   holder.tag.qiao_fa_grant_instances = holder.tag.qiao_fa_grant_instances or {}
@@ -58,6 +59,7 @@ function M.attach(room, holder, name, source)
   else
     room:handleAddLoseSkills(holder, name, source, false)
   end
+  if grantor then Derived.record(holder, name, source, via, { grantor.id }) end
 end
 
 function M.detach(room, holder, name, source)
@@ -82,6 +84,7 @@ CardSkills.addChangeListener(function(room)
         and overlaps(holder, name, source) then
         holder.tag.qiao_fa_grant_instances[key] = alias
         M.attach(room, holder, name, source)
+        Derived.move(holder, name, alias, source)
         CardSkills.detachSource(room, holder, name, Fk.skills[source])
         for scope = Player.HistoryPhase, Player.HistoryGame do
           local count = holder:usedSkillTimes(name, scope)
@@ -95,6 +98,15 @@ CardSkills.addChangeListener(function(room)
   end
 end)
 
+local function showTemporary(holder, name, visible)
+  local owners = {}
+  for _, grant in ipairs(visible) do
+    if grant.skill == name then table.insert(owners, grant.source) end
+  end
+  local via = name == "qiao__skill_shu013_2" and "qiao__skill_em_shu013_2" or "qiao__skill_em_wei014_2"
+  Derived.record(holder, M.instance(holder, name, M.source), M.source, via, owners)
+end
+
 -- 已建立的平明、沉吟按授予者的下一个回合到期。即使他失去原技能也照常清算。
 function M.untilNextTurn(room, grantor, holder, name)
   local grants = grantor.tag.qiao_fa_temp_grants or {}
@@ -107,6 +119,7 @@ function M.untilNextTurn(room, grantor, holder, name)
   local visible = table.simpleClone(holder:getTableMark("qiao_fa_temp_grants"))
   table.insert(visible, { source = grantor.id, skill = name })
   room:setPlayerMark(holder, "qiao_fa_temp_grants", visible)
+  showTemporary(holder, name, visible)
 end
 
 function M.expire(room, grantor)
@@ -124,7 +137,8 @@ function M.expire(room, grantor)
           return g.id == grant.id and g.skill == grant.skill
         end)
       end)
-      if not otherSource then M.detach(room, holder, grant.skill, M.source) end
+      if otherSource then showTemporary(holder, grant.skill, visible)
+      else M.detach(room, holder, grant.skill, M.source) end
     end
   end
 end

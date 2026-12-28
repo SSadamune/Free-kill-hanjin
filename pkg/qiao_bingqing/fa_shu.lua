@@ -21,7 +21,7 @@ function M.offerKeepShu(room, victim, player, hadFlag)
   if player.dead or player:isRemoved() or not (hadFlag or victim:hasShownSkill(M.yanxi, false, true)) then return false end
   if not room:askToSkillInvoke(player, { skill_name = M.yanxi, prompt = "#qiao-yanxi-keep" }) then return false end
   room:loseHp(player, 1, M.yanxi)
-  if not player.dead then Grants.attach(room, player, M.zhanjue, Grants.source) end
+  if not player.dead then Grants.attach(room, player, M.zhanjue, Grants.source, "qiao__xutong_fuchenzhao", victim) end
   return true
 end
 

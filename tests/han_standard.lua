@@ -229,6 +229,9 @@ function Testqiao_han_standard:testDushiHiddenKillerGetsSkill()
     room:killPlayer { who = p1(), killer = p2() }
   end)
   lu.assertTrue(p2():hasSkill(DS, false, true))
+  lu.assertNotNil(table.find(p2():getTableMark("qiao_derived_skills"), function(g)
+    return g.skill == DS and g.via == DS and g.from == p1().id
+  end))
 end
 
 function Testqiao_han_standard:testJibingCountsSameKingdomIncludingSelfAndPenalizes()

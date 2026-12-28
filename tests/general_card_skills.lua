@@ -47,7 +47,10 @@ function Testqiao_general_card_skills:testGrantToMainCardThenChengzhiBonus()
   local main = player.general
   inRoom(function()
     lu.assertFalse(Exchange.cardProvidesSkill(FkTest.room, main, GUANXING))
+    local function sources() return player:getTableMark("qiao_derived_skills") end
+    lu.assertEquals(sources(), { { skill = GUANXING, via = "qiao__skill_shu012_3", from = player.id } })
     G.grant(FkTest.room, main, GUANXING)
+    lu.assertEquals(sources(), {})
     lu.assertTrue(Exchange.cardProvidesSkill(FkTest.room, main, GUANXING))
     lu.assertEquals(Exchange.skillOwner(player, GUANXING), main)
     lu.assertTrue(player:hasSkill(GUANXING))

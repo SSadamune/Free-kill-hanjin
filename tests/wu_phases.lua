@@ -265,6 +265,9 @@ function Testqiao_wu_phases:testMouduanGrantsShelieWithoutUsingIt()
 
   lu.assertTrue(p1:hasSkill(SHELIE))
   -- 只获得技能，不在此次结算中额外发动涉猎。
+  lu.assertNotNil(table.find(p1:getTableMark("qiao_derived_skills"), function(grant)
+    return grant.skill == SHELIE and grant.via == MOUDUAN and grant.from == p1.id
+  end))
   lu.assertEquals(p1:getHandcardNum(), beforeHand)
   lu.assertEquals(p1.phase, Player.Finish)
 end

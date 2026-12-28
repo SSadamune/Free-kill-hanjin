@@ -147,6 +147,9 @@ function M.addTempSkill(room, player, skillName)
   if prelighted then player:prelightSkill(skill, false) end
   if hadFake then player:loseFakeSkill(skill) end
   room:handleAddLoseSkills(player, skillName, M.SOURCE, false, true)
+  local lord = M.lord(room)
+  require("packages.qiao.pkg.qiao_mode.rules.derived_skills").record(
+    player, skillName, M.SOURCE, M.BANNER, { (lord or player).id })
   if prelighted then player:prelightSkill(skill, true) end
   -- 只有确实建立了导数来源才记账；失败时不得留下可绕开失效的假来源标记。
   if not table.contains(player.derivative_skills[Fk.skills[M.SOURCE]] or {}, skill) then

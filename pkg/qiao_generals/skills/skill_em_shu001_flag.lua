@@ -89,6 +89,8 @@ skill:addEffect("active", {
     else
       room:handleAddLoseSkills(player, chosen, skill.name, false, true)
     end
+    require("packages.qiao.pkg.qiao_mode.rules.derived_skills").record(
+      player, chosen, skill.name, skill.name, { lord.id })
     local list = room:getTag(GRANTED) or {}
     table.insert(list, { player = player.id, skill = chosen })
     room:setTag(GRANTED, list)

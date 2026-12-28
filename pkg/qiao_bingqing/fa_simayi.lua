@@ -82,7 +82,9 @@ end
 
 function M.grantSpoils(room, p, faction)
   local name = M.gifts[faction]
-  if name and not p:hasSkill(name, true) then room:handleAddLoseSkills(p, name)
+  if name and not p:hasSkill(name, true) then
+    room:handleAddLoseSkills(p, name)
+    require("packages.qiao.pkg.qiao_mode.rules.derived_skills").record(p, name, nil, M.banner, { p.id })
   else p:drawCards(3, M.flag) end
 end
 

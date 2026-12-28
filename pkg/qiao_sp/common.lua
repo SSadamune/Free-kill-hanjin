@@ -131,17 +131,15 @@ function M.syncDaixing(room)
       if M.present(player) and player:hasShownSkill("qiao__skill_wei021a_2") then
         local lord = player.kingdom ~= "unknown" and player.kingdom ~= "wild"
           and Ascension.lord_player(room, player.kingdom) or nil
-        if lord and M.present(lord) then
-          desired[lord] = true
-        else
-          desired[player] = true
-        end
+        local holder = lord and M.present(lord) and lord or player
+        desired[holder] = desired[holder] or {}
+        table.insert(desired[holder], player.id)
       end
     end
     for _, player in ipairs(room.players) do
       local list = player.derivative_skills[source]
       local hasGrant = list ~= nil and table.contains(list, jianxiong)
-      local want = desired[player] == true and not player.dead
+      local want = desired[player] and not player.dead
       if want and not hasGrant then
         if player:hasSkill("qiao__skill_wei001_1", true, true) then
           player:addSkill(jianxiong, source)
@@ -150,6 +148,10 @@ function M.syncDaixing(room)
         end
       elseif hasGrant and not want then
         CardSkills.detachSource(room, player, "qiao__skill_wei001_1", source, true)
+      end
+      if want then
+        require("packages.qiao.pkg.qiao_mode.rules.derived_skills").record(
+          player, jianxiong.name, source.name, "qiao__skill_wei021a_2", desired[player])
       end
     end
   end)

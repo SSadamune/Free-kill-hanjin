@@ -985,6 +985,9 @@ function Testqiao_wu_damage:testDimengSwapsHandsAndGrantsHaoshiUntilTargetTurnEn
   lu.assertEquals(#p(3):getCardIds(Player.Hand), 5)
   lu.assertTrue(p(2):hasSkill(HAOSHI))
   lu.assertTrue(room:hasSkill(DIMENG_EXPIRY))
+  lu.assertNotNil(table.find(p(2):getTableMark("qiao_derived_skills"), function(grant)
+    return grant.skill == HAOSHI and grant.via == DIMENG and grant.from == p(1).id
+  end))
   lu.assertEquals(p(2):getMark(DIMENG_GRANTED), 1)
 
   -- 追加另一来源；addSkill 即使已拥有同名技能也会记录 derivative source。
