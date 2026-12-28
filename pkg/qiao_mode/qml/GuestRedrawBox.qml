@@ -149,6 +149,7 @@ GraphicsBox {
   }
 
   title.text: dataModel.promptText
+  title.font.pixelSize: dataModel.promptText.includes("\n") ? 14 : 18
   width: generalArea.width + body.anchors.leftMargin + body.anchors.rightMargin
   height: body.implicitHeight + body.anchors.topMargin +
           body.anchors.bottomMargin

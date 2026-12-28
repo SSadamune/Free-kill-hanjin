@@ -8,6 +8,7 @@ local DebugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+local Privileges = require "packages.qiao.pkg.qiao_mode.rules.landlord_privileges"
 local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Draft = require "packages.qiao.pkg.qiao_yinshi.draft"
 local Opening = require "packages.qiao.pkg.qiao_yinshi.opening"
@@ -277,6 +278,8 @@ function M.create(base, name)
       -- Per-game audit of voluntary re-draws and failed replacements.
       room:setTag("qiao_guest_redraws_v1", {})
       room:setTag("qiao_guest_redraw_failures_v1", {})
+      local landlord = locked and Locked.isLandlord(room) and room.players[1]
+      if landlord then Privileges.prepare(room) end
       local answers, kingdoms, fallbacks, deferredKingdoms = Selection.choose(
         room, room.players, offers, assigned, Deferred.enabled(room))
       local freeAssign = Selection.freeAssign(room)
@@ -340,6 +343,7 @@ function M.create(base, name)
       -- Under free assignment a selected exact card may have come from another
       -- player's offers; never put any selected card back into the general pile.
       if freeAssign then unused = Selection.pruneUnused(unused, selected) end
+      if landlord then Privileges.choose(room, landlord, offers[landlord], unused) end
       Hermit.returnUnused(room, unused)
       room:setBanner("qiao_selection_finished", true)
     end
@@ -375,6 +379,7 @@ function M.create(base, name)
           room:handleAddLoseSkills(landlord, { "m_feiyang", "m_bahu" }, nil, false)
         end
         if room:getSettings(Locked.wildMarkKey) == true then Heg.addHegMark(landlord, "wild") end
+        Privileges.attach(room, landlord)
       end
     end
     -- 长驱需要的“本回合实际伤害目标”由模式级全局记录器提供，必须在第一个事件
@@ -675,6 +680,24 @@ function M.create(base, name)
       W.SwitchRow {
         _settingsKey = Locked.wildMarkKey, title = Locked.wildMarkKey,
         value = function(settings) return modeOf(settings)[Locked.wildMarkKey] == true end,
+      },
+      W.SwitchRow {
+        _settingsKey = Locked.extraSkillKey, title = Locked.extraSkillKey,
+        subTitle = "help: " .. Locked.extraSkillKey,
+        value = function(settings) return modeOf(settings)[Locked.extraSkillKey] == true end,
+      },
+    })
+    table.insert(settings, 4, W.PreferenceGroup {
+      title = "qiao_farmer_privileges",
+      W.SwitchRow {
+        _settingsKey = Locked.retinueKey, title = Locked.retinueKey,
+        subTitle = "help: " .. Locked.retinueKey,
+        value = function(settings) return modeOf(settings)[Locked.retinueKey] == true end,
+      },
+      W.SwitchRow {
+        _settingsKey = Locked.shareHandKey, title = Locked.shareHandKey,
+        subTitle = "help: " .. Locked.shareHandKey,
+        value = function(settings) return modeOf(settings)[Locked.shareHandKey] == true end,
       },
     })
   end

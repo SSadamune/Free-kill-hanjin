@@ -186,7 +186,7 @@ end
 --- 首个实例负责按实例来源授予技能；已有其他来源的同名技能时只追加本模块的
 --- 导数来源记账，不重复注册触发，也不会覆盖原有来源。
 --- @param player ServerPlayer
---- @param spec table { general: string, skill: string, origin?: "entity"|"granted"|"shared", position?: "main"|"deputy", shared_from?: integer, skillLost?: boolean }
+--- @param spec table { general: string, skill: string, origin?: "entity"|"granted"|"shared", via?: string, position?: "main"|"deputy", shared_from?: integer, skillLost?: boolean }
 --- @return table instance
 function M.grant(player, spec)
   assert(checkPlayer(player), "retinue_instances: player must be in a room")
@@ -214,6 +214,7 @@ function M.grant(player, spec)
     general = general,
     skill = skillName,
     origin = origin,
+    via = spec.via,
     position = spec.position,
     shared_from = spec.shared_from,
     skillLost = spec.skillLost,

@@ -221,7 +221,13 @@ function M.prompt(room, _, kingdom, seat)
   if kingdom then
     local key = "#QiaoChooseLockedKingdom"
     if Locked.isLandlord(room) then key = seat == 1 and "#QiaoChooseLandlord" or "#QiaoChooseFarmer" end
-    return key .. suffix .. ":::" .. Ban.kingdomLabel(kingdom) .. ":seat#" .. seat
+    local label = Ban.kingdomLabel(kingdom)
+    local retinue = key == "#QiaoChooseFarmer" and room:getTag(Locked.retinueKey)
+    if retinue then
+      key = "#QiaoChooseFarmerRetinue"
+      label = label .. "　额外兵种：" .. Fk:translate(retinue)
+    end
+    return key .. suffix .. ":::" .. label .. ":seat#" .. seat
   end
   local banned = room:getBanner("qiao_banned_kingdoms") or {}
   return "#QiaoChooseGeneralsBans" .. suffix .. ":::" .. (#banned > 0 and kingdomList(banned) or "无")

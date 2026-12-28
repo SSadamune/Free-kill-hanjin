@@ -20,6 +20,7 @@ local SunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
 local GongsunYuan = require "packages.qiao.pkg.qiao_buchen.gongsunyuan"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
+local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
@@ -344,6 +345,7 @@ local watched = {
   [Duanchang.PRIVATE_MARK] = true,
   ["@qiao_zhongping_cards"] = true, -- 技能卡由「拥有」汇总，拦截原生标记。
   [Derived.MARK] = true,
+  [Locked.extraSkillKey] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
   [SP.ZHUKOU_DONE] = true,
@@ -602,7 +604,12 @@ local function appendDerived(states, player)
     end
     local from = room:getPlayerById(grant.from)
     local owner = grant.from == player.id and "自己的" or from and seat(from) or ""
-    if grant.via then
+    if grant.via == Locked.extraSkillKey then
+      local general = player:getTableMark(Locked.extraSkillKey).general
+      table.insertIfNeed(item.sources, "地主特权·额外技能" .. (general and "（" .. Fk:translate(general) .. "）" or ""))
+    elseif grant.via == Locked.retinueKey then
+      table.insertIfNeed(item.sources, "农民特权·额外兵种")
+    elseif grant.via then
       table.insertIfNeed(item.sources, owner .. "〖" .. Fk:translate(grant.via) .. "〗")
     else
       item.direct = true

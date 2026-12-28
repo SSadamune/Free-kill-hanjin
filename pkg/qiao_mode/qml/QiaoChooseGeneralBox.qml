@@ -9,6 +9,7 @@ ChooseGeneralBox {
   // The native buttons expect roomScene in their context. CustomDialog creates
   // this box outside the room's QML context, so supply the current room here.
   readonly property Item roomScene: Ltk.roomScene
+  title.font.pixelSize: dataModel.promptText.includes("\n") ? 14 : 18
 
   SelectionBoxFit { box: root }
   SelectionGeneralTooltip { box: root }

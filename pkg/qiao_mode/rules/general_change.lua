@@ -154,24 +154,30 @@ local function chooseCandidate(room, player, isDeputy, shown, options)
   local ask = options.ask_dialog or room.askToCustomDialog
   local reply = ask(room, player, {
     skill_name = options.skill_name or "change_general",
+    timeout = options.timeout,
     component = {
       url = "packages/qiao/pkg/qiao_mode/qml/GeneralChangeBox.qml",
       prop = {
         candidates = shown,
         cancelable = options.cancelable ~= false,
         actions = options.actions or {},
+        skillChoices = options.skill_choices,
         searchable = options.searchable,
         prompt = options.prompt or "#qiao_change_general-choose",
         guestIllustrations = guestIllustrations,
         guestFactions = guestFactions, personalFactions = personalFactions,
         commanderDetails = commanderDetails,
-        partner = Fk.generals[partner] and partner or "",
+        partner = not options.skill_choices and Fk.generals[partner] and partner or "",
         isDeputy = isDeputy,
         aiReplacement = options.ai_replacement == true,
       },
     },
   })
   if type(reply) == "table" and type(reply.general) == "string" and table.contains(shown, reply.general) then
+    if options.skill_choices then
+      if table.contains(options.skill_choices[reply.general], reply.action) then return reply.general, reply.action end
+      return
+    end
     if not options.actions or table.contains(options.actions, reply.action) then
       return reply.general, reply.action
     end

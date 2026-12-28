@@ -18,6 +18,8 @@ GraphicsBox {
   property bool searchable: false
   property var refreshState: null
   property var actions: []
+  property var skillChoices: null
+  readonly property var availableActions: skillChoices ? (skillChoices[selectedName] ?? []) : actions
   required property var candidates
   required property string prompt
   // Keep the recorded request shape. The card reads the room presentation.
@@ -34,7 +36,7 @@ GraphicsBox {
     Math.max(1, Math.floor(((parent?.width ?? 740) - 44) / 104)))
 
   title.text: searchable ? "" : Ltk.processPrompt(prompt)
-  width: Math.max(refreshState ? 360 : 300, columns * 104 + 44)
+  width: Math.max(skillChoices ? 510 : refreshState ? 360 : 300, columns * 104 + 44)
   height: grid.height + grid.anchors.topMargin + 60
 
   function matchesPartner(name) {
@@ -184,13 +186,13 @@ GraphicsBox {
     spacing: 8
 
     MetroButton {
-      visible: root.actions.length === 0
+      visible: !root.skillChoices && root.actions.length === 0
       enabled: root.selectedName !== ""
       text: Lua.tr("OK")
       onClicked: Ltk.roomModel.replyToServer({ general: root.selectedName })
     }
     Repeater {
-      model: root.actions
+      model: root.availableActions
       delegate: MetroButton {
         required property string modelData
         enabled: root.selectedName !== ""
@@ -200,7 +202,7 @@ GraphicsBox {
     }
     MetroButton {
       visible: root.cancelable
-      text: Lua.tr("Cancel")
+      text: root.skillChoices ? "放弃" : Lua.tr("Cancel")
       onClicked: Ltk.roomModel.replyToServer("__cancel")
     }
   }

@@ -99,7 +99,7 @@ function M.retinues(player)
   for _, instance in ipairs(R.instances(player)) do
     if instance.origin ~= "entity" and not instance.skillLost then
       table.insert(entries, { name = instance.skill, source = R.SOURCE_SKILL,
-        via = instance.shared_from and "qiao__skill_qun024_2" or "qiao__skill_qun024_1",
+        via = instance.via or (instance.shared_from and "qiao__skill_qun024_2" or "qiao__skill_qun024_1"),
         owners = { instance.shared_from or player.id } })
     end
   end
