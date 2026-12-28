@@ -185,12 +185,13 @@ end
 
 local function humanAdjustment(ai, target, support)
   if not M.isHumanSeat(ai, target) then return 0 end
-  local base = 0.05
+  local friendliness = Personality.axis(ai, "humanAttitude")
   if Locked.isHumanVsAI(ai.room) then
-    base = support and 0.15 or (Control.isRobot(ai.player) and 0.5 or 0.1)
+    -- 攻击按负态度排序，仇恨修正取反后加到态度上。
+    if not support and Control.isRobot(ai.player) then return 0.25 * friendliness - 0.15 end
+    return 0.20 * friendliness + (support and 0.15 or -0.10)
   end
-  local adjustment = 0.20 * Personality.axis(ai, "humanAttitude")
-  return adjustment + (support and base or -base)
+  return 0.20 * friendliness + (support and 0.05 or -0.05)
 end
 
 -- Human preference adds to the resulting attitude even at the extremes

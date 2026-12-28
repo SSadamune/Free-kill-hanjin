@@ -1465,18 +1465,27 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     room.settings._mode = { [Locked.ruleKey] = Locked.humanVsAI }
     checkAttackBonus(0.25)
     room.settings.gameMode = Modes.locked
-    checkAttackBonus(0.70)
+    checkAttackBonus(0.40)
     checkSupportBonus(-0.05)
     lu.assertEquals(chooseAlly(), { ally.id })
     ai.personalityAxes = { humanAttitude = 0 }
-    checkAttackBonus(0.5)
+    checkAttackBonus(0.15)
     checkSupportBonus(0.15)
     lu.assertEquals(chooseAlly(), { otherAlly.id })
+    ai.personalityAxes = { humanAttitude = 0.6 }
+    checkAttackBonus(0)
     ai.personalityAxes = { humanAttitude = 1 }
     otherEnemy.serverplayer:setState(fk.Player_Trust)
     room.settings.gameMode = Modes.humanVsAI
-    checkAttackBonus(0.30)
+    checkAttackBonus(-0.10)
     checkSupportBonus(0.35)
+    -- 同等收益下，极友好的机器人优先攻击电脑，中立机器人优先攻击真人。
+    room:setPlayerProperty(player, "phase", Player.Play)
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { enemy.id })
+    ai.personalityAxes = { humanAttitude = 0 }
+    lu.assertEquals(reply(player, "PlayCard", {}).targets, { otherEnemy.id })
+    room:setPlayerProperty(player, "phase", Player.NotActive)
+    ai.personalityAxes = { humanAttitude = 1 }
     player.serverplayer:setState(fk.Player_Trust)
     checkAttackBonus(-0.10)
     ai.personalityAxes = { humanAttitude = 0 }
@@ -1806,8 +1815,10 @@ function Testqiao_robot_ai:testHiddenAndHumanAttitudeAdjustmentsStack()
     player.serverplayer:setState(fk.Player_Robot)
     ai.personalityAxes = { humanAttitude = 1, risk = -1 }
     lu.assertEquals(hidden.side(ai, hiddenHuman), "enemy")
-    lu.assertAlmostEquals(ai:attitude(hiddenHuman), -1.3, 1e-8)
+    lu.assertAlmostEquals(ai:attitude(hiddenHuman), -0.90, 1e-8)
     lu.assertNotNil(cards.attackValue(ai, duel, hiddenHuman))
+    ai.personalityAxes = { humanAttitude = 0, risk = -1 }
+    lu.assertAlmostEquals(ai:attitude(hiddenHuman), -1.15, 1e-8)
     lu.assertEquals(reply(player, "PlayCard", {}).targets, { hiddenHuman.id })
   end)
 end
