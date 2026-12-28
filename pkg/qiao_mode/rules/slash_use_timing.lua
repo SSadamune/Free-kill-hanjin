@@ -1,5 +1,7 @@
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
+-- 仅用于展示本阶段〖正一〗对已用次数的实际调整，次数本身由阶段历史提供。
+M.zhengyiDelta = "qiao_han061_zhengyi_delta-phase"
 
 local idleUses = setmetatable({}, { __mode = "k" })
 local idleReplies = setmetatable({}, { __mode = "k" })

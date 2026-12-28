@@ -142,6 +142,11 @@ function Testqiao_miaoxian_han:testFenyeMovesCommanderAndOpensLuoshui()
   end, han)
 end
 
+local function slashStatus(player)
+  local states = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(player)
+  return table.find(states, function(entry) return entry.id == "slash_count" end)
+end
+
 function Testqiao_miaoxian_han:testZhengyiDoesNotInventTurnHistory()
   T.run(function(room, p, a)
     T.install(p, "han061")
@@ -155,7 +160,13 @@ function Testqiao_miaoxian_han:testZhengyiDoesNotInventTurnHistory()
       local function finish()
         room.logic:trigger(fk.CardUseFinished, a, { from = a, card = Fk:cloneCard("qiao__crossbow"), tos = { a } })
       end
+      lu.assertNil(slashStatus(a))
       finish()
+      lu.assertNil(slashStatus(p))
+      local spent = slashStatus(a)
+      lu.assertEquals(spent.value, "1/1")
+      lu.assertEquals(spent.valueParts, { { text = "1", tone = "loss" }, { text = "/" }, { text = "1" } })
+      lu.assertEquals(spent.tooltipLines[2], { label = "正一 计次", value = "+1", tone = "loss" })
       lu.assertEquals({ Slash.remainingUses(a, Player.HistoryPhase) }, { 0, 1, 1 })
       lu.assertEquals(a:usedCardTimes("slash", Player.HistoryTurn), 0)
       choice = "qiao-zhengyi-reset"
@@ -164,6 +175,14 @@ function Testqiao_miaoxian_han:testZhengyiDoesNotInventTurnHistory()
       room:clearHistory(Player.HistoryTurn)
       finish()
       lu.assertEquals(a:usedCardTimes("slash", Player.HistoryPhase), 0)
+      local reset = slashStatus(a)
+      lu.assertEquals(reset.value, "0/1")
+      lu.assertEquals(reset.valueParts, { { text = "0", tone = "gain" }, { text = "/" }, { text = "1" } })
+      lu.assertEquals(reset.tooltipLines[2], { label = "正一 计次", value = "−1", tone = "gain" })
+      a:addCardUseHistory("slash", 1)
+      lu.assertEquals(slashStatus(a).valueParts[1], { text = "1", tone = "loss" })
+      room:clearHistory(Player.HistoryPhase)
+      lu.assertNil(slashStatus(a))
     end)
   end, han)
 end
@@ -256,7 +275,35 @@ function Testqiao_miaoxian_han:testZhengyiConsumesAllRemainingSlashes()
       T.play(room, a, blade, { a })
     end)
     lu.assertEquals({ Slash.remainingUses(a, Player.HistoryPhase) }, { 0, 3, 3 })
+    local spent = slashStatus(a)
+    lu.assertEquals(spent.value, "3/3")
+    lu.assertEquals(spent.valueParts[1], { text = "3", tone = "loss" })
+    lu.assertEquals(spent.valueParts[3], { text = "3", tone = "gain" })
+    lu.assertStrContains(spent.description, "正一 计次+2")
     lu.assertEquals(a:usedCardTimes("slash", Player.HistoryTurn), 1)
+  end, han)
+end
+
+function Testqiao_miaoxian_han:testZhengyiResetKeepsReducedLimitSeparate()
+  T.run(function(room, p, a)
+    T.install(p, "han061")
+    T.clear(a)
+    room.current, a.phase = a, Player.Play
+    for _ = 1, a.maxHp do T.give(a) end
+    a:addCardUseHistory("slash", 2)
+    room:setPlayerMark(a, require("packages.qiao.pkg.qiao_sp.common").XIACE_MINUS_MARK, 1)
+    T.with(room, "qiao__skill_han061_1", {
+      askToChoice = function() return "qiao-zhengyi-reset" end,
+    }, function()
+      T.play(room, a, T.give(a, "qiao__blade"), { a })
+    end)
+    local reset = slashStatus(a)
+    lu.assertEquals(reset.valueParts[1], { text = "0", tone = "gain" })
+    lu.assertEquals(reset.valueParts[3], { text = "0", tone = "loss" })
+    lu.assertStrContains(reset.description, "正一 计次−2")
+    lu.assertEquals(a:usedCardTimes("slash", Player.HistoryTurn), 2)
+    room:clearHistory(Player.HistoryPhase)
+    lu.assertNotStrContains(slashStatus(a).description, "正一")
   end, han)
 end
 

@@ -25,7 +25,11 @@ skill:addEffect(fk.CardUseFinished, {
       target:addCardUseHistory("slash", 1)
       target:addCardUseHistory("slash", -1)
     end
-    target:setCardUseHistory("slash", consume and math.max(used, Slash.regularLimit(target)) or 0, Player.HistoryPhase)
+    local adjusted = consume and math.max(used, Slash.regularLimit(target)) or 0
+    target:setCardUseHistory("slash", adjusted, Player.HistoryPhase)
+    if adjusted ~= used then
+      player.room:setPlayerMark(target, Slash.zhengyiDelta, adjusted - used)
+    end
   end,
 })
 

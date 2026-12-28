@@ -1064,6 +1064,19 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       lu.assertTrue(has("QiaoSeatStatusChanged", players[2].id))
       lu.assertFalse(has("QiaoSkillStatusChanged"))
       local owner, partner, nextPartner = players[1], players[2], players[3]
+      local zhengyi = require("packages.qiao.pkg.qiao_mode.rules.slash_use_timing").zhengyiDelta
+      local function slashStatus()
+        return table.find(client:skillStates(owner.id), function(entry) return entry.id == "slash_count" end)
+      end
+      owner.phase = Player.Play
+      client:setCardUseHistory({ owner.id, "slash", 0, Player.HistoryPhase })
+      assertMarkRefresh(owner, zhengyi, -1, { owner.id })
+      lu.assertEquals(slashStatus().valueParts[1], { text = "0", tone = "gain" })
+      client:setCardUseHistory({ owner.id, "slash", 1, Player.HistoryPhase })
+      assertMarkRefresh(owner, zhengyi, 1, { owner.id })
+      lu.assertEquals(slashStatus().valueParts[1], { text = "1", tone = "loss" })
+      assertMarkRefresh(owner, zhengyi, 0, { owner.id })
+      lu.assertNil(slashStatus())
       local sunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
       assertMarkRefresh(owner, sunChen.pile, { "qiao_heg__wei003" }, { owner.id })
       lu.assertFalse(has("SetPlayerMark", owner.id))

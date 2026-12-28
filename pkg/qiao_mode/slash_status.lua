@@ -36,7 +36,7 @@ local bypassEffects = {
 }
 
 local watched = {
-  [tianyiWin] = true, [zhaxiang] = true,
+  [tianyiWin] = true, [zhaxiang] = true, [SlashTiming.zhengyiDelta] = true,
   [SP.ANGUO_STATE] = true, [Quan.JUEYAN_SLASH_MARK] = true,
   [SP.XIACE_MINUS_MARK] = true, [SP.ZXC_SLASH_SPENT] = true, [SP.ZXC_SLASH_REFUND] = true,
   [Wei.kills] = true, ["qiao_han023_chujian-phase"] = true,
@@ -99,6 +99,8 @@ function M.forPlayer(player)
 
   addLimit("qiao__skill_jin058_1", -xiace)
   addDelta("qiao__skill_shu042_1", "计次", -player:getMark(SP.ZXC_SLASH_REFUND), false)
+  local zhengyi = player:getMark(SlashTiming.zhengyiDelta)
+  addDelta("qiao__skill_han061_1", "计次", zhengyi, false)
   for _, mod in ipairs(mods) do
     local skeleton = mod:getSkeleton()
     local name = skeleton and skeleton.name
@@ -144,11 +146,18 @@ function M.forPlayer(player)
   table.insert(lines, 1, { label = "用杀次数 ", value = tostring(used), tone = "base" })
   table.insert(details, 1, "用杀次数 " .. used)
   local x, y = used, math.max(0, limit)
+  -- 阶段历史已含〖正一〗的调整。重置后再次用尽额度时，仍优先提示次数已满。
+  local usedTone
+  if zhengyi < 0 and (x == 0 or x < y) then
+    usedTone = "gain"
+  elseif x >= y or zhengyi > 0 then
+    usedTone = "loss"
+  end
   return {
     id = "slash_count", title = Fk:translate(title), value = ("%d/%d"):format(x, y),
     parameterized = true, description = table.concat(details, "\n"), tooltipLines = lines,
     valueParts = {
-      { text = tostring(x), tone = x >= y and "loss" or nil },
+      { text = tostring(x), tone = usedTone },
       { text = "/" },
       { text = tostring(y), tone = y > 1 and "gain" or y < 1 and "loss" or nil },
     },
