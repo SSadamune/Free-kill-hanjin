@@ -43,8 +43,7 @@ GraphicsBox {
 
   property bool waitingForRedraw: false
   readonly property var yinshi: dataModel.extraData.yinshi
-  readonly property bool decidingRenwo: !!yinshi?.pending
-  readonly property bool choosing: !waitingForRedraw && !exchanging && !decidingRenwo && !yinshi?.opening?.running
+  readonly property bool choosing: !waitingForRedraw && !exchanging && !yinshi?.opening?.running
   property bool exchanging: false
   property var exchangeCards: []
 
@@ -68,8 +67,6 @@ GraphicsBox {
     if (waitingForRedraw) return;
     if (action === "ys002" && !exchanging) {
       exchanging = true;
-      dataModel.resultInt = [];
-      arrangeCards();
       return;
     }
     waitingForRedraw = true;
@@ -88,9 +85,9 @@ GraphicsBox {
   // 隐士换牌可能带来新客将。仅为出现过重抽按钮的行留位，重抽后不收起。
   function reserveRedrawSpace() {
     const { offers, guests } = dataModel.extraData;
-    if (decidingRenwo || !guests?.length) return;
+    const blocked = yinshi?.blocked;
     offers.forEach((name, index) => {
-      if (!guests.includes(name)) return;
+      if (!guests?.includes?.(name) && !blocked?.[name]) return;
       if (index < columns) firstRowExtra = redrawHeight + redrawGap;
       else secondRowExtra = redrawHeight + redrawGap;
     });
@@ -104,7 +101,6 @@ GraphicsBox {
     if (message[0] === "yinshi") {
       const update = message[1];
       const before = dataModel.extraData.offers;
-      const previous = yinshi;
       dataModel.extraData = update;
       reserveRedrawSpace();
       update.offers.forEach((name, i) => {
@@ -114,7 +110,7 @@ GraphicsBox {
         }
       });
       // 旁人发动〖肇始〗只更新座次和补偿，保留本人的配将与护民草选。
-      if (waitingForRedraw || previous?.pending !== yinshi.pending) stopExchange();
+      if (waitingForRedraw) stopExchange();
       waitingForRedraw = false;
       Qt.callLater(arrangeCards);
       return;
@@ -144,7 +140,7 @@ GraphicsBox {
     QiaoFreeAssign {}
   }
 
-  title.text: decidingRenwo ? dataModel.promptText.replace(/^选择主将与副将/, "嵇康〖任我〗") : dataModel.promptText
+  title.text: dataModel.promptText
   width: generalArea.width + body.anchors.leftMargin + body.anchors.rightMargin
   height: body.implicitHeight + body.anchors.topMargin +
           body.anchors.bottomMargin
@@ -192,7 +188,6 @@ GraphicsBox {
 
     Item {
       objectName: "qiaoSelectionSlots"
-      visible: !root.decidingRenwo
       width: parent.width
       // A selected guest keeps its redraw button below the card.
       height: root.cardHeight + Math.max(root.firstRowExtra, root.secondRowExtra) + 12
@@ -231,7 +226,6 @@ GraphicsBox {
 
     Item {
       id: buttonArea
-      visible: !root.decidingRenwo
       width: parent.width
       height: 40
 
@@ -294,20 +288,20 @@ GraphicsBox {
       readonly property var removal: root.yinshi?.removed?.[original]
       readonly property bool consumed: !!removal
       readonly property bool activated: removal === true && hermitCode !== "" && hermitCode !== "ys005"
-      readonly property bool declined: hermitCode === "ys006" && !root.decidingRenwo && !consumed
+      readonly property bool blocked: !!root.yinshi?.blocked?.[generalName]
       personalFactions: root.yinshi?.factions?.[generalName]
       chosenInBox: root.exchanging && root.exchangeCards.includes(original)
       selectable: {
-        if (consumed) return false;
+        if (consumed || blocked) return false;
         if (root.exchanging) return root.canExchange(original);
-        if (root.yinshi?.pending || (hermitCode && hermitCode !== "ys005")) return true;
+        if (hermitCode && hermitCode !== "ys005") return true;
         const result = root.dataModel.resultInt?.map(e => Number(e));
         if (result) {
           return result.includes(index) || root.dataModel.generalFilter(index);
         }
         return false;
       }
-      draggable: root.choosing && !consumed && (!hermitCode || hermitCode === "ys005")
+      draggable: root.choosing && !consumed && !blocked && (!hermitCode || hermitCode === "ys005")
         && (!root.draggingCard || root.draggingCard === this)
 
       // 与武将牌平级，圆钮独立接收触摸，避免同时打开牌面详情。
@@ -319,7 +313,6 @@ GraphicsBox {
         z: 4
         text: ({ ys001: "肇始", ys002: "护民", ys003: "纡料", ys004: "谦示", ys006: "任我" })[card.hermitCode] ?? ""
         visible: text !== "" && !card.consumed && !root.exchanging
-          && (root.decidingRenwo ? card.hermitCode === "ys006" : card.hermitCode !== "ys006")
         enabled: !root.waitingForRedraw && yinshiChoices.choices.includes(card.hermitCode)
         onClicked: root.act(card.hermitCode)
       }
@@ -333,7 +326,7 @@ GraphicsBox {
         height: 22
         radius: 4
         color: "#dd25190f"
-        visible: !root.decidingRenwo && !root.exchanging && !card.dragging && !card.activated
+        visible: !root.exchanging && !card.dragging && !card.activated
           && (card.consumed || card.hermitCode === "ys005")
         Text {
           id: statusText
@@ -345,20 +338,11 @@ GraphicsBox {
         }
       }
 
-      Rectangle {
-        objectName: "qiaoRenwoMask-" + card.index
-        anchors.fill: parent
-        visible: card.declined
-        z: 3
-        color: "black"
-        opacity: 0.48
-      }
-
-      // 沿用原生 CardItem.prohibitText 的竖排水印，独立于武将牌的置灰和蒙版。
+      // 沿用原生 CardItem.prohibitText 的竖排水印。
       Text {
         parent: root
         objectName: "qiaoYinshiWatermark-" + card.index
-        visible: card.activated || card.declined
+        visible: card.activated
         x: card.x + (card.width - width) / 2
         y: card.y + (card.height - height) / 2
         z: 4
@@ -372,8 +356,8 @@ GraphicsBox {
         opacity: 0.9
         color: "snow"
         style: Text.Outline
-        styleColor: card.activated ? "#00ac49" : "red"
-        text: card.activated ? "已发动" : "已拒绝发动"
+        styleColor: "#00ac49"
+        text: "已发动"
       }
 
       MetroButton {
@@ -384,8 +368,8 @@ GraphicsBox {
         width: 80
         height: root.redrawHeight
         z: 4
-        visible: !card.dragging && !root.decidingRenwo && !root.exchanging
-          && !!root.dataModel.extraData.guests?.includes?.(card.original)
+        visible: !card.dragging && !root.exchanging && !card.consumed
+          && (card.blocked || !!root.dataModel.extraData.guests?.includes?.(card.original))
         enabled: root.choosing && !card.consumed
         text: "重抽"
         onClicked: {
@@ -395,15 +379,16 @@ GraphicsBox {
       }
 
       onClicked: {
-        if (!selectable || root.waitingForRedraw) return;
+        if (consumed || root.waitingForRedraw) return;
+        if (!root.exchanging && (blocked || (hermitCode && hermitCode !== "ys005"))) {
+          root.scene.showInfoPopup(Qt.createComponent("LunarLtk.Pages.InfoPopups", "GeneralDetail"),
+            { generals: [generalName] });
+          return;
+        }
+        if (!selectable) return;
         if (root.exchanging) {
           root.exchangeCards = root.exchangeCards.includes(original)
             ? root.exchangeCards.filter(n => n !== original) : [...root.exchangeCards, original];
-          return;
-        }
-        if (root.yinshi?.pending || (hermitCode && hermitCode !== "ys005")) {
-          root.scene.showInfoPopup(Qt.createComponent("LunarLtk.Pages.InfoPopups", "GeneralDetail"),
-            { generals: [generalName] });
           return;
         }
         if (!root.choosing) return;

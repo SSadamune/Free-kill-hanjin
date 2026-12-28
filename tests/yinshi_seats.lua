@@ -56,7 +56,7 @@ local function play(spec, check)
   local special = { [H.ys001] = { 4, width } }
   if spec.early then special[H.ys003] = { spec.early, 6 } end
   if spec.running then special[H.ys004] = { 6, 7 } end
-  if spec.pending then special[H.ys006] = { 6, 7 } end
+  if spec.jikang then special[H.ys006] = { 6, 7 } end
   local action = Fk.game_modes[Modes.collection].logic().action
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4, 5, 6, 7, 8 })
   if spec.bots then
@@ -90,7 +90,7 @@ local function play(spec, check)
           table.sort(list)
           table.insert(list, #list + 1 - 5 * (width - 2), guest)
         elseif H.code(list[1]) and type(list[#list]) == "number" then
-          flow.reserve = spec.pending
+          flow.reserve = spec.jikang
           for name, pos in pairs(special) do
             local i, j = table.indexOf(list, name), #list - (pos[1] - 1) * width - pos[2] + 1
             assert(i > 0)
@@ -321,10 +321,17 @@ local function premature(flow, owner, other)
   lu.assertEquals({ other:getMark("__heg_general"), other:getMark("__heg_deputy") }, original)
 end
 
-function Testqiao_yinshi_seats:testPendingRenwoCannotSubmitFinalPair()
-  play({ pending = true }, function(f, owner, other)
-    lu.assertTrue(extra(f, other).pending)
-    premature(f, owner, other)
+function Testqiao_yinshi_seats:testConfirmWithoutRenwoClosesBothSkills()
+  play({ jikang = true }, function(f, owner, other)
+    lu.assertTrue(table.contains(extra(f, other).actions, "ys006"))
+    local pair = f.req.default_reply[other.id]
+    local submitted = { pair[2], pair[1] }
+    answer(f, other, submitted)
+    lu.assertFalse(table.contains(extra(f, owner).actions, "ys001"))
+    f.room:handleUpdateMini(other.id, { other.id, "updatemini", "yinshi", "ys006" })
+    finish(f)
+    lu.assertFalse(H.renwo(other))
+    lu.assertEquals({ other:getMark("__heg_general"), other:getMark("__heg_deputy") }, submitted)
   end)
 end
 

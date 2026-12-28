@@ -180,9 +180,9 @@ function Testqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
     local state = session.states[p]
     local prop = req.data[p.id].component.model.prop
     lu.assertEquals(prop.generals, state.offers[p])
-    lu.assertTrue(prop.extraData.yinshi.pending)
+    lu.assertItemsEquals(prop.extraData.yinshi.actions, { "ys002", "ys006" })
     lu.assertEquals(#prop.extraData.yinshi.factions[huatuo], 5)
-    lu.assertFalse(act(p, "ys002", caocao))
+    lu.assertEquals(prop.extraData.yinshi.exchange[caocao], { "wei" })
     lu.assertNil(updates[a])
     lu.assertFalse(Selection.canPair(room, caocao, lvbu, nil, p))
     lu.assertTrue(act(p, "ys006"))
@@ -201,11 +201,11 @@ function Testqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
     lu.assertTrue(Guest.enteredAsGuest(room, caocao))
     Guest.recordEntry(room, caocao, "wei", p)
     lu.assertFalse(Guest.enteredAsGuest(room, caocao))
-    lu.assertFalse(act(p, "decline"))
+    lu.assertFalse(act(p, "ys006"))
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoDeclineReplacesOnlyInvalid()
+function Testqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation()
   run(function(room, p)
     banWeiShu(room)
     local settings = room.getSettings
@@ -215,19 +215,73 @@ function Testqiao_yinshi_selection:testRenwoDeclineReplacesOnlyInvalid()
     end
     room.general_pile = { id("wu002"), id("wu003"), id("qun006") }
     local list = { H.ys006, caocao, H.ys001, xiahou, huatuo, lvbu, xiaoqiao }
-    local session, req, updates = request(room, { [p] = list })
+    local _, req, updates = request(room, { [p] = list })
     local prop = req.data[p.id].component.model.prop
     lu.assertEquals(prop.extraData.yinshi.factions[caocao], { "wei" })
-    lu.assertFalse(act(p, "ys001"))
-    lu.assertTrue(act(p, "decline"))
-    lu.assertFalse(H.renwo(p))
-    lu.assertFalse(updates[p].yinshi.pending)
-    lu.assertTrue(table.contains(updates[p].yinshi.actions, "ys001"))
-    lu.assertEquals({ list[1], list[3], list[5], list[6], list[7] }, { H.ys006, H.ys001, huatuo, lvbu, xiaoqiao })
+    local extra = prop.extraData
+    local rule = Fk.choose_general_rule.qiao_heg_pair
+    lu.assertEquals(extra.yinshi.blocked, { [caocao] = true, [xiahou] = true })
+    lu.assertFalse(rule.card_filter(caocao, {}, nil, extra))
+    lu.assertTrue(rule.feasible({ huatuo, lvbu }, nil, extra))
+    lu.assertTrue(table.contains(extra.yinshi.actions, "ys001"))
+    lu.assertFalse(Draft.update(p, { "redraw", "4", caocao }))
+    lu.assertFalse(Draft.update(p, { "redraw", "5", huatuo }))
+    lu.assertTrue(Draft.update(p, { "redraw", "2", caocao }))
+    lu.assertTrue(Discard.contains(room, caocao))
     lu.assertNotEquals(list[2], caocao)
-    lu.assertNotEquals(list[4], xiahou)
-    lu.assertEquals(#list, 7)
+    lu.assertNotNil(Guest.factionsOf(room, list[2], p))
+    lu.assertEquals(updates[p].yinshi.blocked, { [xiahou] = true })
+    lu.assertFalse(Draft.update(p, { "redraw", "2", caocao }))
+    lu.assertFalse(H.renwo(p))
+    local replacement = list[2]
+    lu.assertTrue(act(p, "ys006"))
+    lu.assertEquals(list, { replacement, H.ys001, xiahou, huatuo, lvbu, xiaoqiao })
+    lu.assertEquals(updates[p].yinshi.blocked, {})
+    lu.assertTrue(updates[p].yinshi.removed[H.ys006])
+    lu.assertTrue(rule.card_filter(xiahou, {}, nil, updates[p]))
+    lu.assertTrue(rule.feasible({ huatuo, lvbu }, nil, updates[p]))
+    lu.assertFalse(Draft.update(p, { "redraw", "4", xiahou }))
     lu.assertFalse(act(p, "ys006"))
+  end)
+end
+
+function Testqiao_yinshi_selection:testRenwoRedrawWithNoPairAndGuestEnabled()
+  run(function(room, p)
+    banWeiShu(room)
+    room.general_pile = {}
+    room.qiaoYinshiReserves = { [p] = { lvbu, huatuo } }
+    local list = { H.ys006, caocao, xiahou }
+    local session, req, updates = request(room, { [p] = list })
+    local extra = req.data[p.id].component.model.prop.extraData
+    lu.assertEquals(extra.guests, { caocao })
+    lu.assertEquals(extra.yinshi.blocked, { [xiahou] = true })
+    lu.assertEquals(req.default_reply[p.id], {})
+    lu.assertTrue(Draft.update(p, { "redraw", "3", xiahou }))
+    lu.assertEquals(#room.qiaoYinshiReserves[p], 1)
+    lu.assertFalse(table.contains(room.qiaoYinshiReserves[p], list[3]))
+    lu.assertEquals(updates[p].yinshi.blocked, {})
+    lu.assertTrue(table.contains(updates[p].yinshi.actions, "ys006"))
+    lu.assertEquals(req.default_reply[p.id], { caocao, list[3] })
+    lu.assertNotNil(Offers.canPair(p, session.states[p]))
+  end)
+end
+
+function Testqiao_yinshi_selection:testRenwoInvalidReplyDoesNotKeepBlockedSlotsAfterReforge()
+  run(function(room, p)
+    banWeiShu(room)
+    room.general_pile = {}
+    room.qiaoYinshiReserves = { [p] = { lvbu } }
+    local session, req = request(room, { [p] = { H.ys006, xiahou, huatuo } })
+    function req:getResult(player)
+      if player == p then return { xiahou, huatuo } end
+      return self.default_reply[player.id]
+    end
+    local answers = Draft.finish(room, session)
+    lu.assertEquals(answers[p], {})
+    lu.assertFalse(H.renwo(p))
+    lu.assertItemsEquals(session.states[p].offers[p], { huatuo, lvbu })
+    lu.assertTrue(Discard.contains(room, xiahou))
+    lu.assertNil(room.qiaoYinshiReserves)
   end)
 end
 

@@ -13,7 +13,7 @@ local function live(state, player)
 end
 
 local function validReply(player, state, reply)
-  if state.pending or type(reply) ~= "table" then return false end
+  if type(reply) ~= "table" then return false end
   local opening = Opening.view(player.room, player)
   if opening and opening.running then return false end
   local names = Selection.decode(reply)
@@ -33,12 +33,11 @@ local function canRotate(player, state)
 end
 
 local function actions(player, state, opening)
-  if state.pending then return { "ys006", "decline" } end
   local available = table.simpleClone(opening and opening.actions or {})
   if opening and opening.running then return available end
   for _, name in ipairs(state.offers[player]) do
     local code = Hermit.code(name)
-    if code == "ys001" and canRotate(player, state) or code == "ys002" or code == "ys003"
+    if code == "ys001" and canRotate(player, state) or code == "ys002" or code == "ys003" or code == "ys006"
       or code == "ys004" and not (opening and opening.fixed) then table.insert(available, code) end
   end
   if not Offers.canPair(player, state) then table.insert(available, "reforge") end
@@ -56,14 +55,14 @@ local function updateSlots(player, state)
 end
 
 local function personalFactions(player, state, extra)
-  if not (state.pending or Hermit.renwo(player)) then return end
+  if not (table.contains(state.offers[player], Hermit.ys006) or Hermit.renwo(player)) then return end
   local room = player.room
-  local faces, legal = {}, {}
+  local faces, legal, blocked = {}, {}, {}
   local function add(name)
-    if Hermit.renwo(player) then
-      legal[name] = Guest.resolvedFactions(Guest.factionsOf(room, name, player))
-    end
+    local usable = Guest.factionsOf(room, name, player)
+    legal[name] = Guest.resolvedFactions(usable)
     if Hermit.code(name) then return end
+    if not usable then blocked[name] = true end
     local entry = Guest.personal(room, name, false)
     if not entry or entry.wild then return end
     local factions = table.simpleClone(entry.kingdoms)
@@ -76,13 +75,14 @@ local function personalFactions(player, state, extra)
   for name in pairs(extra.pairing) do add(name) end
   extra.yinshi.factions = faces
   -- 牌面保留全部客籍字样，效忠提示只能按本人可选的势力筛选。
-  if Hermit.renwo(player) then extra.yinshi.legalFactions = legal end
+  extra.yinshi.legalFactions = legal
+  extra.yinshi.blocked = blocked
 end
 
 function M.refresh(player, state, send, reason)
   local room, list = player.room, state.offers[player]
   local guests = table.filter(Guest.guestCandidates(room, list, player), function(name)
-    return not state.pending and not state.failed[name]
+    return not state.failed[name]
   end)
   local data = Selection.askData(room, list, guests, state.kingdom, player.seat, player)
   data.component.url = Selection.redraw_url
@@ -93,7 +93,7 @@ function M.refresh(player, state, send, reason)
   prop.generals = table.simpleClone(state.slots)
   extra.offers = table.simpleClone(state.slots)
   extra.yinshi = {
-    pending = state.pending, removed = table.simpleClone(state.removed), seat = player.seat,
+    removed = table.simpleClone(state.removed), seat = player.seat,
     rotated = state.session.rotated, renwo = Hermit.renwo(player), opening = opening,
     actions = actions(player, state, opening), exchange = Offers.exchangeable(player, state),
     reason = reason,
@@ -134,9 +134,10 @@ local function redraw(player, state, message)
   local slot, original = tonumber(message[2]), message[3]
   local room = player.room
   local opening = Opening.view(room, player)
-  if state.pending or state.kingdom or (opening and opening.running)
+  if state.kingdom or (opening and opening.running)
     or not slot or not original or state.slots[slot] ~= original or state.failed[original]
-    or not Guest.canRedraw(room, original, player) then return false end
+    or state.removed[original] then return false end
+  if not Guest.canRedraw(room, original, player) then return Offers.redrawBlocked(player, state, original) end
   local ok = Selection.applyRedraw(room, player, state.offers, { original })
   if not ok then state.failed[original] = true end
   return ok
@@ -150,11 +151,8 @@ local function operate(player, state, message)
   end
   if action == "ys006" then
     if not Offers.consume(player, state, Hermit.ys006) then return false end
-    state.pending = false
     room:setPlayerMark(player, Hermit.mark, 1)
     return true
-  elseif action == "decline" then
-    return Offers.decline(player, state)
   elseif action == "ys001" then
     return rotate(player, state)
   elseif action == "ys002" then
@@ -186,7 +184,6 @@ function M.begin(room, players, offers, assigned, req)
     local state = {
       type = "qiao_guest_selection", yinshi = true, req = req, offers = offers, session = session,
       kingdom = assigned and assigned[player], failed = {}, removed = {}, slots = table.simpleClone(offers[player]),
-      pending = table.contains(offers[player], Hermit.ys006),
     }
     session.states[player] = state
     player.mini_game_data = state
@@ -214,13 +211,12 @@ function M.finish(room, session)
   for _, player in ipairs(session.players) do
     local state = session.states[player]
     local reply = state.req:getResult(player)
-    -- 先按收到回包时的状态确认。放弃嵇康或自动重铸后不能让旧回包突然合法。
-    if not validReply(player, state, reply) then reply = {} end
-    player.mini_game_data = nil
-    if state.pending then Offers.decline(player, state) end
-    if not Offers.canPair(player, state) and not validReply(player, state, reply) then
-      Offers.reforge(player, state)
+    -- 先按收到回包时的状态确认。自动重铸后不能让旧回包突然合法。
+    if not validReply(player, state, reply) then
+      reply = {}
+      if not Offers.canPair(player, state) then Offers.reforge(player, state) end
     end
+    player.mini_game_data = nil
     Offers.release(room, player)
     answers[player] = Selection.decode(reply)
   end

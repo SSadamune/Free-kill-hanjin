@@ -174,7 +174,7 @@ local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local function availableForPair(name, deputy, data)
   if not Hermit.canOccupy(name, deputy) then return false end
   local y = data and data.yinshi
-  return not y or not (y.pending or (y.removed and y.removed[name]) or (y.opening and y.opening.running))
+  return not y or not ((y.blocked and y.blocked[name]) or (y.removed and y.removed[name]) or (y.opening and y.opening.running))
 end
 
 if not Fk.choose_general_rule.qiao_heg_pair then
