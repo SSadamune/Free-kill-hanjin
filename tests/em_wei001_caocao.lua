@@ -52,9 +52,9 @@ local function setUnknown(room, player)
 end
 
 local function ascendLord()
-  local room = FkTest.room
+  -- 开局就固定阵容，避免随机统领留下的翼从来源将建安旗用例中的白板士兵替换掉。
+  local room = support.initBlankQiaoRoom { "wei", "wei", "wei", "wu", "shu", "qun", "jin", "wu" }
   inRoom(function()
-    skill_test.installBlankGenerals(room, { "wei", "wei", "wei", "wu", "shu", "qun", "jin", "wu" })
     skill_test.installDualGenerals(room, room.players[1], {
       main = NORMAL, deputy = "qiao_test__wei_2", kingdom = "wei",
     })
@@ -68,7 +68,6 @@ end
 Testqiao_em_wei001_caocao = {
   setup = function()
     Fk.currentResponsePattern = nil
-    support.initQiaoRoom()
     ascendLord()
   end,
   tearDown = function()

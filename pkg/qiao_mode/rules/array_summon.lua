@@ -101,24 +101,13 @@ local function respond(room, target, player, kind)
   local choices = {}
   local main = "revealMain:::" .. target:getMark("__heg_general")
   local deputy = "revealDeputy:::" .. target:getMark("__heg_deputy")
-  local eligible = target:getMark("__heg_kingdom") == player.kingdom
-    or Deferred.includes(target, player.kingdom)
-  local function cardEligible(isDeputy)
-    if Deferred.pending(target) then
-      return Deferred.includes(target, player.kingdom)
-        and Deferred.cardSupports(target, isDeputy, player.kingdom)
-    end
-    return target:getMark("__heg_kingdom") == player.kingdom
+  if target.general == "anjiang" and target:getMark("__heg_wild") ~= 1
+    and Deferred.canRespondAs(target, false, player.kingdom) and not target:prohibitReveal() then
+    table.insert(choices, main)
   end
-  if eligible then
-    if target.general == "anjiang" and target:getMark("__heg_wild") ~= 1
-      and cardEligible(false) and not target:prohibitReveal() then
-      table.insert(choices, main)
-    end
-    if target.deputyGeneral == "anjiang" and cardEligible(true)
-      and not target:prohibitReveal(true) then
-      table.insert(choices, deputy)
-    end
+  if target.deputyGeneral == "anjiang" and Deferred.canRespondAs(target, true, player.kingdom)
+    and not target:prohibitReveal(true) then
+    table.insert(choices, deputy)
   end
   local prompt = (#choices == 0 and "#qiao_array_pass_" or "#qiao_array_respond_") .. kind
   if #choices == 2 then table.insert(choices, "revealAll") end

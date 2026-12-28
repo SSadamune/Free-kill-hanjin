@@ -33,10 +33,9 @@ end
 
 Testqiao_lord_equipment = {
   setup = function()
-    local room = support.initQiaoRoom()
+    local kingdoms = { "wei", "shu", "wei", "wei", "han", "qun", "wu", "jin" }
+    local room = support.initBlankQiaoRoom(kingdoms)
     inRoom(function()
-      skill_test.installBlankGenerals(room, { "wei", "shu", "wei", "wei", "han", "qun", "wu", "jin" })
-      local kingdoms = { "wei", "shu", "wei", "wei", "han", "qun", "wu", "jin" }
       for _, player in ipairs(room.players) do
         local kingdom = kingdoms[player.id]
         player.kingdom = kingdom

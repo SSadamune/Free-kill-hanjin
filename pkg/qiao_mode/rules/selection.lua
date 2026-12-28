@@ -24,7 +24,8 @@ end
 local function inKingdom(room, name, kingdom)
   if not kingdom then return true end
   local entry = Guest.factionsOf(room, name)
-  return entry ~= nil and table.contains(entry.kingdoms, kingdom)
+  return entry ~= nil and (table.contains(entry.kingdoms, kingdom)
+    or require("packages.qiao.pkg.qiao_mode.rules.special_identity").printedCover(room, name) == kingdom)
 end
 
 M.defaultTimeout = 90
@@ -90,6 +91,8 @@ function M.canPair(room, main, deputy, kingdom, player)
   if main == deputy then return false end
   local a, b = Fk.generals[main], Fk.generals[deputy]
   if not (dealableGeneral(main) and dealableGeneral(deputy)) then return false end
+  local mode = room:getSettings("gameMode")
+  if not (Modes.allowsPack(mode, a.package.name) and Modes.allowsPack(mode, b.package.name)) then return false end
   if not room:getSettings("disableSameConvert") and a.trueName == b.trueName then return false end
   return #Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }, player) > 0
 end
@@ -122,7 +125,14 @@ function M.legalPairs(room, names, kingdom, player)
 end
 
 local function eligibleCandidate(room, name, dealt, player)
-  return dealableGeneral(name) and (dealt or Fk:canUseGeneral(name) or Hermit.canConvert(room, player, name))
+  if not dealableGeneral(name) or not Modes.allowsPack(room:getSettings("gameMode"), Fk.generals[name].package.name) then
+    return false
+  end
+  if dealt then return true end
+  -- 本体按真名只留一张，另一版本可能从未进入禁将表。换版须按本席实际可选的势力再筛一次。
+  if not (Fk:canUseGeneral(name) or Hermit.canConvert(room, player, name)) then return false end
+  if not room:getBanner("all_kingdoms") or M.freeAssign(room) then return true end
+  return Guest.factionsOf(room, name, player) ~= nil
 end
 
 ---Whether a reply name is an offered card or a legal same-name replacement.
@@ -189,10 +199,8 @@ function M.pairing(room, offers, kingdom, player)
   for _, name in ipairs(names) do pairing[name] = {} end
   for i = 1, #names do
     for j = i + 1, #names do
-      if M.canPair(room, names[i], names[j], kingdom, player) or M.canPair(room, names[j], names[i], kingdom, player) then
-        table.insert(pairing[names[i]], names[j])
-        table.insert(pairing[names[j]], names[i])
-      end
+      if M.canPair(room, names[i], names[j], kingdom, player) then table.insert(pairing[names[i]], names[j]) end
+      if M.canPair(room, names[j], names[i], kingdom, player) then table.insert(pairing[names[j]], names[i]) end
     end
   end
   return names, pairing
@@ -213,10 +221,11 @@ end
 
 ---@param name any
 ---@return boolean
-local function validFreeGeneral(name)
+local function validFreeGeneral(room, name)
   if type(name) ~= "string" then return false end
   local general = Fk.generals[name]
   return general ~= nil and not general.total_hidden and name ~= "anjiang"
+    and Modes.allowsPack(room:getSettings("gameMode"), general.package.name)
 end
 
 -- 第二个位置留给旧调用传入的候选列表。禁选提示只取决于房间规则与该席分配。
@@ -247,7 +256,7 @@ end
 local function pairLegalKingdoms(room, main, deputy, kingdom, freeAssign, player)
   if main == deputy then return {} end
   if freeAssign then
-    if not (validFreeGeneral(main) and validFreeGeneral(deputy))
+    if not (validFreeGeneral(room, main) and validFreeGeneral(room, deputy))
       or not Hermit.canOccupy(main, false) or not Hermit.canOccupy(deputy, true) then return {} end
     local normal = Guest.pairKingdoms(room, main, deputy, nil, player)
     if #normal > 0 then return normal end
@@ -295,7 +304,7 @@ function M.yingqiPairs(room, names, kingdom, freeAssign, player)
   if freeAssign then
     pool = {}
     for name in pairs(Fk.generals) do
-      if validFreeGeneral(name) then table.insert(pool, name) end
+      if validFreeGeneral(room, name) then table.insert(pool, name) end
     end
   end
   local holders = table.filter(pool, function(name)
@@ -368,7 +377,7 @@ local function ascensionHints(room, names, freeAssign, player)
   end
   if freeAssign then
     for name, general in pairs(Fk.generals) do
-      if validFreeGeneral(name) then add(name, general) end
+      if validFreeGeneral(room, name) then add(name, general) end
     end
   else
     for _, name in ipairs(names) do add(name, Fk.generals[name]) end
@@ -401,7 +410,7 @@ function M.askData(room, offers, guests, kingdom, seat, player)
   if freeAssign and guestIllustrations then
     -- 自由选将换入的客将也显示完整客籍，重抽资格仍随原始候选。
     for name in pairs(Guest.guests) do
-      if not guestFactions[name] and validFreeGeneral(name) then
+      if not guestFactions[name] and validFreeGeneral(room, name) then
         guestFactions[name] = Guest.displayFactions(Guest.factionsOf(room, name, player))
       end
     end
@@ -421,6 +430,7 @@ function M.askData(room, offers, guests, kingdom, seat, player)
           extraData = { pairing = pairing, wild = wild, guests = guests, guestFactions = guestFactions,
             ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, yingqiPairs = yingqiPairs, yingqiBonuses = yingqiBonuses,
             locked = kingdom ~= nil, freeAssign = freeAssign, guestIllustrations = guestIllustrations,
+            excludedPack = not Modes.allowsPack(room:getSettings("gameMode"), Modes.undeterminedPack) and Modes.undeterminedPack or nil,
             offers = table.simpleClone(offers) },
         },
       },
@@ -471,7 +481,7 @@ end
 function M.validate(room, offers, answer, kingdom, player)
   local main, deputy = answer and answer[1], answer and answer[2]
   if M.freeAssign(room) then
-    if validFreeGeneral(main) and validFreeGeneral(deputy) and main ~= deputy
+    if validFreeGeneral(room, main) and validFreeGeneral(room, deputy) and main ~= deputy
       and Hermit.canOccupy(main, false) and Hermit.canOccupy(deputy, true) then
       -- A normally legal pair keeps its resolved (including guest) kingdoms.
       -- Only when the normal rule has no result does free assignment fall back

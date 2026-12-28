@@ -2,6 +2,7 @@ local H = require "packages.hegemony.util"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local Present = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local skill = fk.CreateSkill { name = "qiao__skill_han059_2" }
 
 local function candidates(room, target)
@@ -37,7 +38,8 @@ skill:addEffect(fk.EnterDying, {
 -- 摸牌与改变势力分别判定。暗置不解除君主、未效忠专属野心家的限制。
 local function canTurnWild(to)
   if not Present.isPresent(to) or to.kingdom == "wild" or to:getMark("__heg_wild") ~= 0
-    or to:getMark("__heg_join_wild") ~= 0 or to:getMark("__heg_construct_wild") ~= 0 then return false end
+    or to:getMark("__heg_join_wild") ~= 0 or to:getMark("__heg_construct_wild") ~= 0
+    or Identity.blocksKingdom(to, "wild") then return false end
   for _, deputy in ipairs({ false, true }) do
     if Exchange.isLordPosition(to, deputy) or Exchange.isWildGeneral(Exchange.actualGeneral(to, deputy)) then
       return false

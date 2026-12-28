@@ -1,6 +1,7 @@
 -- 六势力权包共用辅助：定向叠置、可暗置/可移除武将牌判定、每区弃一、玉玺状态与模式延时记账。
 -- 客户端可达查询统一使用 Fk:currentRoom() 与公开状态，不读取服务端私有字段。
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 
@@ -44,14 +45,13 @@ function M.canHideGeneralPosition(player, isDeputy)
   return true
 end
 
---- 指定位置是否为可被移除的普通武将牌（排除空位、士兵/翼从/偏将、君主及专属野心家；暗置普通武将牌允许移除）。
+--- 供移除时选择的位置。暗置的叛谍主将对外保留位置选项，由实际移除入口明置并防止。
 function M.canRemoveOrdinaryPosition(player, isDeputy)
   if player == nil or player.dead then return false end
   local actual = Exchange.actualGeneral(player, isDeputy)
   if type(actual) ~= "string" or actual == "" or actual == "anjiang" then return false end
   if Commander.isSoldier(actual) then return false end
-  if Exchange.isRemovalProtected(player, isDeputy) then return false end
-  return true
+  return not Exchange.isRemovalProtected(player, isDeputy) or Identity.revealsOnRemoval(player, isDeputy)
 end
 
 --- 角色是否至少有一张可被弃置的牌（手牌区、装备区或判定区）。

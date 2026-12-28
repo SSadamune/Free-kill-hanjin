@@ -53,8 +53,9 @@ function Testqiao_smoke:testRegisteredGeneralPacks()
     "qiao_zongheng",
     "qiao_sp",
     "qiao_miaoxian",
+    "qiao_identities",
+    "qiao_yinshi",
   }
-  table.insert(expected, "qiao_yinshi")
   lu.assertEquals(#visible, #expected)
   for i, name in ipairs(expected) do lu.assertEquals(visible[i], name) end
   for _, name in ipairs({ "qiao_buchen", "qiao_zongheng", "qiao_sp" }) do

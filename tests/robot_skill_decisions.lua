@@ -771,11 +771,13 @@ function suite:testJuyiPreservesStrongTeamButDrawsAsDeputy()
     lu.assertEquals(bot:getHandcardNum(), 0)
     fixture.installDualGenerals(room, bot, {main = "qiao_test__wei_1", deputy = name, kingdom = "wei"})
     room:setTag("qiao_juyi_seen", false)
-    local n, hand = 0, bot:getHandcardNum()
-    for _ in pairs(require("packages.hegemony.util").getKingdomPlayersNum(room)) do n = n + 1 end
+    local hand = bot:getHandcardNum()
+    local sizes = require("packages.hegemony.util").getKingdomPlayersNum(room)
+    -- 人数表可以保留无人势力的键，这一桌只有魏、蜀。
+    lu.assertEquals({sizes.wei, sizes.shu, sizes.qun or 0}, {4, 4, 0})
     room.logic:trigger(fk.GeneralRevealed, bot, {d = name})
     lu.assertEquals(bot.kingdom, "wei")
-    lu.assertEquals(bot:getHandcardNum(), hand + n)
+    lu.assertEquals(bot:getHandcardNum(), hand + 2)
   end)
 end
 

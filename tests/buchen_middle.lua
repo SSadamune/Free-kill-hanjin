@@ -773,15 +773,13 @@ function Testqiao_buchen_middle:testJuyiDeputyDrawsButDoesNotBecomeWild()
     T.installDualGenerals(room,p,{main="qiao_test__wei_1",deputy=name,kingdom="wei"})
     -- 测试桌按明置资料安装，本次事件是此实例第一次实际明置。
     room:setTag("qiao_juyi_seen",false)
-    local H=require "packages.hegemony.util"
-    local n=0
-    for _ in pairs(H.getKingdomPlayersNum(room)) do n=n+1 end
+    -- 本桌魏、蜀、吴、汉、晋、群六个势力，同一张武将牌只触发一次。
     local hand=p:getHandcardNum()
     T.withSkillRequests(room,"qiao__skill_weiwu050_2",{askToSkillInvoke=function() return true end},function()
       room.logic:trigger(fk.GeneralRevealed,p,{d=name})
       room.logic:trigger(fk.GeneralRevealed,p,{d=name})
     end)
-    lu.assertEquals(p:getHandcardNum(),hand+n)
+    lu.assertEquals(p:getHandcardNum(),hand+6)
     lu.assertEquals(p.kingdom,"wei")
     lu.assertEquals(p:getMark("@!!wild"),0)
   end)

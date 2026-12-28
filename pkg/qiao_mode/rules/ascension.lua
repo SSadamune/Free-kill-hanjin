@@ -19,6 +19,7 @@ local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local PublicState = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local M = {}
 local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
 
@@ -527,6 +528,7 @@ end
 local function convertsWithLord(player, victim, kingdom)
   return player ~= victim and player:isAlive() and not player:isRemoved()
     and player.kingdom == kingdom and kingdom ~= "wild"
+    and not Identity.fixedFaction(player)
 end
 
 --- 君主死亡无人继位时的转野结算。已有野心家保持原势力，不因继位回归。
@@ -877,7 +879,8 @@ local function same_expected_faction(player, anchor, anchorKingdom)
       -- 延迟确定势力且仍有多个候选时，不能替角色认定某一方；只有唯一
       -- 候选才可作为预期势力归并。
       if #options ~= 1 then return false end
-      return options[1] ~= "wild" and options[1] == anchorKingdom
+      local expected = Identity.realKingdom(player.room, player:getMark("__heg_general"), options[1])
+      return expected ~= "wild" and expected == anchorKingdom
     end
     local expected = player:getMark("__heg_kingdom")
     return type(expected) == "string" and not isUnknown(expected)
@@ -889,6 +892,7 @@ end
 --- 已确定势力的角色保留现有势力。仍需确定势力的角色一并预演人数上限。
 function M.get_winner(self, victim)
   local room = victim.room
+  if Identity.deferWinner(room, victim) then return "" end
   if room:getTag(ambitionTag) or (room:getTag("qiao_pending_lord_conversion") or 0) > 0 then return "" end
   local alive = table.filter(room.alive_players, function(player) return not player.surrendered end)
   if #alive == 0 then return "" end
@@ -928,6 +932,7 @@ function M.get_winner(self, victim)
         end
         if choice then
           Deferred.commit(room, anchor, choice)
+          choice = anchor:getMark("__heg_kingdom")
           if not FaqRules.guaranteed_kingdom(room, anchor)
             and FaqRules.count_kingdom(room, choice, anchor) >= FaqRules.max_kingdom_players(room) then
             kingdom = "wild"
@@ -942,6 +947,7 @@ function M.get_winner(self, victim)
     if isUnknown(kingdom) then kingdom = anchor:getMark("__heg_kingdom") end
   end
 
+  if Identity.beforeVictory(room, kingdom) then return M.get_winner(self, victim) end
   if #alive > 1 then
     for _, player in ipairs(room.players) do
       if player.general == "anjiang" then

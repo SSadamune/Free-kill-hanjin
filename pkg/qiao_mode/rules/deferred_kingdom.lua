@@ -9,6 +9,7 @@
 -- `player.kingdom`（仍为 unknown），也不阻止首次明置时的自由选择。
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
 local M = {}
 
 M.settingKey = "qiao_defer_kingdom"
@@ -195,6 +196,21 @@ function M.cardSupports(player, isDeputy, kingdom)
   return kingdoms ~= nil and table.contains(kingdoms, kingdom)
 end
 
+-- 阵法召唤与〖将略〗共用。叛谍配将的候选是副将势力，明置主将时仍归真实势力。
+function M.canRespondAs(player, isDeputy, kingdom)
+  local options = M.options(player.room, player)
+  if not options then return Identity.revealKingdom(player, isDeputy) == kingdom end
+  if not isUnknown(player.kingdom) then return false end
+  if not isDeputy then
+    local name = currentCard(player, false)
+    local cover = Identity.printedCover(player.room, name)
+    if cover and table.contains(options, cover) then
+      return Fk.generals[name].kingdom == kingdom
+    end
+  end
+  return table.contains(options, kingdom) and M.cardSupports(player, isDeputy, kingdom)
+end
+
 ---写入确定后的势力。明置流程由引擎随后读取该标记写入 player.kingdom；
 ---已经明置的角色（例如效果要求先确定势力，或死亡翻牌）则直接同步属性。
 ---@param room Room
@@ -202,13 +218,15 @@ end
 ---@param kingdom string
 ---@param forceProperty? boolean
 function M.commit(room, player, kingdom, forceProperty)
-  room:setPlayerMark(player, "__heg_kingdom", kingdom)
+  -- 配法记录在初始势力上，单亮副将时由 beforeReveal 切到假势力。
+  local expected = Identity.realKingdom(room, currentCard(player, false), kingdom)
+  room:setPlayerMark(player, "__heg_kingdom", expected)
   room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
   player.tag.qiao_departed_kingdom = nil
   recordEntry(room, player, kingdom)
   M.clear(room, player)
   if forceProperty then
-    room:setPlayerProperty(player, "kingdom", kingdom)
+    room:setPlayerProperty(player, "kingdom", expected)
   elseif kingdom ~= "wild" and isUnknown(player.kingdom)
     and ((player.general ~= "anjiang" and not soldier(player.general))
       or (player.deputyGeneral ~= "anjiang" and not soldier(player.deputyGeneral))) then

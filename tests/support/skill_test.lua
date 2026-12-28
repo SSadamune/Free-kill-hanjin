@@ -35,8 +35,13 @@ function M.installDualGenerals(room, player, options)
 
   player:revealGeneral(false, true)
   player:revealGeneral(true, true)
-  room:changeHero(player, deputy, true, true, false, false, false)
-  room:changeHero(player, main, true, false, false, false, false)
+  -- Fixture installation sets up the initial board. Use the engine's property
+  -- event directly so a randomly dealt protected main cannot survive setup.
+  -- Skills, notifications and all subsequent player operations stay native.
+  local changeHero = require("ltk.server.events.misc")[2].changeHero
+  changeHero(room, player, deputy, true, true, false, false, false)
+  changeHero(room, player, main, true, false, false, false, false)
+  assert(player.general == main and player.deputyGeneral == deputy, "fixture failed to install the requested pair")
   player.kingdom = kingdom
   room:setPlayerProperty(player, "kingdom", kingdom)
   room:setPlayerMark(player, "__heg_general", player.general)

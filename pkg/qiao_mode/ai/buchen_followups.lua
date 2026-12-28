@@ -10,7 +10,8 @@ local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
 local Phases = require "packages.qiao.pkg.qiao_mode.ai.phase_decisions"
 local N = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local E = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
-local H = require "packages.hegemony.util"
+local Identity = require "packages.qiao.pkg.qiao_mode.rules.special_identity"
+local KingdomSize = require "packages.qiao.pkg.qiao_mode.rules.kingdom_size"
 local M = {}
 
 local function placing(ai)
@@ -36,14 +37,15 @@ local function rangjie(ai)
 end
 
 local function juyi(ai)
-  local p, n = ai.player, 0
-  for _ in pairs(H.getKingdomPlayersNum(ai.room)) do n = n + 1 end
-  local value = Income.drawValue(ai, p, n)
-  if p.general ~= "qiao_heg__weiwu050" or p.kingdom == "wild" then return value > 0 end
+  local p = ai.player
+  local value = Income.drawValue(ai, p, KingdomSize.countPresent())
+  if p.general ~= "qiao_heg__weiwu050" or p.kingdom == "wild" or Identity.blocksKingdom(p, "wild") then
+    return value > 0
+  end
   local loss = 0
-  for _, to in ipairs(ai.room:getOtherPlayers(p)) do
+  for _, to in ipairs(ai.room:getPresentPlayers()) do
     if to.kingdom == "unknown" then return value > 0 end
-    if ai:isFriend(to) then loss = loss + Health.damage(ai, to.hp * 0.5) + Income.unknown(ai, to) end
+    if to ~= p and ai:isFriend(to) then loss = loss + Health.damage(ai, to.hp * 0.5) + Income.unknown(ai, to) end
   end
   return value + require("packages.qiao.pkg.qiao_mode.ai.marker_value").wild > loss
 end
