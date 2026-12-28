@@ -131,6 +131,22 @@ end
 
 local QiaoClient = BaseClient:subclass("QiaoClient")
 
+-- Lobby 固定创建原生 RoomPage，桌游的 page 到开局才加载。进房成功后先压入
+-- 汉晋 RoomPage，由它接收紧随其后的原生 EnterRoom，保留邀请、旁观及重连流程。
+-- 首次进房的大厅 Client 在扩展加载后重新 include ClientBase，后续使用 QiaoClient。
+local enterRoom = Fk.Base.ClientBase.enterRoom
+function QiaoClient:enterRoom(data)
+  enterRoom(self, data)
+  if self.replaying or not Modes.isHanjin(data[3].gameMode) then return end
+  local page = "packages/qiao/pkg/qiao_mode/qml/QiaoRoomPage.qml"
+  if not FileIO.exists(page) then return end
+  local path = FileIO.pwd():gsub("\\", "/") .. "/" .. page
+  if path:sub(1, 1) ~= "/" then path = "/" .. path end
+  path = path:gsub("[%%#?]", function(c) return string.format("%%%02X", c:byte()) end)
+  self.client:notifyUI("PushPage", { component = "file://" .. path })
+end
+Fk.Base.ClientBase.enterRoom = QiaoClient.enterRoom
+
 local hiddenGeneralMarks = { __heg_general = true, __heg_deputy = true }
 
 local function canViewOwnHidden(client, playerId)

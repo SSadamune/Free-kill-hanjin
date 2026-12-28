@@ -14,6 +14,45 @@ local client_room = __dofile("../../../tests/support/client_room.lua")
 
 Testmode_rules = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
 
+function Testmode_rules:testWaitingRoomPageOnlyForLiveHanjin()
+  local player = {
+    getId = function() return 1 end,
+    getScreenName = function() return "P1" end,
+    getAvatar = function() return "caocao" end,
+    getGameData = function() return { at = function() return 0 end } end,
+    getTotalGameTime = function() return 0 end,
+    setGameData = Util.DummyFunc, addTotalGameTime = Util.DummyFunc,
+  }
+  local events = {}
+  local bridge = {
+    getSelf = function() return player end,
+    addPlayer = function() return player end,
+    notifyUI = function(_, cmd, data)
+      table.insert(events, cmd)
+      if cmd == "PushPage" then
+        lu.assertStrMatches(data.component, "file:///.*packages/qiao/pkg/qiao_mode/qml/QiaoRoomPage%.qml")
+      end
+    end,
+  }
+  local saved, me = ClientInstance, Self
+  local ok, err = pcall(function()
+    local client = Client:new(bridge)
+    local function enter(mode, replay)
+      events = {}
+      client.replaying = replay
+      client.callbacks.EnterRoom(client, { 4, 30, { gameMode = mode } })
+      client = ClientInstance
+      return events
+    end
+    lu.assertEquals(enter("qiao_free_mode", false), { "PushPage", "EnterRoom" })
+    lu.assertEquals(enter("qiao_heg_mode", false), { "PushPage", "EnterRoom" })
+    lu.assertEquals(enter("qiao_heg_mode", true), { "EnterRoom" })
+    lu.assertEquals(enter("new_heg_mode", false), { "EnterRoom" })
+  end)
+  ClientInstance, Self = saved, me
+  if not ok then error(err) end
+end
+
 function Testmode_rules:testPublicRulesOnlyBroadcastChangedState()
   local room = FkTest.room
   local marks = {

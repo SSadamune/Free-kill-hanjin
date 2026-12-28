@@ -424,6 +424,14 @@ Room {
     }
   }
 
+  EggHold {
+    panel: room.infoPopup.visible && room.infoPopup.item instanceof Info.PlayerDetail
+      ? room.infoPopup.item : null
+    playerId: panel?.dataModel?.playerid ?? 0
+    onTap: button => button.clicked()
+    onSend: kind => panel.givePresent(kind)
+  }
+
   Connections {
     target: room.infoPopup
     function onAboutToShow() { edictPopup.close(); }
