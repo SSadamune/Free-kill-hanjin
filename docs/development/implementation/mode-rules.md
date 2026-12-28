@@ -18,6 +18,10 @@
 
 [Issue #136](https://github.com/SSadamune/Free-kill-hanjin/issues/136) 的开关使用独立的 `qiao_debug_mode`。汉晋在两端把原生 `enableFreeAssign` 查询映射到新开关，保留自由选将及胜负统计行为，上游模式仍读原值。旧偏好、缺省值和锁定势力都不会开启调试。
 
+开启自由选将时，首发没有隐士也使用 [`Draft`](../../../pkg/qiao_yinshi/draft.lua) 的同一次选将请求。[自由选将弹窗](../../../pkg/qiao_mode/qml/QiaoFreeAssign.qml)将牌位、原牌和目标牌经 `assign` 提交。服务端核对权限及未消耗的原牌位，更新本人候选、隐士操作、[重抽名单](guest-factions.md#自愿重抽与弃牌堆)和默认双将，客户端收到回包再换牌。换入南华老仙仍受首个有效确认限制。管宁只允许作副将，其他隐士不能直接配将。
+
+[候选管理](../../../pkg/qiao_yinshi/offers.lua)在本框指定已有武将时交换牌位。换下的普通实体牌留作本席预留牌，换入时先取本席预留牌或将池中的实体牌，其他来源按调试副本处理。重抽、〖护民〗、重铸和选将收尾均排除副本的实体回收。验证见[多人请求](../../../tests/yinshi_seats.lua)和[自由选将离屏交互](../../../scripts/check_free_assign_ui.py)。
+
 [调试技能](../../../pkg/qiao_mode/rules/debug_mode.lua)在开局只授予真人一个〖调试〗主动技。[子菜单](../../../pkg/qiao_mode/qml/DebugMenu.qml)提供八种操作，标记和暗置有二级选项。伤害与回复在原出牌请求内选择数值和目标。服务端在普通出牌回包和结算处核对身份、技能、阶段、目标和输入。数值使用 Qt 的正整数控件，卜算、抽牌最多取牌堆和弃牌堆的总张数。国战标记读取 `HEG_MARKS`，殿后和赐沿用各自的发放、附技及实体武将牌记录，阴阳鱼沿用数量上限。调试变更复用 `GeneralChangeBox` 和 `changeTo`，只对这次指定换将放行君主限制。暗置复用 `hideGeneral`。
 
 [实体牌目录](../../../pkg/qiao_mode/rules/debug_cards.lua)仅在发动时从本包实体牌和本局印牌读取，走单人私有请求。按 ID 验证回包，再用原生 `obtainCard` 处理多来源和特殊牌堆。位置不写入公共标记或房间横幅。验证入口见[调试专项](../../../tests/debug_mode.lua)。
