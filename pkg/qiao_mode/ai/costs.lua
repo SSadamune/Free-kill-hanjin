@@ -128,6 +128,7 @@ end
 -- card is actually spent, only a fixed share of its use basis is a real loss;
 -- explicit skill, adaptation and personality adjustments stay additive.
 M.holdRatio = 0.5
+M.equippedBase = 6
 
 -- Cards over the current hand limit are likely to be discarded, so all cards
 -- this robot holds share a smaller holding value. One extra card is 80%, two
@@ -165,7 +166,7 @@ local function evaluate(ai, id, usedAs, excludedPeachTarget, ratio, mode)
     if card.is_damage_card then value = Health.damage(ai, value / Health.pointsPerHp) end
     return ratio * value
   end
-  if area == Card.PlayerEquip then return 6 + bonus end
+  if area == Card.PlayerEquip then return M.equippedBase + bonus end
   local result = useBase(card, owner) + bonus
   if owner and owner ~= player then return result end
   if card.type == Card.TypeEquip then
@@ -281,6 +282,22 @@ function M.playCost(ai, ids, usedAs, holding)
   if memory then memory.discardPlan = plan end
   local saved = discardLoss(ai, plan, {}, holding) - discardLoss(ai, plan, spent, holding)
   return total + math.max(0, hand - math.max(0, saved))
+end
+
+-- The equipment leaves the hand on both lines. Measure only the additional
+-- loss of its mandatory payment, including a possible equipment-loss draw.
+function M.entryDiscardCost(ai, card, candidates)
+  if not candidates or #candidates == 0 then return end
+  local before = M.playCost(ai, { card.id })
+  local best = math.huge
+  for _, id in ipairs(candidates) do
+    local price = M.playCost(ai, { card.id, id }) - before
+    if ai.room:getCardArea(id) == Card.PlayerEquip then
+      price = price - Income.equipmentLossDraw(ai, ai.player)
+    end
+    best = math.min(best, price)
+  end
+  return best
 end
 
 function M.cheapest(ai, accepts, usedAs, price)

@@ -1,6 +1,9 @@
 return function(suite, scenario, give, fixture)
   function suite:testCooperationJianglueRevealsAndDistributes()
     scenario(function(room, wp, hidden)
+      -- The fixed Shu pair must be eligible to reveal even if the random
+      -- opening excluded Shu before the test installed its own generals.
+      room:setBanner("all_kingdoms", table.connectIfNeed(room:getBanner("all_kingdoms") or {}, { "shu" }))
       fixture.installBlankGenerals(room, {"wei", "wu", "jin", "jin", "han", "qun", "wu", "wei"})
       fixture.installDualGenerals(room, wp, {main = "qiao_heg__shu023", deputy = "qiao_test__shu_2", kingdom = "shu"})
       fixture.installDualGenerals(room, hidden, {main = "qiao_heg__shu002", deputy = "qiao_test__shu_2", kingdom = "shu"})

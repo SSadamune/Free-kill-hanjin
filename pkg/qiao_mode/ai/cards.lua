@@ -787,6 +787,17 @@ function M.play(ai, stage, cuipoIndex, onlyName)
     else
       ai:selectCard(card.id, true)
       local reply = not ai:getSelectedSkill() and playSelected(ai, card)
+      if reply and ai.command == "PlayCard" and stage == "setup" and card.type == Card.TypeEquip then
+        local payments = WonderMap.entryDiscards(ai.player, card)
+        local price = Cost.entryDiscardCost(ai, card, payments)
+        if price then
+          -- Reserve the legal reply only for this request. Try productive
+          -- uses of the prospective payment first, even when it would expire.
+          if price < Cost.equippedBase and not ai.mem.paidEquipment then ai.mem.paidEquipment = reply end
+          reply = nil
+          ai:unSelectAllTargets()
+        end
+      end
       if reply then return reply end
       ai:selectCard(card.id, false)
     end

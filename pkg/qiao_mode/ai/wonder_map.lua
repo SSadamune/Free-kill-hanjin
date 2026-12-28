@@ -1,10 +1,20 @@
 local SkillEffects = require "packages.qiao.pkg.qiao_mode.ai.skill_effects"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 
 local M = {}
 
 function M.matches(card)
   return card and card.name == "qiao__wonder_map"
+end
+
+-- The incoming treasure cannot pay its own mandatory discard. Use the same
+-- eligible zones and shared resources as the real AfterCardsMove request.
+function M.entryDiscards(player, card)
+  if not M.matches(card) or not Fk.skills.qiao__wonder_map_skill:isEffectable(player) then return end
+  return Discard.discardableCards(player, {
+    include_equip = true, skill_name = "qiao__wonder_map_skill", exclude_ids = { card.id },
+  })
 end
 
 local function refillValue(ai, player, handCount)

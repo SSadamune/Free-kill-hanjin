@@ -137,7 +137,7 @@ function Robot:handlePlayCard()
       if reply then return reply end
     end
   end
-  return Cards.recast(self) or Skills.play(self, "recast") or Skills.play(self, "last")
+  return self.mem.paidEquipment or Cards.recast(self) or Skills.play(self, "recast") or Skills.play(self, "last")
     or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self) or ViewAs.play(self, "last")
     or AttackProtection.pressure(self)
 end
