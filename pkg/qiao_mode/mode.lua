@@ -600,6 +600,27 @@ function M.create(base, name)
   }
   selectionSettings._qml = M.gamePropertiesQml
   local ruleSettings = { title = name == Modes.free and "qiao_basic_rules" or "qiao_rule_settings" }
+  local function addChoice(spec)
+    local row = W.ComboRow(spec)
+    row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
+    table.insert(ruleSettings, row)
+  end
+  if name == Modes.free then
+    addChoice {
+      _settingsKey = FaqRules.seatLuckSetting, title = FaqRules.seatLuckSetting,
+      model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard, FaqRules.seatDianhou },
+      value = function(settings)
+        return FaqRules.seat_compensation(modeOf(settings)[FaqRules.seatLuckSetting])
+      end,
+    }
+  end
+  if name == Modes.humanVsAI then
+    addChoice {
+      _settingsKey = Locked.hostilityKey, title = Locked.hostilityKey,
+      model = Locked.hostilityOptions,
+      value = function(settings) return Locked.hostilityOption(modeOf(settings)[Locked.hostilityKey]) end,
+    }
+  end
   if not locked then
     local function lordPolicy(settings)
       return Ascension.lord_policy(name, modeOf(settings)[Ascension.lordSetting])
@@ -614,13 +635,11 @@ function M.create(base, name)
         value = function(settings) return lordPolicy(settings) == Ascension.lordEnabled end,
       })
     else
-      local row = W.ComboRow {
+      addChoice {
         _settingsKey = Ascension.lordSetting, title = "qiao_lord_ascension",
         model = { Ascension.lordEnabled, Ascension.lordFirstOnly, Ascension.lordDisabled, Ascension.lordByBanScheme },
         value = lordPolicy,
       }
-      row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
-      table.insert(ruleSettings, row)
     end
     table.insert(ruleSettings, W.SpinRow {
       _settingsKey = "qiao_wild_count", title = "qiao_wild_count", from = 0,
@@ -637,15 +656,6 @@ function M.create(base, name)
       value = function(settings) return modeOf(settings)[BattleRoyal.settingKey] == true end,
     })
   elseif not collection then
-    local row = W.ComboRow {
-      _settingsKey = FaqRules.seatLuckSetting, title = FaqRules.seatLuckSetting,
-      model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard, FaqRules.seatDianhou },
-      value = function(settings)
-        return FaqRules.seat_compensation(modeOf(settings)[FaqRules.seatLuckSetting])
-      end,
-    }
-    row._qml = { url = "packages/qiao/pkg/qiao_mode/qml/ModeChoiceRow.qml" }
-    table.insert(ruleSettings, 1, row)
     table.insert(ruleSettings, ruleSwitch(Deferred.settingKey,
       "help: " .. Deferred.settingKey, "qiao_defer_kingdom_disabled_help"))
   end

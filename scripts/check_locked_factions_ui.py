@@ -126,12 +126,19 @@ singletons = {
         if (free) row.model = policies;
         else row.subTitle = "help: " + policies[value ? 0 : 2];
         group._children.push(row);
-        if (free) {
-          const key = "qiao_late_seat_compensation";
-          const model = ["qiao_late_seat_none", "qiao_late_seat_luck_card", "qiao_late_seat_dianhou"];
-          group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
-            _children: [], title: key, model, value: cfg._mode[key] ?? model[0] });
-        }
+      }
+      if (mode === "qiao_free_mode") {
+        const key = "qiao_late_seat_compensation";
+        const model = ["qiao_late_seat_none", "qiao_late_seat_luck_card", "qiao_late_seat_dianhou"];
+        group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
+          _children: [], title: key, model, value: cfg._mode[key] ?? model[0] });
+      }
+      if (mode === "qiao_locked_human_vs_ai") {
+        const key = "qiao_ai_human_hostility";
+        const model = ["qiao_hostility_slight", "qiao_hostility_medium",
+          "qiao_hostility_high", "qiao_hostility_crisis"];
+        group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
+          _children: [], title: key, model, value: cfg._mode[key] ?? model[1] });
       }
       const ruleSwitches = [];
       for (const [key, defaultValue, offHelp] of [
@@ -393,6 +400,12 @@ ApplicationWindow {
         } else if (phase === 8) {
           checkIntro(intro, "qiao_locked_human_vs_ai");
           check(playerCount.enabled, "human vs AI should enable capacity changes");
+          const hostility = find(createRoom, item => item.title === "AI对人仇恨度").suffixLoader.item;
+          check(hostility.displayText === "略微针对",
+            "human vs AI defaults should be independent of free mode");
+          hostility.activated(3);
+          check(hostility.displayText === "智械危机",
+            "human vs AI choices should update");
           playerCount.value = 9;
         } else if (phase === 9) {
           check(playerCount.value === 9 && createRoom.config.playerNum === 9 && confirm.enabled, "editable capacity above 4");
@@ -402,6 +415,9 @@ ApplicationWindow {
             "native ChangeRoom request should send the chosen human vs AI capacity");
           check(ClientInstance.lastRequest[1][3].gameMode === "qiao_locked_human_vs_ai",
             "native ChangeRoom request should send human vs AI");
+          const settings = ClientInstance.lastRequest[1][3]._mode;
+          check(settings.qiao_ai_human_hostility === "qiao_hostility_crisis",
+            "native ChangeRoom request should include the human vs AI hostility setting");
           switchMode("汉晋大合集");
           sidebar.currentIndex = 3;
         } else if (phase === 10) {

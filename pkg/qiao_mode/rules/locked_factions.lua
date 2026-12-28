@@ -10,6 +10,16 @@ M.wildMarkKey = "qiao_landlord_wild_mark"
 M.landlord = Modes.landlord
 M.twoVsTwo = Modes.twoVsTwo
 M.humanVsAI = Modes.humanVsAI
+M.hostilityKey = "qiao_ai_human_hostility"
+M.hostilityOptions = {
+  "qiao_hostility_slight", "qiao_hostility_medium", "qiao_hostility_high", "qiao_hostility_crisis",
+}
+local hostilityValues = {
+  qiao_hostility_slight = 0.05,
+  qiao_hostility_medium = 0.15,
+  qiao_hostility_high = 0.30,
+  qiao_hostility_crisis = 0.50,
+}
 M.roomSizes = { [M.landlord] = 3, [M.twoVsTwo] = 4 }
 M.minPlayers = 2
 M.maxPlayers = 10
@@ -29,6 +39,14 @@ end
 
 function M.isHumanVsAI(room)
   return M.roomRule(room) == M.humanVsAI
+end
+
+function M.hostilityOption(value)
+  return hostilityValues[value] and value or "qiao_hostility_medium"
+end
+
+function M.humanHostility(room)
+  return hostilityValues[M.hostilityOption(room:getSettings(M.hostilityKey))]
 end
 
 function M.isLandlord(room)

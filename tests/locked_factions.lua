@@ -183,6 +183,9 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
       for _, row in ipairs(group._children) do
         lu.assertNotEquals(row._settingsKey, Locked.ruleKey)
         lu.assertNotEquals(row._settingsKey, Ban.enabledKey)
+        if name ~= Modes.humanVsAI then
+          lu.assertNotEquals(row._settingsKey, Locked.hostilityKey)
+        end
         if name ~= Modes.landlord then
           lu.assertNotEquals(row._settingsKey, Locked.extraOffersKey)
           lu.assertNotEquals(row._settingsKey, Locked.skillsKey)
@@ -191,6 +194,32 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
       end
     end
   end
+end
+
+function Testlocked_factions:testHumanVsAISettings()
+  local W = require "ui_emu.preferences"
+  local function rows(mode, settings)
+    local result = {}
+    for _, group in ipairs(W.toQmlData(Fk.game_modes[mode].ui_settings, { _mode = settings or {} })) do
+      for _, row in ipairs(group._children) do
+        if row._settingsKey then result[row._settingsKey] = row end
+      end
+    end
+    return result
+  end
+  local defaults = rows(Modes.humanVsAI)
+  local free = rows(Modes.free)
+  lu.assertNil(free[Locked.hostilityKey])
+  lu.assertNil(rows(Modes.collection)[Locked.hostilityKey])
+  local hostility = defaults[Locked.hostilityKey]
+  lu.assertEquals(Fk:translate(hostility.title), "AI对人仇恨度")
+  lu.assertEquals(Fk:translate(hostility.value), "略微针对")
+  lu.assertEquals(table.map(hostility.model, function(key) return Fk:translate(key) end),
+    { "不痛不痒", "略微针对", "仇视人类", "智械危机" })
+  local saved = rows(Modes.humanVsAI, {
+    [Locked.hostilityKey] = "qiao_hostility_crisis",
+  })
+  lu.assertEquals(saved[Locked.hostilityKey].value, "qiao_hostility_crisis")
 end
 
 function Testlocked_factions:testCreationChecksTheActiveBanSchemeAndHidesWildCount()
