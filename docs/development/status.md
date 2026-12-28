@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **[PR #144](https://github.com/SSadamune/Free-kill-hanjin/pull/144) 全量回归**　开发分支 `docs/rulebook` 在 `ebf32b8c` 上运行 `python scripts/test.py`，19 组、3,020 项全部通过，无失败、错误或跳过。机器人组 492 项已计入总数。房间设置与多人头像另通过离屏 Qt 检查，尚未验证真人联机和重连。
+
 - **[人机对抗设置](implementation/mode-rules.md)**　「后置位补偿」与平行全时空共用选项，默认无补偿。「AI对人仇恨度」提供不痛不痒、略微针对、仇视人类、智械危机四档，默认略微针对（0.15）。四档调整后复测[锁定势力](../../tests/locked_factions.lua)及[机器人](../../tests/robot_ai.lua)相关用例 29/29 通过。后置位补偿另通过 FAQ 和房间规则专项 40/40。离屏大厅验证了默认值、独立保存与改房请求。
 
 - **[多人武将局内头像](implementation/guest-factions.md#客将插画)**　修复原生遮罩取图时多人头像退回居中裁切的问题。陈武&董袭明置、副将暗置的[离屏像素检查](../../scripts/check_free_assign_ui.py)在原组件下失败，修复后通过。另用安装包内组件、原生图片节点及模拟遮罩采样检查 17 个多人版本的主副将分隔线。尚未在反馈玩家的客户端复测。
