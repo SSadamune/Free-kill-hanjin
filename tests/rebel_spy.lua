@@ -913,6 +913,90 @@ function suite:testFreeModeConvertsHanSpyBackToOrdinaryDiaochan()
   chooseDiaochanVersion(diaochan, ordinary)
 end
 
+local function withSelectionClient(fn)
+  local client = Fk:getBoardGame(Modes.free).client_klass:new({ notifyUI = function() end })
+  client.settings = {gameMode = Modes.free}
+  client.disabled_packs, client.disabled_generals = {}, {}
+  local previous = ClientInstance
+  ClientInstance = client
+  local ok, err = xpcall(fn, debug.traceback, client, require "packages.freekill-core.ltk.client.util")
+  ClientInstance = previous
+  assert(ok, err)
+end
+
+-- 固定五张候选，不发隐士。普通选将用同一席的配将表检查弹窗、点选、确认和实际落将。
+local function ordinarySpyConversion(banHan)
+  local backend = FkTest.createFakeRoom({1,2,3,4,5,6,7,8})
+  backend._session_data = json.encode{
+    qiao_faction_ban_v1 = {version=1, winners={banHan and "han" or "wu","shu"}, banned={}},
+  }
+  local cao = "qiao_heg__am_wei077"
+  local deputy = banHan and ordinary or diaochan
+  local ask, seat, dialog = S.ask
+  local room = openWithPairs({mode=Modes.free, realSelection=true, backend=backend,
+    settings={_mode={[Modes.sameConvertSetting]=true}, qiao_faction_ban_enabled=true,
+      qiao_guest_replacement=false, qiao_wild_count=12, qiao_defer_kingdom=true}},
+    function(r, players, offers, assigned)
+      seat = players[1]
+      offers[seat] = {"qiao_test__qun_1","qiao_test__qun_2",ordinary,cao,"qiao_heg__qun001"}
+      for i = 2, #players do
+        local base = i % 2 == 0 and "qiao_test__wei_" or "qiao_test__jin_"
+        offers[players[i]] = {base..(i // 2 * 2 - 1),base..(i // 2 * 2)}
+      end
+      dialog = S.askData(r, offers[seat], nil, nil, seat.seat, seat)
+      FkTest.setNextReplies(seat, {{cao,deputy}})
+      return ask(r, players, offers, assigned)
+    end)
+  local prop = dialog.component.model.prop
+  local extra = prop.extraData
+  lu.assertEquals(table.contains(room:getBanner("qiao_banned_kingdoms"),"han"), banHan)
+  lu.assertFalse(prop.convertDisabled or extra.locked or extra.freeAssign)
+  lu.assertNil(extra.yinshi)
+  lu.assertTrue(extra.wild[cao])
+  lu.assertEquals(extra.pairing[diaochan] ~= nil, not banHan)
+  lu.assertEquals({seat:getMark("__heg_general"),seat:getMark("__heg_deputy")}, {cao,deputy})
+  lu.assertFalse(table.contains(room:getTag("qiao_selection_fallbacks"),seat.id))
+  withSelectionClient(function(client, ui)
+    local rule = Fk.choose_general_rule[prop.ruleType]
+    client:notifyUI("CustomDialog",dialog)
+    lu.assertEquals(table.contains(ui:getSameGenerals(ordinary),diaochan), not banHan)
+    lu.assertEquals(rule.card_filter(diaochan, {}, prop.generals, extra), not banHan)
+    lu.assertEquals(rule.card_filter(diaochan, {cao}, prop.generals, extra), not banHan)
+    lu.assertEquals(rule.feasible({cao,diaochan}, prop.generals, extra), not banHan)
+    lu.assertTrue(rule.feasible({cao,ordinary}, prop.generals, extra))
+    lu.assertFalse(rule.feasible({ordinary,cao}, prop.generals, extra))
+    client:notifyUI("CancelRequest")
+    lu.assertNil(client.selectionPairing)
+  end)
+end
+
+function suite:testOrdinaryBannedHanHidesSpyEvenWithWildMain()
+  ordinarySpyConversion(true)
+end
+
+function suite:testOrdinaryAllowedHanKeepsWildMainAndConvertedDeputy()
+  ordinarySpyConversion(false)
+end
+
+function suite:testRedrawUpdatesOrdinaryConversionListAndFreeAssignStaysOpen()
+  scene(function() end)
+  withSelectionClient(function(client, ui)
+    local other = "qiao_test__qun_1"
+    local function open(extra)
+      client:notifyUI("CustomDialog", {component={model={prop={ruleType=S.rule,extraData=extra}}}})
+    end
+    open({pairing={[other]={}}})
+    lu.assertEquals(ui:getSameGenerals(ordinary), {})
+    client:notifyUI("UpdateMiniGame", {1,other,ordinary,{pairing={[ordinary]={},[diaochan]={}}}})
+    lu.assertTrue(table.contains(ui:getSameGenerals(ordinary),diaochan))
+    client:notifyUI("UpdateMiniGame", {1,ordinary,other,{pairing={[other]={}}}})
+    lu.assertEquals(ui:getSameGenerals(ordinary), {})
+    open({freeAssign=true, pairing={[other]={}}})
+    lu.assertNil(client.selectionPairing)
+    lu.assertTrue(table.contains(ui:getSameGenerals(ordinary),diaochan))
+  end)
+end
+
 local function onlySpyPair(room, p)
   install(room, p, spy, "qun")
   hide(room, p)

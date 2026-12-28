@@ -1069,9 +1069,12 @@ function QiaoClient:notifyUI(command, data)
     if command == "CustomDialog" then
       local model = data.component and data.component.model
       local extra = model and model.prop and model.prop.extraData
-      self.selectionPairing = extra and (extra.locked or extra.yinshi) and extra.pairing or nil
-    elseif command == "UpdateMiniGame" and data[1] == "yinshi" then
-      self.selectionPairing = data[2].pairing
+      -- 普通选将也按本席候选换版。自由选将可以换入候选以外的牌，保留其原有入口。
+      self.selectionPairing = extra and (extra.yinshi or not extra.freeAssign) and extra.pairing or nil
+    elseif command == "UpdateMiniGame" and self.selectionPairing then
+      -- 隐士操作与客将重抽分别在第 2、4 项下发更新后的配将表。
+      local extra = data[1] == "yinshi" and data[2] or data[4]
+      if type(extra) == "table" and extra.pairing then self.selectionPairing = extra.pairing end
     elseif command == "CancelRequest" or command == "GameStart" or command == "GameOver"
       or command == "ChangeSelf" then
       self.selectionPairing = nil

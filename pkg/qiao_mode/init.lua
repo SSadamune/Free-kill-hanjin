@@ -177,44 +177,36 @@ local function availableForPair(name, deputy, data)
   return not y or not (y.pending or (y.removed and y.removed[name]) or (y.opening and y.opening.running))
 end
 
+-- 野心家主将也只能选择服务端给本席列出的副将，禁选版本不能通过点选或确认。
+local function validPartner(main, deputy, data)
+  local partners = data and data.pairing and data.pairing[main]
+  return partners ~= nil and not (data.wild and data.wild[deputy]) and table.contains(partners, deputy)
+end
+
 if not Fk.choose_general_rule.qiao_heg_pair then
   Fk:addChooseGeneralRule {
     name = "qiao_heg_pair",
     card_filter = function(to_select, selected, data, extra_data)
       if not availableForPair(to_select, #selected == 1, extra_data) then return false end
       if #selected == 0 then
-        return not (extra_data and extra_data.locked) or extra_data.pairing[to_select] ~= nil
+        return not extra_data or extra_data.freeAssign == true or (extra_data.pairing or {})[to_select] ~= nil
       end
       if #selected >= 2 then return false end
       -- Free assignment deliberately ignores the pairing map. The server still
       -- requires two distinct real cards, so the client only blocks a duplicate.
       if extra_data and extra_data.freeAssign then return to_select ~= selected[1] end
-      local pairing = extra_data and extra_data.pairing or {}
-      local wild = extra_data and extra_data.wild or {}
-      -- Wild-exclusive generals may only be the main general.
-      if wild[to_select] then return false end
-      if wild[selected[1]] then return true end
-      local partners = pairing[selected[1]]
-      return partners ~= nil and table.contains(partners, to_select)
+      return validPartner(selected[1], to_select, extra_data)
     end,
     feasible = function(selected, data, extra_data)
       if #selected ~= 2 or not availableForPair(selected[1], false, extra_data)
         or not availableForPair(selected[2], true, extra_data) then return false end
       if extra_data and extra_data.freeAssign then return selected[1] ~= selected[2] end
-      local pairing = extra_data and extra_data.pairing or {}
-      local wild = extra_data and extra_data.wild or {}
-      if wild[selected[2]] then return false end
-      if wild[selected[1]] then return true end
-      local partners = pairing[selected[1]]
-      return partners ~= nil and table.contains(partners, selected[2])
+      return validPartner(selected[1], selected[2], extra_data)
     end,
     default_choice = function(generals, extra_data)
-      local pairing = extra_data and extra_data.pairing or {}
-      local wild = extra_data and extra_data.wild or {}
       for _, first in ipairs(generals) do
         for _, second in ipairs(generals) do
-          local partners = pairing[first]
-          if first ~= second and not wild[second] and partners and table.contains(partners, second)
+          if first ~= second and validPartner(first, second, extra_data)
             and availableForPair(first, false, extra_data) and availableForPair(second, true, extra_data) then
             return { first, second }
           end
