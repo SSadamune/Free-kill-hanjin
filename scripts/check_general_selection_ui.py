@@ -27,6 +27,9 @@ Window {
   width: 1200
   visible: true
   property Item box: room.popupItem
+  property alias selectionPrompt: model.prompt
+  readonly property bool titleFits: !!box && box.title.implicitWidth <= box.width &&
+    box.title.y + box.title.implicitHeight <= 40
   Item {
     id: room
     anchors.fill: parent
@@ -618,6 +621,16 @@ def main():
         engine.addImportPath(str(work / "imports"))
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+        for name in ("QiaoChooseGeneralBox.qml", "GuestRedrawBox.qml"):
+            engine.loadData(HOST.encode())
+            scene = engine.rootObjects()[-1]
+            engine.rootContext().setContextProperty("ClientInstance", scene)
+            scene.setHeight(540)
+            scene.setProperty("selectionPrompt", "农民（二号位）　魏　额外兵种：西凉精骑\n请选择主副将（禁用野心家专属武将）")
+            scene.open((ROOT / "pkg/qiao_mode/qml" / name).as_uri(), 2, [])
+            QTest.qWait(100)
+            assert scene.property("titleFits"), name
+            scene.close()
         for count in (8, 9, 10):
             check(engine, "QiaoChooseGeneralBox.qml", count, 540, [])
             check(engine, "GuestRedrawBox.qml", count, 669 if count == 9 else 540, [])

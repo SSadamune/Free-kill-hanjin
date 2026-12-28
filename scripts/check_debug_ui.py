@@ -275,6 +275,19 @@ Item {
         QTest.qWait(60)
         click(find("变更副将"))
         assert js("Ltk.reply.general === '武将4' && Ltk.reply.action === '变更副将'")
+        js("""reopened.destroy(); reopened = changeDialog.createObject(contentItem, {
+            candidates: ["武将1", "武将2"], searchable: false, actions: [], prompt: "额外技能",
+            skillChoices: {"武将1": ["激昂", "鹰扬"], "武将2": ["英姿"]}})""")
+        QTest.qWait(60)
+        click(find("放弃"))
+        assert js("Ltk.reply === '__cancel'")
+        js("reopened.selectedName = '武将1'")
+        QTest.qWait(60)
+        assert find("激昂").isVisible()
+        js("reopened.selectedName = '武将2'")
+        QTest.qWait(60)
+        click(find("英姿"))
+        assert js("Ltk.reply.general === '武将2' && Ltk.reply.action === '英姿'")
         assert not warnings, warnings
         window.close()
         print("PASS: debug menu, numbers, marks, combined card and general filters, refresh and selection restoration")

@@ -7,6 +7,11 @@ local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local H = require "packages.hegemony.util"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Privileges = require "packages.qiao.pkg.qiao_mode.rules.landlord_privileges"
+local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local Instances = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+local ClientRoom = __dofile("../../../tests/support/client_room.lua")
 local Hidden = require "packages.qiao.pkg.qiao_mode.ai.hidden_targets"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
@@ -180,9 +185,11 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
   lu.assertTrue(modes[Modes.locked]:feasible(settings(10, Modes.humanVsAI)))
   for _, name in ipairs(Modes.lockedModes) do
     local data = W.toQmlData(modes[name].ui_settings, settings(3))
+    local switches = {}
     lu.assertEquals(data[1].description, Fk:translate(":" .. name))
     for _, group in ipairs(data) do
       for _, row in ipairs(group._children) do
+        if row._settingsKey then switches[row._settingsKey] = row end
         lu.assertNotEquals(row._settingsKey, Locked.ruleKey)
         lu.assertNotEquals(row._settingsKey, Ban.enabledKey)
         if name ~= Modes.humanVsAI then
@@ -195,6 +202,9 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
           lu.assertNotEquals(row._settingsKey, Locked.wildMarkKey)
         end
       end
+    end
+    for _, key in ipairs({ Locked.extraSkillKey, Locked.retinueKey, Locked.shareHandKey }) do
+      if name == Modes.landlord then lu.assertFalse(switches[key].value) else lu.assertNil(switches[key]) end
     end
   end
 end
@@ -319,6 +329,9 @@ end
 function Testlocked_factions:testThreePlayerSeatsAndLandlordSkills()
   local room = startRoom(3, nil, nil, nil, true, Modes.landlord)
   local first, second, third = table.unpack(room.players)
+  lu.assertEquals(first:getMark(Locked.extraSkillKey), 0)
+  lu.assertEquals(#Instances.instances(second), 0)
+  lu.assertFalse(room:hasSkill("#qiao_farmer_share_hand"))
   lu.assertEquals(Hidden.side(second.ai, first), "enemy")
   lu.assertEquals(Hidden.side(second.ai, third), "friend")
   lu.assertEquals(Hidden.side(first.ai, third), "enemy")
@@ -361,6 +374,134 @@ function Testlocked_factions:testThreePlayerSeatsAndLandlordSkills()
     room.logic:trigger(fk.EventPhaseStart, first, PhaseData:new { who = first, phase = Player.Judge })
     lu.assertEquals(first:getHandcardNum(), 3)
     lu.assertEquals(room:getCardArea(judge), Card.DiscardPile)
+  end)
+end
+
+local function privilegeRoom(reply)
+  for id = 4, 8 do ClientInstance:removePlayer({ id }) end
+  local props, extra = {}, nil
+  local room = support.createRoom {
+    mode = Modes.landlord, backend = FkTest.createFakeRoom({ 1, 2, 3 }), realSelection = true,
+    settings = { disabledGenerals = { "qiao_heg__retinue_xiliang_jingqi" },
+      _mode = { generalTimeout = 1, qiao_offer_count = 3, [Locked.extraOffersKey] = false,
+        [Locked.extraSkillKey] = true, [Locked.retinueKey] = true, [Locked.shareHandKey] = true } },
+    configure = function(current)
+      function current:makeGeneralPile()
+        self.general_pile = { "qiao_test__wu_1", "qiao_test__wu_2", "qiao_heg__wu010",
+          "qiao_test__wei_1", "qiao_test__wei_2", "qiao_test__wei_3",
+          "qiao_test__wei_4", "qiao_test__wei_5", "qiao_test__wei_6" }
+      end
+      local pick = current.tableRandomPick
+      function current:tableRandomPick(pool, count)
+        if table.contains(pool, "qiao_test__retinue_alpha") then
+          for _, name in ipairs(pool) do
+            lu.assertFalse(Commander.isLimitedRetinue(name))
+            lu.assertNotEquals(name, "qiao_heg__retinue_xiliang_jingqi")
+          end
+          return { "qiao_test__retinue_alpha" }
+        end
+        return pick(self, pool, count)
+      end
+      local notify = current.notifyMoveFocus
+      function current:notifyMoveFocus(players, command, timeout)
+        local req = self.current_request
+        if req and req.command == "CustomDialog" and command == "AskForGeneral" then
+          for _, p in ipairs(req.players) do
+            props[p.seat] = req.data[p.id].component.model.prop
+            local pair = p.seat == 1 and { "qiao_test__wu_1", "qiao_test__wu_2" } or req.default_reply[p.id]
+            FkTest.setNextReplies(p, { pair })
+          end
+        elseif req and command == Locked.extraSkillKey then
+          local p = self.players[1]
+          extra = req.data[p.id].component.prop
+          if reply then
+            FkTest.setNextReplies(p, { reply })
+          else
+            p.serverplayer:setState(fk.Player_Robot)
+          end
+        end
+        return notify(self, players, command, timeout)
+      end
+    end,
+  }
+  lu.assertEquals(extra.candidates, { "qiao_heg__wu010" })
+  lu.assertEquals(extra.skillChoices.qiao_heg__wu010, { "qiao__skill_wu010_1", "qiao__skill_wu010_2" })
+  for seat = 1, 3 do
+    lu.assertEquals(props[seat].prompt:find("额外兵种：测试翼从·甲", 1, true) ~= nil, seat ~= 1)
+  end
+  return room
+end
+
+function Testlocked_factions:testLandlordExtraSkillAndFarmerRetinue()
+  local room = privilegeRoom({ general = "qiao_heg__wu010", action = "qiao__skill_wu010_2" })
+  local first, second, third = table.unpack(room.players)
+  lu.assertTrue(table.contains(Privileges.eligibleSkills("qiao_heg__wei002"), "qiao__skill_wei002_3"))
+  lu.assertEquals(PairHp.actual_main(first), "qiao_test__wu_1")
+  lu.assertEquals(PairHp.actual_deputy(first), "qiao_test__wu_2")
+  lu.assertFalse(table.contains(room.general_pile, "qiao_heg__wu010"))
+  lu.assertTrue(first:hasSkill("qiao__skill_wu010_2"))
+  lu.assertFalse(first:hasSkill("qiao__skill_wu010_1"))
+  lu.assertEquals(#Instances.instances(first), 0)
+  for _, p in ipairs({ second, third }) do
+    lu.assertEquals(#Instances.instances(p), 1)
+    lu.assertEquals(Instances.instances(p)[1].general, "qiao_test__retinue_alpha")
+    lu.assertTrue(p:hasSkill("qiao_test__retinue_skill_a"))
+    lu.assertFalse(Commander.hasSoldier(p))
+  end
+  FkTest.runInRoom(function()
+    ClientRoom.run(room, function(players)
+      for i, p in ipairs(players) do
+        local state = table.find(Status.forPlayer(p, false), function(s) return s.action == "derivedSkills" end)
+        local source = i == 1 and "地主特权·额外技能" or "农民特权·额外兵种"
+        lu.assertStrContains(state.skills[1].heading, source)
+      end
+    end)
+    room:setPlayerMark(second, "__heg_general", "qiao_test__commander_alpha")
+    second:revealGeneral(false)
+    third:revealGeneral(false)
+    Commander.refreshAvailability(room)
+    lu.assertTrue(#Commander.abilitySources(third) > 0)
+  end)
+end
+
+function Testlocked_factions:testLandlordInvalidSkillReturnsCard()
+  local room = privilegeRoom({ general = "qiao_heg__wu010", action = "qiao__skill_wu010_3" })
+  lu.assertEquals(room.players[1]:getMark(Locked.extraSkillKey), 0)
+  lu.assertTrue(table.contains(room.general_pile, "qiao_heg__wu010"))
+end
+
+function Testlocked_factions:testLandlordDeclinesExtraSkill()
+  local room = privilegeRoom("__cancel")
+  lu.assertEquals(room.players[1]:getMark(Locked.extraSkillKey), 0)
+  lu.assertTrue(table.contains(room.general_pile, "qiao_heg__wu010"))
+  lu.assertEquals(#Instances.instances(room.players[2]), 1)
+end
+
+function Testlocked_factions:testFarmerHandVisibilityAndRobotExtraSkill()
+  local room = privilegeRoom()
+  local first, second, third = table.unpack(room.players)
+  lu.assertTrue(first:hasSkill("qiao__skill_wu010_1"))
+  FkTest.runInRoom(function()
+    local id = third:getCardIds("h")[1]
+    lu.assertItemsEquals(second.card_tracker:getPlayerKnownCards(third, Player.Hand).known_cards, third:getCardIds("h"))
+    lu.assertEquals(first.card_tracker:getPlayerKnownCards(third, Player.Hand).known_cards, {})
+    local client = ClientInstance:getPlayerById(second.id)
+    lu.assertItemsEquals(client.card_tracker:getPlayerKnownCards(third, Player.Hand).known_cards, third:getCardIds("h"))
+    lu.assertTrue(second:cardVisible(id))
+    lu.assertTrue(third:cardVisible(second:getCardIds("h")[1], nil, true))
+    lu.assertFalse(first:cardVisible(id))
+    lu.assertFalse(second:cardVisible(first:getCardIds("h")[1]))
+    ClientRoom.run(room, function(players, client)
+      lu.assertTrue(players[2]:cardVisible(id))
+      lu.assertFalse(players[1]:cardVisible(id))
+      client.observing = true
+      lu.assertFalse(players[2]:cardVisible(id))
+    end)
+    room:moveCardTo(id, Card.PlayerHand, first, fk.ReasonGive, "", nil, false, third)
+    lu.assertFalse(second:cardVisible(id))
+    room:moveCardTo(id, Card.PlayerHand, third, fk.ReasonGive, "", nil, false, first)
+    lu.assertTrue(second:cardVisible(id))
+    lu.assertItemsEquals(second.card_tracker:getPlayerKnownCards(third, Player.Hand).known_cards, third:getCardIds("h"))
   end)
 end
 
@@ -631,8 +772,10 @@ function Testlocked_factions:testHumanVsAISeatDianhou()
 end
 
 function Testlocked_factions:testLandlordTwoSlotsSkipAllHermitsOnTimeout()
-  startRoom(3, nil, { qiao_offer_count = 2, generalTimeout = 1, [Locked.extraOffersKey] = false },
+  local room = startRoom(3, nil, { qiao_offer_count = 2, generalTimeout = 1,
+      [Locked.extraOffersKey] = false, [Locked.extraSkillKey] = true },
     nil, nil, Modes.landlord, true)
+  lu.assertEquals(room.players[1]:getMark(Locked.extraSkillKey), 0)
 end
 
 function Testlocked_factions:testTwoVsTwoTwoSlotsSkipAllHermitsOnTimeout()
