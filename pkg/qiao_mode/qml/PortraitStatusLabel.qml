@@ -20,7 +20,7 @@ Item {
   readonly property bool descriptionOnly: hasBaseLine || entry?.id === "slash_count" || entry?.id === "reveal_restriction"
     || entry?.id === "@@command4_effect-turn" || entry?.id === "@@command5_effect-turn"
   readonly property bool hasBaseLine: (entry?.tooltipLines ?? []).some(line => line.tone === "base")
-  readonly property bool hasTooltip: displayTitle !== fullTitle || !!entry?.description || !!entry?.tooltipLines
+  readonly property bool hasTooltip: displayTitle !== fullTitle || !!entry?.description || !!entry?.tooltipLines || !!entry?.skills
   readonly property string valueSeparator: entry?.value === "失效" ? "" : " "
   readonly property string label: [displayTitle, entry?.value].filter(Boolean).join(valueSeparator)
   readonly property string fullLabel: [fullTitle, entry?.value].filter(Boolean).join(valueSeparator)
@@ -45,6 +45,11 @@ Item {
   }
 
   function tooltipText() {
+    if (entry?.skills) {
+      return "<html>" + entry.skills.map(skill =>
+        "<b>〖" + escapeText(skill.name) + "〗</b>" + skill.description.replace(/\n/g, "<br/>")
+      ).join("<br/><br/>") + "</html>"
+    }
     const description = entry?.description ?? ""
     const lines = entry?.tooltipLines
     if (lines) {
@@ -100,6 +105,8 @@ Item {
       wrapMode: Text.NoWrap
       font.family: Config.libianName
       font.pixelSize: 16
+      fontSizeMode: tag.entry?.skills && (tag.expanded || tag.inset === 0) ? Text.HorizontalFit : Text.FixedSize
+      minimumPixelSize: 10
       font.letterSpacing: -0.6
       verticalAlignment: Text.AlignVCenter
       color: "white"

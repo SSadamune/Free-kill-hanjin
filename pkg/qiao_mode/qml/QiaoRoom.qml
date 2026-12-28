@@ -165,6 +165,8 @@ Room {
     onDebugRequested: debugSwitches.clicked()
   }
 
+  DerivedSkillsPopup { id: derivedSkillsPopup }
+
   InteractionSettings {
     id: interactionSettings
     dashboardId: room.promptControls.seat ?? -1
@@ -582,6 +584,8 @@ Room {
             name: "qiao__skill_wu020_2", ids: cards,
             additional_prop: { selectable: true, known: true },
           });
+        } else if (entry.action === "derivedSkills") {
+          derivedSkillsPopup.openFor(panel, holderId);
         } else if (entry.action === "qiao_interaction_settings") {
           interactionSettings.openFor(panel, holderId);
         } else if (entry.qml) {

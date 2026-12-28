@@ -314,6 +314,10 @@ function Testqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
   local H = require "packages.hegemony.util"
   local hun, ying = "qiao__skill_wu010_3", "qiao__skill_wu005_1"
   local asked, beforeRemoval, afterRemoval, afterEnd = 0
+  local function label()
+    local states = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(me)
+    return table.find(states, function(s) return s.action == "derivedSkills" end)
+  end
   local watcher = fk.CreateSkill{ name = "#qiao_test_hunshang_yingzi" }
   watcher:addEffect(fk.EventPhaseStart, {
     global = true,
@@ -322,8 +326,11 @@ function Testqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
     end,
     on_refresh = function()
       beforeRemoval = me:hasSkill(ying)
+      lu.assertEquals(label().value, "英魂 英姿")
+      lu.assertEquals(label().skills[2].heading, "英姿（来自自己的〖魂殇〗）")
       H.removeGeneral(me, false)
       afterRemoval = me:hasSkill(ying)
+      lu.assertEquals(label().value, "英魂 英姿")
     end,
   })
   skill_test.withSkillRequests(room, hun, { askToSkillInvoke = function() asked = asked + 1; return true end }, function()
@@ -333,6 +340,7 @@ function Testqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
       room:addSkill(watcher:createSkill())
       GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Start, Player.Play })):exec()
       afterEnd = me:hasSkill(ying)
+      lu.assertNil(label())
     end)
   end)
   lu.assertEquals({ asked, beforeRemoval, afterRemoval, afterEnd }, { 0, true, true, false })

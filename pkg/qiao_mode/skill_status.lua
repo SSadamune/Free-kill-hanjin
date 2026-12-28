@@ -19,7 +19,7 @@ local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local SunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
 local GongsunYuan = require "packages.qiao.pkg.qiao_buchen.gongsunyuan"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
-local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
+local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
@@ -181,8 +181,6 @@ local entries = {
   { "@@qiao__skill_han008_1_no_damage-turn", "qiao__skill_han008_1", "防止{座次}造成的伤害。" },
   { "qiao__skill_han017_2-bonus-turn", "qiao__skill_han017_2", bonus("拼点牌点数%s。") },
   { "@[qiao_kannan_damage]-turn", "qiao__skill_han017_1", bonus("使用下一张【杀】造成的伤害%s。") },
-  { "qiao__skill_wei006_1_granted", "qiao__skill_wei006_1", "获得〖神速〗。" },
-  { "qiao_wu_dimeng_granted", "qiao__skill_wu014_2", "获得〖好施〗。" },
   { Quan.YUJUE_DRAW_MARK, "qiao__skill_han003_1", function(value)
     return ("下次造成伤害后，摸牌%d次，每次2张（共%d张）。"):format(value, 2 * value), "摸" .. 2 * value
   end },
@@ -273,7 +271,6 @@ local entries = {
     if value == " " then return "手牌公开。尚无花色结算过失去最后一张手牌的效果。" end
     return "手牌公开。已结算失去最后一张手牌的花色：" .. value .. "。", value
   end },
-  { "qiao__skill_wu010_3-cleanup-granted", "qiao__skill_wu010_3", "拥有〖英魂〗和〖英姿〗。" },
   { "qiao_mushun_punish-turn", "qiao__retinue_skill_mushun", "下次弃置牌或被其他角色弃置牌后，失去1点体力。" },
   { "qiao__skill_han017_1-locked-turn", "qiao__skill_han017_1", "不能再次发动〖戡难〗。" },
   { "qiao__skill_hanwu071_2-turn", "qiao__skill_hanwu071_2", "〖诫言〗失效。", "失效" },
@@ -345,7 +342,8 @@ local watched = {
   [Pojun.CARDS] = true,
   [Duanchang.DISPLAY_MARK] = true,
   [Duanchang.PRIVATE_MARK] = true,
-  [Han.STATUS_MARK] = true,
+  ["@qiao_zhongping_cards"] = true, -- 技能卡由「拥有」汇总，拦截原生标记。
+  [Derived.MARK] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
   [SP.ZHUKOU_DONE] = true,
@@ -589,6 +587,38 @@ local function appendGeneralPile(states, player, mark)
   }
 end
 
+local function appendDerived(states, player)
+  local grants = player:getTableMark(Derived.MARK)
+  if #grants == 0 then return end
+  local room = Fk:currentRoom()
+  local skills, names, byId = {}, {}, {}
+  for _, grant in ipairs(grants) do
+    local item = byId[grant.skill]
+    if not item then
+      item = { name = Fk:translate(grant.skill), description = Fk:getDescription(grant.skill), sources = {} }
+      byId[grant.skill] = item
+      table.insert(skills, item)
+      table.insert(names, item.name)
+    end
+    local from = room:getPlayerById(grant.from)
+    local owner = grant.from == player.id and "自己的" or from and seat(from) or ""
+    if grant.via then
+      table.insertIfNeed(item.sources, owner .. "〖" .. Fk:translate(grant.via) .. "〗")
+    else
+      item.direct = true
+    end
+  end
+  for _, item in ipairs(skills) do
+    local origin = #item.sources > 0 and "来自" .. table.concat(item.sources, "、") or ""
+    if item.direct then origin = origin == "" and "直接获得" or origin .. "，另有直接获得" end
+    item.heading = item.name .. "（" .. origin .. "）"
+  end
+  table.insert(states, {
+    id = Derived.MARK, action = "derivedSkills", title = "拥有", skills = skills,
+    value = #names > 2 and ("衍生技能×%d"):format(#names) or table.concat(names, " "),
+  })
+end
+
 function M.forPlayer(player, own)
   local states = {}
   if not player or player.dead then return states end
@@ -639,15 +669,7 @@ function M.forPlayer(player, own)
   if PublicSkills.isShown(player, tunchu) and #player:getPile("qiao_sp_liang") > 0 then
     append(states, "qiao_tunchu_slash_ban", tunchu, "不能使用【杀】。")
   end
-  for _, skill in ipairs(player:getTableMark(Han.STATUS_MARK)) do
-    local name = Fk:translate(skill)
-    table.insert(states, {
-      id = Han.STATUS_MARK,
-      title = name .. "·中平",
-      displayTitle = name,
-      description = ("获得〖%s〗。\n%s"):format(name, Fk:getDescription(skill)),
-    })
-  end
+  appendDerived(states, player)
 
   local banned = {}
   for index, mark in ipairs(fuli) do

@@ -234,6 +234,7 @@ end
 
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
+  [require("packages.qiao.pkg.qiao_mode.rules.derived_skills").MARK] = true,
   [SlashTiming.zhengyiDelta] = true,
   [Distance.LANGJI_TARGETED] = true,
   [SP.TONGXING_MARK] = true,
@@ -1159,7 +1160,7 @@ function QiaoClient:notifyUI(command, data)
   local statusPropertyChanged = command == "PropertyUpdate"
     and (data[2] == "kingdom" or data[2] == "dead" or data[2] == "phase"
       or data[2] == "hp" or data[2] == "maxHp" or data[2] == "chained" or data[2] == "general" or data[2] == "deputyGeneral")
-  if statusPropertyChanged and isQiaoMode() then
+  if (statusPropertyChanged or command == "ArrangeSeats") and isQiaoMode() then
     BaseClient.notifyUI(self, "QiaoSkillStatusChanged", {})
   end
   if (command == "AddSkill" or command == "LoseSkill") and isQiaoMode() then

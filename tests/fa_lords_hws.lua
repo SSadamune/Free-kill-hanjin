@@ -53,15 +53,22 @@ local function assertHanLabels(room, holder, expected)
   clientRoom.run(room, function(players)
     local client = QiaoClient:new(ClientInstance.client)
     client.players = players
-    local labels = table.filter(client:skillStates(holder.id), function(state) return state.id == Han.STATUS_MARK end)
-    lu.assertEquals(#labels, #expected)
-    for i, skill in ipairs(expected) do
+    local states = client:skillStates(holder.id)
+    lu.assertNil(table.find(states, function(state) return state.id == Han.STATUS_MARK end))
+    local labels = table.filter(states, function(state) return state.action == "derivedSkills" end)
+    lu.assertEquals(#labels, #expected > 0 and 1 or 0)
+    if #expected == 0 then return end
+    local label = labels[1]
+    lu.assertEquals(label.title, "拥有")
+    lu.assertEquals(#label.skills, #expected)
+    if #expected == 3 then lu.assertEquals(label.value, "衍生技能×3") end
+    for _, skill in ipairs(expected) do
       local name = Fk:translate(skill)
       local description = Fk:getDescription(skill)
       lu.assertNotEquals(description, ":" .. skill)
-      lu.assertEquals(labels[i].title, name .. "·中平")
-      lu.assertEquals(labels[i].displayTitle, name)
-      lu.assertEquals(labels[i].description, ("获得〖%s〗。\n%s"):format(name, description))
+      local item = assert(table.find(label.skills, function(row) return row.name == name end))
+      lu.assertStrContains(item.heading, "〖宇内曲衡铨〗")
+      lu.assertEquals(item.description, description)
     end
   end)
 end
@@ -203,6 +210,9 @@ function T:testPingmingGivesFangquanOnlyUntilLordsOwnTurn()
     }, function() trigger(room, lord, Player.Start) end)
     lu.assertEquals(ally:getHandcardNum(), start+1)
     lu.assertTrue(ally:hasShownSkill("qiao__skill_shu013_2"))
+    lu.assertNotNil(table.find(ally:getTableMark("qiao_derived_skills"), function(record)
+      return record.from == lord.id and record.via == "qiao__skill_em_shu013_2" and record.skill == "qiao__skill_shu013_2"
+    end))
     room.logic:trigger(fk.TurnStart, ally, TurnData:new{who=ally})
     lu.assertTrue(ally:hasShownSkill("qiao__skill_shu013_2"))
     room.logic:trigger(fk.TurnStart, lord, TurnData:new{who=lord})
@@ -248,6 +258,9 @@ function T:testYanxiDeathWithNoSuccessorOffersEachAllyAndZhanjueResolves()
     lu.assertEquals(offered, {accepts.seat, declines.seat})
     lu.assertEquals({accepts.hp, accepts.kingdom, declines.kingdom}, {before-1, "shu", "wild"})
     lu.assertTrue(accepts:hasShownSkill(Shu.zhanjue))
+    lu.assertNotNil(table.find(accepts:getTableMark("qiao_derived_skills"), function(record)
+      return record.from == lord.id and record.via == "qiao__xutong_fuchenzhao" and record.skill == Shu.zhanjue
+    end))
     -- 每次用全部手牌结算真实【决斗】，对手无手牌；各自摸一张，使用者第二次摸后封住本阶段。
     local previous = enemy:getCardIds("h")
     if #previous > 0 then room:throwCard(previous, "test", enemy, enemy) end
@@ -442,6 +455,10 @@ function T:testHanSkillCardsReconnectRedistributeRevokeAndReacquire()
       lu.assertTrue(table.contains(own[q.id].skills,id))
       lu.assertTrue(table.contains(other[q.id].skills,id))
       lu.assertEquals(cbor.decode(other[q.id].mark)[labelMark], {id})
+      local grants = cbor.decode(other[q.id].mark).qiao_derived_skills
+      lu.assertNotNil(table.find(grants, function(e)
+        return e.skill == id and e.from == lord.id and e.via == "qiao__yunei_quhengquan"
+      end))
       assertHanLabels(room, q, {id})
     end
     lu.assertTrue(Han.distribute(room,lord,{third, first, second}))
