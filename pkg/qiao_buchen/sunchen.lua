@@ -1,12 +1,9 @@
 local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
 local M = { pile = "@qiao_shilu", factions = "@qiao_shilu_factions" }
 
-local function affiliations(room, name)
-  local allowed = room:getBanner("all_kingdoms") or Ban.kingdoms
-  return table.filter(Ban.affiliations(Fk.generals[name]), function(k) return table.contains(allowed, k) end)
-end
 function M.store(room, player, names, skill)
   local cards = table.simpleClone(player:getTableMark(M.pile))
   for _, name in ipairs(names) do
@@ -17,7 +14,7 @@ function M.store(room, player, names, skill)
   repeat
     choices, factions = {}, {}
     for _, name in ipairs(cards) do
-      for _, k in ipairs(affiliations(room, name)) do
+      for _, k in ipairs(Guest.availableKingdoms(room, name)) do
         if factions[k] then
           table.insertIfNeed(choices, name)
           table.insertIfNeed(choices, factions[k])

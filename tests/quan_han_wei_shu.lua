@@ -477,11 +477,35 @@ function Testqiao_quan_han_wei_shu:testWei024YujinChangling()
   lu.assertEquals(yujin:getMark("qiao_wei024_extra_draw"), 3, "常令不执行应在本回合摸牌阶段多摸3张")
 end
 
+function Testqiao_quan_han_wei_shu:testJianglueChecksEachHiddenCardForActiveGuestKingdom()
+  local r, wangping, hidden = room(), p(4), p(2)
+  local skill = "qiao__skill_shu023_1"
+  local offered
+  inRoom(function()
+    skill_test.installDualGenerals(r, wangping, {main = "qiao_heg__shu023", deputy = "qiao_test__wu_2", kingdom = "wu"})
+    skill_test.installDualGenerals(r, hidden, {main = "qiao_test__wei_1", deputy = "qiao_heg__qun011", kingdom = "unknown"})
+    hidden.general, hidden.deputyGeneral = "anjiang", "anjiang"
+    r:setTag(Guest.key, nil)
+    r:setBanner("all_kingdoms", {"han", "wei", "shu", "wu"})
+    r:setPlayerMark(hidden, "__heg_kingdom", "wu")
+    r.current, wangping.phase = wangping, Player.Play
+    skill_test.withSkillRequests(r, skill, {
+      askToChoice = function(_, who, params)
+        if who == hidden then offered = params.choices end
+        return "Cancel"
+      end,
+    }, function() Fk.skills[skill]:onUse(r, {from = wangping, cards = {}, tos = {}}) end)
+  end)
+  lu.assertEquals(offered, {"revealDeputy:::qiao_heg__qun011", "Cancel"})
+end
+
 function Testqiao_quan_han_wei_shu:testShu023WangpingJianglueAndWudangFeijun()
   local wangping, shuAlly, hiddenShu, enemy = p(3), p(4), p(5), p(2)
   inRoom(function()
     skill_test.installDualGenerals(room(), wangping, { main = "qiao_heg__shu023", deputy = "qiao_test__shu_2", kingdom = "shu" })
     skill_test.installDualGenerals(room(), shuAlly, { main = "qiao_heg__shu001", deputy = "qiao_test__shu_2", kingdom = "shu" })
+    room():setTag(Guest.key, nil)
+    room():setBanner("all_kingdoms", {"han", "wei", "shu", "wu"})
     -- hiddenShu 为未确定势力但暗置蜀将，响应亮将后加入蜀势力
     skill_test.installDualGenerals(room(), hiddenShu, { main = "qiao_heg__shu002", deputy = "qiao_test__shu_2", kingdom = "unknown" })
     hiddenShu.general = "anjiang"

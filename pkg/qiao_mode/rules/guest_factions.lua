@@ -219,6 +219,15 @@ function M.factionsOf(room, name, player, changing)
   return M.resolve(name, allowed, M.replacementEnabled(room))
 end
 
+--- 局中按武将牌统计或匹配势力。自由选将记录可能额外含有禁选本籍，
+--- 〖任我〗等个人换将权限也不改变全桌可用势力。
+function M.availableKingdoms(room, name)
+  local entry = M.factionsOf(room, name)
+  if not entry or entry.wild then return {} end
+  local allowed = room:getBanner("all_kingdoms") or {}
+  return table.filter(entry.kingdoms, function(k) return table.contains(allowed, k) end)
+end
+
 ---@param room Room
 ---@param name string
 ---@return boolean

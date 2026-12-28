@@ -4,7 +4,6 @@
 -- 你摸等同与你势力相同的角色数的牌，
 -- 然后你可以交给其中任意名角色各一张牌并令其选择是否使用一张牌。
 local H = require "packages.hegemony.util"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local FreeUse = require "packages.qiao.pkg.qiao_mode.rules.free_use"
@@ -17,24 +16,16 @@ skill.qiaoImplemented = true
 
 local GIVE_SKILL = "#qiao__skill_shu023_1_give"
 
-local function hiddenMatchesKingdom(room, target, isDeputy, kingdom)
+local function hiddenMatchesKingdom(target, isDeputy, kingdom)
   local public = isDeputy and target.deputyGeneral or target.general
   if public ~= "anjiang" then return false end
   if target:prohibitReveal(isDeputy) then return false end
   if not isDeputy and target:getMark("__heg_wild") == 1 then return false end
-  local actual = target:getMark(isDeputy and "__heg_deputy" or "__heg_general")
-  if type(actual) ~= "string" or actual == "" then return false end
-  -- 延迟确定势力时按候选势力参与响应；仍须确认本次要亮的将牌本身支持
-  -- 该势力（免费选将可能出现两张牌没有共同势力）。
-  if Deferred.pending(target) then
-    return Deferred.includes(target, kingdom) and Deferred.cardSupports(target, isDeputy, kingdom)
-  end
-  local hegKingdom = target:getMark("__heg_kingdom")
-  if type(hegKingdom) == "string" and hegKingdom ~= "" and hegKingdom ~= "unknown" then
-    return hegKingdom == kingdom
-  end
-  local ks = Guest.generalKingdoms(room, actual)
-  return type(ks) == "table" and table.contains(ks, kingdom)
+  -- 角色能响应时，仍须逐张核对暗置武将牌本局支持的势力。
+  if not Deferred.cardSupports(target, isDeputy, kingdom) then return false end
+  if Deferred.pending(target) then return Deferred.includes(target, kingdom) end
+  local fixed = target:getMark("__heg_kingdom")
+  return type(fixed) ~= "string" or fixed == "" or fixed == "unknown" or fixed == kingdom
 end
 
 local function askHiddenReveal(room, target, player)
@@ -42,10 +33,10 @@ local function askHiddenReveal(room, target, player)
   local choices = {}
   local mainChoice = "revealMain:::" .. tostring(target:getMark("__heg_general"))
   local deputyChoice = "revealDeputy:::" .. tostring(target:getMark("__heg_deputy"))
-  if hiddenMatchesKingdom(room, target, false, kingdom) then
+  if hiddenMatchesKingdom(target, false, kingdom) then
     table.insert(choices, mainChoice)
   end
-  if hiddenMatchesKingdom(room, target, true, kingdom) then
+  if hiddenMatchesKingdom(target, true, kingdom) then
     table.insert(choices, deputyChoice)
   end
   local prompt = #choices == 0 and "#qiao__skill_shu023_1-pass" or "#qiao__skill_shu023_1-reveal"

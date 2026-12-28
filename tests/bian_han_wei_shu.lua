@@ -216,6 +216,30 @@ function Testqiao_bian_han_wei_shu:testJieyuanKeepsPromptWithOnlyBlackHand()
   lu.assertEquals(owner:usedSkillTimes("qiao__skill_han024_1", Player.HistoryGame), 0)
 end
 
+function Testqiao_bian_han_wei_shu:testFenxinUsesGuestDeputyWhenOnlyExtraPoolIsAvailable()
+  local room, lingju, victim = FkTest.room, p(1), p(2)
+  local wu = "qiao_heg__wu012"
+  inRoom(function()
+    skill_test.installBlankGenerals(room, {"han", "wei", "shu", "wu"})
+    skill_test.installDualGenerals(room, lingju, {main = "qiao_heg__han024", deputy = "qiao_test__han_2"})
+    skill_test.installDualGenerals(room, victim, {main = "qiao_test__wei_1", deputy = "qiao_heg__qun011"})
+    resetGeneralPool(room, {wu, "qiao_heg__wei003"}, {"han", "wei", "shu", "wu"})
+  end)
+  local offered
+  skill_test.withSkillRequests(room, "qiao__skill_han024_2", {
+    askToSkillInvoke = function() return true end,
+    askToCustomDialog = function(_, _, params)
+      offered = params.component.prop.candidates
+      return {general = wu}
+    end,
+  }, function()
+    inRoom(function() room:killPlayer {who = victim, killer = lingju} end)
+  end)
+  lu.assertEquals(offered, {wu})
+  lu.assertEquals(lingju.deputyGeneral, wu)
+  lu.assertEquals(lingju.kingdom, "han")
+end
+
 function Testqiao_bian_han_wei_shu:testHan024JieyuanAndFenxinExtraPool()
   local room = FkTest.room
   local lingju, victim, victim2 = p(1), p(2), p(3)

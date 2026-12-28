@@ -405,10 +405,66 @@ function Testqiao_buchen_versions:testShiluOpensAllUnchosenGeneralsAndFormerDepu
   end)
 end
 
+function Testqiao_buchen_versions:testShiluAndXiongnueUseGuestYujiAsWu()
+  play("am_wu122", function(room, p)
+    local S = require "packages.qiao.pkg.qiao_buchen.sunchen"
+    local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local skill = "qiao__skill_am_wu122_1"
+    local yuji, zhang, zhuge, dong = "qiao_heg__qun011", "qiao_heg__han061", "qiao_heg__shu004", "qiao_heg__han064"
+    T.installDualGenerals(room, p, { main = "qiao_heg__am_wu122", deputy = zhuge })
+    room.disabled_generals = {}
+    require("packages.qiao.pkg.qiao_mode.rules.general_discard").reset(room)
+    room:setTag(Guest.key, nil)
+    room:setBanner("all_kingdoms", {"wei", "shu", "wu", "han"})
+    room.general_pile = {zhang, yuji, dong}
+    local function activate(option)
+      local reply = FkTest.ReplyUseSkill(skill, {}, {})
+      reply.interaction_data = option
+      room:handleUseCardReply(p, reply)
+    end
+    T.withSkillRequests(room, skill, {
+      askToCustomDialog = function(_, _, params)
+        lu.assertItemsEquals(params.component.prop.candidates, {zhang, yuji, dong})
+        return {general = dong}
+      end,
+    }, function() activate("qiao_shilu_change") end)
+    lu.assertEquals(p.deputyGeneral, dong)
+    lu.assertItemsEquals(p:getTableMark(S.pile), {zhang, zhuge, yuji})
+    p:throwAllCards("h")
+    for i = 1, 4 do give(room, p, "slash") end
+    activate("qiao_shilu_draw")
+    lu.assertEquals(p:getHandcardNum(), 3)
+    lu.assertEquals(p:getTableMark(S.factions), {"shu", "wu", "han"})
+    checkGeneralPile(room, p, S.pile, p:getTableMark(S.pile), "蜀、吴、汉")
+
+    local wu, qun = room.players[4], room.players[7]
+    local function damage(from, to, card, expected)
+      local hp = to.hp
+      room:damage { from = from, to = to, card = card, damage = 1 }
+      lu.assertEquals(hp - to.hp, expected)
+    end
+    damage(p, wu, Fk:cloneCard("qiao__slash"), 2)
+    damage(wu, p, nil, 0)
+    damage(wu, p, Fk:cloneCard("qiao__slash"), 2)
+    damage(p, qun, Fk:cloneCard("qiao__slash"), 1)
+
+    -- 再加入一张吴将时，吴客将于吉也必须参加去重。
+    local other = "qiao_heg__wu012"
+    T.withSkillRequests(room, skill, {
+      askToChooseGeneral = function(_, _, params)
+        lu.assertItemsEquals(params.generals, {yuji, other})
+        return other
+      end,
+    }, function() S.store(room, p, {other}, skill) end)
+    lu.assertItemsEquals(p:getTableMark(S.pile), {zhang, zhuge, yuji})
+  end)
+end
+
 function Testqiao_buchen_versions:testShiluKeepsOnlyOneOfEachLegalKingdom()
   play("am_wu122", function(room, p, other)
     local S = require "packages.qiao.pkg.qiao_buchen.sunchen"
     room:setBanner("all_kingdoms", {"wei", "shu", "qun", "wu"})
+    room:setTag(require("packages.qiao.pkg.qiao_mode.rules.guest_factions").key, nil)
     local toRemove = {"qiao_test__wei_1", "qiao_test__wei_2"}
     local calls = 0
     T.withSkillRequests(room, "qiao__skill_am_wu122_1", {

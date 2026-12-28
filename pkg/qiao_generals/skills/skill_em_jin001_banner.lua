@@ -29,13 +29,6 @@ local function lord(room)
   return nil
 end
 
-local function availableKingdoms(room, name, allowed)
-  local entry = Guest.factionsOf(room, name)
-  if not entry or entry.wild then return {} end
-  -- 自由选将可能在记录里保留已禁的牌面势力；取赐、送赐都只认本局允许的势力。
-  return table.filter(entry.kingdoms, function(kingdom) return table.contains(allowed, kingdom) end)
-end
-
 local function deputyName(target)
   local name = target.deputyGeneral
   if name == "anjiang" or name == nil or name == "" then
@@ -54,14 +47,13 @@ skill:addLoseEffect(refreshFlag)
 
 local function drawCi(room, holder, name)
   if name == nil or Commander.isSoldier(name) then return end
-  local allowed = room:getBanner("all_kingdoms") or {}
-  local deputyKingdoms = availableKingdoms(room, name, allowed)
+  local deputyKingdoms = Guest.availableKingdoms(room, name)
   if #deputyKingdoms == 0 then return end
   local candidates = {}
   for _, candidate in ipairs(room.general_pile or {}) do
     if not Versions.is_lord(candidate) and not Commander.isSoldier(candidate)
       and not table.contains(room.disabled_generals or {}, candidate) then
-      local kingdoms = availableKingdoms(room, candidate, allowed)
+      local kingdoms = Guest.availableKingdoms(room, candidate)
       if table.find(kingdoms, function(k) return table.contains(deputyKingdoms, k) end) then
         table.insert(candidates, candidate)
       end
@@ -137,10 +129,9 @@ skill:addEffect(fk.BuryVictim, {
 })
 
 local function transferGroups(room, holder)
-  local allowed = room:getBanner("all_kingdoms") or {}
   local groups = {}
   for _, name in ipairs(Ci.cards(holder)) do
-    for _, kingdom in ipairs(availableKingdoms(room, name, allowed)) do
+    for _, kingdom in ipairs(Guest.availableKingdoms(room, name)) do
       groups[kingdom] = groups[kingdom] or {}
       table.insert(groups[kingdom], name)
     end

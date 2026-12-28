@@ -16,6 +16,12 @@
 | 重抽客户端 | `pkg/qiao_mode/qml/GuestRedrawBox.qml`、`qiao_heg_pair` 客户端选将规则 |
 | 正式/测试内容 | 正式登记见 `pkg/qiao_generals/data/standard.lua` 及阵势包的 `zhen_shi*.lua`。独立测试内容见 `tests/support/guest_allegiance_content.lua` |
 
+### 技能查询武将牌的势力
+
+服务端统计、去重或匹配武将牌势力时，调用 [`Guest.availableKingdoms(room, name)`](../../../pkg/qiao_mode/rules/guest_factions.lua)。它读取房间解析结果，再过滤自由选将可能保留的禁选本籍。直接读取 `Ban.affiliations` 会漏掉生效的客籍。〖嗜戮〗、〖凶虐〗、〖焚心〗、整理“荐”和诸王敕封册遵循[同一规则](../../rules/guest-factions.md#局中武将牌的势力)。
+
+检查个人变更权限时用 `Guest.factionsOf(room, name, player, true)`，暗置武将牌能否响应指定势力用 `Deferred.cardSupports` 并检查角色可选势力。判断是否以客将身份上场另查 `Guest.enteredAsGuest`。[验收范围](generals/verification-evidence.md#局中武将牌势力)
+
 ### 房间状态与配将
 
 三个模式共享 `qiao_guest_replacement` 复选框，缺省开启。开局版本计划、将池解析及后续查询共用该设置。客籍开关不决定重抽资格。锁定势力国战的重抽候选为空。〖济世〗的换将段同时检查房间设置和提供技能的武将牌本局以客将身份上场的记录。

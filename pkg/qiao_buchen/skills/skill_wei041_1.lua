@@ -55,7 +55,8 @@ skill:addEffect(fk.Damaged, {
       table.insert(keep, g)
       table.insertTableIfNeed(used, J.kingdoms(room, g))
       choices = table.filter(choices, function(name)
-        return not table.find(J.kingdoms(room, name), function(k)
+        -- 没有本局可用势力的牌也须从待选列表移走。
+        return name ~= g and not table.find(J.kingdoms(room, name), function(k)
           return table.contains(used, k)
         end)
       end)

@@ -529,6 +529,28 @@ function Testqiao_buchen_middle:testXingshenCountsCurrentInvocation()
   end)
 end
 
+function Testqiao_buchen_middle:testRecommendationsIgnoreBannedPrintedKingdoms()
+  play("wei041", function(room, p, other)
+    local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+    local J = require "packages.qiao.pkg.qiao_buchen.middle.recommendations"
+    local yuji, blocked = "qiao_heg__qun011", "qiao_test__qun_1"
+    room:setBanner("all_kingdoms", {"wei", "shu", "wu", "han"})
+    room:setTag(Guest.key, nil)
+    lu.assertEquals(J.kingdoms(room, blocked), {})
+    Guest.ensureFree(room, {yuji, blocked})
+    lu.assertEquals(J.kingdoms(room, yuji), {"wu"})
+    lu.assertEquals(J.kingdoms(room, blocked, other), {})
+    room.disabled_generals = {}
+    room.general_pile = {yuji, "qiao_heg__wu012", "qiao_heg__shu004"}
+    local n = p:getHandcardNum()
+    T.withSkillRequests(room, "qiao__skill_wei041_1", {
+      askToCustomDialog = function() return {general = yuji} end,
+    }, function() room:damage {from = other, to = p, damage = 1} end)
+    lu.assertItemsEquals(p:getTableMark(J.mark), {yuji, "qiao_heg__shu004"})
+    lu.assertEquals(p:getHandcardNum(), n + 1)
+  end)
+end
+
 function Testqiao_buchen_middle:testJianjiRequiresThreeAvailableGenerals()
   play("wei041",function(room,p,other)
     local names={"qiao_heg__qun007","qiao_heg__qun012"}
@@ -547,6 +569,7 @@ function Testqiao_buchen_middle:testJianjiRemovesOverlappingMultifactionRecommen
     local names={"qiao_heg__shuwu081","qiao_heg__shuqun038","qiao_heg__qunwu254"}
     room.general_pile=table.simpleClone(names)
     for _,name in ipairs(names) do table.removeOne(room.disabled_generals,name) end
+    room:setBanner("all_kingdoms", {"shu", "qun", "wu"})
     Guest.store(room,{
       [names[1]]=Guest.resolve(names[1],{"shu","qun","wu"}),
       [names[2]]=Guest.resolve(names[2],{"shu","qun","wu"}),

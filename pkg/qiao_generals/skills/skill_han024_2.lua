@@ -1,7 +1,7 @@
 -- HAN024 灵雎 · 焚心
 -- 当你杀死角色后，你可以变更副将，此次变更额外获得三张其副将牌面势力的备选武将牌。
 -- 依定稿规则：每技能来源每局限一次变更；常规 3 候选按公共变更规则，额外 3 候选按死者副将牌面势力检索。
-local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 
@@ -10,13 +10,11 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local function victimDeputyPrintedKingdoms(victim)
+local function victimDeputyKingdoms(room, victim)
   if victim == nil then return {} end
   local deputy = Exchange.actualGeneral(victim, true)
   if type(deputy) ~= "string" or deputy == "" or Exchange.isSoldier(deputy) then return {} end
-  local general = Fk.generals[deputy]
-  if general == nil or general.kingdom == "wild" then return {} end
-  return Ban.affiliations(general)
+  return Guest.availableKingdoms(room, deputy)
 end
 
 skill:addEffect(fk.Deathed, {
@@ -27,7 +25,7 @@ skill:addEffect(fk.Deathed, {
     local room = player.room
     if not Change.canUseSkillChange(room, player, skill.name) then return false end
     if #Change.candidates(room, player, true) > 0 then return true end
-    local extra = victimDeputyPrintedKingdoms(target)
+    local extra = victimDeputyKingdoms(room, target)
     return #extra > 0 and #Change.candidates(room, player, true, { kingdoms = extra }) > 0
   end,
   on_cost = function(self, event, target, player, data)
@@ -38,7 +36,7 @@ skill:addEffect(fk.Deathed, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local extra = victimDeputyPrintedKingdoms(target)
+    local extra = victimDeputyKingdoms(room, target)
     Change.performSkillChangeDeputy(room, player, player, skill.name, {
       num = 3,
       extra_kingdoms = extra,
