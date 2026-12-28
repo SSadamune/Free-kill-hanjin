@@ -1269,7 +1269,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
     me.phase = Player.Play
   end)
 
-  -- 1. 客户端 AskForSkillInvoke 下发 QiaoPromptSkipOffer、旁观／回放隔离及头像可点击恢复标签
+  -- 1. 客户端 AskForSkillInvoke 下发 QiaoPromptSkipOffer、旁观／回放隔离及头像可点击交互设置标签
   client_room.run(server, function(players)
     local client = QiaoClient:new(ClientInstance.client)
     client.players = players
@@ -1288,11 +1288,21 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       local offer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
       lu.assertNotNil(offer)
       lu.assertEquals(offer.data.id, WANGLIE)
-      lu.assertEquals(offer.data.label, "本阶段不再提示")
+      lu.assertEquals(offer.data.label, "不再询问")
+      lu.assertFalse(client:promptControls().buttons[WANGLIE])
       lu.assertEquals(offer.data.targetId, cMe.id)
 
+      cMe.phase = Player.Discard
+      events = {}
+      client:notifyUI("AskForSkillInvoke", { "yinyangfish_skill&", "#yinyangfish_max-ask" })
+      local fish = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      lu.assertEquals(fish.data, { id = "yinyangfish_skill&", label = "手牌未溢出则不再询问", targetId = cMe.id })
+      lu.assertNil(PromptSkip.matchInvoke(cMe, "wild_skill&", "#wild_max-ask"))
+      lu.assertNil(PromptSkip.matchInvoke(cMe, "yinyangfish_skill&", "#yinyangfish_skill&"))
+      cMe.phase = Player.Play
+
       -- 1b. 暗置预亮陈到经原生客户端 addSkill(fake=true) 路径：即使原生 hasShownSkill 误报 true，
-      --     客户端也不得展示「本阶段不再提示」，明置后恢复、再次暗置后隐藏。
+      --     客户端也不得展示「不再询问」，明置后恢复、再次暗置后隐藏。
       cMe:loseSkill(WANGLIE)
       cMe.qiaoPublicDetailSkills = {}
       client:addSkill { cMe.id, WANGLIE, true }
@@ -1302,6 +1312,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
       local hiddenOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
       lu.assertNotNil(hiddenOffer)
+      lu.assertNil(client:promptControls().buttons[WANGLIE])
       lu.assertFalse(hiddenOffer.data, "暗置预亮陈到不得向客户端下发跳过按钮")
 
       client:loseSkill { cMe.id, WANGLIE, true }
@@ -1338,6 +1349,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       local obsOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
       lu.assertNotNil(obsOffer)
       lu.assertFalse(obsOffer.data)
+      lu.assertNil(client:promptControls().buttons[WANGLIE])
       client.observing = false
 
       events = {}
@@ -1348,7 +1360,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       lu.assertFalse(repOffer.data)
       client.replaying = false
 
-      -- 收到私密跳过标记：屏蔽原生文字标，触发 QiaoSkillStatusChanged，并只对本人生成「恢复往烈提示」
+      -- 收到私密跳过标记：屏蔽原生文字标，触发 QiaoSkillStatusChanged，并只对本人生成「交互设置」
       events = {}
       lu.assertTrue(SkillStatus.watches(SKIP_MARK))
       client:handleSetPlayerMark { cMe.id, SKIP_MARK, 1 }
@@ -1357,32 +1369,49 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       lu.assertNil(table.find(events, function(e) return e.cmd == "SetPlayerMark" end),
         "私密跳过标记不得作为普通文字标记透出给原生 UI")
 
+      lu.assertTrue(client:promptControls().buttons[WANGLIE])
       local ownStates = client:skillStates(cMe.id)
-      local resumeTag = table.find(ownStates, function(s) return s.id == SKIP_MARK end)
+      local resumeTag = table.find(ownStates, function(s) return s.id == PromptSkip.SETTINGS end)
       lu.assertNotNil(resumeTag)
-      lu.assertEquals(resumeTag.title, "恢复往烈提示")
+      lu.assertEquals(resumeTag.title, "交互设置")
       lu.assertEquals(resumeTag.value, "")
-      lu.assertEquals(resumeTag.action, PromptSkip.RESUME_ACTION)
-      lu.assertEquals(resumeTag.skipId, WANGLIE)
-      lu.assertEquals(resumeTag.description, "本阶段已暂停〖往烈〗询问，点击恢复提示。")
+      lu.assertEquals(resumeTag.action, PromptSkip.SETTINGS)
+      lu.assertEquals(resumeTag.options, { { id = WANGLIE, label = "往烈 · 不再询问" } })
+
+      local fishId = "yinyangfish_skill&"
+      client:handleSetPlayerMark { cMe.id, PromptSkip.markName(fishId), 1 }
+      local function settings()
+        return table.filter(client:skillStates(cMe.id), function(s) return s.id == PromptSkip.SETTINGS end)
+      end
+      local both = settings()
+      lu.assertEquals(#both, 1)
+      lu.assertEquals(#both[1].options, 2)
+      local fishOption = table.find(both[1].options, function(o) return o.id == fishId end)
+      lu.assertEquals(fishOption.label, "阴阳鱼 · 本局手牌未溢出则不再询问")
+      client:handleSetPlayerMark { cMe.id, PromptSkip.markName(fishId), 0 }
+      lu.assertEquals(settings()[1].options, resumeTag.options)
 
       client.observing = true
-      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
+      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == PromptSkip.SETTINGS end))
       client.observing = false
       Self = cOther
-      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
+      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == PromptSkip.SETTINGS end))
 
       -- 1c. 受控视角切换（模拟钟会经 ChangeSelf 切到陈到视角，再切回自己）
       events = {}
       Self = cMe
       client:notifyUI("ChangeSelf", cMe.id)
       lu.assertNotNil(table.find(events, function(e) return e.cmd == "QiaoSkillStatusChanged" end))
-      local controlledTag = table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end)
+      local controlledTag = table.find(client:skillStates(cMe.id), function(s) return s.id == PromptSkip.SETTINGS end)
       lu.assertNotNil(controlledTag)
-      lu.assertEquals(controlledTag.skipId, WANGLIE)
+      lu.assertEquals(controlledTag.options[1].id, WANGLIE)
+      lu.assertEquals(client:promptControls().seat, cMe.id)
+      client:handleSetPlayerMark { cMe.id, SKIP_MARK, 0 }
+      lu.assertFalse(client:promptControls().buttons[WANGLIE])
+      lu.assertEquals(#settings(), 0)
       Self = cOther
       client:notifyUI("ChangeSelf", cOther.id)
-      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == SKIP_MARK end))
+      lu.assertNil(table.find(client:skillStates(cMe.id), function(s) return s.id == PromptSkip.SETTINGS end))
     end)
 
     client.client.notifyUI = baseNotify
@@ -1390,7 +1419,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
     if not ok then error(err, 0) end
   end)
 
-  -- 2. 公共接口扩展性回归：验证 game 作用域 + 条件跳过（如未来弃牌阶段阴阳鱼仅未超上限时跳过）
+  -- 2. 公共接口扩展性回归：验证 game 作用域 + 条件跳过（以测试技能隔离验证）
   -- 3. 验证含引擎清理片段的 ID（如 example-turn）跨回合与 clearHistory 保持私密且零 setPlayerMark 广播
   -- 4. 验证回合外角色设置的 phase / turn 偏好在他人阶段末、回合末被静默清理
   local customId = "example-turn"
@@ -1406,8 +1435,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
     skill_name = customSkill,
     scope = "game",
     skip_label = "未超上限不提示",
-    resume_title = "恢复测试提示",
-    resume_description = "已开启未超上限不提示，点击恢复。",
+    setting_label = "测试 · 未超上限不提示",
     clear_on_hide_skill = false,
     should_skip = function(p)
       return p:getHandcardNum() <= p:getMaxCards()
@@ -1518,15 +1546,15 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
         lu.assertNil(cbor.decode(server:serialize(other).players[me.id].mark)[customMark])
 
         me.phase = Player.NotActive
-        local badge = table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == customMark end)
+        local badge = table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == PromptSkip.SETTINGS end)
         lu.assertNotNil(badge, "game 作用域跳过在任意阶段都应可从本人头像点击恢复")
-        lu.assertEquals(badge.title, "恢复测试提示")
-        lu.assertEquals(badge.action, PromptSkip.RESUME_ACTION)
+        lu.assertEquals(badge.options, { { id = customId, label = "测试 · 未超上限不提示" } })
+        lu.assertEquals(badge.action, PromptSkip.SETTINGS)
 
-        -- 点击恢复标签发送 PushRequest 解除跳过
+        -- 取消勾选发送 PushRequest 解除跳过
         PromptSkip.handlePushRequest(server, me.id, { tostring(me.id), PromptSkip.COMMAND, customId, "false" })
         lu.assertFalse(PromptSkip.isStoredSkipped(me, customId))
-        lu.assertNil(table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == customMark end))
+        lu.assertNil(table.find(SkillStatus.forPlayer(me, true), function(s) return s.id == PromptSkip.SETTINGS end))
         lu.assertEquals(#broadcastedSkipMarks, 0)
       end)
 
@@ -1756,9 +1784,7 @@ function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveR
     id = gatedId,
     skill_name = gatedSkill,
     scope = "phase",
-    skip_label = "本阶段不再提示",
-    resume_title = "恢复提示词测试",
-    resume_description = "已暂停指定提示词询问，点击恢复。",
+    skip_label = "本阶段不再询问",
     clear_on_hide_skill = false,
     can_skip = function(player, skillName, prompt)
       return player ~= nil and skillName == gatedSkill and prompt == ALLOW_PROMPT
@@ -1791,7 +1817,7 @@ function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveR
         local allowOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
         lu.assertNotNil(allowOffer)
         lu.assertEquals(allowOffer.data.id, gatedId)
-        lu.assertEquals(allowOffer.data.label, "本阶段不再提示")
+        lu.assertEquals(allowOffer.data.label, "本阶段不再询问")
         lu.assertEquals(allowOffer.data.targetId, cMe.id)
       end)
 
@@ -1841,12 +1867,12 @@ function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveR
       lu.assertTrue(savedInAllowReq, "匹配提示文本的活跃询问中点击跳过必须保存偏好")
       lu.assertTrue(PromptSkip.isStoredSkipped(me, gatedId))
 
-      -- 本人头像应正常展示恢复标签，不被 prompt == nil 的 can_skip 误隐藏
+      -- 本人头像应正常展示交互设置标签，不被 prompt == nil 的 can_skip 误隐藏
       local badge = table.find(SkillStatus.forPlayer(me, true), function(s)
-        return s.id == PromptSkip.markName(gatedId)
+        return s.id == PromptSkip.SETTINGS
       end)
-      lu.assertNotNil(badge, "按提示文本写入的跳过偏好仍须在本人头像展示可点击的恢复标签")
-      lu.assertEquals(badge.title, "恢复提示词测试")
+      lu.assertNotNil(badge, "按提示文本写入的跳过偏好仍须在本人头像展示可点击的交互设置标签")
+      lu.assertEquals(badge.options[1].id, gatedId)
 
       -- 后续同类提示文本询问应被直接跳过（不消费队列里的 "1"），不同提示文本的同技能询问照常弹出并消费 "1"
       FkTest.setNextReplies(me, { "1" })

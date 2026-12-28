@@ -3,17 +3,23 @@ import QtQuick
 import QtQuick.Controls as Controls
 import Fk
 import Fk.Components.Common
+import LunarLtk
 
 Item {
   id: root
   property var actions: []
+  property bool standalone: false
+  readonly property var scene: Ltk.roomScene
+  readonly property var triggers: scene?.promptControls?.debug ?? []
+  readonly property int seat: scene?.promptControls?.seat ?? -1
+  onSeatChanged: if (menu.visible) clear()
   property var current: null
   property bool pending: false
   width: 0
   height: 0
 
   function clicked() {
-    pending = true;
+    pending = !standalone;
     menu.open();
   }
 
@@ -39,12 +45,15 @@ Item {
     }
   }
 
-  DebugNumber {
-    visible: !!root.current?.maximum
-    damage: root.current?.damage ?? false
-    maximum: root.current?.maximum ?? 1
-    onModified: value => Lua.updateRequestUI("Interaction", "1", "finish",
-      { action: root.current.name, value })
+  Loader {
+    active: !root.standalone
+    sourceComponent: DebugNumber {
+      visible: !!root.current?.maximum
+      damage: root.current?.damage ?? false
+      maximum: root.current?.maximum ?? 1
+      onModified: value => Lua.updateRequestUI("Interaction", "1", "finish",
+        { action: root.current.name, value })
+    }
   }
 
   Controls.Popup {
@@ -54,6 +63,7 @@ Item {
     modal: true
     focus: true
     padding: 16
+    objectName: "qiaoDebugMenu"
     readonly property bool second: !!root.current?.options
     readonly property int columns: (parent?.width ?? 700) < 530 ? 2 : (second ? 3 : 4)
     background: Rectangle {
@@ -77,6 +87,7 @@ Item {
         color: "#ffedc3"
       }
       Grid {
+        visible: menu.second || !root.standalone
         columns: menu.columns
         spacing: 8
         Repeater {
@@ -98,6 +109,36 @@ Item {
           }
         }
       }
+      Rectangle {
+        visible: !menu.second && root.triggers.length > 0 && !root.standalone
+        width: parent.width
+        height: 1
+        color: "#856c48"
+      }
+      Grid {
+        visible: !menu.second && root.triggers.length > 0
+        columns: menu.columns
+        spacing: 8
+        Repeater {
+          model: root.triggers.length ? root.triggers : []
+          delegate: MetroButton {
+            id: option
+            required property var modelData
+            objectName: "qiaoDebugTrigger_" + modelData.id
+            width: 106
+            height: 44
+            text: modelData.title
+            textFont.pixelSize: 18
+            checked: !modelData.muted
+            Accessible.name: text + (checked ? "，已开启询问" : "，已关闭询问")
+            Controls.ToolTip.visible: hovered
+            Controls.ToolTip.delay: 300
+            Controls.ToolTip.text: modelData.description
+            PromptMutedIcon { visible: option.modelData.muted; anchors.rightMargin: 9 }
+            onClicked: root.scene.setPromptMuted(modelData.id, !modelData.muted, root.seat)
+          }
+        }
+      }
       Row {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 8
@@ -107,7 +148,7 @@ Item {
           onClicked: root.current = null
         }
         MetroButton {
-          text: "取消"
+          text: root.standalone ? "关闭" : "取消"
           onClicked: menu.close()
         }
       }

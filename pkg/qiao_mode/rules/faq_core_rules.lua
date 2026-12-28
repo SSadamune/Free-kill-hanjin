@@ -11,6 +11,7 @@ local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local Initial = require "packages.qiao.pkg.qiao_mode.rules.initial_hand"
 local Opening = require "packages.qiao.pkg.qiao_yinshi.opening"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local M = {}
 
 M.MAX_KINGDOM_PLAYERS = 4
@@ -282,7 +283,43 @@ function M.install()
   end
 end
 
--- 沿用国战标记原有的询问、支付、优先级和收益，只在汉晋房间放宽弃牌阶段的门槛。
+local FISH = "yinyangfish_skill&"
+
+-- 与弃牌阶段的实际计数一致，例外手牌（如〖敏思〗的红桃）不占上限。
+-- 客户端显示按钮与服务端接受点击、抑制询问时都按当前状态判断。
+local function withinHandLimit(player)
+  local limit = player:getMaxCards()
+  if player:getHandcardNum() <= limit then return true end
+  local skills = Fk:currentRoom().status_skills[MaxCardsSkill] or Util.DummyTable
+  local count = 0
+  for _, id in ipairs(player:getCardIds(Player.Hand)) do
+    local card = Fk:getCardById(id)
+    if table.every(skills, function(skill) return not skill:excludeFrom(player, card) end) then
+      count = count + 1
+      if count > limit then return false end
+    end
+  end
+  return true
+end
+
+PromptSkip.register({
+  id = FISH,
+  skill_name = FISH,
+  prompt_prefix = "#yinyangfish_max-ask",
+  scope = "game",
+  phase = Player.Discard,
+  clear_on_hide_skill = false,
+  can_skip = withinHandLimit,
+  skip_label = "#qiao_yinyangfish-skip",
+  setting_label = "#qiao_yinyangfish-setting",
+})
+
+Fk:loadTranslationTable {
+  ["#qiao_yinyangfish-skip"] = "手牌未溢出则不再询问",
+  ["#qiao_yinyangfish-setting"] = "阴阳鱼 · 本局手牌未溢出则不再询问",
+}
+
+-- 沿用国战标记原有的询问、支付、优先级和收益，仅在汉晋房间调整触发条件。
 local function installDiscardMark(name, mark)
   for _, effect in ipairs(Fk.skills[name]:getSkeleton().effects) do
     if effect.event == fk.EventPhaseStart then
@@ -291,6 +328,7 @@ local function installDiscardMark(name, mark)
         if not Modes.inRoom(player.room) then return upstream(self, event, target, player, data) end
         return target == player and player.phase == Player.Discard
           and player:hasSkill(name) and player:getMark(mark) > 0
+          and (name ~= FISH or not PromptSkip.isSkipped(player, FISH))
       end
     end
   end
@@ -314,7 +352,7 @@ function M.installServer(room)
   M._serverInstalled = true
   installRevealOverflowGuard()
   installSeatLuckCard()
-  installDiscardMark("yinyangfish_skill&", "@!!yinyangfish")
+  installDiscardMark(FISH, "@!!yinyangfish")
   installDiscardMark("wild_skill&", "@!!wild")
 end
 

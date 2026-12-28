@@ -1022,6 +1022,12 @@ function QiaoClient:virtualCardPicture(name)
   return name
 end
 
+function QiaoClient:promptControls()
+  if not Self or not canViewOwnHidden(self, Self.id) then return { seat = -1, buttons = {} } end
+  local debugMode = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
+  return { seat = Self.id, buttons = PromptSkip.skillButtons(Self), debug = debugMode.buttons(Self) }
+end
+
 function QiaoClient:canPrelightSkill(skillName)
   return SkillPrelight.canPrelight(skillName)
 end

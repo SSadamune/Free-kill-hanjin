@@ -1,14 +1,12 @@
 -- 通用「跳过可选技能／标记询问」公共接口。
 --
 -- 设计目标：
---   1. 任何汉晋技能或上游国战标记（如未来的弃牌阶段阴阳鱼 `#yinyangfish_max&`）
+--   1. 任何汉晋技能或上游国战标记（如弃牌阶段阴阳鱼 `#yinyangfish_max-ask`）
 --      只需调用一次 `PromptSkip.register(spec)` 即可接入，无需改 QML、状态栏或机器人。
 --   2. 询问时沿用原生 `AskForSkillInvoke`，客户端在底部「确定／取消」左侧显示一颗
 --      与引擎「本轮不再询问无懈可击」一致风格的按钮；点击即通过原生 `PushRequest`
 --      静默写入仅本人可见的私密标记，并取消本次询问。
---   3. 跳过期间仅本人头像状态栏显示可点击的「恢复XX提示」标签（支持悬停说明），
---      在任意回合、任意阶段左键点击即可通过 `PushRequest` 静默恢复；其他玩家、
---      旁观者与重连快照均不可见，重连后自动保留本人偏好。
+--   3. 所有生效中的选项共用头像上的「交互设置」，仅当前控制者可逐项取消勾选。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local PrivateMarks = require "packages.qiao.pkg.qiao_mode.rules.private_marks"
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
@@ -16,7 +14,8 @@ local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
 local M = {}
 
 M.COMMAND = "qiao_prompt_skip"
-M.RESUME_ACTION = "prompt_skip_resume"
+M.BUTTON_COMMAND = "qiao_prompt_button"
+M.SETTINGS = "qiao_interaction_settings"
 M.MARK_PREFIX = "qiao_prompt_skip_"
 
 local DEFAULT_SKIP_LABELS = {
@@ -26,9 +25,11 @@ local DEFAULT_SKIP_LABELS = {
 }
 
 Fk:loadTranslationTable {
-  ["#qiao_prompt_skip_phase"] = "本阶段不再提示",
-  ["#qiao_prompt_skip_turn"] = "本回合不再提示",
-  ["#qiao_prompt_skip_game"] = "本局不再提示",
+  ["#qiao_prompt_skip_phase"] = "本阶段不再询问",
+  ["#qiao_prompt_skip_turn"] = "本回合不再询问",
+  ["#qiao_prompt_skip_game"] = "本局不再询问",
+  ["#qiao_interaction_settings"] = "交互设置",
+  ["#qiao_interaction_settings-desc"] = "点击查看已开启的选项，取消勾选即可恢复询问。",
 }
 
 local registry = {}
@@ -62,11 +63,12 @@ M.hasPublicShownSkill = PublicSkills.isShown
 ---@field scope? "phase"|"turn"|"game" 自动清理作用域，默认 "phase"
 ---@field phase? integer 当 scope == "phase" 时限定生效阶段（如 Player.Play）
 ---@field skip_label? string 底部跳过按钮文案或翻译键
----@field resume_title? string 本人头像恢复标签文案或翻译键（默认「恢复<技能名>提示」）
----@field resume_description? string|fun(player: Player, entry: table): string 悬停提示文案、翻译键或函数
+---@field panel_button? fun(player: Player): boolean 仅在专用面板中切换，默认关闭询问
+---@field skill_button? boolean 允许点击已公开的触发技切换本局询问（id 与 skill_name 相同）
+---@field setting_label? string 交互设置中的完整选项文案或翻译键
 ---@field can_skip? fun(player: Player, skillName?: string, prompt?: string): boolean 当前询问是否允许跳过（客户端与服务端共用，仅读公开或本人同步状态）
----@field should_skip? fun(player: Player, context?: table): boolean 已开启跳过时是否实际抑制本次询问（默认恒为 true；如未来阴阳鱼可按手牌<=上限返回）
----@field show_resume? fun(player: Player, entry: table): boolean 是否在本人头像显示恢复标签
+---@field should_skip? fun(player: Player, context?: table): boolean 已开启跳过时是否实际抑制本次询问（默认恒为 true；可按当前状态判断）
+---@field show_resume? fun(player: Player, entry: table): boolean 是否在交互设置中显示此项
 ---@field clear_on_hide_skill? boolean 暗置或失去 skill_name 时是否自动清除，默认 true
 
 --- 注册一项可跳过的技能／标记询问（幂等，按 id 覆盖更新）。
@@ -79,6 +81,9 @@ function M.register(spec)
   assert(scope == "phase" or scope == "turn" or scope == "game",
     "PromptSkip scope must be 'phase', 'turn', or 'game'")
 
+  if spec.skill_button then
+    assert(spec.id == spec.skill_name and scope == "game", "skill button requires skill id and game scope")
+  end
   local mark = M.markName(spec.id)
   local entry = {
     id = spec.id,
@@ -89,8 +94,9 @@ function M.register(spec)
     scope = scope,
     phase = spec.phase,
     skip_label = spec.skip_label or DEFAULT_SKIP_LABELS[scope],
-    resume_title = spec.resume_title,
-    resume_description = spec.resume_description,
+    panel_button = spec.panel_button,
+    skill_button = spec.skill_button,
+    setting_label = spec.setting_label,
     can_skip = spec.can_skip,
     should_skip = spec.should_skip,
     show_resume = spec.show_resume,
@@ -151,6 +157,7 @@ function M.matchInvoke(player, skillName, prompt)
     if entryMatches(entry, player, skillName, prompt) then
       return {
         id = entry.id,
+        checkbox = entry.panel_button and true or nil,
         label = translateText(entry.skip_label) or translateText(DEFAULT_SKIP_LABELS[entry.scope]),
       }
     end
@@ -168,7 +175,10 @@ end
 function M.isSkipped(player, id, context)
   local entry = registry[id]
   if not entry or not player or player.dead then return false end
-  if (player:getMark(entry.mark) or 0) <= 0 then return false end
+  -- 面板开关用 0 表示尚未启用，-1 表示主动开启询问，1 表示手动关闭。
+  -- 只有手动关闭的项目进入「交互设置」，首次启用仍从对应面板进入。
+  local value = player:getMark(entry.mark) or 0
+  if value < 0 or (value == 0 and not entry.panel_button) then return false end
   if entry.phase ~= nil and player.phase ~= entry.phase then return false end
   local skillName = type(context) == "table" and context.skill_name or entry.skill_name
   local prompt = type(context) == "table" and context.prompt or nil
@@ -212,7 +222,7 @@ local function syncStoredOnControlChange(target, oldController, newController)
   for _, id in ipairs(order) do
     local entry = registry[id]
     local val = entry and (target:getMark(entry.mark) or 0) or 0
-    if val > 0 then
+    if val ~= 0 then
       notifyConn(oldController, target.id, entry.mark, 0)
       notifyConn(newController, target.id, entry.mark, val)
     end
@@ -247,7 +257,7 @@ function M.setSkipped(room, player, id, skipped)
   local entry = registry[id]
   if not room or not player or not entry then return false end
   installSnapshotFilter(room)
-  local value = skipped and 1 or 0
+  local value = skipped and 1 or (skipped == false and entry.panel_button and -1 or 0)
   if (player:getMark(entry.mark) or 0) == value then return true end
   player:setMark(entry.mark, value)
   notifyConn(player.serverplayer or player._splayer, player.id, entry.mark, value)
@@ -258,7 +268,7 @@ function M.hasAnyStored(player)
   if not player then return false end
   for _, id in ipairs(order) do
     local entry = registry[id]
-    if entry and (player:getMark(entry.mark) or 0) > 0 then return true end
+    if entry and (player:getMark(entry.mark) or 0) ~= 0 then return true end
   end
   return false
 end
@@ -280,7 +290,7 @@ function M.hasStoredForScope(player, scope, phase, eventTarget)
   if not player then return false end
   for _, id in ipairs(order) do
     local entry = registry[id]
-    if entry and (player:getMark(entry.mark) or 0) > 0
+    if entry and (player:getMark(entry.mark) or 0) ~= 0
       and entryMatchesClear(entry, player, scope, phase, eventTarget) then
       return true
     end
@@ -302,9 +312,9 @@ function M.clearForScope(room, player, scope, phase, eventTarget)
   if not room or not player then return end
   for _, id in ipairs(order) do
     local entry = registry[id]
-    if entry and (player:getMark(entry.mark) or 0) > 0
+    if entry and (player:getMark(entry.mark) or 0) ~= 0
       and entryMatchesClear(entry, player, scope, phase, eventTarget) then
-      M.setSkipped(room, player, id, false)
+      M.setSkipped(room, player, id, nil)
     end
   end
 end
@@ -429,10 +439,46 @@ function M.handlePushRequest(room, senderId, data)
   if not target or target.dead or not sender:isControlling(target) then
     return false
   end
+  if resumed and entry.panel_button and (not M.isStoredSkipped(target, id)
+    or not entry.panel_button(target)) then return false end
   if skipped and not canAcceptSkip(room, target, entry) then
     return false
   end
   return M.setSkipped(room, target, entry.id, skipped)
+end
+
+-- 技能栏开关不依赖当前询问或发动时机。只开放显式登记、公开持有的触发技。
+local function canToggle(player, entry)
+  if not entry or not entry.skill_button or not player or player.dead then return false end
+  local skill = Fk.skills[entry.skill_name]
+  return skill and skill:isInstanceOf(TriggerSkill) and PublicSkills.isShown(player, entry.skill_name)
+end
+
+function M.skillButtons(player)
+  local buttons = {}
+  for _, id in ipairs(order) do
+    if canToggle(player, registry[id]) then buttons[id] = M.isStoredSkipped(player, id) end
+  end
+  return buttons
+end
+
+-- 独立于底部询问的请求，明确指定受控座位和目标状态，避免迟到的询问点击变成永久开关。
+function M.handleButtonRequest(room, senderId, data)
+  if not room or not Modes.inRoom(room) or not data then return false end
+  local sender = room:getPlayerById(senderId)
+  local seat = tonumber(data[5])
+  local player = seat and room:getPlayerById(seat)
+  if not sender or not player or not sender:isControlling(player) then return false end
+  if data[4] ~= "true" and data[4] ~= "false" then return false end
+  local entry = registry[data[3]]
+  if entry and entry.panel_button then
+    if player.dead or player.serverplayer:getState() ~= fk.Player_Online or not entry.panel_button(player) then
+      return false
+    end
+  elseif not canToggle(player, entry) then
+    return false
+  end
+  return M.setSkipped(room, player, data[3], data[4] == "true")
 end
 
 --- 向汉晋房间安装 PushRequest 回调、控制权同步与 AskForSkillInvoke 公共跳过拦截。
@@ -442,6 +488,7 @@ function M.installServer(room)
   installSnapshotFilter(room)
   installControlSync()
 
+  room:addCallback(M.BUTTON_COMMAND, M.handleButtonRequest)
   room:addCallback(M.COMMAND, function(self, senderId, data)
     M.handlePushRequest(self, senderId, data)
   end)
@@ -461,43 +508,34 @@ function M.installServer(room)
   end
 end
 
---- 向本人头像状态栏追加可点击的「恢复XX提示」私密状态标签。
+--- 仅向当前控制者展示一个入口。跨回合选项在询问条件暂不满足时仍可取消。
 function M.appendStates(states, player, own)
   if not own or not player or player.dead then return end
+  local options = {}
   for _, id in ipairs(order) do
     local entry = registry[id]
-    if entry and (player:getMark(entry.mark) or 0) > 0 then
-      local visible = true
-      if entry.show_resume then
-        visible = entry.show_resume(player, entry) == true
-      elseif entry.scope == "phase" then
-        if entry.phase ~= nil and player.phase ~= entry.phase then
-          visible = false
-        end
-      end
+    if M.isStoredSkipped(player, id) then
+      local visible = entry.scope ~= "phase" or entry.phase == nil or player.phase == entry.phase
+      if entry.show_resume then visible = entry.show_resume(player, entry) end
       if visible then
-        local title = translateText(entry.resume_title)
-          or ("恢复" .. Fk:translate(entry.skill_name or entry.id) .. "提示")
-        local description
-        if type(entry.resume_description) == "function" then
-          description = entry.resume_description(player, entry)
-        elseif type(entry.resume_description) == "string" then
-          description = translateText(entry.resume_description)
-        else
-          description = ("已暂停〖%s〗询问，点击恢复提示。"):format(Fk:translate(entry.skill_name or entry.id))
-        end
-        table.insert(states, {
-          id = entry.mark,
-          title = title,
-          value = "",
-          parameterized = false,
-          description = description,
-          action = M.RESUME_ACTION,
-          skipId = entry.id,
+        table.insert(options, {
+          id = id,
+          label = translateText(entry.setting_label)
+            or (Fk:translate(entry.skill_name or id) .. " · " .. translateText(entry.skip_label)),
         })
       end
     end
   end
+  if #options == 0 then return end
+  table.insert(states, {
+    id = M.SETTINGS,
+    title = Fk:translate("#qiao_interaction_settings"),
+    value = "",
+    parameterized = false,
+    description = Fk:translate("#qiao_interaction_settings-desc"),
+    action = M.SETTINGS,
+    options = options,
+  })
 end
 
 return M

@@ -20,6 +20,12 @@ ApplicationWindow {
   width: 960
   height: 620
   property alias progress: bar
+  property var promptControls: ({seat: 1, debug: ["精控", "复活", "控顶", "印牌"].map(name =>
+    ({id: name, title: name, muted: true, description: name}))})
+  function setPromptMuted(skill, muted, seat) {
+    promptControls = {seat: seat, debug: promptControls.debug.map(o => o.id === skill ? Object.assign({}, o, {muted: muted}) : o)};
+  }
+  DebugMenu { id: outside; standalone: true }
   property alias skillInteraction: amount
   property var dataModel: ({ promptText: "请选择目标" })
   property var generalCardPresentation: ({
@@ -74,7 +80,13 @@ ApplicationWindow {
 
 
 def run():
+    from PySide6.QtGui import QFont, QFontDatabase
     app = QGuiApplication(sys.argv)
+    font = ROOT / ".dev/runtime/FreeKill-release/fonts/FZLBGBK.ttf"
+    if font.is_file():
+        families = QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(font)))
+        if families:
+            app.setFont(QFont(families[0]))
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as tmp:
         directory = Path(tmp)
         engine = QQmlApplicationEngine()
@@ -115,7 +127,7 @@ QtObject {
         # Keep the actual dialog and buttons. Stub the general artwork and hover description.
         qml = directory / "pkg/qiao_mode/qml"
         qml.mkdir(parents=True)
-        for name in ("DebugMenu.qml", "DebugNumber.qml", "DebugCards.qml", "DebugRefreshButton.qml",
+        for name in ("PromptMutedIcon.qml", "DebugMenu.qml", "DebugNumber.qml", "DebugCards.qml", "DebugRefreshButton.qml",
                      "GeneralChangeBox.qml", "SkillReferenceLinks.js", "DebugSearch.js", "DebugSearchField.qml"):
             shutil.copyfile(ROOT / "pkg/qiao_mode/qml" / name, qml / name)
         (directory / "image/ui").mkdir(parents=True)
@@ -161,7 +173,21 @@ Item {
                 find(label)
             assert not find("暗置").property("enabled")
 
+        js("outside.clicked()")
+        QTest.qWait(220)
+        for label in ("精控", "复活", "控顶", "印牌"):
+            assert not find(label).property("checked")
+            click(find(label))
+            assert find(label).property("checked")
+        click(find("关闭"))
+        QTest.qWait(220)
+        assert js("Lua.last === undefined")
         open_menu()
+        assert find("精控").property("checked")
+        click(find("精控"))
+        assert not find("精控").property("checked")
+        if len(sys.argv) > 1:
+            window.grabWindow().save(sys.argv[1])
         click(find("取消"))
         QTest.qWait(240)
         assert js("Lua.last[1]") == "Cancel"

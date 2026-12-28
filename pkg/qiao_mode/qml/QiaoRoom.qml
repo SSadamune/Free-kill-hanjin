@@ -142,6 +142,36 @@ Room {
     Lua.updateRequestUI("Button", "Cancel");
   }
 
+  readonly property var promptControls: {
+    room.skillStatusRevision;
+    room.playerDetailSkillsRevision;
+    return JSON.parse(Lua.ev("json.encode(ClientInstance:promptControls())") ?? "{}");
+  }
+
+  function setPromptMuted(skill, muted, seat) {
+    if (seat !== room.promptControls.seat) return;
+    if (muted && room.activePromptSkip?.id === skill && room.activePromptSkip.targetId === seat) {
+      room.skipActivePrompt();
+      return;
+    }
+    ClientInstance.notifyServer("PushRequest", ["qiao_prompt_button", skill, String(muted), String(seat)].join(","));
+  }
+
+  DebugMenu { id: debugSwitches; standalone: true }
+  PromptSkillButtons {
+    dashboard: room.dashboard
+    controls: room.promptControls
+    onChangeRequested: (skill, muted, seat) => room.setPromptMuted(skill, muted, seat)
+    onDebugRequested: debugSwitches.clicked()
+  }
+
+  InteractionSettings {
+    id: interactionSettings
+    dashboardId: room.promptControls.seat ?? -1
+    uiScale: Config.winScale
+    onResume: (skipId, targetId) => room.resumeSkippedPrompt(skipId, targetId)
+  }
+
   function resumeSkippedPrompt(skipId, targetId) {
     if (!skipId || Lua.ev("ClientInstance.observing or ClientInstance.replaying")) return;
     const resolvedTarget = targetId ?? room.dataModel.dashboardId;
@@ -448,6 +478,7 @@ Room {
       anchors.verticalCenter: room.okCancel.verticalCenter
       visible: room.okCancel.visible && !!room.activePromptSkip
       text: room.activePromptSkip?.label ?? ""
+      checkbox: room.activePromptSkip?.checkbox ?? false
       onClicked: room.skipActivePrompt()
     }
   }
@@ -551,8 +582,8 @@ Room {
             name: "qiao__skill_wu020_2", ids: cards,
             additional_prop: { selectable: true, known: true },
           });
-        } else if (entry.action === "prompt_skip_resume" && entry.skipId) {
-          room.resumeSkippedPrompt(entry.skipId, holderId);
+        } else if (entry.action === "qiao_interaction_settings") {
+          interactionSettings.openFor(panel, holderId);
         } else if (entry.qml) {
           const spec = entry.qml;
           const props = Object.assign({}, spec.prop);

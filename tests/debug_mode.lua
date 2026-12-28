@@ -35,6 +35,7 @@ function Testqiao_debug_mode:testOldPreferenceDoesNotAuthorize()
   run(function(room, p, other, play)
     lu.assertFalse(room:getSettings("enableFreeAssign"))
     lu.assertFalse(p:hasSkill(Debug.name))
+    lu.assertEquals(Debug.buttons(p), {})
     function room:askToCustomDialog() error("关闭时不应请求隐藏信息") end
     play("cards")
     play("draw", 2)
@@ -48,11 +49,18 @@ function Testqiao_debug_mode:testClientInteractionsAndSeats()
   run(function(room, p, other, play)
     lu.assertTrue(room:getSettings("enableFreeAssign"))
     for _, who in ipairs(room.players) do
-      lu.assertEquals(who:hasSkill(Debug.name), who.id ~= 8)
+      lu.assertTrue(who:hasSkill(Debug.name))
     end
     clientRoom.run(room, function(players)
       local client = Fk:getBoardGame(Modes.collection).client_klass:new(ClientInstance.client)
       local me = players[p.seat]
+      local saved = Self
+      Self = me
+      local controls = client:promptControls()
+      Self = saved
+      lu.assertEquals(controls.seat, p.id)
+      lu.assertEquals(#controls.debug, 4)
+      lu.assertTrue(controls.debug[1].muted)
       for index, id in ipairs({ "damage", "recover", "scry", "draw", "cards", "mark", "change", "hide" }) do
         local handler = client.request_handlers.PlayCard:new(me)
         handler:setup()
@@ -274,6 +282,179 @@ function Testqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
     end
     lu.assertEquals(#p:getCardIds("h"), 9)
     lu.assertEquals(#other:getPile(SP.TIAN_PILE), 0)
+  end)
+end
+
+local Skip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+local function toggle(p, name, muted, target)
+  return p.room.callbacks[Skip.BUTTON_COMMAND](p.room, p.id, {
+    tostring(p.id), Skip.BUTTON_COMMAND, name, tostring(muted), tostring((target or p).id),
+  })
+end
+
+function Testqiao_debug_mode:testTriggerButtonsAndDying()
+  run(function(room, p, other)
+    local buttons = Debug.buttons(p)
+    lu.assertEquals(#buttons, 4)
+    for _, button in ipairs(buttons) do
+      lu.assertTrue(button.muted)
+      lu.assertFalse(Debug.enabled(p, button.id))
+      lu.assertFalse(toggle(other, button.id, false, p))
+    end
+    lu.assertTrue(toggle(p, Debug.fuhuo, false))
+    lu.assertTrue(Debug.enabled(p, Debug.fuhuo))
+    local wait = p._splayer.waitForReply
+    local asked = false
+    p._splayer.waitForReply = function()
+      local req = room.current_request
+      lu.assertEquals(req.command, "AskForSkillInvoke")
+      local payload = req.data[p.id]
+      lu.assertEquals(payload[1], Debug.fuhuo)
+      local offer = Skip.matchInvoke(p, payload[1], payload[2])
+      lu.assertEquals(offer.label, "不再询问")
+      lu.assertTrue(offer.checkbox)
+      asked = true
+      return cbor.encode("1")
+    end
+    room:loseHp(p, p.hp + 1, "test")
+    p._splayer.waitForReply = wait
+    lu.assertTrue(asked)
+    lu.assertFalse(p.dead)
+    lu.assertEquals(p.hp, p.maxHp)
+    -- 在真实等待中的复选框请求里关闭，后续询问直接返回；恢复不需要活跃请求。
+    local skipped = false
+    p._splayer.waitForReply = function()
+      skipped = Skip.handlePushRequest(room, p.id, { tostring(p.id), Skip.COMMAND, Debug.fuhuo, "true", tostring(p.id) })
+      return cbor.encode("")
+    end
+    lu.assertFalse(room:askToSkillInvoke(p, { skill_name = Debug.fuhuo }))
+    p._splayer.waitForReply = wait
+    lu.assertTrue(skipped)
+    lu.assertFalse(Debug.enabled(p, Debug.fuhuo))
+    lu.assertTrue(Debug.buttons(p)[2].muted)
+    local states = {}
+    Skip.appendStates(states, p, true)
+    lu.assertEquals(states[1].options, { {id = Debug.fuhuo, label = "复活 · 不再询问"} })
+    lu.assertTrue(Skip.handlePushRequest(room, p.id, { tostring(p.id), Skip.COMMAND, Debug.fuhuo, "false", tostring(p.id) }))
+    lu.assertTrue(Debug.enabled(p, Debug.fuhuo))
+  end)
+end
+
+function Testqiao_debug_mode:testControlRobotAndReturn()
+  run(function(room, p)
+    local bot = room:getPlayerById(8)
+    bot.phase = Player.Play
+    lu.assertFalse(Debug.authorized(room, bot))
+    lu.assertFalse(Fk.skills[Debug.name]:canUse(bot))
+    bot.phase = Player.NotActive
+    lu.assertTrue(toggle(p, Debug.jingkong, false))
+    local acted = false
+    local trigger = room.logic.trigger
+    room.logic.trigger = function(self, event, target, data, refresh)
+      local result = trigger(self, event, target, data, refresh)
+      if target == bot and event == fk.EventPhaseStart and bot.phase == Player.Play and not refresh then
+        lu.assertTrue(p:isControlling(bot))
+        lu.assertTrue(Debug.authorized(room, bot))
+        lu.assertTrue(toggle(p, Debug.fuhuo, false, bot))
+        local before = bot:getHandcardNum()
+        room:handleUseCardReply(bot, {
+          card = { skill = Debug.name, subcards = {} }, targets = {},
+          interaction_data = { action = "qiao_debug_draw", value = 1 },
+        })
+        lu.assertEquals(bot:getHandcardNum(), before + 1)
+        acted = true
+      end
+      return result
+    end
+    p.phase = Player.NotActive
+    FkTest.setNextReplies(p, { "1", "" })
+    GameEvent.Turn:create(TurnData:new(bot, "game_rule", { Player.Play })):exec()
+    room.logic.trigger = trigger
+    lu.assertTrue(acted)
+    lu.assertFalse(p:isControlling(bot))
+    lu.assertFalse(Debug.enabled(bot, Debug.fuhuo))
+    lu.assertFalse(toggle(p, Debug.fuhuo, false, bot))
+  end)
+end
+
+function Testqiao_debug_mode:testTopAndScryTen()
+  run(function(room, p, other)
+    room.current, p.phase, other.phase = other, Player.NotActive, Player.Judge
+    local hand = p:getCardIds("h")
+    local count = 0
+    function room:askToGuanxing(who, params)
+      lu.assertIs(who, p)
+      lu.assertEquals(#params.cards, 10)
+      if count == 0 then lu.assertEquals({params.cards[1], params.cards[2]}, {hand[1], hand[2]}) end
+      count = count + 1
+    end
+    lu.assertTrue(toggle(p, Debug.kongding, false))
+    FkTest.setNextReplies(p, { "1", FkTest.ReplyChooseCards({hand[1], hand[2]}), "1" })
+    room.logic:trigger(fk.EventPhaseStart, other, { who = other, phase = Player.Judge })
+    lu.assertEquals(count, 1)
+    lu.assertEquals(p:getHandcardNum(), #hand - 2)
+    -- 也可以不置牌，直接卜算。
+    FkTest.setNextReplies(p, { "1", "", "1" })
+    room.logic:trigger(fk.EventPhaseStart, other, { who = other, phase = Player.Judge })
+    lu.assertEquals(count, 2)
+    lu.assertEquals(p:getHandcardNum(), #hand - 2)
+  end)
+end
+
+function Testqiao_debug_mode:testPrintUseResponseAndNullification()
+  run(function(room, p, other)
+    lu.assertTrue(toggle(p, Debug.yinpai, false))
+    local before = p:getHandcardNum()
+    local function request(pattern)
+      return room:askToUseCard(p, { skill_name = "test", pattern = pattern, cancelable = true })
+    end
+    local ask = room.askToSkillInvoke
+    local asked = 0
+    function room:askToSkillInvoke(who, params)
+      if params.skill_name ~= Debug.yinpai then return ask(self, who, params) end
+      asked = asked + 1
+      return true
+    end
+    FkTest.setNextReplies(p, { "" })
+    lu.assertNil(request("jink"))
+    lu.assertEquals(asked, 0)
+    room.current, p.phase = other, Player.NotActive
+    local hp = p.hp
+    room:useCard { from = other, tos = { p }, card = Fk:cloneCard("qiao__slash") }
+    lu.assertEquals(asked, 1)
+    lu.assertEquals(p.hp, hp)
+    local jink = request("jink")
+    lu.assertEquals(jink.card.name, "qiao__jink")
+    lu.assertEquals(jink.tos, {})
+    local trick = request("god_salvation")
+    lu.assertEquals(trick.card.name, "qiao__god_salvation")
+    lu.assertTrue(table.contains(trick.tos, p))
+    FkTest.setNextReplies(p, { FkTest.ReplyUseSkill("virtual_viewas", { other }, {}) })
+    local selected = request("duel")
+    lu.assertEquals(selected.card.name, "qiao__duel")
+    lu.assertEquals(selected.card.skillName, Debug.yinpai)
+    lu.assertEquals(#selected.card.subcards, 0)
+    lu.assertEquals(#selected.tos, 1)
+    lu.assertIs(selected.tos[1], other)
+    local duel = room:askToResponse(p, { skill_name = "test", pattern = "duel" })
+    lu.assertEquals(duel.card.name, "qiao__duel")
+    lu.assertNil(duel.tos)
+    local effect = CardEffectData:new { from = other, to = p, card = Fk:cloneCard("qiao__duel") }
+    local choose = room.askToChoice
+    function room:askToChoice(who, params)
+      if params.skill_name ~= Debug.yinpai then return choose(self, who, params) end
+      lu.assertTrue(table.contains(params.choices, "qiao__nullification"))
+      return "qiao__nullification"
+    end
+    local null = room:askToNullification({}, { pattern = "nullification", event_data = effect })
+    lu.assertEquals(null.card.name, "qiao__nullification")
+    lu.assertIs(null.responseToEvent, effect)
+    effect.disresponsive = true
+    lu.assertNil(room:askToNullification({}, { pattern = "nullification", event_data = effect }))
+    FkTest.setNextReplies(p, { "" })
+    lu.assertNil(request("indulgence"))
+    lu.assertEquals(asked, 6)
+    lu.assertEquals(p:getHandcardNum(), before)
   end)
 end
 

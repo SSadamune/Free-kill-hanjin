@@ -187,6 +187,8 @@
 | 野心家 `:@!!wild` | 你可以弃一枚“野心家”，执行“先驱”、“阴阳鱼”或“珠联璧合”的效果。 | 执行先驱或阴阳鱼的效果时遵循同一裁定。汉晋房间也按此条件提供野心家的加上限入口。身份及效忠见[野心家效忠](../../rules/wild-allegiance.md)。 |
 | 殿后 `:@!!qiao_dianhou` | ◇你可以将一枚此标记当【杀】或【闪】使用或打出。<br>◇回合开始时，移去此标记。 | 悬停和技能详情使用同一份卡面原文。消耗后同步剩余数量，本人回合开始时移去剩余标记。 |
 
+[汉晋接线](../../../pkg/qiao_mode/rules/faq_core_rules.lua) 沿用锁定国战包 `pkg/gamemodes/skills/yinyangfish.lua` 的询问、支付和上限加成。仅弃牌阶段的 `yinyangfish_skill&` 与 `#yinyangfish_max-ask` 提供「手牌未溢出则不再询问」。按引擎 `ltk/server/events/gameflow.lua` 排除不计入上限的牌后，与实时手牌上限比较。未溢出时可开启，跨回合保留，溢出时照常询问。标记暂时用尽或武将牌暗置不清除这项偏好。恢复入口见[交互设置](#跳过可选询问的公共接口)。
+
 [弃牌阶段回归](../../../tests/wu_damage.lua) 分别通过阴阳鱼、野心家入口核对手牌数低于、等于和超过上限的情况。接受后消耗一枚对应标记并使本回合手牌上限 +2，拒绝后保留标记。
 
 普通「先驱」和「野心家」执行先驱效果时，只检查仍在场的其他角色。若唯一有暗置武将牌的角色已被移出游戏，持有者可以直接消耗标记，手牌不足四张时照常补牌。[出牌回归](../../../tests/faq_core_rules.lua) 覆盖此情形，以及有合法观看目标时在同一阶段连续消耗两类标记。
@@ -209,7 +211,7 @@
 
 汉晋房间把已同步的技能状态和原生头像文字标记交给同一个标签组件，沿用原生〖诏书〗的白色边框、深棕底色和隶变字体。最多三行，从装备区上缘向上排列。各行标签数相差至多一枚，较宽的格子优先排有参数标签，无参数标签优先并在较满的行。同一行的格子等宽，超出的文字裁在标签内。悬停时标签横向展开到整行，鼠标命中和点击仍由原格子决定。
 
-头像标签默认显示完整状态名。有指定简称的效果在状态数据中设置 `displayTitle`，例如【挟天子以令诸侯】显示「挟天子」、【青龙偃月刀】显示「偃月刀」。悬停和无障碍名称使用完整状态名。「恢复往烈提示」及其他恢复询问的标签保留完整操作名称。花色、座次和数值单独显示。同名效果有多种状态时，保留区分它们的参数，例如「烽火图 减伤」与「烽火图 授技」。具名技能失效时将「失效」直接接在名称后，例如「激昂失效」「除害失效」「诫言失效」。
+头像标签默认显示完整状态名。有指定简称的效果在状态数据中设置 `displayTitle`，例如【挟天子以令诸侯】显示「挟天子」、【青龙偃月刀】显示「偃月刀」。悬停和无障碍名称使用完整状态名。「交互设置」汇总已开启的跳过选项。花色、座次和数值单独显示。同名效果有多种状态时，保留区分它们的参数，例如「烽火图 减伤」与「烽火图 授技」。具名技能失效时将「失效」直接接在名称后，例如「激昂失效」「除害失效」「诫言失效」。
 
 [`skill_status.lua`](../../../pkg/qiao_mode/skill_status.lua) 从客户端同步数据生成标签和悬停详情。悬停以完整名称和卡面效果说明当前状态，已经确定且对当前视角公开的角色、牌和数值直接写明。固定的失效期限、效果形成的原因和内部清理条件均省略；保留结算时机、每回合触发次数及由具体来源决定的期限。例如「八方讨贼檄：只能使用伤害牌。」「青龙偃月刀：不能使用♠花色的手牌。」「清忠：本出牌阶段结束时，与一名手牌最少的角色交换手牌。」
 
@@ -444,11 +446,13 @@
 
 ## 跳过可选询问的公共接口
 
-汉晋房间提供通用模块 [`prompt_skip.lua`](../../../pkg/qiao_mode/rules/prompt_skip.lua) 与通用静默清理规则 [`#qiao_prompt_skip_rule`](../../../pkg/qiao_mode/skills/prompt_skip_rule.lua)，供任意高频可选触发技或上游国战标记（如未来的弃牌阶段阴阳鱼询问）以声明方式接入“临时跳过＋随时可逆恢复”，无需修改 `QiaoRoom.qml`、状态栏或机器人策略。
+汉晋房间提供通用模块 [`prompt_skip.lua`](../../../pkg/qiao_mode/rules/prompt_skip.lua) 与通用静默清理规则 [`#qiao_prompt_skip_rule`](../../../pkg/qiao_mode/skills/prompt_skip_rule.lua)，供任意高频可选触发技或上游国战标记（如弃牌阶段阴阳鱼询问）以声明方式接入“临时跳过＋随时可逆恢复”，无需修改 `QiaoRoom.qml`、状态栏或机器人策略。
 
 - **询问期交互**：复用原生 `AskForSkillInvoke`。[汉晋客户端](../../../pkg/qiao_mode/client.lua)在收到 `AskForSkillInvoke` 时调用 `PromptSkip.matchInvoke` 下发带受询座位 `targetId` 的 `QiaoPromptSkipOffer`，[汉晋房间](../../../pkg/qiao_mode/qml/QiaoRoom.qml)在底部原生「确定／取消」左侧 20 px 处展示复用 `MetroButton` 样式的 [`PromptSkipButton.qml`](../../../pkg/qiao_mode/qml/PromptSkipButton.qml)（与引擎自带「本轮不再询问无懈可击」一致）。点击该按钮按序通过引擎原生 `PushRequest` 通道发送 `qiao_prompt_skip,<id>,true,<targetId>` 并取消本次询问；旁观与回放视角不展示。技能需校验“已公开明置”时，统一调用 `PromptSkip.hasPublicShownSkill(player, skillName)`，避免锁定引擎客户端 `addSkill(fake=true)` 把暗置假技能加入 `player_skills` 导致误显示按钮。
-- **恢复、控制权与隐私**：跳过状态使用无连字符编码的内部标记名（`PromptSkip.markName`，防引擎 `clearHistory` 按 `-phase`／`-turn`／`-round` 自动清零并广播），仅向当前控制该座位的玩家连接私密同步，并在 [`private_marks.lua`](../../../pkg/qiao_mode/rules/private_marks.lua) 快照过滤器中对旁观者、其他玩家及失去控制权的座位隐藏；控制权变更（如钟会〖纵恣〗）时自动把既有跳过状态静默迁移至当前控制者，服务端按 `sender:isControlling(target)` 校验写入与恢复权限，拒绝未控座位或伪造座位 ID。跳过生效期间，[`skill_status.lua`](../../../pkg/qiao_mode/skill_status.lua) 经 `PromptSkip.appendStates` 仅在当前操作视角对应头像状态栏追加可点击的「恢复XX提示」标签（带悬停说明），任意回合、任意阶段左键点击即发送 `PushRequest`（`qiao_prompt_skip,<id>,false,<targetId>`）静默恢复，不记发动次数、不播战报、不重置读条。
-- **服务端抑制与自动清理**：`PromptSkip.installServer(room)` 自动注册 `PushRequest` 回调、控制权切换同步与快照过滤，并包装 `room:askToSkillInvoke`（命中已开启跳过且满足可选 `should_skip` 条件时直接返回 `false`，不发网络请求；本仓技能亦可在 `can_trigger` 额外判 `PromptSkip.isSkipped` 以跳过同定时排序窗）。服务端受理开启跳过时，必须匹配当前受询座位处于活跃等待中的 `AskForSkillInvoke` 请求（已结束、已答复或排队挂起时一律拒收，防止迟到点击误关提示），并以该请求的真实 `skill_name` 与 `prompt` 复核 `entryMatches` 与 `can_skip`；点击头像恢复则不受活跃询问限制，随时可用。支持 `scope = "phase" | "turn" | "game"`：阶段末／回合末由 `#qiao_prompt_skip_rule` 通过 `late_refresh = true` 在相应时段结束效果全部结算完毕后静默清理全场持有者（确保结束效果中原有偏好仍生效，且结束效果中新设的偏好在离开该时段、进入下一阶段前即刻清零），死亡及默认暗置失技时同样静默清零。
+- **恢复、控制权与隐私**：跳过状态使用无连字符编码的内部标记名（`PromptSkip.markName`，防引擎 `clearHistory` 按 `-phase`／`-turn`／`-round` 自动清零并广播），仅向当前控制该座位的玩家连接私密同步，并在 [`private_marks.lua`](../../../pkg/qiao_mode/rules/private_marks.lua) 快照过滤器中对旁观者、其他玩家及失去控制权的座位隐藏；控制权变更（如钟会〖纵恣〗）时自动把既有跳过状态静默迁移至当前控制者，服务端按 `sender:isControlling(target)` 校验写入与恢复权限，拒绝未控座位或伪造座位 ID。[`skill_status.lua`](../../../pkg/qiao_mode/skill_status.lua) 经 `PromptSkip.appendStates` 把当前控制者已开启的选项汇总为一个「交互设置」头像标签。点击标签打开 [InteractionSettings.qml](../../../pkg/qiao_mode/qml/InteractionSettings.qml)，取消勾选时只为该项发送 `qiao_prompt_skip,<id>,false,<targetId>`。关闭窗口保留设置。最后一项消失或切换控制视角时窗口自动关闭。
+- **服务端抑制与自动清理**：`PromptSkip.installServer(room)` 自动注册 `PushRequest` 回调、控制权切换同步与快照过滤，并包装 `room:askToSkillInvoke`（命中已开启跳过且满足可选 `should_skip` 条件时直接返回 `false`，不发网络请求；本仓技能亦可在 `can_trigger` 额外判 `PromptSkip.isSkipped` 以跳过同定时排序窗）。服务端受理底部按钮的跳过请求时，必须匹配当前受询座位处于活跃等待中的 `AskForSkillInvoke` 请求（已结束、已答复或排队挂起时一律拒收，防止迟到点击误关提示），并以该请求的真实 `skill_name` 与 `prompt` 复核 `entryMatches` 与 `can_skip`；在交互设置中取消勾选则不受活跃询问限制，随时可用。支持 `scope = "phase" | "turn" | "game"`：阶段末／回合末由 `#qiao_prompt_skip_rule` 通过 `late_refresh = true` 在相应时段结束效果全部结算完毕后静默清理全场持有者（确保结束效果中原有偏好仍生效，且结束效果中新设的偏好在离开该时段、进入下一阶段前即刻清零），死亡及默认暗置失技时同样静默清零。
+- **技能栏开关**　[PromptSkillButtons.qml](../../../pkg/qiao_mode/qml/PromptSkillButtons.qml) 在锁定引擎 `LunarLtk/Components/SkillArea.qml` 的 `not_active_buttons` 中监听 `SkillButton.qml` 的原生点击。只处理登记了 `skill_button = true` 的普通触发技，保留暗置预亮、主动按钮和技能详情。服务端接收 `qiao_prompt_button,<技能名>,<true|false>,<座位>` 后校验控制权和公开持有状态。直接获得且不附于武将牌的技能同样可用。当前正在询问该技能时，关闭操作走底部按钮的请求并取消本次发动。技能名旁的红色禁止符号与交互设置勾选状态都读取同一私密标记。
+- **面板开关**　〖调试〗的四项触发询问登记了 `panel_button` 可用条件。私有标记为 0 时默认关闭，只能从面板首次开启。开启询问为 -1，手动关闭为 1。只有手动关闭的项目列入「交互设置」。询问时底部使用「不再询问」复选框，勾选与面板中关闭当前询问共用相同的校验和取消流程。
 - **接入方式示例**：
 
 ```lua
@@ -457,15 +461,15 @@ local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 PromptSkip.register({
   id = "qiao__skill_shu067_1",          -- 唯一键（不含逗号；内部标记名自动安全编码）
   skill_name = "qiao__skill_shu067_1",  -- 匹配的 AskForSkillInvoke skill_name（或传 match / prompt_prefix）
-  scope = "phase",                      -- "phase" | "turn" | "game"
-  phase = Player.Play,                  -- 可选：限定生效阶段
-  skip_label = "#qiao_prompt_skip_phase",
-  resume_title = "#qiao__skill_shu067_1-resume",
-  resume_description = "#qiao__skill_shu067_1-resume-desc",
+  scope = "game",                       -- 本局保留
+  skill_button = true,                  -- 技能栏可随时切换，id 与 skill_name 相同
+  phase = Player.Play,                  -- 仅在出牌阶段抑制发动询问
+  skip_label = "#qiao__skill_shu067_1-skip",
+  -- setting_label = "...",              -- 可选，默认组合技能名与跳过按钮文案
   can_skip = function(player) ... end,  -- 可选：双端共用，公开明置请用 PromptSkip.hasPublicShownSkill
   -- should_skip = function(player, params) ... end, -- 可选：条件跳过（如手牌 <= 上限时跳过）
   -- clear_on_hide_skill = false,                    -- 可选：国战标记类可关闭暗置清零
 })
 ```
 
-- **当前接入与验收**：当前已接入陈到〖往烈〗（[实现记录](generals/sp/shu067.md#shu067-1)）。原生回归覆盖阶段跳过与恢复、询问关闭后迟到点击拒收、暗置假技能客户端路径、钟会〖纵恣〗控制权校验与私密同步、回合外 `phase`/`turn` 随他人阶段末／回合末静默清理、阶段末／回合末结束效果结算完毕后再经 `late_refresh` 延迟清理（并在进入下一阶段前即时验证阶段标记清零）、按提示文本复核当前活跃请求、含 `-turn` 片段的 `game` 作用域跨回合与 `clearHistory` 零广播、重连快照及暗置／死亡清理（[客户端与公共接口回归](../../../tests/client_query_paths.lua#L909-L1521)）；离屏 Qt 验证见 [check_prompt_skip_ui.py](../../../scripts/check_prompt_skip_ui.py)（从正式安装包加载组件核对布局、悬停与显隐，点击断言覆盖脚本内模拟房间的处理函数；双客户端联机控制与重连仍待真人联机点验）。
+- **当前接入与验收**：已接入[陈到〖往烈〗](generals/sp/shu067.md#shu067-1)和[弃牌阶段阴阳鱼](#国战标记与大旗说明)。原生回归覆盖跨回合切换与逐项恢复、询问关闭后迟到点击拒收、暗置假技能客户端路径、钟会〖纵恣〗控制权校验与私密同步、回合外 `phase`/`turn` 随他人阶段末／回合末静默清理、阶段末／回合末结束效果结算完毕后再经 `late_refresh` 延迟清理（并在进入下一阶段前即时验证阶段标记清零）、按提示文本复核当前活跃请求、含 `-turn` 片段的 `game` 作用域跨回合与 `clearHistory` 零广播、重连快照及暗置／死亡清理（[客户端与公共接口回归](../../../tests/client_query_paths.lua#L1259)）；离屏 Qt 验证见 [check_prompt_skip_ui.py](../../../scripts/check_prompt_skip_ui.py)（从正式安装包加载组件核对布局、悬停与显隐，点击断言覆盖脚本内模拟房间的处理函数；双客户端联机控制与重连仍待真人联机点验）。

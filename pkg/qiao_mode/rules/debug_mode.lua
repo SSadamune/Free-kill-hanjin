@@ -1,7 +1,7 @@
 local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
--- 调试操作只由汉晋模式在开局授予真人，独立于主副将的技能来源。
+-- 调试房间各座位均保留面板，能否执行由当前控制者决定。
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
-local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
+local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
 local Present = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
@@ -14,14 +14,54 @@ local natures = { fk.NormalDamage, fk.FireDamage, fk.ThunderDamage, fk.IceDamage
 local MAIN, DEPUTY = "qiao_debug_main", "qiao_debug_deputy"
 local HIDE_MAIN, HIDE_DEPUTY = "qiao_debug_hide_main", "qiao_debug_hide_deputy"
 
-local function human(player)
-  return player._splayer:getState() ~= fk.Player_Robot and not Control.isRobot(player)
+M.jingkong = "qiao_debug_jingkong"
+M.fuhuo = "qiao_debug_fuhuo"
+M.kongding = "qiao_debug_kongding"
+M.yinpai = "qiao_debug_yinpai"
+M.nullification = TriggerEvent:subclass("QiaoDebugNullification")
+local triggers = { M.jingkong, M.fuhuo, M.kongding, M.yinpai }
+
+local function panelAvailable(player)
+  local room = Fk:currentRoom()
+  return player ~= nil and not player.dead and Modes.inRoom(room) and Modes.debugEnabled(room)
+    and player:hasSkill(M.name)
+end
+
+for _, name in ipairs(triggers) do
+  PromptSkip.register {
+    id = name, skill_name = name, scope = "game", clear_on_hide_skill = false,
+    skip_label = "#qiao_debug_skip", panel_button = panelAvailable, can_skip = panelAvailable,
+  }
+end
+
+function M.buttons(player)
+  if not panelAvailable(player) then return {} end
+  return table.map(triggers, function(name)
+    return { id = name, title = Fk:translate(name), description = Fk:translate(":" .. name),
+      muted = PromptSkip.isSkipped(player, name) }
+  end)
 end
 
 function M.attach(room)
-  if not Modes.debugEnabled(room) then return end
+  if not Modes.debugEnabled(room) or room.qiaoDebugAttached then return end
+  room.qiaoDebugAttached = true
   for _, player in ipairs(room.players) do
-    if human(player) then room:handleAddLoseSkills(player, M.name, nil, false, true) end
+    room:handleAddLoseSkills(player, M.name, nil, false, true)
+  end
+  room:addSkill("#qiao_debug_triggers")
+  -- 多人【无懈可击】不经过 AskForCardUse，且空手时原生候选可能为空。
+  local ask = room.askToNullification
+  function room:askToNullification(players, params)
+    if params.pattern == "nullification" and params.event_data then
+      local request = { pattern = params.pattern, eventData = params.event_data, extraData = params.extra_data }
+      self.logic:trigger(M.nullification, nil, request)
+      if request.result then
+        Fk.currentResponsePattern = nil
+        self.logic:trigger(fk.AfterAskForNullification, nil, request)
+        return request.result
+      end
+    end
+    return ask(self, players, params)
   end
 end
 
@@ -31,8 +71,12 @@ local function available(room, player)
 end
 
 function M.authorized(room, player)
-  return available(room, player) and player.serverplayer == player._splayer
-    and player.serverplayer:getState() == fk.Player_Online
+  return available(room, player) and player.serverplayer:getState() == fk.Player_Online
+end
+
+function M.enabled(player, name)
+  return player.serverplayer:getState() == fk.Player_Online and Present.isPresent(player)
+    and panelAvailable(player) and not PromptSkip.isSkipped(player, name)
 end
 
 local function markOptions()
@@ -200,11 +244,14 @@ register("hide", "暗置", "暗置你的主将或副将", {
   run = function(room, player, data) player:hideGeneral(data == HIDE_DEPUTY) end,
 })
 
--- 八个子项只是交互选项。仅登记和授予一个常规主动技，重连时也不需要隐藏按钮。
+-- 八个主动操作共用一个技能，四个可选触发技在同一面板开关。
 M.skill = fk.CreateSkill { name = M.name, mode_skill = true }
 M.skill:addEffect("active", {
   audio_index = 0, anim_type = "support", card_num = 0,
-  can_use = function(self, player) return available(Fk:currentRoom(), player) end,
+  can_use = function(self, player)
+    if ServerPlayer and player:isInstanceOf(ServerPlayer) then return M.authorized(player.room, player) end
+    return available(Fk:currentRoom(), player)
+  end,
   interaction = function(self, player)
     local room = Fk:currentRoom()
     local items = table.map(actions, function(name)
@@ -246,7 +293,12 @@ M.skill:addEffect("active", {
 
 Fk:loadTranslationTable {
   [M.name] = "调试",
-  [":" .. M.name] = "出牌阶段，你可以选择一项调试功能：伤害、回复、卜算、抽牌、选牌、标记、变更或暗置。",
+  [":" .. M.name] = "你可以随时切换精控、复活、控顶、印牌的询问。出牌阶段，你可以选择伤害、回复、卜算、抽牌、选牌、标记、变更或暗置。",
+  ["#qiao_debug_skip"] = "不再询问",
+  [M.jingkong] = "精控", [":" .. M.jingkong] = "其他角色回合开始时，你可以将其本回合改为由你操纵。",
+  [M.fuhuo] = "复活", [":" .. M.fuhuo] = "你处于濒死状态时，可以回复所有体力。",
+  [M.kongding] = "控顶", [":" .. M.kongding] = "其他角色的判定阶段开始时，你可以将你的任意张手牌置于牌堆顶，且可以卜算10。",
+  [M.yinpai] = "印牌", [":" .. M.yinpai] = "在你的回合外，当你需要使用或打出基本牌或普通锦囊牌时，你可以视为使用或打出之。",
   ["#qiao_debug"] = "调试：请选择一项功能",
   [MAIN] = "变更主将", [DEPUTY] = "变更副将",
   [HIDE_MAIN] = "暗置主将", [HIDE_DEPUTY] = "暗置副将",

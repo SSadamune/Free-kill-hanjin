@@ -453,8 +453,8 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     lu.assertTrue(Fk.skills[WANGLIE]:isInstanceOf(TriggerSkill))
     lu.assertTrue(SkillPrelight.canPrelight(WANGLIE))
 
-    -- 1. 首次出牌询问时点「本阶段不再提示」→ 同阶段后续两张锦囊零弹窗 → 私密标签与快照隔离 →
-    --    点击「恢复往烈提示」静默恢复（零发动次数）→ 最后一张【杀】正常弹窗并强命
+    -- 1. 首次出牌询问时点「不再询问」→ 同阶段后续两张锦囊零弹窗 → 私密标签与快照隔离 →
+    --    在「交互设置」取消勾选后静默恢复（零发动次数）→ 最后一张【杀】正常弹窗并强命
     clearCards(cd)
     clearCards(e1)
     clearCards(e2)
@@ -501,12 +501,12 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
           askCount = askCount + 1
           if askCount == 1 then
             firstOffer = PromptSkip.matchInvoke(cd, params.skill_name, params.prompt)
-            -- 模拟点击底部「本阶段不再提示」按钮：在真实活跃询问中先发 PushRequest 再取消本次询问
+            -- 模拟点击底部「不再询问」按钮：在真实活跃询问中先发 PushRequest 再取消本次询问
             lu.assertTrue(room.callbacks[PromptSkip.COMMAND](room, cd.id, {
               tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true",
             }) ~= false)
-            ownResumeBadge = table.find(SkillStatus.forPlayer(cd, true), function(st) return st.id == SKIP_MARK end)
-            otherSawBadge = table.find(SkillStatus.forPlayer(cd, false), function(st) return st.id == SKIP_MARK end)
+            ownResumeBadge = table.find(SkillStatus.forPlayer(cd, true), function(st) return st.id == PromptSkip.SETTINGS end)
+            otherSawBadge = table.find(SkillStatus.forPlayer(cd, false), function(st) return st.id == PromptSkip.SETTINGS end)
             local snapSelf = room:serialize(cd)
             local snapOther = room:serialize(e1)
             ownSnapshotMark = cbor.decode(snapSelf.players[cd.id].mark)[SKIP_MARK]
@@ -527,7 +527,7 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     room.logic.trigger = function(self, ev, target, data, refreshOnly)
       local r1, r2 = origTrigger(self, ev, target, data, refreshOnly)
       if ev == fk.CardUseFinished and not refreshOnly and target == cd and data.card == dism then
-        -- 过河拆桥结算后：此时已静默跳过顺手与拆桥，模拟点击本人头像「恢复往烈提示」标签
+        -- 过河拆桥结算后：此时已静默跳过顺手与拆桥，模拟在「交互设置」中取消勾选
         lu.assertEquals(askCount, 1, "静音期间顺手与拆桥不得再弹出往烈询问")
         room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false" })
         usedTimesAfterResume = cd:usedSkillTimes(WANGLIE, Player.HistoryPhase)
@@ -551,13 +551,12 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
 
     lu.assertNotNil(firstOffer)
     lu.assertEquals(firstOffer.id, WANGLIE)
-    lu.assertEquals(firstOffer.label, "本阶段不再提示")
-    lu.assertNotNil(ownResumeBadge, "静音后仅本人头像应显示可点击的恢复提示标签")
-    lu.assertEquals(ownResumeBadge.title, "恢复往烈提示")
+    lu.assertEquals(firstOffer.label, "不再询问")
+    lu.assertNotNil(ownResumeBadge, "静音后仅本人头像应显示交互设置")
+    lu.assertEquals(ownResumeBadge.title, "交互设置")
     lu.assertEquals(ownResumeBadge.value, "")
-    lu.assertEquals(ownResumeBadge.action, PromptSkip.RESUME_ACTION)
-    lu.assertEquals(ownResumeBadge.skipId, WANGLIE)
-    lu.assertEquals(ownResumeBadge.description, "本阶段已暂停〖往烈〗询问，点击恢复提示。")
+    lu.assertEquals(ownResumeBadge.action, PromptSkip.SETTINGS)
+    lu.assertEquals(ownResumeBadge.options, { { id = WANGLIE, label = "往烈 · 不再询问" } })
     lu.assertNil(otherSawBadge, "其他视角不得看到本人的跳过状态标签")
     lu.assertEquals(ownSnapshotMark, 1, "本人重连快照应保留跳过偏好")
     lu.assertNil(otherSnapshotMark, "其他玩家的重连快照不得泄露跳过偏好")
@@ -568,40 +567,32 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     lu.assertFalse(table.contains(e2:getCardIds("h"), e2Card.id))
     lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE))
 
-    -- 2. 未手动恢复时，出牌阶段结束即自动静默清零（进入下一阶段前已清空）；非出牌阶段的跳过请求被拒绝
+    -- 2. 从技能栏提前关闭，跨阶段和回合保留。普通询问通道仍拒绝迟到点击。
+    local function button(sender, target, value, skillName)
+      return room.callbacks[PromptSkip.BUTTON_COMMAND](room, sender.id, {
+        tostring(sender.id), PromptSkip.BUTTON_COMMAND, skillName or WANGLIE, value, tostring(target.id),
+      })
+    end
+    lu.assertFalse(button(e1, cd, "true"))
+    lu.assertFalse(button(cd, cd, "true", "yinyangfish_skill&"))
+    lu.assertFalse(button(ally, ally, "true"))
+    room:handleAddLoseSkills(ally, WANGLIE, nil, false, true)
+    lu.assertTrue(button(ally, ally, "true"), "直接获得的触发技也可切换")
+    room:handleAddLoseSkills(ally, "-" .. WANGLIE, nil, false)
+    lu.assertFalse(PromptSkip.isStoredSkipped(ally, WANGLIE))
+    lu.assertFalse(button(ally, ally, "true"))
+    lu.assertTrue(button(cd, cd, "true"))
+    lu.assertTrue(PromptSkip.skillButtons(cd)[WANGLIE])
     for i = 1, 2 do
       local filler = room:printCard("qiao__peach", Card.Diamond, i)
       table.insert(room.draw_pile, 1, filler.id)
     end
     local ex2 = give(cd, "ex_nihilo", Card.Spade, 8)
-    local skippedDuringPlay = false
-    local clearedBeforeDiscard = false
+    local askCount2 = 0
     local origAsk2 = room.askToSkillInvoke
     room.askToSkillInvoke = function(self, who, params, ...)
-      if who == cd and params and params.skill_name == WANGLIE then
-        local conn = cd._splayer
-        local origWait = conn.waitForReply
-        conn.waitForReply = function(s, timeout)
-          lu.assertTrue(room.callbacks[PromptSkip.COMMAND](room, cd.id, {
-            tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true",
-          }) ~= false)
-          skippedDuringPlay = PromptSkip.isStoredSkipped(cd, WANGLIE)
-          return cbor.encode("")
-        end
-        local okAsk, resAsk = pcall(origAsk2, self, who, params, ...)
-        conn.waitForReply = origWait
-        if not okAsk then error(resAsk, 0) end
-        return resAsk
-      end
+      if who == cd and params.skill_name == WANGLIE then askCount2 = askCount2 + 1 end
       return origAsk2(self, who, params, ...)
-    end
-    local origTrigger2 = room.logic.trigger
-    room.logic.trigger = function(self, ev, target, data, refreshOnly)
-      local r1, r2 = origTrigger2(self, ev, target, data, refreshOnly)
-      if ev == fk.EventPhaseEnd and not refreshOnly and target == cd and data and data.phase == Player.Play then
-        clearedBeforeDiscard = not PromptSkip.isStoredSkipped(cd, WANGLIE)
-      end
-      return r1, r2
     end
     local turn2 = GameEvent.Turn:create(TurnData:new(cd, "game_rule", { Player.Play, Player.Discard }))
     FkTest.setNextReplies(cd, {
@@ -610,14 +601,15 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     })
     local ok2, err2 = pcall(function() turn2:exec() end)
     room.askToSkillInvoke = origAsk2
-    room.logic.trigger = origTrigger2
     if not ok2 then error(err2, 0) end
-    lu.assertTrue(skippedDuringPlay)
-    lu.assertTrue(clearedBeforeDiscard, "出牌阶段结束时（进入弃牌阶段前）必须自动清零往烈跳过标记")
-    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "出牌阶段结束后必须自动清零跳过标记")
+    lu.assertEquals(askCount2, 0)
+    lu.assertFalse(table.contains(cd:getCardIds("h"), ex2.id))
+    lu.assertTrue(PromptSkip.isStoredSkipped(cd, WANGLIE), "跨回合保留往烈偏好")
+    lu.assertTrue(button(cd, cd, "false"))
+    lu.assertFalse(PromptSkip.skillButtons(cd)[WANGLIE])
     cd.phase = Player.Discard
     lu.assertFalse(PromptSkip.handlePushRequest(room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true" }))
-    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE), "非出牌阶段不得写入往烈跳过标记")
+    lu.assertFalse(PromptSkip.isStoredSkipped(cd, WANGLIE))
 
     -- 2b. 询问关闭后，同出牌阶段内收到迟到的跳过点击必须拒收、标记保持为空，后续用牌照常弹出往烈询问
     clearCards(cd)
@@ -684,6 +676,7 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAndC
     -- 3. 暗置陈到预亮往烈：暗置确认期间不提供跳过按钮，确认一次即明置发动
     cd:hideGeneral(false)
     cd:prelightSkill(WANGLIE, true)
+    lu.assertFalse(button(cd, cd, "true"), "预亮不能绕过明置限制")
     clearCards(cd)
     clearCards(e1)
     local slash3 = give(cd, "qiao__slash", Card.Spade, 10)
@@ -829,7 +822,7 @@ function Testqiao_sp_batch05:testShu067ChendaoWangliePromptSkipUnderZongziContro
     room.logic.trigger = function(self, ev, target, data, refreshOnly)
       local r1, r2 = origTrigger(self, ev, target, data, refreshOnly)
       if ev == fk.CardUseFinished and not refreshOnly and target == cd and data.card == dism then
-        -- 静音期间拆桥未再弹窗；此时钟会在陈到受控视角点击「恢复往烈提示」（附带 targetId=cd.id）
+        -- 静音期间拆桥未再弹窗；此时钟会在陈到受控视角在「交互设置」中取消勾选（附带 targetId=cd.id）
         lu.assertEquals(askCount, 1)
         lu.assertTrue(PromptSkip.handlePushRequest(room, zh.id, {
           tostring(zh.id), PromptSkip.COMMAND, WANGLIE, "false", tostring(cd.id),

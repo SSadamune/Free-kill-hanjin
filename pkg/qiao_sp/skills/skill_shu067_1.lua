@@ -14,11 +14,10 @@ skill.qiaoImplemented = true
 PromptSkip.register({
   id = skill.name,
   skill_name = skill.name,
-  scope = "phase",
+  scope = "game",
+  skill_button = true,
   phase = Player.Play,
-  skip_label = "#qiao_prompt_skip_phase",
-  resume_title = "#qiao__skill_shu067_1-resume",
-  resume_description = "#qiao__skill_shu067_1-resume-desc",
+  skip_label = "#qiao__skill_shu067_1-skip",
   can_skip = function(player)
     return player ~= nil and player.phase == Player.Play
       and PromptSkip.hasPublicShownSkill(player, skill.name)
@@ -64,9 +63,8 @@ skill:addEffect(fk.CardUsing, {
 })
 
 Fk:loadTranslationTable {
+  ["#qiao__skill_shu067_1-skip"] = "不再询问",
   ["#qiao__skill_shu067_1-invoke"] = "往烈：你可以令此 %arg 不能被响应，且你本出牌阶段不能再使用手牌",
-  ["#qiao__skill_shu067_1-resume"] = "恢复往烈提示",
-  ["#qiao__skill_shu067_1-resume-desc"] = "本阶段已暂停〖往烈〗询问，点击恢复提示。",
 }
 
 return skill

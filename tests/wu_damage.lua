@@ -1326,4 +1326,80 @@ function Testqiao_wu_damage:testDiscardMarksAskBelowAtAndAboveHandLimit()
   end
 end
 
+function Testqiao_wu_damage:testFishPromptSkipOnlyWithoutOverflow()
+  local H = require "packages.hegemony.util"
+  local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+  local Minsi = require "packages.qiao.pkg.qiao_generals.util.minsi"
+  local room, player = FkTest.room, p(1)
+  local fish = "yinyangfish_skill&"
+  grant(player, "qiao__skill_han007_1") -- 将〖敏思〗的上限排除效果注册到本房间
+  local limit = player:getMaxCards()
+  local specs = {}
+  for _ = 1, limit do table.insert(specs, { "qiao__jink" }) end
+  setHand(room, player, specs)
+  inRoom(function()
+    room:setCurrent(player)
+    player.phase = Player.Discard
+    H.addHegMark(player, "yinyangfish", 2)
+    local start = player:getMark("@!!yinyangfish")
+    local function toggle(flag)
+      return PromptSkip.handlePushRequest(room, player.id, {
+        tostring(player.id), PromptSkip.COMMAND, fish, flag, tostring(player.id),
+      })
+    end
+    local function discardStart()
+      room.logic:trigger(fk.EventPhaseStart, player, { who = player, phase = Player.Discard })
+    end
+    local conn, asked = player._splayer, 0
+    local wait = conn.waitForReply
+    conn.waitForReply = function()
+      local req = room.current_request
+      lu.assertEquals(req.command, "AskForSkillInvoke")
+      lu.assertEquals(req.data[player.id], { fish, "#yinyangfish_max-ask" })
+      asked = asked + 1
+      if asked == 1 then
+        lu.assertTrue(toggle("true"))
+        return cbor.encode("")
+      end
+      return cbor.encode("1")
+    end
+    local ok, err = pcall(function()
+      discardStart() -- 恰好达到上限，点击跳过
+      lu.assertTrue(PromptSkip.isStoredSkipped(player, fish))
+      room.logic:trigger(fk.TurnEnd, player, {})
+      discardStart()
+      lu.assertEquals(asked, 1)
+      lu.assertEquals(player:getMark("@!!yinyangfish"), start)
+      lu.assertEquals(player:getMaxCards(), limit)
+
+      local heart = room:printCard("qiao__jink", Card.Heart, 2)
+      room:obtainCard(player, heart, false, fk.ReasonJustMove)
+      room:setCardMark(heart, Minsi.markName(player), 1)
+      discardStart()
+      lu.assertEquals(asked, 1, "不计入上限的手牌不产生溢出")
+      room:setCardMark(heart, Minsi.markName(player), 0)
+      lu.assertNil(PromptSkip.matchInvoke(player, fish, "#yinyangfish_max-ask"))
+      discardStart() -- 真正溢出，正常确认
+      lu.assertEquals(asked, 2)
+      lu.assertEquals(player:getMark("@!!yinyangfish"), start - 1)
+      lu.assertEquals(player:getMaxCards(), limit + 2)
+      discardStart()
+      lu.assertEquals(asked, 2, "上限提高后应继续跳过")
+
+      player.phase = Player.NotActive
+      local states = {}
+      PromptSkip.appendStates(states, player, true)
+      lu.assertEquals(states[1].title, "交互设置")
+      lu.assertEquals(states[1].options[1].id, fish)
+      lu.assertTrue(toggle("false"))
+      player.phase = Player.Discard
+      discardStart()
+      lu.assertEquals(asked, 3)
+      lu.assertEquals(player:getMark("@!!yinyangfish"), start - 2)
+    end)
+    conn.waitForReply = wait
+    if not ok then error(err, 0) end
+  end)
+end
+
 return { name = "qiao_wu_damage" }
