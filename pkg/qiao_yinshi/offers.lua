@@ -205,8 +205,8 @@ function M.reforge(player, state)
       state.removed[name] = nil
       vacancies = vacancies - 1
     elseif vacancies < 0 and not state.removed[name] and not table.contains(replacement, name) then
-      -- 将池只能凑回较少的候选时，保留灰掉的空位，不能再从这里选择旧牌。
-      state.removed[name] = true
+      -- 同样禁选，但区别于 consume 写入的 true，重铸空位不能显示「已发动」。
+      state.removed[name] = "reforge"
       vacancies = vacancies + 1
     end
   end
