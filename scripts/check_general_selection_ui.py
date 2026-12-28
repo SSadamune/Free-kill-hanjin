@@ -80,7 +80,19 @@ Window {
     room.sameNames[a] = [b];
     room.sameNames[b] = [a];
   }
-  function badgeList(index) { return card(index).appearance.factions.join("/") }
+  function badgeList(index) {
+    const labels = [];
+    function scan(item) {
+      if (!item.visible || item.opacity === 0) return;
+      if (item instanceof Image) {
+        const key = String(item.source).split("/").pop().replace(/[.]png$/, "");
+        if (/^(wei|shu|wu|qun|han|jin|wild)$/.test(key)) labels.push(key);
+      }
+      for (const child of item.children) scan(child);
+    }
+    scan(card(index));
+    return labels.join("/");
+  }
   function selection() { return model.result.join(",") }
   function ready(card) {
     return card.known && card.cardBg.status === Image.Ready && card.cardBg.source.toString()
@@ -245,7 +257,7 @@ def check(engine, name, count, height, guests):
     scene.close()
 
 
-def draft_scene(engine, data, width):
+def draft_scene(engine, data, width, *, settle=True):
     engine.loadData(HOST.encode())
     scene = engine.rootObjects()[-1]
     engine.rootContext().setContextProperty("ClientInstance", scene)
@@ -254,7 +266,8 @@ def draft_scene(engine, data, width):
     QTest.qWait(35)
     scene.setProperty("initialDraft", json.dumps(data))
     scene.open((ROOT / "pkg/qiao_mode/qml/GuestRedrawBox.qml").as_uri(), len(data["offers"]), [])
-    QTest.qWait(90)
+    if settle:
+        QTest.qWait(90)
     return scene, scene.property("box")
 
 
@@ -315,6 +328,47 @@ def check_landlord(engine):
     click(next(b for b in visible_of_type(box, "MetroButton") if b.property("text") == "OK"))
     assert scene.property("confirmed") and not scene.property("reply")
     scene.close()
+
+
+def check_faction_badges(engine):
+    hermits = [f"qiao_heg__ys{i:03}" for i in range(1, 7)]
+    faces = {
+        "qiao_heg__qun174": ["qun", "han", "wei"],
+        "qiao_heg__jinhan092": ["jin", "han", "shu"],
+        "qiao_heg__shuqun038": ["shu", "qun"],
+        "qiao_heg__qun001": ["qun", "wei", "shu", "wu", "han"],
+    }
+    draft = {"removed": {}, "actions": ["ys006"], "factions": faces}
+    data = {"offers": hermits + list(faces), "guests": [], "yinshi": draft}
+    scene, box = draft_scene(engine, data, 960, settle=False)
+
+    def check_labels():
+        for index, name in enumerate(data["offers"]):
+            actual = scene.badgeList(index)
+            expected = "/".join(faces.get(name, []))
+            assert actual == expected, (name, expected, actual)
+
+    check_labels()
+    QTest.qWait(90)
+    check_labels()
+    button = next(x for x in walk(box) if x.objectName() == "qiaoYinshiSlot-5")
+    QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(button))
+    assert scene.property("request") == "updatemini,yinshi,ys006"
+    draft.update(renwo=True, actions=[], removed={hermits[-1]: True})
+    scene.refreshDraft(json.dumps(data))
+    check_labels()
+    # Qt 6.10 下旧的 150 ms 定时器会重建绑定，首屏正常也可能重新露出原生图。
+    QTest.qWait(200)
+    check_labels()
+    for code, factions in (("hanjin058", ["han", "jin", "shu", "qun"]),
+                           ("qun002", ["qun"]), ("shuqun038", ["shu", "qun"])):
+        name = "qiao_heg__" + code
+        data["offers"][6] = name
+        faces[name] = factions
+        scene.refreshDraft(json.dumps(data))
+        check_labels()
+    scene.close()
+    print("PASS GuestRedrawBox.qml rendered faction icons before and after Renwo")
 
 
 def check_yinshi(engine):
@@ -683,6 +737,7 @@ def main():
         engine.addImportPath(str(work / "imports"))
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+        check_faction_badges(engine)
         check_landlord(engine)
         for name in ("QiaoChooseGeneralBox.qml", "GuestRedrawBox.qml"):
             engine.loadData(HOST.encode())
