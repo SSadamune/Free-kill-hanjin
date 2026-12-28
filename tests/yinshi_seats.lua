@@ -53,7 +53,7 @@ end
 local function play(spec, check)
   local flow = { queued = {}, updates = {}, logs = {}, draw = {}, after = {}, turns = {}, stages = {} }
   local width = spec.guest and 6 or 7
-  local special = { [H.ys001] = { 4, width } }
+  local special = spec.free and {} or { [H.ys001] = { 4, width } }
   if spec.early then special[H.ys003] = { spec.early, 6 } end
   if spec.running then special[H.ys004] = { 6, 7 } end
   if spec.jikang then special[H.ys006] = { 6, 7 } end
@@ -66,7 +66,8 @@ local function play(spec, check)
   local room = support.createRoom {
     mode = Modes.collection, backend = backend, realSelection = true, allowPendingSetup = true,
     settings = {
-      qiao_faction_ban_enabled = false, qiao_candidate_han = not spec.guest,
+      qiao_faction_ban_enabled = false, qiao_candidate_han = not (spec.guest or spec.free),
+      qiao_debug_mode = spec.free or false, qiao_guest_replacement = not spec.noGuest,
       _mode = { qiao_offer_count = width, generalTimeout = 60 },
     },
     configure = function(r)
@@ -190,6 +191,114 @@ local function finish(flow)
   flow.room:resume("reply")
   lu.assertTrue(flow.nextRound ~= nil or flow.room:getTag("qiao_test_ready") == true)
   lu.assertNil(flow.room.qiaoOpeningHands)
+end
+
+-- 首发没有隐士。右键替换、重抽、发动与确认都通过同一次真实请求。
+local function assign(f, player, index, name, previous)
+  local function prop() return f.req.data[player.id].component.model.prop end
+  local original = previous or prop().generals[index]
+  f.room:handleUpdateMini(player.id, { player.id, "updatemini", "assign", tostring(index), original, name })
+  lu.assertIs(f.room.current_request, f.req)
+  return prop().extraData
+end
+
+function Testqiao_yinshi_seats:testFreeAssignHermitAndRedrawWithoutGuests()
+  play({ free = true, noGuest = true }, function(f, owner, other)
+    local blocked = "qiao_heg__han004"
+    local first = f.req.data[owner.id].component.model.prop.generals[1]
+    local data = assign(f, owner, 1, blocked)
+    lu.assertEquals(data.guests, { blocked })
+    lu.assertTrue(data.freeAssign)
+    lu.assertTrue(Fk.choose_general_rule.qiao_heg_pair.card_filter(blocked, {}, {}, data))
+    lu.assertEquals(assign(f, owner, 1, H.ys003, first).offers[1], blocked)
+    lu.assertEquals(assign(f, owner, 1, "unknown_general").offers[1], blocked)
+    f.room:handleUpdateMini(owner.id, { owner.id, "updatemini", "redraw", "1", blocked })
+    lu.assertNotEquals(f.req.data[owner.id].component.model.prop.generals[1], blocked)
+    data = assign(f, owner, 2, H.ys006)
+    lu.assertTrue(table.contains(data.yinshi.actions, "ys006"))
+    data = assign(f, owner, 5, blocked)
+    lu.assertEquals(data.guests, { blocked })
+    lu.assertNil(data.yinshi.blocked[blocked])
+    local rule = Fk.choose_general_rule.qiao_heg_pair
+    lu.assertTrue(rule.feasible({ blocked, data.offers[3] }, {}, data))
+    lu.assertTrue(act(f, owner, "ys006").removed[H.ys006])
+    lu.assertTrue(H.renwo(owner))
+    lu.assertFalse(H.renwo(other))
+    lu.assertEquals(f.req.data[owner.id].component.model.prop.extraData.guests, {})
+    f.room:handleUpdateMini(owner.id, { owner.id, "updatemini", "redraw", "5", blocked })
+    lu.assertEquals(f.req.data[owner.id].component.model.prop.generals[5], blocked)
+    lu.assertNotEquals(assign(f, owner, 3, H.ys006).offers[3], H.ys006)
+    lu.assertEquals(assign(f, owner, 2, H.ys001).offers[2], H.ys006)
+    local pair = { blocked, data.offers[3] }
+    answer(f, owner, pair)
+    finish(f)
+    lu.assertEquals({ owner:getMark("__heg_general"), owner:getMark("__heg_deputy") }, pair)
+    lu.assertFalse(table.contains(f.room.general_pile, blocked))
+  end)
+end
+
+function Testqiao_yinshi_seats:testFreeAssignRotatesAndExchangesCopy()
+  play({ free = true }, function(f, owner)
+    assign(f, owner, 1, H.ys001)
+    lu.assertTrue(act(f, owner, "ys001").rotated)
+    lu.assertIs(f.room.players[1], owner)
+    assign(f, owner, 2, H.ys002)
+    local caocao = "qiao_heg__wei001"
+    local data = assign(f, owner, 3, caocao)
+    lu.assertNotNil(data.yinshi.exchange[caocao])
+    f.room:handleUpdateMini(owner.id, { owner.id, "updatemini", "yinshi", "ys002", caocao })
+    lu.assertTrue(extra(f, owner).removed[H.ys002])
+    lu.assertNotEquals(f.req.data[owner.id].component.model.prop.generals[3], caocao)
+    lu.assertFalse(require("packages.qiao.pkg.qiao_mode.rules.general_discard").contains(f.room, caocao))
+    -- 只剩调试允许的跨势力组合时，超时也能完成配将。
+    local pair = { "qiao_heg__han004", "qiao_heg__wei003" }
+    assign(f, owner, 3, pair[1])
+    assign(f, owner, 4, pair[2])
+    assign(f, owner, 5, H.ys003)
+    data = assign(f, owner, 6, H.ys004)
+    lu.assertFalse(table.contains(data.yinshi.actions, "reforge"))
+    lu.assertEquals(f.req.default_reply[owner.id], pair)
+    finish(f)
+    lu.assertEquals({ owner:getMark("__heg_general"), owner:getMark("__heg_deputy") }, pair)
+  end)
+end
+
+function Testqiao_yinshi_seats:testFreeAssignChangesLiveActionsAndKeepsCopiesOutOfPool()
+  play({ free = true }, function(f, owner, other)
+    local before = f.req.data[owner.id].component.model.prop.generals
+    local data = assign(f, owner, 1, H.ys001)
+    lu.assertTrue(table.contains(data.yinshi.actions, "ys001"))
+    data = assign(f, owner, 1, H.ys003)
+    lu.assertFalse(table.contains(data.yinshi.actions, "ys001"))
+    lu.assertTrue(table.contains(data.yinshi.actions, "ys003"))
+    lu.assertEquals(#act(f, owner, "ys003").opening.hand, 4)
+    data = assign(f, owner, 2, H.ys004)
+    lu.assertTrue(act(f, owner, "ys004").removed[H.ys004])
+    data = assign(f, owner, 3, H.ys001)
+    lu.assertTrue(table.contains(data.yinshi.actions, "ys001"))
+    answer(f, other, f.req.default_reply[other.id])
+    lu.assertFalse(table.contains(f.updates[owner.id].actions, "ys001"))
+    data = assign(f, owner, 4, "qiao_heg__han004")
+    lu.assertEquals(data.guests, { "qiao_heg__han004" })
+    data = assign(f, owner, 5, guest)
+    lu.assertItemsEquals(data.guests, { "qiao_heg__han004", guest })
+    -- 禁汉后测试池只够每人六张，把未发动的南华换回原来的普通武将。
+    assign(f, owner, 3, before[3])
+    data = assign(f, owner, 6, H.ys005)
+    lu.assertEquals(data.offers[6], H.ys005)
+    lu.assertEquals(data.offers[3], before[3])
+    local selected = { before[3], H.ys005 }
+    lu.assertTrue(Fk.choose_general_rule.qiao_heg_pair.feasible(selected, {}, data))
+    lu.assertFalse(Selection.validate(f.room, owner.mini_game_data.offers[owner], selected, nil, owner).fallback)
+    answer(f, owner, selected)
+    finish(f)
+    lu.assertEquals(f.req.result[owner.id], selected)
+    lu.assertFalse(table.contains(f.room:getTag("qiao_selection_fallbacks"), owner.id))
+    lu.assertEquals({ owner:getMark("__heg_general"), owner:getMark("__heg_deputy") }, selected)
+    lu.assertFalse(table.contains(f.room.general_pile, "qiao_heg__han004"))
+    lu.assertFalse(table.contains(f.room.general_pile, guest))
+    lu.assertTrue(table.contains(f.room.general_pile, before[1]))
+  end)
 end
 
 function Testqiao_yinshi_seats:testEarlyHandThenRotateAndPlayFirstRound()

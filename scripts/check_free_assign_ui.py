@@ -160,7 +160,7 @@ QtObject {
     GeneralCardModel {}
   }
   function getAllGeneralPack() { return ["qiao_generals"] }
-  function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012"] }
+  function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012", "qiao_heg__ys006", "qiao_heg__han004"] }
   function getSameGenerals(name) { return roomScene?.sameNames?.[name] ?? [] }
   function getGeneralData(name) {
     if (/^qiao_heg__ys00[1-6]$/.test(name))
@@ -372,6 +372,15 @@ Window {
   readonly property Item popup: info.item
   property var popupParams: null
   property int finishCount: 0
+  property string request
+  function notifyServer(command, data) { request = data }
+  function reply(names, redraw, actions, renwo) {
+    box.updateData(["yinshi", Object.assign({}, model.extraData, {
+      offers: names, guests: redraw,
+      yinshi: { actions, renwo, removed: renwo ? { qiao_heg__ys006: true } : {} }
+    })])
+  }
+  function card(i) { return box.generalCardList.itemAt(i) }
   readonly property Item first: box?.generalCardList.itemAt(0) ?? null
   readonly property string selectedGeneral: model.result[0] ?? ""
   readonly property alias generalCardPresentation: presentation
@@ -704,6 +713,7 @@ def main():
         if not engine.rootObjects():
             raise RuntimeError("QML failed to load: " + repr(warnings))
         scene = engine.rootObjects()[0]
+        engine.rootContext().setContextProperty("ClientInstance", scene)
         QTest.qWait(200)
         offer = scene.property("first")
         model = scene.property("model")
@@ -711,7 +721,7 @@ def main():
         def fail(message):
             raise AssertionError(message + "\nQML diagnostics:\n" + "\n".join(warnings[-20:]))
 
-        def choose_from_popup(label, name):
+        def choose_from_popup(label, name, index=0):
             popup = scene.property("popup")
             if popup is None:
                 fail("The %s entry did not create a popup" % label)
@@ -719,7 +729,7 @@ def main():
                 fail("The %s entry created %s, expected QiaoFreeAssign" %
                      (label, popup.metaObject().className()))
             params = scene.property("popupParams").toVariant()
-            if params["index"] != 0:
+            if params["index"] != index:
                 fail("The %s entry opened the wrong slot: %r" % (label, params["index"]))
             packages = visible_of_type(popup, "ItemDelegate")
             if not packages:
@@ -731,8 +741,12 @@ def main():
             if card is None:
                 fail("The %s popup did not show %s" % (label, name))
             preview = card.property("cardFrontSource")
+            original = scene.card(index).property("original")
             if not QMetaObject.invokeMethod(card, "clicked"):
                 fail(f"Could not activate the {label} popup's delegate for {name}")
+            expected = f"updatemini,assign,{index + 1},{original},{name}"
+            if scene.property("request") != expected or scene.card(index).property("generalName") != original:
+                fail(f"Assignment must wait for the server: {scene.property('request')}")
             return preview
 
         def check_offer(name, kingdom, subkingdom, image_path, ascension):
@@ -863,6 +877,7 @@ def main():
         QTest.mouseClick(scene, Qt.RightButton, Qt.NoModifier, center_point(offer))
         QTest.qWait(150)
         preview = choose_from_popup("right-click", sima)
+        scene.reply([sima, "qiao_heg__jin002"], [], [], False)
         check_offer(sima, "jin", "", f"{sima}.jpg", True)
         if model.property("generals").toVariant()[0] != sima or offer.property("cardFrontSource") != preview:
             fail("Right-click selection did not apply the general and its preview to the offer")
@@ -874,6 +889,7 @@ def main():
         long_press_point(scene, center_point(offer))
         QTest.qWait(150)
         preview = choose_from_popup("long press", cai)
+        scene.reply([cai, "qiao_heg__jin002"], [], [], False)
         check_offer(cai, "han", "qun", cai_guest, False)
         if scene.property("selectedGeneral") != cai or offer.property("cardFrontSource") != preview:
             fail("Long-press selection did not refresh the selected slot with its preview")
@@ -898,6 +914,37 @@ def main():
         if not scene.checkHiddenPortraits(True, True):
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
+        # Replacement uses the same server refresh as the initial hermit draft.
+        ji, zhang = "qiao_heg__ys006", "qiao_heg__han004"
+        box = scene.property("box")
+        def button(key):
+            return next((x for x in walk(box) if x.objectName() == key and x.isVisible()), None)
+
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(offer))
+        QTest.qWait(200)
+        for i, name in ((0, ji), (1, zhang)):
+            QTest.mouseClick(scene, Qt.RightButton, Qt.NoModifier, center_point(scene.card(i)))
+            QTest.qWait(150)
+            choose_from_popup("debug", name, i)
+            scene.reply([ji, zhang if i else "qiao_heg__jin002"], [zhang] if i else [], ["ys006"], False)
+            QTest.qWait(230)
+        assert scene.card(1).property("selectable") and scene.card(1).property("draggable")
+        redraw = button("qiaoGuestRedraw-1")
+        assert redraw and redraw.property("enabled") and redraw.property("text") == "重抽"
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(redraw))
+        assert scene.property("request") == f"updatemini,redraw,2,{zhang}"
+        scene.reply([ji, cai], [cai], ["ys006"], False)
+        QTest.qWait(200)
+        assert scene.card(1).property("generalName") == cai
+        skill = button("qiaoYinshiSlot-0")
+        assert skill and skill.isEnabled() and skill.property("text") == "任我"
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(skill))
+        assert scene.property("request") == "updatemini,yinshi,ys006"
+        scene.reply([ji, cai], [], [], True)
+        QTest.qWait(100)
+        assert button("qiaoGuestRedraw-1") is None and button("qiaoYinshiSlot-0") is None
+        assert button("qiaoYinshiWatermark-0").property("text") == "已发动"
+        print("PASS: debug assignment, redraw, Renwo and consumed watermark")
         scene.openOverview()
         QTest.qWait(300)
         if not scene.property("reproducedOffset"):
