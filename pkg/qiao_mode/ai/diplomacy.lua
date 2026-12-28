@@ -202,6 +202,22 @@ local function baseAttitude(ai, target)
   return unknown, 0
 end
 
+local fullHostilityThreshold = 0.5
+
+local function humanAttackScale(ai)
+  local memory = ai.handler and ai.mem
+  if memory and memory.humanAttackScale then return memory.humanAttackScale end
+  local highest = 0
+  for _, player in ipairs(ai.room:getPresentPlayers()) do
+    local base = baseAttitude(ai, player)
+    if base then highest = math.max(highest, -base) end
+    if highest >= fullHostilityThreshold then break end
+  end
+  local scale = math.min(1, highest / fullHostilityThreshold)
+  if memory then memory.humanAttackScale = scale end
+  return scale
+end
+
 local function targetAttitude(ai, target)
   local base, support = baseAttitude(ai, target)
   if not base or not M.isHumanSeat(ai, target) then return base end
@@ -213,8 +229,8 @@ local function targetAttitude(ai, target)
   if humanVsAI then
     hostility = Control.isRobot(ai.player) and Locked.humanHostility(ai.room) or 0.10
   end
-  -- Attack priority uses negative attitude.
-  return attitude - (1 - support) * (hostility - 0.30 * friendliness)
+  -- Attack priority uses negative attitude. Scale both signs of the correction.
+  return attitude - (1 - support) * (hostility - 0.30 * friendliness) * humanAttackScale(ai)
 end
 
 function M.attitude(ai, target)
