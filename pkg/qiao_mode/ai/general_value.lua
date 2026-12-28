@@ -28,20 +28,30 @@ function M.value(ai, name, to, deputy)
   return value
 end
 
+function M.landlordReply(ai, prop, preferred)
+  local extra = prop.extraData
+  local best, score = preferred, 0
+  for _, name in ipairs(prop.generals) do
+    if extra.skillChoices[name] and not (preferred and table.contains(preferred, name)) then
+      local id, gain = Requests.bestOutcome(extra.skillChoices[name], function(skill)
+        return skillWeight(ai.player, skill)
+      end, score)
+      if id then
+        -- 保留已有配将偏好，否则在其余牌中按本次请求的配将规则取双将。
+        local pair = preferred or Fk.choose_general_rule[prop.ruleType].default_choice(
+          table.filter(prop.generals, function(n) return n ~= name end), extra)
+        if #pair == 2 then
+          best, score = { generals = pair, extraSkill = { general = name, skill = id } }, gain
+        end
+      end
+    end
+  end
+  return best
+end
+
 function M.changeReply(ai, component)
   if not component or component.url ~= "packages/qiao/pkg/qiao_mode/qml/GeneralChangeBox.qml" then return end
   local prop = component.prop
-  if prop and prop.skillChoices then
-    -- 地主只取得一个技能，其他技能、体力和珠联都不计入收益。
-    local best, score = "", 0
-    for _, name in ipairs(prop.candidates) do
-      local id, gain = Requests.bestOutcome(prop.skillChoices[name], function(skill)
-        return skillWeight(ai.player, skill)
-      end, score)
-      if id then best, score = { general = name, action = id }, gain end
-    end
-    return best
-  end
   if not prop or not prop.aiReplacement or #(prop.actions or {}) > 0 then return end
   local deputy = prop.isDeputy == true
   local old = Exchange.actualGeneral(ai.player, deputy)

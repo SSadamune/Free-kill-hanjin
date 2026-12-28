@@ -278,6 +278,10 @@ function Robot:handleCustomDialog(data)
   local replacement = GeneralRequests.dialog(self, component) or GeneralValue.changeReply(self, component)
   if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
+  local prop = component and component.model and component.model.prop
+  if prop and prop.ruleType == "qiao_heg_pair" and prop.extraData.skillChoices then
+    return GeneralValue.landlordReply(self, prop, pair)
+  end
   if pair then return pair end
   if component and component.url == "packages/qiao/pkg/qiao_mode/qml/ZhoujunValueBox.qml" then
     if component.prop.prompt == "#qiao__skill_wu019_1-alloc" then return Expansion.jueyanAllocation(self, component.prop) end

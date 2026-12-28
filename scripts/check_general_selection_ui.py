@@ -58,6 +58,8 @@ Window {
     __UPDATE_MINI_GAME__
   }
   property bool confirmed: false
+  property string reply
+  function replyToServer(data) { reply = JSON.stringify(data) }
   property string request
   property string preview
   property string initialDraft
@@ -115,6 +117,7 @@ HOST = HOST.replace("__SHOW_POPUP__", runtime_function("Pages/RoomBase.qml", "sh
 HOST = HOST.replace("__UPDATE_MINI_GAME__", runtime_function("Pages/RoomBase.qml", "updateMiniGame"))
 
 CARD_FACTORY = """
+  readonly property var roomModel: roomScene?.Window.window
   function getCardData(id) {
     const name = ["qiao__slash", "qiao__jink", "qiao__peach", "qiao__duel"][id % 4];
     return { cid: id, name, pic_name: name, extension: "qiao", number: id % 13 + 1,
@@ -253,6 +256,65 @@ def draft_scene(engine, data, width):
     scene.open((ROOT / "pkg/qiao_mode/qml/GuestRedrawBox.qml").as_uri(), len(data["offers"]), [])
     QTest.qWait(90)
     return scene, scene.property("box")
+
+
+def check_landlord(engine):
+    names = [f"qiao_heg__jin{i:03}" for i in range(1, 6)]
+    data = {"offers": names, "guests": [], "freeAssign": False, "locked": True,
+            "skillChoices": {names[0]: ["激昂", "鹰扬"], names[3]: ["英姿"]}}
+    scene, box = draft_scene(engine, data, 800)
+
+    def named(key):
+        return next(item for item in walk(box) if item.objectName() == key and item.isVisible())
+
+    def click(item):
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(item))
+        QTest.qWait(50)
+
+    slot = named("qiaoExtraSkillSlot")
+    ok = next(b for b in visible_of_type(box, "MetroButton") if b.property("text") == "OK")
+
+    def drag(card):
+        point = center_point(card)
+        QTest.mousePress(scene, Qt.LeftButton, Qt.NoModifier, point)
+        for distance in (20, 50, 65, 80):
+            QTest.mouseMove(scene, point + QPoint(distance, 0), 20)
+        assert card.property("dragging")
+        QTest.mouseMove(scene, center_point(slot), 20)
+        QTest.mouseRelease(scene, Qt.LeftButton, Qt.NoModifier, center_point(slot))
+        QTest.qWait(80)
+
+    drag(scene.card(2))
+    assert box.property("extraIndex") == -1 and scene.selection() == ""
+    drag(scene.card(0))
+    assert center_point(scene.card(0)) == center_point(slot)
+    assert named("qiaoExtraSkill-激昂").property("checked") and not ok.property("enabled")
+    click(scene.card(1))
+    click(scene.card(2))
+    assert scene.selection() == ",".join(names[1:3]) and ok.property("enabled")
+    assert center_point(slot).x() - center_point(scene.card(2)).x() > 115
+    click(scene.card(3))
+    assert named("qiaoExtraSkill-英姿").property("checked")
+    click(scene.card(3))
+    assert box.property("extraIndex") == -1 and ok.property("enabled")
+    click(scene.card(0))
+    click(named("qiaoExtraSkill-鹰扬"))
+    assert named("qiaoExtraSkill-鹰扬").property("checked")
+    assert not named("qiaoExtraSkill-激昂").property("checked")
+    click(ok)
+    assert json.loads(scene.property("reply")) == {
+        "generals": names[1:3], "extraSkill": {"general": names[0], "skill": "鹰扬"}}
+    assert not scene.property("confirmed")
+    scene.close()
+    scene, box = draft_scene(engine, data, 800)
+    click(scene.card(1))
+    click(scene.card(2))
+    click(scene.card(0))
+    scene.replaceFirst()
+    assert box.property("extraIndex") == -1
+    click(next(b for b in visible_of_type(box, "MetroButton") if b.property("text") == "OK"))
+    assert scene.property("confirmed") and not scene.property("reply")
+    scene.close()
 
 
 def check_yinshi(engine):
@@ -621,6 +683,7 @@ def main():
         engine.addImportPath(str(work / "imports"))
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+        check_landlord(engine)
         for name in ("QiaoChooseGeneralBox.qml", "GuestRedrawBox.qml"):
             engine.loadData(HOST.encode())
             scene = engine.rootObjects()[-1]

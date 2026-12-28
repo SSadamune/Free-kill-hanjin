@@ -4,15 +4,26 @@ local Instances = require "packages.qiao.pkg.qiao_generals.util.retinue_instance
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
 local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
 local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
+local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
 local M = {}
 
--- 选将请求只向两名农民透露兵种，挂载技能时再公开。
-function M.prepare(room)
-  if room:getSettings(Locked.retinueKey) ~= true then return end
-  local pool = table.filter(Commander.randomRetinueCandidates(room), function(name)
-    return Retinues.skillFor(name) ~= nil
+function M.retinuePool(room, kingdom)
+  -- 按统领的原印势力合并兵种。同一兵种有多个来源也只有一次抽中机会。
+  local provided = {}
+  for general, spec in pairs(Commander.commanders) do
+    if table.contains(Ban.affiliations(Fk.generals[general]), kingdom) then
+      for _, name in ipairs(spec.retinues) do provided[name] = true end
+    end
+  end
+  return table.filter(Commander.randomRetinueCandidates(room), function(name)
+    return provided[name] and Retinues.skillFor(name) ~= nil
   end)
+end
+
+-- 选将请求只向两名农民透露兵种，挂载技能时再公开。
+function M.prepare(room, kingdom)
+  if room:getSettings(Locked.retinueKey) ~= true then return end
+  local pool = M.retinuePool(room, kingdom)
   if #pool == 0 then
     room:sendLog { type = "#QiaoNoFarmerRetinue" }
     return
@@ -34,25 +45,21 @@ function M.eligibleSkills(name)
   end)
 end
 
-function M.choose(room, landlord, offers, unused)
-  if room:getSettings(Locked.extraSkillKey) ~= true then return end
-  local candidates, skills = {}, {}
-  -- 主副将及其同名替换所消耗的原候选已经从 unused 移除。
+function M.skillChoices(offers)
+  local skills = {}
   for _, name in ipairs(offers) do
-    if table.contains(unused, name) then
-      local ids = M.eligibleSkills(name)
-      if #ids > 0 then
-        table.insert(candidates, name)
-        skills[name] = ids
-      end
-    end
+    local ids = M.eligibleSkills(name)
+    if #ids > 0 then skills[name] = ids end
   end
-  if #candidates == 0 then return end
-  local name, id = Change.chooseGeneral(room, landlord, true, candidates, {
-    skill_name = Locked.extraSkillKey, prompt = "#QiaoExtraSkill",
-    skill_choices = skills, timeout = room:getSettings("generalTimeout"),
-  })
-  if not name then return end
+  return skills
+end
+
+function M.reserve(room, landlord, offers, unused, slot)
+  if room:getSettings(Locked.extraSkillKey) ~= true or type(slot) ~= "table" then return end
+  -- 主副将及其同名替换所消耗的原候选已经从 unused 移除。
+  local name, id = slot.general, slot.skill
+  if not table.contains(offers, name) or not table.contains(unused, name)
+    or not table.contains(M.eligibleSkills(name), id) then return end
   table.removeOne(unused, name)
   landlord.tag[Locked.extraSkillKey] = { general = name, skill = id }
 end

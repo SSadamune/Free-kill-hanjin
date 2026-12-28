@@ -13,6 +13,7 @@ local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local RoomBans = require "packages.qiao.pkg.qiao_mode.rules.room_general_bans"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Privileges = require "packages.qiao.pkg.qiao_mode.rules.landlord_privileges"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
 local M = {}
@@ -409,9 +410,13 @@ function M.askData(room, offers, failed, kingdom, seat, player)
       end
     end
   end
+  local skillChoices
+  if seat == 1 and Locked.isLandlord(room) and room:getSettings(Locked.extraSkillKey) == true then
+    skillChoices = Privileges.skillChoices(offers)
+  end
   return {
     component = {
-      url = (guestIllustrations or freeAssign or #guests > 0) and M.redraw_url or M.choose_url,
+      url = (skillChoices or guestIllustrations or freeAssign or #guests > 0) and M.redraw_url or M.choose_url,
       model = {
         name = "ChooseGeneralModel", uri = "LunarLtk.Models.Popups",
         prop = {
@@ -424,7 +429,7 @@ function M.askData(room, offers, failed, kingdom, seat, player)
           extraData = { pairing = pairing, wild = wild, guests = guests, guestFactions = guestFactions,
             ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, yingqiPairs = yingqiPairs, yingqiBonuses = yingqiBonuses,
             locked = kingdom ~= nil, freeAssign = freeAssign, guestIllustrations = guestIllustrations,
-            offers = table.simpleClone(offers) },
+            offers = table.simpleClone(offers), skillChoices = skillChoices },
         },
       },
     },
@@ -435,13 +440,13 @@ end
 ---@param room Room
 ---@param players ServerPlayer[]
 ---@param offers table<ServerPlayer, string[]>
----@return table<ServerPlayer, string[]>
+---@return table<ServerPlayer, string[]>, table? @ 双将与地主可选的额外技能
 function M.ask(room, players, offers, assigned)
   -- 调试桌首发可能没有隐士，后续自由选将仍需能加入同一个选将请求。
   if M.freeAssign(room) or table.find(players, function(p) return table.find(offers[p], Hermit.code) end) then
     return require("packages.qiao.pkg.qiao_yinshi.draft").ask(room, players, offers, assigned)
   end
-  local answers = {}
+  local answers, extraSkill = {}, nil
   local req = Request:new(players, "CustomDialog")
   req.focus_text = "AskForGeneral"
   req.timeout = room:getSettings("generalTimeout") or M.defaultTimeout
@@ -459,9 +464,11 @@ function M.ask(room, players, offers, assigned)
   req:ask()
   for _, player in ipairs(players) do
     player.mini_game_data = nil
-    answers[player] = M.decode(req:getResult(player))
+    local reply = req:getResult(player)
+    answers[player] = M.decode(reply)
+    if player.seat == 1 and type(reply) == "table" then extraSkill = reply.extraSkill end
   end
-  return answers
+  return answers, extraSkill
 end
 
 local function freePair(room, main, deputy, player)
@@ -537,14 +544,17 @@ end
 ---When `defer` is true the choice is not asked here: the first legal faction is
 ---kept as an internal placeholder and every legal faction is returned in the
 ---fourth value. The mode records those options and asks at the first reveal.
----@return table<ServerPlayer, string[]>, table<ServerPlayer, string>, number[], table<ServerPlayer, string[]>?
+---@return table<ServerPlayer, string[]>, table<ServerPlayer, string>, number[], table<ServerPlayer, string[]>?, table?
 function M.choose(room, players, offers, assigned, defer)
-  local answers = M.ask(room, players, offers, assigned)
+  local answers, extraSkill = M.ask(room, players, offers, assigned)
   local pairs, kingdoms, fallbacks, options = {}, {}, {}, {}
   for _, player in ipairs(players) do
     local valid = assert(M.validate(room, offers[player], answers[player], assigned and assigned[player], player),
       "Each player must keep a legal pair")
-    if valid.fallback then table.insert(fallbacks, player.id) end
+    if valid.fallback then
+      table.insert(fallbacks, player.id)
+      if player.seat == 1 then extraSkill = nil end
+    end
     local kingdom
     if defer then
       kingdom = valid.kingdoms[1]
@@ -556,7 +566,7 @@ function M.choose(room, players, offers, assigned, defer)
     pairs[player] = { valid.main, valid.deputy }
     kingdoms[player] = kingdom
   end
-  return pairs, kingdoms, fallbacks, defer and options or nil
+  return pairs, kingdoms, fallbacks, defer and options or nil, extraSkill
 end
 
 ---Find a replacement set that keeps a legal pair and does not take the old

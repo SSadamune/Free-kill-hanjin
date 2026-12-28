@@ -279,8 +279,8 @@ function M.create(base, name)
       room:setTag("qiao_guest_redraws_v1", {})
       room:setTag("qiao_guest_redraw_failures_v1", {})
       local landlord = locked and Locked.isLandlord(room) and room.players[1]
-      if landlord then Privileges.prepare(room) end
-      local answers, kingdoms, fallbacks, deferredKingdoms = Selection.choose(
+      if landlord then Privileges.prepare(room, assigned[room.players[2]]) end
+      local answers, kingdoms, fallbacks, deferredKingdoms, extraSkill = Selection.choose(
         room, room.players, offers, assigned, Deferred.enabled(room))
       local freeAssign = Selection.freeAssign(room)
       local unused, selected = {}, {}
@@ -343,7 +343,7 @@ function M.create(base, name)
       -- Under free assignment a selected exact card may have come from another
       -- player's offers; never put any selected card back into the general pile.
       if freeAssign then unused = Selection.pruneUnused(unused, selected) end
-      if landlord then Privileges.choose(room, landlord, offers[landlord], unused) end
+      if landlord then Privileges.reserve(room, landlord, offers[landlord], unused, extraSkill) end
       Hermit.returnUnused(room, unused)
       room:setBanner("qiao_selection_finished", true)
     end
@@ -689,6 +689,11 @@ function M.create(base, name)
     })
     table.insert(settings, 4, W.PreferenceGroup {
       title = "qiao_farmer_privileges",
+      W.SwitchRow {
+        _settingsKey = Locked.dianhouKey, title = Locked.dianhouKey,
+        subTitle = "help: " .. Locked.dianhouKey,
+        value = function(settings) return modeOf(settings)[Locked.dianhouKey] == true end,
+      },
       W.SwitchRow {
         _settingsKey = Locked.retinueKey, title = Locked.retinueKey,
         subTitle = "help: " .. Locked.retinueKey,

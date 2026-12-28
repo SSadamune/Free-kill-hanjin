@@ -9,6 +9,7 @@ M.skillsKey = "qiao_landlord_skills"
 M.wildMarkKey = "qiao_landlord_wild_mark"
 M.extraSkillKey = "qiao_landlord_extra_skill"
 M.retinueKey = "qiao_farmer_retinue"
+M.dianhouKey = "qiao_farmer_dianhou"
 M.shareHandKey = "qiao_farmer_share_hand"
 M.landlord = Modes.landlord
 M.twoVsTwo = Modes.twoVsTwo
