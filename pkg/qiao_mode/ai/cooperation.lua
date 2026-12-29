@@ -5,6 +5,7 @@ local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+local Equipment = require "packages.qiao.pkg.qiao_mode.ai.equipment"
 local Health = require "packages.qiao.pkg.qiao_mode.ai.health_value"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
 local Requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
@@ -95,10 +96,14 @@ function M.invoke(ai, key, fields)
     local reply = ViewAs.previewAnswer(ai, "jink", "AskForResponseCard", {
       skillName = "qiao__skill_wei032_3", pattern = "jink",
     })
-    if not reply then return false end
+    local price = Equipment.armourJinkResponseCost(ai)
+    if reply then
+      local cost = type(reply.card) == "number" and Cost.holdValue(ai, reply.card) or 0
+      price = math.min(price or cost, cost)
+    end
+    if not price then return false end
     if not effect then return true end
     local damage = Damage.incoming(ai, effect, target)
-    local price = type(reply.card) == "number" and Cost.holdValue(ai, reply.card) or 0
     return -Damage.positionValue(ai, damage) > price
   end
 end

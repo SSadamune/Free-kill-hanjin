@@ -19,6 +19,16 @@ local function fanRisk(ai)
   return (harm + 3) * (exposed and 0.35 or 0.15)
 end
 
+-- 防具在真正的打出请求中另行询问，预览选牌时尚无对应的【闪】。
+function M.armourJinkResponseCost(ai)
+  local player = ai.player
+  if Cost.effectable(player, "qiao__eight_diagram_skill")
+    and not player:prohibitResponse(Fk:cloneCard("qiao__jink")) then return 0 end
+  if Zouyu.isAvailable(player) and not player:prohibitResponse(Fk:cloneCard("jink")) then
+    return fanRisk(ai)
+  end
+end
+
 function M.fanInvoke(ai, frame)
   if not frame then return false end
   local name = Zouyu.requestedName(frame.data)

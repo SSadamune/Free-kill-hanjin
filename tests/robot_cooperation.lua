@@ -95,6 +95,27 @@ return function(suite, scenario, give, fixture)
       lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
     end)
   end
+  for _, armour in ipairs({ "qiao__eight_diagram", "qiao__zouyu_fan" }) do
+    suite["testCooperationPingyuWithoutHand_" .. armour] = function()
+      scenario(function(room, bot, enemy, ally)
+        fixture.installDualGenerals(room, bot, {main = "qiao_test__wei_2", deputy = "qiao_heg__wei032", kingdom = "wei"})
+        for _, p in ipairs({bot, ally}) do
+          p:throwAllCards("he")
+          p.serverplayer:setState(fk.Player_Robot)
+        end
+        room.current = enemy
+        room:setPlayerProperty(ally, "hp", 1)
+        room:moveCardIntoEquip(bot, give(room, bot, armour).id, "test", true, bot)
+        room:moveCardTo(room:printCard("qiao__slash", Card.Heart, 3), Card.DrawPile)
+        room:useCard {from = enemy, tos = {ally}, card = give(room, enemy, "qiao__slash")}
+        lu.assertEquals(ally.hp, 1)
+        if armour == "qiao__zouyu_fan" then
+          lu.assertEquals(bot:getMark("qiao_zouyu_pending"), 1)
+        end
+      end)
+    end
+  end
+
   function suite:testCooperationTongfaPaysForAnUnmetCondition()
     scenario(function(room, bot, enemy, owner)
       fixture.installDualGenerals(room, owner, {main = "qiao_heg__jin004", deputy = "qiao_test__jin_2", kingdom = "jin"})

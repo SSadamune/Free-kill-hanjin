@@ -22,7 +22,7 @@ local function canOffer(target, player)
     and H.compareKingdomWith(target, player)
 end
 
---- 郭淮先实际打出闪，请求者的闪沿用处理区实体材料或已支付的国战标记。
+--- 郭淮先实际打出闪，请求者沿用实体材料或国战标记；八卦阵等无实体的闪也可打出。
 ---@param room Room
 ---@param target ServerPlayer
 ---@param player ServerPlayer
@@ -39,11 +39,11 @@ local function playJinkFor(room, target, player, prompt)
   local card = Fk:cloneCard("jink")
   card.skillName = skill.name
   local fromMark = MarkCards.inherit(room, response.card, card)
-  if not fromMark and #Card:getIdList(response.card) == 0 then return end
+  local hasMaterials = #Card:getIdList(response.card) > 0
 
   response.skipDrop = true
   room:responseCard(response)
-  if not fromMark then
+  if hasMaterials and not fromMark then
     local ids = Materials.current(room, response.card, response)
     if #ids == 0 then
       -- skipDrop 为移交保留了实体。若移交失败，补做打出流程的正常收尾。

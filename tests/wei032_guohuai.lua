@@ -97,10 +97,10 @@ function Testqiao_wei032_guohuai:testJingCeReadsPublicHistoryBeforeAcquisition()
     "取得精策前的本回合使用也应计入；等于体力值时摸2")
 end
 
-local function checkPingYuAgainstSlash(fromMark)
+local function checkPingYuAgainstSlash(fromMark, diagramSuit)
   local room, guohuai, target, source = FkTest.room, p(1), p(2), p(3)
   local jink
-  if not fromMark then jink = give(guohuai, "qiao__jink", Card.Heart, 2) end
+  if not fromMark and not diagramSuit then jink = give(guohuai, "qiao__jink", Card.Heart, 2) end
   local slash = give(source, "qiao__slash", Card.Spade, 3)
   local requested = 0
   inRoom(function()
@@ -112,6 +112,10 @@ local function checkPingYuAgainstSlash(fromMark)
     room.current = source
     target.hp = target.maxHp
     if fromMark then Dianhou.grant(room, guohuai) end
+    if diagramSuit then
+      room:moveCardIntoEquip(guohuai, room:printCard("qiao__eight_diagram", Card.Spade, 2).id, "test", true, guohuai)
+      room:moveCardTo(room:printCard("qiao__slash", diagramSuit, 1), Card.DrawPile)
+    end
   end)
 
   skill_test.withSkillRequests(room, PINGYU, {
@@ -124,6 +128,10 @@ local function checkPingYuAgainstSlash(fromMark)
       return original(self, who, params)
     end,
     askToResponse = function(self, who, params, original)
+      if diagramSuit then
+        FkTest.setNextReplies(who, { "1" })
+        return original(self, who, params)
+      end
       if fromMark then
         FkTest.setNextReplies(who, { {
           card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "qiao__jink",
@@ -141,8 +149,12 @@ local function checkPingYuAgainstSlash(fromMark)
   end)
 
   lu.assertEquals(requested, 1, "真实杀请求应先让目标选择请求郭淮")
+  if diagramSuit == Card.Spade then
+    lu.assertEquals(target.hp, target.maxHp - 1)
+    return
+  end
   lu.assertEquals(target.hp, target.maxHp, "郭淮的闪应抵消原杀，请求者不掉血")
-  if not fromMark then
+  if jink then
     lu.assertEquals(room:getCardArea(jink), Card.DiscardPile, "实际打出的是郭淮的闪")
     lu.assertFalse(table.contains(guohuai:getCardIds(Player.Hand), jink))
   else
@@ -153,10 +165,22 @@ local function checkPingYuAgainstSlash(fromMark)
       return event.data.from == target and event.data.card.trueName == "jink"
     end, Player.HistoryGame)
     lu.assertEquals({ #responses, #uses }, { 1, 1 })
+    if diagramSuit then
+      lu.assertEquals(#Card:getIdList(uses[1].data.card), 0)
+      return
+    end
     lu.assertEquals(guohuai:getMark(Dianhou.mark), 0)
     lu.assertEquals(MarkCards.availableMark(room, responses[1].data.card), Dianhou.kind)
     lu.assertEquals(MarkCards.availableMark(room, uses[1].data.card), Dianhou.kind)
   end
+end
+
+function Testqiao_wei032_guohuai:testPingYuAcceptsRedEightDiagramJink()
+  checkPingYuAgainstSlash(false, Card.Diamond)
+end
+
+function Testqiao_wei032_guohuai:testPingYuFailedEightDiagramDoesNotSupplyJink()
+  checkPingYuAgainstSlash(false, Card.Spade)
 end
 
 function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
