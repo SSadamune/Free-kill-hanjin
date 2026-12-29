@@ -309,6 +309,25 @@ function Testqiao_rulebook_consistency:testJuxiang()
   end)
 end
 
+function Testqiao_rulebook_consistency:testPiaoluUnknownTreasureAloneDoesNotOfferSkill()
+  check(function(r, give, grant, a, b)
+    local id = grant(a, "qun081_1")
+    local hidden = give(b, "bronze_sparrow")
+    local slash = Fk:cloneCard("qiao__slash")
+    local preview = Fk.skills[id]:getSkeleton().qiaoTargetPreview
+    lu.assertFalse(preview(a, b, slash))
+    S.withSkillRequests(r, "#" .. id .. "_select", {
+      askToUseActiveSkill = function() error("未知的宝物不能让〖剽戮〗出现发动请求") end,
+    }, function()
+      r:useCard { from = a, tos = { b }, card = slash }
+    end)
+    lu.assertEquals(b.hp, b.maxHp - 1)
+    lu.assertTrue(table.contains(b:getCardIds("h"), hidden))
+    a.card_tracker:setCardKnown(hidden, b, Card.PlayerHand)
+    lu.assertTrue(preview(a, b, Fk:cloneCard("qiao__slash")))
+  end)
+end
+
 function Testqiao_rulebook_consistency:testPiaoluKnownHand()
   check(function(r, give, grant, a, b)
     local id = grant(a, "qun081_1")
@@ -336,6 +355,35 @@ function Testqiao_rulebook_consistency:testPiaoluKnownHand()
     lu.assertEquals(r:getCardArea(known), Card.DiscardPile)
     lu.assertEquals(b.hp, b.maxHp - 2)
   end)
+end
+
+local function checkXiaojiBeforeWonderMap(invoke)
+  check(function(r, give, grant, a, b)
+    local id = grant(b, "wu008_2")
+    local map = give(b, "wonder_map")
+    r:moveCardIntoEquip(b, map, "test", true, b)
+    for _ = 1, 3 do give(b, "slash") end
+    local asked = 0
+    S.withSkillRequests(r, id, {
+      askToSkillInvoke = function()
+        asked = asked + 1
+        lu.assertEquals(b:getHandcardNum(), 3)
+        return invoke
+      end,
+    }, function()
+      r:throwCard({ map }, "test", b, a)
+    end)
+    lu.assertEquals(asked, 1)
+    lu.assertEquals(b:getHandcardNum(), 5)
+  end)
+end
+
+function Testqiao_rulebook_consistency:testXiaojiBeforeWonderMap()
+  checkXiaojiBeforeWonderMap(true)
+end
+
+function Testqiao_rulebook_consistency:testWonderMapDrawsAfterXiaojiDeclined()
+  checkXiaojiBeforeWonderMap(false)
 end
 
 function Testqiao_rulebook_consistency:testNationalNullificationCancelsEachEffect()

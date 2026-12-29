@@ -295,7 +295,9 @@
 
 [实装差异一览](implementation/rulebook-audit.md)与[逐项索引](implementation/rulebook-audit-coverage.md)覆盖已编纂的 142 张武将牌、4 面大旗、20 种翼从和 83 个游戏牌牌目。17 项均已处理。M1～M7 与其他分包共用[虚拟牌与实体牌的对应关系](implementation/skill-effects.md#虚拟牌与实体牌的对应关系)。D1～D4 和 T1～T2 已修正伤害、选牌与请求时机，〖剽戮〗已确认仅允许已知手牌或装备区里的合格牌。仅在指定第一个目标后检查，后续得知目标有宝物也不补问。[徐荣专项](../../tests/qun081_xurong.lua) 4/4 通过。C1 按[原规则集第 191～192 页](../../rulebook/content/cards/weapons.md#青釭剑)修订条文，保留装备实现。C2～C4 已改为全目标结算后摸牌、逐目标抵消和「牌被使用时」决定〖铜雀〗并结算应变。
 
-本轮仅跑定向回归。[一致性专项](../../tests/rulebook_consistency.lua)最终 18/18。首批用牌、武将和应变 165/165。跨分包 219/220，修复〖双雄〗历史查询的房间参数后，含原失败套件、势力锦囊和相关机器人用例的复测 82/82。最终专项与 `shi_vector`、`buchen_upper`、`buchen_lower`、`robot_hegemony_resources` 合跑 138/138，另测〖屏御〗机器人协作 1/1。各批有重叠。安装包 2,007 个文件，其中 `pkg/` 的 1,145 个 Lua 文件逐一比对一致。未跑全量或真人联机。
+首轮仅跑定向回归。[一致性专项](../../tests/rulebook_consistency.lua)最终 18/18。首批用牌、武将和应变 165/165。跨分包 219/220，修复〖双雄〗历史查询的房间参数后，含原失败套件、势力锦囊和相关机器人用例的复测 82/82。最终专项与 `shi_vector`、`buchen_upper`、`buchen_lower`、`robot_hegemony_resources` 合跑 138/138，另测〖屏御〗机器人协作 1/1。各批有重叠。安装包 2,007 个文件，其中 `pkg/` 的 1,145 个 Lua 文件逐一比对一致。未跑全量或真人联机。
+
+条文复核后，[一致性专项](../../tests/rulebook_consistency.lua) 21/21 通过。目标仅有未知宝物时，〖剽戮〗既不提示也不询问。孙尚香回合外失去【天机图】时，先决定是否发动〖枭姬〗，再按当时手牌数补至五张。发动和放弃两个分支均已验证。[君主装备专项](../../tests/qiao_lord_equipment.lua) 30/30 通过。
 
 [张任〖穿心〗](implementation/generals/shi/qun024.md#qun024-1)仅在本人使用【杀】或【决斗】对当前目标造成直接伤害时询问。修正【决斗】反胜和连环传导时的额外询问，原有模拟伤害改为实际用牌。专项 `qun024_zhangren` 12/12、`deferred_kingdom` 50/50 通过。
 
