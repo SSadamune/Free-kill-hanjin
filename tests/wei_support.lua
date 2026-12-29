@@ -565,7 +565,7 @@ end
 function Testqiao_wei_support:testFangzhuStackDrawDiscardAndHpLoss()
   local room = FkTest.room
   grant(p(1), FANGZHU)
-  -- 连续三次受伤用于覆盖不同分支；固定施放者体力，避免第三次伤害进入濒死。
+  -- 连续受伤时避免进入濒死。
   inRoom(function()
     p(1).maxHp = 10
     p(1).hp = 10
@@ -590,12 +590,6 @@ function Testqiao_wei_support:testFangzhuStackDrawDiscardAndHpLoss()
     lu.assertEquals(room:getCardArea(id), Card.DiscardPile)
   end
 
-  -- 已有叠置状态（faceup=false）：再次叠置不反转；摸牌仍执行。
-  inRoom(function()
-    if p(2).faceup then p(2):turnOver() end
-  end)
-  lu.assertFalse(p(2).faceup)
-
   -- 不足四张：不提供弃牌分支，保持叠置也不失去体力。
   local hp2 = p(2).hp
   setHand(room, p(2), { { "qiao__peach", Card.Heart, 7 } })
@@ -605,15 +599,39 @@ function Testqiao_wei_support:testFangzhuStackDrawDiscardAndHpLoss()
   lu.assertEquals(p(2).hp, hp2)
   lu.assertEquals(#p(2):getCardIds(Player.Hand), 3) -- 1+摸2
 
-  -- 平置（faceup=true）→叠置（faceup=false）：不足4张不弃牌，但仍摸2。
-  inRoom(function()
-    if not p(2).faceup then p(2):turnOver() end
+  -- 仍有其他合法目标，但已叠置的角色不再列入候选，非法回包也不能令其摸牌。
+  local asked = false
+  skill_test.withSkillRequests(room, FANGZHU, {
+    askToChoosePlayers = function(_, _, params)
+      asked = true
+      lu.assertFalse(table.contains(params.targets, p(2)))
+      lu.assertTrue(table.contains(params.targets, p(3)))
+      return {p(2)}
+    end,
+  }, function()
+    inRoom(function() room:damage { from = p(3), to = p(1), damage = 1 } end)
   end)
-  lu.assertTrue(p(2).faceup)
-  setHand(room, p(2), { { "qiao__peach", Card.Heart, 8 } })
-  FkTest.setNextReplies(p(1), { FkTest.ReplyChoosePlayer({ p(2) }) })
-  inRoom(function() room:damage { from = p(3), to = p(1), damage = 1 } end)
+  lu.assertTrue(asked)
   lu.assertFalse(p(2).faceup)
+  lu.assertEquals(p(2):getHandcardNum(), 3)
+end
+
+function Testqiao_wei_support:testFangzhuNeedsAnotherFaceupPlayer()
+  local room, owner = FkTest.room, p(1)
+  grant(owner, FANGZHU)
+  local asked = false
+  skill_test.withSkillRequests(room, FANGZHU, {
+    askToChoosePlayers = function() asked = true; return {} end,
+  }, function()
+    inRoom(function()
+      for _, other in ipairs(room:getOtherPlayers(owner, false)) do
+        if other.faceup then other:turnOver() end
+      end
+      room:damage { from = p(2), to = owner, damage = 1 }
+    end)
+  end)
+  lu.assertFalse(asked)
+  lu.assertEquals(owner:usedSkillTimes(FANGZHU, Player.HistoryTurn), 0)
 end
 
 function Testqiao_wei_support:testFangzhuDiscardsHandAndExpandedEquipment()

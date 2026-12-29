@@ -2,8 +2,7 @@
 --
 -- 当你受到伤害后，你可以令一名其他角色叠置并摸两张牌，然后其可以弃置四张牌
 -- 并平置，若牌名字数之和大于7，其失去1点体力。
--- 叠置/平置是定向操作：仅平置→叠置、叠置→平置；已叠置的目标再次叠置不产生
--- 变化，但后续摸牌与弃牌分支仍分别执行。合法弃牌合计不足四张时不提供弃牌
+-- 叠置/平置是定向操作：仅可对平置的其他角色发动。合法弃牌合计不足四张时不提供弃牌
 -- 分支（不能少弃）；弃牌须足额四张，牌名字数按实际弃置的牌逐张计算。
 -- 国战“叠置/平置”对应引擎的 faceup：平置 faceup=true，叠置 faceup=false；
 -- 使用原生 turnOver，保留翻面事件、跳回合与客户端朝向显示。
@@ -14,11 +13,8 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local function stackTo(player)
-  -- 仅平置（faceup=true）改为叠置（faceup=false）。
-  if player.faceup then
-    player:turnOver()
-  end
+local function canTarget(player, to)
+  return to and to ~= player and to.faceup and to:isAlive() and not to:isRemoved()
 end
 
 local function flatTo(player)
@@ -35,10 +31,9 @@ local function cardNameLength(card)
   return length or #name
 end
 
-local function otherAlive(player)
-  local room = player.room
-  return table.filter(room:getOtherPlayers(player, false), function(p)
-    return p:isAlive() and not p:isRemoved()
+local function targets(player)
+  return table.filter(player.room:getOtherPlayers(player, false), function(to)
+    return canTarget(player, to)
   end)
 end
 
@@ -46,12 +41,12 @@ skill:addEffect(fk.Damaged, {
   anim_type = "control",
   can_trigger = function(self, event, target, player, data)
     return target == player and player:hasSkill(skill.name)
-      and #otherAlive(player) > 0
+      and #targets(player) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local tos = Invoke.ask(room, player, {
-      targets = otherAlive(player),
+      targets = targets(player),
       min_num = 1,
       max_num = 1,
       skill_name = skill.name,
@@ -59,16 +54,14 @@ skill:addEffect(fk.Damaged, {
       invoke_prompt = "#qiao__skill_wei014_2-invoke",
     })
     local to = tos and tos[1]
-    if to == nil or to.dead or to:isRemoved() then return false end
+    if not canTarget(player, to) then return false end
     event:setCostData(self, { to = to })
     return true
   end,
   on_use = function(self, event, target, player, data)
     local to = event:getCostData(self).to
-    if to == nil or to.dead then return end
-
-    -- 叠置：仅由平置改为叠置；已叠置不重复操作，但后续步骤继续。
-    stackTo(to)
+    if not canTarget(player, to) then return end
+    to:turnOver()
     to:drawCards(2, skill.name)
     if to.dead then return end
 
@@ -98,8 +91,8 @@ skill:addEffect(fk.Damaged, {
 })
 
 Fk:loadTranslationTable {
-  ["#qiao__skill_wei014_2-invoke"] = "放逐：你可以令一名其他角色叠置并摸两张牌",
-  ["#qiao__skill_wei014_2-choose"] = "放逐：选择一名其他角色",
+  ["#qiao__skill_wei014_2-invoke"] = "放逐：你可以令一名平置的其他角色叠置并摸两张牌",
+  ["#qiao__skill_wei014_2-choose"] = "放逐：选择一名平置的其他角色",
   ["#qiao__skill_wei014_2-discard"] = "放逐：你可以选择四张可弃的牌（装备牌会在这里展开），弃置后平置",
 }
 

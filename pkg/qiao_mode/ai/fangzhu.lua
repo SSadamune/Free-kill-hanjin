@@ -78,6 +78,7 @@ end
 -- The recipient can always take the skipped turn instead of paying. Estimate
 -- the cheaper outcome separately for short and overlong combinations.
 function M.netToTarget(ai, target)
+  if not target.faceup then return 0 end
   local draw = target:isHandAreaSealed() and 0 or 2
   local hand = target:getHandcardNum() + draw
   local turn = M.turnValue(ai, target)
@@ -102,8 +103,7 @@ function M.netToTarget(ai, target)
       end
     end
   end
-  -- Already stacked players owe the turn before Fangzhu and can buy it back.
-  return Income.drawValue(ai, target, draw) + (target.faceup and 0 or turn) - loss
+  return Income.drawValue(ai, target, draw) - loss
 end
 
 function M.score(ai, target)

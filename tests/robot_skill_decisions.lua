@@ -522,16 +522,17 @@ local function compareFangzhuTargets(delayed)
       room:moveCardTo(card, Card.PlayerJudge, enemy, fk.ReasonPut)
     end
     room:damage { from = enemy, to = bot, damage = 1 }
-    lu.assertEquals(enemy:getHandcardNum(), delayed and 0 or 2)
-    lu.assertEquals(ally:getHandcardNum(), delayed and 2 or 0)
+    lu.assertEquals(ally:getHandcardNum(), 0)
+    lu.assertFalse(ally.faceup)
+    lu.assertEquals(enemy:getHandcardNum(), 2)
   end)
 end
 
-function suite:testFangzhuPrefersDenyingAFullTurnToDrawingForAnAlly()
+function suite:testFangzhuDeniesAFullTurnToFaceupEnemy()
   compareFangzhuTargets(false)
 end
 
-function suite:testFangzhuPrefersHelpingStackedAllyWhenEnemyHasIndulgence()
+function suite:testFangzhuExcludesStackedAllyEvenWhenEnemyHasIndulgence()
   compareFangzhuTargets(true)
 end
 

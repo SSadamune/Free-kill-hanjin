@@ -58,7 +58,11 @@ skill:addEffect("active", {
 })
 
 local function triggerEligible(key, target, p, data)
-  if key == "wei" then return target == p and #p.room:getPresentPlayers() > 1 end
+  if key == "wei" then
+    return target == p and table.find(p.room:getPresentPlayers(), function(to)
+      return to ~= p and to.faceup
+    end) ~= nil
+  end
   if key == "hidden" then
     return target == p and data.from and not data.from.dead
       and (data.from == p and #p:getCardIds("e") > 0 or data.from ~= p and not data.from:isNude())

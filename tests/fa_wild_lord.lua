@@ -665,6 +665,26 @@ local function shuSuccession(keep)
   end)
 end
 
+function Testqiao_fa_wild_lord:testBorrowFangzhuNeedsFaceupTargetBeforePayment()
+  run(function(room, p, attacker)
+    ascend(room, p)
+    fixture.installDualGenerals(room, attacker, {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+    p:drawCards(1, "test")
+    for _, other in ipairs(room:getOtherPlayers(p, false)) do
+      if other.faceup then other:turnOver() end
+    end
+    lu.assertTrue(S.canBorrow(p, "wei"))
+    local offered = false
+    fixture.withSkillRequests(room, S.banner, {
+      askToCards = function(_, _, params)
+        if params.prompt == "#qiao-fenshi-pay:::" .. S.gifts.wei then offered = true end
+        return {}
+      end,
+    }, function() room:damage {from = attacker, to = p, damage = 1} end)
+    lu.assertFalse(offered)
+  end)
+end
+
 function Testqiao_fa_wild_lord:testBorrowFangzhuCancelTargetKeepsReservedHand()
   run(function(room, p, attacker)
     ascend(room, p)
