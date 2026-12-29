@@ -65,6 +65,10 @@
 
 **斜线展开示例**　[卞夫人〖挽危〗，第 220 页](../../assets/docs/sgs-v2.2/05-generals-b.md#p220)先写“因其他角色的弃置/获得而移动的牌”，后写“能被该角色弃置/获得的牌数”。展开后，因弃置移动时数能被弃置的牌，因获得移动时数能被获得的牌。若还需要交叉组合，应分句明写。
 
+**相同效果只写一次。** 时机、条件、对象或消耗不同而句式相同的分项，可按[斜线](../../rulebook/terms/description-terms/alternate.md)合写。各组按顺位一一对应。展开后逐项核对发动时机、条件、计次、消耗和效果。原书[〖忍戒〗，第 565 页](../../assets/docs/sgs-v2.2/05-generals-s.md#p565)将两种时机与X的两种取值配对，[〖纵适〗，第 410 页](../../assets/docs/sgs-v2.2/05-generals-j.md#p410)将拼点结果与牌的归属配对。
+
+[汉晋〖尚义〗](../../rulebook/content/generals/zhen/wu.md#wu017)用花括号将响应时机和“若”引导的条件合为斜线后一项。第一项配“一名其他角色”，第二项配“该角色”。只有第一项受出牌阶段限次约束。两项的消耗均为令对方观看你的所有手牌。“▶”后只写一次观看对方武将牌和手牌、可弃置其手牌的效果。若不同组之间需要自由组合，如[〖龙胆〗](../../rulebook/content/generals/standard/shu.md#shu005)的使用或打出与各组牌名，保留分项。
+
 ### 数量与时间
 
 - [第 44–45 页](../../assets/docs/sgs-v2.2/03-terms.md#p044)将 X、Y、Z 用作自然数变量。不等式表达条件，集合限定可选范围，等式要求计算。定义紧跟用量，如“X张牌（X为此牌的目标对应的角色数）”。“等量”回指前面最近的非固定数量。“至多X”有大于零的下界。另查汉晋[任意数量](../../rulebook/terms/value-terms/anyCount.md)和[有消耗](../../rulebook/definitions/skill-elements.md#有消耗)，数值可以取零并不意味着能以弃置零张牌支付消耗。
@@ -170,7 +174,7 @@
 
 #### 用牌、材料与牌区
 
-1. **把限定语写在生效的操作上。** [〖神速〗](../../rulebook/content/generals/standard/wei.md#wei008)在选择合法目标处注明“无距离关系的限制”，在使用此【杀】处注明“无对应的实体牌”。卡面的“视为使用”按[视为](../../rulebook/terms/card-op-terms/viewas.md)展开为“使用无对应的实体牌的……”。转化时写明对应的实体牌，如[〖默识〗，第 229 页](../../assets/docs/sgs-v2.2/05-generals-c.md#p229)。几个分项可独立发动时，各项须能单独读出完整的消耗与效果。能随操作写明的限定不另列“◆”。只有使用牌一项效果时，目标条件可随操作写，如〖劲弩〗。免除距离限制仍须遵守其他禁止。
+1. **把限定语写在生效的操作上。** [〖神速〗](../../rulebook/content/generals/standard/wei.md#wei008)在选择合法目标处注明“无距离关系的限制”，在使用此【杀】处注明“无对应的实体牌”。卡面的“视为使用”按[视为](../../rulebook/terms/card-op-terms/viewas.md)展开为“使用无对应的实体牌的……”。转化时写明对应的实体牌，如[〖默识〗，第 229 页](../../assets/docs/sgs-v2.2/05-generals-c.md#p229)。分项合写时，展开后各项须有完整的消耗与效果。能随操作写明的限定不另列“◆”。只有使用牌一项效果时，目标条件可随操作写，如〖劲弩〗。免除距离限制仍须遵守其他禁止。
 2. **指定用牌对象时，直接写“对其使用”。** 依[合法使用牌](../../rulebook/topics/legal-use-card.md)（[原书第 89 页](../../assets/docs/sgs-v2.2/04-events.md#p089)），“A对B使用”“A需对B使用”“A可对B使用”均表示在此牌的预使用流程中，除B外的角色均不是合法目标，无须再加“仅”或“只”。如[〖用良〗](../../rulebook/content/generals/zhen/han.md#han015)写“你对其使用无对应的实体牌的【敕令】”，参照[庞德〖决死〗，第 542 页](../../assets/docs/sgs-v2.2/05-generals-p.md#p542)。放宽[目标限制](../rules/card-use-targets.md#默认条件与显式条件must)时另写明例外。〖用良〗的“无目标的限制”免除对此次用牌目标的限制，禁止卢植使用此牌的效果仍适用。预使用流程结束后，增加或转移目标依各自的效果处理。
 3. **按操作确定牌区。** [角色的牌](../../rulebook/terms/description-terms/limit_card.md)、[区域里的牌](../../rulebook/terms/zone-terms/juesequyu.md)和手牌各有范围。即使连续操作，也要分别确定对象。〖铁骑〗展示所有手牌，弃置的牌还包括相应花色的装备。[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)适用于特定张数和任意张转化，不适用于要求所有手牌的转化、弃置或重铸。[〖伤逝〗](../../rulebook/content/generals/standard/jin.md#jin010)可用“辎”转化冰【杀】，比较手牌数时不计入“辎”。
 4. **把卡面简语展开到可执行的操作。** [“只能当”](../rules/only-as.md)分写何时可用哪些实体牌作[转化](../../rulebook/terms/description-terms/transform.md)材料、哪些非转化的用牌或打出受到限制。只列卡面授权的操作。若两项效果共同追踪一批牌，先写一次[维系区域](../../rulebook/terms/zone-terms/sustainArea.md)，再以“这些牌”回指。校读时检查离区、复归、同名转化及其他转化并存。
