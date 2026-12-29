@@ -25,6 +25,8 @@
 
 规则确认、代码完成和验证完成是独立事实。实现文档中的历史覆盖记录不替代当前状态表；规则中尚待裁定的内容不因实现存在而获批。
 
+规则集查证与编纂使用 [hanjin-rulebook-development](../../.agents/skills/hanjin-rulebook-development/SKILL.md)。程序行为与条文一并调整时，先按[编纂指南](../rulebook/README.md)核对依据，再进入内容开发流程。
+
 工作流入口与事实记录分开：[hanjin-content-development](../../.agents/skills/hanjin-content-development/SKILL.md) 和 [hanjin-asset-development](../../.agents/skills/hanjin-asset-development/SKILL.md) 是任务入口，分别规定技能内容与图片／音效素材的操作顺序和资料导航；稳定规则见 `docs/rules/`、`rulebook/` 及本目录规范，功能设计见 `guest-illustrations.md`，具体接线见 `implementation/`，实际结果见 `status.md`。`image/`、`audio/`、`pkg/`、`scripts/` 是实际交付与工具；不要用 skill 或状态记录替代规范。
 
 ## 一次内容开发

@@ -1,5 +1,7 @@
 # 汉晋规则集编纂指南
 
+使用 [hanjin-rulebook-development](../../.agents/skills/hanjin-rulebook-development/SKILL.md) 查证或编写条文。涉及程序行为时同时使用 [hanjin-content-development](../../.agents/skills/hanjin-content-development/SKILL.md)。
+
 从[条文索引](../../rulebook/index.md)定位要写的条目，按[编纂与审阅流程](review.md)核对依据和结算。编纂范围见[编纂进度](status.md)。
 
 | 要解决的问题 | 查阅与维护位置 |

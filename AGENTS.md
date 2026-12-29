@@ -25,14 +25,15 @@
 - 并行开发共享 `.dev/runtime` 时，须指定唯一测试执行者；其他批次不同时同步或启动该运行时。使用 `python scripts/test.py` 作为测试入口，具体调度、复用辅助与失败交回见 `docs/development/testing.md`。
 - 内容开发的拆批、关键接口前置审阅和审阅意见闭合遵循 `docs/development/README.md`。实现记录随有效结论原位更新；PR 正文和项目文档统一按[记录粒度](docs/development/README.md#记录粒度)保留合入前后的变化与最终验收。
 - `tests/support/qiao_content.lua` 为测试专用内容，不得发布。规则集[编纂进度](docs/rulebook/status.md)单独维护。实装与验证进度集中记录在 `docs/development/status.md`，接口及验收依据另见开发实现文档，对外说明须与当前实现一致。
-- `docs/rules/` 与 `rulebook/` 的规则类内容由负责规则判断与审阅的角色维护。委派执行者默认只读；需要修改时，须先说明具体文件、理由和拟议改动，经负责人审阅并明确允许后再修改。
+- `docs/rules/`、`rulebook/` 与 `docs/rulebook/` 的规则类内容由负责规则判断与审阅的角色维护。委派执行者默认只读；需要修改时，须先说明具体文件、理由和拟议改动，经负责人审阅并明确允许后再修改。
 - 需要 UI 素材时，先向用户说明需求并索取原材料，再按指示加工。从零生图或绘制素材须事先得到用户明确批准。
 - 图片目录、命名及导入遵循 `docs/development/assets.md`。普通插画按武将程序 ID 原样保存，客将插画统一保存为 `image/generals/qiao_guest__<编号>.jpg`，个人头像、图鉴和对局共用这一份文件。客将图片 ID 不注册为武将。图鉴和对局通过统一状态判断调用引擎附加图片入口，不另建全量路径映射或构建改名。外部参考的 `heroes.json`（本仓库未收录）不作为正式编号、分包或构建的规范来源。
 - 用户安装包使用 `python scripts/build_release.py` 构建，仅包含 `init.lua`、`pkg/`、`image/`、`audio/`。本体适配仅由开发脚本应用于本地运行环境，不得从扩展入口执行或打入用户安装包；仅开发环境生效的功能须在 README 中注明。
 - 面向玩家的功能及交互默认须随正式扩展发布，不得用仅开发环境有效的补丁代替交付。涉及客户端注册或加载路径时，应验证安装包包含实现及接线，并检查不依赖开发环境改动。
 - 提交前核对项目规范、正式规则底稿及开发状态的一致性；创建或更新 PR 时先读取 `.github/pull_request_template.md`，按最终范围填写。优先围绕可独立验收的目标拆分 PR，参考数据导入与临时诊断工具避免无关混入。
 
-- 新增、修复或审阅汉晋武将技能、卡牌效果及相关交互时，使用项目 skill `.agents/skills/hanjin-content-development/SKILL.md`，按需查阅相关资料；不支持 skill 加载的 agent 直接读取该文件。短指令中的“审阅”“实装”“安排 DSH 实装”按 skill 的默认流程执行，无须用户重复交代步骤；未指定委派时由当前 agent 完成，已有明确协作配置则遵循配置。纯格式或无关文档修改不必加载。规范描述编写见 `docs/rulebook/normalized-descriptions.md`，保持卡面描述、规则抽象和引擎代码的职责区别。
+- 查证官方规则集、编写或审阅汉晋条文与规范描述、维护写法规范时，使用[汉晋规则集开发 skill](.agents/skills/hanjin-rulebook-development/SKILL.md)。[编纂指南](docs/rulebook/README.md)集中维护编纂流程和复核记录。[写法规范](rulebook/writing-guide.md)与正式条文同放在 `rulebook/`。涉及实现、交互或结算验证时，同时使用汉晋内容开发 skill。不支持 skill 加载的 agent 直接读取对应的 `SKILL.md`。
+- 新增、修复或审阅汉晋武将技能、卡牌效果及相关交互时，使用[汉晋内容开发 skill](.agents/skills/hanjin-content-development/SKILL.md)。短指令中的“审阅”“实装”“安排 DSH 实装”按 skill 的默认流程执行，无须用户重复交代步骤；未指定委派时由当前 agent 完成，已有明确协作配置则遵循配置。纯条文编纂按规则集开发流程处理。纯格式或无关文档修改不必加载。
 - 审阅、补充或修复机器人玩家或托管策略时，使用 [hanjin-robot-strategy skill](.agents/skills/hanjin-robot-strategy/SKILL.md)，沿真实请求核对候选、决策和回包。涉及游戏规则或公共结算时，同时沿用汉晋内容开发流程。
 - 审阅中发现需要用户决定的问题，应在本轮直接提问。向开发者[询问机制细节](docs/development/README.md#向开发者询问机制细节)时，务必在问题中附上对应版本的卡面描述原文，再说明具体场景与分歧。收到答复后，将确认的结果及依据写入对应项目文档，并核对受影响的登记或规范。仅审阅或仅评论时，在交付中指出应写回的位置，由获授权的执行者更新。不把待裁定问题留到实装阶段。
 
