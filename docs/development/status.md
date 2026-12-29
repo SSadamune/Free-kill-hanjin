@@ -1,6 +1,6 @@
 # 当前开发状态
 
-本页集中记录程序实装、验证及待办，不定义游戏规则，也不代表《汉晋规则集》已编纂完成。项目裁定见 [`docs/rules/`](../rules/README.md)，正式规则集编纂见 [`rulebook/`](../../rulebook/README.md)。规则是否已确认、代码是否已实现、自动化及人工验证做到哪里应分别判断。
+本页集中记录程序实装、验证及待办，不定义游戏规则，也不代表《汉晋规则集》已编纂完成。项目裁定见 [`docs/rules/`](../rules/README.md)，[规则集编纂进度](../rulebook/status.md)单独记录。规则是否已确认、代码是否已实现、自动化及人工验证做到哪里应分别判断。
 
 ## 当前验收基线
 
@@ -287,7 +287,9 @@
 - **近期界面修复**。真人客户端复测诏书弹窗位置、读条与重复放置提示。联机复测〖醇义〗按同势力显示入口及续局后本人视角。[近期批次](#近期批次)
 - **暗将技能详情**。原生重连用例验证了本人能查看补发的〖裸衣〗。离屏 Qt 用客户端实际返回的技能列表验证了本人、他人、旁观、回放和失技后的显示，同名技能只显示一次。默认全量 1,788/1,788。真人断线重连后右键查看仍待联测。[查看自己暗置的武将牌与技能](implementation/skill-ui.md#查看自己暗置的武将牌与技能)
 
-## 规则资料编纂
+## 规则集与程序对照验收
+
+试稿范围和编纂批次见[规则资料编纂](../rulebook/status.md)。以下记录程序差异和局部验收。
 
 [实装差异一览](implementation/rulebook-audit.md)与[逐项索引](implementation/rulebook-audit-coverage.md)覆盖已编纂的 142 张武将牌、4 面大旗、20 种翼从和 83 个游戏牌牌目。17 项均已处理。M1～M7 与其他分包共用[虚拟牌与实体牌的对应关系](implementation/skill-effects.md#虚拟牌与实体牌的对应关系)。D1～D4 和 T1～T2 已修正伤害、选牌与请求时机，〖剽戮〗按暂定口径处理已知手牌。C1 按[原规则集第 191～192 页](../../rulebook/content/cards/weapons.md#青釭剑)修订条文，保留装备实现。C2～C4 已改为全目标结算后摸牌、逐目标抵消和「牌被使用时」决定〖铜雀〗并结算应变。
 
@@ -295,13 +297,7 @@
 
 [张任〖穿心〗](implementation/generals/shi/qun024.md#qun024-1)仅在本人使用【杀】或【决斗】对当前目标造成直接伤害时询问。修正【决斗】反胜和连环传导时的额外询问，原有模拟伤害改为实际用牌。专项 `qun024_zhangren` 12/12、`deferred_kingdom` 50/50 通过。
 
-[游戏牌试稿](../../rulebook/content/cards/README.md)按正式牌表分列83个牌目，含7项基本牌、35项锦囊牌、41项装备牌。七张势力锦囊中六张为普通锦囊，一张为延时锦囊。“诏书”随势力锦囊说明，按特殊标记处理。各牌目列出基础牌位、替换关系和实体牌标记。已对照[牌位登记](../../pkg/qiao_cards/data/slots.lua)核对162个基础牌位、12张替换牌、14张君主装备、7张势力锦囊、35张应变牌及13处合纵标记（含替换牌）。编纂范围为规则集正文与引用，未修改玩家可见牌面或结算程序。
-
-[阵、势、变、权试稿](../../rulebook/index.md#阵势变权)在已有5张武将牌的基础上补齐其余47张，合计48张普通武将牌、4张君主武将牌、106个牌面技能和6个单列的后天技能。4面君主大旗随所属武将编排，[翼从](../../rulebook/content/retinues.md#八阵兵)新增6种。已按石激桑列表、完整旗牌面与逐将裁定核对，仍为试稿。
-
 [〖修体〗](../rules/generals/han015-luzhi.md#修体)按不同武将牌计数。[〖黄巾雷使〗](implementation/generals/standard/retinue-huangjin-leishi.md)完成弃牌、判定后才执行技能效果。[〖穿心〗](implementation/generals/shi/qun024.md#qun024-1)亮出后须选翼从，目标仍可拒绝变更。成功变更后仍可对另一名目标发动。[〖天钺〗](implementation/generals/zhen/em-shu001.md#em-shu001-2)在移动前展示并改至牌堆底，原接收者未得到此牌。[〖存嗣〗](implementation/generals/shi/shu021.md#shu021-cunsi)不能只获得转化牌的部分实体牌。原生专项 `han015_luzhi` 5/5、`qun_judgement` 8/8、`qun024_zhangren` 9/9、`em_shu001_liubei` 13/13、`shu021_mifuren` 11/11 通过。未做真人客户端和联机验收。
-
-[六势力标准包试稿](../../rulebook/index.md#内容规则试稿)已按[武将表](../rules/standard-generals.md)补齐35名武将的63个技能和5种翼从。现收录90名武将的159个天生技能条目、后天技能〖涉猎〗及14种翼从。编纂时按[书写规范](../../rulebook/writing-guide.md#内容条文的取舍)区分操作的执行者与持牌者、可执行性与实际移牌结果。
 
 [〖博通〗](../rules/generals/han012-caiyong.md)可将处理区剩余材料一次分给多名角色。[〖伪溃〗](../rules/generals/wei011-caoren.md)排除空手目标。[〖狂斧〗](../rules/generals/qun017-panfeng.md)弃置装备后有合法目标时须使用【杀】。这些弃置与〖果毅〗、〖除疠〗、〖死谏〗、〖顺流〗均按弃置者的权限检查。[〖随势〗](../rules/generals/qun016-tianfeng.md)不能弃完手牌时失去体力。〖伤逝〗、〖膂力〗与[〖节命〗](../rules/generals/wei013-xunyu.md)均允许执行无需摸牌的补至操作。〖酣战〗并列最大时由两次移牌修正为一次获得。〖曲阿小将〗按本回合内的声明顺序比较目标。
 
@@ -311,19 +307,19 @@
 
 标准包补全时局部验证合计230项通过。`han012_caiyong` 4/4、`wei_active` 10/10、`wei_damage` 20/20、`wu_damage` 37/37、`qun_basic` 18/18、`qun_cards` 16/16、`jin_basic` 19/19、`jin_chain` 16/16、`jin_sources` 19/19、`robot_skill_decisions` 66/66，另从 `robot_ai` 选取〖膂力〗、〖随势〗、〖除疠〗和〖曲阿小将〗的5项用例，5/5通过。未跑全量，未做真人联机验收。
 
-[魏势力前五将试稿](../../rulebook/content/generals/standard/wei.md)已按逐条裁定修订，卡面原文保留。修正[〖奸雄〗](implementation/generals/standard/wei001.md#奸雄)无法获得伤害牌时不能弃牌、[〖刚烈〗](implementation/generals/standard/wei003.md#刚烈)无来源不能判定及未按点数触发、[〖突袭〗](implementation/generals/standard/wei004.md#突袭)取牌后才扣减额定摸牌数、展示牌离手或回合中断后仍受影响的问题。新增六项回归在修复前均失败，修复后 `wei_damage.lua` 18/18、`wei_support.lua` 9/9、`only_as.lua` 33/33 通过。未做真人客户端和联机验收。
+复核魏势力前五将时，修正[〖奸雄〗](implementation/generals/standard/wei001.md#奸雄)无法获得伤害牌时不能弃牌、[〖刚烈〗](implementation/generals/standard/wei003.md#刚烈)无来源不能判定及未按点数触发、[〖突袭〗](implementation/generals/standard/wei004.md#突袭)取牌后才扣减额定摸牌数、展示牌离手或回合中断后仍受影响的问题。新增六项回归在修复前均失败，修复后 `wei_damage.lua` 18/18、`wei_support.lua` 9/9、`only_as.lua` 33/33 通过。未做真人客户端和联机验收。
 
-[WEI006～010 试稿](../../rulebook/content/generals/standard/wei.md#wei006)收录五名武将的九个技能。[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)改为按行动顺序由张郃逐人选牌，托管复用〖突袭〗的选牌策略。局部验收通过 `wei_phases.lua` 22/22、`robot_removal_diplomacy.lua` 8/8。未做真人客户端验收。
+[〖洛神〗](../rules/generals/wei007-zhenji.md#洛神)已修正黑色判定牌先进入弃牌堆的问题，连续判定及主动停止均从处理区统一获得。[〖巧变②〗](../rules/generals/wei009-zhanghe.md#巧变)改为按行动顺序由张郃逐人选牌，托管复用〖突袭〗的选牌策略。局部验收通过 `wei_phases.lua` 22/22、`robot_removal_diplomacy.lua` 8/8。未做真人客户端验收。
 
 [〖裸衣〗](../rules/generals/wei005-xuchu.md)与[〖双雄〗](../rules/generals/qun005-yanliangwenchou.md)已修复后一次发动覆盖先前效果的问题。两项回归修复前均失败。两次〖裸衣〗可分别在〖夷灭〗前后执行，〖双雄〗的红、黑两种许可可并存至回合结束。局部回归 `wei_damage` 19/19、`qun_cards` 15/15、`handly_materials` 10/10。〖鹰视〗与〖鬼道〗按[同一改判时机](../../rulebook/events/judge.md#判定结果确定前)处理，两种行动顺序均已核对，`qun_retrial` 4/4。
 
-[SHU001～010 试稿](../../rulebook/content/generals/standard/shu.md)收录十名武将的十五个技能及[周仓、白马义从、西凉精骑](../../rulebook/content/retinues.md#周仓)。[〖铁骑〗](../rules/generals/shu006-machao.md)与[〖涅槃〗](../rules/generals/shu010-pangtong.md)按逐将裁定编写。〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。〖涅槃〗改为轮到庞统响应时询问，保留个人牌堆。两项回归修复前均失败，修复后 `shu_phases.lua` 6/6 通过。
+〖铁骑〗已将同花色装备纳入弃置范围，完整弃置与漏交装备两项回归修复前均失败，修复后 `shu_tieqi.lua` 6/6 通过。〖涅槃〗改为轮到庞统响应时询问，保留个人牌堆。两项回归修复前均失败，修复后 `shu_phases.lua` 6/6 通过。
 
 [〖狂骨〗](../rules/generals/shu009-weiyan.md)原先在摸牌或回复体力前增加【杀】的次数上限，现改为在该操作及其引发的结算结束后增加。[结算顺序回归](implementation/generals/standard/shu009.md#狂骨)修复前失败，修复后 `shu_effects.lua` 12/12 通过。
 
 [〖观星〗](../rules/generals/shu004-zhugeliang.md)每次卜算时按来源重新检查〖承志〗。失去〖承志〗后仍执行已安排的卜算，牌数不再+2。〖铁骑〗空手不能只弃装备。局部回归 `shu012_jiangwei` 16/16、`shu_phases` 8/8、`shu_tieqi` 7/7。
 
-[HAN001～010 试稿](../../rulebook/content/generals/standard/han.md)含[权包刘宏](../../rulebook/content/generals/quan/han.md)及[穆顺](../../rulebook/content/retinues.md#穆顺)。[〖谋溃〗](implementation/generals/standard/han009.md)已修正多目标【杀】首次放弃后再次询问的问题。新增回归修复前询问两次，修复后 `han009_fuwan.lua` 4/4 通过。
+[〖谋溃〗](implementation/generals/standard/han009.md)已修正多目标【杀】首次放弃后再次询问的问题。新增回归修复前询问两次，修复后 `han009_fuwan.lua` 4/4 通过。
 
 [〖谋诛〗](implementation/generals/standard/han005.md#han005-1)改为以令对方交出一张手牌为消耗。空手角色不可选，目标已无手牌时拒绝旧回包。暗置何进时，先选定手牌，明置后移牌。局部回归 `han005_hejin` 9/9、`fa_lords_hws` 16/16、`han001_liuxie` 59/59，覆盖交出最后一张手牌后的用牌、大旗授予与自带技能的独立计次及〖密诏〗共用的出牌校验。
 
@@ -331,26 +327,19 @@
 
 复核六势力各前十号武将后，修正[〖除疠〗](implementation/generals/standard/qun001.md#qun001-2)误用目标本人禁弃限制和[〖识度〗](implementation/generals/standard/jin008.md#jin008-2)未获得手牌仍交还的问题。[〖激昂〗](implementation/generals/shi/wu010.md#激昂)的转化牌分支按现行程序先失效再摸两张牌。[〖空城②〗](../rules/generals/shu004-zhugeliang.md#空城)保留持续期间不能再次发动的裁定。局部回归 `qun_basic` 16/16、`jin_resources` 18/18、`wu010_sunce` 9/9。另核对[〖追德〗](implementation/generals/standard/han007.md#han007-2)，执行摸牌后即使没有摸到牌也可额外发动〖敏思〗，`han007_wangrong` 7/7。
 
-[WU001～010 试稿](../../rulebook/content/generals/standard/wu.md)含[势包孙策](../../rulebook/content/generals/shi/wu.md)、后天技能〖涉猎〗及[锦帆军](../../rulebook/content/retinues.md#锦帆军)。〖克己〗延至弃牌阶段开始时生效。〖魂殇〗在副将已明置时直接发动，预亮时仍可拒绝明置。时机与明置状态回归修复前失败，修复后 `wu_phases.lua` 22/22、`wu010_sunce.lua` 9/9 通过。
+〖克己〗延至弃牌阶段开始时生效。〖魂殇〗在副将已明置时直接发动，预亮时仍可拒绝明置。时机与明置状态回归修复前失败，修复后 `wu_phases.lua` 22/22、`wu010_sunce.lua` 9/9 通过。
 
-[QUN001～010 试稿](../../rulebook/content/generals/standard/qun.md)含[势包董卓](../../rulebook/content/generals/shi/qun.md)、[变包左慈](../../rulebook/content/generals/bian/qun.md)、后天技能〖崩坏〗及[黄巾雷使](../../rulebook/content/retinues.md#黄巾雷使)。
-
-[JIN001～010 试稿](../../rulebook/content/generals/standard/jin.md)含[阵包杜预](../../rulebook/content/generals/zhen/jin.md)及[腹心死士](../../rulebook/content/retinues.md#腹心死士)。〖泰然〗在回合结束前逐次结算，〖武库〗向前追溯最近的合格牌，[〖伤逝〗](../rules/generals/jin010-zhangchunhua.md#伤逝)可单用【木牛流马】上的“辎”或与手牌合用，手牌数仍只计手牌区里的牌。[〖顺流②〗](implementation/generals/standard/jin005.md#jin005-2)须至少有一张羊祜能弃置的牌才可发动，区分自弃与弃他人牌的限制。局部回归 `jin_chain` 15/15、`jin_resources` 16/16、`jin006_duyu` 8/8、`jin_sources` 21/21。
+〖泰然〗在回合结束前逐次结算，〖武库〗向前追溯最近的合格牌，[〖伤逝〗](../rules/generals/jin010-zhangchunhua.md#伤逝)可单用【木牛流马】上的“辎”或与手牌合用，手牌数仍只计手牌区里的牌。[〖顺流②〗](implementation/generals/standard/jin005.md#jin005-2)须至少有一张羊祜能弃置的牌才可发动，区分自弃与弃他人牌的限制。局部回归 `jin_chain` 15/15、`jin_resources` 16/16、`jin006_duyu` 8/8、`jin_sources` 21/21。
 
 对照[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)，补齐〖鹰视〗、〖鬼道〗、〖济世〗、〖乱击〗、〖双雄〗、〖国色〗、〖兴图〗、〖挟征〗、〖破竹〗、〖武库〗的选牌范围。可用装备的技能与〖度势〗共用[选牌范围](../../pkg/qiao_generals/util/card_materials.lua)。[材料回归](../../tests/handly_materials.lua) 10/10，覆盖【木牛流马】、普通个人牌堆及〖国色〗的弃置分支。关联专项 `qun_retrial` 3/3、`wei_retrial` 3/3、`qun_cards` 14/14、`qun_dying` 8/8、`wu_phases` 22/22、`jin001_simayan` 17/17、`jin006_duyu` 8/8、`jin_reactive` 8/8，合计 93/93。未做客户端人工验收。
+
+## 各包规则确认与实装
 
 六位君主的来源与专属裁定见[君主武将](../rules/README.md#君主武将)。君主版及相关旗、标记机制均已接入，见[君主版与专属效果](implementation/second-lord.md#君主版与专属效果)。
 
 六势力阵包、势包：依石激桑来源完成 24 张普通武将及两张君主、57 条武将牌技能的来源与结算审阅，关联翼从、旗及所授技能另列。24 张普通武将及两张君主、三种新翼从和五条统领来源均已正式登记，并通过原生集成验收。标准翼从多实例与武将牌后天技能来源也已接入。见[规则索引](../rules/zhen-shi-generals.md)、[阵包实现](implementation/generals/zhen.md)、[势包实现](implementation/generals/shi.md)和[共享验证证据](implementation/generals/verification-evidence.md#阵包与势包分批验证)。2026-11-23 重新核定忘隙、锋械、烈戎、武库及统领代价，见[对应技能条目](../rules/zhen-shi-generals.md)及[统领规则](../rules/commander-retinue.md#牌面规则)。
 
 2026-11-13 魏包规则确认：外部《规则向FAQ文件.docx》已转换为 Markdown 并归档到 `assets/docs/`，保留来源内容并声明不随项目维护；采用其中多势力判断基准与定向叠置／平置定义。应期确认为开局确定的配将体力贡献修正，普通交换、移除或替换不重算体力上限，升变依公共流程；骁果须实际弃置至少一张基本牌支付发动消耗。底稿同步修订叠置、复原及弃置消耗说明，逐将约定见 WEI002、WEI014、WEI016、JIN009。实现与验证结果见下方魏势力标准包记录。
-
-| 资料 | 当前角色与完成度 |
-| --- | --- |
-| `assets/docs/rules/` | 外部来源副本；日常条文引用已转到 `rulebook/` |
-| `docs/rules/` | 项目设计与裁定规范；保留已确认差异及明确标注的待审阅内容，不是正式规则集 |
-| `rulebook/` | 基础条文正按汉晋差异逐项改编。[内容规则试稿](../../rulebook/index.md#内容规则试稿)含83个游戏牌条目，以及标准包及阵、势、变、权四包共142张武将牌、272个具名技能条目、4面君主大旗和20种翼从，尚未正式定稿 |
-| 标准武将表 | 2026-11-13 按 `assets/docs/石激桑武将列表.json` 核对 90 张武将、19 条统领来源及 14 种翼从，校正编号、完整称号、珠联及技能原文；技能原文作为卡面资料保留，标准包规范描述已另编试稿 |
 
 2026-11-13 汉势力设计审阅：已记录求援的效果优先、追德额外发动敏思、劲弩排除零用牌、威屯同组目标、戡难每名角色限次及逆拒累计封顶 13；滔乱已由用户确认：同一回合多次发动，回合末后续效果统一只结算一次，候选取本回合指定过的角色并集。详见[逐将规则索引](../rules/README.md)及[通用约定](../rules/general-principles.md)。
 

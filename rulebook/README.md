@@ -26,13 +26,15 @@
 
 ### 编纂与审阅入口
 
+[规则集编纂指南](../docs/rulebook/README.md)集中说明文档分工。[编纂与审阅流程](../docs/rulebook/review.md)说明怎样查证原书、试读条文和复核同类写法。
+
 | 要核对的内容 | 查阅与维护位置 |
 | --- | --- |
 | 正文措辞、符号及原书先例 | [写法规范](writing-guide.md#内容条文的取舍)收录可复用的写法。单条技能的取舍和出处写在对应篇章的“编校依据”中。 |
 | 汉晋如何结算 | 从[项目裁定](../docs/rules/README.md)查公共机制和逐将裁定，按[条文索引](index.md)核对受影响的定义、事件和正文。 |
-| 卡面与规范描述的分工 | 见[卡面描述与规范描述](../docs/development/normalized-descriptions.md)。修订规则集措辞时保留玩家可见的卡面原文。 |
+| 卡面与规范描述的分工 | 见[卡面描述与规范描述](../docs/rulebook/normalized-descriptions.md)。修订规则集措辞时保留玩家可见的卡面原文。 |
 | 规则与程序是否一致 | 按[对照规则集与程序](../docs/development/README.md#对照规则集与程序)核查。[实装审阅索引](../docs/development/implementation/rulebook-audit-coverage.md)可按武将或牌名定位代码。结算或验证范围变化时更新[实现记录](../docs/development/implementation/README.md)。 |
-| 编纂进度 | 见[规则资料编纂](../docs/development/status.md#规则资料编纂)。 |
+| 编纂进度 | 见[规则资料编纂](../docs/rulebook/status.md)。 |
 
 原资料的 `project-api/` 目标文件未随资料入库。相关引用保留在[外部来源副本](../assets/docs/rules/README.md)。查阅新月杀接口时，以锁定版本源码及[实现导航](../docs/development/implementation/README.md)为入口。原资料的上游版本及完整来源信息尚待核实。
 

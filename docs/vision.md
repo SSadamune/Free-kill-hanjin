@@ -21,4 +21,4 @@
 
 规则应具有稳定的条款标识或路径、来源与差异说明、明确的确认状态；对应实现和测试可链接追溯。后续问答应区分规则结论、尚待裁定的问题和程序当前行为，发现二者不一致时指出偏差，不能把实现缺陷当成裁定。当前不建设独立知识库或复制一份规则供 bot 使用。
 
-入口见[正式规则集编纂](../rulebook/README.md)、[项目规则规范](rules/README.md)与[外部参考资料登记](../assets/README.md)，开发流程见[开发指南](development/README.md)，当前完成度见[开发状态](development/status.md)。
+入口见[正式规则集编纂](../rulebook/README.md)、[项目规则规范](rules/README.md)与[外部参考资料登记](../assets/README.md)，编纂流程与进度见[规则集编纂指南](rulebook/README.md)，程序开发见[开发指南](development/README.md)和[开发状态](development/status.md)。

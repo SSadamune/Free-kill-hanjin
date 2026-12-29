@@ -2,7 +2,7 @@
 
 本表以 [`assets/docs/石激桑武将列表.json`](../../assets/docs/石激桑武将列表.json) 的标准包记录为来源，登记六势力各 15 张武将牌，共 90 张；另有 14 种翼从。下列「技能原文」是面向玩家的卡面描述资料，不因已录入代码而自动成为规范描述。
 
-具体武将的结算裁定按编号集中在 `generals/`；规范描述的编写约定见[描述体系](../development/normalized-descriptions.md)，实装与验证进度见[开发状态](../development/status.md)。刘协见[结算裁定草案](generals/han001-liuxie.md)。
+具体武将的结算裁定按编号集中在 `generals/`；规范描述的编写约定见[描述体系](../rulebook/normalized-descriptions.md)，实装与验证进度见[开发状态](../development/status.md)。刘协见[结算裁定草案](generals/han001-liuxie.md)。
 
 ## 读表约定
 

@@ -79,6 +79,7 @@
 - [文档导航](docs/README.md)汇集项目愿景、资料来源、规则与开发入口。
 - [项目设计与裁定](docs/rules/README.md)记录已确认的汉晋差异和逐将裁定。[《汉晋规则集》工作底稿](rulebook/README.md)收录基础条文与汉晋改编。
 - [Windows 开发环境与发布](docs/development/environment.md)提供依赖安装、启动、测试和打包命令。
+- [规则集编纂指南](docs/rulebook/README.md)汇集规范描述、原书查证方法和编纂进度。
 - [开发指南](docs/development/README.md)和[项目约定](AGENTS.md)说明开发、AI 协作和文档维护流程。
 
 正式加载从 [init.lua](init.lua) 开始。`pkg/` 存放模式、武将和卡牌，`image/` 和 `audio/` 存放随包发布的资源，`assets/` 归档外部参考和素材原稿。`tests/`、`scripts/` 和 `.dev/` 供本地开发使用。
