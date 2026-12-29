@@ -12,8 +12,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local discarded = { Card.DiscardPile }
-
 skill:addEffect(fk.CardUseFinished, {
   anim_type = "support",
   can_trigger = function(self, event, target, player, data)
@@ -24,7 +22,6 @@ skill:addEffect(fk.CardUseFinished, {
     if not H.compareKingdomWith(target, player) then return false end
     if data == nil or not A.isAdaptationCard(data.card, data) then return false end
     return MarkCards.canObtain(player.room, data.card)
-      or MarkCards.canObtain(player.room, data.card, { areas = discarded })
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(target, {
@@ -34,9 +31,7 @@ skill:addEffect(fk.CardUseFinished, {
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local areas
-    if not MarkCards.canObtain(room, data.card) then areas = discarded end
-    local obtained = MarkCards.obtain(room, player, data.card, { areas = areas, proposer = target, skillName = skill.name })
+    local obtained = MarkCards.obtain(room, player, data.card, { proposer = target, skillName = skill.name })
     if not obtained then return end
 
     local result = A.getResult(data)

@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Rules = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
 local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
@@ -139,9 +140,9 @@ local function bronzeBenefit(ai, use, entry)
   local card, effect = use.card, entry.effect
   if effect == "draw" then return Income.unknown(ai, ai.player) end
   if effect == "obtain_response_card" then
-    if not use.responseToEvent or not use.toCard or ai.room:getCardArea(use.toCard) ~= Card.Processing then return 0 end
+    if not use.responseToEvent or not use.toCard then return 0 end
     local value = 0
-    for _, id in ipairs(Card:getIdList(use.toCard)) do
+    for _, id in ipairs(Materials.current(ai.room, use.toCard)) do
       value = value + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
     end
     return value

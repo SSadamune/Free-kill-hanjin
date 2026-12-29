@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 -- WU052 严畯 · 逊贤
 -- 每回合限一次，当你于回合外使用或打出的牌置入弃牌堆后，
 -- 你可以将此牌交给一名手牌数或体力值大于你的角色。
@@ -12,24 +13,19 @@ skill.qiaoImplemented = true
 
 local function collectMoveIds(room, player, data)
   local current = room.logic:getCurrentEvent()
-  local parentUse = current and current:findParent(GameEvent.UseCard, true)
-  local parentResp = current and current:findParent(GameEvent.RespondCard, true)
-  local fromSelfUse = parentUse ~= nil and parentUse.data ~= nil and parentUse.data.from == player
-  local fromSelfResp = parentResp ~= nil and parentResp.data ~= nil and parentResp.data.from == player
-  local ids = {}
-  for _, move in ipairs(data or {}) do
+  local parent = current and current:findParent(GameEvent.MoveCards, true)
+  local declaration = parent and parent.parent
+  if not declaration or (declaration.event ~= GameEvent.UseCard and declaration.event ~= GameEvent.RespondCard)
+    or declaration.data.from ~= player then return {} end
+  local used = declaration.data
+  local ids = Materials.current(room, used.card, used, { Card.DiscardPile })
+  local moved = {}
+  for _, move in ipairs(data) do
     if move.toArea == Card.DiscardPile then
-      local ok = (move.moveReason == fk.ReasonUse and fromSelfUse)
-        or (move.moveReason == fk.ReasonResponse and fromSelfResp)
-      if ok then
-        for _, info in ipairs(move.moveInfo or {}) do
-          if room:getCardArea(info.cardId) == Card.DiscardPile then
-            table.insertIfNeed(ids, info.cardId)
-          end
-        end
-      end
+      for _, info in ipairs(move.moveInfo) do moved[info.cardId] = true end
     end
   end
+  if not table.every(ids, function(id) return moved[id] end) then return {} end
   return ids
 end
 
@@ -67,7 +63,7 @@ skill:addEffect(fk.AfterCardsMove, {
     if #ids == 0 or #targets == 0 then return false end
     local to = chooseRecipient(room, player, targets)
     if to then
-      event:setCostData(self, { to = to, ids = ids })
+      event:setCostData(self, { to = to })
       return true
     end
     return false
@@ -77,9 +73,7 @@ skill:addEffect(fk.AfterCardsMove, {
     local cost = event:getCostData(self) or {}
     local to = cost.to
     if not to or not SP.present(to) then return end
-    local ids = table.filter(cost.ids or {}, function(id)
-      return room:getCardArea(id) == Card.DiscardPile
-    end)
+    local ids = collectMoveIds(room, player, data)
     if #ids > 0 then
       room:obtainCard(to, ids, true, fk.ReasonGive, player, skill.name)
     end

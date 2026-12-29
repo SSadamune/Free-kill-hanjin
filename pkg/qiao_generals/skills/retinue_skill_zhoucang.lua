@@ -46,7 +46,7 @@ skill:addEffect(fk.CardUseFinished, {
         end
         return
       end
-      for _, id in ipairs(MarkCards.materials(room, card, areas, true)) do
+      for _, id in ipairs(MarkCards.materials(room, card, { areas = areas, historical = card ~= data.card })) do
         if groups[id] == nil then
           table.insert(ids, id)
           groups[id] = card
@@ -106,7 +106,7 @@ skill:addEffect(fk.CardUseFinished, {
     local cost = event:getCostData(self)
     local to = cost.to
     local obtained, cards = MarkCards.obtain(room, to, cost.card, {
-      areas = areas, requireAll = true, reason = fk.ReasonGive, proposer = player,
+      areas = areas, historical = cost.card ~= data.card, reason = fk.ReasonGive, proposer = player,
     })
     if not obtained or to.dead or not table.find(cards, function(id)
       return room:getCardOwner(id) == to and Fk:getCardById(id).color == Card.Red

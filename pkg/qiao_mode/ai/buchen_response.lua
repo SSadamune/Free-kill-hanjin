@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
@@ -63,7 +64,7 @@ function M.pofuValue(ai)
   local use = effect and (effect.use or effect)
   if not use or not use.tos or #use.tos ~= 1 or use.tos[1] ~= ai.player then return 0 end
   local gain = 0
-  for _, id in ipairs(ai.room:getSubcardsByRule(use.card, {Card.Processing})) do
+  for _, id in ipairs(Materials.current(ai.room, use.card)) do
     gain = gain + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
   end
   local current = ai.room.current
@@ -78,7 +79,7 @@ function M.choice(ai, name, choices)
   local responseTo = event and event.data.responseToEvent
   local gain = 0
   if responseTo and responseTo.card then
-    for _, id in ipairs(ai.room:getSubcardsByRule(responseTo.card, { Card.Processing })) do
+    for _, id in ipairs(Materials.current(ai.room, responseTo.card)) do
       gain = gain + Cost.gainValue(ai, ai.player, Fk:getCardById(id))
     end
   end

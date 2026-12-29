@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 -- 锦绣征袍：成为其他角色使用伤害牌的目标后，来牌本次须有标准花色、装备者
 -- 有手牌且没有该花色，并能取得本次来牌对应的实体材料。展示手牌后取得材料，
 -- 再以取得后的手牌检查四种花色；齐备时仅令该牌对装备者无效。
@@ -28,18 +29,6 @@ local function handSuits(player)
   return suits
 end
 
---- 本次来牌仍可获得、具有实体牌的对应材料。
-local function availableMaterials(room, card)
-  local ids = {}
-  for _, id in ipairs(room:getSubcardsByRule(card)) do
-    local area = room:getCardArea(id)
-    if area == Card.Processing or area == Card.PlayerHand or area == Card.PlayerEquip then
-      table.insert(ids, id)
-    end
-  end
-  return ids
-end
-
 local function missingSuit(player, suit)
   return #player:getCardIds(Player.Hand) > 0 and handSuits(player)[suit] ~= true
 end
@@ -50,7 +39,7 @@ skill:addEffect(fk.TargetConfirmed, {
     if data.from == player or data.card == nil then return false end
     if not J.isDamageCard(data.card) or not isStandardSuit(data.card) then return false end
     if not missingSuit(player, data.card.suit) then return false end
-    return #availableMaterials(player.room, data.card) > 0
+    return #Materials.current(player.room, data.card) > 0
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -61,7 +50,7 @@ skill:addEffect(fk.TargetConfirmed, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     player:showCards(player:getCardIds(Player.Hand))
-    local materials = availableMaterials(room, data.card)
+    local materials = Materials.current(room, data.card)
     if #materials == 0 then return end
     room:obtainCard(player, materials, false, fk.ReasonPrey)
     local suits = handSuits(player)

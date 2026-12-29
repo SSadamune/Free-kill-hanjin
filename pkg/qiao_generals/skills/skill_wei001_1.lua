@@ -3,7 +3,7 @@
 -- 当你受到伤害后，你可以摸一张牌，然后你可以弃置一张牌，获得造成此伤害的牌。
 -- 摸牌后可弃一张牌。弃置后再检查伤害牌或国战标记是否仍可取得。
 local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
-local obtainOptions = { requireAll = true, skillName = "qiao__skill_wei001_1" }
+local obtainOptions = { skillName = "qiao__skill_wei001_1" }
 local skill = fk.CreateSkill {
   name = "qiao__skill_wei001_1",
 }

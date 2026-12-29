@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
@@ -518,7 +519,7 @@ local function invokeQiuan(ai)
     local dyingLater
     payment, dyingLater = Health.harm(ai, player, 0, 1)
     if dyingLater then return false end
-    local ids = Card:getIdList(damage.card)
+    local ids = Materials.current(ai.room, damage.card)
     for _, id in ipairs(ids) do
       gain = gain + Cost.gainValue(ai, player, Fk:getCardById(id, true))
     end
@@ -608,7 +609,7 @@ function M.invoke(ai, name, key, fields)
     local frame = Selection.currentCost(player)
     local use = frame and frame.data and frame.data.use
     if not use or not use.from then return false end
-    local ids = ai.room:getSubcardsByRule(use.card, { Card.Processing })
+    local ids = Materials.current(ai.room, use.card)
     local refund = 0
     for _, id in ipairs(ids) do refund = refund + Cost.gainValue(ai, use.from, Fk:getCardById(id)) end
     refund = Income.received(ai, use.from, refund, #ids)

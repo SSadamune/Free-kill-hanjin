@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
 local Heg = require "packages.hegemony.util"
@@ -56,7 +57,9 @@ function M.damageCardValue(ai, player, card, source)
   if not card or not canDraw(player) then return 0 end
   local area = ai.room:getCardArea(card)
   local ids = Card:getIdList(card)
-  if area ~= Card.Processing then
+  if area == Card.Processing then
+    ids = Materials.current(ai.room, card)
+  else
     if not source or (area ~= Card.PlayerHand and area ~= Card.PlayerEquip)
       or not table.every(ids, function(id) return ai.room:getCardOwner(id) == source end) then return 0 end
     -- Before a virtual card is used, only the robot knows its own materials.

@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
 local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
@@ -103,11 +104,7 @@ function M.invoke(ai, name, frame)
       and table.find(data.use.tos, function(to) return ai:isEnemy(to) and to.hp + to.shield <= 1 end) ~= nil
   end
   if name == "qiao__skill_shu015_1" then
-    local ids = Card:getIdList(data.card)
-    return Income.unknown(ai, ai.player) > 0 and #ids > 0 and table.every(ids, function(id)
-      local area = ai.room:getCardArea(id)
-      return area == Card.DiscardPile or area == Card.Processing
-    end)
+    return Income.unknown(ai, ai.player) > 0 and #Materials.current(ai.room, data.card) > 0
   end
   if name == "qiao__skill_shu024_2" then
     if timing == fk.Damaged then return not expectedFriend(ai, data.from) end

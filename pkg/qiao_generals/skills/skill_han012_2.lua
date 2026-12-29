@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 -- HAN012 蔡邕 · 博通
 --
 -- 规则基线：docs/rules/standard-generals.md 汉区、rulebook/events/use-card.md、
@@ -140,12 +141,12 @@ skill:addEffect(fk.CardUseFinished, {
       and not table.contains(data.card.skillNames or {}, skill.name) then
       return false
     end
-    local left = player.room:getSubcardsByRule(data.card, { Card.Processing })
+    local left = Materials.original(player.room, data.card, { Card.Processing })
     return #left > 0 and #otherTargets(player) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
-    local remaining = room:getSubcardsByRule(data.card, { Card.Processing })
+    local remaining = Materials.original(room, data.card, { Card.Processing })
     local targets = otherTargets(player)
     if #remaining == 0 or #targets == 0 then return false end
 
@@ -175,7 +176,7 @@ skill:addEffect(fk.CardUseFinished, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local moves = event:getCostData(self).moves
-    local remaining = room:getSubcardsByRule(data.card, { Card.Processing })
+    local remaining = Materials.original(room, data.card, { Card.Processing })
     for _, move in ipairs(moves) do
       if move.to.dead or move.to:isRemoved() then return end
       if not table.every(move.ids, function(id) return table.contains(remaining, id) end) then return end

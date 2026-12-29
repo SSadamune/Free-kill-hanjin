@@ -57,7 +57,7 @@ skill:addEffect(fk.TargetSpecified, {
     if #moves == 0 then return end
     local card = Fk:getCardById(moves[1].moveInfo[1].cardId)
     if card.type == Card.TypeBasic then
-      MarkCards.obtain(room, to, data.card, { areas = {}, proposer = player, skillName = skill.name })
+      MarkCards.obtain(room, to, data.card, { proposer = player, skillName = skill.name })
     else
       data:setDisresponsive(to)
     end

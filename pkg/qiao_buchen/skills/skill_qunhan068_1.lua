@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local skill = fk.CreateSkill { name = "qiao__skill_qunhan068_1" }
 skill.qiaoImplemented = true
 local D = require "packages.qiao.pkg.qiao_buchen.delayed"
@@ -13,11 +14,11 @@ local spec = {
     return target ~= player and player:hasSkill(skill.name) and data.card.trueName == "jink"
       and not data.card:isConverted() and player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
       and (indulgence(player) or D.canPlace(player, "indulgence")
-        and player.room:getCardArea(data.card:getEffectiveId()) == Card.Processing)
+        and #Materials.current(player.room, data.card) > 0)
   end,
   on_cost = function(self, event, target, player, data)
     local choices = {}
-    if D.canPlace(player, "indulgence") and player.room:getCardArea(data.card:getEffectiveId()) == Card.Processing then
+    if D.canPlace(player, "indulgence") and #Materials.current(player.room, data.card) > 0 then
       table.insert(choices, "qiao_zifeng_place")
     end
     if indulgence(player) then table.insert(choices, "qiao_zifeng_take") end
@@ -31,7 +32,8 @@ local spec = {
       local id = indulgence(player)
       if id then player.room:obtainCard(player, id, true, fk.ReasonPrey, player, skill.name) end
     else
-      D.place(player.room, player, player, data.card:getEffectiveId(), "indulgence", skill.name)
+      local id = Materials.current(player.room, data.card)[1]
+      if id then D.place(player.room, player, player, id, "indulgence", skill.name) end
     end
   end,
 }

@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
 local skill = fk.CreateSkill { name = "qiao__skill_qun073_1" }
 local pile, used = "$qiao_falu", "qiao_zhenyi-turn"
@@ -11,7 +12,7 @@ end
 
 local function available(player, card)
   if card.suit == Card.NoSuit or hasSuit(player, card.suit) then return {} end
-  return player.room:getSubcardsByRule(card, { Card.Processing })
+  return Materials.current(player.room, card)
 end
 
 skill:addEffect(fk.CardUseFinished, {

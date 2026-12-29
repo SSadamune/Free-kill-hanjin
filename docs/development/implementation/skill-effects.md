@@ -54,6 +54,23 @@
 
 ## 转化与生成用牌
 
+### 虚拟牌与实体牌的对应关系
+
+[规则及例题](../../../rulebook/events/move-card.md#L84) · [公共查询](../../../pkg/qiao_mode/rules/card_materials.lua) · [移动监听](../../../pkg/qiao_mode/skills/card_materials.lua) · [专项回归](../../../tests/rulebook_consistency.lua)
+
+以引擎为每次使用、打出生成的 `subcardsFromInfo` 区分声明。实际移动后沿事件链检查内外各次声明，记录偏离规定区域的情况。改移即使沿用原移动原因也要检查去向。保留引擎子牌供牌面计算、正常收尾与历史追溯。记录随声明释放。
+
+| 需要的操作 | 接口和接入范围 |
+| --- | --- |
+| 取得此牌 | [`MarkCards.canObtain / obtain`](../../../pkg/qiao_mode/rules/heg_mark_cards.lua) 兼容国战标记。〖奸雄〗、〖存嗣〗、〖猛撼〗、〖悖弑〗、〖杀绝〗、〖前驱〗、〖应政〗、〖巨象〗、〖破伏〗、翼从周仓与应变获得响应牌共用。 |
+| 取用全部对应实体牌 | `Materials.current` 默认检查处理区与整组关系。〖锦绣征袍〗、〖求安〗、〖归信〗、〖自封〗、〖畜鸣〗、〖真仪〗和【洛水之誓】使用此入口。〖屏御〗传入刚打出的声明，〖逊贤〗按正常收尾的弃牌堆移动检查整组。 |
+| 追溯原牌 | `Materials.original` 依条文筛选区域。〖博通〗查仍在处理区的原牌，〖双雄〗追溯本回合伤害牌，周仓核对曾与【闪】对应的一整组牌。 |
+| 其他移动 | 判定牌、拼点牌、亮出的牌堆牌以及从手牌区或装备区选取的独立牌，仍按各自事件和区域检查。 |
+
+只有获得牌这一项效果时，取得条件不满足就不发出询问。〖悖弑〗等还有独立效果，关系中断只跳过相应操作。见[逐项实例](rulebook-audit.md#m2)。
+
+
+
 [〖道法〗](generals/miaoxian/han061.md#han061-2) · [〖求签〗](generals/miaoxian/shu056.md#shu056-2) · [〖点化〗](generals/miaoxian/qun073.md#qun073-2) · [〖饮丹〗](generals/miaoxian/qun240.md#qun240-1)
 
 [鸩毒](generals/sp/han040.md#han040-1) · [势斩](generals/sp/qun019.md#qun019-1) · [说盟](generals/sp/shu050.md#shu050-1) · [度策](generals/sp/qun063.md#qun063-1) · [夙兴](generals/sp/han088.md#han088-2) · [朋争](generals/sp/jin035.md#jin035-2) · [急袭](generals/sp/jin043.md#jin043-2) · [探锋](generals/sp/wei163.md#wei163-1) · [揣合](generals/sp/wei042.md#wei042-1) · [伺盗](generals/sp/qun022b.md#qun022b-2) · [白毦兵](generals/sp/shu067.md#shu067-baierbing) · [驭兽](generals/sp/qun209.md#qun209-1) · [备武](generals/sp/shu018a.md#shu018a-1) · [鬼术](generals/sp/qun058.md#qun058-2) · [皆兵](generals/sp/han016b.md#han016b-2) · [卫宫](generals/sp/han029.md#han029-1) · [联诛](generals/sp/han029.md#han029-2) · [浴佛](generals/sp/han056.md#han056-1) · [圆阵](generals/sp/wei085.md#wei085-2) · [度策](generals/sp/qun063.md#qun063-1) · [盼义](generals/sp/han070.md#han070-1) · [偏黯](generals/sp/qun094.md#qun094-1) · [徇仁](generals/sp/qun094.md#qun094-2)

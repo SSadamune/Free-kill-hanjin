@@ -10,7 +10,7 @@ local SLASH_ROUND = "qiao__skill_shu021_3-slash-round"
 local PEACH_ROUND = "qiao__skill_shu021_3-peach-round"
 
 local function obtainOptions(player)
-  return { requireAll = true, reason = fk.ReasonPrey, proposer = player, skillName = skill.name }
+  return { reason = fk.ReasonPrey, proposer = player, skillName = skill.name }
 end
 
 local function roundNo(player)

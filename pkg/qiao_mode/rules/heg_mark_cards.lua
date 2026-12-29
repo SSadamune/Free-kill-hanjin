@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local H = require "packages.hegemony.util"
 local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
@@ -5,7 +6,6 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 local M = {}
 local conversionKey = {}
 local conversions = setmetatable({}, { __mode = "k" })
-local processing = { Card.Processing }
 local grants = {
   companion = function(_, player) H.addHegMark(player, "companion") end,
   [Dianhou.kind] = Dianhou.grant,
@@ -39,18 +39,15 @@ function M.inherit(room, source, card)
   return true
 end
 
---- Return the eligible physical components for a normal card acquisition.
-function M.materials(room, card, areas, requireAll)
-  if not card then return {} end
-  local allowed = room:getSubcardsByRule(card, areas or processing)
-  if requireAll and #allowed ~= #Card:getIdList(card) then return {} end
-  return allowed
+function M.materials(room, card, options)
+  if options.historical then return Materials.original(room, card, options.areas, true) end
+  return Materials.current(room, card, options.declaration, options.areas)
 end
 
 function M.canObtain(room, card, options)
   if M.availableMark(room, card) then return true end
   options = options or {}
-  return #M.materials(room, card, options.areas, options.requireAll) > 0
+  return #M.materials(room, card, options) > 0
 end
 
 --- Obtain/give this card's available components, or transfer its spent mark.
@@ -65,7 +62,7 @@ function M.obtain(room, player, card, options)
     return true, {}
   end
   options = options or {}
-  local ids = M.materials(room, card, options.areas, options.requireAll)
+  local ids = M.materials(room, card, options)
   if #ids == 0 then return false, ids end
   room:obtainCard(player, ids, options.visible ~= false, options.reason or fk.ReasonJustMove,
     options.proposer, options.skillName)

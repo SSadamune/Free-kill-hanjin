@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local M = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local skill = fk.CreateSkill { name = "qiao__skill_weihan088_1", attached_skill_name = "qiao__buchen_guixin&" }
 skill.qiaoImplemented = true
@@ -19,7 +20,7 @@ skill:addEffect(fk.TargetSpecifying, {
     for _, to in ipairs(data:getAllTargets()) do
       data:cancelTarget(to)
     end
-    local ids = p.room:getSubcardsByRule(data.card, { Card.Processing })
+    local ids = Materials.current(p.room, data.card)
     if #ids > 0 and M.present(data.from) then
       p.room:obtainCard(data.from, ids, true, fk.ReasonJustMove, p, skill.name)
     end

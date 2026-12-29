@@ -719,9 +719,9 @@ A.registerEffect("execute_both", { apply = function(room, use)
 end })
 A.registerEffect("obtain_response_card", { apply = function(room, use)
   if not use.from.dead and not use.from:isRemoved()
-    and use.responseToEvent and use.toCard
-    and room:getCardArea(use.toCard) == Card.Processing then
-    room:obtainCard(use.from, use.toCard, true, fk.ReasonJustMove, use.from, "#qiao_adaptation_rule")
+    and use.responseToEvent and use.toCard then
+    local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
+    MarkCards.obtain(room, use.from, use.toCard, { proposer = use.from, skillName = "#qiao_adaptation_rule" })
   end
 end })
 -- Target +1 is resolved by the public adapter.  It composes the card's current

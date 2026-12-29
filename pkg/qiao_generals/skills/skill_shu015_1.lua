@@ -1,3 +1,4 @@
+local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu015_1",
   tags = { Skill.Compulsory },
@@ -22,26 +23,15 @@ skill:addEffect(fk.TargetConfirmed, {
 })
 
 -- 只在该南蛮整张结算结束后拿一次；自身使用不获得；无实体/已不可取得则不凭空给牌。
-local function obtainable(room, card)
-  local cards = Card:getIdList(card)
-  if #cards > 0 and table.every(cards, function(id)
-    local area = room:getCardArea(id)
-    return area == Card.DiscardPile or area == Card.Processing
-  end) then return cards end
-end
-
 skill:addEffect(fk.CardUseFinished, {
   can_trigger = function(self, event, target, player, data)
     return player:hasSkill(skill.name) and data.card ~= nil
       and data.card.trueName == NANMAN and data.from ~= player
-      and obtainable(player.room, data.card) ~= nil
+      and MarkCards.canObtain(player.room, data.card)
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local cards = obtainable(room, data.card)
-    if cards then
-      room:obtainCard(player, cards, true, fk.ReasonJustMove, player)
-    end
+    MarkCards.obtain(room, player, data.card, { proposer = player, skillName = skill.name })
   end,
 })
 

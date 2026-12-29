@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 -- 洛水之誓（野心家势力锦囊）：延时锦囊，对一名合法角色使用。
 --
 -- 规则基线：docs/rules/card-deck.md「势力锦囊的结算审阅 · 洛水之誓」（e1244ed 裁定）。
@@ -25,7 +26,7 @@ local PENDING_TAG = "qiao_luoshui_pending"
 
 --- 处理区中的此牌实体。
 local function processingIds(room, card)
-  return room:getSubcardsByRule(card, { Card.Processing })
+  return Materials.current(room, card)
 end
 
 --- 把处理区中的此牌移动到目标区域；虚拟牌保留用具信息。
@@ -62,7 +63,7 @@ end
 local function beginPendingRewrite(room, card, target)
   local data, index = nextPhaseSlot(room)
   if data == nil then return false end
-  local id = card:isVirtual() and card:getEffectiveId() or card.id
+  local id = processingIds(room, card)[1]
   -- 原实体须仍在处理区，才可能按真实移动置回判定区。
   if id == nil or room:getCardArea(id) ~= Card.Processing then return false end
   local current = room.logic:getCurrentEvent()

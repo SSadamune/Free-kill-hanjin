@@ -1,3 +1,4 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 -- QUN005 颜良&文丑 · 双雄
 --
@@ -76,7 +77,7 @@ local function damageCardIds(player)
   end, Player.HistoryTurn)
   local ids, seen = {}, {}
   for _, event in ipairs(events) do
-    for _, id in ipairs(Card:getIdList(event.data.card)) do
+    for _, id in ipairs(Materials.original(player.room, event.data.card)) do
       if not seen[id] then
         seen[id] = true
         table.insert(ids, id)
