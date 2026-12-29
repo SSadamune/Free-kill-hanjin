@@ -20,8 +20,6 @@
 
 ②副将技，若你的主将牌明置且拥有[〖观星〗](../standard/shu.md#shu004)，此〖观星〗的卜算牌数+2，否则此武将牌拥有〖观星〗。
 
-◆每次卜算时分别判断是否增加卜算牌数。
-
 <a id="shu018b"></a>
 
 ## SHU018B　费祎
@@ -68,6 +66,6 @@
 
 | 武将 | 取舍与依据 |
 | --- | --- |
-| [姜维](../../../../docs/rules/generals/shu012-jiangwei.md) | 〖挑衅〗逐人结算。每名角色用【杀】或放弃后，分别检查姜维是否因此受到伤害，处理完弃牌再轮到下一名角色。〖天覆〗须有[队列](../../../terms/description-terms/queue.md)。〖承志②〗按[武将牌上的技能](../../../../docs/rules/general-principles.md#武将牌获得和拥有技能)区分来源，角色独立获得的〖观星〗不受修正。 |
+| [姜维](../../../../docs/rules/generals/shu012-jiangwei.md) | 〖挑衅〗逐人结算。每名角色用【杀】或放弃后，分别检查姜维是否因此受到伤害，处理完弃牌再轮到下一名角色。〖天覆〗须有[队列](../../../terms/description-terms/queue.md)。〖承志②〗按[武将牌上的技能](../../../../docs/rules/general-principles.md#武将牌获得和拥有技能)区分来源，角色独立获得的〖观星〗不受修正。卜算牌数的修正是[状态类效果](../../../topics/skill-effect-classification.md)，[每次卜算时分别判断](../../../../docs/rules/generals/shu004-zhugeliang.md#观星)。 |
 | [费祎](../../../../docs/rules/generals/shu018b-feiyi.md) | 〖生息〗检查整个回合。〖守成〗依[失去牌后❷](../../../events/move-card.md)检查手牌数。 |
 | [君刘备](../../../../docs/rules/generals/em-shu001-liubei.md) | 〖天钺〗在[移动前](../../../events/move-card.md#移至目标区域前2)改移。〖激诏〗按体力上限摸牌，与补至体力上限有别。 |
