@@ -68,8 +68,14 @@ local function triggerTurnStart(p, firstChoice, secondReply)
   FkTest.cleanNextReplies(p)
 end
 
+-- 直接换将布置场景会留下随机开局的暗置技能，使用无技能的固定开局隔离按钮来源。
+local function blankAscensionActor()
+  support.clearRoom()
+  return support.initBlankQiaoRoom({ "wei", "shu", "qun", "wu", "jin", "han", "qun", "shu" }).players[1]
+end
+
 function Testsecond_lord:testAscendingAfterDeputyRevealRemovesLastCompulsoryRevealButton()
-  local actor = player(1)
+  local actor = blankAscensionActor()
   FkTest.runInRoom(function()
     hidden(actor, "qiao_heg__wei002", "qiao_heg__qunwei048", "wei")
     actor:revealGeneral(true)
@@ -82,7 +88,7 @@ function Testsecond_lord:testAscendingAfterDeputyRevealRemovesLastCompulsoryReve
 end
 
 function Testsecond_lord:testAscendingKeepsRevealButtonForHiddenCompulsoryDeputy()
-  local actor = player(1)
+  local actor = blankAscensionActor()
   FkTest.runInRoom(function() hidden(actor, "qiao_heg__wei002", "qiao_heg__wei010", "wei") end)
   triggerTurnStart(actor, A.ASCEND_ACCEPT, "__cancel")
   lu.assertEquals(actor.general, "qiao_heg__em_am_wei002_jin009")
