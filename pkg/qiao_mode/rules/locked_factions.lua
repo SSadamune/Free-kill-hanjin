@@ -4,6 +4,7 @@ local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local M = {}
 M.ruleKey = "qiao_locked_game_rule"
+M.openingKingdomKey = "qiao_locked_opening_kingdom"
 M.extraOffersKey = "qiao_landlord_extra_offers"
 M.skillsKey = "qiao_landlord_skills"
 M.wildMarkKey = "qiao_landlord_wild_mark"
@@ -43,6 +44,23 @@ end
 
 function M.isHumanVsAI(room)
   return M.roomRule(room) == M.humanVsAI
+end
+
+function M.supportsOpeningKingdom(mode)
+  return mode == M.landlord or mode == M.twoVsTwo
+end
+
+function M.publishOpeningKingdoms(room)
+  if not M.supportsOpeningKingdom(room:getSettings("gameMode"))
+    or room:getSettings(M.openingKingdomKey) ~= true then return end
+  -- 上游已按配将设置私有身份。先确定全场的初始势力，再同步给客户端，
+  -- 不派发明置或局中势力变更事件。
+  for _, player in ipairs(room.players) do
+    player.kingdom = player:getMark("__heg_kingdom")
+  end
+  for _, player in ipairs(room.players) do
+    room:broadcastProperty(player, "kingdom")
+  end
 end
 
 function M.hostilityOption(value)

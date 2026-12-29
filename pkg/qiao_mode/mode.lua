@@ -354,6 +354,7 @@ function M.create(base, name)
     function logic:broadcastGeneral()
       if baseBroadcastGeneral then baseBroadcastGeneral(self) end
       local room = self.room
+      if locked then Locked.publishOpeningKingdoms(room) end
       PairHp.lock_opening(room)
       for _, player in ipairs(room.players) do
         PairHp.apply_start(room, player)
@@ -657,6 +658,13 @@ function M.create(base, name)
     })
   end
   if locked then
+    if Locked.supportsOpeningKingdom(name) then
+      table.insert(ruleSettings, W.SwitchRow {
+        _settingsKey = Locked.openingKingdomKey, title = Locked.openingKingdomKey,
+        subTitle = "help: " .. Locked.openingKingdomKey,
+        value = function(settings) return modeOf(settings)[Locked.openingKingdomKey] == true end,
+      })
+    end
     table.insert(ruleSettings, W.SwitchRow {
       _settingsKey = BattleRoyal.settingKey, title = BattleRoyal.settingKey,
       value = function(settings) return modeOf(settings)[BattleRoyal.settingKey] == true end,

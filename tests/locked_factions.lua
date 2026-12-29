@@ -117,8 +117,13 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     lu.assertTrue(rule.feasible(defaults[player.id], props.generals, props.extraData))
     lu.assertEquals(player.general, "anjiang")
     lu.assertEquals(player.deputyGeneral, "anjiang")
-    lu.assertEquals(player.kingdom, "unknown")
-    lu.assertEquals(ClientInstance:getPlayerById(player.id).kingdom, "unknown")
+    local public = modeSettings and modeSettings[Locked.openingKingdomKey] == true
+      and (mode == Modes.landlord or mode == Modes.twoVsTwo)
+    local client = ClientInstance:getPlayerById(player.id)
+    lu.assertEquals(player.kingdom, public and assigned or "unknown")
+    lu.assertEquals(client.kingdom, player.kingdom)
+    lu.assertEquals(client.general, "anjiang")
+    lu.assertEquals(client.deputyGeneral, "anjiang")
     for _, name in ipairs(props.generals) do
       lu.assertNil(Hermit.code(name))
       lu.assertTrue(table.contains(Guest.factionsOf(room, name).kingdoms, assigned))
@@ -206,6 +211,29 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
     end
     for _, key in ipairs({ Locked.extraSkillKey, Locked.retinueKey, Locked.shareHandKey, Locked.dianhouKey }) do
       if name == Modes.landlord then lu.assertFalse(switches[key].value) else lu.assertNil(switches[key]) end
+    end
+  end
+end
+
+function Testlocked_factions:testOpeningKingdomSettings()
+  local W = require "ui_emu.preferences"
+  local key = Locked.openingKingdomKey
+  for _, name in ipairs(Modes.names) do
+    for _, enabled in ipairs({ false, true }) do
+      local settings = { _mode = enabled and { [key] = true } or {} }
+      local row
+      for _, group in ipairs(W.toQmlData(Fk.game_modes[name].ui_settings, settings)) do
+        for _, item in ipairs(group._children) do
+          if item._settingsKey == key then row = item end
+        end
+      end
+      if name == Modes.landlord or name == Modes.twoVsTwo then
+        lu.assertEquals(Fk:translate(row.title), "开局确定势力")
+        lu.assertEquals(Fk:translate(row.subTitle), "选将结束后，所有角色同时确定并公开势力，主副将仍保持暗置。")
+        lu.assertEquals(row.value, enabled)
+      else
+        lu.assertNil(row)
+      end
     end
   end
 end
@@ -751,6 +779,40 @@ function Testlocked_factions:testOptionalLandlordPrivilegesAndWildMarkUse()
   end)
 end
 
+function Testlocked_factions:testOpeningKingdomsKeepBothGeneralsHidden()
+  for _, mode in ipairs({ Modes.landlord, Modes.twoVsTwo }) do
+    local count = Locked.roomSizes[mode]
+    local room = startRoom(count, false, {
+      generalTimeout = 1, [Locked.openingKingdomKey] = true, [BattleRoyal.settingKey] = true,
+    }, nil, true, mode)
+    local first, second, third = table.unpack(room.players)
+    lu.assertNil(room:getTag("TheFirstToShowRewarded"))
+    for _, p in ipairs(room.players) do
+      lu.assertEquals(p:getMark("hasShownMainGeneral"), 0)
+      lu.assertEquals(p.role, p.kingdom)
+    end
+    FkTest.runInRoom(function()
+      lu.assertFalse(BattleRoyal.shouldEnter(room))
+      lu.assertTrue(H.compareKingdomWith(first, third, true))
+      local trick = Fk:cloneCard("qiao__befriend_attacking")
+      lu.assertTrue(first:canUseTo(trick, third))
+      lu.assertNotIsTrue(second:canUseTo(trick, mode == Modes.landlord and third or first))
+      lu.assertTrue(H.compareKingdomWith(second, mode == Modes.landlord and third or first))
+      lu.assertTrue(H.isBigKingdomPlayer(second))
+      lu.assertEquals(H.isSmallKingdomPlayer(first), mode == Modes.landlord)
+      second:revealGeneral(false)
+      lu.assertEquals(room:getTag("TheFirstToShowRewarded"), second.id)
+      lu.assertEquals(second:getMark("hasShownMainGeneral"), 1)
+      lu.assertEquals(second.deputyGeneral, "anjiang")
+      for _, p in ipairs(room.players) do
+        p:revealGeneral(true)
+        lu.assertEquals(p.kingdom, p:getMark("__heg_init_kingdom"))
+      end
+    end)
+    support.clearRoom()
+  end
+end
+
 function Testlocked_factions:testFourPlayerFormationAndSiege()
   for _, alternate in ipairs({ false, true }) do
     local room = startRoom(4, alternate, nil, nil, true)
@@ -915,6 +977,7 @@ local function startHumanVsAI(humanCount, robotCount, noReply, compensation)
     mode = Modes.humanVsAI, backend = backend, realSelection = true,
     settings = { luckTime = 5, _mode = {
       qiao_offer_count = 2, generalTimeout = 1, [FaqRules.seatLuckSetting] = compensation,
+      [Locked.openingKingdomKey] = true, -- 其他模式遗留的开关不得影响人机对抗。
     } },
     configure = function(current)
       local notify = current.notifyMoveFocus

@@ -104,6 +104,8 @@ Fk:loadTranslationTable {
   ["help: qiao_hostility_medium"] = "机器人对真人的基础仇恨为 0.15。",
   ["help: qiao_hostility_high"] = "机器人对真人的基础仇恨为 0.30。",
   ["help: qiao_hostility_crisis"] = "机器人对真人的基础仇恨为 0.50。",
+  ["qiao_locked_opening_kingdom"] = "开局确定势力",
+  ["help: qiao_locked_opening_kingdom"] = "选将结束后，所有角色同时确定并公开势力，主副将仍保持暗置。",
   ["qiao_locked_battle_royal"] = "鏖战规则",
   ["help: qiao_locked_battle_royal"] = "开启后按国战人数和势力条件进入鏖战。",
   ["qiao_late_seat_compensation"] = "后置位补偿",
