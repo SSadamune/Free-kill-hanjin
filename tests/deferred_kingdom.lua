@@ -206,7 +206,7 @@ function Testqiao_deferred_kingdom:testChuanxinOnlyAsksAttackerOnActivation()
         end,
       }, function()
         local function attack()
-          room:damage{from=player, to=victim, damage=1, card=Fk:cloneCard("qiao__slash")}
+          room:useCard { from = player, tos = { victim }, card = Fk:cloneCard("qiao__slash") }
         end
         attack()
         lu.assertEquals(player.kingdom, "unknown")
@@ -236,7 +236,7 @@ local function checkNewDeputy(deputy, chuanxin)
           return params.choices[1]
         end,
       }, function()
-        room:damage{from=attacker, to=p, damage=1, card=Fk:cloneCard("qiao__slash")}
+        room:useCard { from = attacker, tos = { p }, card = Fk:cloneCard("qiao__slash") }
       end)
     end)
     lu.assertEquals(calls, 0)

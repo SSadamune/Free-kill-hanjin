@@ -39,6 +39,11 @@ skill:addEffect(fk.DamageCaused, {
     if not player:hasSkill(skill.name) then return false end
     if not DAMAGE_CARDS[data.card.trueName] then return false end
     if data.to == nil or data.to.dead then return false end
+    -- 连环传导会保留原牌，决斗反胜也有伤害牌。另核对当前生效的目标，排除转移。
+    local logic = player.room.logic
+    if not logic:damageByCardEffect(true) then return false end
+    local effect = logic:getCurrentEvent():findParent(GameEvent.CardEffect)
+    if not effect or effect.data.to ~= data.to then return false end
     return R.count(player) < 2 and #Commander.randomRetinueCandidates(player.room) > 0
   end,
   on_cost = function(self, event, target, player, data)
