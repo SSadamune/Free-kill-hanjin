@@ -162,6 +162,8 @@
 3. **按操作确定牌区。** [角色的牌](../../rulebook/terms/description-terms/limit_card.md)、[区域里的牌](../../rulebook/terms/zone-terms/juesequyu.md)和手牌各有范围。即使连续操作，也要分别确定对象。〖铁骑〗展示所有手牌，弃置的牌还包括相应花色的装备。[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)适用于特定张数和任意张转化，不适用于要求所有手牌的转化、弃置或重铸。[〖伤逝〗](../../rulebook/content/generals/standard/jin.md#jin010)可用“辎”转化冰【杀】，比较手牌数时不计入“辎”。
 4. **把卡面简语展开到可执行的操作。** [“只能当”](../rules/only-as.md)分写何时可用哪些实体牌作[转化](../../rulebook/terms/description-terms/transform.md)材料、哪些非转化的用牌或打出受到限制。只列卡面授权的操作。若两项效果共同追踪一批牌，先写一次[维系区域](../../rulebook/terms/zone-terms/sustainArea.md)，再以“这些牌”回指。校读时检查离区、复归、同名转化及其他转化并存。
 5. **确定回指的时间。** 当前仍有对应关系写“对应”，回查当时的材料写“曾与……对应”或明写时点。〖博通〗取声明使用时的材料中仍在处理区的部分。翼从〖周仓〗须整组仍在允许的区域。
+6. **牌类标记可先引用、后命名。** 条件中可先判断有无或数量，在置牌操作后写「（称为“X”）」。多张牌各称为“X”时写「（均称为“X”）」。[原书〖千幻〗，第 680 页](../../assets/docs/sgs-v2.2/05-generals-y.md#p680)先分有无“幻”，[〖辟撰〗，第 231 页](../../assets/docs/sgs-v2.2/05-generals-c.md#p231)先检查“书”数是否小于4。多张牌的写法见[〖弘法〗，第 715 页](../../assets/docs/sgs-v2.2/05-generals-z.md#p715)。
+7. **回指时可省略默认所属区域。** 依[武将牌上](../../rulebook/terms/zone-terms/upArea.md)（[原书第 40 页](../../assets/docs/sgs-v2.2/03-terms.md#p040)），武将技能提及“X”时，默认指该角色武将牌上的“X”。[汉晋〖千幻〗](../../rulebook/content/generals/zhen/qun.md#qun011)写「若“千幻”数小于你的体力上限」，置牌时仍写“置于此武将牌上”。须区分不同角色、武将牌或[技能来源](../rules/general-principles.md#牌类标记的来源与去向)时保留限定。大旗、装备牌等另按各自条文确定所指。
 
 #### 标点、附加牌面和例证
 
