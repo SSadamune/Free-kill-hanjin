@@ -10,108 +10,102 @@ skill.qiaoImplemented = true
 local Origin = require "packages.qiao.pkg.qiao_mode.rules.equipment_move_origin"
 
 local CARD = "qiao__dragon_phoenix"
-local GUARD = "qiao_em_shu001_tianyi_guard"
 
 local function isDragon(info)
   local card = Fk:getCardById(info.cardId, true)
   return card ~= nil and card.name == CARD
 end
 
-local function ownedDragon(info)
-  return (info.fromArea == Card.PlayerHand or info.fromArea == Card.PlayerEquip) and isDragon(info)
+local function usingDragon(player, move)
+  if move.moveReason ~= fk.ReasonUse then return false end
+  -- 作为其他牌的转化材料时，实际使用的牌不是【飞龙夺凤】。
+  local use = player.room.logic:getCurrentEvent():findParent(GameEvent.UseCard)
+  return use and use.data.card.name == CARD
 end
 
-local function canTake(player, move, info)
-  if not isDragon(info) then return false end
-  local owner = Origin.getOwner(player.room, move, info)
-  return owner ~= nil and owner ~= player
+local function destination(player, move, info)
+  if not isDragon(info) then return end
+  if move.from == player and (info.fromArea == Card.PlayerHand or info.fromArea == Card.PlayerEquip) then
+    if not usingDragon(player, move)
+      and not (move.to == player and (move.toArea == Card.PlayerHand or move.toArea == Card.PlayerEquip)) then
+      return Card.DrawPile
+    end
+  elseif move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile then
+    local owner = Origin.getOwner(player.room, move, info)
+    if owner ~= nil and owner ~= player then return Card.PlayerHand end
+  end
 end
 
 skill:addEffect(fk.BeforeCardsMove, {
   global = true,
   can_refresh = function(self, event, target, player, data)
-    if player == nil or not player:hasSkill(skill.name) or player:getMark(GUARD) > 0 then
-      return false
-    end
-    for _, move in ipairs(data or {}) do
-      if move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile then
-        for _, info in ipairs(move.moveInfo or {}) do
-          if canTake(player, move, info) then return true end
-        end
+    if not player:hasSkill(skill.name) then return false end
+    for _, move in ipairs(data) do
+      for _, info in ipairs(move.moveInfo) do
+        if destination(player, move, info) then return true end
       end
     end
     return false
   end,
   on_refresh = function(self, event, target, player, data)
-    local room = player.room
-    room:setPlayerMark(player, GUARD, 1)
-    -- 只拆出飞龙夺凤 info，其他牌保持原 move/去向。
-    for index = #(data or {}), 1, -1 do
+    -- 只拆出【飞龙夺凤】，原接收者不会短暂得到此牌。同批其余牌保持原去向。
+    for index = #data, 1, -1 do
       local move = data[index]
-      if move.toArea == Card.PlayerEquip or move.toArea == Card.DiscardPile then
-        local keep, taken = {}, {}
-        for _, info in ipairs(move.moveInfo or {}) do
-          if canTake(player, move, info) then table.insert(taken, info)
-          else table.insert(keep, info) end
-        end
-        if #taken > 0 then
-          move.moveInfo = keep
-          if #keep == 0 then table.remove(data, index) end
-          table.insert(data, MoveCardsData:new {
-            from = move.from, to = player, toArea = Card.PlayerHand,
-            moveReason = move.moveReason, proposer = move.proposer,
-            moveVisible = false, moveInfo = taken, extra_data = move.extra_data,
-          })
+      local keep, taken, bottom = {}, {}, {}
+      for _, info in ipairs(move.moveInfo) do
+        local area = destination(player, move, info)
+        if area == Card.DrawPile then
+          player.room:showCards({ info.cardId }, player, player)
+          table.insert(bottom, info)
+        elseif area == Card.PlayerHand then
+          table.insert(taken, info)
+        else
+          table.insert(keep, info)
         end
       end
+      if #bottom > 0 or #taken > 0 then
+        move.moveInfo = keep
+        if #keep == 0 then table.remove(data, index) end
+      end
+      if #taken > 0 then
+        table.insert(data, MoveCardsData:new {
+          from = move.from, to = player, toArea = Card.PlayerHand,
+          moveReason = move.moveReason, proposer = move.proposer,
+          moveVisible = false, moveInfo = taken, extra_data = move.extra_data,
+        })
+      end
+      if #bottom > 0 then
+        table.insert(data, MoveCardsData:new {
+          from = player, toArea = Card.DrawPile, drawPilePosition = -1,
+          moveReason = move.moveReason, proposer = move.proposer,
+          skillName = skill.name, moveVisible = true, moveInfo = bottom, extra_data = move.extra_data,
+        })
+      end
     end
-    room:setPlayerMark(player, GUARD, 0)
   end,
 })
 
-local function lostBy(move, player)
-  return move.from == player and move.moveReason ~= fk.ReasonUse
-    and not (move.to == player and (move.toArea == Card.PlayerHand or move.toArea == Card.PlayerEquip))
+local function placedByTianyue(player, move)
+  return move.from == player and move.toArea == Card.DrawPile
+    and move.drawPilePosition == -1 and move.skillName == skill.name and #move.moveInfo > 0
 end
 
 skill:addEffect(fk.AfterCardsMove, {
   global = true,
+  is_delay_effect = true,
   can_trigger = function(self, event, target, player, data)
-    if player == nil or player.dead or not player:hasSkill(skill.name) then return false end
-    if player:getMark(GUARD) > 0 then return false end
-    for _, move in ipairs(data or {}) do
-      if lostBy(move, player) then
-        for _, info in ipairs(move.moveInfo or {}) do
-          if ownedDragon(info) then return true end
-        end
-      end
-    end
-    return false
+    return not player.dead and table.find(data, function(move)
+      return placedByTianyue(player, move)
+    end) ~= nil
   end,
-  on_cost = Util.TrueFunc,
-  on_use = function(self, event, target, player, data)
-    local room = player.room
-    room:setPlayerMark(player, GUARD, 1)
-    for _, move in ipairs(data or {}) do
-      if lostBy(move, player) then
-        for _, info in ipairs(move.moveInfo or {}) do
-          if ownedDragon(info) then
-            local id = info.cardId
-            room:showCards({ id }, player, player)
-            if room.draw_pile[#room.draw_pile] ~= id then
-              local owner = room:getCardOwner(id)
-              room:moveCards {
-                ids = { id }, from = owner, toArea = Card.DrawPile,
-                drawPilePosition = -1, moveReason = fk.ReasonPut,
-                moveVisible = false,
-              }
-            end
-            if not player.dead then player:drawCards(2, skill.name) end
-          end
+  on_trigger = function(self, event, target, player, data)
+    for _, move in ipairs(data) do
+      if placedByTianyue(player, move) then
+        for _ = 1, #move.moveInfo do
+          if not player.dead then player:drawCards(2, skill.name) end
         end
       end
     end
-    room:setPlayerMark(player, GUARD, 0)
   end,
 })
 

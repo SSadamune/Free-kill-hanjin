@@ -134,6 +134,29 @@ function Testqiao_shu021_mifuren:testYongjueRemovesCardGrantsCompanionAndCunsi()
   lu.assertTrue(target:hasSkill(CUNSI))
 end
 
+function Testqiao_shu021_mifuren:testCunsiCannotTakeRemainingMaterialAfterTianyue()
+  local room, lord = FkTest.room, p(2)
+  local dragon = give(lord, "qiao__dragon_phoenix")
+  local peach = give(lord, "qiao__peach")
+  local asked = false
+  inRoom(function()
+    room.current = lord
+    lord.phase = Player.Play
+    room:handleAddLoseSkills(lord, "qiao__skill_em_shu001_2|" .. CUNSI, nil, false, true)
+    lu.assertTrue(lord:hasSkill(CUNSI))
+    local slash = Fk:cloneCard("qiao__slash")
+    slash:addSubcards({ dragon, peach })
+    skill_test.withSkillRequests(room, CUNSI, {
+      askToSkillInvoke = function() asked = true return true end,
+    }, function()
+      room:useCard { from = lord, tos = { p(3) }, card = slash }
+    end)
+  end)
+  lu.assertEquals(room.draw_pile[#room.draw_pile], dragon)
+  lu.assertFalse(asked, "〖天钺〗改去向后不能发动〖存嗣〗")
+  lu.assertEquals(room:getCardArea(peach), Card.DiscardPile)
+end
+
 function Testqiao_shu021_mifuren:testCunsiSlashInsideTurnAndPeachOutsideTurn()
   local room, player, source = FkTest.room, p(1), p(2)
   inRoom(function()

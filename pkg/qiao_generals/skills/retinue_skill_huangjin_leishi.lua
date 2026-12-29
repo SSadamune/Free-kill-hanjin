@@ -54,13 +54,15 @@ skill:addEffect(fk.DamageCaused, {
       cancelable = true,
     })
     if cards == nil or #cards < 1 then return false end
-    event:setCostData(self, { cards = cards })
+    -- 弃置和判定均为消耗，完成改判后才按最终判定牌执行效果。
+    local card = J.judge(room, player, skill.name)
+    if card == nil then return false end
+    event:setCostData(self, { cards = cards, judge_card = card })
     return true
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    local card = J.judge(room, player, skill.name)
-    if card == nil then return end
+    local card = event:getCostData(self).judge_card
     if card.color == Card.Black then
       if (data.damage or 0) > 0 then
         data:changeDamage(1)

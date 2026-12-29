@@ -193,6 +193,53 @@ function Testqiao_em_shu001_liubei:testFlagGivesTwoCardsAndTemporarySkill()
   lu.assertEquals(lord:getMark(mark), 0)
 end
 
+function Testqiao_em_shu001_liubei:testTianyueRedirectsGiftBeforeRecipientGainsIt()
+  local room, lord, other = FkTest.room, p(1), p(2)
+  local dragon = give(lord, "qiao__dragon_phoenix")
+  local jink = give(lord, "qiao__jink")
+  local before = lord:getHandcardNum()
+  local destinations = {}
+  inRoom(function()
+    room:handleAddLoseSkills(lord, TIANYI, nil, false, true)
+    local start = room.logic.current_event_id
+    room:moveCards {
+      from = lord, to = other, ids = { dragon, jink }, toArea = Card.PlayerHand,
+      moveReason = fk.ReasonGive, proposer = lord,
+    }
+    room.logic:getEventsByRule(GameEvent.MoveCards, 1, function(e)
+      for _, move in ipairs(e.data) do
+        for _, info in ipairs(move.moveInfo) do
+          if info.cardId == dragon then table.insert(destinations, move.toArea) end
+        end
+      end
+      return false
+    end, start)
+  end)
+  lu.assertEquals(destinations, { Card.DrawPile }, "受牌者不能先得到再失去【飞龙夺凤】")
+  lu.assertEquals(room.draw_pile[#room.draw_pile], dragon)
+  lu.assertIs(room:getCardOwner(jink), other)
+  lu.assertEquals(lord:getHandcardNum(), before)
+end
+
+function Testqiao_em_shu001_liubei:testTianyueDistinguishesEquipmentUseFromSlashMaterial()
+  local room, lord, other = FkTest.room, p(1), p(2)
+  local dragon = give(lord, "qiao__dragon_phoenix")
+  local before = lord:getHandcardNum()
+  inRoom(function()
+    room:handleAddLoseSkills(lord, TIANYI, nil, false, true)
+    room:useCard { from = lord, tos = { lord }, card = Fk:getCardById(dragon) }
+  end)
+  lu.assertEquals(room:getCardArea(dragon), Card.PlayerEquip)
+  lu.assertEquals(lord:getHandcardNum(), before - 1)
+  inRoom(function()
+    local slash = Fk:cloneCard("qiao__slash")
+    slash:addSubcard(dragon)
+    room:useCard { from = lord, tos = { other }, card = slash }
+  end)
+  lu.assertEquals(room.draw_pile[#room.draw_pile], dragon)
+  lu.assertEquals(lord:getHandcardNum(), before + 1)
+end
+
 function Testqiao_em_shu001_liubei:testTianyueReordersTopAndRewardsBottom()
   local room, lord = FkTest.room, p(1)
   for _, position in ipairs({1, -1}) do

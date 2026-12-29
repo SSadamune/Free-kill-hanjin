@@ -196,11 +196,24 @@ function Testqiao_qun_judgement:testHuangjinBlackIncreasesFirstNonHandcardDamage
   local paid = give(p3, SLASH, Card.Club, 2)
   seedJudgeCard("qiao__jink", Card.Spade, 9)
   FkTest.setNextReplies(p3, { FkTest.ReplyDiscard({ paid }) })
-  inRoom(function()
+  local checked = inRoom(function()
     local before = p2.hp
+    local logic = room().logic
+    local start = logic.current_event_id
     room():damage { from = p1, to = p2, damage = 1 }
     lu.assertEquals(p2.hp, before - 2)
+    local judges = logic:getEventsByRule(GameEvent.Judge, 2, function(e)
+      return e.data.who == p3 and e.data.reason == HUANGJIN
+    end, start)
+    local effects = logic:getEventsByRule(GameEvent.SkillEffect, 2, function(e)
+      return e.data.who == p3 and e.data.skill:getSkeleton().name == HUANGJIN
+    end, start)
+    lu.assertEquals(#judges, 1)
+    lu.assertEquals(#effects, 1)
+    lu.assertTrue(judges[1].id < effects[1].id, "黄巾雷使须先完成判定消耗，再执行技能效果")
+    return true
   end)
+  lu.assertTrue(checked)
 end
 
 -- 黄巾雷使 · 红色：伤害来源获得最终判定牌。

@@ -60,7 +60,7 @@ skill:addEffect(fk.DamageCaused, {
       detailed = true,
       skill_name = skill.name,
       prompt = "#qiao__skill_qun024_1-choose",
-      cancelable = true,
+      cancelable = false,
     })
     local chosen = table.find(list, function(general) return S.skillFor(general) == chosenSkill end)
     if chosen == nil or not table.contains(Commander.randomRetinueCandidates(room), chosen) then

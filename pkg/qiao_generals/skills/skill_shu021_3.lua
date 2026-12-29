@@ -9,6 +9,10 @@ skill.qiaoImplemented = true
 local SLASH_ROUND = "qiao__skill_shu021_3-slash-round"
 local PEACH_ROUND = "qiao__skill_shu021_3-peach-round"
 
+local function obtainOptions(player)
+  return { requireAll = true, reason = fk.ReasonPrey, proposer = player, skillName = skill.name }
+end
+
 local function roundNo(player)
   return player.room:getBanner("RoundCount") or 0
 end
@@ -34,7 +38,7 @@ skill:addEffect(fk.CardUseFinished, {
     local branch, mark = branchFor(player, data.card)
     if branch == nil then return false end
     if player:getMark(mark) == roundMark(player) then return false end
-    return MarkCards.canObtain(player.room, data.card)
+    return MarkCards.canObtain(player.room, data.card, obtainOptions(player))
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {
@@ -46,9 +50,10 @@ skill:addEffect(fk.CardUseFinished, {
     local room = player.room
     local branch, mark = branchFor(player, data.card)
     if branch == nil then return end
-    if not MarkCards.canObtain(room, data.card) then return end
+    local options = obtainOptions(player)
+    if not MarkCards.canObtain(room, data.card, options) then return end
     room:setPlayerMark(player, mark, roundMark(player))
-    MarkCards.obtain(room, player, data.card, { reason = fk.ReasonPrey, proposer = player, skillName = skill.name })
+    MarkCards.obtain(room, player, data.card, options)
   end,
 })
 

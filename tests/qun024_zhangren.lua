@@ -96,6 +96,7 @@ function Testqiao_qun024_zhangren:testChuanxinPublishesOnlyUnusedOrdinaryRetinue
       if who == victim then return "refuse" end
       lu.assertEquals(#params.choices, 3)
       lu.assertTrue(params.detailed)
+      lu.assertFalse(params.cancelable, "穿心亮出候选后必须选择一种翼从")
       local reveal = logs[#logs]
       lu.assertEquals(reveal.type, "#QiaoChuanxinReveal3")
       local generals = { reveal.arg, reveal.arg2, reveal.arg3 }
@@ -190,6 +191,28 @@ function Testqiao_qun024_zhangren:testChuanxinDiscardsReplacedDeputy()
   lu.assertTrue(discard.contains(room, old))
   room:returnToGeneralPile({ old })
   lu.assertFalse(table.contains(room.general_pile, old))
+end
+
+function Testqiao_qun024_zhangren:testChuanxinCanReplaceAnotherDeputyAfterSuccess()
+  local room, holder = FkTest.room, p(1)
+  local id = "qiao__skill_qun024_1"
+  inRoom(function()
+    room:handleAddLoseSkills(holder, id, nil, false, true)
+    skill_test.withSkillRequests(room, id, {
+      askToSkillInvoke = function() return true end,
+      askToChoice = function(_, who, params)
+        if who == holder then return params.choices[1] end
+        return "change"
+      end,
+    }, function()
+      for _, victim in ipairs({ p(2), p(3) }) do
+        room:damage { from = holder, to = victim, damage = 1, card = Fk:cloneCard("qiao__slash") }
+        lu.assertTrue(C.isRetinue(victim.deputyGeneral))
+        lu.assertEquals(R.count(holder), 0)
+      end
+      lu.assertNotEquals(p(2).deputyGeneral, p(3).deputyGeneral)
+    end)
+  end)
 end
 
 function Testqiao_qun024_zhangren:testChuanxinSoldierMustUseOtherwise()

@@ -4,7 +4,7 @@
 
 ## 内容规则试稿
 
-现有试稿共95张武将牌、171个具名技能条目，另有14种翼从。标准包90张、160项，其他分包5张、11项。同名技能按武将分别计，计入后天技能〖涉猎〗与〖崩坏〗，①②等分项不另计。下列前十号复核只涵盖六势力各001～010，共60张、108项。
+现有试稿共142张武将牌、272个具名技能条目，另有20种翼从。标准包90张、160项。阵、势、变、权每包12张普通武将牌和1张君主武将牌，分别为31、30、26、25项。按武将分别计入独立列出的后天技能，引用已有条文、君主大旗及①②等分项不另计。下列前十号复核只涵盖六势力各001～010，共60张、108项。
 
 [前十号武将裁定记录](content/generals/review.md) · [发动消耗复核](content/generals/cost-review.md) · [内容条文的取舍](writing-guide.md#内容条文的取舍)
 
@@ -14,8 +14,27 @@
 - [标准包武将牌 · 吴](content/generals/standard/wu.md)　[孙权](content/generals/standard/wu.md#wu001) · [甘宁](content/generals/standard/wu.md#wu002) · [吕蒙](content/generals/standard/wu.md#wu003) · [黄盖](content/generals/standard/wu.md#wu004) · [周瑜](content/generals/standard/wu.md#wu005) · [大乔](content/generals/standard/wu.md#wu006) · [陆逊](content/generals/standard/wu.md#wu007) · [孙尚香](content/generals/standard/wu.md#wu008) · [孙坚](content/generals/standard/wu.md#wu009) · [小乔](content/generals/standard/wu.md#wu011) · [太史慈](content/generals/standard/wu.md#wu012) · [周泰](content/generals/standard/wu.md#wu013) · [鲁肃](content/generals/standard/wu.md#wu014) · [张昭](content/generals/standard/wu.md#wu015a) · [丁奉](content/generals/standard/wu.md#wu016)
 - [标准包武将牌 · 群](content/generals/standard/qun.md)　[华佗](content/generals/standard/qun.md#qun001) · [吕布](content/generals/standard/qun.md#qun002) · [貂蝉](content/generals/standard/qun.md#qun003) · [袁绍](content/generals/standard/qun.md#qun004) · [颜良&文丑](content/generals/standard/qun.md#qun005) · [贾诩](content/generals/standard/qun.md#qun007) · [庞德](content/generals/standard/qun.md#qun008) · [张角](content/generals/standard/qun.md#qun010) · [蔡文姬](content/generals/standard/qun.md#qun012) · [马腾](content/generals/standard/qun.md#qun013) · [纪灵](content/generals/standard/qun.md#qun015) · [田丰](content/generals/standard/qun.md#qun016) · [潘凤](content/generals/standard/qun.md#qun017) · [邹氏](content/generals/standard/qun.md#qun018) · [韩遂](content/generals/standard/qun.md#qun027)
 - [标准包武将牌 · 晋](content/generals/standard/jin.md)　[司马炎](content/generals/standard/jin.md#jin001) · [司马师](content/generals/standard/jin.md#jin002) · [司马昭](content/generals/standard/jin.md#jin003) · [贾充](content/generals/standard/jin.md#jin004) · [羊祜](content/generals/standard/jin.md#jin005) · [王元姬](content/generals/standard/jin.md#jin007) · [夏侯徽](content/generals/standard/jin.md#jin008) · [司马懿（JIN009）](content/generals/standard/jin.md#jin009) · [张春华](content/generals/standard/jin.md#jin010) · [张虎&乐綝](content/generals/standard/jin.md#jin011) · [羊徽瑜](content/generals/standard/jin.md#jin012) · [王濬](content/generals/standard/jin.md#jin013) · [文鸯](content/generals/standard/jin.md#jin014) · [石苞](content/generals/standard/jin.md#jin015) · [张华](content/generals/standard/jin.md#jin016)
-- 其他分包武将牌　[刘宏](content/generals/quan/han.md#han003) · [孙策](content/generals/shi/wu.md#wu010) · [董卓](content/generals/shi/qun.md#qun006) · [左慈](content/generals/bian/qun.md#qun009) · [杜预](content/generals/zhen/jin.md#jin006)
-- [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军) · [周仓](content/retinues.md#周仓) · [白马义从](content/retinues.md#白马义从) · [西凉精骑](content/retinues.md#西凉精骑) · [穆顺](content/retinues.md#穆顺) · [锦帆军](content/retinues.md#锦帆军) · [黄巾雷使](content/retinues.md#黄巾雷使) · [腹心死士](content/retinues.md#腹心死士) · [西园军](content/retinues.md#西园军) · [牛金](content/retinues.md#牛金) · [象兵](content/retinues.md#象兵) · [曲阿小将](content/retinues.md#曲阿小将) · [文虎](content/retinues.md#文虎)
+
+### 阵、势、变、权
+
+每格按武将编号排列，君主另列在本势力普通武将之后。君主大旗随所属武将编排。
+
+[阵法召唤](terms/description-terms/arraycall.md#汉晋差异) · [队列](terms/description-terms/queue.md) · [围攻](terms/description-terms/siege.md) · [变更武将](terms/general-op-terms/change.md#汉晋变更流程) · [军令](terms/description-terms/junling.md#汉晋差异) · [轮次技](events/turn.md#每轮开始时)
+
+| 势力 | 阵 | 势 | 变 | 权 |
+| --- | --- | --- | --- | --- |
+| 汉 | [朱儁](content/generals/zhen/han.md#han014) · [卢植](content/generals/zhen/han.md#han015) | [吉平](content/generals/shi/han.md#han019) · [刘虞](content/generals/shi/han.md#han022) | [伍琼&种辑](content/generals/bian/han.md#han023) · [灵雎](content/generals/bian/han.md#han024) | [刘宏](content/generals/quan/han.md#han003) · [曹节](content/generals/quan/han.md#han021) |
+| 魏 | [曹洪](content/generals/zhen/wei.md#wei018) · [郭淮](content/generals/zhen/wei.md#wei032) | [李典](content/generals/shi/wei.md#wei017) · [臧霸](content/generals/shi/wei.md#wei023) | [荀攸](content/generals/bian/wei.md#wei020) · [卞夫人](content/generals/bian/wei.md#wei022) | [毛玠](content/generals/quan/wei.md#wei021b) · [于禁](content/generals/quan/wei.md#wei024) · [君曹操](content/generals/quan/wei.md#em-wei001) |
+| 蜀 | [姜维](content/generals/zhen/shu.md#shu012) · [费祎](content/generals/zhen/shu.md#shu018b) · [君刘备](content/generals/zhen/shu.md#em-shu001) | [马岱](content/generals/shi/shu.md#shu019) · [糜夫人](content/generals/shi/shu.md#shu021) | [沙摩柯](content/generals/bian/shu.md#shu020) · [马谡](content/generals/bian/shu.md#shu022) | [王平](content/generals/quan/shu.md#shu023) · [法正](content/generals/quan/shu.md#shu024) |
+| 吴 | [蒋钦](content/generals/zhen/wu.md#wu017) · [徐盛](content/generals/zhen/wu.md#wu020) | [孙策](content/generals/shi/wu.md#wu010) · [陈武&董袭](content/generals/shi/wu.md#wu023) | [凌统](content/generals/bian/wu.md#wu021) · [吕范](content/generals/bian/wu.md#wu022) · [君孙权](content/generals/bian/wu.md#em-wu001) | [陆抗](content/generals/quan/wu.md#wu019) · [吴国太](content/generals/quan/wu.md#wu024) |
+| 群 | [于吉](content/generals/zhen/qun.md#qun011) · [徐荣](content/generals/zhen/qun.md#qun081) | [董卓](content/generals/shi/qun.md#qun006) · [张任](content/generals/shi/qun.md#qun024) · [君张角](content/generals/shi/qun.md#em-qun010) | [左慈](content/generals/bian/qun.md#qun009) · [李傕](content/generals/bian/qun.md#qun022a) | [袁术](content/generals/quan/qun.md#qun021) · [张绣](content/generals/quan/qun.md#qun023) |
+| 晋 | [杜预](content/generals/zhen/jin.md#jin006) · [马隆](content/generals/zhen/jin.md#jin023) | [王浑](content/generals/shi/jin.md#jin017) · [牵弘](content/generals/shi/jin.md#jin022b) | [陈骞](content/generals/bian/jin.md#jin018) · [荀勖](content/generals/bian/jin.md#jin020) | [卫瓘](content/generals/quan/jin.md#jin021) · [贾南风](content/generals/quan/jin.md#jin024) |
+
+[六师率义旗](content/generals/zhen/shu.md#六师率义旗) · [黄巾天兵符](content/generals/shi/qun.md#黄巾天兵符) · [缘江烽火图](content/generals/bian/wu.md#缘江烽火图) · [霸者求贤状](content/generals/quan/wei.md#霸者求贤状)
+
+### 翼从
+
+- [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军) · [周仓](content/retinues.md#周仓) · [白马义从](content/retinues.md#白马义从) · [西凉精骑](content/retinues.md#西凉精骑) · [穆顺](content/retinues.md#穆顺) · [锦帆军](content/retinues.md#锦帆军) · [黄巾雷使](content/retinues.md#黄巾雷使) · [腹心死士](content/retinues.md#腹心死士) · [西园军](content/retinues.md#西园军) · [牛金](content/retinues.md#牛金) · [象兵](content/retinues.md#象兵) · [曲阿小将](content/retinues.md#曲阿小将) · [文虎](content/retinues.md#文虎) · [八阵兵](content/retinues.md#八阵兵) · [青州精锐](content/retinues.md#青州精锐) · [庐江上甲](content/retinues.md#庐江上甲) · [飞熊军](content/retinues.md#飞熊军) · [无当飞军](content/retinues.md#无当飞军) · [胡车儿](content/retinues.md#胡车儿)
 
 ## 定义
 
