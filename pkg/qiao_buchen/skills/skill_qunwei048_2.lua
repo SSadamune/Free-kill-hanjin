@@ -1,6 +1,8 @@
 local skill = fk.CreateSkill { name = "qiao__skill_qunwei048_2" }
 skill.qiaoImplemented = true
 local H = require "packages.hegemony.util"
+local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local Selection = require "packages.qiao.pkg.qiao_mode.rules.trigger_selection"
 local function state(room)
   local big = {}
   for _, to in ipairs(room:getPresentPlayers()) do
@@ -37,6 +39,10 @@ for _, e in ipairs({
       end
     end,
     can_trigger = function(self, event, target, p)
+      -- 起手牌移动时可能已记录初始集合。开局特例只在 GameStart 询问一次。
+      if e == fk.GameStart then
+        return Locked.canUseOpeningSkill(p, skill.name) and #candidates(p) > 0
+      end
       return event.qiao_guian_changed and p:hasSkill(skill.name) and #candidates(p) > 0
     end,
     on_cost = function(self, event, target, p)
@@ -48,6 +54,7 @@ for _, e in ipairs({
         }
       )
       if #tos > 0 then
+        if e == fk.GameStart then Selection.confirm(p.room, p) end
         event:setCostData(self, { tos = tos })
         return true
       end

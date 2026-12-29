@@ -1,5 +1,6 @@
 local Control = require "packages.qiao.pkg.qiao_mode.rules.server_control"
 local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+local CardSkills = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local Modes = require "packages.qiao.pkg.qiao_mode.modes"
 
 local M = {}
@@ -56,9 +57,22 @@ function M.supportsOpeningKingdom(mode)
   return mode == M.landlord or mode == M.twoVsTwo
 end
 
+function M.openingKingdomsEnabled(room)
+  return M.supportsOpeningKingdom(room:getSettings("gameMode"))
+    and room:getSettings(M.openingKingdomKey) == true
+end
+
+-- 〖归安〗和〖率然〗在游戏开始时可直接选择明置发动，取消则不改变预亮状态。
+function M.canUseOpeningSkill(player, name)
+  if not M.openingKingdomsEnabled(player.room) or player.dead or player:isRemoved() then return false end
+  if player:hasShownSkill(name) then return true end
+  if not player:isFakeSkill(name) or not Fk.skills[name]:isEffectable(player) then return false end
+  local deputy = CardSkills.revealPosition(player, name)
+  return deputy ~= nil and not player:prohibitReveal(deputy)
+end
+
 function M.publishOpeningKingdoms(room)
-  if not M.supportsOpeningKingdom(room:getSettings("gameMode"))
-    or room:getSettings(M.openingKingdomKey) ~= true then return end
+  if not M.openingKingdomsEnabled(room) then return end
   -- 上游已按配将设置私有身份。先确定全场的初始势力，再同步给客户端，
   -- 不派发明置或局中势力变更事件。
   for _, player in ipairs(room.players) do

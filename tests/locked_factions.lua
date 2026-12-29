@@ -854,6 +854,114 @@ function Testlocked_factions:testOpeningKingdomsKeepBothGeneralsHidden()
   end
 end
 
+local function installHiddenCard(room, owner, general, deputy)
+  room:setPlayerMark(owner, deputy and "__heg_deputy" or "__heg_general", general)
+  for _, name in ipairs(Fk.generals[general]:getSkillNameList(true)) do room:addFakeSkill(owner, name) end
+end
+
+function Testlocked_factions:testOpeningFormationDoesNotGrowWhenShenpeiReveals()
+  local room = startRoom(3, false, {
+    generalTimeout = 1, [Locked.openingKingdomKey] = true,
+  }, nil, true, Modes.landlord)
+  local first, owner, ally = table.unpack(room.players)
+  FkTest.runInRoom(function()
+    -- 在双暗的农民席位装入审配。明置前两名农民已在同一队列。
+    installHiddenCard(room, owner, "qiao_heg__qun063")
+    local asked, before = 0, { owner:getHandcardNum(), ally:getHandcardNum() }
+    SkillTest.withSkillRequests(room, "qiao__skill_qun063_2", {
+      askToSkillInvoke = function(_, p)
+        lu.assertIs(p, owner)
+        asked = asked + 1
+        return false
+      end,
+    }, function() room.logic:trigger(fk.GameStart, first, {}) end)
+    lu.assertEquals(asked, 1)
+    lu.assertEquals(owner.general, "anjiang")
+    lu.assertEquals(room:getTag("qiao_guian_kingdoms"), owner.kingdom)
+    lu.assertTrue(H.inFormationRelation(owner, ally))
+    owner:revealGeneral(false)
+    lu.assertTrue(owner:hasShownSkill("qiao__skill_qun063_2"))
+    lu.assertEquals({ owner:getHandcardNum(), ally:getHandcardNum() }, before)
+    -- 暂时移出队友后再移回，重新成队才各摸一张。
+    room:setCurrent(first)
+    local SP = require "packages.qiao.pkg.qiao_sp.common"
+    SP.removePlayerThisTurn(room, ally)
+    lu.assertEquals(owner:getMark(SP.SHUAIRAN_SIZE), 0)
+    room:setPlayerMark(ally, MarkEnum.PlayerRemoved .. "-turn", 0)
+    room:setPlayerMark(ally, "@@lure_tiger-turn", 0)
+    room.logic:trigger(H.PlayerRemoved, ally, { who = ally })
+    lu.assertEquals({ owner:getHandcardNum(), ally:getHandcardNum() }, {before[1] + 1, before[2] + 1})
+  end)
+end
+
+function Testlocked_factions:testOpeningFormationAndBigKingdomBothOfferRevealOnce()
+  local room = startRoom(3, false, {
+    generalTimeout = 1, [Locked.openingKingdomKey] = true,
+  }, nil, true, Modes.landlord)
+  local first, shen, zhang = table.unpack(room.players)
+  FkTest.runInRoom(function()
+    installHiddenCard(room, shen, "qiao_heg__qun063", true)
+    installHiddenCard(room, zhang, "qiao_heg__qunwei048")
+    local offered, chosen = 0, 0
+    SkillTest.withSkillRequests(room, "qiao__skill_qun063_2", {
+      askToSkillInvoke = function(current, p, params, original)
+        -- 快速确认后由房间的触发选择层合并引擎的再次确认。
+        if not params.prompt then return original(current, p, params) end
+        lu.assertIs(p, shen)
+        lu.assertEquals(p.deputyGeneral, "anjiang")
+        offered = offered + 1
+        return true
+      end,
+    }, function()
+      SkillTest.withSkillRequests(room, "qiao__skill_qunwei048_2", {
+        askToChoosePlayers = function(_, p, params)
+          lu.assertIs(p, zhang)
+          lu.assertEquals(p.general, "anjiang")
+          lu.assertEquals(#params.targets, 2)
+          lu.assertFalse(table.contains(params.targets, first))
+          chosen = chosen + 1
+          return { shen, zhang }
+        end,
+      }, function() room.logic:trigger(fk.GameStart, first, {}) end)
+    end)
+    lu.assertEquals({ offered, chosen }, { 1, 1 })
+    lu.assertEquals({ shen.general, shen.deputyGeneral }, { "anjiang", "qiao_heg__qun063" })
+    lu.assertEquals({ zhang.general, zhang.deputyGeneral }, { "qiao_heg__qunwei048", "anjiang" })
+    lu.assertEquals({ first:getHandcardNum(), shen:getHandcardNum(), zhang:getHandcardNum() }, { 4, 6, 6 })
+  end)
+end
+
+function Testlocked_factions:testOpeningSkillChoicesInAlternatingTwoVsTwo()
+  for _, enabled in ipairs({ false, true }) do
+    local room = startRoom(4, true, {
+      generalTimeout = 1, [Locked.openingKingdomKey] = enabled,
+    }, nil, true, Modes.twoVsTwo)
+    local shen, zhang = table.unpack(room.players)
+    FkTest.runInRoom(function()
+      installHiddenCard(room, shen, "qiao_heg__qun063")
+      installHiddenCard(room, zhang, "qiao_heg__qunwei048", true)
+      local asked = 0
+      SkillTest.withSkillRequests(room, "qiao__skill_qun063_2", {
+        askToSkillInvoke = function() error("交错座次未组成队列，不应询问率然") end,
+      }, function()
+        SkillTest.withSkillRequests(room, "qiao__skill_qunwei048_2", {
+          askToChoosePlayers = function(_, p, params)
+            lu.assertIs(p, zhang)
+            lu.assertEquals(#params.targets, 4)
+            asked = asked + 1
+            return {}
+          end,
+        }, function() room.logic:trigger(fk.GameStart, shen, {}) end)
+      end)
+      lu.assertEquals(asked, enabled and 1 or 0)
+      lu.assertNil(room:getTag("TheFirstToShowRewarded"))
+      lu.assertEquals(zhang.deputyGeneral, "anjiang")
+      lu.assertEquals(shen.general, "anjiang")
+    end)
+    support.clearRoom()
+  end
+end
+
 function Testlocked_factions:testFourPlayerFormationAndSiege()
   for _, alternate in ipairs({ false, true }) do
     local room = startRoom(4, alternate, nil, nil, true)
