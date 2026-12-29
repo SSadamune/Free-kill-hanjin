@@ -171,8 +171,36 @@ function Testqiao_miaoxian_turn:testHuilingRequiresResponsiveTrickAndAcceptsNewC
   end, factions)
 end
 
+function Testqiao_miaoxian_turn:testWumeiOnlyBeforeOwnTurnAndOncePerRound()
+  T.run(function(room, other, _, _, p)
+    T.install(p, "wei100")
+    T.give(other)
+    local asks = {}
+    T.with(room, skills.dream, {
+      askToChoosePlayers = function(_, who, params)
+        table.insert(asks, { room.current.id, who.id, table.contains(params.targets, other) })
+        return {}
+      end,
+    }, function()
+      local function before(actor)
+        room:setCurrent(actor)
+        room.logic:trigger(fk.BeforeTurnStart, actor, TurnData:new(actor, "game_rule", {}))
+      end
+      before(other)
+      lu.assertEquals(#asks, 0)
+      lu.assertEquals(p:usedSkillTimes(skills.dream, Player.HistoryRound), 0)
+      before(p)
+      lu.assertEquals(asks, { { p.id, p.id, true } })
+      lu.assertEquals(p:usedSkillTimes(skills.dream, Player.HistoryRound), 0)
+      p:setSkillUseHistory(skills.dream, 1, Player.HistoryRound)
+      before(p)
+      lu.assertEquals(#asks, 1)
+    end)
+  end, factions)
+end
+
 function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTargets()
-  T.run(function(room, actor, lord, near, p, ordinary)
+  T.run(function(room, actor, lord, near, p)
     local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
     T.install(p, "wei100")
     T.install(lord, "em_wu010")
@@ -181,7 +209,7 @@ function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTarge
     local wood = T.give(lord, "qiao__crossbow", Card.Club, 1)
     lord:addToPile(Sun.pile, { wood.id }, true, Sun.source)
     T.give(lord)
-    room:setCurrent(ordinary)
+    room:setCurrent(p)
     -- 引擎会捕获额外回合内的异常。只在此记录现场，回到测试后再断言。
     local original, candidates, snapshot = room.logic.trigger
     function room.logic:trigger(timing, target, data, ...)
@@ -203,7 +231,7 @@ function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTarge
         candidates = { who.id, table.simpleClone(groups[1][2]), table.simpleClone(groups[2][2]) }
         return { wood.id }
       end,
-    }, function() GameEvent.Turn:create(TurnData:new(ordinary, "game_rule", {})):exec() end)
+    }, function() GameEvent.Turn:create(TurnData:new(p, "game_rule", {})):exec() end)
     room.logic.trigger = original
     lu.assertEquals(candidates, { actor.id, { hand.id }, { wood.id } })
     lu.assertEquals(snapshot, {
@@ -215,14 +243,14 @@ function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTarge
 end
 
 function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
-  T.run(function(room, actor, near, far, p, ordinary)
+  T.run(function(room, actor, near, far, p)
     T.install(p, "wei100")
     T.clear(actor)
     local cost = T.give(actor, "qiao__snatch", Card.Spade, 3)
     T.give(near)
     T.give(far)
     actor.hp, near.hp = 3, 2
-    room:setCurrent(ordinary)
+    room:setCurrent(p)
     local log, original = {}, room.logic.trigger
     function room.logic:trigger(timing, target, data, ...)
       local result, triggered = original(self, timing, target, data, ...)
@@ -235,7 +263,7 @@ function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
         room:loseHp(actor, 2, "test")
         room:recover { who = near, num = 1, skillName = "test" }
         data.phase_table = {}
-      elseif timing == fk.TurnStart and target == ordinary then
+      elseif timing == fk.TurnStart and target == p and data.reason == "game_rule" then
         table.insert(log, "ordinary")
         lu.assertFalse(far:isRemoved())
         lu.assertEquals({ actor.hp, near.hp, actor:getMark("qiao_wumei-turn") }, { 3, 2, 0 })
@@ -246,10 +274,11 @@ function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
       askToChoosePlayers = function() return { actor } end,
       askToDiscard = function() return { cost.id } end,
     }, function()
-      GameEvent.Turn:create(TurnData:new(ordinary, "game_rule", {})):exec()
+      GameEvent.Turn:create(TurnData:new(p, "game_rule", {})):exec()
     end)
     room.logic.trigger = original
     lu.assertEquals(log, { "extra", "ordinary" })
+    lu.assertEquals(p:usedSkillTimes(skills.dream, Player.HistoryRound), 1)
     lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
     lu.assertEquals({ actor.hp, near.hp }, { 3, 2 })
   end, factions)
@@ -291,16 +320,16 @@ function Testqiao_miaoxian_turn:testHuilingSharesTurnLimitAcrossPlayAndRequest()
 end
 
 function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
-  T.run(function(room, ordinary, _, _, p)
+  T.run(function(room, _, _, _, p)
     T.install(p, "wei100")
     T.clear(p)
     p.hp, p.maxHp = 3, 3
     local cost = T.give(p, "qiao__jink", Card.Heart, 3)
-    room:setCurrent(ordinary)
+    room:setCurrent(p)
     local seen, original = 0, room.logic.trigger
     function room.logic:trigger(timing, target, data, ...)
       local result, triggered = original(self, timing, target, data, ...)
-      if timing == fk.TurnStart and target == p then
+      if timing == fk.TurnStart and target == p and data.reason == skills.dream then
         seen = seen + 1
         lu.assertEquals(#room:getPresentPlayers(), 1)
         lu.assertFalse(p:isRemoved())
@@ -308,7 +337,7 @@ function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
         room:loseHp(p, 1, "test")
         lu.assertEquals({ p.hp, p:getMark("qiao_wumei-turn") }, { 1, 3 })
         data.phase_table = {}
-      elseif timing == fk.TurnStart and target == ordinary then
+      elseif timing == fk.TurnStart and target == p and data.reason == "game_rule" then
         seen = seen + 1
         lu.assertEquals(#room:getPresentPlayers(), #room.players)
         lu.assertEquals({ p.hp, p.maxHp, p:getMark("qiao_wumei-turn") }, { 2, 2, 0 })
@@ -319,7 +348,7 @@ function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
       askToChoosePlayers = function() return { p } end,
       askToDiscard = function() return { cost.id } end,
     }, function()
-      GameEvent.Turn:create(TurnData:new(ordinary, "game_rule", {})):exec()
+      GameEvent.Turn:create(TurnData:new(p, "game_rule", {})):exec()
     end)
     room.logic.trigger = original
     lu.assertEquals(seen, 2)

@@ -10,7 +10,8 @@ end
 skill:addEffect(fk.BeforeTurnStart, {
   anim_type = "support",
   can_trigger = function(self, event, target, player)
-    return player:hasSkill(skill.name) and player:usedSkillTimes(skill.name, Player.HistoryRound) == 0
+    return target == player and player:hasSkill(skill.name)
+      and player:usedSkillTimes(skill.name, Player.HistoryRound) == 0
       and #candidates(player.room) > 0
   end,
   on_cost = function(self, event, target, player)
