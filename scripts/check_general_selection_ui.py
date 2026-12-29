@@ -40,6 +40,7 @@ Window {
     function showInfoPopup(component, args) {
       if (args.generals) {
         scene.preview = args.generals[0];
+        scene.previewList = args.generals.join(",");
         return;
       }
       samePopup = component.createObject(room, args);
@@ -62,6 +63,7 @@ Window {
   function replyToServer(data) { reply = JSON.stringify(data) }
   property string request
   property string preview
+  property string previewList
   property string initialDraft
   // Fk.Base.Mediator.commandGot crosses a QVariant boundary, including nested lists.
   signal commandGot(variant sender, string command, variant data)
@@ -328,6 +330,51 @@ def check_landlord(engine):
     click(next(b for b in visible_of_type(box, "MetroButton") if b.property("text") == "OK"))
     assert scene.property("confirmed") and not scene.property("reply")
     scene.close()
+
+
+def check_farmer(engine):
+    names = ["qiao_heg__jin002", "qiao_heg__jin003"]
+    troop = "qiao_heg__jin001"  # Fixture with a long skill description.
+    data = {"offers": names, "guests": [], "freeAssign": False, "locked": True, "farmerRetinue": troop}
+    scene, box = draft_scene(engine, data, 800)
+    card = next(item for item in walk(box) if item.objectName() == "qiaoFarmerRetinue")
+    detail = next(b for b in visible_of_type(box, "MetroButton") if b.property("text") == "查看技能")
+    ok = next(b for b in visible_of_type(box, "MetroButton") if b.property("text") == "OK")
+
+    def click(item):
+        QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(item))
+        QTest.qWait(50)
+
+    click(detail)
+    assert scene.property("previewList") == troop
+    point = center_point(card)
+    QTest.mouseMove(scene, point)
+    QTest.qWait(420)
+    tip = next(item for item in walk(scene.contentItem()) if item.objectName() == "qiaoSelectionGeneralTooltip")
+    assert tip.isVisible() and tip.property("general") == troop
+    assert "技能原文" in visible_of_type(tip, "Text")[0].property("text")
+    assert not tip.contains(tip.mapFromScene(QPointF(point)))
+    click(card)
+    # The native dialog itself can be dragged. The retinue must stay in its slot.
+    offset = point - center_point(box)
+    QTest.mousePress(scene, Qt.LeftButton, Qt.NoModifier, point)
+    QTest.mouseMove(scene, point - QPoint(90, 0), 40)
+    QTest.mouseRelease(scene, Qt.LeftButton, Qt.NoModifier, point - QPoint(90, 0))
+    point = center_point(card)
+    assert point - center_point(box) == offset
+    assert not scene.selection(), scene.selection()
+    assert not card.property("selected")
+    click(scene.card(0))
+    click(scene.card(1))
+    assert scene.selection() == ",".join(names) and ok.property("enabled")
+    assert point.x() - center_point(scene.card(1)).x() >= 85
+    assert point.y() == center_point(scene.card(1)).y()
+    click(detail)
+    assert scene.property("previewList") == ",".join(names + [troop])
+    click(ok)
+    assert scene.property("confirmed") and not scene.property("reply")
+    scene.close()
+    print("PASS farmer fixed retinue, tooltip, skill details and normal pair reply")
 
 
 def check_faction_badges(engine):
@@ -742,6 +789,7 @@ def main():
         engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
         check_faction_badges(engine)
         check_landlord(engine)
+        check_farmer(engine)
         for name in ("QiaoChooseGeneralBox.qml", "GuestRedrawBox.qml"):
             engine.loadData(HOST.encode())
             scene = engine.rootObjects()[-1]

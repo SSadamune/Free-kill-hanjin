@@ -9,11 +9,13 @@ Rectangle {
   id: tip
   objectName: "qiaoSelectionGeneralTooltip"
   required property Item box
+  property Item fixedCard: null
 
   // Both selection pages move the same card between the offer and result rows.
   // Observe the native hover state without taking its tap or drag gestures.
   readonly property Item card: box?.visible && !box.draggingCard && !Ltk.roomScene?.infoPopup?.visible
-    ? box.children.find(item => item instanceof GeneralCardItem && item.hoverHandler?.hovered) ?? null
+    ? fixedCard?.hoverHandler?.hovered ? fixedCard
+      : box.children.find(item => item instanceof GeneralCardItem && item.hoverHandler?.hovered) ?? null
     : null
   readonly property string general: card?.dataModel?.known && !card.pressed && !card.goBackAnim?.running
     && card.dataModel.name !== "anjiang" ? card.dataModel.name : ""
@@ -43,14 +45,14 @@ Rectangle {
   readonly property real boxLeft: box ? box.x + box.width * (1 - box.scale) / 2 : 0
   readonly property real boxRight: box ? boxLeft + box.width * box.scale : 0
   readonly property bool outside: Math.max(boxLeft, roomWidth - boxRight) >= 316
-  readonly property real start: !card || outside ? boxLeft : boxLeft + card.x * box.scale
+  readonly property real start: !card || outside ? boxLeft : card.mapToItem(parent, 0, 0).x
   readonly property real end: !card || outside ? boxRight : start + card.width * box.scale
   readonly property bool onRight: roomWidth - end >= start
   readonly property real space: onRight ? roomWidth - end : start
   width: Math.max(0, Math.min(420, space - 16))
   height: Math.max(0, Math.min(body.implicitHeight + 24, roomHeight - 16))
   x: onRight ? end + 8 : start - width - 8
-  y: card ? Math.max(8, Math.min(box.mapToItem(parent, card.x, card.y).y, roomHeight - height - 8)) : 0
+  y: card ? Math.max(8, Math.min(card.mapToItem(parent, 0, 0).y, roomHeight - height - 8)) : 0
 
   Item {
     id: viewport

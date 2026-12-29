@@ -183,10 +183,6 @@ Fk:loadTranslationTable {
   ["#QiaoChooseLandlord"] = "你是地主（%arg2），势力为%arg，请选择主将与副将",
   ["#QiaoChooseFarmer"] = "你是农民（%arg2），势力为%arg，请选择主将与副将",
   ["#QiaoChooseFarmerRetinue"] = "农民（%arg2）　%arg\n请选择主将与副将",
-  ["#QiaoChooseFarmerRetinueNoWild"] = "农民（%arg2）　%arg\n请选择主副将（禁用野心家专属武将）",
-  ["#QiaoChooseLockedKingdomNoWild"] = "你是%arg2，势力为%arg，请选择主将与副将（禁用野心家专属武将）",
-  ["#QiaoChooseLandlordNoWild"] = "你是地主（%arg2），势力为%arg，请选择主将与副将（禁用野心家专属武将）",
-  ["#QiaoChooseFarmerNoWild"] = "你是农民（%arg2），势力为%arg，请选择主将与副将（禁用野心家专属武将）",
   ["#QiaoChooseKingdom"] = "选择你的初始势力",
   ["#QiaoGuestRedrawn"] = "%from 重抽客将：%arg → %arg2",
 }

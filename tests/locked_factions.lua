@@ -108,7 +108,8 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
     local seatName = ({ "一号位", "二号位", "三号位", "四号位" })[player.seat]
     local identity = landlord and "地主" or "农民"
     local expectedTitle = count == 3 and (identity .. "（" .. seatName .. "）") or seatName
-    lu.assertEquals(title, "你是" .. expectedTitle .. "，势力为" .. faction .. "，请选择主将与副将（禁用野心家专属武将）")
+    lu.assertEquals(title, "你是" .. expectedTitle .. "，势力为" .. faction .. "，请选择主将与副将")
+    lu.assertNil(props.extraData.farmerRetinue)
     lu.assertFalse(props.extraData.freeAssign)
     lu.assertEquals(props.extraData.guests, {})
     lu.assertEquals(props.extraData.guestIllustrations, Guest.replacementEnabled(room))
@@ -416,7 +417,8 @@ local function privilegeRoom(reply, landlordPair, offer)
     mode = Modes.landlord, backend = FkTest.createFakeRoom({ 1, 2, 3 }), realSelection = true,
     settings = { disabledGenerals = { "qiao_heg__retinue_huweijun" },
       _mode = { generalTimeout = 1, qiao_offer_count = 3, [Locked.extraOffersKey] = false,
-        [Locked.extraSkillKey] = true, [Locked.retinueKey] = true, [Locked.shareHandKey] = true } },
+        [Locked.extraSkillKey] = true, [Locked.retinueKey] = true, [Locked.shareHandKey] = true,
+        [Guest.settingKey] = false } },
     configure = function(current)
       -- 唯一的原生客户端坐二号位，接收同伴的起手牌通知，地主可独立托管。
       local shuffle = current.shuffleTable
@@ -454,6 +456,11 @@ local function privilegeRoom(reply, landlordPair, offer)
           for _, p in ipairs(req.players) do
             props[p.seat] = req.data[p.id].component.model.prop
             if p.seat ~= 1 then
+              lu.assertEquals(req.data[p.id].component.url, Selection.redraw_url)
+              lu.assertFalse(props[p.seat].extraData.guestIllustrations)
+              lu.assertEquals(props[p.seat].extraData.farmerRetinue, "qiao_test__retinue_alpha")
+              lu.assertFalse(table.contains(props[p.seat].generals, "qiao_test__retinue_alpha"))
+              lu.assertTrue(props[p.seat].prompt:startsWith("#QiaoChooseFarmerRetinue:::"))
               FkTest.setNextReplies(p, { req.default_reply[p.id] })
             elseif reply then
               lu.assertEquals(req.data[p.id].component.url, Selection.redraw_url)
@@ -471,6 +478,7 @@ local function privilegeRoom(reply, landlordPair, offer)
     lu.assertEquals(props[1].extraData.skillChoices[offer],
       { "qiao__skill_wu010_1", "qiao__skill_wu010_2", "qiao__skill_wu010_3" })
   end
+  lu.assertNil(props[1].extraData.farmerRetinue)
   lu.assertNil(props[2].extraData.skillChoices)
   lu.assertNil(props[3].extraData.skillChoices)
   for seat = 1, 3 do
@@ -685,6 +693,9 @@ function Testlocked_factions:testLandlordExtraSkillAndFarmerRetinue()
   end
   FkTest.runInRoom(function()
     ClientRoom.run(room, function(players)
+      local troop = LtkUI:getGeneralDetail("qiao_heg__retinue_suwei_zhongjun")
+      lu.assertEquals(troop.skill[1].name, "qiao__retinue_skill_suwei_zhongjun")
+      lu.assertStrContains(troop.skill[1].description, "其他势力角色回合结束时")
       for i, p in ipairs(players) do
         local state = table.find(Status.forPlayer(p, false), function(s) return s.action == "derivedSkills" end)
         local source = i == 1 and "地主特权·额外技能" or "农民特权·额外兵种"
@@ -986,7 +997,7 @@ local function startHumanVsAI(humanCount, robotCount, noReply, compensation)
         if command == "AskForGeneral" and req and req.command == "CustomDialog" then
           for _, player in ipairs(req.players) do
             local prop = req.data[player.id].component.model.prop
-            lu.assertTrue(prop.prompt:startsWith("#QiaoChooseLockedKingdomNoWild:::"))
+            lu.assertTrue(prop.prompt:startsWith("#QiaoChooseLockedKingdom:::"))
             lu.assertEquals(#prop.generals, 2)
             for _, name in ipairs(prop.generals) do lu.assertNil(Hermit.code(name)) end
             defaults[player.id] = req.default_reply[player.id]

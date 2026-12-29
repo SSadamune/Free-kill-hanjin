@@ -27,7 +27,7 @@ GraphicsBox {
 
   SelectionBoxFit { id: fit; box: root }
   onHeightChanged: Qt.callLater(() => { fit.fit(); arrangeCards(); })
-  SelectionGeneralTooltip { box: root }
+  SelectionGeneralTooltip { box: root; fixedCard: farmerSlot.item }
 
   SelectionAscensionBadges {
     cards: generalCardList
@@ -44,6 +44,8 @@ GraphicsBox {
 
   // 第三框独立于双将模型，不参与配将、珠联璧合和体力计算。
   readonly property var skillChoices: dataModel.extraData.skillChoices
+  readonly property string farmerRetinue: dataModel.extraData.farmerRetinue ?? ""
+  readonly property int minimumColumns: yinshi || skillChoices ? 5 : farmerRetinue ? 4 : 3
   property int extraIndex: -1
   readonly property string extraName: extraIndex < 0 ? "" : dataModel.extraData.offers[extraIndex]
   readonly property var extraSkills: Array.from(skillChoices?.[extraName] ?? [])
@@ -190,7 +192,7 @@ GraphicsBox {
     Item {
       id: generalArea
       readonly property int secondRowY: root.cardHeight + root.firstRowExtra + 8
-      width: Math.max(root.yinshi || root.skillChoices ? 5 : 3, root.columns) * 97
+      width: Math.max(root.minimumColumns, root.columns) * 97
       height: root.twoRows ? secondRowY + root.cardHeight + root.secondRowExtra
                            : root.cardHeight + root.firstRowExtra
       z: 1
@@ -205,7 +207,8 @@ GraphicsBox {
           height: root.cardHeight
           x: {
             let ret = (index % root.columns) * 98;
-            if (root.skillChoices && root.columns < 5) ret += (5 - root.columns) * 49;
+            if ((root.skillChoices || root.farmerRetinue) && root.columns < root.minimumColumns)
+              ret += (root.minimumColumns - root.columns) * 49;
             if (index >= root.columns && root.dataModel.generals.length % 2 === 1)
               ret += 50;
             return ret;
@@ -245,6 +248,21 @@ GraphicsBox {
             radius: 3
             width: 93
             height: root.cardHeight
+          }
+        }
+
+        // 兵种只供预览，不进入候选列表、双将磁吸槽或回包。
+        Loader {
+          id: farmerSlot
+          active: !!root.farmerRetinue
+          visible: active
+          sourceComponent: QiaoGeneralCard {
+            objectName: "qiaoFarmerRetinue"
+            generalName: root.farmerRetinue
+            draggable: false
+            onClicked: selected = false
+            footnoteVisible: true
+            footnote: "兵种·锁定"
           }
         }
 
@@ -375,11 +393,11 @@ GraphicsBox {
 
         MetroButton {
           id: detailBtn
-          enabled: root.dataModel.result?.length > 0 || root.extraIndex >= 0
+          enabled: root.dataModel.result?.length > 0 || root.extraIndex >= 0 || !!root.farmerRetinue
           text: Lua.tr("Show General Detail")
           onClicked: root.scene.showInfoPopup(
             Qt.createComponent("LunarLtk.Pages.InfoPopups", "GeneralDetail"),
-            { generals: root.extraIndex < 0 ? root.dataModel.result : [...root.dataModel.result, root.extraName] }
+            { generals: [...root.dataModel.result, root.farmerRetinue || root.extraName].filter(Boolean) }
           );
         }
       }

@@ -218,7 +218,6 @@ end
 
 -- 第二个位置留给旧调用传入的候选列表。禁选提示只取决于房间规则与该席分配。
 function M.prompt(room, _, kingdom, seat)
-  local suffix = room:getBanner("qiao_wild_generals_banned") and "NoWild" or ""
   if kingdom then
     local key = "#QiaoChooseLockedKingdom"
     if Locked.isLandlord(room) then key = seat == 1 and "#QiaoChooseLandlord" or "#QiaoChooseFarmer" end
@@ -228,8 +227,9 @@ function M.prompt(room, _, kingdom, seat)
       key = "#QiaoChooseFarmerRetinue"
       label = label .. "　额外兵种：" .. Fk:translate(retinue)
     end
-    return key .. suffix .. ":::" .. label .. ":seat#" .. seat
+    return key .. ":::" .. label .. ":seat#" .. seat
   end
+  local suffix = room:getBanner("qiao_wild_generals_banned") and "NoWild" or ""
   local banned = room:getBanner("qiao_banned_kingdoms") or {}
   return "#QiaoChooseGeneralsBans" .. suffix .. ":::" .. (#banned > 0 and kingdomList(banned) or "无")
 end
@@ -410,13 +410,18 @@ function M.askData(room, offers, failed, kingdom, seat, player)
       end
     end
   end
-  local skillChoices
-  if seat == 1 and Locked.isLandlord(room) and room:getSettings(Locked.extraSkillKey) == true then
-    skillChoices = Privileges.skillChoices(offers)
+  local skillChoices, farmerRetinue
+  if Locked.isLandlord(room) then
+    if seat == 1 and room:getSettings(Locked.extraSkillKey) == true then
+      skillChoices = Privileges.skillChoices(offers)
+    elseif seat == 2 or seat == 3 then
+      farmerRetinue = room:getTag(Locked.retinueKey)
+    end
   end
   return {
     component = {
-      url = (skillChoices or guestIllustrations or freeAssign or #guests > 0) and M.redraw_url or M.choose_url,
+      url = (skillChoices or farmerRetinue or guestIllustrations or freeAssign or #guests > 0)
+        and M.redraw_url or M.choose_url,
       model = {
         name = "ChooseGeneralModel", uri = "LunarLtk.Models.Popups",
         prop = {
@@ -429,7 +434,7 @@ function M.askData(room, offers, failed, kingdom, seat, player)
           extraData = { pairing = pairing, wild = wild, guests = guests, guestFactions = guestFactions,
             ascensions = ascensions, loyaltyAscensions = loyaltyAscensions, yingqiPairs = yingqiPairs, yingqiBonuses = yingqiBonuses,
             locked = kingdom ~= nil, freeAssign = freeAssign, guestIllustrations = guestIllustrations,
-            offers = table.simpleClone(offers), skillChoices = skillChoices },
+            offers = table.simpleClone(offers), skillChoices = skillChoices, farmerRetinue = farmerRetinue },
         },
       },
     },
