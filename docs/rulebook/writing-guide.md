@@ -176,7 +176,7 @@
 
 1. **把限定语写在生效的操作上。** [〖神速〗](../../rulebook/content/generals/standard/wei.md#wei008)在选择合法目标处注明“无距离关系的限制”，在使用此【杀】处注明“无对应的实体牌”。卡面的“视为使用”按[视为](../../rulebook/terms/card-op-terms/viewas.md)展开为“使用无对应的实体牌的……”。转化时写明对应的实体牌，如[〖默识〗，第 229 页](../../assets/docs/sgs-v2.2/05-generals-c.md#p229)。分项合写时，展开后各项须有完整的消耗与效果。能随操作写明的限定不另列“◆”。只有使用牌一项效果时，目标条件可随操作写，如〖劲弩〗。免除距离限制仍须遵守其他禁止。
 2. **指定用牌对象时，直接写“对其使用”。** 依[合法使用牌](../../rulebook/topics/legal-use-card.md)（[原书第 89 页](../../assets/docs/sgs-v2.2/04-events.md#p089)），“A对B使用”“A需对B使用”“A可对B使用”均表示在此牌的预使用流程中，除B外的角色均不是合法目标，无须再加“仅”或“只”。如[〖用良〗](../../rulebook/content/generals/zhen/han.md#han015)写“你对其使用无对应的实体牌的【敕令】”，参照[庞德〖决死〗，第 542 页](../../assets/docs/sgs-v2.2/05-generals-p.md#p542)。放宽[目标限制](../rules/card-use-targets.md#默认条件与显式条件must)时另写明例外。〖用良〗的“无目标的限制”免除对此次用牌目标的限制，禁止卢植使用此牌的效果仍适用。预使用流程结束后，增加或转移目标依各自的效果处理。
-3. **按操作确定牌区。** [角色的牌](../../rulebook/terms/description-terms/limit_card.md)、[区域里的牌](../../rulebook/terms/zone-terms/juesequyu.md)和手牌各有范围。即使连续操作，也要分别确定对象。〖铁骑〗展示所有手牌，弃置的牌还包括相应花色的装备。[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)适用于特定张数和任意张转化，不适用于要求所有手牌的转化、弃置或重铸。[〖伤逝〗](../../rulebook/content/generals/standard/jin.md#jin010)可用“辎”转化冰【杀】，比较手牌数时不计入“辎”。
+3. **按操作确定牌区。** [角色的牌](../../rulebook/terms/description-terms/limit_card.md)、[区域里的牌](../../rulebook/terms/zone-terms/juesequyu.md)和手牌各有范围。即使连续操作，也要分别确定对象。〖铁骑〗展示所有手牌，弃置的牌还包括相应花色的装备。[如手牌般使用或打出](../../rulebook/terms/card-op-terms/likeHandTo.md)适用于特定张数和任意张转化，不适用于要求所有手牌的转化、弃置或重铸。[〖伤逝〗](../../rulebook/content/generals/standard/jin.md#jin010)可用“木马”转化冰【杀】，比较手牌数时不计入“木马”。
 4. **把卡面简语展开到可执行的操作。** [“只能当”](../rules/only-as.md)分写何时可用哪些实体牌作[转化](../../rulebook/terms/description-terms/transform.md)材料、哪些非转化的用牌或打出受到限制。只列卡面授权的操作。若两项效果共同追踪一批牌，先写一次[维系区域](../../rulebook/terms/zone-terms/sustainArea.md)，再以“这些牌”回指。校读时检查离区、复归、同名转化及其他转化并存。
 5. **确定回指的时间。** 当前仍有对应关系写“对应”，回查当时的材料写“曾与……对应”或明写时点。〖博通〗取声明使用时的材料中仍在处理区的部分。翼从〖周仓〗须整组仍在允许的区域。
 6. **牌类标记可先引用、后命名。** 条件中可先判断有无或数量，在置牌操作后写「（称为“X”）」。多张牌各称为“X”时写「（均称为“X”）」。[原书〖千幻〗，第 680 页](../../assets/docs/sgs-v2.2/05-generals-y.md#p680)先分有无“幻”，[〖辟撰〗，第 231 页](../../assets/docs/sgs-v2.2/05-generals-c.md#p231)先检查“书”数是否小于4。多张牌的写法见[〖弘法〗，第 715 页](../../assets/docs/sgs-v2.2/05-generals-z.md#p715)。
@@ -203,6 +203,10 @@
 | 作用效果 | 目标对应的角色获得这些牌中的一张。 | 对每个目标分别处理 |
 
 若把亮牌写进“作用效果”，读者就可能在每个目标结算时重新亮牌。遇到同类条目，先用两个目标走一遍，再决定每句放在哪个字段。
+
+**再加一次额外结算，检查执行次数。** 区分每个目标、每次使用结算和整次使用。[【五谷丰登】](../../rulebook/content/cards/tricks.md#五谷丰登)每次使用结算重新亮牌。[【远交近攻】](../../rulebook/content/cards/tricks.md#远交近攻)在最后一次使用结算结束后❶检查此次使用是否生效过，使用者至多摸一次。见[多次结算](../rules/card-resolution.md)和[逐牌裁定](../rules/card-deck.md#普通锦囊与装备的审阅结论)。
+
+**前一步能改变判断依据时，分清一次分支与先后两次检查。** [【勠力同心】](../../rulebook/content/cards/tricks.md#勠力同心)依目标当时的连环状态分支。若写“若其未横置，其横置。若其已横置，其摸一张牌”，第一句会使第二句的条件成立。参照[原书第 155 页](../../assets/docs/sgs-v2.2/05-cards.md#p155)。确须在前项处理后再判断的，保留分句，如[〖太平要术③〗](../../rulebook/content/cards/armor.md#太平要术)摸牌后才检查体力值。
 
 ### 武将技能与装备技能
 
