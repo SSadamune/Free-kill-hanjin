@@ -250,12 +250,7 @@ function M.changeTo(room, player, isDeputy, chosen, options)
       local sk = Fk.skills[name]
       if not sk:hasTag(wrongPlace) then player:addFakeSkill(sk) end
     end
-    local compulsory = table.find(player._fake_skills, function(sk) return sk:hasTag(Skill.Compulsory) end)
-    if compulsory then
-      player:addFakeSkill("reveal_skill&")
-    elseif player:isFakeSkill("reveal_skill&") then
-      player:loseFakeSkill("reveal_skill&")
-    end
+    CardState.syncRevealSkill(player)
     room:sendLog {type = "#ChangeHiddenGeneral", from = player.id, arg = isDeputy and "deputyGeneral" or "mainGeneral"}
   else
     if oldName ~= nil and oldName ~= "" then CardState.clearLeavingCardState(player, oldName, isDeputy) end

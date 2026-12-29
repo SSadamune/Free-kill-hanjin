@@ -103,9 +103,6 @@ local function removeHidden(event, H, orig)
     player:doNotify("SetPlayerMark", {player.id, key, 0})
   end
   require("packages.qiao.pkg.qiao_mode.rules.general_card_state").clearLeavingCardState(player, orig, deputy)
-  if player:isFakeSkill("reveal_skill&") and not table.find(player._fake_skills, function(sk)
-    return sk:hasTag(Skill.Compulsory)
-  end) then player:loseFakeSkill("reveal_skill&") end
   local blank = Fk.generals[orig].gender == General.Male and "blank_shibing" or "blank_nvshibing"
   room:setPlayerProperty(player, slot, blank)
   room:setPlayerMark(player, mark, blank)

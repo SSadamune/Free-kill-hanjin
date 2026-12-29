@@ -68,6 +68,29 @@ local function triggerTurnStart(p, firstChoice, secondReply)
   FkTest.cleanNextReplies(p)
 end
 
+function Testsecond_lord:testAscendingAfterDeputyRevealRemovesLastCompulsoryRevealButton()
+  local actor = player(1)
+  FkTest.runInRoom(function()
+    hidden(actor, "qiao_heg__wei002", "qiao_heg__qunwei048", "wei")
+    actor:revealGeneral(true)
+  end)
+  lu.assertTrue(actor:isFakeSkill("reveal_skill&"))
+  triggerTurnStart(actor, A.ASCEND_ACCEPT)
+  lu.assertEquals(actor.general, "qiao_heg__em_am_wei002_jin009")
+  lu.assertEquals(actor.deputyGeneral, "qiao_heg__qunwei048")
+  lu.assertFalse(actor:isFakeSkill("reveal_skill&"))
+end
+
+function Testsecond_lord:testAscendingKeepsRevealButtonForHiddenCompulsoryDeputy()
+  local actor = player(1)
+  FkTest.runInRoom(function() hidden(actor, "qiao_heg__wei002", "qiao_heg__wei010", "wei") end)
+  triggerTurnStart(actor, A.ASCEND_ACCEPT, "__cancel")
+  lu.assertEquals(actor.general, "qiao_heg__em_am_wei002_jin009")
+  lu.assertEquals(actor.deputyGeneral, "anjiang")
+  lu.assertTrue(actor:isFakeSkill("qiao__skill_wei010_2"))
+  lu.assertTrue(actor:isFakeSkill("reveal_skill&"))
+end
+
 function Testsecond_lord:testOneHiddenPositionLeftSkipsFollowUp()
   local actor = player(1)
   local deputy = "qiao_turn_reveal_deputy:::" .. G.wei_deputy.name

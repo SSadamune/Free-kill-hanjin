@@ -14,6 +14,17 @@
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local M = {}
 
+--- “明置”随仍可预亮的暗置锁定技增减，不能只看离开的武将牌。
+function M.syncRevealSkill(player)
+  local compulsory = table.find(player._fake_skills, function(sk) return sk:hasTag(Skill.Compulsory) end)
+  local present = player:isFakeSkill("reveal_skill&")
+  if compulsory and not present then
+    player:addFakeSkill("reveal_skill&")
+  elseif not compulsory and present then
+    player:loseFakeSkill("reveal_skill&")
+  end
+end
+
 --- 撤掉离开指定位置的武将牌贡献的 fake/prelight。
 --- @param player ServerPlayer
 --- @param leavingGeneral string 离开的武将牌实际程序 ID
@@ -43,6 +54,7 @@ function M.clearLeavingCardState(player, leavingGeneral, leavingIsDeputy)
       end
     end
   end
+  M.syncRevealSkill(player)
   return changed
 end
 
