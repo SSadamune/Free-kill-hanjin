@@ -527,12 +527,21 @@ Room {
         const managed = new Set(managedStates.map(entry => entry.id));
         const plain = value => String(value ?? "").replace(/<[^>]*>/g, "").trim();
         const entries = managedStates.slice();
+        // 退出观战时，延迟刷新可能晚于玩家离开。原生 @@ 标记不保留显示数量，
+        // 在同一次 Lua 查询中查找玩家并读取数量，避免沿用旧头像的玩家代理。
+        const markCount = Lua.fn(`function(id, name)
+          local player = ClientInstance and ClientInstance:getPlayerById(id)
+          if not player then return nil end
+          local value = player:getMark(name)
+          return type(value) == "number" and value or 1
+        end`);
         for (const mark of photo.dataModel.marks) {
           // Hegemony also sends the viewer a legacy text mark for their own seat.
           if (!mark || mark.origName === "@seat" || managed.has(mark.origName)) continue;
+          const count = mark.origName.startsWith("@@") ? markCount(photo.playerid, mark.origName) : 1;
+          if (count == null) return [];
           const descriptionKey = ":" + mark.origName;
           const description = Lua.tr(descriptionKey);
-          const count = mark.origName.startsWith("@@") ? photo.dataModel.luaPlayer.getMark(mark.origName) : 1;
           const entry = {
             id: mark.origName, title: plain(mark.name), value: plain(mark.value),
             description: mark.desc || (description === descriptionKey ? "" : description),
