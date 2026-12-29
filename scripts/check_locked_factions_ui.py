@@ -109,7 +109,7 @@ singletons = {
       properties.selectionSettings = true;
       properties._children = [
         { _qml: { name: "SpinRow" }, _settingsKey: "qiao_offer_count", _children: [],
-          title: "qiao_offer_count", from: locked ? 2 : 5, to: locked ? 5 : 10, editable: true,
+          title: "qiao_offer_count", from: locked ? 2 : 5, to: locked ? 6 : 12, editable: true,
           value: cfg._mode.qiao_offer_count ?? (locked ? 5 : 7) },
         { _qml: { name: "SpinRow" }, _settingsKey: "generalTimeout", _children: [],
           title: "Choose General timeout", from: 10, to: 300, editable: true,
@@ -141,6 +141,11 @@ singletons = {
           _children: [], title: key, model, value: cfg._mode[key] ?? model[1] });
       }
       const ruleSwitches = [];
+      if (mode === "qiao_locked_landlord" || mode === "qiao_locked_2v2") {
+        const key = "qiao_locked_opening_kingdom";
+        ruleSwitches.push({ _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
+          title: key, value: cfg._mode[key] ?? false, subTitle: "help: " + key });
+      }
       for (const [key, defaultValue, offHelp] of [
         ["qiao_guest_replacement", true, "qiao_guest_replacement_disabled_help"],
         ...(mode === "qiao_heg_mode" ? [["qiao_faction_ban_enabled", true, "qiao_faction_ban_disabled_help"]] : []),
@@ -157,12 +162,15 @@ singletons = {
       if (mode === "qiao_locked_landlord") {
         rows.push({ _qml: { name: "PreferenceGroup" }, title: "qiao_landlord_privileges",
           _needcopy: true, _children: [
-            ["qiao_landlord_extra_offers", true], ["qiao_landlord_skills", true], ["qiao_landlord_wild_mark", false],
+            ["qiao_landlord_skills", true], ["qiao_landlord_wild_mark", false],
             ["qiao_landlord_extra_skill", false],
           ].map(([key, fallback]) => ({
             _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
             title: key, value: cfg._mode[key] ?? fallback,
           })) });
+        const key = "qiao_landlord_extra_offers";
+        rows[rows.length - 1]._children.unshift({ _qml: { name: "SpinRow" }, _settingsKey: key, _children: [],
+          title: key, value: cfg._mode[key] ?? 2, from: 0, to: 3, editable: true });
         rows.push({ _qml: { name: "PreferenceGroup" }, title: "qiao_farmer_privileges",
           _needcopy: true, _children: ["qiao_farmer_dianhou", "qiao_farmer_retinue", "qiao_farmer_share_hand"].map(key => ({
             _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
@@ -279,7 +287,8 @@ ApplicationWindow {
         const ascension = find(createRoom, item => item.title === "君主升变");
         const ban = find(createRoom, item => item.title === "势力禁用");
         const guest = find(createRoom, item => item.title === "客将替换");
-        const extraOffers = find(createRoom, item => item.title === "地主获得两张额外备选武将牌");
+        const extraOffers = find(createRoom, item => item.title === "额外备选武将牌数");
+        const opening = find(createRoom, item => item.title === "开局确定势力");
         const extraSkills = find(createRoom, item => item.title === "拥有技能〖飞扬〗〖跋扈〗");
         const wildMark = find(createRoom, item => item.title === "获得一枚野心家标记");
         const extraSkill = find(createRoom, item => item.title === "额外技能");
@@ -332,7 +341,10 @@ ApplicationWindow {
           const perks = find(createRoom, item => item.title === "地主特权");
           check(extraOffers.parent === perks && extraSkills.parent === perks && wildMark.parent === perks,
             "landlord switches belong to the landlord privileges section");
-          check(extraOffers.checked && extraSkills.checked && !wildMark.checked, "incorrect landlord defaults");
+          check(extraOffers.value === 2 && extraOffers.from === 0 && extraOffers.to === 3 &&
+            extraSkills.checked && !wildMark.checked, "incorrect landlord defaults");
+          check(!opening.checked && offers.to === 6, "landlord defaults");
+          opening.clicked();
           const farmers = find(createRoom, item => item.title === "农民特权");
           check(extraSkill.parent === perks && dianhou.parent === farmers && retinue.parent === farmers && shareHand.parent === farmers,
             "privileges should be grouped by role");
@@ -341,12 +353,13 @@ ApplicationWindow {
           extraSkill.clicked();
           retinue.clicked();
           shareHand.clicked();
-          extraOffers.clicked();
+          extraOffers.suffixLoader.item.value = 3;
           extraSkills.clicked();
           wildMark.clicked();
           switchMode("2v2");
         } else if (phase === 3) {
           checkIntro(intro, "qiao_locked_2v2");
+          check(!opening.checked && offers.to === 6, "2v2 settings must be independent");
           check(!extraOffers && !extraSkills && !wildMark && !ban, "2v2 should omit landlord options and faction ban");
           check(!extraSkill && !dianhou && !retinue && !shareHand, "2v2 should omit all new privileges");
           checkSelectionControls(offers, timeout, 5, 90);
@@ -405,14 +418,16 @@ ApplicationWindow {
           checkIntro(intro, "qiao_locked_landlord");
           checkSelectionControls(offers, timeout, 4, 55);
           check(!playerCount.enabled && playerCount.value === 3, "switching back should restore capacity 3");
-          check(!extraOffers.checked && !extraSkills.checked && wildMark.checked, "landlord switch values should persist");
+          check(extraOffers.value === 3 && opening.checked && !extraSkills.checked && wildMark.checked,
+            "landlord settings should persist");
           confirm.clicked();
           check(ClientInstance.lastRequest[1][3]._mode.qiao_offer_count === 4 &&
             ClientInstance.lastRequest[1][3]._mode.generalTimeout === 55 &&
             ClientInstance.lastRequest[1][3]._game.generalTimeout === 10,
             "editing game properties should send mode values and preserve the shared profile");
           const settings = ClientInstance.lastRequest[1][3]._mode;
-          check(settings.qiao_landlord_extra_offers === false && settings.qiao_landlord_skills === false &&
+          check(settings.qiao_landlord_extra_offers === 3 && settings.qiao_locked_opening_kingdom === true &&
+            settings.qiao_landlord_skills === false &&
             settings.qiao_landlord_wild_mark === true && settings.qiao_landlord_extra_skill === true &&
             settings.qiao_farmer_dianhou === true && settings.qiao_farmer_retinue === true && settings.qiao_farmer_share_hand === true,
             "native request should preserve all landlord and farmer switches");

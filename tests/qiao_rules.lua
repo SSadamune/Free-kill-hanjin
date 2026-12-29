@@ -143,13 +143,13 @@ function Testqiao_rules:testCandidateUIHasKingdomSwitchesAndFixedLimitRange()
   end
   local default = rows({})
   local offers = default.qiao_offer_count
-  lu.assertEquals({ offers.from, offers.to, offers.value }, { 5, 10, 7 })
+  lu.assertEquals({ offers.from, offers.to, offers.value }, { 5, 12, 7 })
   local raised = rows { qiao_kingdom_limit = 6, qiao_offer_count = 5 }
   lu.assertEquals(raised.qiao_offer_count.value, 7)
   local lowered = rows { qiao_kingdom_limit = 2, qiao_offer_count = 3 }
   lu.assertEquals(lowered.qiao_offer_count.from, 3)
   lu.assertEquals(lowered.qiao_offer_count.value, 3)
-  lu.assertEquals(rows({ qiao_offer_count = 11 }).qiao_offer_count.value, 10)
+  lu.assertEquals(rows({ qiao_offer_count = 13 }).qiao_offer_count.value, 12)
   local group = default.qiao_candidate_summary
   lu.assertEquals(#group._children, #Ban.kingdoms)
   lu.assertEquals(group.value, "魏、蜀、吴、群、汉、晋")

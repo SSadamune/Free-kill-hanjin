@@ -196,7 +196,7 @@ def check(engine, name, count, height, guests):
         card = scene.card(index)
         rows.setdefault(card.y(), []).append(card)
     row_sizes = [len(row) for row in rows.values()]
-    assert row_sizes == {8: [8], 9: [5, 4], 10: [5, 5]}[count], row_sizes
+    assert row_sizes == {8: [8], 9: [5, 4], 10: [5, 5], 12: [6, 6]}[count], row_sizes
     for row in rows.values():
         assert all(left.x() + left.width() <= right.x() for left, right in zip(row, row[1:]))
     if count > 8 and not guests:
@@ -274,7 +274,7 @@ def draft_scene(engine, data, width, *, settle=True):
 
 
 def check_landlord(engine):
-    names = [f"qiao_heg__jin{i:03}" for i in range(1, 6)]
+    names = [f"qiao_heg__jin{i:03}" for i in range(1, 10)]
     data = {"offers": names, "guests": [], "freeAssign": False, "locked": True,
             "skillChoices": {names[0]: ["激昂", "鹰扬"], names[3]: ["英姿"]}}
     scene, box = draft_scene(engine, data, 800)
@@ -800,7 +800,7 @@ def main():
             QTest.qWait(100)
             assert scene.property("titleFits"), name
             scene.close()
-        for count in (8, 9, 10):
+        for count in (8, 9, 10, 12):
             check(engine, "QiaoChooseGeneralBox.qml", count, 540, [])
             check(engine, "GuestRedrawBox.qml", count, 669 if count == 9 else 540, [])
             check(engine, "GuestRedrawBox.qml", count, 540, [0])

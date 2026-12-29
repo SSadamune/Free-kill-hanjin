@@ -77,7 +77,7 @@ Fk:loadTranslationTable {
   ["qiao_locked_landlord"] = "斗地主",
   [":" .. Modes.landlord] = "固定三人，一名地主对两名农民，地主增加1点体力上限和体力。",
   ["qiao_landlord_privileges"] = "地主特权",
-  ["qiao_landlord_extra_offers"] = "地主获得两张额外备选武将牌",
+  ["qiao_landlord_extra_offers"] = "额外备选武将牌数",
   ["qiao_landlord_skills"] = "拥有技能〖飞扬〗〖跋扈〗",
   ["qiao_landlord_wild_mark"] = "获得一枚野心家标记",
   ["qiao_landlord_extra_skill"] = "额外技能",

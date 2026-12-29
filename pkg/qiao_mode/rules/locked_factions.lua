@@ -29,7 +29,13 @@ M.roomSizes = { [M.landlord] = 3, [M.twoVsTwo] = 4 }
 M.minPlayers = 2
 M.maxPlayers = 10
 local openingHandAdjustments = { -1, 0, 0, 1 }
-local extraLandlordOffers = 2
+M.maxExtraOffers = 3
+
+function M.extraOfferCount(value)
+  -- 旧房间的开关值分别对应两张和零张。
+  if value == false then return 0 end
+  return math.max(0, math.min(math.floor(tonumber(value) or 2), M.maxExtraOffers))
+end
 
 function M.ruleForMode(mode, savedRule)
   if mode == Modes.locked then return savedRule end
@@ -196,13 +202,13 @@ local function fixedTeams(num)
   return num == 3 and { 1, 2, 2 } or { 1, 1, 2, 2 }
 end
 
-local function extraOffers(num, rule, enabled)
-  return num == 3 and rule ~= M.humanVsAI and enabled ~= false and extraLandlordOffers or 0
+local function extraOffers(num, rule, value)
+  return num == 3 and rule ~= M.humanVsAI and M.extraOfferCount(value) or 0
 end
 
-function M.canDeal(plan, num, distinctVersions, guestReplacement, rule, extraOffersEnabled)
+function M.canDeal(plan, num, distinctVersions, guestReplacement, rule, extraOfferValue)
   local options = { distinctVersions = distinctVersions, guestReplacement = guestReplacement,
-    humanVsAI = rule == M.humanVsAI, extraOffers = extraOffers(num, rule, extraOffersEnabled) }
+    humanVsAI = rule == M.humanVsAI, extraOffers = extraOffers(num, rule, extraOfferValue) }
   if not options.humanVsAI then
     return findDraft(plan.kept, plan.allowed, fixedTeams(num), 2, 2, options) ~= nil
   end

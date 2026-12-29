@@ -92,13 +92,14 @@ local function startRoom(count, alternate, modeSettings, previous, blankDraft, m
   local kingdoms = room:getBanner("qiao_candidate_kingdoms")
   lu.assertEquals(#room:getBanner("qiao_banned_kingdoms"), #kingdoms - 2)
   local dealt = {}
-  local baseOffers = math.max(2, math.min(modeSettings and modeSettings.qiao_offer_count or 5, 5))
-  local extraOffers = room:getSettings(Locked.extraOffersKey) ~= false
+  local baseOffers = math.max(2, math.min(modeSettings and modeSettings.qiao_offer_count or 5, 6))
+  local extraOffers = room:getSettings(Locked.extraOffersKey)
+  if type(extraOffers) ~= "number" then extraOffers = extraOffers == false and 0 or 2 end
   for _, player in ipairs(room.players) do
     local props = assert(propsById[player.id])
     lu.assertEquals(props.choiceNum, 2)
     local landlord = count == 3 and player.seat == 1
-    lu.assertEquals(#props.generals, baseOffers + (landlord and extraOffers and 2 or 0))
+    lu.assertEquals(#props.generals, baseOffers + (landlord and extraOffers or 0))
     local assigned = player:getMark("__heg_init_kingdom")
     local promptKey, faction, seat = props.prompt:match("^(.-):::([^:]+):(seat#%d+)$")
     lu.assertEquals(seat, "seat#" .. player.seat)
@@ -296,6 +297,31 @@ function Testlocked_factions:testCreationChecksTheActiveBanSchemeAndHidesWildCou
   end
 end
 
+function Testlocked_factions:testOfferLimitsAndSavedLandlordBonuses()
+  local W = require "ui_emu.preferences"
+  local key = Locked.extraOffersKey
+  local function rows(mode, settings)
+    local result = {}
+    for _, group in ipairs(W.toQmlData(Fk.game_modes[mode].ui_settings, { _mode = settings })) do
+      for _, row in ipairs(group._children) do
+        if row._settingsKey then result[row._settingsKey] = row end
+      end
+    end
+    return result
+  end
+  for _, name in ipairs(Modes.names) do
+    local row = rows(name, {}).qiao_offer_count
+    lu.assertEquals({ row.to, row.value }, Modes.isLocked(name) and {6, 5} or {12, 7})
+  end
+  local bonus = rows(Modes.landlord, {})[key]
+  lu.assertEquals({ bonus.from, bonus.to, bonus.value, bonus.editable }, { 0, 3, 2, true })
+  for _, pair in ipairs({ {false, 0}, {true, 2}, {-1, 0}, {0, 0}, {1, 1}, {3, 3}, {4, 3} }) do
+    lu.assertEquals(rows(Modes.landlord, { [key] = pair[1] })[key].value, pair[2])
+  end
+  startRoom(3, nil, { generalTimeout = 1, qiao_offer_count = 6, [key] = 3,
+    [Locked.extraSkillKey] = true }, nil, false, Modes.landlord, true)
+end
+
 function Testlocked_factions:testDraftKeepsEqualFarmerOffersAndTwoExtraLandlordOffers()
   __dofile("../../../tests/support/qiao_content.lua")
   local players = { {}, {}, {} }
@@ -330,6 +356,10 @@ function Testlocked_factions:testDraftKeepsEqualFarmerOffersAndTwoExtraLandlordO
   table.removeOne(tight.kept, "qiao_test__wei_4")
   lu.assertFalse(Locked.canDeal(tight, 3, false, false, Modes.landlord, true))
   lu.assertTrue(Locked.canDeal(tight, 3, false, false, Modes.landlord, false))
+  lu.assertTrue(Locked.canDeal(tight, 3, false, false, Modes.landlord, 0))
+  lu.assertFalse(Locked.canDeal(tight, 3, false, false, Modes.landlord, 1))
+  lu.assertTrue(Locked.canDeal(plan(5), 3, false, false, Modes.landlord, 3))
+  lu.assertFalse(Locked.canDeal(plan(4), 3, false, false, Modes.landlord, 3))
 end
 
 function Testlocked_factions:testServerRejectsRuleThatDoesNotMatchActualSeats()
@@ -902,8 +932,8 @@ function Testlocked_factions:testCollectionFactionSettingsAndRotation()
       end
     end
   end
-  lu.assertEquals(configuredOffers(modeSettings), { 2, 5, 5 })
-  lu.assertEquals(configuredOffers({ qiao_faction_ban_enabled = false, qiao_offer_count = 3 }), { 2, 5, 3 })
+  lu.assertEquals(configuredOffers(modeSettings), { 2, 6, 6 })
+  lu.assertEquals(configuredOffers({ qiao_faction_ban_enabled = false, qiao_offer_count = 3 }), { 2, 6, 3 })
   lu.assertEquals(room:getBanner("qiao_candidate_kingdoms"), { "wei", "shu", "wu", "qun", "han" })
   lu.assertEquals(room:getTag("qiao_rotation_banned_kingdoms"), { "wei" })
   lu.assertFalse(table.contains(room:getBanner("all_kingdoms"), "wei"))

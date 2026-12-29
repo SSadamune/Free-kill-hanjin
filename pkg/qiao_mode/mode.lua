@@ -73,12 +73,6 @@ local function canPair(room, main, deputy)
   return Selection.canPair(room, main, deputy)
 end
 
-local MAX_OFFERS = 10
-
-local function offerCount(value, minimum, maximum)
-  return math.max(minimum, math.min(value or 7, maximum))
-end
-
 -- Before the server draws faction bans, reject pools that cannot support any
 -- legal pair of factions. The server still checks its actual post-ban pool.
 local function canDealLocked(name, settings, getSetting, config, rule)
@@ -158,7 +152,11 @@ end
 function M.create(base, name)
   local locked = Modes.isLocked(name)
   local fixedCapacity = Locked.roomSizes[name]
-  local maxOffers = locked and 5 or MAX_OFFERS
+  local maxOffers = locked and 6 or 12
+  local defaultOffers = locked and 5 or 7
+  local function offerCount(value, minimum)
+    return math.max(minimum, math.min(math.floor(tonumber(value) or defaultOffers), maxOffers))
+  end
   local collection = name == Modes.collection or locked
   local function resolveSettings(getSetting)
     if collection then
@@ -231,7 +229,7 @@ function M.create(base, name)
       local plan = Versions.plan(room, room.general_pile, previous, cap, pick, getGeneral,
         { candidates = config.candidates, limit = config.limit, guestReplacement = Guest.replacementEnabled(room) })
       local minOffers = locked and 2 or config.limit + 1
-      local count = offerCount(room:getSettings("qiao_offer_count"), minOffers, maxOffers)
+      local count = offerCount(room:getSettings("qiao_offer_count"), minOffers)
       local offers, assigned
       if locked then
         plan.kept = table.filter(plan.kept, function(name)
@@ -593,7 +591,7 @@ function M.create(base, name)
       to = maxOffers,
       editable = true,
       value = function(settings)
-        return offerCount(modeOf(settings).qiao_offer_count, uiMinOffers(settings), maxOffers)
+        return offerCount(modeOf(settings).qiao_offer_count, uiMinOffers(settings))
       end,
     },
     W.SpinRow {
@@ -678,9 +676,10 @@ function M.create(base, name)
   if name == Modes.landlord then
     table.insert(settings, 3, W.PreferenceGroup {
       title = "qiao_landlord_privileges",
-      W.SwitchRow {
+      W.SpinRow {
         _settingsKey = Locked.extraOffersKey, title = Locked.extraOffersKey,
-        value = function(settings) return modeOf(settings)[Locked.extraOffersKey] ~= false end,
+        from = 0, to = Locked.maxExtraOffers, editable = true,
+        value = function(settings) return Locked.extraOfferCount(modeOf(settings)[Locked.extraOffersKey]) end,
       },
       W.SwitchRow {
         _settingsKey = Locked.skillsKey, title = Locked.skillsKey,
