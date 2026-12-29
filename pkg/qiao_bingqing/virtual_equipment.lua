@@ -1,4 +1,20 @@
+local Present = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 local M = {}
+
+-- 〖养刀〗的攻击范围、装备技与头像共用同一批并列武器。
+function M.longestWeapons(p)
+  local best, weapons = 0, {}
+  if not Present.isPresent(p) or #p:getEquipments(Card.SubtypeWeapon) > 0 then return best, weapons end
+  for _, owner in ipairs(Fk:currentRoom():getPresentPlayers()) do
+    for _, id in ipairs(owner:getEquipments(Card.SubtypeWeapon)) do
+      local card = owner:getVirtualEquip(id) or Fk:getCardById(id)
+      local range = card:getAttackRange(owner)
+      if range > best then best, weapons = range, {} end
+      if range == best then table.insert(weapons, card) end
+    end
+  end
+  return best, weapons
+end
 
 function M.skillNames(cards, player)
   local names = {}

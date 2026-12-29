@@ -892,6 +892,80 @@ local function withBajiaReveal(room, yang, accept, fn)
   return asks
 end
 
+local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+local function owned(player)
+  return table.find(Status.forPlayer(player), function(entry) return entry.action == "derivedSkills" end)
+end
+
+function T:testBajiaSharesOwnedLabelWithGeneralAndEquipmentSkills()
+  run(function(room, yang, ally, source, enemy)
+    general(room, yang, "han043")
+    local clientRoom = __dofile("../../../tests/support/client_room.lua")
+    lu.assertTrue(Status.watches(Yu.mark))
+    lu.assertTrue(Status.watchesSkill(bajia))
+    local horse = room:printCard("qiao__chitu", Card.Heart, 5)
+    local sword = room:printCard("qiao__qinggang_sword", Card.Spade, 6)
+    room:moveCardIntoEquip(source, horse.id)
+    room:moveCardIntoEquip(source, sword.id)
+    pickYu(room, yang, source, horse)
+    lu.assertEquals(owned(ally).value, "赤兔")
+    pickYu(room, yang, source, sword)
+    clientRoom.run(room, function(players)
+      local label = owned(players[ally.seat])
+      lu.assertEquals({label.title, label.value}, {"拥有", "赤兔 青釭剑"})
+      for i, card in ipairs({horse, sword}) do
+        local row = label.skills[i]
+        lu.assertEquals(row.description, Fk:getDescription(card.name))
+        lu.assertStrContains(row.heading, Fk:translate("seat#" .. yang.seat) .. "〖拔驾〗")
+      end
+      lu.assertNil(owned(players[yang.seat]))
+      lu.assertNil(owned(players[enemy.seat]))
+    end)
+    room:handleAddLoseSkills(ally, "qiao__skill_shu003_1", nil, false, true)
+    lu.assertEquals(owned(ally).value, "衍生技能×3")
+    room:throwCard(horse, "test", yang, yang)
+    lu.assertEquals(owned(ally).value, "咆哮 青釭剑")
+    room:throwCard(sword, "test", yang, yang)
+    lu.assertEquals(owned(ally).value, "咆哮")
+  end)
+end
+
+function T:testExtraEquipmentSkillsUseCardNamesWithoutCountingPhysicalEquipment()
+  run(function(room, p)
+    for _, name in ipairs({ "qiao__chitu", "qiao__qinggang_sword", "qiao__zixing", "qiao__luminous_pearl" }) do
+      local card = room:printCard(name, Card.Heart, 5)
+      local skill = card:getEquipSkills(p)[1].name
+      room:moveCardIntoEquip(p, card.id)
+      lu.assertNil(owned(p))
+      room:throwCard(card, "test", p, p)
+      room:handleAddLoseSkills(p, skill, "qiao__skill_shu003_1", false, true)
+      local label = owned(p)
+      lu.assertEquals(label.value, Fk:translate(name))
+      lu.assertEquals(label.skills[1].description, Fk:getDescription(name))
+      lu.assertStrContains(label.skills[1].heading, "自己的〖咆哮〗")
+      room:handleAddLoseSkills(p, "-" .. skill, "qiao__skill_shu003_1", false, true)
+      lu.assertNil(owned(p))
+    end
+  end)
+end
+
+function T:testDirectEquipmentAndVirtualEquipmentMergeSources()
+  run(function(room, p)
+    room:handleAddLoseSkills(p, "qiao__eight_diagram_skill", nil, false, true)
+    lu.assertEquals(owned(p).value, "八卦阵")
+    lu.assertStrContains(owned(p).skills[1].heading, "直接获得")
+    room:handleAddLoseSkills(p, "qiao__skill_shu011_1", nil, false, true)
+    local entry = owned(p)
+    lu.assertEquals(#entry.skills, 2)
+    lu.assertStrContains(entry.skills[1].heading, "自己的〖八阵〗")
+    lu.assertStrContains(entry.skills[1].heading, "另有直接获得")
+    room:handleAddLoseSkills(p, "-qiao__skill_shu011_1", nil, false, true)
+    lu.assertEquals(owned(p).value, "八卦阵")
+    room:handleAddLoseSkills(p, "-qiao__eight_diagram_skill", nil, false, true)
+    lu.assertNil(owned(p))
+  end)
+end
+
 function T:testBajiaYuPersistsAndBothSharedEffectsRequireShownEffectiveSkill()
   run(function(room, yang, ally, source, enemy)
     general(room, yang, "han043")
@@ -911,6 +985,9 @@ function T:testBajiaYuPersistsAndBothSharedEffectsRequireShownEffectiveSkill()
       lu.assertEquals(ally:hasSkill(sword:getEquipSkills(ally)[1]), active)
       lu.assertEquals(ally:hasSkill(armour:getEquipSkills(ally)[1]), active and both)
       lu.assertEquals(#Yu.cards(yang), both and 2 or 1)
+      local entry = owned(ally)
+      lu.assertEquals(entry and #entry.skills or 0, active and (both and 2 or 1) or 0)
+      if active then lu.assertEquals(entry.skills[1].name, "赤霄剑") end
       lu.assertEquals(sword:getMark("@qiao_bajia_yu"), 1)
     end
     check(true, false)

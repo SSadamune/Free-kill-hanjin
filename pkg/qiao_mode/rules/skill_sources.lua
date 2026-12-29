@@ -98,7 +98,8 @@ function M.install(room)
         source = M.DIRECT
       end
       local result = addPrinted(self, skill, source)
-      if source and Modes.inRoom(self.room) then
+      local root = object and object:getSkeleton()
+      if (source or (root and root.attached_equip)) and Modes.inRoom(self.room) then
         Derived.added(self, object, skillObject(source))
       end
       return result

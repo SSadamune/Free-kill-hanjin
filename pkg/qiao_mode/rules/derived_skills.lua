@@ -1,5 +1,6 @@
 -- 服务端保留授予时的角色。客户端只收到公开的技能、来源技及角色 ID，
 -- 不依赖原生 AddSkill（没有来源），也不从当前武将牌反推授予者。
+local Equipment = require "packages.qiao.pkg.qiao_mode.rules.derived_equipment"
 local Public = require "packages.qiao.pkg.qiao_mode.rules.public_state"
 local M = { MARK = "qiao_derived_skills" }
 
@@ -19,19 +20,21 @@ local function publish(player)
   local rows = {}
   for _, entry in ipairs(player.tag.qiaoDerivedSkills or {}) do
     for _, id in ipairs(entry.owners) do
-      table.insert(rows, { skill = Same.canonicalHistoryKey(entry.name), via = entry.via, from = id })
+      table.insert(rows, { skill = entry.equipment or Same.canonicalHistoryKey(entry.name), via = entry.via, from = id })
     end
   end
   Public.setPlayerMark(player.room, player, M.MARK, #rows > 0 and rows or 0)
 end
 
 -- 每个引擎来源对应一份授技，阵法等同一来源可同时由多人提供。
-function M.record(player, name, source, via, owners)
-  local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
-  source = source or Sources.DIRECT
-  local skill = Fk.skills[name]
-  if not table.contains(player.derivative_skills[Fk.skills[source]] or {}, skill)
-    or not Sources.isGeneralSkill(skill, player) then return end
+local function stillGranted(player, name, source)
+  local list = source and player.derivative_skills[Fk.skills[source]]
+  if not source then list = player.player_skills end
+  return table.contains(list or {}, Fk.skills[name])
+end
+
+local function record(player, name, source, via, owners, equipment)
+  if not stillGranted(player, name, source) then return end
   local entries = player.tag.qiaoDerivedSkills or {}
   player.tag.qiaoDerivedSkills = entries
   local entry = table.find(entries, function(e) return e.name == name and e.source == source end)
@@ -39,20 +42,32 @@ function M.record(player, name, source, via, owners)
     entry = { name = name, source = source }
     table.insert(entries, entry)
   end
-  entry.via, entry.owners = via, owners
+  entry.via, entry.owners, entry.equipment = via, owners, equipment
   publish(player)
+end
+
+function M.record(player, name, source, via, owners)
+  local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
+  source = source or Sources.DIRECT
+  local equipment = Equipment.extraCard(player, Fk.skills[name], Fk.skills[source])
+  if equipment or Sources.isGeneralSkill(Fk.skills[name], player) then
+    record(player, name, source, via, owners, equipment)
+  end
 end
 
 -- 通常以授予技能自身为引擎来源。特殊记账来源和持续改变的授予者
 -- 由对应结算模块提供，不把内部清理技能名发给客户端。
 function M.added(player, skill, source)
   local Sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
-  if source == skill or explicit[source.name] or source.name:startsWith("#")
+  local equipment = Equipment.extraCard(player, skill, source)
+  if not source and not equipment then return end
+  if source and (source == skill or explicit[source.name] or source.name:startsWith("#")
     or source.name == require("packages.qiao.pkg.qiao_mode.rules.general_card_skills").SOURCE
-    or not Sources.isGeneralSkill(skill, player)
+    or not (equipment or Sources.isGeneralSkill(skill, player))
     or skill.name == "qiao__skill_shu010_1_recast" or skill.name == "qiao__bafang_convert"
-    or require("packages.qiao.pkg.qiao_mode.rules.lord_flag_display").flags[skill.name] then return end
-  local via = source.name
+    or require("packages.qiao.pkg.qiao_mode.rules.lord_flag_display").flags[skill.name]) then return end
+  local origin = source and source.name
+  local via = origin
   if via == "qiao__wu010_hunshang_cleanup" then
     via = "qiao__skill_wu010_3"
   elseif via == Sources.DIRECT then
@@ -62,10 +77,10 @@ function M.added(player, skill, source)
   if event and event.event == GameEvent.SkillEffect then
     local root = event.data.skill:getSkeleton()
     if root and (root.name == via or not via and Sources.isGeneralSkill(Fk.skills[root.name], event.data.who)) then
-      return M.record(player, skill.name, source.name, root.name, { event.data.who.id })
+      return record(player, skill.name, origin, root.name, { event.data.who.id }, equipment)
     end
   end
-  M.record(player, skill.name, source.name, via, { player.id })
+  record(player, skill.name, origin, via, { player.id }, equipment)
 end
 
 -- 换将导致一项授技改用独立计次实例时，公开的名称和来源都不变。
@@ -81,7 +96,7 @@ function M.prune(player)
   if not entries then return end
   for i = #entries, 1, -1 do
     local e = entries[i]
-    if not table.contains(player.derivative_skills[Fk.skills[e.source]] or {}, Fk.skills[e.name]) then
+    if not stillGranted(player, e.name, e.source) then
       table.remove(entries, i)
     end
   end

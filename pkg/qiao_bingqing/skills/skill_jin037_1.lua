@@ -1,22 +1,9 @@
 local PublicSkills = require "packages.qiao.pkg.qiao_mode.rules.public_skills"
-local S = require "packages.qiao.pkg.qiao_bingqing.shi"
 local VirtualEquip = require "packages.qiao.pkg.qiao_bingqing.virtual_equipment"
 local H = require "packages.hegemony.util"
 local skill = fk.CreateSkill { name = "qiao__skill_jin037_1", tags = { Skill.Compulsory } }
 local mark = "qiao_yangdao_grants"
-local function weapons(p)
-  local best, weapons = 0, {}
-  if not S.present(p) or #p:getEquipments(Card.SubtypeWeapon) > 0 then return best, weapons end
-  for _, owner in ipairs(Fk:currentRoom():getPresentPlayers()) do
-    for _, id in ipairs(owner:getEquipments(Card.SubtypeWeapon)) do
-      local card = owner:getVirtualEquip(id) or Fk:getCardById(id)
-      local range = card:getAttackRange(owner)
-      if range > best then best, weapons = range, {} end
-      if range == best then table.insert(weapons, card) end
-    end
-  end
-  return best, weapons
-end
+local weapons = VirtualEquip.longestWeapons
 skill:addEffect("atkrange", {
   virtual_weapon_func = function(self, p)
     if PublicSkills.isShown(p, skill.name) then local range = weapons(p); return range end

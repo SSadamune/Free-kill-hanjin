@@ -22,12 +22,15 @@ function M.cards(p)
   return list
 end
 
-function M.shared(p, raw)
+function M.shared(p, raw, visit)
   local cards = {}
   if not S.present(p) then return cards end
   for _, source in ipairs(Fk:currentRoom():getPresentPlayers()) do
     if source ~= p and source:getMark(M.mark) ~= 0 and S.allies(source, p) and source:hasShownSkill(M.skill, raw) then
-      table.insertTable(cards, M.cards(source))
+      for _, card in ipairs(M.cards(source)) do
+        table.insert(cards, card)
+        if visit then visit(card, source) end
+      end
     end
   end
   return cards

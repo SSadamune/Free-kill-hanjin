@@ -184,10 +184,17 @@ function T:testYangdaoGrantsTiedWeaponsButNeverCreatesEquipment()
     room:moveCardTo(blade, Card.PlayerEquip, b, fk.ReasonPut)
     lu.assertEquals(p:getAttackRange(), 3)
     lu.assertEquals(#p:getEquipments(Card.SubtypeWeapon), 0)
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function label()
+      return table.find(Status.forPlayer(p), function(entry) return entry.action == "derivedSkills" end)
+    end
+    lu.assertEquals(label().value, "丈八蛇矛 青龙偃月刀")
+    lu.assertStrContains(label().skills[1].heading, "自己的〖养刀〗")
     for _, card in ipairs({ spear, blade }) do
       for _, sk in ipairs(card:getEquipSkills(p)) do lu.assertTrue(p:hasSkill(sk.name), sk.name) end
     end
     room:throwCard(spear, "test", a, a)
+    lu.assertEquals(label().value, "青龙偃月刀")
     for _, sk in ipairs(spear:getEquipSkills(p)) do lu.assertFalse(p:hasSkill(sk.name)) end
   end)
 end

@@ -347,6 +347,9 @@ function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
   -- 伪帝：场上无实体玉玺 -> 视为装备玉玺（大势力 + 摸牌+1）；实体玉玺入场后立即让位
   inRoom(function()
     lu.assertTrue(Quan.virtualJadeSealActive(yuanshu, room()))
+    local label = table.find(SkillStatus.forPlayer(yuanshu), function(entry) return entry.action == "derivedSkills" end)
+    lu.assertEquals(label.value, "玉玺")
+    lu.assertStrContains(label.skills[1].heading, "自己的〖伪帝〗")
     lu.assertTrue(H.isBigKingdomPlayer(yuanshu), "无实体玉玺时伪帝应为大势力")
     local drawData = { n = 2 }
     room().logic:trigger(fk.DrawNCards, yuanshu, drawData)
@@ -355,6 +358,7 @@ function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
   local seal = equip(drawnTarget, "qiao__jade_seal", Card.Club, 12)
   inRoom(function()
     lu.assertFalse(Quan.virtualJadeSealActive(yuanshu, room()), "实体玉玺在场时伪帝让位")
+    lu.assertNil(table.find(SkillStatus.forPlayer(yuanshu), function(entry) return entry.action == "derivedSkills" end))
     local drawData = { n = 2 }
     room().logic:trigger(fk.DrawNCards, yuanshu, drawData)
     lu.assertEquals(drawData.n, 2, "实体玉玺在场时伪帝不再+1摸牌")

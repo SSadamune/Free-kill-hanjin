@@ -19,6 +19,7 @@ local BuchenMiddle = require "packages.qiao.pkg.qiao_buchen.middle.common"
 local SunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
 local GongsunYuan = require "packages.qiao.pkg.qiao_buchen.gongsunyuan"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Equipment = require "packages.qiao.pkg.qiao_mode.rules.derived_equipment"
 local Derived = require "packages.qiao.pkg.qiao_mode.rules.derived_skills"
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
 local Text = require "packages.qiao.pkg.qiao_mode.portrait_text"
@@ -59,7 +60,7 @@ local tushe = "qiao__skill_am_qunhan068_2"
 local tunchu = "qiao__skill_shu060_1"
 
 function M.watchesSkill(skillName)
-  return skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
+  return Equipment.watchesSkill(skillName) or skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
     or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
     or skillName == ZANSHI_SKILL or skillName == "qiao__skill_shu039_2" or skillName == HanLord.ZHUANPENG
@@ -345,6 +346,7 @@ local watched = {
   [Duanchang.PRIVATE_MARK] = true,
   ["@qiao_zhongping_cards"] = true, -- 技能卡由「拥有」汇总，拦截原生标记。
   [Derived.MARK] = true,
+  [require("packages.qiao.pkg.qiao_bingqing.bajia").mark] = true,
   [Locked.extraSkillKey] = true,
   [ZANSHI_USED] = true,
   [ZANSHI_DECREASE] = true,
@@ -472,17 +474,6 @@ local function appendCardCount(states, player, own)
   end
 end
 
-local function appendAnguo(states, player)
-  local state = player:getMark("qiao_sp_anguo_state")
-  if type(state) ~= "table" then return end
-  for _, cardName in ipairs(state.equips or {}) do
-    local label = Fk:translate(cardName)
-    append(states, "qiao_sp_anguo_equip_" .. cardName, "qiao__skill_wu037_1",
-      ("视为装备着【%s】。"):format(label),
-      label)
-  end
-end
-
 local function visiblePileIds(player, pileName)
   local pile = player:getPile(pileName)
   if #pile == 0 then return {} end
@@ -590,7 +581,8 @@ local function appendGeneralPile(states, player, mark)
 end
 
 local function appendDerived(states, player)
-  local grants = player:getTableMark(Derived.MARK)
+  local grants = table.simpleClone(player:getTableMark(Derived.MARK))
+  Equipment.appendVirtual(grants, player)
   if #grants == 0 then return end
   local room = Fk:currentRoom()
   local skills, names, byId = {}, {}, {}
@@ -670,7 +662,6 @@ function M.forPlayer(player, own)
     end
   end
   Attributes.append(states, player)
-  appendAnguo(states, player)
   appendYinbing(states, player)
   appendDuanchang(states, player, own)
   if PublicSkills.isShown(player, tunchu) and #player:getPile("qiao_sp_liang") > 0 then
