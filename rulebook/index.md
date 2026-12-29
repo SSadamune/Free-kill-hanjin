@@ -4,6 +4,20 @@
 
 ## 内容规则试稿
 
+### 游戏牌
+
+[汉晋游戏牌目录及通则](content/cards/README.md)收录83个牌目，含7项基本牌、35项锦囊牌、41项装备牌。各牌目列实体牌位，属性【杀】和国【无懈可击】分列。
+
+| 类别 | 分册 |
+| --- | --- |
+| 基本牌 | [基本牌](content/cards/basic.md) |
+| 锦囊牌 | [普通锦囊](content/cards/tricks.md) · [延时锦囊](content/cards/delayed.md) · [势力锦囊与“诏书”](content/cards/faction.md) |
+| 装备牌 | [武器](content/cards/weapons.md) · [防具](content/cards/armor.md) · [坐骑](content/cards/mounts.md) · [宝物](content/cards/treasures.md) |
+
+[牌位与替换](content/cards/README.md#牌位与替换) · [应变与合纵](content/cards/README.md#应变与合纵) · [使用与结算](content/cards/README.md#使用与结算) · [装备与换装](content/cards/README.md#装备与换装)
+
+### 武将牌
+
 现有试稿共142张武将牌、272个具名技能条目，另有20种翼从。标准包90张、160项。阵、势、变、权每包12张普通武将牌和1张君主武将牌，分别为31、30、26、25项。按武将分别计入独立列出的后天技能，引用已有条文、君主大旗及①②等分项不另计。下列前十号复核只涵盖六势力各001～010，共60张、108项。
 
 [前十号武将裁定记录](content/generals/review.md) · [发动消耗复核](content/generals/cost-review.md) · [内容条文的取舍](writing-guide.md#内容条文的取舍)
@@ -136,7 +150,7 @@
 - [选择：1.……；2.……](terms/description-terms/choose.md)
 - [A令B](terms/description-terms/cmd.md)
 - [▶](terms/description-terms/cost_effect.md)
-- [造成（或受到）……点普通/火焰/雷电伤害](terms/description-terms/damage.md)
+- [造成（或受到）……点普通/火焰/雷电/冰冻伤害](terms/description-terms/damage.md)
 - [大势力](terms/description-terms/dashili.md)
 - [→](terms/description-terms/delayed.md)
 - [牌堆里的第……张&lt;一张牌&gt;](terms/description-terms/draw_xth.md)

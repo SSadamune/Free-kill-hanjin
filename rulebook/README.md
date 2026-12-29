@@ -8,6 +8,7 @@
 
 - [写法规范草案](writing-guide.md)及[《三国杀官方规则集 V2.2》转写与页图](../assets/docs/sgs-v2.2/README.md)。这份扫描本单独登记，现有底稿的来源副本仍见上文。
 - [条文与术语索引](index.md)
+- [汉晋游戏牌目录及通则](content/cards/README.md)
 - [定义与结算原则](definitions/settlement-principles.md)
 - [描述术语示例：某人的牌](terms/description-terms/limit_card.md)
 - [技能使用事件](events/use-skill.md)
