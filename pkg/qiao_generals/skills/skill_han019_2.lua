@@ -1,7 +1,8 @@
 -- HAN019 吉平 · 蛊毒
 --
 -- 每回合一次，防止其他角色的一次整次回复；当前回合结束其失去1点体力，若仍
--- 存活，移除提供此技能的这张将牌。延时记录由独立静态规则执行。
+-- 存活，移除来源武将牌。地主第三槽改为失去技能，发动时确定来源。
+local Privileges = require "packages.qiao.pkg.qiao_mode.rules.landlord_privileges"
 local skill = fk.CreateSkill {
   name = "qiao__skill_han019_2",
 }
@@ -49,16 +50,20 @@ skill:addEffect(fk.PreHpRecover, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     data:preventRecover()
-    local name, isDeputy = sourceGeneral(player)
+    local extra = Privileges.hasExtraSkill(player, skill.name)
+    local name, isDeputy
+    if not extra then name, isDeputy = sourceGeneral(player) end
     ensureRule(room)
     local list = room:getTag(PENDING) or {}
     table.insert(list, {
       holder = player.id,
+      extra = extra,
       target = target.id,
       source = name,
       isDeputy = isDeputy,
     })
     room:setTag(PENDING, list)
+    if extra then room:addPlayerMark(target, "qiao_gudu_extra-turn", 1) end
     room:addPlayerMark(target, "qiao_gudu_pending-turn", 1)
   end,
 })

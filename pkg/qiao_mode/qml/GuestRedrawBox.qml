@@ -232,6 +232,7 @@ GraphicsBox {
       Row {
         id: resultArea
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: root.skillChoices ? 24 : 0
         anchors.top: parent.top
         spacing: 10
 
@@ -260,13 +261,12 @@ GraphicsBox {
             height: root.cardHeight
             radius: 3
             color: "#1D1E19"
-            border.color: root.draggingCard?.canOfferSkill ? "#ffda87" : "#92774f"
             Text {
               anchors.centerIn: parent
               visible: root.extraIndex < 0
               text: "额外技能\n（可选）"
               horizontalAlignment: Text.AlignHCenter
-              color: "#edd4a2"
+              color: root.draggingCard?.canOfferSkill ? "#ffda87" : "#b4ab99"
               font.pixelSize: 16
             }
           }

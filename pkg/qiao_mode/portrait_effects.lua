@@ -155,7 +155,13 @@ local entries = {
   { "qiao_lieyi_prevent-turn", "qiao__skill_han019_1", function(_, player)
     return "防止" .. seat(player) .. "造成的伤害。"
   end },
-  { "qiao_gudu_pending-turn", "qiao__skill_han019_2", function(value)
+  { "qiao_gudu_pending-turn", "qiao__skill_han019_2", function(value, player)
+    local extra = player:getMark("qiao_gudu_extra-turn")
+    if extra > 0 then
+      local cost = extra == value and "地主失去额外技能〖蛊毒〗" or
+        "发动者移除来源武将牌，地主的额外技能改为失去〖蛊毒〗"
+      return ("本回合结束时，失去1点体力，若仍存活，%s。共%d次。"):format(cost, value)
+    end
     return ("本回合结束时，失去1点体力，若仍存活，移除发动〖蛊毒〗的武将牌。共%d次。")
       :format(value)
   end },

@@ -1,6 +1,7 @@
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
 local Cards = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
 local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+local Privileges = require "packages.qiao.pkg.qiao_mode.rules.landlord_privileges"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_shu012_3",
@@ -12,7 +13,9 @@ local GUANXING = "qiao__skill_shu004_1"
 local INSTANCE = GUANXING .. "_chengzhi"
 local BONUS = "qiao__skill_shu012_3-guanxing-bonus"
 
+-- 地主直接获得的〖承志〗不依附实际副将，发动其〖观星〗也不明置副将。
 SameName.addCardInstance(GUANXING, INSTANCE, function(player)
+  if Privileges.hasExtraSkill(player, skill.name) then return nil end
   return Exchange.actualGeneral(player, true)
 end)
 
@@ -20,8 +23,9 @@ local function sync(player, lost)
   local room = player.room
   local source = Fk.skills[skill.name]
   local deputy = Exchange.actualGeneral(player, true)
-  local shown = Exchange.isRevealed(player, true)
-  local available = not (lost or player.dead) and Exchange.cardProvidesSkill(room, deputy, skill.name)
+  local extra = Privileges.hasExtraSkill(player, skill.name)
+  local shown = extra or Exchange.isRevealed(player, true)
+  local available = not (lost or player.dead) and (extra or Exchange.cardProvidesSkill(room, deputy, skill.name))
     and (not shown or player:hasSkill(source, true, true))
   local main = Exchange.publicGeneral(player, false)
   local mainProvides = Exchange.isRevealed(player, false) and Exchange.cardProvidesSkill(room, main, GUANXING)

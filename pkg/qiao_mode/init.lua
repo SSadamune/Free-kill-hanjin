@@ -81,7 +81,7 @@ Fk:loadTranslationTable {
   ["qiao_landlord_skills"] = "拥有技能〖飞扬〗〖跋扈〗",
   ["qiao_landlord_wild_mark"] = "获得一枚野心家标记",
   ["qiao_landlord_extra_skill"] = "额外技能",
-  ["help: qiao_landlord_extra_skill"] = "选将阶段，获得备选武将牌的一个无标签或仅有锁定技标签的技能。",
+  ["help: qiao_landlord_extra_skill"] = "选将阶段，你可以从剩余备选武将牌中获得一个武将技能（部分技能除外）。",
   ["#QiaoExtraSkillChosen"] = "%from 通过地主特权「额外技能」选择了 %arg，获得了〖%arg2〗",
   ["qiao_farmer_privileges"] = "农民特权",
   ["qiao_farmer_retinue"] = "额外兵种",

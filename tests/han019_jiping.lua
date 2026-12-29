@@ -107,6 +107,8 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
       room:recover { who = target, num = 1, recoverBy = target, skillName = "test" }
       lu.assertEquals(guduStatus().value, "")
       lu.assertNotStrContains(guduStatus().description, "吉平")
+      lu.assertStrContains(guduStatus().description, "移除发动〖蛊毒〗的武将牌")
+      lu.assertNotStrContains(guduStatus().description, "地主")
       skill_test.withSkillRequests(room, "trigger", {
         askToChoices = function(self, who, params)
           lu.assertIs(who, target)

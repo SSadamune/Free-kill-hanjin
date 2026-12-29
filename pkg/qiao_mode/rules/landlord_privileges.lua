@@ -1,4 +1,5 @@
 local Locked = require "packages.qiao.pkg.qiao_mode.rules.locked_factions"
+local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
 local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
 local Instances = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
 local Retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
@@ -31,17 +32,44 @@ function M.prepare(room, kingdom)
   room:setTag(Locked.retinueKey, room:tableRandomPick(pool, 1)[1])
 end
 
+-- 第三张牌不入场。按技能 ID 登记对所属武将牌的操作，含有条件的后续结算。
+-- 〖济世〗、〖径出〗、〖铁脊〗仅附带可选交换，无来源武将牌时照常结算其余效果。
+local needsOwnGeneral = {
+  qiao__skill_han004_1 = true, -- 滔乱：明置
+  qiao__skill_han038_1 = true, -- 劫君：明置
+  qiao__skill_weiwu050_2 = true, -- 举义：仅在此武将牌首次明置后发动
+  qiao__skill_em_han001_1 = true, -- 初平：明置后取得诏书
+  qiao__skill_han043_1 = true, -- 拔驾：明置、暗置
+  qiao__skill_jin045_2 = true, -- 飞渡：暗置
+  qiao__skill_qunwu254_2 = true, -- 恃力：暗置
+  qiao__skill_shu021_2 = true, -- 勇决：移除
+  qiao__skill_qun050_2 = true, -- 寄篱：移除
+  qiao__skill_jin027_2 = true, -- 祸埋：移除
+  qiao__skill_ys005_1 = true, -- 扶教：变更
+  qiao__skill_shuwei052_1 = true, -- 谏疏：交换或变更
+  qiao__skill_jin040_2 = true, -- 凌夺：交换
+}
+
+-- 服务端核对实际授予来源。〖蛊毒〗特许入选，延时结算时仅撤回此来源。
+function M.hasExtraSkill(player, id)
+  return player:getTableMark(Locked.extraSkillKey).skill == id
+    and Locked.isLandlord(Fk:currentRoom())
+    and table.contains(player.derivative_skills[Fk.skills[Sources.DIRECT]] or {}, Fk.skills[id])
+end
+
+function M.loseExtraSkill(room, player, id)
+  if not M.hasExtraSkill(player, id) then return end
+  player.tag[Locked.extraSkillKey] = nil
+  room:setPlayerMark(player, Locked.extraSkillKey, 0)
+  room:handleAddLoseSkills(player, "-" .. id, Sources.DIRECT)
+end
+
 function M.eligibleSkills(name)
   return table.filter(Fk.generals[name]:getSkillNameList(true), function(id)
     local skill = Fk.skills[id]
-    if not Sources.isGeneralSkill(skill) then return false end
-    for _, tag in ipairs(skill:getSkeleton().tags) do
-      if tag ~= Skill.Compulsory then return false end
-    end
-    -- 轮次技等牌面标签可能没有登记为引擎标签。
-    local text = Fk:translate(":" .. id, "zh_CN"):gsub("^锁定技，", "")
-    local first = text:match("^(.-)，")
-    return not first or not first:endsWith("技")
+    -- 仅有配将体力修正的奥秘技不能入选。兼有局内效果的副将技仍可选。
+    return Sources.isGeneralSkill(skill) and not skill:hasTag(Skill.MainPlace)
+      and not PairHp.YINGQI_SKILLS[id] and not PairHp.JINQI_SKILLS[id] and not needsOwnGeneral[id]
   end)
 end
 

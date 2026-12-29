@@ -3,6 +3,7 @@
 -- 若原位置已换成新将或士兵，则不操作原位置。
 local H = require "packages.hegemony.util"
 local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Privileges = require "packages.qiao.pkg.qiao_mode.rules.landlord_privileges"
 
 local PENDING = "qiao_han019_venom_pending"
 local skill = fk.CreateSkill { name = "qiao__han019_venom_rule" }
@@ -44,9 +45,13 @@ skill:addEffect(fk.TurnEnd, {
     local entry = table.find(list, function(item) return item.target == player.id end)
     table.removeOne(list, entry)
     room:setTag(PENDING, list)
+    if entry.extra then room:removePlayerMark(player, "qiao_gudu_extra-turn", 1) end
     room:removePlayerMark(player, "qiao_gudu_pending-turn", 1)
     room:loseHp(player, 1, "qiao__skill_han019_2")
-    if player:isAlive() then
+    if not player:isAlive() then return end
+    if entry.extra then
+      Privileges.loseExtraSkill(room, room:getPlayerById(entry.holder), "qiao__skill_han019_2")
+    else
       local owner, isDeputy = locateSource(room, entry.source)
       if owner ~= nil then H.removeGeneral(owner, isDeputy) end
     end
