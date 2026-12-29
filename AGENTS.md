@@ -19,9 +19,9 @@
 - `qiao_heg_mode` 是独立模式，正式武将和卡牌须独立创建。所有锦囊牌、装备牌一律按[汉晋版](docs/rules/card-deck.md#6-卡牌版本与结算)实现。新月杀同名牌可作为接口和可复用逻辑的参考，效果、边界与客户端描述须符合汉晋规则；汉晋资料缺失或冲突时在审阅中直接向用户确认。上游内容与测试占位内容不得直接填入正式将池或牌堆。
 - 势力禁选、跨局记录、野心家数量及装备/锦囊策略遵循 `docs/rules/faction-ban.md` 的 MUST 约束；实体规则可转换为等价程序流程。
 - 应变实现遵循 `docs/rules/adaptation.md`，使用汉晋应变 API，并区分 `isAdaptationCard` 与 `Triggered` 事件。上游应变参考源码位于 `.dev/reference/gamemode`，版本登记在 `dependencies.lock.json`，仅供核对。
-- 规则集开发期间，纯文档核对内容与引用，程序改动只跑与修改内容对应的局部测试，涉及公共结算也遵循此约定。仅当用户明确要求时才执行全量测试，提交或推送不视为要求全量。其他开发按[测试范围](docs/development/testing.md#按改动选择测试)执行。
+- 开发期间只做与本次修改相关的定向测试，纯文档核对内容、引用和链接。所有开发工作（含规则集、公共结算和跨模块改动）均按[测试范围](docs/development/testing.md#按改动选择测试)执行。仅在 PR 全部任务完成、准备请求审阅（Request review）时，才对最终版本运行全量测试，确认通过后再请求审阅。
 - 国战技能测试加入默认国战套件。汉晋技能 `addTest` 回调仅在汉晋测试房间运行，`--skills` 使用官方默认房间，仅用于工具或上游测试验证。按[三层测试](docs/development/testing.md#三层测试)选择核心行为、公共机制回归和风险边界，按实际风险补用例。
-- 已获授权时，每批通过对应验收即可提交、推送开发分支或现有 PR 的源分支。推送前全量已通过，且推送的代码、测试、依赖和运行配置与实测一致时，PR 直接引用原结果。发布分支按[Bug 处理工作流](docs/development/bug-workflow.md#4-验收与结案)验收。
+- 已获授权时，每批通过定向验收即可提交、推送开发分支或现有 PR 的源分支。提交、推送、创建或更新 PR、合入联测分支均不单独触发全量测试。发布分支按[Bug 处理工作流](docs/development/bug-workflow.md#4-验收与结案)验收。
 - 并行开发共享 `.dev/runtime` 时，须指定唯一测试执行者；其他批次不同时同步或启动该运行时。使用 `python scripts/test.py` 作为测试入口，具体调度、复用辅助与失败交回见 `docs/development/testing.md`。
 - 内容开发的拆批、关键接口前置审阅和审阅意见闭合遵循 `docs/development/README.md`。实现记录随有效结论原位更新；PR 正文和项目文档统一按[记录粒度](docs/development/README.md#记录粒度)保留合入前后的变化与最终验收。
 - `tests/support/qiao_content.lua` 为测试专用内容，不得发布。规则集[编纂进度](docs/rulebook/status.md)单独维护。实装与验证进度集中记录在 `docs/development/status.md`，接口及验收依据另见开发实现文档，对外说明须与当前实现一致。

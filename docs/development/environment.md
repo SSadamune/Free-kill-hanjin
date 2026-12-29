@@ -62,22 +62,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Action play
 
 在本仓库修改源文件。关闭开发版游戏后重新运行启动命令，同步会按相对路径覆盖开发版 `packages/qiao/` 中的对应文件。删除或重命名源文件后，仍需核对并清理开发副本中的旧文件。
 
-检查 Lua 语法并运行全部自动化测试。
+测试前关闭开发版游戏。开发期间只运行与本次修改相关的定向测试。以下示例检查 Lua 语法并运行应变专项。
 
 ```powershell
 python scripts/check_lua.py
-python scripts/test.py
+python scripts/test.py --file tests/adaptation.lua
 ```
 
-测试前关闭开发版游戏。默认全量按组运行，包含国战回归、汉晋公共规则、选将与开局场景，以及已实装武将和翼从的专项回归。查看各组时间预算、日志和失败重跑命令，见[全量分组与重跑](testing.md#全量分组与重跑)。单独运行某个测试文件时指定路径。
+仅在 PR 全部任务完成、准备请求审阅（Request review）时，才按[测试规范](testing.md#按改动选择测试)运行以下全量命令。各组时间预算、日志和失败重跑命令见[全量分组与重跑](testing.md#全量分组与重跑)。
 
 ```powershell
-python scripts/test.py --file tests/adaptation.lua
+python scripts/test.py
 ```
 
 测试入口会对共享运行时加进程间锁，占用时立即报告，不与另一轮测试同时同步或执行。新套件模板、公共夹具、请求辅助和串行调度要求见[测试规范](testing.md)。这些工具仅供开发，不进入用户安装包。
 
-VS Code 和 Cursor 均可通过“终端 → 运行任务”执行启动、同步、语法检查和自动化测试。界面、联网和断线重连表现仍需在游戏客户端人工验证。
+VS Code 和 Cursor 的“终端 → 运行任务”提供启动、同步和语法检查等操作。其中“平行时空：运行自动化测试”会执行全量测试，开发期间请在终端用 `--file` 或 `--group` 指定范围。界面、联网和断线重连表现仍需在游戏客户端人工验证。
 
 ## 构建用户安装包
 
