@@ -2,6 +2,7 @@
 --
 -- 追击者为同一围攻关系中未出首张【杀】的一席。
 local H = require "packages.hegemony.util"
+local present = require("packages.qiao.pkg.qiao_mode.rules.removed_targets").isPresent
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
 local skill = fk.CreateSkill {
@@ -9,70 +10,55 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
----@param player ServerPlayer
----@param use UseCardData
----@return ServerPlayer|nil
-local function followUp(player, use)
-  if use == nil or use.from == nil then return nil end
-  for _, to in ipairs(use.tos or {}) do
-    if to:isAlive() and not to:isRemoved() and H.inSiegeRelation(player, use.from, to) then
-      if player ~= use.from then return to, player end
-      for _, ally in ipairs(player.room:getOtherPlayers(player)) do
-        if not ally:isRemoved() and H.inSiegeRelation(player, ally, to) then return to, ally end
-      end
+local policy = C.default { min_targets = 1, max_targets = 1 }
+
+-- 四人局中同一追击者可能同时围攻两个目标，只发一次选牌选人请求。
+local function victims(player, use)
+  local ids = {}
+  for _, to in ipairs(use.tos) do
+    if present(to) and H.inSiegeRelation(use.from, player, to) then
+      table.insertIfNeed(ids, to.id)
     end
   end
-  return nil
-end
-
-local function askSlash(room, attacker, victim)
-  return C.askToUseCard(room, attacker, {
-    names = C.concreteNames("slash"), skill_name = skill.name,
-    prompt = "#qiao__skill_han014_2-slash::" .. victim.id, cancelable = true,
-    extra_data = { qiao_trigger_use = true, exclusive_targets = { victim.id } },
-  })
+  return ids
 end
 
 skill:addEffect(fk.CardUseFinished, {
   global = true,
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
-    if not player:hasSkill(skill.name) or player.dead then return false end
-    if data == nil or data.card == nil or data.card.trueName ~= "slash" then return false end
-    return player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
-      and followUp(player, data) ~= nil
+    if not data or not data.card or data.card.trueName ~= "slash" then return false end
+    local from = data.from
+    if player == from or not present(player) or not present(from) then return false end
+    -- 由引擎从当前回合角色起逐席触发。不能替另一席发动其暗置的技能。
+    if not from:hasShownSkill(skill.name) and not player:hasSkill(skill.name) then return false end
+    -- 发动记录属于实际追击者，全场共用。追加的【杀】结算前引擎已计次。
+    return not table.find(player.room.players, function(p)
+      return p:usedSkillTimes(skill.name, Player.HistoryTurn) > 0
+    end) and #victims(player, data) > 0
   end,
   on_cost = function(self, event, target, player, data)
-    local victim, attacker = followUp(player, data)
-    if victim == nil then return false end
-    local room = player.room
-    if attacker ~= player then
-      if not room:askToSkillInvoke(player, {
-        skill_name = skill.name, prompt = "#qiao_huyi-invite:" .. attacker.id .. ":" .. victim.id,
-      }) then return false end
-      event:setCostData(self, { attacker = attacker, victim = victim })
-      return true
-    end
-    local use = askSlash(room, attacker, victim)
-    if use == nil or #use.tos ~= 1 or use.tos[1] ~= victim then return false end
+    local ids = victims(player, data)
+    if #ids == 0 then return false end
+    local use = C.askToUseCard(player.room, player, {
+      names = C.concreteNames("slash"), skill_name = skill.name, policy = policy,
+      prompt = #ids == 1 and "#qiao__skill_han014_2-slash::" .. ids[1] or "#qiao_huyi-choose",
+      cancelable = true,
+      extra_data = { qiao_trigger_use = true, exclusive_targets = ids },
+    })
+    if not use then return false end
     event:setCostData(self, { use = use })
     return true
   end,
   on_use = function(self, event, target, player, data)
     player.room:setPlayerMark(player, "qiao_huyi_used-turn", 1)
-    local cost = event:getCostData(self)
-    if cost.use then C.useCard(player.room, player, cost.use)
-    elseif cost.attacker:isAlive() and not cost.attacker:isRemoved() and cost.victim:isAlive()
-      and not cost.victim:isRemoved() and H.inSiegeRelation(player, cost.attacker, cost.victim) then
-      local use = askSlash(player.room, cost.attacker, cost.victim)
-      if use and #use.tos == 1 and use.tos[1] == cost.victim then C.useCard(player.room, cost.attacker, use) end
-    end
+    C.useCard(player.room, player, event:getCostData(self).use, policy)
   end,
 })
 
 Fk:loadTranslationTable {
   ["qiao__skill_han014_2"] = "虎翼",
-  ["#qiao_huyi-invite"] = "虎翼：是否令 %src 对被围攻的 %dest 使用一张【杀】？",
+  ["#qiao_huyi-choose"] = "虎翼：对其中一名被围攻角色使用一张【杀】",
   [":qiao__skill_han014_2"] = "阵法技，每回合限一次，与你处于同一围攻关系的围攻角色对被围攻角色使用【杀】后，另一名围攻角色可以对被围攻角色使用一张【杀】。",
   ["#qiao__skill_han014_2-slash"] = "虎翼：对被围攻角色 %dest 使用一张【杀】",
 }

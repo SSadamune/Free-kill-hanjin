@@ -871,14 +871,14 @@ $$
 
 查一个技能可搜索技能名或 ID。技能的锁定标签不能代替这项判断，例如〖崩坏〗仍需要选择损失。暗将是否为防守明置另有[共用判断](#回合外因防守明置)。表内入口指向决策分派或实际发询问的规则，原生测试覆盖的场景另见[验证](#验证)。
 
-485 个武将及关联技能中，专门 403 项、部分 0 项、通用 15 项、自动 67 项、待补 0 项。按技能 ID 去重。「已接入」计入专门，「部分覆盖」计入部分，「共用」计入通用，「结算自动，应对已接入」计入自动。
+485 个武将及关联技能中，专门 402 项、部分 0 项、通用 16 项、自动 67 项、待补 0 项。按技能 ID 去重。「已接入」计入专门，「部分覆盖」计入部分，「共用」计入通用，「结算自动，应对已接入」计入自动。
 
 下表按技能首次列出的分包计数。跨包复用的同一个技能可在明细的「武将」栏查到所有持有者。
 
 | 分包 | 专门 | 部分 | 通用 | 自动 | 待补 | 技能数 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [标准](#标准包技能) | 131 | 0 | 7 | 18 | 0 | 156 |
-| [阵](#阵包技能) | 22 | 0 | 1 | 7 | 0 | 30 |
+| [阵](#阵包技能) | 21 | 0 | 2 | 7 | 0 | 30 |
 | [势](#势包技能) | 20 | 0 | 0 | 6 | 0 | 26 |
 | [变](#变包技能) | 23 | 0 | 0 | 2 | 0 | 25 |
 | [权](#权包技能) | 22 | 0 | 0 | 2 | 0 | 24 |
@@ -1058,7 +1058,7 @@ $$
 | EM_SHU001 刘备 | 〖天钺〗 `qiao__skill_em_shu001_2` | 自动 | 飞龙夺凤替代移动/摸牌自动结算。 | [skill_em_shu001_2](../../../pkg/qiao_generals/skills/skill_em_shu001_2.lua) |
 | EM_SHU001 刘备 | 〖激诏〗 `qiao__skill_em_shu001_3` | 专门 | 濒死自救与后续摸牌弃牌。 | [skill_effects](../../../pkg/qiao_mode/ai/skill_effects.lua)、[trigger_policies](../../../pkg/qiao_mode/ai/trigger_policies.lua) |
 | HAN014 朱儁 | 〖摧破〗 `qiao__skill_han014_1` | 专门 | 读取本回合真实用牌，按牌名字数找己方摸牌/敌方加伤。 | [damage](../../../pkg/qiao_mode/ai/damage.lua)、[init](../../../pkg/qiao_mode/ai/init.lua)、[skill_effects](../../../pkg/qiao_mode/ai/skill_effects.lua) |
-| HAN014 朱儁 | 〖虎翼〗 `qiao__skill_han014_2` | 专门 | 朱儁先出【杀】时由另一侧获邀追加，另一侧先出【杀】时由朱儁追加。 | [skill_han014_2](../../../pkg/qiao_generals/skills/skill_han014_2.lua) |
+| HAN014 朱儁 | 〖虎翼〗 `qiao__skill_han014_2` | 通用 | 另一名围攻角色直接响应使用【杀】的请求，按合法目标和攻击收益决定是否追击。 | [〖虎翼〗](../../../pkg/qiao_generals/skills/skill_han014_2.lua)、[用牌请求](../../../pkg/qiao_mode/ai/init.lua) |
 | HAN015 卢植 | 〖用良〗 `qiao__skill_han015_1` | 专门 | 按【敕令】的弃装备或失去体力压力选择目标，支付低价值牌。 | [skill_han015_1](../../../pkg/qiao_generals/skills/skill_han015_1.lua)、[general_actions](../../../pkg/qiao_mode/ai/general_actions.lua) |
 | HAN015 卢植 | 〖备寇〗 `qiao__skill_han015_2` | 专门 | 己方摸两张或敌方弃牌，净收益不为正时取消。 | [trigger_policies](../../../pkg/qiao_mode/ai/trigger_policies.lua) |
 | HAN015 卢植 | 〖修体〗 `qiao__skill_han015_3` | 专门 | 只选确定队友或自己，优先补牌缺口最大者。 | [trigger_policies](../../../pkg/qiao_mode/ai/trigger_policies.lua) |

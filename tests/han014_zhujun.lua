@@ -141,7 +141,7 @@ function Testqiao_han014_zhujun:testCuipoUnavailableAtFirstTargetSkipsWholeUse()
   lu.assertEquals(owner:usedSkillTimes(CUICUO, Player.HistoryTurn), 0)
 end
 
-function Testqiao_han014_zhujun:testOwnerInvitesTheOtherBesiegerToAttack()
+function Testqiao_han014_zhujun:testOtherBesiegerDirectlyUsesSlashAsRobot()
   local room, owner, victim, ally = FkTest.room, p(1), p(2), p(3)
   local first = give(owner, "qiao__slash")
   local follow = give(ally, "qiao__fire__slash")
@@ -154,7 +154,153 @@ function Testqiao_han014_zhujun:testOwnerInvitesTheOtherBesiegerToAttack()
     room:useCard { from = owner, tos = { victim }, card = Fk:getCardById(first) }
   end)
   lu.assertEquals(room:getCardArea(follow), Card.DiscardPile)
-  lu.assertEquals(owner:usedSkillTimes(HUYI, Player.HistoryTurn), 1)
+  lu.assertEquals(ally:usedSkillTimes(HUYI, Player.HistoryTurn), 1)
+  lu.assertEquals(owner:usedSkillTimes(HUYI, Player.HistoryTurn), 0)
+end
+
+-- 1 号朱儁向 8、2 出杀。当前回合为 3 号，先问 3 再问 7，与目标次序相反。
+local function siegeBothSides()
+  local room = FkTest.room
+  inRoom(function()
+    room:setCurrent(p(3))
+    for _, seat in ipairs({ 2, 8 }) do
+      room:setPlayerProperty(p(seat), "kingdom", "wei")
+      room:setPlayerProperty(p(seat), "hp", 6)
+    end
+  end)
+  return room
+end
+
+local function useSlash(from, tos)
+  local id = give(from, "qiao__slash")
+  inRoom(function()
+    FkTest.room:useCard { from = from, tos = tos, card = Fk:getCardById(id), extraUse = true }
+  end)
+end
+
+local function withHuyiReplies(room, asked, reply, run)
+  skill_test.withSkillRequests(room, HUYI, {
+    askToSkillInvoke = function() error("虎翼不应先询问朱儁是否邀请") end,
+    askToUseCard = function(self, who, params, original)
+      table.insert(asked, who.seat)
+      lu.assertTrue(params.cancelable)
+      local targets = params.extra_data.exclusive_targets
+      local id, victim = reply(who, targets)
+      if not id then return nil end
+      FkTest.setNextReplies(who, { FkTest.ReplyCard(Fk:getCardById(id), { victim }) })
+      return original(self, who, params)
+    end,
+  }, run)
+end
+
+function Testqiao_han014_zhujun:testHuyiPassThenFollowBySeatAndShareAcrossAttackers()
+  local room, asked = siegeBothSides(), {}
+  local spare = give(p(3), "qiao__slash")
+  local follow = give(p(7), "qiao__fire__slash")
+  local ownerSlash = give(p(1), "qiao__slash")
+  withHuyiReplies(room, asked, function(who, targets)
+    if who == p(3) then
+      lu.assertEquals(targets, { p(2).id })
+      return nil
+    end
+    lu.assertIs(who, p(7))
+    lu.assertEquals(targets, { p(8).id })
+    return follow, p(8)
+  end, function()
+    useSlash(p(1), { p(8), p(2) })
+    lu.assertEquals(asked, { 3, 7 })
+    lu.assertEquals(p(8).hp, p(2).hp - 1)
+    lu.assertEquals(p(7):usedSkillTimes(HUYI, Player.HistoryTurn), 1)
+    lu.assertEquals(p(3):usedSkillTimes(HUYI, Player.HistoryTurn), 0)
+    -- 反向再出杀，朱儁也不能使用同一次机会。
+    useSlash(p(3), { p(2) })
+  end)
+  lu.assertEquals(asked, { 3, 7 })
+  lu.assertEquals(room:getCardArea(follow), Card.DiscardPile)
+  lu.assertEquals(room:getCardArea(spare), Card.PlayerHand)
+  lu.assertEquals(room:getCardArea(ownerSlash), Card.PlayerHand)
+end
+
+function Testqiao_han014_zhujun:testHuyiAllPassThenFirstAcceptsAndStops()
+  local room, asked = siegeBothSides(), {}
+  local first = give(p(3), "qiao__slash")
+  local second = give(p(7), "qiao__slash")
+  withHuyiReplies(room, asked, function(who)
+    if #asked <= 2 then return nil end
+    lu.assertIs(who, p(3))
+    return first, p(2)
+  end, function()
+    useSlash(p(1), { p(8), p(2) })
+    lu.assertEquals(asked, { 3, 7 })
+    for _, who in ipairs({ p(1), p(3), p(7) }) do
+      lu.assertEquals(who:usedSkillTimes(HUYI, Player.HistoryTurn), 0)
+    end
+    useSlash(p(1), { p(8), p(2) })
+  end)
+  lu.assertEquals(asked, { 3, 7, 3 })
+  lu.assertEquals(room:getCardArea(first), Card.DiscardPile)
+  lu.assertEquals(room:getCardArea(second), Card.PlayerHand)
+  lu.assertEquals(p(3):usedSkillTimes(HUYI, Player.HistoryTurn), 1)
+end
+
+function Testqiao_han014_zhujun:testHuyiTurnResetRestoresOwnerStatusAndReverseAttack()
+  local room, asked = siegeBothSides(), {}
+  local clientRoom = __dofile("../../../tests/support/client_room.lua")
+  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local function checkStatus(expected)
+    inRoom(function()
+      clientRoom.run(room, function(clients)
+        local badge = table.find(status.forPlayer(clients[1]), function(s)
+          return s.id == "qiao_huyi_status"
+        end)
+        lu.assertEquals(badge ~= nil, expected)
+      end)
+    end)
+  end
+  local follow = give(p(7), "qiao__slash")
+  local ownerSlash = give(p(1), "qiao__slash")
+  inRoom(function() room:setCurrent(p(7)) end)
+  withHuyiReplies(room, asked, function(who)
+    if who == p(7) then return follow, p(8) end
+    lu.assertIs(who, p(1))
+    return ownerSlash, p(2)
+  end, function()
+    checkStatus(true)
+    useSlash(p(1), { p(2), p(8) })
+    lu.assertEquals(asked, { 7 })
+    checkStatus(false)
+    inRoom(function()
+      room:clearHistory(Player.HistoryTurn)
+      room:setCurrent(p(3))
+    end)
+    checkStatus(true)
+    useSlash(p(3), { p(2) })
+    checkStatus(false)
+  end)
+  lu.assertEquals(asked, { 7, 1 })
+  lu.assertEquals(room:getCardArea(ownerSlash), Card.DiscardPile)
+  lu.assertEquals(p(1):usedSkillTimes(HUYI, Player.HistoryTurn), 1)
+  lu.assertEquals(p(7):usedSkillTimes(HUYI, Player.HistoryTurn), 0)
+end
+
+function Testqiao_han014_zhujun:testHuyiOneBesiegerChoosesBetweenTwoVictimsOnce()
+  local room, asked = siegeBothSides(), {}
+  inRoom(function()
+    for i = 4, 7 do room:setPlayerMark(p(i), MarkEnum.PlayerRemoved .. "-turn", 1) end
+  end)
+  local follow = give(p(3), "qiao__slash")
+  withHuyiReplies(room, asked, function(who, targets)
+    lu.assertIs(who, p(3))
+    lu.assertEquals(#targets, 2)
+    lu.assertTrue(table.contains(targets, p(2).id))
+    lu.assertTrue(table.contains(targets, p(8).id))
+    return follow, p(2)
+  end, function()
+    useSlash(p(1), { p(8), p(2) })
+  end)
+  lu.assertEquals(asked, { 3 })
+  lu.assertEquals(p(2).hp, p(8).hp - 1)
+  lu.assertEquals(room:getCardArea(follow), Card.DiscardPile)
 end
 
 function Testqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()

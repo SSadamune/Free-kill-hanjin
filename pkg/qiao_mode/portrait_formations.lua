@@ -124,7 +124,9 @@ function M.append(states, player, append)
   end
 
   local huyiActive, attacking, besieged = false, false, false
-  local canHuyi = shown(player, huyi) and player:getMark("qiao_huyi_used-turn") == 0
+  local canHuyi = shown(player, huyi) and not table.find(room.players, function(p)
+    return p:getMark("qiao_huyi_used-turn") ~= 0
+  end)
   local canZhuixing = shown(player, "qiao__skill_jin023_2")
   for _, other in ipairs(players) do
     if other ~= player then
