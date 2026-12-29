@@ -1,6 +1,6 @@
 -- QUN081 徐荣 · 剽戮
 --
--- 使用伤害牌指定目标后，选择其中一名目标，弃置自己或该目标一张坐骑/宝物，
+-- 仅在指定第一个目标后检查，可选择此牌的任一目标，弃置自己或该目标一张坐骑/宝物，
 -- 然后只令此牌对该目标伤害+1。加伤绑定本次 UseCardData 与所选目标，
 -- 不改整张牌的全目标伤害。
 local J = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
@@ -11,7 +11,6 @@ local skill = fk.CreateSkill {
 }
 skill.qiaoImplemented = true
 
-local USED = "qiao_qun081_1_used"
 local TARGET = "qiao_qun081_1_target"
 local SELECT = "#qiao__skill_qun081_1_select"
 
@@ -56,13 +55,12 @@ skill:addEffect(fk.TargetSpecified, {
   anim_type = "offensive",
   can_trigger = function(self, event, target, player, data)
     return target == player and not player.dead and player:hasSkill(skill.name)
-      and data ~= nil and data.use ~= nil and not data.use[USED]
+      and data ~= nil and data.firstTarget and data.use ~= nil
       and J.isDamageCard(data.card) and #eligibleTargets(player, data.use) > 0
   end,
   on_cost = function(self, event, target, player, data)
     local room = player.room
     local use = data.use
-    use[USED] = true
     local targets = eligibleTargets(player, use)
     if #targets == 0 then return false end
     local targetIds = table.map(targets, Util.IdMapper)

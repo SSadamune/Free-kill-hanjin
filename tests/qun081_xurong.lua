@@ -133,6 +133,36 @@ function Testqiao_qun081_xurong:testPiaoluOnlyChosenTargetAndSelfMount()
   lu.assertTrue(table.contains(target:getCardIds(Player.Equip), treasure))
 end
 
+-- 指定第一个目标后没有可支付的牌。后来得知目标的宝物，不补发询问。
+function Testqiao_qun081_xurong:testPiaoluDoesNotReopenWhenTreasureBecomesKnown()
+  local room, player, target, other = FkTest.room, p(1), p(2), p(3)
+  local treasure = give(target, "qiao__bronze_sparrow")
+  local savage = give(player, "qiao__savage_assault")
+  local calls, stages = 0, 0
+  skill_test.withSkillRequests(room, SELECT, {
+    askToUseActiveSkill = function() calls = calls + 1 return false end,
+  }, function()
+    inRoom(function()
+      room.current = player
+      local trigger = room.logic.trigger
+      room.logic.trigger = function(self, event, from, data, ...)
+        local result = trigger(self, event, from, data, ...)
+        if event == fk.TargetSpecified and from == player and data.card.id == savage then
+          stages = stages + 1
+          if data.firstTarget then
+            player.card_tracker:setCardKnown(treasure, target, Card.PlayerHand)
+          end
+        end
+        return result
+      end
+      room:useCard { from = player, tos = { target, other }, card = Fk:getCardById(savage) }
+      room.logic.trigger = trigger
+    end)
+  end)
+  lu.assertEquals(stages, 2)
+  lu.assertEquals(calls, 0)
+end
+
 function Testqiao_qun081_xurong:testShajueObtainsActualDyingDamageCard()
   local room, player, source = FkTest.room, p(1), p(2)
   inRoom(function()
