@@ -39,7 +39,7 @@ function M.choice(ai, choices, fields)
     local shared = Income.unknown(ai, owner)
     if same or Diplomacy.actionScore(ai, { [owner] = shared }, gain) > 0 then return Array.reveal(choices) end
     return "Cancel"
-  elseif key == "#qiao__skill_wei032_3-request_use" or key == "#qiao__skill_wei032_3-request_response" then
+  elseif key == "#qiao__skill_wei032_3-request_use" then
     local effect = Damage.effect(ai, player)
     return effect and Damage.acceptIncoming(ai, effect, 0) and "cancel" or "request"
   end

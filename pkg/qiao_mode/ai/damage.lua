@@ -46,7 +46,7 @@ function M.targetBonus(room, use, target)
   local bonus = 0
   local lieyong = use.qiao__skill_shu008_1_damage
   if lieyong and lieyong[target.id] then bonus = bonus + 1 end
-  if use.qiao_qun081_1_target == target and not use.qiao_qun081_1_done then bonus = bonus + 1 end
+  if use.qiao_qun081_1_target == target then bonus = bonus + 1 end
   local previous = use.extra_data and use.extra_data.qiao_durui
   if previous and table.contains(previous, target.id) then
     local alive = table.filter(previous, function(id)

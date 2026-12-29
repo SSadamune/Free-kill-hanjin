@@ -63,7 +63,7 @@ local useSpec = {
   end,
 }
 
-skill:addEffect(fk.AfterCardUseDeclared, useSpec)
+skill:addEffect(fk.CardUsing, useSpec)
 skill:addEffect(fk.CardResponding, useSpec)
 
 Fk:loadTranslationTable {

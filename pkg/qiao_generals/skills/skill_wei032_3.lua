@@ -1,7 +1,7 @@
+local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
 -- WEI032 郭淮 · 屏御
 -- 副将技：同势力其他角色需要使用【闪】时，可先请求郭淮；郭淮选择是否
--- 实际打出一张【闪】，该牌视为请求者使用。使用与打出的请求分别走
--- AskForCardUse / AskForCardResponse，不把郭淮变成原杀的直接目标。
+-- 实际打出一张【闪】，该牌视为请求者使用。仅响应使用请求。
 local H = require "packages.hegemony.util"
 local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
 
@@ -27,9 +27,8 @@ end
 ---@param target ServerPlayer
 ---@param player ServerPlayer
 ---@param prompt string
----@param for_use boolean
 ---@return table?
-local function playJinkFor(room, target, player, prompt, for_use)
+local function playJinkFor(room, target, player, prompt)
   local response = room:askToResponse(player, {
     pattern = "jink",
     skill_name = skill.name,
@@ -45,14 +44,19 @@ local function playJinkFor(room, target, player, prompt, for_use)
   response.skipDrop = true
   room:responseCard(response)
   if not fromMark then
-    local ids = room:getSubcardsByRule(response.card, { Card.Processing })
-    if #ids == 0 then return end
+    local ids = Materials.current(room, response.card, response)
+    if #ids == 0 then
+      -- skipDrop 为移交保留了实体。若移交失败，补做打出流程的正常收尾。
+      local left = Materials.original(room, response.card, { Card.Processing })
+      if #left > 0 then room:moveCardTo(left, Card.DiscardPile, nil, fk.ReasonResponse) end
+      return
+    end
     card:addSubcards(ids)
   end
   local result = { from = target, card = card, extra_data = {} }
   result.extra_data.qiao_pingyu_user = target.id
   result.extra_data.qiao_pingyu_responder = player.id
-  if for_use then result.tos = {} end
+  result.tos = {}
   return result
 end
 
@@ -81,28 +85,13 @@ skill:addEffect(fk.AskForCardUse, {
   end,
   on_use = function(self, event, target, player, data)
     data.result = playJinkFor(player.room, target, player,
-      "#qiao__skill_wei032_3-play", true)
-  end,
-})
-
-skill:addEffect(fk.AskForCardResponse, {
-  global = true,
-  can_trigger = function(self, event, target, player, data)
-    return canOffer(target, player) and isJink(data.pattern)
-  end,
-  on_cost = function(self, event, target, player, data)
-    return askRequest(target, player, "#qiao__skill_wei032_3-request_response")
-  end,
-  on_use = function(self, event, target, player, data)
-    data.result = playJinkFor(player.room, target, player,
-      "#qiao__skill_wei032_3-play", false)
+      "#qiao__skill_wei032_3-play")
   end,
 })
 
 Fk:loadTranslationTable {
   ["qiao__skill_wei032_3"] = "屏御",
   ["#qiao__skill_wei032_3-request_use"] = "屏御：是否请求郭淮替你使用【闪】",
-  ["#qiao__skill_wei032_3-request_response"] = "屏御：是否请求郭淮替你打出【闪】",
   ["#qiao__skill_wei032_3-invoke"] = "屏御：是否替其打出【闪】",
   ["#qiao__skill_wei032_3-play"] = "屏御：选择一张【闪】",
   ["request"] = "请求",

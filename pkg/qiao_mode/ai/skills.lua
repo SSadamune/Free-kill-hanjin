@@ -414,8 +414,13 @@ function M.active(ai, data)
           local after = Cards.attackBenefit(ai, use.card, to, use, nil, 1)
           if after then
             local gear = owner:getVirtualEquip(material) or Fk:getCardById(material)
-            local equipment = owner == ai.player and -Removal.equipmentLoss(ai, owner, gear, material) or 1 + Board.equipScore(gear)
-            local payoff = after - before + equipment
+            local valueChange
+            if ai.room:getCardArea(material) == Card.PlayerHand then
+              valueChange = owner == ai.player and -Cost.value(ai, material) or Cost.gainValue(ai, owner, material)
+            else
+              valueChange = owner == ai.player and -Removal.equipmentLoss(ai, owner, gear, material) or 1 + Board.equipScore(gear)
+            end
+            local payoff = after - before + valueChange
             if payoff > 0 and (not value or payoff > value) then id, target, value = material, to, payoff end
           end
         end

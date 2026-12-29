@@ -97,22 +97,6 @@ function Testqiao_wei032_guohuai:testJingCeReadsPublicHistoryBeforeAcquisition()
     "取得精策前的本回合使用也应计入；等于体力值时摸2")
 end
 
-function Testqiao_wei032_guohuai:testPingYuHasUseAndResponseRequestEntries()
-  inRoom(function()
-    local useEffect, responseEffect
-    for _, effect in ipairs(Fk.skills[PINGYU]:getSkeleton().effects) do
-      if effect:isInstanceOf(TriggerSkill) then
-        -- 只做静态入口存在性核对；真实杀闪请求由主批运行时验收。
-        useEffect = useEffect or effect
-        responseEffect = effect
-      end
-    end
-    lu.assertNotNil(useEffect)
-    lu.assertNotNil(responseEffect)
-    lu.assertNotNil(Fk.skills[PIGONG])
-  end)
-end
-
 local function checkPingYuAgainstSlash(fromMark)
   local room, guohuai, target, source = FkTest.room, p(1), p(2), p(3)
   local jink

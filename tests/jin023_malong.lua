@@ -174,13 +174,13 @@ function Testqiao_jin023_malong:testZhuixingAttackAndDefenseInSiege()
     lu.assertTrue(H.inSiegeRelation(holder,holder,victim))
     room:handleAddLoseSkills(holder,"qiao__skill_jin023_2",nil,false,true)
     local hp=holder.hp
-    room:damage{from=victim,to=holder,damage=2,card=Fk:cloneCard("qiao__slash")}
+    room:useCard{from=victim,tos={holder},additionalDamage=1,card=Fk:cloneCard("qiao__slash")}
     lu.assertEquals(holder.hp,hp-1,"围攻者受到被围攻者杀伤害-1")
     room:handleAddLoseSkills(holder,"-qiao__skill_jin023_2",nil,false,true)
     room:handleAddLoseSkills(victim,"qiao__skill_jin023_2",nil,false,true)
     holder.hp=holder.maxHp
     hp=holder.hp
-    room:damage{from=victim,to=holder,damage=1,card=Fk:cloneCard("qiao__slash")}
+    room:useCard{from=victim,tos={holder},card=Fk:cloneCard("qiao__slash")}
     lu.assertEquals(holder.hp,hp-2,"被围攻者对围攻者杀伤害+1")
   end)
 end

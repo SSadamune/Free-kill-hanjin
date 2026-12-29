@@ -18,11 +18,10 @@ skill:addEffect(fk.Damage, {
       or data.to:isRemoved() or not player:canPindian(data.to) then
       return false
     end
-    local current = player.room.logic:getCurrentEvent()
-    local useEvent = current and current:findParent(GameEvent.UseCard, true)
-    local use = useEvent and useEvent.data
-    -- 必须是本次【杀】的真实目标，链伤路人不能触发。
-    return use ~= nil and use:hasTarget(data.to)
+    local logic = player.room.logic
+    if not logic:damageByCardEffect(true) then return false end
+    local effect = logic:getCurrentEvent():findParent(GameEvent.CardEffect)
+    return effect ~= nil and effect.data.to == data.to
   end,
   on_cost = function(self, event, target, player, data)
     return player.room:askToSkillInvoke(player, {

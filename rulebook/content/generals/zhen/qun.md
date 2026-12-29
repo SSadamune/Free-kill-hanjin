@@ -33,4 +33,4 @@
 | 武将 | 取舍与依据 |
 | --- | --- |
 | [于吉](../../../../docs/rules/generals/qun011-yuji.md) | 〖千幻②〗检查此时的目标数，延时锦囊牌也适用。[武将牌上](../../../terms/zone-terms/upArea.md) |
-| [徐荣](../../../../docs/rules/generals/qun081-xurong.md) | 〖剽戮〗能选第一个目标以外的目标。〖杀绝〗只追溯此次濒死的[伤害](../../../events/damage.md)。 |
+| [徐荣](../../../../docs/rules/generals/qun081-xurong.md) | 〖剽戮〗能选第一个目标以外的目标。暂定可弃置双方装备区的牌或你已知的手牌，均须为坐骑牌或宝物牌。〖杀绝〗只追溯此次濒死的[伤害](../../../events/damage.md)。 |
