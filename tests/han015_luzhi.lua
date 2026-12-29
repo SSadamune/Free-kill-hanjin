@@ -248,4 +248,64 @@ function Testqiao_han015_luzhi:testYongliangCanUseOnRealClientPlayer()
   end)
 end
 
+local function restrictImperialOrder(room, forbidUse)
+  local skel = fk.CreateSkill { name = "#qiao_test_yongliang_" .. (forbidUse and "use" or "target") }
+  skel:addEffect("prohibit", {
+    is_prohibited = function(self, from, to, card)
+      return not forbidUse and card.name == "qiao__imperial_order"
+    end,
+    prohibit_use = function(self, player, card)
+      return forbidUse and card.name == "qiao__imperial_order"
+    end,
+  })
+  inRoom(function()
+    room:setCurrent(p(1))
+    p(1).phase = Player.Play
+    local skill = skel:createSkill()
+    Fk.skills[skill.name] = skill
+    room:addSkill(skill)
+  end)
+end
+
+function Testqiao_han015_luzhi:testYongliangIgnoresTargetProhibitionOnlyForChosenRole()
+  local room, player, target = FkTest.room, p(1), p(2)
+  local cost = give(player, "qiao__jink")
+  restrictImperialOrder(room, false)
+  inRoom(function()
+    local card = Fk:cloneCard("qiao__imperial_order")
+    lu.assertTrue(player:isProhibited(target, card))
+    withClientRoom(room, function(clients)
+      local me = clients[1]
+      local handler = ReqPlayCard:new(me)
+      handler.skill_name = YONGLIANG
+      handler:setup()
+      lu.assertTrue(handler:skillButtonValidity(YONGLIANG))
+      handler:selectSkill(YONGLIANG, { selected = true })
+      lu.assertFalse(handler:targetValidity(me.id))
+      lu.assertTrue(handler:targetValidity(clients[2].id))
+      handler:selectTarget(clients[2].id, { selected = true })
+      handler:selectCard(cost, { selected = true })
+      lu.assertTrue(handler:feasible())
+    end)
+    room:handleUseCardReply(player, FkTest.ReplyUseSkill(YONGLIANG, { target }, { cost }))
+    lu.assertTrue(player:isProhibited(target, card))
+  end)
+  lu.assertEquals(room:getCardArea(cost), Card.DiscardPile)
+  lu.assertEquals(target.hp, target.maxHp - 1)
+  lu.assertEquals(p(3).hp, p(3).maxHp)
+end
+
+function Testqiao_han015_luzhi:testYongliangCannotPayWhenUseIsForbidden()
+  local room, player, target = FkTest.room, p(1), p(2)
+  local cost = give(player, "qiao__jink")
+  restrictImperialOrder(room, true)
+  inRoom(function()
+    lu.assertTrue(player:prohibitUse(Fk:cloneCard("qiao__imperial_order")))
+    lu.assertFalse(Fk.skills[YONGLIANG]:canUse(player))
+    room:handleUseCardReply(player, FkTest.ReplyUseSkill(YONGLIANG, { target }, { cost }))
+  end)
+  lu.assertEquals(room:getCardArea(cost), Card.PlayerHand)
+  lu.assertEquals(target.hp, target.maxHp)
+end
+
 return { name = "qiao_han015_luzhi" }

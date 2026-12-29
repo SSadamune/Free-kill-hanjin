@@ -1,7 +1,7 @@
 -- HAN015 卢植 · 用良
 --
 -- 出牌阶段限一次：弃置自己一张牌，视为仅对一名其他角色使用【敕令】。
--- 目标条件明确无视，但禁止使用/禁止指定等独立规则仍由目标策略复核。
+-- 无目标的限制，卢植仍须能使用【敕令】。
 local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
 local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
 
@@ -12,10 +12,6 @@ skill.qiaoImplemented = true
 
 local IMPERIAL = "qiao__imperial_order"
 
-local function currentRoom(player)
-  return Fk:currentRoom()
-end
-
 --- 可支付成本的牌；客户端也可只读自己的牌区。
 ---@param player ServerPlayer | ClientPlayer
 ---@return integer[]
@@ -23,16 +19,17 @@ local function discardableCards(player)
   return Discard.discardableCards(player, {include_equip = true, skill_name = skill.name})
 end
 
---- 先过滤独立禁止；目标条件由显式策略替换，但禁止指定仍有效。
+--- 同一请求中只选一名在场的其他角色。
 ---@param player ServerPlayer | ClientPlayer
----@return ServerPlayer[]
+---@return Player[]
 local function legalTargets(player)
-  local room = currentRoom(player)
+  local room = Fk:currentRoom()
   local card = Fk:cloneCard(IMPERIAL)
-  if room == nil or card == nil or player:prohibitUse(card) then return {} end
+  if room == nil or card == nil then return {} end
+  card.skillName = skill.name
+  if player:prohibitUse(card) then return {} end
   return table.filter(room:getPresentPlayers(), function(p)
-    return p ~= player and p:isAlive() and not p:isRemoved()
-      and not player:isProhibited(p, card)
+    return p ~= player
   end)
 end
 
@@ -65,8 +62,8 @@ skill:addEffect("active", {
     if target.dead or target:isRemoved() or player.dead then return end
     if not table.contains(legalTargets(player), target) then return end
     C.useVirtualCard(room, player, IMPERIAL, nil, { target }, skill.name, false, nil,
-      C.explicit({ other_roles = true }, {
-        names = { IMPERIAL }, min_targets = 1, max_targets = 1,
+      C.explicit({ other_roles = true, ignore_target_prohibitions = true }, {
+        fixed_targets = { target },
       }))
   end,
 })

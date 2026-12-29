@@ -411,6 +411,15 @@ function M.matchesCondition(room, player, card, target, condition)
   return ExtraTargets.matchesTarget(room, player, card, target, condition)
 end
 
+-- “无目标的限制”只豁免效果指定的初始目标。用牌者的 prohibitUse 仍由 validateUse 检查。
+local function targetProhibited(player, target, card, rec)
+  if rec and rec.kind == M.KIND_EXPLICIT and rec.condition.ignore_target_prohibitions
+    and rec.fixed_targets and table.contains(rec.fixed_targets, target.id) then
+    return false
+  end
+  return player:isProhibited(target, card)
+end
+
 -- Proxy CardSkill -----------------------------------------------------------
 
 local function originalCanUse(original, player, card, extra_data)
@@ -505,7 +514,7 @@ local function proxyFor(original)
     if rec.kind == M.KIND_BYPASS_DISTANCE then
       return originalModTargetFilter(original, player, to_select, selected, card, withBypass(extra_data))
     end
-    if player:isProhibited(to_select, card) then return false end
+    if targetProhibited(player, to_select, card, rec) then return false end
     return M.matchesCondition(Fk:currentRoom(), player, card, to_select, rec.condition)
   end
 
@@ -526,7 +535,7 @@ local function proxyFor(original)
       end
       return originalTargetFilter(original, player, to_select, selected, selected_cards, card, merged)
     end
-    if player:isProhibited(to_select, card) then return false end
+    if targetProhibited(player, to_select, card, rec) then return false end
     if not M.matchesCondition(Fk:currentRoom(), player, card, to_select, rec.condition) then return false end
     local max = rec.max_targets or original:getMaxTargetNum(player, card)
     if max > 0 and #selected >= max then return false end
@@ -608,7 +617,8 @@ end
 --- Selection-stage validation.  `tos` is exactly the list the player selected
 --- before any card onUse expansion.  This is the only stage where the number of
 --- selected targets may be compared with min/max target numbers.
-local function validateSelectionList(room, player, card, tos, extra_data, ignore_fixed, subset)
+local function validateSelectionList(room, player, card, tos, extra_data, rec, subset)
+  local ignore_fixed = rec ~= nil and rec.kind == M.KIND_EXPLICIT
   local card_skill = card:getSkill(player)
   local players, seen = {}, {}
   for _, value in ipairs(tos or {}) do
@@ -622,7 +632,7 @@ local function validateSelectionList(room, player, card, tos, extra_data, ignore
   for _, target in ipairs(players) do
     if not target:isAlive() or target:isRemoved() then return false, "dead-target" end
     if not ExtraTargets.meetsIntrinsicTargetRequirements(player, card, target) then return false, "intrinsic-target" end
-    if player:isProhibited(target, card) then return false, "prohibit-target" end
+    if targetProhibited(player, target, card, rec) then return false, "prohibit-target" end
   end
 
   -- Fixed-target cards (桃、无中、AOE、以逸待劳……) are not chosen from a
@@ -753,9 +763,8 @@ local function validateDeclared(room, player, use, rec, extra_data)
     end
     if baselineCount ~= #players then unchanged = false end
   end
-  local explicit_policy = rec ~= nil and rec.kind == M.KIND_EXPLICIT
   if unchanged and not hasSubs then
-    return validateSelectionList(room, player, card, players, extra_data, explicit_policy)
+    return validateSelectionList(room, player, card, players, extra_data, rec)
   end
 
   -- Recheck the original selection while it still has a counterpart in this
@@ -772,8 +781,7 @@ local function validateDeclared(room, player, use, rec, extra_data)
       -- A target legally removed after the initial selection (or a fixed
       -- target that died) leaves a subset; recheck each surviving target's
       -- condition but do not re-impose the original selection count.
-      local ok, reason = validateSelectionList(room, player, card, present, extra_data,
-        explicit_policy, true)
+      local ok, reason = validateSelectionList(room, player, card, present, extra_data, rec, true)
       if not ok then return false, reason end
     end
   end
@@ -844,8 +852,7 @@ function M.validateTargets(room, player, use, rec, stage, opts)
       if stage == "declared" then
         return validateDeclared(room, player, use, policy, extra_data)
       end
-      return validateSelectionList(room, player, use.card, use.tos or {}, extra_data,
-        policy.kind == M.KIND_EXPLICIT)
+      return validateSelectionList(room, player, use.card, use.tos or {}, extra_data, policy)
     end)
   end)
   if not ok then return false, "validation-error" end
