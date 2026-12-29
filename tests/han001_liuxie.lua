@@ -345,10 +345,10 @@ function Testqiao_han001:testTM01DiscardTwoThenDrawTwo()
   lu.assertTrue(table.find(records, function(r) return r[1] == "draw" and r[2] == 2 end) ~= nil)
 end
 
--- 发动已确认，明置后、效果开始时一张所选牌易主。原选择中仍合法的牌照弃。
+-- 发动已确认，明置后、效果开始时一张所选牌易主。只弃原选择中仍合法的牌，不改弃第三张。
 function Testqiao_han001:testTM01bSelectedCardLeavesBeforeEffect()
   local room = FkTest.room
-  local ids = setHand(room, p1(), { { "qiao__slash" }, { "qiao__jink" } })
+  local ids = setHand(room, p1(), { { "qiao__slash" }, { "qiao__jink" }, { "qiao__slash" } })
   setHand(room, p3(), { { "qiao__slash" } })
   installTestSkill(room, "#qiao_han001_tm_move_before_effect", {
     { fk.SkillEffect, {
@@ -361,11 +361,12 @@ function Testqiao_han001:testTM01bSelectedCardLeavesBeforeEffect()
       end,
     } },
   })
-  FkTest.setNextReplies(p1(), { FkTest.ReplyDiscard(ids), "" })
+  FkTest.setNextReplies(p1(), { FkTest.ReplyDiscard({ ids[1], ids[2] }), "" })
   useSlash(room, p3(), p1())
   lu.assertIs(room:getCardOwner(ids[1]), p2())
   lu.assertEquals(room:getCardArea(ids[2]), Card.DiscardPile)
-  lu.assertEquals(p1():getHandcardNum(), 2)
+  lu.assertTrue(table.contains(p1():getCardIds("h"), ids[3]))
+  lu.assertEquals(p1():getHandcardNum(), 3)
   lu.assertEquals(p1():usedSkillTimes(TM, Player.HistoryGame), 1)
 end
 
