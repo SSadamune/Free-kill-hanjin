@@ -42,7 +42,7 @@ M.cards = {
   ["qiao__god_salvation"] = { status = "reused", kind = "skill", upstream = "god_salvation", skill = "god_salvation_skill" },
   ["qiao__savage_assault"] = { status = "reused", kind = "skill", upstream = "savage_assault", skill = "savage_assault_skill", desc = false },
   ["qiao__nullification"] = { status = "reused", kind = "skill", upstream = "nullification", skill = "nullification_skill" },
-  ["qiao__guozhan__nullification"] = { status = "reused", kind = "skill", upstream = "heg__nullification", skill = "heg__nullification_skill" },
+  ["qiao__guozhan__nullification"] = { status = "reused", kind = "skill", upstream = "heg__nullification", skill = "qiao__guozhan__nullification_skill", desc = false },
   ["qiao__dismantlement"] = { status = "reused", kind = "skill", upstream = "dismantlement", skill = "dismantlement_skill" },
   ["qiao__snatch"] = { status = "reused", kind = "skill", upstream = "snatch", skill = "snatch_skill", desc = false },
   ["qiao__await_exhausted"] = { status = "reused", kind = "skill", upstream = "await_exhausted", skill = "await_exhausted_skill" },

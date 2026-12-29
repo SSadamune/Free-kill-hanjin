@@ -28,7 +28,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   can_refresh = function(self, event, target, player, data) return eligible(target, player, data) end,
   on_refresh = function(self, event, target, player, data) A.prepare(player.room, data) end,
 })
-skill:addEffect(fk.AfterCardTargetDeclared, {
+skill:addEffect(fk.CardUsing, {
   global = true, priority = -100, mute = true,
   can_trigger = function(self, event, target, player, data) return eligible(target, player, data) end,
   on_cost = Util.TrueFunc,

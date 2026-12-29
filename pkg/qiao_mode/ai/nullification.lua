@@ -239,7 +239,7 @@ local function prevention(ai, effect, pending, blocked, sign, defenseCost, alter
     local remaining = table.filter(pending, function(target) return not table.contains(blocked, target) end)
     local function changes(targets)
       if effect.card.trueName == "amazing_grace" then return graceChanges(ai, extra.AGFilled, targets) end
-      return Income.befriendChanges(ai, use.from, targets, extra.qiao_befriend_attacking_drawn)
+      return Income.befriendChanges(ai, use.from, targets, use.qiao_befriend_effective)
     end
     local allowed, prevented = changes(pending), changes(remaining)
     for player, change in pairs(alternatives or {}) do

@@ -1,9 +1,7 @@
 -- HanJin 【远交近攻】。
 --
 -- 印刷牌面：目标角色摸一张牌；若此牌对任意目标生效过，使用者摸三张牌。
--- 目标选择沿用本地国战实现（势力不同、已确定势力），效果改为每次使用只
--- 触发一次使用者的摸三张：多目标结算时首名实际生效的目标之后摸一次，
--- 全被抵消时不摸。
+-- 任一目标生效后，待整张牌所有目标和额外结算完成，使用者只摸一次。
 local H = require "packages.hegemony.util"
 
 local skill = fk.CreateSkill { name = "qiao__befriend_attacking_skill" }
@@ -23,14 +21,13 @@ skill:addEffect("cardskill", {
   on_effect = function(self, room, effect)
     local from, to = effect.from, effect.to
     if from == nil or to == nil or to.dead then return end
+    effect.use.qiao_befriend_effective = true
     to:drawCards(1, skill.name)
-    if from.dead then return end
-    local extra = effect.extra_data or (effect.use and effect.use.extra_data)
-    if extra ~= nil then
-      if extra.qiao_befriend_attacking_drawn then return end
-      extra.qiao_befriend_attacking_drawn = true
+  end,
+  on_action = function(self, room, use, finished)
+    if finished and use.additionalEffect == 0 and use.qiao_befriend_effective and not use.from.dead then
+      use.from:drawCards(3, skill.name)
     end
-    from:drawCards(3, skill.name)
   end,
 })
 

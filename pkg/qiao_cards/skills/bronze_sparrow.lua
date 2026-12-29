@@ -3,7 +3,7 @@
 -- 规则基线：docs/rules/card-deck.md「普通锦囊与装备的审阅结论 · 铜雀」、
 -- 《势备应变牌堆差异》「每回合限一次，且自己选择是否发动。时机在使用牌时」
 -- 与「同一张牌有多个应变条件时，只能声明其中一个」。
---   * 时机在 fk.AfterCardUseDeclared：在 PreCardUse 锁定“无视次数”之后、应变
+--   * 时机在 fk.CardUsing：在 PreCardUse 锁定“无视次数”之后、应变
 --     常规结算之前，因此【铜雀】来不及补上已经使用的雷【杀】「孤军 → 无视次数」，
 --     该条目不出现在可选项里。
 --   * 选择一个条目即发动；取消不消耗本回合次数。
@@ -30,7 +30,7 @@ function skill.ignorableEntries(use)
   end)
 end
 
-skill:addEffect(fk.AfterCardUseDeclared, {
+skill:addEffect(fk.CardUsing, {
   can_trigger = function(self, event, target, player, data)
     return target == player and (self.qiao_borrowed or player:hasSkill(skill.name))
       and player:usedSkillTimes(skill.name, Player.HistoryTurn) == 0
