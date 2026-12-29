@@ -128,7 +128,9 @@ function M.active(ai, key)
       end
       ai:unSelectAllTargets()
     end
-    return Board.choosePlayers(ai, "e", function(a,b,id) return diaoduMove(ai,a,b,id) ~= nil end)
+    return Board.choosePlayers(ai, "e", function(a, b, id)
+      return H.compareKingdomWith(a, ai.player) and Bian.canMoveEquipTo(a, b, id, ai.player)
+    end, true)
   end
 end
 

@@ -118,10 +118,16 @@ function M.moveCardInBoard(room, player, skillName, flag, prompt, options)
     froms = froms,
     tos = tos,
   })
-  if type(targets) ~= "table" or #targets < 2 then return nil end
-  local targetOne, targetTwo = targets[1], targets[2]
-  -- 选人与选牌之间若状态变化，这一对可能已无可移动牌；此时结束询问。
-  if not table.contains(froms, targetOne) or not table.contains(tos, targetTwo) or targetOne == targetTwo then return nil end
+  local targetOne, targetTwo
+  if type(targets) == "table" then targetOne, targetTwo = targets[1], targets[2] end
+  if not table.contains(froms, targetOne) or not table.contains(tos, targetTwo) or targetOne == targetTwo then
+    if options.cancelable ~= false then return nil end
+    -- 引擎的强制选人兜底会从全场取一对，可能越过技能限定的来源（如〖争竞〗的输家）。
+    froms, tos = M.boardMoveParticipants(room, flag, allowed)
+    -- 两个列表按合法配对同时插入，首项来自同一对。
+    targetOne, targetTwo = froms[1], tos[1]
+    if not targetOne then return nil end
+  end
   local groups = M.movableBoardCardGroups(targetOne, targetTwo, flag, allowed)
   -- 双坐骑等限制比引擎的通用空栏判定更严格；该组合无牌可移时，重新列出合法接收者。
   if allowed and #groups == 0 then

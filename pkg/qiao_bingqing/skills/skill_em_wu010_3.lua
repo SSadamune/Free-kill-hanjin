@@ -1,3 +1,4 @@
+local Sunce = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local Board = require "packages.qiao.pkg.qiao_generals.util.wei_phases"
 local skill = fk.CreateSkill { name = "qiao__skill_em_wu010_3" }
 skill.qiaoImplemented = true
@@ -31,9 +32,7 @@ skill:addEffect(fk.PindianResultConfirmed,{
     local loser = data.from == p and data.to or data.from
     if loser.dead or loser:isRemoved() then return end
     Board.moveCardInBoard(p.room, p, skill.name, nil, "#qiao-zhengjing-move::" .. loser.id, {
-      cancelable = false, allowed = function(from,to,id)
-        return from == loser and from:canMoveCardInBoardTo(to,id)
-      end,
+      cancelable = false, allowed = Sunce.zhengjingMove(p, loser),
     })
   end,
 })

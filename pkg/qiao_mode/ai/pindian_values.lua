@@ -1,3 +1,4 @@
+local Sunce = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
 local Cost = require "packages.qiao.pkg.qiao_mode.ai.costs"
 local Damage = require "packages.qiao.pkg.qiao_mode.ai.damage"
 local Defense = require "packages.qiao.pkg.qiao_mode.ai.slash_defense"
@@ -189,11 +190,11 @@ end
 local function boardMove(ai, winner, loser)
   local value, sign = 0, side(ai, winner)
   if sign == 0 then return 0 end
+  local allowed = Sunce.zhengjingMove(winner, loser)
   for _, id in ipairs(loser:getCardIds("ej")) do
-    local card = loser:getVirtualEquip(id) or Fk:getCardById(id)
     local delayed = ai.room:getCardArea(id) == Card.PlayerJudge
     for _, to in ipairs(ai.room:getOtherPlayers(loser)) do
-      if loser:canMoveCardInBoardTo(to, id) then
+      if allowed(loser, to, id) then
         local unit = delayed and -2.25 or 2
         local move = Diplomacy.actionScore(ai, { [to] = unit, [loser] = -unit }, 0)
         value = math.max(value, sign * move)

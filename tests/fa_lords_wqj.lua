@@ -339,6 +339,54 @@ function T:testFiveDrawsCanTurnThenNextFiveExchangeOnlyTheTwoMains()
   end)
 end
 
+local function checkZhengjingMove(timeout)
+  local done = false
+  FkTest.runInRoom(function()
+    local room = FkTest.room
+    fixture.installBlankGenerals(room, {"wu","wei","wu","qun","wei","jin","han","shu"})
+    local other, winner, lord = table.unpack(room.players)
+    for _, p in ipairs(room.players) do p:throwAllCards("h") end
+    fixture.installDualGenerals(room, lord, { main = "qiao_heg__em_wu010", deputy = "qiao_heg__wu028", kingdom = "wu" })
+    fixture.installDualGenerals(room, winner, { main = "qiao_heg__wu006", deputy = "qiao_heg__wu015b", kingdom = "wu" })
+    room.current, lord.phase = lord, Player.Play
+    local low = room:printCard("qiao__peach", Card.Heart, 7)
+    room:obtainCard(lord, low, false, fk.ReasonJustMove)
+    room:obtainCard(winner, room:printCard("qiao__peach", Card.Heart, 8), false, fk.ReasonJustMove)
+    local crossbow = room:printCard("qiao__crossbow", Card.Spade, 2)
+    local armour = room:printCard("qiao__eight_diagram", Card.Spade, 2)
+    room:moveCardIntoEquip(lord, crossbow.id, "test", true, lord)
+    room:moveCardIntoEquip(other, armour.id, "test", true, other)
+    winner.serverplayer:setState(fk.Player_Robot)
+    local name, asked = "qiao__skill_em_wu010_3", false
+    fixture.withSkillRequests(room, "choose_players_to_move_card_in_board", {
+      askToUseActiveSkill = function(self, who, args, original)
+        asked = true
+        lu.assertIs(who, winner)
+        lu.assertFalse(args.cancelable)
+        if timeout then return false end
+        local ok, result = original(self, who, args)
+        lu.assertTrue(ok)
+        lu.assertIs(result.targets[1], lord)
+        return ok, result
+      end,
+    }, function() room:handleUseCardReply(lord, reply(name, winner, {low.id})) end)
+    lu.assertTrue(asked)
+    lu.assertIs(room:getCardOwner(armour.id), other)
+    lu.assertEquals(room:getCardArea(crossbow.id), Card.PlayerEquip)
+    lu.assertFalse(room:getCardOwner(crossbow.id) == lord)
+    done = true
+  end)
+  lu.assertTrue(done)
+end
+
+function T:testZhengjingRobotChoosesLosingThirdSeat()
+  checkZhengjingMove(false)
+end
+
+function T:testZhengjingTimeoutCannotMoveFirstSeatsArmour()
+  checkZhengjingMove(true)
+end
+
 function T:testZhengjingComparesOneHandCardAgainstEachEqualHpOpponent()
   scenario("wu","qiao_heg__em_wu010",function(room,lord,_,_,low,tie,high)
     local name = "qiao__skill_em_wu010_3"

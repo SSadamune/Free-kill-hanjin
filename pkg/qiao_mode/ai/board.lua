@@ -46,13 +46,14 @@ end
 
 M.moveScore = moveScore
 
-local function pairScore(ai, from, to, zone, allowed)
+local function pairScore(ai, from, to, zone, allowed, mandatory)
   if from == to then return end
   local best
   for _, id in ipairs(from:getCardIds(zone or "ej")) do
-    local score = moveScore(ai, from, to, id)
-    if score and score > 0 and (allowed and allowed(from, to, id) or not allowed and from:canMoveCardInBoardTo(to, id)) then
-      if not best or score > best then best = score end
+    if allowed and allowed(from, to, id) or not allowed and from:canMoveCardInBoardTo(to, id) then
+      local score = moveScore(ai, from, to, id)
+      if mandatory and not score then score = 0 end
+      if score and (mandatory or score > 0) and (not best or score > best) then best = score end
     end
   end
   return best
@@ -65,12 +66,12 @@ function M.worthMoving(ai, zone, allowed)
   end) ~= nil
 end
 
-function M.choosePlayers(ai, zone, allowed)
+function M.choosePlayers(ai, zone, allowed, mandatory)
   local bestFrom, bestTo, best
   for _, from in ipairs(ai:getEnabledTargets()) do
     ai:selectTarget(from, true)
     for _, to in ipairs(ai:getEnabledTargets()) do
-      local score = pairScore(ai, from, to, zone, allowed)
+      local score = pairScore(ai, from, to, zone, allowed, mandatory)
       if score and (not best or score > best) then bestFrom, bestTo, best = from, to, score end
     end
     ai:unSelectAllTargets()

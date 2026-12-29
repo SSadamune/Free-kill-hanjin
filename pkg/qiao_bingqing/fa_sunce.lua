@@ -38,4 +38,15 @@ function M.paths(room, from, to)
   if #arcs[1] == #arcs[2] then return arcs end
   return { #arcs[1] < #arcs[2] and arcs[1] or arcs[2] }
 end
+-- 〖争竞〗只移动输家的牌，并按实际操作者检查宝物保护与双坐骑。
+function M.zhengjingMove(winner, loser)
+  local Bian = require "packages.qiao.pkg.qiao_generals.util.bian_common"
+  return function(from, to, id)
+    if from ~= loser or from == to then return false end
+    if table.contains(from:getCardIds("e"), id) then
+      return Bian.canMoveEquipTo(from, to, id, winner)
+    end
+    return from:canMoveCardInBoardTo(to, id)
+  end
+end
 return M
