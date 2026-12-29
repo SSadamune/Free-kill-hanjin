@@ -9,6 +9,7 @@ Item {
   required property var factions
   property Item card: null
   property bool standalone: false
+  property bool useDetailIcons: false
   property bool hideStockFactions: false
   property real badgeSize: 22
   readonly property var cleanFactions: {
@@ -62,6 +63,32 @@ Item {
     value: badges.y + badges.height + 1
   }
 
+  function detailSource(key) {
+    if (!useDetailIcons || (key !== "han" && key !== "jin")) return "";
+    return SkinBank.searchPkgResourceWithExtension("qiao", "/image/card/general/", key) ?? "";
+  }
+
+  // v0.5.25 的两个势力字均宽 34，副势力字以左上角为缩放原点。
+  // Qt 6.10 在销毁临时 Binding 时可能保留上一个字样。详情卡会复用，
+  // 首次接管后持续跟随这张卡，切到包外武将或缺图时显式重算原生路径。
+  property bool trackingDetailCard: false
+  onUseDetailIconsChanged: if (useDetailIcons) trackingDetailCard = true
+  Instantiator {
+    model: badges.trackingDetailCard ? badges.stockParts.filter(part =>
+      part.role === "faction" && part.item?.width === 34) : []
+    delegate: Binding {
+      required property var modelData
+      target: modelData.item
+      property: "source"
+      value: {
+        const data = badges.card?.dataModel;
+        const key = modelData.item?.transformOrigin === Item.TopLeft ? data?.subkingdom : data?.kingdom;
+        if (!key) return "";
+        return badges.detailSource(key) || SkinBank.getGeneralCardDir(key) + key;
+      }
+    }
+  }
+
   Repeater {
     model: badges.clustered || badges.standalone ? badges.cleanFactions : []
 
@@ -76,6 +103,8 @@ Item {
       height: badges.badgeSize
       fillMode: Image.PreserveAspectFit
       source: {
+        const icon = badges.detailSource(modelData);
+        if (icon) return icon;
         const dir = SkinBank.getGeneralCardDir(modelData);
         return dir ? dir + modelData : "";
       }

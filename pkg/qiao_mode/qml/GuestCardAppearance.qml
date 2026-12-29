@@ -32,7 +32,9 @@ Item {
     when: !!root.model?.known && !!root.appearance
     value: root.displayFactions[1] ?? ""
   }
+  property alias useDetailIcons: badges.useDetailIcons
   GuestFactionBadges {
+    id: badges
     card: root.card
     standalone: root.inRoom && !root.model?.detailed
     factions: root.displayFactions

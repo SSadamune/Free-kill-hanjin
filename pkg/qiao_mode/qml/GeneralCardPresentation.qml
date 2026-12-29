@@ -14,6 +14,7 @@ QtObject {
   property var factions: ({})
   property var registeredGuests: ({})
   property bool inRoom: false
+  property Item detailCard: null
 
   function sanitizeFactions(list) {
     const result = [];
@@ -106,6 +107,7 @@ QtObject {
 
   readonly property Component fullCard: Component {
     GuestCardAppearance {
+      useDetailIcons: card === root.detailCard
       appearance: root.appearanceFor(card.dataModel?.known ? card.dataModel.name : "")
       inRoom: root.inRoom
       z: 1

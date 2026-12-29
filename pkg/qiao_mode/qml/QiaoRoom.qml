@@ -884,11 +884,21 @@ Room {
     }
   }
 
+  Component { id: deputyFrame; DeputyNameFrame {} }
+
   function bindPhotoExtras() {
     for (let i = 0; i < photoModel.count; ++i) {
       const photo = photoModel.get(i).modelData.photoItem;
       if (!photo) continue;
       roomGeneralAppearance.watch(photo);
+      // 原生副将名排在分隔图之后。将框挂在分隔图内，保留文字层及原生透明度。
+      const split = photo.children.find(child => child instanceof Image
+        && /\/deputy-split(?:\.png)?$/.test(String(child.source)));
+      // 部分客户端已在 PhotoBase 里自带势力铭牌，保留它的资源及图层。
+      const hasPlate = photo.children.some(child => child instanceof Image
+        && ("plateSrc" in child || /\/deputy\/[^/]+\.png(?:[?#].*)?$/.test(String(child.source))));
+      if (split && !hasPlate && !split.children.some(child => child instanceof DeputyNameFrame))
+        deputyFrame.createObject(split, { photo });
       if (!photo.children.some(child => child.objectName === "qiaoRobotPersonalityName")) {
         robotPersonalityName.createObject(photo, {
           photo,

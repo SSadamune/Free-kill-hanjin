@@ -23,11 +23,9 @@ GeneralsOverview {
   readonly property Flickable audioPage: detailTabs?.itemAt(1)?.item ?? null
   readonly property var audioLayout: SkillLinks.findChild(audioPage?.contentItem,
     child => child instanceof ColumnLayout)
-  readonly property var summaryText: {
-    const column = detailPage?.children.find(item => item instanceof ColumnLayout
-      && item.children.some(child => child instanceof Components.GeneralCardItem));
-    return column?.children.find(item => item instanceof Text) ?? null;
-  }
+  readonly property var detailColumn: detailPage?.children.find(item => item instanceof ColumnLayout
+    && item.children.some(child => child instanceof Components.GeneralCardItem))
+  readonly property var summaryText: detailColumn?.children.find(item => item instanceof Text) ?? null
   readonly property string detailName: detailPage?.general ?? ""
   readonly property var metadata: {
     if (!detailName.startsWith("qiao_heg__")) return null;
@@ -121,6 +119,9 @@ GeneralsOverview {
 
   GeneralCardPresentation {
     id: guestPresentation
+    detailCard: overview.detailName && Ltk.getGeneralData(overview.detailName).extension === "qiao"
+      ? (overview.detailColumn?.children.find(child => child instanceof Components.GeneralCardItem) ?? null)
+      : null
     enabledInContext: overview.showingGuests
     registeredGuests: overview.registeredGuests
   }
