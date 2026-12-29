@@ -32,7 +32,7 @@
 - 面向玩家的功能及交互默认须随正式扩展发布，不得用仅开发环境有效的补丁代替交付。涉及客户端注册或加载路径时，应验证安装包包含实现及接线，并检查不依赖开发环境改动。
 - 提交前核对项目规范、正式规则底稿及开发状态的一致性；创建或更新 PR 时先读取 `.github/pull_request_template.md`，按最终范围填写。优先围绕可独立验收的目标拆分 PR，参考数据导入与临时诊断工具避免无关混入。
 
-- 查证官方规则集、编写或审阅汉晋条文与规范描述、维护写法规范时，使用[汉晋规则集开发 skill](.agents/skills/hanjin-rulebook-development/SKILL.md)。[编纂指南](docs/rulebook/README.md)集中维护编纂流程和复核记录。[写法规范](rulebook/writing-guide.md)与正式条文同放在 `rulebook/`。涉及实现、交互或结算验证时，同时使用汉晋内容开发 skill。不支持 skill 加载的 agent 直接读取对应的 `SKILL.md`。
+- 查证官方规则集、编写或审阅汉晋条文与规范描述、维护写法规范时，使用[汉晋规则集开发 skill](.agents/skills/hanjin-rulebook-development/SKILL.md)。[规则集开发文档](docs/rulebook/README.md)集中维护[写法规范](docs/rulebook/writing-guide.md)、编纂流程和复核记录。正式条文及随文编校依据保留在 `rulebook/`。涉及实现、交互或结算验证时，同时使用汉晋内容开发 skill。不支持 skill 加载的 agent 直接读取对应的 `SKILL.md`。
 - 新增、修复或审阅汉晋武将技能、卡牌效果及相关交互时，使用[汉晋内容开发 skill](.agents/skills/hanjin-content-development/SKILL.md)。短指令中的“审阅”“实装”“安排 DSH 实装”按 skill 的默认流程执行，无须用户重复交代步骤；未指定委派时由当前 agent 完成，已有明确协作配置则遵循配置。纯条文编纂按规则集开发流程处理。纯格式或无关文档修改不必加载。
 - 审阅、补充或修复机器人玩家或托管策略时，使用 [hanjin-robot-strategy skill](.agents/skills/hanjin-robot-strategy/SKILL.md)，沿真实请求核对候选、决策和回包。涉及游戏规则或公共结算时，同时沿用汉晋内容开发流程。
 - 审阅中发现需要用户决定的问题，应在本轮直接提问。向开发者[询问机制细节](docs/development/README.md#向开发者询问机制细节)时，务必在问题中附上对应版本的卡面描述原文，再说明具体场景与分歧。收到答复后，将确认的结果及依据写入对应项目文档，并核对受影响的登记或规范。仅审阅或仅评论时，在交付中指出应写回的位置，由获授权的执行者更新。不把待裁定问题留到实装阶段。

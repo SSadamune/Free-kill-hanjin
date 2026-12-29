@@ -85,4 +85,4 @@
 
 ---
 
-**编校依据**　[牌面原文](../../../assets/bilibili%20articles/cards/锦囊装备.json) · [跨牌规则与逐张勘误](../../../assets/bilibili%20articles/cards/势备应变牌堆差异.md) · [君主装备结算](../../../assets/bilibili%20articles/cards/君主装备结算.md) · [势力锦囊](../../../assets/bilibili%20articles/cards/诏书与势力锦囊.md) · [游戏牌书写规范](../../writing-guide.md#游戏牌)
+**编校依据**　[牌面原文](../../../assets/bilibili%20articles/cards/锦囊装备.json) · [跨牌规则与逐张勘误](../../../assets/bilibili%20articles/cards/势备应变牌堆差异.md) · [君主装备结算](../../../assets/bilibili%20articles/cards/君主装备结算.md) · [势力锦囊](../../../assets/bilibili%20articles/cards/诏书与势力锦囊.md) · [游戏牌书写规范](../../../docs/rulebook/writing-guide.md#游戏牌)
