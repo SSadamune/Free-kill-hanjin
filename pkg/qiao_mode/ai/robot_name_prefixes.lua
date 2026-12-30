@@ -9,8 +9,8 @@ return {
     { prefix = "智械危机", chance = 50, ranges = { humanAttitude = { -1, -0.85 } } },
     { prefix = "起千层浪", chance = 50, ranges = { tactics = { 0.60, 1 }, risk = { -1, -0.50 } } },
     { prefix = "故障机器人", chance = 70, ranges = { tactics = { -1, -0.20 }, risk = { 0.20, 1 } } },
-    { prefix = "勇除塔菲", chance = 50, ranges = { tactics = { 0.55, 1 }, cooperation = { 0.10, 0.60 } } },
-    { prefix = "恐惧魔王", chance = 50, ranges = { cooperation = { -1, -0.55 }, strategy = { -1, -0.50 } } },
+    { prefix = "勇除塔菲", chance = 50, ranges = { tactics = { 0.45, 1 }, cooperation = { 0.10, 0.65 } } },
+    { prefix = "恐惧魔王", chance = 50, ranges = { cooperation = { -1, -0.45 }, strategy = { -1, -0.45 } } },
     { prefix = "反乔复黑派", chance = 50, ranges = { strategy = { 0.50, 1 }, risk = { -1, -0.30 } } },
     { prefix = "布谷鸟", chance = 50, ranges = { cooperation = { 0.45, 1 }, humanAttitude = { -1, -0.35 } } },
     {
@@ -20,11 +20,11 @@ return {
     { prefix = "帅气大都督", chance = 50, ranges = { strategy = { -1, -0.35 }, risk = { 0.45, 1 } } },
     {
       prefix = "冷酷的电脑", chance = 70,
-      ranges = { risk = { -0.70, 0.10 }, humanAttitude = { -0.80, -0.20 } },
+      ranges = { risk = { -0.70, 0.10 }, humanAttitude = { -0.90, -0.10 } },
     },
     {
-      prefix = "旗鼓相当的对手", chance = 50,
-      ranges = { risk = { -0.65, 0.25 }, humanAttitude = { 0.30, 0.75 } },
+      prefix = "旗鼓相当的对手", chance = 70,
+      ranges = { cooperation = { -0.35, 0.45 }, strategy = { -0.50, 0.30 } },
     },
     {
       prefix = "女同事", chance = 50,
@@ -36,7 +36,7 @@ return {
     },
     {
       prefix = "正义史官", chance = 50,
-      ranges = { strategy = { 0.05, 0.75 }, risk = { -1, 0.05 }, humanAttitude = { -0.30, 0.30 } },
+      ranges = { strategy = { -0.10, 0.70 }, risk = { -1, 0.05 }, humanAttitude = { -0.30, 0.30 } },
     },
     {
       prefix = "July是你的谎言", chance = 50,
