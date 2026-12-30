@@ -105,9 +105,12 @@ function M.multiTarget(ai)
         local guard = ai:isEnemy(to) and Protection.zhuanpeng(ai, player, to, card)
         if guard and forecast(ai, card, to, {}) > 0 then
           ai:selectTarget(to, true)
+          local use = {from = player, card = card, tos = {to}}
           local other = Cards.bestTarget(ai, function(p)
-            local value = forecast(ai, card, p, {})
-            if value > 0 then return value end
+            return Cards.extraTarget(ai, use, p, function(target)
+              local value = forecast(ai, card, target, {})
+              if value > 0 then return value end
+            end)
           end)
           if other then
             ai:selectTarget(other, true)

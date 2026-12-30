@@ -395,7 +395,7 @@ function M.targetScore(ai, key, use)
   if key == "#qiao__skill_qun002_2-extra" then
     return function(target)
       if use and use.card and ai:isFriend(use.from) and target:isKongcheng() then
-        return Cards.attackValue(ai, use.card, target, use)
+        return Cards.extraTarget(ai, use, target)
       end
     end, true
   end
@@ -447,7 +447,7 @@ function M.targetScore(ai, key, use)
   end
   if key == "#qiao__skill_wu016_1-extra" then
     return function(target)
-      if use and use.card then return Cards.scoreTarget(ai, use.card, target, use) end
+      if use and use.card then return Cards.extraTarget(ai, use, target) end
     end
   end
   if key == "#qiao__skill_wei018_1-target" or key == "#qiao__skill_wei018_1-invoke" then

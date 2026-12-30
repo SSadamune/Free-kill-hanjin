@@ -266,7 +266,7 @@ function M.active(ai, key, fields, extra)
       if table.contains(use.tos, to) then
         return Adaptation.targetScore(ai, use.card, to, "#qiao_adaptation_remove_target", use)
       end
-      if use.card.name ~= collateral then return Cards.scoreTarget(ai, use.card, to, use) end
+      if use.card.name ~= collateral then return Cards.extraTarget(ai, use, to) end
       if bestCollateralVictim(ai, ExtraTargets.subCandidates(ai.room, use, to)) then
         return ai:hostileScore(to, 4)
       end

@@ -98,7 +98,7 @@ local function targetGain(ai, use, to, remove)
   if use.card.trueName == "collateral" then
     return ai:hostileScore(to, #to:getEquipments(Card.SubtypeWeapon))
   end
-  return require("packages.qiao.pkg.qiao_mode.ai.sp_values").card(ai, use.card, to, use)
+  return require("packages.qiao.pkg.qiao_mode.ai.sp_values").extraTarget(ai, use, to)
 end
 
 local function jianmu(ai, choices, name)

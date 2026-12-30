@@ -5307,6 +5307,39 @@ function Testqiao_robot_ai:testTianmingTradesCheapCardsAndKeepsItsLastDefense()
   end)
 end
 
+function Testqiao_robot_ai:testDarkArmorAvoidsLosingSoleTargetAndWastingExtraTarget()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_wu016_1", nil, false, true)
+    local neighbor = room.players[#room.players]
+    room:setPlayerProperty(neighbor, "kingdom", "shu")
+    for _, p in ipairs({enemy, neighbor}) do
+      p:throwAllCards("he")
+      room:setPlayerProperty(p, "hp", 3)
+    end
+    local armor = give(room, enemy, "qiao__dark_armor")
+    room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
+    local function slash(first)
+      local use = { from = player, tos = { first }, card = Fk:cloneCard("qiao__slash") }
+      room:useCard(use)
+      lu.assertEquals(#use.tos, 1)
+      lu.assertEquals(first.hp, 2)
+    end
+    slash(enemy)
+    slash(neighbor)
+    local cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
+    local function gain(name, suit, first, extra)
+      local use = {from = player, tos = {first}, card = Fk:cloneCard(name, suit, 3)}
+      return cards.extraTarget(player.ai, use, extra, function(p) return p == enemy and 6 or 4 end)
+    end
+    local use = {from = player, tos = {enemy}, card = Fk:cloneCard("qiao__duel")}
+    lu.assertEquals(cards.extraTarget(player.ai, use, neighbor, function(p) return p == enemy and 2 or 6 end), 4)
+    lu.assertNil(gain("qiao__duel", Card.Heart, enemy, neighbor))
+    lu.assertNil(gain("qiao__dismantlement", Card.Club, neighbor, enemy))
+    lu.assertEquals(gain("qiao__dismantlement", Card.Heart, enemy, neighbor), 4)
+  end)
+end
+
 function Testqiao_robot_ai:testDuanbingAddsOnlyAKnownEnemy()
   scenario(function(room, player, enemy, ally)
     player.serverplayer:setState(fk.Player_Robot)

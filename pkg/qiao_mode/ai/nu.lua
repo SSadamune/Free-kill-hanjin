@@ -120,7 +120,7 @@ function M.invoke(ai, name, fields)
       return true
     end) then return true end
     return Nu.boardCards(player) > 0 and table.find(ExtraTargets.candidates(ai.room, use), function(to)
-      return Cards.safeDamage(ai, use.card, to, use)
+      return Cards.extraTarget(ai, use, to) and Cards.safeDamage(ai, use.card, to, use)
     end) ~= nil
   end
   if name == "qiao__skill_jin076_2" or name == "qiao__retinue_skill_suwei_zhongjun" then
@@ -225,7 +225,7 @@ local function shizhongTargets(ai)
   for _ = 1, Nu.boardCards(ai.player) do
     local to = Cards.bestTarget(ai, function(target)
       if distinct and counts[Nu.boardCards(target)] then return end
-      return Cards.scoreTarget(ai, use.card, target, use)
+      return Cards.extraTarget(ai, use, target)
     end)
     if not to then break end
     ai:selectTarget(to, true)

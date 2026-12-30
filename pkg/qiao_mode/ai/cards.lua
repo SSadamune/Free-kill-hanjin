@@ -21,7 +21,37 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
 
+local Jin = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
 local M = {}
+
+-- 只有从单目标变成多目标时才会额外失去原目标的牌效。
+function M.darkArmor(use, target)
+  local card = use.card
+  return (Jin.isDamageCard(card) or card.color == Card.Black and card.type == Card.TypeTrick)
+    and Cost.effectable(target, "qiao__dark_armor_skill")
+    and not SlashDefense.ignoresArmor(use.from, card, use)
+end
+
+function M.extraTarget(ai, use, to, evaluate)
+  local targets = use.tos or {}
+  local function score(target)
+    if evaluate then return evaluate(target) end
+    return M.scoreTarget(ai, use.card, target, use)
+  end
+  if #targets > 0 and M.darkArmor(use, to) then return end
+  local gain, benefit = score(to)
+  if not gain then return end
+  local first = targets[1]
+  if #targets == 1 and not table.contains(use.nullifiedTargets or {}, first) and M.darkArmor(use, first) then
+    local loss, lostBenefit = score(first)
+    if loss then
+      gain = gain - loss
+      if benefit then benefit = benefit - (lostBenefit or 0) end
+      if gain <= 0 or benefit and benefit <= 0 then return end
+    end
+  end
+  return gain, benefit
+end
 
 local damage = {
   qiao__slash = true, qiao__fire__slash = true, qiao__thunder__slash = true,
@@ -357,9 +387,15 @@ end
 
 -- Let the real request handler enforce target restrictions and feasibility.
 -- Single-target plays stop there. Support plays may also take additional legal targets.
-local function selectTargets(ai, score, extend)
+local function selectTargets(ai, score, extend, card)
   while extend or not ai:okButtonEnabled() do
-    local target = M.bestTarget(ai, score)
+    local target = M.bestTarget(ai, function(to)
+      local selected = ai:getSelectedTargets()
+      if card and #selected > 0 then
+        return M.extraTarget(ai, {from = ai.player, card = card, tos = selected}, to, score)
+      end
+      return score(to)
+    end)
     if not target then break end
     ai:selectTarget(target, true)
   end
@@ -381,7 +417,7 @@ local function hurt(ai, card, score)
     return
   end
   local extraSlashTarget = card.trueName == "slash" and ai.player:getMark("qiao_wu012_tianyi_win-turn") > 0
-  return selectTargets(ai, score, extraSlashTarget)
+  return selectTargets(ai, score, extraSlashTarget, card)
 end
 
 -- PreCardUse locks the times exemption with the card still in hand. Other
@@ -437,11 +473,14 @@ local function extraSlashValue(ai, card, plan, targets)
         and not table.contains(use.tos, player)
     end)
     if support then
+      local function marginal(target)
+        return M.extraTarget(ai, use, target, function(to) return scoreSlash(ai, card, plan, to, entry.support) end)
+      end
       local extra, score = M.bestCandidate(ai, ExtraTargets.candidates(ai.room, use, {
         target_condition = entry.condition,
-      }), function(target) return scoreSlash(ai, card, plan, target, entry.support) end)
+      }), marginal)
       if extra then
-        local _, gain = scoreSlash(ai, card, plan, extra, entry.support)
+        local _, gain = marginal(extra)
         table.insert(use.tos, extra)
         value = value + score
         benefit = benefit + gain
@@ -615,6 +654,10 @@ end
 
 function M.groupOutcome(ai, card)
   local targets = card:getAvailableTargets(ai.player, ai.handler.extra_data)
+  if #targets > 1 then
+    local use = {from = ai.player, card = card, tos = targets}
+    targets = table.filter(targets, function(to) return not M.darkArmor(use, to) end)
+  end
   return Damage.group(ai, card, targets)
 end
 

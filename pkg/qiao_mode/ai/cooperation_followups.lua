@@ -185,7 +185,7 @@ function M.active(ai, key, fields, extra)
         return Income.unknown(ai, to)
       end
       if use and ai:isEnemy(to) and not (to:hasShownSkill("qiao__skill_weiwu080_1") and to:getHandcardNum() % 2 == 0) then
-        return Cards.attackValue(ai, use.card, to, use)
+        return Cards.extraTarget(ai, use, to)
       end
     end)
   elseif key == "#qiao__skill_jin005_1-follow" then

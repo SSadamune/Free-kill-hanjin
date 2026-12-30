@@ -25,7 +25,10 @@ end
 local function useScore(ai, key, to)
   local name = "qiao__skill_" .. (code(key) or ""):match("^[^%-]+")
   local use = Triggers.use(ai, name)
-  if use and use.card then return V.card(ai, use.card, to, use) end
+  if use and use.card then
+    if not table.contains(use.tos or {}, to) then return V.extraTarget(ai, use, to) end
+    return V.card(ai, use.card, to, use)
+  end
 end
 
 local function slash(ai, to)

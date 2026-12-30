@@ -90,6 +90,10 @@ function M.card(ai, card, target, use)
   return Cards.scoreTarget(ai, card, target, use) or 0
 end
 
+function M.extraTarget(ai, use, to)
+  return Cards.extraTarget(ai, use, to, function(p) return M.card(ai, use.card, p, use) end) or 0
+end
+
 function M.positive(score)
   return function(target)
     local value = score(target)
