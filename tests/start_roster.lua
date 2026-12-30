@@ -152,10 +152,10 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "行思坐忘", chance = 0.50, axes = { risk = 0.80 } },
     { prefix = "i乔tv", chance = 0.50, axes = { tactics = -0.60, risk = -0.30 } },
     { prefix = "凯申物流", chance = 0.50, axes = { cooperation = 0.55, strategy = -0.35, risk = 0.26 } },
-    { prefix = "孙焕佳", chance = 0.50, axes = { strategy = 0.80 } },
+    { prefix = "孙焕佳", chance = 0.50, axes = { strategy = 0.85 } },
     { prefix = "抗金王小哲", chance = 0.50, axes = { cooperation = -0.70, strategy = 0.45, humanAttitude = 0.85 } },
     { prefix = "智械危机", chance = 0.50, axes = { strategy = 0.45, humanAttitude = -0.85 } },
-    { prefix = "起千层浪", chance = 0.50, axes = { tactics = 0.60, risk = -0.50 } },
+    { prefix = "千层浪", chance = 0.50, axes = { tactics = 0.45, risk = -0.50 } },
     { prefix = "故障机器人", chance = 0.70, axes = { tactics = -0.20, risk = 0.20 } },
     { prefix = "勇除塔菲", chance = 0.50, axes = { tactics = 0.45, cooperation = 0.10 } },
     { prefix = "恐惧魔王", chance = 0.50, axes = { cooperation = -0.45, strategy = -0.45 } },
@@ -173,6 +173,7 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
     { prefix = "素蝶既黑", chance = 0.50, axes = { tactics = -0.45, strategy = -0.50, risk = -0.60, humanAttitude = 0.40 } },
     { prefix = "增殖的G", chance = 0.50, axes = { tactics = -0.40, strategy = -0.50, risk = 0.30, humanAttitude = -0.20 } },
     { prefix = "海外延迟哥", chance = 0.50, axes = { strategy = 0.04, risk = 0.50, humanAttitude = 0.20 } },
+    { prefix = "飞翼达洛特", chance = 0.50, axes = { tactics = 0.05, humanAttitude = 0.30 } },
   }
   local function prefixAt(overrides, roll)
     local preferences = { tactics = 0, cooperation = 0, strategy = 0, risk = 0, humanAttitude = 0 }
@@ -231,10 +232,16 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
   offensiveAlly.risk = 0.80
   lu.assertEquals(prefixAt(offensiveAlly, 70 / 220 + 0.001), "行思坐忘")
 
-  assertOutside("孙焕佳", { strategy = 0.799 })
+  assertOutside("孙焕佳", { strategy = 0.849 })
+  assertOutside("千层浪", { tactics = 0.449, risk = -0.50 })
+  assertOutside("飞翼达洛特", { tactics = 0.049, humanAttitude = 0.30 })
+  assertOutside("飞翼达洛特", { tactics = 0.60, humanAttitude = 0.851 })
+  local friendly = { tactics = 0.60, strategy = 0.40, humanAttitude = 0.85 }
+  lu.assertEquals(prefixAt(friendly, 0.499), "抗金王小哲")
+  lu.assertEquals(prefixAt(friendly, 0.500), "飞翼达洛特")
   assertOutside("抗金王小哲", { humanAttitude = 0.849 })
   assertOutside("智械危机", { humanAttitude = -0.849 })
-  local cautiousDisruptor = { strategy = 0.80, risk = -0.45 }
+  local cautiousDisruptor = { strategy = 0.85, risk = -0.45 }
   lu.assertEquals(prefixAt(cautiousDisruptor, 0.20), "孙焕佳")
   lu.assertEquals(prefixAt(cautiousDisruptor, 0.40), "反乔复黑派")
   lu.assertEquals(prefixAt(cautiousDisruptor, 0.80), "素蝶既黑")
