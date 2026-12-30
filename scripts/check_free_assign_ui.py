@@ -121,6 +121,11 @@ QtObject {
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
+  property string missingDetailIcon: ""
+  function searchPkgResourceWithExtension(extension, path, name) {
+    if (extension === "qiao" && path === "/image/card/general/" && name !== missingDetailIcon)
+      return "__DETAIL_DIR__" + name + ".png";
+  }
 }
 """,
     "Fk/Widgets/qmldir": "TapHandler 1.0 TapHandler.qml\nPopupItem 1.0 PopupItem.qml\n",
@@ -273,6 +278,8 @@ Rectangle {
   readonly property Item cardBg: portrait
   readonly property url renderedPortrait: portrait.source
   readonly property bool portraitReady: portrait.status === Image.Ready
+  property string footnote: ""
+  property bool footnoteVisible: false
   property bool selectable: true
   property bool draggable: false
   property bool dragging: false
@@ -334,14 +341,17 @@ Item {
 """,
     "LunarLtk/Pages/GeneralDetailPage.qml": """import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import LunarLtk
 import LunarLtk.Components
 Item {
   id: detail
   property string general: ""
-  GeneralCardItem {
-    objectName: "catalogDetailCard"
-    dataModel: Ltk.createGeneralCardModel(detail.general || "qiao_heg__qunhan026")
+  ColumnLayout {
+    GeneralCardItem {
+      objectName: "catalogDetailCard"
+      dataModel: Ltk.createGeneralCardModel(detail.general || "qiao_heg__qunhan026")
+    }
   }
   SwipeView {
     anchors.fill: parent
@@ -367,6 +377,7 @@ Item {
 MAIN_QML = """
 import QtQuick
 import QtQuick.Window
+import Fk
 import Fk.Widgets
 import LunarLtk
 import LunarLtk.Components
@@ -508,7 +519,8 @@ Window {
       const labels = badges?.clustered
         ? badges.children.filter(child => child instanceof Image).map(child => String(child.source).split("/").pop())
         : [card.dataModel.kingdom, card.dataModel.subkingdom].filter(Boolean);
-      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/qiao_guest__")];
+      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/qiao_guest__"),
+              badges?.useDetailIcons];
     }
     const overview = overviewLoader.item;
     const card = find(overview.detailPage, child => child.objectName === "catalogDetailCard");
@@ -525,10 +537,18 @@ Window {
     id: nativeCard
     dataModel: GeneralCardModel { name: "qiao_heg__hanjin058"; kingdom: "han"; subkingdom: "jin"; hp: 3; maxHp: 3 }
     Qiao.GuestCardAppearance {
+      id: nativeAppearance
       card: nativeCard
       inRoom: true
       appearance: presentation.appearanceFor(nativeCard.dataModel.name)
     }
+  }
+
+  function nativeFactionIcons(detail, missing) {
+    SkinBank.missingDetailIcon = missing;
+    nativeAppearance.useDetailIcons = detail;
+    return nativeCard.children.filter(item => item instanceof Image && item.width === 34)
+      .map(item => [String(item.source), item.status === Image.Ready, item.sourceSize.width, item.sourceSize.height]);
   }
 
   function nativeCardState() {
@@ -668,6 +688,7 @@ Window {
       art.source = art.source;
     presentation.watch(previews)
     let component = Qt.createComponent("__SOURCE__")
+    if (component.status === Component.Error) throw new Error(component.errorString())
     box = component.createObject(scene, { dataModel: model })
     box.shown()
   }
@@ -685,6 +706,7 @@ def write_fixture(root, *, card_factory=""):
         text = text.replace("__CARD_FACTORY__", card_factory)
         text = text.replace("__CARD_DIR__", (RUNTIME_ROOT / "image/card/general").as_uri() + "/")
         text = text.replace("__KINGDOM_DIR__", (ROOT / "image/kingdom").as_uri() + "/")
+        text = text.replace("__DETAIL_DIR__", (ROOT / "image/card/general").as_uri() + "/")
         text = text.replace("__HIDDEN_PORTRAIT__",
                             (RUNTIME_ROOT / "packages/standard/image/generals/anjiang.jpg").as_uri())
         path.write_text(text, encoding="utf-8")
@@ -836,6 +858,20 @@ def main():
                     or not all(part[1] for part in halves)
                     or sorted(part[0] for part in halves if part[2]) != sorted(expected[:3])):
                 fail(f"Native Huyan card must load four halves and display three for {resolved}: {halves}")
+        # The same card is reused when leaving this extension and returning to it.
+        def faction_icon(name, large):
+            path = f"card/general/{name}.png" if large else f"kingdom/{name}"
+            size = (75, 75) if large else (44, 48)
+            return [(ROOT / "image" / path).as_uri(), True, *size]
+
+        scene.setRoomFactions(huyan, ["han", "jin"], False)
+        for detail, missing in ((False, ""), (True, ""), (True, "jin"), (True, ""), (False, ""), (True, "han"), (True, "")):
+            icons = scene.nativeFactionIcons(detail, missing).toVariant()
+            expected = [faction_icon(name, detail and name != missing) for name in ("han", "jin")]
+            if icons != expected:
+                fail(f"Wrong Huyan faction icons for {detail=}, {missing=}: {icons!r}, expected {expected!r}")
+        scene.nativeFactionIcons(False, "")
+        print("PASS: native Han/Jin detail icons, missing secondary icon, fallback and restoration")
         scene.setRoomFactions(huyan, ["han", "shu"], True)
         cao, zhen = "qiao_heg__am_wei077", "qiao_heg__wei007"
         for main, deputy, expected in (
@@ -995,9 +1031,12 @@ def main():
             for show_guests in (False, True, False):
                 title = scene.overviewLinkTitle(name, show_guests)
                 expected = guests if show_guests and guests else printed
-                expected_card = [expected, [colors[faction] for faction in expected], show_guests and has_guest_art]
+                # Clustered badges expose the actual filename, including the detail resource suffix.
+                detail_labels = [k + ".png" if len(expected) >= 3 and k in ("han", "jin") else k for k in expected]
+                common = [[colors[faction] for faction in expected], show_guests and has_guest_art]
+                expected_cards = [[detail_labels, *common, True], [expected, *common, False]]
                 cards = scene.overviewAppearance(name).toVariant()
-                if not title.startswith("／".join(expected) + " ") or cards != [expected_card, expected_card]:
+                if not title.startswith("／".join(expected) + " ") or cards != expected_cards:
                     fail(f"Wrong catalog appearance for {name}, guest preview={show_guests}: {title!r}, {cards!r}")
 
         # The lobby preview must also work after leaving a room that disabled guests.

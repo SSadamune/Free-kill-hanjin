@@ -73,21 +73,19 @@ Item {
   // 首次接管后持续跟随这张卡，切到包外武将或缺图时显式重算原生路径。
   property bool trackingDetailCard: false
   onUseDetailIconsChanged: if (useDetailIcons) trackingDetailCard = true
-  Instantiator {
-    model: badges.trackingDetailCard ? badges.stockParts.filter(part =>
-      part.role === "faction" && part.item?.width === 34) : []
-    delegate: Binding {
-      required property var modelData
-      target: modelData.item
-      property: "source"
-      value: {
-        const data = badges.card?.dataModel;
-        const key = modelData.item?.transformOrigin === Item.TopLeft ? data?.subkingdom : data?.kingdom;
-        if (!key) return "";
-        return badges.detailSource(key) || SkinBank.getGeneralCardDir(key) + key;
-      }
+  component DetailIcon: Binding {
+    property: "source"
+    when: !!target && badges.trackingDetailCard
+    value: {
+      if (!when) return "";
+      const data = badges.card?.dataModel;
+      const key = target.transformOrigin === Item.TopLeft ? data?.subkingdom : data?.kingdom;
+      if (!key) return "";
+      return badges.detailSource(key) || SkinBank.getGeneralCardDir(key) + key;
     }
   }
+  DetailIcon { target: badges.stockIcons[0] ?? null }
+  DetailIcon { target: badges.stockIcons[1] ?? null }
 
   Repeater {
     model: badges.clustered || badges.standalone ? badges.cleanFactions : []

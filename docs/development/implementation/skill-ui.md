@@ -72,6 +72,8 @@
 
 原生详情卡和小图标共用势力图路径。汉晋扩展的武将详情卡由 [QiaoGeneralsOverview](../../../pkg/qiao_mode/qml/QiaoGeneralsOverview.qml) 单独标记，[GuestFactionBadges](../../../pkg/qiao_mode/qml/GuestFactionBadges.qml) 在主、副势力和多势力布局中优先使用 `image/card/general/` 下的 75×75 汉、晋字样。缺图或切换到其他扩展时重算原生路径。列表、选将、阴阳鱼和 44×48 小图标沿用原有资源。
 
+PR #145 重构选将势力图时移除了 `stockParts`，详情卡仍访问旧字段，导致两侧都沿用小图标。现在主、副势力图的 `source` 分别绑定到 `stockIcons` 中的原生图片项。[离屏回归](../../../scripts/check_free_assign_ui.py)检查图鉴详情与列表的标记，并在原生呼延氏武将牌上切换详情状态，逐侧核对完整路径、加载状态、像素尺寸及缺图后的回退和恢复。
+
 对局中的汉势力框继续读取 `image/kingdom/han-back.png`。标准 v0.5.25 的副将分隔图只绘制竖线。[QiaoRoom](../../../pkg/qiao_mode/qml/QiaoRoom.qml) 在这张分隔图下挂载一次 [DeputyNameFrame](../../../pkg/qiao_mode/qml/DeputyNameFrame.qml)，让原有姓名绘制在上方。已检测到独立铭牌或找不到分隔图时跳过挂载。
 
 - 副将为空或仍是 `unknown` 占位时隐藏。已有副将时只读角色的公开势力，从 `qiao` 包的 `image/photo/deputy/` 取图。未知势力、缺图或解码失败时用独立的 `unknown.png` 绑定回退，势力变化后可恢复。未知框也缺失时保留原生分隔线。
