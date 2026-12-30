@@ -52,7 +52,7 @@ return {
     },
     {
       prefix = "增殖的G", chance = 50,
-      ranges = { tactics = { -1, -0.40 }, strategy = { -1, 0 }, humanAttitude = { -0.65, 0.25 } },
+      ranges = { tactics = { -1, -0.15 }, strategy = { -1, -0.15 }, humanAttitude = { -0.65, 0.25 } },
     },
     {
       prefix = "海外延迟哥", chance = 50,
