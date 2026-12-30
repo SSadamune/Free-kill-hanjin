@@ -81,7 +81,7 @@ function Testqiao_buchen_versions:testShanzhuanOneRequestAndOneJudgmentForDuplic
       turn:exec()
     end)
     lu.assertEquals(calls, 1)
-    lu.assertEquals(p:getMark("@qiao_nianzeng_hp"), 1)
+    lu.assertEquals(p:getTableMark("qiao_shanzhuan"), {"hp"})
     lu.assertStrContains(Fk:getDescription("qiao__skill_am_wei077_1", "zh_CN", p), "体力唯一最多")
     lu.assertEquals(room:getCardArea(c.id), Card.DiscardPile)
     local judgments = room.logic:getEventsOfScope(GameEvent.Judge, 2, function(e)
@@ -93,7 +93,7 @@ end
 
 function Testqiao_buchen_versions:testShanzhuanCancelKeepsPreviouslyChangedRowDisabled()
   play("am_wei077", function(room, p, other)
-    room:setPlayerMark(p, "@qiao_nianzeng_hp", 1)
+    room:setPlayerMark(p, "qiao_shanzhuan", {"hp"})
     local calls = 0
     T.withSkillRequests(room, "qiao__skill_am_wei077_2", {
       askToOptions = function(_, who, params)
@@ -112,8 +112,18 @@ function Testqiao_buchen_versions:testShanzhuanCancelKeepsPreviouslyChangedRowDi
       turn:exec()
     end)
     lu.assertEquals(calls, 1)
-    lu.assertEquals(p:getMark("@qiao_nianzeng_hand"), 0)
-    lu.assertEquals(p:getMark("@qiao_nianzeng_equip"), 0)
+    lu.assertEquals(p:getTableMark("qiao_shanzhuan"), {"hp"})
+    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local function label()
+      local states = table.filter(Status.forPlayer(p, false), function(s) return s.title == "擅专" end)
+      lu.assertEquals(#states, 1)
+      return states[1].value
+    end
+    lu.assertEquals(label(), "体力")
+    room:addTableMarkIfNeed(p, "qiao_shanzhuan", "equip")
+    lu.assertEquals(label(), "体力 装备")
+    room:addTableMarkIfNeed(p, "qiao_shanzhuan", "hand")
+    lu.assertEquals(label(), "手牌 体力 装备")
     lu.assertEquals(#other:getTableMark("qiao_shanzhuan-phase"), 0)
   end)
 end
@@ -125,7 +135,7 @@ function Testqiao_buchen_versions:testCaoShuangTiesFailBothConditions()
     lu.assertFalse(C.matches(p, "hp"))
     other.hp = 6
     lu.assertTrue(C.matches(p, "hp"))
-    room:setPlayerMark(p, C.mark("hp"), 1)
+    room:setPlayerMark(p, C.mark, {"hp"})
     lu.assertFalse(C.matches(p, "hp"))
     other.hp = 5
     lu.assertFalse(C.matches(p, "hp"))

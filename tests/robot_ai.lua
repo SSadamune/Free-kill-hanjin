@@ -71,6 +71,25 @@ __dofile("../../../tests/robot_retinue_expansion.lua")(Testqiao_robot_ai, scenar
 __dofile("../../../tests/robot_sp.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_cooperation.lua")(Testqiao_robot_ai, scenario, give, skillTest)
 
+function Testqiao_robot_ai:testShanzhuanReservesConditionsForHighImpactTurns()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    room:handleAddLoseSkills(player, "qiao__skill_am_wei077_2", nil, false, true)
+    enemy:throwAllCards("he")
+    local function judge()
+      room.current = enemy
+      GameEvent.Turn:create(TurnData:new(enemy, "game_rule", {Player.Judge, Player.Play})):exec()
+    end
+    judge()
+    lu.assertEquals(player:getTableMark("qiao_shanzhuan"), {})
+    for _ = 1, 8 do give(room, enemy, "qiao__slash") end
+    judge()
+    local used = player:getTableMark("qiao_shanzhuan")
+    lu.assertEquals(#used, 1)
+    lu.assertNotEquals(used[1], "hand")
+  end)
+end
+
 function Testqiao_robot_ai:testPindianResponderFavorsAWinnableFightAgainstAnEnemyAndYieldsToAFragileAlly()
   scenario(function(room, player, enemy, ally)
     player.serverplayer:setState(fk.Player_Robot)
