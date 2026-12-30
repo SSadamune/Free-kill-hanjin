@@ -163,6 +163,68 @@ function Testqiao_qun081_xurong:testPiaoluDoesNotReopenWhenTreasureBecomesKnown(
   lu.assertEquals(calls, 0)
 end
 
+-- 唯一候选是目标的【铜雀】。徐荣执行弃置，持牌人的自弃限制不应影响他。
+local function checkPiaoluDiscard(area, prohibited)
+  local room, player, target = FkTest.room, p(1), p(2)
+  local treasure = give(target, "qiao__bronze_sparrow")
+  local slash = give(player, "qiao__slash")
+  inRoom(function()
+    room.current, player.phase = player, Player.Play
+    if area == Card.PlayerEquip then
+      room:moveCardIntoEquip(target, treasure, "test", true, target)
+    else
+      player.card_tracker:setCardKnown(treasure, target, Card.PlayerHand)
+    end
+  end)
+  local prohibit = __dofile("../../../tests/support/prohibit_discard.lua")
+  prohibit(room, prohibited, treasure)
+  local offered, preview = 0, nil
+  skill_test.withSkillRequests(room, SELECT, {
+    askToUseActiveSkill = function(_, who, params)
+      offered = offered + 1
+      lu.assertIs(who, player)
+      lu.assertEquals(params.extra_data.otherEquips, { treasure })
+      return true, { cards = { treasure }, targets = { target } }
+    end,
+  }, function()
+    inRoom(function()
+      local card = Fk:getCardById(slash)
+      preview = Fk.skills[PIAOLU]:getSkeleton().qiaoTargetPreview(player, target, card)
+      room:useCard { from = player, tos = { target }, card = card }
+    end)
+  end)
+  local allowed = prohibited == target
+  lu.assertEquals(offered, allowed and 1 or 0)
+  lu.assertEquals(preview, allowed)
+  lu.assertEquals(room:getCardArea(treasure), allowed and Card.DiscardPile or area)
+  if not allowed then lu.assertIs(room:getCardOwner(treasure), target) end
+  lu.assertEquals(target.hp, target.maxHp - (allowed and 2 or 1))
+end
+
+function Testqiao_qun081_xurong:testPiaoluCannotDiscardProtectedEquip()
+  checkPiaoluDiscard(Card.PlayerEquip, p(1))
+end
+
+function Testqiao_qun081_xurong:testPiaoluCannotDiscardProtectedKnownHand()
+  checkPiaoluDiscard(Card.PlayerHand, p(1))
+end
+
+function Testqiao_qun081_xurong:testPiaoluEveryoneProhibitedEquip()
+  checkPiaoluDiscard(Card.PlayerEquip, nil)
+end
+
+function Testqiao_qun081_xurong:testPiaoluEveryoneProhibitedKnownHand()
+  checkPiaoluDiscard(Card.PlayerHand, nil)
+end
+
+function Testqiao_qun081_xurong:testPiaoluOwnerOnlyProhibitedEquip()
+  checkPiaoluDiscard(Card.PlayerEquip, p(2))
+end
+
+function Testqiao_qun081_xurong:testPiaoluOwnerOnlyProhibitedKnownHand()
+  checkPiaoluDiscard(Card.PlayerHand, p(2))
+end
+
 function Testqiao_qun081_xurong:testShajueObtainsActualDyingDamageCard()
   local room, player, source = FkTest.room, p(1), p(2)
   inRoom(function()

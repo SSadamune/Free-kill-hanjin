@@ -22,7 +22,8 @@ local function eligibleEquipments(viewer, owner)
       return false
     end
     local card = Fk:getCardById(id)
-    if card == nil or (owner == viewer and viewer:prohibitDiscard(id)) then return false end
+    -- 弃置者始终是徐荣，包括弃置目标的牌时。
+    if card == nil or viewer:prohibitDiscard(id) then return false end
     return card.sub_type == Card.SubtypeOffensiveRide
       or card.sub_type == Card.SubtypeDefensiveRide
       or card.sub_type == Card.SubtypeTreasure
