@@ -219,20 +219,31 @@ function M.active(ai, key, fields, extra)
     if not other then return "" end
     local gain = Health.recovery(ai, player, 1) + Diplomacy.resourceScore(ai, other, Health.recovery(ai, other, 1))
     local count = 3 - (tonumber(fields[4]) or 0)
-    if payingFirst and ai:isFriend(other) then
-      local costs = table.map(ai:getEnabledCards(), function(id) return Cost.value(ai, id) end)
+    local trust = Diplomacy.allianceTrust(ai, other)
+    local function price(bot, id)
+      local normal = Cost.value(bot, id)
+      if trust <= 0 or Fk:getCardById(id).trueName == "peach" then return normal end
+      -- 只需补齐差额时，以实际留牌损失衡量。临时盟友按信任程度折算。
+      local weight = ai:isFriend(other) and 1 or trust
+      return normal + weight * (Cost.holdValue(bot, id) - normal)
+    end
+    if payingFirst and trust > 0 then
+      local costs = table.map(ai:getEnabledCards(), function(id) return price(ai, id) end)
       table.sort(costs)
       local available = other:getHandcardNum() + #other:getCardIds("e")
       local total, best = 0, math.huge
       for n = 1, math.min(3, #costs) do
         total = total + costs[n]
         local remaining = 3 - n
-        local estimate = total + remaining * Income.unknown(ai, other)
+        local estimate = total + remaining * Diplomacy.pointsPerCard / trust
         if remaining <= available and estimate < best then count, best = n, estimate end
       end
     end
-    if count <= 0 then return "" end
-    return Cost.discard(ai, count, gain) and Requests.reply(ai) or ""
+    if count <= 0 or gain <= 0 or count > #ai:getEnabledCards() then return "" end
+    if not payingFirst and trust > 0 then
+      gain = gain + trust * Diplomacy.pointsPerCard * Diplomacy.supportWeight(ai, other)
+    end
+    return Cost.discard(ai, count, gain, false, price) and Requests.reply(ai) or ""
   end
   if key == "#qiao__skill_jin004_1-give-invoke" or key == "#qiao__skill_jin004_1-discard-invoke" then
     local event = ai.room.logic:getCurrentEvent():findParent(GameEvent.UseCard, true)

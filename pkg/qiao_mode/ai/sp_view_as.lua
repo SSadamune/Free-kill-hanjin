@@ -116,7 +116,17 @@ local function valueOfMaterials(ai, button, card)
     cost = cost - math.max(0, gain or 0) * 0.45
   end
   if button == "qiao__skill_jin058_1" then
-    cost = cost - Diplomacy.resourceScore(ai, ai.room.current, -0.5 * Health.baseUnit(ai))
+    local current = ai.room.current
+    -- 减掉本回合的最后一次出杀会打断队友的计划，保留救命无懈的余地。
+    local trust = Diplomacy.allianceTrust(ai, current)
+    if trust > 0 and current ~= ai.player and current.phase <= Player.Play then
+      local Timing = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
+      local scope = current.phase == Player.Play and Player.HistoryPhase or Player.HistoryTurn
+      local last = Timing.remainingUses(current, scope) == 1
+      cost = cost + trust * Health.baseUnit(ai) * (last and 1.6 or 0.8) * Diplomacy.supportWeight(ai, current)
+    else
+      cost = cost - Diplomacy.resourceScore(ai, current, -0.5 * Health.baseUnit(ai))
+    end
   end
   return cost
 end

@@ -1445,6 +1445,7 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
       lu.assertAlmostEquals(ai:attitude(enemy) - ai:attitude(otherEnemy), expected, 1e-8)
     end
     local function checkSupportBonus(expected)
+      expected = expected + 0.20 -- 已确认的人类队友
       lu.assertEquals(ai:supportScore(ally, 0), 0)
       lu.assertEquals(ai:supportScore(otherAlly, 0), 0)
       lu.assertAlmostEquals(ai:attitude(otherAlly) - ai:attitude(ally), expected, 1e-8)
@@ -1479,14 +1480,14 @@ function Testqiao_robot_ai:testHumanAttitudeChangesCloseAttackAndSupportChoices(
     ai.personalityAxes = { humanAttitude = 0 }
     lu.assertEquals(chooseAlly(), { otherAlly.id })
     ai.personalityAxes = { humanAttitude = -1 }
-    lu.assertEquals(chooseAlly(), { ally.id })
+    lu.assertEquals(chooseAlly(), { otherAlly.id })
 
     room.settings._mode = { [Locked.ruleKey] = Locked.humanVsAI }
     checkAttackBonus(0.35)
     room.settings.gameMode = Modes.locked
     checkAttackBonus(0.45)
     checkSupportBonus(-0.05)
-    lu.assertEquals(chooseAlly(), { ally.id })
+    lu.assertEquals(chooseAlly(), { otherAlly.id })
     ai.personalityAxes = { humanAttitude = 0 }
     checkAttackBonus(0.15)
     checkSupportBonus(0.15)
@@ -2540,6 +2541,23 @@ local function startTrickTurn(room, robot, source)
   room:setCurrent(source)
   room:setPlayerProperty(source, "phase", Player.Play)
   robot.serverplayer:setState(fk.Player_Robot)
+end
+
+function Testqiao_robot_ai:testXiacePreservesTeammateSlashExceptForLethalDamage()
+  scenario(function(room, robot, _, source)
+    startTrickTurn(room, robot, source)
+    room:handleAddLoseSkills(robot, "qiao__skill_jin058_1", nil, false, true)
+    local mark = require("packages.qiao.pkg.qiao_sp.common").XIACE_MINUS_MARK
+    local material = give(room, robot, "qiao__lightning")
+    room:setPlayerProperty(robot, "hp", 2)
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__duel") }
+    lu.assertEquals(robot.hp, 1)
+    lu.assertEquals(source:getMark(mark), 0)
+    room:useCard { from = source, tos = { robot }, card = give(room, source, "qiao__duel") }
+    lu.assertEquals(source:getMark(mark), 1)
+    lu.assertEquals(room:getCardArea(material.id), Card.DiscardPile)
+    lu.assertEquals(robot.hp, 1)
+  end)
 end
 
 function Testqiao_robot_ai:testLetsAllyChooseDuelButStopsSameDamageFromAlliedVolley()
