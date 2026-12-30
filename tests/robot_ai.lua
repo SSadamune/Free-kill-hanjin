@@ -78,10 +78,15 @@ function Testqiao_robot_ai:testShanzhuanReservesConditionsForHighImpactTurns()
     enemy:throwAllCards("he")
     local function judge()
       room.current = enemy
-      GameEvent.Turn:create(TurnData:new(enemy, "game_rule", {Player.Judge, Player.Play})):exec()
+      GameEvent.Turn:create(TurnData:new(enemy, "game_rule", {
+        Player.Judge, Player.Draw, Player.Play, Player.Discard,
+      })):exec()
     end
+    room:setPlayerProperty(enemy, "hp", 4)
+    for _ = 1, 2 do give(room, enemy, "qiao__jink") end
     judge()
     lu.assertEquals(player:getTableMark("qiao_shanzhuan"), {})
+    enemy:throwAllCards("h")
     for _ = 1, 8 do give(room, enemy, "qiao__slash") end
     judge()
     local used = player:getTableMark("qiao_shanzhuan")
@@ -1027,7 +1032,7 @@ function Testqiao_robot_ai:testFactionWeightPrioritizesStrongerOpponentAndRecalc
     give(room, player, "qiao__duel")
     lu.assertTrue(player.ai:attitude(enemy) < 0)
     lu.assertTrue(player.ai:attitude(weaker) > 0)
-    lu.assertAlmostEquals(player.ai:attitude(ally), 1.05, 1e-8)
+    lu.assertAlmostEquals(player.ai:attitude(ally), 1.25, 1e-8)
     ally.serverplayer:setState(fk.Player_Robot)
     lu.assertEquals(player.ai:attitude(ally), 1)
     lu.assertNil(player.ai:hostileScore(weaker, 100))
@@ -1235,6 +1240,9 @@ function Testqiao_robot_ai:testBefriendAttackingAndPeachRescueHelpAValuableCount
     lu.assertEquals(weaker:getHandcardNum(), 1)
     lu.assertEquals(enemy:getHandcardNum(), 0)
 
+    -- 固定摸牌内容，避免随机摸到第二张【桃】。
+    player:throwAllCards("h")
+    for _ = 1, 3 do give(room, player, "qiao__jink") end
     local peach = give(room, player, "qiao__peach")
     room:setPlayerProperty(weaker, "hp", 0)
     room:setPlayerProperty(ally, "hp", 0)
@@ -1245,6 +1253,10 @@ function Testqiao_robot_ai:testBefriendAttackingAndPeachRescueHelpAValuableCount
       })
     end
     lu.assertTrue(player.ai:attitude(weaker) > 0)
+    ally.serverplayer:setState(fk.Player_Online)
+    lu.assertNil(askForPeach(weaker))
+    lu.assertNotNil(askForPeach(ally))
+    ally.serverplayer:setState(fk.Player_Robot)
     lu.assertEquals(askForPeach(weaker).card.id, peach.id)
     lu.assertNotNil(askForPeach(ally))
   end)
@@ -1833,7 +1845,7 @@ function Testqiao_robot_ai:testHiddenHostilityThresholdDoesNotScaleSupport()
     -- No public opponent, so the unknown seats have no containment term.
     ai.personalityAxes = { humanAttitude = -1, risk = -1 }
     lu.assertAlmostEquals(ai:attitude(human), -0.30 - 0.35 * 0.60, 1e-8)
-    lu.assertAlmostEquals(ai:attitude(ally), 0.85, 1e-8)
+    lu.assertAlmostEquals(ai:attitude(ally), 1.05, 1e-8)
     ai.personalityAxes.risk = 1
     lu.assertAlmostEquals(ai:attitude(human), -0.50 - 0.35, 1e-8)
   end)
@@ -2851,6 +2863,7 @@ local function zhongqinAgainstDuel(national)
     room:handleAddLoseSkills(robot, "qiao__skill_shuwei052_2", nil, false, true)
     room:setPlayerProperty(partner, "kingdom", "wei")
     for _, target in ipairs({ ally, partner }) do
+      target.serverplayer:setState(fk.Player_Robot)
       room:setPlayerProperty(target, "hp", 3)
       room:setPlayerProperty(target, "shield", 0)
     end
@@ -3608,6 +3621,10 @@ end
 function Testqiao_robot_ai:testSlashSupportsJiemingWhenAllyCanRefill()
   scenario(function(room, player, partner, enemy)
     local slash = slashPartners(room, player, partner, enemy)
+    -- 其余空手队友与发动者使用相同席位类型，隔离真人支援加权。
+    for _, actor in ipairs(room.players) do
+      if actor ~= enemy then actor.serverplayer:setState(fk.Player_Robot) end
+    end
     room:handleAddLoseSkills(partner, "qiao__skill_wei013_2", nil, false, true)
     local use = Request:new(player, "PlayCard"):getResult(player)
     lu.assertEquals(use.card, slash.id)
@@ -3728,6 +3745,7 @@ end
 
 function Testqiao_robot_ai:testFenjiValuesZhaxiangFromActualHpLoss()
   scenario(function(room, player, _, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     player.serverplayer:setState(fk.Player_Robot)
     room:handleAddLoseSkills(player, "qiao__skill_wu013_2", nil, false, true)
     local history = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
@@ -3805,6 +3823,7 @@ end
 
 function Testqiao_robot_ai:testXingtuSparesArmorAndHealsAllyWithSpareEquipment()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     player.serverplayer:setState(fk.Player_Robot)
     room:handleAddLoseSkills(player, "qiao__skill_jin001_2", nil, false, true)
     local armor = give(room, player, "qiao__eight_diagram")
@@ -4378,6 +4397,7 @@ end
 
 function Testqiao_robot_ai:testDamageAndRecoveryShareTheHealthValueScale()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     local ai = player.ai
     room:setPlayerProperty(enemy, "hp", 2)
     room:setPlayerProperty(enemy, "shield", 0)
@@ -4410,6 +4430,7 @@ end
 
 function Testqiao_robot_ai:testRecoveryValuesCurrentHpAndAvailableSurvivalSkills()
   scenario(function(room, player, _, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(ally, "maxHp", 4)
     room:setPlayerProperty(ally, "shield", 0)
     room:setPlayerProperty(ally, "hp", 1)
@@ -4429,6 +4450,7 @@ end
 
 function Testqiao_robot_ai:testRobotReservesPeachForMoreVulnerableAlly()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(player, "hp", 2)
     room:setPlayerProperty(player, "shield", 0)
@@ -4587,6 +4609,7 @@ end
 
 function Testqiao_robot_ai:testIncomeDependsOnRecipientPersonalitySkillsAndIndulgence()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     local ai = player.ai
     room:setPlayerProperty(player, "phase", Player.NotActive)
     lu.assertEquals(Income.unknown(ai, player), 3)
@@ -4607,6 +4630,7 @@ end
 
 function Testqiao_robot_ai:testUnknownDrawValuesTheCurrentPlayWindowAndEarlierSeats()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     local ai = player.ai
     lu.assertEquals(Income.unknown(ai, player), 3.5)
     lu.assertEquals(Income.unknown(ai, enemy), 3)
@@ -4788,6 +4812,7 @@ end
 
 function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConversion()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     local ai = player.ai
     local peach = give(room, player, "qiao__peach")
     room:setPlayerProperty(ally, "maxHp", 4)
@@ -4799,6 +4824,9 @@ function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConver
     BattleRoyal.enter(room)
     lu.assertEquals(Damage.value(Damage.assess(ai, enemy, 1, fk.NormalDamage)), 10)
     lu.assertEquals(Health.recovery(ai, ally, 1), 10)
+    ally.serverplayer:setState(fk.Player_Online)
+    lu.assertEquals(Health.recovery(ai, ally, 1), 12.5)
+    ally.serverplayer:setState(fk.Player_Robot)
     lu.assertEquals(Cost.value(ai, peach.id), 10.5, "唯一可用的闪更贵，另有当杀用途")
 
     local attack = Request:new(player, "PlayCard"):getResult(player)
@@ -4820,6 +4848,9 @@ function Testqiao_robot_ai:testBattleRoyalHealthScaleAndPeachUsesTheBetterConver
     lu.assertEquals(Health.damage(ai, 1), 9.25)
     lu.assertEquals(Health.recoveryUnit(ai, player), 11)
     lu.assertEquals(Health.recovery(ai, ally, 1), 10)
+    ally.serverplayer:setState(fk.Player_Online)
+    lu.assertEquals(Health.recovery(ai, ally, 1), 12.5)
+    ally.serverplayer:setState(fk.Player_Robot)
   end)
 end
 
@@ -5272,6 +5303,7 @@ end
 
 function Testqiao_robot_ai:testYijiObtainsBothCardsFromTheActualDamageTrigger()
   scenario(function(room, player, enemy, ally)
+    ally.serverplayer:setState(fk.Player_Robot)
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(player, "hp", 4)
     room:setPlayerProperty(player, "shield", 0)

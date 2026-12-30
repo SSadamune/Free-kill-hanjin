@@ -1,3 +1,4 @@
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local D = require "packages.qiao.pkg.qiao_mode.ai.skill_decisions"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
@@ -434,13 +435,17 @@ function M.choice(ai, name, choices, fields)
       return current:hasDelayedTrick("qiao__" .. name) or current:hasDelayedTrick(name)
         or table.contains(pending, name)
     end
-    -- 每项仅一次。保留约两张牌的未来控制机会，余项越少越谨慎。
+    -- 每项仅一次。保留接近三张牌的未来控制机会，余项越少越谨慎。
     local unit = Diplomacy.pointsPerCard
-    local reserve = (1.8 + 0.25 * #p:getTableMark(C.mark)) * unit
+    local reserve = (2.8 + 0.5 * #p:getTableMark(C.mark)) * unit
     local draws = current:canSkip(Player.Draw) and not duplicate("supply_shortage")
       and Income.drawPhaseCount(ai, current) or 0
-    local skip = Cost.effectable(current, "qiao__skill_wu011_2") and 0.5 or 0.75
-    local play = Personality.binaryValue(ai, skip, (hand(current) + draws) * Income.unknown(ai, current))
+    local skip = Protection.visible(ai, current, "qiao__skill_wu011_2") and 0.5 or 0.75
+    -- 留在手里的牌下轮还能用，只估算本轮出牌节奏和超上限的实际损失。
+    local available = hand(current) + draws
+    local tempo = math.min(3, available * 0.45)
+    local overflow = current:canSkip(Player.Discard) and math.max(0, available - current:getMaxCards()) or 0
+    local play = Personality.binaryValue(ai, skip, (tempo + overflow) * unit)
     local gains = { indulgence = current:canSkip(Player.Play) and play or 0,
       supply_shortage = draws > 0 and Income.blockDraw(ai, current) or 0 }
     local lost = {
