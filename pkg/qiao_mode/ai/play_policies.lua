@@ -500,6 +500,10 @@ function M.yinghun(ai)
   end)
 end
 
+function M.selectedEquipment(ai, name)
+  return play[name](ai)
+end
+
 function M.play(ai, name, stage, button)
   local action = play[name]
   if not action then return end

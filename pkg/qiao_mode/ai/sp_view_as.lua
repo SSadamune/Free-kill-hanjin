@@ -20,6 +20,7 @@ local runweiSlash = SP.RUNWEI_SLASH_ATTACHED
 local runweiMark = SP.RUNWEI_MARK_ATTACHED
 
 local stages = {
+  qiao__skill_han061_2 = { damage = true },
   [yufo] = { setup = true },
   [suxing] = { damage = true },
   [SP.SUXING_ATTACHED] = { damage = true },
@@ -114,6 +115,21 @@ local function valueOfMaterials(ai, button, card)
       return V.card(ai, trick, to)
     end)
     cost = cost - math.max(0, gain or 0) * 0.45
+  end
+  if button == "qiao__skill_han061_2" then
+    local chance = 0.5
+    if card.trueName == "fire_attack" then
+      local suits = {}
+      for _, id in ipairs(ai.player:getCardIds("h")) do
+        if not table.contains(card.subcards, id) and not ai.player:prohibitDiscard(id) then
+          table.insertIfNeed(suits, Fk:getCardById(id).suit)
+        end
+      end
+      if #suits == 0 then return math.huge end
+      chance = #suits / 4
+    end
+    cost = cost - require("packages.qiao.pkg.qiao_mode.ai.personality").binaryValue(ai, chance,
+      Income.drawValue(ai, ai.player, 2))
   end
   if button == "qiao__skill_jin058_1" then
     local current = ai.room.current

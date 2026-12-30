@@ -21,6 +21,7 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
 
+local SP = require "packages.qiao.pkg.qiao_sp.common"
 local Jin = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
 local M = {}
 
@@ -77,6 +78,24 @@ function M.damageOutcome(ai, card, target, use, source, bonus, nature, cooperati
   if not cooperative then options = Damage.attackOptions(ai, target, options) end
   if not options then return end
   local result = Damage.assess(ai, target, amount, nature, options)
+  -- 敌方张琪瑛能把普通伤害引向己方连环角色，法箓及本回合已选属性均公开。
+  if source == ai.player and nature == fk.NormalDamage and target.chained and card.suit ~= Card.NoSuit then
+    for _, owner in ipairs(ai.room:getPresentPlayers()) do
+      if ai:isEnemy(owner) and Protection.visible(ai, owner, "qiao__skill_qun073_1")
+        and table.find(owner:getPile("$qiao_falu"), function(id)
+          return Fk:getCardById(id, true).suit == card.suit
+        end) then
+        local used = owner:getTableMark("qiao_zhenyi-turn")
+        for _, kind in ipairs({fk.FireDamage, fk.ThunderDamage, fk.IceDamage}) do
+          if not table.contains(used, kind) then
+            local alternative = Damage.assess(ai, target, amount, kind, options)
+            if Damage.value(alternative) < Damage.value(result) then result = alternative end
+          end
+        end
+        break
+      end
+    end
+  end
   local huozhong = "qiao__skill_han034_1"
   if source == ai.player and (Protection.visible(ai, source, huozhong) or Protection.visible(ai, target, huozhong)) then
     local cost, used = {}, Card:getIdList(card)
@@ -167,6 +186,18 @@ local function expectedHit(ai, card, target, use, source, bonus, nature, plan, n
     gain = Unexpectation.expected(ai, gain, card, target, source, use)
   else
     gain = SlashDefense.expectedDamage(ai, gain, source, card, target, response)
+  end
+  if Protection.visible(ai, target, "qiao__skill_shu061_2")
+    and target:getMark(SP.LOST_COUNT_MARK) > 0 then
+    gain = Personality.binaryValue(ai, 0.75, gain)
+  end
+  if Protection.visible(ai, target, "qiao__skill_jin061_2")
+    and target:usedSkillTimes("qiao__skill_jin061_2", Player.HistoryTurn) == 0 then
+    local n = target:getHandcardNum() - target.hp
+    if n > 0 and result.direct > 0 then
+      local price = n * Diplomacy.pointsPerCard + math.max(0, result.direct - 1) * Health.baseUnit(ai)
+      if price < gain then gain = Personality.binaryValue(ai, 0.8, price, gain) end
+    end
   end
   if gain > 0 then return gain end
 end
@@ -799,6 +830,24 @@ function M.matchesCuipo(ai, card, index)
     or (card.name == "qiao__iron_chain" and ai.player.chained)
 end
 
+-- 面对敌方应验，同等用途优先用本阶段新摸的牌。只查看自己的摸牌记录。
+local function unseenDraws(ai)
+  if ai.command ~= "PlayCard" or not table.find(ai.room:getOtherPlayers(ai.player), function(other)
+    return other:getMark("qiao_yingyan_target-turn") == ai.player.id
+      and other:getMark("qiao_yingyan_count-turn") < 5 and ai:isEnemy(other)
+  end) then return end
+  local fresh = {}
+  ai.room.logic:getEventsOfScope(GameEvent.MoveCards, 1, function(e)
+    for _, move in ipairs(e.data) do
+      if move.to == ai.player and move.toArea == Card.PlayerHand and move.moveReason == fk.ReasonDraw then
+        for _, info in ipairs(move.moveInfo) do fresh[info.cardId] = true end
+      end
+    end
+    return false
+  end, Player.HistoryPhase)
+  return fresh
+end
+
 function M.play(ai, stage, cuipoIndex, onlyName)
   local candidates = {}
   for _, id in ipairs(ai:getEnabledCards()) do
@@ -813,8 +862,10 @@ function M.play(ai, stage, cuipoIndex, onlyName)
       table.insert(candidates, { card = card, value = value, keep = Cost.value(ai, id), slash = slash })
     end
   end
+  local fresh = #candidates > 1 and unseenDraws(ai)
   table.sort(candidates, function(a, b)
     if a.value ~= b.value then return a.value > b.value end
+    if fresh and fresh[a.card.id] ~= fresh[b.card.id] then return fresh[a.card.id] == true end
     if a.keep ~= b.keep then return a.keep > b.keep end
     return a.card.id < b.card.id
   end)

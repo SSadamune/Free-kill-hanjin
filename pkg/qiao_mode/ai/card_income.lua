@@ -55,6 +55,23 @@ function M.drawValue(ai, player, count)
   return M.received(ai, player, count * M.unknown(ai, player), count)
 end
 
+-- 单独选一人摸牌时，把公开的望气收益归到实际受益者，不改变收牌者的手牌估价。
+function M.drawScore(ai, to, count)
+  local value = M.drawValue(ai, to, count)
+  if count <= 0 or to:isHandAreaSealed() or to == ai.room.current then
+    return Diplomacy.resourceScore(ai, to, value)
+  end
+  local changes = {[to] = value}
+  local name = "qiao__skill_han059_1"
+  for _, owner in ipairs(ai.room:getPresentPlayers()) do
+    if owner ~= to and visibleSkill(ai, owner, name) and owner:usedSkillTimes(name, Player.HistoryTurn) == 0
+      and Heg.isBigKingdomPlayer(to) then
+      changes[owner] = M.drawValue(ai, owner, 1)
+    end
+  end
+  return Diplomacy.actionScore(ai, changes, 0)
+end
+
 function M.befriendChanges(ai, source, targets, sourceAlreadyDrew)
   local changes = {}
   for _, target in ipairs(targets) do changes[target] = M.drawValue(ai, target, 1) end

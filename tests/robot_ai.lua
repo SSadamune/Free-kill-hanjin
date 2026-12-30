@@ -960,6 +960,8 @@ local function reply(player, command, data)
   return ai:makeReply()
 end
 
+__dofile("../../../tests/robot_miaoxian.lua")(Testqiao_robot_ai, scenario, give, reply)
+
 function Testqiao_robot_ai:testSihaiLiuqianTakesTwoCardsFromDistantEnemy()
   scenario(function(room, player, near, target)
     player.serverplayer:setState(fk.Player_Robot)

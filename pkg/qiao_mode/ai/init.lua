@@ -97,6 +97,16 @@ function Robot:handlePlayCard()
     local reply = LimitedTrigger.controlledPlay(self, controller)
     if reply ~= nil then return reply end
   end
+  local p = self.player
+  if p:getHandcardNum() == p.maxHp + 1 and p:usedCardTimes("slash", Player.HistoryPhase) == 0
+    and table.find(self.room:getOtherPlayers(p), function(to)
+      local name = "qiao__skill_han061_1"
+      return self:isEnemy(to) and to:hasShownSkill(name) and Cost.effectable(to, name)
+        and to:usedSkillTimes(name, Player.HistoryTurn) == 0
+    end) then
+    local attack = Cards.play(self, "damage", nil, "qiao__slash")
+    if attack then return attack end
+  end
   local guanchao = Cards.guanchao(self)
   if guanchao then return guanchao end
   if Cost.effectable(self.player, "qiao__skill_han014_1") then
@@ -268,12 +278,16 @@ function Robot:handleAskForResponseCard(data)
   return SmartAI.handleAskForResponseCard(self, data)
 end
 
+local MiaoxianPanels = require "packages.qiao.pkg.qiao_mode.ai.miaoxian_panels"
 function Robot:handleAskForCardsAndChoice(data)
-  return GeneralRequests.panel(self, data) or BuchenResponse.cardsAndChoice(self, data) or LordFlags.cardsAndChoice(self, data)
+  return MiaoxianPanels.panel(self, data) or GeneralRequests.panel(self, data) or BuchenResponse.cardsAndChoice(self, data) or LordFlags.cardsAndChoice(self, data)
 end
 
 function Robot:handleCustomDialog(data)
   local component = data.component
+  if component and component.url == "packages/qiao/pkg/qiao_miaoxian/YingyanGuess.qml" then
+    return MiaoxianPanels.guess(self, component.prop)
+  end
   if Hidden.observe(self, component) then return "OK" end
   local replacement = GeneralRequests.dialog(self, component) or GeneralValue.changeReply(self, component)
   if replacement ~= nil then return replacement end
@@ -322,6 +336,8 @@ local function boardCards(ai, prompt, groups, mandatory)
 end
 
 function Robot:handleAskForPoxi(data)
+  local miaoxian = MiaoxianPanels.poxi(self, data)
+  if miaoxian then return miaoxian end
   if data.type == "qiao_jianshu" then return Skills.poxi(self, data) end
   if data.type ~= "AskForCardsChosen" or not data.extra_data then return end
   local pack = Skills.poxi(self, data)

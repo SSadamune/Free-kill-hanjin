@@ -97,7 +97,14 @@ local function value(ai, data, suit, number)
     and (data.reason == card.name or data.reason == card.trueName)
   local reason = delayed and card.trueName .. "_skill" or data.reason
   local reversed = delayed and table.contains(data.pattern["else"] or {}, "good") or false
-  if reason == "lightning_skill" or reason == "qiao__lightning_skill" then
+  if reason == "qiao__skill_shu061_2" then
+    if suit ~= Card.Club then return 0 end
+    local use = require("packages.qiao.pkg.qiao_mode.ai.sp_values").event(ai, GameEvent.UseCard)
+    if not use then return end
+    if use.card.trueName == "slash" then return Diplomacy.resourceScore(ai, data.who, Health.baseUnit(ai)) end
+    return require("packages.qiao.pkg.qiao_mode.ai.nullification").prevent(ai, use, {data.who})
+  end
+  if reason == "lightning" or reason == "lightning_skill" or reason == "qiao__lightning_skill" then
     if not friendly and not hostile and not data.who.chained then return end
     local hit = suit == Card.Spade and number >= 2 and number <= 9
     if hit == reversed then return 0 end

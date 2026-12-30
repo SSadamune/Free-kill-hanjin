@@ -100,6 +100,9 @@ local function directDamage(ai, effect, defenseCost, uncertain, considerIntent, 
     if equips == 0 then return value end
     local gearLoss = equips * (4 - Income.equipmentLossDraw(ai, target))
     local gear = weightLoss(-Diplomacy.resourceScore(ai, target, -gearLoss), weight)
+    if source and table.contains(card.skillNames, "qiao__skill_han061_2") and not (effect.use and effect.use.qiao_daofa) then
+      gear = gear - Diplomacy.resourceScore(ai, source, Income.drawValue(ai, source, 2))
+    end
     if effect.use and Adaptation.hasEffect(effect.use, "execute_both") then
       local amount = Damage.cardAmount(card, effect, source)
       local damage = Damage.assess(ai, target, amount, Damage.cardNature(card, effect),
@@ -169,6 +172,10 @@ local function effectThreat(ai, effect, defenseCost, uncertain, considerIntent)
   elseif name == "iron_chain" or name == "fight_together" then
     if target.chained and name == "fight_together" then return threat(draw) end
     return threat((target.chained and 1 or -1) * (2 + (target.hp <= 1 and 2 or 0)))
+  elseif name == "await_exhausted" and source and table.contains(card.skillNames, "qiao__skill_qun240_1") then
+    local changes = {[target] = 0.55 * draw}
+    changes[source] = (changes[source] or 0) + Diplomacy.pointsPerCard
+    return -Diplomacy.actionScore(ai, changes, 0)
   elseif name == "await_exhausted" or name == "amazing_grace" then
     return threat(Income.drawValue(ai, target, 1))
   elseif name == "threaten_emperor" then
