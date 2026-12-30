@@ -1531,4 +1531,62 @@ function T:testTianmingSubstitutesWoodForOneActualHand() tianmingWithWood(false)
 function T:testTianmingSubstitutesWoodForOneProtectedHand() tianmingWithWood(false, true) end
 function T:testTianmingWithNoHandStillDrawsWithoutPaying() tianmingWithWood(true) end
 
+local function zhengjingTwoCardReply(blockWeapon)
+  scenario("wu", "qiao_heg__em_wu010", function(room, lord, winner, other)
+    local name = "qiao__skill_em_wu010_3"
+    lord:throwAllCards("h")
+    winner:throwAllCards("h")
+    local low = room:printCard("qiao__peach", Card.Heart, 2)
+    room:obtainCard(lord, low, false, fk.ReasonJustMove)
+    room:obtainCard(winner, room:printCard("qiao__peach", Card.Heart, 13), false, fk.ReasonJustMove)
+    local function equip(p, key)
+      local id = room:printCard(key, Card.Spade, 2).id
+      room:moveCardIntoEquip(p, id, "test", true, p)
+      return id
+    end
+    local weapon = equip(lord, "qiao__crossbow")
+    local treasure = equip(lord, "qiao__bronze_sparrow")
+    local outside = equip(other, "qiao__eight_diagram")
+    local asks = 0
+    fixture.withSkillRequests(room, name, {
+      askToChooseToMoveCardInBoard = function(_, who, params)
+        lu.assertIs(who, winner)
+        lu.assertFalse(params.cancelable)
+        return { lord, winner }
+      end,
+      askToChooseCard = function(_, who, params)
+        asks = asks + 1
+        lu.assertIs(who, winner)
+        lu.assertFalse(params.cancelable)
+        local groups = params.flag.card_data
+        lu.assertEquals(#groups, 1)
+        lu.assertItemsEquals(groups[1][2], { weapon, treasure })
+        if blockWeapon then
+          equip(winner, "qiao__blade")
+          return weapon
+        end
+        return outside
+      end,
+    }, function() room:handleUseCardReply(lord, reply(name, winner, {low.id})) end)
+    lu.assertEquals(asks, 1)
+    lu.assertIs(room:getCardOwner(outside), other)
+    local moved = 0
+    for _, id in ipairs({weapon, treasure}) do
+      lu.assertEquals(room:getCardArea(id), Card.PlayerEquip)
+      if room:getCardOwner(id) == winner then moved = moved + 1
+      else lu.assertIs(room:getCardOwner(id), lord) end
+    end
+    lu.assertEquals(moved, 1)
+    if blockWeapon then lu.assertIs(room:getCardOwner(treasure), winner) end
+  end)
+end
+
+function T:testZhengjingInvalidCardReplyStillMovesOneLoserCard()
+  zhengjingTwoCardReply(false)
+end
+
+function T:testZhengjingRechecksDestinationAfterCardReply()
+  zhengjingTwoCardReply(true)
+end
+
 return { name = "qiao_fa_lords_wqj" }, { name = "qiao_fa_lords_wqj_metadata" }

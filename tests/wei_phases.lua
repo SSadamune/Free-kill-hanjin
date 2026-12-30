@@ -887,4 +887,24 @@ function Testqiao_wei_phases:testQingziKeepsNativeAndOtherSourcesOfShensu()
   lu.assertTrue(p2():hasSkill(SS))
 end
 
+function Testqiao_wei_phases:testOptionalBoardMoveKeepsCardSelectionCancelable()
+  local room = FkTest.room
+  local weapon = addEquip(room, p2(), "qiao__chixiao_sword")
+  local armour = addEquip(room, p1(), "qiao__vine")
+  local requests = 0
+  skill_test.withSkillRequests(room, SB, {
+    askToChooseToMoveCardInBoard = function() return { p1(), p2() } end,
+    askToChooseCards = function(_, _, params)
+      requests = requests + 1
+      lu.assertTrue(params.cancelable)
+      return {}
+    end,
+  }, function()
+    inRoom(function() lu.assertNil(W.moveCardInBoard(room, p1(), SB)) end)
+  end)
+  lu.assertEquals(requests, 1)
+  lu.assertIs(room:getCardOwner(weapon), p2())
+  lu.assertIs(room:getCardOwner(armour), p1())
+end
+
 return { name = "qiao_wei_phases" }
