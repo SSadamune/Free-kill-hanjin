@@ -214,7 +214,11 @@ function Teststart_roster:testConfiguredRobotNamePrefixes()
   assertOutside("冷酷的电脑", { humanAttitude = -0.90, risk = -0.701 })
   assertOutside("冷酷的电脑", { humanAttitude = -0.099, risk = 0.10 })
   assertOutside("冷酷的电脑", { humanAttitude = -0.10, risk = 0.101 })
-  lu.assertEquals(prefixAt({ risk = -0.70, humanAttitude = -0.90 }, 0.90), "冷酷的电脑")
+  local hostile = { risk = -0.70, humanAttitude = -0.90 }
+  lu.assertEquals(prefixAt(hostile, 50 / 190 - 0.001), "智械危机")
+  lu.assertEquals(prefixAt(hostile, 50 / 190 + 0.001), "冷酷的电脑")
+  lu.assertEquals(prefixAt(hostile, 120 / 190 - 0.001), "冷酷的电脑")
+  lu.assertEquals(prefixAt(hostile, 120 / 190 + 0.001), "旗鼓相当的对手")
   lu.assertEquals(prefixAt({ risk = -0.65, humanAttitude = -0.10 }, 0), "冷酷的电脑")
   lu.assertEquals(prefixAt({ risk = -0.65, humanAttitude = -0.099 }, 0.60), "正义史官")
   local cautious = { tactics = -0.20, risk = 0.10, humanAttitude = -0.20 }
