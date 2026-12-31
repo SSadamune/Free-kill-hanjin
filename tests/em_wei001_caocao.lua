@@ -468,6 +468,28 @@ function Testziqiao_em_wei001_caocao:testBannerTempSourceSurvivesPrelightOnlySou
     "到期只撤本次来源，不撤销原有预亮")
 end
 
+function Testziqiao_em_wei001_caocao:testBannerCancelledPrelightDoesNotReturn()
+  local room, user = FkTest.room, p(2)
+  local name = "ziqiao__skill_wei016_1"
+  local skill = Fk.skills[name]
+  inRoom(function()
+    skill_test.installDualGenerals(room, user, {
+      main = "ziqiao_heg__wei005", deputy = "ziqiao_heg__wei016", kingdom = "wei",
+    })
+    user:hideGeneral(true)
+    user:prelightSkill(skill, true)
+    W.addTempSkill(room, user, name)
+    lu.assertTrue(user:hasShownSkill(name))
+    lu.assertFalse(user:isFakeSkill(skill))
+    user:prelightSkill(skill, false)
+    W.expire(room, user)
+  end)
+  lu.assertTrue(user:isFakeSkill(skill))
+  lu.assertFalse(table.contains(user.prelighted_skills, skill))
+  lu.assertFalse(user:hasSkill(name))
+  lu.assertNil(room:getTag(W.TEMP))
+end
+
 -- 同位置：霸者暗置乐进并取得同名骁果。上游 reveal_prohibited 只因被绑位置
 -- 仍印刷同名技能而按名失效；角色持有本次独立来源时应可实际发动，暗将仍禁亮。
 function Testziqiao_em_wei001_caocao:testBannerSameNameOnBoundPositionBypassesRevealInvalidity()

@@ -1,4 +1,5 @@
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
+local WeiFlag = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wei"
 local M = {}
 
 local revealQueryInstalled = false
@@ -51,7 +52,10 @@ function M.installServer()
   local prelightSkill = ServerPlayer.prelightSkill
   function ServerPlayer:prelightSkill(skill, isPrelight)
     local name = type(skill) == "string" and skill or skill.name
-    if isPrelight and Modes.inRoom(self.room) and not M.canPrelight(name) then return end
+    if Modes.inRoom(self.room) then
+      if isPrelight and not M.canPrelight(name) then return end
+      if WeiFlag.deferPrelight(self, name, isPrelight) then return end
+    end
     return prelightSkill(self, skill, isPrelight)
   end
 end

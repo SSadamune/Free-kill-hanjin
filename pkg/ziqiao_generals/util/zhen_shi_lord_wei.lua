@@ -140,8 +140,8 @@ function M.addTempSkill(room, player, skillName)
   if independentSource(player, skillName) then return end
   local skill = Fk.skills[skillName]
   M.installInvalidityBypass()
-  -- fake／预亮会让 addSkill 误判“已拥有”而跳过建立导数来源。先暂时收起预亮与
-  -- 同名 fake，写入本次来源后再恢复预亮；fake 在到期时按同一位置恢复。
+  -- 预亮使 handleAddLoseSkills 判为已持有。暂时收起暗将来源，让本次授技公开生效。
+  -- 外置核心只允许对现有 fake 预亮，因此原有预亮要随暗将来源一起保存和恢复。
   local prelighted = table.contains(player.prelighted_skills, skill)
   local hadFake = player:isFakeSkill(skill)
   if prelighted then player:prelightSkill(skill, false) end
@@ -150,10 +150,10 @@ function M.addTempSkill(room, player, skillName)
   local lord = M.lord(room)
   require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.derived_skills").record(
     player, skillName, M.SOURCE, M.BANNER, { (lord or player).id })
-  if prelighted then player:prelightSkill(skill, true) end
   -- 只有确实建立了导数来源才记账；失败时不得留下可绕开失效的假来源标记。
   if not table.contains(player.derivative_skills[Fk.skills[M.SOURCE]] or {}, skill) then
     if hadFake then player:addFakeSkill(skill) end
+    if prelighted then player:prelightSkill(skill, true) end
     return
   end
   local entry = player:getTableMark(M.TEMP)
@@ -164,10 +164,20 @@ function M.addTempSkill(room, player, skillName)
   if hadFake then
     local players = table.simpleClone(room:getTag(M.TEMP) or {})
     local skills = table.simpleClone(players[player.id] or {})
-    skills[skillName] = hiddenSkillSources(player, skillName)
+    skills[skillName] = { sources = hiddenSkillSources(player, skillName), prelighted = prelighted }
     players[player.id] = skills
     room:setTag(M.TEMP, players)
   end
+end
+
+--- 只更新被本旗暂时收起的暗将来源。公开授技期间不向客户端下发暗将预亮信息。
+function M.deferPrelight(player, name, enabled)
+  local players = player.room:getTag(M.TEMP)
+  local saved = players and players[player.id] and players[player.id][name]
+  if not saved or player:isFakeSkill(name) then return false end
+  saved.prelighted = not not enabled
+  player.room:setTag(M.TEMP, players)
+  return true
 end
 
 --- 本次授技来源是否仍在。技能名按骨架名归一；只读角色标记，供客户端共用。
@@ -250,12 +260,13 @@ function M.expire(room, player)
   end
   -- 恢复仍在原位置的同名暗将技能，包含来自未被霸者绑定的另一张牌的来源。
   local players = table.simpleClone(room:getTag(M.TEMP) or {})
-  for skillName, sources in pairs(players[player.id] or {}) do
+  for skillName, saved in pairs(players[player.id] or {}) do
     local skill = Fk.skills[skillName]
     if skill ~= nil and not hasRealSource(player, skill) then
       for place, generalName in pairs(hiddenSkillSources(player, skillName)) do
-        if sources[place] == generalName then
+        if saved.sources[place] == generalName then
           player:addFakeSkill(skill)
+          if saved.prelighted then player:prelightSkill(skill, true) end
           break
         end
       end

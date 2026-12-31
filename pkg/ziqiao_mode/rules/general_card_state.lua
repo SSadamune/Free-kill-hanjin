@@ -47,9 +47,9 @@ function M.clearLeavingCardState(player, leavingGeneral, leavingIsDeputy)
       local otherFakeSource = protectOther
         and Exchange.cardProvidesSkill(room, other, skillName)
       if not otherFakeSource then
-        player:loseFakeSkill(skill)
-        -- 旧牌 fake 的预亮一律撤；若技能另有实际来源，技能本身仍保留。
+        -- 外置核心只允许在 fake 仍存在时撤销预亮。保留其他实际来源。
         player:prelightSkill(skill, false)
+        player:loseFakeSkill(skill)
         changed = true
       end
     end
