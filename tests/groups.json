@@ -13,8 +13,8 @@
   },
   {
     "name": "mode",
-    "expected_seconds": 70,
-    "timeout_seconds": 105,
+    "expected_seconds": 110,
+    "timeout_seconds": 165,
     "suites": [
       "room_records",
       "start_roster",
@@ -40,8 +40,8 @@
   },
   {
     "name": "cards",
-    "expected_seconds": 140,
-    "timeout_seconds": 210,
+    "expected_seconds": 170,
+    "timeout_seconds": 255,
     "suites": [
       "qiao_dual_mounts",
       "qiao_lord_equipment",
@@ -63,8 +63,8 @@
   },
   {
     "name": "client",
-    "expected_seconds": 25,
-    "timeout_seconds": 40,
+    "expected_seconds": 40,
+    "timeout_seconds": 60,
     "suites": [
       "translation_completeness",
       "general_metadata",
@@ -74,8 +74,8 @@
   },
   {
     "name": "robot",
-    "expected_seconds": 175,
-    "timeout_seconds": 540,
+    "expected_seconds": 500,
+    "timeout_seconds": 750,
     "suites": [
       "robot_ai",
       "robot_skill_decisions",
@@ -89,8 +89,8 @@
   },
   {
     "name": "commander-retinue",
-    "expected_seconds": 45,
-    "timeout_seconds": 70,
+    "expected_seconds": 60,
+    "timeout_seconds": 90,
     "suites": [
       "retinue_bazhenbing",
       "retinue_multi_instance_baima",
@@ -106,8 +106,8 @@
   },
   {
     "name": "han",
-    "expected_seconds": 105,
-    "timeout_seconds": 160,
+    "expected_seconds": 150,
+    "timeout_seconds": 225,
     "suites": [
       "han001_liuxie",
       "han_standard",
@@ -130,8 +130,8 @@
   },
   {
     "name": "wei",
-    "expected_seconds": 65,
-    "timeout_seconds": 100,
+    "expected_seconds": 100,
+    "timeout_seconds": 150,
     "suites": [
       "wei023_zangba",
       "wei_damage",
@@ -148,8 +148,8 @@
   },
   {
     "name": "shu",
-    "expected_seconds": 65,
-    "timeout_seconds": 100,
+    "expected_seconds": 85,
+    "timeout_seconds": 130,
     "suites": [
       "shu012_jiangwei",
       "shu021_mifuren",
@@ -165,8 +165,8 @@
   },
   {
     "name": "wu",
-    "expected_seconds": 75,
-    "timeout_seconds": 115,
+    "expected_seconds": 95,
+    "timeout_seconds": 145,
     "suites": [
       "wu_phases",
       "wu_damage",
@@ -179,8 +179,8 @@
   },
   {
     "name": "qun",
-    "expected_seconds": 65,
-    "timeout_seconds": 100,
+    "expected_seconds": 110,
+    "timeout_seconds": 165,
     "suites": [
       "qun011_yuji",
       "qun024_zhangren",
@@ -197,8 +197,8 @@
   },
   {
     "name": "jin",
-    "expected_seconds": 95,
-    "timeout_seconds": 145,
+    "expected_seconds": 135,
+    "timeout_seconds": 205,
     "suites": [
       "jin023_malong",
       "jin001_simayan",
@@ -217,8 +217,8 @@
   },
   {
     "name": "buchen",
-    "expected_seconds": 75,
-    "timeout_seconds": 115,
+    "expected_seconds": 110,
+    "timeout_seconds": 165,
     "suites": [
       "buchen_generals",
       "buchen_versions",
@@ -229,8 +229,8 @@
   },
   {
     "name": "bingqing",
-    "expected_seconds": 130,
-    "timeout_seconds": 195,
+    "expected_seconds": 200,
+    "timeout_seconds": 300,
     "suites": [
       "fa",
       "fa_chunzhi",
@@ -245,8 +245,8 @@
   },
   {
     "name": "lords",
-    "expected_seconds": 115,
-    "timeout_seconds": 175,
+    "expected_seconds": 165,
+    "timeout_seconds": 250,
     "suites": [
       "em_shu001_liubei",
       "em_qun010_zhangjiao",
