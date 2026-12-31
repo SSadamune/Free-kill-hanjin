@@ -1,11 +1,11 @@
 local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local clients = __dofile("../../../tests/support/client_room.lua")
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
 
-local jinchong, shanglian = "qiao__skill_han064_1", "qiao__skill_han064_2"
-local xiansi, attached, pile = "qiao__skill_shu030_1", "qiao__xiansi_other&", "qiao_fa_ni"
-local canshi, neifa = "qiao__skill_wu045_1", "qiao__skill_qun233_1"
+local jinchong, shanglian = "ziqiao__skill_han064_1", "ziqiao__skill_han064_2"
+local xiansi, attached, pile = "ziqiao__skill_shu030_1", "ziqiao__xiansi_other&", "ziqiao_fa_ni"
+local canshi, neifa = "ziqiao__skill_wu045_1", "ziqiao__skill_qun233_1"
 
 local function run(fn)
   local done = false
@@ -18,20 +18,20 @@ local function run(fn)
 end
 
 local function general(room, p, code)
-  local id = "qiao_heg__" .. code
-  fixture.installDualGenerals(room, p, { main = id, deputy = "qiao_test__" .. Fk.generals[id].kingdom .. "_2" })
+  local id = "ziqiao_heg__" .. code
+  fixture.installDualGenerals(room, p, { main = id, deputy = "ziqiao_test__" .. Fk.generals[id].kingdom .. "_2" })
 end
 
 local function give(room, p, name, suit, num)
-  local card = room:printCard("qiao__" .. name, suit or Card.Club, num or 7)
+  local card = room:printCard("ziqiao__" .. name, suit or Card.Club, num or 7)
   room:obtainCard(p, card, false, fk.ReasonJustMove)
   return card.id
 end
 
-Testqiao_fa_ordinary = {
+Testziqiao_fa_ordinary = {
   setup = function()
-    rooms.createRoom { mode = "qiao_heg_mode", realSelection = true,
-      settings = { qiao_faction_ban_enabled = false } }
+    rooms.createRoom { mode = "ziqiao_heg_mode", realSelection = true,
+      settings = { ziqiao_faction_ban_enabled = false } }
     run(function(room, p)
       fixture.installBlankGenerals(room, { "han", "wei", "jin", "wu", "shu", "qun" })
       room.current, p.phase = p, Player.Play
@@ -40,7 +40,7 @@ Testqiao_fa_ordinary = {
   end,
   tearDown = rooms.clearRoom,
 }
-local T = Testqiao_fa_ordinary
+local T = Testziqiao_fa_ordinary
 
 -- 预置牌走同一个原生拼点事件，双方的牌都在选定后、公开前进入实际替换窗口。
 function T:testJinchongPrivateInspectionReplacementAndWin()
@@ -192,7 +192,7 @@ function T:testXiansiRealClientChoosesMatchingForeignPileOnly()
     lu.assertTrue(actor:isKongcheng())
     local reply
     clients.run(room, function(ps)
-      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
       local handler = client.request_handlers.PlayCard:new(ps[1])
       handler:setup()
       lu.assertTrue(handler:skillButtonValidity(attached))
@@ -228,7 +228,7 @@ end
 function T:testXiansiCountersFollowGeneralAndClearOnRemoval()
   run(function(room, actor, feng, successor)
     general(room, feng, "shu030")
-    fixture.installDualGenerals(room, successor, { main = "qiao_test__shu_1", deputy = "qiao_test__shu_2" })
+    fixture.installDualGenerals(room, successor, { main = "ziqiao_test__shu_1", deputy = "ziqiao_test__shu_2" })
     local red1 = give(room, feng, "jink", Card.Heart)
     local red2 = give(room, actor, "jink", Card.Diamond)
     takeCounters(room, feng, {{feng, red1}, {actor, red2}})
@@ -287,7 +287,7 @@ function T:testCanshiOnlyCountsObtainableCardsOfLordSunQuan()
   run(function(room, sun, quan)
     general(room, sun, "wu045")
     general(room, quan, "em_wu001")
-    local pearl = room:printCard("qiao__luminous_pearl", Card.Heart, 6)
+    local pearl = room:printCard("ziqiao__luminous_pearl", Card.Heart, 6)
     room:moveCardTo(pearl, Player.Equip, quan, fk.ReasonPut, "test", nil, true, quan)
     local hand = give(room, quan, "jink")
     local asked = 0
@@ -302,7 +302,7 @@ function T:testCanshiOnlyCountsObtainableCardsOfLordSunQuan()
       sun:drawCards(2, "test")
       lu.assertEquals(asked, 0)
       lu.assertEquals(sun:getHandcardNum(), 2)
-      lu.assertEquals(sun:getMark("qiao_canshi_own-round"), 0)
+      lu.assertEquals(sun:getMark("ziqiao_canshi_own-round"), 0)
       lu.assertIs(room:getCardOwner(hand), quan)
       give(room, quan, "slash")
       give(room, quan, "jink")
@@ -312,7 +312,7 @@ function T:testCanshiOnlyCountsObtainableCardsOfLordSunQuan()
       lu.assertEquals(asked, 1)
       lu.assertEquals(quan:getHandcardNum(), 1)
       lu.assertEquals(sun:getHandcardNum(), 4)
-      lu.assertEquals(sun:getMark("qiao_canshi_own-round"), 1)
+      lu.assertEquals(sun:getMark("ziqiao_canshi_own-round"), 1)
       lu.assertEquals(room:getCardArea(pearl.id), Card.PlayerEquip)
       lu.assertIs(room:getCardOwner(pearl.id), quan)
     end)
@@ -323,7 +323,7 @@ local function killWithSun(asVictim, same)
   run(function(room, sun, foe)
     general(room, sun, "wu045")
     if same then
-      fixture.installDualGenerals(room, foe, { main = "qiao_test__wu_1", deputy = "qiao_test__wu_2" })
+      fixture.installDualGenerals(room, foe, { main = "ziqiao_test__wu_1", deputy = "ziqiao_test__wu_2" })
     end
     local killer, victim = sun, foe
     if asVictim then killer, victim = foe, sun end
@@ -354,12 +354,12 @@ function T:testNeifaBasicAppliesToUsesAndAddsLegalPeachTarget()
   run(function(room, p, other, healthy)
     general(room, p, "qun233")
     startNeifa(room, p, give(room, p, "jink"))
-    local slash = Fk:cloneCard("qiao__slash")
+    local slash = Fk:cloneCard("ziqiao__slash")
     lu.assertEquals(slash.skill:getMaxUseTime(p, Player.HistoryPhase, slash), 2)
     lu.assertEquals(slash.skill:getMaxTargetNum(p, slash), 2)
     lu.assertEquals(p:getAttackRange(), 2)
-    lu.assertTrue(p:prohibitUse(Fk:cloneCard("qiao__duel")))
-    lu.assertFalse(p:prohibitResponse(Fk:cloneCard("qiao__duel")))
+    lu.assertTrue(p:prohibitUse(Fk:cloneCard("ziqiao__duel")))
+    lu.assertFalse(p:prohibitResponse(Fk:cloneCard("ziqiao__duel")))
     p.hp, other.hp = p.maxHp - 1, other.maxHp - 1
     fixture.withSkillRequests(room, neifa, {
       askToChoosePlayers = function(_, who, params)
@@ -367,7 +367,7 @@ function T:testNeifaBasicAppliesToUsesAndAddsLegalPeachTarget()
         lu.assertFalse(table.contains(params.targets, healthy))
         return { other }
       end,
-    }, function() room:useVirtualCard("qiao__peach", nil, p, p, nil, true) end)
+    }, function() room:useVirtualCard("ziqiao__peach", nil, p, p, nil, true) end)
     lu.assertEquals(p.hp, p.maxHp)
     lu.assertEquals(other.hp, other.maxHp)
   end)
@@ -379,8 +379,8 @@ function T:testNeifaFirstTwoTricksAndEquipmentCountIndependently()
     local turn = GameEvent.Turn:create(TurnData:new(p, "game_rule", {}))
     function turn:main()
       startNeifa(room, p, give(room, p, "duel"))
-      lu.assertTrue(p:prohibitUse(Fk:cloneCard("qiao__slash")))
-      lu.assertFalse(p:prohibitResponse(Fk:cloneCard("qiao__slash")))
+      lu.assertTrue(p:prohibitUse(Fk:cloneCard("ziqiao__slash")))
+      lu.assertFalse(p:prohibitResponse(Fk:cloneCard("ziqiao__slash")))
       fixture.withSkillRequests(room, neifa, {
         askToChoosePlayers = function(_, who, params)
           if params.min_num == 2 then return { b, c } end
@@ -388,7 +388,7 @@ function T:testNeifaFirstTwoTricksAndEquipmentCountIndependently()
         end,
       }, function()
         local hpa, hpb, hpc = a.hp, b.hp, c.hp
-        room:useVirtualCard("qiao__duel", nil, p, a, nil, true)
+        room:useVirtualCard("ziqiao__duel", nil, p, a, nil, true)
         lu.assertEquals({a.hp, b.hp, c.hp}, {hpa - 1, hpb - 1, hpc})
         for i, name in ipairs({"crossbow", "eight_diagram", "qinggang_sword"}) do
           local id = give(room, p, name)
@@ -396,9 +396,9 @@ function T:testNeifaFirstTwoTricksAndEquipmentCountIndependently()
           room:useCard { from = p, card = Fk:getCardById(id), tos = {p} }
           lu.assertEquals(p:getHandcardNum() - count, i <= 2 and 1 or -1)
         end
-        room:useCard { from = p, tos = {}, card = Fk:cloneCard("qiao__archery_attack") }
+        room:useCard { from = p, tos = {}, card = Fk:cloneCard("ziqiao__archery_attack") }
         lu.assertEquals({a.hp, b.hp, c.hp}, {hpa - 1, hpb - 2, hpc - 1})
-        room:useVirtualCard("qiao__duel", nil, p, c, nil, true)
+        room:useVirtualCard("ziqiao__duel", nil, p, c, nil, true)
         lu.assertEquals({a.hp, b.hp, c.hp}, {hpa - 1, hpb - 2, hpc - 2})
       end)
     end
@@ -406,4 +406,4 @@ function T:testNeifaFirstTwoTricksAndEquipmentCountIndependently()
   end)
 end
 
-return { name = "qiao_fa_ordinary" }
+return { name = "ziqiao_fa_ordinary" }

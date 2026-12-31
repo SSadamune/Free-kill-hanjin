@@ -1,10 +1,10 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local content = __dofile("../../../tests/support/general_exchange_content.lua")
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+local Discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_discard"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
 local H = require "packages.hegemony.util"
 
 local G = content.generals
@@ -24,7 +24,7 @@ local function assertCardOwner(room, id, player)
 end
 
 Testgeneral_exchange = {
-  setup = support.initQiaoRoom,
+  setup = support.initZiqiaoRoom,
   tearDown = function()
     support.clearRoom()
   end,
@@ -32,7 +32,7 @@ Testgeneral_exchange = {
 
 function Testgeneral_exchange:testGeneralChangeAsksEvenForTheOnlyCandidate()
   local room, player = FkTest.room, FkTest.room.players[1]
-  local candidate, partner = "qiao_heg__shu002", "qiao_heg__wei004"
+  local candidate, partner = "ziqiao_heg__shu002", "ziqiao_heg__wei004"
   FkTest.runInRoom(function()
     content.setup(room, player, partner, G.deputy.name, "wei")
     room:setPlayerMark(player, "__heg_kingdom", "wei")
@@ -65,12 +65,12 @@ end
 
 function Testgeneral_exchange:testRobotRanksGeneralChangeCandidatesByApplicableSkills()
   local room, player = FkTest.room, FkTest.room.players[1]
-  local weak, useful = "qiao_heg__wei005", "qiao_heg__wei035"
+  local weak, useful = "ziqiao_heg__wei005", "ziqiao_heg__wei035"
   FkTest.runInRoom(function()
     content.setup(room, player, G.wei_a.name, G.deputy.name, "wei")
     player.serverplayer:setState(fk.Player_Robot)
     while player:getHandcardNum() < 3 do
-      room:obtainCard(player, room:printCard("qiao__jink", Card.Heart, 5), false)
+      room:obtainCard(player, room:printCard("ziqiao__jink", Card.Heart, 5), false)
     end
     local chosen = Change.chooseGeneral(room, player, true, { weak, useful }, {
       cancelable = false, ai_replacement = true,
@@ -84,7 +84,7 @@ end
 
 function Testgeneral_exchange:testGeneralChangeSuppliesEveryOfferWithOrdinaryCardMode()
   local room, player = FkTest.room, FkTest.room.players[1]
-  local candidates = { "qiao_heg__wei004", "qiao_heg__wei005", "qiao_heg__wei008", "qiao_heg__wei010" }
+  local candidates = { "ziqiao_heg__wei004", "ziqiao_heg__wei005", "ziqiao_heg__wei008", "ziqiao_heg__wei010" }
   FkTest.runInRoom(function()
     content.setup(room, player, G.wei_a.name, G.deputy.name, "wei")
     room:setPlayerMark(player, "__heg_kingdom", "wei")
@@ -224,13 +224,13 @@ function Testgeneral_exchange:testPilesTransferWithOrderAndOtherPilesStay()
     idsA = content.putPile(room, a, content.pile, 2)
     idsB = content.putPile(room, b, content.pile, 1)
     idsC = content.putPile(room, c, content.pile, 1)
-    other = content.putPile(room, a, "qiao_exchange_other", 1)
+    other = content.putPile(room, a, "ziqiao_exchange_other", 1)
 
     assert(Exchange.exchange(room, main(a), main(b)))
     lu.assertEquals(a:getPile(content.pile), idsB)
     lu.assertEquals(b:getPile(content.pile), idsA)
     lu.assertEquals(c:getPile(content.pile), idsC)
-    lu.assertEquals(a:getPile("qiao_exchange_other"), other)
+    lu.assertEquals(a:getPile("ziqiao_exchange_other"), other)
     for _, id in ipairs(idsB) do
       assertCardOwner(room, id, a)
       lu.assertEquals(room:getCardArea(id), Card.PlayerSpecial)
@@ -264,8 +264,8 @@ function Testgeneral_exchange:testZhouTaiKeepsScarsHiddenAndTakesThemToNewDeputy
   local a, b = room.players[1], room.players[2]
   local scars
   FkTest.runInRoom(function()
-    content.setup(room, a, "qiao_heg__wu013", "qiao_heg__wu004", "wu")
-    content.setup(room, b, "qiao_heg__wu011", "qiao_heg__wu012", "wu")
+    content.setup(room, a, "ziqiao_heg__wu013", "ziqiao_heg__wu004", "wu")
+    content.setup(room, b, "ziqiao_heg__wu011", "ziqiao_heg__wu012", "wu")
     -- 再明置会读取选将时锁定的势力；同步本场景的吴势力配将。
     room:setPlayerMark(a, "__heg_kingdom", "wu")
     room:setPlayerMark(b, "__heg_kingdom", "wu")
@@ -276,7 +276,7 @@ function Testgeneral_exchange:testZhouTaiKeepsScarsHiddenAndTakesThemToNewDeputy
     lu.assertEquals(a:getPile("创"), scars)
     assert(Exchange.exchange(room, main(a), deputy(b)))
   end)
-  lu.assertEquals(b.deputyGeneral, "qiao_heg__wu013")
+  lu.assertEquals(b.deputyGeneral, "ziqiao_heg__wu013")
   lu.assertEquals(a:getPile("创"), {})
   lu.assertEquals(b:getPile("创"), scars)
   FkTest.runInRoom(function()
@@ -284,7 +284,7 @@ function Testgeneral_exchange:testZhouTaiKeepsScarsHiddenAndTakesThemToNewDeputy
     lu.assertEquals(b:getPile("创"), scars)
     H.removeGeneral(b, true)
   end)
-  lu.assertNotEquals(b.deputyGeneral, "qiao_heg__wu013")
+  lu.assertNotEquals(b.deputyGeneral, "ziqiao_heg__wu013")
   lu.assertEquals(b:getPile("创"), {})
   for _, id in ipairs(scars) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
 end
@@ -296,7 +296,7 @@ local function assertZhouTaiScarsDiscarded(remove)
     local fixture = __dofile("../../../tests/support/skill_test.lua")
     fixture.installBlankGenerals(room, "wu")
     fixture.installDualGenerals(room, player, {
-      main = "qiao_heg__wu004", deputy = "qiao_heg__wu013", kingdom = "wu",
+      main = "ziqiao_heg__wu004", deputy = "ziqiao_heg__wu013", kingdom = "wu",
     })
     scars = { markerFixture.scar(room, player, Card.Heart), markerFixture.scar(room, player, Card.Club) }
     lu.assertEquals(player:getPile("创"), scars, "周泰应先用不屈生成两张创")
@@ -308,31 +308,31 @@ end
 
 function Testgeneral_exchange:testScarsDiscardedWhenShownBuquIsLost()
   assertZhouTaiScarsDiscarded(function(room, player)
-    room:handleAddLoseSkills(player, "-qiao__skill_wu013_1")
+    room:handleAddLoseSkills(player, "-ziqiao__skill_wu013_1")
   end)
 end
 
 function Testgeneral_exchange:testScarsDiscardedWhenHiddenBuquIsPermanentlyLost()
-  local loss = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
+  local loss = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
   assertZhouTaiScarsDiscarded(function(room, player)
     player:hideGeneral(true)
-    assert(loss.loseCardSkill(room, player, true, "qiao__skill_wu013_1"))
+    assert(loss.loseCardSkill(room, player, true, "ziqiao__skill_wu013_1"))
   end)
 end
 
 function Testgeneral_exchange:testScarsDiscardedWhenHiddenZhouTaiIsReplaced()
   assertZhouTaiScarsDiscarded(function(room, player)
     player:hideGeneral(true)
-    room:changeHero(player, "qiao_heg__wu012", false, true, false, false, false)
+    room:changeHero(player, "ziqiao_heg__wu012", false, true, false, false, false)
   end)
 end
 
 function Testgeneral_exchange:testRemovingZhouTaiDiscardsScarsEvenWithAnotherBuquSource()
   assertZhouTaiScarsDiscarded(function(room, player)
     -- 另一来源仍授予同名技能，但旧“创”属于被移走的周泰牌。
-    player:addSkill("qiao__skill_wu013_1", "qiao__skill_wu004_1")
+    player:addSkill("ziqiao__skill_wu013_1", "ziqiao__skill_wu004_1")
     H.removeGeneral(player, true)
-    lu.assertTrue(player:hasSkill("qiao__skill_wu013_1"))
+    lu.assertTrue(player:hasSkill("ziqiao__skill_wu013_1"))
   end)
 end
 
@@ -547,7 +547,7 @@ function Testgeneral_exchange:testRemovingDeputyAfterPermanentLossKeepsDirectGra
   FkTest.runInRoom(function()
     content.setup(room, player, G.plain.name, G.wei_b.name, "wei")
     room:handleAddLoseSkills(player, S.round, nil, false, true)
-    local loss = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
+    local loss = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
     lu.assertTrue(loss.loseCardSkill(room, player, true, S.round))
     lu.assertTrue(player:hasSkill(S.round))
     room:invalidateSkill(player, S.round)
@@ -648,9 +648,9 @@ end
 
 function Testgeneral_exchange:testHiddenLordPositionIsProtectedWithoutSideEffects()
   local room, a, b = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
-  local LORD = "qiao_heg__em_shu001"
+  local LORD = "ziqiao_heg__em_shu001"
   FkTest.runInRoom(function()
-    content.setup(room, a, "qiao_heg__shu001", G.plain.name, "shu")
+    content.setup(room, a, "ziqiao_heg__shu001", G.plain.name, "shu")
     content.setup(room, b, G.shu.name, G.plain.name, "shu")
     assert(A.ascend(room, a, LORD, "shu", { kind = "lord" }))
     lu.assertEquals(a.general, LORD)
@@ -697,7 +697,7 @@ function Testgeneral_exchange:testRemovedGeneralsCannotBeDrawnAgain()
   local room, player = FkTest.room, FkTest.room.players[1]
   -- 选将时的隐士重铸也会放入弃牌；移除武将只追加，不能清空原有记录。
   local before, seen = table.simpleClone(Discard.list(room)), {}
-  local probe = fk.CreateSkill { name = "#qiao_test_general_removed_pile" }
+  local probe = fk.CreateSkill { name = "#ziqiao_test_general_removed_pile" }
   local prevent = true
   probe:addEffect(H.GeneralRemoving, {
     can_trigger = function(self, event, target, owner) return prevent and target == player and owner == player end,
@@ -741,7 +741,7 @@ end
 
 function Testgeneral_exchange:testAscensionAndLordDeathFlipStillWork()
   local room, a = FkTest.room, FkTest.room.players[1]
-  local LORD, NORMAL = "qiao_heg__em_shu001", "qiao_heg__shu001"
+  local LORD, NORMAL = "ziqiao_heg__em_shu001", "ziqiao_heg__shu001"
   FkTest.runInRoom(function()
     content.setup(room, a, NORMAL, G.plain.name, "shu")
     lu.assertTrue(A.ascend(room, a, LORD, "shu", { kind = "lord" }))

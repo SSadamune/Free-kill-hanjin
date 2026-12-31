@@ -1,7 +1,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local content = __dofile("../../../tests/support/ascension_content.lua")
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local V = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local V = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_versions"
 
 local G = content.generals
 
@@ -10,9 +10,9 @@ local function create(options)
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4, 5, 6, 7, 8 })
   -- Allow Wei/Shu/Han/Jin so the wild and loyalty tests have stable factions.
   backend._session_data = json.encode {
-    qiao_faction_ban_v1 = { version = 1, winners = { "wu", "qun" }, banned = {} },
+    ziqiao_faction_ban_v1 = { version = 1, winners = { "wu", "qun" }, banned = {} },
   }
-  local settings = { qiao_wild_count = 4 }
+  local settings = { ziqiao_wild_count = 4 }
   for key, value in pairs(options.settings or {}) do settings[key] = value end
   -- 只允许这三张测试原版参与野心家抽取，确保它们的效忠版确实因开局
   -- 版本选择而禁发。按房间设置禁原版也涵盖本体先留到其他同名版本的情况。
@@ -26,7 +26,7 @@ local function create(options)
     if general.kingdom == "wild" and not keep[name] then table.insertIfNeed(settings.disabledGenerals, name) end
   end
   return support.createRoom {
-    mode = "qiao_heg_mode", realSelection = true, backend = backend,
+    mode = "ziqiao_heg_mode", realSelection = true, backend = backend,
     settings = settings,
   }
 end
@@ -35,8 +35,8 @@ local function preparePlayers(room)
   FkTest.runInRoom(function()
     for index, player in ipairs(room.players) do
       local kingdom = index % 2 == 0 and "shu" or "qun"
-      content.setupHidden(room, player, "qiao_test__" .. kingdom .. "_1",
-        "qiao_test__" .. kingdom .. "_2", kingdom)
+      content.setupHidden(room, player, "ziqiao_test__" .. kingdom .. "_1",
+        "ziqiao_test__" .. kingdom .. "_2", kingdom)
       room:setPlayerProperty(player, "kingdom", kingdom)
     end
   end)
@@ -53,7 +53,7 @@ local function freshRoom(settings)
   return preparePlayers(create { settings = settings })
 end
 
-Testqiao_wild_allegiance = { setup = setup, tearDown = support.clearRoom }
+Testziqiao_wild_allegiance = { setup = setup, tearDown = support.clearRoom }
 
 local function room() return FkTest.room end
 local function player(n) return room().players[n] end
@@ -79,7 +79,7 @@ local function makeWild(p, main, deputy, kingdom)
   room():setPlayerProperty(p, "hp", 3)
 end
 
-function Testqiao_wild_allegiance:testFirstTurnConditionAndHpRevealSync()
+function Testziqiao_wild_allegiance:testFirstTurnConditionAndHpRevealSync()
   local p = player(1)
   FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
   lu.assertEquals(#A.wild_candidates(room(), p), 1)
@@ -101,7 +101,7 @@ function Testqiao_wild_allegiance:testFirstTurnConditionAndHpRevealSync()
   lu.assertEquals(p:getMark("@!!yinyangfish"), 1)
 end
 
-function Testqiao_wild_allegiance:testPreparationPhaseDoesNotAskLoyalty()
+function Testziqiao_wild_allegiance:testPreparationPhaseDoesNotAskLoyalty()
   local p = player(1)
   FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
   FkTest.setNextReplies(p, { { A.WILD_ASCEND .. "::wei::" .. G.loyalty_simple.name } })
@@ -114,7 +114,7 @@ function Testqiao_wild_allegiance:testPreparationPhaseDoesNotAskLoyalty()
   lu.assertEquals(p.kingdom, "unknown")
 end
 
-function Testqiao_wild_allegiance:testOtherUnknownCondition()
+function Testziqiao_wild_allegiance:testOtherUnknownCondition()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei")
@@ -127,13 +127,13 @@ function Testqiao_wild_allegiance:testOtherUnknownCondition()
   lu.assertEquals(p.general, G.loyalty_simple.name)
 end
 
-function Testqiao_wild_allegiance:testTargetFactionLordCondition()
+function Testziqiao_wild_allegiance:testTargetFactionLordCondition()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei")
     room():setPlayerMark(p, A.TURNS_MARK, 1)
     revealed(player(2), G.wei_monarch.name, G.wei_deputy.name, "wei")
-    revealed(player(3), "qiao_test__shu_1", "qiao_test__shu_2", "shu")
+    revealed(player(3), "ziqiao_test__shu_1", "ziqiao_test__shu_2", "shu")
   end)
   lu.assertEquals(#A.wild_candidates(room(), p), 1)
   FkTest.setNextReplies(p, { { A.WILD_ASCEND .. "::wei::" .. G.loyalty_simple.name } })
@@ -141,7 +141,7 @@ function Testqiao_wild_allegiance:testTargetFactionLordCondition()
   lu.assertEquals(p.general, G.loyalty_simple.name)
 end
 
-function Testqiao_wild_allegiance:testNoTimingConditionMeansNoOffer()
+function Testziqiao_wild_allegiance:testNoTimingConditionMeansNoOffer()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei")
@@ -155,14 +155,14 @@ function Testqiao_wild_allegiance:testNoTimingConditionMeansNoOffer()
   lu.assertEquals(p:getMark("__heg_kingdom"), "wei")
 end
 
-function Testqiao_wild_allegiance:testPopulationCheckAppliesEvenWithLord()
+function Testziqiao_wild_allegiance:testPopulationCheckAppliesEvenWithLord()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei")
     room():setPlayerMark(p, A.TURNS_MARK, 0)
     revealed(player(2), G.wei_monarch.name, G.wei_deputy.name, "wei")
     for index = 3, 5 do
-      revealed(player(index), "qiao_test__wei_3", "qiao_test__wei_4", "wei")
+      revealed(player(index), "ziqiao_test__wei_3", "ziqiao_test__wei_4", "wei")
     end
   end)
   lu.assertEquals(#A.wild_candidates(room(), p), 0)
@@ -171,7 +171,7 @@ function Testqiao_wild_allegiance:testPopulationCheckAppliesEvenWithLord()
   lu.assertEquals(p.general, "anjiang")
 end
 
-function Testqiao_wild_allegiance:testCurrentKingdomCannotBeChangedByLoyalty()
+function Testziqiao_wild_allegiance:testCurrentKingdomCannotBeChangedByLoyalty()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_dual.name, G.jin_shu_deputy.name, "wei")
@@ -190,7 +190,7 @@ function Testqiao_wild_allegiance:testCurrentKingdomCannotBeChangedByLoyalty()
   lu.assertFalse(ok, "直接提交也不能通过效忠改变当前势力")
 end
 
-function Testqiao_wild_allegiance:testMultiKingdomOnlyLegalKingdomIsOffered()
+function Testziqiao_wild_allegiance:testMultiKingdomOnlyLegalKingdomIsOffered()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_dual.name, G.wei_deputy.name, "wei")
@@ -206,7 +206,7 @@ function Testqiao_wild_allegiance:testMultiKingdomOnlyLegalKingdomIsOffered()
   lu.assertEquals(p.kingdom, "wei")
 end
 
-function Testqiao_wild_allegiance:testOnlyOneLoyaltyAscensionPerPlayer()
+function Testziqiao_wild_allegiance:testOnlyOneLoyaltyAscensionPerPlayer()
   local p = player(1)
   FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
   FkTest.setNextReplies(p, { { A.WILD_ASCEND .. "::wei::" .. G.loyalty_simple.name } })
@@ -236,18 +236,18 @@ local function robotRevealChoice(p)
   return chosen
 end
 
-function Testqiao_wild_allegiance:testRobotChoosesSupportedLoyaltyDuringReveal()
+function Testziqiao_wild_allegiance:testRobotChoosesSupportedLoyaltyDuringReveal()
   local p = player(1)
   FkTest.runInRoom(function()
     makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei")
-    revealed(player(2), "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+    revealed(player(2), "ziqiao_test__wei_1", "ziqiao_test__wei_2", "wei")
   end)
   lu.assertEquals(robotRevealChoice(p), { A.WILD_ASCEND .. "::wei::" .. G.loyalty_simple.name })
   lu.assertEquals(p.general, G.loyalty_simple.name)
   lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 1)
 end
 
-function Testqiao_wild_allegiance:testRobotDeclinesLoyaltyWithoutPotentialAllies()
+function Testziqiao_wild_allegiance:testRobotDeclinesLoyaltyWithoutPotentialAllies()
   local p = player(1)
   FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
   lu.assertEquals(robotRevealChoice(p), { "Cancel" })
@@ -255,7 +255,7 @@ function Testqiao_wild_allegiance:testRobotDeclinesLoyaltyWithoutPotentialAllies
   lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 0)
 end
 
-function Testqiao_wild_allegiance:testRejectKeepsOriginalAndHiddenInfo()
+function Testziqiao_wild_allegiance:testRejectKeepsOriginalAndHiddenInfo()
   local p = player(1)
   FkTest.runInRoom(function() makeWild(p, G.wild_simple.name, G.wei_deputy.name, "wei") end)
   local beforeMax, beforeHp = p.maxHp, p.hp
@@ -270,7 +270,7 @@ function Testqiao_wild_allegiance:testRejectKeepsOriginalAndHiddenInfo()
   lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 0)
 end
 
-function Testqiao_wild_allegiance:testStartingAsLoyaltyVersionIsNotAnAscension()
+function Testziqiao_wild_allegiance:testStartingAsLoyaltyVersionIsNotAnAscension()
   local p = player(1)
   FkTest.runInRoom(function()
     revealed(p, G.loyalty_simple.name, G.wei_deputy.name, "wei")
@@ -285,7 +285,7 @@ function Testqiao_wild_allegiance:testStartingAsLoyaltyVersionIsNotAnAscension()
   lu.assertEquals(p:getMark(A.WILD_ASCENDED_MARK), 0)
 end
 
-function Testqiao_wild_allegiance:testDerivedOpeningExclusionDoesNotBlockLoyaltyAscension()
+function Testziqiao_wild_allegiance:testDerivedOpeningExclusionDoesNotBlockLoyaltyAscension()
   local p = player(1)
   local original
   FkTest.runInRoom(function()
@@ -303,7 +303,7 @@ function Testqiao_wild_allegiance:testDerivedOpeningExclusionDoesNotBlockLoyalty
   lu.assertEquals(p.kingdom, "wei")
 end
 
-function Testqiao_wild_allegiance:testExplicitBanStillBlocksWhenAlsoDerivedExcluded()
+function Testziqiao_wild_allegiance:testExplicitBanStillBlocksWhenAlsoDerivedExcluded()
   freshRoom { disabledGenerals = { G.loyalty_simple.name } }
   local p = player(1)
   FkTest.runInRoom(function()
@@ -318,7 +318,7 @@ function Testqiao_wild_allegiance:testExplicitBanStillBlocksWhenAlsoDerivedExclu
   lu.assertEquals(p:getMark("__heg_kingdom"), "wei")
 end
 
-function Testqiao_wild_allegiance:testBannedPackBlocksLoyaltyAscension()
+function Testziqiao_wild_allegiance:testBannedPackBlocksLoyaltyAscension()
   freshRoom { disabledPack = { content.pack.name } }
   local p = player(1)
   FkTest.runInRoom(function()
@@ -336,14 +336,14 @@ end
 
 local function poolNames()
   return {
-    "qiao_test__wei_1", "qiao_test__shu_1", "qiao_test__wu_1",
-    "qiao_test__qun_1", "qiao_test__han_1", "qiao_test__jin_1",
+    "ziqiao_test__wei_1", "ziqiao_test__shu_1", "ziqiao_test__wu_1",
+    "ziqiao_test__qun_1", "ziqiao_test__han_1", "ziqiao_test__jin_1",
     G.wild_simple.name, G.wild_dual.name, G.wild_blocked.name,
     G.loyalty_simple.name, G.loyalty_dual.name, G.loyalty_blocked.name,
   }
 end
 
-function Testqiao_wild_allegiance:testFourPlayerPlanReplacesAllOriginalsAndDeduplicates()
+function Testziqiao_wild_allegiance:testFourPlayerPlanReplacesAllOriginalsAndDeduplicates()
   local get = function(name) return assert(Fk.generals[name]) end
   V.register { normal = G.wild_simple.name, loyalty = G.loyalty_simple.name }
   V.register { normal = G.wild_dual.name, loyalty = G.loyalty_dual.name }
@@ -367,7 +367,7 @@ function Testqiao_wild_allegiance:testFourPlayerPlanReplacesAllOriginalsAndDedup
   end
 end
 
-function Testqiao_wild_allegiance:testFivePlayerCapZeroReplacesOriginals()
+function Testziqiao_wild_allegiance:testFivePlayerCapZeroReplacesOriginals()
   local get = function(name) return assert(Fk.generals[name]) end
   local plan = V.planPool(5, poolNames(),
     { winners = { "wei", "shu" }, banned = {} }, 0, poolPick, get)
@@ -378,7 +378,7 @@ function Testqiao_wild_allegiance:testFivePlayerCapZeroReplacesOriginals()
   lu.assertTrue(table.contains(plan.kept, G.loyalty_dual.name))
 end
 
-function Testqiao_wild_allegiance:testFivePlayerCapKeepsOriginalsWithoutVersions()
+function Testziqiao_wild_allegiance:testFivePlayerCapKeepsOriginalsWithoutVersions()
   local get = function(name) return assert(Fk.generals[name]) end
   local plan = V.planPool(5, poolNames(),
     { winners = { "wei", "shu" }, banned = {} }, 8, poolPick, get)
@@ -389,7 +389,7 @@ function Testqiao_wild_allegiance:testFivePlayerCapKeepsOriginalsWithoutVersions
   end
 end
 
-function Testqiao_wild_allegiance:testAllegianceRegistrationIsShared()
+function Testziqiao_wild_allegiance:testAllegianceRegistrationIsShared()
   V.register { normal = G.wild_simple.name, loyalty = G.loyalty_simple.name }
   lu.assertTrue(V.is_loyalty(G.loyalty_simple.name))
   lu.assertEquals(V.loyalty_versions(G.wild_simple.name), { G.loyalty_simple.name })
@@ -397,4 +397,4 @@ function Testqiao_wild_allegiance:testAllegianceRegistrationIsShared()
   lu.assertTrue(V.loyalties[G.loyalty_simple.name] ~= nil)
 end
 
-return { name = "qiao_wild_allegiance" }
+return { name = "ziqiao_wild_allegiance" }

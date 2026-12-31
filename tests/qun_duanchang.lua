@@ -4,35 +4,35 @@
 -- room:addSkill，保证规则本体可在独立房间中验证。测试由唯一执行者运行。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_support = __dofile("../../../tests/support/skill_test.lua")
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Q = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+local Q = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
-local Cards = require "packages.qiao.pkg.qiao_mode.rules.general_card_skills"
-local SameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
+local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_card_skills"
+local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local CAIYAN = "qiao_heg__qun012"
-local SIMAYI = "qiao_heg__wei002"
-local XUCHU = "qiao_heg__wei005"
-local PANGDE = "qiao_heg__qun008"
-local MATENG = "qiao_heg__qun013"
-local S_LANGGU = "qiao__skill_wei002_1"
-local S_YINGSHI = "qiao__skill_wei002_2"
-local S_YINGQI = "qiao__skill_wei002_3"
-local S_LUOYI = "qiao__skill_wei005_1"
-local S_MASHU = "qiao__skill_shu006_1"
-local S_MENGHAN = "qiao__skill_qun008_2"
-local S_XIONGYI = "qiao__skill_qun013_2"
-local ZHUGE = "qiao_heg__shu004"
-local S_GUANXING = "qiao__skill_shu004_1"
-local S_KONGCHENG = "qiao__skill_shu004_2"
+local CAIYAN = "ziqiao_heg__qun012"
+local SIMAYI = "ziqiao_heg__wei002"
+local XUCHU = "ziqiao_heg__wei005"
+local PANGDE = "ziqiao_heg__qun008"
+local MATENG = "ziqiao_heg__qun013"
+local S_LANGGU = "ziqiao__skill_wei002_1"
+local S_YINGSHI = "ziqiao__skill_wei002_2"
+local S_YINGQI = "ziqiao__skill_wei002_3"
+local S_LUOYI = "ziqiao__skill_wei005_1"
+local S_MASHU = "ziqiao__skill_shu006_1"
+local S_MENGHAN = "ziqiao__skill_qun008_2"
+local S_XIONGYI = "ziqiao__skill_qun013_2"
+local ZHUGE = "ziqiao_heg__shu004"
+local S_GUANXING = "ziqiao__skill_shu004_1"
+local S_KONGCHENG = "ziqiao__skill_shu004_2"
 
-Testqiao_qun_duanchang = {}
-Testqiao_qun_duanchang.tearDown = support.clearRoom
+Testziqiao_qun_duanchang = {}
+Testziqiao_qun_duanchang.tearDown = support.clearRoom
 
-Testqiao_qun_duanchang.setup = function()
-  local room = support.initQiaoRoom()
+Testziqiao_qun_duanchang.setup = function()
+  local room = support.initZiqiaoRoom()
   FkTest.runInRoom(function()
     skill_support.installBlankGenerals(room, "qun")
     for _, player in ipairs(room.players) do
@@ -57,11 +57,11 @@ local function install(room, player, main, deputy, kingdom)
   })
 end
 
-function Testqiao_qun_duanchang:testPangDeAndHanSuiEachReduceDistance()
+function Testziqiao_qun_duanchang:testPangDeAndHanSuiEachReduceDistance()
   local room, user, distant = FkTest.room, p(1), p(5)
   inRoom(function()
     local distance = user:distanceTo(distant)
-    install(room, user, PANGDE, "qiao_heg__qun027", "qun")
+    install(room, user, PANGDE, "ziqiao_heg__qun027", "qun")
     lu.assertEquals(user:distanceTo(distant), distance - 2)
     user:hideGeneral(true)
     lu.assertEquals(user:distanceTo(distant), distance - 1)
@@ -75,19 +75,19 @@ function Testqiao_qun_duanchang:testPangDeAndHanSuiEachReduceDistance()
   end)
 end
 
-function Testqiao_qun_duanchang:testRepeatedActiveAndTriggerUseIndependentHistory()
+function Testziqiao_qun_duanchang:testRepeatedActiveAndTriggerUseIndependentHistory()
   local room, user, victim = FkTest.room, p(1), p(2)
-  local zhiheng, jianxiong = "qiao__skill_wu001_1", "qiao__skill_wei001_1"
+  local zhiheng, jianxiong = "ziqiao__skill_wu001_1", "ziqiao__skill_wei001_1"
   inRoom(function()
-    install(room, user, PANGDE, "qiao_heg__qun027", "qun")
-    install(room, victim, CAIYAN, "qiao_test__qun_2", "qun")
+    install(room, user, PANGDE, "ziqiao_heg__qun027", "qun")
+    install(room, victim, CAIYAN, "ziqiao_test__qun_2", "qun")
     for _, general in ipairs({ user.general, user.deputyGeneral }) do
       Cards.grant(room, general, zhiheng)
       Cards.grant(room, general, jianxiong)
     end
     Cards.grant(room, victim.general, jianxiong)
     room.current, user.phase = user, Player.Play
-    local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+    local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
     local ClientPlay = board.client_klass:new(ClientInstance.client).request_handlers.PlayCard
     local zhiheng2 = SameName.instanceName(zhiheng)
     local function buttons(first, second)
@@ -100,7 +100,7 @@ function Testqiao_qun_duanchang:testRepeatedActiveAndTriggerUseIndependentHistor
       end)
     end
     local function useZhiheng(name)
-      local card = room:printCard("qiao__jink", Card.Heart, 2)
+      local card = room:printCard("ziqiao__jink", Card.Heart, 2)
       room:obtainCard(user, card, false, fk.ReasonJustMove)
       local material = card.id
       room:handleUseCardReply(user, FkTest.ReplyUseSkill(name, {}, { material }), nil)
@@ -157,13 +157,13 @@ end
 
 -- 选中一张将牌失技，另一张将牌继续保有其技能 ------------------------------
 
-function Testqiao_qun_duanchang:testChooseOneCardKeepsTheOther()
+function Testziqiao_qun_duanchang:testChooseOneCardKeepsTheOther()
   local room = FkTest.room
   local source, victim = p(1), p(2)
 
   inRoom(function()
     install(room, source, SIMAYI, XUCHU, "wei")
-    install(room, victim, CAIYAN, "qiao_test__qun_2", "qun")
+    install(room, victim, CAIYAN, "ziqiao_test__qun_2", "qun")
     lu.assertTrue(source:hasSkill(S_LANGGU))
     lu.assertTrue(source:hasSkill(S_LUOYI))
   end)
@@ -193,14 +193,14 @@ end
 
 -- 暗将牌失去技能后，明置不得重新授回；另一张明置将牌保留 --------------------
 
-function Testqiao_qun_duanchang:testHiddenCardStaysLostAfterReveal()
+function Testziqiao_qun_duanchang:testHiddenCardStaysLostAfterReveal()
   local room = FkTest.room
   local source, victim = p(1), p(2)
 
   inRoom(function()
     install(room, source, SIMAYI, XUCHU, "wei")
     source:hideGeneral(true)
-    install(room, victim, CAIYAN, "qiao_test__qun_2", "qun")
+    install(room, victim, CAIYAN, "ziqiao_test__qun_2", "qun")
     lu.assertEquals(source.deputyGeneral, "anjiang")
     lu.assertTrue(source:isFakeSkill(S_LUOYI))
   end)
@@ -238,14 +238,14 @@ end
 
 -- 交换该武将牌后，已失去的技能不得随新位置重新授回 --------------------------
 
-function Testqiao_qun_duanchang:testExchangeDoesNotRestoreLostSkills()
+function Testziqiao_qun_duanchang:testExchangeDoesNotRestoreLostSkills()
   local room = FkTest.room
   local source, victim, other = p(1), p(2), p(3)
 
   inRoom(function()
     install(room, source, SIMAYI, XUCHU, "wei")
-    install(room, other, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
-    install(room, victim, CAIYAN, "qiao_test__qun_2", "qun")
+    install(room, other, "ziqiao_test__wei_1", "ziqiao_test__wei_2", "wei")
+    install(room, victim, CAIYAN, "ziqiao_test__qun_2", "qun")
   end)
 
   killCaiwenji(room, source, victim, SIMAYI)
@@ -260,7 +260,7 @@ function Testqiao_qun_duanchang:testExchangeDoesNotRestoreLostSkills()
 
   -- 司马懿的牌换到另一名角色主将位置，记录随牌保留；许褚的裸衣留在原角色。
   lu.assertEquals(other.general, SIMAYI)
-  lu.assertEquals(source.general, "qiao_test__wei_1")
+  lu.assertEquals(source.general, "ziqiao_test__wei_1")
   lu.assertNil(duanchangLabel(source))
   lu.assertEquals(duanchangLabel(other).value, "主将")
   lu.assertStrContains(duanchangLabel(other).description, Fk:translate(SIMAYI))
@@ -273,16 +273,16 @@ end
 
 -- 同名共享马术：断肠一张将牌后，另一将仍是马术的存活来源；该暗将明置时不得
 -- 由引擎的 tolose 误删仅剩的一份。庞德/马腾都印马术，使用同一技能 ID。
-function Testqiao_qun_duanchang:testSharedMashuSurvivesOtherCardReveal()
+function Testziqiao_qun_duanchang:testSharedMashuSurvivesOtherCardReveal()
   local room = FkTest.room
   local source, victim = p(1), p(2)
 
   inRoom(function()
     install(room, source, PANGDE, MATENG, "qun")
-    install(room, victim, CAIYAN, "qiao_test__qun_2", "qun")
+    install(room, victim, CAIYAN, "ziqiao_test__qun_2", "qun")
     -- 至少保留一个其他势力，避免存活角色全同势力时死亡判定直接终局，
     -- 同时避免胜负判定把暗置武将全部翻开，破坏“明置马腾”的步骤。
-    install(room, p(3), "qiao_test__wei_1", "qiao_test__wei_2", "wei")
+    install(room, p(3), "ziqiao_test__wei_1", "ziqiao_test__wei_2", "wei")
     -- 复现真实开局：双将先暗置（同名马术只留一份 fake），再只明置庞德。
     -- 之后明置马腾时引擎缺少马术 fake，会把马术放进 tolose。
     source:hideGeneral(false)
@@ -316,15 +316,15 @@ end
 
 -- 失去记录按整张牌的印刷技能保存：处于副将位、当前不可用的主将技也要记入，
 -- 交换到主将位后不能恢复。诸葛亮（观星+主将技空城）装在副将位验证。
-function Testqiao_qun_duanchang:testWrongPositionSkillStaysLostAfterExchange()
+function Testziqiao_qun_duanchang:testWrongPositionSkillStaysLostAfterExchange()
   local room = FkTest.room
   local source, victim, other, wei = p(1), p(2), p(3), p(4)
 
   inRoom(function()
     install(room, source, MATENG, ZHUGE, "qun")
-    install(room, other, "qiao_test__qun_1", "qiao_test__qun_2", "qun")
-    install(room, wei, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
-    install(room, victim, CAIYAN, "qiao_test__qun_2", "qun")
+    install(room, other, "ziqiao_test__qun_1", "ziqiao_test__qun_2", "qun")
+    install(room, wei, "ziqiao_test__wei_1", "ziqiao_test__wei_2", "wei")
+    install(room, victim, CAIYAN, "ziqiao_test__qun_2", "qun")
     lu.assertFalse(victim.dead)
     lu.assertTrue(source:hasSkill(S_GUANXING))
     -- 空城是主将技，副将位当前不可用，但仍是这张牌的印刷技能。
@@ -348,7 +348,7 @@ function Testqiao_qun_duanchang:testWrongPositionSkillStaysLostAfterExchange()
   end)
 
   lu.assertEquals(other.general, ZHUGE)
-  lu.assertEquals(source.deputyGeneral, "qiao_test__qun_1")
+  lu.assertEquals(source.deputyGeneral, "ziqiao_test__qun_1")
   lu.assertNil(duanchangLabel(source))
   lu.assertEquals(duanchangLabel(other).value, "主将")
   lu.assertFalse(other:hasSkill(S_GUANXING))
@@ -357,4 +357,4 @@ function Testqiao_qun_duanchang:testWrongPositionSkillStaysLostAfterExchange()
   lu.assertTrue(source:hasSkill(S_XIONGYI))
 end
 
-return { name = "qiao_qun_duanchang" }
+return { name = "ziqiao_qun_duanchang" }

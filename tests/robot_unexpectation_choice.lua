@@ -2,12 +2,12 @@
 -- 运行：python scripts/test.py --file tests/robot_unexpectation_choice.lua --timeout 300
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skillTest = __dofile("../../../tests/support/skill_test.lua")
-local Unexpectation = require "packages.qiao.pkg.qiao_mode.ai.unexpectation"
-local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
-local Nullification = require "packages.qiao.pkg.qiao_mode.ai.nullification"
+local Unexpectation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.unexpectation"
+local Personality = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.personality"
+local Nullification = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.nullification"
 local VisibilitySkill = require "ltk.core.skill_type.visibility"
 
-Testqiao_robot_unexpectation_choice = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+Testziqiao_robot_unexpectation_choice = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
 local function scenario(fn)
   local ok, err
@@ -53,7 +53,7 @@ local function fakeViewer(ids)
   }
 end
 
-function Testqiao_robot_unexpectation_choice:testSuitComparisonMatchesTheEngine()
+function Testziqiao_robot_unexpectation_choice:testSuitComparisonMatchesTheEngine()
   scenario(function()
     local used = { suit = Card.Heart }
     lu.assertTrue(Unexpectation.differs(used.suit, Card.Spade))
@@ -66,20 +66,20 @@ function Testqiao_robot_unexpectation_choice:testSuitComparisonMatchesTheEngine(
     lu.assertTrue(Unexpectation.differs(Card.Unknown, Card.Heart))
     lu.assertTrue(Unexpectation.differs(Card.Heart, Card.Unknown))
 
-    local usedCard = Fk:cloneCard("qiao__unexpectation")
+    local usedCard = Fk:cloneCard("ziqiao__unexpectation")
     usedCard.suit = Card.Heart
-    local revealed = Fk:cloneCard("qiao__jink")
+    local revealed = Fk:cloneCard("ziqiao__jink")
     revealed.suit = Card.Spade
     lu.assertEquals(revealed:compareSuitWith(usedCard, true),
       Unexpectation.differs(usedCard.suit, revealed.suit))
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testChanceUsesChooserVisibilityAndObserverKnowledge()
+function Testziqiao_robot_unexpectation_choice:testChanceUsesChooserVisibilityAndObserverKnowledge()
   scenario(function(room, _, enemy)
     enemy:throwAllCards("h")
-    local heart = give(room, enemy, "qiao__jink", 5, Card.Heart)
-    local spade = give(room, enemy, "qiao__jink", 6, Card.Spade)
+    local heart = give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    local spade = give(room, enemy, "ziqiao__jink", 6, Card.Spade)
     local used = { suit = Card.Heart }
     local none = fakeViewer({})
     local all = fakeViewer({ [heart.id] = true, [spade.id] = true })
@@ -97,8 +97,8 @@ function Testqiao_robot_unexpectation_choice:testChanceUsesChooserVisibilityAndO
 
     -- 全部已知同色：不能预期伤害。
     enemy:throwAllCards("h")
-    local firstHeart = give(room, enemy, "qiao__jink", 5, Card.Heart)
-    local secondHeart = give(room, enemy, "qiao__jink", 6, Card.Heart)
+    local firstHeart = give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    local secondHeart = give(room, enemy, "ziqiao__jink", 6, Card.Heart)
     all = fakeViewer({ [firstHeart.id] = true, [secondHeart.id] = true })
     lu.assertEquals(Unexpectation.chance(used, enemy, all, all), 0)
     lu.assertEquals(Unexpectation.chance(used, enemy, none, enemy), 0)
@@ -109,11 +109,11 @@ function Testqiao_robot_unexpectation_choice:testChanceUsesChooserVisibilityAndO
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testExpectedAppliesTheChanceOnlyOnce()
+function Testziqiao_robot_unexpectation_choice:testExpectedAppliesTheChanceOnlyOnce()
   scenario(function(room, player, enemy)
     enemy:throwAllCards("h")
-    give(room, enemy, "qiao__jink", 5, Card.Heart)
-    give(room, enemy, "qiao__jink", 6, Card.Spade)
+    give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    give(room, enemy, "ziqiao__jink", 6, Card.Spade)
     local used = { suit = Card.Heart }
     local none = fakeViewer({})
     lu.assertAlmostEquals(
@@ -123,11 +123,11 @@ function Testqiao_robot_unexpectation_choice:testExpectedAppliesTheChanceOnlyOnc
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testChoosePrefersVisibleDifferentSuitThenAHiddenCard()
+function Testziqiao_robot_unexpectation_choice:testChoosePrefersVisibleDifferentSuitThenAHiddenCard()
   scenario(function(room, player, enemy)
     enemy:throwAllCards("h")
-    local heart = give(room, enemy, "qiao__jink", 5, Card.Heart)
-    local spade = give(room, enemy, "qiao__jink", 6, Card.Spade)
+    local heart = give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    local spade = give(room, enemy, "ziqiao__jink", 6, Card.Spade)
     local used = { suit = Card.Heart }
 
     -- 已知异色：直接选它。
@@ -144,7 +144,7 @@ function Testqiao_robot_unexpectation_choice:testChoosePrefersVisibleDifferentSu
     lu.assertEquals(Unexpectation.choose(onlyHeart, used, enemy), heart.id)
 
     -- 无花色牌无法造成伤害，不必公开暗牌。
-    give(room, enemy, "qiao__jink", 7, Card.Club)
+    give(room, enemy, "ziqiao__jink", 7, Card.Club)
     lu.assertEquals(Unexpectation.choose(sameOnly, { suit = Card.NoSuit }, enemy), heart.id)
   end)
 end
@@ -160,7 +160,7 @@ local function revealByUsingCard(room, player, enemy, used)
   local originalHandle = player.ai.handleAskForCardChosen
   function player.ai:handleAskForCardChosen(data)
     local value = originalHandle(self, data)
-    if (data[3] or ""):find("#qiao__unexpectation-show", 1, true) then raw = value end
+    if (data[3] or ""):find("#ziqiao__unexpectation-show", 1, true) then raw = value end
     return value
   end
   room:useCard { from = player, tos = { enemy }, card = used }
@@ -169,17 +169,17 @@ local function revealByUsingCard(room, player, enemy, used)
   return raw, revealed
 end
 
-function Testqiao_robot_unexpectation_choice:testFriendlyTargetShowsMatchingSuitAndKeepsHp()
+function Testziqiao_robot_unexpectation_choice:testFriendlyTargetShowsMatchingSuitAndKeepsHp()
   scenario(function(room, player, _, ally)
     player.serverplayer:setState(fk.Player_Robot)
     clearBoard(room)
     room:setPlayerProperty(ally, "hp", 4)
     room:setPlayerProperty(ally, "shield", 0)
     lu.assertTrue(player.ai:isFriend(ally))
-    local diff = give(room, ally, "qiao__jink", 6, Card.Spade)
-    local same = give(room, ally, "qiao__jink", 5, Card.Heart)
+    local diff = give(room, ally, "ziqiao__jink", 6, Card.Spade)
+    local same = give(room, ally, "ziqiao__jink", 5, Card.Heart)
     installVisible(room, { [same.id] = true, [diff.id] = true })
-    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    local used = give(room, player, "ziqiao__unexpectation", 2, Card.Heart)
     lu.assertEquals(Unexpectation.hitChance(player.ai, used, ally, player), 0)
     lu.assertEquals(Unexpectation.hitChance(room.players[2].ai, used, ally, player), 0)
     local raw, revealed = revealByUsingCard(room, player, ally, used)
@@ -189,14 +189,14 @@ function Testqiao_robot_unexpectation_choice:testFriendlyTargetShowsMatchingSuit
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testFriendlyTargetUsesHiddenCardBeforeKnownDamage()
+function Testziqiao_robot_unexpectation_choice:testFriendlyTargetUsesHiddenCardBeforeKnownDamage()
   scenario(function(room, player, _, ally)
     player.serverplayer:setState(fk.Player_Robot)
     clearBoard(room)
-    local diff = give(room, ally, "qiao__jink", 6, Card.Spade)
-    local hidden = give(room, ally, "qiao__jink", 5, Card.Heart)
+    local diff = give(room, ally, "ziqiao__jink", 6, Card.Spade)
+    local hidden = give(room, ally, "ziqiao__jink", 5, Card.Heart)
     installVisible(room, { [diff.id] = true })
-    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    local used = give(room, player, "ziqiao__unexpectation", 2, Card.Heart)
     lu.assertAlmostEquals(Unexpectation.hitChance(player.ai, used, ally, player), 0.75, 1e-8)
     lu.assertEquals(Unexpectation.hitChance(ally.ai, used, ally, player), 0)
     local raw = revealByUsingCard(room, player, ally, used)
@@ -204,17 +204,17 @@ function Testqiao_robot_unexpectation_choice:testFriendlyTargetUsesHiddenCardBef
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testShowRequestUsesVisibleDifferentSuit()
+function Testziqiao_robot_unexpectation_choice:testShowRequestUsesVisibleDifferentSuit()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     enemy.serverplayer:setState(fk.Player_Robot)
     clearBoard(room)
     room:setPlayerProperty(enemy, "hp", 4)
     room:setPlayerProperty(enemy, "shield", 0)
-    local same = give(room, enemy, "qiao__jink", 5, Card.Heart)
-    local diff = give(room, enemy, "qiao__jink", 6, Card.Spade)
+    local same = give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    local diff = give(room, enemy, "ziqiao__jink", 6, Card.Spade)
     installVisible(room, { [same.id] = true, [diff.id] = true })
-    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    local used = give(room, player, "ziqiao__unexpectation", 2, Card.Heart)
 
     local raw, revealed = revealByUsingCard(room, player, enemy, used)
     lu.assertEquals(raw, diff.id)
@@ -223,18 +223,18 @@ function Testqiao_robot_unexpectation_choice:testShowRequestUsesVisibleDifferent
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testShowRequestChoosesAHiddenCardInsteadOfWholeHandRandom()
+function Testziqiao_robot_unexpectation_choice:testShowRequestChoosesAHiddenCardInsteadOfWholeHandRandom()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     enemy.serverplayer:setState(fk.Player_Robot)
     clearBoard(room)
     room:setPlayerProperty(enemy, "hp", 4)
     room:setPlayerProperty(enemy, "shield", 0)
-    local same = give(room, enemy, "qiao__jink", 5, Card.Heart)
-    local hidden = give(room, enemy, "qiao__jink", 6, Card.Spade)
+    local same = give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    local hidden = give(room, enemy, "ziqiao__jink", 6, Card.Spade)
     -- 只有同色牌是明的；异色牌在暗牌里。
     installVisible(room, { [same.id] = true })
-    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    local used = give(room, player, "ziqiao__unexpectation", 2, Card.Heart)
 
     local raw, revealed = revealByUsingCard(room, player, enemy, used)
     lu.assertEquals(raw, hidden.id)
@@ -243,17 +243,17 @@ function Testqiao_robot_unexpectation_choice:testShowRequestChoosesAHiddenCardIn
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testShowRequestDoesNotClaimDamageWhenAllKnownCardsMatch()
+function Testziqiao_robot_unexpectation_choice:testShowRequestDoesNotClaimDamageWhenAllKnownCardsMatch()
   scenario(function(room, player, enemy)
     player.serverplayer:setState(fk.Player_Robot)
     enemy.serverplayer:setState(fk.Player_Robot)
     clearBoard(room)
     room:setPlayerProperty(enemy, "hp", 4)
     room:setPlayerProperty(enemy, "shield", 0)
-    local first = give(room, enemy, "qiao__jink", 5, Card.Heart)
-    local second = give(room, enemy, "qiao__jink", 6, Card.Heart)
+    local first = give(room, enemy, "ziqiao__jink", 5, Card.Heart)
+    local second = give(room, enemy, "ziqiao__jink", 6, Card.Heart)
     installVisible(room, { [first.id] = true, [second.id] = true })
-    local used = give(room, player, "qiao__unexpectation", 2, Card.Heart)
+    local used = give(room, player, "ziqiao__unexpectation", 2, Card.Heart)
 
     local raw, revealed = revealByUsingCard(room, player, enemy, used)
     lu.assertTrue(raw == first.id or raw == second.id)
@@ -262,13 +262,13 @@ function Testqiao_robot_unexpectation_choice:testShowRequestDoesNotClaimDamageWh
   end)
 end
 
-function Testqiao_robot_unexpectation_choice:testNullificationUsesTheTargetsOwnSuitKnowledge()
+function Testziqiao_robot_unexpectation_choice:testNullificationUsesTheTargetsOwnSuitKnowledge()
   scenario(function(room, player, enemy)
     local ai = player.ai
     local function threat(suit)
       player:throwAllCards("h")
-      give(room, player, "qiao__jink", 5, suit)
-      local card = Fk:cloneCard("qiao__unexpectation")
+      give(room, player, "ziqiao__jink", 5, suit)
+      local card = Fk:cloneCard("ziqiao__unexpectation")
       card.suit = Card.Heart
       local effect = CardEffectData:new { from = enemy, to = player, card = card }
       return Nullification.threat(ai, effect)
@@ -279,4 +279,4 @@ function Testqiao_robot_unexpectation_choice:testNullificationUsesTheTargetsOwnS
   end)
 end
 
-return { name = "qiao_robot_unexpectation_choice" }
+return { name = "ziqiao_robot_unexpectation_choice" }

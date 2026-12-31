@@ -15,13 +15,13 @@ import os
 import sys
 import time
 
-group = os.environ['QIAO_TEST_GROUP']
+group = os.environ['ZIQIAO_TEST_GROUP']
 if group == 'startup':
     print('Main[C] cannot load fixture', flush=True)
     sys.exit(2)
 
 def emit(**fields):
-    line = 'QIAO_TEST ' + json.dumps(fields, ensure_ascii=False) + '\\n'
+    line = 'ZIQIAO_TEST ' + json.dumps(fields, ensure_ascii=False) + '\\n'
     sys.stdout.buffer.write(line.encode('utf-8'))
     sys.stdout.buffer.flush()
 

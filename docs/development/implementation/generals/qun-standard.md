@@ -22,7 +22,7 @@
 | QUN018 | [邹氏](standard/qun018.md) | [祸水](standard/qun018.md#qun018-1)、[倾城](standard/qun018.md#qun018-2) |
 | QUN027 | [韩遂](standard/qun027.md) | [马术](standard/shu006.md#shu006-1)、[骁逆](standard/qun027.md#qun027-2)、[西凉精骑](standard/retinue-xiliang-jingqi.md#xiliang-jingqi)（关联翼从） |
 
-QUN008、QUN013、QUN027 的马术与 SHU006 马超共用 `qiao__skill_shu006_1`，不另建正文；三处逐将链接复用[同一锚点](standard/shu006.md#shu006-1)。黄巾雷使的翼从专属技能见[翼从专属技能](standard/retinue-huangjin-leishi.md#huangjin-leishi)。
+QUN008、QUN013、QUN027 的马术与 SHU006 马超共用 `ziqiao__skill_shu006_1`，不另建正文；三处逐将链接复用[同一锚点](standard/shu006.md#shu006-1)。黄巾雷使的翼从专属技能见[翼从专属技能](standard/retinue-huangjin-leishi.md#huangjin-leishi)。
 
 ## 测试入口与当前状态
 
@@ -37,13 +37,13 @@ QUN008、QUN013、QUN027 的马术与 SHU006 马超共用 `qiao__skill_shu006_1`
 
 ## 模式级接线
 
-以下技能已由 `pkg/qiao_mode/mode.lua` 在 `logic:start` 注册房间规则；文档只记必要接线，不转为正式规则：
+以下技能已由 `pkg/ziqiao_mode/mode.lua` 在 `logic:start` 注册房间规则；文档只记必要接线，不转为正式规则：
 
-- [qun_dying_rule](../../../../pkg/qiao_mode/skills/qun_dying_rule.lua)：完杀用桃禁止与济世濒死序号／客将交换收尾，共享状态见 [util/qun_dying](../../../../pkg/qiao_generals/util/qun_dying.lua)。
-- [qun_cards_rule](../../../../pkg/qiao_mode/skills/qun_cards_rule.lua)：乱击响应摸牌、狂斧与骁逆的用牌后结算、乱击花色清理。
-- [qun_damage_history](../../../../pkg/qiao_mode/skills/qun_damage_history.lua)：黄巾雷使的首个非手牌伤害机会事实。
-- [qun_control_rule](../../../../pkg/qiao_mode/skills/qun_control_rule.lua)：祸水回合内禁明置的按来源维护，工具见 [util/qun_control](../../../../pkg/qiao_generals/util/qun_control.lua)。
-- [qun_duanchang_rule](../../../../pkg/qiao_mode/skills/qun_duanchang_rule.lua)：断肠已失技在后续明置时的幂等兜底，失技模块见 [qun_duanchang](../../../../pkg/qiao_mode/rules/qun_duanchang.lua)。
+- [qun_dying_rule](../../../../pkg/ziqiao_mode/skills/qun_dying_rule.lua)：完杀用桃禁止与济世濒死序号／客将交换收尾，共享状态见 [util/qun_dying](../../../../pkg/ziqiao_generals/util/qun_dying.lua)。
+- [qun_cards_rule](../../../../pkg/ziqiao_mode/skills/qun_cards_rule.lua)：乱击响应摸牌、狂斧与骁逆的用牌后结算、乱击花色清理。
+- [qun_damage_history](../../../../pkg/ziqiao_mode/skills/qun_damage_history.lua)：黄巾雷使的首个非手牌伤害机会事实。
+- [qun_control_rule](../../../../pkg/ziqiao_mode/skills/qun_control_rule.lua)：祸水回合内禁明置的按来源维护，工具见 [util/qun_control](../../../../pkg/ziqiao_generals/util/qun_control.lua)。
+- [qun_duanchang_rule](../../../../pkg/ziqiao_mode/skills/qun_duanchang_rule.lua)：断肠已失技在后续明置时的幂等兜底，失技模块见 [qun_duanchang](../../../../pkg/ziqiao_mode/rules/qun_duanchang.lua)。
 
 ## 实际参考
 

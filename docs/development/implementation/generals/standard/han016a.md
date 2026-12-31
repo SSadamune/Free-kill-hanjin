@@ -6,7 +6,7 @@
 
 ## 劲弩
 
-- **标识与依据**：运行时 ID `qiao__skill_han016_1`；源码 [skill_han016_1.lua](../../../../../pkg/qiao_generals/skills/skill_han016_1.lua)。规则见[刘宠规范](../../../../rules/generals/han016a-liuchong.md)与[标准武将表](../../../../rules/standard-generals.md)。牌面编号保留 `A`，运行时仍为 `qiao_heg__han016`；同将另见[威屯](#han016a-2)。
+- **标识与依据**：运行时 ID `ziqiao__skill_han016_1`；源码 [skill_han016_1.lua](../../../../../pkg/ziqiao_generals/skills/skill_han016_1.lua)。规则见[刘宠规范](../../../../rules/generals/han016a-liuchong.md)与[标准武将表](../../../../rules/standard-generals.md)。牌面编号保留 `A`，运行时仍为 `ziqiao_heg__han016`；同将另见[威屯](#han016a-2)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L780)。
 
@@ -24,7 +24,7 @@
 
 ## 威屯
 
-- **标识与依据**：运行时 ID `qiao__skill_han016_2`；源码 [skill_han016_2.lua](../../../../../pkg/qiao_generals/skills/skill_han016_2.lua)。规则见[刘宠规范](../../../../rules/generals/han016a-liuchong.md)与[标准武将表](../../../../rules/standard-generals.md)。牌面编号保留 `A`，运行时仍为 `qiao_heg__han016`；同将另见[劲弩](#han016a-1)。
+- **标识与依据**：运行时 ID `ziqiao__skill_han016_2`；源码 [skill_han016_2.lua](../../../../../pkg/ziqiao_generals/skills/skill_han016_2.lua)。规则见[刘宠规范](../../../../rules/generals/han016a-liuchong.md)与[标准武将表](../../../../rules/standard-generals.md)。牌面编号保留 `A`，运行时仍为 `ziqiao_heg__han016`；同将另见[劲弩](#han016a-1)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L781)。
 

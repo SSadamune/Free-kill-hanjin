@@ -1,9 +1,9 @@
 local T = __dofile("../../../tests/support/miaoxian.lua")
-Testqiao_miaoxian_zhouqun = T.suite()
+Testziqiao_miaoxian_zhouqun = T.suite()
 
-local Markers = require "packages.qiao.pkg.qiao_mode.rules.marker_cards"
-local run, ask = "qiao__skill_shu056_1", "qiao__skill_shu056_2"
-local pile, general = "$qiao_qian", "qiao_heg__shu056"
+local Markers = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.marker_cards"
+local run, ask = "ziqiao__skill_shu056_1", "ziqiao__skill_shu056_2"
+local pile, general = "$ziqiao_qian", "ziqiao_heg__shu056"
 
 local function reveal(room, p)
   room.logic:trigger(fk.GeneralShown, p, { m = general })
@@ -31,7 +31,7 @@ local function drawLot(room, p, id, target, expected)
   lu.assertEquals(asks, expected)
 end
 
-function Testqiao_miaoxian_zhouqun:testOnlyFirstRevealAndDamageOnce()
+function Testziqiao_miaoxian_zhouqun:testOnlyFirstRevealAndDamageOnce()
   T.run(function(room, p, a)
     T.install(p, "shu056")
     local asked = {}
@@ -56,28 +56,28 @@ function Testqiao_miaoxian_zhouqun:testOnlyFirstRevealAndDamageOnce()
   end, { "shu", "wei", "shu", "wei", "jin", "wu", "qun", "han" })
 end
 
-function Testqiao_miaoxian_zhouqun:testSameSlashNameSeparateDisplayAndNormalUseLimit()
+function Testziqiao_miaoxian_zhouqun:testSameSlashNameSeparateDisplayAndNormalUseLimit()
   T.run(function(room, p, a)
     T.install(p, "shu056")
     T.clear(a)
     room.current, p.phase = p, Player.Play
-    local fire = T.give(p, "qiao__fire__slash", Card.Heart)
-    local thunder = T.give(p, "qiao__thunder__slash", Card.Spade)
-    local jink = T.give(p, "qiao__jink", Card.Diamond)
+    local fire = T.give(p, "ziqiao__fire__slash", Card.Heart)
+    local thunder = T.give(p, "ziqiao__thunder__slash", Card.Spade)
+    local jink = T.give(p, "ziqiao__jink", Card.Diamond)
     p:addToPile(pile, { fire.id, thunder.id, jink.id }, false, run)
     local hp = a.hp
     drawLot(room, p, fire.id, a, 1)
-    lu.assertEquals({ #p:getPile(pile), fire:getMark("@@qiao_qiuqian-turn"), thunder:getMark("@@qiao_qiuqian-turn") },
+    lu.assertEquals({ #p:getPile(pile), fire:getMark("@@ziqiao_qiuqian-turn"), thunder:getMark("@@ziqiao_qiuqian-turn") },
       { 4, 1, 0 }) -- 火杀造成伤害，再依运转补一张。
     lu.assertTrue(table.contains(p:getPile(pile), fire.id))
     lu.assertEquals({ a.hp, p:usedCardTimes("slash", Player.HistoryPhase) }, { hp - 1, 1 })
     room:clearHistory(Player.HistoryTurn)
-    lu.assertEquals(fire:getMark("@@qiao_qiuqian-turn"), 0)
+    lu.assertEquals(fire:getMark("@@ziqiao_qiuqian-turn"), 0)
     drawLot(room, p, thunder.id, a, 0)
     lu.assertFalse(p:hasSkill(ask))
     -- 失效后再收到这个出牌请求，也不能继续展示或登记牌名。
     drawLot(room, p, jink.id, a, 0)
-    lu.assertEquals(jink:getMark("@@qiao_qiuqian-turn"), 0)
+    lu.assertEquals(jink:getMark("@@ziqiao_qiuqian-turn"), 0)
     room:clearHistory(Player.HistoryTurn)
     room:clearHistory(Player.HistoryRound)
     drawLot(room, p, jink.id, a, 0)
@@ -89,4 +89,4 @@ function Testqiao_miaoxian_zhouqun:testSameSlashNameSeparateDisplayAndNormalUseL
   end, { "shu", "wei", "shu", "wei", "jin", "wu", "qun", "han" })
 end
 
-return { name = "qiao_miaoxian_zhouqun" }
+return { name = "ziqiao_miaoxian_zhouqun" }

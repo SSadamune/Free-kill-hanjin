@@ -1,23 +1,23 @@
 local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
-local Asc = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local Han = require "packages.qiao.pkg.qiao_bingqing.fa_han"
-local Wei = require "packages.qiao.pkg.qiao_bingqing.fa_wei"
-local Shu = require "packages.qiao.pkg.qiao_bingqing.fa_shu"
-local Grants = require "packages.qiao.pkg.qiao_bingqing.fa_lord_grants"
-local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Asc = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Han = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_han"
+local Wei = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_wei"
+local Shu = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_shu"
+local Grants = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_lord_grants"
+local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
 local H = require "packages.hegemony.util"
 
-Testqiao_fa_lords_hws = {
+Testziqiao_fa_lords_hws = {
   setup = function()
-    rooms.createRoom {mode = "qiao_heg_mode", realSelection = true,
-      settings = {qiao_faction_ban_enabled = false}}
+    rooms.createRoom {mode = "ziqiao_heg_mode", realSelection = true,
+      settings = {ziqiao_faction_ban_enabled = false}}
   end,
   tearDown = rooms.clearRoom,
 }
-local T = Testqiao_fa_lords_hws
+local T = Testziqiao_fa_lords_hws
 
 local function scenario(fn)
   local done = false
@@ -32,9 +32,9 @@ end
 local function ascend(room, lord, code)
   local kingdom = code:sub(1,3)
   if code:startsWith("wei") then kingdom = "wei" end
-  local normal = "qiao_heg__" .. code
-  local version = "qiao_heg__em_" .. code
-  fixture.installDualGenerals(room, lord, {main = normal, deputy = "qiao_test__" .. kingdom .. "_2"})
+  local normal = "ziqiao_heg__" .. code
+  local version = "ziqiao_heg__em_" .. code
+  fixture.installDualGenerals(room, lord, {main = normal, deputy = "ziqiao_test__" .. kingdom .. "_2"})
   room.current = lord
   Asc.ascend(room, lord, version, kingdom, {kind = "lord"})
   lu.assertEquals(lord.general, version)
@@ -51,7 +51,7 @@ end
 
 local function assertHanLabels(room, holder, expected)
   clientRoom.run(room, function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     local states = client:skillStates(holder.id)
     lu.assertNil(table.find(states, function(state) return state.id == Han.STATUS_MARK end))
@@ -107,7 +107,7 @@ function T:testHanFlagInitialTwoHoldersAndIndependentSkill()
   scenario(function(room, lord, other)
     ascend(room, lord, "han003")
     room:handleAddLoseSkills(other, Han.defaults[2])
-    Han.redraft(room, lord, "qiao__skill_wei014_2", {Han.defaults[1], Han.defaults[3]})
+    Han.redraft(room, lord, "ziqiao__skill_wei014_2", {Han.defaults[1], Han.defaults[3]})
     lu.assertTrue(Han.distribute(room, lord, {other, lord}))
     lu.assertFalse(Han.collected(lord, other))
     local before = Han.owners(lord)
@@ -120,9 +120,9 @@ end
 function T:testGongshiTakesBackTheVeryCoinGiven()
   scenario(function(room, lord, to)
     ascend(room, lord, "han003")
-    local coin = card(room, lord, "qiao__sihai_liuqian")
+    local coin = card(room, lord, "ziqiao__sihai_liuqian")
     local n = 0
-    fixture.withSkillRequests(room, "qiao__skill_em_han003_2", {
+    fixture.withSkillRequests(room, "ziqiao__skill_em_han003_2", {
       askToChooseCardsAndPlayers = function() n = n+1 return {to}, {coin} end,
     }, function() trigger(room, lord, Player.Play) end)
     lu.assertEquals(n, 1)
@@ -141,7 +141,7 @@ function T:testWeiFlagHpAndKillRanksIndependently()
     lu.assertEquals(Wei.rank(room, lord, "hp"), 1)
     other.hp = 4
     lu.assertEquals(Wei.rank(room, lord, "hp"), 0)
-    local slash = Fk:cloneCard("qiao__slash")
+    local slash = Fk:cloneCard("ziqiao__slash")
     local limit = slash:getSkill(lord):getMaxUseTime(lord, Player.HistoryPhase, slash)
     room:killPlayer{who=shu, killer=lord}
     lu.assertEquals(Wei.rank(room, lord, "kills"), 2)
@@ -155,15 +155,15 @@ function T:testChenyinFourSuitsRememberCardsThatLeftDiscard()
     local phase = GameEvent.Phase:create(PhaseData:new{who=lord, phase=Player.Play, reason="game_rule"})
     function phase:main()
       lord.phase = Player.Play
-      local a = card(room, lord, "qiao__slash", Card.Club)
-      local b = card(room, lord, "qiao__slash", Card.Heart)
+      local a = card(room, lord, "ziqiao__slash", Card.Club)
+      local b = card(room, lord, "ziqiao__slash", Card.Heart)
       room:throwCard({a,b}, "test", lord, lord)
       room:obtainCard(lord, a, true, fk.ReasonPrey)
-      local x = card(room, to, "qiao__slash", Card.Spade)
-      local y = card(room, to, "qiao__slash", Card.Diamond)
+      local x = card(room, to, "ziqiao__slash", Card.Spade)
+      local y = card(room, to, "ziqiao__slash", Card.Diamond)
       to.hp = to.maxHp - 1
       local start = lord:getHandcardNum()
-      local id = "qiao__skill_em_wei014_2"
+      local id = "ziqiao__skill_em_wei014_2"
       fixture.withSkillRequests(room, id, {
         askToDiscard = function()
           room:throwCard({x,y}, id, to, to)
@@ -202,35 +202,35 @@ function T:testPingmingGivesFangquanOnlyUntilLordsOwnTurn()
     ascend(room, lord, "shu013")
     H.addHegMark(ally, "companion")
     local start = ally:getHandcardNum()
-    fixture.withSkillRequests(room, "qiao__skill_em_shu013_2", {
+    fixture.withSkillRequests(room, "ziqiao__skill_em_shu013_2", {
       askToChoosePlayers = function(_,_,params)
         lu.assertTrue(table.contains(params.targets,ally))
         return {ally}
       end,
     }, function() trigger(room, lord, Player.Start) end)
     lu.assertEquals(ally:getHandcardNum(), start+1)
-    lu.assertTrue(ally:hasShownSkill("qiao__skill_shu013_2"))
-    lu.assertNotNil(table.find(ally:getTableMark("qiao_derived_skills"), function(record)
-      return record.from == lord.id and record.via == "qiao__skill_em_shu013_2" and record.skill == "qiao__skill_shu013_2"
+    lu.assertTrue(ally:hasShownSkill("ziqiao__skill_shu013_2"))
+    lu.assertNotNil(table.find(ally:getTableMark("ziqiao_derived_skills"), function(record)
+      return record.from == lord.id and record.via == "ziqiao__skill_em_shu013_2" and record.skill == "ziqiao__skill_shu013_2"
     end))
     room.logic:trigger(fk.TurnStart, ally, TurnData:new{who=ally})
-    lu.assertTrue(ally:hasShownSkill("qiao__skill_shu013_2"))
+    lu.assertTrue(ally:hasShownSkill("ziqiao__skill_shu013_2"))
     room.logic:trigger(fk.TurnStart, lord, TurnData:new{who=lord})
-    lu.assertFalse(ally:hasShownSkill("qiao__skill_shu013_2"))
+    lu.assertFalse(ally:hasShownSkill("ziqiao__skill_shu013_2"))
   end)
 end
 
 function T:testGezhiObtainsUnlabelledSkillOfDeadHan()
   scenario(function(room, lord, dead)
     ascend(room, lord, "han003")
-    fixture.installDualGenerals(room, dead, {main="qiao_test__han_1", deputy="qiao_test__han_2"})
-    local ordinary, locked = "qiao__skill_wei014_2", "qiao__skill_qun007_1"
+    fixture.installDualGenerals(room, dead, {main="ziqiao_test__han_1", deputy="ziqiao_test__han_2"})
+    local ordinary, locked = "ziqiao__skill_wei014_2", "ziqiao__skill_qun007_1"
     room:handleAddLoseSkills(dead, ordinary .. "|" .. locked)
     room:killPlayer{who=dead}
     local options = Han.unlabelled(dead, lord)
     lu.assertTrue(table.contains(options, ordinary))
     lu.assertFalse(table.contains(options, locked))
-    local id = "qiao__skill_em_han003_3"
+    local id = "ziqiao__skill_em_han003_3"
     fixture.withSkillRequests(room, id, {
       askToChoice = function(_,_,params)
         return assert(table.find(params.choices, function(c) return c:endsWith(ordinary) end))
@@ -245,7 +245,7 @@ end
 function T:testYanxiDeathWithNoSuccessorOffersEachAllyAndZhanjueResolves()
   scenario(function(room, enemy, _, lord, declines)
     ascend(room, lord, "shu013")
-    fixture.installDualGenerals(room, declines, {main="qiao_test__shu_1", deputy="qiao_test__shu_2"})
+    fixture.installDualGenerals(room, declines, {main="ziqiao_test__shu_1", deputy="ziqiao_test__shu_2"})
     local accepts = room.players[8]
     room:setCurrent(accepts)
     local before, offered = accepts.hp, {}
@@ -258,8 +258,8 @@ function T:testYanxiDeathWithNoSuccessorOffersEachAllyAndZhanjueResolves()
     lu.assertEquals(offered, {accepts.seat, declines.seat})
     lu.assertEquals({accepts.hp, accepts.kingdom, declines.kingdom}, {before-1, "shu", "wild"})
     lu.assertTrue(accepts:hasShownSkill(Shu.zhanjue))
-    lu.assertNotNil(table.find(accepts:getTableMark("qiao_derived_skills"), function(record)
-      return record.from == lord.id and record.via == "qiao__xutong_fuchenzhao" and record.skill == Shu.zhanjue
+    lu.assertNotNil(table.find(accepts:getTableMark("ziqiao_derived_skills"), function(record)
+      return record.from == lord.id and record.via == "ziqiao__xutong_fuchenzhao" and record.skill == Shu.zhanjue
     end))
     -- 每次用全部手牌结算真实【决斗】，对手无手牌；各自摸一张，使用者第二次摸后封住本阶段。
     local previous = enemy:getCardIds("h")
@@ -269,13 +269,13 @@ function T:testYanxiDeathWithNoSuccessorOffersEachAllyAndZhanjueResolves()
     for i=1,2 do
       previous = enemy:getCardIds("h")
       if #previous > 0 then room:throwCard(previous, "test", enemy, enemy) end
-      card(room, accepts, "qiao__jink")
+      card(room, accepts, "ziqiao__jink")
       local hand = accepts:getCardIds("h")
       local reply
       clientRoom.run(room, function(players, client)
         local me = players[accepts.seat]
         client.current = me
-        local board = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+        local board = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
         local handler = board.request_handlers.PlayCard:new(me)
         handler:setup()
         lu.assertTrue(handler:skillButtonValidity(Shu.zhanjue))
@@ -305,7 +305,7 @@ end
 function T:testNormalShuSuccessionSkipsYanxiDeathWindow()
   scenario(function(room, killer, _, lord, successor)
     ascend(room, lord, "shu013")
-    fixture.installDualGenerals(room, successor, {main="qiao_heg__shu001", deputy="qiao_test__shu_2"})
+    fixture.installDualGenerals(room, successor, {main="ziqiao_heg__shu001", deputy="ziqiao_test__shu_2"})
     local ally, asked = room.players[8], 0
     local before = ally.hp
     fixture.withSkillRequests(room, Asc.RULE_SKILL, {
@@ -318,7 +318,7 @@ function T:testNormalShuSuccessionSkipsYanxiDeathWindow()
         askToSkillInvoke = function() asked = asked+1 return true end,
       }, function() room:killPlayer{who=lord, killer=killer} end)
     end)
-    lu.assertEquals(successor.general,"qiao_heg__em_shu001")
+    lu.assertEquals(successor.general,"ziqiao_heg__em_shu001")
     lu.assertEquals({asked, ally.hp, ally.kingdom}, {0, before, "shu"})
     lu.assertFalse(ally:hasShownSkill(Shu.zhanjue))
   end)
@@ -327,11 +327,11 @@ end
 function T:testHuandouMovesAFieldTreasureWhileSealStaysDiscarded()
   scenario(function(room, from, cao, to)
     ascend(room, cao, "wei014")
-    local seal = card(room, cao, "qiao__zhoujun_lingbingyin")
+    local seal = card(room, cao, "ziqiao__zhoujun_lingbingyin")
     room:throwCard(seal, "test", cao, cao)
-    local coin = card(room, from, "qiao__sihai_liuqian")
+    local coin = card(room, from, "ziqiao__sihai_liuqian")
     room:moveCardIntoEquip(from, coin, "test", false, from)
-    local name = "qiao__skill_em_wei014_3"
+    local name = "ziqiao__skill_em_wei014_3"
     fixture.withSkillRequests(room,name,{
       askToSkillInvoke = function() return true end,
       askToChooseToMoveCardInBoard = function(_,_,params)
@@ -349,15 +349,15 @@ end
 function T:testYixingReplacesArmorAndOnlyReplenishesMissingCompanion()
   scenario(function(room, to, _, lord)
     ascend(room,lord,"shu013")
-    local first = card(room,to,"qiao__jinxiu_zhengpao")
+    local first = card(room,to,"ziqiao__jinxiu_zhengpao")
     room:moveCardIntoEquip(to, first, "test", false, to)
     local n = to:getMark(Shu.companion)
     if n > 0 then H.removeHegMark(room,to,"companion",n) end
-    local name = "qiao__skill_em_shu013_3"
+    local name = "ziqiao__skill_em_shu013_3"
     for i = 1, 2 do
-      local id = card(room,lord,"qiao__jinxiu_zhengpao")
+      local id = card(room,lord,"ziqiao__jinxiu_zhengpao")
       fixture.withSkillRequests(room,name,{
-        askToOptions = function() return {"qiao_yixing_put"} end,
+        askToOptions = function() return {"ziqiao_yixing_put"} end,
         askToCards = function() return {id} end,
         askToChoosePlayers = function() return {to} end,
       }, function() trigger(room,lord,Player.Finish) end)
@@ -378,14 +378,14 @@ function T:testJiupinPortraitAndFlagFollowPublicRankChanges()
       p:throwAllCards("h")
       p.hp = 2
     end
-    card(room, ally, "qiao__slash")
+    card(room, ally, "ziqiao__slash")
     room:setPlayerMark(lord, Wei.kills, 1)
     room:setPlayerMark(outsider, Wei.kills, 1)
     clientRoom.run(room, function(players)
-      local client = QiaoClient:new(ClientInstance.client)
+      local client = ZiqiaoClient:new(ClientInstance.client)
       client.players = players
       local function state(p)
-        return table.find(client:skillStates(p.id), function(s) return s.id == "qiao_jiupin" end)
+        return table.find(client:skillStates(p.id), function(s) return s.id == "ziqiao_jiupin" end)
       end
       lu.assertEquals(state(ally).value, "抵+2")
       lu.assertEquals(state(lord).value, "杀+1")
@@ -413,9 +413,9 @@ function T:testHuangchuActualCancellerAndDyingPeachUserReceiveDoubledBonuses()
     ascend(room,lord,"wei014")
     for _,p in ipairs(room.players) do p:throwAllCards("h") end
     local blocker = room.players[7]
-    local slash = card(room, attacker, "qiao__slash")
-    local jink = card(room, blocker, "qiao__jink")
-    for i=1,4 do card(room, blocker, "qiao__slash") end
+    local slash = card(room, attacker, "ziqiao__slash")
+    local jink = card(room, blocker, "ziqiao__jink")
+    for i=1,4 do card(room, blocker, "ziqiao__slash") end
     local before = blocker:getHandcardNum()
     FkTest.setNextReplies(blocker, {{card=jink}})
     room:useCard{from=attacker,tos={blocker},card=Fk:getCardById(slash)}
@@ -423,7 +423,7 @@ function T:testHuangchuActualCancellerAndDyingPeachUserReceiveDoubledBonuses()
     lu.assertEquals(blocker.hp,blocker.maxHp)
     for _,p in ipairs(room.players) do p.hp = 2 end
     lord.hp, dying.hp, dying.dying = 4, 0, true
-    local peach = card(room,lord,"qiao__peach")
+    local peach = card(room,lord,"ziqiao__peach")
     room:useCard{from=lord,tos={dying},card=Fk:getCardById(peach)}
     lu.assertEquals(dying.hp,3)
   end)
@@ -455,9 +455,9 @@ function T:testHanSkillCardsReconnectRedistributeRevokeAndReacquire()
       lu.assertTrue(table.contains(own[q.id].skills,id))
       lu.assertTrue(table.contains(other[q.id].skills,id))
       lu.assertEquals(cbor.decode(other[q.id].mark)[labelMark], {id})
-      local grants = cbor.decode(other[q.id].mark).qiao_derived_skills
+      local grants = cbor.decode(other[q.id].mark).ziqiao_derived_skills
       lu.assertNotNil(table.find(grants, function(e)
-        return e.skill == id and e.from == lord.id and e.via == "qiao__yunei_quhengquan"
+        return e.skill == id and e.from == lord.id and e.via == "ziqiao__yunei_quhengquan"
       end))
       assertHanLabels(room, q, {id})
     end
@@ -485,7 +485,7 @@ end
 function T:testHiddenHeJinCanUsePublicMouzhuWithoutRevealingOrSpendingPrintedUse()
   scenario(function(room, lord, holder, victim, third, viewer)
     ascend(room,lord,"han003")
-    fixture.installDualGenerals(room,holder,{main="qiao_heg__han005",deputy="qiao_test__han_2"})
+    fixture.installDualGenerals(room,holder,{main="ziqiao_heg__han005",deputy="ziqiao_test__han_2"})
     holder:hideGeneral(false)
     local printed = Han.defaults[2]
     lu.assertTrue(Han.distribute(room,lord,{victim, holder, third}))
@@ -502,14 +502,14 @@ function T:testHiddenHeJinCanUsePublicMouzhuWithoutRevealingOrSpendingPrintedUse
     room:handleUseCardReply(holder, FkTest.ReplyUseSkill(public, {victim}, {}))
     lu.assertEquals(holder:usedSkillTimes(public,Player.HistoryPhase),0)
     -- 两个来源各交一张，交牌后仍有至少两张手牌，不进入后续用牌分支。
-    local first = card(room, victim, "qiao__slash")
-    local second = card(room, victim, "qiao__jink")
-    card(room, victim, "qiao__slash")
-    card(room, victim, "qiao__jink")
+    local first = card(room, victim, "ziqiao__slash")
+    local second = card(room, victim, "ziqiao__jink")
+    card(room, victim, "ziqiao__slash")
+    card(room, victim, "ziqiao__jink")
     clientRoom.run(room, function(players,client)
       local me = players[holder.seat]
       client.current = me
-      local board = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local board = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
       local handler = board.request_handlers.PlayCard:new(me)
       handler:setup()
       lu.assertTrue(handler:skillButtonValidity(public))
@@ -543,13 +543,13 @@ function T:testExistingPublicMouzhuKeepsSpentUseWhenChangingGeneralToHeJin()
     victim:throwAllCards("h")
     holder.phase = Player.Play
     room:setCurrent(holder)
-    local gift = card(room, victim, "qiao__slash")
-    card(room, victim, "qiao__jink")
+    local gift = card(room, victim, "ziqiao__slash")
+    card(room, victim, "ziqiao__jink")
     FkTest.setNextReplies(victim, { FkTest.ReplyChooseCards({gift}) })
     room:handleUseCardReply(holder,FkTest.ReplyUseSkill(printed,{victim},{}))
     lu.assertIs(room:getCardOwner(gift), holder)
     lu.assertEquals(holder:usedSkillTimes(printed,Player.HistoryPhase),1)
-    room:changeHero(holder,"qiao_heg__han005",true,false,false,false,false)
+    room:changeHero(holder,"ziqiao_heg__han005",true,false,false,false,false)
     local public = Grants.instance(holder, printed, Han.skill)
     lu.assertNotEquals(public,printed)
     lu.assertTrue(holder:hasShownSkill(printed))
@@ -562,4 +562,4 @@ function T:testExistingPublicMouzhuKeepsSpentUseWhenChangingGeneralToHeJin()
   end)
 end
 
-return {name = "qiao_fa_lords_hws"}
+return {name = "ziqiao_fa_lords_hws"}

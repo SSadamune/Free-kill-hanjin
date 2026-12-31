@@ -19,16 +19,8 @@ from build_release import release_output_path
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_ENTRIES = ('init.lua', 'pkg', 'image', 'audio')
 RELEASE_IMAGE = Path('image/generals')
-GUEST_PREFIX = 'qiao_guest__'
-# 旧编号仍可作个人头像。分包注册时另需同图的正式编号，两个分包可独立交付。
-FORMAL_IDS = {
-    'qiao_miaoxian': ('han059', 'han061', 'jin061', 'jin101', 'qun073', 'qun240',
-                      'shu056', 'shu061', 'wei059', 'wei100', 'wu081', 'wu100'),
-    'qiao_yinshi': ('ys001', 'ys002', 'ys003', 'ys004', 'ys005', 'ys006'),
-}
-FORMAL_COPIES = [code for pack, codes in FORMAL_IDS.items()
-                 if (ROOT / 'pkg' / pack / 'init.lua').is_file() for code in codes]
-BATCH_COUNTS = {'ordinary': 377 + len(FORMAL_COPIES), 'guest': 147}
+GUEST_PREFIX = 'ziqiao_guest__'
+BATCH_COUNTS = {'ordinary': 377, 'guest': 147}
 BATCH_SIZE = (250, 292)
 BATCH_COMPONENTS = 3
 
@@ -74,7 +66,7 @@ def jpeg_info(path):
 
 
 def registered_ids():
-    text = (ROOT / 'pkg/qiao_generals/data/standard.lua').read_text(encoding='utf-8')
+    text = (ROOT / 'pkg/ziqiao_generals/data/standard.lua').read_text(encoding='utf-8')
     generals = text[text.index('M.generals'):text.index('M.retinues')]
     entries = re.findall(
         r'number = \[=\=\[([^\]]*)\]=\=\],\s*id = \[=\=\[([^\]]+)\]=\=\],.*?guests = \{([^}]*)\}',
@@ -83,7 +75,7 @@ def registered_ids():
     guest_ids = [entry[1] for entry in entries if entry[2].strip()]
     retinues = text[text.index('M.retinues'):text.index('M.commanders')]
     retinue_ids = [name for name in re.findall(
-        r'id = \[=\=\[(qiao_heg__retinue_[^\]]+)\]=\=\]', retinues) if '_skill_' not in name]
+        r'id = \[=\=\[(ziqiao_heg__retinue_[^\]]+)\]=\=\]', retinues) if '_skill_' not in name]
     return general_ids, guest_ids, retinue_ids
 
 
@@ -95,11 +87,12 @@ def check_assets():
     for kind, expected in BATCH_COUNTS.items():
         if counts[kind] != expected:
             errors.append(f'{kind}: {counts[kind]} JPEG files, expected {expected}')
-    for code in FORMAL_COPIES:
-        legacy = ROOT / RELEASE_IMAGE / f'qiao__{code}.jpg'
-        formal = ROOT / RELEASE_IMAGE / f'qiao_heg__{code}.jpg'
-        if not legacy.is_file() or not formal.is_file() or digest(legacy) != digest(formal):
-            errors.append(f'{code}: missing or inconsistent avatar and registered illustration')
+    # Match every registered illustration, including retinues and both Yinshi packs.
+    credits = (ROOT / 'pkg/ziqiao_mode/data/general_credits.lua').read_text(encoding='utf-8')
+    registered = set(re.findall(r'^  (ziqiao_heg__[a-z0-9_]+) =', credits, re.M))
+    actual = {p.stem for p in batch if not p.name.startswith(GUEST_PREFIX)}
+    if registered != actual:
+        errors.append(f'Illustration IDs differ from general credits: {sorted(registered ^ actual)}')
     specs = {}
     for path in batch:
         try:
@@ -112,7 +105,7 @@ def check_assets():
             errors.append(f'{path.relative_to(ROOT)}: spec {info}')
 
     general_ids, guest_ids, retinue_ids = registered_ids()
-    guest_images = [GUEST_PREFIX + name.removeprefix('qiao_heg__') for name in guest_ids]
+    guest_images = [GUEST_PREFIX + name.removeprefix('ziqiao_heg__') for name in guest_ids]
     for label, ids in [('generals', general_ids), ('guest generals', guest_images), ('retinues', retinue_ids)]:
         missing = [name for name in ids if not (ROOT / RELEASE_IMAGE / f'{name}.jpg').is_file()]
         if missing:
@@ -139,7 +132,7 @@ def check_avatars(directory):
         errors.append(f'Avatar files differ from avatar_crops.csv: {sorted(actual ^ expected)}')
     for name, rows in frames.items():
         full = directory / (name + '.jpg')
-        if not re.fullmatch(r'qiao(?:_guest|_heg)?__[a-z0-9_]+', name) or not full.is_file():
+        if not re.fullmatch(r'ziqiao_(?:guest|heg)__[a-z0-9_]+', name) or not full.is_file():
             errors.append(f'Missing or invalid full illustration for {name}')
             continue
         try:
@@ -150,7 +143,7 @@ def check_avatars(directory):
                 errors.append(f'Avatar missing its left edge: {name}')
             for row, left, right in zip(rows, edges, edges[1:]):
                 detail = row['detail']
-                if detail and not re.fullmatch(r'qiao_(?:guest|heg)__[a-z0-9_]+', detail):
+                if detail and not re.fullmatch(r'ziqiao_(?:guest|heg)__[a-z0-9_]+', detail):
                     raise ValueError(f'Invalid detail ID {detail}')
                 source = directory / 'portraitTop' / (detail + '.jpg') if detail else full
                 width, height = jpeg_info(source)[:2]
@@ -170,7 +163,7 @@ def check_guest_images():
     directory = ROOT / RELEASE_IMAGE
     errors = []
     if any(path.is_file() for path in (directory / 'guest').rglob('*')):
-        errors.append('Obsolete image/generals/guest files: keep only qiao_guest__<code>.jpg')
+        errors.append('Obsolete image/generals/guest files: keep only ziqiao_guest__<code>.jpg')
     errors += check_avatars(directory)
     # Supplemental panels belong to a full illustration, never to the avatar namespace.
     panels = directory / 'portraitTop'
@@ -185,7 +178,7 @@ def check_guest_images():
         if path.parent in (directory / 'avatar', panels) and path.suffix == '.jpg':
             continue
         if (path.parent != directory or len(path.stem) > 64
-                or not re.fullmatch(r'qiao_guest__[A-Za-z0-9_]+\.jpg', path.name)):
+                or not re.fullmatch(r'ziqiao_guest__[A-Za-z0-9_]+\.jpg', path.name)):
             errors.append(f'Invalid guest image path or avatar ID: {path.relative_to(ROOT)}')
     return errors
 
@@ -219,10 +212,10 @@ def check_release(zip_path):
             errors.append('ZIP has duplicate entries')
         entries = {}
         for name in names:
-            if not name.startswith('qiao/'):
-                errors.append(f'ZIP path outside qiao/: {name}')
+            if not name.startswith('ziqiao_hanjin/'):
+                errors.append(f'ZIP path outside ziqiao_hanjin/: {name}')
                 continue
-            relative = name[len('qiao/'):]
+            relative = name[len('ziqiao_hanjin/'):]
             if relative.startswith('/') or '..' in relative.split('/'):
                 errors.append(f'unsafe ZIP path: {name}')
                 continue

@@ -1,9 +1,9 @@
 local T = __dofile("../../../tests/support/miaoxian.lua")
-Testqiao_miaoxian_wufan = T.suite()
+Testziqiao_miaoxian_wufan = T.suite()
 
-local name = "qiao__skill_wu100_1"
+local name = "ziqiao__skill_wu100_1"
 
-function Testqiao_miaoxian_wufan:testPrivateViewMaskedDeclarationAndFiveGuesses()
+function Testziqiao_miaoxian_wufan:testPrivateViewMaskedDeclarationAndFiveGuesses()
   T.run(function(room, p, actor, victim)
     T.install(p, "wu100")
     T.clear(p)
@@ -12,7 +12,7 @@ function Testqiao_miaoxian_wufan:testPrivateViewMaskedDeclarationAndFiveGuesses(
     victim.maxHp, victim.hp = 15, 15
     room.current, actor.phase = actor, Player.Play
     local duels = {}
-    for i = 1, 6 do table.insert(duels, T.give(actor, "qiao__duel", Card.Spade, 3)) end
+    for i = 1, 6 do table.insert(duels, T.give(actor, "ziqiao__duel", Card.Spade, 3)) end
     local material = T.give(actor)
     local peek, guesses, rewards, actual = 0, 0, 0, nil
     local original = room.sendLog
@@ -34,25 +34,25 @@ function Testqiao_miaoxian_wufan:testPrivateViewMaskedDeclarationAndFiveGuesses(
         lu.assertEquals(who.id, p.id)
         lu.assertEquals(prop.attempt, guesses)
         lu.assertEquals(prop.pending, { from = actor.seat, targets = { victim.seat } })
-        lu.assertEquals(room:getBanner("qiao_yingyan_pending"), prop.pending)
+        lu.assertEquals(room:getBanner("ziqiao_yingyan_pending"), prop.pending)
         lu.assertEquals(room:getCardArea(actual.id), Card.PlayerHand)
         lu.assertNotNil(table.find(prop.names, function(row) return row.name == "duel" end))
         for _, msg in ipairs(messages) do
           lu.assertFalse(table.contains(msg.card or {}, actual.id))
-          lu.assertNotEquals(msg.arg, "qiao__duel")
+          lu.assertNotEquals(msg.arg, "ziqiao__duel")
         end
         return { name = guesses == 1 and "duel" or "slash" }
       end,
       askToChoosePlayers = function(_, who, params)
         rewards = rewards + 1
-        lu.assertNil(room:getBanner("qiao_yingyan_pending"))
+        lu.assertNil(room:getBanner("ziqiao_yingyan_pending"))
         lu.assertEquals(room:getCardArea(actual.id), Card.Processing)
         lu.assertEquals(#params.targets, 2)
         return { who }
       end,
     }, function()
       room.logic:trigger(fk.EventPhaseStart, actor, { phase = Player.Play })
-      room:useVirtualCard("qiao__duel", { material.id }, actor, { victim }, "test", true)
+      room:useVirtualCard("ziqiao__duel", { material.id }, actor, { victim }, "test", true)
       lu.assertEquals(guesses, 0)
       for i = 1, 6 do
         messages, actual = {}, duels[i]
@@ -66,14 +66,14 @@ function Testqiao_miaoxian_wufan:testPrivateViewMaskedDeclarationAndFiveGuesses(
   end, { "wu", "wei", "shu", "qun", "han", "jin", "wu", "jin" })
 end
 
-function Testqiao_miaoxian_wufan:testYingyanSlashFamilyResponsesAndRoundReset()
+function Testziqiao_miaoxian_wufan:testYingyanSlashFamilyResponsesAndRoundReset()
   T.run(function(room, p, actor, victim)
     T.install(p, "wu100")
     T.clear(actor)
     T.clear(victim)
     room.current, actor.phase = actor, Player.Play
-    local fire = T.give(actor, "qiao__fire__slash", Card.Heart, 4)
-    local jink = T.give(actor, "qiao__jink", Card.Diamond, 7)
+    local fire = T.give(actor, "ziqiao__fire__slash", Card.Heart, 4)
+    local jink = T.give(actor, "ziqiao__jink", Card.Diamond, 7)
     local peeks, guesses, rewards = 0, 0, 0
     T.with(room, name, {
       askToSkillInvoke = Util.TrueFunc,
@@ -110,27 +110,27 @@ function Testqiao_miaoxian_wufan:testYingyanSlashFamilyResponsesAndRoundReset()
   end, { "wu", "wei", "shu", "qun", "han", "jin", "wu", "jin" })
 end
 
-function Testqiao_miaoxian_wufan:testClientBackResumesAndClearsWithBanner()
-  local Client = require "packages.qiao.pkg.qiao_mode.client"
+function Testziqiao_miaoxian_wufan:testClientBackResumesAndClearsWithBanner()
+  local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
   local notices = {}
   local client = Client:new({
     notifyUI = function(_, command, data)
-      if command == "QiaoNewGame" or command == "QiaoYingyan" then
+      if command == "ZiqiaoNewGame" or command == "ZiqiaoYingyan" then
         table.insert(notices, { command, data })
       end
     end,
   })
   local declaration = { from = 2, targets = { 1, 3, 7 } }
-  client:handleSetBanner({ "qiao_yingyan_pending", declaration })
-  lu.assertEquals(notices[#notices], { "QiaoYingyan", { declaration } })
+  client:handleSetBanner({ "ziqiao_yingyan_pending", declaration })
+  lu.assertEquals(notices[#notices], { "ZiqiaoYingyan", { declaration } })
   notices = {}
   client:sendDataToUI({})
-  lu.assertEquals(notices, { { "QiaoNewGame", {} }, { "QiaoYingyan", { declaration } } })
-  client:handleSetBanner({ "qiao_yingyan_pending", 0 })
-  lu.assertEquals(notices[#notices], { "QiaoYingyan", { 0 } })
+  lu.assertEquals(notices, { { "ZiqiaoNewGame", {} }, { "ZiqiaoYingyan", { declaration } } })
+  client:handleSetBanner({ "ziqiao_yingyan_pending", 0 })
+  lu.assertEquals(notices[#notices], { "ZiqiaoYingyan", { 0 } })
   notices = {}
   client:sendDataToUI({})
-  lu.assertEquals(notices, { { "QiaoNewGame", {} } })
+  lu.assertEquals(notices, { { "ZiqiaoNewGame", {} } })
 end
 
-return { name = "qiao_miaoxian_wufan" }
+return { name = "ziqiao_miaoxian_wufan" }

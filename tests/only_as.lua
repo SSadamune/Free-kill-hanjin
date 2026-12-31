@@ -2,14 +2,14 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local content = __dofile("../../../tests/support/only_as_content.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
-local O = require "packages.qiao.pkg.qiao_mode.rules.only_as"
-local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
+local O = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.only_as"
+local BattleRoyal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.battle_royal"
 local H = require "packages.hegemony.util"
 
 local function setup()
   Fk.currentResponsePattern = nil
   -- 从选将开始固定白板，避免随机开局技能留下额外的牌或状态。
-  return support.initBlankQiaoRoom({ "han", "wei", "shu", "wu", "qun", "jin", "han", "wei" })
+  return support.initBlankZiqiaoRoom({ "han", "wei", "shu", "wu", "qun", "jin", "han", "wei" })
 end
 
 local function teardown()
@@ -17,7 +17,7 @@ local function teardown()
   support.clearRoom()
 end
 
-Testqiao_only_as = { setup = setup, tearDown = teardown }
+Testziqiao_only_as = { setup = setup, tearDown = teardown }
 
 local function room() return FkTest.room end
 local function run(fn) FkTest.runInRoom(fn) end
@@ -43,27 +43,27 @@ local function markSources(player)
   return player:getMark(O.SOURCE_MARK)
 end
 
-function Testqiao_only_as:testSourceUnionIndependentRemovalAndSync()
+function Testziqiao_only_as:testSourceUnionIndependentRemovalAndSync()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local heartUid = nil
   run(function()
     heartUid = O.addSource(room(), {
-      def = "qiao_test_heart_dismantlement",
+      def = "ziqiao_test_heart_dismantlement",
       holder = player,
       duration = "game",
     })
   end)
 
   local useTargets = O.availableTargets(room(), player, peach.id, "use")
-  lu.assertTrue(hasTarget(useTargets, "qiao__slash"))
-  lu.assertTrue(hasTarget(useTargets, "qiao__jink"))
-  lu.assertTrue(hasTarget(useTargets, "qiao__dismantlement"))
+  lu.assertTrue(hasTarget(useTargets, "ziqiao__slash"))
+  lu.assertTrue(hasTarget(useTargets, "ziqiao__jink"))
+  lu.assertTrue(hasTarget(useTargets, "ziqiao__dismantlement"))
   local responseTargets = O.availableTargets(room(), player, peach.id, "response")
-  lu.assertTrue(hasTarget(responseTargets, "qiao__slash"))
-  lu.assertTrue(hasTarget(responseTargets, "qiao__jink"))
-  lu.assertFalse(hasTarget(responseTargets, "qiao__dismantlement"))
+  lu.assertTrue(hasTarget(responseTargets, "ziqiao__slash"))
+  lu.assertTrue(hasTarget(responseTargets, "ziqiao__jink"))
+  lu.assertFalse(hasTarget(responseTargets, "ziqiao__dismantlement"))
   -- 红桃来源只允许“使用”，不授予打出拆的权限。
   lu.assertTrue(O.isForbidden(player, peach))
 
@@ -72,34 +72,34 @@ function Testqiao_only_as:testSourceUnionIndependentRemovalAndSync()
   local defs = {}
   for _, rec in ipairs(mark) do defs[rec.def] = true end
   lu.assertTrue(defs["battle_royal"])
-  lu.assertTrue(defs["qiao_test_heart_dismantlement"])
+  lu.assertTrue(defs["ziqiao_test_heart_dismantlement"])
 
   run(function() O.removeSource(room(), heartUid) end)
-  lu.assertFalse(hasTarget(O.availableTargets(room(), player, peach.id, "use"), "qiao__dismantlement"))
+  lu.assertFalse(hasTarget(O.availableTargets(room(), player, peach.id, "use"), "ziqiao__dismantlement"))
   lu.assertTrue(O.isForbidden(player, peach))
   mark = markSources(player)
   for _, rec in ipairs(mark) do
-    lu.assertNotEquals(rec.def, "qiao_test_heart_dismantlement")
+    lu.assertNotEquals(rec.def, "ziqiao_test_heart_dismantlement")
   end
 
   -- 二次 GameStart 初始化不得清除已登记来源。
   run(function()
     O.addSource(room(), {
-      def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
+      def = "ziqiao_test_heart_dismantlement", holder = player, duration = "game",
     })
     room().logic:trigger(fk.GameStart, player, {})
   end)
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, peach.id, "use"), "qiao__dismantlement"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, peach.id, "use"), "ziqiao__dismantlement"))
 
   run(function() O.clearSources(room(), player) end)
   lu.assertFalse(O.isForbidden(player, peach))
   lu.assertEquals(markSources(player), 0)
 end
 
-function Testqiao_only_as:testTurnExpiryAndIndependentSources()
+function Testziqiao_only_as:testTurnExpiryAndIndependentSources()
   local player = room().players[1]
   enterBattleRoyal()
-  local material = give(player, "qiao__jink", Card.Spade, 4)
+  local material = give(player, "ziqiao__jink", Card.Spade, 4)
   run(function()
     O.addSource(room(), {
       def = "tuxi",
@@ -108,18 +108,18 @@ function Testqiao_only_as:testTurnExpiryAndIndependentSources()
       cards = { material.id },
     })
   end)
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, material.id, "use"), "qiao__slash"))
-  local other = give(player, "qiao__jink", Card.Spade, 5)
-  lu.assertFalse(hasTarget(O.availableTargets(room(), player, other.id, "use"), "qiao__slash"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, material.id, "use"), "ziqiao__slash"))
+  local other = give(player, "ziqiao__jink", Card.Spade, 5)
+  lu.assertFalse(hasTarget(O.availableTargets(room(), player, other.id, "use"), "ziqiao__slash"))
   run(function() room().logic:trigger(fk.TurnEnd, player, {}) end)
-  lu.assertFalse(hasTarget(O.availableTargets(room(), player, material.id, "use"), "qiao__slash"))
+  lu.assertFalse(hasTarget(O.availableTargets(room(), player, material.id, "use"), "ziqiao__slash"))
   lu.assertFalse(O.isForbidden(player, material))
   local mark = markSources(player)
   for _, rec in ipairs(mark) do lu.assertNotEquals(rec.def, "tuxi") end
   lu.assertNotNil(table.find(mark, function(rec) return rec.def == "battle_royal" end))
 end
 
-function Testqiao_only_as:testInternalRuleTriggersAreNotPlayerChoiceEntries()
+function Testziqiao_only_as:testInternalRuleTriggersAreNotPlayerChoiceEntries()
   local count = 0
   for _, list in pairs(room().logic.skill_table or {}) do
     for _, s in ipairs(list) do
@@ -136,10 +136,10 @@ function Testqiao_only_as:testInternalRuleTriggersAreNotPlayerChoiceEntries()
   lu.assertTrue(count > 0)
 end
 
-function Testqiao_only_as:testRealUseRequestRejectsDirectPeachAndAllowsConversion()
+function Testziqiao_only_as:testRealUseRequestRejectsDirectPeachAndAllowsConversion()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local hp = target.hp
   lu.assertTrue(player:prohibitUse(peach))
   lu.assertTrue(player:prohibitResponse(peach))
@@ -149,7 +149,7 @@ function Testqiao_only_as:testRealUseRequestRejectsDirectPeachAndAllowsConversio
   FkTest.setNextReplies(player, { { card = peach.id, targets = { target.id } } })
   run(function()
     directUse = room():askToUseCard(player, {
-      pattern = "slash", skill_name = "qiao_test_direct", cancelable = true,
+      pattern = "slash", skill_name = "ziqiao_test_direct", cancelable = true,
     })
   end)
   lu.assertNotNil(directUse)
@@ -163,17 +163,17 @@ function Testqiao_only_as:testRealUseRequestRejectsDirectPeachAndAllowsConversio
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
     targets = { target.id },
-    interaction_data = "qiao__slash",
+    interaction_data = "ziqiao__slash",
   } })
   run(function()
     use = room():askToUseCard(player, {
-      pattern = "slash", skill_name = "qiao_test_converted", cancelable = true,
+      pattern = "slash", skill_name = "ziqiao_test_converted", cancelable = true,
     })
   end)
   lu.assertNotNil(use)
   lu.assertEquals(use.card.trueName, "slash")
   lu.assertTrue(table.contains(use.card.skillNames, BattleRoyal.SKILL))
-  lu.assertFalse(table.contains(use.card.skillNames, "qiao_only_as"))
+  lu.assertFalse(table.contains(use.card.skillNames, "ziqiao_only_as"))
   lu.assertEquals(use.card.subcards, { peach.id })
   -- 实体牌本身牌名不变。
   lu.assertEquals(Fk:getCardById(peach.id).trueName, "peach")
@@ -182,45 +182,45 @@ function Testqiao_only_as:testRealUseRequestRejectsDirectPeachAndAllowsConversio
   lu.assertFalse(table.contains(player:getCardIds("h"), peach.id))
 end
 
-function Testqiao_only_as:testHiddenBazhenKeepsConvertedResponseRequest()
+function Testziqiao_only_as:testHiddenBazhenKeepsConvertedResponseRequest()
   local player = room().players[1]
   run(function()
     skill_test.installDualGenerals(room(), player, {
-      main = "qiao_heg__shu011", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shu011", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     player:hideGeneral(false)
   end)
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
-    targets = {}, interaction_data = "qiao__jink",
+    targets = {}, interaction_data = "ziqiao__jink",
   } })
   local respond
   run(function()
     respond = room():askToResponse(player, {
-      pattern = "jink", skill_name = "qiao_test_response", cancelable = true,
+      pattern = "jink", skill_name = "ziqiao_test_response", cancelable = true,
     })
   end)
   lu.assertNotNil(respond)
   lu.assertEquals(respond.card.trueName, "jink")
   lu.assertEquals(respond.card.subcards, { peach.id })
-  lu.assertFalse(player:hasShownSkill("qiao__skill_shu011_1"))
+  lu.assertFalse(player:hasShownSkill("ziqiao__skill_shu011_1"))
   run(function() room():responseCard(respond) end)
   lu.assertFalse(table.contains(player:getCardIds("h"), peach.id))
 end
 
-function Testqiao_only_as:testRealResponseRequestAndDirectResponseRejection()
+function Testziqiao_only_as:testRealResponseRequestAndDirectResponseRejection()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
 
   -- 伪造直接打出实体桃：PreCardRespond 中止，桃仍在手。
   local direct
   FkTest.setNextReplies(player, { { card = peach.id } })
   run(function()
     direct = room():askToResponse(player, {
-      pattern = "jink", skill_name = "qiao_test_response", cancelable = true,
+      pattern = "jink", skill_name = "ziqiao_test_response", cancelable = true,
     })
   end)
   lu.assertNotNil(direct)
@@ -232,11 +232,11 @@ function Testqiao_only_as:testRealResponseRequestAndDirectResponseRejection()
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
     targets = {},
-    interaction_data = "qiao__jink",
+    interaction_data = "ziqiao__jink",
   } })
   run(function()
     respond = room():askToResponse(player, {
-      pattern = "jink", skill_name = "qiao_test_response", cancelable = true,
+      pattern = "jink", skill_name = "ziqiao_test_response", cancelable = true,
     })
   end)
   lu.assertNotNil(respond)
@@ -247,16 +247,16 @@ function Testqiao_only_as:testRealResponseRequestAndDirectResponseRejection()
   lu.assertEquals(Fk:getCardById(peach.id).trueName, "peach")
 
   -- 桃当【杀】打出：真实打出请求按 pattern 只接受杀。
-  local peach2 = give(player, "qiao__peach", Card.Spade, 7)
+  local peach2 = give(player, "ziqiao__peach", Card.Spade, 7)
   local slashRespond
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach2.id } },
     targets = {},
-    interaction_data = "qiao__slash",
+    interaction_data = "ziqiao__slash",
   } })
   run(function()
     slashRespond = room():askToResponse(player, {
-      pattern = "slash", skill_name = "qiao_test_response", cancelable = true,
+      pattern = "slash", skill_name = "ziqiao_test_response", cancelable = true,
     })
   end)
   lu.assertNotNil(slashRespond)
@@ -266,17 +266,17 @@ function Testqiao_only_as:testRealResponseRequestAndDirectResponseRejection()
   lu.assertEquals(Fk:getCardById(peach2.id).trueName, "peach")
 end
 
-function Testqiao_only_as:testPeachAsJinkUseOffsetsRealSlash()
+function Testziqiao_only_as:testPeachAsJinkUseOffsetsRealSlash()
   local victim, attacker = room().players[1], room().players[2]
   enterBattleRoyal()
-  local peach = give(victim, "qiao__peach", Card.Heart, 4)
+  local peach = give(victim, "ziqiao__peach", Card.Heart, 4)
   local hp = victim.hp
   -- 被【杀】时询问“使用【闪】”走 AskForUseCard（ReqUseCard + pattern jink），
   -- 不是 AskForResponseCard。鏖战的桃当闪必须在这里可选并由服务端接受。
   FkTest.setNextReplies(victim, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
     targets = {},
-    interaction_data = "qiao__jink",
+    interaction_data = "ziqiao__jink",
   } })
   run(function() room():useVirtualCard("slash", nil, attacker, victim) end)
   lu.assertEquals(victim.hp, hp)
@@ -284,10 +284,10 @@ function Testqiao_only_as:testPeachAsJinkUseOffsetsRealSlash()
   lu.assertEquals(Fk:getCardById(peach.id).trueName, "peach")
 end
 
-function Testqiao_only_as:testClientRequestWindowsShowOnlyCurrentLegalUse()
+function Testziqiao_only_as:testClientRequestWindowsShowOnlyCurrentLegalUse()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local result = {}
   FkTest.runInClient(function()
     -- 测试后端不会把本房间的移动通知重放进长期存活的 Client 实例；只补
@@ -325,35 +325,35 @@ function Testqiao_only_as:testClientRequestWindowsShowOnlyCurrentLegalUse()
     lu.assertEquals(entry.built, Fk.all_card_types[expected].trueName)
   end
   lu.assertEquals(result.play.mode, "use")
-  only(result.play, "qiao__slash")
+  only(result.play, "ziqiao__slash")
   lu.assertEquals(result.useJink.mode, "use")
-  only(result.useJink, "qiao__jink")
+  only(result.useJink, "ziqiao__jink")
   lu.assertEquals(result.responseJink.mode, "response")
-  only(result.responseJink, "qiao__jink")
-  only(result.responseSlash, "qiao__slash")
+  only(result.responseJink, "ziqiao__jink")
+  only(result.responseSlash, "ziqiao__slash")
 end
 
-function Testqiao_only_as:testWoodenOxPileIsHandlyAndConverted()
+function Testziqiao_only_as:testWoodenOxPileIsHandlyAndConverted()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   run(function()
-    room():handleAddLoseSkills(player, "qiao__wooden_ox_skill", nil, false, true)
-    player:addToPile("$sa_carriage", peach.id, false, "qiao__wooden_ox_skill")
+    room():handleAddLoseSkills(player, "ziqiao__wooden_ox_skill", nil, false, true)
+    player:addToPile("$sa_carriage", peach.id, false, "ziqiao__wooden_ox_skill")
   end)
   lu.assertTrue(table.contains(player:getHandlyIds(true), peach.id))
   lu.assertTrue(O.isForbidden(player, peach))
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, peach.id, "response"), "qiao__jink"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, peach.id, "response"), "ziqiao__jink"))
 
   local use
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
     targets = {},
-    interaction_data = "qiao__jink",
+    interaction_data = "ziqiao__jink",
   } })
   run(function()
     use = room():askToResponse(player, {
-      pattern = "jink", skill_name = "qiao_test_wooden_ox", cancelable = true,
+      pattern = "jink", skill_name = "ziqiao_test_wooden_ox", cancelable = true,
     })
   end)
   lu.assertNotNil(use)
@@ -362,12 +362,12 @@ function Testqiao_only_as:testWoodenOxPileIsHandlyAndConverted()
   lu.assertFalse(table.contains(player:getHandlyIds(true), peach.id))
 end
 
-function Testqiao_only_as:testAocaiRestrictedTopCardsOfferConversion()
+function Testziqiao_only_as:testAocaiRestrictedTopCardsOfferConversion()
   local player = room().players[1]
   enterBattleRoyal()
   run(function() room():handleAddLoseSkills(player, content.jijiu, nil, false, true) end)
-  run(function() room():handleAddLoseSkills(player, "qiao__aocai", nil, false, true) end)
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  run(function() room():handleAddLoseSkills(player, "ziqiao__aocai", nil, false, true) end)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   -- 将傲才要看的顶牌放到牌堆顶。
   run(function()
     table.removeOne(player.player_cards[Player.Hand], peach.id)
@@ -378,13 +378,13 @@ function Testqiao_only_as:testAocaiRestrictedTopCardsOfferConversion()
 
   local respond
   FkTest.setNextReplies(player, {
-    { card = { skill = "qiao__aocai", subcards = {} }, targets = {} },
+    { card = { skill = "ziqiao__aocai", subcards = {} }, targets = {} },
     { cards = { peach.id }, choice = "将【桃】当【闪】打出" },
     { "" },
   })
   run(function()
     respond = room():askToResponse(player, {
-      pattern = "jink", skill_name = "qiao_test_aocai", cancelable = true,
+      pattern = "jink", skill_name = "ziqiao_test_aocai", cancelable = true,
     })
   end)
   lu.assertNotNil(respond)
@@ -394,26 +394,26 @@ function Testqiao_only_as:testAocaiRestrictedTopCardsOfferConversion()
   lu.assertEquals(Fk:getCardById(peach.id).trueName, "peach")
 end
 
-function Testqiao_only_as:testUseOnlyDismantlementThroughRealUseRequest()
+function Testziqiao_only_as:testUseOnlyDismantlementThroughRealUseRequest()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local legalActions
   run(function()
     room():handleAddLoseSkills(player, content.heart, nil, false, true)
     O.addSource(room(), {
-      def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
+      def = "ziqiao_test_heart_dismantlement", holder = player, duration = "game",
     })
     legalActions = O.actionsForCard(room(), player, peach.id, "use", { check_legal = true })
   end)
   local handCount = #target:getCardIds("h")
   -- use 询问必须按 pattern 过滤：当前请求是拆，杀不在候选内。
-  lu.assertFalse(O.targetAllowedInRequest(player, "qiao__slash", peach.id, "use", "dismantlement"))
+  lu.assertFalse(O.targetAllowedInRequest(player, "ziqiao__slash", peach.id, "use", "dismantlement"))
   -- 使用窗口不能因为 pattern 非空就把被动【闪】当成可用转换。
   local hasJink, hasSlash = false, false
   for _, action in ipairs(legalActions) do
-    if action.target == "qiao__jink" then hasJink = true end
-    if action.target == "qiao__slash" then hasSlash = true end
+    if action.target == "ziqiao__jink" then hasJink = true end
+    if action.target == "ziqiao__slash" then hasSlash = true end
   end
   lu.assertFalse(hasJink)
   lu.assertTrue(hasSlash)
@@ -421,11 +421,11 @@ function Testqiao_only_as:testUseOnlyDismantlementThroughRealUseRequest()
   FkTest.setNextReplies(player, { {
     card = { skill = content.heart, subcards = { peach.id } },
     targets = { target.id },
-    interaction_data = "qiao__dismantlement",
+    interaction_data = "ziqiao__dismantlement",
   } })
   run(function()
     use = room():askToUseCard(player, {
-      pattern = "dismantlement", skill_name = "qiao_test_dismantlement", cancelable = true,
+      pattern = "dismantlement", skill_name = "ziqiao_test_dismantlement", cancelable = true,
     })
   end)
   lu.assertNotNil(use)
@@ -436,35 +436,35 @@ function Testqiao_only_as:testUseOnlyDismantlementThroughRealUseRequest()
   lu.assertEquals(#target:getCardIds("h"), handCount - 1)
 
   -- 仅 use 权限的来源：use 窗口可用，纯 response 窗口不可用。
-  give(player, "qiao__jink", Card.Heart, 8)
+  give(player, "ziqiao__jink", Card.Heart, 8)
   run(function()
     O.clearSources(room(), player)
     O.addSource(room(), {
-      def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
+      def = "ziqiao_test_heart_dismantlement", holder = player, duration = "game",
     })
   end)
   lu.assertTrue(O.hasAvailable(player, "use"))
   lu.assertFalse(O.hasAvailable(player, "response"))
 end
 
-function Testqiao_only_as:testSyntaxDoesNotGrantSkillAndEntriesStayWithSource()
+function Testziqiao_only_as:testSyntaxDoesNotGrantSkillAndEntriesStayWithSource()
   local player = room().players[1]
-  lu.assertNil(Fk.skills["qiao_only_as"])
+  lu.assertNil(Fk.skills["ziqiao_only_as"])
   lu.assertFalse(player:hasSkill(BattleRoyal.SKILL, true, true))
   enterBattleRoyal()
   lu.assertTrue(player:hasSkill(BattleRoyal.SKILL, true, true))
   lu.assertEquals(Fk:translate(BattleRoyal.SKILL), "鏖战")
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local asSlash, asDismantlement, asHeart
   run(function()
     room():handleAddLoseSkills(player, content.heart, nil, false, true)
     O.addSource(room(), {
-      def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
+      def = "ziqiao_test_heart_dismantlement", holder = player, duration = "game",
     })
     -- 目标距离要在同一房间的座次上计算，避免混用服务端角色与客户端座次。
-    asSlash = O.cardSelectable(player, peach.id, "qiao__slash", "battle_royal")
-    asDismantlement = O.cardSelectable(player, peach.id, "qiao__dismantlement", "battle_royal")
-    asHeart = O.cardSelectable(player, peach.id, "qiao__dismantlement", "qiao_test_heart_dismantlement")
+    asSlash = O.cardSelectable(player, peach.id, "ziqiao__slash", "battle_royal")
+    asDismantlement = O.cardSelectable(player, peach.id, "ziqiao__dismantlement", "battle_royal")
+    asHeart = O.cardSelectable(player, peach.id, "ziqiao__dismantlement", "ziqiao_test_heart_dismantlement")
   end)
   -- 用途并存，但各自的转换入口仅能执行自己的效果。
   lu.assertTrue(asSlash)
@@ -473,7 +473,7 @@ function Testqiao_only_as:testSyntaxDoesNotGrantSkillAndEntriesStayWithSource()
   local use
   FkTest.setNextReplies(player, { {
     card = { skill = BattleRoyal.SKILL, subcards = { peach.id } },
-    targets = { room().players[2].id }, interaction_data = "qiao__dismantlement",
+    targets = { room().players[2].id }, interaction_data = "ziqiao__dismantlement",
   }, "" })
   run(function()
     use = room():askToUseCard(player, { pattern = "dismantlement", cancelable = true })
@@ -482,12 +482,12 @@ function Testqiao_only_as:testSyntaxDoesNotGrantSkillAndEntriesStayWithSource()
   lu.assertTrue(table.contains(player:getCardIds("h"), peach.id))
 end
 
-function Testqiao_only_as:testJijiuAndLongdanConversionsAreNotBlocked()
+function Testziqiao_only_as:testJijiuAndLongdanConversionsAreNotBlocked()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
   run(function() room():handleAddLoseSkills(player, content.jijiu, nil, false, true) end)
   run(function() room():handleAddLoseSkills(player, content.longdan, nil, false, true) end)
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
 
   -- 急救同名桃转桃：只允许“使用”求桃；走真实 askToUseCard/使用流程并回复体力。
   run(function()
@@ -504,7 +504,7 @@ function Testqiao_only_as:testJijiuAndLongdanConversionsAreNotBlocked()
   } })
   run(function()
     jijiuUse = room():askToUseCard(player, {
-      pattern = "peach", skill_name = "qiao_test_jijiu", cancelable = true,
+      pattern = "peach", skill_name = "ziqiao_test_jijiu", cancelable = true,
     })
   end)
   lu.assertNotNil(jijiuUse)
@@ -515,7 +515,7 @@ function Testqiao_only_as:testJijiuAndLongdanConversionsAreNotBlocked()
   lu.assertFalse(table.contains(player:getCardIds("h"), peach.id))
 
   -- 龙胆桃转酒：真实使用请求。
-  local peach2 = give(player, "qiao__peach", Card.Heart, 5)
+  local peach2 = give(player, "ziqiao__peach", Card.Heart, 5)
   local wineUse
   FkTest.setNextReplies(player, { {
     card = { skill = content.longdan, subcards = { peach2.id } },
@@ -523,7 +523,7 @@ function Testqiao_only_as:testJijiuAndLongdanConversionsAreNotBlocked()
   } })
   run(function()
     wineUse = room():askToUseCard(player, {
-      pattern = "analeptic", skill_name = "qiao_test_longdan", cancelable = true,
+      pattern = "analeptic", skill_name = "ziqiao_test_longdan", cancelable = true,
     })
   end)
   lu.assertNotNil(wineUse)
@@ -532,34 +532,34 @@ function Testqiao_only_as:testJijiuAndLongdanConversionsAreNotBlocked()
   lu.assertTrue(player.drank > 0)
 end
 
-function Testqiao_only_as:testClientViewAsBuildsConvertedCardWithoutServerTag()
+function Testziqiao_only_as:testClientViewAsBuildsConvertedCardWithoutServerTag()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local clientCard
   FkTest.runInClient(function()
     local skill = Fk.skills[BattleRoyal.SKILL]
-    skill.interaction.data = "qiao__slash"
+    skill.interaction.data = "ziqiao__slash"
     clientCard = skill:viewAs(Self, { peach.id })
     skill.interaction.data = nil
   end)
   lu.assertNotNil(clientCard)
-  lu.assertEquals(clientCard.name, "qiao__slash")
+  lu.assertEquals(clientCard.name, "ziqiao__slash")
   lu.assertEquals(clientCard.trueName, "slash")
   lu.assertEquals(clientCard.subcards, { peach.id })
   lu.assertNotNil(clientCard:getMark(O.CARD_MARK))
 end
 
-function Testqiao_only_as:testServerConversionIgnoresClientResponseHandler()
+function Testziqiao_only_as:testServerConversionIgnoresClientResponseHandler()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local idle, selectable, responding, after
   run(function()
     local saved = ClientInstance.current_request_handler
     ClientInstance.current_request_handler = {class = ClientInstance.request_handlers["AskForResponseCard"]}
     idle = O.currentMode(player)
-    selectable = O.cardSelectable(player, peach.id, "qiao__slash", "battle_royal")
+    selectable = O.cardSelectable(player, peach.id, "ziqiao__slash", "battle_royal")
     O.pushRequest(room(), player, "response", "jink")
     responding = O.currentMode(player)
     O.popRequest(room())
@@ -572,7 +572,7 @@ function Testqiao_only_as:testServerConversionIgnoresClientResponseHandler()
   lu.assertEquals(after, "use")
 end
 
-function Testqiao_only_as:testClientRequestHandlerDistinguishesUseAndResponse()
+function Testziqiao_only_as:testClientRequestHandlerDistinguishesUseAndResponse()
   local player = room().players[1]
   enterBattleRoyal()
   local useMode, responseMode, useHandler, responseHandler
@@ -597,17 +597,17 @@ function Testqiao_only_as:testClientRequestHandlerDistinguishesUseAndResponse()
   lu.assertEquals(responseMode, "response")
 end
 
-function Testqiao_only_as:testForgedTargetsPatternsAndExpiredSourcesAreRejected()
+function Testziqiao_only_as:testForgedTargetsPatternsAndExpiredSourcesAreRejected()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local skill = Fk.skills[BattleRoyal.SKILL]
 
   -- 合法目标会在服务端复核后写入 verified。
   local ok = false
   run(function()
     ok = O.validateUse(room(), player, {
-      from = player, tos = {}, card = O.buildCard(player, peach.id, "qiao__jink", BattleRoyal.SKILL),
+      from = player, tos = {}, card = O.buildCard(player, peach.id, "ziqiao__jink", BattleRoyal.SKILL),
     }, { mode = "response", pattern = "jink" })
   end)
   lu.assertTrue(ok)
@@ -615,7 +615,7 @@ function Testqiao_only_as:testForgedTargetsPatternsAndExpiredSourcesAreRejected(
   -- 伪造目标：鏖战不提供桃当桃。
   local badTarget = false
   run(function()
-    local card = O.buildCard(player, peach.id, "qiao__peach", BattleRoyal.SKILL)
+    local card = O.buildCard(player, peach.id, "ziqiao__peach", BattleRoyal.SKILL)
     badTarget = O.validateUse(room(), player, { from = player, tos = {}, card = card },
       { mode = "use", pattern = "peach" })
   end)
@@ -625,12 +625,12 @@ function Testqiao_only_as:testForgedTargetsPatternsAndExpiredSourcesAreRejected(
   local heartUid
   run(function()
     heartUid = O.addSource(room(), {
-      def = "qiao_test_heart_dismantlement", holder = player, duration = "game",
+      def = "ziqiao_test_heart_dismantlement", holder = player, duration = "game",
     })
   end)
   local badMode = false
   run(function()
-    local card = O.buildCard(player, peach.id, "qiao__dismantlement", BattleRoyal.SKILL)
+    local card = O.buildCard(player, peach.id, "ziqiao__dismantlement", BattleRoyal.SKILL)
     badMode = O.validateUse(room(), player, { from = player, tos = {}, card = card },
       { mode = "response", pattern = "dismantlement" })
   end)
@@ -638,10 +638,10 @@ function Testqiao_only_as:testForgedTargetsPatternsAndExpiredSourcesAreRejected(
   run(function() O.removeSource(room(), heartUid) end)
 
   -- 伪造底牌：即使人为写入 verified 记录，底牌不匹配鏖战来源也必须失败。
-  local blank = give(player, "qiao__jink", Card.Spade, 9)
+  local blank = give(player, "ziqiao__jink", Card.Spade, 9)
   local forgedSubcard = false
   run(function()
-    local card = O.buildCard(player, blank.id, "qiao__slash", BattleRoyal.SKILL)
+    local card = O.buildCard(player, blank.id, "ziqiao__slash", BattleRoyal.SKILL)
     card:setMark(O.VERIFIED_MARK, { mode = "use", pattern = "slash" })
     forgedSubcard = O.validateUse(room(), player,
       { from = player, tos = {}, card = card }, { mode = "use", pattern = "slash" })
@@ -659,24 +659,24 @@ function Testqiao_only_as:testForgedTargetsPatternsAndExpiredSourcesAreRejected(
   run(function() O.advanceTurn(room()) end)
   local expired = false
   run(function()
-    local card = O.buildCard(player, peach.id, "qiao__slash", BattleRoyal.SKILL)
+    local card = O.buildCard(player, peach.id, "ziqiao__slash", BattleRoyal.SKILL)
     expired = O.validateUse(room(), player, { from = player, tos = {}, card = card },
       { mode = "use", pattern = "slash" })
   end)
   lu.assertFalse(expired)
 end
 
-function Testqiao_only_as:testRoundDurationExpiresOnRoundStart()
+function Testziqiao_only_as:testRoundDurationExpiresOnRoundStart()
   local player = room().players[1]
   enterBattleRoyal()
   run(function() O.clearSources(room(), player) end)
-  local material = give(player, "qiao__jink", Card.Spade, 8)
+  local material = give(player, "ziqiao__jink", Card.Spade, 8)
   run(function()
     O.addSource(room(), {
       def = "tuxi", holder = player, duration = "round", cards = { material.id },
     })
   end)
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, material.id, "use"), "qiao__slash"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, material.id, "use"), "ziqiao__slash"))
   run(function()
     room():setBanner("RoundCount", (room():getBanner("RoundCount") or 0) + 1)
     -- 直接调用真实注册在 fk.RoundStart 上的汉晋 refresh effect，避免 testmode
@@ -687,14 +687,14 @@ function Testqiao_only_as:testRoundDurationExpiresOnRoundStart()
       end
     end
   end)
-  lu.assertFalse(hasTarget(O.availableTargets(room(), player, material.id, "use"), "qiao__slash"))
+  lu.assertFalse(hasTarget(O.availableTargets(room(), player, material.id, "use"), "ziqiao__slash"))
 end
 
-function Testqiao_only_as:testRestrictedAuthorizationIsBoundAndCleared()
+function Testziqiao_only_as:testRestrictedAuthorizationIsBoundAndCleared()
   local player = room().players[1]
   enterBattleRoyal()
-  local first, second = give(player, "qiao__jink", Card.Spade, 6),
-    give(player, "qiao__jink", Card.Spade, 7)
+  local first, second = give(player, "ziqiao__jink", Card.Spade, 6),
+    give(player, "ziqiao__jink", Card.Spade, 7)
   run(function()
     O.authorizeCard(room(), player, first.id, "test")
   end)
@@ -708,13 +708,13 @@ function Testqiao_only_as:testRestrictedAuthorizationIsBoundAndCleared()
   lu.assertFalse(O.isAuthorized(room(), player, first.id))
 end
 
-function Testqiao_only_as:testSkillSourceFollowsGeneralVisibilityAndLoss()
+function Testziqiao_only_as:testSkillSourceFollowsGeneralVisibilityAndLoss()
   local player = room().players[1]
   enterBattleRoyal()
-  local slash = give(player, "qiao__slash", Card.Spade, 4)
+  local slash = give(player, "ziqiao__slash", Card.Spade, 4)
   run(function()
-    room():changeHero(player, "qiao_test__only_as_source_holder", false, false, false, false, false)
-    room():setPlayerMark(player, "__heg_general", "qiao_test__only_as_source_holder")
+    room():changeHero(player, "ziqiao_test__only_as_source_holder", false, false, false, false, false)
+    room():setPlayerMark(player, "__heg_general", "ziqiao_test__only_as_source_holder")
     player:revealGeneral(false)
   end)
   local uid
@@ -723,10 +723,10 @@ function Testqiao_only_as:testSkillSourceFollowsGeneralVisibilityAndLoss()
       def = "shuangren",
       holder = player,
       duration = "game",
-      skill = "qiao_test__only_as_source_skill",
+      skill = "ziqiao_test__only_as_source_skill",
     })
   end)
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "qiao__collateral"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "ziqiao__collateral"))
 
   local current = room()
   local notices = {}
@@ -742,46 +742,46 @@ function Testqiao_only_as:testSkillSourceFollowsGeneralVisibilityAndLoss()
 
   -- 暗置时技能暂时失效，但来源保留，重新明置后恢复。
   run(function() player:hideGeneral(false) end)
-  lu.assertFalse(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "qiao__collateral"))
+  lu.assertFalse(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "ziqiao__collateral"))
   local mark = markSources(player)
   for _, rec in ipairs(type(mark) == "table" and mark or {}) do
     lu.assertNotEquals(rec.def, "shuangren")
   end
   run(function() player:revealGeneral(false) end)
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "qiao__collateral"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "ziqiao__collateral"))
 
   -- 技能被临时无效化时 hasShownSkill 为 false，来源应暂时失效并可恢复。
   local invalidTargets
   run(function()
-    room():invalidateSkill(player, "qiao_test__only_as_source_skill", "", "test")
-    lu.assertFalse(player:hasShownSkill("qiao_test__only_as_source_skill"), "来源技能应在真实房间内无效")
+    room():invalidateSkill(player, "ziqiao_test__only_as_source_skill", "", "test")
+    lu.assertFalse(player:hasShownSkill("ziqiao_test__only_as_source_skill"), "来源技能应在真实房间内无效")
     O.refresh(room())
     invalidTargets = O.availableTargets(room(), player, slash.id, "use")
   end)
-  lu.assertFalse(hasTarget(invalidTargets, "qiao__collateral"))
+  lu.assertFalse(hasTarget(invalidTargets, "ziqiao__collateral"))
   run(function()
-    room():validateSkill(player, "qiao_test__only_as_source_skill", "", "test")
+    room():validateSkill(player, "ziqiao_test__only_as_source_skill", "", "test")
     O.refresh(room())
   end)
-  lu.assertTrue(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "qiao__collateral"))
+  lu.assertTrue(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "ziqiao__collateral"))
 
   -- 更换武将后来源所属技能不存在，来源应被永久移除。
   run(function()
-    room():changeHero(player, "qiao_test__wei_1", false, false, false, false, false)
-    room():setPlayerMark(player, "__heg_general", "qiao_test__wei_1")
+    room():changeHero(player, "ziqiao_test__wei_1", false, false, false, false, false)
+    room():setPlayerMark(player, "__heg_general", "ziqiao_test__wei_1")
     O.refresh(room())
   end)
-  lu.assertFalse(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "qiao__collateral"))
+  lu.assertFalse(hasTarget(O.availableTargets(room(), player, slash.id, "use"), "ziqiao__collateral"))
 end
 
-function Testqiao_only_as:testForgedConvertedCardAndIllegalTargetAreRejected()
+function Testziqiao_only_as:testForgedConvertedCardAndIllegalTargetAreRejected()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local hp = target.hp
 
   -- 未经过服务端请求验证的伪造转化牌不能进入 PreCardUse 之后。
-  local forged = O.buildCard(player, peach.id, "qiao__slash", BattleRoyal.SKILL)
+  local forged = O.buildCard(player, peach.id, "ziqiao__slash", BattleRoyal.SKILL)
   run(function()
     room():useCard { from = player, tos = { target.id }, card = forged }
   end)
@@ -794,7 +794,7 @@ function Testqiao_only_as:testForgedConvertedCardAndIllegalTargetAreRejected()
   run(function()
     O.clearSources(room(), player)
     O.addSource(room(), { def = "battle_royal", holder = player, duration = "game" })
-    local card = O.buildCard(player, peach.id, "qiao__slash", BattleRoyal.SKILL)
+    local card = O.buildCard(player, peach.id, "ziqiao__slash", BattleRoyal.SKILL)
     outOfRange = O.validateUse(room(), player, { from = player, tos = { far.id }, card = card },
       { mode = "use", pattern = "slash" })
   end)
@@ -803,7 +803,7 @@ function Testqiao_only_as:testForgedConvertedCardAndIllegalTargetAreRejected()
   -- 多目标组合复核：单目标【杀】不能借提交多个各自合法的目标来生效多次。
   local multi = false
   run(function()
-    local card = O.buildCard(player, peach.id, "qiao__slash", BattleRoyal.SKILL)
+    local card = O.buildCard(player, peach.id, "ziqiao__slash", BattleRoyal.SKILL)
     multi = O.validateUse(room(), player, {
       from = player, tos = { room().players[2].id, room().players[3].id }, card = card,
     }, { mode = "use", pattern = "slash" })
@@ -811,13 +811,13 @@ function Testqiao_only_as:testForgedConvertedCardAndIllegalTargetAreRejected()
   lu.assertFalse(multi)
 end
 
-function Testqiao_only_as:testAocaiUsePathOffersConversionToSlash()
+function Testziqiao_only_as:testAocaiUsePathOffersConversionToSlash()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
-  run(function() room():handleAddLoseSkills(player, "qiao__aocai", nil, false, true) end)
+  run(function() room():handleAddLoseSkills(player, "ziqiao__aocai", nil, false, true) end)
   local peaches = {
-    give(player, "qiao__peach", Card.Heart, 4),
-    give(player, "qiao__peach", Card.Heart, 5),
+    give(player, "ziqiao__peach", Card.Heart, 4),
+    give(player, "ziqiao__peach", Card.Heart, 5),
   }
   run(function()
     for i, card in ipairs(peaches) do
@@ -830,15 +830,15 @@ function Testqiao_only_as:testAocaiUsePathOffersConversionToSlash()
   local use
   local top = Fk:getCardById(room().draw_pile[1])
   FkTest.setNextReplies(player, {
-    { card = { skill = "qiao__aocai", subcards = {} }, targets = { target.id } },
+    { card = { skill = "ziqiao__aocai", subcards = {} }, targets = { target.id } },
     { cards = { top.id }, choice = "将【桃】当【杀】使用" },
     { card = { skill = "virtual_viewas", subcards = {} }, targets = { target.id },
-      interaction_data = "qiao__slash" },
+      interaction_data = "ziqiao__slash" },
     { "" },
   })
   run(function()
     use = room():askToUseCard(player, {
-      pattern = "slash", skill_name = "qiao_test_aocai_use", cancelable = true,
+      pattern = "slash", skill_name = "ziqiao_test_aocai_use", cancelable = true,
     })
   end)
   lu.assertNotNil(use)
@@ -847,7 +847,7 @@ function Testqiao_only_as:testAocaiUsePathOffersConversionToSlash()
   lu.assertEquals(target.hp, hp - 1)
 end
 
-function Testqiao_only_as:testClientMarkSyncAndAocaiKeepsRestrictedCardSet()
+function Testziqiao_only_as:testClientMarkSyncAndAocaiKeepsRestrictedCardSet()
   local player = room().players[1]
   enterBattleRoyal()
   local clientMark
@@ -857,9 +857,9 @@ function Testqiao_only_as:testClientMarkSyncAndAocaiKeepsRestrictedCardSet()
   lu.assertTrue(type(clientMark) == "table")
 
   -- 傲才只允许牌堆顶两张牌；玩家手里的桃不能通过该入口使用。
-  local handPeach = give(player, "qiao__peach", Card.Heart, 4)
-  local topJink = give(player, "qiao__jink", Card.Spade, 5)
-  local topSlash = give(player, "qiao__slash", Card.Spade, 6)
+  local handPeach = give(player, "ziqiao__peach", Card.Heart, 4)
+  local topJink = give(player, "ziqiao__jink", Card.Spade, 5)
+  local topSlash = give(player, "ziqiao__slash", Card.Spade, 6)
   run(function()
     for _, card in ipairs({ topJink, topSlash }) do
       table.removeOne(player.player_cards[Player.Hand], card.id)
@@ -874,7 +874,7 @@ function Testqiao_only_as:testClientMarkSyncAndAocaiKeepsRestrictedCardSet()
       cards = { topJink.id, topSlash.id },
       pattern = "jink",
       is_response = true,
-      skill_name = "qiao__aocai",
+      skill_name = "ziqiao__aocai",
       cancelable = true,
     })
   end)
@@ -882,18 +882,18 @@ function Testqiao_only_as:testClientMarkSyncAndAocaiKeepsRestrictedCardSet()
   lu.assertTrue(table.contains(player:getCardIds("h"), handPeach.id))
 end
 
-function Testqiao_only_as:testAocaiDirectResponseConsumesAuthorization()
+function Testziqiao_only_as:testAocaiDirectResponseConsumesAuthorization()
   local player = room().players[1]
   enterBattleRoyal()
-  local jink = give(player, "qiao__jink", Card.Spade, 8)
+  local jink = give(player, "ziqiao__jink", Card.Spade, 8)
   run(function()
-    room():handleAddLoseSkills(player, "qiao__aocai", nil, false, true)
+    room():handleAddLoseSkills(player, "ziqiao__aocai", nil, false, true)
     room():moveCardTo(jink.id, Card.DrawPile, nil, fk.ReasonJustMove, "test", nil, false)
     table.removeOne(room().draw_pile, jink.id)
     table.insert(room().draw_pile, 1, jink.id)
   end)
   FkTest.setNextReplies(player, {
-    { card = { skill = "qiao__aocai", subcards = {} }, targets = {} },
+    { card = { skill = "ziqiao__aocai", subcards = {} }, targets = {} },
     { cards = { jink.id }, choice = "打出【闪】" },
   })
   local response
@@ -909,7 +909,7 @@ function Testqiao_only_as:testAocaiDirectResponseConsumesAuthorization()
   lu.assertNil(O.authorizationEntry(room(), player))
 end
 
-local AOCAI = "qiao__skill_wu042_1"
+local AOCAI = "ziqiao__skill_wu042_1"
 
 local function withZhugeke(fn)
   local r = room()
@@ -917,7 +917,7 @@ local function withZhugeke(fn)
   local finished = false
   run(function()
     skill_test.installDualGenerals(r, owner, {
-      main = "qiao_heg__wu042", deputy = "qiao_test__wu_2", kingdom = "wu",
+      main = "ziqiao_heg__wu042", deputy = "ziqiao_test__wu_2", kingdom = "wu",
     })
     r:setCurrent(attacker)
     fn(r, owner, attacker)
@@ -934,7 +934,7 @@ local function aocaiPair(r, owner, names, index, label, enabled)
   local cards = { first, second }
   local panel = { seen = false, chosen = cards[index], other = cards[3 - index] }
   FkTest.setRoomBreakpoint(owner, "AskForCardsAndChoice", function(data)
-    if panel.seen or data.prompt ~= "#qiao__aocai-choose" then return false end
+    if panel.seen or data.prompt ~= "#ziqiao__aocai-choose" then return false end
     lu.assertEquals(data.cards, cards)
     lu.assertEquals(data.disabled, enabled and { panel.other } or cards)
     local filter = Fk.skill_skels[data.filter_skel].extra.choiceFilter
@@ -948,10 +948,10 @@ local function aocaiPair(r, owner, names, index, label, enabled)
   return panel
 end
 
-function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
+function Testziqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
   withZhugeke(function(r, owner, attacker)
     for _, canDodge in ipairs({ true, false }) do
-      local panel = aocaiPair(r, owner, { canDodge and "qiao__jink" or "qiao__peach", "qiao__duel" },
+      local panel = aocaiPair(r, owner, { canDodge and "ziqiao__jink" or "ziqiao__peach", "ziqiao__duel" },
         1, "使用【闪】", canDodge)
       FkTest.setNextReplies(owner, { FkTest.ReplyUseSkill(AOCAI, {}, {}) })
       local before, confirmed = owner.hp, false
@@ -964,7 +964,7 @@ function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
           return original(room, who, params)
         end,
       }, function()
-        r:useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash")}
+        r:useCard {from = attacker, tos = {owner}, card = Fk:cloneCard("ziqiao__slash")}
       end)
       lu.assertTrue(panel.seen)
       lu.assertEquals(confirmed, canDodge)
@@ -975,13 +975,13 @@ function Testqiao_only_as:testBuchenZhugekeSeesBothTopCardsWhenAskedForJink()
   end)
 end
 
-function Testqiao_only_as:testBuchenAocaiUsesBattlePeachToDodgeSlash()
+function Testziqiao_only_as:testBuchenAocaiUsesBattlePeachToDodgeSlash()
   withZhugeke(function(r, owner, attacker)
     BattleRoyal.enter(r)
-    local panel = aocaiPair(r, owner, { "qiao__peach", "qiao__duel" }, 1, "将【桃】当【闪】使用", true)
+    local panel = aocaiPair(r, owner, { "ziqiao__peach", "ziqiao__duel" }, 1, "将【桃】当【闪】使用", true)
     local before = owner.hp
     FkTest.setNextReplies(owner, { FkTest.ReplyUseSkill(AOCAI, {}, {}) })
-    r:useCard { from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__slash") }
+    r:useCard { from = attacker, tos = {owner}, card = Fk:cloneCard("ziqiao__slash") }
     lu.assertTrue(panel.seen)
     lu.assertEquals(owner.hp, before, "鏖战时应能用牌堆顶的桃抵消杀")
     lu.assertEquals(r:getCardArea(panel.chosen), Card.DiscardPile)
@@ -989,12 +989,12 @@ function Testqiao_only_as:testBuchenAocaiUsesBattlePeachToDodgeSlash()
   end)
 end
 
-function Testqiao_only_as:testBuchenAocaiRespectsNoPassiveUseForJinkAndPeach()
+function Testziqiao_only_as:testBuchenAocaiRespectsNoPassiveUseForJinkAndPeach()
   withZhugeke(function(r, owner)
     BattleRoyal.enter(r)
-    local panel = aocaiPair(r, owner, { "qiao__peach", "qiao__jink" }, 1, "将【桃】当【闪】使用", false)
+    local panel = aocaiPair(r, owner, { "ziqiao__peach", "ziqiao__jink" }, 1, "将【桃】当【闪】使用", false)
     local use = O.askRestricted(r, owner, {
-      cards = r:getNCards(2), pattern = "jink", skill_name = AOCAI, prompt = "#qiao__aocai-choose",
+      cards = r:getNCards(2), pattern = "jink", skill_name = AOCAI, prompt = "#ziqiao__aocai-choose",
       extra_data = { not_passive = true },
     })
     lu.assertTrue(panel.seen)
@@ -1006,9 +1006,9 @@ end
 local function respondToArchery(battle)
   withZhugeke(function(r, owner, attacker)
     if battle then BattleRoyal.enter(r) end
-    local nullification = r:printCard("qiao__nullification", Card.Spade, 11)
+    local nullification = r:printCard("ziqiao__nullification", Card.Spade, 11)
     r:obtainCard(owner, nullification, false, fk.ReasonJustMove)
-    local panel = aocaiPair(r, owner, { "qiao__duel", battle and "qiao__peach" or "qiao__jink" },
+    local panel = aocaiPair(r, owner, { "ziqiao__duel", battle and "ziqiao__peach" or "ziqiao__jink" },
       2, battle and "将【桃】当【闪】打出" or "打出【闪】", true)
     -- 先放弃无懈，等到实际询问打出闪时才发动傲才。
     local requests = {}
@@ -1027,7 +1027,7 @@ local function respondToArchery(battle)
       return false
     end)
     local before = owner.hp
-    r:useCard { from = attacker, tos = {owner}, card = Fk:cloneCard("qiao__archery_attack") }
+    r:useCard { from = attacker, tos = {owner}, card = Fk:cloneCard("ziqiao__archery_attack") }
     lu.assertEquals(requests, { "nullification", "jink" })
     lu.assertTrue(panel.seen)
     lu.assertEquals(owner.hp, before)
@@ -1037,23 +1037,23 @@ local function respondToArchery(battle)
   end)
 end
 
-function Testqiao_only_as:testBuchenAocaiRespondsToArcheryWithSecondJink()
+function Testziqiao_only_as:testBuchenAocaiRespondsToArcheryWithSecondJink()
   respondToArchery(false)
 end
 
-function Testqiao_only_as:testBuchenAocaiRespondsToArcheryWithBattlePeach()
+function Testziqiao_only_as:testBuchenAocaiRespondsToArcheryWithBattlePeach()
   respondToArchery(true)
 end
 
 local function collateralSlash(loseWeapon)
   withZhugeke(function(r, owner, attacker)
     local target = r.players[3]
-    local weapon = r:printCard("qiao__spear", Card.Spade, 12)
+    local weapon = r:printCard("ziqiao__spear", Card.Spade, 12)
     r:moveCardTo(weapon, Card.PlayerEquip, owner, fk.ReasonPut, "test", nil, true, owner)
     lu.assertEquals(owner:distanceTo(target), 2)
     lu.assertTrue(owner:inMyAttackRange(target))
     local before, confirmed = target.hp, false
-    local panel = aocaiPair(r, owner, { "qiao__slash", "qiao__duel" }, 1, "使用【杀】", not loseWeapon)
+    local panel = aocaiPair(r, owner, { "ziqiao__slash", "ziqiao__duel" }, 1, "使用【杀】", not loseWeapon)
     skill_test.withSkillRequests(r, "slash", {
       askToUseCard = function(room, who, params, original)
         lu.assertIs(who, owner)
@@ -1075,7 +1075,7 @@ local function collateralSlash(loseWeapon)
           return original(room, who, params)
         end,
       }, function()
-        r:useCard { from = attacker, tos = {owner, target}, card = Fk:cloneCard("qiao__collateral") }
+        r:useCard { from = attacker, tos = {owner, target}, card = Fk:cloneCard("ziqiao__collateral") }
       end)
     end)
     lu.assertTrue(panel.seen)
@@ -1086,26 +1086,26 @@ local function collateralSlash(loseWeapon)
   end)
 end
 
-function Testqiao_only_as:testBuchenAocaiRejectsUnreachableCollateralTarget()
+function Testziqiao_only_as:testBuchenAocaiRejectsUnreachableCollateralTarget()
   collateralSlash(true)
 end
 
-function Testqiao_only_as:testBuchenAocaiUsesSlashOnReachableCollateralTarget()
+function Testziqiao_only_as:testBuchenAocaiUsesSlashOnReachableCollateralTarget()
   collateralSlash(false)
 end
 
-function Testqiao_only_as:testAocaiDirectUseConsumesAuthorization()
+function Testziqiao_only_as:testAocaiDirectUseConsumesAuthorization()
   local player, target = room().players[1], room().players[2]
   enterBattleRoyal()
-  local slash = give(player, "qiao__slash", Card.Spade, 8)
+  local slash = give(player, "ziqiao__slash", Card.Spade, 8)
   run(function()
-    room():handleAddLoseSkills(player, "qiao__aocai", nil, false, true)
+    room():handleAddLoseSkills(player, "ziqiao__aocai", nil, false, true)
     room():moveCardTo(slash.id, Card.DrawPile, nil, fk.ReasonJustMove, "test", nil, false)
     table.removeOne(room().draw_pile, slash.id)
     table.insert(room().draw_pile, 1, slash.id)
   end)
   FkTest.setNextReplies(player, {
-    { card = { skill = "qiao__aocai", subcards = {} }, targets = { target.id } },
+    { card = { skill = "ziqiao__aocai", subcards = {} }, targets = { target.id } },
     { cards = { slash.id }, choice = "使用【杀】" },
     { card = { skill = "userealcard_skill", subcards = { slash.id } }, targets = { target.id } },
   })
@@ -1122,10 +1122,10 @@ function Testqiao_only_as:testAocaiDirectUseConsumesAuthorization()
   lu.assertNil(O.authorizationEntry(room(), player))
 end
 
-function Testqiao_only_as:testMovedCardCannotReviveRestrictedAuthorization()
+function Testziqiao_only_as:testMovedCardCannotReviveRestrictedAuthorization()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 8)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 8)
   run(function()
     O.authorizeCard(room(), player, peach.id, "test", { mode = "response", pattern = "jink" })
     room():moveCardTo(peach.id, Card.DiscardPile, nil, fk.ReasonJustMove, "test")
@@ -1136,10 +1136,10 @@ function Testqiao_only_as:testMovedCardCannotReviveRestrictedAuthorization()
 end
 
 
-function Testqiao_only_as:testClientTurnSourceUsesSyncedMarkAndExpires()
+function Testziqiao_only_as:testClientTurnSourceUsesSyncedMarkAndExpires()
   local player = room().players[1]
   enterBattleRoyal()
-  local peach = give(player, "qiao__peach", Card.Heart, 4)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 4)
   local srv = room()
   local serial
   run(function()
@@ -1158,7 +1158,7 @@ function Testqiao_only_as:testClientTurnSourceUsesSyncedMarkAndExpires()
     end
     ClientInstance:setupRequestHandler(Self, "PlayCard", nil)
     choices = O.interactionChoices(Self, "tuxi")
-    selectable = O.cardSelectable(Self, peach.id, "qiao__slash", "tuxi")
+    selectable = O.cardSelectable(Self, peach.id, "ziqiao__slash", "tuxi")
   end)
   lu.assertTrue(hasTurn, "客户端应看到同步的 turn 来源")
   lu.assertTrue(#choices > 0, "turn 来源应产生交互候选")
@@ -1174,4 +1174,4 @@ function Testqiao_only_as:testClientTurnSourceUsesSyncedMarkAndExpires()
   end)
   lu.assertFalse(stillTurn, "服务端清理并同步后客户端不得保留过期来源")
 end
-return { name = "qiao_only_as" }
+return { name = "ziqiao_only_as" }

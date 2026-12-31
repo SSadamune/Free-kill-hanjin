@@ -1,11 +1,11 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
-local Opening = require "packages.qiao.pkg.qiao_yinshi.opening"
-local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
-local Draft = require "packages.qiao.pkg.qiao_yinshi.draft"
-local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
-local playerChoice = "qiao__skill_ys004_1"
+local Opening = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.opening"
+local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
+local Draft = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.draft"
+local Hermit = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.catalog"
+local playerChoice = "ziqiao__skill_ys004_1"
 
-Testqiao_yinshi_opening = { tearDown = support.clearRoom }
+Testziqiao_yinshi_opening = { tearDown = support.clearRoom }
 
 -- 仅控制本人的起手牌构成。取的仍是本局真实牌堆里的牌。
 local function handWith(pile, n, basics)
@@ -88,7 +88,7 @@ local function run(spec)
         lu.assertIs(who, player)
         table.insert(h.prompts, table.map(params.choices, function(key) return Fk:translate(key) end))
         local answer = (spec.replies or {})[#h.prompts]
-        return answer and ("qiao_opening_" .. answer) or params.choices[1]
+        return answer and ("ziqiao_opening_" .. answer) or params.choices[1]
       end
       return choose(self, who, params)
     end
@@ -108,7 +108,7 @@ local function run(spec)
     return request(self, ...)
   end
   local ok, room = pcall(support.createRoom, {
-    mode = spec.mode or "qiao_heg_mode", realSelection = true, settings = spec.settings,
+    mode = spec.mode or "ziqiao_heg_mode", realSelection = true, settings = spec.settings,
   })
   Selection.ask, Request.ask, Draft.deal = ask, request, deal
   assert(ok, room)
@@ -131,7 +131,7 @@ local function run(spec)
   return h
 end
 
-function Testqiao_yinshi_opening:testEarlyLuckThenGaodaiBeforePairing()
+function Testziqiao_yinshi_opening:testEarlyLuckThenGaodaiBeforePairing()
   local h = run {
     basics = { 2, 1, 2 }, settings = { luckTime = 3 },
     select = function(room, p, flow)
@@ -162,15 +162,15 @@ function Testqiao_yinshi_opening:testEarlyLuckThenGaodaiBeforePairing()
   lu.assertEquals(h.prompts, {})
 end
 
-function Testqiao_yinshi_opening:testReplacedEquipmentSlotSurvivesQianshi()
+function Testziqiao_yinshi_opening:testReplacedEquipmentSlotSurvivesQianshi()
   local printed
   local h = run {
-    mode = "qiao_free_mode", seat = 2, basics = { 0, 2 },
-    settings = { qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 2 },
+    mode = "ziqiao_free_mode", seat = 2, basics = { 0, 2 },
+    settings = { ziqiao_candidate_kingdoms = { "wei", "shu" }, ziqiao_kingdom_limit = 2 },
     adjust = function(_, room)
       -- 禁汉后四海流钱的位置补印过河拆桥，固定把它发到第一手。
       printed = assert(table.find(room.draw_pile, function(id)
-        return id < 0 and Fk:getCardById(id).name == "qiao__dismantlement"
+        return id < 0 and Fk:getCardById(id).name == "ziqiao__dismantlement"
       end))
       table.removeOne(room.draw_pile, printed)
       table.insert(room.draw_pile, 1, printed)
@@ -188,9 +188,9 @@ function Testqiao_yinshi_opening:testReplacedEquipmentSlotSurvivesQianshi()
   lu.assertTrue(table.contains(h.shown[1], printed))
 end
 
-function Testqiao_yinshi_opening:testEarlyGaodaiStopsBeforeLastLuck()
+function Testziqiao_yinshi_opening:testEarlyGaodaiStopsBeforeLastLuck()
   local h = run {
-    mode = "qiao_free_mode", seat = 2, basics = { 1, 0, 0 }, settings = { luckTime = 1 },
+    mode = "ziqiao_free_mode", seat = 2, basics = { 1, 0, 0 }, settings = { luckTime = 1 },
     select = function(room, p, flow)
       lu.assertTrue(Opening.act(room, p, "ys004"))
       lu.assertNil(Opening.view(room, p))
@@ -218,7 +218,7 @@ local function onlyGaodai(room, p)
   lu.assertEquals(p:getHandcardNum(), 0)
 end
 
-function Testqiao_yinshi_opening:testRegularQianshiRepeatsAndDoesNotSpendSeatLuck()
+function Testziqiao_yinshi_opening:testRegularQianshiRepeatsAndDoesNotSpendSeatLuck()
   local h = run {
     basics = { 1, 0, 2, 1 }, select = onlyGaodai, replies = { "qianshi", "continue", "luck" },
   }
@@ -229,9 +229,9 @@ function Testqiao_yinshi_opening:testRegularQianshiRepeatsAndDoesNotSpendSeatLuc
   lu.assertEquals(h.shown, { h.hands[1], h.hands[2] })
 end
 
-function Testqiao_yinshi_opening:testRegularFreeLuckOnBothSidesOfQianshi()
+function Testziqiao_yinshi_opening:testRegularFreeLuckOnBothSidesOfQianshi()
   local h = run {
-    mode = "qiao_free_mode", settings = { luckTime = 2 }, select = onlyGaodai,
+    mode = "ziqiao_free_mode", settings = { luckTime = 2 }, select = onlyGaodai,
     basics = { 2, 1, 0, 0 }, replies = { "luck", "qianshi", "stop", "luck" },
   }
   lu.assertEquals(h.prompts, {
@@ -241,13 +241,13 @@ function Testqiao_yinshi_opening:testRegularFreeLuckOnBothSidesOfQianshi()
   lu.assertEquals(h.shown, { h.hands[2] })
 end
 
-function Testqiao_yinshi_opening:testKeepPublishesNothing()
+function Testziqiao_yinshi_opening:testKeepPublishesNothing()
   local h = run { select = onlyGaodai, basics = { 0 }, replies = { "keep" } }
   lu.assertEquals(h.shown, {})
   lu.assertEquals(#h.prompts, 1)
 end
 
-function Testqiao_yinshi_opening:testInitialAdjustmentsAndSeatRotationDoNotResetLuck()
+function Testziqiao_yinshi_opening:testInitialAdjustmentsAndSeatRotationDoNotResetLuck()
   local h = run {
     basics = { 2, 0 }, adjust = function(data) data.num, data.extra_luck_time = 5, 1 end,
     select = function(room, p, flow)
@@ -268,7 +268,7 @@ function Testqiao_yinshi_opening:testInitialAdjustmentsAndSeatRotationDoNotReset
   lu.assertEquals(h.shown, {})
 end
 
-function Testqiao_yinshi_opening:testDecliningBothHermitsKeepsNormalOpeningAndSeatLuck()
+function Testziqiao_yinshi_opening:testDecliningBothHermitsKeepsNormalOpeningAndSeatLuck()
   local h = run {
     basics = { 1 }, expectRegular = true,
     live = function(req, flow)
@@ -287,7 +287,7 @@ function Testqiao_yinshi_opening:testDecliningBothHermitsKeepsNormalOpeningAndSe
   lu.assertEquals({ h.prompts, h.shown }, { {}, {} })
 end
 
-function Testqiao_yinshi_opening:testPrivateDraftUpdatesAndReconnect()
+function Testziqiao_yinshi_opening:testPrivateDraftUpdatesAndReconnect()
   local h = run {
     basics = { 0, 0, 2 },
     live = function(req, flow)
@@ -320,4 +320,4 @@ function Testqiao_yinshi_opening:testPrivateDraftUpdatesAndReconnect()
   lu.assertEquals(h.prompts, {})
 end
 
-return { name = "qiao_yinshi_opening" }
+return { name = "ziqiao_yinshi_opening" }

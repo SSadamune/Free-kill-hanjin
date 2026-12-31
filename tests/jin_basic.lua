@@ -5,23 +5,23 @@ local prohibitDiscard = __dofile("../../../tests/support/prohibit_discard.lua")
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local GUOYI = "qiao__skill_jin011_1"
+local GUOYI = "ziqiao__skill_jin011_1"
 local GUOYI_ACTIVE = GUOYI
-local GUOYI_EQUIP = "qiao__skill_jin011_1-equip"
-local GUOYI_HAND = "qiao__skill_jin011_1-hand"
+local GUOYI_EQUIP = "ziqiao__skill_jin011_1-equip"
+local GUOYI_HAND = "ziqiao__skill_jin011_1-hand"
 
-local CIWEI = "qiao__skill_jin012_1"
+local CIWEI = "ziqiao__skill_jin012_1"
 
-local HONGXUN = "qiao__skill_jin012_2"
+local HONGXUN = "ziqiao__skill_jin012_2"
 
-local LVLI = "qiao__skill_jin014_1"
-local LVLI_DRAW = "qiao__skill_jin014_1-draw"
-local LVLI_RECOVER = "qiao__skill_jin014_1-recover"
+local LVLI = "ziqiao__skill_jin014_1"
+local LVLI_DRAW = "ziqiao__skill_jin014_1-draw"
+local LVLI_RECOVER = "ziqiao__skill_jin014_1-recover"
 
-local DUOQI = "qiao__skill_jin014_2"
+local DUOQI = "ziqiao__skill_jin014_2"
 
-Testqiao_jin_basic = {}
-Testqiao_jin_basic.tearDown = support.clearRoom
+Testziqiao_jin_basic = {}
+Testziqiao_jin_basic.tearDown = support.clearRoom
 
 local function inRoom(fn)
   local result
@@ -73,14 +73,14 @@ local function install(room, general)
   inRoom(function()
     skill_test.installDualGenerals(room, room.players[1], {
       main = general,
-      deputy = "qiao_test__jin_2",
+      deputy = "ziqiao_test__jin_2",
       kingdom = "jin",
     })
   end)
 end
 
 local function prepare(general)
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   inRoom(function() skill_test.installBlankGenerals(room, { "jin", "jin", "wei" }) end)
   install(room, general)
   resetCards(room)
@@ -101,7 +101,7 @@ end
 --- 在真实 Turn 的 TurnStart 时机执行 fn，保证 room.current 就是该角色。
 local function runTurnStart(room, player, fn)
   local fired = false
-  local skel = fk.CreateSkill { name = "#qiao_jin_basic_turn_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin_basic_turn_probe" }
   skel:addEffect(fk.TurnStart, {
     global = true,
     can_refresh = function(self, event, target, probe_player)
@@ -137,8 +137,8 @@ end
 
 -- 果毅 ---------------------------------------------------------------------
 
-function Testqiao_jin_basic:testGuoyiBothBranchesAndDamage()
-  local room = prepare("qiao_heg__jin011")
+function Testziqiao_jin_basic:testGuoyiBothBranchesAndDamage()
+  local room = prepare("ziqiao_heg__jin011")
   local p = p1()
   local basics = setHand(room, p, { { "slash" }, { "jink" } })
   local equip = addEquip(room, p2(), "jueying")
@@ -159,8 +159,8 @@ function Testqiao_jin_basic:testGuoyiBothBranchesAndDamage()
   lu.assertEquals(p:usedSkillTimes(GUOYI, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_basic:testGuoyiOneBranchOnlyNoDamage()
-  local room = prepare("qiao_heg__jin011")
+function Testziqiao_jin_basic:testGuoyiOneBranchOnlyNoDamage()
+  local room = prepare("ziqiao_heg__jin011")
   local p = p1()
   local basics = setHand(room, p, { { "slash" }, { "jink" } })
   local h2 = setHand(room, p2(), { { "peach" } })[1]
@@ -177,8 +177,8 @@ function Testqiao_jin_basic:testGuoyiOneBranchOnlyNoDamage()
   lu.assertEquals(p:usedSkillTimes(GUOYI, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_basic:testGuoyiTargetWithBothBranchesChoosesOne()
-  local room = prepare("qiao_heg__jin011")
+function Testziqiao_jin_basic:testGuoyiTargetWithBothBranchesChoosesOne()
+  local room = prepare("ziqiao_heg__jin011")
   local p = p1()
   local basics = setHand(room, p, { { "slash" }, { "jink" } })
   local equip = addEquip(room, p2(), "jueying")
@@ -207,8 +207,8 @@ function Testqiao_jin_basic:testGuoyiTargetWithBothBranchesChoosesOne()
   lu.assertEquals(p2().hp, before - 1)
 end
 
-function Testqiao_jin_basic:testGuoyiRejectsMismatchedCardAndTargetCounts()
-  local room = prepare("qiao_heg__jin011")
+function Testziqiao_jin_basic:testGuoyiRejectsMismatchedCardAndTargetCounts()
+  local room = prepare("ziqiao_heg__jin011")
   local p = p1()
   local basics = setHand(room, p, { { "slash" }, { "jink" } })
   local equip = addEquip(room, p2(), "jueying")
@@ -225,8 +225,8 @@ end
 
 -- 慈威 ---------------------------------------------------------------------
 
-function Testqiao_jin_basic:testCiweiSecondRealUseNullifiesBasicTarget()
-  local room = prepare("qiao_heg__jin012")
+function Testziqiao_jin_basic:testCiweiSecondRealUseNullifiesBasicTarget()
+  local room = prepare("ziqiao_heg__jin012")
   local p, user, victim = p1(), p2(), p3()
   local equipped = give(room, user, { { "jueying" } })[1]
   local responded = give(room, user, { { "jink" } })[1]
@@ -252,8 +252,8 @@ function Testqiao_jin_basic:testCiweiSecondRealUseNullifiesBasicTarget()
   lu.assertEquals(p:usedSkillTimes(CIWEI, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_basic:testCiweiCommonTrickTargetNullified()
-  local room = prepare("qiao_heg__jin012")
+function Testziqiao_jin_basic:testCiweiCommonTrickTargetNullified()
+  local room = prepare("ziqiao_heg__jin012")
   local p, user, victim = p1(), p2(), p3()
   local equipped = give(room, user, { { "jueying" } })[1]
   local duel = give(room, user, { { "duel" } })[1]
@@ -273,8 +273,8 @@ function Testqiao_jin_basic:testCiweiCommonTrickTargetNullified()
   lu.assertEquals(p:usedSkillTimes(CIWEI, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_basic:testCiweiEquipmentBranchChainsUser()
-  local room = prepare("qiao_heg__jin012")
+function Testziqiao_jin_basic:testCiweiEquipmentBranchChainsUser()
+  local room = prepare("ziqiao_heg__jin012")
   local p, user = p1(), p2()
   local first = give(room, user, { { "slash" } })[1]
   local equip = give(room, user, { { "jueying" } })[1]
@@ -291,8 +291,8 @@ function Testqiao_jin_basic:testCiweiEquipmentBranchChainsUser()
   lu.assertEquals(p:usedSkillTimes(CIWEI, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_basic:testCiweiDelayedTrickBranchChainsUser()
-  local room = prepare("qiao_heg__jin012")
+function Testziqiao_jin_basic:testCiweiDelayedTrickBranchChainsUser()
+  local room = prepare("ziqiao_heg__jin012")
   local p, user, victim = p1(), p2(), p3()
   local first = give(room, user, { { "slash" } })[1]
   local delayed = give(room, user, { { "indulgence" } })[1]
@@ -311,8 +311,8 @@ end
 
 -- 弘训 ---------------------------------------------------------------------
 
-function Testqiao_jin_basic:testHongxunWoundedAndChainedBothExecute()
-  local room = prepare("qiao_heg__jin012")
+function Testziqiao_jin_basic:testHongxunWoundedAndChainedBothExecute()
+  local room = prepare("ziqiao_heg__jin012")
   local p = p1()
   inRoom(function()
     p.hp = p.maxHp - 1
@@ -326,8 +326,8 @@ function Testqiao_jin_basic:testHongxunWoundedAndChainedBothExecute()
   lu.assertFalse(p.chained)
 end
 
-function Testqiao_jin_basic:testHongxunSameKingdomOnlyAndConditionsSeparate()
-  local room = prepare("qiao_heg__jin012")
+function Testziqiao_jin_basic:testHongxunSameKingdomOnlyAndConditionsSeparate()
+  local room = prepare("ziqiao_heg__jin012")
   local p, ally, other = p1(), p2(), p3()
 
   -- 同势力已受伤：摸一张。
@@ -360,8 +360,8 @@ end
 
 -- 膂力 ---------------------------------------------------------------------
 
-function Testqiao_jin_basic:testLvliDrawToCurrentHp()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testLvliDrawToCurrentHp()
+  local room = prepare("ziqiao_heg__jin014")
   local p = p1()
   inRoom(function() p.hp = 3 end)
   FkTest.setNextReplies(p, { { LVLI_DRAW } })
@@ -372,8 +372,8 @@ function Testqiao_jin_basic:testLvliDrawToCurrentHp()
   lu.assertEquals(p:usedSkillTimes(LVLI, Player.HistoryTurn), 1)
 end
 
-function Testqiao_jin_basic:testLvliDiscardAllHandAndRecoverToCount()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testLvliDiscardAllHandAndRecoverToCount()
+  local room = prepare("ziqiao_heg__jin014")
   local p = p1()
   setHand(room, p, { { "slash" }, { "jink" } })
   inRoom(function() p.hp = 1 end)
@@ -386,8 +386,8 @@ function Testqiao_jin_basic:testLvliDiscardAllHandAndRecoverToCount()
   lu.assertEquals(p:usedSkillTimes(LVLI, Player.HistoryTurn), 1)
 end
 
-function Testqiao_jin_basic:testLvliSecondOptionAvailabilityAndNoHpReduction()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testLvliSecondOptionAvailabilityAndNoHpReduction()
+  local room = prepare("ziqiao_heg__jin014")
   local p = p1()
   setHand(room, p, { { "slash" }, { "jink" } })
   inRoom(function() p.hp = 3 end)
@@ -412,8 +412,8 @@ function Testqiao_jin_basic:testLvliSecondOptionAvailabilityAndNoHpReduction()
   lu.assertEquals(p.hp, 3) -- 弃置2张后回复至2，不把较高的体力降为2
 end
 
-function Testqiao_jin_basic:testLvliDrawOptionAllowedWhenHandNotBelowHp()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testLvliDrawOptionAllowedWhenHandNotBelowHp()
+  local room = prepare("ziqiao_heg__jin014")
   local p = p1()
   setHand(room, p, { { "slash" }, { "jink" } })
   inRoom(function() p.hp = 2 end)
@@ -439,12 +439,12 @@ function Testqiao_jin_basic:testLvliDrawOptionAllowedWhenHandNotBelowHp()
   lu.assertEquals(p.hp, 2)
 end
 
-function Testqiao_jin_basic:testLvliResolvesInDamageBeforeDamaged()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testLvliResolvesInDamageBeforeDamaged()
+  local room = prepare("ziqiao_heg__jin014")
   local p = p1()
   inRoom(function() p.hp = 3 end)
   local order
-  local skel = fk.CreateSkill { name = "#qiao_jin_basic_damaged_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin_basic_damaged_probe" }
   skel:addEffect(fk.Damaged, {
     global = true,
     can_refresh = function(self, event, target, player)
@@ -464,8 +464,8 @@ function Testqiao_jin_basic:testLvliResolvesInDamageBeforeDamaged()
   lu.assertEquals(#p:getCardIds("h"), 3)
 end
 
-function Testqiao_jin_basic:testLvliEmptyHandOnlyDrawOptionAndOncePerTurn()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testLvliEmptyHandOnlyDrawOptionAndOncePerTurn()
+  local room = prepare("ziqiao_heg__jin014")
   local p = p1()
   inRoom(function() p.hp = 3 end)
 
@@ -493,8 +493,8 @@ end
 
 -- 夺气 ---------------------------------------------------------------------
 
-function Testqiao_jin_basic:testDuoqiTurnEndQueuesExtraTurn()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testDuoqiTurnEndQueuesExtraTurn()
+  local room = prepare("ziqiao_heg__jin014")
   local p, turnPlayer = p1(), p2()
   FkTest.setNextReplies(p, { "1" })
 
@@ -510,8 +510,8 @@ function Testqiao_jin_basic:testDuoqiTurnEndQueuesExtraTurn()
   room.extra_turn_list = {}
 end
 
-function Testqiao_jin_basic:testDuoqiNotFinishPhaseAndNeedsEmptyHand()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testDuoqiNotFinishPhaseAndNeedsEmptyHand()
+  local room = prepare("ziqiao_heg__jin014")
   local p, turnPlayer = p1(), p2()
   inRoom(function() room.current = turnPlayer end)
 
@@ -530,8 +530,8 @@ function Testqiao_jin_basic:testDuoqiNotFinishPhaseAndNeedsEmptyHand()
   lu.assertEquals(p:usedSkillTimes(DUOQI, Player.HistoryGame), 0)
 end
 
-function Testqiao_jin_basic:testDuoqiLimitedToOncePerGame()
-  local room = prepare("qiao_heg__jin014")
+function Testziqiao_jin_basic:testDuoqiLimitedToOncePerGame()
+  local room = prepare("ziqiao_heg__jin014")
   local p, turnPlayer = p1(), p2()
   FkTest.setNextReplies(p, { "1" })
   inRoom(function()
@@ -548,4 +548,4 @@ function Testqiao_jin_basic:testDuoqiLimitedToOncePerGame()
   lu.assertEquals(p:usedSkillTimes(DUOQI, Player.HistoryGame), 1)
 end
 
-return { name = "qiao_jin_basic" }
+return { name = "ziqiao_jin_basic" }

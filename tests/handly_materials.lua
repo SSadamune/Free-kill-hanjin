@@ -3,13 +3,13 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local client = __dofile("../../../tests/support/client_room.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
-local U = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
+local U = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin"
 
 local room, owner, other, ox, red, black, treasure, hidden
 local function run(fn) FkTest.runInRoom(fn) end
 
 local function prepare()
-  room = support.initQiaoRoom()
+  room = support.initZiqiaoRoom()
   owner, other = room.players[1], room.players[2]
   run(function()
     fixture.installBlankGenerals(room, "wu")
@@ -18,12 +18,12 @@ local function prepare()
       local ids = p:getCardIds("he")
       if #ids > 0 then room:moveCardTo(ids, Card.DiscardPile, nil, fk.ReasonJustMove, "test") end
     end
-    ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5).id
+    ox = room:printCard("ziqiao__wooden_ox", Card.Diamond, 5).id
     room:moveCardIntoEquip(owner, ox, "test", true, owner)
-    red = room:printCard("qiao__peach", Card.Diamond, 3).id
-    black = room:printCard("qiao__slash", Card.Club, 7).id
-    treasure = room:printCard("qiao__bronze_sparrow", Card.Heart, 2).id
-    hidden = room:printCard("qiao__peach", Card.Heart, 4).id
+    red = room:printCard("ziqiao__peach", Card.Diamond, 3).id
+    black = room:printCard("ziqiao__slash", Card.Club, 7).id
+    treasure = room:printCard("ziqiao__bronze_sparrow", Card.Heart, 2).id
+    hidden = room:printCard("ziqiao__peach", Card.Heart, 4).id
     owner:addToPile("$sa_carriage", { red, black, treasure }, false, "test")
     owner:addToPile("test_unrelated", { hidden }, false, "test")
   end)
@@ -31,7 +31,7 @@ local function prepare()
   lu.assertFalse(table.contains(owner:getHandlyIds(), hidden))
 end
 
-Testqiao_handly_materials = { setup = prepare, tearDown = support.clearRoom }
+Testziqiao_handly_materials = { setup = prepare, tearDown = support.clearRoom }
 
 local function checkMaterial(name, ids, result)
   local skill = Fk.skills[name]
@@ -45,11 +45,11 @@ local function checkMaterial(name, ids, result)
   lu.assertFalse(skill:cardFilter(owner, hidden, {}, {}), name)
 end
 
-function Testqiao_handly_materials:testOnlyUseBranchAllowsCargo()
-  local skill = Fk.skills["qiao__skill_wu006_1"]
+function Testziqiao_handly_materials:testOnlyUseBranchAllowsCargo()
+  local skill = Fk.skills["ziqiao__skill_wu006_1"]
   run(function()
     room:handleAddLoseSkills(owner, skill.name, nil, false, true)
-    local delayed = room:printCard("qiao__indulgence", Card.Heart, 6)
+    local delayed = room:printCard("ziqiao__indulgence", Card.Heart, 6)
     room:moveCardTo(delayed, Card.PlayerJudge, other, fk.ReasonJustMove, "test")
   end)
   client.run(room, function(players)
@@ -58,50 +58,50 @@ function Testqiao_handly_materials:testOnlyUseBranchAllowsCargo()
     handler:setup()
     handler:selectSkill(skill.name, { selected = true })
     lu.assertNotNil(handler.scene:getAllItems("CardItem")[red])
-    skill.interaction.data = "qiao__skill_wu006_1-use"
+    skill.interaction.data = "ziqiao__skill_wu006_1-use"
     lu.assertTrue(handler:cardValidity(red))
-    skill.interaction.data = "qiao__skill_wu006_1-discard"
+    skill.interaction.data = "ziqiao__skill_wu006_1-discard"
     lu.assertFalse(handler:cardValidity(red))
     handler:_finish()
   end)
-  lu.assertFalse(Fk.skills["qiao__skill_shu010_1_recast"]:cardFilter(owner, black, {}, {}))
+  lu.assertFalse(Fk.skills["ziqiao__skill_shu010_1_recast"]:cardFilter(owner, black, {}, {}))
 end
 
-function Testqiao_handly_materials:testJishi()
-  checkMaterial("qiao__skill_qun001_1", { red }, "peach")
+function Testziqiao_handly_materials:testJishi()
+  checkMaterial("ziqiao__skill_qun001_1", { red }, "peach")
 end
 
-function Testqiao_handly_materials:testLuanji()
-  local skill = Fk.skills["qiao__skill_qun004_1"]
+function Testziqiao_handly_materials:testLuanji()
+  local skill = Fk.skills["ziqiao__skill_qun004_1"]
   checkMaterial(skill.name, { red, black }, "archery_attack")
   lu.assertFalse(skill:cardFilter(owner, ox, {}, {}))
   lu.assertFalse(skill:cardFilter(owner, red, { red }, {}))
 end
 
-function Testqiao_handly_materials:testShuangxiong()
-  run(function() room:setPlayerMark(owner, "qiao_shuangxiong_color", "red") end)
-  checkMaterial("qiao__qun_cards_state", { black }, "duel")
+function Testziqiao_handly_materials:testShuangxiong()
+  run(function() room:setPlayerMark(owner, "ziqiao_shuangxiong_color", "red") end)
+  checkMaterial("ziqiao__qun_cards_state", { black }, "duel")
 end
 
-function Testqiao_handly_materials:testXingtu()
-  local skill = Fk.skills["#qiao__skill_jin001_2_active"]
+function Testziqiao_handly_materials:testXingtu()
+  local skill = Fk.skills["#ziqiao__skill_jin001_2_active"]
   lu.assertTrue(skill.handly_pile)
   lu.assertTrue(skill:cardFilter(owner, treasure, {}, {}))
   lu.assertFalse(skill:cardFilter(owner, red, {}, {}))
 end
 
-function Testqiao_handly_materials:testPozhu()
-  checkMaterial("qiao__skill_jin006_2", { red }, "unexpectation")
-  lu.assertFalse(Fk.skills["qiao__skill_jin006_2"]:cardFilter(owner, ox, {}, {}))
+function Testziqiao_handly_materials:testPozhu()
+  checkMaterial("ziqiao__skill_jin006_2", { red }, "unexpectation")
+  lu.assertFalse(Fk.skills["ziqiao__skill_jin006_2"]:cardFilter(owner, ox, {}, {}))
 end
 
-function Testqiao_handly_materials:testWuku()
-  run(function() U.recordUse(owner, Fk:cloneCard("qiao__slash")) end)
-  checkMaterial("qiao__skill_jin006_3", { treasure }, "slash")
+function Testziqiao_handly_materials:testWuku()
+  run(function() U.recordUse(owner, Fk:cloneCard("ziqiao__slash")) end)
+  checkMaterial("ziqiao__skill_jin006_3", { treasure }, "slash")
 end
 
-function Testqiao_handly_materials:testXiezhengRequiresBasicCard()
-  local name = "qiao__skill_jin003_2"
+function Testziqiao_handly_materials:testXiezhengRequiresBasicCard()
+  local name = "ziqiao__skill_jin003_2"
   local source = room.players[3]
   run(function()
     room:handleAddLoseSkills(source, name, nil, false, true)
@@ -125,9 +125,9 @@ local function retrial(name, exchange, onlyJinu)
   run(function()
     if onlyJinu then
       fixture.installDualGenerals(room, owner, {
-        main = "qiao_heg__jin076", deputy = "qiao_test__jin_2", kingdom = "jin",
+        main = "ziqiao_heg__jin076", deputy = "ziqiao_test__jin_2", kingdom = "jin",
       })
-      owner:addToPile("$qiao_nu_jinu", { black }, false, "test")
+      owner:addToPile("$ziqiao_nu_jinu", { black }, false, "test")
       room:moveCardTo(ox, Card.DiscardPile, nil, fk.ReasonJustMove, "test")
     end
     room:handleAddLoseSkills(owner, name, nil, false, true)
@@ -136,7 +136,7 @@ local function retrial(name, exchange, onlyJinu)
     lu.assertTrue(owner:isNude())
     lu.assertEquals(owner:getHandlyIds(), { black })
   end
-  local original = room:printCard("qiao__jink", Card.Heart, 2)
+  local original = room:printCard("ziqiao__jink", Card.Heart, 2)
   local judge = { who = other, reason = "test", pattern = "." }
   local seen = false
   fixture.withSkillRequests(room, name, {
@@ -156,20 +156,20 @@ local function retrial(name, exchange, onlyJinu)
 end
 
 -- 手、装均空时，不能因保护手牌信息的询问条件漏掉「弩」。
-function Testqiao_handly_materials:testGuidaoWithOnlyJinu()
-  retrial("qiao__skill_qun010_2", true, true)
+function Testziqiao_handly_materials:testGuidaoWithOnlyJinu()
+  retrial("ziqiao__skill_qun010_2", true, true)
 end
 
-function Testqiao_handly_materials:testYingshiWithOnlyJinu()
-  retrial("qiao__skill_wei002_2", false, true)
+function Testziqiao_handly_materials:testYingshiWithOnlyJinu()
+  retrial("ziqiao__skill_wei002_2", false, true)
 end
 
-function Testqiao_handly_materials:testGuidao()
-  retrial("qiao__skill_qun010_2", true)
+function Testziqiao_handly_materials:testGuidao()
+  retrial("ziqiao__skill_qun010_2", true)
 end
 
-function Testqiao_handly_materials:testYingshi()
-  retrial("qiao__skill_wei002_2", false)
+function Testziqiao_handly_materials:testYingshi()
+  retrial("ziqiao__skill_wei002_2", false)
 end
 
-return { name = "qiao_handly_materials" }
+return { name = "ziqiao_handly_materials" }

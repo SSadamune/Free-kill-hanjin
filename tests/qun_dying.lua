@@ -2,20 +2,20 @@
 --
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_support = __dofile("../../../tests/support/skill_test.lua")
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
 
-local HUATUO = "qiao_heg__qun001"
-local JIAXU = "qiao_heg__qun007"
-local JISHI = "qiao__skill_qun001_1"
-local WANSHA = "qiao__skill_qun007_1"
-local RULE = "qiao__qun_dying_rule"
+local HUATUO = "ziqiao_heg__qun001"
+local JIAXU = "ziqiao_heg__qun007"
+local JISHI = "ziqiao__skill_qun001_1"
+local WANSHA = "ziqiao__skill_qun007_1"
+local RULE = "ziqiao__qun_dying_rule"
 
-Testqiao_qun_dying = {}
-Testqiao_qun_dying.tearDown = support.clearRoom
+Testziqiao_qun_dying = {}
+Testziqiao_qun_dying.tearDown = support.clearRoom
 
-Testqiao_qun_dying.setup = function()
-  local room = support.initQiaoRoom()
+Testziqiao_qun_dying.setup = function()
+  local room = support.initZiqiaoRoom()
   FkTest.runInRoom(function()
     skill_support.installBlankGenerals(room, "qun")
     for _, player in ipairs(room.players) do
@@ -64,7 +64,7 @@ local function enterDying(room, who)
   end)
 end
 
-function Testqiao_qun_dying:testJishiDoesNotExchangeOrdinaryHuatuo()
+function Testziqiao_qun_dying:testJishiDoesNotExchangeOrdinaryHuatuo()
   local room, owner, victim = FkTest.room, p(1), p(2)
   local red
   inRoom(function()
@@ -74,14 +74,14 @@ function Testqiao_qun_dying:testJishiDoesNotExchangeOrdinaryHuatuo()
     lu.assertTrue(#Guest.guestKingdoms(HUATUO) > 0)
     lu.assertFalse(Guest.enteredAsGuest(room, HUATUO))
     skill_support.installDualGenerals(room, owner, {
-      main = HUATUO, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = HUATUO, deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     skill_support.installDualGenerals(room, victim, {
-      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     room:setCurrent(victim)
     room:setPlayerProperty(victim, "hp", 0)
-    red = give(room, owner, "qiao__jink")
+    red = give(room, owner, "ziqiao__jink")
   end)
   FkTest.setNextReplies(owner, { { card = { skill = JISHI, subcards = { red } }, targets = { victim.id } } })
   local asks = 0
@@ -98,13 +98,13 @@ end
 
 -- 济世：红色装备牌当【桃】救起濒死，濒死结束后首次跨势力交换华佗 --------
 
-function Testqiao_qun_dying:testJishiDescriptionFollowsRoomSetting()
+function Testziqiao_qun_dying:testJishiDescriptionFollowsRoomSetting()
   local room = FkTest.room
   local rescue = "你可以将红色牌当【桃】对濒死角色使用"
   local exchange = "，此濒死结算后，若此武将为客将，与你势力不同的角色依次选择是否用一个武将交换此武将"
   inRoom(function()
     for _, enabled in ipairs({ true, false }) do
-      room.settings.qiao_guest_replacement = enabled
+      room.settings.ziqiao_guest_replacement = enabled
       local expected = rescue .. (enabled and exchange or "") .. "。"
       lu.assertEquals(Fk:getDescription(JISHI, "zh_CN"), expected)
       lu.assertEquals(Fk:getDescription(JISHI, "zh_CN", p(1)), expected)
@@ -112,7 +112,7 @@ function Testqiao_qun_dying:testJishiDescriptionFollowsRoomSetting()
   end)
 end
 
-function Testqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnce()
+function Testziqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnce()
   local room = FkTest.room
   local owner, exchanged, later = p(1), p(2), p(3)
   local exchangedMain
@@ -125,19 +125,19 @@ function Testqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnc
     lu.assertFalse(Guest.enteredAsGuest(room, HUATUO), "以原势力自由选将不取得客将身份")
     Guest.recordEntry(room, HUATUO, "wu")
     skill_support.installDualGenerals(room, owner, {
-      main = HUATUO, deputy = "qiao_test__wu_2", kingdom = "wu",
+      main = HUATUO, deputy = "ziqiao_test__wu_2", kingdom = "wu",
     })
     skill_support.installDualGenerals(room, exchanged, {
-      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     -- 第三名不同势力角色用于验证“首次成功交换即止”，不为他提供华佗。
     skill_support.installDualGenerals(room, later, {
-      main = "qiao_test__shu_1", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_test__shu_1", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     for _, player in ipairs(room.players) do
       if player ~= owner and player ~= exchanged and player ~= later then
         skill_support.installDualGenerals(room, player, {
-          main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun",
+          main = "ziqiao_test__qun_1", deputy = "ziqiao_test__qun_2", kingdom = "qun",
         })
       end
     end
@@ -145,7 +145,7 @@ function Testqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnc
     -- 从救人的华佗开始行动顺序：其后的交换者先于第三名不同势力角色。
     room:setCurrent(owner)
     room:setPlayerProperty(exchanged, "hp", 0)
-    redEquip = placeEquip(room, owner, "qiao__chitu", Card.Heart, 5)
+    redEquip = placeEquip(room, owner, "ziqiao__chitu", Card.Heart, 5)
   end)
 
   -- 济世：红色装备牌作为唯一的【桃】来源；救援后立即进入客将交换询问。
@@ -153,9 +153,9 @@ function Testqiao_qun_dying:testJishiSavesWithRedEquipmentThenExchangesHuatuoOnc
     { card = { skill = JISHI, subcards = { redEquip } }, targets = { exchanged.id } },
   })
   -- AskForChoices 的回复体是选项表；裸字符串会被 askToChoices 当作非法回复取消。
-  FkTest.setNextReplies(exchanged, { { "#qiao__skill_qun001_1-main" } })
+  FkTest.setNextReplies(exchanged, { { "#ziqiao__skill_qun001_1-main" } })
   -- 若错误地在首次成功后继续询问，这张牌会被换给原持有者。
-  FkTest.setNextReplies(later, { { "#qiao__skill_qun001_1-main" } })
+  FkTest.setNextReplies(later, { { "#ziqiao__skill_qun001_1-main" } })
   enterDying(room, exchanged)
 
   lu.assertEquals(exchanged.hp, 1)
@@ -170,7 +170,7 @@ end
 
 -- 济世：原文只写“此濒死结算后”，未救活也处理仍有效的来源交换 ---------------
 
-function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
+function Testziqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
   local room = FkTest.room
   local owner, victim, candidate = p(1), p(2), p(3)
   local redEquip, candidateMain
@@ -179,20 +179,20 @@ function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
     clearAll(room)
     Guest.store(room, { [HUATUO] = Guest.resolve(HUATUO, { "wei", "shu", "wu" }, true) })
     skill_support.installDualGenerals(room, owner, {
-      main = "qiao_test__wu_1", deputy = "qiao_test__wu_2", kingdom = "wu",
+      main = "ziqiao_test__wu_1", deputy = "ziqiao_test__wu_2", kingdom = "wu",
     })
     lu.assertTrue(Change.changeTo(room, owner, false, HUATUO))
     lu.assertTrue(Guest.enteredAsGuest(room, HUATUO))
     skill_support.installDualGenerals(room, victim, {
-      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     skill_support.installDualGenerals(room, candidate, {
-      main = "qiao_test__shu_1", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_test__shu_1", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     for _, player in ipairs(room.players) do
       if player ~= owner and player ~= victim and player ~= candidate then
         skill_support.installDualGenerals(room, player, {
-          main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun",
+          main = "ziqiao_test__qun_1", deputy = "ziqiao_test__qun_2", kingdom = "qun",
         })
       end
     end
@@ -200,7 +200,7 @@ function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
     room:setCurrent(owner)
     -- 一张济世【桃】只回复1点：-1 → 0，仍濒死，随后死亡，交换照常处理。
     room:setPlayerProperty(victim, "hp", -1)
-    redEquip = placeEquip(room, owner, "qiao__chitu", Card.Heart, 6)
+    redEquip = placeEquip(room, owner, "ziqiao__chitu", Card.Heart, 6)
   end)
 
   FkTest.setNextReplies(owner, {
@@ -210,7 +210,7 @@ function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
   for index = 2, #room.players do
     local player = p(index)
     if player == candidate then
-      FkTest.setNextReplies(player, { "", { "#qiao__skill_qun001_1-main" } })
+      FkTest.setNextReplies(player, { "", { "#ziqiao__skill_qun001_1-main" } })
     else
       FkTest.setNextReplies(player, { "", "" })
     end
@@ -224,7 +224,7 @@ function Testqiao_qun_dying:testJishiStillExchangesWhenDyingPlayerDies()
   lu.assertFalse(owner:hasSkill(JISHI))
 end
 
-function Testqiao_qun_dying:testWanshaOwnerCanSaveWithPeach()
+function Testziqiao_qun_dying:testWanshaOwnerCanSaveWithPeach()
   local room = FkTest.room
   local other, jiaxu, victim = p(1), p(2), p(3)
   local otherPeach, jiaxuPeach
@@ -232,13 +232,13 @@ function Testqiao_qun_dying:testWanshaOwnerCanSaveWithPeach()
   inRoom(function()
     clearAll(room)
     skill_support.installDualGenerals(room, jiaxu, {
-      main = JIAXU, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = JIAXU, deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     room:setCurrent(jiaxu)
     jiaxu.phase = Player.Play
     room:setPlayerProperty(victim, "hp", 0)
-    otherPeach = give(room, other, "qiao__peach", Card.Heart, 4)
-    jiaxuPeach = give(room, jiaxu, "qiao__peach", Card.Heart, 5)
+    otherPeach = give(room, other, "ziqiao__peach", Card.Heart, 4)
+    jiaxuPeach = give(room, jiaxu, "ziqiao__peach", Card.Heart, 5)
   end)
 
   FkTest.setNextReplies(jiaxu, { { card = jiaxuPeach, targets = { victim.id } } })
@@ -250,19 +250,19 @@ function Testqiao_qun_dying:testWanshaOwnerCanSaveWithPeach()
   lu.assertFalse(table.contains(jiaxu:getCardIds("h"), jiaxuPeach))
   -- 本次濒死结束后限制清理，不延续到下一次。
   inRoom(function()
-    lu.assertFalse(other:isProhibited(victim, Fk:cloneCard("qiao__peach")))
+    lu.assertFalse(other:isProhibited(victim, Fk:cloneCard("ziqiao__peach")))
   end)
 end
 
-function Testqiao_qun_dying:testWanshaBystanderRemainsBlockedUntilOuterDyingEnds()
+function Testziqiao_qun_dying:testWanshaBystanderRemainsBlockedUntilOuterDyingEnds()
   local room, jiaxu, victim, other = FkTest.room, p(2), p(3), p(4)
   local completed = inRoom(function()
     skill_support.installDualGenerals(room, jiaxu, {
-      main = JIAXU, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = JIAXU, deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     room:setCurrent(jiaxu)
     jiaxu.phase = Player.Play
-    local peach = Fk:cloneCard("qiao__peach")
+    local peach = Fk:cloneCard("ziqiao__peach")
     local outer = DyingData:new { who = victim }
     room.logic:trigger(fk.EnterDying, victim, outer)
     lu.assertTrue(other:isProhibited(victim, peach))
@@ -282,7 +282,7 @@ end
 
 -- 完杀：濒死角色本人使用自己的【桃】自救不受限制 ----------------------------
 
-function Testqiao_qun_dying:testWanshaAllowsDyingPlayerOwnPeach()
+function Testziqiao_qun_dying:testWanshaAllowsDyingPlayerOwnPeach()
   local room = FkTest.room
   local jiaxu, victim = p(2), p(3)
   local victimPeach
@@ -290,11 +290,11 @@ function Testqiao_qun_dying:testWanshaAllowsDyingPlayerOwnPeach()
   inRoom(function()
     clearAll(room)
     skill_support.installDualGenerals(room, jiaxu, {
-      main = JIAXU, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = JIAXU, deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     room:setCurrent(jiaxu)
     room:setPlayerProperty(victim, "hp", 0)
-    victimPeach = give(room, victim, "qiao__peach", Card.Heart, 6)
+    victimPeach = give(room, victim, "ziqiao__peach", Card.Heart, 6)
   end)
 
   FkTest.setNextReplies(victim, {
@@ -309,7 +309,7 @@ end
 
 -- 完杀：不在贾诩回合时不产生用桃限制 ---------------------------------------
 
-function Testqiao_qun_dying:testWanshaInactiveOutsideJiaxuTurn()
+function Testziqiao_qun_dying:testWanshaInactiveOutsideJiaxuTurn()
   local room = FkTest.room
   local other, jiaxu, victim = p(1), p(2), p(3)
   local otherPeach
@@ -317,11 +317,11 @@ function Testqiao_qun_dying:testWanshaInactiveOutsideJiaxuTurn()
   inRoom(function()
     clearAll(room)
     skill_support.installDualGenerals(room, jiaxu, {
-      main = JIAXU, deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = JIAXU, deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     room:setCurrent(other)
     room:setPlayerProperty(victim, "hp", 0)
-    otherPeach = give(room, other, "qiao__peach", Card.Heart, 7)
+    otherPeach = give(room, other, "ziqiao__peach", Card.Heart, 7)
   end)
 
   FkTest.setNextReplies(other, {
@@ -334,4 +334,4 @@ function Testqiao_qun_dying:testWanshaInactiveOutsideJiaxuTurn()
   lu.assertFalse(table.contains(other:getCardIds("h"), otherPeach))
 end
 
-return { name = "qiao_qun_dying" }
+return { name = "ziqiao_qun_dying" }

@@ -1,4 +1,4 @@
-local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
+local Visibility = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_visibility"
 
 return function(suite, scenario, give, _, keepPublicOpponents)
   -- 并州狼骑：对方无手牌时，一张实体【杀】即可让【决斗】落在其身上。
@@ -6,19 +6,19 @@ return function(suite, scenario, give, _, keepPublicOpponents)
     scenario(function(room, player, enemy)
       keepPublicOpponents(room, player, enemy)
       player.serverplayer:setState(fk.Player_Robot)
-      local name = "qiao__retinue_skill_bingzhou_langqi"
+      local name = "ziqiao__retinue_skill_bingzhou_langqi"
       room:handleAddLoseSkills(player, name, nil, false, true)
       room:setPlayerProperty(enemy, "hp", 2)
       local enemyHand = enemy:getCardIds("h")
       if #enemyHand > 0 then room:throwCard(enemyHand, "test", enemy, enemy) end
-      give(room, player, "qiao__slash")
-      give(room, player, "qiao__jink")
+      give(room, player, "ziqiao__slash")
+      give(room, player, "ziqiao__jink")
       local action = Request:new(player, "PlayCard"):getResult(player)
       lu.assertEquals(action.card.skill, name)
       lu.assertEquals(action.targets, { enemy.id })
       room:handleUseCardReply(player, action)
       lu.assertEquals(enemy.hp, 1)
-      lu.assertEquals(player:getMark("qiao_bingzhou_direct-phase"), 1)
+      lu.assertEquals(player:getMark("ziqiao_bingzhou_direct-phase"), 1)
     end)
   end
 
@@ -26,14 +26,14 @@ return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testXiyuanjunLocksEnemyHandOnly()
     scenario(function(room, player, enemy, ally)
       player.serverplayer:setState(fk.Player_Robot)
-      local name = "qiao__retinue_skill_xiyuanjun"
+      local name = "ziqiao__retinue_skill_xiyuanjun"
       room:handleAddLoseSkills(player, name, nil, false, true)
       for _, actor in ipairs(room.players) do
         local hand = actor:getCardIds("h")
         if actor ~= ally and #hand > 0 then room:throwCard(hand, "test", actor, actor) end
       end
-      local enemyCard = give(room, enemy, "qiao__peach")
-      local allyCard = give(room, ally, "qiao__jink")
+      local enemyCard = give(room, enemy, "ziqiao__peach")
+      local allyCard = give(room, ally, "ziqiao__jink")
       ally.phase = Player.Play
       room.current = ally
       room.logic:trigger(fk.EventPhaseStart, ally, {})
@@ -47,14 +47,14 @@ return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testMushunTakesHighValueDiscardAndSetsPenalty()
     scenario(function(room, player)
       player.serverplayer:setState(fk.Player_Robot)
-      local name = "qiao__retinue_skill_mushun"
+      local name = "ziqiao__retinue_skill_mushun"
       room:handleAddLoseSkills(player, name, nil, false, true)
       player.hp = 3
-      local peach = give(room, player, "qiao__peach")
+      local peach = give(room, player, "ziqiao__peach")
       room:throwCard(peach, "test", player, player)
       lu.assertEquals(room:getCardOwner(peach.id).id, player.id)
       lu.assertEquals(player:getMark(name .. "-used-turn"), 1)
-      lu.assertEquals(player:getMark("qiao_mushun_punish-turn"), 1)
+      lu.assertEquals(player:getMark("ziqiao_mushun_punish-turn"), 1)
     end)
   end
 
@@ -62,13 +62,13 @@ return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testBaimaTakesPublicEquipmentAfterJink()
     scenario(function(room, player, enemy)
       player.serverplayer:setState(fk.Player_Robot)
-      local name = "qiao__retinue_skill_baima_yicong"
+      local name = "ziqiao__retinue_skill_baima_yicong"
       room:handleAddLoseSkills(player, name, nil, false, true)
       local enemyHand = enemy:getCardIds("h")
       if #enemyHand > 0 then room:throwCard(enemyHand, "test", enemy, enemy) end
-      give(room, player, "qiao__jink")
-      local slash = give(room, enemy, "qiao__slash")
-      local armor = give(room, enemy, "qiao__nioh_shield")
+      give(room, player, "ziqiao__jink")
+      local slash = give(room, enemy, "ziqiao__slash")
+      local armor = give(room, enemy, "ziqiao__nioh_shield")
       room:moveCardTo(armor, Card.PlayerEquip, enemy, fk.ReasonPut)
       room:useCard { from = enemy, tos = { player }, card = Fk:getCardById(slash.id) }
       lu.assertEquals(room:getCardOwner(armor.id).id, player.id)
@@ -79,16 +79,16 @@ return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testWenhuDiscardsJudgeZoneAndDealsDuelDamage()
     scenario(function(room, player, enemy)
       player.serverplayer:setState(fk.Player_Robot)
-      local name = "qiao__retinue_skill_wenhu"
+      local name = "ziqiao__retinue_skill_wenhu"
       room:handleAddLoseSkills(player, name, nil, false, true)
       local enemyHand = enemy:getCardIds("h")
       if #enemyHand > 0 then room:throwCard(enemyHand, "test", enemy, enemy) end
       room:setPlayerProperty(enemy, "hp", 3)
-      local delay = give(room, player, "qiao__indulgence")
+      local delay = give(room, player, "ziqiao__indulgence")
       room:moveCardTo(delay, Card.PlayerJudge, player, fk.ReasonPut)
       local action = Request:new(player, "PlayCard"):getResult(player)
       lu.assertEquals(action.card.skill, name)
-      lu.assertEquals(action.interaction_data, "#qiao__retinue_skill_wenhu-judge")
+      lu.assertEquals(action.interaction_data, "#ziqiao__retinue_skill_wenhu-judge")
       room:handleUseCardReply(player, action)
       lu.assertEquals(room:getCardArea(delay.id), Card.DiscardPile)
       lu.assertEquals(enemy.hp, 2)
@@ -102,17 +102,17 @@ return function(suite, scenario, give, _, keepPublicOpponents)
         if target ~= enemy and player.ai:isEnemy(target) then room:setPlayerProperty(target, "kingdom", "unknown") end
       end
       player.serverplayer:setState(fk.Player_Robot)
-      local name = "qiao__retinue_skill_wenhu"
+      local name = "ziqiao__retinue_skill_wenhu"
       room:handleAddLoseSkills(player, name, nil, false, true)
       local enemyHand = enemy:getCardIds("h")
       if #enemyHand > 0 then room:throwCard(enemyHand, "test", enemy, enemy) end
       room:setPlayerProperty(enemy, "hp", 2)
-      local equipped = give(room, player, "qiao__nioh_shield")
+      local equipped = give(room, player, "ziqiao__nioh_shield")
       room:moveCardTo(equipped, Card.PlayerEquip, player, fk.ReasonPut)
-      local cheap = give(room, player, "qiao__nioh_shield")
+      local cheap = give(room, player, "ziqiao__nioh_shield")
       local action = Request:new(player, "PlayCard"):getResult(player)
       lu.assertEquals(action.card.skill, name)
-      lu.assertEquals(action.interaction_data, "#qiao__retinue_skill_wenhu-hand")
+      lu.assertEquals(action.interaction_data, "#ziqiao__retinue_skill_wenhu-hand")
       room:handleUseCardReply(player, action)
       lu.assertEquals(room:getCardArea(cheap.id), Card.DiscardPile)
       lu.assertEquals(enemy.hp, 1)

@@ -6,7 +6,7 @@
 
 ## 白马义从
 
-- **标识与依据**：`qiao__retinue_skill_baima_yicong`；[源码](../../../../../pkg/qiao_generals/skills/retinue_skill_baima_yicong.lua)；[标准翼从表](../../../../rules/standard-generals.md#翼从)与[统领与翼从](../../../../rules/commander-retinue.md)。
+- **标识与依据**：`ziqiao__retinue_skill_baima_yicong`；[源码](../../../../../pkg/ziqiao_generals/skills/retinue_skill_baima_yicong.lua)；[标准翼从表](../../../../rules/standard-generals.md#翼从)与[统领与翼从](../../../../rules/commander-retinue.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L3019)的统领条目。
 

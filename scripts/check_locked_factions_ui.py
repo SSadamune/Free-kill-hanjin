@@ -35,11 +35,11 @@ singletons = {
     'Config': '''
   property int preferedPlayerNum: 8
   property int preferredTimeout: 30
-  readonly property int qiaoOperationTimeout: preferredTimeout
-  property bool qiaoConsoleStart: false
-  property int qiaoConsoleTimeout: -1
+  readonly property int ziqiaoOperationTimeout: preferredTimeout
+  property bool ziqiaoConsoleStart: false
+  property int ziqiaoConsoleTimeout: -1
   property int roomTimeout: 29
-  property string preferedMode: "qiao_free_mode"
+  property string preferedMode: "ziqiao_free_mode"
   property string headerName: ""
   property bool hideScreenName: false
   property var serverHiddenPacks: []
@@ -63,7 +63,7 @@ singletons = {
   function tr(label) {
     return TRANSLATIONS[label] ?? ({
       "Player num": "房间人数",
-      qiao_locked_game_rule: "游戏规则", "Enable free assign": "自由选将", "$RoomName": "%1",
+      ziqiao_locked_game_rule: "游戏规则", "Enable free assign": "自由选将", "$RoomName": "%1",
     })[label] ?? (label === undefined ? "" : String(label));
   }
   function hasTranslate(label) {
@@ -74,17 +74,17 @@ singletons = {
   }
   property int invalidModeQueries: 0
   function hasMode(mode) {
-    return ["qiao_heg_mode", "qiao_free_mode", "qiao_locked_landlord",
-      "qiao_locked_2v2", "qiao_locked_human_vs_ai"].includes(mode);
+    return ["ziqiao_heg_mode", "ziqiao_free_mode", "ziqiao_locked_landlord",
+      "ziqiao_locked_2v2", "ziqiao_locked_human_vs_ai"].includes(mode);
   }
   function fixedCapacity(mode) {
-    return ({ qiao_locked_landlord: 3, qiao_locked_2v2: 4 })[mode] ?? 0;
+    return ({ ziqiao_locked_landlord: 3, ziqiao_locked_2v2: 4 })[mode] ?? 0;
   }
   function fn(code) {
     if (code.includes("Fk.package_names")) return () => [
-      { name: "qiao_mode", modes: ["qiao_heg_mode", "qiao_free_mode"].map(name => ({ name })) },
-      { name: "qiao_locked_modes", modes: ["qiao_locked_landlord", "qiao_locked_2v2",
-        "qiao_locked_human_vs_ai"].map(name => ({ name })) },
+      { name: "ziqiao_mode", modes: ["ziqiao_heg_mode", "ziqiao_free_mode"].map(name => ({ name })) },
+      { name: "ziqiao_locked_modes", modes: ["ziqiao_locked_landlord", "ziqiao_locked_2v2",
+        "ziqiao_locked_human_vs_ai"].map(name => ({ name })) },
     ];
     if (code === "GetUIDataOfSettings") return (mode, cfg, board) => {
       if (!hasMode(mode)) {
@@ -93,10 +93,10 @@ singletons = {
       }
       const group = { _qml: { name: "PreferenceGroup" }, _needcopy: true, _children: [] };
       const properties = { _qml: { ext: "GameProperties" }, _needcopy: true, _children: [] };
-      const locked = mode.startsWith("qiao_locked_");
+      const locked = mode.startsWith("ziqiao_locked_");
       if (board) {
         properties.title = "Properties";
-        if (mode === "qiao_free_mode") properties._children.push({
+        if (mode === "ziqiao_free_mode") properties._children.push({
           _qml: { name: "SpinRow" }, _settingsKey: "luckTime", _children: [],
           title: "Luck Card Times", from: 0, to: 999,
         });
@@ -108,47 +108,47 @@ singletons = {
       }
       properties.selectionSettings = true;
       properties._children = [
-        { _qml: { name: "SpinRow" }, _settingsKey: "qiao_offer_count", _children: [],
-          title: "qiao_offer_count", from: locked ? 2 : 5, to: locked ? 6 : 12, editable: true,
-          value: cfg._mode.qiao_offer_count ?? (locked ? 5 : 7) },
+        { _qml: { name: "SpinRow" }, _settingsKey: "ziqiao_offer_count", _children: [],
+          title: "ziqiao_offer_count", from: locked ? 2 : 5, to: locked ? 6 : 12, editable: true,
+          value: cfg._mode.ziqiao_offer_count ?? (locked ? 5 : 7) },
         { _qml: { name: "SpinRow" }, _settingsKey: "generalTimeout", _children: [],
           title: "Choose General timeout", from: 10, to: 300, editable: true,
           value: cfg._mode.generalTimeout ?? 90 },
       ];
       if (!locked) {
-        const key = "qiao_lord_ascension_policy";
-        const policies = ["qiao_lord_ascension_enabled", "qiao_lord_ascension_first_only",
-          "qiao_lord_ascension_disabled", "qiao_lord_ascension_by_bans"];
-        const free = mode === "qiao_free_mode";
+        const key = "ziqiao_lord_ascension_policy";
+        const policies = ["ziqiao_lord_ascension_enabled", "ziqiao_lord_ascension_first_only",
+          "ziqiao_lord_ascension_disabled", "ziqiao_lord_ascension_by_bans"];
+        const free = mode === "ziqiao_free_mode";
         const value = cfg._mode[key] ?? (free ? policies[3] : true);
         const row = { _qml: free ? { ext: "ModeChoiceRow" } : { name: "SwitchRow" }, _settingsKey: key,
-          _children: [], title: "qiao_lord_ascension", value };
+          _children: [], title: "ziqiao_lord_ascension", value };
         if (free) row.model = policies;
         else row.subTitle = "help: " + policies[value ? 0 : 2];
         group._children.push(row);
       }
-      if (mode === "qiao_free_mode" || mode === "qiao_locked_human_vs_ai") {
-        const key = "qiao_late_seat_compensation";
-        const model = ["qiao_late_seat_none", "qiao_late_seat_luck_card", "qiao_late_seat_dianhou"];
+      if (mode === "ziqiao_free_mode" || mode === "ziqiao_locked_human_vs_ai") {
+        const key = "ziqiao_late_seat_compensation";
+        const model = ["ziqiao_late_seat_none", "ziqiao_late_seat_luck_card", "ziqiao_late_seat_dianhou"];
         group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
           _children: [], title: key, model, value: cfg._mode[key] ?? model[0] });
       }
-      if (mode === "qiao_locked_human_vs_ai") {
-        const key = "qiao_ai_human_hostility";
-        const model = ["qiao_hostility_slight", "qiao_hostility_medium",
-          "qiao_hostility_high", "qiao_hostility_crisis"];
+      if (mode === "ziqiao_locked_human_vs_ai") {
+        const key = "ziqiao_ai_human_hostility";
+        const model = ["ziqiao_hostility_slight", "ziqiao_hostility_medium",
+          "ziqiao_hostility_high", "ziqiao_hostility_crisis"];
         group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
           _children: [], title: key, model, value: cfg._mode[key] ?? model[1] });
       }
       const ruleSwitches = [];
-      if (mode === "qiao_locked_landlord" || mode === "qiao_locked_2v2") {
-        const key = "qiao_locked_opening_kingdom";
+      if (mode === "ziqiao_locked_landlord" || mode === "ziqiao_locked_2v2") {
+        const key = "ziqiao_locked_opening_kingdom";
         ruleSwitches.push({ _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
           title: key, value: cfg._mode[key] ?? false, subTitle: "help: " + key });
       }
       for (const [key, defaultValue, offHelp] of [
-        ["qiao_guest_replacement", true, "qiao_guest_replacement_disabled_help"],
-        ...(mode === "qiao_heg_mode" ? [["qiao_faction_ban_enabled", true, "qiao_faction_ban_disabled_help"]] : []),
+        ["ziqiao_guest_replacement", true, "ziqiao_guest_replacement_disabled_help"],
+        ...(mode === "ziqiao_heg_mode" ? [["ziqiao_faction_ban_enabled", true, "ziqiao_faction_ban_disabled_help"]] : []),
       ]) {
         const value = cfg._mode[key] ?? defaultValue;
         ruleSwitches.push({ _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
@@ -159,20 +159,20 @@ singletons = {
         modeName: mode, lockedMode: locked, fixedCapacity: fixedCapacity(mode),
         description: INTRO_TEXT[mode] };
       const rows = [intro, group, properties];
-      if (mode === "qiao_locked_landlord") {
-        rows.push({ _qml: { name: "PreferenceGroup" }, title: "qiao_landlord_privileges",
+      if (mode === "ziqiao_locked_landlord") {
+        rows.push({ _qml: { name: "PreferenceGroup" }, title: "ziqiao_landlord_privileges",
           _needcopy: true, _children: [
-            ["qiao_landlord_skills", true], ["qiao_landlord_wild_mark", false],
-            ["qiao_landlord_extra_skill", false],
+            ["ziqiao_landlord_skills", true], ["ziqiao_landlord_wild_mark", false],
+            ["ziqiao_landlord_extra_skill", false],
           ].map(([key, fallback]) => ({
             _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
             title: key, value: cfg._mode[key] ?? fallback,
           })) });
-        const key = "qiao_landlord_extra_offers";
+        const key = "ziqiao_landlord_extra_offers";
         rows[rows.length - 1]._children.unshift({ _qml: { name: "SpinRow" }, _settingsKey: key, _children: [],
           title: key, value: cfg._mode[key] ?? 2, from: 0, to: 3, editable: true });
-        rows.push({ _qml: { name: "PreferenceGroup" }, title: "qiao_farmer_privileges",
-          _needcopy: true, _children: ["qiao_farmer_dianhou", "qiao_farmer_retinue", "qiao_farmer_share_hand"].map(key => ({
+        rows.push({ _qml: { name: "PreferenceGroup" }, title: "ziqiao_farmer_privileges",
+          _needcopy: true, _children: ["ziqiao_farmer_dianhou", "ziqiao_farmer_retinue", "ziqiao_farmer_share_hand"].map(key => ({
             _qml: { name: "SwitchRow" }, _settingsKey: key, _children: [],
             title: key, value: cfg._mode[key] ?? false,
           })) });
@@ -186,14 +186,14 @@ singletons = {
       }
       const capacity = fixedCapacity(mode);
       return capacity ? { playerNums: [capacity], minPlayer: capacity, maxPlayer: capacity } :
-        { minPlayer: 2, maxPlayer: mode === "qiao_locked_human_vs_ai" ? 10 : 8 };
+        { minPlayer: 2, maxPlayer: mode === "ziqiao_locked_human_vs_ai" ? 10 : 8 };
     };
     if (code.includes("mode:feasible")) return (mode, cfg) => {
       if (!hasMode(mode)) return false;
-      if (!mode.startsWith("qiao_locked_")) return true;
+      if (!mode.startsWith("ziqiao_locked_")) return true;
       const capacity = fixedCapacity(mode);
       const validCount = capacity ? cfg.playerNum === capacity : cfg.playerNum >= 2 && cfg.playerNum <= 10;
-      return validCount && !cfg.qiaoLockedBanScheme?.normalPkg?.qiao;
+      return validCount && !cfg.ziqiaoLockedBanScheme?.normalPkg?.["ziqiao_hanjin"];
     };
     if (code.includes("getBoardGame")) return () => "lunarltk";
     if (code.includes(" ~= nil")) return hasMode;
@@ -252,8 +252,8 @@ ApplicationWindow {
   }
 
   function checkSelectionControls(offers, timeout, count, seconds) {
-    const properties = find(createRoom, item => item.objectName === "qiaoGameProperties");
-    const selection = find(properties, item => item.objectName === "qiaoSelectionSettings");
+    const properties = find(createRoom, item => item.objectName === "ziqiaoGameProperties");
+    const selection = find(properties, item => item.objectName === "ziqiaoSelectionSettings");
     check(offers.parent === selection && timeout.parent === selection,
       "selection controls belong to the game properties section");
     check(offers.editable && timeout.editable && offers.value === count && timeout.value === seconds,
@@ -309,7 +309,7 @@ ApplicationWindow {
               "creation should send the fallback mode");
           }
           Db.saveModeSettings("lunarltk", { enableFreeAssign: true, generalNum: 3, generalTimeout: 10, luckTime: 1 });
-          Db.saveModeSettings("lunarltk:qiao_locked_landlord", { generalTimeout: 45 });
+          Db.saveModeSettings("lunarltk:ziqiao_locked_landlord", { generalTimeout: 45 });
           sidebar.currentIndex = 1;
         } else if (phase === 1) {
           check(find(createRoom, item => item.text === "国战平行时空"), "missing parallel category");
@@ -320,7 +320,7 @@ ApplicationWindow {
           switchMode("斗地主");
           sidebar.currentIndex = 2;
         } else if (phase === 2) {
-          checkIntro(intro, "qiao_locked_landlord");
+          checkIntro(intro, "ziqiao_locked_landlord");
           check(find(createRoom, item => item.title === "游戏规则") === null, "old rule selection still present");
           check(freeAssign === null, "locked mode should not display free assignment");
           check(ascension === null, "locked mode should not display an ascension setting");
@@ -332,7 +332,7 @@ ApplicationWindow {
           confirm.clicked();
           check(ClientInstance.lastRequest[0] === "CreateRoom" && ClientInstance.lastRequest[1][1] === 3,
             "native CreateRoom request should send capacity 3");
-          check(ClientInstance.lastRequest[1][3]._mode.qiao_offer_count === 5 &&
+          check(ClientInstance.lastRequest[1][3]._mode.ziqiao_offer_count === 5 &&
             ClientInstance.lastRequest[1][3]._mode.generalTimeout === 45,
             "native request should include both the default and saved selection values");
           checkRoomSummary(ClientInstance.lastRequest[1][3], 5, 45);
@@ -358,7 +358,7 @@ ApplicationWindow {
           wildMark.clicked();
           switchMode("2v2");
         } else if (phase === 3) {
-          checkIntro(intro, "qiao_locked_2v2");
+          checkIntro(intro, "ziqiao_locked_2v2");
           check(!opening.checked && offers.to === 6, "2v2 settings must be independent");
           check(!extraOffers && !extraSkills && !wildMark && !ban, "2v2 should omit landlord options and faction ban");
           check(!extraSkill && !dianhou && !retinue && !shareHand, "2v2 should omit all new privileges");
@@ -368,9 +368,9 @@ ApplicationWindow {
           confirm.clicked();
           check(ClientInstance.lastRequest[0] === "CreateRoom" && ClientInstance.lastRequest[1][1] === 4,
             "native CreateRoom request should send capacity 4");
-          check(ClientInstance.lastRequest[1][3].gameMode === "qiao_locked_2v2",
+          check(ClientInstance.lastRequest[1][3].gameMode === "ziqiao_locked_2v2",
             "native CreateRoom request should send the selected mode");
-          Config.curScheme.normalPkg.qiao = ["qiao_heg__wei001"];
+          Config.curScheme.normalPkg.ziqiao_hanjin = ["ziqiao_heg__wei001"];
           Config.curSchemeChanged();
         } else if (phase === 4) {
           check(!confirm.enabled, "an infeasible ban scheme should disable room creation");
@@ -379,7 +379,7 @@ ApplicationWindow {
           check(confirm.enabled, "restoring a feasible scheme should re-enable room creation");
           switchMode("平行全时空");
         } else if (phase === 6) {
-          checkIntro(intro, "qiao_free_mode");
+          checkIntro(intro, "ziqiao_free_mode");
           check(playerCount.enabled, "switching away should release the spinner");
           check(freeAssign?.enabled && freeAssign.suffixLoader.item.checked,
             "switching away should restore the saved free assignment setting");
@@ -406,7 +406,7 @@ ApplicationWindow {
           seatChoices.activated(2);
           check(seatChoices.displayText === "殿后标记" &&
             compensation.subTitle === "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 枚殿后标记。" &&
-            Db.getModeSettings("lunarltk:qiao_free_mode").qiao_late_seat_compensation === "qiao_late_seat_dianhou",
+            Db.getModeSettings("lunarltk:ziqiao_free_mode").ziqiao_late_seat_compensation === "ziqiao_late_seat_dianhou",
             "seat compensation should describe and save the Dianhou choice");
           const luck = find(createRoom, item => item.title === "Luck Card Times");
           check(luck?.parent === offers.parent.parent && luck.value === 1,
@@ -415,26 +415,26 @@ ApplicationWindow {
           check(createRoom.config.playerNum === 6, "the other mode should allow manual capacity");
           switchMode("斗地主");
         } else if (phase === 7) {
-          checkIntro(intro, "qiao_locked_landlord");
+          checkIntro(intro, "ziqiao_locked_landlord");
           checkSelectionControls(offers, timeout, 4, 55);
           check(!playerCount.enabled && playerCount.value === 3, "switching back should restore capacity 3");
           check(extraOffers.value === 3 && opening.checked && !extraSkills.checked && wildMark.checked,
             "landlord settings should persist");
           confirm.clicked();
-          check(ClientInstance.lastRequest[1][3]._mode.qiao_offer_count === 4 &&
+          check(ClientInstance.lastRequest[1][3]._mode.ziqiao_offer_count === 4 &&
             ClientInstance.lastRequest[1][3]._mode.generalTimeout === 55 &&
             ClientInstance.lastRequest[1][3]._game.generalTimeout === 10,
             "editing game properties should send mode values and preserve the shared profile");
           const settings = ClientInstance.lastRequest[1][3]._mode;
-          check(settings.qiao_landlord_extra_offers === 3 && settings.qiao_locked_opening_kingdom === true &&
-            settings.qiao_landlord_skills === false &&
-            settings.qiao_landlord_wild_mark === true && settings.qiao_landlord_extra_skill === true &&
-            settings.qiao_farmer_dianhou === true && settings.qiao_farmer_retinue === true && settings.qiao_farmer_share_hand === true,
+          check(settings.ziqiao_landlord_extra_offers === 3 && settings.ziqiao_locked_opening_kingdom === true &&
+            settings.ziqiao_landlord_skills === false &&
+            settings.ziqiao_landlord_wild_mark === true && settings.ziqiao_landlord_extra_skill === true &&
+            settings.ziqiao_farmer_dianhou === true && settings.ziqiao_farmer_retinue === true && settings.ziqiao_farmer_share_hand === true,
             "native request should preserve all landlord and farmer switches");
           checkRoomSummary(ClientInstance.lastRequest[1][3], 4, 55);
           switchMode("人机对抗");
         } else if (phase === 8) {
-          checkIntro(intro, "qiao_locked_human_vs_ai");
+          checkIntro(intro, "ziqiao_locked_human_vs_ai");
           check(playerCount.enabled, "human vs AI should enable capacity changes");
           const seat = find(createRoom, item => item.title === "后置位补偿").suffixLoader.item;
           const hostility = find(createRoom, item => item.title === "AI对人仇恨度").suffixLoader.item;
@@ -451,16 +451,16 @@ ApplicationWindow {
           confirm.clicked();
           check(ClientInstance.lastRequest[0] === "ChangeRoom" && ClientInstance.lastRequest[1][1] === 9,
             "native ChangeRoom request should send the chosen human vs AI capacity");
-          check(ClientInstance.lastRequest[1][3].gameMode === "qiao_locked_human_vs_ai",
+          check(ClientInstance.lastRequest[1][3].gameMode === "ziqiao_locked_human_vs_ai",
             "native ChangeRoom request should send human vs AI");
           const settings = ClientInstance.lastRequest[1][3]._mode;
-          check(settings.qiao_late_seat_compensation === "qiao_late_seat_luck_card" &&
-            settings.qiao_ai_human_hostility === "qiao_hostility_crisis",
+          check(settings.ziqiao_late_seat_compensation === "ziqiao_late_seat_luck_card" &&
+            settings.ziqiao_ai_human_hostility === "ziqiao_hostility_crisis",
             "native ChangeRoom request should include both human vs AI choices");
           switchMode("汉晋大合集");
           sidebar.currentIndex = 3;
         } else if (phase === 10) {
-          checkIntro(intro, "qiao_heg_mode");
+          checkIntro(intro, "ziqiao_heg_mode");
           checkToggle(ban, "随机禁用势力至最多四个", "不进行势力禁用");
           checkToggle(guest, "主势力被禁用的武将牌可作为客将出场", "禁用客将替换规则");
           checkSelectionControls(offers, timeout, 7, 90);
@@ -468,11 +468,11 @@ ApplicationWindow {
             "collection mode should show free assignment and omit shared luck");
           check(ascension.checked && ascension.subTitle === "启用君主升变规则",
             "collection mode should default to enabling ascension");
-          check(Db.getModeSettings("lunarltk:qiao_heg_mode").qiao_lord_ascension_policy === true,
+          check(Db.getModeSettings("lunarltk:ziqiao_heg_mode").ziqiao_lord_ascension_policy === true,
             "the default switch state should be persisted for the room summary");
           ascension.clicked();
           check(!ascension.checked && ascension.subTitle === "禁用君主升变规则" &&
-            Db.getModeSettings("lunarltk:qiao_heg_mode").qiao_lord_ascension_policy === false,
+            Db.getModeSettings("lunarltk:ziqiao_heg_mode").ziqiao_lord_ascension_policy === false,
             "collection mode should save and describe disabling ascension");
           let href = "";
           for (let y = 2; y < intro.height && !href; y += 2) {
@@ -522,8 +522,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--development', action='store_true')
     args = parser.parse_args()
-    source = (ROOT / 'pkg/qiao_mode/init.lua').read_text(encoding='utf-8')
-    ids = dict(re.findall(r'(\w+) = "(qiao_\w+)"', (ROOT / 'pkg/qiao_mode/modes.lua').read_text(encoding='utf-8')))
+    source = (ROOT / 'pkg/ziqiao_mode/init.lua').read_text(encoding='utf-8')
+    ids = dict(re.findall(r'(\w+) = "(ziqiao_\w+)"', (ROOT / 'pkg/ziqiao_mode/modes.lua').read_text(encoding='utf-8')))
     translations = dict(re.findall(r'\["([^"]+)"\] = "((?:\\.|[^"\\])*)"', source))
     intros = {}
     for prefix, key, value in re.findall(r'\[(":" \.\. )?Modes\.(\w+)\] = "((?:\\.|[^"\\])*)"', source):
@@ -579,7 +579,7 @@ Item {
               '\n'.join(f'singleton {name} 1.0 {name}.qml' for name in singletons) + '\n')
         for name, body in singletons.items():
             if name == 'Config' and args.development:
-                body = body.replace('preferedMode: "qiao_free_mode"', 'preferedMode: "qiao_removed_mode"')
+                body = body.replace('preferedMode: "ziqiao_free_mode"', 'preferedMode: "ziqiao_removed_mode"')
             if name == 'Lua':
                 body = body.replace('TRANSLATIONS', json.dumps(translations, ensure_ascii=False))
                 body = body.replace('INTRO_TEXT', json.dumps(intros, ensure_ascii=False))
@@ -589,8 +589,8 @@ Item {
               'QtObject { function getAllCardPack() { return []; } }')
 
         for name in ('GameProperties.qml', 'ModeIntro.qml', 'ModeChoiceRow.qml'):
-            write(folder, name, (ROOT / 'pkg/qiao_mode/qml' / name).read_text(encoding='utf-8'))
-        initial_mode = 'qiao_heg_mode' if args.development else 'qiao_free_mode'
+            write(folder, name, (ROOT / 'pkg/ziqiao_mode/qml' / name).read_text(encoding='utf-8'))
+        initial_mode = 'ziqiao_heg_mode' if args.development else 'ziqiao_free_mode'
         scenario = window.replace('INITIAL_MODE', json.dumps(initial_mode))
         scenario = scenario.replace('CHECK_RECOVERY', json.dumps(args.development))
         write(folder, 'Test.qml', scenario)

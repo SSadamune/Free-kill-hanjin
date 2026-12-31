@@ -1,8 +1,8 @@
 # 隐世·妙仙的普通武将
 
-[图纸与规则](../../../rules/yinshi-miaoxian-generals.md) · [实现导航](../README.md) · [分包注册](../../../../pkg/qiao_miaoxian/init.lua) · [武将表和牌文](../../../../pkg/qiao_miaoxian/data.lua)
+[图纸与规则](../../../rules/yinshi-miaoxian-generals.md) · [实现导航](../README.md) · [分包注册](../../../../pkg/ziqiao_miaoxian/init.lua) · [武将表和牌文](../../../../pkg/ziqiao_miaoxian/data.lua)
 
-“妙仙”在六个势力各有两张普通武将牌，共 22 项技能。每张贡献 1.5 点体力，主副将沿用原有配将流程。分包 `qiao_miaoxian` 可以单独加载，不依赖隐士选将。普通与客将共用编号。
+“妙仙”在六个势力各有两张普通武将牌，共 22 项技能。每张贡献 1.5 点体力，主副将沿用原有配将流程。分包 `ziqiao_miaoxian` 可以单独加载，不依赖隐士选将。普通与客将共用编号。
 
 | 编号 | 武将 | 技能 |
 | --- | --- | --- |
@@ -14,16 +14,16 @@
 | SHU061 | [诸葛果](miaoxian/shu061.md) | [〖祈禳〗](miaoxian/shu061.md#shu061-1) · [〖羽化〗](miaoxian/shu061.md#shu061-2) |
 | WU081 | [孙寒华](miaoxian/wu081.md) | [〖冲虚〗](miaoxian/wu081.md#wu081-1) · [〖汇灵〗](miaoxian/wu081.md#wu081-2) |
 | WU100 | [吴范](miaoxian/wu100.md) | [〖应验〗](miaoxian/wu100.md#wu100-1) |
-| QUN073 | [张琪瑛](miaoxian/qun073.md) | [〖真仪〗](miaoxian/qun073.md#qun073-1) · [〖点化〗](miaoxian/qun073.md#qun073-2) · 附加入口 `qiao_dianhua&` |
+| QUN073 | [张琪瑛](miaoxian/qun073.md) | [〖真仪〗](miaoxian/qun073.md#qun073-1) · [〖点化〗](miaoxian/qun073.md#qun073-2) · 附加入口 `ziqiao_dianhua&` |
 | QUN240 | [葛玄](miaoxian/qun240.md) | [〖饮丹〗](miaoxian/qun240.md#qun240-1) · [〖敕鬼〗](miaoxian/qun240.md#qun240-2) |
 | JIN061 | [魏华存](miaoxian/jin061.md) | [〖上清〗](miaoxian/jin061.md#jin061-1) · [〖存思〗](miaoxian/jin061.md#jin061-2) |
 | JIN101 | [张盛](miaoxian/jin101.md) | [〖渡劫〗](miaoxian/jin101.md#jin101-1) · [〖寻道〗](miaoxian/jin101.md#jin101-2) |
 
 ## 共用机制
 
-- [卜算](../../../../pkg/qiao_mode/rules/scry.lua)在各个卜算入口统一处理〖命诫〗，再由[换牌流程](../../../../pkg/qiao_miaoxian/exchange.lua)处理〖推演〗、〖祈禳〗的交换。判定牌和卜算牌都按实体位置核对。
-- [移出游戏](../../../../pkg/qiao_mode/rules/removed_targets.lua)供〖寤寐〗与【调虎离山】共用。[装备借用](../../../../pkg/qiao_miaoxian/dianhua.lua)复用装备原有费用和结算，按时机检查其发动条件。
-- [资料导入](../../../../scripts/import_general_metadata.py)登记头像、两版署名和文字台词，旧头像 ID 继续有效。图鉴搜索按传入范围和顺序匹配，兼容仅接受一个过滤条件参数的核心。
+- [卜算](../../../../pkg/ziqiao_mode/rules/scry.lua)在各个卜算入口统一处理〖命诫〗，再由[换牌流程](../../../../pkg/ziqiao_miaoxian/exchange.lua)处理〖推演〗、〖祈禳〗的交换。判定牌和卜算牌都按实体位置核对。
+- [移出游戏](../../../../pkg/ziqiao_mode/rules/removed_targets.lua)供〖寤寐〗与【调虎离山】共用。[装备借用](../../../../pkg/ziqiao_miaoxian/dianhua.lua)复用装备原有费用和结算，按时机检查其发动条件。
+- [资料导入](../../../../scripts/import_general_metadata.py)登记头像、两版署名和文字台词。图鉴搜索按传入范围和顺序匹配，兼容仅接受一个过滤条件参数的核心。
 
 ## 验证范围
 

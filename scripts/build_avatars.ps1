@@ -18,8 +18,8 @@ $params = [Drawing.Imaging.EncoderParameters]::new(1)
 $params.Param[0] = [Drawing.Imaging.EncoderParameter]::new([Drawing.Imaging.Encoder]::Quality, [long]98)
 try {
     foreach ($frame in $frames) {
-        if ($frame.id -cnotmatch '^qiao(?:_guest|_heg)?__[a-z0-9_]+$' -or
-            ($frame.detail -and $frame.detail -cnotmatch '^qiao_(guest|heg)__[a-z0-9_]+$')) {
+        if ($frame.id -cnotmatch '^ziqiao_(?:guest|heg)__[a-z0-9_]+$' -or
+            ($frame.detail -and $frame.detail -cnotmatch '^ziqiao_(guest|heg)__[a-z0-9_]+$')) {
             throw "Invalid avatar row $frame"
         }
     }

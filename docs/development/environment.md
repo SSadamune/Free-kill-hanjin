@@ -23,6 +23,8 @@ VS Code 和 Cursor 可安装 Lua 扩展（`sumneko.lua`），用于语法提示�
 
 发行包自带开发所需的 `lua/`、`ltk/` 和基础卡牌代码，编辑器会从中读取 API。[FreeKill v0.5.25 源码](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.25)
 
+切换到 `ziqiao_hanjin` 时，请重新解压干净的开发本体，再安装依赖。旧开发目录中可能留有旧版扩展和本体补丁，开发脚本不会自动迁移它们。
+
 ## 3. 安装国战依赖
 
 运行安装脚本，将缺少的国战扩展及公共函数库安装到锁定版本。
@@ -40,11 +42,13 @@ python scripts/setup_dependencies.py
 
 ## 4. 启动游戏
 
+安装目录、ZIP 顶层目录和扩展注册名统一使用 `ziqiao_hanjin`。Lua 模块从 `packages.ziqiao_hanjin.pkg` 加载，扩展分组用 `Fk.extensions.ziqiao_hanjin` 查询。分包、模式、武将、技能和资源的程序 ID 使用 `ziqiao` 前缀，例如 `ziqiao_generals` 和 `ziqiao_heg__han001`。
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Action play
 ```
 
-启动脚本会检查运行时和依赖，将正式扩展文件同步到 `.dev/runtime/FreeKill-release/packages/qiao/`，再启动游戏。建房入口见[房间模式与设置](../../README.md#房间模式与设置)。
+启动脚本会检查运行时和依赖，将正式扩展文件同步到 `.dev/runtime/FreeKill-release/packages/ziqiao_hanjin/`，再启动游戏。建房入口见[房间模式与设置](../../README.md#房间模式与设置)。
 
 ## 仅开发环境生效的本体适配
 
@@ -60,7 +64,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Action play
 
 ## 日常开发与测试
 
-在本仓库修改源文件。关闭开发版游戏后重新运行启动命令，同步会按相对路径覆盖开发版 `packages/qiao/` 中的对应文件。删除或重命名源文件后，仍需核对并清理开发副本中的旧文件。
+在本仓库修改源文件。关闭开发版游戏后重新运行启动命令，同步会按相对路径覆盖开发版 `packages/ziqiao_hanjin/` 中的对应文件。删除或重命名源文件后，仍需核对并清理开发副本中的旧文件。
 
 测试前关闭开发版游戏。开发期间只运行与本次修改相关的定向测试。以下示例检查 Lua 语法并运行应变专项。
 
@@ -87,7 +91,7 @@ python scripts/build_release.py
 
 也可在 VS Code 的“终端 → 运行任务”中选择“平行时空：构建用户安装包”。
 
-生成 `.dev/dist/qiao-YYYY-MM-DD-<短哈希>.zip`，文件名使用构建当天的本地日期和当前 Git `HEAD` 的短哈希。Windows 上构建成功后会自动在资源管理器中打开 `.dev/dist/`。安装方法见[玩家安装与升级](../../README.md#玩家安装与升级)。
+生成 `.dev/dist/ziqiao_hanjin-YYYY-MM-DD-<短哈希>.zip`，文件名使用构建当天的本地日期和当前 Git `HEAD` 的短哈希。Windows 上构建成功后会自动在资源管理器中打开 `.dev/dist/`。安装方法见[玩家安装与升级](../../README.md#玩家安装与升级)。
 
 用 `python scripts/verify_image_assets.py --release` 校验当天、当前提交的安装包。校验其他构建时，在 `--release` 后传入 ZIP 路径。
 

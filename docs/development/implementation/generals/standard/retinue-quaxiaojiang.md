@@ -6,7 +6,7 @@
 
 ## 曲阿小将
 
-- **标识与依据**：翼从 ID `qiao_heg__retinue_quaxiaojiang`，技能 ID `qiao__retinue_skill_quaxiaojiang`；源码 [retinue_skill_quaxiaojiang.lua](../../../../../pkg/qiao_generals/skills/retinue_skill_quaxiaojiang.lua)。规则见[标准武将表](../../../../rules/standard-generals.md)翼从曲阿小将与[统领与翼从](../../../../rules/commander-retinue.md)。来源武将为太史慈（WU012）。
+- **标识与依据**：翼从 ID `ziqiao_heg__retinue_quaxiaojiang`，技能 ID `ziqiao__retinue_skill_quaxiaojiang`；源码 [retinue_skill_quaxiaojiang.lua](../../../../../pkg/ziqiao_generals/skills/retinue_skill_quaxiaojiang.lua)。规则见[标准武将表](../../../../rules/standard-generals.md)翼从曲阿小将与[统领与翼从](../../../../rules/commander-retinue.md)。来源武将为太史慈（WU012）。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L6251)的统领条目。
 

@@ -6,7 +6,7 @@
 
 ## 锦帆军
 
-- **标识与依据**：翼从 ID `qiao_heg__retinue_jinfanjun`，技能 ID `qiao__retinue_skill_jinfanjun`；源码 [retinue_skill_jinfanjun.lua](../../../../../pkg/qiao_generals/skills/retinue_skill_jinfanjun.lua)。规则见[标准武将表](../../../../rules/standard-generals.md)翼从锦帆军与[统领与翼从](../../../../rules/commander-retinue.md)。来源武将为甘宁（WU002）。
+- **标识与依据**：翼从 ID `ziqiao_heg__retinue_jinfanjun`，技能 ID `ziqiao__retinue_skill_jinfanjun`；源码 [retinue_skill_jinfanjun.lua](../../../../../pkg/ziqiao_generals/skills/retinue_skill_jinfanjun.lua)。规则见[标准武将表](../../../../rules/standard-generals.md)翼从锦帆军与[统领与翼从](../../../../rules/commander-retinue.md)。来源武将为甘宁（WU002）。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L6038)中甘宁（WU002）的统领条目。[乔剪国战表格.xlsx](../../../../../assets/docs/乔剪国战表格.xlsx)「兵情篇」J20 同文。
 

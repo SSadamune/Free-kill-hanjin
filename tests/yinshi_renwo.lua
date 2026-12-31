@@ -1,19 +1,19 @@
 local Support = __dofile("../../../tests/support/hegemony.lua")
 local Heg = require "packages.hegemony.util"
 local LtkUI = require "packages.freekill-core.ltk.client.util"
-local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
-local Deferred = require "packages.qiao.pkg.qiao_mode.rules.deferred_kingdom"
-local WildLord = require "packages.qiao.pkg.qiao_mode.rules.wild_lord"
+local Hermit = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.catalog"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local Ascension = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
+local Deferred = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.deferred_kingdom"
+local WildLord = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wild_lord"
 
-Testqiao_yinshi_renwo = {}
-function Testqiao_yinshi_renwo:tearDown()
+Testziqiao_yinshi_renwo = {}
+function Testziqiao_yinshi_renwo:tearDown()
   if FkTest.room then Support.clearRoom() end
 end
 
-local function id(code) return "qiao_heg__" .. code end
+local function id(code) return "ziqiao_heg__" .. code end
 local caocao, mengda, huatuo = id("wei001"), id("weishu079"), id("qun001")
 local caoshuang, simazhao = id("am_wei077"), id("am_jinwei003")
 local guanning = Hermit.ys005
@@ -51,8 +51,8 @@ local function fixDraw(room, main, deputy, spare)
     elseif #list == #self.general_pile then
       -- 普通发将先从头部配对，再从末尾补框。所需牌留在中间给嵇康。
       for i = 1, #self.players do
-        place(list, "qiao_test__qun_" .. i, i)
-        place(list, "qiao_test__jin_" .. i, #self.players + i)
+        place(list, "ziqiao_test__qun_" .. i, i)
+        place(list, "ziqiao_test__jin_" .. i, #self.players + i)
       end
       for i, name in ipairs({ main, deputy, spare }) do
         if table.contains(list, name) then place(list, name, #list // 2 + i) end
@@ -64,7 +64,7 @@ end
 -- 上局胜方决定本局禁选。选将请求真正发出后移去嵇康，再回传双将与势力。
 local function play(main, deputy, kingdom, opts, fn)
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4, 5, 6, 7, 8 })
-  backend._session_data = json.encode { qiao_faction_ban_v1 = {
+  backend._session_data = json.encode { ziqiao_faction_ban_v1 = {
     version = 1, winners = opts.bans or { "wei", "han" }, banned = {},
   } }
   local ask, extra, declarations = Request.ask, nil, {}
@@ -80,7 +80,7 @@ local function play(main, deputy, kingdom, opts, fn)
         end
       end
     elseif self.players[1] == self.room.players[1] and self.data[self.players[1].id]
-      and self.data[self.players[1].id][6] == "#QiaoChooseKingdom" then
+      and self.data[self.players[1].id][6] == "#ZiqiaoChooseKingdom" then
       table.insert(declarations, table.simpleClone(self.data[self.players[1].id][1]))
       FkTest.setNextReplies(self.players[1], { { kingdom } })
     end
@@ -88,9 +88,9 @@ local function play(main, deputy, kingdom, opts, fn)
   end
   Request.ask = answer
   local ok, room = pcall(Support.createRoom, {
-    mode = opts.immediate and "qiao_free_mode" or "qiao_heg_mode", realSelection = true, backend = backend,
-    settings = { disableSameConvert = true, qiao_wild_count = 12, qiao_guest_replacement = not opts.noGuest,
-      qiao_faction_ban_enabled = true, qiao_kingdom_limit = 4, qiao_defer_kingdom = not opts.immediate },
+    mode = opts.immediate and "ziqiao_free_mode" or "ziqiao_heg_mode", realSelection = true, backend = backend,
+    settings = { disableSameConvert = true, ziqiao_wild_count = 12, ziqiao_guest_replacement = not opts.noGuest,
+      ziqiao_faction_ban_enabled = true, ziqiao_kingdom_limit = 4, ziqiao_defer_kingdom = not opts.immediate },
     configure = function(r) fixDraw(r, main, deputy, opts.spare) end,
   })
   Request.ask = ask
@@ -99,7 +99,7 @@ local function play(main, deputy, kingdom, opts, fn)
   lu.assertTrue(extra.yinshi.removed[Hermit.ys006])
   lu.assertTrue(Hermit.renwo(p))
   lu.assertFalse(Hermit.renwo(room.players[2]))
-  lu.assertFalse(table.contains(room:getTag("qiao_selection_fallbacks"), p.id))
+  lu.assertFalse(table.contains(room:getTag("ziqiao_selection_fallbacks"), p.id))
   lu.assertEquals({ Ascension.actual_main(p), Ascension.actual_deputy(p) }, { main, deputy })
   lu.assertEquals({ p.general, p.deputyGeneral, p.kingdom }, { "anjiang", "anjiang", "unknown" })
   local legal = Guest.pairKingdoms(room, main, deputy, nil, p)
@@ -122,8 +122,8 @@ local standard, loyalty, yan, liao = id("jin003"), id("jinwei003"), id("jin001")
 
 -- 原生同名弹窗通过 LtkUI 查询。房间禁用名单不变，只替换当前客户端收到的配将表。
 local function checkZhaoPopup(before, after, banned)
-  local client = Fk:getBoardGame("qiao_free_mode").client_klass:new({ notifyUI = function() end })
-  client.settings = { gameMode = "qiao_free_mode" }
+  local client = Fk:getBoardGame("ziqiao_free_mode").client_klass:new({ notifyUI = function() end })
+  client.settings = { gameMode = "ziqiao_free_mode" }
   client.disabled_packs, client.disabled_generals = {}, { standard, loyalty, simazhao }
   local prior = ClientInstance
   ClientInstance = client
@@ -148,7 +148,7 @@ local function checkZhaoSlots(opts)
   local before, after, request, state, reforge
   for i = 5, 8 do ClientInstance:removePlayer({ i }) end
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4 })
-  backend._session_data = json.encode { qiao_faction_ban_v1 = {
+  backend._session_data = json.encode { ziqiao_faction_ban_v1 = {
     version = 1, winners = { "jin", own and "wei" or "han" }, banned = {},
   } }
   local slots = 0
@@ -171,7 +171,7 @@ local function checkZhaoSlots(opts)
         local first = own and { liu, guan } or { caocao, id("wei003"), loyalty, liao }
         if opts.onlyByConversion then
           -- 先给其余三席各配两张，再将吕布留在普通牌堆中间，供甲实际抽取。
-          for i = 1, 6 do table.insert(first, "qiao_test__shu_" .. i) end
+          for i = 1, 6 do table.insert(first, "ziqiao_test__shu_" .. i) end
           place(list, fourth, #list // 2)
         end
         for i, name in ipairs(first) do place(list, name, i) end
@@ -199,7 +199,7 @@ local function checkZhaoSlots(opts)
           after = self.data[a.id].component.model.prop.extraData
           state = a.mini_game_data
           if opts.reforge then
-            reforge = require("packages.qiao.pkg.qiao_yinshi.draft").update(a, { "yinshi", "reforge" })
+            reforge = require("packages.ziqiao_hanjin.pkg.ziqiao_yinshi.draft").update(a, { "yinshi", "reforge" })
           end
           if opts.timeout then self.timeout = 0 end
         end
@@ -208,20 +208,20 @@ local function checkZhaoSlots(opts)
     end
   end
   local room = Support.createRoom {
-    mode = "qiao_free_mode", realSelection = true, backend = backend, configure = configure,
-    settings = { _mode = { qiao_enable_same_convert = convert }, qiao_guest_replacement = false,
-      qiao_kingdom_limit = 4, qiao_defer_kingdom = false, qiao_offer_count = 5,
+    mode = "ziqiao_free_mode", realSelection = true, backend = backend, configure = configure,
+    settings = { _mode = { ziqiao_enable_same_convert = convert }, ziqiao_guest_replacement = false,
+      ziqiao_kingdom_limit = 4, ziqiao_defer_kingdom = false, ziqiao_offer_count = 5,
       disabledGenerals = banned and { loyalty } or {} },
   }
   lu.assertEquals(room:getSettings("disableSameConvert"), not convert)
   lu.assertFalse(Guest.replacementEnabled(room))
-  lu.assertTrue(table.contains(room:getBanner("qiao_banned_kingdoms"), "jin"))
+  lu.assertTrue(table.contains(room:getBanner("ziqiao_banned_kingdoms"), "jin"))
   local a, b = room.players[1], room.players[2]
-  local fallbacks = room:getTag("qiao_selection_fallbacks")
+  local fallbacks = room:getTag("ziqiao_selection_fallbacks")
   lu.assertTrue(Hermit.renwo(a))
   lu.assertEquals(slots, convert and 1 or 2)
   if own then
-    lu.assertTrue(table.contains(room:getBanner("qiao_banned_kingdoms"), "wei"))
+    lu.assertTrue(table.contains(room:getBanner("ziqiao_banned_kingdoms"), "wei"))
     lu.assertEquals(before.offers, { Hermit.ys006, standard, liao, liu, fourth })
     lu.assertNil(before.pairing[loyalty])
     lu.assertNil(after.pairing[simazhao], "四人局不能换回野心家原版")
@@ -249,31 +249,31 @@ local function checkZhaoSlots(opts)
   lu.assertFalse(table.contains(Hermit.pool(room, a), standard))
 end
 
-function Testqiao_yinshi_renwo:testSameConvertSharesOneZhaoSlotAcrossSeats()
+function Testziqiao_yinshi_renwo:testSameConvertSharesOneZhaoSlotAcrossSeats()
   checkZhaoSlots { convert = true }
 end
 
-function Testqiao_yinshi_renwo:testSeparateVersionsLetBothZhaosPlay()
+function Testziqiao_yinshi_renwo:testSeparateVersionsLetBothZhaosPlay()
   checkZhaoSlots { convert = false }
 end
 
-function Testqiao_yinshi_renwo:testSameConvertUsesOwnersRenwo()
+function Testziqiao_yinshi_renwo:testSameConvertUsesOwnersRenwo()
   checkZhaoSlots { convert = true, ownSlot = true }
 end
 
-function Testqiao_yinshi_renwo:testRenwoOnlyConvertedPairCanBeChosen()
+function Testziqiao_yinshi_renwo:testRenwoOnlyConvertedPairCanBeChosen()
   checkZhaoSlots { convert = true, ownSlot = true, onlyByConversion = true }
 end
 
-function Testqiao_yinshi_renwo:testRenwoOnlyConvertedPairRejectsReforge()
+function Testziqiao_yinshi_renwo:testRenwoOnlyConvertedPairRejectsReforge()
   checkZhaoSlots { convert = true, ownSlot = true, onlyByConversion = true, reforge = true }
 end
 
-function Testqiao_yinshi_renwo:testRenwoTimeoutUsesOnlyConvertedPair()
+function Testziqiao_yinshi_renwo:testRenwoTimeoutUsesOnlyConvertedPair()
   checkZhaoSlots { convert = true, ownSlot = true, onlyByConversion = true, timeout = true }
 end
 
-function Testqiao_yinshi_renwo:testSameConvertRespectsHostBanAfterRenwo()
+function Testziqiao_yinshi_renwo:testSameConvertRespectsHostBanAfterRenwo()
   checkZhaoSlots { convert = true, ownSlot = true, banLoyalty = true }
 end
 
@@ -283,7 +283,7 @@ local function ascend(room, p, option)
     if who == p and params.prompt == "#HegRevealGenerals" then
       choices = params.options
       return { table.contains(choices, option) and option or "Cancel" }
-    elseif who == p and params.prompt == "#QiaoTurnRevealAlso" then
+    elseif who == p and params.prompt == "#ZiqiaoTurnRevealAlso" then
       return { "Cancel" }
     end
     return ask(self, who, params)
@@ -295,7 +295,7 @@ local function ascend(room, p, option)
   return choices
 end
 
-function Testqiao_yinshi_renwo:testBannedPrintedKingdomWithoutGuests()
+function Testziqiao_yinshi_renwo:testBannedPrintedKingdomWithoutGuests()
   play(mengda, guanning, "wei", { noGuest = true }, function(room, p, _, declarations)
     lu.assertEquals(Guest.pairKingdoms(room, mengda, guanning, nil, p), { "wei", "shu" })
     lu.assertEquals(Guest.pairKingdoms(room, mengda, guanning, nil, room.players[2]), { "shu" })
@@ -311,7 +311,7 @@ function Testqiao_yinshi_renwo:testBannedPrintedKingdomWithoutGuests()
   end)
 end
 
-function Testqiao_yinshi_renwo:testRemainingMengdaAndResponseKeepBannedFaction()
+function Testziqiao_yinshi_renwo:testRemainingMengdaAndResponseKeepBannedFaction()
   play(mengda, guanning, "shu", { noGuest = true }, function(room, p, _, declarations)
     Heg.removeGeneral(p, true)
     lu.assertEquals({ p.kingdom, Deferred.options(room, p) }, { "unknown", { "wei", "shu" } })
@@ -321,7 +321,7 @@ function Testqiao_yinshi_renwo:testRemainingMengdaAndResponseKeepBannedFaction()
   end)
 end
 
-function Testqiao_yinshi_renwo:testImmediateDeclarationKeepsPersonalFactions()
+function Testziqiao_yinshi_renwo:testImmediateDeclarationKeepsPersonalFactions()
   play(mengda, guanning, "shu", { noGuest = true, immediate = true }, function(room, p, _, declarations)
     lu.assertEquals(declarations, { { "wei", "shu" } })
     p:revealGeneral(true)
@@ -329,10 +329,10 @@ function Testqiao_yinshi_renwo:testImmediateDeclarationKeepsPersonalFactions()
   end)
 end
 
-function Testqiao_yinshi_renwo:testLiyanAndLiushiShareBannedShu()
+function Testziqiao_yinshi_renwo:testLiyanAndLiushiShareBannedShu()
   local liyan, liushi = id("shuqun038"), id("jinhan092")
   play(liyan, liushi, "shu", { bans = { "wei", "shu" } }, function(room, p, extra)
-    local rule = Fk.choose_general_rule.qiao_heg_pair
+    local rule = Fk.choose_general_rule.ziqiao_heg_pair
     lu.assertTrue(rule.card_filter(liushi, { liyan }, nil, extra))
     lu.assertTrue(rule.feasible({ liyan, liushi }, nil, extra))
     lu.assertItemsEquals(extra.yinshi.legalFactions[liushi], { "jin", "han", "shu" })
@@ -345,7 +345,7 @@ function Testqiao_yinshi_renwo:testLiyanAndLiushiShareBannedShu()
   end)
 end
 
-function Testqiao_yinshi_renwo:testDeferredBannedGuestIsNotLostToFirstOption()
+function Testziqiao_yinshi_renwo:testDeferredBannedGuestIsNotLostToFirstOption()
   play(huatuo, guanning, "wei", {}, function(room, p, _, declarations)
     lu.assertFalse(Guest.enteredAsGuest(room, huatuo))
     lu.assertTrue(Deferred.cardSupports(p, false, "wei"))
@@ -357,7 +357,7 @@ function Testqiao_yinshi_renwo:testDeferredBannedGuestIsNotLostToFirstOption()
   end)
 end
 
-function Testqiao_yinshi_renwo:testGuestEvenWhenBothOriginalFactionsAreAvailable()
+function Testziqiao_yinshi_renwo:testGuestEvenWhenBothOriginalFactionsAreAvailable()
   play(mengda, guanning, "qun", { bans = { "wu", "han" } }, function(room, p)
     lu.assertFalse(Guest.enteredAsGuest(room, mengda))
     lu.assertEquals(Guest.pairKingdoms(room, mengda, guanning, nil, room.players[2]), { "wei", "shu" })
@@ -370,7 +370,7 @@ function Testqiao_yinshi_renwo:testGuestEvenWhenBothOriginalFactionsAreAvailable
   end)
 end
 
-function Testqiao_yinshi_renwo:testLordWithBannedHiddenDeputy()
+function Testziqiao_yinshi_renwo:testLordWithBannedHiddenDeputy()
   play(caocao, id("wei003"), "wei", { noGuest = true }, function(room, p, extra)
     lu.assertTrue(extra.ascensions[caocao])
     ascend(room, p, Ascension.ASCEND_ACCEPT)
@@ -381,7 +381,7 @@ function Testqiao_yinshi_renwo:testLordWithBannedHiddenDeputy()
   end)
 end
 
-function Testqiao_yinshi_renwo:testLordWithShownGuestDeputy()
+function Testziqiao_yinshi_renwo:testLordWithShownGuestDeputy()
   play(caocao, huatuo, "wei", { bans = { "shu", "han" } }, function(room, p)
     lu.assertTrue(Guest.enteredAsGuest(room, huatuo))
     p:revealGeneral(true)
@@ -391,7 +391,7 @@ function Testqiao_yinshi_renwo:testLordWithShownGuestDeputy()
   end)
 end
 
-function Testqiao_yinshi_renwo:testMixedLoyaltyBeforeAndAfterDeclaration()
+function Testziqiao_yinshi_renwo:testMixedLoyaltyBeforeAndAfterDeclaration()
   play(simazhao, guanning, "wei", {}, function(room, p, extra)
     local loyalty = id("jinwei003")
     local offered = Ascension.wild_candidates(room, p)
@@ -406,7 +406,7 @@ function Testqiao_yinshi_renwo:testMixedLoyaltyBeforeAndAfterDeclaration()
   end)
 end
 
-function Testqiao_yinshi_renwo:testLoyaltyWithGuestDeputy()
+function Testziqiao_yinshi_renwo:testLoyaltyWithGuestDeputy()
   play(caoshuang, huatuo, "wei", { bans = { "shu", "han" } }, function(room, p, extra)
     lu.assertEquals(extra.loyaltyAscensions[caoshuang], { "wei" })
     p:revealGeneral(true)
@@ -416,7 +416,7 @@ function Testqiao_yinshi_renwo:testLoyaltyWithGuestDeputy()
   end)
 end
 
-function Testqiao_yinshi_renwo:testLoyaltyRegistersHiddenGuestOnAscension()
+function Testziqiao_yinshi_renwo:testLoyaltyRegistersHiddenGuestOnAscension()
   play(caoshuang, huatuo, "wei", { bans = { "shu", "han" } }, function(room, p, _, declarations)
     lu.assertFalse(Guest.enteredAsGuest(room, huatuo))
     ascend(room, p, Ascension.WILD_ASCEND .. "::wei::" .. id("wei077"))
@@ -426,7 +426,7 @@ function Testqiao_yinshi_renwo:testLoyaltyRegistersHiddenGuestOnAscension()
   end)
 end
 
-function Testqiao_yinshi_renwo:testFoundingAfterBannedDeclaration()
+function Testziqiao_yinshi_renwo:testFoundingAfterBannedDeclaration()
   play(caoshuang, guanning, "wei", {}, function(room, p)
     p:revealGeneral(true)
     lu.assertEquals({ p.kingdom, p.role }, { "wei", "wei" })
@@ -446,7 +446,7 @@ function Testqiao_yinshi_renwo:testFoundingAfterBannedDeclaration()
   end)
 end
 
-function Testqiao_yinshi_renwo:testWildLordOriginFollowsGuestEntry()
+function Testziqiao_yinshi_renwo:testWildLordOriginFollowsGuestEntry()
   local simayi = id("wei002")
   play(simayi, guanning, "jin", { bans = { "shu", "han" } }, function(room, p)
     p:revealGeneral(true)
@@ -475,7 +475,7 @@ local function withChangedGuest(main, fn)
   end)
 end
 
-function Testqiao_yinshi_renwo:testBannedGuestCompanionAfterChange()
+function Testziqiao_yinshi_renwo:testBannedGuestCompanionAfterChange()
   withChangedGuest(caocao, function(room, p)
     ascend(room, p, Ascension.ASCEND_ACCEPT)
     lu.assertEquals({ p.general, p.kingdom }, { id("em_wei001"), "wei" })
@@ -483,11 +483,11 @@ function Testqiao_yinshi_renwo:testBannedGuestCompanionAfterChange()
   end)
 end
 
-function Testqiao_yinshi_renwo:testBannedGuestLoyaltyAfterChange()
+function Testziqiao_yinshi_renwo:testBannedGuestLoyaltyAfterChange()
   withChangedGuest(caoshuang, function(room, p)
     ascend(room, p, Ascension.WILD_ASCEND .. "::wei::" .. id("wei077"))
     lu.assertEquals({ p.general, p.kingdom }, { id("wei077"), "wei" })
   end)
 end
 
-return { name = "qiao_yinshi_renwo" }
+return { name = "ziqiao_yinshi_renwo" }

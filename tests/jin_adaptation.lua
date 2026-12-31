@@ -6,16 +6,16 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local TONGFA = "qiao__skill_jin004_1"
-local CHENGLIU = "qiao__skill_jin013_1"
-local QIANQU = "qiao__skill_jin015_1"
+local TONGFA = "ziqiao__skill_jin004_1"
+local CHENGLIU = "ziqiao__skill_jin013_1"
+local QIANQU = "ziqiao__skill_jin015_1"
 
 local function adaptation()
-  return require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+  return require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
 end
 
-Testqiao_jin_adaptation = {}
-Testqiao_jin_adaptation.tearDown = support.clearRoom
+Testziqiao_jin_adaptation = {}
+Testziqiao_jin_adaptation.tearDown = support.clearRoom
 
 local function inRoom(fn)
   local result
@@ -67,14 +67,14 @@ local function install(room, general)
   inRoom(function()
     skill_test.installDualGenerals(room, room.players[1], {
       main = general,
-      deputy = "qiao_test__jin_2",
+      deputy = "ziqiao_test__jin_2",
       kingdom = "jin",
     })
   end)
 end
 
 local function prepare(general)
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   inRoom(function() skill_test.installBlankGenerals(room, { "jin", "jin", "wei" }) end)
   install(room, general)
   resetCards(room)
@@ -88,7 +88,7 @@ local function p3() return FkTest.room.players[3] end
 --- 在真实 TurnStart 中执行 fn，令 room.current 为 player。
 local function runTurnStart(room, player, fn)
   local fired = false
-  local skel = fk.CreateSkill { name = "#qiao_jin_adaptation_turn_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin_adaptation_turn_probe" }
   skel:addEffect(fk.TurnStart, {
     global = true,
     can_refresh = function(self, event, target, probe_player)
@@ -107,13 +107,13 @@ local function runTurnStart(room, player, fn)
 end
 
 -- 通法的令牌在 AfterCardUseDeclared 才登记，晚于公共应变 prepare。
-function Testqiao_jin_adaptation:testLateIgnoreTokenAfterPrepareIsReadByResolve()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_adaptation:testLateIgnoreTokenAfterPrepareIsReadByResolve()
+  local room = prepare("ziqiao_heg__jin004")
   local user = p2()
   local data = UseCardData:new {
     from = user,
     tos = { p3() },
-    card = Fk:cloneCard("qiao_test__blank_basic"),
+    card = Fk:cloneCard("ziqiao_test__blank_basic"),
     extra_data = {},
   }
   adaptation().setCardEntries(data.card, {
@@ -133,9 +133,9 @@ end
 
 -- 通法：同势力使用者交给贾充一张牌，令牌只令本次一个未满足条目成立。
 local function checkTongfaFromAnotherPlayer(shown, fromEquip)
-  local room = prepare("qiao_heg__jin004")
+  local room = prepare("ziqiao_heg__jin004")
   local jiaChong, user, target = p1(), p2(), p3()
-  local gift = fromEquip and addEquip(room, user, "qiao__crossbow") or give(room, user, { { "qiao__peach" } })[1]
+  local gift = fromEquip and addEquip(room, user, "ziqiao__crossbow") or give(room, user, { { "ziqiao__peach" } })[1]
   inRoom(function()
     user.hp = 2
     if not shown then
@@ -143,7 +143,7 @@ local function checkTongfaFromAnotherPlayer(shown, fromEquip)
       jiaChong:prelightSkill(TONGFA, true)
     end
   end)
-  local usedCard = Fk:cloneCard("qiao__slash")
+  local usedCard = Fk:cloneCard("ziqiao__slash")
   adaptation().setCardEntries(usedCard, {
     { id = "tongfa_canqu", condition = "canqu", effect = "draw" },
   })
@@ -174,28 +174,28 @@ local function checkTongfaFromAnotherPlayer(shown, fromEquip)
   lu.assertEquals(jiaChong:hasShownSkill(TONGFA), shown)
 end
 
-function Testqiao_jin_adaptation:testTongfaPaysThenOneEntryTriggers()
+function Testziqiao_jin_adaptation:testTongfaPaysThenOneEntryTriggers()
   checkTongfaFromAnotherPlayer(true)
 end
 
-function Testqiao_jin_adaptation:testTongfaEquipmentPaymentVisibleToAll()
+function Testziqiao_jin_adaptation:testTongfaEquipmentPaymentVisibleToAll()
   checkTongfaFromAnotherPlayer(true, true)
 end
 
-function Testqiao_jin_adaptation:testTongfaOtherUserCannotRevealJiaChong()
+function Testziqiao_jin_adaptation:testTongfaOtherUserCannotRevealJiaChong()
   checkTongfaFromAnotherPlayer(false)
 end
 
-function Testqiao_jin_adaptation:testTongfaOwnerCanRevealByPayingForOwnUse()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_adaptation:testTongfaOwnerCanRevealByPayingForOwnUse()
+  local room = prepare("ziqiao_heg__jin004")
   local jiaChong, target = p1(), p3()
-  local cost = give(room, jiaChong, { { "qiao__peach" } })[1]
+  local cost = give(room, jiaChong, { { "ziqiao__peach" } })[1]
   inRoom(function()
     jiaChong:hideGeneral(false)
     jiaChong:prelightSkill(TONGFA, true)
     jiaChong.hp = 2
   end)
-  local usedCard = Fk:cloneCard("qiao__slash")
+  local usedCard = Fk:cloneCard("ziqiao__slash")
   adaptation().setCardEntries(usedCard, {
     { id = "tongfa_self_canqu", condition = "canqu", effect = "draw" },
   })
@@ -212,12 +212,12 @@ function Testqiao_jin_adaptation:testTongfaOwnerCanRevealByPayingForOwnUse()
 end
 
 -- 乘流：伤害牌在本次使用中附富甲条目并改为雷电伤害，结算后可横置实际受伤者。
-function Testqiao_jin_adaptation:testChengliuThunderAndChainActualVictim()
-  local room = prepare("qiao_heg__jin013")
+function Testziqiao_jin_adaptation:testChengliuThunderAndChainActualVictim()
+  local room = prepare("ziqiao_heg__jin013")
   local wangJun, target = p1(), p2()
-  local slash = setHand(room, wangJun, { { "qiao__slash" } })[1]
+  local slash = setHand(room, wangJun, { { "ziqiao__slash" } })[1]
   local damageType
-  local skel = fk.CreateSkill { name = "#qiao_jin013_damage_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin013_damage_probe" }
   skel:addEffect(fk.DamageCaused, {
     global = true,
     can_refresh = function(self, event, target_player, player)
@@ -239,13 +239,13 @@ function Testqiao_jin_adaptation:testChengliuThunderAndChainActualVictim()
 end
 
 -- 乘流：富甲不成立时仍能横置实际受伤者；雷伤不因后续可选技能未触发而误加。
-function Testqiao_jin_adaptation:testChengliuChainWithoutFujia()
-  local room = prepare("qiao_heg__jin013")
+function Testziqiao_jin_adaptation:testChengliuChainWithoutFujia()
+  local room = prepare("ziqiao_heg__jin013")
   local wangJun, target = p1(), p2()
-  local slash = setHand(room, wangJun, { { "qiao__slash" } })[1]
-  give(room, target, { { "qiao__peach" }, { "qiao__peach" } })
+  local slash = setHand(room, wangJun, { { "ziqiao__slash" } })[1]
+  give(room, target, { { "ziqiao__peach" }, { "ziqiao__peach" } })
   local damageType
-  local skel = fk.CreateSkill { name = "#qiao_jin013_no_fujia_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin013_no_fujia_probe" }
   skel:addEffect(fk.DamageCaused, {
     global = true,
     can_refresh = function(self, event, target_player, player)
@@ -308,17 +308,17 @@ local function qianquReply(room, player, params, slash, target)
 end
 
 -- 〖前驱〗在自己的准备阶段直接选择【杀】和目标，助战与伤害收益照常结算。
-function Testqiao_jin_adaptation:testQianquUsesRealSlashAndRewardsCurrentTurn()
-  local room = prepare("qiao_heg__jin015")
+function Testziqiao_jin_adaptation:testQianquUsesRealSlashAndRewardsCurrentTurn()
+  local room = prepare("ziqiao_heg__jin015")
   local shiBao, helper, target = p1(), p2(), p3()
-  local slash = setHand(room, shiBao, { { "qiao__slash" } })[1]
-  local helpCard = give(room, helper, { { "qiao__jink" } })[1]
+  local slash = setHand(room, shiBao, { { "ziqiao__slash" } })[1]
+  local helpCard = give(room, helper, { { "ziqiao__jink" } })[1]
   local equip = addEquip(room, target, "jueying")
   local hp = target.hp
   local requests = 0
 
   FkTest.setNextReplies(helper, { FkTest.ReplyDiscard({ helpCard }) })
-  skill_test.withSkillRequests(room, "#qiao_adaptation_rule", {
+  skill_test.withSkillRequests(room, "#ziqiao_adaptation_rule", {
     askToChooseCard = function() return equip end,
   }, function()
     skill_test.withSkillRequests(room, QIANQU, {
@@ -350,10 +350,10 @@ function Testqiao_jin_adaptation:testQianquUsesRealSlashAndRewardsCurrentTurn()
   lu.assertEquals(#shiBao:getCardIds("h"), 2)
 end
 
-function Testqiao_jin_adaptation:testQianquWithoutSlashCanCancelWithoutInvoking()
-  local room = prepare("qiao_heg__jin015")
+function Testziqiao_jin_adaptation:testQianquWithoutSlashCanCancelWithoutInvoking()
+  local room = prepare("ziqiao_heg__jin015")
   local shiBao, target = p1(), p2()
-  local hand = setHand(room, shiBao, { { "qiao__iron_chain" }, { "qiao__snatch" } })
+  local hand = setHand(room, shiBao, { { "ziqiao__iron_chain" }, { "ziqiao__snatch" } })
   local requests = 0
   skill_test.withSkillRequests(room, QIANQU, {
     askToSkillInvoke = function() error("前驱应在用杀请求中确认") end,
@@ -376,19 +376,19 @@ function Testqiao_jin_adaptation:testQianquWithoutSlashCanCancelWithoutInvoking(
   lu.assertEquals(shiBao:getCardIds("h"), hand)
 end
 
-function Testqiao_jin_adaptation:testQianquFinishesAfterDuanchang()
-  local room = prepare("qiao_heg__jin015")
+function Testziqiao_jin_adaptation:testQianquFinishesAfterDuanchang()
+  local room = prepare("ziqiao_heg__jin015")
   local source, receiver, victim = p1(), p2(), p3()
   inRoom(function()
     skill_test.installDualGenerals(room, victim, {
-      main = "qiao_heg__qun012", deputy = "qiao_test__qun_2", kingdom = "qun", hp = 1,
+      main = "ziqiao_heg__qun012", deputy = "ziqiao_test__qun_2", kingdom = "qun", hp = 1,
     })
   end)
-  local slash = setHand(room, source, { { "qiao__slash" } })[1]
+  local slash = setHand(room, source, { { "ziqiao__slash" } })[1]
   FkTest.setNextReplies(source, { FkTest.ReplyCard(Fk:getCardById(slash), { victim }) })
   local before = receiver:getHandcardNum()
-  skill_test.withSkillRequests(room, "qiao__skill_qun012_2", {
-    askToChoice = function() return "qiao_heg__jin015" end,
+  skill_test.withSkillRequests(room, "ziqiao__skill_qun012_2", {
+    askToChoice = function() return "ziqiao_heg__jin015" end,
   }, function()
     inRoom(function()
       room:setCurrent(receiver)
@@ -403,16 +403,16 @@ function Testqiao_jin_adaptation:testQianquFinishesAfterDuanchang()
 end
 
 -- 139：〖前驱〗后半段 CardUseFinished 提示与战报显示“前驱”，普通应变牌仍用“汉晋应变”。
-function Testqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptationKeepsSource()
-  local room = prepare("qiao_heg__jin015")
+function Testziqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptationKeepsSource()
+  local room = prepare("ziqiao_heg__jin015")
   local shiBao, helper, target = p1(), p2(), p3()
-  local slash = setHand(room, shiBao, { { "qiao__slash" } })[1]
-  local helpCard = give(room, helper, { { "qiao__jink" } })[1]
+  local slash = setHand(room, shiBao, { { "ziqiao__slash" } })[1]
+  local helpCard = give(room, helper, { { "ziqiao__jink" } })[1]
   local equip = addEquip(room, target, "jueying")
   local invokedLabels = {}
   local triggerChoices = {}
 
-  local probeSkel = fk.CreateSkill { name = "#qiao_jin015_order_probe" }
+  local probeSkel = fk.CreateSkill { name = "#ziqiao_jin015_order_probe" }
   probeSkel:addEffect(fk.CardUseFinished, {
     can_trigger = function(self, event, target_player, player)
       return target_player == player and player == shiBao
@@ -420,7 +420,7 @@ function Testqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptat
     on_cost = Util.FalseFunc,
     on_use = Util.TrueFunc,
   })
-  Fk:loadTranslationTable { ["#qiao_jin015_order_probe"] = "顺序探针" }
+  Fk:loadTranslationTable { ["#ziqiao_jin015_order_probe"] = "顺序探针" }
 
   local origNotifySkill = room.notifySkillInvoked
   room.notifySkillInvoked = function(self, player, skill_name, ...)
@@ -439,9 +439,9 @@ function Testqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptat
   end
 
   local ok, err = pcall(function()
-    inRoom(function() room:handleAddLoseSkills(shiBao, "#qiao_jin015_order_probe", nil, false) end)
+    inRoom(function() room:handleAddLoseSkills(shiBao, "#ziqiao_jin015_order_probe", nil, false) end)
     FkTest.setNextReplies(helper, { FkTest.ReplyDiscard({ helpCard }) })
-    skill_test.withSkillRequests(room, "#qiao_adaptation_rule", {
+    skill_test.withSkillRequests(room, "#ziqiao_adaptation_rule", {
       askToChooseCard = function(_, _, params)
         lu.assertEquals(Fk:translate(params.skill_name), "汉晋应变")
         return equip
@@ -456,13 +456,13 @@ function Testqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptat
     end)
 
     -- 普通印刷应变牌（空巢闪摸牌）来源名仍为“汉晋应变”，不会误显为“前驱”。
-    local adaptCard = Fk:cloneCard("qiao__jink")
+    local adaptCard = Fk:cloneCard("ziqiao__jink")
     adaptation().setCardEntries(adaptCard, {
       { id = "normal_kongchao_probe", condition = "kongchao", effect = "draw" },
     })
     inRoom(function()
       target:throwAllCards("h")
-      room:useCard { from = shiBao, tos = { target }, card = Fk:cloneCard("qiao__archery_attack") }
+      room:useCard { from = shiBao, tos = { target }, card = Fk:cloneCard("ziqiao__archery_attack") }
     end)
   end)
   room.notifySkillInvoked = origNotifySkill
@@ -473,7 +473,7 @@ function Testqiao_jin_adaptation:testQianquFollowupShowsQianquWhileNormalAdaptat
   lu.assertFalse(table.contains(triggerChoices, "晋应变结算"))
   lu.assertTrue(table.contains(invokedLabels, "前驱"))
   lu.assertTrue(table.contains(triggerChoices, "前驱"))
-  lu.assertEquals(Fk:translate("#qiao_adaptation_rule"), "汉晋应变")
+  lu.assertEquals(Fk:translate("#ziqiao_adaptation_rule"), "汉晋应变")
 end
 
-return { name = "qiao_jin_adaptation" }
+return { name = "ziqiao_jin_adaptation" }

@@ -1,8 +1,8 @@
 local T = __dofile("../../../tests/support/miaoxian.lua")
-Testqiao_miaoxian_scry = T.suite()
+Testziqiao_miaoxian_scry = T.suite()
 
-local Scry = require "packages.qiao.pkg.qiao_mode.rules.scry"
-local Dialog = require "packages.qiao.pkg.qiao_mode.card_selection_dialog"
+local Scry = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.scry"
+local Dialog = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.card_selection_dialog"
 local factions = { "wei", "wei", "shu", "wu", "jin", "qun", "han", "han" }
 local function privateChoice(room, who, name, fn, run)
   T.with(room, name, {
@@ -21,9 +21,9 @@ local function privateChoice(room, who, name, fn, run)
   }, run)
 end
 
-function Testqiao_miaoxian_scry:testTuiyanOnlyOwnerCanPrelight()
+function Testziqiao_miaoxian_scry:testTuiyanOnlyOwnerCanPrelight()
   T.run(function(room, p, friend)
-    local name = "qiao__skill_wei059_1"
+    local name = "ziqiao__skill_wei059_1"
     T.install(p, "wei059")
     p:hideGeneral(false)
     p:prelightSkill(name, true)
@@ -53,14 +53,14 @@ function Testqiao_miaoxian_scry:testTuiyanOnlyOwnerCanPrelight()
   end, { "wei", "wei", "shu", "shu", "wu", "qun", "han", "jin" })
 end
 
-function Testqiao_miaoxian_scry:testTuiyanGiftExchangeAndClientFilter()
+function Testziqiao_miaoxian_scry:testTuiyanGiftExchangeAndClientFilter()
   T.run(function(room, p, friend)
     T.install(p, "wei059")
     T.clear(p)
     friend.phase = Player.Start
-    local gift = T.give(friend, "qiao__jink", Card.Heart)
+    local gift = T.give(friend, "ziqiao__jink", Card.Heart)
     local ids = room:getNCards(2)
-    local name = "qiao__skill_wei059_1"
+    local name = "ziqiao__skill_wei059_1"
     privateChoice(room, p, name, function(prop)
       lu.assertEquals({ prop.minimum, prop.maximum, prop.cancelable }, { 2, 2, true })
       local filter = Fk.poxi_methods[prop.poxiType]
@@ -82,14 +82,14 @@ function Testqiao_miaoxian_scry:testTuiyanGiftExchangeAndClientFilter()
   end, factions)
 end
 
-function Testqiao_miaoxian_scry:testMingjieAnyScryAndDuplicate()
+function Testziqiao_miaoxian_scry:testMingjieAnyScryAndDuplicate()
   T.run(function(room, p)
     T.install(p, "wei059")
     T.clear(p)
     local black, another = T.give(p), T.give(p)
-    local bolt = T.give(p, "qiao__lightning", Card.Spade, 1)
+    local bolt = T.give(p, "ziqiao__lightning", Card.Spade, 1)
     local pick, asks = black, 0
-    T.with(room, "qiao__skill_wei059_2", {
+    T.with(room, "ziqiao__skill_wei059_2", {
       askToCards = function(_, _, params)
         asks = asks + 1
         if asks == 2 then lu.assertFalse(Exppattern:Parse(params.pattern):match(another)) end
@@ -97,29 +97,29 @@ function Testqiao_miaoxian_scry:testMingjieAnyScryAndDuplicate()
       end,
     }, function()
       lu.assertEquals(#Scry.cards(room, p, 2), 5)
-      lu.assertTrue(p:hasDelayedTrick("qiao__supply_shortage"))
+      lu.assertTrue(p:hasDelayedTrick("ziqiao__supply_shortage"))
       pick = bolt
       lu.assertEquals(#Scry.cards(room, p, 4), 7)
-      lu.assertTrue(p:hasDelayedTrick("qiao__lightning"))
+      lu.assertTrue(p:hasDelayedTrick("ziqiao__lightning"))
       lu.assertEquals(#Scry.cards(room, p, 3), 3)
       lu.assertEquals(asks, 2)
     end)
   end, factions)
 end
 
-function Testqiao_miaoxian_scry:testQirangEquipmentKeepsSlotAndOriginalProperties()
+function Testziqiao_miaoxian_scry:testQirangEquipmentKeepsSlotAndOriginalProperties()
   T.run(function(room, a, b, p)
     T.install(p, "shu061")
     T.clear(p)
     room.current, a.phase = a, Player.Play
-    local weapon = T.give(p, "qiao__crossbow", Card.Spade, 12)
+    local weapon = T.give(p, "ziqiao__crossbow", Card.Spade, 12)
     room:moveCardIntoEquip(p, weapon.id, "test", true)
     local ids = room:getNCards(3)
-    local name = "qiao__skill_shu061_1"
+    local name = "ziqiao__skill_shu061_1"
     privateChoice(room, p, name, function(prop)
       lu.assertFalse(prop.cancelable)
       lu.assertEquals(prop.groups[2][2], { ids[2], ids[3] })
-      lu.assertEquals(p:getMark("qiao_qirang-turn").label, "黑Q装备")
+      lu.assertEquals(p:getMark("ziqiao_qirang-turn").label, "黑Q装备")
       return { ids[3] }
     end, function()
       T.with(room, name, {
@@ -129,15 +129,15 @@ function Testqiao_miaoxian_scry:testQirangEquipmentKeepsSlotAndOriginalPropertie
     lu.assertEquals(p:getCardIds("h"), { ids[3] })
     lu.assertEquals({ room.draw_pile[1], room.draw_pile[#room.draw_pile-1], room.draw_pile[#room.draw_pile] },
       { ids[1], ids[2], weapon.id })
-    local compare = T.top(room, { { "qiao__crossbow", Card.Club, 2 } })
+    local compare = T.top(room, { { "ziqiao__crossbow", Card.Club, 2 } })
     room.logic:trigger(fk.TurnEnd, a, {})
     lu.assertEquals(p:getHandcardNum(), 3)
     lu.assertEquals(room:getCardArea(compare[1]), Card.DiscardPile)
-    lu.assertEquals(p:getMark("qiao_qirang-turn"), 0)
+    lu.assertEquals(p:getMark("ziqiao_qirang-turn"), 0)
   end, factions)
 end
 
-function Testqiao_miaoxian_scry:testYuhuaNeedsLossAndCancelsOnlySelf()
+function Testziqiao_miaoxian_scry:testYuhuaNeedsLossAndCancelsOnlySelf()
   T.run(function(room, a, other, p)
     T.install(p, "shu061")
     T.clear(p)
@@ -147,9 +147,9 @@ function Testqiao_miaoxian_scry:testYuhuaNeedsLossAndCancelsOnlySelf()
     room:clearHistory(Player.HistoryTurn)
     local asks = 0
     local function volley()
-      room:useVirtualCard("qiao__archery_attack", nil, a, { p, other }, "test", true)
+      room:useVirtualCard("ziqiao__archery_attack", nil, a, { p, other }, "test", true)
     end
-    T.with(room, "qiao__skill_shu061_2", {
+    T.with(room, "ziqiao__skill_shu061_2", {
       askToSkillInvoke = function() asks = asks + 1 return true end,
     }, function()
       p:showCards(card.id)
@@ -157,31 +157,31 @@ function Testqiao_miaoxian_scry:testYuhuaNeedsLossAndCancelsOnlySelf()
       lu.assertEquals(asks, 0)
       local hp, hp2 = p.hp, other.hp
       room:throwCard(card, "test", p)
-      T.top(room, { { "qiao__jink", Card.Club, 5 } })
+      T.top(room, { { "ziqiao__jink", Card.Club, 5 } })
       volley()
       lu.assertEquals({ asks, p.hp, other.hp }, { 1, hp, hp2-1 })
     end)
   end, factions)
 end
 
-function Testqiao_miaoxian_scry:testForesightInvokesMingjieBeforeArrangingAndDrawing()
+function Testziqiao_miaoxian_scry:testForesightInvokesMingjieBeforeArrangingAndDrawing()
   T.run(function(room, p)
     T.install(p, "wei059")
     T.clear(p)
     room.current, p.phase = p, Player.Play
-    local red = T.give(p, "qiao__jink", Card.Heart, 4)
+    local red = T.give(p, "ziqiao__jink", Card.Heart, 4)
     local ids, asks = room:getNCards(5), 0
-    T.with(room, "qiao__skill_wei059_2", {
+    T.with(room, "ziqiao__skill_wei059_2", {
       askToCards = function() return { red.id } end,
     }, function()
-      T.with(room, "qiao__foresight_skill", {
+      T.with(room, "ziqiao__foresight_skill", {
         askToArrangeCards = function(_, who, params)
           asks = asks + 1
-          lu.assertTrue(who:hasDelayedTrick("qiao__indulgence"))
+          lu.assertTrue(who:hasDelayedTrick("ziqiao__indulgence"))
           lu.assertEquals(params.card_map[1], ids)
           return { { ids[4], ids[2], ids[1] }, { ids[5], ids[3] } }
         end,
-      }, function() room:useVirtualCard("qiao__foresight", nil, p, { p }, "test", true) end)
+      }, function() room:useVirtualCard("ziqiao__foresight", nil, p, { p }, "test", true) end)
     end)
     lu.assertEquals(asks, 1)
     lu.assertEquals(p:getCardIds("h"), { ids[4], ids[2] })
@@ -190,17 +190,17 @@ function Testqiao_miaoxian_scry:testForesightInvokesMingjieBeforeArrangingAndDra
   end, factions)
 end
 
-function Testqiao_miaoxian_scry:testTuiyanMingjieReordersThenReplacesMiddleTopCard()
+function Testziqiao_miaoxian_scry:testTuiyanMingjieReordersThenReplacesMiddleTopCard()
   T.run(function(room, p)
     T.install(p, "wei059")
     T.clear(p)
     room.current, p.phase = p, Player.Start
-    local black, gift = T.give(p), T.give(p, "qiao__jink", Card.Heart)
+    local black, gift = T.give(p), T.give(p, "ziqiao__jink", Card.Heart)
     local ids = room:getNCards(5)
-    T.with(room, "qiao__skill_wei059_2", {
+    T.with(room, "ziqiao__skill_wei059_2", {
       askToCards = function() return { black.id } end,
     }, function()
-      T.with(room, "qiao__skill_wei059_1", {
+      T.with(room, "ziqiao__skill_wei059_1", {
         askToSkillInvoke = Util.TrueFunc,
         askToArrangeCards = function(_, _, params)
           lu.assertEquals(params.card_map[1], ids)
@@ -220,4 +220,4 @@ function Testqiao_miaoxian_scry:testTuiyanMingjieReordersThenReplacesMiddleTopCa
   end, factions)
 end
 
-return { name = "qiao_miaoxian_scry" }
+return { name = "ziqiao_miaoxian_scry" }

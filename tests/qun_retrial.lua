@@ -4,7 +4,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local SKILL = "qiao__skill_qun010_2"
+local SKILL = "ziqiao__skill_qun010_2"
 local DEFAULT_KINGDOMS = { "qun", "qun", "wei", "wei", "shu", "shu", "wu", "wu" }
 
 local function room() return FkTest.room end
@@ -53,25 +53,25 @@ local function seedJudgeCard(name, suit, number)
 end
 
 local function runJudge(who)
-  local judge = { who = who, reason = "qiao_test_judge", pattern = "." }
+  local judge = { who = who, reason = "ziqiao_test_judge", pattern = "." }
   local ok, err = pcall(function() inRoom(function() room():judge(judge) end) end)
   assert(ok, err)
   return judge
 end
 
-Testqiao_qun_retrial = { tearDown = support.clearRoom }
+Testziqiao_qun_retrial = { tearDown = support.clearRoom }
 
-Testqiao_qun_retrial.setup = function()
-  local r = support.initQiaoRoom()
+Testziqiao_qun_retrial.setup = function()
+  local r = support.initZiqiaoRoom()
   inRoom(function()
     local skill_test = __dofile("../../../tests/support/skill_test.lua")
     skill_test.installBlankGenerals(r, DEFAULT_KINGDOMS)
   end)
 end
 
-function Testqiao_qun_retrial:testYingshiAndGuidaoFollowCurrentPlayerOrder()
+function Testziqiao_qun_retrial:testYingshiAndGuidaoFollowCurrentPlayerOrder()
   local sima, zhang = p(2), p(3)
-  local yingshi = "qiao__skill_wei002_2"
+  local yingshi = "ziqiao__skill_wei002_2"
   grant(sima, yingshi)
   grant(zhang, SKILL)
   for _, first in ipairs({ sima, zhang }) do
@@ -79,10 +79,10 @@ function Testqiao_qun_retrial:testYingshiAndGuidaoFollowCurrentPlayerOrder()
     clearHand(sima)
     clearHand(zhang)
     local replacements = {
-      [sima] = give(sima, "qiao__jink", Card.Diamond, 4),
-      [zhang] = give(zhang, "qiao__slash", Card.Club, 7),
+      [sima] = give(sima, "ziqiao__jink", Card.Diamond, 4),
+      [zhang] = give(zhang, "ziqiao__slash", Card.Club, 7),
     }
-    local original = seedJudgeCard("qiao__peach", Card.Heart, 3)
+    local original = seedJudgeCard("ziqiao__peach", Card.Heart, 3)
     local order, r = {}, room()
     inRoom(function() r.current = first end)
     local ask = r.askToCards
@@ -104,12 +104,12 @@ function Testqiao_qun_retrial:testYingshiAndGuidaoFollowCurrentPlayerOrder()
   end
 end
 
-function Testqiao_qun_retrial:testGuidaoBlackCardReplacesAndObtainsOldJudge()
+function Testziqiao_qun_retrial:testGuidaoBlackCardReplacesAndObtainsOldJudge()
   local p1, p2 = p(1), p(2)
   grant(p2, SKILL)
   clearHand(p2)
-  local chosen = give(p2, "qiao__slash", Card.Spade, 2)
-  local original = seedJudgeCard("qiao__jink", Card.Heart, 9)
+  local chosen = give(p2, "ziqiao__slash", Card.Spade, 2)
+  local original = seedJudgeCard("ziqiao__jink", Card.Heart, 9)
 
   local oldInvoke, oldAsk = room().askToSkillInvoke, room().askToCards
   room().askToSkillInvoke = function() return true end
@@ -125,12 +125,12 @@ function Testqiao_qun_retrial:testGuidaoBlackCardReplacesAndObtainsOldJudge()
   lu.assertTrue(table.contains(p2:getCardIds("h"), original))
 end
 
-function Testqiao_qun_retrial:testGuidaoRedCardCannotReplace()
+function Testziqiao_qun_retrial:testGuidaoRedCardCannotReplace()
   local p1, p2 = p(1), p(2)
   grant(p2, SKILL)
   clearHand(p2)
-  local chosen = give(p2, "qiao__slash", Card.Heart, 2)
-  local original = seedJudgeCard("qiao__jink", Card.Spade, 9)
+  local chosen = give(p2, "ziqiao__slash", Card.Heart, 2)
+  local original = seedJudgeCard("ziqiao__jink", Card.Spade, 9)
 
   local invoked = 0
   local oldInvoke, oldAsk = room().askToSkillInvoke, room().askToCards
@@ -151,17 +151,17 @@ function Testqiao_qun_retrial:testGuidaoRedCardCannotReplace()
   lu.assertTrue(table.contains(p2:getCardIds("h"), chosen))
 end
 
-function Testqiao_qun_retrial:testGuidaoEquipmentSelectionCanCancelOrConfirm()
+function Testziqiao_qun_retrial:testGuidaoEquipmentSelectionCanCancelOrConfirm()
   local target, owner = p(1), p(2)
   grant(owner, SKILL)
   clearHand(owner)
-  local equip = give(owner, "qiao__jueying", Card.Spade, 5)
+  local equip = give(owner, "ziqiao__jueying", Card.Spade, 5)
   inRoom(function() room():moveCardIntoEquip(owner, equip, SKILL, false, owner) end)
   local originalRequest = room().askToUseActiveSkill
   local confirm = false
   local seen = 0
   room().askToUseActiveSkill = function(self, chooser, params)
-    if params.prompt == "#qiao__skill_qun010_2-ask" then
+    if params.prompt == "#ziqiao__skill_qun010_2-ask" then
       seen = seen + 1
       lu.assertTrue(params.cancelable)
       lu.assertTrue(params.extra_data.include_equip)
@@ -171,14 +171,14 @@ function Testqiao_qun_retrial:testGuidaoEquipmentSelectionCanCancelOrConfirm()
     end
     return originalRequest(self, chooser, params)
   end
-  local first = seedJudgeCard("qiao__jink", Card.Heart, 9)
+  local first = seedJudgeCard("ziqiao__jink", Card.Heart, 9)
   lu.assertEquals(runJudge(target).card.id, first)
   lu.assertEquals(room():getCardArea(equip), Card.PlayerEquip)
   confirm = true
-  local second = seedJudgeCard("qiao__jink", Card.Heart, 10)
+  local second = seedJudgeCard("ziqiao__jink", Card.Heart, 10)
   lu.assertEquals(runJudge(target).card.id, equip)
   lu.assertTrue(table.contains(owner:getCardIds("h"), second))
   lu.assertEquals(seen, 2)
 end
 
-return { name = "qiao_qun_retrial" }
+return { name = "ziqiao_qun_retrial" }

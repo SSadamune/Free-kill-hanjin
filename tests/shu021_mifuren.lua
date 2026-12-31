@@ -2,12 +2,12 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local H = require "packages.hegemony.util"
-local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
+local MarkCards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.heg_mark_cards"
 
-local MIFUREN = "qiao_heg__shu021"
-local GUIXIU = "qiao__skill_shu021_1"
-local YONGJUE = "qiao__skill_shu021_2"
-local CUNSI = "qiao__skill_shu021_3"
+local MIFUREN = "ziqiao_heg__shu021"
+local GUIXIU = "ziqiao__skill_shu021_1"
+local YONGJUE = "ziqiao__skill_shu021_2"
+local CUNSI = "ziqiao__skill_shu021_3"
 
 local function inRoom(fn)
   local result
@@ -33,16 +33,16 @@ local function clear(player)
   end
 end
 
-Testqiao_shu021_mifuren = {
+Testziqiao_shu021_mifuren = {
   setup = function()
     Fk.currentResponsePattern = nil
     -- 先亮出随机武将再替换，廖化的〖当先〗等可能混入〖闺秀〗的时机。
-    local room = support.initBlankQiaoRoom({
+    local room = support.initBlankZiqiaoRoom({
       "shu", "shu", "shu", "shu", "qun", "qun", "qun", "qun",
     })
     inRoom(function()
       skill_test.installDualGenerals(room, room.players[1], {
-        main = MIFUREN, deputy = "qiao_test__shu_2", kingdom = "shu",
+        main = MIFUREN, deputy = "ziqiao_test__shu_2", kingdom = "shu",
       })
       for _, player in ipairs(room.players) do clear(player) end
       room:setBanner("RoundCount", 1)
@@ -54,7 +54,7 @@ Testqiao_shu021_mifuren = {
   end,
 }
 
-function Testqiao_shu021_mifuren:testFormalRegistrationAndGuixiuReveal()
+function Testziqiao_shu021_mifuren:testFormalRegistrationAndGuixiuReveal()
   local room, player = FkTest.room, p(1)
   local peer = fk.CreateSkill { name = "#test_guixiu_same_timing" }
   local handAtPeer, choices
@@ -90,7 +90,7 @@ function Testqiao_shu021_mifuren:testFormalRegistrationAndGuixiuReveal()
   inRoom(function() lu.assertTrue(Fk:canUseGeneral(MIFUREN)) end)
 end
 
-function Testqiao_shu021_mifuren:testGuixiuFinishDrawsWhenUnhurt()
+function Testziqiao_shu021_mifuren:testGuixiuFinishDrawsWhenUnhurt()
   local player = p(1)
   inRoom(function()
     player.hp = player.maxHp
@@ -102,7 +102,7 @@ function Testqiao_shu021_mifuren:testGuixiuFinishDrawsWhenUnhurt()
   end)
 end
 
-function Testqiao_shu021_mifuren:testYongjueRemovesCardGrantsCompanionAndCunsi()
+function Testziqiao_shu021_mifuren:testYongjueRemovesCardGrantsCompanionAndCunsi()
   local room, player, target = FkTest.room, p(1), p(2)
   inRoom(function()
     require("packages.hegemony.util").addHegMark(target, "companion")
@@ -125,7 +125,7 @@ function Testqiao_shu021_mifuren:testYongjueRemovesCardGrantsCompanionAndCunsi()
       end, { from = player, tos = { target } })
     end)
   end)
-  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
   lu.assertNotEquals(Exchange.actualGeneral(player, false), MIFUREN,
     "勇决应移除糜夫人将牌（允许自动转翼从）")
   lu.assertEquals(target:getMark("@!!companion"), companionBefore + 1)
@@ -134,17 +134,17 @@ function Testqiao_shu021_mifuren:testYongjueRemovesCardGrantsCompanionAndCunsi()
   lu.assertTrue(target:hasSkill(CUNSI))
 end
 
-function Testqiao_shu021_mifuren:testCunsiCannotTakeRemainingMaterialAfterTianyue()
+function Testziqiao_shu021_mifuren:testCunsiCannotTakeRemainingMaterialAfterTianyue()
   local room, lord = FkTest.room, p(2)
-  local dragon = give(lord, "qiao__dragon_phoenix")
-  local peach = give(lord, "qiao__peach")
+  local dragon = give(lord, "ziqiao__dragon_phoenix")
+  local peach = give(lord, "ziqiao__peach")
   local asked = false
   inRoom(function()
     room.current = lord
     lord.phase = Player.Play
-    room:handleAddLoseSkills(lord, "qiao__skill_em_shu001_2|" .. CUNSI, nil, false, true)
+    room:handleAddLoseSkills(lord, "ziqiao__skill_em_shu001_2|" .. CUNSI, nil, false, true)
     lu.assertTrue(lord:hasSkill(CUNSI))
-    local slash = Fk:cloneCard("qiao__slash")
+    local slash = Fk:cloneCard("ziqiao__slash")
     slash:addSubcards({ dragon, peach })
     skill_test.withSkillRequests(room, CUNSI, {
       askToSkillInvoke = function() asked = true return true end,
@@ -157,14 +157,14 @@ function Testqiao_shu021_mifuren:testCunsiCannotTakeRemainingMaterialAfterTianyu
   lu.assertEquals(room:getCardArea(peach), Card.DiscardPile)
 end
 
-function Testqiao_shu021_mifuren:testCunsiSlashInsideTurnAndPeachOutsideTurn()
+function Testziqiao_shu021_mifuren:testCunsiSlashInsideTurnAndPeachOutsideTurn()
   local room, player, source = FkTest.room, p(1), p(2)
   inRoom(function()
     room:handleAddLoseSkills(player, CUNSI, nil, false, true)
     player:revealGeneral(false)
     lu.assertTrue(player:hasSkill(CUNSI))
   end)
-  local slash = give(player, "qiao__slash", Card.Spade, 2)
+  local slash = give(player, "ziqiao__slash", Card.Spade, 2)
   skill_test.withSkillRequests(room, CUNSI, {
     askToSkillInvoke = function(self, who, params, original)
       if params.skill_name == CUNSI then return true end
@@ -180,7 +180,7 @@ function Testqiao_shu021_mifuren:testCunsiSlashInsideTurnAndPeachOutsideTurn()
   lu.assertTrue(table.contains(player:getCardIds("h"), slash),
     "回合内使用杀后获得该杀；area=" .. tostring(room:getCardArea(slash)))
 
-  local peach = give(player, "qiao__peach", Card.Heart, 3)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 3)
   skill_test.withSkillRequests(room, CUNSI, {
     askToSkillInvoke = function(self, who, params, original)
       if params.skill_name == CUNSI then return true end
@@ -195,7 +195,7 @@ function Testqiao_shu021_mifuren:testCunsiSlashInsideTurnAndPeachOutsideTurn()
   lu.assertTrue(table.contains(player:getCardIds("h"), peach), "回合外使用桃后获得该桃")
 end
 
-function Testqiao_shu021_mifuren:testCunsiRecoversCompanionFromConvertedPeachOnce()
+function Testziqiao_shu021_mifuren:testCunsiRecoversCompanionFromConvertedPeachOnce()
   local room, owner, current = FkTest.room, p(1), p(2)
   local card
   inRoom(function()
@@ -220,7 +220,7 @@ function Testqiao_shu021_mifuren:testCunsiRecoversCompanionFromConvertedPeachOnc
   end)
 end
 
-function Testqiao_shu021_mifuren:testGuixiuIndependentWindowsInOneTurn()
+function Testziqiao_shu021_mifuren:testGuixiuIndependentWindowsInOneTurn()
   local room, owner = FkTest.room, p(1)
   local gains = {}
   local skel = fk.CreateSkill { name = "#test_guixiu_repeat_windows" }
@@ -245,7 +245,7 @@ function Testqiao_shu021_mifuren:testGuixiuIndependentWindowsInOneTurn()
   lu.assertEquals(gains, { 2, 2 })
 end
 
-function Testqiao_shu021_mifuren:testGuixiuSurvivesHidingBeforeReward()
+function Testziqiao_shu021_mifuren:testGuixiuSurvivesHidingBeforeReward()
   local room, owner = FkTest.room, p(1)
   inRoom(function() owner:hideGeneral(false) end)
   local skel = fk.CreateSkill { name = "#test_guixiu_hide_at_reveal" }
@@ -301,15 +301,15 @@ local function revealInsideOneSkill(killBeforeExit)
   end
 end
 
-function Testqiao_shu021_mifuren:testRepeatedRevealWithinOneWindowPaysOnce()
+function Testziqiao_shu021_mifuren:testRepeatedRevealWithinOneWindowPaysOnce()
   revealInsideOneSkill(false)
 end
 
-function Testqiao_shu021_mifuren:testDeathBeforeRevealWindowSkipsDraw()
+function Testziqiao_shu021_mifuren:testDeathBeforeRevealWindowSkipsDraw()
   revealInsideOneSkill(true)
 end
 
-function Testqiao_shu021_mifuren:testCombinedRevealPaysOnlyForActuallyHiddenMifuren()
+function Testziqiao_shu021_mifuren:testCombinedRevealPaysOnlyForActuallyHiddenMifuren()
   local room, owner = FkTest.room, p(1)
   local gains = {}
   local skel = fk.CreateSkill { name = "#test_guixiu_combined" }
@@ -339,4 +339,4 @@ function Testqiao_shu021_mifuren:testCombinedRevealPaysOnlyForActuallyHiddenMifu
   lu.assertEquals(gains, { 0, 2 })
 end
 
-return { name = "qiao_shu021_mifuren" }
+return { name = "ziqiao_shu021_mifuren" }

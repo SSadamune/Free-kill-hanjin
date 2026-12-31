@@ -41,4 +41,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__shu023` / `qiao__skill_shu023_1`）及普通翼从【无当飞军】（`qiao_heg__retinue_wudang_feijun` / `qiao__retinue_skill_wudang_feijun`）。实现与专项测试见[王平实现页](../../development/implementation/generals/quan/shu023.md)与[无当飞军实现页](../../development/implementation/generals/quan/retinue-wudang-feijun.md)。
+已正式接入权包（`ziqiao_heg__shu023` / `ziqiao__skill_shu023_1`）及普通翼从【无当飞军】（`ziqiao_heg__retinue_wudang_feijun` / `ziqiao__retinue_skill_wudang_feijun`）。实现与专项测试见[王平实现页](../../development/implementation/generals/quan/shu023.md)与[无当飞军实现页](../../development/implementation/generals/quan/retinue-wudang-feijun.md)。

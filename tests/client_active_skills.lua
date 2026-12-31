@@ -3,41 +3,41 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
-local ActiveSkillLimits = require "packages.qiao.pkg.qiao_mode.rules.active_skill_limits"
+local ActiveSkillLimits = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.active_skill_limits"
 
-local YONGLIANG = "qiao__skill_han015_1"   -- 效果声明：出牌阶段限一次
-local FENYUE = "qiao__skill_han013_1"      -- 骨架声明：函数（席面势力数）
-local POZHU = "qiao__skill_jin006_2"       -- 效果声明：函数（三陈复原数）
-local CRUISE = "qiao__skill_jin017_2"      -- 限定技：本局限一次
+local YONGLIANG = "ziqiao__skill_han015_1"   -- 效果声明：出牌阶段限一次
+local FENYUE = "ziqiao__skill_han013_1"      -- 骨架声明：函数（席面势力数）
+local POZHU = "ziqiao__skill_jin006_2"       -- 效果声明：函数（三陈复原数）
+local CRUISE = "ziqiao__skill_jin017_2"      -- 限定技：本局限一次
 
 
 local EXPECTED_TRUE = {
-  ["qiao__skill_wei013_1"] = true,
-  ["qiao__skill_jin006_1"] = true,
-  ["qiao__skill_wei011_1"] = true,
-  ["qiao__skill_wei012_1"] = true,
-  ["qiao__gongxin"] = true,
+  ["ziqiao__skill_wei013_1"] = true,
+  ["ziqiao__skill_jin006_1"] = true,
+  ["ziqiao__skill_wei011_1"] = true,
+  ["ziqiao__skill_wei012_1"] = true,
+  ["ziqiao__gongxin"] = true,
 }
 
 -- 不由正式武将持有、但会授予角色的主动技能（如《缘江烽火图》授予的攻心），
 -- 仍须走同一条真实客户端按钮与点击入口。
 local GRANTED_ACTIVE = {
-  "qiao__gongxin",
-  "qiao__skill_han027_1_zongheng", "qiao__skill_wei058_1_zongheng",
-  "qiao__skill_shu074_2_zongheng", "qiao__skill_wu089_2_zongheng",
-  "qiao__skill_qun078_1_zongheng", "qiao__skill_jin042_1_zongheng",
+  "ziqiao__gongxin",
+  "ziqiao__skill_han027_1_zongheng", "ziqiao__skill_wei058_1_zongheng",
+  "ziqiao__skill_shu074_2_zongheng", "ziqiao__skill_wu089_2_zongheng",
+  "ziqiao__skill_qun078_1_zongheng", "ziqiao__skill_jin042_1_zongheng",
 }
 
 local EXPECTED_FALSE_SELF = {
-  ["qiao__skill_wei013_1"] = true,
-  ["qiao__skill_wei011_1"] = true,
-  ["qiao__skill_wei012_1"] = true,
+  ["ziqiao__skill_wei013_1"] = true,
+  ["ziqiao__skill_wei011_1"] = true,
+  ["ziqiao__skill_wei012_1"] = true,
 }
 
 local TARGETS_WITHOUT_CARD_SELECTION = {
-  "qiao__skill_jin006_1", "qiao__skill_jin016_2", "qiao__skill_qun018_2",
-  "qiao__skill_wei011_1", "qiao__skill_wei013_1", "qiao__skill_wu012_1",
-  "qiao__retinue_skill_qingzhou_jingrui",
+  "ziqiao__skill_jin006_1", "ziqiao__skill_jin016_2", "ziqiao__skill_qun018_2",
+  "ziqiao__skill_wei011_1", "ziqiao__skill_wei013_1", "ziqiao__skill_wu012_1",
+  "ziqiao__retinue_skill_qingzhou_jingrui",
 }
 
 local function inRoom(fn)
@@ -46,9 +46,9 @@ local function inRoom(fn)
   return result
 end
 
---- 正式客户端的普通出牌请求类：由 board.client_klass 注册的 QiaoPlayCard。
-local function qiaoPlayCardClass()
-  local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+--- 正式客户端的普通出牌请求类：由 board.client_klass 注册的 ZiqiaoPlayCard。
+local function ziqiaoPlayCardClass()
+  local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
   local client = board.client_klass:new(ClientInstance.client)
   return client.request_handlers.PlayCard
 end
@@ -59,9 +59,9 @@ local function serverReply(room, player, skillName, targets, cards)
     player, FkTest.ReplyUseSkill(skillName, targets or {}, cards or {}), nil)
 end
 
-Testqiao_client_active_skills = {
+Testziqiao_client_active_skills = {
   setup = function()
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function()
       skill_test.installBlankGenerals(room, { "wei", "jin", "wu", "shu", "qun", "han", "jin", "wei" })
       room.current = room.players[1]
@@ -69,7 +69,7 @@ Testqiao_client_active_skills = {
       room.players[1].hp = 2
       room.players[2].hp = 4
       for _, who in ipairs({ room.players[1], room.players[2] }) do
-        local c = room:printCard("qiao__jink", Card.Heart, 2)
+        local c = room:printCard("ziqiao__jink", Card.Heart, 2)
         room:obtainCard(who, c, false, fk.ReasonJustMove)
       end
     end)
@@ -77,24 +77,24 @@ Testqiao_client_active_skills = {
   tearDown = support.clearRoom,
 }
 
-function Testqiao_client_active_skills:testGuixinSelectsTargetNearYanrouAndResolvesReply()
+function Testziqiao_client_active_skills:testGuixinSelectsTargetNearYanrouAndResolvesReply()
   local room = FkTest.room
   local user, owner, target = table.unpack(room.players, 1, 3)
-  local attached = "qiao__buchen_guixin&"
-  local root = "qiao__skill_weihan088_1"
+  local attached = "ziqiao__buchen_guixin&"
+  local root = "ziqiao__skill_weihan088_1"
   local slash, reply
   inRoom(function()
     skill_test.installDualGenerals(room, owner, {
-      main = "qiao_heg__weihan088", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_heg__weihan088", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
-    slash = room:printCard("qiao__slash", Card.Spade, 8)
+    slash = room:printCard("ziqiao__slash", Card.Spade, 8)
     room:obtainCard(user, slash, false, fk.ReasonJustMove)
   end)
   client_room.run(room, function(players)
     local me = players[user.seat]
-    local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+    local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
     client.players, client.alive_players, client.current = players, players, me
-    client.settings = {gameMode = "qiao_heg_mode"}
+    client.settings = {gameMode = "ziqiao_heg_mode"}
     for _, id in ipairs(me:getCardIds("h")) do
       if id < -1 then client.printed_cards[id] = Fk:getCardById(id) end
     end
@@ -142,12 +142,12 @@ function Testqiao_client_active_skills:testGuixinSelectsTargetNearYanrouAndResol
   lu.assertEquals(user:usedSkillTimes(attached, Player.HistoryPhase), 1)
 end
 
-function Testqiao_client_active_skills:testTargetOnlySkillsKeepHandCardsUnselectable()
+function Testziqiao_client_active_skills:testTargetOnlySkillsKeepHandCardsUnselectable()
   client_room.run(FkTest.room, function(clients)
     local me, first, second = table.unpack(clients, 1, 3)
     local hand = me:getCardIds(Player.Hand)
     lu.assertTrue(#hand > 0)
-    local handlerClass = qiaoPlayCardClass()
+    local handlerClass = ziqiaoPlayCardClass()
     me.player_skills = table.simpleClone(me.player_skills)
     for _, name in ipairs(TARGETS_WITHOUT_CARD_SELECTION) do
       table.insert(me.player_skills, Fk.skills[name])
@@ -160,8 +160,8 @@ function Testqiao_client_active_skills:testTargetOnlySkillsKeepHandCardsUnselect
       handler:update("CardItem", hand[1], "click", { selected = true })
       lu.assertEquals(handler.pendings, {}, name)
 
-      if name == "qiao__skill_jin006_1" or name == "qiao__skill_jin016_2" then
-        local multi = name == "qiao__skill_jin016_2"
+      if name == "ziqiao__skill_jin006_1" or name == "ziqiao__skill_jin016_2" then
+        local multi = name == "ziqiao__skill_jin016_2"
         lu.assertEquals(handler.selected_targets, {})
         handler:update("Photo", first.id, "click", { selected = true })
         handler:update("Photo", second.id, "click", { selected = true })
@@ -175,18 +175,18 @@ function Testqiao_client_active_skills:testTargetOnlySkillsKeepHandCardsUnselect
   end)
 end
 
-function Testqiao_client_active_skills:testSingleTargetNativePromptUsesTheSameReplacement()
+function Testziqiao_client_active_skills:testSingleTargetNativePromptUsesTheSameReplacement()
   local room, me, first, second = FkTest.room, table.unpack(FkTest.room.players, 1, 3)
   client_room.confirmSelection(room, me, {
     skill_name = "choose_players_skill",
     cancelable = true,
     extra_data = {
-      skillName = "qiao__skill_han008_2", targets = { first.id, second.id },
+      skillName = "ziqiao__skill_han008_2", targets = { first.id, second.id },
       pattern = "", min_num = 1, num = 1,
     },
   }, {}, { second }, function(handler)
     lu.assertEquals(handler.selected_targets, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 1 })
     lu.assertFalse(handler:feasible())
     handler:update("Photo", first.id, "click", { selected = true })
     handler:update("Photo", second.id, "click", { selected = true })
@@ -199,7 +199,7 @@ function Testqiao_client_active_skills:testSingleTargetNativePromptUsesTheSameRe
   end)
 end
 
-function Testqiao_client_active_skills:testNativeCardSelectionShowsRemainingAndAllowsSingleReplacement()
+function Testziqiao_client_active_skills:testNativeCardSelectionShowsRemainingAndAllowsSingleReplacement()
   local room, player = FkTest.room, FkTest.room.players[1]
   local hand = player:getCardIds("h")
   local params = {
@@ -209,7 +209,7 @@ function Testqiao_client_active_skills:testNativeCardSelectionShowsRemainingAndA
   client_room.confirmSelection(room, player, params, { hand[2] }, {}, function(handler)
     local cards = handler.scene:getAllItems("CardItem")
     lu.assertEquals(handler.pendings, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 1, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 1, 0 })
     lu.assertTrue(cards[hand[2]].enabled)
     handler:update("CardItem", hand[1], "click", { selected = true })
     handler:update("CardItem", hand[2], "click", { selected = true })
@@ -220,15 +220,15 @@ function Testqiao_client_active_skills:testNativeCardSelectionShowsRemainingAndA
   params.extra_data.min_num, params.extra_data.num = 2, 3
   client_room.confirmSelection(room, player, params, { hand[1], hand[2] }, {}, function(handler)
     lu.assertEquals(handler.pendings, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 2, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 2, 0 })
     handler:update("CardItem", hand[1], "click", { selected = true })
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 1, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 1, 0 })
     handler:update("CardItem", hand[2], "click", { selected = true })
     lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
   end)
 end
 
-function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSelection()
+function Testziqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSelection()
   local room, player, first, second, third = FkTest.room, table.unpack(FkTest.room.players, 1, 4)
   local params = {
     skill_name = "choose_players_skill", cancelable = true,
@@ -236,20 +236,20 @@ function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSe
   }
   client_room.confirmSelection(room, player, params, {}, { first, second, third }, function(handler)
     lu.assertEquals(handler.selected_targets, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 2 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 2 })
     handler:update("Photo", first.id, "click", { selected = true })
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 1 })
     handler:update("Photo", second.id, "click", { selected = true })
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 0 })
     lu.assertTrue(handler.scene:getAllItems("Button").OK.enabled)
     lu.assertTrue(handler.scene:getAllItems("Photo")[third.id].enabled)
     handler:update("Photo", third.id, "click", { selected = true })
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 0 })
   end)
   params.extra_data.targets = { first.id, second.id }
   client_room.confirmSelection(room, player, params, {}, { first, second }, function(handler)
     lu.assertItemsEquals(handler.selected_targets, { first.id, second.id })
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 0 })
   end)
   params.extra_data.targets = { first.id }
   client_room.run(room, function(clients)
@@ -263,7 +263,7 @@ function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSe
     local ok, err = pcall(function()
       handler:setup()
       lu.assertEquals(handler.selected_targets, { first.id })
-      lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+      lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 1 })
       lu.assertFalse(handler.scene:getAllItems("Button").OK.enabled)
       lu.assertFalse(handler:update("Button", "OK", "click", {}))
       handler:_finish()
@@ -273,11 +273,11 @@ function Testqiao_client_active_skills:testNativeTargetSelectionNeedsACompleteSe
   end)
 end
 
-function Testqiao_client_active_skills:testAllFormalSkillButtonsUseClientRoom()
+function Testziqiao_client_active_skills:testAllFormalSkillButtonsUseClientRoom()
   local room = FkTest.room
   local names = {}
   for id, general in pairs(Fk.generals) do
-    if id:startsWith("qiao_heg__") then
+    if id:startsWith("ziqiao_heg__") then
       for _, skill in ipairs(general:getSkillNameList()) do
         local sk = Fk.skills[skill]
         if sk ~= nil and (sk:isInstanceOf(ActiveSkill) or sk:isInstanceOf(ViewAsSkill)) then
@@ -303,7 +303,7 @@ function Testqiao_client_active_skills:testAllFormalSkillButtonsUseClientRoom()
     lu.assertTrue(table.contains(sorted, name), "已知合法技能应进入客户端枚举：" .. name)
   end
 
-  local targetOnly = "qiao__retinue_skill_bingzhou_langqi"
+  local targetOnly = "ziqiao__retinue_skill_bingzhou_langqi"
   lu.assertTrue(table.contains(sorted, targetOnly))
   local tested = 0
   local available, entered, filtered = 0, 0, 0
@@ -373,10 +373,10 @@ function Testqiao_client_active_skills:testAllFormalSkillButtonsUseClientRoom()
   lu.assertEquals(filtered, available, "每个可用按钮都必须走选牌/目标筛选")
 end
 
--- 正式客户端 QiaoPlayCard：按钮可用性与确认键共用同一条次数声明检查。
+-- 正式客户端 ZiqiaoPlayCard：按钮可用性与确认键共用同一条次数声明检查。
 -- 用良的效果声明为出牌阶段限一次，但 can_use 本身不检查次数；这里只用声明，
 -- 不复制技能自己的可用性策略。
-function Testqiao_client_active_skills:testQiaoPlayCardBlocksExhaustedDeclaration()
+function Testziqiao_client_active_skills:testZiqiaoPlayCardBlocksExhaustedDeclaration()
   local room = FkTest.room
   local user, target = room.players[1], room.players[2]
   inRoom(function()
@@ -386,12 +386,12 @@ function Testqiao_client_active_skills:testQiaoPlayCardBlocksExhaustedDeclaratio
   end)
   local skill = assert(Fk.skills[YONGLIANG])
   lu.assertTrue(ActiveSkillLimits.appliesTo(skill), "正式主主动效果应进入共享检查")
-  lu.assertFalse(ActiveSkillLimits.appliesTo(Fk.skills["#qiao__skill_han007_1_aux"]),
+  lu.assertFalse(ActiveSkillLimits.appliesTo(Fk.skills["#ziqiao__skill_han007_1_aux"]),
     "辅助主动技不进入共享检查")
 
   client_room.run(room, function(clients)
     local me = clients[1]
-    local handler = qiaoPlayCardClass():new(me)
+    local handler = ziqiaoPlayCardClass():new(me)
     handler.skill_name = YONGLIANG
     handler:setup()
     lu.assertTrue(handler:skillButtonValidity(YONGLIANG), "未发动时按钮应可用")
@@ -418,7 +418,7 @@ end
 -- 正常服务端入口（params == nil）用同一份声明覆盖多种声明形态：
 -- 固定效果声明、标记驱动的动态效果声明、动态骨架声明与限定技。
 -- 每个场景只验证共享入口在计次前拒绝且不增加历史，不重复技能自身结算。
-function Testqiao_client_active_skills:testServerNormalPlaySharedDeclarationScenarios()
+function Testziqiao_client_active_skills:testServerNormalPlaySharedDeclarationScenarios()
   local room = FkTest.room
   local user, target = room.players[1], room.players[2]
 
@@ -434,7 +434,7 @@ function Testqiao_client_active_skills:testServerNormalPlaySharedDeclarationScen
       skill = YONGLIANG,
       scope = Player.HistoryPhase,
       prepare = function()
-        local card = room:printCard("qiao__jink", Card.Heart, 4)
+        local card = room:printCard("ziqiao__jink", Card.Heart, 4)
         room:obtainCard(user, card, false, fk.ReasonJustMove)
       end,
       limit = function() return 1 end,
@@ -454,9 +454,9 @@ function Testqiao_client_active_skills:testServerNormalPlaySharedDeclarationScen
       skill = POZHU,
       scope = Player.HistoryPhase,
       prepare = function()
-        local card = room:printCard("qiao__jink", Card.Heart, 5)
+        local card = room:printCard("ziqiao__jink", Card.Heart, 5)
         room:obtainCard(user, card, false, fk.ReasonJustMove)
-        room:setPlayerMark(user, "qiao_jin006_1_phase", { uses = 0, restored = 1 })
+        room:setPlayerMark(user, "ziqiao_jin006_1_phase", { uses = 0, restored = 1 })
       end,
       limit = function()
         local skeleton = assert(Fk.skills[POZHU]:getSkeleton())
@@ -496,48 +496,48 @@ function Testqiao_client_active_skills:testServerNormalPlaySharedDeclarationScen
   end
 end
 
-function Testqiao_client_active_skills:testSijuCardNameShowsReadableDefault()
+function Testziqiao_client_active_skills:testSijuCardNameShowsReadableDefault()
   local room=FkTest.room
   local me=room.players[1]
   inRoom(function()
-    skill_test.installDualGenerals(room,me,{main="qiao_heg__shujin096",deputy="qiao_test__shu_2",kingdom="shu"})
+    skill_test.installDualGenerals(room,me,{main="ziqiao_heg__shujin096",deputy="ziqiao_test__shu_2",kingdom="shu"})
     room.current,me.phase=me,Player.Play
     me.faceup=true
   end)
   client_room.run(room,function(clients)
-    local handler=qiaoPlayCardClass():new(clients[1])
+    local handler=ziqiaoPlayCardClass():new(clients[1])
     handler:setup()
-    handler:selectSkill("qiao__skill_shujin096_2",{selected=true})
+    handler:selectSkill("ziqiao__skill_shujin096_2",{selected=true})
     local item=handler.scene:getAllItems("Interaction")["1"]
     local spec=item and item.spec
     lu.assertEquals(spec and spec.type,"combo","死拒应使用可显示文字的下拉框")
-    lu.assertIs(spec.default,Fk:translate("qiao__archery_attack"),"默认选项应为万箭齐发")
+    lu.assertIs(spec.default,Fk:translate("ziqiao__archery_attack"),"默认选项应为万箭齐发")
     lu.assertTrue(table.contains(spec.choices,spec.default))
     handler:_finish()
   end)
 end
 
-function Testqiao_client_active_skills:testDaoyunSelectsCardsAndTargetInOneRequest()
+function Testziqiao_client_active_skills:testDaoyunSelectsCardsAndTargetInOneRequest()
   local room = FkTest.room
   local me, near, far = room.players[1], room.players[2], room.players[3]
   inRoom(function()
     skill_test.installDualGenerals(room, me, {
-      main = "qiao_heg__wei086", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_heg__wei086", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     room:setPlayerProperty(near, "kingdom", "shu")
     room:setPlayerProperty(far, "kingdom", "shu")
     room.current, me.phase = me, Player.Play
     me:throwAllCards("he")
-    local card = room:printCard("qiao__jink", Card.Heart, 2)
+    local card = room:printCard("ziqiao__jink", Card.Heart, 2)
     room:obtainCard(me, card, false, fk.ReasonJustMove)
   end)
 
   client_room.run(room, function(clients)
     local clientMe = clients[1]
-    local handler = qiaoPlayCardClass():new(clientMe)
-    handler.skill_name = "qiao__skill_wei086_2"
+    local handler = ziqiaoPlayCardClass():new(clientMe)
+    handler.skill_name = "ziqiao__skill_wei086_2"
     handler:setup()
-    handler:selectSkill("qiao__skill_wei086_2", { selected = true })
+    handler:selectSkill("ziqiao__skill_wei086_2", { selected = true })
 
     lu.assertFalse(handler:targetValidity(clients[2].id), "距离为1的角色不能成为导运目标")
     lu.assertTrue(handler:targetValidity(clients[3].id), "距离为2的不同势力角色应可选")
@@ -554,4 +554,4 @@ function Testqiao_client_active_skills:testDaoyunSelectsCardsAndTargetInOneReque
   end)
 end
 
-return { name = "qiao_client_active_skills" }
+return { name = "ziqiao_client_active_skills" }

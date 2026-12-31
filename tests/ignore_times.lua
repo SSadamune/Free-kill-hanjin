@@ -1,8 +1,8 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-Testqiao_ignore_times = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+Testziqiao_ignore_times = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
-local CARD_NAME = "qiao__thunder__slash"
+local CARD_NAME = "ziqiao__thunder__slash"
 
 local function physical(suit, number)
   return assert(table.find(Fk.cards, function(card)
@@ -43,19 +43,19 @@ local function use(room, player, target, card)
   return data
 end
 
-function Testqiao_ignore_times:testFormalPackKeepsSevenThunderSlashPositionsWithGujunOnSpadeNineAndTen()
+function Testziqiao_ignore_times:testFormalPackKeepsSevenThunderSlashPositionsWithGujunOnSpadeNineAndTen()
   local cards = table.filter(Fk.cards, function(card) return card.name == CARD_NAME end)
   lu.assertEquals(#cards, 7)
   local nine, ten = physical(Card.Spade, 9), physical(Card.Spade, 10)
-  lu.assertIsTrue(nine.package == Fk.packages.qiao_cards)
-  lu.assertIsTrue(ten.package == Fk.packages.qiao_cards)
-  lu.assertEquals(nine.extensionName or nine.package.extensionName, "qiao")
+  lu.assertIsTrue(nine.package == Fk.packages.ziqiao_cards)
+  lu.assertIsTrue(ten.package == Fk.packages.ziqiao_cards)
+  lu.assertEquals(nine.extensionName or nine.package.extensionName, "ziqiao_hanjin")
   lu.assertNotEquals(nine.id, ten.id)
   for _, card in ipairs({ nine, ten }) do
     lu.assertEquals(card.trueName, "slash")
     lu.assertEquals(card.type, Card.TypeBasic)
     lu.assertEquals(card.damage_type, fk.ThunderDamage)
-    lu.assertEquals(card.skill.name, "qiao__thunder_slash_skill")
+    lu.assertEquals(card.skill.name, "ziqiao__thunder_slash_skill")
     lu.assertNotEquals(card.skill.name, "slash_skill")
     lu.assertNotEquals(card.skill.name, "thunder__slash_skill")
     lu.assertTrue(A.isAdaptationCard(card))
@@ -70,11 +70,11 @@ function Testqiao_ignore_times:testFormalPackKeepsSevenThunderSlashPositionsWith
     { Card.Club, 8 }, { Card.Spade, 11 } }) do
     local card = physical(slot[1], slot[2])
     lu.assertEquals(card.damage_type, fk.ThunderDamage)
-    lu.assertEquals(card.skill.name, "qiao__thunder_slash_skill")
+    lu.assertEquals(card.skill.name, "ziqiao__thunder_slash_skill")
     lu.assertFalse(A.isAdaptationCard(card))
     lu.assertEquals(#A.getEntries(card), 0)
   end
-  local specs = table.filter(Fk.packages.qiao_cards.card_specs, function(spec)
+  local specs = table.filter(Fk.packages.ziqiao_cards.card_specs, function(spec)
     return spec[1] == CARD_NAME
   end)
   lu.assertEquals(#specs, 7)
@@ -99,12 +99,12 @@ function Testqiao_ignore_times:testFormalPackKeepsSevenThunderSlashPositionsWith
   for _, card in ipairs(cards) do lu.assertTrue(inRoom[card.id], "Thunder Slash outside the deck") end
 end
 
-function Testqiao_ignore_times:testSelectionAndTargetingOnlyExemptTheLimitWithoutSideEffects()
+function Testziqiao_ignore_times:testSelectionAndTargetingOnlyExemptTheLimitWithoutSideEffects()
   local room = FkTest.room
   local player, adjacent, distant = room.players[1], room.players[2], room.players[4]
   local card = physical(Card.Spade, 9)
   local events = 0
-  local skel = fk.CreateSkill { name = "#qiao_test_ignore_times_selection_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_ignore_times_selection_observer" }
   skel:addEffect(A.Triggered, {
     global = true,
     can_refresh = function(self, event, target, player, data) return target == player end,
@@ -129,7 +129,7 @@ function Testqiao_ignore_times:testSelectionAndTargetingOnlyExemptTheLimitWithou
   end)
 end
 
-function Testqiao_ignore_times:testGujunRequiresKnownKingdomAndNoLivingSameKingdomPlayer()
+function Testziqiao_ignore_times:testGujunRequiresKnownKingdomAndNoLivingSameKingdomPlayer()
   local room = FkTest.room
   local player = room.players[1]
   local card = physical(Card.Spade, 9)
@@ -150,7 +150,7 @@ function Testqiao_ignore_times:testGujunRequiresKnownKingdomAndNoLivingSameKingd
   end)
 end
 
-local slashNames = { "qiao__slash", "qiao__fire__slash", "qiao__ice__slash", CARD_NAME }
+local slashNames = { "ziqiao__slash", "ziqiao__fire__slash", "ziqiao__ice__slash", CARD_NAME }
 local ignoreEntry = { condition = "gujun", effect = "ignore_times" }
 
 local function checkGrantedSlashes(previous)
@@ -183,15 +183,15 @@ local function checkGrantedSlashes(previous)
   lu.assertTrue(finished)
 end
 
-function Testqiao_ignore_times:testGrantedSlashesBeforeLimit()
+function Testziqiao_ignore_times:testGrantedSlashesBeforeLimit()
   checkGrantedSlashes(0)
 end
 
-function Testqiao_ignore_times:testGrantedSlashesAfterLimit()
+function Testziqiao_ignore_times:testGrantedSlashesAfterLimit()
   checkGrantedSlashes(1)
 end
 
-function Testqiao_ignore_times:testConvertedSlashOnlyUsesExplicitEntriesAndAssignedTokens()
+function Testziqiao_ignore_times:testConvertedSlashOnlyUsesExplicitEntriesAndAssignedTokens()
   local room = FkTest.room
   local p, target = room.players[1], room.players[2]
   local finished = false
@@ -199,7 +199,7 @@ function Testqiao_ignore_times:testConvertedSlashOnlyUsesExplicitEntriesAndAssig
     prepare(p, room)
     setSlashHistory(p, 1)
     local a, b = give(room, p, physical(Card.Spade, 9)), give(room, p, physical(Card.Club, 5))
-    local card = Fk.skills.qiao__spear_skill:viewAs(p, { a.id, b.id })
+    local card = Fk.skills.ziqiao__spear_skill:viewAs(p, { a.id, b.id })
     local skill = card:getSkill(p)
     lu.assertFalse(A.isAdaptationCard(card))
     lu.assertNotIsTrue(p:canUse(card))
@@ -213,20 +213,20 @@ function Testqiao_ignore_times:testConvertedSlashOnlyUsesExplicitEntriesAndAssig
     A.grantIgnore(data, "test_source", "use:1")
     lu.assertTrue(p:canUseTo(card, target, data.extra_data))
     lu.assertNil(data.extra_data.bypass_times)
-    lu.assertNotIsTrue(data.extra_data.qiao_adaptation_ignores[1].spent)
+    lu.assertNotIsTrue(data.extra_data.ziqiao_adaptation_ignores[1].spent)
     finished = true
   end)
   lu.assertTrue(finished)
 end
 
-function Testqiao_ignore_times:testBaolieOnlyBypassesForEligibleTargetsAndGujunStillLocksOnce()
+function Testziqiao_ignore_times:testBaolieOnlyBypassesForEligibleTargetsAndGujunStillLocksOnce()
   local T = __dofile("../../../tests/support/skill_test.lua")
   local room = FkTest.room
   local p, target, low = room.players[1], room.players[4], room.players[2]
   local finished = false
   FkTest.runInRoom(function()
     T.installBlankGenerals(room, {"wei","wei","shu","wu","han","jin","qun","qun"})
-    T.installDualGenerals(room, p, {main="qiao_heg__shuwei041", deputy="qiao_test__wei_2", kingdom="wei"})
+    T.installDualGenerals(room, p, {main="ziqiao_heg__shuwei041", deputy="ziqiao_test__wei_2", kingdom="wei"})
     room:setCurrent(p)
     p.phase, p.hp = Player.Play, 3
     for _, other in ipairs(room:getOtherPlayers(p)) do room:setPlayerProperty(other, "hp", 2) end
@@ -270,12 +270,12 @@ function Testqiao_ignore_times:testBaolieOnlyBypassesForEligibleTargetsAndGujunS
   lu.assertTrue(finished)
 end
 
-function Testqiao_ignore_times:testFullLimitUseUnderGujunDoesNotCountButStillDealsThunderDamage()
+function Testziqiao_ignore_times:testFullLimitUseUnderGujunDoesNotCountButStillDealsThunderDamage()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 9)
   local damageType
-  local skel = fk.CreateSkill { name = "#qiao_test_ignore_times_damage_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_ignore_times_damage_observer" }
   skel:addEffect(fk.DamageInflicted, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -304,7 +304,7 @@ function Testqiao_ignore_times:testFullLimitUseUnderGujunDoesNotCountButStillDea
   lu.assertTrue(A.getResult(data).entries[1].satisfied)
 end
 
-function Testqiao_ignore_times:testUnderTheLimitGujunUseAlsoDoesNotCount()
+function Testziqiao_ignore_times:testUnderTheLimitGujunUseAlsoDoesNotCount()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 10)
@@ -321,7 +321,7 @@ function Testqiao_ignore_times:testUnderTheLimitGujunUseAlsoDoesNotCount()
   lu.assertEquals(A.getResult(data).triggered_count, 1)
 end
 
-function Testqiao_ignore_times:testWithoutGujunFullLimitIsUnavailableAndNormalUseCounts()
+function Testziqiao_ignore_times:testWithoutGujunFullLimitIsUnavailableAndNormalUseCounts()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 9)
@@ -343,7 +343,7 @@ function Testqiao_ignore_times:testWithoutGujunFullLimitIsUnavailableAndNormalUs
   lu.assertNil(A.getResult(data).effects.ignore_times)
 end
 
-function Testqiao_ignore_times:testGujunLostAfterOneExemptUseMakesTheNextUseCountAndThenBlock()
+function Testziqiao_ignore_times:testGujunLostAfterOneExemptUseMakesTheNextUseCountAndThenBlock()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local nine, ten = physical(Card.Spade, 9), physical(Card.Spade, 10)
@@ -371,7 +371,7 @@ function Testqiao_ignore_times:testGujunLostAfterOneExemptUseMakesTheNextUseCoun
 end
 
 local function lateStateChange(room, player, kingdom)
-  local skel = fk.CreateSkill { name = "#qiao_test_ignore_times_late_state_change" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_ignore_times_late_state_change" }
   skel:addEffect(fk.PreCardUse, {
     global = true, priority = -200,
     can_trigger = function(self, event, target, p, data)
@@ -385,7 +385,7 @@ local function lateStateChange(room, player, kingdom)
   room:addSkill(skill)
 end
 
-function Testqiao_ignore_times:testLockedGujunSurvivesAStateLossBeforeResolution()
+function Testziqiao_ignore_times:testLockedGujunSurvivesAStateLossBeforeResolution()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 9)
@@ -403,7 +403,7 @@ function Testqiao_ignore_times:testLockedGujunSurvivesAStateLossBeforeResolution
   lu.assertTrue(A.getResult(data).entries[1].triggered)
 end
 
-function Testqiao_ignore_times:testLockedMissingGujunCannotBeRetroactivelyEnabled()
+function Testziqiao_ignore_times:testLockedMissingGujunCannotBeRetroactivelyEnabled()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 10)
@@ -422,7 +422,7 @@ function Testqiao_ignore_times:testLockedMissingGujunCannotBeRetroactivelyEnable
   lu.assertFalse(A.getResult(data).entries[1].triggered)
 end
 
-function Testqiao_ignore_times:testDistanceIsStillEnforcedWhenTimesAreBypassed()
+function Testziqiao_ignore_times:testDistanceIsStillEnforcedWhenTimesAreBypassed()
   local room = FkTest.room
   local player, adjacent, distant = room.players[1], room.players[2], room.players[4]
   local card = physical(Card.Spade, 9)
@@ -438,7 +438,7 @@ function Testqiao_ignore_times:testDistanceIsStillEnforcedWhenTimesAreBypassed()
   end)
 end
 
-function Testqiao_ignore_times:testPaoxiaoOnlyBypassesLimitAndStillCounts()
+function Testziqiao_ignore_times:testPaoxiaoOnlyBypassesLimitAndStillCounts()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 9)
@@ -462,7 +462,7 @@ function Testqiao_ignore_times:testPaoxiaoOnlyBypassesLimitAndStillCounts()
   lu.assertFalse(A.getResult(data).triggered)
 end
 
-function Testqiao_ignore_times:testCrossbowOnlyBypassesLimitAndStillCounts()
+function Testziqiao_ignore_times:testCrossbowOnlyBypassesLimitAndStillCounts()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = physical(Card.Spade, 10)
@@ -485,7 +485,7 @@ function Testqiao_ignore_times:testCrossbowOnlyBypassesLimitAndStillCounts()
   lu.assertFalse(A.getResult(data).triggered)
 end
 
-function Testqiao_ignore_times:testOriginalAdaptationOrderEmitsOneIgnoreTimesSuccessEvent()
+function Testziqiao_ignore_times:testOriginalAdaptationOrderEmitsOneIgnoreTimesSuccessEvent()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = Fk:cloneCard(CARD_NAME)
@@ -494,7 +494,7 @@ function Testqiao_ignore_times:testOriginalAdaptationOrderEmitsOneIgnoreTimesSuc
     { id = "draw", condition = "canqu", effect = "draw" },
   })
   local seen = {}
-  local skel = fk.CreateSkill { name = "#qiao_test_ignore_times_order_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_ignore_times_order_observer" }
   skel:addEffect(A.Triggered, {
     global = true,
     can_refresh = function(self, event, target, player, data) return target == player end,
@@ -521,7 +521,7 @@ function Testqiao_ignore_times:testOriginalAdaptationOrderEmitsOneIgnoreTimesSuc
   lu.assertEquals(A.getResult(data).effects.ignore_times, 1)
 end
 
-function Testqiao_ignore_times:testOtherEntriesKeepOneTokenOneEntryRule()
+function Testziqiao_ignore_times:testOtherEntriesKeepOneTokenOneEntryRule()
   local room = FkTest.room
   local player, target = room.players[1], room.players[2]
   local card = Fk:cloneCard(CARD_NAME)
@@ -530,7 +530,7 @@ function Testqiao_ignore_times:testOtherEntriesKeepOneTokenOneEntryRule()
     { id = "damage", condition = "canqu", effect = "damage" },
   })
   local seen = {}
-  local skel = fk.CreateSkill { name = "#qiao_test_ignore_times_token_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_ignore_times_token_observer" }
   skel:addEffect(A.Triggered, {
     global = true,
     can_refresh = function(self, event, target, player, data) return target == player end,
@@ -555,4 +555,4 @@ function Testqiao_ignore_times:testOtherEntriesKeepOneTokenOneEntryRule()
   lu.assertEquals(A.getResult(data).entries[2].ignored_by, "test_source")
 end
 
-return { name = "qiao_ignore_times" }
+return { name = "ziqiao_ignore_times" }

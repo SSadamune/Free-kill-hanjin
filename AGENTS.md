@@ -16,7 +16,7 @@
 - 用户直接报告 Bug、要求排查或修复故障，或提供待处理的 GitHub Issue 编号／链接时，自动按[Bug 处理工作流](docs/development/bug-workflow.md)进行分诊、定位、修复取舍、验收和必要的复盘。裸编号默认指本仓库。用户限定为解释或审阅时，遵照其指定范围，无需用户额外指定工作流或 skill。
 - 用户要求 review、审阅或复检 GitHub PR，或要求向 PR 发审阅意见、回复或更新评论时，自动使用 [pr-review skill](.agents/skills/pr-review/SKILL.md)及[汉晋 PR 审阅约定](docs/development/pr-review-workflow.md)。不支持 skill 加载的 agent 可直接读取 `SKILL.md`。
 - 统领与翼从的公共规则应集中实现。始终区分“统领能力”和“翼从效果”，提到其中一个概念时不得混用另一个概念；二者的效果、作用范围和生效时间分别遵循 `docs/rules/commander-retinue.md`。
-- `qiao_heg_mode` 是独立模式，正式武将和卡牌须独立创建。所有锦囊牌、装备牌一律按[汉晋版](docs/rules/card-deck.md#6-卡牌版本与结算)实现。新月杀同名牌可作为接口和可复用逻辑的参考，效果、边界与客户端描述须符合汉晋规则；汉晋资料缺失或冲突时在审阅中直接向用户确认。上游内容与测试占位内容不得直接填入正式将池或牌堆。
+- `ziqiao_heg_mode` 是独立模式，正式武将和卡牌须独立创建。所有锦囊牌、装备牌一律按[汉晋版](docs/rules/card-deck.md#6-卡牌版本与结算)实现。新月杀同名牌可作为接口和可复用逻辑的参考，效果、边界与客户端描述须符合汉晋规则；汉晋资料缺失或冲突时在审阅中直接向用户确认。上游内容与测试占位内容不得直接填入正式将池或牌堆。
 - 势力禁选、跨局记录、野心家数量及装备/锦囊策略遵循 `docs/rules/faction-ban.md` 的 MUST 约束；实体规则可转换为等价程序流程。
 - 应变实现遵循 `docs/rules/adaptation.md`，使用汉晋应变 API，并区分 `isAdaptationCard` 与 `Triggered` 事件。上游应变参考源码位于 `.dev/reference/gamemode`，版本登记在 `dependencies.lock.json`，仅供核对。
 - 开发期间只做与本次修改相关的定向测试，纯文档核对内容、引用和链接。所有开发工作（含规则集、公共结算和跨模块改动）均按[测试范围](docs/development/testing.md#按改动选择测试)执行。仅在 PR 全部任务完成、准备请求审阅（Request review）时，才对最终版本运行全量测试，确认通过后再请求审阅。
@@ -24,10 +24,10 @@
 - 已获授权时，每批通过定向验收即可提交、推送开发分支或现有 PR 的源分支。提交、推送、创建或更新 PR、合入联测分支均不单独触发全量测试。发布分支按[Bug 处理工作流](docs/development/bug-workflow.md#4-验收与结案)验收。
 - 并行开发共享 `.dev/runtime` 时，须指定唯一测试执行者；其他批次不同时同步或启动该运行时。使用 `python scripts/test.py` 作为测试入口，具体调度、复用辅助与失败交回见 `docs/development/testing.md`。
 - 内容开发的拆批、关键接口前置审阅和审阅意见闭合遵循 `docs/development/README.md`。实现记录随有效结论原位更新；PR 正文和项目文档统一按[记录粒度](docs/development/README.md#记录粒度)保留合入前后的变化与最终验收。
-- `tests/support/qiao_content.lua` 为测试专用内容，不得发布。规则集[编纂进度](docs/rulebook/status.md)单独维护。实装与验证进度集中记录在 `docs/development/status.md`，接口及验收依据另见开发实现文档，对外说明须与当前实现一致。
+- `tests/support/ziqiao_content.lua` 为测试专用内容，不得发布。规则集[编纂进度](docs/rulebook/status.md)单独维护。实装与验证进度集中记录在 `docs/development/status.md`，接口及验收依据另见开发实现文档，对外说明须与当前实现一致。
 - `docs/rules/`、`rulebook/` 与 `docs/rulebook/` 的规则类内容由负责规则判断与审阅的角色维护。委派执行者默认只读；需要修改时，须先说明具体文件、理由和拟议改动，经负责人审阅并明确允许后再修改。
 - 需要 UI 素材时，先向用户说明需求并索取原材料，再按指示加工。从零生图或绘制素材须事先得到用户明确批准。
-- 图片目录、命名及导入遵循 `docs/development/assets.md`。普通插画按武将程序 ID 原样保存，客将插画统一保存为 `image/generals/qiao_guest__<编号>.jpg`，个人头像、图鉴和对局共用这一份文件。客将图片 ID 不注册为武将。图鉴和对局通过统一状态判断调用引擎附加图片入口，不另建全量路径映射或构建改名。外部参考的 `heroes.json`（本仓库未收录）不作为正式编号、分包或构建的规范来源。
+- 图片目录、命名及导入遵循 `docs/development/assets.md`。普通插画按武将程序 ID 原样保存，客将插画统一保存为 `image/generals/ziqiao_guest__<编号>.jpg`，个人头像、图鉴和对局共用这一份文件。客将图片 ID 不注册为武将。图鉴和对局通过统一状态判断调用引擎附加图片入口，不另建全量路径映射或构建改名。外部参考的 `heroes.json`（本仓库未收录）不作为正式编号、分包或构建的规范来源。
 - 用户安装包使用 `python scripts/build_release.py` 构建，仅包含 `init.lua`、`pkg/`、`image/`、`audio/`。本体适配仅由开发脚本应用于本地运行环境，不得从扩展入口执行或打入用户安装包；仅开发环境生效的功能须在 README 中注明。
 - 面向玩家的功能及交互默认须随正式扩展发布，不得用仅开发环境有效的补丁代替交付。涉及客户端注册或加载路径时，应验证安装包包含实现及接线，并检查不依赖开发环境改动。
 - 提交前核对项目规范、正式规则底稿及开发状态的一致性；创建或更新 PR 时先读取 `.github/pull_request_template.md`，按最终范围填写。优先围绕可独立验收的目标拆分 PR，参考数据导入与临时诊断工具避免无关混入。

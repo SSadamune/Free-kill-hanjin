@@ -3,12 +3,12 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local MS = "qiao__retinue_skill_mushun"
-local XY = "qiao__retinue_skill_xiyuanjun"
-local LOCK = "qiao_retinue_xiyuanjun_lock-turn-inhand"
+local MS = "ziqiao__retinue_skill_mushun"
+local XY = "ziqiao__retinue_skill_xiyuanjun"
+local LOCK = "ziqiao_retinue_xiyuanjun_lock-turn-inhand"
 local DEFAULT_KINGDOMS = { "han", "han", "han", "wei", "wei", "shu", "shu", "wei" }
 
-Testqiao_han_retinues = {}
+Testziqiao_han_retinues = {}
 
 local function inRoom(fn)
   local result
@@ -54,8 +54,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       p:revealGeneral(false, true)
       p:revealGeneral(true, true)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       p.kingdom = kingdom
       room:setPlayerProperty(p, "kingdom", kingdom)
       room:setPlayerMark(p, "__heg_general", p.general)
@@ -70,21 +70,21 @@ local function initializeGenerals(room)
 end
 
 local function prepare()
-  return initializeGenerals(support.initQiaoRoom())
+  return initializeGenerals(support.initZiqiaoRoom())
 end
 
-Testqiao_han_retinues.setup = function() prepare() end
-Testqiao_han_retinues.tearDown = support.clearRoom
+Testziqiao_han_retinues.setup = function() prepare() end
+Testziqiao_han_retinues.tearDown = support.clearRoom
 
-function Testqiao_han_retinues:testMushunObtainsThenPunishesNextDiscard()
+function Testziqiao_han_retinues:testMushunObtainsThenPunishesNextDiscard()
   local room = FkTest.room
   grant(p1(), MS)
   local theirs = setHand(room, p2(), {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
   })
   -- 自己的手牌不是候选：旧实现用 askToCards 的默认手牌候选会把它一并显示。
-  local own = setHand(room, p1(), { { "qiao__jink", Card.Club, 3 } })[1]
+  local own = setHand(room, p1(), { { "ziqiao__jink", Card.Club, 3 } })[1]
   inRoom(function() p1().hp = 4 end)
 
   FkTest.setNextReplies(p1(), { "1" })
@@ -119,17 +119,17 @@ function Testqiao_han_retinues:testMushunObtainsThenPunishesNextDiscard()
   lu.assertFalse(table.contains(p1():getCardIds("h"), theirs[2]))
 end
 
-function Testqiao_han_retinues:testXiyuanjunRevealsLocksAndSourceObtainsAfterDamage()
+function Testziqiao_han_retinues:testXiyuanjunRevealsLocksAndSourceObtainsAfterDamage()
   local room = FkTest.room
   grant(p1(), XY)
   -- 未标记的手牌仍由引擎决定可见性；西园军不得把全场手牌统一翻背。
-  local own = setHand(room, p1(), { { "qiao__jink", Card.Club, 3 } })[1]
+  local own = setHand(room, p1(), { { "ziqiao__jink", Card.Club, 3 } })[1]
   -- 当前出牌阶段角色 p2 空手；被选牌角色 p4 为敌方（魏）也可选。
   setHand(room, p2(), {})
   local p4 = FkTest.room.players[4]
   local p4cards = setHand(room, p4, {
-    { "qiao__jink", Card.Heart, 5 },
-    { "qiao__slash", Card.Diamond, 6 },
+    { "ziqiao__jink", Card.Heart, 5 },
+    { "ziqiao__slash", Card.Diamond, 6 },
   })
   local card, other = p4cards[1], p4cards[2]
   setHand(room, p3(), {})
@@ -143,7 +143,7 @@ function Testqiao_han_retinues:testXiyuanjunRevealsLocksAndSourceObtainsAfterDam
   -- 在同一个出牌阶段内部检查公开/锁定/转化禁用，并在受伤害取牌后继续
   -- 检查；回合结束后的断言只用于确认 -turn 标记已清理。
   local done = false
-  local skel = fk.CreateSkill { name = "#qiao_retinue_play_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_retinue_play_probe" }
   skel:addEffect(fk.BeforePlayCard, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -155,7 +155,7 @@ function Testqiao_han_retinues:testXiyuanjunRevealsLocksAndSourceObtainsAfterDam
       lu.assertFalse(p3():cardVisible(other), "未标记的敌方手牌应交给引擎判定为不可见")
       lu.assertTrue(p4:cardVisible(other), "未标记的手牌对其持有者仍应可见")
       lu.assertTrue(p4:prohibitUse(Fk:getCardById(card)))
-      local virtual = Fk:cloneCard("qiao__slash")
+      local virtual = Fk:cloneCard("ziqiao__slash")
       virtual:addSubcard(card)
       lu.assertTrue(p4:prohibitUse(virtual))
       lu.assertEquals(Fk:getCardById(card):getMark(LOCK), 1)
@@ -187,11 +187,11 @@ function Testqiao_han_retinues:testXiyuanjunRevealsLocksAndSourceObtainsAfterDam
   lu.assertEquals(Fk:getCardById(card):getMark(LOCK), 0)
 end
 
-function Testqiao_han_retinues:testXiyuanjunOnlyRevealsMarkedCardInSameTransfer()
+function Testziqiao_han_retinues:testXiyuanjunOnlyRevealsMarkedCardInSameTransfer()
   local room = FkTest.room
   local source, receiver = room.players[4], p2()
   grant(p1(), XY)
-  local cards = setHand(room, source, { { "qiao__peach" }, { "qiao__jink" } })
+  local cards = setHand(room, source, { { "ziqiao__peach" }, { "ziqiao__jink" } })
   FkTest.setNextReplies(p1(), { FkTest.ReplyChoosePlayer({ source }) })
   skill_test.withSkillRequests(room, XY, {
     askToChooseCard = function() return cards[1] end,
@@ -210,4 +210,4 @@ function Testqiao_han_retinues:testXiyuanjunOnlyRevealsMarkedCardInSameTransfer(
   assertMoveViews(cards[2], Card.PlayerHand, Card.PlayerHand, { source, receiver })
 end
 
-return { name = "qiao_han_retinues" }
+return { name = "ziqiao_han_retinues" }

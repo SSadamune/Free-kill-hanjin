@@ -3,12 +3,12 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local SY = "qiao__skill_han002_1"
-local DS = "qiao__skill_han002_2"
-local JB = "qiao__skill_han018_1"
+local SY = "ziqiao__skill_han002_1"
+local DS = "ziqiao__skill_han002_2"
+local JB = "ziqiao__skill_han018_1"
 local JB_END = JB .. "_turnend"
 
-Testqiao_han_standard = {}
+Testziqiao_han_standard = {}
 
 local function inRoom(fn)
   local result
@@ -53,14 +53,14 @@ local function setHand(room, player, specs)
 end
 
 local function prepare()
-  local room = support.createRoom { mode = "qiao_heg_mode" }
+  local room = support.createRoom { mode = "ziqiao_heg_mode" }
   inRoom(function()
     for i, player in ipairs(room.players) do
       local kingdom = i <= 3 and "han" or "wei"
       player:revealGeneral(false, true)
       player:revealGeneral(true, true)
-      room:changeHero(player, "qiao_test__han_1", true, false, false, false, false)
-      room:changeHero(player, "qiao_test__han_2", true, true, false, false, false)
+      room:changeHero(player, "ziqiao_test__han_1", true, false, false, false, false)
+      room:changeHero(player, "ziqiao_test__han_2", true, true, false, false, false)
       player.kingdom = kingdom
       room:setPlayerProperty(player, "kingdom", kingdom)
       room:setPlayerMark(player, "__heg_general", player.general)
@@ -69,10 +69,10 @@ local function prepare()
       room:setPlayerMark(player, "__heg_init_kingdom", kingdom)
       room:setPlayerMark(player, "__heg_wild", 0)
     end
-    room:changeHero(p1(), "qiao_heg__han002", true, false, false, false, false)
-    room:setPlayerMark(p1(), "__heg_general", "qiao_heg__han002")
-    room:changeHero(p2(), "qiao_heg__han018", true, false, false, false, false)
-    room:setPlayerMark(p2(), "__heg_general", "qiao_heg__han018")
+    room:changeHero(p1(), "ziqiao_heg__han002", true, false, false, false, false)
+    room:setPlayerMark(p1(), "__heg_general", "ziqiao_heg__han002")
+    room:changeHero(p2(), "ziqiao_heg__han018", true, false, false, false, false)
+    room:setPlayerMark(p2(), "__heg_general", "ziqiao_heg__han018")
     for _, player in ipairs(room.players) do player.hp = player.maxHp end
     p1().hp = 3
     p2().hp = 4
@@ -80,10 +80,10 @@ local function prepare()
   return room
 end
 
-Testqiao_han_standard.setup = function()
+Testziqiao_han_standard.setup = function()
   prepare()
 end
-Testqiao_han_standard.tearDown = support.clearRoom
+Testziqiao_han_standard.tearDown = support.clearRoom
 
 local function useSlash(room, from, to)
   inRoom(function()
@@ -95,7 +95,7 @@ local function useSlash(room, from, to)
   end)
 end
 
-function Testqiao_han_standard:testFixtureHasFormalSkills()
+function Testziqiao_han_standard:testFixtureHasFormalSkills()
   lu.assertTrue(p1():hasSkill(SY))
   lu.assertTrue(p1():hasSkill(DS))
   lu.assertTrue(p2():hasSkill(JB))
@@ -118,8 +118,8 @@ local function checkShiyuanOnce(sourceHp, expectedDraw)
   local prompts = trackShiyuanPrompts(owner)
   FkTest.setNextReplies(owner, { "1", "" })
   useSlash(room, source, owner)
-  lu.assertEquals(prompts, { "#qiao__skill_han002_1-invoke:::" .. expectedDraw })
-  lu.assertNotNil(Fk:translate("#qiao__skill_han002_1-invoke"):find("%arg", 1, true))
+  lu.assertEquals(prompts, { "#ziqiao__skill_han002_1-invoke:::" .. expectedDraw })
+  lu.assertNotNil(Fk:translate("#ziqiao__skill_han002_1-invoke"):find("%arg", 1, true))
   lu.assertEquals(owner:getHandcardNum(), expectedDraw)
   lu.assertEquals(owner:usedSkillTimes(SY, Player.HistoryTurn), 1)
 
@@ -130,15 +130,15 @@ local function checkShiyuanOnce(sourceHp, expectedDraw)
   lu.assertEquals(owner:usedSkillTimes(SY, Player.HistoryTurn), 1)
 end
 
-function Testqiao_han_standard:testShiyuanGreaterBranchOncePerTurn()
+function Testziqiao_han_standard:testShiyuanGreaterBranchOncePerTurn()
   checkShiyuanOnce(4, 2)
 end
 
-function Testqiao_han_standard:testShiyuanNotGreaterBranchOncePerTurn()
+function Testziqiao_han_standard:testShiyuanNotGreaterBranchOncePerTurn()
   checkShiyuanOnce(2, 1)
 end
 
-function Testqiao_han_standard:testShiyuanDeclineAtEqualHpPreservesEachBranch()
+function Testziqiao_han_standard:testShiyuanDeclineAtEqualHpPreservesEachBranch()
   local room, owner, source = FkTest.room, p1(), p2()
   setHand(room, owner, {})
   setHand(room, source, {})
@@ -157,11 +157,11 @@ function Testqiao_han_standard:testShiyuanDeclineAtEqualHpPreservesEachBranch()
   FkTest.setNextReplies(owner, { "1", "" })
   useSlash(room, source, owner)
   lu.assertEquals(owner:getHandcardNum(), 3)
-  lu.assertEquals(prompts, { "#qiao__skill_han002_1-invoke:::1", "#qiao__skill_han002_1-invoke:::1",
-    "#qiao__skill_han002_1-invoke:::2" })
+  lu.assertEquals(prompts, { "#ziqiao__skill_han002_1-invoke:::1", "#ziqiao__skill_han002_1-invoke:::1",
+    "#ziqiao__skill_han002_1-invoke:::2" })
 end
 
-function Testqiao_han_standard:testShiyuanOnlyClearsUsedMarksAtTurnBoundaries()
+function Testziqiao_han_standard:testShiyuanOnlyClearsUsedMarksAtTurnBoundaries()
   local room, owner, source = FkTest.room, p1(), p2()
   local greater = SY .. "-greater-turn"
   local notGreater = SY .. "-not-greater-turn"
@@ -194,7 +194,7 @@ function Testqiao_han_standard:testShiyuanOnlyClearsUsedMarksAtTurnBoundaries()
   lu.assertEquals(owner:getMark(notGreater), 0)
 end
 
-function Testqiao_han_standard:testDushiOnlyProhibitsOthersPeach()
+function Testziqiao_han_standard:testDushiOnlyProhibitsOthersPeach()
   local room = FkTest.room
   p1().hp = p1().maxHp - 2
   p2().hp = p2().maxHp - 2
@@ -221,7 +221,7 @@ function Testqiao_han_standard:testDushiOnlyProhibitsOthersPeach()
   lu.assertEquals(p2().hp, before + 1)
 end
 
-function Testqiao_han_standard:testDushiHiddenKillerGetsSkill()
+function Testziqiao_han_standard:testDushiHiddenKillerGetsSkill()
   local room = FkTest.room
   p1().hp = 1
   inRoom(function()
@@ -229,12 +229,12 @@ function Testqiao_han_standard:testDushiHiddenKillerGetsSkill()
     room:killPlayer { who = p1(), killer = p2() }
   end)
   lu.assertTrue(p2():hasSkill(DS, false, true))
-  lu.assertNotNil(table.find(p2():getTableMark("qiao_derived_skills"), function(g)
+  lu.assertNotNil(table.find(p2():getTableMark("ziqiao_derived_skills"), function(g)
     return g.skill == DS and g.via == DS and g.from == p1().id
   end))
 end
 
-function Testqiao_han_standard:testJibingCountsSameKingdomIncludingSelfAndPenalizes()
+function Testziqiao_han_standard:testJibingCountsSameKingdomIncludingSelfAndPenalizes()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p2(), "han")
@@ -254,7 +254,7 @@ function Testqiao_han_standard:testJibingCountsSameKingdomIncludingSelfAndPenali
   lu.assertEquals(Fk:translate(JB_END), Fk:translate(JB))
 end
 
-function Testqiao_han_standard:testJibingDeclineDoesNotDrawExtraOrLoseHp()
+function Testziqiao_han_standard:testJibingDeclineDoesNotDrawExtraOrLoseHp()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p2(), "han")
@@ -271,9 +271,9 @@ function Testqiao_han_standard:testJibingDeclineDoesNotDrawExtraOrLoseHp()
   lu.assertEquals(p2().hp, 4)
 end
 
-function Testqiao_han_standard:testJibingCanSettleBeforeJingce()
+function Testziqiao_han_standard:testJibingCanSettleBeforeJingce()
   local room, owner = FkTest.room, p2()
-  local jingce = "qiao__skill_wei032_1"
+  local jingce = "ziqiao__skill_wei032_1"
   local orderLabels, hpAtJingce
   setHand(room, owner, {})
   inRoom(function()
@@ -283,7 +283,7 @@ function Testqiao_han_standard:testJibingCanSettleBeforeJingce()
     FkTest.setNextReplies(owner, { "1" })
     room.logic:trigger(fk.DrawNCards, owner, { n = 2 })
     for _ = 1, 2 do
-      room.logic:trigger(fk.AfterCardUseDeclared, owner, { card = Fk:cloneCard("qiao__slash") })
+      room.logic:trigger(fk.AfterCardUseDeclared, owner, { card = Fk:cloneCard("ziqiao__slash") })
     end
     skill_test.withSkillRequests(room, "trigger", {
       askToChoices = function(self, who, params)
@@ -307,7 +307,7 @@ function Testqiao_han_standard:testJibingCanSettleBeforeJingce()
   lu.assertEquals(owner:getHandcardNum(), 1, "先执行集兵失去体力后，精策按新体力摸一张")
 end
 
-function Testqiao_han_standard:testJibingDamageAtLeastXNoHpLoss()
+function Testziqiao_han_standard:testJibingDamageAtLeastXNoHpLoss()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p2(), "han")
@@ -318,7 +318,7 @@ function Testqiao_han_standard:testJibingDamageAtLeastXNoHpLoss()
   p2().hp = 4
 
   -- 真实伤害事件，发生在摸牌阶段结束、回合结束之前。
-  local name = "#qiao_han_standard_draw_damage_probe"
+  local name = "#ziqiao_han_standard_draw_damage_probe"
   local skel = fk.CreateSkill { name = name }
   skel:addEffect(fk.EventPhaseEnd, {
     global = true,
@@ -380,8 +380,8 @@ local function checkTwoJibingDraws(damage, expectedLoss)
   lu.assertEquals(owner.hp, 4 - expectedLoss)
 end
 
-function Testqiao_han_standard:testJibingBothThresholdsMiss() checkTwoJibingDraws(0, 2) end
-function Testqiao_han_standard:testJibingFirstThresholdMisses() checkTwoJibingDraws(3, 1) end
-function Testqiao_han_standard:testJibingBothThresholdsMet() checkTwoJibingDraws(4, 0) end
+function Testziqiao_han_standard:testJibingBothThresholdsMiss() checkTwoJibingDraws(0, 2) end
+function Testziqiao_han_standard:testJibingFirstThresholdMisses() checkTwoJibingDraws(3, 1) end
+function Testziqiao_han_standard:testJibingBothThresholdsMet() checkTwoJibingDraws(4, 0) end
 
-return { name = "qiao_han_standard" }
+return { name = "ziqiao_han_standard" }

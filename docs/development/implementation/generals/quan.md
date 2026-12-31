@@ -1,8 +1,8 @@
 # 权包
 
-本包共正式接入 13 张武将牌（六势力各 2 张普通武将共 12 张 + 君曹操 1 张）、2 种翼从／偏将（无当飞军、胡车儿）及 2 条统领来源，统一归入 `qiao_zhenshi` 武将包并使用角标 `qiao_prefix_quan`（「权」）。规则依据见[六势力权包索引](../../../rules/quan-generals.md)。
+本包共正式接入 13 张武将牌（六势力各 2 张普通武将共 12 张 + 君曹操 1 张）、2 种翼从／偏将（无当飞军、胡车儿）及 2 条统领来源，统一归入 `ziqiao_zhenshi` 武将包并使用角标 `ziqiao_prefix_quan`（「权」）。规则依据见[六势力权包索引](../../../rules/quan-generals.md)。
 
-五名军令武将（刘宏【鬻爵】、于禁【常令】、吴国太【补益】、袁术【庸肆】、卫瓘【追诛】）集中复用汉晋军令公共适配 [junling.lua](../../../../pkg/qiao_mode/rules/junling.lua)，其他国战模式沿用上游的军令准备与执行函数。持续延时与全局历史记账集中承接于模式级规则 [quan_rules.lua](../../../../pkg/qiao_mode/skills/quan_rules.lua)。
+五名军令武将（刘宏【鬻爵】、于禁【常令】、吴国太【补益】、袁术【庸肆】、卫瓘【追诛】）集中复用汉晋军令公共适配 [junling.lua](../../../../pkg/ziqiao_mode/rules/junling.lua)，其他国战模式沿用上游的军令准备与执行函数。持续延时与全局历史记账集中承接于模式级规则 [quan_rules.lua](../../../../pkg/ziqiao_mode/skills/quan_rules.lua)。
 
 机器人的选令和答复见[军令的发起与响应](../robot-ai.md#军令的发起与响应)。其他效果及覆盖边界见[变包与权包的策略覆盖](../robot-ai.md#变包与权包的策略覆盖)。
 

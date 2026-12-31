@@ -56,13 +56,13 @@
 
 ### 虚拟牌与实体牌的对应关系
 
-[规则及例题](../../../rulebook/events/move-card.md#L84) · [公共查询](../../../pkg/qiao_mode/rules/card_materials.lua) · [移动监听](../../../pkg/qiao_mode/skills/card_materials.lua) · [专项回归](../../../tests/rulebook_consistency.lua)
+[规则及例题](../../../rulebook/events/move-card.md#L84) · [公共查询](../../../pkg/ziqiao_mode/rules/card_materials.lua) · [移动监听](../../../pkg/ziqiao_mode/skills/card_materials.lua) · [专项回归](../../../tests/rulebook_consistency.lua)
 
 以引擎为每次使用、打出生成的 `subcardsFromInfo` 区分声明。实际移动后沿事件链检查内外各次声明，记录偏离规定区域的情况。改移即使沿用原移动原因也要检查去向。保留引擎子牌供牌面计算、正常收尾与历史追溯。记录随声明释放。
 
 | 需要的操作 | 接口和接入范围 |
 | --- | --- |
-| 取得此牌 | [`MarkCards.canObtain / obtain`](../../../pkg/qiao_mode/rules/heg_mark_cards.lua) 兼容国战标记。〖奸雄〗、〖存嗣〗、〖猛撼〗、〖悖弑〗、〖杀绝〗、〖前驱〗、〖应政〗、〖巨象〗、〖破伏〗、翼从周仓与应变获得响应牌共用。 |
+| 取得此牌 | [`MarkCards.canObtain / obtain`](../../../pkg/ziqiao_mode/rules/heg_mark_cards.lua) 兼容国战标记。〖奸雄〗、〖存嗣〗、〖猛撼〗、〖悖弑〗、〖杀绝〗、〖前驱〗、〖应政〗、〖巨象〗、〖破伏〗、翼从周仓与应变获得响应牌共用。 |
 | 取用全部对应实体牌 | `Materials.current` 默认检查处理区与整组关系。〖锦绣征袍〗、〖求安〗、〖归信〗、〖自封〗、〖畜鸣〗、〖真仪〗和【洛水之誓】使用此入口。〖屏御〗传入刚打出的声明，〖逊贤〗按正常收尾的弃牌堆移动检查整组。 |
 | 追溯原牌 | `Materials.original` 依条文筛选区域。〖博通〗查仍在处理区的原牌，〖双雄〗追溯本回合伤害牌，周仓核对曾与【闪】对应的一整组牌。 |
 | 其他移动 | 判定牌、拼点牌、亮出的牌堆牌以及从手牌区或装备区选取的独立牌，仍按各自事件和区域检查。 |

@@ -1,11 +1,11 @@
 -- 正式可见技能/旗/公开牌堆的本地化完整性检查。
 -- 只覆盖会在技能面板、旗状态栏或牌名中显示的键；内部规则/代理技能不强行配文案。
-Testqiao_translation_completeness = {}
+Testziqiao_translation_completeness = {}
 
-function Testqiao_translation_completeness:testSkillReferenceCatalog()
-  local references = require "packages.qiao.pkg.qiao_mode.skill_references"
-  local sameName = require "packages.qiao.pkg.qiao_mode.rules.same_name_skills"
-  local ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
+function Testziqiao_translation_completeness:testSkillReferenceCatalog()
+  local references = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_references"
+  local sameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
+  local ci = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_ci"
   local catalog = references.catalog()
   local skills, byId = {}, {}
   for _, skill in ipairs(catalog.skills) do
@@ -16,10 +16,10 @@ function Testqiao_translation_completeness:testSkillReferenceCatalog()
   lu.assertEquals(catalog.skillAliases[sameName.instanceName(ci.CONSUME)], ci.CONSUME)
   lu.assertEquals(byId[ci.CONSUME].description, Fk:translate(":" .. ci.MARK))
 
-  local banner = byId.qiao__skill_em_wu001_flag
+  local banner = byId.ziqiao__skill_em_wu001_flag
   lu.assertEquals(banner.description, Fk:getDescription(banner.id))
   lu.assertEquals(banner.page, "banner")
-  local faFlags = require "packages.qiao.pkg.qiao_bingqing.data.fa_flags"
+  local faFlags = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.data.fa_flags"
   for id, title in pairs(faFlags) do
     if id:sub(1, 1) ~= ":" then
       lu.assertEquals(byId[id].page, "banner")
@@ -32,15 +32,15 @@ function Testqiao_translation_completeness:testSkillReferenceCatalog()
       lu.assertEquals(plain, faFlags[":" .. id])
     end
   end
-  lu.assertNil(byId.qiao__wu_turn_effects_second_source, "没有正式说明的内部后续效果不能进入详情索引")
+  lu.assertNil(byId.ziqiao__wu_turn_effects_second_source, "没有正式说明的内部后续效果不能进入详情索引")
   lu.assertNil(skills["诏书"].page)
   lu.assertStrContains(skills["烽火"].description, "缘江烽火图")
-  lu.assertEquals(skills["统领能力"].description, Fk:translate(":qiao_commander_ability"))
+  lu.assertEquals(skills["统领能力"].description, Fk:translate(":ziqiao_commander_ability"))
   lu.assertEquals(skills["野心家"].description, Fk:translate(":@!!wild"))
-  lu.assertEquals(catalog.cards["杀"].id, "qiao__slash")
-  lu.assertEquals(catalog.cards["赤霄剑"].description, Fk:translate(":qiao__chixiao_sword"))
+  lu.assertEquals(catalog.cards["杀"].id, "ziqiao__slash")
+  lu.assertEquals(catalog.cards["赤霄剑"].description, Fk:translate(":ziqiao__chixiao_sword"))
   lu.assertNotNil(catalog.cards["洛水之誓"])
-  lu.assertEquals(catalog.cards["挟天子"].id, "qiao__threaten_emperor")
+  lu.assertEquals(catalog.cards["挟天子"].id, "ziqiao__threaten_emperor")
   lu.assertEquals(catalog.cards["赋礼"].description, Fk:translate(":battle_royal_fuli"))
   lu.assertNotNil(skills["军令三"])
   lu.assertStrContains(catalog.variants["雷杀·孤军"][1].description, "应变·孤军")
@@ -51,12 +51,12 @@ function Testqiao_translation_completeness:testSkillReferenceCatalog()
   end
   lu.assertEquals(pages["并州狼骑"], "retinue")
   lu.assertEquals(pages["司马师"], "general")
-  local liuBei = table.find(catalog.generals, function(entry) return entry.id == "qiao_heg__shu001" end)
-  local jiangWei = table.find(catalog.generals, function(entry) return entry.id == "qiao_heg__shu012" end)
-  lu.assertEquals(liuBei.lord, "qiao_heg__em_shu001")
-  lu.assertEquals(jiangWei.commander.retinues, { "qiao_heg__retinue_bazhenbing" })
+  local liuBei = table.find(catalog.generals, function(entry) return entry.id == "ziqiao_heg__shu001" end)
+  local jiangWei = table.find(catalog.generals, function(entry) return entry.id == "ziqiao_heg__shu012" end)
+  lu.assertEquals(liuBei.lord, "ziqiao_heg__em_shu001")
+  lu.assertEquals(jiangWei.commander.retinues, { "ziqiao_heg__retinue_bazhenbing" })
   for _, general in ipairs(catalog.generals) do
-    if general.commander and general.id:startsWith("qiao_heg__") then
+    if general.commander and general.id:startsWith("ziqiao_heg__") then
       lu.assertNotNil(catalog.cards[general.commander.card], general.id)
       for _, retinue in ipairs(general.commander.retinues) do
         lu.assertEquals(pages[Fk:translate(retinue)], "retinue", retinue)
@@ -65,8 +65,8 @@ function Testqiao_translation_completeness:testSkillReferenceCatalog()
   end
 end
 
-function Testqiao_translation_completeness:testZhenshiOverviewOrderUsesCategoryPackKingdomAndNumber()
-  local ranks = require("packages.qiao.pkg.qiao_mode.general_overview").zhenshiRanks()
+function Testziqiao_translation_completeness:testZhenshiOverviewOrderUsesCategoryPackKingdomAndNumber()
+  local ranks = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_overview").zhenshiRanks()
   local ordered = {
     "em_shu001", "em_qun010", "em_wu001", "em_wei001",
     "han014", "han015", "wei018", "wei032", "shu012", "shu018b", "wu017", "qun011", "jin023",
@@ -75,21 +75,21 @@ function Testqiao_translation_completeness:testZhenshiOverviewOrderUsesCategoryP
     "retinue_feixiongjun", "retinue_wudang_feijun", "retinue_hucheer",
   }
   for i, name in ipairs(ordered) do
-    local rank = assert(ranks["qiao_heg__" .. name], name)
-    if i > 1 then lu.assertTrue(ranks["qiao_heg__" .. ordered[i - 1]] < rank, name) end
+    local rank = assert(ranks["ziqiao_heg__" .. name], name)
+    if i > 1 then lu.assertTrue(ranks["ziqiao_heg__" .. ordered[i - 1]] < rank, name) end
   end
-  lu.assertNil(ranks.qiao_heg__han001)
-  lu.assertEquals(Fk:translate("qiao_guest_illustrations", "zh_CN"), "客将")
+  lu.assertNil(ranks.ziqiao_heg__han001)
+  lu.assertEquals(Fk:translate("ziqiao_guest_illustrations", "zh_CN"), "客将")
 end
 
-function Testqiao_translation_completeness:testEmbeddedDescriptionsAreRegisteredForDisplayOnly()
-  local references = require "packages.qiao.pkg.qiao_mode.skill_references"
-  local ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
-  local qun = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+function Testziqiao_translation_completeness:testEmbeddedDescriptionsAreRegisteredForDisplayOnly()
+  local references = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_references"
+  local ci = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_ci"
+  local qun = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_qun"
   local related = {
     [ci.SKILL] = ci.CONSUME,
     [qun.BANNER_SKILL] = qun.ENTRY,
-    qiao__skill_shu021_2 = "qiao__skill_shu021_3",
+    ziqiao__skill_shu021_2 = "ziqiao__skill_shu021_3",
   }
   local originals = {}
   for parent in pairs(related) do originals[parent] = Fk:translate(":" .. parent) end
@@ -114,57 +114,57 @@ function Testqiao_translation_completeness:testEmbeddedDescriptionsAreRegistered
 end
 
 local PUBLIC_SKILLS = {
-  "qiao__skill_em_han001_banner",
-  "qiao__skill_em_han001_consume",
-  "qiao__skill_em_jin001_banner",
-  "qiao__skill_em_wei001_banner",
-  "qiao__skill_em_wu001_flag_entry",
-  "qiao__skill_em_wu001_flag",
-  "qiao__gongxin",
-  "qiao__em_qun010_banner",
+  "ziqiao__skill_em_han001_banner",
+  "ziqiao__skill_em_han001_consume",
+  "ziqiao__skill_em_jin001_banner",
+  "ziqiao__skill_em_wei001_banner",
+  "ziqiao__skill_em_wu001_flag_entry",
+  "ziqiao__skill_em_wu001_flag",
+  "ziqiao__gongxin",
+  "ziqiao__em_qun010_banner",
 }
 
 local PUBLIC_PROMPTS = {
-  "#qiao__skill_han002_1-invoke",
-  "#qiao__skill_han018_1-invoke",
-  "#qiao__skill_em_wu001_flag-grant",
-  "#qiao__skill_em_wu001_flag-remove",
-  "#qiao__gongxin-prompt",
-  "#qiao__gongxin-panel",
-  "#qiao__gongxin-discard",
-  "#qiao__gongxin-top",
-  "#qiao__gongxin-end",
-  "#qiao_adaptation_add_target",
-  "#qiao_adaptation_remove_target",
-  "#qiao_adaptation_discard_equip",
-  "#qiao_adaptation_ignore",
-  "#InvokeSkillQiaoAdaptation",
-  "#qiao_retinue_skill_mushun_delay",
-  "#qiao__skill_jin013_2_effect",
-  "qiao__zouyu_fan_delay",
-  "#qiao_vine_nullifies",
-  "#qiao__halberd_active",
-  "#qiao_temporary_effect_ended",
-  "#QiaoChuanxinReveal1",
-  "#QiaoChuanxinReveal2",
-  "#QiaoChuanxinReveal3",
-  "#qiao__skill_shu015_2-card",
+  "#ziqiao__skill_han002_1-invoke",
+  "#ziqiao__skill_han018_1-invoke",
+  "#ziqiao__skill_em_wu001_flag-grant",
+  "#ziqiao__skill_em_wu001_flag-remove",
+  "#ziqiao__gongxin-prompt",
+  "#ziqiao__gongxin-panel",
+  "#ziqiao__gongxin-discard",
+  "#ziqiao__gongxin-top",
+  "#ziqiao__gongxin-end",
+  "#ziqiao_adaptation_add_target",
+  "#ziqiao_adaptation_remove_target",
+  "#ziqiao_adaptation_discard_equip",
+  "#ziqiao_adaptation_ignore",
+  "#InvokeSkillZiqiaoAdaptation",
+  "#ziqiao_retinue_skill_mushun_delay",
+  "#ziqiao__skill_jin013_2_effect",
+  "ziqiao__zouyu_fan_delay",
+  "#ziqiao_vine_nullifies",
+  "#ziqiao__halberd_active",
+  "#ziqiao_temporary_effect_ended",
+  "#ZiqiaoChuanxinReveal1",
+  "#ZiqiaoChuanxinReveal2",
+  "#ZiqiaoChuanxinReveal3",
+  "#ziqiao__skill_shu015_2-card",
 }
 
 local PUBLIC_PILES = {
-  (require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han").PILE,
-  "qiao_em_wu001_fenghuo",
-  "qiao_em_qun010_tianbing",
+  (require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_han").PILE,
+  "ziqiao_em_wu001_fenghuo",
+  "ziqiao_em_qun010_tianbing",
   "$sa_carriage",
-  "@[qiao_luanji_suits]",
-  "@[qiao_kannan_damage]-turn",
-  "@[qiao_keqing]",
-  "@[qiao_bingzhou_pairs]",
-  "@@qiao_bazhen_viewas",
-  "@@qiao_feiying_layers",
+  "@[ziqiao_luanji_suits]",
+  "@[ziqiao_kannan_damage]-turn",
+  "@[ziqiao_keqing]",
+  "@[ziqiao_bingzhou_pairs]",
+  "@@ziqiao_bazhen_viewas",
+  "@@ziqiao_feiying_layers",
 }
 
-function Testqiao_translation_completeness:testPublicSkillsHaveNameAndDescription()
+function Testziqiao_translation_completeness:testPublicSkillsHaveNameAndDescription()
   for _, name in ipairs(PUBLIC_SKILLS) do
     local shown = Fk:translate(name)
     local desc = Fk:translate(":" .. name)
@@ -174,45 +174,45 @@ function Testqiao_translation_completeness:testPublicSkillsHaveNameAndDescriptio
   end
 end
 
-function Testqiao_translation_completeness:testPublicPromptsAreTranslated()
+function Testziqiao_translation_completeness:testPublicPromptsAreTranslated()
   for _, key in ipairs(PUBLIC_PROMPTS) do
     lu.assertNotEquals(Fk:translate(key), key, "请求提示缺本地化：" .. key)
   end
 end
 
-function Testqiao_translation_completeness:testChineseChoiceAndPanelLabels()
+function Testziqiao_translation_completeness:testChineseChoiceAndPanelLabels()
   for key, expected in pairs {
-    qiao_fenshi_close = "关闭", damage1 = "造成1点伤害",
+    ziqiao_fenshi_close = "关闭", damage1 = "造成1点伤害",
     mainGeneral = "主将", deputyGeneral = "副将",
-    ["$Hand"] = "手牌区", qiao_zongyu_candidates = "候选牌", pile_discard = "弃牌堆",
+    ["$Hand"] = "手牌区", ziqiao_zongyu_candidates = "候选牌", pile_discard = "弃牌堆",
   } do
     lu.assertEquals(Fk:translate(key, "zh_CN"), expected, key)
   end
 end
 
-function Testqiao_translation_completeness:testCaiFurenAndLiuBiaoAreCompanions()
-  local cai, liu = Fk.generals.qiao_heg__qun033, Fk.generals.qiao_heg__qunhan030
+function Testziqiao_translation_completeness:testCaiFurenAndLiuBiaoAreCompanions()
+  local cai, liu = Fk.generals.ziqiao_heg__qun033, Fk.generals.ziqiao_heg__qunhan030
   lu.assertTrue(cai:isCompanionWith(liu))
   lu.assertTrue(liu:isCompanionWith(cai))
   lu.assertEquals(Fk:translate(liu.name, "zh_CN"), "刘表")
 end
 
-function Testqiao_translation_completeness:testPublicPilesAndMarksHaveReadableText()
+function Testziqiao_translation_completeness:testPublicPilesAndMarksHaveReadableText()
   for _, name in ipairs(PUBLIC_PILES) do
     lu.assertNotEquals(Fk:translate(name), name, "公开牌堆缺本地化：" .. name)
   end
-  local retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
+  local retinues = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
   lu.assertEquals(Fk:translate(retinues.PUBLIC_MARK, "zh_CN"), "翼从")
   lu.assertEquals(Fk:translate(retinues.PUBLIC_MARK:sub(3), "zh_CN"), "翼从")
-  for _, name in ipairs({ "qiao_use_target_policy", "qiao_commander_sources" }) do
+  for _, name in ipairs({ "ziqiao_use_target_policy", "ziqiao_commander_sources" }) do
     local spec = assert(Fk.qml_marks[name], "缺少 QML 标记注册：" .. name)
     lu.assertEquals(spec.how_to_show(), "#hidden", "内部标记应隐藏：" .. name)
   end
 end
 
-function Testqiao_translation_completeness:testFormalContentHasText()
+function Testziqiao_translation_completeness:testFormalContentHasText()
   local missing = {}
-  local published = Fk.extensions.qiao
+  local published = Fk.extensions.ziqiao_hanjin
   local function check(key)
     local text = Fk:translate(key, "zh_CN")
     if text == key or text == "" then missing[#missing + 1] = key end
@@ -224,7 +224,7 @@ function Testqiao_translation_completeness:testFormalContentHasText()
       check(id)
       check(general.kingdom)
       for _, companion in ipairs(general.companions) do
-        if companion:startsWith("qiao_heg__") then check(companion) end
+        if companion:startsWith("ziqiao_heg__") then check(companion) end
       end
       if general.subkingdom and general.subkingdom ~= "" then check(general.subkingdom) end
       if general.prefix and general.prefix ~= "" then check(general.prefix) end
@@ -243,25 +243,25 @@ function Testqiao_translation_completeness:testFormalContentHasText()
   lu.assertEquals(#missing, 0, "正式内容缺少可见文案：" .. table.concat(missing, ", "))
 end
 
-function Testqiao_translation_completeness:testDelayedEffectsHaveTheirSourceName()
+function Testziqiao_translation_completeness:testDelayedEffectsHaveTheirSourceName()
   for key, expected in pairs {
-    ["#qiao_jin017_cruise"] = "遄征",
-    qiao__han019_1_rule = "烈医",
-    qiao__jin_adaptation_rule = "前驱",
-    qiao__jin_sources_rule = "复礼",
-    qiao__skill_em_wu001_rule = "缘江烽火图",
-    qiao__wei023_hengjiang_rule = "横江",
-    qiao__wu020_pojun_rule = "破军",
-    qiao__jin_deck_rule = "权变",
-    qiao__wu_turn_effects = "好施",
+    ["#ziqiao_jin017_cruise"] = "遄征",
+    ziqiao__han019_1_rule = "烈医",
+    ziqiao__jin_adaptation_rule = "前驱",
+    ziqiao__jin_sources_rule = "复礼",
+    ziqiao__skill_em_wu001_rule = "缘江烽火图",
+    ziqiao__wei023_hengjiang_rule = "横江",
+    ziqiao__wu020_pojun_rule = "破军",
+    ziqiao__jin_deck_rule = "权变",
+    ziqiao__wu_turn_effects = "好施",
   } do
     lu.assertEquals(Fk:translate(key, "zh_CN"), expected, key)
     local skeleton = Fk.skill_skels[key]
     for index, effect in ipairs(skeleton.effect_names) do
-      local isTianyi = key == "qiao__wu_turn_effects" and skeleton.effects[index]:isInstanceOf(ProhibitSkill)
+      local isTianyi = key == "ziqiao__wu_turn_effects" and skeleton.effects[index]:isInstanceOf(ProhibitSkill)
       lu.assertEquals(Fk:translate(effect, "zh_CN"), isTianyi and "天义" or expected, effect)
     end
   end
 end
 
-return { name = "qiao_translation_completeness" }
+return { name = "ziqiao_translation_completeness" }

@@ -4,13 +4,13 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local FEIYI = "qiao_heg__shu018b"
-local SHENGXI = "qiao__skill_shu018b_1"
-local SHOUCHENG = "qiao__skill_shu018b_2"
-local BLANK_DEPUTY = "qiao_test__shu_2"
+local FEIYI = "ziqiao_heg__shu018b"
+local SHENGXI = "ziqiao__skill_shu018b_1"
+local SHOUCHENG = "ziqiao__skill_shu018b_2"
+local BLANK_DEPUTY = "ziqiao_test__shu_2"
 
-local STANDARD = require "packages.qiao.pkg.qiao_generals.data.standard"
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local STANDARD = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.standard"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -46,10 +46,10 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
@@ -67,7 +67,7 @@ local function prepare()
   return room
 end
 
-Testqiao_shu018b_feiyi = {
+Testziqiao_shu018b_feiyi = {
   setup = prepare,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -75,21 +75,21 @@ Testqiao_shu018b_feiyi = {
   end,
 }
 
-function Testqiao_shu018b_feiyi:testFormalRegistrationDoesNotMixUpstreamFeiyi()
-  local pack = assert(Fk.packages.qiao_zhenshi, "missing 阵/势 formal package")
+function Testziqiao_shu018b_feiyi:testFormalRegistrationDoesNotMixUpstreamFeiyi()
+  local pack = assert(Fk.packages.ziqiao_zhenshi, "missing 阵/势 formal package")
   local entry = assert(table.find(ZHEN_SHI.generals, function(data)
     return data.id == FEIYI
   end), "missing Feiyi data entry")
   lu.assertEquals(entry.number, "SHU018B")
-  lu.assertEquals(#Fk.packages.qiao_generals.generals,
+  lu.assertEquals(#Fk.packages.ziqiao_generals.generals,
     STANDARD.generalCount + STANDARD.retinueCount)
-  lu.assertNil(table.find(Fk.packages.qiao_generals.generals, function(g)
+  lu.assertNil(table.find(Fk.packages.ziqiao_generals.generals, function(g)
     return g.name == FEIYI
   end))
   lu.assertEquals(STANDARD.generalCount, 90)
   lu.assertEquals(ZHEN_SHI.generalCount, #ZHEN_SHI.generals)
 
-  lu.assertTrue(table.contains(Fk.extensions["qiao"], "qiao_zhenshi"))
+  lu.assertTrue(table.contains(Fk.extensions.ziqiao_hanjin, "ziqiao_zhenshi"))
   local general = assert(Fk.generals[FEIYI])
   lu.assertIs(general.package, pack)
   lu.assertTrue(table.contains(pack.generals, general))
@@ -99,7 +99,7 @@ function Testqiao_shu018b_feiyi:testFormalRegistrationDoesNotMixUpstreamFeiyi()
   lu.assertEquals(general.gender, General.Male)
   lu.assertEquals(general.mainMaxHpAdjustedValue, 0)
   lu.assertEquals(general.deputyMaxHpAdjustedValue, 0)
-  lu.assertTrue(general:isCompanionWith(Fk.generals["qiao_heg__shu004"]))
+  lu.assertTrue(general:isCompanionWith(Fk.generals["ziqiao_heg__shu004"]))
   lu.assertTrue(table.contains(general:getSkillNameList(), SHENGXI))
   lu.assertTrue(table.contains(general:getSkillNameList(), SHOUCHENG))
   lu.assertNotEquals(general, Fk.generals["os_heg__feiyi"])
@@ -109,7 +109,7 @@ function Testqiao_shu018b_feiyi:testFormalRegistrationDoesNotMixUpstreamFeiyi()
   end)
 end
 
-function Testqiao_shu018b_feiyi:testShengxiDrawsTwoInRealEndPhaseWithoutDamage()
+function Testziqiao_shu018b_feiyi:testShengxiDrawsTwoInRealEndPhaseWithoutDamage()
   local room, player = FkTest.room, p(1)
   local invoked = 0
   skill_test.withSkillRequests(room, SHENGXI, {
@@ -130,7 +130,7 @@ function Testqiao_shu018b_feiyi:testShengxiDrawsTwoInRealEndPhaseWithoutDamage()
   lu.assertEquals(player:usedSkillTimes(SHENGXI, Player.HistoryGame), 1)
 end
 
-function Testqiao_shu018b_feiyi:testShengxiSeesDamageBeforeLateAcquireAndSkipsAfterDamage()
+function Testziqiao_shu018b_feiyi:testShengxiSeesDamageBeforeLateAcquireAndSkipsAfterDamage()
   local room, player = FkTest.room, p(1)
   local victim = p(3)
   inRoom(function()
@@ -139,7 +139,7 @@ function Testqiao_shu018b_feiyi:testShengxiSeesDamageBeforeLateAcquireAndSkipsAf
 
   -- 在真实出牌阶段内造成一次伤害；伤害后重新取得生息，再进入结束阶段。
   -- 若实现只记录“取得技能后”的伤害，就会错误触发。
-  local probe = fk.CreateSkill { name = "#qiao_shu018b_damage_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_shu018b_damage_probe" }
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, who, data)
@@ -175,19 +175,19 @@ function Testqiao_shu018b_feiyi:testShengxiSeesDamageBeforeLateAcquireAndSkipsAf
   lu.assertEquals(player:usedSkillTimes(SHENGXI, Player.HistoryGame), 0)
 end
 
-function Testqiao_shu018b_feiyi:testShouchengPerTargetOnceAndDrawTwoDiscardOne()
+function Testziqiao_shu018b_feiyi:testShouchengPerTargetOnceAndDrawTwoDiscardOne()
   local room = FkTest.room
   local holder, first, second = p(1), p(2), p(4)
   local turn_player, second_holder, other_kingdom = p(3), p(5), p(6)
-  give(first, "qiao__jink", Card.Heart, 2)
-  give(first, "qiao__peach", Card.Diamond, 3)
-  give(second, "qiao__slash", Card.Spade, 4)
-  give(turn_player, "qiao__jink", Card.Club, 5)
-  give(other_kingdom, "qiao__peach", Card.Heart, 6)
+  give(first, "ziqiao__jink", Card.Heart, 2)
+  give(first, "ziqiao__peach", Card.Diamond, 3)
+  give(second, "ziqiao__slash", Card.Spade, 4)
+  give(turn_player, "ziqiao__jink", Card.Club, 5)
+  give(other_kingdom, "ziqiao__peach", Card.Heart, 6)
 
   -- 让首名受益者摸到敕令，覆盖弃置后在回合末正常移出游戏的路径。
-  local imperial = assert(table.find(Fk.packages.qiao_cards.cards, function(card)
-    return card.name == "qiao__imperial_order"
+  local imperial = assert(table.find(Fk.packages.ziqiao_cards.cards, function(card)
+    return card.name == "ziqiao__imperial_order"
   end))
   inRoom(function()
     room:moveCards {
@@ -197,7 +197,7 @@ function Testqiao_shu018b_feiyi:testShouchengPerTargetOnceAndDrawTwoDiscardOne()
   end)
 
   local invoked, discards, invokedBy = 0, {}, {}
-  local probe = fk.CreateSkill { name = "#qiao_shu018b_shoucheng_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_shu018b_shoucheng_probe" }
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, who, data)
@@ -236,7 +236,7 @@ function Testqiao_shu018b_feiyi:testShouchengPerTargetOnceAndDrawTwoDiscardOne()
       second_holder.kingdom = "shu"
       room:setPlayerMark(second_holder, "__heg_kingdom", "shu")
       room:handleAddLoseSkills(second_holder, SHOUCHENG, nil, false, true)
-      local extra = room:printCard("qiao__jink", Card.Heart, 8)
+      local extra = room:printCard("ziqiao__jink", Card.Heart, 8)
       room:obtainCard(first, extra, false, fk.ReasonJustMove)
       moveHandToDiscard(first)
       lu.assertEquals(invoked, 3)
@@ -295,4 +295,4 @@ function Testqiao_shu018b_feiyi:testShouchengPerTargetOnceAndDrawTwoDiscardOne()
   lu.assertEquals(#other_kingdom:getCardIds(Player.Hand), 0)
 end
 
-return { name = "qiao_shu018b_feiyi" }
+return { name = "ziqiao_shu018b_feiyi" }

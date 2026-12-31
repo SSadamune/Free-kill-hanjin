@@ -1,7 +1,7 @@
 -- The Python runner selects one group per process. Native callers without a
 -- selector can still load the full manifest.
 local directory = "../../../tests/"
-local selected = fk.os.getenv("QIAO_TEST_SUITES")
+local selected = fk.os.getenv("ZIQIAO_TEST_SUITES")
 if selected then
   local runner = lu.LuaUnit
   local startSuite, startTest, endTest = runner.startSuite, runner.startTest, runner.endTest
@@ -9,7 +9,7 @@ if selected then
 
   local function report(event)
     local stdout = fk.io.stdout
-    stdout:write("\nQIAO_TEST " .. json.encode(event) .. "\n")
+    stdout:write("\nZIQIAO_TEST " .. json.encode(event) .. "\n")
     stdout:flush()
   end
 

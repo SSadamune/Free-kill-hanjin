@@ -1,12 +1,12 @@
 -- HAN019 吉平：烈医、蛊毒定向验收。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
 
-local JIPING = "qiao_heg__han019"
-local LIEYI = "qiao__skill_han019_1"
-local GUDU = "qiao__skill_han019_2"
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local JIPING = "ziqiao_heg__han019"
+local LIEYI = "ziqiao__skill_han019_1"
+local GUDU = "ziqiao__skill_han019_2"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -32,21 +32,21 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode", realSelection = true,
-    settings = { qiao_faction_ban_enabled = false },
+    mode = "ziqiao_heg_mode", realSelection = true,
+    settings = { ziqiao_faction_ban_enabled = false },
   }
   inRoom(function()
     skill_test.installBlankGenerals(room, { "han", "han", "han", "han", "wei", "wei", "wei", "wei" })
     Commander.saveSources(room, {})
     for _, player in ipairs(room.players) do clearCards(player) end
-    skill_test.installDualGenerals(room, room.players[1], { main = JIPING, deputy = "qiao_test__han_2", kingdom = "han" })
+    skill_test.installDualGenerals(room, room.players[1], { main = JIPING, deputy = "ziqiao_test__han_2", kingdom = "han" })
   end)
   return room
 end
 
-Testqiao_han019_jiping = { setup = prepare, tearDown = function() Fk.currentResponsePattern = nil; support.clearRoom() end }
+Testziqiao_han019_jiping = { setup = prepare, tearDown = function() Fk.currentResponsePattern = nil; support.clearRoom() end }
 
-function Testqiao_han019_jiping:testFormalRegistration()
+function Testziqiao_han019_jiping:testFormalRegistration()
   local entry = assert(table.find(ZHEN_SHI.generals, function(d) return d.id == JIPING end))
   lu.assertEquals(entry.number, "HAN019")
   local g = assert(Fk.generals[JIPING])
@@ -57,16 +57,16 @@ function Testqiao_han019_jiping:testFormalRegistration()
   inRoom(function() lu.assertTrue(Fk:canUseGeneral(JIPING)) end)
 end
 
-function Testqiao_han019_jiping:testLieyiHealsThenPreventsLaterDamage()
+function Testziqiao_han019_jiping:testLieyiHealsThenPreventsLaterDamage()
   local room, player, target = FkTest.room, p(1), p(2)
-  local first = give(player, "qiao__slash", Card.Spade, 2)
-  local second = give(player, "qiao__slash", Card.Heart, 3)
+  local first = give(player, "ziqiao__slash", Card.Spade, 2)
+  local second = give(player, "ziqiao__slash", Card.Heart, 3)
   inRoom(function() room.current = player; player.phase = Player.Play; room:setBanner("RoundCount", 1) end)
   skill_test.withSkillRequests(room, LIEYI, {
     askToSkillInvoke = function() error("烈医应直接询问回复量") end,
     askToChoice = function(_, _, params)
-      lu.assertEquals(params.choices, { "qiao__skill_han019_1-heal1" })
-      lu.assertEquals(params.all_choices, { "qiao__skill_han019_1-heal1", "qiao__skill_han019_1-heal2" })
+      lu.assertEquals(params.choices, { "ziqiao__skill_han019_1-heal1" })
+      lu.assertEquals(params.all_choices, { "ziqiao__skill_han019_1-heal1", "ziqiao__skill_han019_1-heal2" })
       return params.choices[1]
     end,
   }, function()
@@ -80,13 +80,13 @@ function Testqiao_han019_jiping:testLieyiHealsThenPreventsLaterDamage()
   lu.assertEquals(target.hp, target.maxHp)
 end
 
-function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemovesCard()
+function Testziqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemovesCard()
   local room, player, target = FkTest.room, p(1), p(2)
-  local jingce = "qiao__skill_wei032_1"
+  local jingce = "ziqiao__skill_wei032_1"
   local choices, hpAtJingce
-  local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local Status = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
   local function guduStatus()
-    return table.find(Status.forPlayer(target), function(entry) return entry.id == "qiao_gudu_pending-turn" end)
+    return table.find(Status.forPlayer(target), function(entry) return entry.id == "ziqiao_gudu_pending-turn" end)
   end
   inRoom(function()
     room.current = player
@@ -94,7 +94,7 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
     player.phase = Player.Finish
     room:handleAddLoseSkills(target, jingce, nil, false, true)
     for _ = 1, 2 do
-      room.logic:trigger(fk.AfterCardUseDeclared, target, { card = Fk:cloneCard("qiao__slash") })
+      room.logic:trigger(fk.AfterCardUseDeclared, target, { card = Fk:cloneCard("ziqiao__slash") })
     end
   end)
   skill_test.withSkillRequests(room, GUDU, {
@@ -131,14 +131,14 @@ function Testqiao_han019_jiping:testGuduPreventsRecoverThenTurnEndLosesHpAndRemo
   lu.assertItemsEquals(choices, { "蛊毒：失去体力", "精策" })
   lu.assertEquals(hpAtJingce, 2, "受蛊毒的角色可以先结算自己的精策")
   lu.assertEquals(target.hp, 1)
-  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
   lu.assertTrue((Exchange.actualGeneral(player, false) or ""):startsWith("blank_"))
 end
 
 local function lieyiHealChoice(choice, expectedHp)
   local room, player, target = FkTest.room, p(1), p(2)
-  local first = give(player, "qiao__slash", Card.Spade, 2)
-  local second = give(player, "qiao__slash", Card.Heart, 3)
+  local first = give(player, "ziqiao__slash", Card.Spade, 2)
+  local second = give(player, "ziqiao__slash", Card.Heart, 3)
   inRoom(function()
     target.hp = 2
     room.current = player; player.phase = Player.Play; room:setBanner("RoundCount", 1)
@@ -160,25 +160,25 @@ local function lieyiHealChoice(choice, expectedHp)
   lu.assertEquals(target.hp, expectedHp)
 end
 
-function Testqiao_han019_jiping:testLieyiChooseOne()
-  lieyiHealChoice("qiao__skill_han019_1-heal1", 2)
+function Testziqiao_han019_jiping:testLieyiChooseOne()
+  lieyiHealChoice("ziqiao__skill_han019_1-heal1", 2)
 end
 
-function Testqiao_han019_jiping:testLieyiChooseTwo()
-  lieyiHealChoice("qiao__skill_han019_1-heal2", 3)
+function Testziqiao_han019_jiping:testLieyiChooseTwo()
+  lieyiHealChoice("ziqiao__skill_han019_1-heal2", 3)
 end
 
-function Testqiao_han019_jiping:testGuduRemovesSourceAfterGeneralExchange()
+function Testziqiao_han019_jiping:testGuduRemovesSourceAfterGeneralExchange()
   local room, source, other, target = FkTest.room, p(1), p(2), p(3)
-  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
   inRoom(function()
     -- 确定性合法统领来源：HAN009 伏完提供穆顺；p4 明置后，蛊毒移除
     -- 留下的空士兵可沿公共 GeneralRemoved -> queueConversion 链转翼从。
     local commander = p(4)
-    room:changeHero(commander, "qiao_heg__han009", false, false, false, false, false)
-    room:setPlayerMark(commander, "__heg_general", "qiao_heg__han009")
+    room:changeHero(commander, "ziqiao_heg__han009", false, false, false, false, false)
+    room:setPlayerMark(commander, "__heg_general", "ziqiao_heg__han009")
     commander:revealGeneral(false)
-    local commanderSource = Commander.ensureSource(room, "qiao_heg__han009")
+    local commanderSource = Commander.ensureSource(room, "ziqiao_heg__han009")
     commanderSource.factions.han = true
     commanderSource.revealed = true
     commanderSource.holder_id = commander.id
@@ -187,8 +187,8 @@ function Testqiao_han019_jiping:testGuduRemovesSourceAfterGeneralExchange()
       { player = source, isDeputy = false },
       { player = other, isDeputy = false })
     lu.assertTrue(ok ~= false, "Jiping main should exchange to the other player")
-    room:changeHero(source, "qiao_test__han_3", false, false, false, false, false)
-    room:setPlayerMark(source, "__heg_general", "qiao_test__han_3")
+    room:changeHero(source, "ziqiao_test__han_3", false, false, false, false, false)
+    room:setPlayerMark(source, "__heg_general", "ziqiao_test__han_3")
     lu.assertEquals(other.general, JIPING)
   end)
 
@@ -205,7 +205,7 @@ function Testqiao_han019_jiping:testGuduRemovesSourceAfterGeneralExchange()
   end)
 
   lu.assertEquals(target.hp, 1)
-  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
   local actual = Exchange.actualGeneral(other, false)
   lu.assertNotEquals(actual, JIPING, "蛊毒应移除来源牌 JIPING")
   lu.assertTrue(Commander.isRetinue(actual),
@@ -215,7 +215,7 @@ function Testqiao_han019_jiping:testGuduRemovesSourceAfterGeneralExchange()
     .. " deputy=" .. tostring(other.deputyGeneral)
     .. " source=" .. tostring(source.general)
     .. " gameover=" .. tostring(room.game_finished))
-  lu.assertEquals(source.general, "qiao_test__han_3")
+  lu.assertEquals(source.general, "ziqiao_test__han_3")
 end
 
-return { name = "qiao_han019_jiping" }
+return { name = "ziqiao_han019_jiping" }

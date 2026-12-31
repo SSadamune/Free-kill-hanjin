@@ -2,10 +2,10 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local ZHUJUN = "qiao_heg__han014"
-local CUICUO = "qiao__skill_han014_1"
-local HUYI = "qiao__skill_han014_2"
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local ZHUJUN = "ziqiao_heg__han014"
+local CUICUO = "ziqiao__skill_han014_1"
+local HUYI = "ziqiao__skill_han014_2"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -33,28 +33,28 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode", realSelection = true,
+    mode = "ziqiao_heg_mode", realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
     skill_test.installBlankGenerals(room, { "han", "han", "han", "han", "han", "han", "han", "han" })
     for _, player in ipairs(room.players) do clearCards(player) end
     skill_test.installDualGenerals(room, room.players[1], {
-      main = ZHUJUN, deputy = "qiao_test__han_2", kingdom = "han",
+      main = ZHUJUN, deputy = "ziqiao_test__han_2", kingdom = "han",
     })
   end)
   return room
 end
 
-Testqiao_han014_zhujun = {
+Testziqiao_han014_zhujun = {
   setup = prepare,
   tearDown = function() Fk.currentResponsePattern = nil; support.clearRoom() end,
 }
 
-function Testqiao_han014_zhujun:testFormalRegistration()
-  local pack = assert(Fk.packages.qiao_zhenshi)
+function Testziqiao_han014_zhujun:testFormalRegistration()
+  local pack = assert(Fk.packages.ziqiao_zhenshi)
   local entry = assert(table.find(ZHEN_SHI.generals, function(d) return d.id == ZHUJUN end))
   lu.assertEquals(entry.number, "HAN014")
   local g = assert(Fk.generals[ZHUJUN])
@@ -63,16 +63,16 @@ function Testqiao_han014_zhujun:testFormalRegistration()
   lu.assertEquals(g.kingdom, "han")
   lu.assertEquals(g.maxHp, 4)
   lu.assertEquals(g.gender, General.Male)
-  lu.assertTrue(g:isCompanionWith(Fk.generals["qiao_heg__han013"]))
-  lu.assertTrue(g:isCompanionWith(Fk.generals["qiao_heg__wu009"]))
+  lu.assertTrue(g:isCompanionWith(Fk.generals["ziqiao_heg__han013"]))
+  lu.assertTrue(g:isCompanionWith(Fk.generals["ziqiao_heg__wu009"]))
   lu.assertTrue(table.contains(g:getSkillNameList(), CUICUO))
   lu.assertTrue(table.contains(g:getSkillNameList(), HUYI))
   inRoom(function() lu.assertTrue(Fk:canUseGeneral(ZHUJUN)) end)
 end
 
-function Testqiao_han014_zhujun:testCuipuoFirstCardAddsDamageToTarget()
+function Testziqiao_han014_zhujun:testCuipuoFirstCardAddsDamageToTarget()
   local room, player, target = FkTest.room, p(1), p(2)
-  local slash = give(player, "qiao__slash", Card.Spade, 2)
+  local slash = give(player, "ziqiao__slash", Card.Spade, 2)
   inRoom(function()
     room.current = player; player.phase = Player.Play; room:setBanner("RoundCount", 1)
   end)
@@ -84,9 +84,9 @@ function Testqiao_han014_zhujun:testCuipuoFirstCardAddsDamageToTarget()
   lu.assertEquals(target.hp, target.maxHp - 2)
 end
 
-function Testqiao_han014_zhujun:testCuipoAddsDamageToTheWholeUseOnce()
+function Testziqiao_han014_zhujun:testCuipoAddsDamageToTheWholeUseOnce()
   local room, owner, first, second = FkTest.room, p(1), p(2), p(8)
-  local slash = give(owner, "qiao__slash", Card.Spade, 2)
+  local slash = give(owner, "ziqiao__slash", Card.Spade, 2)
   local hp1, hp2 = first.hp, second.hp
   local use = UseCardData:new { from = owner, tos = { first, second }, card = Fk:getCardById(slash) }
   inRoom(function()
@@ -98,11 +98,11 @@ function Testqiao_han014_zhujun:testCuipoAddsDamageToTheWholeUseOnce()
   lu.assertEquals(owner:usedSkillTimes(CUICUO, Player.HistoryTurn), 1)
 end
 
-function Testqiao_han014_zhujun:testCuipoDrawsOnceWhenOwnerIsAmongTargets()
+function Testziqiao_han014_zhujun:testCuipoDrawsOnceWhenOwnerIsAmongTargets()
   local room, owner, other = FkTest.room, p(1), p(2)
   local replies = {}
   for i = 1, 4 do
-    local id = give(owner, "qiao__iron_chain", Card.Club, 12)
+    local id = give(owner, "ziqiao__iron_chain", Card.Club, 12)
     local targets = i == 4 and { other, owner } or { other }
     table.insert(replies, FkTest.ReplyCard(Fk:getCardById(id), targets))
   end
@@ -117,11 +117,11 @@ function Testqiao_han014_zhujun:testCuipoDrawsOnceWhenOwnerIsAmongTargets()
   lu.assertEquals(owner:usedSkillTimes(CUICUO, Player.HistoryTurn), 1)
 end
 
-function Testqiao_han014_zhujun:testCuipoUnavailableAtFirstTargetSkipsWholeUse()
+function Testziqiao_han014_zhujun:testCuipoUnavailableAtFirstTargetSkipsWholeUse()
   local room, owner, first, second = FkTest.room, p(1), p(2), p(8)
-  local slash = give(owner, "qiao__slash", Card.Spade, 2)
+  local slash = give(owner, "ziqiao__slash", Card.Spade, 2)
   local hp1, hp2 = first.hp, second.hp
-  local probe = fk.CreateSkill { name = "#qiao_test_cuipo_restore" }
+  local probe = fk.CreateSkill { name = "#ziqiao_test_cuipo_restore" }
   probe:addEffect(fk.TargetSpecified, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -141,10 +141,10 @@ function Testqiao_han014_zhujun:testCuipoUnavailableAtFirstTargetSkipsWholeUse()
   lu.assertEquals(owner:usedSkillTimes(CUICUO, Player.HistoryTurn), 0)
 end
 
-function Testqiao_han014_zhujun:testOtherBesiegerDirectlyUsesSlashAsRobot()
+function Testziqiao_han014_zhujun:testOtherBesiegerDirectlyUsesSlashAsRobot()
   local room, owner, victim, ally = FkTest.room, p(1), p(2), p(3)
-  local first = give(owner, "qiao__slash")
-  local follow = give(ally, "qiao__fire__slash")
+  local first = give(owner, "ziqiao__slash")
+  local follow = give(ally, "ziqiao__fire__slash")
   inRoom(function()
     room:setCurrent(owner)
     room:setPlayerProperty(victim, "kingdom", "wei")
@@ -172,7 +172,7 @@ local function siegeBothSides()
 end
 
 local function useSlash(from, tos)
-  local id = give(from, "qiao__slash")
+  local id = give(from, "ziqiao__slash")
   inRoom(function()
     FkTest.room:useCard { from = from, tos = tos, card = Fk:getCardById(id), extraUse = true }
   end)
@@ -193,11 +193,11 @@ local function withHuyiReplies(room, asked, reply, run)
   }, run)
 end
 
-function Testqiao_han014_zhujun:testHuyiPassThenFollowBySeatAndShareAcrossAttackers()
+function Testziqiao_han014_zhujun:testHuyiPassThenFollowBySeatAndShareAcrossAttackers()
   local room, asked = siegeBothSides(), {}
-  local spare = give(p(3), "qiao__slash")
-  local follow = give(p(7), "qiao__fire__slash")
-  local ownerSlash = give(p(1), "qiao__slash")
+  local spare = give(p(3), "ziqiao__slash")
+  local follow = give(p(7), "ziqiao__fire__slash")
+  local ownerSlash = give(p(1), "ziqiao__slash")
   withHuyiReplies(room, asked, function(who, targets)
     if who == p(3) then
       lu.assertEquals(targets, { p(2).id })
@@ -221,10 +221,10 @@ function Testqiao_han014_zhujun:testHuyiPassThenFollowBySeatAndShareAcrossAttack
   lu.assertEquals(room:getCardArea(ownerSlash), Card.PlayerHand)
 end
 
-function Testqiao_han014_zhujun:testHuyiAllPassThenFirstAcceptsAndStops()
+function Testziqiao_han014_zhujun:testHuyiAllPassThenFirstAcceptsAndStops()
   local room, asked = siegeBothSides(), {}
-  local first = give(p(3), "qiao__slash")
-  local second = give(p(7), "qiao__slash")
+  local first = give(p(3), "ziqiao__slash")
+  local second = give(p(7), "ziqiao__slash")
   withHuyiReplies(room, asked, function(who)
     if #asked <= 2 then return nil end
     lu.assertIs(who, p(3))
@@ -243,22 +243,22 @@ function Testqiao_han014_zhujun:testHuyiAllPassThenFirstAcceptsAndStops()
   lu.assertEquals(p(3):usedSkillTimes(HUYI, Player.HistoryTurn), 1)
 end
 
-function Testqiao_han014_zhujun:testHuyiTurnResetRestoresOwnerStatusAndReverseAttack()
+function Testziqiao_han014_zhujun:testHuyiTurnResetRestoresOwnerStatusAndReverseAttack()
   local room, asked = siegeBothSides(), {}
   local clientRoom = __dofile("../../../tests/support/client_room.lua")
-  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local status = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
   local function checkStatus(expected)
     inRoom(function()
       clientRoom.run(room, function(clients)
         local badge = table.find(status.forPlayer(clients[1]), function(s)
-          return s.id == "qiao_huyi_status"
+          return s.id == "ziqiao_huyi_status"
         end)
         lu.assertEquals(badge ~= nil, expected)
       end)
     end)
   end
-  local follow = give(p(7), "qiao__slash")
-  local ownerSlash = give(p(1), "qiao__slash")
+  local follow = give(p(7), "ziqiao__slash")
+  local ownerSlash = give(p(1), "ziqiao__slash")
   inRoom(function() room:setCurrent(p(7)) end)
   withHuyiReplies(room, asked, function(who)
     if who == p(7) then return follow, p(8) end
@@ -283,12 +283,12 @@ function Testqiao_han014_zhujun:testHuyiTurnResetRestoresOwnerStatusAndReverseAt
   lu.assertEquals(p(7):usedSkillTimes(HUYI, Player.HistoryTurn), 0)
 end
 
-function Testqiao_han014_zhujun:testHuyiOneBesiegerChoosesBetweenTwoVictimsOnce()
+function Testziqiao_han014_zhujun:testHuyiOneBesiegerChoosesBetweenTwoVictimsOnce()
   local room, asked = siegeBothSides(), {}
   inRoom(function()
     for i = 4, 7 do room:setPlayerMark(p(i), MarkEnum.PlayerRemoved .. "-turn", 1) end
   end)
-  local follow = give(p(3), "qiao__slash")
+  local follow = give(p(3), "ziqiao__slash")
   withHuyiReplies(room, asked, function(who, targets)
     lu.assertIs(who, p(3))
     lu.assertEquals(#targets, 2)
@@ -303,7 +303,7 @@ function Testqiao_han014_zhujun:testHuyiOneBesiegerChoosesBetweenTwoVictimsOnce(
   lu.assertEquals(room:getCardArea(follow), Card.DiscardPile)
 end
 
-function Testqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()
+function Testziqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()
   local room, owner, victim, ally = FkTest.room, p(1), p(2), p(3)
   inRoom(function()
     room:setPlayerProperty(ally, "kingdom", "han")
@@ -313,8 +313,8 @@ function Testqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()
     owner.hp, ally.hp, victim.hp = owner.maxHp, ally.maxHp, victim.maxHp
     room.current = ally
   end)
-  local allySlash = give(ally, "qiao__slash", Card.Spade, 2)
-  local ownerSlash = give(owner, "qiao__fire__slash", Card.Heart, 3)
+  local allySlash = give(ally, "ziqiao__slash", Card.Spade, 2)
+  local ownerSlash = give(owner, "ziqiao__fire__slash", Card.Heart, 3)
 
   skill_test.withSkillRequests(room, HUYI, {
     askToSkillInvoke = function() error("虎翼应在用杀请求中确认") end,
@@ -359,10 +359,10 @@ function Testqiao_han014_zhujun:testHuyiOtherBesiegerFollowsWithRealSlash()
   lu.assertEquals(FkTest.room:getCardArea(ownerSlash), Card.DiscardPile)
 end
 
-function Testqiao_han014_zhujun:testElementalSlashCountsAsOneCharacter()
+function Testziqiao_han014_zhujun:testElementalSlashCountsAsOneCharacter()
   local room, owner, victim = FkTest.room, p(1), p(2)
-  local first = give(owner, "qiao__fire__slash", Card.Heart, 3)
-  local second = give(owner, "qiao__thunder__slash", Card.Spade, 7)
+  local first = give(owner, "ziqiao__fire__slash", Card.Heart, 3)
+  local second = give(owner, "ziqiao__thunder__slash", Card.Spade, 7)
   local hp = victim.hp
   inRoom(function()
     room.current = owner
@@ -374,4 +374,4 @@ function Testqiao_han014_zhujun:testElementalSlashCountsAsOneCharacter()
   lu.assertEquals(victim.hp, hp - 3)
 end
 
-return { name = "qiao_han014_zhujun" }
+return { name = "ziqiao_han014_zhujun" }

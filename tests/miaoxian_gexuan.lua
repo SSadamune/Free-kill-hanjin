@@ -1,23 +1,23 @@
 local T = __dofile("../../../tests/support/miaoxian.lua")
-Testqiao_miaoxian_gexuan = T.suite()
+Testziqiao_miaoxian_gexuan = T.suite()
 
 local client = __dofile("../../../tests/support/client_room.lua")
-local Yindan = require "packages.qiao.pkg.qiao_miaoxian.yindan"
+local Yindan = require "packages.ziqiao_hanjin.pkg.ziqiao_miaoxian.yindan"
 local factions = { "qun", "wei", "shu", "wu", "wu", "wei", "jin", "han" }
 
-function Testqiao_miaoxian_gexuan:testYindanChiguiAndReusingRealDiscard()
+function Testziqiao_miaoxian_gexuan:testYindanChiguiAndReusingRealDiscard()
   T.run(function(room, p, a, b, c, dead, same)
     T.install(p, "qun240")
     room.current, p.phase = p, Player.Draw
     room:killPlayer { who = dead }
     for _, who in ipairs({ p, a, b, c }) do T.clear(who) end
-    local x, y, z, unrelated = T.give(a), T.give(b, "qiao__jink", Card.Heart), T.give(c), T.give(p)
+    local x, y, z, unrelated = T.give(a), T.give(b, "ziqiao__jink", Card.Heart), T.give(c), T.give(p)
     lu.assertFalse(Yindan.valid(p, { a, same }))
     lu.assertTrue(Yindan.valid(p, { a, b }))
     room:throwCard(unrelated, "test", p)
     local chosen, paid = 0, {}
     local draw = { n = 2 }
-    T.with(room, "#qiao_yindan_select", {
+    T.with(room, "#ziqiao_yindan_select", {
       askToUseActiveSkill = function(_, who, params)
         params.extra_data = params.extra_data or {} -- askToUseActiveSkill 的默认回包上下文。
         local reply = client.confirmSelection(room, who, params, {}, { a, b })
@@ -25,7 +25,7 @@ function Testqiao_miaoxian_gexuan:testYindanChiguiAndReusingRealDiscard()
         return true, { targets = { a, b } }
       end,
     }, function()
-      T.with(room, "qiao__skill_qun240_2", {
+      T.with(room, "ziqiao__skill_qun240_2", {
         askToChoosePlayers = function(_, _, params)
           lu.assertEquals(#params.targets, 1)
           lu.assertEquals(params.targets[1].id, c.id)
@@ -78,12 +78,12 @@ function Testqiao_miaoxian_gexuan:testYindanChiguiAndReusingRealDiscard()
   end, factions)
 end
 
-function Testqiao_miaoxian_gexuan:testBadReplyDoesNotPay()
+function Testziqiao_miaoxian_gexuan:testBadReplyDoesNotPay()
   T.run(function(room, p, a, _, _, _, same)
     T.install(p, "qun240")
     p.phase = Player.Draw
     local draw = { n = 2 }
-    T.with(room, "#qiao_yindan_select", {
+    T.with(room, "#ziqiao_yindan_select", {
       askToUseActiveSkill = function() return true, { targets = { a, same } } end,
     }, function() room.logic:trigger(fk.DrawNCards, p, draw) end)
     lu.assertEquals(draw.n, 2)
@@ -91,4 +91,4 @@ function Testqiao_miaoxian_gexuan:testBadReplyDoesNotPay()
   end, factions)
 end
 
-return { name = "qiao_miaoxian_gexuan" }
+return { name = "ziqiao_miaoxian_gexuan" }

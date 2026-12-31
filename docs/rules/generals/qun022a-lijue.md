@@ -56,4 +56,4 @@
 
 ## 实装与验证
 
-已按本页定稿接入正式变包（`qiao_heg__qun022a` 与普通翼从 `qiao_heg__retinue_feixiongjun`，含汉客将与统领来源 `{飞熊军 | 火攻}`）。实现接口、自动化覆盖及未完成边界见[李傕实现页](../../development/implementation/generals/bian/qun022a.md)、[飞熊军实现页](../../development/implementation/generals/bian/retinue-feixiongjun.md)与[开发状态](../../development/status.md#最近验证记录)。
+已按本页定稿接入正式变包（`ziqiao_heg__qun022a` 与普通翼从 `ziqiao_heg__retinue_feixiongjun`，含汉客将与统领来源 `{飞熊军 | 火攻}`）。实现接口、自动化覆盖及未完成边界见[李傕实现页](../../development/implementation/generals/bian/qun022a.md)、[飞熊军实现页](../../development/implementation/generals/bian/retinue-feixiongjun.md)与[开发状态](../../development/status.md#最近验证记录)。

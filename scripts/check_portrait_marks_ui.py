@@ -104,7 +104,7 @@ Item {
     }
     Item {
       id: panel
-      objectName: "qiaoPortraitStatusLabels"
+      objectName: "ziqiaoPortraitStatusLabels"
       property int nativeMarkRevision: 0
       property var managedStates: []
       readonly property var result: ''' + states.split("states: ", 1)[1] + '''
@@ -155,9 +155,9 @@ def check_room(folder, qml, bridge, warnings):
 
 if __name__ == "__main__":
     app = QGuiApplication([])
-    path = "pkg/qiao_mode/qml/QiaoRoom.qml"
+    path = "pkg/ziqiao_mode/qml/ZiqiaoRoom.qml"
     if len(sys.argv) > 1:
         with ZipFile(sys.argv[1]) as archive:
-            run(archive.read("qiao/" + path).decode())
+            run(archive.read("ziqiao_hanjin/" + path).decode())
     else:
         run((ROOT / path).read_text(encoding="utf8"))

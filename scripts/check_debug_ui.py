@@ -65,9 +65,9 @@ ApplicationWindow {
   Component.onCompleted: {
     Ltk.roomScene = app;
     Ltk.cards = {
-      10: {name: "qiao__slash", suit: "spade", number: 7},
-      11: {name: "qiao__duel", suit: "diamond", number: 1},
-      12: {name: "qiao__slash", suit: "club", number: 3}
+      10: {name: "ziqiao__slash", suit: "spade", number: 7},
+      11: {name: "ziqiao__duel", suit: "diamond", number: 1},
+      12: {name: "ziqiao__slash", suit: "club", number: 3}
     };
     panel.cards = [
       {id: 10, keywords: "杀 合纵", location: "二号位手牌区"},
@@ -125,14 +125,14 @@ QtObject {
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
         # Keep the actual dialog and buttons. Stub the general artwork and hover description.
-        qml = directory / "pkg/qiao_mode/qml"
+        qml = directory / "pkg/ziqiao_mode/qml"
         qml.mkdir(parents=True)
         for name in ("PromptMutedIcon.qml", "DebugMenu.qml", "DebugNumber.qml", "DebugCards.qml", "DebugRefreshButton.qml",
                      "GeneralChangeBox.qml", "SkillReferenceLinks.js", "DebugSearch.js", "DebugSearchField.qml"):
-            shutil.copyfile(ROOT / "pkg/qiao_mode/qml" / name, qml / name)
+            shutil.copyfile(ROOT / "pkg/ziqiao_mode/qml" / name, qml / name)
         (directory / "image/ui").mkdir(parents=True)
-        shutil.copyfile(ROOT / "image/ui/qiao_debug_refresh.svg", directory / "image/ui/qiao_debug_refresh.svg")
-        (qml / "QiaoGeneralCard.qml").write_text("""import QtQuick
+        shutil.copyfile(ROOT / "image/ui/ziqiao_debug_refresh.svg", directory / "image/ui/ziqiao_debug_refresh.svg")
+        (qml / "ZiqiaoGeneralCard.qml").write_text("""import QtQuick
 Item {
   required property string generalName
   property var personalFactions

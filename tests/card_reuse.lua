@@ -1,16 +1,16 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-local CardData = require "packages.qiao.pkg.qiao_cards.data.cards"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+local CardData = require "packages.ziqiao_hanjin.pkg.ziqiao_cards.data.cards"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wu", "wu" }
 
 -- 固定全体白板双将：卡牌复用/应变用例只依赖卡牌与请求顺序，不能因随机双将
 -- 引入额外技能询问；需要特定武将的交互用例在本用例内自行装入。
-Testqiao_card_reuse = {
+Testziqiao_card_reuse = {
   setup = function()
-    support.initBlankQiaoRoom(DEFAULT_KINGDOMS)
+    support.initBlankZiqiaoRoom(DEFAULT_KINGDOMS)
   end,
   tearDown = support.clearRoom,
 }
@@ -65,10 +65,10 @@ local function observeAdaptationUse(room, cardName, skillName)
   return seen
 end
 
-function Testqiao_card_reuse:testSlashDamage()
+function Testziqiao_card_reuse:testSlashDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__slash")
+  local c = card("ziqiao__slash")
   local hp = t.hp
   FkTest.runInRoom(function()
     give(room, p, c)
@@ -78,25 +78,25 @@ function Testqiao_card_reuse:testSlashDamage()
   lu.assertEquals(t.hp, hp - 1)
 end
 
-function Testqiao_card_reuse:testJinkResponse()
+function Testziqiao_card_reuse:testJinkResponse()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local slash, jink = card("qiao__slash"), card("qiao__jink")
+  local slash, jink = card("ziqiao__slash"), card("ziqiao__jink")
   local hp = t.hp
   lu.assertEquals(jink.skill.name, "jink_skill")
   FkTest.runInRoom(function()
     give(room, p, slash)
     give(room, t, jink)
     FkTest.setNextReplies(t, { { card = jink.id } })
-    room:useVirtualCard("qiao__slash", nil, p, t)
+    room:useVirtualCard("ziqiao__slash", nil, p, t)
   end)
   lu.assertEquals(t.hp, hp)
 end
 
-function Testqiao_card_reuse:testPeachHeal()
+function Testziqiao_card_reuse:testPeachHeal()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__peach")
+  local c = card("ziqiao__peach")
   FkTest.runInRoom(function()
     p.hp = p.maxHp - 1
     give(room, p, c)
@@ -105,11 +105,11 @@ function Testqiao_card_reuse:testPeachHeal()
   lu.assertEquals(p.hp, p.maxHp)
 end
 
-function Testqiao_card_reuse:testDismantlement()
+function Testziqiao_card_reuse:testDismantlement()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__dismantlement")
-  local targetCard = card("qiao__slash", Card.Heart, 10)
+  local c = card("ziqiao__dismantlement")
+  local targetCard = card("ziqiao__slash", Card.Heart, 10)
   FkTest.runInRoom(function()
     give(room, p, c)
     give(room, t, targetCard)
@@ -122,29 +122,29 @@ function Testqiao_card_reuse:testDismantlement()
   lu.assertFalse(table.contains(t:getCardIds("h"), targetCard.id))
 end
 
-function Testqiao_card_reuse:testAxeEquipSkill()
+function Testziqiao_card_reuse:testAxeEquipSkill()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__axe")
+  local c = card("ziqiao__axe")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
   end)
   lu.assertTrue(table.contains(p:getEquipments(), c.id))
-  lu.assertTrue(p:hasSkill("qiao__axe_skill"))
+  lu.assertTrue(p:hasSkill("ziqiao__axe_skill"))
 end
 
-function Testqiao_card_reuse:testIceSlashDamage()
+function Testziqiao_card_reuse:testIceSlashDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__ice__slash")
+  local c = card("ziqiao__ice__slash")
   local hp = t.hp
   local dtype
-  local skel = fk.CreateSkill { name = "#qiao_probe_ice_damage" }
+  local skel = fk.CreateSkill { name = "#ziqiao_probe_ice_damage" }
   skel:addEffect(fk.DamageInflicted, {
     global = true,
     can_refresh = function(self, event, target, player, data)
-      return target == player and data.card and data.card.name == "qiao__ice__slash"
+      return target == player and data.card and data.card.name == "ziqiao__ice__slash"
     end,
     on_refresh = function(self, event, target, player, data) dtype = data.damageType end,
   })
@@ -158,14 +158,14 @@ function Testqiao_card_reuse:testIceSlashDamage()
   lu.assertEquals(dtype, fk.IceDamage)
 end
 
-function Testqiao_card_reuse:testChasingNearExecuteBoth()
+function Testziqiao_card_reuse:testChasingNearExecuteBoth()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local physical = card("qiao__chasing_near")
-  local c = Fk:cloneCard("qiao__chasing_near")
+  local physical = card("ziqiao__chasing_near")
+  local c = Fk:cloneCard("ziqiao__chasing_near")
   c:addSubcard(physical.id)
-  local first = card("qiao__slash", Card.Club, 2)
-  local second = card("qiao__slash", Card.Club, 3)
+  local first = card("ziqiao__slash", Card.Club, 2)
+  local second = card("ziqiao__slash", Card.Club, 3)
   A.setCardEntries(c, { { id = "probe_both", condition = "kongchao", effect = "execute_both" } })
   local data
   FkTest.runInRoom(function()
@@ -188,12 +188,12 @@ function Testqiao_card_reuse:testChasingNearExecuteBoth()
   lu.assertTrue(A.hasEffect(data, "execute_both"))
 end
 
-function Testqiao_card_reuse:testForesightViewsAndRearrangesBeforeDrawingBothCards()
+function Testziqiao_card_reuse:testForesightViewsAndRearrangesBeforeDrawingBothCards()
   local room = FkTest.room
   local client, other = ClientInstance, nil
   FkTest.runInClient(function() other = room:getPlayerById(Self.id) end)
   local player = other:getNextAlive()
-  local c = card("qiao__foresight")
+  local c = card("ziqiao__foresight")
   local top1, top2, top3
   local order = {}
   local privateMoves = {}
@@ -202,7 +202,7 @@ function Testqiao_card_reuse:testForesightViewsAndRearrangesBeforeDrawingBothCar
   FkTest.runInRoom(function()
     clearAllAreas(room)
     give(room, player, c)
-    local nullification = room:printCard("qiao__nullification", Card.Spade, 11)
+    local nullification = room:printCard("ziqiao__nullification", Card.Spade, 11)
     room:moveCards { ids = { nullification.id }, toArea = Card.DrawPile,
       moveReason = fk.ReasonPut, moveVisible = false }
     top1, top2, top3 = room.draw_pile[1], room.draw_pile[2], room.draw_pile[3]
@@ -242,9 +242,9 @@ function Testqiao_card_reuse:testForesightViewsAndRearrangesBeforeDrawingBothCar
     -- on the bottom, then let the card's own draw take the next two cards.
     FkTest.setNextReplies(player, { { { top1 }, { top2 } } })
     local mode = room:getSettings("gameMode")
-    local qiaoClient = Fk:getBoardGame(mode).client_klass:new {
+    local ziqiaoClient = Fk:getBoardGame(mode).client_klass:new {
       notifyUI = function(_, command, data)
-        if command ~= "QiaoMoveCards" then return end
+        if command ~= "ZiqiaoMoveCards" then return end
         for _, move in ipairs(data.merged) do
           for _, id in ipairs(move.ids) do
             if id == top1 or id == top2 or id == top3 then
@@ -254,12 +254,12 @@ function Testqiao_card_reuse:testForesightViewsAndRearrangesBeforeDrawingBothCar
         end
       end,
     }
-    qiaoClient.settings = { gameMode = mode }
+    ziqiaoClient.settings = { gameMode = mode }
     -- FkTest's console client remains in testmode. Forward the engine's
     -- actual third-seat MoveCards payload through the registered Han-Jin client.
     local notify = client.notifyUI
     client.notifyUI = function(self, command, data)
-      if command == "MoveCards" then qiaoClient:notifyUI(command, data) end
+      if command == "MoveCards" then ziqiaoClient:notifyUI(command, data) end
       return notify(self, command, data)
     end
     local ok, err = pcall(room.useCard, room,
@@ -290,11 +290,11 @@ function Testqiao_card_reuse:testForesightViewsAndRearrangesBeforeDrawingBothCar
   lu.assertFalse(A.isAdaptationCard(c))
 end
 
-function Testqiao_card_reuse:testUnexpectationExcludesItsSupporterFromTheClientRequest()
+function Testziqiao_card_reuse:testUnexpectationExcludesItsSupporterFromTheClientRequest()
   local room = FkTest.room
   local user, target, helper, other = table.unpack(room.players, 1, 4)
-  local useCard = card("qiao__unexpectation", Card.Heart, 3)
-  local cost = card("qiao__dismantlement")
+  local useCard = card("ziqiao__unexpectation", Card.Heart, 3)
+  local cost = card("ziqiao__dismantlement")
   local revealed = {}
   local useData
   local asked = false
@@ -303,15 +303,15 @@ function Testqiao_card_reuse:testUnexpectationExcludesItsSupporterFromTheClientR
     give(room, user, useCard)
     give(room, helper, cost)
     -- 助战者弃牌后仍有手牌，本来符合出其不意的牌面目标条件。
-    give(room, helper, room:printCard("qiao__jink", Card.Heart, 8))
+    give(room, helper, room:printCard("ziqiao__jink", Card.Heart, 8))
     for _, who in ipairs({ target, other }) do
-      give(room, who, room:printCard("qiao__jink", Card.Heart, 9))
+      give(room, who, room:printCard("ziqiao__jink", Card.Heart, 9))
     end
   end)
   FkTest.setNextReplies(helper, { FkTest.ReplyDiscard({ cost.id }) })
   skill_test.withSkillRequests(room, "choose_players_skill", {
     askToUseActiveSkill = function(self, who, params, ask)
-      if params.prompt == "#qiao_adaptation_add_target" then
+      if params.prompt == "#ziqiao_adaptation_add_target" then
         asked = true
         lu.assertEquals(#helper:getCardIds("h"), 1)
         lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
@@ -324,7 +324,7 @@ function Testqiao_card_reuse:testUnexpectationExcludesItsSupporterFromTheClientR
       return ask(self, who, params)
     end,
   }, function()
-    skill_test.withSkillRequests(room, "qiao__unexpectation_skill", {
+    skill_test.withSkillRequests(room, "ziqiao__unexpectation_skill", {
       askToChooseCard = function(self, who, params)
         table.insert(revealed, params.target.id)
         return params.target:getCardIds("h")[1]
@@ -339,12 +339,12 @@ function Testqiao_card_reuse:testUnexpectationExcludesItsSupporterFromTheClientR
   lu.assertEquals(revealed, { target.id, other.id })
 end
 
-function Testqiao_card_reuse:testChasingNearRealSupportAtDistanceOneDiscardsThenHasNothingToObtain()
+function Testziqiao_card_reuse:testChasingNearRealSupportAtDistanceOneDiscardsThenHasNothingToObtain()
   local room = FkTest.room
   local p, t, helper = room.players[1], room.players[2], room.players[3]
-  local c = card("qiao__chasing_near")
-  local targetCard = card("qiao__peach", Card.Heart, 4)
-  local supportCard = card("qiao__dismantlement")
+  local c = card("ziqiao__chasing_near")
+  local targetCard = card("ziqiao__peach", Card.Heart, 4)
+  local supportCard = card("ziqiao__dismantlement")
   lu.assertEquals(A.getEntries(c)[1].condition, "zhuzhan")
   local data, chooseCalls
   local targetThrows, targetObtains = {}, {}
@@ -397,12 +397,12 @@ function Testqiao_card_reuse:testChasingNearRealSupportAtDistanceOneDiscardsThen
   lu.assertEquals(record.support.card, supportCard.id)
 end
 
-function Testqiao_card_reuse:testChasingNearRealSupportWithOnlyOneEquipmentDiscardsItToo()
+function Testziqiao_card_reuse:testChasingNearRealSupportWithOnlyOneEquipmentDiscardsItToo()
   local room = FkTest.room
   local p, t, helper = room.players[1], room.players[2], room.players[3]
-  local c = card("qiao__chasing_near")
-  local targetCard = card("qiao__axe")
-  local supportCard = card("qiao__dismantlement")
+  local c = card("ziqiao__chasing_near")
+  local targetCard = card("ziqiao__axe")
+  local supportCard = card("ziqiao__dismantlement")
   local data, chooseCalls
   local targetThrows, targetObtains = {}, {}
   FkTest.runInRoom(function()
@@ -449,17 +449,17 @@ function Testqiao_card_reuse:testChasingNearRealSupportWithOnlyOneEquipmentDisca
   lu.assertEquals(A.getResult(data).entries[1].support.player, helper.id)
 end
 
-function Testqiao_card_reuse:testJinkActualUseObtainsTheRespondedCardNotItself()
+function Testziqiao_card_reuse:testJinkActualUseObtainsTheRespondedCardNotItself()
   local room = FkTest.room
   local attacker, target, jink, slash, seen
   FkTest.runInRoom(function()
     clearAllAreas(room)
     attacker, target = room.players[1], room.players[2]
     setSingleKingdom(room, target)
-    jink = give(room, target, card("qiao__jink", Card.Heart, 7))
-    slash = give(room, attacker, card("qiao__slash"))
+    jink = give(room, target, card("ziqiao__jink", Card.Heart, 7))
+    slash = give(room, attacker, card("ziqiao__slash"))
     lu.assertTrue(A.isAdaptationCard(jink))
-    seen = observeAdaptationUse(room, "qiao__jink", "#qiao_test_jink_actual_use")
+    seen = observeAdaptationUse(room, "ziqiao__jink", "#ziqiao_test_jink_actual_use")
     FkTest.setNextReplies(target, { { card = jink.id } })
     for _, q in ipairs(room.players) do
       if q ~= target then FkTest.setNextReplies(q, { "" }) end
@@ -484,7 +484,7 @@ function Testqiao_card_reuse:testJinkActualUseObtainsTheRespondedCardNotItself()
   lu.assertTrue(A.isAdaptationCard(jink))
 end
 
-function Testqiao_card_reuse:testJinkPlayedAsResponseDoesNotTriggerAdaptation()
+function Testziqiao_card_reuse:testJinkPlayedAsResponseDoesNotTriggerAdaptation()
   local room = FkTest.room
   local target, jink, seen
   local initial = {}
@@ -495,7 +495,7 @@ function Testqiao_card_reuse:testJinkPlayedAsResponseDoesNotTriggerAdaptation()
     -- 无懈请求，再有为万箭准备的【闪】响应；两次回复分别对应这两次请求。
     target = room.players[2]
     skill_test.installDualGenerals(room, target, {
-      main = "qiao_heg__han004", deputy = "qiao_test__han_2", kingdom = "han",
+      main = "ziqiao_heg__han004", deputy = "ziqiao_test__han_2", kingdom = "han",
     })
     target:hideGeneral(false)
     clearAllAreas(room)
@@ -505,22 +505,22 @@ function Testqiao_card_reuse:testJinkPlayedAsResponseDoesNotTriggerAdaptation()
       table.insert(initial, { player.id, player.general, player.deputyGeneral,
         player:getMark("__heg_general"), player:getMark("__heg_deputy") })
     end
-    jink = give(room, target, card("qiao__jink", Card.Heart, 7))
-    local archery = give(room, attacker, card("qiao__archery_attack"))
+    jink = give(room, target, card("ziqiao__jink", Card.Heart, 7))
+    local archery = give(room, attacker, card("ziqiao__archery_attack"))
     lu.assertTrue(A.isAdaptationCard(jink))
-    seen = observeAdaptationUse(room, "qiao__jink", "#qiao_test_jink_pure_response")
+    seen = observeAdaptationUse(room, "ziqiao__jink", "#ziqiao_test_jink_pure_response")
     -- 必达探针：本用例的【闪】只能以「打出」进入 RespondCard，不能出现
     -- CardUsing；A.Triggered 为 0 是结果，探针负责区分路径。
-    local use_probe = fk.CreateSkill { name = "#qiao_test_jink_use_probe" }
+    local use_probe = fk.CreateSkill { name = "#ziqiao_test_jink_use_probe" }
     use_probe:addEffect(fk.CardUsing, {
       can_refresh = function(self, event, target, player, data)
-        return target == player and data.card ~= nil and data.card.name == "qiao__jink"
+        return target == player and data.card ~= nil and data.card.name == "ziqiao__jink"
       end,
       on_refresh = function() jink_uses = jink_uses + 1 end,
     })
     use_probe:addEffect(fk.CardResponding, {
       can_refresh = function(self, event, target, player, data)
-        return target == player and data.card ~= nil and data.card.name == "qiao__jink"
+        return target == player and data.card ~= nil and data.card.name == "ziqiao__jink"
       end,
       on_refresh = function() jink_responses = jink_responses + 1 end,
     })
@@ -559,7 +559,7 @@ function Testqiao_card_reuse:testJinkPlayedAsResponseDoesNotTriggerAdaptation()
   lu.assertTrue(A.isAdaptationCard(jink))
 end
 
-function Testqiao_card_reuse:testJinkObtainsAllMaterialsOfAVirtualRespondedCard()
+function Testziqiao_card_reuse:testJinkObtainsAllMaterialsOfAVirtualRespondedCard()
   local room = FkTest.room
   local target, jink, first, second, seen
   FkTest.runInRoom(function()
@@ -567,15 +567,15 @@ function Testqiao_card_reuse:testJinkObtainsAllMaterialsOfAVirtualRespondedCard(
     local attacker = room.players[1]
     target = room.players[2]
     setSingleKingdom(room, target)
-    first = give(room, attacker, card("qiao__slash"))
-    second = give(room, attacker, card("qiao__peach"))
-    jink = give(room, target, card("qiao__jink", Card.Heart, 7))
-    seen = observeAdaptationUse(room, "qiao__jink", "#qiao_test_jink_virtual_materials")
+    first = give(room, attacker, card("ziqiao__slash"))
+    second = give(room, attacker, card("ziqiao__peach"))
+    jink = give(room, target, card("ziqiao__jink", Card.Heart, 7))
+    seen = observeAdaptationUse(room, "ziqiao__jink", "#ziqiao_test_jink_virtual_materials")
     FkTest.setNextReplies(target, { { card = jink.id } })
     for _, q in ipairs(room.players) do
       if q ~= target then FkTest.setNextReplies(q, { "" }) end
     end
-    room:useVirtualCard("qiao__slash", { first.id, second.id }, attacker, target)
+    room:useVirtualCard("ziqiao__slash", { first.id, second.id }, attacker, target)
   end)
   lu.assertEquals(#seen, 1)
   local use = seen[1].use
@@ -590,7 +590,7 @@ function Testqiao_card_reuse:testJinkObtainsAllMaterialsOfAVirtualRespondedCard(
   lu.assertEquals(A.getResult(use).effects.obtain_response_card, 1)
 end
 
-function Testqiao_card_reuse:testJinkDoesNotObtainAResponseCardThatLeftTheProcessingArea()
+function Testziqiao_card_reuse:testJinkDoesNotObtainAResponseCardThatLeftTheProcessingArea()
   local room = FkTest.room
   local target, jink, slash, seen
   FkTest.runInRoom(function()
@@ -598,13 +598,13 @@ function Testqiao_card_reuse:testJinkDoesNotObtainAResponseCardThatLeftTheProces
     local attacker = room.players[1]
     target = room.players[2]
     setSingleKingdom(room, target)
-    jink = give(room, target, card("qiao__jink", Card.Heart, 7))
-    slash = give(room, attacker, card("qiao__slash"))
-    local skel = fk.CreateSkill { name = "#qiao_test_move_responded_card" }
+    jink = give(room, target, card("ziqiao__jink", Card.Heart, 7))
+    slash = give(room, attacker, card("ziqiao__slash"))
+    local skel = fk.CreateSkill { name = "#ziqiao_test_move_responded_card" }
     skel:addEffect(fk.AfterCardUseDeclared, {
       global = true, priority = 200,
       can_refresh = function(self, event, target, player, data)
-        return target == player and data.card ~= nil and data.card.name == "qiao__jink"
+        return target == player and data.card ~= nil and data.card.name == "ziqiao__jink"
           and data.toCard ~= nil
       end,
       on_refresh = function(self, event, target, player, data)
@@ -615,7 +615,7 @@ function Testqiao_card_reuse:testJinkDoesNotObtainAResponseCardThatLeftTheProces
       end,
     })
     room:addSkill(skel:createSkill())
-    seen = observeAdaptationUse(room, "qiao__jink", "#qiao_test_jink_left_processing")
+    seen = observeAdaptationUse(room, "ziqiao__jink", "#ziqiao_test_jink_left_processing")
     FkTest.setNextReplies(target, { { card = jink.id } })
     for _, q in ipairs(room.players) do
       if q ~= target then FkTest.setNextReplies(q, { "" }) end
@@ -629,7 +629,7 @@ function Testqiao_card_reuse:testJinkDoesNotObtainAResponseCardThatLeftTheProces
   lu.assertEquals(A.getResult(seen[1].use).triggered_count, 1)
 end
 
-function Testqiao_card_reuse:testJinkDoesNotFabricateACardForAnEmptyVirtualResponseCard()
+function Testziqiao_card_reuse:testJinkDoesNotFabricateACardForAnEmptyVirtualResponseCard()
   local room = FkTest.room
   local target, jink, seen
   FkTest.runInRoom(function()
@@ -637,16 +637,16 @@ function Testqiao_card_reuse:testJinkDoesNotFabricateACardForAnEmptyVirtualRespo
     local attacker = room.players[1]
     target = room.players[2]
     setSingleKingdom(room, target)
-    jink = give(room, target, card("qiao__jink", Card.Heart, 7))
-    seen = observeAdaptationUse(room, "qiao__jink", "#qiao_test_jink_no_material")
+    jink = give(room, target, card("ziqiao__jink", Card.Heart, 7))
+    seen = observeAdaptationUse(room, "ziqiao__jink", "#ziqiao_test_jink_no_material")
     FkTest.setNextReplies(target, { { card = jink.id } })
     for _, q in ipairs(room.players) do
       if q ~= target then FkTest.setNextReplies(q, { "" }) end
     end
-    room:useVirtualCard("qiao__slash", nil, attacker, target)
+    room:useVirtualCard("ziqiao__slash", nil, attacker, target)
   end)
   lu.assertEquals(#seen, 1)
-  lu.assertEquals(card("qiao__jink", Card.Heart, 7).id, jink.id)
+  lu.assertEquals(card("ziqiao__jink", Card.Heart, 7).id, jink.id)
   lu.assertEquals(#target:getCardIds("h"), 0)
   lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
   lu.assertEquals(room:getCardArea(seen[1].use.toCard), Card.Unknown)
@@ -654,7 +654,7 @@ function Testqiao_card_reuse:testJinkDoesNotFabricateACardForAnEmptyVirtualRespo
   lu.assertTrue(seen[1].entry.triggered)
 end
 
-function Testqiao_card_reuse:testCollateralFujiaDisresponsiveBlocksBothRealResponseWindows()
+function Testziqiao_card_reuse:testCollateralFujiaDisresponsiveBlocksBothRealResponseWindows()
   local room = FkTest.room
   local user, main, sub, nullifier
   local collateral, weapon, slash, nullification
@@ -662,12 +662,12 @@ function Testqiao_card_reuse:testCollateralFujiaDisresponsiveBlocksBothRealRespo
   FkTest.runInRoom(function()
     clearAllAreas(room)
     user, main, sub, nullifier = room.players[1], room.players[2], room.players[3], room.players[4]
-    collateral = card("qiao__collateral")
-    weapon = card("qiao__axe")
-    slash = card("qiao__slash")
-    nullification = card("qiao__nullification")
+    collateral = card("ziqiao__collateral")
+    weapon = card("ziqiao__axe")
+    slash = card("ziqiao__slash")
+    nullification = card("ziqiao__nullification")
     give(room, user, collateral)
-    give(room, user, card("qiao__peach", Card.Heart, 4))
+    give(room, user, card("ziqiao__peach", Card.Heart, 4))
     give(room, main, slash)
     room:moveCardTo({ weapon.id }, Card.PlayerEquip, main, fk.ReasonPut, "test", nil, true, main)
     give(room, nullifier, nullification)
@@ -720,31 +720,31 @@ function Testqiao_card_reuse:testCollateralFujiaDisresponsiveBlocksBothRealRespo
   lu.assertTrue(result.entries[1].triggered)
 end
 
-function Testqiao_card_reuse:testBronzeSparrowGrantsAdaptationIgnore()
+function Testziqiao_card_reuse:testBronzeSparrowGrantsAdaptationIgnore()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local bronze = card("qiao__bronze_sparrow")
-  local physical = card("qiao__slash", Card.Club, 4)
-  local slash = Fk:cloneCard("qiao__slash")
+  local bronze = card("ziqiao__bronze_sparrow")
+  local physical = card("ziqiao__slash", Card.Club, 4)
+  local slash = Fk:cloneCard("ziqiao__slash")
   slash:addSubcard(physical.id)
-  local extra = card("qiao__peach", Card.Heart, 4)
+  local extra = card("ziqiao__peach", Card.Heart, 4)
   A.setCardEntries(slash, { { id = "probe_draw", condition = "kongchao", effect = "draw" } })
   local data
   FkTest.runInRoom(function()
     give(room, p, bronze)
     use(room, p, { p }, bronze)
-    lu.assertTrue(p:hasSkill("qiao__bronze_sparrow_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__bronze_sparrow_skill"))
     give(room, p, physical)
     give(room, p, extra) -- ensure 空巢 is false
     FkTest.setNextReplies(t, { "" })
     data = UseCardData:new { from = p, tos = { t }, card = slash, extra_data = {} }
     local askChoice = room.askToChoice
     local asked = 0
-    skill_test.withSkillRequests(room, "qiao__bronze_sparrow_skill", {
+    skill_test.withSkillRequests(room, "ziqiao__bronze_sparrow_skill", {
       askToChoice = function(self, who, params)
         asked = asked + 1
         lu.assertEquals(params.choices, {
-          "qiao_ignore_option:1::qiao_condition_kongchao:qiao_adaptation_draw",
+          "ziqiao_ignore_option:1::ziqiao_condition_kongchao:ziqiao_adaptation_draw",
         })
         FkTest.setNextReplies(p, { { params.choices[1] } })
         return askChoice(self, who, params)
@@ -752,22 +752,22 @@ function Testqiao_card_reuse:testBronzeSparrowGrantsAdaptationIgnore()
     }, function() room:useCard(data) end)
     lu.assertEquals(asked, 1)
     -- 同一回合第二次使用应变牌时不再提供铜雀。
-    lu.assertEquals(p:usedSkillTimes("qiao__bronze_sparrow_skill", Player.HistoryTurn), 1)
+    lu.assertEquals(p:usedSkillTimes("ziqiao__bronze_sparrow_skill", Player.HistoryTurn), 1)
   end)
   lu.assertTrue(A.hasEffect(data, "draw"))
-  lu.assertEquals(A.getResult(data).entries[1].ignored_by, "qiao__bronze_sparrow_skill")
+  lu.assertEquals(A.getResult(data).entries[1].ignored_by, "ziqiao__bronze_sparrow_skill")
 end
 
 -- 铜雀取消发动不消耗本回合次数，次数保留给之后的牌。
-function Testqiao_card_reuse:testBronzeSparrowCancelKeepsTheTurnUse()
+function Testziqiao_card_reuse:testBronzeSparrowCancelKeepsTheTurnUse()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local bronze = card("qiao__bronze_sparrow")
-  local firstCard = card("qiao__slash", Card.Club, 4)
-  local secondPhysical = card("qiao__slash", Card.Club, 5)
-  local first = Fk:cloneCard("qiao__slash")
+  local bronze = card("ziqiao__bronze_sparrow")
+  local firstCard = card("ziqiao__slash", Card.Club, 4)
+  local secondPhysical = card("ziqiao__slash", Card.Club, 5)
+  local first = Fk:cloneCard("ziqiao__slash")
   first:addSubcard(firstCard.id)
-  local second = Fk:cloneCard("qiao__slash")
+  local second = Fk:cloneCard("ziqiao__slash")
   second:addSubcard(secondPhysical.id)
   A.setCardEntries(first, { { id = "cancel_probe", condition = "canqu", effect = "draw" } })
   A.setCardEntries(second, { { id = "later_probe", condition = "kongchao", effect = "draw" } })
@@ -777,18 +777,18 @@ function Testqiao_card_reuse:testBronzeSparrowCancelKeepsTheTurnUse()
     use(room, p, { p }, bronze)
     give(room, p, firstCard)
     give(room, p, secondPhysical)
-    give(room, p, card("qiao__peach", Card.Heart, 4))
+    give(room, p, card("ziqiao__peach", Card.Heart, 4))
     room:setPlayerProperty(p, "hp", 1)
     FkTest.setNextReplies(p, { { "Cancel" } })
     FkTest.setNextReplies(t, { "" })
     local firstData = UseCardData:new { from = p, tos = { t }, card = first, extra_data = {} }
     local askChoice = room.askToChoice
     local asked = 0
-    skill_test.withSkillRequests(room, "qiao__bronze_sparrow_skill", {
+    skill_test.withSkillRequests(room, "ziqiao__bronze_sparrow_skill", {
       askToChoice = function(self, who, params)
         asked = asked + 1
         lu.assertEquals(params.choices, {
-          "qiao_ignore_option_satisfied:1::qiao_condition_canqu:qiao_adaptation_draw",
+          "ziqiao_ignore_option_satisfied:1::ziqiao_condition_canqu:ziqiao_adaptation_draw",
         })
         return askChoice(self, who, params)
       end,
@@ -798,20 +798,20 @@ function Testqiao_card_reuse:testBronzeSparrowCancelKeepsTheTurnUse()
     lu.assertTrue(A.hasEffect(firstData, "draw"))
     -- 之后的应变牌仍可发动铜雀，说明次数没有被取消消耗。
     FkTest.setNextReplies(p, {
-      { "qiao_ignore_option:1::qiao_condition_kongchao:qiao_adaptation_draw" },
+      { "ziqiao_ignore_option:1::ziqiao_condition_kongchao:ziqiao_adaptation_draw" },
     })
     FkTest.setNextReplies(t, { "" })
     laterData = UseCardData:new { from = p, tos = { t }, card = second, extra_data = {} }
     room:useCard(laterData)
   end)
-  lu.assertEquals(A.getResult(laterData).entries[1].ignored_by, "qiao__bronze_sparrow_skill")
+  lu.assertEquals(A.getResult(laterData).entries[1].ignored_by, "ziqiao__bronze_sparrow_skill")
 end
 
-function Testqiao_card_reuse:testBronzeSparrowShowsSatisfactionWhenAsked()
+function Testziqiao_card_reuse:testBronzeSparrowShowsSatisfactionWhenAsked()
   local room = FkTest.room
   local source, keep, remove = room.players[1], room.players[2], room.players[3]
-  local bronze = card("qiao__bronze_sparrow")
-  local savage = Fk:cloneCard("qiao__savage_assault")
+  local bronze = card("ziqiao__bronze_sparrow")
+  local savage = Fk:cloneCard("ziqiao__savage_assault")
   A.setCardEntries(savage, {
     { id = "draw_first", condition = "canqu", effect = "draw" },
     { id = "then_remove", condition = "fujia", effect = "remove_target" },
@@ -820,19 +820,19 @@ function Testqiao_card_reuse:testBronzeSparrowShowsSatisfactionWhenAsked()
     clearAllAreas(room)
     give(room, source, bronze)
     use(room, source, { source }, bronze)
-    give(room, keep, room:printCard("qiao__jink", Card.Club, 2))
+    give(room, keep, room:printCard("ziqiao__jink", Card.Club, 2))
     room:setPlayerProperty(source, "hp", 1)
     local used = UseCardData:new {
       from = source, tos = { keep, remove }, card = savage, nullifiedTargets = { keep, remove },
     }
     local askChoice = room.askToChoice
     local asked = 0
-    skill_test.withSkillRequests(room, "qiao__bronze_sparrow_skill", {
+    skill_test.withSkillRequests(room, "ziqiao__bronze_sparrow_skill", {
       askToChoice = function(self, who, params)
         asked = asked + 1
         lu.assertEquals(params.choices, {
-          "qiao_ignore_option_satisfied:1::qiao_condition_canqu:qiao_adaptation_draw",
-          "qiao_ignore_option:2::qiao_condition_fujia:qiao_adaptation_remove_target",
+          "ziqiao_ignore_option_satisfied:1::ziqiao_condition_canqu:ziqiao_adaptation_draw",
+          "ziqiao_ignore_option:2::ziqiao_condition_fujia:ziqiao_adaptation_remove_target",
         })
         FkTest.setNextReplies(source, { { "Cancel" }, FkTest.ReplyChoosePlayer({ remove }) })
         return askChoice(self, who, params)
@@ -844,47 +844,47 @@ function Testqiao_card_reuse:testBronzeSparrowShowsSatisfactionWhenAsked()
     lu.assertTrue(entries[2].triggered)
     lu.assertNil(entries[2].ignored_by)
     lu.assertEquals(table.map(used.tos, Util.IdMapper), { keep.id })
-    lu.assertEquals(source:usedSkillTimes("qiao__bronze_sparrow_skill", Player.HistoryTurn), 0)
+    lu.assertEquals(source:usedSkillTimes("ziqiao__bronze_sparrow_skill", Player.HistoryTurn), 0)
   end)
 end
 
-function Testqiao_card_reuse:testAxeUnequipRemovesSkill()
+function Testziqiao_card_reuse:testAxeUnequipRemovesSkill()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__axe")
+  local c = card("ziqiao__axe")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__axe_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__axe_skill"))
     room:moveCardTo({ c.id }, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile,
       "test", nil, true, p)
   end)
-  lu.assertFalse(p:hasSkill("qiao__axe_skill"))
+  lu.assertFalse(p:hasSkill("ziqiao__axe_skill"))
 end
 
-function Testqiao_card_reuse:testAdaptedEquipmentSkillsAttachAndDetach()
+function Testziqiao_card_reuse:testAdaptedEquipmentSkillsAttachAndDetach()
   local room = FkTest.room
   local p = room.players[1]
   local cases = {
-    { "qiao__spear", "qiao__spear_skill" },
-    { "qiao__crossbow", "qiao__crossbow_skill" },
-    { "qiao__six_swords", "qiao__six_swords_skill" },
-    { "qiao__wooden_ox", "qiao__wooden_ox_skill" },
-    { "qiao__jade_seal", "qiao__jade_seal_skill" },
-    { "qiao__five_elements_fan", "qiao__five_elements_fan_skill" },
-    { "qiao__black_chain", "qiao__black_chain_skill" },
-    { "qiao__dark_armor", "qiao__dark_armor_skill" },
-    { "qiao__eight_diagram", "qiao__eight_diagram_skill" },
-    { "qiao__breastplate", "qiao__breastplate_skill" },
-    { "qiao__peace_spell", "qiao__peace_spell_skill" },
-    { "qiao__luminous_pearl", "qiao__luminous_pearl_skill" },
-    { "qiao__dragon_phoenix", "qiao__dragon_phoenix_skill" },
-    { "qiao__halberd", "qiao__halberd_skill" },
-    { "qiao__kylin_bow", "qiao__kylin_bow_skill" },
-    { "qiao__blade", "qiao__blade_skill" },
-    { "qiao__liulongcanjia", "qiao__liulongcanjia_skill" },
-    { "qiao__taigong_tactics", "qiao__taigong_tactics_skill" },
-    { "qiao__wonder_map", "qiao__wonder_map_skill" },
+    { "ziqiao__spear", "ziqiao__spear_skill" },
+    { "ziqiao__crossbow", "ziqiao__crossbow_skill" },
+    { "ziqiao__six_swords", "ziqiao__six_swords_skill" },
+    { "ziqiao__wooden_ox", "ziqiao__wooden_ox_skill" },
+    { "ziqiao__jade_seal", "ziqiao__jade_seal_skill" },
+    { "ziqiao__five_elements_fan", "ziqiao__five_elements_fan_skill" },
+    { "ziqiao__black_chain", "ziqiao__black_chain_skill" },
+    { "ziqiao__dark_armor", "ziqiao__dark_armor_skill" },
+    { "ziqiao__eight_diagram", "ziqiao__eight_diagram_skill" },
+    { "ziqiao__breastplate", "ziqiao__breastplate_skill" },
+    { "ziqiao__peace_spell", "ziqiao__peace_spell_skill" },
+    { "ziqiao__luminous_pearl", "ziqiao__luminous_pearl_skill" },
+    { "ziqiao__dragon_phoenix", "ziqiao__dragon_phoenix_skill" },
+    { "ziqiao__halberd", "ziqiao__halberd_skill" },
+    { "ziqiao__kylin_bow", "ziqiao__kylin_bow_skill" },
+    { "ziqiao__blade", "ziqiao__blade_skill" },
+    { "ziqiao__liulongcanjia", "ziqiao__liulongcanjia_skill" },
+    { "ziqiao__taigong_tactics", "ziqiao__taigong_tactics_skill" },
+    { "ziqiao__wonder_map", "ziqiao__wonder_map_skill" },
   }
   for _, case in ipairs(cases) do
     local c = card(case[1])
@@ -902,7 +902,7 @@ function Testqiao_card_reuse:testAdaptedEquipmentSkillsAttachAndDetach()
   end
 end
 
-function Testqiao_card_reuse:testPassiveEquipmentSkillsAreHiddenButStayAttached()
+function Testziqiao_card_reuse:testPassiveEquipmentSkillsAreHiddenButStayAttached()
   local passive, active = 0, 0
   for _, cardType in ipairs(CardData.types) do
     if cardType.type == "equip" and cardType.equip_skill then
@@ -916,52 +916,52 @@ function Testqiao_card_reuse:testPassiveEquipmentSkillsAreHiddenButStayAttached(
         lu.assertEquals(skill.visible, clickable, cardType.id)
         if clickable then active = active + 1 else passive = passive + 1 end
       else
-        lu.assertEquals(cardType.equip_skill, "qiao__inert_equip")
+        lu.assertEquals(cardType.equip_skill, "ziqiao__inert_equip")
         lu.assertFalse(skill.visible)
       end
     end
   end
   lu.assertTrue(passive > 0)
   lu.assertTrue(active > 0)
-  lu.assertTrue(Fk.skills["qiao__five_elements_fan_skill"].visible)
-  lu.assertTrue(Fk.skills["qiao__five_elements_fan_skill"]:isInstanceOf(ViewAsSkill))
-  lu.assertTrue(Fk.skills["qiao__spear_skill"].visible)
-  lu.assertTrue(Fk.skills["qiao__luminous_pearl_skill"].visible)
-  lu.assertTrue(Fk.skills["qiao__wooden_ox_skill"].visible)
-  lu.assertEquals(Fk:translate("qiao__five_elements_fan"), "五行鹤翎扇")
+  lu.assertTrue(Fk.skills["ziqiao__five_elements_fan_skill"].visible)
+  lu.assertTrue(Fk.skills["ziqiao__five_elements_fan_skill"]:isInstanceOf(ViewAsSkill))
+  lu.assertTrue(Fk.skills["ziqiao__spear_skill"].visible)
+  lu.assertTrue(Fk.skills["ziqiao__luminous_pearl_skill"].visible)
+  lu.assertTrue(Fk.skills["ziqiao__wooden_ox_skill"].visible)
+  lu.assertEquals(Fk:translate("ziqiao__five_elements_fan"), "五行鹤翎扇")
 end
 
-function Testqiao_card_reuse:testFiveElementsFanIsClickableViewAsAfterEquip()
+function Testziqiao_card_reuse:testFiveElementsFanIsClickableViewAsAfterEquip()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__five_elements_fan")
+  local c = card("ziqiao__five_elements_fan")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__five_elements_fan_skill"))
-    lu.assertTrue(Fk.skills["qiao__five_elements_fan_skill"].visible)
-    lu.assertEquals(Fk:translate("qiao__five_elements_fan"), "五行鹤翎扇")
-    local description = Fk:translate(":qiao__five_elements_fan_skill")
+    lu.assertTrue(p:hasSkill("ziqiao__five_elements_fan_skill"))
+    lu.assertTrue(Fk.skills["ziqiao__five_elements_fan_skill"].visible)
+    lu.assertEquals(Fk:translate("ziqiao__five_elements_fan"), "五行鹤翎扇")
+    local description = Fk:translate(":ziqiao__five_elements_fan_skill")
     lu.assertEquals(description, "你可以将一张属性【杀】当任意一种其他属性【杀】使用。")
-    lu.assertStrContains(Fk:translate(":qiao__five_elements_fan"), description)
+    lu.assertStrContains(Fk:translate(":ziqiao__five_elements_fan"), description)
   end)
 end
 
-function Testqiao_card_reuse:testWoodenOxUsesPrintedDescriptionInCardAndSkill()
-  local text = require "packages.qiao.pkg.qiao_cards.data.equipment_text"
-  lu.assertEquals(Fk:translate(":qiao__wooden_ox_skill"), text.qiao__wooden_ox)
-  lu.assertStrContains(Fk:translate(":qiao__wooden_ox"), text.qiao__wooden_ox)
+function Testziqiao_card_reuse:testWoodenOxUsesPrintedDescriptionInCardAndSkill()
+  local text = require "packages.ziqiao_hanjin.pkg.ziqiao_cards.data.equipment_text"
+  lu.assertEquals(Fk:translate(":ziqiao__wooden_ox_skill"), text.ziqiao__wooden_ox)
+  lu.assertStrContains(Fk:translate(":ziqiao__wooden_ox"), text.ziqiao__wooden_ox)
 end
 
 -- 五行鹤翎扇：单张实体属性【杀】的 ViewAs；结果属性不能与材料相同，实体牌登记为
 -- 转化材料的 subcard；普通【杀】、多牌材料与已转化牌都不能作为材料。
-function Testqiao_card_reuse:testFiveElementsFanViewAsUsesSingleAttributeSlash()
+function Testziqiao_card_reuse:testFiveElementsFanViewAsUsesSingleAttributeSlash()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local fan = card("qiao__five_elements_fan")
-  local fire = card("qiao__fire__slash")
-  local plain = card("qiao__slash")
-  local skill = Fk.skills["qiao__five_elements_fan_skill"]
+  local fan = card("ziqiao__five_elements_fan")
+  local fire = card("ziqiao__fire__slash")
+  local plain = card("ziqiao__slash")
+  local skill = Fk.skills["ziqiao__five_elements_fan_skill"]
   local converted
   FkTest.runInRoom(function()
     give(room, p, fan)
@@ -969,24 +969,24 @@ function Testqiao_card_reuse:testFiveElementsFanViewAsUsesSingleAttributeSlash()
     give(room, p, fire)
     give(room, p, plain)
     p.phase = Player.Play
-    skill.interaction.data = "qiao__thunder__slash"
+    skill.interaction.data = "ziqiao__thunder__slash"
     lu.assertTrue(skill:cardFilter(p, fire.id, {}))
     converted = skill:viewAs(p, { fire.id })
     lu.assertNotNil(converted)
-    lu.assertEquals(converted.name, "qiao__thunder__slash")
+    lu.assertEquals(converted.name, "ziqiao__thunder__slash")
     lu.assertEquals(converted.damage_type, fk.ThunderDamage)
     lu.assertTrue(converted:isVirtual())
     lu.assertEquals(Card:getIdList(converted), { fire.id })
     -- 不能选材料自身的属性。
-    skill.interaction.data = "qiao__fire__slash"
+    skill.interaction.data = "ziqiao__fire__slash"
     lu.assertNil(skill:viewAs(p, { fire.id }))
     lu.assertFalse(skill:cardFilter(p, fire.id, {}))
     -- 普通【杀】不是属性【杀】，不能转化。
-    skill.interaction.data = "qiao__thunder__slash"
+    skill.interaction.data = "ziqiao__thunder__slash"
     lu.assertNil(skill:viewAs(p, { plain.id }))
     lu.assertFalse(skill:cardFilter(p, plain.id, {}))
     -- 多张材料不是“一张属性【杀】”。
-    local fire2 = card("qiao__fire__slash", Card.Diamond, 4)
+    local fire2 = card("ziqiao__fire__slash", Card.Diamond, 4)
     give(room, p, fire2)
     lu.assertNil(skill:viewAs(p, { fire.id, fire2.id }))
     -- 真实使用：实体材料随转化牌进入处理区并最终进入弃牌堆。
@@ -997,17 +997,17 @@ function Testqiao_card_reuse:testFiveElementsFanViewAsUsesSingleAttributeSlash()
 end
 
 -- 黑光铠：多目标伤害牌与黑色非伤害锦囊令此牌对装备者无效；单目标不触发。
-function Testqiao_card_reuse:testDarkArmorNullifiesMultiTargetCardsOnly()
+function Testziqiao_card_reuse:testDarkArmorNullifiesMultiTargetCardsOnly()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local armor = card("qiao__dark_armor")
-  local slash = card("qiao__slash")
-  local archery = card("qiao__archery_attack")
-  local chain = card("qiao__iron_chain")
+  local armor = card("ziqiao__dark_armor")
+  local slash = card("ziqiao__slash")
+  local archery = card("ziqiao__archery_attack")
+  local chain = card("ziqiao__iron_chain")
   FkTest.runInRoom(function()
     give(room, p, armor)
     use(room, p, { p }, armor)
-    lu.assertTrue(p:hasSkill("qiao__dark_armor_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__dark_armor_skill"))
     -- 单目标【杀】不是“多目标”，此牌不无效。
     local hp = p.hp
     give(room, t, slash)
@@ -1033,20 +1033,20 @@ end
 
 -- 藤甲：真实装备后，普通【杀】、南蛮入侵和万箭齐发对装备者无效；
 -- 火焰伤害 +1；多目标牌仍对其他目标正常结算。
-function Testqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
+function Testziqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local armor = card("qiao__vine")
+  local armor = card("ziqiao__vine")
   local sendLog = room.sendLog
   local doAnimate = room.doAnimate
   local blocked = {}
   local animations = {}
   room.sendLog = function(self, log, ...)
-    if log.type == "#qiao_vine_nullifies" then table.insert(blocked, log.arg) end
+    if log.type == "#ziqiao_vine_nullifies" then table.insert(blocked, log.arg) end
     return sendLog(self, log, ...)
   end
   room.doAnimate = function(self, kind, data, ...)
-    if kind == "InvokeSkill" and data.name == "qiao__vine_skill" then
+    if kind == "InvokeSkill" and data.name == "ziqiao__vine_skill" then
       table.insert(animations, { data.player, data.skill_type })
     end
     return doAnimate(self, kind, data, ...)
@@ -1056,11 +1056,11 @@ function Testqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
     give(room, p, armor)
     use(room, p, { p }, armor)
     lu.assertTrue(table.contains(p:getEquipments(), armor.id), "藤甲未进入装备区")
-    lu.assertTrue(p:hasSkill("qiao__vine_skill"), "藤甲技能未随装备附上")
+    lu.assertTrue(p:hasSkill("ziqiao__vine_skill"), "藤甲技能未随装备附上")
 
     -- 普通【杀】：使用结算开始时即对装备者无效，无需响应【闪】。
     local hp = p.hp
-    local slash = card("qiao__slash", Card.Spade, 5)
+    local slash = card("ziqiao__slash", Card.Spade, 5)
     give(room, t, slash)
     use(room, t, { p }, slash)
     lu.assertEquals(p.hp, hp, "普通【杀】不应伤害藤甲装备者")
@@ -1068,7 +1068,7 @@ function Testqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
     -- 南蛮入侵：装备者无效，另一目标正常结算且未打出【杀】。
     hp = p.hp
     local thp = t.hp
-    local nanman = card("qiao__savage_assault")
+    local nanman = card("ziqiao__savage_assault")
     give(room, t, nanman)
     FkTest.setNextReplies(t, { "" })
     use(room, t, { p, t }, nanman)
@@ -1078,7 +1078,7 @@ function Testqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
     -- 万箭齐发：装备者无效，另一目标正常结算且未打出【闪】。
     hp = p.hp
     thp = t.hp
-    local archery = card("qiao__archery_attack")
+    local archery = card("ziqiao__archery_attack")
     give(room, t, archery)
     FkTest.setNextReplies(t, { "" })
     use(room, t, { p, t }, archery)
@@ -1087,7 +1087,7 @@ function Testqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
 
     -- 火杀不是普通【杀】，不被无效；火焰伤害 +1。
     hp = p.hp
-    local fire = card("qiao__fire__slash", Card.Heart, 4)
+    local fire = card("ziqiao__fire__slash", Card.Heart, 4)
     give(room, t, fire)
     use(room, t, { p }, fire)
     lu.assertEquals(p.hp, hp - 2, "藤甲应将实际受到的火焰伤害 +1")
@@ -1099,11 +1099,11 @@ function Testqiao_card_reuse:testVineNullifiesNamedCardsAndAmplifiesFireDamage()
 end
 
 -- 防具忽略机制：青釭剑令藤甲在该次【杀】结算中失效。
-function Testqiao_card_reuse:testQinggangSwordIgnoresVine()
+function Testziqiao_card_reuse:testQinggangSwordIgnoresVine()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local armor = card("qiao__vine")
-  local sword = card("qiao__qinggang_sword", Card.Spade, 6)
+  local armor = card("ziqiao__vine")
+  local sword = card("ziqiao__qinggang_sword", Card.Spade, 6)
   FkTest.runInRoom(function()
     clearAllAreas(room)
     give(room, p, armor)
@@ -1113,20 +1113,20 @@ function Testqiao_card_reuse:testQinggangSwordIgnoresVine()
     lu.assertTrue(t:hasSkill("#qinggang_sword_skill"), "青釭剑技能未随装备附上")
 
     local hp = p.hp
-    local slash = card("qiao__slash", Card.Club, 3)
+    local slash = card("ziqiao__slash", Card.Club, 3)
     give(room, t, slash)
     use(room, t, { p }, slash)
     lu.assertEquals(p.hp, hp - 1, "青釭剑应令藤甲对该次普通【杀】失效")
     -- 失效只限该次结算，藤甲与技能仍在。
     lu.assertTrue(table.contains(p:getEquipments(), armor.id))
-    lu.assertTrue(p:hasSkill("qiao__vine_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__vine_skill"))
   end)
 end
 
-function Testqiao_card_reuse:testBreastplateNeedsAnEquippedCard()
+function Testziqiao_card_reuse:testBreastplateNeedsAnEquippedCard()
   local room = FkTest.room
   local p, other = room.players[1], room.players[2]
-  local name, asked, hp = "qiao__breastplate_skill", false, p.hp
+  local name, asked, hp = "ziqiao__breastplate_skill", false, p.hp
   FkTest.runInRoom(function()
     room:handleAddLoseSkills(p, name, nil, false, true)
     lu.assertTrue(p:hasSkill(name))
@@ -1138,16 +1138,16 @@ function Testqiao_card_reuse:testBreastplateNeedsAnEquippedCard()
   lu.assertEquals(p.hp, hp - 2)
 end
 
-function Testqiao_card_reuse:testBreastplateBPreventsNonLethalTwoDamage()
+function Testziqiao_card_reuse:testBreastplateBPreventsNonLethalTwoDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__breastplate")
+  local c = card("ziqiao__breastplate")
   local hp = p.hp
   local attached, equipped
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    attached = p:hasSkill("qiao__breastplate_skill")
+    attached = p:hasSkill("ziqiao__breastplate_skill")
     equipped = table.contains(p:getEquipments(), c.id)
     FkTest.setNextReplies(p, { "1" })
     room:damage { from = t, to = p, damage = 2, damageType = fk.NormalDamage }
@@ -1158,12 +1158,12 @@ function Testqiao_card_reuse:testBreastplateBPreventsNonLethalTwoDamage()
   lu.assertFalse(table.contains(p:getEquipments(), c.id))
 end
 
-function Testqiao_card_reuse:testDrowningARequiresEquipmentAndBothOnZhuzhan()
+function Testziqiao_card_reuse:testDrowningARequiresEquipmentAndBothOnZhuzhan()
   local room = FkTest.room
   local p, t, bare = room.players[1], room.players[2], room.players[3]
-  local c = card("qiao__drowning")
-  local weapon = card("qiao__axe")
-  local treasure = card("qiao__jade_seal")
+  local c = card("ziqiao__drowning")
+  local weapon = card("ziqiao__axe")
+  local treasure = card("ziqiao__jade_seal")
   local hp = t.hp
   local data
   local order = {}
@@ -1180,11 +1180,11 @@ function Testqiao_card_reuse:testDrowningARequiresEquipmentAndBothOnZhuzhan()
       if area == "e" then table.insert(order, "discard") end
       return originalThrow(self, area)
     end
-    local skel = fk.CreateSkill { name = "#qiao_probe_drowning_order" }
+    local skel = fk.CreateSkill { name = "#ziqiao_probe_drowning_order" }
     skel:addEffect(fk.DamageInflicted, {
       global = true,
       can_refresh = function(self, event, target, player, damage)
-        return target == t and damage.card and damage.card.name == "qiao__drowning"
+        return target == t and damage.card and damage.card.name == "ziqiao__drowning"
       end,
       on_refresh = function()
         table.insert(order, "damage")
@@ -1207,10 +1207,10 @@ function Testqiao_card_reuse:testDrowningARequiresEquipmentAndBothOnZhuzhan()
   lu.assertEquals(A.getResult(data).entries[1].effect, "execute_both")
 end
 
-function Testqiao_card_reuse:testBreastplateBAllowsRejection()
+function Testziqiao_card_reuse:testBreastplateBAllowsRejection()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__breastplate")
+  local c = card("ziqiao__breastplate")
   local hp = p.hp
   FkTest.runInRoom(function()
     give(room, p, c)
@@ -1222,10 +1222,10 @@ function Testqiao_card_reuse:testBreastplateBAllowsRejection()
   lu.assertTrue(table.contains(p:getEquipments(), c.id))
 end
 
-function Testqiao_card_reuse:testBreastplateLethalUsesCurrentHpNotShield()
+function Testziqiao_card_reuse:testBreastplateLethalUsesCurrentHpNotShield()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__breastplate")
+  local c = card("ziqiao__breastplate")
   FkTest.runInRoom(function()
     p.hp = 1
     room:changeShield(p, 1)
@@ -1240,31 +1240,31 @@ function Testqiao_card_reuse:testBreastplateLethalUsesCurrentHpNotShield()
   lu.assertEquals(p.shield, 1)
 end
 
-function Testqiao_card_reuse:testBreastplatePlaceRequiresEmptyArmorSlot()
+function Testziqiao_card_reuse:testBreastplatePlaceRequiresEmptyArmorSlot()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__breastplate")
-  local armor = card("qiao__eight_diagram")
-  local skill = Fk.skills["qiao__breastplate_place"]
-  local cardType = table.find(CardData.types, function(entry) return entry.id == "qiao__breastplate" end)
+  local c = card("ziqiao__breastplate")
+  local armor = card("ziqiao__eight_diagram")
+  local skill = Fk.skills["ziqiao__breastplate_place"]
+  local cardType = table.find(CardData.types, function(entry) return entry.id == "ziqiao__breastplate" end)
   FkTest.runInRoom(function()
     give(room, p, c)
     lu.assertNotNil(skill)
     lu.assertTrue(skill:isInstanceOf(ActiveSkill))
-    lu.assertTrue(table.contains(cardType.special_skills or {}, "qiao__breastplate_place"))
-    lu.assertTrue(table.contains(c.special_skills or {}, "qiao__breastplate_place"))
+    lu.assertTrue(table.contains(cardType.special_skills or {}, "ziqiao__breastplate_place"))
+    lu.assertTrue(table.contains(c.special_skills or {}, "ziqiao__breastplate_place"))
     lu.assertTrue(skill.targetFilter(skill, p, t, {}, { c.id }, nil, {}))
     room:moveCardTo({ armor.id }, Card.PlayerEquip, t, fk.ReasonPut, "test", nil, true, t)
     lu.assertFalse(skill.targetFilter(skill, p, t, {}, { c.id }, nil, {}))
   end)
 end
 
-function Testqiao_card_reuse:testTribladeFollowsRealSlashDamageTarget()
+function Testziqiao_card_reuse:testTribladeFollowsRealSlashDamageTarget()
   local room = FkTest.room
   local p, t, other = room.players[1], room.players[2], room.players[3]
-  local equipCard = card("qiao__triblade")
-  local slash = card("qiao__slash")
-  local costCard = card("qiao__peach", Card.Heart, 7)
+  local equipCard = card("ziqiao__triblade")
+  local slash = card("ziqiao__slash")
+  local costCard = card("ziqiao__peach", Card.Heart, 7)
   local hp = other.hp
   FkTest.runInRoom(function()
     give(room, p, equipCard)
@@ -1282,16 +1282,16 @@ function Testqiao_card_reuse:testTribladeFollowsRealSlashDamageTarget()
   lu.assertFalse(table.contains(p:getCardIds("h"), costCard.id))
 end
 
-function Testqiao_card_reuse:testDragonPhoenixADiscardsOnSlashTarget()
+function Testziqiao_card_reuse:testDragonPhoenixADiscardsOnSlashTarget()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local equip = card("qiao__dragon_phoenix")
-  local slash = card("qiao__slash")
-  local victimCard = card("qiao__peach", Card.Heart, 4)
+  local equip = card("ziqiao__dragon_phoenix")
+  local slash = card("ziqiao__slash")
+  local victimCard = card("ziqiao__peach", Card.Heart, 4)
   FkTest.runInRoom(function()
     give(room, p, equip)
     use(room, p, { p }, equip)
-    lu.assertTrue(p:hasSkill("qiao__dragon_phoenix_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__dragon_phoenix_skill"))
     give(room, p, slash)
     give(room, t, victimCard)
     FkTest.setNextReplies(p, { "1" })
@@ -1302,26 +1302,26 @@ function Testqiao_card_reuse:testDragonPhoenixADiscardsOnSlashTarget()
   lu.assertFalse(table.contains(t:getCardIds("he"), victimCard.id))
 end
 
-function Testqiao_card_reuse:testHalberdUsesQiaoEquipSkill()
+function Testziqiao_card_reuse:testHalberdUsesZiqiaoEquipSkill()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__halberd")
+  local c = card("ziqiao__halberd")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__halberd_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__halberd_skill"))
     lu.assertFalse(p:hasSkill("#sa__halberd_skill"))
   end)
 end
 
-function Testqiao_card_reuse:testHalberdExpansionFilterReusesFactionRule()
+function Testziqiao_card_reuse:testHalberdExpansionFilterReusesFactionRule()
   local room = FkTest.room
   local p1, p2, p3, p4, p5, p6, p7 =
     room.players[1], room.players[2], room.players[3], room.players[4],
     room.players[5], room.players[6], room.players[7]
-  local slash = card("qiao__slash")
+  local slash = card("ziqiao__slash")
   FkTest.runInRoom(function()
-    local skill = Fk.skills["#qiao__halberd_active"]
+    local skill = Fk.skills["#ziqiao__halberd_active"]
     lu.assertNotNil(skill)
     p2.kingdom, p3.kingdom, p4.kingdom = "wei", "shu", "wei"
     p5.kingdom, p6.kingdom = "unknown", "shu"
@@ -1340,12 +1340,12 @@ function Testqiao_card_reuse:testHalberdExpansionFilterReusesFactionRule()
   end)
 end
 
-function Testqiao_card_reuse:testHalberdExpandedSlashNullifiesRemainingTargetsAfterJink()
+function Testziqiao_card_reuse:testHalberdExpandedSlashNullifiesRemainingTargetsAfterJink()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
-  local halberd, slash = card("qiao__halberd"), card("qiao__slash")
-  local p2Jink = card("qiao__jink", Card.Heart, 2)
-  local p3Jink = card("qiao__jink", Card.Diamond, 3)
+  local halberd, slash = card("ziqiao__halberd"), card("ziqiao__slash")
+  local p2Jink = card("ziqiao__jink", Card.Heart, 2)
+  local p3Jink = card("ziqiao__jink", Card.Diamond, 3)
   local used
   FkTest.runInRoom(function()
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "wei", "shu"
@@ -1356,7 +1356,7 @@ function Testqiao_card_reuse:testHalberdExpandedSlashNullifiesRemainingTargetsAf
     give(room, p3, p3Jink)
     local hp2, hp3 = p2.hp, p3.hp
     FkTest.setNextReplies(p1, {
-      FkTest.ReplyUseSkill("#qiao__halberd_active", { p3 }),
+      FkTest.ReplyUseSkill("#ziqiao__halberd_active", { p3 }),
     })
     FkTest.setNextReplies(p2, { { card = p2Jink.id } })
     FkTest.setNextReplies(p3, { { card = p3Jink.id } })
@@ -1369,10 +1369,10 @@ function Testqiao_card_reuse:testHalberdExpandedSlashNullifiesRemainingTargetsAf
   lu.assertTrue(table.contains(used.tos, p3))
 end
 
-function Testqiao_card_reuse:testHalberdExpandedSlashWithoutJinkDamagesAllTargets()
+function Testziqiao_card_reuse:testHalberdExpandedSlashWithoutJinkDamagesAllTargets()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
-  local halberd, slash = card("qiao__halberd"), card("qiao__slash")
+  local halberd, slash = card("ziqiao__halberd"), card("ziqiao__slash")
   FkTest.runInRoom(function()
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "wei", "shu"
     give(room, p1, halberd)
@@ -1380,7 +1380,7 @@ function Testqiao_card_reuse:testHalberdExpandedSlashWithoutJinkDamagesAllTarget
     give(room, p1, slash)
     local hp2, hp3 = p2.hp, p3.hp
     FkTest.setNextReplies(p1, {
-      FkTest.ReplyUseSkill("#qiao__halberd_active", { p3 }),
+      FkTest.ReplyUseSkill("#ziqiao__halberd_active", { p3 }),
     })
     FkTest.setNextReplies(p2, { "" })
     FkTest.setNextReplies(p3, { "" })
@@ -1390,11 +1390,11 @@ function Testqiao_card_reuse:testHalberdExpandedSlashWithoutJinkDamagesAllTarget
   end)
 end
 
-function Testqiao_card_reuse:testHalberdWithoutExpansionKeepsOtherTargets()
+function Testziqiao_card_reuse:testHalberdWithoutExpansionKeepsOtherTargets()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
-  local halberd, slash = card("qiao__halberd"), card("qiao__slash")
-  local jink = card("qiao__jink", Card.Heart, 2)
+  local halberd, slash = card("ziqiao__halberd"), card("ziqiao__slash")
+  local jink = card("ziqiao__jink", Card.Heart, 2)
   FkTest.runInRoom(function()
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "wei", "shu"
     give(room, p1, halberd)
@@ -1410,34 +1410,34 @@ function Testqiao_card_reuse:testHalberdWithoutExpansionKeepsOtherTargets()
   end)
 end
 
-function Testqiao_card_reuse:testBladeUsesHanJinSkill()
+function Testziqiao_card_reuse:testBladeUsesHanJinSkill()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__blade")
+  local c = card("ziqiao__blade")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__blade_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__blade_skill"))
     lu.assertFalse(p:hasSkill("#sa__blade_skill"))
-    lu.assertEquals(Fk:translate("qiao__blade_skill"), "青龙偃月刀")
+    lu.assertEquals(Fk:translate("ziqiao__blade_skill"), "青龙偃月刀")
   end)
 end
 
 -- 青龙偃月刀：指定目标时逐目标建立限制；目标不能明置、不能使用该花色的手牌；
 -- 使用结束后清除。
-function Testqiao_card_reuse:testBladeRestrictsTargetRevealAndSuitHand()
+function Testziqiao_card_reuse:testBladeRestrictsTargetRevealAndSuitHand()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local blade = card("qiao__blade")
-  local slash = card("qiao__slash", Card.Spade, 5)
-  local probe = card("qiao__slash", Card.Spade, 9)
+  local blade = card("ziqiao__blade")
+  local slash = card("ziqiao__slash", Card.Spade, 5)
+  local probe = card("ziqiao__slash", Card.Spade, 9)
   local seen = {}
   local skel = fk.CreateSkill { name = "#test_blade_probe" }
   skel:addEffect(fk.TargetConfirmed, {
     global = true,
     can_refresh = function(self, event, target, player, data)
       return target == t and player == target
-        and data.card ~= nil and data.card.name == "qiao__slash"
+        and data.card ~= nil and data.card.name == "ziqiao__slash"
     end,
     on_refresh = function(self, event, target, player, data)
       table.insert(seen, {
@@ -1466,18 +1466,18 @@ function Testqiao_card_reuse:testBladeRestrictsTargetRevealAndSuitHand()
 end
 
 -- 无花色【杀】只禁明置，不建立花色限制。
-function Testqiao_card_reuse:testBladeWithoutSuitOnlyRestrictsReveal()
+function Testziqiao_card_reuse:testBladeWithoutSuitOnlyRestrictsReveal()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local blade = card("qiao__blade")
-  local probe = card("qiao__slash", Card.Spade, 9)
+  local blade = card("ziqiao__blade")
+  local probe = card("ziqiao__slash", Card.Spade, 9)
   local seen
   local skel = fk.CreateSkill { name = "#test_blade_nosuit_probe" }
   skel:addEffect(fk.TargetConfirmed, {
     global = true,
     can_refresh = function(self, event, target, player, data)
       return target == t and player == target
-        and data.card ~= nil and data.card.name == "qiao__slash"
+        and data.card ~= nil and data.card.name == "ziqiao__slash"
     end,
     on_refresh = function(self, event, target, player, data)
       seen = { reveal = target:prohibitReveal(), banned = target:prohibitUse(probe) }
@@ -1487,11 +1487,11 @@ function Testqiao_card_reuse:testBladeWithoutSuitOnlyRestrictsReveal()
     room:addSkill(skel:createSkill())
     give(room, p, blade)
     use(room, p, { p }, blade)
-    local first = card("qiao__slash", Card.Heart, 10)
-    local second = card("qiao__peach", Card.Heart, 4)
+    local first = card("ziqiao__slash", Card.Heart, 10)
+    local second = card("ziqiao__peach", Card.Heart, 4)
     give(room, p, first)
     give(room, p, second)
-    local slash = Fk:cloneCard("qiao__slash")
+    local slash = Fk:cloneCard("ziqiao__slash")
     slash:addSubcards { first.id, second.id }
     lu.assertEquals(slash.suit, Card.NoSuit)
     give(room, t, probe)
@@ -1503,14 +1503,14 @@ function Testqiao_card_reuse:testBladeWithoutSuitOnlyRestrictsReveal()
   lu.assertFalse(seen.banned)
 end
 
-function Testqiao_card_reuse:testLiulongUsesHanJinDualMountSkill()
+function Testziqiao_card_reuse:testLiulongUsesHanJinDualMountSkill()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__liulongcanjia")
+  local c = card("ziqiao__liulongcanjia")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__liulongcanjia_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__liulongcanjia_skill"))
     lu.assertFalse(p:hasSkill("#liulongcanjia_skill"),
       "汉晋六龙骖驾不沿用上游固定±1坐骑技能")
     lu.assertEquals(p:getMark("@@liulongcanjia"), 0,
@@ -1518,45 +1518,45 @@ function Testqiao_card_reuse:testLiulongUsesHanJinDualMountSkill()
   end)
 end
 
-function Testqiao_card_reuse:testLuminousAInstallsZhiheng()
+function Testziqiao_card_reuse:testLuminousAInstallsZhiheng()
   local room = FkTest.room
   local p = room.players[1]
-  local c = card("qiao__luminous_pearl")
+  local c = card("ziqiao__luminous_pearl")
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__luminous_pearl_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__luminous_pearl_skill"))
   end)
 end
 
-function Testqiao_card_reuse:testPeaceAPreventsAttributeDamage()
+function Testziqiao_card_reuse:testPeaceAPreventsAttributeDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local c = card("qiao__peace_spell")
+  local c = card("ziqiao__peace_spell")
   local hp = p.hp
   FkTest.runInRoom(function()
     give(room, p, c)
     use(room, p, { p }, c)
-    lu.assertTrue(p:hasSkill("qiao__peace_spell_skill"))
+    lu.assertTrue(p:hasSkill("ziqiao__peace_spell_skill"))
     room:damage { from = t, to = p, damage = 2, damageType = fk.FireDamage }
   end)
   lu.assertEquals(p.hp, hp)
 end
 
 
-function Testqiao_card_reuse:testDragonPhoenixDyingTakesActualTargetHand()
+function Testziqiao_card_reuse:testDragonPhoenixDyingTakesActualTargetHand()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local equip = card("qiao__dragon_phoenix")
-  local slash = card("qiao__slash")
-  local victimCard = card("qiao__peach", Card.Heart, 4)
+  local equip = card("ziqiao__dragon_phoenix")
+  local slash = card("ziqiao__slash")
+  local victimCard = card("ziqiao__peach", Card.Heart, 4)
   FkTest.runInRoom(function()
     give(room, p, equip)
     use(room, p, { p }, equip)
     give(room, p, slash)
     give(room, t, victimCard)
     t.hp = 1
-    local save = card("qiao__peach", Card.Heart, 7)
+    local save = card("ziqiao__peach", Card.Heart, 7)
     give(room, p, save)
     FkTest.setNextReplies(p, { "0", "1", victimCard.id, FkTest.ReplyCard(Fk:getCardById(save.id), { t }) })
     use(room, p, { t }, slash)
@@ -1566,12 +1566,12 @@ function Testqiao_card_reuse:testDragonPhoenixDyingTakesActualTargetHand()
   lu.assertFalse(t.dead, "求桃后目标存活")
 end
 
-function Testqiao_card_reuse:testDragonPhoenixIgnoresNonTargetChainDamage()
+function Testziqiao_card_reuse:testDragonPhoenixIgnoresNonTargetChainDamage()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
-  local equip = card("qiao__dragon_phoenix")
-  local slash = card("qiao__slash")
-  local victimCard = card("qiao__peach", Card.Heart, 4)
+  local equip = card("ziqiao__dragon_phoenix")
+  local slash = card("ziqiao__slash")
+  local victimCard = card("ziqiao__peach", Card.Heart, 4)
   FkTest.runInRoom(function()
     give(room, p, equip)
     use(room, p, { p }, equip)
@@ -1586,12 +1586,12 @@ function Testqiao_card_reuse:testDragonPhoenixIgnoresNonTargetChainDamage()
     "连环传导波及的非实际目标不触发飞龙夺凤")
 end
 
-function Testqiao_card_reuse:testLuminousPearlIndependentDiscardDraw()
+function Testziqiao_card_reuse:testLuminousPearlIndependentDiscardDraw()
   local room = FkTest.room
   local p = room.players[1]
-  local pearl = card("qiao__luminous_pearl")
-  local c1 = card("qiao__jink")
-  local c2 = card("qiao__peach")
+  local pearl = card("ziqiao__luminous_pearl")
+  local c1 = card("ziqiao__jink")
+  local c2 = card("ziqiao__peach")
   local handBefore
   FkTest.runInRoom(function()
     give(room, p, pearl)
@@ -1601,8 +1601,8 @@ function Testqiao_card_reuse:testLuminousPearlIndependentDiscardDraw()
     if Fk.skills["hs__zhiheng"] then
       room:handleAddLoseSkills(p, { "hs__zhiheng" }, nil, false, true)
     end
-    lu.assertTrue(p:hasSkill("qiao__luminous_pearl_skill"), "夜明珠技能与制衡并存")
-    local skill = Fk.skills["qiao__luminous_pearl_skill"]
+    lu.assertTrue(p:hasSkill("ziqiao__luminous_pearl_skill"), "夜明珠技能与制衡并存")
+    local skill = Fk.skills["ziqiao__luminous_pearl_skill"]
     lu.assertFalse(skill:cardFilter(p, pearl.id, {}, {}),
       "提供技能的夜明珠本身不能用于该次弃置")
     lu.assertTrue(skill:cardFilter(p, c1.id, {}, {}))
@@ -1621,19 +1621,19 @@ function Testqiao_card_reuse:testLuminousPearlIndependentDiscardDraw()
   lu.assertEquals(room:getCardArea(c1.id), Card.DiscardPile)
   lu.assertEquals(room:getCardArea(c2.id), Card.DiscardPile)
   lu.assertEquals(#p:getCardIds("h"), handBefore, "弃置两张后摸两张")
-  lu.assertEquals(p:usedSkillTimes("qiao__luminous_pearl_skill", Player.HistoryPhase), 1)
+  lu.assertEquals(p:usedSkillTimes("ziqiao__luminous_pearl_skill", Player.HistoryPhase), 1)
   if Fk.skills["hs__zhiheng"] then
     lu.assertEquals(p:usedSkillTimes("hs__zhiheng", Player.HistoryPhase), 0,
       "夜明珠与制衡分别计次")
   end
 end
 
-function Testqiao_card_reuse:testPeaceSpellHandLimitUsesPublicQunCount()
+function Testziqiao_card_reuse:testPeaceSpellHandLimitUsesPublicQunCount()
   local room = FkTest.room
   local p, ally = room.players[1], room.players[2]
-  local peace = card("qiao__peace_spell")
-  local tianCard = card("qiao__peach", Card.Heart, 6)
-  local oldCard = card("qiao__peach", Card.Heart, 7)
+  local peace = card("ziqiao__peace_spell")
+  local tianCard = card("ziqiao__peach", Card.Heart, 6)
+  local oldCard = card("ziqiao__peach", Card.Heart, 7)
   FkTest.runInRoom(function()
     for _, other in ipairs(room.players) do
       if other == p or other == ally then
@@ -1647,7 +1647,7 @@ function Testqiao_card_reuse:testPeaceSpellHandLimitUsesPublicQunCount()
     use(room, p, { p }, peace)
     lu.assertEquals(p:getMaxCards(), p.hp + 2, "同势力人数含装备者自己")
     give(room, p, tianCard)
-    local Qun = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
+    local Qun = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_qun"
     room:handleAddLoseSkills(p, Qun.HONGFA, nil, false, true)
     Qun.add(p, { tianCard.id }, "test")
     lu.assertEquals(p:getMaxCards(), p.hp + 3, "群天兵通过公共人数口径计入")
@@ -1657,10 +1657,10 @@ function Testqiao_card_reuse:testPeaceSpellHandLimitUsesPublicQunCount()
   end)
 end
 
-function Testqiao_card_reuse:testPeaceSpellLossDrawsThenLosesHp()
+function Testziqiao_card_reuse:testPeaceSpellLossDrawsThenLosesHp()
   local room = FkTest.room
   local p = room.players[1]
-  local peace = card("qiao__peace_spell")
+  local peace = card("ziqiao__peace_spell")
   local handBefore
   FkTest.runInRoom(function()
     give(room, p, peace)
@@ -1674,12 +1674,12 @@ function Testqiao_card_reuse:testPeaceSpellLossDrawsThenLosesHp()
   end)
 end
 
-function Testqiao_card_reuse:testLordEquipmentTemplateEntityAndDescriptionSync()
-  local pack = assert(Fk.packages.qiao_cards)
+function Testziqiao_card_reuse:testLordEquipmentTemplateEntityAndDescriptionSync()
+  local pack = assert(Fk.packages.ziqiao_cards)
   local cases = {
-    { "qiao__dragon_phoenix", "qiao__dragon_phoenix_skill", "武器" },
-    { "qiao__luminous_pearl", "qiao__luminous_pearl_skill", "宝物" },
-    { "qiao__peace_spell", "qiao__peace_spell_skill", "防具" },
+    { "ziqiao__dragon_phoenix", "ziqiao__dragon_phoenix_skill", "武器" },
+    { "ziqiao__luminous_pearl", "ziqiao__luminous_pearl_skill", "宝物" },
+    { "ziqiao__peace_spell", "ziqiao__peace_spell_skill", "防具" },
   }
   for _, case in ipairs(cases) do
     local name, skillName, label = case[1], case[2], case[3]
@@ -1695,28 +1695,28 @@ function Testqiao_card_reuse:testLordEquipmentTemplateEntityAndDescriptionSync()
   end
 end
 
-function Testqiao_card_reuse:testTargetCardsUsePrintedDescriptionsAfterPostLoad()
+function Testziqiao_card_reuse:testTargetCardsUsePrintedDescriptionsAfterPostLoad()
   -- 初始化后的上游复制曾覆盖本地翻译；这批牌必须以汉晋印刷牌面为准。
   local cases = {
-    { "qiao__iron_chain", { "一至两名角色", "目标角色横置或重置", "重铸" }, { "武将牌" } },
-    { "qiao__known_both", { "有手牌或暗置武将牌", "手牌或一张暗置武将牌", "重铸" }, { "或其手牌" } },
-    { "qiao__fight_together", { "所有大势力角色或所有小势力角色", "若其已横置", "重铸" }, { "不处于连环状态" } },
-    { "qiao__snatch", { "距离1且区域里有牌", "区域里的一张牌" }, { "区域内有牌" } },
-    { "qiao__savage_assault", { "依次选择一项", "打出一张【杀】" }, { "否则受到" } },
-    { "qiao__archery_attack", { "依次选择一项", "打出一张【闪】" }, { "否则受到" } },
-    { "qiao__lightning", { "延时锦囊牌", "黑桃2～9", "移动给其下家" }, { "判定区内" } },
-    { "qiao__qinggang_sword", { "攻击范围</b>：2", "防具无效", "直到此【杀】结算结束" }, { "无视目标角色的防具" } },
-    { "qiao__black_chain", { "攻击范围</b>：3", "你令其横置" }, { "武将牌" } },
-    { "qiao__halberd", { "攻击范围</b>：4", "不与其余目标势力相同", "对剩余目标无效" }, { "最后的手牌" } },
-    { "qiao__befriend_attacking", { "一名与你势力不同的其他角色", "若此牌对任意目标生效过，你摸三张牌" }, { "有明置武将" } },
-    { "qiao__alliance_feast", { "你和一个不同势力的所有角色", "选择X次", "回复1点体力" }, { "X为该势力存活角色数" } },
-    { "qiao__chasing_near", { "一名其他角色", "距离大于1", "距离为1" }, { "区域里有牌的其他角色" } },
+    { "ziqiao__iron_chain", { "一至两名角色", "目标角色横置或重置", "重铸" }, { "武将牌" } },
+    { "ziqiao__known_both", { "有手牌或暗置武将牌", "手牌或一张暗置武将牌", "重铸" }, { "或其手牌" } },
+    { "ziqiao__fight_together", { "所有大势力角色或所有小势力角色", "若其已横置", "重铸" }, { "不处于连环状态" } },
+    { "ziqiao__snatch", { "距离1且区域里有牌", "区域里的一张牌" }, { "区域内有牌" } },
+    { "ziqiao__savage_assault", { "依次选择一项", "打出一张【杀】" }, { "否则受到" } },
+    { "ziqiao__archery_attack", { "依次选择一项", "打出一张【闪】" }, { "否则受到" } },
+    { "ziqiao__lightning", { "延时锦囊牌", "黑桃2～9", "移动给其下家" }, { "判定区内" } },
+    { "ziqiao__qinggang_sword", { "攻击范围</b>：2", "防具无效", "直到此【杀】结算结束" }, { "无视目标角色的防具" } },
+    { "ziqiao__black_chain", { "攻击范围</b>：3", "你令其横置" }, { "武将牌" } },
+    { "ziqiao__halberd", { "攻击范围</b>：4", "不与其余目标势力相同", "对剩余目标无效" }, { "最后的手牌" } },
+    { "ziqiao__befriend_attacking", { "一名与你势力不同的其他角色", "若此牌对任意目标生效过，你摸三张牌" }, { "有明置武将" } },
+    { "ziqiao__alliance_feast", { "你和一个不同势力的所有角色", "选择X次", "回复1点体力" }, { "X为该势力存活角色数" } },
+    { "ziqiao__chasing_near", { "一名其他角色", "距离大于1", "距离为1" }, { "区域里有牌的其他角色" } },
     -- 本批四张：牌面按《锦囊装备》印刷文字，不能沿用上游措辞或空壳说明。
-    { "qiao__blade", { "攻击范围</b>：3", "不能明置武将牌", "不能使用此【杀】花色的手牌", "直到此【杀】结算结束" }, { "武将牌横置" } },
-    { "qiao__five_elements_fan", { "攻击范围</b>：4", "将一张属性【杀】", "任意一种其他属性【杀】" }, { "改为雷【杀】", "非普通【杀】" } },
-    { "qiao__bronze_sparrow", { "每回合限一次", "使用应变牌时", "无视条件应变" }, { "锁定技", "无需强化条件" } },
-    { "qiao__dark_armor", { "伤害牌或黑色非伤害锦囊牌", "唯一目标", "此牌对你无效" }, { "伤害锦囊或黑色锦囊" } },
-    { "qiao__vine", { "【南蛮入侵】、【万箭齐发】和普通【杀】对你无效", "当你受到火焰伤害时，此伤害+1" }, { "每当你受到火焰伤害时" } },
+    { "ziqiao__blade", { "攻击范围</b>：3", "不能明置武将牌", "不能使用此【杀】花色的手牌", "直到此【杀】结算结束" }, { "武将牌横置" } },
+    { "ziqiao__five_elements_fan", { "攻击范围</b>：4", "将一张属性【杀】", "任意一种其他属性【杀】" }, { "改为雷【杀】", "非普通【杀】" } },
+    { "ziqiao__bronze_sparrow", { "每回合限一次", "使用应变牌时", "无视条件应变" }, { "锁定技", "无需强化条件" } },
+    { "ziqiao__dark_armor", { "伤害牌或黑色非伤害锦囊牌", "唯一目标", "此牌对你无效" }, { "伤害锦囊或黑色锦囊" } },
+    { "ziqiao__vine", { "【南蛮入侵】、【万箭齐发】和普通【杀】对你无效", "当你受到火焰伤害时，此伤害+1" }, { "每当你受到火焰伤害时" } },
   }
   for _, case in ipairs(cases) do
     local description = Fk:translate(":" .. case[1])
@@ -1730,9 +1730,9 @@ function Testqiao_card_reuse:testTargetCardsUsePrintedDescriptionsAfterPostLoad(
   end
 end
 
-function Testqiao_card_reuse:testRecastEntrySurvivesForPrintedRecastCards()
-  local pack = assert(Fk.packages.qiao_cards)
-  for _, name in ipairs({ "qiao__iron_chain", "qiao__known_both", "qiao__fight_together" }) do
+function Testziqiao_card_reuse:testRecastEntrySurvivesForPrintedRecastCards()
+  local pack = assert(Fk.packages.ziqiao_cards)
+  for _, name in ipairs({ "ziqiao__iron_chain", "ziqiao__known_both", "ziqiao__fight_together" }) do
     local template = assert(Fk.all_card_types[name], "missing template " .. name)
     lu.assertTrue(table.contains(template.special_skills or {}, "recast"), name .. " 模板缺少重铸入口")
     local entity = assert(table.find(pack.cards, function(c) return c.name == name end),
@@ -1741,30 +1741,30 @@ function Testqiao_card_reuse:testRecastEntrySurvivesForPrintedRecastCards()
   end
 end
 
-function Testqiao_card_reuse:testDynamicAdaptationAndAllianceDescriptionsRemain()
-  local snatch = card("qiao__snatch", Card.Diamond, 3)
+function Testziqiao_card_reuse:testDynamicAdaptationAndAllianceDescriptionsRemain()
+  local snatch = card("ziqiao__snatch", Card.Diamond, 3)
   local snatchDescription = snatch:getDynamicDescription()
   lu.assertNotNil(snatchDescription:find("<b>合纵</b>", 1, true), "顺手牵羊·合缺少合纵标记")
   lu.assertNotNil(snatchDescription:find("距离1且区域里有牌", 1, true), "动态描述丢失基础牌面")
 
-  local savage = card("qiao__savage_assault", Card.Club, 7)
+  local savage = card("ziqiao__savage_assault", Card.Club, 7)
   local savageDescription = savage:getDynamicDescription()
   lu.assertNotNil(savageDescription:find("<b>应变·富甲</b>：目标-1", 1, true),
     "南蛮入侵·富甲缺少动态应变")
 end
 
-function Testqiao_card_reuse:testBefriendAttackingDrawsThreeOnlyOnceForMultipleTargets()
+function Testziqiao_card_reuse:testBefriendAttackingDrawsThreeOnlyOnceForMultipleTargets()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
   local data
   FkTest.runInRoom(function()
     clearAllAreas(room)
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "wei", "shu"
-    local clone = Fk:cloneCard("qiao__befriend_attacking")
+    local clone = Fk:cloneCard("ziqiao__befriend_attacking")
     A.setCardEntries(clone, { { id = "probe_add", condition = "kongchao", effect = "add_target" } })
     local original = room.askToChoosePlayers
     room.askToChoosePlayers = function(self, player, params)
-      if params.skill_name == "#qiao_adaptation_rule" then return { p3 } end
+      if params.skill_name == "#ziqiao_adaptation_rule" then return { p3 } end
       return original(self, player, params)
     end
     for _, q in ipairs(room.players) do FkTest.setNextReplies(q, { "" }) end
@@ -1778,18 +1778,18 @@ function Testqiao_card_reuse:testBefriendAttackingDrawsThreeOnlyOnceForMultipleT
   lu.assertEquals(#p3:getCardIds("h"), 1)
 end
 
-function Testqiao_card_reuse:testBefriendAttackingStillDrawsOnceWhenFirstTargetIsNullified()
+function Testziqiao_card_reuse:testBefriendAttackingStillDrawsOnceWhenFirstTargetIsNullified()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
   FkTest.runInRoom(function()
     clearAllAreas(room)
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "wei", "shu"
-    local skel = fk.CreateSkill { name = "#qiao_test_nullify_befriend_first" }
+    local skel = fk.CreateSkill { name = "#ziqiao_test_nullify_befriend_first" }
     skel:addEffect(fk.PreCardEffect, {
       global = true,
       priority = 100,
       can_trigger = function(self, event, target, player, data)
-        return data.card ~= nil and data.card.name == "qiao__befriend_attacking"
+        return data.card ~= nil and data.card.name == "ziqiao__befriend_attacking"
           and data.to == p2
       end,
       on_cost = Util.TrueFunc,
@@ -1803,11 +1803,11 @@ function Testqiao_card_reuse:testBefriendAttackingStillDrawsOnceWhenFirstTargetI
       Fk.skills[related.name] = related
     end
     room:addSkill(probe)
-    local clone = Fk:cloneCard("qiao__befriend_attacking")
+    local clone = Fk:cloneCard("ziqiao__befriend_attacking")
     A.setCardEntries(clone, { { id = "probe_add", condition = "kongchao", effect = "add_target" } })
     local original = room.askToChoosePlayers
     room.askToChoosePlayers = function(self, player, params)
-      if params.skill_name == "#qiao_adaptation_rule" then return { p3 } end
+      if params.skill_name == "#ziqiao_adaptation_rule" then return { p3 } end
       return original(self, player, params)
     end
     for _, q in ipairs(room.players) do FkTest.setNextReplies(q, { "" }) end
@@ -1819,18 +1819,18 @@ function Testqiao_card_reuse:testBefriendAttackingStillDrawsOnceWhenFirstTargetI
   lu.assertEquals(#p3:getCardIds("h"), 1)
 end
 
-function Testqiao_card_reuse:testBefriendAttackingDrawsNothingWhenAllTargetsAreNullified()
+function Testziqiao_card_reuse:testBefriendAttackingDrawsNothingWhenAllTargetsAreNullified()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
   FkTest.runInRoom(function()
     clearAllAreas(room)
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "wei", "shu"
-    local skel = fk.CreateSkill { name = "#qiao_test_nullify_befriend_all" }
+    local skel = fk.CreateSkill { name = "#ziqiao_test_nullify_befriend_all" }
     skel:addEffect(fk.PreCardEffect, {
       global = true,
       priority = 100,
       can_trigger = function(self, event, target, player, data)
-        return data.card ~= nil and data.card.name == "qiao__befriend_attacking"
+        return data.card ~= nil and data.card.name == "ziqiao__befriend_attacking"
       end,
       on_cost = Util.TrueFunc,
       on_use = function(self, event, target, player, data)
@@ -1843,11 +1843,11 @@ function Testqiao_card_reuse:testBefriendAttackingDrawsNothingWhenAllTargetsAreN
       Fk.skills[related.name] = related
     end
     room:addSkill(probe)
-    local clone = Fk:cloneCard("qiao__befriend_attacking")
+    local clone = Fk:cloneCard("ziqiao__befriend_attacking")
     A.setCardEntries(clone, { { id = "probe_add", condition = "kongchao", effect = "add_target" } })
     local original = room.askToChoosePlayers
     room.askToChoosePlayers = function(self, player, params)
-      if params.skill_name == "#qiao_adaptation_rule" then return { p3 } end
+      if params.skill_name == "#ziqiao_adaptation_rule" then return { p3 } end
       return original(self, player, params)
     end
     for _, q in ipairs(room.players) do FkTest.setNextReplies(q, { "" }) end
@@ -1859,7 +1859,7 @@ function Testqiao_card_reuse:testBefriendAttackingDrawsNothingWhenAllTargetsAreN
   lu.assertEquals(#p3:getCardIds("h"), 0)
 end
 
-function Testqiao_card_reuse:testAllianceFeastResolvesUserMixedChoicesBeforeOtherTargets()
+function Testziqiao_card_reuse:testAllianceFeastResolvesUserMixedChoicesBeforeOtherTargets()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
   local seen = {}
@@ -1872,7 +1872,7 @@ function Testqiao_card_reuse:testAllianceFeastResolvesUserMixedChoicesBeforeOthe
     p1.kingdom, p2.kingdom, p3.kingdom = "han", "shu", "shu"
     p2:setChainState(true)
     p3:setChainState(true)
-    local c = give(room, p1, card("qiao__alliance_feast"))
+    local c = give(room, p1, card("ziqiao__alliance_feast"))
     local original = room.askToChoice
     local answers = { "alliance_feast_recover:::1", "alliance_feast_draw:::1" }
     room.askToChoice = function(self, player, params)
@@ -1903,14 +1903,14 @@ function Testqiao_card_reuse:testAllianceFeastResolvesUserMixedChoicesBeforeOthe
   lu.assertFalse(p3.chained, "其他目标重置")
 end
 
-function Testqiao_card_reuse:testChasingNearCanTargetAnEmptyOtherRole()
+function Testziqiao_card_reuse:testChasingNearCanTargetAnEmptyOtherRole()
   local room = FkTest.room
   local p1, p2 = room.players[1], room.players[2]
   local c
   local asked = 0
   FkTest.runInRoom(function()
     clearAllAreas(room)
-    c = give(room, p1, card("qiao__chasing_near"))
+    c = give(room, p1, card("ziqiao__chasing_near"))
     lu.assertTrue(p2:isAllNude(), "前置：目标区域无牌")
     lu.assertEquals(p1:distanceTo(p2), 1)
     lu.assertTrue(p1:canUseTo(c, p2), "逐近弃远可以指定无牌的其他角色")
@@ -1938,23 +1938,23 @@ end
 --
 -- 断言玩家对象使用 assertIs（引用比较）。LuaUnit 的 assertEquals 对 table 会
 -- 深度遍历，ServerPlayer 经 room/engine 形成大对象图，曾使套件在该用例超时。
-function Testqiao_card_reuse:testKylinBowRealRequestCarriesFullPromptAndDiscardsMount()
+function Testziqiao_card_reuse:testKylinBowRealRequestCarriesFullPromptAndDiscardsMount()
   local room = FkTest.room
   local p, t = room.players[1], room.players[2]
   local seen
   FkTest.runInRoom(function()
     clearAllAreas(room)
-    local bow = give(room, p, card("qiao__kylin_bow"))
+    local bow = give(room, p, card("ziqiao__kylin_bow"))
     use(room, p, { p }, bow)
-    lu.assertTrue(p:hasSkill("qiao__kylin_bow_skill"))
-    local offensive = give(room, t, card("qiao__chitu"))
-    local defensive = give(room, t, card("qiao__jueying"))
-    local weapon = give(room, t, card("qiao__axe"))
+    lu.assertTrue(p:hasSkill("ziqiao__kylin_bow_skill"))
+    local offensive = give(room, t, card("ziqiao__chitu"))
+    local defensive = give(room, t, card("ziqiao__jueying"))
+    local weapon = give(room, t, card("ziqiao__axe"))
     room:moveCardTo({ offensive.id }, Card.PlayerEquip, t, fk.ReasonPut, "test", nil, true, t)
     room:moveCardTo({ defensive.id }, Card.PlayerEquip, t, fk.ReasonPut, "test", nil, true, t)
     room:moveCardTo({ weapon.id }, Card.PlayerEquip, t, fk.ReasonPut, "test", nil, true, t)
-    local slash = give(room, p, card("qiao__slash"))
-    skill_test.withSkillRequests(room, "qiao__kylin_bow_skill", {
+    local slash = give(room, p, card("ziqiao__slash"))
+    skill_test.withSkillRequests(room, "ziqiao__kylin_bow_skill", {
       askToChooseCard = function(self, player, params, original)
         seen = {
           player = player, target = params.target, prompt = params.prompt,
@@ -1981,10 +1981,10 @@ function Testqiao_card_reuse:testKylinBowRealRequestCarriesFullPromptAndDiscards
     lu.assertIs(seen.target, t)
     lu.assertIs(seen.requested, p, "请求参与者应为被询问的伤害来源")
     lu.assertIs(seen.chosen, offensive.id, "回复顺序：先发动技能，再选坐骑")
-    local prompt = "#AskForChooseCard:" .. t.id .. "::qiao__kylin_bow_skill"
+    local prompt = "#AskForChooseCard:" .. t.id .. "::ziqiao__kylin_bow_skill"
     lu.assertEquals(seen.prompt, prompt)
     -- AI 的 handleAskForCardChosen 用 prompt:split(":")[4] 取技能名。
-    lu.assertEquals(seen.prompt:split(":")[4], "qiao__kylin_bow_skill")
+    lu.assertEquals(seen.prompt:split(":")[4], "ziqiao__kylin_bow_skill")
     lu.assertNotNil(seen.request, "缺少真实 AskForCardChosen 请求")
     lu.assertEquals(#seen.request, 3, "请求数据应为 target/flag/prompt")
     lu.assertIs(seen.request[1], t)
@@ -2010,21 +2010,21 @@ function Testqiao_card_reuse:testKylinBowRealRequestCarriesFullPromptAndDiscards
   end)
 end
 
-function Testqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate()
+function Testziqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate()
   local room = FkTest.room
   local p1, p2, p3 = room.players[1], room.players[2], room.players[3]
   local client_room = __dofile("../../../tests/support/client_room.lua")
-  local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+  local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
 
   local requests, logsBySeat = {}, { [p1.id] = {}, [p2.id] = {}, [p3.id] = {} }
   FkTest.runInRoom(function()
     clearAllAreas(room)
-    skill_test.installDualGenerals(room, p1, { main = "qiao_heg__jin015", deputy = "qiao_heg__jin001", kingdom = "jin" })
-    skill_test.installDualGenerals(room, p2, { main = "qiao_heg__wei001", deputy = "qiao_heg__wei002", kingdom = "wei" })
-    skill_test.installDualGenerals(room, p3, { main = "qiao_heg__shu001", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room, p1, { main = "ziqiao_heg__jin015", deputy = "ziqiao_heg__jin001", kingdom = "jin" })
+    skill_test.installDualGenerals(room, p2, { main = "ziqiao_heg__wei001", deputy = "ziqiao_heg__wei002", kingdom = "wei" })
+    skill_test.installDualGenerals(room, p3, { main = "ziqiao_heg__shu001", deputy = "ziqiao_heg__shu002", kingdom = "shu" })
     p2:hideGeneral(false)
     p2:hideGeneral(true)
-    local secret = room:printCard("qiao__peach", Card.Heart, 3)
+    local secret = room:printCard("ziqiao__peach", Card.Heart, 3)
     room:obtainCard(p2, secret, false, fk.ReasonJustMove)
 
     local origSetData = Request.setData
@@ -2042,7 +2042,7 @@ function Testqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate(
 
     local ok, err = pcall(function()
       for _, branch in ipairs({ "known_both_main", "known_both_deputy", "known_both_hand" }) do
-        local kb = room:printCard("qiao__known_both", Card.Club, 3)
+        local kb = room:printCard("ziqiao__known_both", Card.Club, 3)
         room:obtainCard(p1, kb, false, fk.ReasonJustMove)
         FkTest.setNextReplies(p1, { { branch }, { cards = {}, choice = "OK" } })
         room:useCard { from = p1, tos = { p2 }, card = kb }
@@ -2067,7 +2067,7 @@ function Testqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate(
   lu.assertEquals(Fk:translate("#recast"), "将此牌置入弃牌堆，然后摸一张牌")
 
   client_room.run(room, function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     Self = players[1]
     local function renderedLogs(pid)
@@ -2089,11 +2089,11 @@ function Testqiao_card_reuse:testKnownBothPromptsLocalizedAndViewRemainsPrivate(
   end)
 end
 
-function Testqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
+function Testziqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
   local room = FkTest.room
   local owner, ally = room.players[2], room.players[1]
-  local quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
-  local c = card("qiao__six_swords")
+  local quan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.quan_common"
+  local c = card("ziqiao__six_swords")
   FkTest.runInRoom(function()
     give(room, owner, c)
     use(room, owner, { owner }, c)
@@ -2104,7 +2104,7 @@ function Testqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
     lu.assertNotNil(state, "同势力队友应显示吴六剑加成")
     lu.assertEquals(state.value, tostring(ally:getAttackRange()))
     lu.assertStrContains(state.description, "吴六剑 +1")
-    lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "qiao_six_swords_bonus" end))
+    lu.assertNil(table.find(SkillStatus.forPlayer(ally), function(entry) return entry.id == "ziqiao_six_swords_bonus" end))
     room:setPlayerMark(ally, quan.JUEYAN_RANGE_MARK, 2)
     local stacked = range(ally)
     lu.assertEquals(tonumber(stacked.value), tonumber(state.value) + 2)
@@ -2123,5 +2123,5 @@ function Testqiao_card_reuse:testSixSwordsStatusLabelsSameFactionTeammates()
   end)
 end
 
-return { name = "qiao_card_reuse" }
+return { name = "ziqiao_card_reuse" }
 

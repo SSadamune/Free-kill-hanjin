@@ -3,12 +3,12 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local LIDIAN = "qiao_heg__wei017"
-local XUNXUN = "qiao__skill_wei017_1"
-local WANGXI = "qiao__skill_wei017_2"
-local BLANK_DEPUTY = "qiao_test__wei_2"
+local LIDIAN = "ziqiao_heg__wei017"
+local XUNXUN = "ziqiao__skill_wei017_1"
+local WANGXI = "ziqiao__skill_wei017_2"
+local BLANK_DEPUTY = "ziqiao_test__wei_2"
 
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -29,10 +29,10 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
@@ -49,7 +49,7 @@ local function prepare()
   return room
 end
 
-Testqiao_wei017_lidian = {
+Testziqiao_wei017_lidian = {
   setup = prepare,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -63,8 +63,8 @@ local function revoke(player, name)
   end)
 end
 
-function Testqiao_wei017_lidian:testFormalRegistration()
-  local pack = assert(Fk.packages.qiao_zhenshi)
+function Testziqiao_wei017_lidian:testFormalRegistration()
+  local pack = assert(Fk.packages.ziqiao_zhenshi)
   local entry = assert(table.find(ZHEN_SHI.generals, function(data)
     return data.id == LIDIAN
   end), "missing Li Dian data entry")
@@ -75,7 +75,7 @@ function Testqiao_wei017_lidian:testFormalRegistration()
   lu.assertEquals(general.kingdom, "wei")
   lu.assertEquals(general.maxHp, 3)
   lu.assertEquals(general.gender, General.Male)
-  lu.assertTrue(general:isCompanionWith(Fk.generals["qiao_heg__wei016"]))
+  lu.assertTrue(general:isCompanionWith(Fk.generals["ziqiao_heg__wei016"]))
   lu.assertTrue(table.contains(general:getSkillNameList(), XUNXUN))
   lu.assertTrue(table.contains(general:getSkillNameList(), WANGXI))
   lu.assertNotEquals(general, Fk.generals["ld__lidian"])
@@ -84,12 +84,12 @@ function Testqiao_wei017_lidian:testFormalRegistration()
   end)
 end
 
-function Testqiao_wei017_lidian:testXunxunOwnTurnFourCardsExactlyTwoBottom()
+function Testziqiao_wei017_lidian:testXunxunOwnTurnFourCardsExactlyTwoBottom()
   local room, player = FkTest.room, p(1)
   local invoked, calls = 0, {}
 
   -- 出牌阶段再摸一张：同一回合第二次摸牌不得再次触发恂恂。
-  local probe = fk.CreateSkill { name = "#qiao_wei017_draw_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_wei017_draw_probe" }
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, who, data)
@@ -141,11 +141,11 @@ function Testqiao_wei017_lidian:testXunxunOwnTurnFourCardsExactlyTwoBottom()
   lu.assertEquals(#player:getCardIds(Player.Hand), 3)
 end
 
-function Testqiao_wei017_lidian:testXunxunOutsideTurnTwoCardsNoBottomLimit()
+function Testziqiao_wei017_lidian:testXunxunOutsideTurnTwoCardsNoBottomLimit()
   local room, player, current = FkTest.room, p(1), p(2)
   local invoked, calls = 0, {}
 
-  local probe = fk.CreateSkill { name = "#qiao_wei017_outside_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_wei017_outside_probe" }
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, who, data)
@@ -194,12 +194,12 @@ function Testqiao_wei017_lidian:testXunxunOutsideTurnTwoCardsNoBottomLimit()
   lu.assertEquals(#player:getCardIds(Player.Hand), 1)
 end
 
-function Testqiao_wei017_lidian:testXunxunSeesDrawBeforeLateAcquire()
+function Testziqiao_wei017_lidian:testXunxunSeesDrawBeforeLateAcquire()
   local room, player = FkTest.room, p(1)
   revoke(player, XUNXUN)
 
   local invoked, calls = 0, 0
-  local probe = fk.CreateSkill { name = "#qiao_wei017_late_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_wei017_late_probe" }
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, who, data)
@@ -240,13 +240,13 @@ function Testqiao_wei017_lidian:testXunxunSeesDrawBeforeLateAcquire()
   lu.assertEquals(#player:getCardIds(Player.Hand), 3)
 end
 
-function Testqiao_wei017_lidian:testWangxiOncePerDamageEventNotPerPoint()
+function Testziqiao_wei017_lidian:testWangxiOncePerDamageEventNotPerPoint()
   local room, player, other = FkTest.room, p(1), p(2)
   revoke(player, XUNXUN)
 
   local invoked = 0
   local draws = {}
-  local observer = fk.CreateSkill { name = "#qiao_wangxi_draws_test" }
+  local observer = fk.CreateSkill { name = "#ziqiao_wangxi_draws_test" }
   observer:addEffect(fk.AfterCardsMove, {
     global = true,
     can_refresh = function(self, event, target, who)
@@ -293,7 +293,7 @@ function Testqiao_wei017_lidian:testWangxiOncePerDamageEventNotPerPoint()
   lu.assertEquals(draws, { { player.id, other.id }, { player.id, other.id } })
 end
 
-function Testqiao_wei017_lidian:testWangxiDoesNotAskAfterLethalDamage()
+function Testziqiao_wei017_lidian:testWangxiDoesNotAskAfterLethalDamage()
   local room, player, other = FkTest.room, p(1), p(2)
   revoke(player, XUNXUN)
   local asked = false
@@ -312,9 +312,9 @@ function Testqiao_wei017_lidian:testWangxiDoesNotAskAfterLethalDamage()
   lu.assertFalse(asked)
 end
 
-function Testqiao_wei017_lidian:testWangxiSealedHand()
+function Testziqiao_wei017_lidian:testWangxiSealedHand()
   local room, me, other = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
-  local name = "qiao__skill_wei017_2"
+  local name = "ziqiao__skill_wei017_2"
   local asked = 0
   inRoom(function()
     room:handleAddLoseSkills(me, name, nil, false, true)
@@ -327,4 +327,4 @@ function Testqiao_wei017_lidian:testWangxiSealedHand()
   lu.assertEquals({ asked, me:getHandcardNum() - hand, other:getHandcardNum()}, { 0, 0, 0 })
 end
 
-return { name = "qiao_wei017_lidian" }
+return { name = "ziqiao_wei017_lidian" }

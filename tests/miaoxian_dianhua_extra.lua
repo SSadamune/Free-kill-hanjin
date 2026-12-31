@@ -1,16 +1,16 @@
 local T = __dofile("../../../tests/support/miaoxian.lua")
-Testqiao_miaoxian_dianhua_extra = T.suite()
+Testziqiao_miaoxian_dianhua_extra = T.suite()
 
-local D = require "packages.qiao.pkg.qiao_miaoxian.dianhua"
+local D = require "packages.ziqiao_hanjin.pkg.ziqiao_miaoxian.dianhua"
 local f = { "qun", "qun", "wei", "shu", "wu", "han", "jin", "wei" }
 local function put(p, name, suit)
-  local c = p.room:printCard("qiao__" .. name, suit or Card.Spade, 2)
+  local c = p.room:printCard("ziqiao__" .. name, suit or Card.Spade, 2)
   p.room:moveCardTo(c, Card.PlayerEquip, p, fk.ReasonPut, "test", nil, true)
   return c.id
 end
 local function fu(p, suit)
-  local c = p.room:printCard("qiao__slash", suit or Card.Club, 8)
-  p:addToPile(D.pile, c.id, true, "qiao__skill_qun073_1")
+  local c = p.room:printCard("ziqiao__slash", suit or Card.Club, 8)
+  p:addToPile(D.pile, c.id, true, "ziqiao__skill_qun073_1")
   return c.id
 end
 
@@ -25,11 +25,11 @@ local function prepare(room, p, a, b)
   room.current, a.phase = a, Player.Play
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowSpearAndFanConsumeNormalSlash()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowSpearAndFanConsumeNormalSlash()
   T.run(function(room, p, a, b, c)
     prepare(room, p, a, b)
     local one, two = T.give(a).id, T.give(a).id
-    local fire = T.give(a, "qiao__fire__slash", Card.Heart).id
+    local fire = T.give(a, "ziqiao__fire__slash", Card.Heart).id
     local spear, fan = put(b, "spear"), put(c, "five_elements_fan", Card.Diamond)
     local black, red = fu(p), fu(p, Card.Heart)
     local asks, hp = 0, b.hp
@@ -49,9 +49,9 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowSpearAndFanConsumeNormalSlash
           lu.assertFalse(params.extra_data.bypass_times)
           lu.assertFalse(params.extra_data.extraUse)
           if asks == 2 then
-            lu.assertEquals(params.extra_data.choices, { "qiao__thunder__slash", "qiao__ice__slash" })
+            lu.assertEquals(params.extra_data.choices, { "ziqiao__thunder__slash", "ziqiao__ice__slash" })
           end
-          return true, { cards = {}, targets = { b }, interaction = "qiao__thunder__slash" }
+          return true, { cards = {}, targets = { b }, interaction = "ziqiao__thunder__slash" }
         end,
       }, function()
         play(room, a)
@@ -69,17 +69,17 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowSpearAndFanConsumeNormalSlash
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowPearlWithFactionTrickMarker()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowPearlWithFactionTrickMarker()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     local card = T.strengthenState(p)
     room:moveCardTo(card, Card.Processing, nil, fk.ReasonUse, "test", nil, true, p)
-    T.with(room, "qiao__skill_qun073_1", { askToSkillInvoke = Util.TrueFunc }, function()
+    T.with(room, "ziqiao__skill_qun073_1", { askToSkillInvoke = Util.TrueFunc }, function()
       room.logic:trigger(fk.CardUseFinished, p, { from = p, card = card, tos = { p } })
     end)
     lu.assertEquals(p:getPile(D.pile), { card.id })
     local pearl = put(b, "luminous_pearl", Card.Diamond)
-    local material, skill = T.give(a).id, "qiao__luminous_pearl_skill"
+    local material, skill = T.give(a).id, "ziqiao__luminous_pearl_skill"
     T.with(room, D.name, { askToPoxi = function() return { pearl } end }, function()
       T.with(room, skill, {
         askToUseActiveSkill = function() return true, { cards = { material }, targets = {} } end,
@@ -91,7 +91,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowPearlWithFactionTrickMarker()
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowPearlChecksCostsAndPhaseLimit()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowPearlChecksCostsAndPhaseLimit()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     local one, two, foreign = T.give(a).id, T.give(a).id, T.give(b).id
@@ -106,7 +106,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowPearlChecksCostsAndPhaseLimit
         return { pearl }
       end,
     }, function()
-      T.with(room, "qiao__luminous_pearl_skill", {
+      T.with(room, "ziqiao__luminous_pearl_skill", {
         askToUseActiveSkill = function(_, who, params)
           asks = asks + 1
           lu.assertTrue(params.skip)
@@ -123,12 +123,12 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowPearlChecksCostsAndPhaseLimit
     end)
     lu.assertEquals({ asks, p:getPile(D.pile), a:getHandcardNum() }, { 3, { left }, 2 })
     for _, id in ipairs({ one, two, paid }) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
-    lu.assertEquals(a:usedSkillTimes("qiao__luminous_pearl_skill", Player.HistoryPhase), 1)
+    lu.assertEquals(a:usedSkillTimes("ziqiao__luminous_pearl_skill", Player.HistoryPhase), 1)
     lu.assertEquals({ room:getCardArea(pearl), room:getCardArea(foreign) }, { Card.PlayerEquip, Card.PlayerHand })
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowCupOnlyDrinksOnceAfterRealResponse()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowCupOnlyDrinksOnceAfterRealResponse()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     T.clear(p)
@@ -157,7 +157,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowCupOnlyDrinksOnceAfterRealRes
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowJadeSealPaysForDrawAndPlaySeparately()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowJadeSealPaysForDrawAndPlaySeparately()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     local seal = put(p, "jade_seal")
@@ -182,7 +182,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowJadeSealPaysForDrawAndPlaySep
         return { seal }
       end,
     }, function()
-      T.with(room, "qiao__jade_seal_skill", {
+      T.with(room, "ziqiao__jade_seal_skill", {
         askToChoosePlayers = function(_, who, params)
           targets = targets + 1
           lu.assertIs(who, a)
@@ -202,11 +202,11 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowJadeSealPaysForDrawAndPlaySep
     room.logic.trigger = trigger
     lu.assertEquals({ prompts, targets, uses, p:getPile(D.pile) }, { 2, 1, 1, {} })
     lu.assertEquals(room:getCardArea(seal), Card.PlayerEquip)
-    lu.assertFalse(a:hasSkill("qiao__jade_seal_skill"))
+    lu.assertFalse(a:hasSkill("ziqiao__jade_seal_skill"))
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowAxeRequiresBothOwnedCardsAndARealJink()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowAxeRequiresBothOwnedCardsAndARealJink()
   T.run(function(room, p, a, b, c)
     prepare(room, p, a, b)
     local axe, mark, hp = put(c, "axe"), fu(p), b.hp
@@ -220,7 +220,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowAxeRequiresBothOwnedCardsAndA
         return { axe }
       end,
     }, function()
-      T.with(room, "qiao__axe_skill", {
+      T.with(room, "ziqiao__axe_skill", {
         askToDiscard = function(_, who, params)
           costs = costs + 1
           lu.assertIs(who, a)
@@ -229,7 +229,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowAxeRequiresBothOwnedCardsAndA
         end,
       }, function()
         local function dodged()
-          local jink = T.give(b, "qiao__jink", Card.Heart)
+          local jink = T.give(b, "ziqiao__jink", Card.Heart)
           FkTest.setNextReplies(b, { FkTest.ReplyCard(jink) })
           room:useCard { from = a, card = T.give(a), tos = { b }, extraUse = true }
           lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
@@ -245,7 +245,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowAxeRequiresBothOwnedCardsAndA
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowSpearRejectsTooManyTargetsBeforePaying()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowSpearRejectsTooManyTargetsBeforePaying()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     T.clear(p)
@@ -268,7 +268,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowSpearRejectsTooManyTargetsBef
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowSpearRechecksMaterialAfterSelectingTargets()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowSpearRechecksMaterialAfterSelectingTargets()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     local spear, mark, hp = put(b, "spear"), fu(p), b.hp
@@ -288,7 +288,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowSpearRechecksMaterialAfterSel
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowSpearDoesNotSpendWhenChosenPaymentHasLeft()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowSpearDoesNotSpendWhenChosenPaymentHasLeft()
   T.run(function(room, p, a, b)
     prepare(room, p, a, b)
     local spear, mark, hp = put(b, "spear"), fu(p), b.hp
@@ -307,7 +307,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowSpearDoesNotSpendWhenChosenPa
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowQinggangIgnoresVineOnlyForThatAttack()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowQinggangIgnoresVineOnlyForThatAttack()
   T.run(function(room, p, a, b, c)
     prepare(room, p, a, b)
     put(b, "vine", Card.Club)
@@ -333,7 +333,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowQinggangIgnoresVineOnlyForTha
   end, f)
 end
 
-function Testqiao_miaoxian_dianhua_extra:testBorrowNiohOnlyWhenBlackSlashWouldTakeEffect()
+function Testziqiao_miaoxian_dianhua_extra:testBorrowNiohOnlyWhenBlackSlashWouldTakeEffect()
   T.run(function(room, p, a, b, c)
     prepare(room, p, a, b)
     room.current = b
@@ -347,7 +347,7 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowNiohOnlyWhenBlackSlashWouldTa
         return { shield }
       end,
     }, function()
-      room:useCard { from = b, card = T.give(b, "qiao__slash", Card.Heart), tos = { a }, extraUse = true }
+      room:useCard { from = b, card = T.give(b, "ziqiao__slash", Card.Heart), tos = { a }, extraUse = true }
       lu.assertEquals(count, 0)
       lu.assertEquals(a.hp, hp - 1)
       room:useCard { from = b, card = T.give(b), tos = { a }, extraUse = true }
@@ -359,4 +359,4 @@ function Testqiao_miaoxian_dianhua_extra:testBorrowNiohOnlyWhenBlackSlashWouldTa
   end, f)
 end
 
-return { name = "qiao_miaoxian_dianhua_extra" }
+return { name = "ziqiao_miaoxian_dianhua_extra" }

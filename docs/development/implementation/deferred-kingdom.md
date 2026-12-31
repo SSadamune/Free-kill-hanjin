@@ -6,17 +6,17 @@
 
 | 模式 | 默认 | 开关 |
 | --- | --- | --- |
-| 汉晋大合集 `qiao_heg_mode` | 延迟 | 固定开启 |
-| 平行全时空 `qiao_free_mode` | 延迟 | 「首次亮将时选择势力」，可关闭 |
+| 汉晋大合集 `ziqiao_heg_mode` | 延迟 | 固定开启 |
+| 平行全时空 `ziqiao_free_mode` | 延迟 | 「首次亮将时选择势力」，可关闭 |
 | 锁定势力、地主、2v2、人机 | 原流程 | 不适用 |
 
-设置键为 `qiao_defer_kingdom`，缺省视为开启；大合集模式由 `Deferred.enabled` 固定返回 `true`，锁定模式直接返回 `false`。自由模式关闭后，`Selection.choose` 仍在选将结束时逐人询问。
+设置键为 `ziqiao_defer_kingdom`，缺省视为开启；大合集模式由 `Deferred.enabled` 固定返回 `true`，锁定模式直接返回 `false`。自由模式关闭后，`Selection.choose` 仍在选将结束时逐人询问。
 
 ## 选将
 
 - `Selection.choose(room, players, offers, assigned, defer)` 在 `defer` 为真时不调用 `Selection.askKingdom`。返回值新增第四项：每名玩家的全部合法势力。
 - 为兼容暗将阶段既有的“预期势力”规则，第一项合法势力仍写入 `__heg_kingdom`、`__heg_init_kingdom` 作为内部占位；`player.kingdom` 保持 `unknown`。占位不向客户端公开候选，也不阻止首次明置时改选其他候选。
-- 模式规则把候选存入房间标签 `qiao_deferred_kingdoms_v1`（按玩家 ID），不写玩家标记，避免候选势力随标记同步给其他客户端。
+- 模式规则把候选存入房间标签 `ziqiao_deferred_kingdoms_v1`（按玩家 ID），不写玩家标记，避免候选势力随标记同步给其他客户端。
 - 选将落将、客将入场记录和免费选将回退仍按正常流程执行；客将入场身份在真正确定势力时按所选势力重新记录。
 
 ## 首次确定
@@ -54,10 +54,10 @@
 ## 接线与验证
 
 - `tests/deferred_kingdom.lua` 覆盖以下场景。〖奋钺〗和〖灼峙〗在零势力时上限为 0，客户端禁用按钮，服务端拒绝回包，不亮将、不失牌、不计次。首个势力确定后上限为 1，按钮恢复可用。覆盖主副将刘协在明置前一次交足牌、无击杀者时声明非占位势力、被击杀时声明已满势力转野。两条死亡用例同时核对阵亡日志与最终身份。
-- 入口：`pkg/qiao_mode/rules/deferred_kingdom.lua`；选将：`selection.lua`；落将：`mode.lua`；响应：`array_summon.lua`、`skill_shu023_1.lua`；升变与终局：`ascension.lua`、`ascension_rule.lua`；归附：`wild_lord.lua`。
-- 设置界面：自由模式「国战模式规则」中的「首次亮将时选择势力」；文案在 `pkg/qiao_mode/init.lua`。
+- 入口：`pkg/ziqiao_mode/rules/deferred_kingdom.lua`；选将：`selection.lua`；落将：`mode.lua`；响应：`array_summon.lua`、`skill_shu023_1.lua`；升变与终局：`ascension.lua`、`ascension_rule.lua`；归附：`wild_lord.lua`。
+- 设置界面：自由模式「国战模式规则」中的「首次亮将时选择势力」；文案在 `pkg/ziqiao_mode/init.lua`。
 - 同一专项还覆盖模式开关（含大合集忽略关闭配置）、选将不询问、首次明置询问、响应强制势力、非候选势力拒绝、单亮后不再重复询问、野心家主将直接转野、已明置槽位空操作守卫、自由选将跨势力同时双亮、常规/终局死亡翻牌、终局唯一双暗幸存者选势力，以及死亡继位/野君司马懿/升变客将入场记录刷新。另验证双暗普通变更从魏、蜀中选蜀后发三张蜀将，预检及空将池不提前声明，满员转野后按原声明势力取将，以及双暗交换被拒和普通暗副将移除。
-- 既有相关套件：`tests/array_summon.lua`、`tests/guest_allegiance.lua`、`tests/fa_wild_lord.lua`、`tests/locked_factions.lua`、`tests/second_lord.lua`、`tests/wild_allegiance.lua`、`tests/mode_rules.lua`、`tests/faq_core_rules.lua`、`tests/qiao_scenarios.lua`、`tests/qiao_rules.lua` 均通过。
+- 既有相关套件：`tests/array_summon.lua`、`tests/guest_allegiance.lua`、`tests/fa_wild_lord.lua`、`tests/locked_factions.lua`、`tests/second_lord.lua`、`tests/wild_allegiance.lua`、`tests/mode_rules.lua`、`tests/faq_core_rules.lua`、`tests/ziqiao_scenarios.lua`、`tests/ziqiao_rules.lua` 均通过。
 
 ## 边界
 

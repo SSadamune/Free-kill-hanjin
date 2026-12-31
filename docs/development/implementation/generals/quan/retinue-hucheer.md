@@ -6,7 +6,7 @@
 
 ## 胡车儿
 
-- **标识与依据** · 权包偏将（限一） `qiao_heg__retinue_hucheer`（统领来源：张绣 QUN023，统领牌【顺手牵羊】），运行时技能 ID `qiao__retinue_skill_hucheer`。见[源码](../../../../../pkg/qiao_generals/skills/retinue_skill_hucheer.lua)和[张绣逐将规则](../../../../rules/generals/qun023-zhangxiu.md#关联偏将胡车儿限一)。
+- **标识与依据** · 权包偏将（限一） `ziqiao_heg__retinue_hucheer`（统领来源：张绣 QUN023，统领牌【顺手牵羊】），运行时技能 ID `ziqiao__retinue_skill_hucheer`。见[源码](../../../../../pkg/ziqiao_generals/skills/retinue_skill_hucheer.lua)和[张绣逐将规则](../../../../rules/generals/qun023-zhangxiu.md#关联偏将胡车儿限一)。
 
 > 轮次技，与你相互处于彼此攻击范围的角色出牌阶段开始时，你可以获得其装备区的一张牌且可以使用之，若你因此离开其攻击范围，你摸一张牌。
 

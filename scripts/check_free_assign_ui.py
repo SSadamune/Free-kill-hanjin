@@ -57,29 +57,29 @@ Item { property color color; property real spread; property real glowRadius; pro
 import QtQuick
 QtObject {
   property var client: QtObject { function getSettings(key) { return false } }
-  property var fk: ({ extensions: { qiao: ["qiao_generals"] } })
+  property var fk: ({ extensions: { "ziqiao_hanjin": ["ziqiao_generals"] } })
   function tr(text) {
     if (text === "Same General Convert") return "替换武将";
     if (text === "Show General Detail") return "查看技能";
-    if (text === ":qiao__skill_ys006_1") return "任我客将版";
-    return text === ":qiao__skill_ys006_1_plain" ? "任我普通版" : text;
+    if (text === ":ziqiao__skill_ys006_1") return "任我客将版";
+    return text === ":ziqiao__skill_ys006_1_plain" ? "任我普通版" : text;
   }
   function hasTranslate(text) { return true }
   function ev(code) {
-    if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.skill_references").catalog())') {
-      const generals = ["qiao_heg__qunhan026", "qiao_heg__han055", "qiao_heg__qun001", "qiao_heg__wei013"].map(id =>
+    if (code === 'json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_references").catalog())') {
+      const generals = ["ziqiao_heg__qunhan026", "ziqiao_heg__han055", "ziqiao_heg__qun001", "ziqiao_heg__wei013"].map(id =>
         ({ id, title: id, page: "general", commander: { card: "card", label: "card", retinues: [] } }));
       return JSON.stringify({ skills: [], cards: {}, generals });
     }
-    if (code === 'require("packages.qiao.pkg.qiao_mode.rules.guest_factions").guests')
-      return { qiao_heg__han055: ["qun", "shu"], qiao_heg__qun001: ["wei", "shu", "wu", "han"],
-        qiao_heg__wei013: ["han"] };
-    if (code === 'json.encode(require("packages.qiao.pkg.qiao_mode.general_overview").zhenshiRanks())')
+    if (code === 'require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions").guests')
+      return { ziqiao_heg__han055: ["qun", "shu"], ziqiao_heg__qun001: ["wei", "shu", "wu", "han"],
+        ziqiao_heg__wei013: ["han"] };
+    if (code === 'json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_overview").zhenshiRanks())')
       return "{}";
-    if (code.startsWith('json.encode(require("packages.qiao.pkg.qiao_mode.general_metadata").detail('))
-      return code.includes("qiao_heg__ys006") ? JSON.stringify({ credits: { normal: {}, guest: {} } }) : "null";
-    if (code.startsWith("Fk.generals[") && code.endsWith(".qiaoKingdoms)")) {
-      if (code.includes('Fk.generals["qiao_heg__weishujin028"]'))
+    if (code.startsWith('json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_metadata").detail('))
+      return code.includes("ziqiao_heg__ys006") ? JSON.stringify({ credits: { normal: {}, guest: {} } }) : "null";
+    if (code.startsWith("Fk.generals[") && code.endsWith(".ziqiaoKingdoms)")) {
+      if (code.includes('Fk.generals["ziqiao_heg__weishujin028"]'))
         return '["wei","shu","jin"]'
       return undefined
     }
@@ -114,16 +114,16 @@ QtObject {
     return name === "anjiang" ? "__HIDDEN_PORTRAIT__" : generalsDir + name + ".jpg"
   }
   function getGeneralExtraPic(name, dir) {
-    if (dir === "portraitTop/" && ["qiao_heg__qun233", "qiao_guest__qun233"].includes(name))
+    if (dir === "portraitTop/" && ["ziqiao_heg__qun233", "ziqiao_guest__qun233"].includes(name))
       return generalsDir + dir + name + ".jpg"
-    if (dir === "" && ["qiao_guest__qun012", "qiao_guest__han014", "qiao_guest__han055",
-      "qiao_guest__qun001", "qiao_guest__wei007", "qiao_guest__qun233", "qiao_guest__ys006"].includes(name))
+    if (dir === "" && ["ziqiao_guest__qun012", "ziqiao_guest__han014", "ziqiao_guest__han055",
+      "ziqiao_guest__qun001", "ziqiao_guest__wei007", "ziqiao_guest__qun233", "ziqiao_guest__ys006"].includes(name))
       return generalsDir + dir + name + ".jpg"
   }
   function getGeneralCardDir(name) { return ["han", "jin"].includes(name) ? "__KINGDOM_DIR__" : generalCardDir }
   property string missingDetailIcon: ""
   function searchPkgResourceWithExtension(extension, path, name) {
-    if (extension === "qiao" && path === "/image/card/general/" && name !== missingDetailIcon)
+    if (extension === "ziqiao_hanjin" && path === "/image/card/general/" && name !== missingDetailIcon)
       return "__DETAIL_DIR__" + name + ".png";
   }
 }
@@ -164,27 +164,27 @@ QtObject {
   property Component cardComp: Component {
     GeneralCardModel {}
   }
-  function getAllGeneralPack() { return ["qiao_generals"] }
-  function getGenerals(pack) { return ["qiao_heg__jin001", "qiao_heg__qun012", "qiao_heg__ys006", "qiao_heg__han004"] }
+  function getAllGeneralPack() { return ["ziqiao_generals"] }
+  function getGenerals(pack) { return ["ziqiao_heg__jin001", "ziqiao_heg__qun012", "ziqiao_heg__ys006", "ziqiao_heg__han004"] }
   function getSameGenerals(name) { return roomScene?.sameNames?.[name] ?? [] }
   function getGeneralData(name) {
-    if (/^qiao_heg__ys00[1-6]$/.test(name))
-      return { extension: "qiao", package: "qiao_yinshi", kingdom: "unknown", subkingdom: "" };
-    if (name === "qiao_heg__hanjin058") return { kingdom: "han", subkingdom: "jin" };
-    if (name === "qiao_heg__qunhan026") return { extension: "qiao", kingdom: "qun", subkingdom: "han" };
-    if (name === "qiao_heg__han055") return { extension: "qiao", kingdom: "han", subkingdom: "" };
-    if (name === "qiao_heg__qun001") return { extension: "qiao", kingdom: "qun", subkingdom: "" };
-    if (name === "qiao_heg__wei013") return { extension: "qiao", kingdom: "wei", subkingdom: "" };
-    if (name === "qiao_heg__am_qunweiwu035") return { kingdom: "wild", subkingdom: "" };
-    const kingdoms = { qiao_heg__qun012: "qun", qiao_heg__han014: "han" };
+    if (/^ziqiao_heg__ys00[1-6]$/.test(name))
+      return { extension: "ziqiao_hanjin", package: "ziqiao_yinshi", kingdom: "unknown", subkingdom: "" };
+    if (name === "ziqiao_heg__hanjin058") return { kingdom: "han", subkingdom: "jin" };
+    if (name === "ziqiao_heg__qunhan026") return { extension: "ziqiao_hanjin", kingdom: "qun", subkingdom: "han" };
+    if (name === "ziqiao_heg__han055") return { extension: "ziqiao_hanjin", kingdom: "han", subkingdom: "" };
+    if (name === "ziqiao_heg__qun001") return { extension: "ziqiao_hanjin", kingdom: "qun", subkingdom: "" };
+    if (name === "ziqiao_heg__wei013") return { extension: "ziqiao_hanjin", kingdom: "wei", subkingdom: "" };
+    if (name === "ziqiao_heg__am_qunweiwu035") return { kingdom: "wild", subkingdom: "" };
+    const kingdoms = { ziqiao_heg__qun012: "qun", ziqiao_heg__han014: "han" };
     return { kingdom: kingdoms[name] ?? "jin", subkingdom: "" };
   }
   function getGeneralDetail(name) {
-    if (name === "qiao_heg__ys006") return Object.assign(getGeneralData(name), {
-      hp: 0, maxHp: 0, companions: [], skill: [{name: "qiao__skill_ys006_1", description: roomScene.renwoDescription}]
+    if (name === "ziqiao_heg__ys006") return Object.assign(getGeneralData(name), {
+      hp: 0, maxHp: 0, companions: [], skill: [{name: "ziqiao__skill_ys006_1", description: roomScene.renwoDescription}]
     });
-    const skill = name === "qiao_heg__jin001" ? [{name: "示例", description: "技能原文<孤军><br/>".repeat(40)}] : [];
-    if (name === "qiao_heg__qunhan026") skill.push({ name: "示例", description: "图鉴技能正文" });
+    const skill = name === "ziqiao_heg__jin001" ? [{name: "示例", description: "技能原文<孤军><br/>".repeat(40)}] : [];
+    if (name === "ziqiao_heg__qunhan026") skill.push({ name: "示例", description: "图鉴技能正文" });
     return Object.assign(getGeneralData(name), { hp: 4, maxHp: 4, companions: [], skill });
   }
   function processPrompt(prompt) { return prompt }
@@ -192,7 +192,7 @@ QtObject {
   function chooseGeneralFeasible() { return true }
   __CARD_FACTORY__
   function createGeneralCardModel(name, values) {
-    const hp = name === "qiao_heg__ys005" ? 3 : 0;
+    const hp = name === "ziqiao_heg__ys005" ? 3 : 0;
     return cardComp.createObject(null, Object.assign({ name, kingdom: getGeneralData(name).kingdom, hp, maxHp: hp }, values));
   }
   function isCompanionWith(first, second) { return false }
@@ -317,7 +317,7 @@ import LunarLtk.Components
 Item {
   id: catalog
   property int stat: 0
-  property var generals: ["qiao_heg__qunhan026", "qiao_heg__han055", "qiao_heg__qun001", "qiao_heg__wei013"]
+  property var generals: ["ziqiao_heg__qunhan026", "ziqiao_heg__han055", "ziqiao_heg__qun001", "ziqiao_heg__wei013"]
   GridView {
     width: 450; height: 150; cellWidth: 100; cellHeight: 140
     model: catalog.generals
@@ -350,7 +350,7 @@ Item {
   ColumnLayout {
     GeneralCardItem {
       objectName: "catalogDetailCard"
-      dataModel: Ltk.createGeneralCardModel(detail.general || "qiao_heg__qunhan026")
+      dataModel: Ltk.createGeneralCardModel(detail.general || "ziqiao_heg__qunhan026")
     }
   }
   SwipeView {
@@ -382,7 +382,7 @@ import Fk.Widgets
 import LunarLtk
 import LunarLtk.Components
 import LunarLtk.Models.Popups
-import "__QML_DIR__" as Qiao
+import "__QML_DIR__" as Ziqiao
 
 Window {
   id: scene
@@ -399,7 +399,7 @@ Window {
   function reply(names, redraw, actions, renwo) {
     box.updateData(["yinshi", Object.assign({}, model.extraData, {
       offers: names, guests: redraw,
-      yinshi: { actions, renwo, removed: renwo ? { qiao_heg__ys006: true } : {} }
+      yinshi: { actions, renwo, removed: renwo ? { ziqiao_heg__ys006: true } : {} }
     })])
   }
   function card(i) { return box.generalCardList.itemAt(i) }
@@ -407,7 +407,7 @@ Window {
   readonly property string selectedGeneral: model.result[0] ?? ""
   readonly property alias generalCardPresentation: presentation
 
-  Loader { id: overviewLoader; active: false; sourceComponent: Qiao.QiaoGeneralsOverview {} }
+  Loader { id: overviewLoader; active: false; sourceComponent: Ziqiao.ZiqiaoGeneralsOverview {} }
 
   property bool reproducedOffset: false
   property string renwoDescription: "任我客将版"
@@ -428,7 +428,7 @@ Window {
   function overviewSkillsVisible() {
     const overview = overviewLoader.item;
     const tabs = overview.detailTabs;
-    const label = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferenceDescription");
+    const label = find(overview.skillLoader.item, child => child.objectName === "ziqiaoSkillReferenceDescription");
     if (!label?.visible || !label.text.includes("图鉴技能正文")) return false;
     const point = label.mapToItem(tabs, 0, 0);
     return tabs.currentIndex === 0 && point.x >= 0 && point.x < tabs.width
@@ -437,25 +437,25 @@ Window {
 
   function overviewLinkTitle(name, showGuests) {
     const overview = overviewLoader.item;
-    const toggle = find(overview.toolbarRow, child => child.text === "qiao_guest_illustrations");
+    const toggle = find(overview.toolbarRow, child => child.text === "ziqiao_guest_illustrations");
     if (toggle.checked !== showGuests) toggle.click();
     overview.detailPage.general = name;
-    const pane = find(overview.skillLoader.item, child => child.objectName === "qiaoSkillReferencePane");
+    const pane = find(overview.skillLoader.item, child => child.objectName === "ziqiaoSkillReferencePane");
     pane.reset();
-    const text = find(pane, child => child.objectName === "qiaoSkillReferenceDescription");
-    if (name === "qiao_heg__ys006") return text.getText(0, text.length);
+    const text = find(pane, child => child.objectName === "ziqiaoSkillReferenceDescription");
+    if (name === "ziqiao_heg__ys006") return text.getText(0, text.length);
     if (!text.text.includes('href="' + name + '"')) return "missing commander link";
     text.linkActivated(name);
     return text.getText(0, text.length);
   }
 
-  Qiao.GeneralCardPresentation {
+  Ziqiao.GeneralCardPresentation {
     id: presentation
     inRoom: true
     enabledInContext: true
     factions: ({
-      qiao_heg__qun012: ["han", "qun"], qiao_heg__qunweiwu035: ["wei", "wu"],
-      qiao_heg__hanjin058: ["han", "shu"],
+      ziqiao_heg__qun012: ["han", "qun"], ziqiao_heg__qunweiwu035: ["wei", "wu"],
+      ziqiao_heg__hanjin058: ["han", "shu"],
     })
   }
 
@@ -476,14 +476,14 @@ Window {
     width: 500
     height: 380
 
-    Photo { id: battlefield; general: "qiao_heg__qun012"; deputyGeneral: "qiao_heg__han014"; role: "qun" }
-    Photo { id: opponent; general: "qiao_heg__han014"; deputyGeneral: "qiao_heg__qun012"; role: "han" }
+    Photo { id: battlefield; general: "ziqiao_heg__qun012"; deputyGeneral: "ziqiao_heg__han014"; role: "qun" }
+    Photo { id: opponent; general: "ziqiao_heg__han014"; deputyGeneral: "ziqiao_heg__qun012"; role: "han" }
     PhotoBase { id: popupPhoto; general: battlefield.general; deputyGeneral: battlefield.deputyGeneral }
     GeneralCardItem { id: playerDetails; dataModel: Ltk.createGeneralCardModel(battlefield.general) }
     CompactGeneralCardItem { id: compact; dataModel: Ltk.createGeneralCardModel(battlefield.general) }
     CardItem { id: soul; dataModel: ({ known: true, picName: "general:" + battlefield.general }) }
-    Qiao.CiPile { id: ci; cardNames: [battlefield.general, battlefield.deputyGeneral] }
-    Qiao.QiaoGeneralChoiceBox {
+    Ziqiao.CiPile { id: ci; cardNames: [battlefield.general, battlefield.deputyGeneral] }
+    Ziqiao.ZiqiaoGeneralChoiceBox {
       id: privateChoice
       dataModel: ({
         cards: [battlefield.general], all_cards: [battlefield.general], prompt: "", max: 0,
@@ -506,7 +506,7 @@ Window {
   }
 
   function cardBorder(card) {
-    const border = find(card, child => child instanceof Qiao.GuestFactionBorder && child.visible);
+    const border = find(card, child => child instanceof Ziqiao.GuestFactionBorder && child.visible);
     return border ? Array.from(border.factions) : [];
   }
 
@@ -514,12 +514,12 @@ Window {
 
   function overviewAppearance(name) {
     function rendered(card) {
-      const border = find(card, child => child instanceof Qiao.GuestFactionBorder && child.visible);
-      const badges = find(card, child => child instanceof Qiao.GuestFactionBadges && child.visible);
+      const border = find(card, child => child instanceof Ziqiao.GuestFactionBorder && child.visible);
+      const badges = find(card, child => child instanceof Ziqiao.GuestFactionBadges && child.visible);
       const labels = badges?.clustered
         ? badges.children.filter(child => child instanceof Image).map(child => String(child.source).split("/").pop())
         : [card.dataModel.kingdom, card.dataModel.subkingdom].filter(Boolean);
-      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/qiao_guest__"),
+      return [labels, Array.from(border?.colors ?? []), String(card.cardFrontSource).includes("/ziqiao_guest__"),
               badges?.useDetailIcons];
     }
     const overview = overviewLoader.item;
@@ -529,14 +529,14 @@ Window {
   }
 
   function detailColors() {
-    const border = find(playerDetails, child => child instanceof Qiao.GuestFactionBorder && child.visible);
+    const border = find(playerDetails, child => child instanceof Ziqiao.GuestFactionBorder && child.visible);
     return border ? Array.from(border.colors) : [];
   }
 
   NativeGeneralCard {
     id: nativeCard
-    dataModel: GeneralCardModel { name: "qiao_heg__hanjin058"; kingdom: "han"; subkingdom: "jin"; hp: 3; maxHp: 3 }
-    Qiao.GuestCardAppearance {
+    dataModel: GeneralCardModel { name: "ziqiao_heg__hanjin058"; kingdom: "han"; subkingdom: "jin"; hp: 3; maxHp: 3 }
+    Ziqiao.GuestCardAppearance {
       id: nativeAppearance
       card: nativeCard
       inRoom: true
@@ -574,16 +574,16 @@ Window {
 
   function checkPreviews(on, replaced) {
     const faction = replaced ? "han" : "qun";
-    const art = "/" + (on ? battlefield.general.replace("qiao_heg__", "qiao_guest__") : battlefield.general) + ".jpg";
-    const guestArt = source => String(source).includes("/qiao_guest__");
+    const art = "/" + (on ? battlefield.general.replace("ziqiao_heg__", "ziqiao_guest__") : battlefield.general) + ".jpg";
+    const guestArt = source => String(source).includes("/ziqiao_guest__");
     const correct = card => card && card.dataModel.kingdom === faction
       && String(card.cardFrontSource).endsWith(art) && guestArt(card.cardFrontSource) === on;
-    const ciCard = find(ci, child => child.objectName === "qiaoCiCard");
-    const secondCi = find(ci, child => child.objectName === "qiaoCiCard" && child.index === 1);
+    const ciCard = find(ci, child => child.objectName === "ziqiaoCiCard");
+    const secondCi = find(ci, child => child.objectName === "ziqiaoCiCard" && child.index === 1);
     const privateCard = find(privateChoice, child => child.generalName === battlefield.general);
     const compactBadge = find(compact, child => child.source?.toString().endsWith("/" + faction));
     const soulBadge = find(soul, child => child.source?.toString().endsWith("/" + faction));
-    const portrait = battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait");
+    const portrait = battlefield.children.filter(child => child.objectName === "ziqiaoGuestPortrait");
     return correct(playerDetails) && correct(ciCard) && correct(privateCard)
       && secondCi?.dataModel.kingdom === "han" && guestArt(secondCi.cardFrontSource) === on
       && guestArt(compact.children[0].source) === on && compactBadge !== null
@@ -599,31 +599,31 @@ Window {
   }
 
   function portraitCenters() {
-    return battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait").map(child => {
+    return battlefield.children.filter(child => child.objectName === "ziqiaoGuestPortrait").map(child => {
       const rect = child.art.sourceClipRect;
       return rect.width === 0 ? 0 : rect.x + rect.width / 2;
     });
   }
 
   function groupPortraits() {
-    return battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait").map(child => {
+    return battlefield.children.filter(child => child.objectName === "ziqiaoGuestPortrait").map(child => {
       const item = child.art.children.find(c => c instanceof Loader)?.item;
       if (!item) return [];
-      const detail = find(item, child => child.objectName === "qiaoPortraitDetail" && child.source != "");
+      const detail = find(item, child => child.objectName === "ziqiaoPortraitDetail" && child.source != "");
       const top = detail?.status === Image.Ready ? String(detail.source).split("/").slice(-2).join("/") : "";
       return [String(item.source).split("/").pop(), item.frames.length, item.frames[0][0], top];
     });
   }
 
   function pairDirections() {
-    return battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait").map(child => {
+    return battlefield.children.filter(child => child.objectName === "ziqiaoGuestPortrait").map(child => {
       const [upper, lower] = child.frames;
       return [Math.sign(upper[0] - lower[0]), Math.sign(upper[4])];
     });
   }
 
   function checkDesktopFactionMarkers() {
-    const cardBadge = photo => find(photo, child => child instanceof Qiao.GuestFactionBadges && child.visible);
+    const cardBadge = photo => find(photo, child => child instanceof Ziqiao.GuestFactionBadges && child.visible);
     const roleBadge = photo => find(photo, child => child.objectName === "nativeRoleBadge" && child.visible
       && String(child.source).endsWith("/" + photo.role));
     return !cardBadge(battlefield) && !cardBadge(opponent) && !!roleBadge(battlefield) && !!roleBadge(opponent)
@@ -631,7 +631,7 @@ Window {
   }
 
   function checkHiddenPortraits(main, deputy) {
-    const portraits = battlefield.children.filter(child => child.objectName === "qiaoGuestPortrait");
+    const portraits = battlefield.children.filter(child => child.objectName === "ziqiaoGuestPortrait");
     return portraits.length === 2 && [main, deputy].every((hidden, index) => {
       const portrait = portraits[index];
       return String(portrait.art.source).endsWith("/anjiang.jpg") === hidden
@@ -640,7 +640,7 @@ Window {
   }
 
   function allowOriginalFaction() {
-    presentation.factions = { qiao_heg__qun012: ["qun"] };
+    presentation.factions = { ziqiao_heg__qun012: ["qun"] };
   }
 
   function showInfoPopup(component, params) {
@@ -663,17 +663,17 @@ Window {
 
   ChooseGeneralModel {
     id: model
-    generals: ["qiao_heg__qun012", "qiao_heg__jin002"]
+    generals: ["ziqiao_heg__qun012", "ziqiao_heg__jin002"]
     choiceNum: 2
     hegemony: true
     prompt: "选择主将与副将"
     extraData: ({
       freeAssign: true,
       guestIllustrations: true,
-      offers: ["qiao_heg__qun012", "qiao_heg__jin002"],
+      offers: ["ziqiao_heg__qun012", "ziqiao_heg__jin002"],
       guests: [],
-      guestFactions: { qiao_heg__qun012: ["han", "qun"] },
-      ascensions: { qiao_heg__jin001: true }
+      guestFactions: { ziqiao_heg__qun012: ["han", "qun"] },
+      ascensions: { ziqiao_heg__jin001: true }
     })
   }
 
@@ -746,13 +746,13 @@ def main():
     engine = QQmlApplicationEngine()
     # A process-wide Python message handler can deadlock the QML loader thread.
     engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
-    fixture = Path(tempfile.mkdtemp(prefix="qiao-free-assign-"))
+    fixture = Path(tempfile.mkdtemp(prefix="ziqiao-free-assign-"))
     try:
         write_fixture(fixture)
         engine.addImportPath(str(fixture / "imports"))
-        source = (ROOT / "pkg/qiao_mode/qml/GuestRedrawBox.qml").resolve().as_uri()
+        source = (ROOT / "pkg/ziqiao_mode/qml/GuestRedrawBox.qml").resolve().as_uri()
         engine.loadData(MAIN_QML.replace("__SOURCE__", source)
-                        .replace("__QML_DIR__", (ROOT / "pkg/qiao_mode/qml").as_uri()).encode(),
+                        .replace("__QML_DIR__", (ROOT / "pkg/ziqiao_mode/qml").as_uri()).encode(),
                         QUrl.fromLocalFile(str(fixture / "main.qml")))
         if not engine.rootObjects():
             raise RuntimeError("QML failed to load: " + repr(warnings))
@@ -769,8 +769,8 @@ def main():
             popup = scene.property("popup")
             if popup is None:
                 fail("The %s entry did not create a popup" % label)
-            if "QiaoFreeAssign" not in popup.metaObject().className():
-                fail("The %s entry created %s, expected QiaoFreeAssign" %
+            if "ZiqiaoFreeAssign" not in popup.metaObject().className():
+                fail("The %s entry created %s, expected ZiqiaoFreeAssign" %
                      (label, popup.metaObject().className()))
             params = scene.property("popupParams").toVariant()
             if params["index"] != index:
@@ -780,7 +780,7 @@ def main():
                 fail("The %s popup has no package delegate" % label)
             QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(packages[0]))
             QTest.qWait(400)
-            card = next((item for item in visible_of_type(popup, "QiaoGeneralCard")
+            card = next((item for item in visible_of_type(popup, "ZiqiaoGeneralCard")
                          if item.property("dataModel").property("name") == name), None)
             if card is None:
                 fail("The %s popup did not show %s" % (label, name))
@@ -802,18 +802,18 @@ def main():
             actual = offer.property("renderedPortrait").toLocalFile()
             if Path(actual) != expected or not offer.property("portraitReady"):
                 fail(f"Wrong portrait for {name}: {actual}, expected {expected}")
-            badge = next((item for item in walk(offer) if item.objectName() == "qiaoAscensionBadge"), None)
+            badge = next((item for item in walk(offer) if item.objectName() == "ziqiaoAscensionBadge"), None)
             if badge is None or badge.isVisible() != ascension:
                 fail("Wrong ascension badge on the offer for " + name)
 
         if offer is None:
             fail("Missing candidate card")
-        cai = "qiao_heg__qun012"
-        cai_guest = "qiao_guest__qun012.jpg"
-        sima = "qiao_heg__jin001"
+        cai = "ziqiao_heg__qun012"
+        cai_guest = "ziqiao_guest__qun012.jpg"
+        sima = "ziqiao_heg__jin001"
         for name, expected in (
-            ("qiao_heg__han014", ["han"]),
-            ("qiao_heg__weishujin028", ["wei", "shu", "jin"]),
+            ("ziqiao_heg__han014", ["han"]),
+            ("ziqiao_heg__weishujin028", ["wei", "shu", "jin"]),
         ):
             actual = scene.previewFactions(name).toVariant()
             if actual != expected:
@@ -822,9 +822,9 @@ def main():
         if scene.cardBorder(offer).toVariant() != ["han", "qun"]:
             fail("An active guest must have a border in just its allowed factions")
         for name, border in (
-            ("qiao_heg__hanjin058", ["han", "shu"]),  # Huyan: Jin and Qun banned
-            ("qiao_heg__qunweiwu035", ["wei", "wu"]),  # Ordinary card, Qun banned
-            ("qiao_heg__am_qunweiwu035", ["wild"]),   # Original: its own wild border
+            ("ziqiao_heg__hanjin058", ["han", "shu"]),  # Huyan: Jin and Qun banned
+            ("ziqiao_heg__qunweiwu035", ["wei", "wu"]),  # Ordinary card, Qun banned
+            ("ziqiao_heg__am_qunweiwu035", ["wild"]),   # Original: its own wild border
         ):
             scene.changePortraits(name, "anjiang")
             actual = scene.detailBorder().toVariant()
@@ -832,7 +832,7 @@ def main():
                 fail(f"Wrong detail border for {name}: {actual}, expected {border}")
         if scene.detailColors().toVariant() != ["#5a2b73"]:
             fail("The wild-exclusive general must use the dark purple border")
-        huyan = "qiao_heg__hanjin058"
+        huyan = "ziqiao_heg__hanjin058"
         # Each snapshot comes from the client resolution exercised in guest_allegiance.lua.
         for replacement, resolved in (
             (True, ["han", "jin"]),         # Both printed factions allowed
@@ -873,7 +873,7 @@ def main():
         scene.nativeFactionIcons(False, "")
         print("PASS: native Han/Jin detail icons, missing secondary icon, fallback and restoration")
         scene.setRoomFactions(huyan, ["han", "shu"], True)
-        cao, zhen = "qiao_heg__am_wei077", "qiao_heg__wei007"
+        cao, zhen = "ziqiao_heg__am_wei077", "ziqiao_heg__wei007"
         for main, deputy, expected in (
             (cao, zhen, [162, 186]),  # No guest art for Cao Shuang.
             (zhen, cao, [186, 162]),
@@ -891,10 +891,10 @@ def main():
         scene.setRoomFactions(zhen, ["wei"], True)
         if scene.portraitCenters().toVariant() != [186, 0]:
             fail("Guest Zhen Ji did not recover her crop")
-        duo, trio = "qiao_heg__jin037", "qiao_heg__qun233"
+        duo, trio = "ziqiao_heg__jin037", "ziqiao_heg__qun233"
         scene.changePortraits("anjiang", "anjiang")
         scene.samplePhoto(True)
-        scene.changePortraits("qiao_heg__wu023", "anjiang")
+        scene.changePortraits("ziqiao_heg__wu023", "anjiang")
         QTest.qWait(150)
         frame = scene.grabWindow().scaled(scene.width(), scene.height())
         scene.samplePhoto(False)
@@ -904,9 +904,9 @@ def main():
             pixels = [frame.pixelColor(x, row).getRgb()[:3] for row in range(y - 2, y + 3)]
             if not any(max(abs(a - b) for a, b in zip(rgb, (219, 186, 121))) < 30 for rgb in pixels):
                 fail(f"Missing WU023 portrait divider at {x},{y}: {pixels}")
-        cheng = ["qiao_heg__jin037.jpg", 2, 198, ""]
-        yuan = ["qiao_heg__qun233.jpg", 3, 216, "portraitTop/qiao_heg__qun233.jpg"]
-        guest_yuan = ["qiao_guest__qun233.jpg", 3, 130, "portraitTop/qiao_guest__qun233.jpg"]
+        cheng = ["ziqiao_heg__jin037.jpg", 2, 198, ""]
+        yuan = ["ziqiao_heg__qun233.jpg", 3, 216, "portraitTop/ziqiao_heg__qun233.jpg"]
+        guest_yuan = ["ziqiao_guest__qun233.jpg", 3, 130, "portraitTop/ziqiao_guest__qun233.jpg"]
         for main, deputy, guests, expected in (
             (duo, trio, True, [cheng, guest_yuan]),
             (trio, duo, False, [yuan, cheng]),
@@ -920,8 +920,8 @@ def main():
             if actual != expected:
                 fail(f"Wrong group portraits for {main}/{deputy}: {actual}, expected {expected}")
         for main, deputy, expected in (
-            ("qiao_heg__qun005", "qiao_heg__jin027", [[1, 1], [1, 1]]),
-            ("qiao_heg__shuwu071", "qiao_heg__weiqun112", [[-1, -1], [-1, -1]]),
+            ("ziqiao_heg__qun005", "ziqiao_heg__jin027", [[1, 1], [1, 1]]),
+            ("ziqiao_heg__shuwu071", "ziqiao_heg__weiqun112", [[-1, -1], [-1, -1]]),
         ):
             scene.changePortraits(main, deputy)
             actual = scene.pairDirections().toVariant()
@@ -929,7 +929,7 @@ def main():
                 fail(f"Wrong head order or seam for {main}/{deputy}: {actual}")
         print("PASS: two- and three-person portraits follow the source, head order and diagonal")
         print("PASS: dual portrait framing follows guest art, fallback, swaps, concealment and single generals")
-        scene.changePortraits(cai, "qiao_heg__han014")
+        scene.changePortraits(cai, "ziqiao_heg__han014")
         if not scene.checkPreviews(True, True):
             fail("The room previews did not show guest artwork and factions together")
         if not scene.checkDesktopFactionMarkers():
@@ -940,14 +940,14 @@ def main():
         scene.changePortraits(cai, "anjiang")
         if not scene.checkHiddenPortraits(False, True):
             fail("Revealing the main general did not leave the deputy portrait concealed")
-        scene.changePortraits(cai, "qiao_heg__han014")
+        scene.changePortraits(cai, "ziqiao_heg__han014")
         if not scene.checkPreviews(True, True):
             fail("Revealing both generals did not restore their proper artwork and factions")
 
         QTest.mouseClick(scene, Qt.RightButton, Qt.NoModifier, center_point(offer))
         QTest.qWait(150)
         preview = choose_from_popup("right-click", sima)
-        scene.reply([sima, "qiao_heg__jin002"], [], [], False)
+        scene.reply([sima, "ziqiao_heg__jin002"], [], [], False)
         check_offer(sima, "jin", "", f"{sima}.jpg", True)
         if model.property("generals").toVariant()[0] != sima or offer.property("cardFrontSource") != preview:
             fail("Right-click selection did not apply the general and its preview to the offer")
@@ -959,7 +959,7 @@ def main():
         long_press_point(scene, center_point(offer))
         QTest.qWait(150)
         preview = choose_from_popup("long press", cai)
-        scene.reply([cai, "qiao_heg__jin002"], [], [], False)
+        scene.reply([cai, "ziqiao_heg__jin002"], [], [], False)
         check_offer(cai, "han", "qun", cai_guest, False)
         if scene.property("selectedGeneral") != cai or offer.property("cardFrontSource") != preview:
             fail("Long-press selection did not refresh the selected slot with its preview")
@@ -985,7 +985,7 @@ def main():
             fail("Concealing the generals with guest artwork disabled did not show two dark portraits")
 
         # Replacement uses the same server refresh as the initial hermit draft.
-        ji, zhang = "qiao_heg__ys006", "qiao_heg__han004"
+        ji, zhang = "ziqiao_heg__ys006", "ziqiao_heg__han004"
         box = scene.property("box")
         def button(key):
             return next((x for x in walk(box) if x.objectName() == key and x.isVisible()), None)
@@ -996,24 +996,24 @@ def main():
             QTest.mouseClick(scene, Qt.RightButton, Qt.NoModifier, center_point(scene.card(i)))
             QTest.qWait(150)
             choose_from_popup("debug", name, i)
-            scene.reply([ji, zhang if i else "qiao_heg__jin002"], [zhang] if i else [], ["ys006"], False)
+            scene.reply([ji, zhang if i else "ziqiao_heg__jin002"], [zhang] if i else [], ["ys006"], False)
             QTest.qWait(230)
         assert scene.card(1).property("selectable") and scene.card(1).property("draggable")
-        redraw = button("qiaoGuestRedraw-1")
+        redraw = button("ziqiaoGuestRedraw-1")
         assert redraw and redraw.property("enabled") and redraw.property("text") == "重抽"
         QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(redraw))
         assert scene.property("request") == f"updatemini,redraw,2,{zhang}"
         scene.reply([ji, cai], [cai], ["ys006"], False)
         QTest.qWait(200)
         assert scene.card(1).property("generalName") == cai
-        skill = button("qiaoYinshiSlot-0")
+        skill = button("ziqiaoYinshiSlot-0")
         assert skill and skill.isEnabled() and skill.property("text") == "任我"
         QTest.mouseClick(scene, Qt.LeftButton, Qt.NoModifier, center_point(skill))
         assert scene.property("request") == "updatemini,yinshi,ys006"
         scene.reply([ji, cai], [], [], True)
         QTest.qWait(100)
-        assert button("qiaoGuestRedraw-1") is None and button("qiaoYinshiSlot-0") is None
-        assert button("qiaoYinshiWatermark-0").property("text") == "已发动"
+        assert button("ziqiaoGuestRedraw-1") is None and button("ziqiaoYinshiSlot-0") is None
+        assert button("ziqiaoYinshiWatermark-0").property("text") == "已发动"
         print("PASS: debug assignment, redraw, Renwo and consumed watermark")
         scene.openOverview()
         QTest.qWait(300)
@@ -1023,10 +1023,10 @@ def main():
             fail("First catalog skill text is outside the visible tab before switching pages")
         colors = {"qun": "#92959a", "han": "#aa832e", "shu": "#c34f37", "wei": "#477cbd", "wu": "#448b50"}
         for name, printed, guests, has_guest_art in (
-            ("qiao_heg__qunhan026", ["qun", "han"], [], False),
-            ("qiao_heg__han055", ["han"], ["qun", "shu"], True),
-            ("qiao_heg__qun001", ["qun"], ["wei", "shu", "wu", "han"], True),
-            ("qiao_heg__wei013", ["wei"], ["han"], False),  # Simulate missing guest artwork.
+            ("ziqiao_heg__qunhan026", ["qun", "han"], [], False),
+            ("ziqiao_heg__han055", ["han"], ["qun", "shu"], True),
+            ("ziqiao_heg__qun001", ["qun"], ["wei", "shu", "wu", "han"], True),
+            ("ziqiao_heg__wei013", ["wei"], ["han"], False),  # Simulate missing guest artwork.
         ):
             for show_guests in (False, True, False):
                 title = scene.overviewLinkTitle(name, show_guests)
@@ -1043,7 +1043,7 @@ def main():
         for initial in ("任我客将版", "任我普通版"):
             scene.setProperty("renwoDescription", initial)
             for show_guests in (False, True, False):
-                text = scene.overviewLinkTitle("qiao_heg__ys006", show_guests)
+                text = scene.overviewLinkTitle("ziqiao_heg__ys006", show_guests)
                 if ("任我客将版" if show_guests else "任我普通版") not in text:
                     fail(f"Wrong Renwo description for {initial=}, guest preview={show_guests}: {text!r}")
         print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")

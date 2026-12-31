@@ -1,34 +1,34 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local T = __dofile("../../../tests/support/skill_test.lua")
-local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
-local Draft = require "packages.qiao.pkg.qiao_yinshi.draft"
-local H = require "packages.qiao.pkg.qiao_yinshi.catalog"
-local Offers = require "packages.qiao.pkg.qiao_yinshi.offers"
-local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local Discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_discard"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
+local Draft = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.draft"
+local H = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.catalog"
+local Offers = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.offers"
+local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
 
-Testqiao_yinshi_selection = {}
-function Testqiao_yinshi_selection:tearDown()
+Testziqiao_yinshi_selection = {}
+function Testziqiao_yinshi_selection:tearDown()
   if FkTest.room then support.clearRoom() end
 end
 
-local function id(code) return "qiao_heg__" .. code end
+local function id(code) return "ziqiao_heg__" .. code end
 local caocao, xiahou, zhangliao = id("wei001"), id("wei003"), id("wei004")
 local huangzhong, xiaoqiao = id("shu008"), id("wu011")
 local huatuo, lvbu = id("qun001"), id("qun002")
 local function run(fn)
-  local room = support.initBlankQiaoRoom({ "wei", "shu", "wu", "qun", "han", "jin", "wei", "shu" })
+  local room = support.initBlankZiqiaoRoom({ "wei", "shu", "wu", "qun", "han", "jin", "wei", "shu" })
   local ok, err
   FkTest.runInRoom(function()
-    room:setBanner("qiao_candidate_kingdoms", { "wei", "shu", "wu", "qun", "han", "jin" })
+    room:setBanner("ziqiao_candidate_kingdoms", { "wei", "shu", "wu", "qun", "han", "jin" })
     room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun", "han", "jin" })
     Guest.store(room, {})
     room.general_pile = { id("wei002"), id("wei005"), id("shu006"), id("wu002"), id("wu003"), id("qun006"), id("qun007") }
     room.disabled_generals = {}
     -- 空白开局直接代答，未经过 Draft.finish。自设牌堆时清掉随机发框留下的预留牌。
-    room.qiaoYinshiReserves = nil
+    room.ziqiaoYinshiReserves = nil
     room:setTag(H.reserveKey, {})
     ok, err = pcall(fn, room, table.unpack(room.players))
   end)
@@ -37,7 +37,7 @@ end
 
 local function request(room, special, assigned)
   -- 白板房间已走完开局。重新发框时恢复选将阶段，不能沿用局中入场身份。
-  room:setBanner("qiao_selection_finished", false)
+  room:setBanner("ziqiao_selection_finished", false)
   local offers, updates = {}, {}
   for _, p in ipairs(room.players) do
     offers[p] = special[p] or { caocao, xiahou, huangzhong, xiaoqiao, huatuo, lvbu }
@@ -56,12 +56,12 @@ local function act(p, ...)
   return Draft.update(p, { "yinshi", ... })
 end
 
-function Testqiao_yinshi_selection:testRosterAndLockedExclusions()
+function Testziqiao_yinshi_selection:testRosterAndLockedExclusions()
   run(function(room)
-    local pack = Fk.packages.qiao_yinshi
+    local pack = Fk.packages.ziqiao_yinshi
     lu.assertEquals(#pack.generals, 6)
     lu.assertEquals(Fk:translate(pack.name), "隐世")
-    for _, mode in ipairs(require("packages.qiao.pkg.qiao_mode.modes").names) do
+    for _, mode in ipairs(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.modes").names) do
       lu.assertTrue(table.contains(Fk.game_modes[mode].whitelist, pack.name), mode)
       lu.assertTrue(table.contains(pack.game_modes_whitelist, mode), mode)
     end
@@ -90,7 +90,7 @@ function Testqiao_yinshi_selection:testRosterAndLockedExclusions()
   end)
 end
 
-function Testqiao_yinshi_selection:testZhaoshiRotatesOneLiveRequest()
+function Testziqiao_yinshi_selection:testZhaoshiRotatesOneLiveRequest()
   run(function(room)
     local old = table.simpleClone(room.players)
     local owner, other = old[4], old[6]
@@ -115,7 +115,7 @@ function Testqiao_yinshi_selection:testZhaoshiRotatesOneLiveRequest()
   end)
 end
 
-function Testqiao_yinshi_selection:testZhaoshiBlockedOnlyByConfirmedLegalPair()
+function Testziqiao_yinshi_selection:testZhaoshiBlockedOnlyByConfirmedLegalPair()
   run(function(room, p, a)
     local session, req = request(room, { [p] = { H.ys001, huatuo, lvbu } })
     req.result[a.id] = { caocao, xiahou }
@@ -125,7 +125,7 @@ function Testqiao_yinshi_selection:testZhaoshiBlockedOnlyByConfirmedLegalPair()
   end)
 end
 
-function Testqiao_yinshi_selection:testHuminDescriptionAndDisjointKingdoms()
+function Testziqiao_yinshi_selection:testHuminDescriptionAndDisjointKingdoms()
   run(function(room, p)
     local session, req, updates = request(room,
       { [p] = { H.ys002, caocao, xiahou, zhangliao, huangzhong, xiaoqiao } })
@@ -154,10 +154,10 @@ end
 
 local function banWeiShu(room)
   room:setBanner("all_kingdoms", { "wu", "han", "qun", "jin" })
-  room:setBanner("qiao_banned_kingdoms", { "wei", "shu" })
+  room:setBanner("ziqiao_banned_kingdoms", { "wei", "shu" })
 end
 
-function Testqiao_yinshi_selection:testHuminGuestIntersection()
+function Testziqiao_yinshi_selection:testHuminGuestIntersection()
   run(function(room, p)
     banWeiShu(room)
     local yujin = id("wei024")
@@ -174,10 +174,10 @@ function Testqiao_yinshi_selection:testHuminGuestIntersection()
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
+function Testziqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
   run(function(room, p, a)
     room:setBanner("all_kingdoms", { "wei", "wu", "qun", "jin" })
-    room:setBanner("qiao_banned_kingdoms", { "han", "shu" })
+    room:setBanner("ziqiao_banned_kingdoms", { "han", "shu" })
     local session, req, updates = request(room, { [p] = { H.ys006, H.ys002, huatuo, caocao, lvbu } })
     local state = session.states[p]
     local prop = req.data[p.id].component.model.prop
@@ -207,12 +207,12 @@ function Testqiao_yinshi_selection:testRenwoPrivateDecisionAndGuestEntry()
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation()
+function Testziqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation()
   run(function(room, p)
     banWeiShu(room)
     local settings = room.getSettings
     function room:getSettings(key)
-      if key == "qiao_guest_replacement" then return false end
+      if key == "ziqiao_guest_replacement" then return false end
       return settings(self, key)
     end
     room.general_pile = { id("wu002"), id("wu003"), id("qun006") }
@@ -221,7 +221,7 @@ function Testqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation
     local prop = req.data[p.id].component.model.prop
     lu.assertEquals(prop.extraData.yinshi.factions[caocao], { "wei" })
     local extra = prop.extraData
-    local rule = Fk.choose_general_rule.qiao_heg_pair
+    local rule = Fk.choose_general_rule.ziqiao_heg_pair
     lu.assertEquals(extra.yinshi.blocked, { [caocao] = true, [xiahou] = true })
     lu.assertEquals(extra.guests, { caocao, xiahou })
     lu.assertFalse(Draft.update(p, { "assign", "5", huatuo, H.ys004 }))
@@ -250,11 +250,11 @@ function Testqiao_yinshi_selection:testRenwoRedrawOneBlockedCardBeforeActivation
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoRedrawWithNoPairAndGuestEnabled()
+function Testziqiao_yinshi_selection:testRenwoRedrawWithNoPairAndGuestEnabled()
   run(function(room, p)
     banWeiShu(room)
     room.general_pile = {}
-    room.qiaoYinshiReserves = { [p] = { lvbu, huatuo } }
+    room.ziqiaoYinshiReserves = { [p] = { lvbu, huatuo } }
     local list = { H.ys006, caocao, xiahou }
     local session, req, updates = request(room, { [p] = list })
     local extra = req.data[p.id].component.model.prop.extraData
@@ -262,8 +262,8 @@ function Testqiao_yinshi_selection:testRenwoRedrawWithNoPairAndGuestEnabled()
     lu.assertEquals(extra.yinshi.blocked, { [xiahou] = true })
     lu.assertEquals(req.default_reply[p.id], {})
     lu.assertTrue(Draft.update(p, { "redraw", "3", xiahou }))
-    lu.assertEquals(#room.qiaoYinshiReserves[p], 1)
-    lu.assertFalse(table.contains(room.qiaoYinshiReserves[p], list[3]))
+    lu.assertEquals(#room.ziqiaoYinshiReserves[p], 1)
+    lu.assertFalse(table.contains(room.ziqiaoYinshiReserves[p], list[3]))
     lu.assertEquals(updates[p].yinshi.blocked, {})
     lu.assertTrue(table.contains(updates[p].yinshi.actions, "ys006"))
     lu.assertEquals(req.default_reply[p.id], { caocao, list[3] })
@@ -271,11 +271,11 @@ function Testqiao_yinshi_selection:testRenwoRedrawWithNoPairAndGuestEnabled()
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoInvalidReplyDoesNotKeepBlockedSlotsAfterReforge()
+function Testziqiao_yinshi_selection:testRenwoInvalidReplyDoesNotKeepBlockedSlotsAfterReforge()
   run(function(room, p)
     banWeiShu(room)
     room.general_pile = {}
-    room.qiaoYinshiReserves = { [p] = { lvbu } }
+    room.ziqiaoYinshiReserves = { [p] = { lvbu } }
     local session, req = request(room, { [p] = { H.ys006, xiahou, huatuo } })
     function req:getResult(player)
       if player == p then return { xiahou, huatuo } end
@@ -286,17 +286,17 @@ function Testqiao_yinshi_selection:testRenwoInvalidReplyDoesNotKeepBlockedSlotsA
     lu.assertFalse(H.renwo(p))
     lu.assertItemsEquals(session.states[p].offers[p], { huatuo, lvbu })
     lu.assertTrue(Discard.contains(room, xiahou))
-    lu.assertNil(room.qiaoYinshiReserves)
+    lu.assertNil(room.ziqiaoYinshiReserves)
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoReserveSharesOneSlotWhenBothZhaoVersionsAreBanned()
+function Testziqiao_yinshi_selection:testRenwoReserveSharesOneSlotWhenBothZhaoVersionsAreBanned()
   run(function(room)
     local standard, loyalty = id("jin003"), id("jinwei003")
     room:setBanner("all_kingdoms", { "shu", "wu", "qun", "han" })
     local settings = room.getSettings
     function room:getSettings(key)
-      if key == "disableSameConvert" or key == "qiao_guest_replacement" then return false end
+      if key == "disableSameConvert" or key == "ziqiao_guest_replacement" then return false end
       return settings(self, key)
     end
     local plan = { kept = {}, excluded = { standard, loyalty } }
@@ -309,13 +309,13 @@ function Testqiao_yinshi_selection:testRenwoReserveSharesOneSlotWhenBothZhaoVers
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoSameSlotRequiresPersonalPermissionAndEnabledPack()
+function Testziqiao_yinshi_selection:testRenwoSameSlotRequiresPersonalPermissionAndEnabledPack()
   run(function(room, owner, other)
     local standard, loyalty, wild = id("jin003"), id("jinwei003"), id("am_jinwei003")
     local settings = room.getSettings
     function room:getSettings(key)
       -- 关闭客将，避免标准版司马昭按魏客籍直接配张辽。
-      if key == "disableSameConvert" or key == "qiao_guest_replacement" then return false end
+      if key == "disableSameConvert" or key == "ziqiao_guest_replacement" then return false end
       return settings(self, key)
     end
     room:setPlayerMark(owner, H.mark, 1)
@@ -343,7 +343,7 @@ local function prepareZhaoConversion(room)
   room:setBanner("all_kingdoms", { "shu", "wu", "qun", "han" })
   local settings = room.getSettings
   function room:getSettings(key)
-    if key == "disableSameConvert" or key == "qiao_guest_replacement" then return false end
+    if key == "disableSameConvert" or key == "ziqiao_guest_replacement" then return false end
     return settings(self, key)
   end
   H.reserve(room, { kept = {}, excluded = { standard, loyalty, zhangliao } })
@@ -352,13 +352,13 @@ local function prepareZhaoConversion(room)
   return standard, loyalty
 end
 
-function Testqiao_yinshi_selection:testRenwoConvertedDefaultRequiresTwoSlotsAndPersonalPermission()
+function Testziqiao_yinshi_selection:testRenwoConvertedDefaultRequiresTwoSlotsAndPersonalPermission()
   run(function(room, p, other)
     local standard, loyalty = prepareZhaoConversion(room)
     H.take(room, standard)
     local names = { standard, zhangliao, id("shu001"), lvbu }
     room.general_pile = { id("wu003") }
-    for i = 1, 10 do table.insert(room.general_pile, "qiao_test__shu_" .. i) end
+    for i = 1, 10 do table.insert(room.general_pile, "ziqiao_test__shu_" .. i) end
     local session, req = request(room, { [p] = table.connect({ H.ys006 }, names) })
     lu.assertTrue(act(p, "ys006"))
     local state = session.states[p]
@@ -376,7 +376,7 @@ function Testqiao_yinshi_selection:testRenwoConvertedDefaultRequiresTwoSlotsAndP
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoTinyReforgeTakesPrintedCardBeforeConversion()
+function Testziqiao_yinshi_selection:testRenwoTinyReforgeTakesPrintedCardBeforeConversion()
   run(function(room, p)
     local standard, loyalty = prepareZhaoConversion(room)
     room.general_pile = {}
@@ -393,12 +393,12 @@ function Testqiao_yinshi_selection:testRenwoTinyReforgeTakesPrintedCardBeforeCon
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandidates()
+function Testziqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandidates()
   run(function(room, p, a)
     banWeiShu(room)
     local settings = room.getSettings
     function room:getSettings(key)
-      if key == "qiao_guest_replacement" then return false end
+      if key == "ziqiao_guest_replacement" then return false end
       return settings(self, key)
     end
     room.general_pile = { huatuo, lvbu }
@@ -411,8 +411,8 @@ function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandid
     lu.assertEquals(Guest.pairKingdoms(room, caocao, xiahou, nil, a), {})
     local query = { getPlayerById = function(_, i) return room:getPlayerById(i) end,
       getBanner = function(_, name) return room:getBanner(name) end }
-    lu.assertTrue(table.contains(QiaoClient.guessableKingdoms(query, p.id), "wei"))
-    lu.assertFalse(table.contains(QiaoClient.guessableKingdoms(query, a.id), "wei"))
+    lu.assertTrue(table.contains(ZiqiaoClient.guessableKingdoms(query, p.id), "wei"))
+    lu.assertFalse(table.contains(ZiqiaoClient.guessableKingdoms(query, a.id), "wei"))
     lu.assertEquals(Change.skillAvailablePool(room, { player = p, kingdoms = { "wei" } }), { caocao, xiahou })
     lu.assertEquals(Change.skillAvailablePool(room, { player = a, kingdoms = { "wei" } }), {})
     H.take(room, caocao)
@@ -424,10 +424,10 @@ function Testqiao_yinshi_selection:testRenwoBannedCardsNeverBecomeOrdinaryCandid
   end)
 end
 
-function Testqiao_yinshi_selection:testShiluConsumesRenwoReserveBeforeDiscard()
+function Testziqiao_yinshi_selection:testShiluConsumesRenwoReserveBeforeDiscard()
   run(function(room, p)
-    local S = require "packages.qiao.pkg.qiao_buchen.sunchen"
-    local skill, chosen = "qiao__skill_am_wu122_1", id("qun004")
+    local S = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.sunchen"
+    local skill, chosen = "ziqiao__skill_am_wu122_1", id("qun004")
     T.installDualGenerals(room, p, { main = id("am_wu122"), deputy = id("wu012") })
     room.current, p.phase = p, Player.Play
     room:setPlayerMark(p, H.mark, 1)
@@ -450,7 +450,7 @@ function Testqiao_yinshi_selection:testShiluConsumesRenwoReserveBeforeDiscard()
       end,
     }, function()
       local reply = FkTest.ReplyUseSkill(skill, {}, {})
-      reply.interaction_data = "qiao_shilu_change"
+      reply.interaction_data = "ziqiao_shilu_change"
       room:handleUseCardReply(p, reply)
     end)
     lu.assertEquals(p.deputyGeneral, chosen)
@@ -464,12 +464,12 @@ function Testqiao_yinshi_selection:testShiluConsumesRenwoReserveBeforeDiscard()
   end)
 end
 
-function Testqiao_yinshi_selection:testShezhaoUsesTargetGuestPermissionWithoutChangingJianji()
+function Testziqiao_yinshi_selection:testShezhaoUsesTargetGuestPermissionWithoutChangingJianji()
   run(function(room, p, target)
-    local J = require "packages.qiao.pkg.qiao_buchen.middle.recommendations"
-    local skill = "qiao__skill_wei041_2"
-    T.installDualGenerals(room, p, { main = id("wei041"), deputy = "qiao_test__wei_2", hp = 2 })
-    T.installDualGenerals(room, target, { main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", hp = 2 })
+    local J = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.middle.recommendations"
+    local skill = "ziqiao__skill_wei041_2"
+    T.installDualGenerals(room, p, { main = id("wei041"), deputy = "ziqiao_test__wei_2", hp = 2 })
+    T.installDualGenerals(room, target, { main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", hp = 2 })
     room:setBanner("all_kingdoms", { "wu", "shu", "qun", "jin" })
     room:setPlayerMark(target, H.mark, 1)
     room:setPlayerMark(p, J.mark, { huatuo })
@@ -478,7 +478,7 @@ function Testqiao_yinshi_selection:testShezhaoUsesTargetGuestPermissionWithoutCh
     room.current = p
     p:throwAllCards("h", "test")
     for _, suit in ipairs({ Card.Spade, Card.Heart, Card.Club, Card.Diamond }) do
-      room:obtainCard(p, room:printCard("qiao__slash", suit, 6), false, fk.ReasonJustMove)
+      room:obtainCard(p, room:printCard("ziqiao__slash", suit, 6), false, fk.ReasonJustMove)
     end
     lu.assertEquals(p:getHandcardNum() - p:getMaxCards(), 2)
     local asked = 0
@@ -507,7 +507,7 @@ function Testqiao_yinshi_selection:testShezhaoUsesTargetGuestPermissionWithoutCh
   end)
 end
 
-function Testqiao_yinshi_selection:testHuminCanExchangeBeforeReforgingShortOffer()
+function Testziqiao_yinshi_selection:testHuminCanExchangeBeforeReforgingShortOffer()
   run(function(room, p)
     local session, req, updates = request(room, { [p] = { H.ys002, caocao } })
     local state = session.states[p]
@@ -524,7 +524,7 @@ function Testqiao_yinshi_selection:testHuminCanExchangeBeforeReforgingShortOffer
   end)
 end
 
-function Testqiao_yinshi_selection:testTinyPoolKeepsOnlyPlayableSlots()
+function Testziqiao_yinshi_selection:testTinyPoolKeepsOnlyPlayableSlots()
   run(function(room, p)
     room.general_pile = { xiahou }
     local session, req, updates = request(room,
@@ -544,15 +544,15 @@ function Testqiao_yinshi_selection:testTinyPoolKeepsOnlyPlayableSlots()
   end)
 end
 
-function Testqiao_yinshi_selection:testHuminKeepsLastPairWhenExchangeCannotReforge()
+function Testziqiao_yinshi_selection:testHuminKeepsLastPairWhenExchangeCannotReforge()
   run(function(room, p)
     room.general_pile = {}
-    room.qiaoYinshiReserves = { [p] = { xiahou } }
+    room.ziqiaoYinshiReserves = { [p] = { xiahou } }
     local session, req = request(room, { [p] = { H.ys002, caocao } })
     local state = session.states[p]
     lu.assertFalse(act(p, "ys002", caocao))
     lu.assertEquals(state.offers[p], { H.ys002, caocao })
-    lu.assertEquals(room.qiaoYinshiReserves[p], { xiahou })
+    lu.assertEquals(room.ziqiaoYinshiReserves[p], { xiahou })
     lu.assertEquals({ room.general_pile, state.removed, Discard.list(room) }, { {}, {}, {} })
     function req:getResult() return {} end
     Draft.finish(room, session)
@@ -561,51 +561,51 @@ function Testqiao_yinshi_selection:testHuminKeepsLastPairWhenExchangeCannotRefor
   end)
 end
 
-function Testqiao_yinshi_selection:testHuminReservesReforgeUntilTimeout()
+function Testziqiao_yinshi_selection:testHuminReservesReforgeUntilTimeout()
   run(function(room, p)
     room.general_pile = { zhangliao }
-    room.qiaoYinshiReserves = { [p] = { xiahou } }
+    room.ziqiaoYinshiReserves = { [p] = { xiahou } }
     local session, req = request(room, { [p] = { H.ys002, caocao } })
     lu.assertTrue(act(p, "ys002", caocao))
     lu.assertEquals(#session.states[p].offers[p], 1)
     lu.assertEquals(room.general_pile, {})
-    lu.assertEquals(#room.qiaoYinshiReserves[p], 1)
+    lu.assertEquals(#room.ziqiaoYinshiReserves[p], 1)
     function req:getResult() return {} end
     Draft.finish(room, session)
     lu.assertItemsEquals(session.states[p].offers[p], { xiahou, zhangliao })
     lu.assertTrue(Discard.contains(room, caocao))
-    lu.assertNil(room.qiaoYinshiReserves)
+    lu.assertNil(room.ziqiaoYinshiReserves)
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoDetailBeforeEnteringRoom()
+function Testziqiao_yinshi_selection:testRenwoDetailBeforeEnteringRoom()
   local Ltk = require "packages.freekill-core.ltk.client.util"
   local clientRoom = __dofile("../../../tests/support/client_room.lua")
   local lobby = Client:new(ClientInstance.client)
   lu.assertNil(lobby.settings)
   clientRoom.run(lobby, function()
     for _, previous in ipairs({ H.ys005, H.ys004 }) do
-      lu.assertNotEquals(Ltk:getGeneralDetail(previous).skill[1].name, "qiao__skill_ys006_1")
+      lu.assertNotEquals(Ltk:getGeneralDetail(previous).skill[1].name, "ziqiao__skill_ys006_1")
       local skill = Ltk:getGeneralDetail(H.ys006).skill[1]
-      lu.assertEquals(skill.name, "qiao__skill_ys006_1")
+      lu.assertEquals(skill.name, "ziqiao__skill_ys006_1")
       lu.assertEquals(skill.description, Fk:translate(":" .. skill.name))
     end
   end)
 end
 
-function Testqiao_yinshi_selection:testRenwoDetailMatchesTheDeck()
+function Testziqiao_yinshi_selection:testRenwoDetailMatchesTheDeck()
   local Ltk = require "packages.freekill-core.ltk.client.util"
   run(function(room)
     local function description() return Ltk:getGeneralDetail(H.ys006).skill[1].description end
     lu.assertNotNil(description():find("和非禁选势力的客将", 1, true))
-    room.settings.qiao_guest_replacement = false
+    room.settings.ziqiao_guest_replacement = false
     lu.assertEquals(description(), "选将阶段，你可以移去此牌，本局你可以选择禁选势力的武将。")
-    room.settings.qiao_guest_replacement = true
+    room.settings.ziqiao_guest_replacement = true
     lu.assertNotNil(description():find("和非禁选势力的客将", 1, true))
   end)
 end
 
-function Testqiao_yinshi_selection:testPrivateDraftUpdatesAreNotForwardedToObservers()
+function Testziqiao_yinshi_selection:testPrivateDraftUpdatesAreNotForwardedToObservers()
   run(function(room, p)
     local session, _, updates = request(room, { [p] = { H.ys003, caocao, xiahou } })
     local state = session.states[p]
@@ -637,4 +637,4 @@ function Testqiao_yinshi_selection:testPrivateDraftUpdatesAreNotForwardedToObser
   end)
 end
 
-return { name = "qiao_yinshi_selection" }
+return { name = "ziqiao_yinshi_selection" }

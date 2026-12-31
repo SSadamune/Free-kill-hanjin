@@ -31,7 +31,7 @@
 
 ## 接线与验证
 
-- 所有正式技能通过 `qiaoImplemented` 登记；连环重铸为辅助入口，不增加天生技能数。
+- 所有正式技能通过 `ziqiaoImplemented` 登记；连环重铸为辅助入口，不增加天生技能数。
 - 模式安装 `shu_lieyong_bonus`、`shu_state_rule`、`shu_savage_rule`、`shu_tieqi_invalidity`，承接已建立持续效果、红牌历史与按位置失效，均随正式 `pkg/` 发布。八阵随八卦阵来源同步，暗将预亮由[公共入口](../skill-ui.md#开局预亮与技能发动请求)统一限制。
 - 公开的指定目标条件见[周仓](standard/retinue-zhoucang.md#zhoucang)。
 - 六套专项 `shu_conversion`、`shu_effects`、`shu_phases`、`shu_savage`、`shu_tieqi`、`shu_retinues` 均纳入默认套件；命令结果和修复证据集中见[共享验证记录](verification-evidence.md#shu-standard)。

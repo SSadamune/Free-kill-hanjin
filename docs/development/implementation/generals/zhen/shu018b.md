@@ -6,7 +6,7 @@
 
 ## 生息
 
-- **标识与依据** · 费祎（SHU018B，阵包），运行时 ID `qiao__skill_shu018b_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_shu018b_1.lua)和[逐将规则](../../../../rules/generals/shu018b-feiyi.md)。
+- **标识与依据** · 费祎（SHU018B，阵包），运行时 ID `ziqiao__skill_shu018b_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_shu018b_1.lua)和[逐将规则](../../../../rules/generals/shu018b-feiyi.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L4071)。
 
@@ -20,7 +20,7 @@
 
 ## 守成
 
-- **标识与依据** · 费祎（SHU018B，阵包），运行时 ID `qiao__skill_shu018b_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_shu018b_2.lua)和[逐将规则](../../../../rules/generals/shu018b-feiyi.md)。
+- **标识与依据** · 费祎（SHU018B，阵包），运行时 ID `ziqiao__skill_shu018b_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_shu018b_2.lua)和[逐将规则](../../../../rules/generals/shu018b-feiyi.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L4072)。
 

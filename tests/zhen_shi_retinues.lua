@@ -8,16 +8,16 @@
 -- 定向串行运行。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
-local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
+local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
+local Z = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_retinues"
 
-local QINGZHOU = "qiao__retinue_skill_qingzhou_jingrui"
-local LUJIANG = "qiao__retinue_skill_lujiang_shangjia"
-local QINGZHOU_GENERAL = "qiao_test__retinue_qingzhou_jingrui"
-local LUJIANG_GENERAL = "qiao_test__retinue_lujiang_shangjia"
-local QINGZHOU_DISCARD = "#qiao__retinue_skill_qingzhou_jingrui-option-discard"
-local QINGZHOU_DAMAGE = "#qiao__retinue_skill_qingzhou_jingrui-option-damage"
-local SLASH_BONUS = "qiao_lujiang_shangjia_slash_bonus-phase"
+local QINGZHOU = "ziqiao__retinue_skill_qingzhou_jingrui"
+local LUJIANG = "ziqiao__retinue_skill_lujiang_shangjia"
+local QINGZHOU_GENERAL = "ziqiao_test__retinue_qingzhou_jingrui"
+local LUJIANG_GENERAL = "ziqiao_test__retinue_lujiang_shangjia"
+local QINGZHOU_DISCARD = "#ziqiao__retinue_skill_qingzhou_jingrui-option-discard"
+local QINGZHOU_DAMAGE = "#ziqiao__retinue_skill_qingzhou_jingrui-option-damage"
+local SLASH_BONUS = "ziqiao_lujiang_shangjia_slash_bonus-phase"
 
 local function inRoom(fn)
   local result
@@ -104,7 +104,7 @@ end
 
 local function prepare()
   Fk.currentResponsePattern = nil
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   inRoom(function()
     skill_test.installBlankGenerals(room, "han")
     for _, player in ipairs(room.players) do
@@ -114,7 +114,7 @@ local function prepare()
   return room
 end
 
-Testqiao_zhen_shi_retinues = {
+Testziqiao_zhen_shi_retinues = {
   setup = prepare,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -122,18 +122,18 @@ Testqiao_zhen_shi_retinues = {
   end,
 }
 
-function Testqiao_zhen_shi_retinues:testQingzhouMinHandTargetsAndPerInstanceLimit()
+function Testziqiao_zhen_shi_retinues:testQingzhouMinHandTargetsAndPerInstanceLimit()
   local player, second, third, fourth = p(1), p(2), p(3), p(4)
-  give(player, "qiao__jink", Card.Heart, 2)
-  give(second, "qiao__jink", Card.Heart, 3)
-  give(third, "qiao__jink", Card.Heart, 4)
-  give(third, "qiao__jink", Card.Heart, 5)
-  give(fourth, "qiao__jink", Card.Heart, 6)
-  give(fourth, "qiao__jink", Card.Heart, 7)
-  give(fourth, "qiao__jink", Card.Heart, 8)
+  give(player, "ziqiao__jink", Card.Heart, 2)
+  give(second, "ziqiao__jink", Card.Heart, 3)
+  give(third, "ziqiao__jink", Card.Heart, 4)
+  give(third, "ziqiao__jink", Card.Heart, 5)
+  give(fourth, "ziqiao__jink", Card.Heart, 6)
+  give(fourth, "ziqiao__jink", Card.Heart, 7)
+  give(fourth, "ziqiao__jink", Card.Heart, 8)
   -- 全场最低必须真实为1：其余角色各留1张，不能留0张把设定目标挤出合法范围。
   for index = 5, 8 do
-    give(p(index), "qiao__jink", Card.Heart, index + 2)
+    give(p(index), "ziqiao__jink", Card.Heart, index + 2)
   end
   enterPlay(player)
 
@@ -185,7 +185,7 @@ function Testqiao_zhen_shi_retinues:testQingzhouMinHandTargetsAndPerInstanceLimi
   end)
 end
 
-function Testqiao_zhen_shi_retinues:testLujiangOwnerCountVersusInstancesAndSlashBonus()
+function Testziqiao_zhen_shi_retinues:testLujiangOwnerCountVersusInstancesAndSlashBonus()
   local player, sharedOwner = p(1), p(2)
   enterPlay(player)
   local skill = assert(Fk.skills[LUJIANG])
@@ -198,8 +198,8 @@ function Testqiao_zhen_shi_retinues:testLujiangOwnerCountVersusInstancesAndSlash
     lu.assertEquals(#R.instancesForSkill(player, LUJIANG), 2)
   end)
 
-  give(player, "qiao__jink", Card.Heart, 2)
-  give(player, "qiao__jink", Card.Heart, 3)
+  give(player, "ziqiao__jink", Card.Heart, 2)
+  give(player, "ziqiao__jink", Card.Heart, 3)
 
   local function discardAllForSkill()
     skill_test.withSkillRequests(FkTest.room, LUJIANG, {
@@ -225,7 +225,7 @@ function Testqiao_zhen_shi_retinues:testLujiangOwnerCountVersusInstancesAndSlash
     lu.assertEquals(#Z.availableInstances(player, LUJIANG, 2), 2) -- 两份实例都还有余额
   end)
 
-  give(player, "qiao__jink", Card.Heart, 4)
+  give(player, "ziqiao__jink", Card.Heart, 4)
   discardAllForSkill()
   lu.assertEquals(player:getMark(SLASH_BONUS), 2)
   lu.assertEquals(slashMax(player), 3)
@@ -233,12 +233,12 @@ function Testqiao_zhen_shi_retinues:testLujiangOwnerCountVersusInstancesAndSlash
     lu.assertEquals(#Z.availableInstances(player, LUJIANG, 2), 1) -- 第一份已用满，第二份仍有
   end)
 
-  give(player, "qiao__jink", Card.Heart, 5)
+  give(player, "ziqiao__jink", Card.Heart, 5)
   discardAllForSkill()
   lu.assertEquals(player:getMark(SLASH_BONUS), 3)
   lu.assertEquals(slashMax(player), 4)
 
-  give(player, "qiao__jink", Card.Heart, 6)
+  give(player, "ziqiao__jink", Card.Heart, 6)
   discardAllForSkill()
   lu.assertEquals(player:getMark(SLASH_BONUS), 4)
   lu.assertEquals(slashMax(player), 5)
@@ -249,21 +249,21 @@ function Testqiao_zhen_shi_retinues:testLujiangOwnerCountVersusInstancesAndSlash
     lu.assertFalse(Z.canUse(player, LUJIANG, 2))
     lu.assertFalse(skill:canUse(player))
   end)
-  give(player, "qiao__jink", Card.Heart, 7)
+  give(player, "ziqiao__jink", Card.Heart, 7)
   inRoom(function()
     lu.assertFalse(skill:canUse(player), "达到角色数×实例数上限后不能继续发动")
   end)
 end
 
-function Testqiao_zhen_shi_retinues:testClientCanUseReadsPublicSummaryOnly()
+function Testziqiao_zhen_shi_retinues:testClientCanUseReadsPublicSummaryOnly()
   local player, sharedOwner, third = p(1), p(2), p(3)
-  give(player, "qiao__jink", Card.Heart, 2) -- 手牌数≠装备数
-  give(sharedOwner, "qiao__jink", Card.Heart, 3)
-  give(sharedOwner, "qiao__jink", Card.Heart, 4)
-  give(third, "qiao__jink", Card.Heart, 5)
+  give(player, "ziqiao__jink", Card.Heart, 2) -- 手牌数≠装备数
+  give(sharedOwner, "ziqiao__jink", Card.Heart, 3)
+  give(sharedOwner, "ziqiao__jink", Card.Heart, 4)
+  give(third, "ziqiao__jink", Card.Heart, 5)
   -- 其余角色各1张，使全场最低真实为1，p2的2张才被排除。
   for index = 4, 8 do
-    give(p(index), "qiao__jink", Card.Heart, index + 4)
+    give(p(index), "ziqiao__jink", Card.Heart, index + 4)
   end
   enterPlay(player)
   inRoom(function()
@@ -291,7 +291,7 @@ function Testqiao_zhen_shi_retinues:testClientCanUseReadsPublicSummaryOnly()
   end)
 end
 
-function Testqiao_zhen_shi_retinues:testLujiangSlashBonusPersistsAfterWingLoss()
+function Testziqiao_zhen_shi_retinues:testLujiangSlashBonusPersistsAfterWingLoss()
   local player = p(1)
   enterPlay(player)
   local skill = assert(Fk.skills[LUJIANG])
@@ -299,8 +299,8 @@ function Testqiao_zhen_shi_retinues:testLujiangSlashBonusPersistsAfterWingLoss()
   inRoom(function()
     instance = R.grant(player, { general = LUJIANG_GENERAL, skill = LUJIANG })
   end)
-  give(player, "qiao__jink", Card.Heart, 2)
-  give(player, "qiao__jink", Card.Heart, 3)
+  give(player, "ziqiao__jink", Card.Heart, 2)
+  give(player, "ziqiao__jink", Card.Heart, 3)
 
   skill_test.withSkillRequests(FkTest.room, LUJIANG, {
     askToDiscard = function(self, who, params, original)
@@ -327,7 +327,7 @@ function Testqiao_zhen_shi_retinues:testLujiangSlashBonusPersistsAfterWingLoss()
   lu.assertEquals(slashMax(player), 2, "失去翼从后已建立的【杀】次数加成仍有效")
 end
 
-function Testqiao_zhen_shi_retinues:testClientAvailabilityAfterUsedInstanceRemoval()
+function Testziqiao_zhen_shi_retinues:testClientAvailabilityAfterUsedInstanceRemoval()
   local player = p(1)
   enterPlay(player)
   local skill = assert(Fk.skills[LUJIANG])
@@ -353,9 +353,9 @@ function Testqiao_zhen_shi_retinues:testClientAvailabilityAfterUsedInstanceRemov
   end
 
   -- 仅 p1 拥有（X=1），两份实例各一次。用掉第一份后其已用数为1、第二份为0。
-  give(player, "qiao__jink", Card.Heart, 2)
+  give(player, "ziqiao__jink", Card.Heart, 2)
   discardOne()
-  give(player, "qiao__jink", Card.Heart, 3)
+  give(player, "ziqiao__jink", Card.Heart, 3)
   inRoom(function()
     lu.assertEquals(Z.publicUsedList(player, LUJIANG), { 1, 0 })
     lu.assertTrue(R.remove(player, first.id))
@@ -374,7 +374,7 @@ function Testqiao_zhen_shi_retinues:testClientAvailabilityAfterUsedInstanceRemov
   end)
 end
 
-function Testqiao_zhen_shi_retinues:testLujiangOwnerCountExcludesDeadCharacters()
+function Testziqiao_zhen_shi_retinues:testLujiangOwnerCountExcludesDeadCharacters()
   local player, other = p(1), p(2)
   enterPlay(player)
   inRoom(function()
@@ -388,4 +388,4 @@ function Testqiao_zhen_shi_retinues:testLujiangOwnerCountExcludesDeadCharacters(
   end)
 end
 
-return { name = "qiao_zhen_shi_retinues" }
+return { name = "ziqiao_zhen_shi_retinues" }

@@ -2,9 +2,9 @@ local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
 
-local caorui = "qiao_heg__wei037"
-local xinggong = "qiao__skill_wei037_1"
-local huikuo = "qiao__skill_wei037_2"
+local caorui = "ziqiao_heg__wei037"
+local xinggong = "ziqiao__skill_wei037_1"
+local huikuo = "ziqiao__skill_wei037_2"
 
 local function run(fn)
   local finished = false
@@ -16,25 +16,25 @@ local function run(fn)
   lu.assertTrue(finished)
 end
 
-Testqiao_fa = {
+Testziqiao_fa = {
   setup = function()
-    rooms.createRoom { mode = "qiao_heg_mode", realSelection = true,
-      settings = { qiao_faction_ban_enabled = false } }
+    rooms.createRoom { mode = "ziqiao_heg_mode", realSelection = true,
+      settings = { ziqiao_faction_ban_enabled = false } }
     run(function(room, cao)
       fixture.installBlankGenerals(room, { "wei", "wei", "wei", "wei", "shu" })
-      fixture.installDualGenerals(room, cao, { main = caorui, deputy = "qiao_test__wei_2" })
+      fixture.installDualGenerals(room, cao, { main = caorui, deputy = "ziqiao_test__wei_2" })
       room.current, cao.phase = cao, Player.Play
     end)
   end,
   tearDown = rooms.clearRoom,
 }
-local T = Testqiao_fa
+local T = Testziqiao_fa
 
 function T:testCaoruiRegistration()
   run(function(room, cao)
     local g = Fk.generals[caorui]
     lu.assertEquals({ g.package.name, g.prefix, g.trueName, g.kingdom, g.hp },
-      { "qiao_bingqing", "qiao_prefix_fa", "曹叡", "wei", 3 })
+      { "ziqiao_bingqing", "ziqiao_prefix_fa", "曹叡", "wei", 3 })
     lu.assertEquals(Fk:translate(g.prefix), "发")
     lu.assertFalse(table.contains(room.disabled_packs, g.package.name))
     lu.assertTrue(Fk:canUseGeneral(caorui))
@@ -46,7 +46,7 @@ end
 local function chooseXinggong(room, choice)
   local reply
   clientRoom.run(room, function(players)
-    local board = Fk:getBoardGame("qiao_heg_mode")
+    local board = Fk:getBoardGame("ziqiao_heg_mode")
     local client = board.client_klass:new(ClientInstance.client)
     local handler = client.request_handlers.PlayCard:new(players[1])
     handler:setup()
@@ -80,7 +80,7 @@ function T:testXinggongAsksEachEligibleAllyIncludingSelf()
         table.insert(asked, who.id)
         return who ~= declines
       end,
-    }, function() chooseXinggong(room, "qiao-xinggong-chain") end)
+    }, function() chooseXinggong(room, "ziqiao-xinggong-chain") end)
     lu.assertEquals(asked, { cao.id, accepts.id, declines.id })
     lu.assertTrue(cao.chained and accepts.chained and chained.chained)
     lu.assertFalse(declines.chained)
@@ -99,7 +99,7 @@ function T:testXinggongResetsOnlyChain()
     cao:setChainState(true)
     cao:turnOver()
     local hand = cao:getHandcardNum()
-    chooseXinggong(room, "qiao-xinggong-reset")
+    chooseXinggong(room, "ziqiao-xinggong-reset")
     lu.assertFalse(cao.chained)
     lu.assertFalse(cao.faceup)
     lu.assertEquals(cao:getHandcardNum(), hand)
@@ -114,11 +114,11 @@ function T:testHiddenXinggongOptionsUseCurrentAllegiance()
     local who = backend:getPlayers():at(seat - 1)
     ClientInstance:addPlayer({ who:getId(), who:getScreenName(), who:getAvatar(), true, 0 })
   end
-  rooms.createRoom { mode = "qiao_heg_mode", backend = backend, realSelection = true,
-    settings = { qiao_faction_ban_enabled = false } }
+  rooms.createRoom { mode = "ziqiao_heg_mode", backend = backend, realSelection = true,
+    settings = { ziqiao_faction_ban_enabled = false } }
   run(function(room, cao)
     fixture.installBlankGenerals(room, { "wei", "wei", "wei", "wei", "shu" })
-    fixture.installDualGenerals(room, cao, { main = caorui, deputy = "qiao_test__wei_2" })
+    fixture.installDualGenerals(room, cao, { main = caorui, deputy = "ziqiao_test__wei_2" })
     cao:hideGeneral(false)
     cao:hideGeneral(true)
     room:setPlayerProperty(cao, "kingdom", "unknown")
@@ -127,7 +127,7 @@ function T:testHiddenXinggongOptionsUseCurrentAllegiance()
 
     local function expectOptions(expected)
       clientRoom.run(room, function(players)
-        local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+        local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
         local handler = client.request_handlers.PlayCard:new(players[1])
         handler:setup()
         lu.assertTrue(handler:skillButtonValidity(xinggong))
@@ -138,11 +138,11 @@ function T:testHiddenXinggongOptionsUseCurrentAllegiance()
     end
 
     -- 未定势力时，即便明置有名额也不能预先把魏角色当作同势力。
-    expectOptions({ "qiao-xinggong-reset" })
-    fixture.installDualGenerals(room, room.players[5], { main = "qiao_test__wei_1", deputy = "qiao_test__wei_2" })
-    expectOptions({ "qiao-xinggong-reset" })
+    expectOptions({ "ziqiao-xinggong-reset" })
+    fixture.installDualGenerals(room, room.players[5], { main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2" })
+    expectOptions({ "ziqiao-xinggong-reset" })
     cao:setChainState(false)
-    expectOptions({ "qiao-xinggong-chain" })
+    expectOptions({ "ziqiao-xinggong-chain" })
     cao:revealGeneral(false)
     lu.assertEquals(cao.kingdom, "wild", "四魏已明置，第五人曹叡明置时应转野")
   end)
@@ -177,7 +177,7 @@ local function judgeForOutsider(suit)
         else
           room:damage { from = outsider, to = ally, damage = 2 }
         end
-        local top = room:printCard("qiao__slash", suit, 7)
+        local top = room:printCard("ziqiao__slash", suit, 7)
         room:moveCards { ids = { top.id }, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut }
       end)
       lu.assertEquals(asks, 1)
@@ -199,7 +199,7 @@ end
 
 function T:testHuikuoExcludesLostHpPreventedDamageAndOtherFactions()
   run(function(room, cao, ally, _, _, outsider)
-    local armor = room:printCard("qiao__peace_spell", Card.Heart, 3)
+    local armor = room:printCard("ziqiao__peace_spell", Card.Heart, 3)
     room:moveCardTo(armor, Card.PlayerEquip, ally, fk.ReasonJustMove)
     local allyHp = ally.hp
     fixture.withSkillRequests(room, huikuo, {
@@ -217,4 +217,4 @@ function T:testHuikuoExcludesLostHpPreventedDamageAndOtherFactions()
   end)
 end
 
-return { name = "qiao_fa" }
+return { name = "ziqiao_fa" }

@@ -1,12 +1,12 @@
 -- QUN024 张任：正式登记、穿心分支及龙飞共享实例回归。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_qun2"
-local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
-local L = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_longfei"
-local C = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
-local Sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_qun2"
+local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
+local L = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_longfei"
+local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
+local Sources = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instance_sources"
 
 local function inRoom(fn)
   local result
@@ -16,26 +16,26 @@ end
 local function p(n) return FkTest.room.players[n] end
 
 local function setupWithSettings(settings)
-  local room = support.createRoom { mode = "qiao_heg_mode", realSelection = true, settings = settings }
+  local room = support.createRoom { mode = "ziqiao_heg_mode", realSelection = true, settings = settings }
   inRoom(function() skill_test.installBlankGenerals(room, {"han","han","han","han","qun","qun","qun","qun"}) end)
 end
 
-Testqiao_qun024_zhangren = {
+Testziqiao_qun024_zhangren = {
   setup = function() setupWithSettings() end,
   tearDown = support.clearRoom,
 }
 
-Testqiao_qun024_zhangren_metadata = {}
+Testziqiao_qun024_zhangren_metadata = {}
 
-function Testqiao_qun024_zhangren_metadata:testDataFragment()
+function Testziqiao_qun024_zhangren_metadata:testDataFragment()
   local general = DATA.generals[1]
-  lu.assertEquals(general.id, "qiao_heg__qun024")
+  lu.assertEquals(general.id, "ziqiao_heg__qun024")
   lu.assertEquals(DATA.skillCount, 2)
-  lu.assertNotNil(Fk.generals["qiao_heg__qun024"], "正式将池尚未合入 QUN024")
+  lu.assertNotNil(Fk.generals["ziqiao_heg__qun024"], "正式将池尚未合入 QUN024")
 end
 
-function Testqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
-  local allowed = "qiao_heg__retinue_xiyuanjun"
+function Testziqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
+  local allowed = "ziqiao_heg__retinue_xiyuanjun"
   local disabled = {}
   for name in pairs(C.retinues) do
     if name ~= allowed then table.insert(disabled, name) end
@@ -44,12 +44,12 @@ function Testqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
   setupWithSettings { disabledGenerals = disabled }
   local room, holder, victim = FkTest.room, p(1), p(2)
   inRoom(function()
-    room:handleAddLoseSkills(holder, "qiao__skill_qun024_1", nil, false, true)
-    local transform = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_chuanxin"
-    lu.assertFalse(transform.replaceDeputy(room, victim, "qiao_heg__retinue_zhoucang", "test"))
+    room:handleAddLoseSkills(holder, "ziqiao__skill_qun024_1", nil, false, true)
+    local transform = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_chuanxin"
+    lu.assertFalse(transform.replaceDeputy(room, victim, "ziqiao_heg__retinue_zhoucang", "test"))
   end)
   local offered, decision
-  skill_test.withSkillRequests(room, "qiao__skill_qun024_1", {
+  skill_test.withSkillRequests(room, "ziqiao__skill_qun024_1", {
     askToSkillInvoke = function() return true end,
     askToChoice = function(_, who, params)
       if who == victim then decision = params; return "refuse" end
@@ -57,7 +57,7 @@ function Testqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
       return Sources.skillFor(allowed)
     end,
   }, function()
-    inRoom(function() room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("qiao__slash") } end)
+    inRoom(function() room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") } end)
   end)
   lu.assertEquals(offered, { Sources.skillFor(allowed) })
   lu.assertTrue(decision.detailed)
@@ -67,30 +67,30 @@ function Testqiao_qun024_zhangren:testChuanxinOnlyOffersEnabledRetinues()
   lu.assertStrContains(Fk:translate(":" .. decision.all_choices[1]), "一名角色的一张手牌")
   lu.assertStrContains(Fk:translate(decision.prompt), "此伤害+1且张任本局拥有此翼从")
   lu.assertEquals(R.count(holder), 1)
-  lu.assertTrue(holder:hasSkill("qiao__retinue_skill_xiyuanjun"))
+  lu.assertTrue(holder:hasSkill("ziqiao__retinue_skill_xiyuanjun"))
 end
 
-function Testqiao_qun024_zhangren:testChuanxinPublishesOnlyUnusedOrdinaryRetinues()
+function Testziqiao_qun024_zhangren:testChuanxinPublishesOnlyUnusedOrdinaryRetinues()
   local disabled = {}
   for name in pairs(C.retinues) do
-    if name:startsWith("qiao_test__") then table.insert(disabled, name) end
+    if name:startsWith("ziqiao_test__") then table.insert(disabled, name) end
   end
   support.clearRoom()
   setupWithSettings { disabledGenerals = disabled }
   local room, holder, victim, existing = FkTest.room, p(1), p(2), p(3)
-  local occupied = "qiao_heg__retinue_xiyuanjun"
+  local occupied = "ziqiao_heg__retinue_xiyuanjun"
   local logs, choices = {}, {}
   local original = room.sendLog
   room.sendLog = function(self, log)
-    if log.type:startsWith("#QiaoChuanxin") then table.insert(logs, log) end
+    if log.type:startsWith("#ZiqiaoChuanxin") then table.insert(logs, log) end
     return original(self, log)
   end
   inRoom(function()
-    room:handleAddLoseSkills(holder, "qiao__skill_qun024_1", nil, false, true)
+    room:handleAddLoseSkills(holder, "ziqiao__skill_qun024_1", nil, false, true)
     room:changeHero(existing, occupied, false, true, false, false, false)
     victim.hp = 5
   end)
-  skill_test.withSkillRequests(room, "qiao__skill_qun024_1", {
+  skill_test.withSkillRequests(room, "ziqiao__skill_qun024_1", {
     askToSkillInvoke = function() return true end,
     askToChoice = function(_, who, params)
       if who == victim then return "refuse" end
@@ -98,7 +98,7 @@ function Testqiao_qun024_zhangren:testChuanxinPublishesOnlyUnusedOrdinaryRetinue
       lu.assertTrue(params.detailed)
       lu.assertFalse(params.cancelable, "穿心亮出候选后必须选择一种翼从")
       local reveal = logs[#logs]
-      lu.assertEquals(reveal.type, "#QiaoChuanxinReveal3")
+      lu.assertEquals(reveal.type, "#ZiqiaoChuanxinReveal3")
       local generals = { reveal.arg, reveal.arg2, reveal.arg3 }
       lu.assertEquals(params.choices, table.map(generals, Sources.skillFor))
       for _, choice in ipairs(params.choices) do
@@ -115,38 +115,38 @@ function Testqiao_qun024_zhangren:testChuanxinPublishesOnlyUnusedOrdinaryRetinue
   }, function()
     inRoom(function()
       for _ = 1, 2 do
-        room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("qiao__slash") }
+        room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") }
       end
     end)
   end)
   room.sendLog = original
   lu.assertEquals(#logs, 4)
-  lu.assertEquals(logs[2].type, "#QiaoChuanxinChosen")
+  lu.assertEquals(logs[2].type, "#ZiqiaoChuanxinChosen")
   lu.assertEquals(logs[2].arg, choices[1])
   lu.assertEquals(logs[4].arg, choices[2])
   lu.assertEquals(R.count(holder), 2)
 end
 
-function Testqiao_qun024_zhangren:testLongfeiSharesOwnInstancesWithoutRecursion()
+function Testziqiao_qun024_zhangren:testLongfeiSharesOwnInstancesWithoutRecursion()
   local holder, mate = p(1), p(2)
   inRoom(function()
     FkTest.room:handleAddLoseSkills(holder, L.LONG_FEI, nil, false, true)
     local first = R.grant(holder, {
-      general = "qiao_heg__retinue_xiyuanjun",
-      skill = "qiao__retinue_skill_xiyuanjun",
+      general = "ziqiao_heg__retinue_xiyuanjun",
+      skill = "ziqiao__retinue_skill_xiyuanjun",
       origin = "granted",
     })
     local second = R.grant(holder, {
-      general = "qiao_heg__retinue_huweijun",
-      skill = "qiao__retinue_skill_huweijun",
+      general = "ziqiao_heg__retinue_huweijun",
+      skill = "ziqiao__retinue_skill_huweijun",
       origin = "granted",
     })
     lu.assertNotNil(first)
     lu.assertNotNil(second)
     L.ensureRule(FkTest.room)
     L.refresh(FkTest.room)
-    lu.assertTrue(mate:hasSkill("qiao__retinue_skill_xiyuanjun"))
-    lu.assertTrue(mate:hasSkill("qiao__retinue_skill_huweijun"))
+    lu.assertTrue(mate:hasSkill("ziqiao__retinue_skill_xiyuanjun"))
+    lu.assertTrue(mate:hasSkill("ziqiao__retinue_skill_huweijun"))
     lu.assertEquals(R.count(mate), 2, "两份共享实例应各算一份")
     local derived = table.find(SkillStatus.forPlayer(mate), function(entry) return entry.action == "derivedSkills" end)
     lu.assertEquals(#derived.skills, 2)
@@ -167,10 +167,10 @@ function Testqiao_qun024_zhangren:testLongfeiSharesOwnInstancesWithoutRecursion(
   end)
 end
 
-function Testqiao_qun024_zhangren:testChuanxinDiscardsReplacedDeputy()
+function Testziqiao_qun024_zhangren:testChuanxinDiscardsReplacedDeputy()
   local room, holder, victim = FkTest.room, p(1), p(2)
-  local id = "qiao__skill_qun024_1"
-  local discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
+  local id = "ziqiao__skill_qun024_1"
+  local discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_discard"
   local old = victim.deputyGeneral
   inRoom(function()
     room:handleAddLoseSkills(holder, id, nil, false, true)
@@ -184,7 +184,7 @@ function Testqiao_qun024_zhangren:testChuanxinDiscardsReplacedDeputy()
     end,
   }, function()
     inRoom(function()
-      room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("qiao__slash") }
+      room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") }
     end)
   end)
   lu.assertTrue(C.isRetinue(victim.deputyGeneral))
@@ -193,9 +193,9 @@ function Testqiao_qun024_zhangren:testChuanxinDiscardsReplacedDeputy()
   lu.assertFalse(table.contains(room.general_pile, old))
 end
 
-function Testqiao_qun024_zhangren:testChuanxinCanReplaceAnotherDeputyAfterSuccess()
+function Testziqiao_qun024_zhangren:testChuanxinCanReplaceAnotherDeputyAfterSuccess()
   local room, holder = FkTest.room, p(1)
-  local id = "qiao__skill_qun024_1"
+  local id = "ziqiao__skill_qun024_1"
   inRoom(function()
     room:handleAddLoseSkills(holder, id, nil, false, true)
     skill_test.withSkillRequests(room, id, {
@@ -206,7 +206,7 @@ function Testqiao_qun024_zhangren:testChuanxinCanReplaceAnotherDeputyAfterSucces
       end,
     }, function()
       for _, victim in ipairs({ p(2), p(3) }) do
-        room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("qiao__slash") }
+        room:useCard { from = holder, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") }
         lu.assertTrue(C.isRetinue(victim.deputyGeneral))
         lu.assertEquals(R.count(holder), 0)
       end
@@ -215,66 +215,66 @@ function Testqiao_qun024_zhangren:testChuanxinCanReplaceAnotherDeputyAfterSucces
   end)
 end
 
-function Testqiao_qun024_zhangren:testChuanxinSoldierMustUseOtherwise()
+function Testziqiao_qun024_zhangren:testChuanxinSoldierMustUseOtherwise()
  local room=FkTest.room
  local me,victim=p(1),p(2)
  inRoom(function()
-  room:handleAddLoseSkills(me,"qiao__skill_qun024_1",nil,false,true)
-  room:changeHero(victim,"qiao_heg__retinue_xiyuanjun",false,true,false,false,false)
-  room:setPlayerMark(victim,"__heg_deputy","qiao_heg__retinue_xiyuanjun")
+  room:handleAddLoseSkills(me,"ziqiao__skill_qun024_1",nil,false,true)
+  room:changeHero(victim,"ziqiao_heg__retinue_xiyuanjun",false,true,false,false,false)
+  room:setPlayerMark(victim,"__heg_deputy","ziqiao_heg__retinue_xiyuanjun")
  end)
- skill_test.withSkillRequests(room,"qiao__skill_qun024_1",{
+ skill_test.withSkillRequests(room,"ziqiao__skill_qun024_1",{
   askToSkillInvoke=function() return true end,
   askToChoice=function(self,who,params) return params.choices[1] end,
  },function()
-  inRoom(function() room:useCard { from = me, tos = { victim }, card = Fk:cloneCard("qiao__slash") } end)
+  inRoom(function() room:useCard { from = me, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") } end)
  end)
  lu.assertEquals(victim.hp,victim.maxHp-2)
- lu.assertEquals(victim.deputyGeneral,"qiao_heg__retinue_xiyuanjun")
+ lu.assertEquals(victim.deputyGeneral,"ziqiao_heg__retinue_xiyuanjun")
  lu.assertEquals(R.count(me),1)
 end
-function Testqiao_qun024_zhangren:testChuanxinLordDeputyUsesOtherwise()
+function Testziqiao_qun024_zhangren:testChuanxinLordDeputyUsesOtherwise()
  local room=FkTest.room
  local me,victim=p(1),p(2)
- local LORD="qiao_heg__em_shu001"
+ local LORD="ziqiao_heg__em_shu001"
  inRoom(function()
-  room:handleAddLoseSkills(me,"qiao__skill_qun024_1",nil,false,true)
+  room:handleAddLoseSkills(me,"ziqiao__skill_qun024_1",nil,false,true)
   room:changeHero(victim,LORD,false,true,false,false,false)
   room:setPlayerMark(victim,"__heg_deputy",LORD)
   victim:hideGeneral(true)
  end)
- local Transform=require "packages.qiao.pkg.qiao_generals.util.zhen_shi_chuanxin"
+ local Transform=require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_chuanxin"
  inRoom(function()
-  lu.assertFalse(Transform.replaceDeputy(room,victim,"qiao_heg__retinue_xiyuanjun","test"))
+  lu.assertFalse(Transform.replaceDeputy(room,victim,"ziqiao_heg__retinue_xiyuanjun","test"))
   lu.assertEquals(victim.deputyGeneral,"anjiang")
   lu.assertEquals(victim:getMark("__heg_deputy"),LORD)
  end)
- skill_test.withSkillRequests(room,"qiao__skill_qun024_1",{
+ skill_test.withSkillRequests(room,"ziqiao__skill_qun024_1",{
   askToSkillInvoke=function() return true end,
   askToChoice=function(self,who,params) return params.choices[1] end,
  },function()
-  inRoom(function() room:useCard { from = me, tos = { victim }, card = Fk:cloneCard("qiao__slash") } end)
+  inRoom(function() room:useCard { from = me, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") } end)
  end)
  lu.assertEquals(victim.hp,victim.maxHp-2)
  lu.assertEquals(victim.deputyGeneral,"anjiang")
  lu.assertEquals(victim:getMark("__heg_deputy"),LORD)
  lu.assertEquals(R.count(me),1)
 end
-function Testqiao_qun024_zhangren:testHiddenDeputyChangesWithoutReveal()
+function Testziqiao_qun024_zhangren:testHiddenDeputyChangesWithoutReveal()
  local room=FkTest.room
  local victim=p(2)
  inRoom(function()
   victim:hideGeneral(true)
   lu.assertEquals(victim.deputyGeneral,"anjiang")
-  local Transform=require "packages.qiao.pkg.qiao_generals.util.zhen_shi_chuanxin"
-  lu.assertTrue(Transform.replaceDeputy(room,victim,"qiao_heg__retinue_xiyuanjun","test"))
-  lu.assertEquals(victim.deputyGeneral,"qiao_heg__retinue_xiyuanjun")
+  local Transform=require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_chuanxin"
+  lu.assertTrue(Transform.replaceDeputy(room,victim,"ziqiao_heg__retinue_xiyuanjun","test"))
+  lu.assertEquals(victim.deputyGeneral,"ziqiao_heg__retinue_xiyuanjun")
  end)
 end
 
 local function countChuanxinRequests(use)
   local room, holder = FkTest.room, p(1)
-  local id, calls = "qiao__skill_qun024_1", 0
+  local id, calls = "ziqiao__skill_qun024_1", 0
   inRoom(function()
     room:handleAddLoseSkills(holder, id, nil, false, true)
     skill_test.withSkillRequests(room, id, {
@@ -288,10 +288,10 @@ local function countChuanxinRequests(use)
   return calls
 end
 
-function Testqiao_qun024_zhangren:testChuanxinDuelOnlyForCardUser()
+function Testziqiao_qun024_zhangren:testChuanxinDuelOnlyForCardUser()
   local calls = countChuanxinRequests(function(room, holder, other)
     local before = other.hp
-    local slash = room:printCard("qiao__slash", Card.Spade, 7)
+    local slash = room:printCard("ziqiao__slash", Card.Spade, 7)
     room:obtainCard(holder, slash, false, fk.ReasonJustMove)
     skill_test.withSkillRequests(room, "slash", {
       askToResponse = function(r, who, params, original)
@@ -301,7 +301,7 @@ function Testqiao_qun024_zhangren:testChuanxinDuelOnlyForCardUser()
         end
       end,
     }, function()
-      room:useCard { from = other, tos = { holder }, card = Fk:cloneCard("qiao__duel") }
+      room:useCard { from = other, tos = { holder }, card = Fk:cloneCard("ziqiao__duel") }
     end)
     lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
     lu.assertEquals(other.hp, before - 1)
@@ -309,29 +309,29 @@ function Testqiao_qun024_zhangren:testChuanxinDuelOnlyForCardUser()
   lu.assertEquals(calls, 0, "张任打出【杀】反胜时不是【决斗】使用者")
 end
 
-function Testqiao_qun024_zhangren:testChuanxinOwnDuel()
+function Testziqiao_qun024_zhangren:testChuanxinOwnDuel()
   local calls = countChuanxinRequests(function(room, holder, other)
     local before = other.hp
     skill_test.withSkillRequests(room, "slash", {
       askToResponse = function() return nil end,
     }, function()
-      room:useCard { from = holder, tos = { other }, card = Fk:cloneCard("qiao__duel") }
+      room:useCard { from = holder, tos = { other }, card = Fk:cloneCard("ziqiao__duel") }
     end)
     lu.assertEquals(other.hp, before - 1)
   end)
   lu.assertEquals(calls, 1)
 end
 
-function Testqiao_qun024_zhangren:testChuanxinIgnoresChainedDamage()
+function Testziqiao_qun024_zhangren:testChuanxinIgnoresChainedDamage()
   local calls = countChuanxinRequests(function(room, holder, target, chained)
     local before, chainedBefore = target.hp, chained.hp
     target:setChainState(true)
     chained:setChainState(true)
-    room:useCard { from = holder, tos = { target }, card = Fk:cloneCard("qiao__fire__slash") }
+    room:useCard { from = holder, tos = { target }, card = Fk:cloneCard("ziqiao__fire__slash") }
     lu.assertEquals(target.hp, before - 1)
     lu.assertEquals(chained.hp, chainedBefore - 1)
   end)
   lu.assertEquals(calls, 1, "只询问直接受到火【杀】伤害的目标")
 end
 
-return { name = "qiao_qun024_zhangren" }, { name = "qiao_qun024_zhangren_metadata" }
+return { name = "ziqiao_qun024_zhangren" }, { name = "ziqiao_qun024_zhangren_metadata" }

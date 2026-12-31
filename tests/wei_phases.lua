@@ -10,21 +10,21 @@ local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 local ReqUseCard = require "ltk.core.request_type.use_card"
 
-local QG = "qiao__skill_wei007_1"
-local LS = "qiao__skill_wei007_2"
-local SS = "qiao__skill_wei008_1"
-local SB = "qiao__skill_wei008_2"
-local QB = "qiao__skill_wei009_1"
-local DL = "qiao__skill_wei010_1"
-local LZ = "qiao__skill_wei011_2"
-local QZ = "qiao__skill_wei006_1"
-local W = require "packages.qiao.pkg.qiao_generals.util.wei_phases"
-local GRANT_MARK = "qiao__skill_wei006_1_granted"
+local QG = "ziqiao__skill_wei007_1"
+local LS = "ziqiao__skill_wei007_2"
+local SS = "ziqiao__skill_wei008_1"
+local SB = "ziqiao__skill_wei008_2"
+local QB = "ziqiao__skill_wei009_1"
+local DL = "ziqiao__skill_wei010_1"
+local LZ = "ziqiao__skill_wei011_2"
+local QZ = "ziqiao__skill_wei006_1"
+local W = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.wei_phases"
+local GRANT_MARK = "ziqiao__skill_wei006_1_granted"
 
 local DEFAULT_KINGDOMS = { "wei", "wei", "wei", "wei", "wei", "wei", "wei", "wei" }
 local probeSerial = 0
 
-Testqiao_wei_phases = {}
+Testziqiao_wei_phases = {}
 
 local function inRoom(fn)
   local result
@@ -95,8 +95,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       pl:revealGeneral(false, true)
       pl:revealGeneral(true, true)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       pl.kingdom = kingdom
       room:setPlayerProperty(pl, "kingdom", kingdom)
       room:setPlayerMark(pl, "__heg_general", pl.general)
@@ -118,7 +118,7 @@ local function setHero(room, player, general, deputy)
     player:revealGeneral(false, true)
     player:revealGeneral(true, true)
     room:changeHero(player, general, true, false, false, false, false)
-    room:changeHero(player, deputy or "qiao_test__wei_2", true, true, false, false, false)
+    room:changeHero(player, deputy or "ziqiao_test__wei_2", true, true, false, false, false)
     player.kingdom = "wei"
     room:setPlayerProperty(player, "kingdom", "wei")
     room:setPlayerMark(player, "__heg_general", general)
@@ -147,21 +147,21 @@ end
 local function prepare()
   -- 客户端响应 pattern 是全局状态；每个用例从干净窗口开始。
   Fk.currentResponsePattern = nil
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   initializeGenerals(room)
   return room
 end
 
-Testqiao_wei_phases.setup = function() prepare() end
-Testqiao_wei_phases.tearDown = support.clearRoom
+Testziqiao_wei_phases.setup = function() prepare() end
+Testziqiao_wei_phases.tearDown = support.clearRoom
 
 --- 同时记录判定牌的弃置和取得路径，避免只核对最终手牌。
 ---@param room Room
 ---@param expected table
 local function installObtainProbe(room, expected)
   probeSerial = probeSerial + 1
-  local key = "__qiao_wei_phase_obtain_" .. probeSerial
-  local skel = fk.CreateSkill { name = "#qiao_wei_phase_obtain_" .. probeSerial }
+  local key = "__ziqiao_wei_phase_obtain_" .. probeSerial
+  local skel = fk.CreateSkill { name = "#ziqiao_wei_phase_obtain_" .. probeSerial }
   skel:addEffect(fk.AfterCardsMove, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -194,16 +194,16 @@ end
 
 -- 洛神 ---------------------------------------------------------------------
 
-function Testqiao_wei_phases:testLuoshenObtainsAllBlackJudgedCardsInOneMove()
+function Testziqiao_wei_phases:testLuoshenObtainsAllBlackJudgedCardsInOneMove()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei007")
+  setHero(room, p1(), "ziqiao_heg__wei007")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
   -- 判定顺序：黑桃、梅花、红桃。前两次黑色后各询问一次是否重复。
   local judged = seedDrawPile(room, {
-    { "qiao__jink", Card.Heart, 2 },
-    { "qiao__jink", Card.Club, 4 },
-    { "qiao__jink", Card.Spade, 3 },
+    { "ziqiao__jink", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Club, 4 },
+    { "ziqiao__jink", Card.Spade, 3 },
   })
   local expected = { player = p1(), skill = LS, count = 0, judged = judged, discarded = {}, fromAreas = {} }
   installObtainProbe(room, expected)
@@ -224,12 +224,12 @@ function Testqiao_wei_phases:testLuoshenObtainsAllBlackJudgedCardsInOneMove()
   lu.assertEquals(p1():usedSkillTimes(LS, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_phases:testLuoshenMayStopAfterBlack()
+function Testziqiao_wei_phases:testLuoshenMayStopAfterBlack()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei007")
+  setHero(room, p1(), "ziqiao_heg__wei007")
   setHand(room, p1(), {})
   local ids = seedDrawPile(room, {
-    { "qiao__jink", Card.Heart, 2 }, { "qiao__jink", Card.Club, 4 },
+    { "ziqiao__jink", Card.Heart, 2 }, { "ziqiao__jink", Card.Club, 4 },
   })
   local areaAtChoice
   FkTest.setRoomBreakpoint(p1(), "AskForSkillInvoke", function(request)
@@ -245,9 +245,9 @@ end
 
 -- 神速：三个对应阶段 -------------------------------------------------------
 
-function Testqiao_wei_phases:testShensuJudgePhaseSkipsJudgeAndDraw()
+function Testziqiao_wei_phases:testShensuJudgePhaseSkipsJudgeAndDraw()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
   local hp = p2().hp
@@ -267,12 +267,12 @@ function Testqiao_wei_phases:testShensuJudgePhaseSkipsJudgeAndDraw()
   lu.assertEquals(p2().hp, hp - 1)
 end
 
-function Testqiao_wei_phases:testShensuPlayPhaseDiscardsEquipmentAndSkipsPlay()
+function Testziqiao_wei_phases:testShensuPlayPhaseDiscardsEquipmentAndSkipsPlay()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local equip = addEquip(room, p1(), "qiao__chixiao_sword", Card.Club, 5)
+  local equip = addEquip(room, p1(), "ziqiao__chixiao_sword", Card.Club, 5)
   local hp = p2().hp
 
   local data = PhaseData:new { who = p1(), reason = "game_rule", phase = Player.Play }
@@ -287,9 +287,9 @@ function Testqiao_wei_phases:testShensuPlayPhaseDiscardsEquipmentAndSkipsPlay()
   lu.assertEquals(p1():usedSkillTimes(SS, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_phases:testShensuDiscardPhaseLosesHpAndSkipsDiscard()
+function Testziqiao_wei_phases:testShensuDiscardPhaseLosesHpAndSkipsDiscard()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
   local myHp = p1().hp
@@ -305,9 +305,9 @@ function Testqiao_wei_phases:testShensuDiscardPhaseLosesHpAndSkipsDiscard()
   lu.assertEquals(p1():usedSkillTimes(SS, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_phases:testShensuDoesNotConsumeAlreadySkippedPhase()
+function Testziqiao_wei_phases:testShensuDoesNotConsumeAlreadySkippedPhase()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
 
@@ -320,22 +320,22 @@ function Testqiao_wei_phases:testShensuDoesNotConsumeAlreadySkippedPhase()
 end
 
 --- 神速首次确认复用对应阶段的提示键，直接写明三种不同代价。
-function Testqiao_wei_phases:testShensuInvokePromptUsesCurrentPhase()
+function Testziqiao_wei_phases:testShensuInvokePromptUsesCurrentPhase()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   local cases = {
-    { phase = Player.Judge, key = "#qiao__skill_wei008_1-judge",
+    { phase = Player.Judge, key = "#ziqiao__skill_wei008_1-judge",
       name = "判定阶段", cost = "摸牌阶段" },
-    { phase = Player.Play, key = "#qiao__skill_wei008_1-play",
+    { phase = Player.Play, key = "#ziqiao__skill_wei008_1-play",
       name = "出牌阶段", cost = "装备牌" },
-    { phase = Player.Discard, key = "#qiao__skill_wei008_1-discard",
+    { phase = Player.Discard, key = "#ziqiao__skill_wei008_1-discard",
       name = "弃牌阶段", cost = "失去1点体力" },
   }
   for _, case in ipairs(cases) do
     setHand(room, p1(), {})
     setHand(room, p2(), {})
     if case.phase == Player.Play then
-      addEquip(room, p1(), "qiao__chixiao_sword", Card.Club, 5)
+      addEquip(room, p1(), "ziqiao__chixiao_sword", Card.Club, 5)
     end
     local prompt
     local function observe(self, who, params, original)
@@ -371,15 +371,15 @@ end
 
 -- 设变 ---------------------------------------------------------------------
 
-function Testqiao_wei_phases:testShebianMovesBoardCardAfterHpLoss()
+function Testziqiao_wei_phases:testShebianMovesBoardCardAfterHpLoss()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
   -- 两步移牌的第一步要求选出的两名角色之间确有可移动牌；双方都给装备，
   -- 避免选牌组合被过滤。公开选牌弹窗回复所选牌 ID 的数组。
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword")
-  addEquip(room, p1(), "qiao__vine", Card.Heart, 4)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  addEquip(room, p1(), "ziqiao__vine", Card.Heart, 4)
 
   FkTest.setNextReplies(p1(), {
     "1",
@@ -393,12 +393,12 @@ function Testqiao_wei_phases:testShebianMovesBoardCardAfterHpLoss()
   lu.assertEquals(p1():usedSkillTimes(SB, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_phases:testShebianDoesNotTriggerOnDamage()
+function Testziqiao_wei_phases:testShebianDoesNotTriggerOnDamage()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei008")
+  setHero(room, p1(), "ziqiao_heg__wei008")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  addEquip(room, p2(), "qiao__chixiao_sword")
+  addEquip(room, p2(), "ziqiao__chixiao_sword")
 
   inRoom(function()
     room:damage {
@@ -413,11 +413,11 @@ end
 
 -- 巧变 ---------------------------------------------------------------------
 
-function Testqiao_wei_phases:testQiaobianDrawPhaseSkipGainsOneHandCard()
+function Testziqiao_wei_phases:testQiaobianDrawPhaseSkipGainsOneHandCard()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei009")
-  local mine = setHand(room, p1(), { { "qiao__jink", Card.Heart, 2 } })
-  local theirs = setHand(room, p2(), { { "qiao__peach", Card.Heart, 3 } })
+  setHero(room, p1(), "ziqiao_heg__wei009")
+  local mine = setHand(room, p1(), { { "ziqiao__jink", Card.Heart, 2 } })
+  local theirs = setHand(room, p2(), { { "ziqiao__peach", Card.Heart, 3 } })
   setHand(room, p3(), {})
 
   local data = PhaseData:new { who = p1(), reason = "game_rule", phase = Player.Draw }
@@ -434,15 +434,15 @@ function Testqiao_wei_phases:testQiaobianDrawPhaseSkipGainsOneHandCard()
   lu.assertEquals(p1():usedSkillTimes(QB, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_phases:testQiaobianChoosesEachHandCardInActionOrder()
+function Testziqiao_wei_phases:testQiaobianChoosesEachHandCardInActionOrder()
   local room, zhanghe = FkTest.room, p1()
-  setHero(room, zhanghe, "qiao_heg__wei009")
-  local cost = setHand(room, zhanghe, { { "qiao__jink", Card.Heart, 2 } })[1]
+  setHero(room, zhanghe, "ziqiao_heg__wei009")
+  local cost = setHand(room, zhanghe, { { "ziqiao__jink", Card.Heart, 2 } })[1]
   local a = setHand(room, p2(), {
-    { "qiao__slash", Card.Spade, 3 }, { "qiao__peach", Card.Heart, 4 },
+    { "ziqiao__slash", Card.Spade, 3 }, { "ziqiao__peach", Card.Heart, 4 },
   })
   local b = setHand(room, p3(), {
-    { "qiao__jink", Card.Club, 5 }, { "qiao__slash", Card.Spade, 6 },
+    { "ziqiao__jink", Card.Club, 5 }, { "ziqiao__slash", Card.Spade, 6 },
   })
   local data = PhaseData:new { who = zhanghe, reason = "game_rule", phase = Player.Draw }
   local asked = {}
@@ -465,13 +465,13 @@ function Testqiao_wei_phases:testQiaobianChoosesEachHandCardInActionOrder()
   lu.assertEquals(p3():getCardIds("h"), { b[2] })
 end
 
-function Testqiao_wei_phases:testQiaobianPlayPhaseMovesBoardCard()
+function Testziqiao_wei_phases:testQiaobianPlayPhaseMovesBoardCard()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei009")
-  local mine = setHand(room, p1(), { { "qiao__jink", Card.Heart, 2 } })
+  setHero(room, p1(), "ziqiao_heg__wei009")
+  local mine = setHand(room, p1(), { { "ziqiao__jink", Card.Heart, 2 } })
   setHand(room, p2(), {})
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword")
-  addEquip(room, p1(), "qiao__vine", Card.Heart, 4)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  addEquip(room, p1(), "ziqiao__vine", Card.Heart, 4)
 
   local data = PhaseData:new { who = p1(), reason = "game_rule", phase = Player.Play }
   FkTest.setNextReplies(p1(), {
@@ -489,9 +489,9 @@ end
 
 --- 弃牌请求同时作为巧变的发动选择：每阶段只发起一次，提示点名阶段并保留
 --- 摸牌/出牌阶段的可选后效；取消弃牌则不跳过、不支付。
-function Testqiao_wei_phases:testQiaobianDiscardRequestNamesPhaseAndCancelDoesNotSkip()
+function Testziqiao_wei_phases:testQiaobianDiscardRequestNamesPhaseAndCancelDoesNotSkip()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei009")
+  setHero(room, p1(), "ziqiao_heg__wei009")
   local cases = {
     { phase = Player.Judge, name = "判定阶段" },
     { phase = Player.Draw, name = "摸牌阶段", follow = "各一张手牌", optional = true },
@@ -499,7 +499,7 @@ function Testqiao_wei_phases:testQiaobianDiscardRequestNamesPhaseAndCancelDoesNo
     { phase = Player.Discard, name = "弃牌阶段" },
   }
   for _, case in ipairs(cases) do
-    local mine = setHand(room, p1(), { { "qiao__jink", Card.Heart, 2 } })
+    local mine = setHand(room, p1(), { { "ziqiao__jink", Card.Heart, 2 } })
     local discardPrompt
     local asked = 0
     local data
@@ -539,12 +539,12 @@ end
 
 -- 断粮 ---------------------------------------------------------------------
 
-function Testqiao_wei_phases:testDuanliangTriggersOnAnyOthersDrawPhaseSkipped()
+function Testziqiao_wei_phases:testDuanliangTriggersOnAnyOthersDrawPhaseSkipped()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei010")
+  setHero(room, p1(), "ziqiao_heg__wei010")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  seedDrawPile(room, { { "qiao__peach", Card.Heart, 7 } })
+  seedDrawPile(room, { { "ziqiao__peach", Card.Heart, 7 } })
 
   FkTest.setNextReplies(p1(), { FkTest.ReplyChoosePlayer({ p1() }) })
   triggerPhase(room, p2(), Player.Draw, fk.EventPhaseSkipped)
@@ -558,7 +558,7 @@ end
 --- 回包交给服务端 handleUseCardReply 完成一次真实使用。
 --- 根因：filter_pattern 的第 4、5 字段留空时，exppattern.parseMatcher 会把它们
 --- 解析成空匹配表，位置和完整牌名永远不匹配；必须显式写通配符 "."。
-function Testqiao_wei_phases:testDuanliangClientMaterialFilterAndConfirmedUse()
+function Testziqiao_wei_phases:testDuanliangClientMaterialFilterAndConfirmedUse()
   local room = FkTest.room
   -- 纯客户端选牌查询不继承任何残留的响应窗口 pattern。
   Fk.currentResponsePattern = nil
@@ -571,16 +571,16 @@ function Testqiao_wei_phases:testDuanliangClientMaterialFilterAndConfirmedUse()
   setHand(room, p3(), {})
 
   local ids = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__chixiao_sword", Card.Club, 5 },
-    { "qiao__duel", Card.Club, 7 },
-    { "qiao__peach", Card.Heart, 3 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__chixiao_sword", Card.Club, 5 },
+    { "ziqiao__duel", Card.Club, 7 },
+    { "ziqiao__peach", Card.Heart, 3 },
   })
   local blackBasic, blackEquip, blackTrick, redBasic =
     ids[1], ids[2], ids[3], ids[4]
   -- 装备区的黑色装备也应可选；ReqActiveSkill.expandPiles 在没有 include_equip
   -- 时会依据 cardValidity 自动展开装备区。
-  local equipped = addEquip(room, p1(), "qiao__jueying", Card.Spade, 6)
+  local equipped = addEquip(room, p1(), "ziqiao__jueying", Card.Spade, 6)
   lu.assertEquals(p1():distanceTo(p2()), 1)
   lu.assertTrue(p1():distanceTo(p3()) > 1)
 
@@ -639,9 +639,9 @@ end
 
 -- 励战 ---------------------------------------------------------------------
 
-function Testqiao_wei_phases:testLizhanWoundedCharactersEachDraw()
+function Testziqiao_wei_phases:testLizhanWoundedCharactersEachDraw()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei011")
+  setHero(room, p1(), "ziqiao_heg__wei011")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
   setHand(room, p3(), {})
@@ -656,9 +656,9 @@ function Testqiao_wei_phases:testLizhanWoundedCharactersEachDraw()
   lu.assertEquals(p1():usedSkillTimes(LZ, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_phases:testLizhanCancelDoesNotCount()
+function Testziqiao_wei_phases:testLizhanCancelDoesNotCount()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei011")
+  setHero(room, p1(), "ziqiao_heg__wei011")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
   inRoom(function() p2().hp = p2().maxHp - 1 end)
@@ -673,18 +673,18 @@ end
 
 -- 倾国 ---------------------------------------------------------------------
 
-function Testqiao_wei_phases:testQingguoConvertsBlackHandCardOnly()
+function Testziqiao_wei_phases:testQingguoConvertsBlackHandCardOnly()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei007")
-  local black = setHand(room, p1(), { { "qiao__slash", Card.Spade, 2 } })
-  addEquip(room, p1(), "qiao__chixiao_sword", Card.Club, 3)
+  setHero(room, p1(), "ziqiao_heg__wei007")
+  local black = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 2 } })
+  addEquip(room, p1(), "ziqiao__chixiao_sword", Card.Club, 3)
   local skill = Fk.skills[QG]
   lu.assertNotNil(skill)
 
   local virtual
   inRoom(function() virtual = skill:viewAs(p1(), { black[1] }) end)
   lu.assertNotNil(virtual)
-  lu.assertEquals(virtual.name, "qiao__jink")
+  lu.assertEquals(virtual.name, "ziqiao__jink")
   lu.assertEquals(virtual.trueName, "jink")
   lu.assertEquals(virtual.skillName, QG)
 
@@ -692,7 +692,7 @@ function Testqiao_wei_phases:testQingguoConvertsBlackHandCardOnly()
   inRoom(function()
     local filter = Exppattern:Parse(".|.|black|^equip")
     lu.assertTrue(filter:match(Fk:getCardById(black[1])))
-    local red = room:printCard("qiao__slash", Card.Heart, 2)
+    local red = room:printCard("ziqiao__slash", Card.Heart, 2)
     room:obtainCard(p1(), red, false, fk.ReasonJustMove)
     lu.assertFalse(filter:match(Fk:getCardById(red.id)))
     local equipId = p1():getCardIds("e")[1]
@@ -700,22 +700,22 @@ function Testqiao_wei_phases:testQingguoConvertsBlackHandCardOnly()
 
     -- 使用与打出均可用。
     lu.assertTrue(skill:enabledAtPlay(p1()))
-    lu.assertTrue(skill:enabledAtResponse(p1(), Fk:cloneCard("qiao__slash")))
+    lu.assertTrue(skill:enabledAtResponse(p1(), Fk:cloneCard("ziqiao__slash")))
   end)
 end
 
 --- 真实客户端响应入口：杀询问【闪】时走 ReqUseCard，而不是直接调用 viewAs。
 --- 根因是响应 pattern 必须用 trueName（"jink"），不能用程序牌名
---- "qiao__jink"；否则客户端技能按钮根本不亮，直接 viewAs 测试无法发现。
-function Testqiao_wei_phases:testQingguoClientResponseSelectsBlackHandCard()
+--- "ziqiao__jink"；否则客户端技能按钮根本不亮，直接 viewAs 测试无法发现。
+function Testziqiao_wei_phases:testQingguoClientResponseSelectsBlackHandCard()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei007")
-  local ids = setHand(room, p1(), { { "qiao__slash", Card.Spade, 2 } })
+  setHero(room, p1(), "ziqiao_heg__wei007")
+  local ids = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 2 } })
   local black = ids[1]
-  addEquip(room, p1(), "qiao__chixiao_sword", Card.Club, 3)
+  addEquip(room, p1(), "ziqiao__chixiao_sword", Card.Club, 3)
   local red
   inRoom(function()
-    red = room:printCard("qiao__slash", Card.Heart, 2)
+    red = room:printCard("ziqiao__slash", Card.Heart, 2)
     room:obtainCard(p1(), red, false, fk.ReasonJustMove)
   end)
   local equipId = inRoom(function() return p1():getCardIds("e")[1] end)
@@ -783,7 +783,7 @@ function Testqiao_wei_phases:testQingguoClientResponseSelectsBlackHandCard()
     })
   end)
   lu.assertNotNil(use, "服务端应接受倾国转化出的【闪】")
-  lu.assertEquals(use.card.name, "qiao__jink")
+  lu.assertEquals(use.card.name, "ziqiao__jink")
   lu.assertEquals(use.card.trueName, "jink")
   lu.assertEquals(use.card.skillName, QG)
   lu.assertEquals(Card:getIdList(use.card), { black })
@@ -800,13 +800,13 @@ local function grantGodSpeed(room, target, equip)
   room.askToChooseCard = original
 end
 
-function Testqiao_wei_phases:testQingziRequiresCurrentAllegianceBeforeRevealingGuojia()
+function Testziqiao_wei_phases:testQingziRequiresCurrentAllegianceBeforeRevealingGuojia()
   local room, owner, ally = FkTest.room, p1(), p2()
   inRoom(function()
     skill_test.installBlankGenerals(room, { "wei", "wei", "shu", "wu", "qun", "jin", "han", "shu" })
   end)
-  setHero(room, owner, "qiao_heg__wei006")
-  local equip = addEquip(room, ally, "qiao__chixiao_sword", Card.Spade, 6)
+  setHero(room, owner, "ziqiao_heg__wei006")
+  local equip = addEquip(room, ally, "ziqiao__chixiao_sword", Card.Spade, 6)
   inRoom(function()
     owner:hideGeneral(false)
     owner:hideGeneral(true)
@@ -828,24 +828,24 @@ function Testqiao_wei_phases:testQingziRequiresCurrentAllegianceBeforeRevealingG
     lu.assertEquals(owner.kingdom, ally.kingdom)
     grantGodSpeed(room, ally, equip)
     lu.assertEquals(asked, 1)
-    lu.assertEquals(owner.general, "qiao_heg__wei006")
+    lu.assertEquals(owner.general, "ziqiao_heg__wei006")
     lu.assertTrue(ally:hasSkill(SS))
     lu.assertEquals(room:getCardArea(equip), Card.DiscardPile)
   end)
 end
 
-function Testqiao_wei_phases:testQingziGrantCrossesCasterTurnEndAndExpiresAtTargetTurnEnd()
+function Testziqiao_wei_phases:testQingziGrantCrossesCasterTurnEndAndExpiresAtTargetTurnEnd()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei006")
+  setHero(room, p1(), "ziqiao_heg__wei006")
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword", Card.Spade, 6)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword", Card.Spade, 6)
 
   grantGodSpeed(room, p2(), equip)
   local function source()
-    return table.find(p2():getTableMark("qiao_derived_skills"), function(g) return g.skill == SS end)
+    return table.find(p2():getTableMark("ziqiao_derived_skills"), function(g) return g.skill == SS end)
   end
-  lu.assertEquals(source(), { skill = SS, from = p1().id, via = "qiao__skill_wei006_1" })
+  lu.assertEquals(source(), { skill = SS, from = p1().id, via = "ziqiao__skill_wei006_1" })
   lu.assertEquals(room:getCardArea(equip), Card.DiscardPile)
   lu.assertTrue(p2():hasSkill(SS))
   lu.assertTrue(p2():getMark(GRANT_MARK) > 0)
@@ -866,20 +866,20 @@ function Testqiao_wei_phases:testQingziGrantCrossesCasterTurnEndAndExpiresAtTarg
   lu.assertEquals(p2():getMark(GRANT_MARK), 0)
 end
 
-function Testqiao_wei_phases:testQingziKeepsNativeAndOtherSourcesOfShensu()
+function Testziqiao_wei_phases:testQingziKeepsNativeAndOtherSourcesOfShensu()
   local room = FkTest.room
-  setHero(room, p1(), "qiao_heg__wei006")
+  setHero(room, p1(), "ziqiao_heg__wei006")
   setHand(room, p1(), {})
-  setHero(room, p2(), "qiao_heg__wei008")
+  setHero(room, p2(), "ziqiao_heg__wei008")
   setHand(room, p2(), {})
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword", Card.Spade, 6)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword", Card.Spade, 6)
 
   grantGodSpeed(room, p2(), equip)
   lu.assertTrue(p2():hasSkill(SS))
 
   -- 另一个来源也授予同名技能；轻辎到期只能移除自己的来源。
   inRoom(function()
-    room:handleAddLoseSkills(p2(), SS, "qiao_test_other_god_speed_source", false, true)
+    room:handleAddLoseSkills(p2(), SS, "ziqiao_test_other_god_speed_source", false, true)
   end)
   inRoom(function()
     room.logic:trigger(fk.TurnEnd, p2(), TurnData:new(p2(), "game_rule", { Player.Start }))
@@ -887,10 +887,10 @@ function Testqiao_wei_phases:testQingziKeepsNativeAndOtherSourcesOfShensu()
   lu.assertTrue(p2():hasSkill(SS))
 end
 
-function Testqiao_wei_phases:testOptionalBoardMoveKeepsCardSelectionCancelable()
+function Testziqiao_wei_phases:testOptionalBoardMoveKeepsCardSelectionCancelable()
   local room = FkTest.room
-  local weapon = addEquip(room, p2(), "qiao__chixiao_sword")
-  local armour = addEquip(room, p1(), "qiao__vine")
+  local weapon = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  local armour = addEquip(room, p1(), "ziqiao__vine")
   local requests = 0
   skill_test.withSkillRequests(room, SB, {
     askToChooseToMoveCardInBoard = function() return { p1(), p2() } end,
@@ -907,4 +907,4 @@ function Testqiao_wei_phases:testOptionalBoardMoveKeepsCardSelectionCancelable()
   lu.assertIs(room:getCardOwner(armour), p1())
 end
 
-return { name = "qiao_wei_phases" }
+return { name = "ziqiao_wei_phases" }

@@ -6,7 +6,7 @@
 
 ## 嘉禾
 
-- **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `qiao__skill_em_wu001_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wu001_1.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
+- **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `ziqiao__skill_em_wu001_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wu001_1.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L242)。
 
@@ -20,7 +20,7 @@
 
 ## 敛资
 
-- **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `qiao__skill_em_wu001_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wu001_2.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
+- **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `ziqiao__skill_em_wu001_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wu001_2.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L243)。
 
@@ -36,7 +36,7 @@
 
 ## 聚宝
 
-- **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `qiao__skill_em_wu001_3`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wu001_3.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
+- **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `ziqiao__skill_em_wu001_3`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wu001_3.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L244)。
 
@@ -50,7 +50,7 @@
 
 ## 缘江烽火图
 
-- **标识与依据** · 君孙权（EM(WU001)）的派生技能或专属效果，运行时 ID `qiao__skill_em_wu001_flag`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wu001_flag.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
+- **标识与依据** · 君孙权（EM(WU001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_em_wu001_flag`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wu001_flag.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
 
 完整牌面原文见[缘江烽火图-用户牌面.png](../../../../../assets/docs/缘江烽火图-用户牌面.png)。[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L253)只收录第一段。
 
@@ -72,7 +72,7 @@
 
 ## 攻心
 
-- **标识与依据** · 君孙权（EM(WU001)）的派生技能或专属效果，运行时 ID `qiao__gongxin`。见[源码](../../../../../pkg/qiao_generals/skills/qiao_gongxin.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
+- **标识与依据** · 君孙权（EM(WU001)）的派生技能或专属效果，运行时 ID `ziqiao__gongxin`。见[源码](../../../../../pkg/ziqiao_generals/skills/ziqiao_gongxin.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
 
 牌面原文见[用户提供的攻心图片](../../../../../assets/docs/攻心-用户牌面.png)。
 

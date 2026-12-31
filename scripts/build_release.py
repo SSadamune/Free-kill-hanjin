@@ -15,7 +15,7 @@ def release_output_path():
     commit = subprocess.check_output(
         ['git', 'rev-parse', '--short=8', 'HEAD'], cwd=ROOT, text=True,
     ).strip()
-    return DIST_DIR / f'qiao-{date.today().isoformat()}-{commit}.zip'
+    return DIST_DIR / f'ziqiao_hanjin-{date.today().isoformat()}-{commit}.zip'
 
 
 def build(output=None):
@@ -35,7 +35,7 @@ def build(output=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         for path in files:
-            archive.write(path, 'qiao/' + path.relative_to(ROOT).as_posix())
+            archive.write(path, 'ziqiao_hanjin/' + path.relative_to(ROOT).as_posix())
     print(f'Built {output} ({len(files)} files)')
     return output
 

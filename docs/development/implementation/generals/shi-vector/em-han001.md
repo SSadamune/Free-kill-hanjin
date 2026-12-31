@@ -8,7 +8,7 @@
 
 ## 初平
 
-- **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `qiao__skill_em_han001_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_han001_1.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
+- **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `ziqiao__skill_em_han001_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_han001_1.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L146)。
 
@@ -22,7 +22,7 @@
 
 ## 转蓬
 
-- **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `qiao__skill_em_han001_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_han001_2.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
+- **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `ziqiao__skill_em_han001_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_han001_2.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L147)。
 
@@ -40,7 +40,7 @@
 
 被改移的牌实际从装备区置于「诏书」后，摸牌按武将技能优先级结算。同批装备改移仍沿用原有的移牌流程。[君刘协专项](../../../../../tests/em_han001_liuxie.lua)
 
-- **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `qiao__skill_em_han001_3`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_han001_3.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
+- **标识与依据** · 君刘协（EM(HAN001)，矢包），运行时 ID `ziqiao__skill_em_han001_3`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_han001_3.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L148)。
 
@@ -54,7 +54,7 @@
 
 ## 诏书
 
-- **标识与依据** · 君刘协（EM(HAN001)）的派生技能或专属效果，运行时 ID `qiao__skill_em_han001_banner`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_han001_banner.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。持有者使用独立的[消费入口](../../../../../pkg/qiao_generals/skills/skill_em_han001_consume.lua) `qiao__skill_em_han001_consume`。
+- **标识与依据** · 君刘协（EM(HAN001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_em_han001_banner`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_han001_banner.lua)和[逐将规则](../../../../rules/generals/em-han001-liuxie.md)。持有者使用独立的[消费入口](../../../../../pkg/ziqiao_generals/skills/skill_em_han001_consume.lua) `ziqiao__skill_em_han001_consume`。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L157)与[诏书-牌面.jpg](../../../../../assets/bilibili%20articles/cards/指示物/诏书-牌面.jpg)。
 

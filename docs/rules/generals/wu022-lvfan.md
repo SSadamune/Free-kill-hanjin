@@ -40,4 +40,4 @@
 
 ## 实装与验证
 
-已按本页定稿接入正式变包（`qiao_heg__wu022`）。实现接口、自动化覆盖及未完成边界见[吕范实现页](../../development/implementation/generals/bian/wu022.md)与[开发状态](../../development/status.md#最近验证记录)。
+已按本页定稿接入正式变包（`ziqiao_heg__wu022`）。实现接口、自动化覆盖及未完成边界见[吕范实现页](../../development/implementation/generals/bian/wu022.md)与[开发状态](../../development/status.md#最近验证记录)。

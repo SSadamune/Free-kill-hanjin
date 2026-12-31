@@ -28,27 +28,27 @@
 
 | 翼从 | 运行时 ID | 实现详情 | 验证 |
 | --- | --- | --- | --- |
-| 并州狼骑 | `qiao_heg__retinue_bingzhou_langqi` | [翼从专属技能](standard/retinue-bingzhou-langqi.md#bingzhou-langqi)（多来源张辽／吕布，已在条目交叉注明） | [wei_retinues](../../../../tests/wei_retinues.lua) |
-| 虎卫军 | `qiao_heg__retinue_huweijun` | [翼从专属技能](standard/retinue-huweijun.md#huweijun) | [wei_retinues](../../../../tests/wei_retinues.lua) |
-| 牛金 | `qiao_heg__retinue_niujin` | [翼从专属技能](standard/retinue-niujin.md#niujin) | [wei_retinues](../../../../tests/wei_retinues.lua) |
+| 并州狼骑 | `ziqiao_heg__retinue_bingzhou_langqi` | [翼从专属技能](standard/retinue-bingzhou-langqi.md#bingzhou-langqi)（多来源张辽／吕布，已在条目交叉注明） | [wei_retinues](../../../../tests/wei_retinues.lua) |
+| 虎卫军 | `ziqiao_heg__retinue_huweijun` | [翼从专属技能](standard/retinue-huweijun.md#huweijun) | [wei_retinues](../../../../tests/wei_retinues.lua) |
+| 牛金 | `ziqiao_heg__retinue_niujin` | [翼从专属技能](standard/retinue-niujin.md#niujin) | [wei_retinues](../../../../tests/wei_retinues.lua) |
 
 ## 3. 接线
 
-- [skills/](../../../../pkg/qiao_generals/skills)：25 个魏技能与 3 个翼从技能均 `qiaoImplemented = true`，骨架含 effect；`init.lua` 的加载断言会检查已实装条目确有 effect。应期只保留 `qiao__skill_wei002_3` 一份骨架，晋司马懿直接引用同一 ID，不另设薄包装；两处卡面文本统一为魏文本“☯️+2”。
-- [standard.lua](../../../../pkg/qiao_generals/data/standard.lua)：魏区 15 主称号与 25 技能原文已与 `docs/rules/standard-generals.md` 魏区及 `assets/docs/石激桑武将列表.json` 卡面核对，逐项差异为 0；其他势力数据未改。
+- [skills/](../../../../pkg/ziqiao_generals/skills)：25 个魏技能与 3 个翼从技能均 `ziqiaoImplemented = true`，骨架含 effect；`init.lua` 的加载断言会检查已实装条目确有 effect。应期只保留 `ziqiao__skill_wei002_3` 一份骨架，晋司马懿直接引用同一 ID，不另设薄包装；两处卡面文本统一为魏文本“☯️+2”。
+- [standard.lua](../../../../pkg/ziqiao_generals/data/standard.lua)：魏区 15 主称号与 25 技能原文已与 `docs/rules/standard-generals.md` 魏区及 `assets/docs/石激桑武将列表.json` 卡面核对，逐项差异为 0；其他势力数据未改。
 - [all.lua](../../../../tests/all.lua)：已追加 `wei_damage`、`wei_support`、`wei_phases`、`wei_pair_hp`、`wei_active`、`wei_retrial`、`wei_retinues` 7 个专项。
 - 共享模块与发布接线：
 
 | 内容 | 正式实现文件 | 接线与验证入口 |
 | --- | --- | --- |
-| 正式将与翼从注册、展示文本 | [init.lua](../../../../pkg/qiao_generals/init.lua)、[standard.lua](../../../../pkg/qiao_generals/data/standard.lua) | 既有骨架加载与 `qiaoImplemented` 断言；[正式将表测试](../../../../tests/standard_generals.lua) |
-| 开局配将体力 | [pair_hp.lua](../../../../pkg/qiao_mode/rules/pair_hp.lua)、[mode.lua](../../../../pkg/qiao_mode/mode.lua) | `broadcastGeneral → apply_start`；[应期专项](../../../../tests/wei_pair_hp.lua) |
-| 升变体力复用 | [ascension.lua](../../../../pkg/qiao_mode/rules/ascension.lua) | 升变前后调用同一组合计算；普通换将不接重算 |
-| 长驱公开伤害事实 | [wei_history.lua](../../../../pkg/qiao_mode/rules/wei_history.lua)、[wei_damage_history.lua](../../../../pkg/qiao_mode/skills/wei_damage_history.lua) | 模式启动即安装；同步玩家标记供客户端、服务端读取；[主动组专项](../../../../tests/wei_active.lua) |
-| 伪溃持续固定距离 | [wei_distance_effects.lua](../../../../pkg/qiao_mode/skills/wei_distance_effects.lua) | 模式级状态技只读回合标记，失去原技能不提前结束效果 |
-| 阶段组与虎卫军移牌 | [wei_phases.lua](../../../../pkg/qiao_generals/util/wei_phases.lua) | 公开势力预测、引擎两步移牌；[阶段专项](../../../../tests/wei_phases.lua)、[翼从专项](../../../../tests/wei_retinues.lua) |
-| 并州狼骑持续双向距离 | [retinue_skill_bingzhou_distance.lua](../../../../pkg/qiao_generals/skills/retinue_skill_bingzhou_distance.lua) | 随包加载辅助骨架；双方关系表与回合末清理 |
-| 突袭用途限制 | [only_as.lua](../../../../pkg/qiao_mode/rules/only_as.lua) | 复用已有 `tuxi` 定义，在展示后登记独立回合来源；[辅助组专项](../../../../tests/wei_support.lua) |
+| 正式将与翼从注册、展示文本 | [init.lua](../../../../pkg/ziqiao_generals/init.lua)、[standard.lua](../../../../pkg/ziqiao_generals/data/standard.lua) | 既有骨架加载与 `ziqiaoImplemented` 断言；[正式将表测试](../../../../tests/standard_generals.lua) |
+| 开局配将体力 | [pair_hp.lua](../../../../pkg/ziqiao_mode/rules/pair_hp.lua)、[mode.lua](../../../../pkg/ziqiao_mode/mode.lua) | `broadcastGeneral → apply_start`；[应期专项](../../../../tests/wei_pair_hp.lua) |
+| 升变体力复用 | [ascension.lua](../../../../pkg/ziqiao_mode/rules/ascension.lua) | 升变前后调用同一组合计算；普通换将不接重算 |
+| 长驱公开伤害事实 | [wei_history.lua](../../../../pkg/ziqiao_mode/rules/wei_history.lua)、[wei_damage_history.lua](../../../../pkg/ziqiao_mode/skills/wei_damage_history.lua) | 模式启动即安装；同步玩家标记供客户端、服务端读取；[主动组专项](../../../../tests/wei_active.lua) |
+| 伪溃持续固定距离 | [wei_distance_effects.lua](../../../../pkg/ziqiao_mode/skills/wei_distance_effects.lua) | 模式级状态技只读回合标记，失去原技能不提前结束效果 |
+| 阶段组与虎卫军移牌 | [wei_phases.lua](../../../../pkg/ziqiao_generals/util/wei_phases.lua) | 公开势力预测、引擎两步移牌；[阶段专项](../../../../tests/wei_phases.lua)、[翼从专项](../../../../tests/wei_retinues.lua) |
+| 并州狼骑持续双向距离 | [retinue_skill_bingzhou_distance.lua](../../../../pkg/ziqiao_generals/skills/retinue_skill_bingzhou_distance.lua) | 随包加载辅助骨架；双方关系表与回合末清理 |
+| 突袭用途限制 | [only_as.lua](../../../../pkg/ziqiao_mode/rules/only_as.lua) | 复用已有 `tuxi` 定义，在展示后登记独立回合来源；[辅助组专项](../../../../tests/wei_support.lua) |
 
 - 与汉包一样，正式安装包包含技能骨架、共享模块和客户端可读的状态接线，不包含测试内容或开发本体补丁。
 - 牌面数据同步范围：相对汉包提交 `27da26b`，仅修订魏区 15 条称号及 3 条技能文本——应期“阴阳鱼+2”改回来源符号“☯️+2”，刚烈“伤害来源”改回“来源”，行殇改回完整原文；25 条魏技能文本均已核对。本分支同时包含前置规则与资料整理（外部 FAQ 的 Markdown 转换、武将表改名为 `石激桑武将列表.json`、外部参考资料登记，以及应期、骁果消耗和定向叠置／平置的已确认约定）；参考资料保持原文。

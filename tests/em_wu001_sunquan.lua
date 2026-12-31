@@ -3,19 +3,19 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_lord_wu"
-local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local History = require "packages.qiao.pkg.qiao_generals.util.han_history"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_lord_wu"
+local P = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wu"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local History = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.han_history"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 
-local LORD = "qiao_heg__em_wu001"
-local NORMAL = "qiao_heg__wu001"
-local ORDINARY_TREASURE = "qiao__bronze_sparrow"
+local LORD = "ziqiao_heg__em_wu001"
+local NORMAL = "ziqiao_heg__wu001"
+local ORDINARY_TREASURE = "ziqiao__bronze_sparrow"
 local GONGXIN = P.GONGXIN
-local DISCARD = "#qiao__gongxin-discard"
-local ON_TOP = "#qiao__gongxin-top"
-local END_CHOICE = "#qiao__gongxin-end"
+local DISCARD = "#ziqiao__gongxin-discard"
+local ON_TOP = "#ziqiao__gongxin-top"
+local END_CHOICE = "#ziqiao__gongxin-end"
 
 local function inRoom(fn)
   local result
@@ -29,7 +29,7 @@ local function ascendLord()
   inRoom(function()
     skill_test.installBlankGenerals(room, { "wu", "wu", "wei", "wei", "wei", "wei", "wei", "wei" })
     skill_test.installDualGenerals(room, room.players[1], {
-      main = NORMAL, deputy = "qiao_test__wu_2", kingdom = "wu",
+      main = NORMAL, deputy = "ziqiao_test__wu_2", kingdom = "wu",
     })
     room.current = room.players[1]
     A.ascend(room, room.players[1], LORD, "wu", { kind = "lord" })
@@ -93,19 +93,19 @@ local function clientPlayHandler(client, skillName)
   return handler
 end
 
---- 限次夹具使用实际注册到正式客户端的 QiaoPlayCard，而不是基类请求。
-local qiaoPlayCardRequest
-local function qiaoPlayCardClass()
-  if qiaoPlayCardRequest == nil then
-    local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+--- 限次夹具使用实际注册到正式客户端的 ZiqiaoPlayCard，而不是基类请求。
+local ziqiaoPlayCardRequest
+local function ziqiaoPlayCardClass()
+  if ziqiaoPlayCardRequest == nil then
+    local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
     local client = board.client_klass:new(ClientInstance.client)
-    qiaoPlayCardRequest = assert(client.request_handlers.PlayCard)
+    ziqiaoPlayCardRequest = assert(client.request_handlers.PlayCard)
   end
-  return qiaoPlayCardRequest
+  return ziqiaoPlayCardRequest
 end
 
 local function clientLimitHandler(client, skillName)
-  local handler = qiaoPlayCardClass():new(client)
+  local handler = ziqiaoPlayCardClass():new(client)
   handler.skill_name = skillName
   handler:setup()
   return handler
@@ -168,7 +168,7 @@ end
 
 --- 测试用禁止弃置技能：只禁止指定角色弃置指定牌。
 local function installDiscardProhibit(room, owner, id)
-  local skel = fk.CreateSkill { name = "#qiao_test_gongxin_prohibit" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_gongxin_prohibit" }
   skel:addEffect("prohibit", {
     prohibit_discard = function(self, player, card)
       return player == owner and card ~= nil and card.id == id
@@ -181,10 +181,10 @@ local function installDiscardProhibit(room, owner, id)
   return instance
 end
 
-Testqiao_em_wu001_sunquan = {
+Testziqiao_em_wu001_sunquan = {
   setup = function()
     Fk.currentResponsePattern = nil
-    support.initQiaoRoom()
+    support.initZiqiaoRoom()
     ascendLord()
   end,
   tearDown = function()
@@ -193,9 +193,9 @@ Testqiao_em_wu001_sunquan = {
   end,
 }
 
-Testqiao_em_wu001_sunquan_metadata = {}
+Testziqiao_em_wu001_sunquan_metadata = {}
 
-function Testqiao_em_wu001_sunquan_metadata:testDataAndRegistration()
+function Testziqiao_em_wu001_sunquan_metadata:testDataAndRegistration()
   lu.assertEquals(DATA.generals[1].id, LORD)
   lu.assertEquals(DATA.generals[1].name, "孙权")
   lu.assertEquals(DATA.versions[1].normal, NORMAL)
@@ -203,12 +203,12 @@ function Testqiao_em_wu001_sunquan_metadata:testDataAndRegistration()
   lu.assertTrue(general.hidden, "君主版不得进入普通发将池")
   lu.assertTrue(general.is_lord)
   lu.assertEquals(general.trueName, "孙权")
-  lu.assertEquals(general.prefix, "qiao_prefix_bian")
+  lu.assertEquals(general.prefix, "ziqiao_prefix_bian")
   lu.assertEquals(Fk:translate(general.prefix), "变")
   lu.assertEquals(Fk:translate(LORD), '<font color="#FFFF00">君</font>孙权')
 end
 
-function Testqiao_em_wu001_sunquan:testAscensionGrantsEntryAndFenghuoChangesRange()
+function Testziqiao_em_wu001_sunquan:testAscensionGrantsEntryAndFenghuoChangesRange()
   local lord, other, enemy = p(1), p(2), p(3)
   lu.assertEquals(lord.general, LORD)
   lu.assertTrue(lord:hasSkill(P.JIAHE))
@@ -230,7 +230,7 @@ function Testqiao_em_wu001_sunquan:testAscensionGrantsEntryAndFenghuoChangesRang
   lu.assertEquals(lord:getAttackRange(), 2, "持旗者攻击范围应+X")
 end
 
-function Testqiao_em_wu001_sunquan:testJiaheLossRemovesEntryAndRange()
+function Testziqiao_em_wu001_sunquan:testJiaheLossRemovesEntryAndRange()
   local room, lord, other = FkTest.room, p(1), p(2)
   local second
   inRoom(function()
@@ -254,61 +254,61 @@ function Testqiao_em_wu001_sunquan:testJiaheLossRemovesEntryAndRange()
   lu.assertEquals(P.count(lord), 1, "失去嘉禾后的入口提交应被拒绝")
 end
 
-function Testqiao_em_wu001_sunquan:testLianziBelowCharacterThreshold()
+function Testziqiao_em_wu001_sunquan:testLianziBelowCharacterThreshold()
   local room, lord = FkTest.room, p(1)
   local discardId
   inRoom(function()
     lu.assertEquals(#room.alive_players, 8, "场上应有 8 名存活角色")
     History.clear(room)
-    local discard = room:printCard("qiao__jink", Card.Spade, 7)
+    local discard = room:printCard("ziqiao__jink", Card.Spade, 7)
     room:obtainCard(lord, discard, false, fk.ReasonJustMove)
     discardId = discard.id
     -- 再得 2 张，共 3 张；X=4，8 名角色门槛为 8。亮出的 4 张中仅 1 张同类，
     -- 最终累计 4 张：达到 X 但不足场上角色数，本次不转换。
     for i = 1, 2 do
-      local extra = room:printCard("qiao__jink", Card.Heart, i)
+      local extra = room:printCard("ziqiao__jink", Card.Heart, i)
       room:obtainCard(lord, extra, false, fk.ReasonJustMove)
     end
-    local match = room:printCard("qiao__jink", Card.Heart, 8)
+    local match = room:printCard("ziqiao__jink", Card.Heart, 8)
     local cards = { match }
     for i = 1, 3 do
-      cards[#cards + 1] = room:printCard("qiao__nullification", Card.Club, i)
+      cards[#cards + 1] = room:printCard("ziqiao__nullification", Card.Club, i)
     end
     prepareDrawTop(room, lord, cards)
     lord.phase = Player.Play
     Fk.skills[P.LIANZI]:onUse(room, { from = lord, cards = { discardId }, tos = {} })
   end)
   lu.assertTrue(lord:hasSkill(P.LIANZI), "本回合得牌未达场上角色数，不应失去敛资")
-  lu.assertFalse(lord:hasSkill("qiao__skill_wu001_1"))
+  lu.assertFalse(lord:hasSkill("ziqiao__skill_wu001_1"))
 end
 
-function Testqiao_em_wu001_sunquan:testLianziReachesCharacterThreshold()
+function Testziqiao_em_wu001_sunquan:testLianziReachesCharacterThreshold()
   local room, lord = FkTest.room, p(1)
   local discardId
   inRoom(function()
     History.clear(room)
-    local discard = room:printCard("qiao__jink", Card.Spade, 7)
+    local discard = room:printCard("ziqiao__jink", Card.Spade, 7)
     room:obtainCard(lord, discard, false, fk.ReasonJustMove)
     discardId = discard.id
     -- 先累计 7 张，亮出的 4 张中至少 1 张同类，使本回合累计达到 8 名角色。
     for i = 1, 6 do
-      local extra = room:printCard("qiao__jink", Card.Heart, i)
+      local extra = room:printCard("ziqiao__jink", Card.Heart, i)
       room:obtainCard(lord, extra, false, fk.ReasonJustMove)
     end
-    local match = room:printCard("qiao__jink", Card.Heart, 8)
+    local match = room:printCard("ziqiao__jink", Card.Heart, 8)
     local cards = { match }
     for i = 1, 3 do
-      cards[#cards + 1] = room:printCard("qiao__nullification", Card.Club, i)
+      cards[#cards + 1] = room:printCard("ziqiao__nullification", Card.Club, i)
     end
     prepareDrawTop(room, lord, cards)
     lord.phase = Player.Play
     Fk.skills[P.LIANZI]:onUse(room, { from = lord, cards = { discardId }, tos = {} })
   end)
   lu.assertFalse(lord:hasSkill(P.LIANZI), "本回合得牌达到 8 名角色后应失去敛资")
-  lu.assertTrue(lord:hasSkill("qiao__skill_wu001_1"), "应获得同文制衡")
+  lu.assertTrue(lord:hasSkill("ziqiao__skill_wu001_1"), "应获得同文制衡")
 end
 
-function Testqiao_em_wu001_sunquan:testJubaoBlocksOrdinaryTreasureMoveButNotDiscard()
+function Testziqiao_em_wu001_sunquan:testJubaoBlocksOrdinaryTreasureMoveButNotDiscard()
   local room, lord, other = FkTest.room, p(1), p(2)
   local treasure, afterEquip, afterSteal, afterDiscard, ownerAfterSteal
   inRoom(function()
@@ -328,7 +328,7 @@ function Testqiao_em_wu001_sunquan:testJubaoBlocksOrdinaryTreasureMoveButNotDisc
   lu.assertEquals(afterDiscard, Card.DiscardPile, "弃置宝物不受聚宝保护")
 end
 
-function Testqiao_em_wu001_sunquan:testJubaoDoesNotCountPearlInHand()
+function Testziqiao_em_wu001_sunquan:testJubaoDoesNotCountPearlInHand()
   local room, lord, holder = FkTest.room, p(1), p(3)
   local pearl, before
   inRoom(function()
@@ -343,13 +343,13 @@ end
 
 --- 完整来源接线：真实准备阶段授予攻心后，同一回合实际发动该技能（私看、只列红桃、
 --- 真实选牌请求、展示并弃置），最后回合结束只撤本次授予。
-function Testqiao_em_wu001_sunquan:testPrepareGrantsGongxinAtThreeFenghuo()
+function Testziqiao_em_wu001_sunquan:testPrepareGrantsGongxinAtThreeFenghuo()
   local room, lord, wu, target = FkTest.room, p(1), p(2), p(3)
   clearCards(wu)
   clearCards(target)
-  local heart = give(target, "qiao__jink", Card.Heart, 3)
-  local otherHeart = give(target, "qiao__jink", Card.Heart, 4)
-  local spade = give(target, "qiao__jink", Card.Spade, 5)
+  local heart = give(target, "ziqiao__jink", Card.Heart, 3)
+  local otherHeart = give(target, "ziqiao__jink", Card.Heart, 4)
+  local spade = give(target, "ziqiao__jink", Card.Spade, 5)
   local asks, asked = 0, nil
   putFenghuo(lord, 3)
   inRoom(function()
@@ -450,7 +450,7 @@ function Testqiao_em_wu001_sunquan:testPrepareGrantsGongxinAtThreeFenghuo()
 end
 
 --- 五张烽火可多选一个不同技能；到期不误删独立来源的同名技能。
-function Testqiao_em_wu001_sunquan:testFiveFenghuoTwoSkillsKeepIndependentSource()
+function Testziqiao_em_wu001_sunquan:testFiveFenghuoTwoSkillsKeepIndependentSource()
   local room, lord, wu = FkTest.room, p(1), p(2)
   local asked
   putFenghuo(lord, 5)
@@ -463,13 +463,13 @@ function Testqiao_em_wu001_sunquan:testFiveFenghuoTwoSkillsKeepIndependentSource
     askToChoices = function(self, who, params, original)
       if params.skill_name ~= P.FLAG then return original(self, who, params) end
       asked = params
-      return { "qiao_option_pair:::" .. P.YINGZI .. ":" .. GONGXIN }
+      return { "ziqiao_option_pair:::" .. P.YINGZI .. ":" .. GONGXIN }
     end,
   }, function()
     preparePhase(wu)
   end)
   lu.assertTrue(asked.single, "一次点击选择一个技能或一对技能")
-  lu.assertEquals(asked.prompt, "#qiao__skill_em_wu001_flag-grant:::5:2")
+  lu.assertEquals(asked.prompt, "#ziqiao__skill_em_wu001_flag-grant:::5:2")
   lu.assertEquals(#asked.choices, 11, "四个单项、六个可选组合及取消")
   lu.assertTrue(asked.detailed, "授技多选应在确认前显示技能说明")
   for _, skillName in ipairs({ P.YINGZI, P.HAOSHI, GONGXIN }) do
@@ -486,13 +486,13 @@ function Testqiao_em_wu001_sunquan:testFiveFenghuoTwoSkillsKeepIndependentSource
 end
 
 --- 攻心：私密原生面板显示全部手牌、只允许选红桃；展示所选红桃后弃置。
-function Testqiao_em_wu001_sunquan:testGongxinViewsShowsAndDiscardsHeart()
+function Testziqiao_em_wu001_sunquan:testGongxinViewsShowsAndDiscardsHeart()
   local room, user, target = FkTest.room, p(2), p(3)
   clearCards(user)
   clearCards(target)
-  local heart = give(target, "qiao__jink", Card.Heart, 3)
-  local spade = give(target, "qiao__jink", Card.Spade, 4)
-  local club = give(target, "qiao__jink", Card.Club, 5)
+  local heart = give(target, "ziqiao__jink", Card.Heart, 3)
+  local spade = give(target, "ziqiao__jink", Card.Spade, 4)
+  local club = give(target, "ziqiao__jink", Card.Club, 5)
   local asked, askedWho, shown, shownFrom
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
@@ -541,15 +541,15 @@ function Testqiao_em_wu001_sunquan:testGongxinViewsShowsAndDiscardsHeart()
 end
 
 --- 攻心：置顶、无红桃、无答复与结束观看都只走原生面板，不展示未选牌。
-function Testqiao_em_wu001_sunquan:testGongxinPutOnTopNoHeartAndCancel()
+function Testziqiao_em_wu001_sunquan:testGongxinPutOnTopNoHeartAndCancel()
   local room, user = FkTest.room, p(2)
   local target, blackTarget = p(3), p(4)
   clearCards(user)
   clearCards(target)
   clearCards(blackTarget)
-  local heart = give(target, "qiao__jink", Card.Heart, 3)
-  local spade = give(target, "qiao__jink", Card.Spade, 4)
-  local club = give(blackTarget, "qiao__jink", Card.Club, 5)
+  local heart = give(target, "ziqiao__jink", Card.Heart, 3)
+  local spade = give(target, "ziqiao__jink", Card.Spade, 4)
+  local club = give(blackTarget, "ziqiao__jink", Card.Club, 5)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
     room.current = user
@@ -617,7 +617,7 @@ function Testqiao_em_wu001_sunquan:testGongxinPutOnTopNoHeartAndCancel()
   lu.assertEquals(room:getCardArea(club), Card.PlayerHand, "无红桃时不动手牌")
 
   -- 客户端回包带牌但选择结束：仍不展示、不移动。
-  local heart2 = give(target, "qiao__jink", Card.Heart, 9)
+  local heart2 = give(target, "ziqiao__jink", Card.Heart, 9)
   local shownEnd = 0
   room.showCards = function(...)
     shownEnd = shownEnd + 1
@@ -638,7 +638,7 @@ end
 
 --- 原生面板按钮：结束项始终可用；弃置/置顶只在恰好一张快照红桃时可用，
 --- 禁止弃置只关闭弃置，不影响置顶。
-function Testqiao_em_wu001_sunquan:testGongxinNativeChoiceFilter()
+function Testziqiao_em_wu001_sunquan:testGongxinNativeChoiceFilter()
   local skel = assert(Fk.skill_skels[GONGXIN])
   local filter = assert(skel.extra and skel.extra.choiceFilter,
     "技能骨架应暴露面板按钮筛选")
@@ -656,13 +656,13 @@ function Testqiao_em_wu001_sunquan:testGongxinNativeChoiceFilter()
 end
 
 --- 私密面板的牌与禁令快照：显示全部手牌、只开放红桃；禁止弃置的红桃仍可置顶。
-function Testqiao_em_wu001_sunquan:testGongxinProhibitedHeartSnapshotAllowsTop()
+function Testziqiao_em_wu001_sunquan:testGongxinProhibitedHeartSnapshotAllowsTop()
   local room, user, target = FkTest.room, p(2), p(3)
   clearCards(user)
   clearCards(target)
-  local freeHeart = give(target, "qiao__jink", Card.Heart, 3)
-  local prohibited = give(target, "qiao__jink", Card.Heart, 4)
-  local spade = give(target, "qiao__jink", Card.Spade, 5)
+  local freeHeart = give(target, "ziqiao__jink", Card.Heart, 3)
+  local prohibited = give(target, "ziqiao__jink", Card.Heart, 4)
+  local spade = give(target, "ziqiao__jink", Card.Spade, 5)
   installDiscardProhibit(room, target, prohibited)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
@@ -711,12 +711,12 @@ function Testqiao_em_wu001_sunquan:testGongxinProhibitedHeartSnapshotAllowsTop()
 end
 
 --- 服务端复核：回包后失位、非候选牌、非法动作与展示后失位都不得移动。
-function Testqiao_em_wu001_sunquan:testGongxinServerRechecksStaleSelectionAndAction()
+function Testziqiao_em_wu001_sunquan:testGongxinServerRechecksStaleSelectionAndAction()
   local room, user, target = FkTest.room, p(2), p(3)
   clearCards(user)
   clearCards(target)
-  local heart = give(target, "qiao__jink", Card.Heart, 3)
-  local spade = give(target, "qiao__jink", Card.Spade, 4)
+  local heart = give(target, "ziqiao__jink", Card.Heart, 3)
+  local spade = give(target, "ziqiao__jink", Card.Spade, 4)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
     room.current = user
@@ -757,13 +757,13 @@ function Testqiao_em_wu001_sunquan:testGongxinServerRechecksStaleSelectionAndAct
   lu.assertEquals(shown, shownBefore, "非候选牌不得展示")
   lu.assertEquals(room:getCardArea(spade), Card.PlayerHand, "非候选牌不得移动")
 
-  FkTest.setNextReplies(user, { { cards = { spade }, choice = "#qiao__gongxin-unknown" } })
+  FkTest.setNextReplies(user, { { cards = { spade }, choice = "#ziqiao__gongxin-unknown" } })
   useNow()
   lu.assertEquals(shown, shownBefore, "非法动作不得展示")
   lu.assertEquals(room:getCardArea(spade), Card.PlayerHand, "非法动作不得移动")
 
   -- 展示后、移动前牌被移走：移动前复核拒绝。
-  local late = give(target, "qiao__jink", Card.Heart, 5)
+  local late = give(target, "ziqiao__jink", Card.Heart, 5)
   FkTest.setNextReplies(user, { { cards = { late }, choice = ON_TOP } })
   local countingShow = room.showCards
   room.showCards = function(self, cards, from, proposer)
@@ -780,12 +780,12 @@ end
 
 --- 旗第三段：真实牌造成伤害后由持旗者选择移去一张烽火、正常扣血；本回合下一次
 --- 伤害（不限定渠道）减 1 且只消耗一次；攻击范围随移去即时下降。
-function Testqiao_em_wu001_sunquan:testFenghuoDamageRemovesOneAndReducesNextDamage()
+function Testziqiao_em_wu001_sunquan:testFenghuoDamageRemovesOneAndReducesNextDamage()
   local room, lord, attacker, caster = FkTest.room, p(1), p(2), p(3)
   clearCards(lord)
   putFenghuo(lord, 2)
   local hp0 = lord.hp
-  local slash = give(attacker, "qiao__slash", Card.Spade, 2)
+  local slash = give(attacker, "ziqiao__slash", Card.Spade, 2)
   local ids = {}
   inRoom(function()
     room.current = attacker
@@ -821,7 +821,7 @@ function Testqiao_em_wu001_sunquan:testFenghuoDamageRemovesOneAndReducesNextDama
 end
 
 --- 多张烽火时由持旗者选择：实际请求可选出非末张，只有所选那张移去。
-function Testqiao_em_wu001_sunquan:testFenghuoDamageRemovesChosenFenghuoNotLast()
+function Testziqiao_em_wu001_sunquan:testFenghuoDamageRemovesChosenFenghuoNotLast()
   local room, lord, attacker = FkTest.room, p(1), p(2)
   clearCards(lord)
   putFenghuo(lord, 3)
@@ -832,7 +832,7 @@ function Testqiao_em_wu001_sunquan:testFenghuoDamageRemovesChosenFenghuoNotLast(
     ids = table.simpleClone(lord:getPile(P.PILE))
   end)
   lu.assertEquals(#ids, 3)
-  local slash = give(attacker, "qiao__slash", Card.Spade, 2)
+  local slash = give(attacker, "ziqiao__slash", Card.Spade, 2)
   FkTest.setNextReplies(lord, { "__cancel", ids[1] })
   skill_test.withSkillRequests(room, P.FLAG, {
     askToChooseCard = function(self, who, params, original)
@@ -858,12 +858,12 @@ function Testqiao_em_wu001_sunquan:testFenghuoDamageRemovesChosenFenghuoNotLast(
 end
 
 --- 无烽火时不能取得减伤；未消耗的减伤在本回合结束时清除。
-function Testqiao_em_wu001_sunquan:testFenghuoNoFenghuoAndTurnEndClearsReduction()
+function Testziqiao_em_wu001_sunquan:testFenghuoNoFenghuoAndTurnEndClearsReduction()
   local room, lord, attacker, caster = FkTest.room, p(1), p(2), p(3)
   clearCards(lord)
   local hp0 = lord.hp
   lu.assertEquals(P.count(lord), 0)
-  local slash = give(attacker, "qiao__slash", Card.Spade, 2)
+  local slash = give(attacker, "ziqiao__slash", Card.Spade, 2)
   inRoom(function()
     room.current = attacker
     attacker.phase = Player.Play
@@ -882,7 +882,7 @@ function Testqiao_em_wu001_sunquan:testFenghuoNoFenghuoAndTurnEndClearsReduction
   -- 建立一次减伤后在本回合结束时清除。
   inRoom(function() lord.hp = lord.maxHp end)
   putFenghuo(lord, 1)
-  local slash2 = give(attacker, "qiao__slash", Card.Club, 3)
+  local slash2 = give(attacker, "ziqiao__slash", Card.Club, 3)
   FkTest.setNextReplies(lord, { "__cancel" })
   inRoom(function()
     room:useCard { from = attacker, tos = { lord }, card = Fk:getCardById(slash2) }
@@ -898,11 +898,11 @@ function Testqiao_em_wu001_sunquan:testFenghuoNoFenghuoAndTurnEndClearsReduction
 end
 
 --- 已建立的减伤是独立延时效果：失去嘉禾与旗后仍执行。
-function Testqiao_em_wu001_sunquan:testEstablishedReductionSurvivesLosingJiahe()
+function Testziqiao_em_wu001_sunquan:testEstablishedReductionSurvivesLosingJiahe()
   local room, lord, attacker, caster = FkTest.room, p(1), p(2), p(3)
   clearCards(lord)
   putFenghuo(lord, 1)
-  local slash = give(attacker, "qiao__slash", Card.Spade, 2)
+  local slash = give(attacker, "ziqiao__slash", Card.Spade, 2)
   inRoom(function()
     room.current = attacker
     attacker.phase = Player.Play
@@ -927,10 +927,10 @@ end
 
 --- 攻心客户端可用性：真实 ClientPlayer 无 room 字段，走
 --- ReqPlayCard.setup → skillButtonValidity，再真实点击进入技能并选择目标。
-function Testqiao_em_wu001_sunquan:testGongxinClientAvailabilityWithoutPlayerRoom()
+function Testziqiao_em_wu001_sunquan:testGongxinClientAvailabilityWithoutPlayerRoom()
   local room, user = FkTest.room, p(2)
   clearCards(user)
-  give(p(3), "qiao__jink", Card.Heart, 3)
+  give(p(3), "ziqiao__jink", Card.Heart, 3)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
     room.current = user
@@ -940,7 +940,7 @@ function Testqiao_em_wu001_sunquan:testGongxinClientAvailabilityWithoutPlayerRoo
     local me, other = clients[2], clients[3]
     lu.assertNil(me.room, "真实 ClientPlayer 不应有 room 字段")
     lu.assertEquals(me.class.name, "ClientPlayer")
-    local handler = qiaoPlayCardClass():new(me)
+    local handler = ziqiaoPlayCardClass():new(me)
     handler:setup()
     lu.assertTrue(handler:skillButtonValidity(GONGXIN), "合法场景应由真实按钮校验通过")
 
@@ -966,12 +966,12 @@ end
 --- 攻心限次：真实客户端首次可用；引擎在 on_use 前写入既有阶段历史后按钮禁用；
 --- 回放同一主动技回包不得再次观看或结算；真实阶段结束清空阶段历史后，
 --- 下个出牌阶段恢复。
-function Testqiao_em_wu001_sunquan:testGongxinOncePerPlayPhaseAndServerRejectsDuplicate()
+function Testziqiao_em_wu001_sunquan:testGongxinOncePerPlayPhaseAndServerRejectsDuplicate()
   local room, user, target = FkTest.room, p(2), p(3)
   clearCards(user)
   clearCards(target)
-  local heart = give(target, "qiao__jink", Card.Heart, 3)
-  local spade = give(target, "qiao__jink", Card.Spade, 4)
+  local heart = give(target, "ziqiao__jink", Card.Heart, 3)
+  local spade = give(target, "ziqiao__jink", Card.Spade, 4)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
     room.current = user
@@ -1055,11 +1055,11 @@ function Testqiao_em_wu001_sunquan:testGongxinOncePerPlayPhaseAndServerRejectsDu
 end
 
 --- 攻心：观看后即使没有可展示的红桃而立即结束，也已消耗本阶段次数。
-function Testqiao_em_wu001_sunquan:testGongxinViewOnlyStillConsumesPhaseUse()
+function Testziqiao_em_wu001_sunquan:testGongxinViewOnlyStillConsumesPhaseUse()
   local room, user, target = FkTest.room, p(2), p(3)
   clearCards(user)
   clearCards(target)
-  give(target, "qiao__jink", Card.Spade, 5)
+  give(target, "ziqiao__jink", Card.Spade, 5)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
     room.current = user
@@ -1097,11 +1097,11 @@ function Testqiao_em_wu001_sunquan:testGongxinViewOnlyStillConsumesPhaseUse()
 end
 
 --- 攻心：同阶段失去后重获不刷新既有次数。
-function Testqiao_em_wu001_sunquan:testGongxinRegrantDoesNotRefreshSamePhaseUse()
+function Testziqiao_em_wu001_sunquan:testGongxinRegrantDoesNotRefreshSamePhaseUse()
   local room, user, target = FkTest.room, p(2), p(3)
   clearCards(user)
   clearCards(target)
-  give(target, "qiao__jink", Card.Spade, 6)
+  give(target, "ziqiao__jink", Card.Spade, 6)
   inRoom(function()
     room:handleAddLoseSkills(user, GONGXIN, P.SOURCE, false, true)
     room.current = user
@@ -1132,7 +1132,7 @@ end
 
 --- 旗入口限次：真实客户端首次可用；二次提交不得再置入烽火；计次按角色隔离；
 --- 下个出牌阶段恢复。
-function Testqiao_em_wu001_sunquan:testFlagEntryOncePerPlayPhaseRejectsDuplicate()
+function Testziqiao_em_wu001_sunquan:testFlagEntryOncePerPlayPhaseRejectsDuplicate()
   local room, lord, wu = FkTest.room, p(1), p(2)
   clearCards(lord)
   clearCards(wu)
@@ -1186,12 +1186,12 @@ function Testqiao_em_wu001_sunquan:testFlagEntryOncePerPlayPhaseRejectsDuplicate
 end
 
 --- 攻心与旗入口分别计次：发动其一不影响另一技能的同阶段可用性。
-function Testqiao_em_wu001_sunquan:testGongxinAndFlagEntryUseSeparatePhaseCounts()
+function Testziqiao_em_wu001_sunquan:testGongxinAndFlagEntryUseSeparatePhaseCounts()
   local room, lord, wu, target = FkTest.room, p(1), p(2), p(3)
   clearCards(lord)
   clearCards(wu)
   clearCards(target)
-  give(target, "qiao__jink", Card.Spade, 5)
+  give(target, "ziqiao__jink", Card.Spade, 5)
   local equip = give(wu, P.PEARL, Card.Heart, 6)
   inRoom(function()
     room:handleAddLoseSkills(wu, GONGXIN, P.SOURCE, false, true)
@@ -1223,12 +1223,12 @@ function Testqiao_em_wu001_sunquan:testGongxinAndFlagEntryUseSeparatePhaseCounts
   lu.assertFalse(clientButtonValid(room, wu, GONGXIN), "两技能均已达本阶段上限")
 end
 
-function Testqiao_em_wu001_sunquan:testJubaoProtectsTreasureInMixedPojunMove()
+function Testziqiao_em_wu001_sunquan:testJubaoProtectsTreasureInMixedPojunMove()
   local room, lord, actor = FkTest.room, p(1), p(2)
   local pearl = give(lord, P.PEARL)
-  local ordinary = give(lord, "qiao__jink")
-  local slash = give(actor, "qiao__slash")
-  local name = "qiao__skill_wu020_2"
+  local ordinary = give(lord, "ziqiao__jink")
+  local slash = give(actor, "ziqiao__slash")
+  local name = "ziqiao__skill_wu020_2"
   local done = inRoom(function()
     room:moveCardTo(pearl, Card.PlayerEquip, lord, fk.ReasonJustMove)
     room:handleAddLoseSkills(actor, name, nil, false, true)
@@ -1238,7 +1238,7 @@ function Testqiao_em_wu001_sunquan:testJubaoProtectsTreasureInMixedPojunMove()
     }, function() room:useCard {from = actor, card = Fk:getCardById(slash), tos = {lord}} end)
     lu.assertTrue(table.contains(lord:getCardIds("e"), pearl))
     lu.assertEquals(room:getCardArea(ordinary), Card.Void)
-    lu.assertEquals(room:getTag("qiao_wu020_pojun_pending")[1].ids, {ordinary})
+    lu.assertEquals(room:getTag("ziqiao_wu020_pojun_pending")[1].ids, {ordinary})
     room.logic:trigger(fk.TurnEnd, actor, {})
     lu.assertTrue(table.contains(lord:getCardIds("h"), ordinary))
     return true
@@ -1246,10 +1246,10 @@ function Testqiao_em_wu001_sunquan:testJubaoProtectsTreasureInMixedPojunMove()
   lu.assertTrue(done)
 end
 
-function Testqiao_em_wu001_sunquan:testJubaoProtectsAgainstHengzhengAndReturnToHand()
+function Testziqiao_em_wu001_sunquan:testJubaoProtectsAgainstHengzhengAndReturnToHand()
   local room, lord, actor = FkTest.room, p(1), p(2)
   local pearl = give(lord, P.PEARL)
-  local name = "qiao__skill_qun006_1"
+  local name = "ziqiao__skill_qun006_1"
   local done = inRoom(function()
     room:moveCardTo(pearl, Card.PlayerEquip, lord, fk.ReasonJustMove)
     room:handleAddLoseSkills(actor, name, nil, false, true)
@@ -1275,7 +1275,7 @@ function Testqiao_em_wu001_sunquan:testJubaoProtectsAgainstHengzhengAndReturnToH
   lu.assertTrue(done)
 end
 
-function Testqiao_em_wu001_sunquan:testInvalidJiaheSuspendsRangeAndDamageEffects()
+function Testziqiao_em_wu001_sunquan:testInvalidJiaheSuspendsRangeAndDamageEffects()
   local room, lord, actor = FkTest.room, p(1), p(2)
   local fire = give(actor, P.PEARL)
   local done = inRoom(function()
@@ -1284,12 +1284,12 @@ function Testqiao_em_wu001_sunquan:testInvalidJiaheSuspendsRangeAndDamageEffects
     lu.assertEquals(lord:getAttackRange(), base + 1)
     room:invalidateSkill(lord, P.JIAHE)
     lu.assertEquals(lord:getAttackRange(), base)
-    room:damage {from = actor, to = lord, damage = 1, card = Fk:cloneCard("qiao__slash")}
+    room:damage {from = actor, to = lord, damage = 1, card = Fk:cloneCard("ziqiao__slash")}
     lu.assertEquals(P.pending(lord), 0)
     lu.assertEquals(P.count(lord), 1)
     room:validateSkill(lord, P.JIAHE)
     lu.assertEquals(lord:getAttackRange(), base + 1)
-    room:damage {from = actor, to = lord, damage = 1, card = Fk:cloneCard("qiao__slash")}
+    room:damage {from = actor, to = lord, damage = 1, card = Fk:cloneCard("ziqiao__slash")}
     lu.assertEquals(P.pending(lord), 1)
     lu.assertEquals(P.count(lord), 0)
     return true
@@ -1297,4 +1297,4 @@ function Testqiao_em_wu001_sunquan:testInvalidJiaheSuspendsRangeAndDamageEffects
   lu.assertTrue(done)
 end
 
-return { name = "qiao_em_wu001_sunquan" }, { name = "qiao_em_wu001_sunquan_metadata" }
+return { name = "ziqiao_em_wu001_sunquan" }, { name = "ziqiao_em_wu001_sunquan_metadata" }

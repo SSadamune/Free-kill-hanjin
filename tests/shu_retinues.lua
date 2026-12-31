@@ -1,12 +1,12 @@
 -- 蜀势力翼从：白马义从、象兵、周仓、西凉精骑。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
 
-local BAIMA = "qiao__retinue_skill_baima_yicong"
-local XIANGBING = "qiao__retinue_skill_xiangbing"
-local ZHOUCANG = "qiao__retinue_skill_zhoucang"
-local XILIANG = "qiao__retinue_skill_xiliang_jingqi"
+local BAIMA = "ziqiao__retinue_skill_baima_yicong"
+local XIANGBING = "ziqiao__retinue_skill_xiangbing"
+local ZHOUCANG = "ziqiao__retinue_skill_zhoucang"
+local XILIANG = "ziqiao__retinue_skill_xiliang_jingqi"
 local DEFAULT_KINGDOMS = { "shu", "shu", "shu", "shu", "shu", "shu", "shu", "shu" }
 
 local function room() return FkTest.room end
@@ -30,13 +30,13 @@ local function clearCards(player)
 end
 local function prepare()
   Fk.currentResponsePattern = nil
-  local r = support.initQiaoRoom()
+  local r = support.initZiqiaoRoom()
   inRoom(function() skill_test.installBlankGenerals(r, DEFAULT_KINGDOMS) end)
   return r
 end
 local function teardown() Fk.currentResponsePattern = nil; support.clearRoom() end
 
-Testqiao_shu_retinues = { setup = prepare, tearDown = teardown }
+Testziqiao_shu_retinues = { setup = prepare, tearDown = teardown }
 
 local function checkBaimaTakingPeach(openHand)
   local r = room()
@@ -47,16 +47,16 @@ local function checkBaimaTakingPeach(openHand)
   grant(receiver, BAIMA)
   clearCards(receiver)
   clearCards(source)
-  local jink = give(receiver, "qiao__jink", Card.Heart, 3)
-  local peach = give(source, "qiao__peach", Card.Diamond, 4)
-  local slash = give(source, "qiao__slash", Card.Diamond, 8)
-  give(source, "qiao__jink", Card.Diamond, 2) -- 保留同花色，避免引入失去最后一张的后续选择。
+  local jink = give(receiver, "ziqiao__jink", Card.Heart, 3)
+  local peach = give(source, "ziqiao__peach", Card.Diamond, 4)
+  local slash = give(source, "ziqiao__slash", Card.Diamond, 8)
+  give(source, "ziqiao__jink", Card.Diamond, 2) -- 保留同花色，避免引入失去最后一张的后续选择。
   inRoom(function()
     r.current = source
     source.phase = Player.Play
   end)
   if openHand then
-    grant(source, "qiao__skill_jin003_1")
+    grant(source, "ziqiao__skill_jin003_1")
     FkTest.setNextReplies(source, { "1" })
     inRoom(function() r.logic:trigger(fk.EventPhaseStart, source, { phase = Player.Play }) end)
   end
@@ -95,13 +95,13 @@ local function checkBaimaTakingPeach(openHand)
   assertMoveViews(peach, Card.PlayerHand, Card.PlayerHand, openHand and r.players or { source, receiver })
 end
 
-function Testqiao_shu_retinues:testBaimaNoPromptWhenSlashWasLastCard()
+function Testziqiao_shu_retinues:testBaimaNoPromptWhenSlashWasLastCard()
   local user, victim = p(1), p(2)
   grant(victim, BAIMA)
   clearCards(user)
   clearCards(victim)
-  local slash = give(user, "qiao__slash", Card.Spade, 8)
-  local jink = give(victim, "qiao__jink", Card.Heart, 2)
+  local slash = give(user, "ziqiao__slash", Card.Spade, 8)
+  local jink = give(victim, "ziqiao__jink", Card.Heart, 2)
   local asked = false
   FkTest.setNextReplies(victim, {FkTest.ReplyCard(Fk:getCardById(jink))})
   skill_test.withSkillRequests(room(), BAIMA, {
@@ -116,22 +116,22 @@ function Testqiao_shu_retinues:testBaimaNoPromptWhenSlashWasLastCard()
   lu.assertFalse(asked)
 end
 
-function Testqiao_shu_retinues:testBaimaGainsResponderCardOnJink()
+function Testziqiao_shu_retinues:testBaimaGainsResponderCardOnJink()
   checkBaimaTakingPeach(false)
 end
 
-function Testqiao_shu_retinues:testBaimaTakesZhaoranPeachInFullView()
+function Testziqiao_shu_retinues:testBaimaTakesZhaoranPeachInFullView()
   checkBaimaTakingPeach(true)
 end
 
-function Testqiao_shu_retinues:testXiangbingSkipsDodgedSlashAndIllegalTargets()
+function Testziqiao_shu_retinues:testXiangbingSkipsDodgedSlashAndIllegalTargets()
   local r, user, victim = room(), p(1), p(2)
   grant(user, XIANGBING)
-  grant(p(4), "qiao__skill_qun079_1")
+  grant(p(4), "ziqiao__skill_qun079_1")
   clearCards(user)
   clearCards(victim)
-  local slash = Fk:getCardById(give(user, "qiao__slash", Card.Spade, 8))
-  local jink = give(victim, "qiao__jink", Card.Heart, 2)
+  local slash = Fk:getCardById(give(user, "ziqiao__slash", Card.Spade, 8))
+  local jink = give(victim, "ziqiao__jink", Card.Heart, 2)
   local hp = victim.hp
   FkTest.setNextReplies(victim, { FkTest.ReplyCard(Fk:getCardById(jink)) })
   local sendLog, count = r.sendLog, 0
@@ -145,8 +145,8 @@ function Testqiao_shu_retinues:testXiangbingSkipsDodgedSlashAndIllegalTargets()
     local data = {from = user, tos = {victim}, card = slash, damageDealt = {[p(3)] = 1}}
     r.logic:trigger(fk.CardUseFinished, user, data)
     data.damageDealt[victim] = 1
-    r:setPlayerMark(user, "@@qiao_xizhen-turn", 1)
-    lu.assertTrue(user:prohibitUse(Fk:cloneCard("qiao__savage_assault")))
+    r:setPlayerMark(user, "@@ziqiao_xizhen-turn", 1)
+    lu.assertTrue(user:prohibitUse(Fk:cloneCard("ziqiao__savage_assault")))
     r.logic:trigger(fk.CardUseFinished, user, data)
     r.logic:trigger(fk.Damaged, user, {to = user, from = victim, damage = 1, damageType = fk.FireDamage})
   end)
@@ -157,12 +157,12 @@ function Testqiao_shu_retinues:testXiangbingSkipsDodgedSlashAndIllegalTargets()
   lu.assertEquals(user:usedSkillTimes(XIANGBING, Player.HistoryGame), 0)
 end
 
-function Testqiao_shu_retinues:testXiangbingSlashSpawnsOneNanmanOnDamagedTargets()
+function Testziqiao_shu_retinues:testXiangbingSlashSpawnsOneNanmanOnDamagedTargets()
   local p1, p2 = p(1), p(2)
   grant(p1, XIANGBING)
   clearCards(p1)
   clearCards(p2)
-  local slash = give(p1, "qiao__slash", Card.Spade, 8)
+  local slash = give(p1, "ziqiao__slash", Card.Spade, 8)
   inRoom(function()
     room().current = p1
     p1.phase = Player.Play
@@ -174,7 +174,7 @@ function Testqiao_shu_retinues:testXiangbingSlashSpawnsOneNanmanOnDamagedTargets
   lu.assertEquals(p2.hp, p2.maxHp - 2) -- 杀 1 点 + 视为南蛮 1 点
 end
 
-function Testqiao_shu_retinues:testXiangbingFireHitsBothNeighborsOnce()
+function Testziqiao_shu_retinues:testXiangbingFireHitsBothNeighborsOnce()
   local p1, p2, p3 = p(1), p(2), p(8)
   grant(p1, XIANGBING)
   for _, q in ipairs({ p1, p2, p3 }) do clearCards(q) end
@@ -191,13 +191,13 @@ end
 -- 周仓主流程：真实红【杀】使用完成后交给第三名角色，该角色用自己手里的
 -- 合法【杀】指定“在周仓攻击范围内、不在其自身攻击范围内”的角色。
 -- 目标 p8 与周仓（1 号位）距离 1，与受赠者（3 号位）距离 3。
-function Testqiao_shu_retinues:testZhoucangRedSlashLetsThirdPlayerUseOwnSlashInZhoucangRange()
+function Testziqiao_shu_retinues:testZhoucangRedSlashLetsThirdPlayerUseOwnSlashInZhoucangRange()
   local p1, p2, p3, p8 = p(1), p(2), p(3), p(8)
   grant(p1, ZHOUCANG)
   for _, q in ipairs({ p1, p2, p3, p8 }) do clearCards(q) end
-  local red = give(p1, "qiao__slash", Card.Heart, 5)
-  local component = give(p1, "qiao__jink", Card.Spade, 4)
-  local own = give(p3, "qiao__slash", Card.Spade, 9)
+  local red = give(p1, "ziqiao__slash", Card.Heart, 5)
+  local component = give(p1, "ziqiao__jink", Card.Spade, 4)
+  local own = give(p3, "ziqiao__slash", Card.Spade, 9)
   inRoom(function()
     room().current = p1
     p1.phase = Player.Play
@@ -220,7 +220,7 @@ function Testqiao_shu_retinues:testZhoucangRedSlashLetsThirdPlayerUseOwnSlashInZ
     end,
   }, function()
     inRoom(function()
-      local slash = Fk:cloneCard("qiao__slash")
+      local slash = Fk:cloneCard("ziqiao__slash")
       slash:addSubcards({red, component})
       room():useCard(UseCardData:new { from = p1, tos = { p2 }, card = slash, extra_data = {} })
     end)
@@ -239,16 +239,16 @@ function Testqiao_shu_retinues:testZhoucangRedSlashLetsThirdPlayerUseOwnSlashInZ
 
 end
 
-function Testqiao_shu_retinues:testZhoucangGivesDianhouFromDodgingSlash()
+function Testziqiao_shu_retinues:testZhoucangGivesDianhouFromDodgingSlash()
   local user, defender, recipient = p(1), p(2), p(3)
   grant(user, ZHOUCANG)
   for _, player in ipairs({ user, defender, recipient }) do clearCards(player) end
-  local slash = give(user, "qiao__slash", Card.Heart, 5)
+  local slash = give(user, "ziqiao__slash", Card.Heart, 5)
   local hp = defender.hp
   FkTest.setNextReplies(defender, { {
-    card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "qiao__jink",
+    card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "ziqiao__jink",
   } })
-  FkTest.setNextReplies(user, { { "qiao_zhoucang_mark_jink" }, FkTest.ReplyChoosePlayer({ recipient }) })
+  FkTest.setNextReplies(user, { { "ziqiao_zhoucang_mark_jink" }, FkTest.ReplyChoosePlayer({ recipient }) })
   inRoom(function()
     room():setCurrent(user)
     user.phase = Player.Play
@@ -264,12 +264,12 @@ end
 
 -- 西凉精骑主流程：结束阶段真实使用手牌【杀】，目标相邻（在目标自身攻击范围内
 -- 不含西凉精骑，故不进入弃牌分支），【杀】实体耗去且不增加通常次数。
-function Testqiao_shu_retinues:testXiliangFinishPhaseReallyUsesSlashWithoutNormalTimes()
+function Testziqiao_shu_retinues:testXiliangFinishPhaseReallyUsesSlashWithoutNormalTimes()
   local p1, p2 = p(1), p(2)
   grant(p1, XILIANG)
   clearCards(p1)
   clearCards(p2)
-  local slash = give(p1, "qiao__slash", Card.Spade, 8)
+  local slash = give(p1, "ziqiao__slash", Card.Spade, 8)
   inRoom(function()
     room().current = p1
     p1.phase = Player.Finish
@@ -299,14 +299,14 @@ end
 
 -- 白马义从“打出”入口：【万箭齐发】要求打出【闪】时触发 CardResponding，
 -- 取得万箭使用者的一张手牌/装备。
-function Testqiao_shu_retinues:testBaimaTakesArcheryUserCardWhenPlayingJink()
+function Testziqiao_shu_retinues:testBaimaTakesArcheryUserCardWhenPlayingJink()
   local p1, p3 = p(1), p(3)
   grant(p1, BAIMA)
   clearCards(p1)
   clearCards(p3)
-  local jink = give(p1, "qiao__jink", Card.Heart, 3)
-  local archery = give(p3, "qiao__archery_attack", Card.Heart, 1)
-  local peach = give(p3, "qiao__peach", Card.Diamond, 4)
+  local jink = give(p1, "ziqiao__jink", Card.Heart, 3)
+  local archery = give(p3, "ziqiao__archery_attack", Card.Heart, 1)
+  local peach = give(p3, "ziqiao__peach", Card.Diamond, 4)
   inRoom(function()
     room().current = p3
     p1.hp = p1.maxHp
@@ -333,19 +333,19 @@ function Testqiao_shu_retinues:testBaimaTakesArcheryUserCardWhenPlayingJink()
   lu.assertEquals(room():getCardArea(jink), Card.DiscardPile)
 end
 
-function Testqiao_shu_retinues:testXiliangTargetOutsideAttackRangeMustDiscard()
+function Testziqiao_shu_retinues:testXiliangTargetOutsideAttackRangeMustDiscard()
   local p1, p2 = p(1), p(4)
-  grant(p1, "qiao__retinue_skill_xiliang_jingqi")
+  grant(p1, "ziqiao__retinue_skill_xiliang_jingqi")
   clearCards(p1)
   clearCards(p2)
-  local slash = give(p1, "qiao__slash", Card.Spade, 8)
-  local card = give(p2, "qiao__jink", Card.Heart, 3)
+  local slash = give(p1, "ziqiao__slash", Card.Spade, 8)
+  local card = give(p2, "ziqiao__jink", Card.Heart, 3)
   inRoom(function()
     room().current = p1
     p1.phase = Player.Play
     p2.hp = p2.maxHp
   end)
-  FkTest.setNextReplies(p1, { "qiao__retinue_skill_xiliang_jingqi", "1" })
+  FkTest.setNextReplies(p1, { "ziqiao__retinue_skill_xiliang_jingqi", "1" })
   FkTest.setNextReplies(p2, { FkTest.ReplyCard(Fk:getCardById(card)) })
   inRoom(function()
     room():useCard(UseCardData:new { from = p1, tos = { p2 }, card = Fk:getCardById(slash), extra_data = {} })
@@ -353,4 +353,4 @@ function Testqiao_shu_retinues:testXiliangTargetOutsideAttackRangeMustDiscard()
   lu.assertFalse(table.contains(p2:getCardIds("he"), card)) -- 目标自行弃置，不是周仓/使用者选
 end
 
-return { name = "qiao_shu_retinues" }
+return { name = "ziqiao_shu_retinues" }

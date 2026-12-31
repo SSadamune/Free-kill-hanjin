@@ -1,25 +1,25 @@
 local Support = __dofile("../../../tests/support/hegemony.lua")
 local Skills = __dofile("../../../tests/support/skill_test.lua")
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
-local Hermit = require "packages.qiao.pkg.qiao_yinshi.catalog"
-local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
-local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
-local name, guanning = "qiao__skill_ys005_1", "qiao_heg__ys005"
-local guojia, caopi = "qiao_heg__wei006", "qiao_heg__wei014"
-local yiji, fangzhu = "qiao__skill_wei006_2", "qiao__skill_wei014_2"
+local Discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_discard"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local Ascension = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
+local Hermit = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.catalog"
+local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
+local PairHp = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.pair_hp"
+local name, guanning = "ziqiao__skill_ys005_1", "ziqiao_heg__ys005"
+local guojia, caopi = "ziqiao_heg__wei006", "ziqiao_heg__wei014"
+local yiji, fangzhu = "ziqiao__skill_wei006_2", "ziqiao__skill_wei014_2"
 
-Testqiao_yinshi_guanning = {}
+Testziqiao_yinshi_guanning = {}
 
-function Testqiao_yinshi_guanning:tearDown()
+function Testziqiao_yinshi_guanning:tearDown()
   if FkTest.room then Support.clearRoom() end
 end
 
 local function run(fn, main, kingdom)
-  local room = Support.initBlankQiaoRoom({ "wei", "han", "shu", "wu", "qun", "jin", "shu", "wu" })
+  local room = Support.initBlankZiqiaoRoom({ "wei", "han", "shu", "wu", "qun", "jin", "shu", "wu" })
   local p, a = room.players[1], room.players[2]
   local ok, err
   FkTest.runInRoom(function()
@@ -28,7 +28,7 @@ local function run(fn, main, kingdom)
       p:hideGeneral(false)
       p:hideGeneral(true)
       room:setPlayerProperty(p, "kingdom", "unknown")
-      room.general_pile = { caopi, "qiao_heg__wei007", "qiao_heg__wei009", "qiao_heg__shu001", "qiao_heg__ys003" }
+      room.general_pile = { caopi, "ziqiao_heg__wei007", "ziqiao_heg__wei009", "ziqiao_heg__shu001", "ziqiao_heg__ys003" }
       Guest.ensure(room, room.general_pile)
       fn(room, p, a)
     end)
@@ -59,7 +59,7 @@ local function withChange(room, p, fn, check)
       lu.assertEquals(props.partner, guojia)
       lu.assertEquals(#props.candidates, 3)
       lu.assertTrue(table.contains(props.candidates, caopi))
-      lu.assertFalse(table.contains(props.candidates, "qiao_heg__ys003"))
+      lu.assertFalse(table.contains(props.candidates, "ziqiao_heg__ys003"))
       if check then check() end
       return { general = caopi }
     end,
@@ -89,15 +89,15 @@ local function sequential(deputyFirst)
   end)
 end
 
-function Testqiao_yinshi_guanning:testDeputyFirstDeclaresChosenKingdom()
+function Testziqiao_yinshi_guanning:testDeputyFirstDeclaresChosenKingdom()
   sequential(true)
 end
 
-function Testqiao_yinshi_guanning:testMainFirstChangesOnlyOnSecondReveal()
+function Testziqiao_yinshi_guanning:testMainFirstChangesOnlyOnSecondReveal()
   sequential(false)
 end
 
-function Testqiao_yinshi_guanning:testCombinedRevealChangesExactlyOnce()
+function Testziqiao_yinshi_guanning:testCombinedRevealChangesExactlyOnce()
   run(function(room, p)
     withChange(room, p, function()
       inPlay(room, p, function() p:revealGenerals() end)
@@ -105,14 +105,14 @@ function Testqiao_yinshi_guanning:testCombinedRevealChangesExactlyOnce()
   end)
 end
 
-function Testqiao_yinshi_guanning:testYijiDoesNotRetroactivelyOfferFangzhu()
+function Testziqiao_yinshi_guanning:testYijiDoesNotRetroactivelyOfferFangzhu()
   run(function(room, p, a)
     local attempts, received, hp = 0, 0, p.hp
     p:revealGeneral(true)
     p:prelightSkill(yiji, true)
     local hand = p:getCardIds("h")
     if #hand > 0 then room:throwCard(hand, "test", p) end
-    local card = room:printCard("qiao__archery_attack", Card.Heart, 1)
+    local card = room:printCard("ziqiao__archery_attack", Card.Heart, 1)
     room:obtainCard(a, card, false, fk.ReasonJustMove)
     Skills.withSkillRequests(room, fangzhu, {
       askToChoosePlayers = function() attempts = attempts + 1 return {} end,
@@ -138,7 +138,7 @@ function Testqiao_yinshi_guanning:testYijiDoesNotRetroactivelyOfferFangzhu()
   end)
 end
 
-function Testqiao_yinshi_guanning:testRehideStillChangesSameCardOnce()
+function Testziqiao_yinshi_guanning:testRehideStillChangesSameCardOnce()
   run(function(room, p, a)
     withChange(room, p, function()
       inPlay(room, a, function()
@@ -153,8 +153,8 @@ function Testqiao_yinshi_guanning:testRehideStillChangesSameCardOnce()
   end)
 end
 
-function Testqiao_yinshi_guanning:testMultipleKingdomsUseSelectionResult()
-  local mengda = "qiao_heg__weishu079"
+function Testziqiao_yinshi_guanning:testMultipleKingdomsUseSelectionResult()
+  local mengda = "ziqiao_heg__weishu079"
   run(function(room, p)
     lu.assertFalse(Selection.canPair(room, guanning, mengda, nil, p))
     for _, k in ipairs({ "wei", "shu" }) do
@@ -165,22 +165,22 @@ function Testqiao_yinshi_guanning:testMultipleKingdomsUseSelectionResult()
     lu.assertEquals({ p.kingdom, p.general, p.deputyGeneral }, { "shu", "anjiang", guanning })
     Skills.withSkillRequests(room, name, {
       askToCustomDialog = function(_, _, params)
-        lu.assertEquals(params.component.prop.candidates, { "qiao_heg__shu001" })
+        lu.assertEquals(params.component.prop.candidates, { "ziqiao_heg__shu001" })
         return {}
       end,
     }, function() p:revealGeneral(false) end)
-    lu.assertEquals({ p.kingdom, p.deputyGeneral }, { "shu", "qiao_heg__shu001" })
+    lu.assertEquals({ p.kingdom, p.deputyGeneral }, { "shu", "ziqiao_heg__shu001" })
   end, mengda, "shu")
 end
 
-function Testqiao_yinshi_guanning:testRenwoLetsFujiaoUseBannedGuest()
-  local huatuo = "qiao_heg__qun001"
+function Testziqiao_yinshi_guanning:testRenwoLetsFujiaoUseBannedGuest()
+  local huatuo = "ziqiao_heg__qun001"
   run(function(room, p)
     room:setBanner("all_kingdoms", { "shu", "wu", "han", "jin", "qun" })
-    room:setBanner("qiao_banned_kingdoms", { "wei" })
+    room:setBanner("ziqiao_banned_kingdoms", { "wei" })
     room:setPlayerMark(p, Hermit.mark, 1)
     lu.assertTrue(Selection.canPair(room, guojia, guanning, "wei", p))
-    room.general_pile = { huatuo, "qiao_heg__ys003", "qiao_heg__ys001" }
+    room.general_pile = { huatuo, "ziqiao_heg__ys003", "ziqiao_heg__ys001" }
     p:revealGeneral(true)
     lu.assertEquals(p.kingdom, "wei")
     Skills.withSkillRequests(room, name, {
@@ -194,10 +194,10 @@ function Testqiao_yinshi_guanning:testRenwoLetsFujiaoUseBannedGuest()
   end)
 end
 
-function Testqiao_yinshi_guanning:testLordAscensionCompletesReveal()
+function Testziqiao_yinshi_guanning:testLordAscensionCompletesReveal()
   run(function(room, p)
     p:revealGeneral(true)
-    local lord = "qiao_heg__em_wei001"
+    local lord = "ziqiao_heg__em_wei001"
     local calls = 0
     Skills.withSkillRequests(room, name, {
       askToCustomDialog = function(_, _, params)
@@ -209,10 +209,10 @@ function Testqiao_yinshi_guanning:testLordAscensionCompletesReveal()
       lu.assertTrue(Ascension.ascend(room, p, lord, "wei", { kind = "lord" }))
     end)
     lu.assertEquals({ calls, p.general, p.deputyGeneral }, { 1, lord, caopi })
-  end, "qiao_heg__wei001")
+  end, "ziqiao_heg__wei001")
 end
 
-function Testqiao_yinshi_guanning:testNoChangeForNewCardInSamePosition()
+function Testziqiao_yinshi_guanning:testNoChangeForNewCardInSamePosition()
   run(function(room, p, a)
     local calls = 0
     Skills.withSkillRequests(room, name, {
@@ -230,7 +230,7 @@ function Testqiao_yinshi_guanning:testNoChangeForNewCardInSamePosition()
   end)
 end
 
-function Testqiao_yinshi_guanning:testFujiaoFollowsItsOwnCardWhenSlotsExchange()
+function Testziqiao_yinshi_guanning:testFujiaoFollowsItsOwnCardWhenSlotsExchange()
   run(function(room, p, a)
     local calls = 0
     Skills.withSkillRequests(room, name, {
@@ -252,4 +252,4 @@ function Testqiao_yinshi_guanning:testFujiaoFollowsItsOwnCardWhenSlotsExchange()
   end)
 end
 
-return { name = "qiao_yinshi_guanning" }
+return { name = "ziqiao_yinshi_guanning" }

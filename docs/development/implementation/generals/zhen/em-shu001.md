@@ -6,7 +6,7 @@
 
 ## 章武
 
-- **标识与依据** · 君刘备（EM(SHU001)，阵包），运行时 ID `qiao__skill_em_shu001_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_shu001_1.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
+- **标识与依据** · 君刘备（EM(SHU001)，阵包），运行时 ID `ziqiao__skill_em_shu001_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_shu001_1.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L194)。
 
@@ -20,7 +20,7 @@
 
 ## 天钺
 
-- **标识与依据** · 君刘备（EM(SHU001)，阵包），运行时 ID `qiao__skill_em_shu001_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_shu001_2.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
+- **标识与依据** · 君刘备（EM(SHU001)，阵包），运行时 ID `ziqiao__skill_em_shu001_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_shu001_2.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L195)。
 
@@ -34,7 +34,7 @@
 
 ## 激诏
 
-- **标识与依据** · 君刘备（EM(SHU001)，阵包），运行时 ID `qiao__skill_em_shu001_3`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_shu001_3.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
+- **标识与依据** · 君刘备（EM(SHU001)，阵包），运行时 ID `ziqiao__skill_em_shu001_3`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_shu001_3.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L196)。
 
@@ -48,7 +48,7 @@
 
 ## 六师率义旗
 
-- **标识与依据** · 君刘备（EM(SHU001)）的派生技能或专属效果，运行时 ID `qiao__skill_em_shu001_flag`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_shu001_flag.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
+- **标识与依据** · 君刘备（EM(SHU001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_em_shu001_flag`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_shu001_flag.lua)和[逐将规则](../../../../rules/generals/em-shu001-liubei.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L205)。
 
