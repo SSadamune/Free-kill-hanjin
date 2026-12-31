@@ -215,6 +215,18 @@ function Testziqiao_qun024_zhangren:testChuanxinCanReplaceAnotherDeputyAfterSucc
   end)
 end
 
+local function assertChuanxinSlashDamage(room, me, victim)
+  local use = { from = me, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") }
+  skill_test.withSkillRequests(room, "ziqiao__skill_qun024_1", {
+    askToSkillInvoke = function() return true end,
+    askToChoice = function(_, _, params) return params.choices[1] end,
+  }, function()
+    inRoom(function() room:useCard(use) end)
+  end)
+  -- 若穿心获得象兵，结算结束后还会使用【南蛮入侵】。只核对此【杀】的伤害。
+  lu.assertEquals(use.damageDealt and use.damageDealt[victim], 2)
+end
+
 function Testziqiao_qun024_zhangren:testChuanxinSoldierMustUseOtherwise()
  local room=FkTest.room
  local me,victim=p(1),p(2)
@@ -223,13 +235,7 @@ function Testziqiao_qun024_zhangren:testChuanxinSoldierMustUseOtherwise()
   room:changeHero(victim,"ziqiao_heg__retinue_xiyuanjun",false,true,false,false,false)
   room:setPlayerMark(victim,"__heg_deputy","ziqiao_heg__retinue_xiyuanjun")
  end)
- skill_test.withSkillRequests(room,"ziqiao__skill_qun024_1",{
-  askToSkillInvoke=function() return true end,
-  askToChoice=function(self,who,params) return params.choices[1] end,
- },function()
-  inRoom(function() room:useCard { from = me, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") } end)
- end)
- lu.assertEquals(victim.hp,victim.maxHp-2)
+ assertChuanxinSlashDamage(room, me, victim)
  lu.assertEquals(victim.deputyGeneral,"ziqiao_heg__retinue_xiyuanjun")
  lu.assertEquals(R.count(me),1)
 end
@@ -249,13 +255,7 @@ function Testziqiao_qun024_zhangren:testChuanxinLordDeputyUsesOtherwise()
   lu.assertEquals(victim.deputyGeneral,"anjiang")
   lu.assertEquals(victim:getMark("__heg_deputy"),LORD)
  end)
- skill_test.withSkillRequests(room,"ziqiao__skill_qun024_1",{
-  askToSkillInvoke=function() return true end,
-  askToChoice=function(self,who,params) return params.choices[1] end,
- },function()
-  inRoom(function() room:useCard { from = me, tos = { victim }, card = Fk:cloneCard("ziqiao__slash") } end)
- end)
- lu.assertEquals(victim.hp,victim.maxHp-2)
+ assertChuanxinSlashDamage(room, me, victim)
  lu.assertEquals(victim.deputyGeneral,"anjiang")
  lu.assertEquals(victim:getMark("__heg_deputy"),LORD)
  lu.assertEquals(R.count(me),1)
