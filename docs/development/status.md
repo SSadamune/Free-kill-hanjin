@@ -4,7 +4,7 @@
 
 ## 当前验收基线
 
-- **[角色移出与移回](implementation/mode-rules.md#移出游戏)**　原先每改变一名角色的在场状态就立即触发后续效果。按[同时移出与移回](../../rulebook/terms/game-flow-terms/remove-player.md)的裁定，〖寤寐〗、〖偏黯〗分别同时移出符合条件的角色，回合末不同来源到期的角色同时移回。先完成全体状态变更，再按行动顺序触发。保留【调虎离山】与〖鸿举〗的逐次结算。[三组原生专项 28/28 通过](implementation/generals/verification-evidence.md#角色同时移出与移回)，未做联网界面验收。
+- **[角色移出与移回](implementation/mode-rules.md#移出游戏)**　原先每改变一名角色的在场状态就立即触发后续效果。按[同时移出与移回](../../rulebook/terms/game-flow-terms/remove-player.md)的裁定，〖寤寐〗、〖偏黯〗分别同时移出符合条件的角色，回合末不同来源到期的角色同时移回。先完成全体状态变更，再按行动顺序触发。保留【调虎离山】与〖鸿举〗的逐次结算。[三组原生专项 32/32 通过](implementation/generals/verification-evidence.md#角色同时移出与移回)，未做联网界面验收。
 
 - **[杨奉&韩暹〖拔驾④〗](implementation/generals/nu/han043.md#han043-1)**　原先只在当前阶段登记失去“舆”的次数。按[修订裁定](../rules/generals/han043-yangfeng-hanxian.md#已确认裁定)，下次有角色的一个阶段结束时逐次结算，跨回合和跳过阶段均保留。卡面原文不变，头像提示显示待结算次数。[弩包专项 60/60 通过](implementation/generals/verification-evidence.md#拔驾的延时结算)，未做联网界面验收。
 

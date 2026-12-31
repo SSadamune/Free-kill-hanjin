@@ -1,6 +1,6 @@
 -- 调虎离山移出、玉玺多持有势力与公共查询的真实房间用例。
 --
--- 独立套件：不加入 tests/all.lua，集成阶段可用
+-- 收录于默认 cards 分组，单独验证可用
 --   python scripts/test.py --file tests/qiao_removed_cards.lua
 -- 运行。 本文件只依赖现有 support 夹具，不修改共享运行时或全局测试配置。
 local support = __dofile("../../../tests/support/hegemony.lua")
@@ -353,6 +353,110 @@ function Testqiao_removed_cards:testClientChooserDoesNotAllowRemovedTarget()
       skill._extra_data = oldData
     end)
   end)
+end
+
+-- 词条「移出游戏/移回游戏」的两组对照。逐目标移出也须在回合末同时移回。
+local function checkGuian(useWumei)
+  local room = FkTest.room
+  lu.assertTrue(inRoom(function()
+    local current, a, b, c, d, e, zhanglu, f = table.unpack(room.players)
+    skill_test.installBlankGenerals(room, {"wei", "wei", "shu", "wei", "shu", "shu", "qun", "wu"})
+    skill_test.installDualGenerals(room, current, {
+      main = "qiao_heg__wei100", deputy = "qiao_test__wei_2", kingdom = "wei",
+    })
+    for _, who in ipairs(room.players) do who:throwAllCards("he") end
+    skill_test.installDualGenerals(room, zhanglu, {
+      main = "qiao_heg__qunwei048", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    room:setCurrent(current)
+    -- 只有A、B不是周宣使用【过河拆桥】的合法目标。魏、蜀各三人。
+    for _, who in ipairs({ c, d, e, zhanglu, f }) do give(who, "qiao__jink", Card.Heart, 3) end
+    lu.assertTrue(H.isBigKingdomPlayer(a) and H.isBigKingdomPlayer(b))
+    local turn = TurnData:new(current, "game_rule", {})
+    local states = {}
+    skill_test.withSkillRequests(room, "qiao__skill_qunwei048_2", {
+      askToChoosePlayers = function(_, who)
+        lu.assertIs(who, zhanglu)
+        table.insert(states, { H.isBigKingdomPlayer(c), H.isBigKingdomPlayer(d) })
+        return { zhanglu }
+      end,
+    }, function()
+      if useWumei then
+        local cost = give(current, "qiao__dismantlement", Card.Heart, 12)
+        turn.reason, turn.extra_data = "qiao__skill_wei100_1", { qiao_wumei = true }
+        skill_test.withSkillRequests(room, turn.reason, {
+          askToDiscard = function() return { cost.id } end,
+        }, function() room.logic:trigger(fk.TurnStart, current, turn) end)
+      else
+        useLure(room, current, { a, b })
+      end
+      lu.assertTrue(a:isRemoved() and b:isRemoved())
+      lu.assertEquals(#room:getPresentPlayers(), 6)
+      lu.assertEquals(states, useWumei and {} or { { false, true }, { true, true } })
+      room.logic:trigger(fk.TurnEnd, current, turn)
+      lu.assertEquals(#room:getPresentPlayers(), 8)
+      lu.assertEquals(states, useWumei and {} or { { false, true }, { true, true } })
+      lu.assertEquals(zhanglu:getHandcardNum(), useWumei and 1 or 3)
+    end)
+    return true
+  end))
+end
+
+function Testqiao_removed_cards:testGuianWumeiPreservesTiedKingdoms()
+  checkGuian(true)
+end
+
+function Testqiao_removed_cards:testGuianLureChangesBigKingdomsTwiceOnlyOnRemoval()
+  checkGuian(false)
+end
+
+local function checkShuairan(usePianan)
+  local room = FkTest.room
+  lu.assertTrue(inRoom(function()
+    local liuzhang, a, b, c, d, e, f, shenpei = table.unpack(room.players)
+    skill_test.installBlankGenerals(room, {"qun", "qun", "wei", "wei", "wei", "wei", "qun", "qun"})
+    skill_test.installDualGenerals(room, liuzhang, {
+      main = "qiao_heg__qun094", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    skill_test.installDualGenerals(room, shenpei, {
+      main = "qiao_heg__qun063", deputy = "qiao_test__qun_2", kingdom = "qun",
+    })
+    room:setCurrent(liuzhang)
+    for _, who in ipairs(room.players) do who:throwAllCards("he") end
+    -- F、审配、刘璋、A成队列。两端离开后，中间两人仍成队列。
+    lu.assertEquals(#H.getFormationRelation(shenpei), 3)
+    for _, who in ipairs({ liuzhang, shenpei }) do who.hp = who.maxHp - 2 end
+    if usePianan then
+      liuzhang.phase = Player.Play
+      skill_test.withSkillRequests(room, "qiao__skill_qun094_1", {
+        askToSkillInvoke = Util.TrueFunc,
+        askToChoosePlayers = function() return { b, c, d, e, shenpei } end,
+      }, function() room.logic:trigger(fk.EventPhaseStart, liuzhang, {}) end)
+    else
+      useLure(room, liuzhang, { a, f })
+    end
+    lu.assertTrue(a:isRemoved() and f:isRemoved())
+    lu.assertEquals(#room:getPresentPlayers(), 6)
+    for _, who in ipairs({ liuzhang, shenpei }) do
+      lu.assertEquals(who.maxHp - who.hp, usePianan and 1 or 0)
+    end
+    local hands = {}
+    for _, who in ipairs(room.players) do hands[who] = who:getHandcardNum() end
+    room.logic:trigger(fk.TurnEnd, liuzhang, TurnData:new(liuzhang, "game_rule", {}))
+    lu.assertEquals(#room:getPresentPlayers(), 8)
+    for _, who in ipairs(room.players) do
+      lu.assertEquals(who:getHandcardNum() - hands[who], who.kingdom == "qun" and 1 or 0)
+    end
+    return true
+  end))
+end
+
+function Testqiao_removed_cards:testShuairanPiananRecoversOnceAndDrawsOnce()
+  checkShuairan(true)
+end
+
+function Testqiao_removed_cards:testShuairanLureRecoversTwiceButDrawsOnce()
+  checkShuairan(false)
 end
 
 return { name = "qiao_removed_cards" }

@@ -6,7 +6,7 @@
 
 [移出游戏](../mode-rules.md#移出游戏)在 FreeKill 0.5.25 以 `python scripts/test.py --file tests/<套件>.lua --timeout 180` 串行验证。
 
-- [qiao_removed_cards](../../../../tests/qiao_removed_cards.lua#L218) 8/8。核对【调虎离山】逐目标移出，同一效果同时移出，跨来源同时移回，防止移出、重复人选、另有移出效果未到期及跨座次的通知顺序。
+- [qiao_removed_cards](../../../../tests/qiao_removed_cards.lua#L218) 12/12。[词条例题](../../../../rulebook/terms/game-flow-terms/remove-player.md)对应的四项用例分别以【调虎离山】对照[〖寤寐〗与〖归安〗](../../../../tests/qiao_removed_cards.lua#L359)、[〖偏黯〗与〖率然〗](../../../../tests/qiao_removed_cards.lua#L413)，核对移出时的大势力变化、摸牌与回复，以及同时移回后的发动次数。核对【调虎离山】逐目标移出，同一效果同时移出，跨来源同时移回，防止移出、重复人选、另有移出效果未到期及跨座次的通知顺序。
 - [miaoxian_turn](../../../../tests/miaoxian_turn.lua#L322) 10/10。〖寤寐〗弃【闪】后七名角色同时移出，回合末同时移回。两次均核对各通知时的在场人数及顺序。
 - [sp_batch07](../../../../tests/sp_batch07.lua#L520) 10/10。〖偏黯〗中被抵消的目标与未被选中的角色同时移出。〖鸿举〗先令抵消【杀】的角色移出，后续目标按更新后的势力人数结算。
 
