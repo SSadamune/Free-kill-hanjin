@@ -177,8 +177,8 @@ local entries = {
     end
     if #details > 0 then return table.concat(details, "\n") end
   end },
-  { "qiao_bajia_lost-phase", "qiao__skill_han043_1", function(value)
-    return ("本阶段结束时结算%d次。每次失去1点体力并暗置%s的武将牌。"):format(value, Fk:translate("qiao_heg__han043"))
+  { "qiao_bajia_lost", "qiao__skill_han043_1", function(pending)
+    return ("下次有角色的一个阶段结束时结算%d次。每次失去1点体力，暗置%s的武将牌。"):format(#pending, Fk:translate("qiao_heg__han043"))
   end },
   { "qiao_luoshui_pending-turn", "qiao__luoshui_zhishi", "本回合下个阶段改为判定阶段，开始前将【洛水之誓】置回判定区。",
     displayTitle = "洛水之誓" },
