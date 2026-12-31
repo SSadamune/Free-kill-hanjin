@@ -68,7 +68,7 @@ skill:addEffect(fk.TurnStart, {
     local others = table.filter(room:getPresentPlayers(), function(p)
       return p ~= player and not table.contains(legal, p)
     end)
-    for _, p in ipairs(others) do Removed.removeForTurn(room, p) end
+    Removed.removeGroupForTurn(room, others)
   end,
 })
 

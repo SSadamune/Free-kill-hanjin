@@ -579,7 +579,18 @@ function Testqiao_sp_batch07:testQun094LiuzhangPiananAndXunren()
     FkTest.setNextReplies(lz, { "1", pickPlayers({ a.id, b.id }), "" })
     FkTest.setNextReplies(big1, { "__cancel", { card = nullif.id, targets = {} } })
     local phaseEvt = GameEvent.Phase:create(PhaseData:new { who = lz, phase = Player.Play, reason = "game_rule" })
+    local notices, original = {}, room.logic.trigger
+    function room.logic:trigger(timing, target, data, ...)
+      if timing == H.PlayerRemoved then
+        table.insert(notices, { target.id, b:isRemoved(), big1:isRemoved(), big2:isRemoved() })
+      end
+      return original(self, timing, target, data, ...)
+    end
     phaseEvt:exec()
+    room.logic.trigger = original
+    lu.assertEquals(notices, {
+      { b.id, true, true, true }, { big1.id, true, true, true }, { big2.id, true, true, true },
+    })
     lu.assertFalse(lz:isRemoved())
     lu.assertFalse(a:isRemoved())
     lu.assertTrue(b:isRemoved())

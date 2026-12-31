@@ -120,6 +120,10 @@ FreeKill v0.5.25 的原生服务器在收尾时会独立累加离线玩家的逃
 
 ## 移出游戏
 
+[〖寤寐〗](generals/miaoxian/wei100.md#wei100-1)和[〖偏黯〗](generals/sp/qun094.md#qun094-1)一次确定全部人选，调用 `removeGroupForTurn`。逐目标生效的【调虎离山】和逐次抵消后发动的〖鸿举〗每次仅调用单人入口 `removeForTurn`。[回合末规则](../../../pkg/qiao_mode/skills/removed_player_rule.lua)在【敕令】之后、牌移回之前调用 `returnAtTurnEnd`，从完整座次表取出本回合应清除标记的角色。
+
+FreeKill 0.5.25 的 `ServerRoomBase:setPlayerMark` 写入标记并通知客户端。服务端先更新全体移出标记和头像标记，再按 `Room:sortByAction` 排序，为实际改变在场状态的角色逐人触发 `H.PlayerRemoved`。回场时仍受其他移出效果影响的角色不触发。客户端沿用逐项标记同步。[跨来源移回测试](../../../tests/qiao_removed_cards.lua#L218)
+
 [removed_targets.lua](../../../pkg/qiao_mode/rules/removed_targets.lua) 为双方提供 `getPresentPlayers()`。汉晋服务端过滤普通选人候选，并在接收主动技和普通用牌回包时拒绝已移出的发动者或目标。角色移回后再次进入普通候选。胜负等明确计入移出者的算法按各自规则运行。正常目标筛选和有既定目标的效果都需要在相应结算点检查在场状态。[移出专项](../../../tests/qiao_removed_cards.lua#L120)覆盖真实【调虎离山】、移回早于破军归还、人数和手牌上限以及过期回包。
 
 ## 阵法召唤

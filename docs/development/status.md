@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **[角色移出与移回](implementation/mode-rules.md#移出游戏)**　原先每改变一名角色的在场状态就立即触发后续效果。按[同时移出与移回](../../rulebook/terms/game-flow-terms/remove-player.md)的裁定，〖寤寐〗、〖偏黯〗分别同时移出符合条件的角色，回合末不同来源到期的角色同时移回。先完成全体状态变更，再按行动顺序触发。保留【调虎离山】与〖鸿举〗的逐次结算。[三组原生专项 28/28 通过](implementation/generals/verification-evidence.md#角色同时移出与移回)，未做联网界面验收。
+
 - **[杨奉&韩暹〖拔驾④〗](implementation/generals/nu/han043.md#han043-1)**　原先只在当前阶段登记失去“舆”的次数。按[修订裁定](../rules/generals/han043-yangfeng-hanxian.md#已确认裁定)，下次有角色的一个阶段结束时逐次结算，跨回合和跳过阶段均保留。卡面原文不变，头像提示显示待结算次数。[弩包专项 60/60 通过](implementation/generals/verification-evidence.md#拔驾的延时结算)，未做联网界面验收。
 
 - **基础反馈 244、250、255、258、259**　[额外获得的装备技能和视为装备的牌](implementation/skill-ui.md#角色获得的衍生技能)与武将技能合并到「拥有」标签，[〖屏御〗](implementation/generals/zhen/wei032.md#wei032-3)接受防具提供的【闪】，[升变](implementation/skill-ui.md#开局预亮与技能发动请求)后同步“明置”按钮，[〖争竞〗](implementation/generals/fa/em-wu010.md)必选移牌限定输家，选牌回复越界或牌已不能移入时，从原候选中补选仍合法的一张。[周宣〖寤寐〗](implementation/generals/miaoxian/wei100.md#wei100-1)仅限本人回合开始前发动，可选择自己或其他有手牌的角色。固定升变用例的初始武将牌后，妙仙回合与升变对照用例 12/12、合并前组合回归 53/53 通过。郭淮与升变专项 67/67、弩包与发包吴群晋君主初验 120/120、关联场景 26/26、防具与机器人响应 15/15 通过，各组有重叠。「拥有」标签调整后另验 35/35，覆盖六项视为装备效果、额外授予、同名来源、撤销和客户端查询。安装包 2,008 个文件与工作区一致。Qt 离屏用模拟数据验证悬停、点击、来源、滚动、动态更新和切换座位，未做多人联网实测。

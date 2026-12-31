@@ -215,6 +215,47 @@ function Testqiao_removed_cards:testLureTigerPreventsCurrentAndDyingThenReturnsB
   lu.assertTrue(table.contains(p3:getCardIds("h"), pojunCard.id))
 end
 
+function Testqiao_removed_cards:testLureResolvesSeparatelyButAllDuePlayersReturnTogether()
+  local room = FkTest.room
+  local notices = {}
+  local done = inRoom(function()
+    installById(room, {"wei", "wei", "shu", "qun", "shu", "qun", "shu", "qun"})
+    local before, current, first, other, blocked, dying =
+      room.players[2], room.players[4], room.players[5], room.players[6], room.players[7], room.players[8]
+    room:setCurrent(current)
+    local original = room.logic.trigger
+    function room.logic:trigger(timing, target, data, ...)
+      if timing == H.PlayerRemoved then
+        table.insert(notices, { target.seat, first:isRemoved(), before:isRemoved(), other:isRemoved(),
+          blocked:isRemoved(), other:getMark("@@lure_tiger-turn") })
+      end
+      local result, triggered = original(self, timing, target, data, ...)
+      if timing == fk.TurnStart and target == current then
+        useLure(room, current, { first, before })
+        local Removed = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+        dying.dying = true
+        Removed.removeGroupForTurn(room, { blocked, other, other, current, dying, first })
+        dying.dying = false
+        -- 七号位另有未到期的移出效果。本回合标记清除，但不产生移回通知。
+        room:setPlayerMark(blocked, MarkEnum.PlayerRemoved, 1)
+      end
+      return result, triggered
+    end
+    GameEvent.Turn:create(TurnData:new(current, "game_rule", { Player.Finish })):exec()
+    room.logic.trigger = original
+    lu.assertEquals(blocked:getMark(MarkEnum.PlayerRemoved .. "-turn"), 0)
+    lu.assertTrue(blocked:isRemoved())
+    return true
+  end)
+  lu.assertTrue(done)
+  lu.assertEquals(notices, {
+    { 5, true, false, false, false, 0 }, { 2, true, true, false, false, 0 },
+    { 6, true, true, true, true, 1 }, { 7, true, true, true, true, 1 },
+    { 5, false, false, false, true, 0 }, { 6, false, false, false, true, 0 },
+    { 2, false, false, false, true, 0 },
+  })
+end
+
 function Testqiao_removed_cards:testRemovedPlayerSkillEffectIsPrevented()
   local room = FkTest.room
   local p3 = p(3)

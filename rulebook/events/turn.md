@@ -35,7 +35,7 @@ tags: [回合, 事件]
 
 ### 回合结束前
 
-汉晋依次结算回合结束时的技能和效果、[【敕令】](../content/cards/tricks.md#敕令)的回合结束效果、角色移回、牌移回。若为本轮最后一个行动角色的回合，再结算每轮结束时的效果。[汉晋回合结束时顺序](../../docs/rules/turn-death-and-reveal-timing.md#回合结束时顺序)
+依次结算回合结束时的技能和效果、[【敕令】](../content/cards/tricks.md#敕令)的回合结束效果。然后所有于此时须移回游戏的角色[同时移回游戏](../terms/game-flow-terms/remove-player.md)。依次处理各角色“移回游戏后”这个时机，再将应移回的牌移回游戏。若为本轮最后一个行动角色的回合，再结算每轮结束时的效果。[汉晋回合结束时顺序](../../docs/rules/turn-death-and-reveal-timing.md#回合结束时顺序)
 
 例如，徐盛发动[〖破军〗](../content/generals/zhen/wu.md#wu020)扣置的牌在[〖疑城〗](../content/generals/zhen/wu.md#wu020)的延时弃置之后移回，不能用于此次弃置。
 

@@ -208,6 +208,7 @@
 - [上/下家](terms/game-flow-terms/neighbor.md)
 - [阶段](terms/game-flow-terms/phase.md)
 - [角色](terms/game-flow-terms/player.md)
+- [移出游戏/移回游戏](terms/game-flow-terms/remove-player.md)
 - [回合](terms/game-flow-terms/turn.md)
 
 ## 通用操作
