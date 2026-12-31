@@ -5,7 +5,7 @@ local client_room = __dofile("../../../tests/support/client_room.lua")
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
 local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
 local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 local Heg = require "packages.hegemony.util"
 local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
@@ -102,7 +102,7 @@ Testziqiao_sp_batch01 = {
 }
 
 function Testziqiao_sp_batch01:testBatch01MetadataCompanionsGuestsAndBadges()
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   local listed = ClientUtil:getGenerals("ziqiao_sp")
   lu.assertEquals(#listed, #spData.generals + #(spData.retinues or {}))
   lu.assertEquals(Fk:translate("ziqiao_sp", "zh_CN"), "SP")

@@ -38,7 +38,7 @@ local Retinues = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinu
 local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
 local Heg = require "packages.hegemony.util"
 local Personality = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.personality"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 local GeneralMetadata = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.general_metadata"
 
 local function checkSelectedTargets(request, targetValidity)
@@ -998,7 +998,7 @@ function LtkUI:filterAllGenerals(filter, generals)
   local base = table.simpleClone(filter)
   for field in pairs(generalFilters) do base[field] = "" end
   local candidates = filterAllGenerals(self, base, generals)
-  -- 0.5.25 忽略候选参数。按传入名单取交集，保留其顺序及显式空名单。
+  -- 0.5.28 内置核心忽略候选参数。按传入名单取交集，保留其顺序及显式空名单。
   if generals ~= nil then
     local matched = {}
     for _, id in ipairs(candidates) do matched[id] = true end

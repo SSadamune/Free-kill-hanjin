@@ -92,7 +92,7 @@ function Teststandard_generals:testRegistryHasNinetyGeneralsAndFourteenRetinues(
 
   local byKingdom, seen = {}, {}
   local hp = { [3] = 0, [4] = 0, [5] = 0 }
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   for _, data in ipairs(Data.generals) do
     lu.assertNil(seen[data.number], "Duplicate number " .. data.number)
     seen[data.number] = true

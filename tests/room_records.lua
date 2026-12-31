@@ -1,7 +1,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skillTest = __dofile("../../../tests/support/skill_test.lua")
 local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
-local Ltk = require "packages.freekill-core.ltk.client.util"
+local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 
 Fk:loadTranslationTable { ["@ziqiao_test_discard_public"] = "测试标记" }
 

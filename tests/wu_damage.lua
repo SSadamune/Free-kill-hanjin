@@ -451,7 +451,7 @@ function Testziqiao_wu_damage:testHongyanSpadeHandEquipAndJudge()
   lu.assertEquals(Fk:getCardById(hand).suit, Card.Heart)
   lu.assertEquals(Fk:getCardById(equip).suit, Card.Heart)
   client_room.run(room, function(clients, client)
-    local viewer = require "packages.freekill-core.ltk.client.util"
+    local viewer = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
     client:filterCard(hand, clients[1])
     lu.assertEquals(viewer:getCardData(hand, true).suit, "spade")
     lu.assertEquals(Fk:getCardById(hand).suit, Card.Heart)

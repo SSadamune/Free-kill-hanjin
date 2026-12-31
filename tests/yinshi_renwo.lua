@@ -1,6 +1,6 @@
 local Support = __dofile("../../../tests/support/hegemony.lua")
 local Heg = require "packages.hegemony.util"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 local Hermit = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.catalog"
 local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
 local Ascension = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"

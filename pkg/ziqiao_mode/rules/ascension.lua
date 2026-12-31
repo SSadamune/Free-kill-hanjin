@@ -652,7 +652,7 @@ local function turnRevealName(player, deputy)
 end
 
 local function askTurnReveal(room, player, options, prompt)
-  -- FreeKill 0.5.25 has no bot handler for AskForOptions. Preserve the
+  -- FreeKill 0.5.28 has no bot handler for AskForOptions. Preserve the
   -- random fallback for bots, with Cancel as a legal choice.
   local isRobot = Control.isRobot(player)
   if isRobot then table.insert(options, "Cancel") end

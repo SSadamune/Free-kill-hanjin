@@ -1,6 +1,17 @@
 # 扩展加载与新核心布局
 
-新月杀 v0.5.25 支持运行时根目录中的旧核心布局，以及 `packages/freekill-core` 布局。新布局下，`ModManager:loadPackages` 先切回运行时根目录加载扩展，再进入核心目录。引擎随后调用已登记的 `postLoad` 回调。此时首次执行 `require("packages.ziqiao_hanjin...")` 会从核心目录查找，即使运行时根目录下的文件存在，也会报 `module ... not found`。扩展加载前，引擎已将全局 `package` 置空。
+新月杀 v0.5.28 默认使用本体自带的 Lua 和 QML。启用外置核心后，`ModManager:loadPackages` 先切回运行时根目录加载扩展，再进入核心目录。引擎随后调用已登记的 `postLoad` 回调。此时首次执行 `require("packages.ziqiao_hanjin...")` 会从核心目录查找，即使运行时根目录下的文件存在，也会报 `module ... not found`。扩展加载前，引擎已将全局 `package` 置空。
+
+## 客户端查询模块
+
+[引擎的 ModManager](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.28/lua/core/mod_manager.lua) 在加载扩展前标记 `UsingNewCore`。[客户端查询入口](../../../pkg/ziqiao_mode/client_util.lua) 根据该标志使用与当前 `LunarLtk/LtkLuaUtil.qml` 相同的模块名。
+
+| 当前核心 | 界面和汉晋共用的模块 |
+| --- | --- |
+| 本体内置 | `ltk.client.util` |
+| 外置 | `packages.freekill-core.ltk.client.util` |
+
+Lua 按模块名缓存对象。两份代码都存在时，先尝试任一路径都可能成功，却会把头像、武将筛选、卡牌和目标提示挂在界面没有使用的表上。客户端在加载期选定唯一的查询表，测试及房间记录采集也从同一入口取得它。开发脚本不再向 `lua/lib` 写入转发模块。
 
 ## 模块加载与注册
 
@@ -13,4 +24,4 @@
 
 ## 验收
 
-在没有旧核心脚本的运行时根目录下安装正式 ziqiao_hanjin 包，启用 `packages/freekill-core` 并完成 `postLoad`。检查回调执行时仍在核心目录，确认技能来源标签、合纵牌、三个汉晋模式及相应房间规则均已接入。Windows 原生测试房间和实际客户端联网的结果分别记录在[开发状态](../status.md)。
+将同一份 ZIP 分别解压到两份干净的 v0.5.28 本体中，均安装锁定的国战和公共库。一份不装外置核心，另一份启用待测的外置核心。直接使用原生 `--testfile`，不执行开发同步。核对 `UsingNewCore` 与预期相符，再执行[加载测试](../../../tests/smoke.lua)和客户端组。加载测试检查界面的查询表与汉晋使用的表为同一对象，并验证客将头像指向本扩展。外置核心还应检查 `postLoad` 中的技能来源标签、合纵牌和房间模式登记。

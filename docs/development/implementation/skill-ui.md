@@ -24,7 +24,7 @@
 
 ## 右下角技能栏调查
 
-锁定的新月杀 v0.5.25 从 `LunarLtk/Components/Dashboard.qml` 直接创建 `SkillArea`。`SkillArea.qml` 将中文界面的预亮、主动和普通技能固定为 2、2、3 列，视口最多 180 px，内容取三组网格中最宽一组并右对齐裁剪。`SkillButton.qml` 的主动及预亮按钮至少 80 px，普通按钮宽度取文字宽度，字号缩到 18 px 后仍可随文字变宽。多个长标签同列或同组时会撑宽网格；实际裁剪和滚动边界随字体、缩放和技能组合变化。
+锁定的新月杀 v0.5.28 从 `LunarLtk/Components/Dashboard.qml` 直接创建 `SkillArea`。`SkillArea.qml` 将中文界面的预亮、主动和普通技能固定为 2、2、3 列，视口最多 180 px，内容取三组网格中最宽一组并右对齐裁剪。`SkillButton.qml` 的主动及预亮按钮至少 80 px，普通按钮宽度取文字宽度，字号缩到 18 px 后仍可随文字变宽。多个长标签同列或同组时会撑宽网格；实际裁剪和滚动边界随字体、缩放和技能组合变化。
 
 汉晋房间页复用原生 `SkillArea`，在技能栏模型更新后调整标签。有四个及以上汉字的非点选项，若属于君主旗、翼从或其他非武将／非装备来源，从技能栏移除。主动、视为和预亮入口继续显示，武将技能和装备技能沿用原有显隐。三个及以下汉字的标签沿用全名。
 
@@ -64,7 +64,7 @@
 - [武将一览筛选](../../../pkg/ziqiao_mode/client.lua)在原生候选范围内按武将 ID 补查两版称号和画师，保持原顺序。每个条件可分别命中任一版，例如同时输入普通版称号「志存补益」和客将画师「zoo」可查到严畯。其他筛选条件仍须同时满足。
 - 「台词」按字面查找原生台词和详情页列出的全部台词正文。额外台词沿用详情页的归属，搜索「胡羌之寇」可查到周处，搜索「发现敌军主将」可查到两位引用虎豹骑台词的统领。共用技能或翼从时无需复制台词或新增播放键。
 - [资料查询](../../../pkg/ziqiao_mode/general_metadata.lua)在扩展加载时注册技能设计师、配音和普通版插画署名。技能台词使用武将专属键，周处和吕蒙的同名衍生技各自取值。多条阵亡语在原生检索键中带条件合并，显示时分句。大旗、交换主将、升变、灭国和旧版台词保留独立分组。翼从的相同台词合并来源，统领武将通过翼从 ID 引用。
-- [汉晋图鉴](../../../pkg/ziqiao_mode/qml/ZiqiaoGeneralsOverview.qml)复用 FreeKill 0.5.25 的 `LunarLtk/Pages/GeneralDetailPage.qml`。仅对有资料的武将绑定左栏，并在原生台词页的播放按钮下追加可选取的文字。长署名在左栏使用卡底名称，完整贡献见台词页。切到其他扩展即恢复原生显示。升级核心时核对左栏和第二个分页的布局。
+- [汉晋图鉴](../../../pkg/ziqiao_mode/qml/ZiqiaoGeneralsOverview.qml)复用 FreeKill 0.5.28 的 `LunarLtk/Pages/GeneralDetailPage.qml`。仅对有资料的武将绑定左栏，并在原生台词页的播放按钮下追加可选取的文字。长署名在左栏使用卡底名称，完整贡献见台词页。切到其他扩展即恢复原生显示。升级核心时核对左栏和第二个分页的布局。
 - 普通与客将共用武将程序 ID。图鉴按 [`appearanceFor`](../../../pkg/ziqiao_mode/qml/GeneralCardPresentation.qml) 返回的插画切换称号和画师。朱儁、兀突骨、木鹿大王、孙皓、袁谭&袁尚&袁熙有差分图但未登记客籍，图鉴开关沿用原有行为。详情页可查两版贡献。
 - 君刘宏的旧文技能卡按八类触发条件展示，不给它们硬配现行三张技能卡的 ID。野君司马懿的借用技能与灭国条件分别展示。文字收录不改变技能触发、播放时机或语音随机规则。
 
@@ -74,7 +74,7 @@
 
 PR #145 重构选将势力图时移除了 `stockParts`，详情卡仍访问旧字段，导致两侧都沿用小图标。现在主、副势力图的 `source` 分别绑定到 `stockIcons` 中的原生图片项。[离屏回归](../../../scripts/check_free_assign_ui.py)检查图鉴详情与列表的标记，并在原生呼延氏武将牌上切换详情状态，逐侧核对完整路径、加载状态、像素尺寸及缺图后的回退和恢复。
 
-对局中的汉势力框继续读取 `image/kingdom/han-back.png`。标准 v0.5.25 的副将分隔图只绘制竖线。[ZiqiaoRoom](../../../pkg/ziqiao_mode/qml/ZiqiaoRoom.qml) 在这张分隔图下挂载一次 [DeputyNameFrame](../../../pkg/ziqiao_mode/qml/DeputyNameFrame.qml)，让原有姓名绘制在上方。已检测到独立铭牌或找不到分隔图时跳过挂载。
+对局中的汉势力框继续读取 `image/kingdom/han-back.png`。标准 v0.5.28 的副将分隔图只绘制竖线。[ZiqiaoRoom](../../../pkg/ziqiao_mode/qml/ZiqiaoRoom.qml) 在这张分隔图下挂载一次 [DeputyNameFrame](../../../pkg/ziqiao_mode/qml/DeputyNameFrame.qml)，让原有姓名绘制在上方。已检测到独立铭牌或找不到分隔图时跳过挂载。
 
 - 副将为空或仍是 `unknown` 占位时隐藏。已有副将时只读角色的公开势力，从 `ziqiao_hanjin` 包的 `image/photo/deputy/` 取图。未知势力、缺图或解码失败时用独立的 `unknown.png` 绑定回退，势力变化后可恢复。未知框也缺失时保留原生分隔线。
 - 九张 709×709 图片的非透明区域均从 (252, 51) 开始，宽 164、高 628。按此区域取图，在 19×74 的容器内等比显示。容器顶边距整张武将牌上沿 8，水平中心相对分隔线偏移 −0.15。若更换已裁边的素材，需同步调整取图区域。
@@ -111,7 +111,7 @@ PR #145 重构选将势力图时移除了 `stockParts`，详情卡仍访问旧�
 
 汉晋房间的头像技能页和武将详情弹窗，以及大厅图鉴中汉晋武将的技能页，使用 [SkillReferencePane.qml](../../../pkg/ziqiao_mode/qml/SkillReferencePane.qml)。头像技能以原生列表为基础，补入本人已同步的暗置武将技能。选将和图鉴详情由 `Ltk.getGeneralDetail` 提供。房间通过原生信息弹窗的内容变更接入，大厅图鉴通过技能页的加载器接入。
 
-大厅使用[汉晋图鉴](../../../pkg/ziqiao_mode/qml/ZiqiaoGeneralsOverview.qml)，[汉晋对局](../../../pkg/ziqiao_mode/qml/ZiqiaoRoom.qml)菜单由本体直接加载原生图鉴。两处共用 [GeneralDetailTabs.qml](../../../pkg/ziqiao_mode/qml/GeneralDetailTabs.qml)。FreeKill 0.5.25 的详情弹窗首次显示时，`SwipeView` 已选中技能页，内部列表却可能横向偏出六个页宽。弹窗打开和宽度变化后，按当前标签重新定位列表，保留原来的选页和技能交互。[离屏回归](../../../scripts/check_free_assign_ui.py)模拟该偏移，检查首次点击后技能正文在可见区域内。
+大厅使用[汉晋图鉴](../../../pkg/ziqiao_mode/qml/ZiqiaoGeneralsOverview.qml)，[汉晋对局](../../../pkg/ziqiao_mode/qml/ZiqiaoRoom.qml)菜单由本体直接加载原生图鉴。两处共用 [GeneralDetailTabs.qml](../../../pkg/ziqiao_mode/qml/GeneralDetailTabs.qml)。FreeKill 0.5.28 的详情弹窗首次显示时，`SwipeView` 已选中技能页，内部列表却可能横向偏出六个页宽。弹窗打开和宽度变化后，按当前标签重新定位列表，保留原来的选页和技能交互。[离屏回归](../../../scripts/check_free_assign_ui.py)模拟该偏移，检查首次点击后技能正文在可见区域内。
 
 [skill_references.lua](../../../pkg/ziqiao_mode/skill_references.lua) 根据公开的武将、翼从、大旗、技能和卡牌登记建立索引。军令、国战标记等采用现有翻译和已确认规则。带应变或合纵限定的明确牌名从正式牌位取得牌面，泛指牌名使用基础牌面。正文显示原有措辞，并根据牌名括号、技能和标记等上下文区分同名引用。
 

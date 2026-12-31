@@ -3,7 +3,7 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
 local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
 local Retinues = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
@@ -387,11 +387,11 @@ function Testziqiao_sp_batch05:testShu067ChendaoWanglieCommanderAndBaierbing()
       skill = "ziqiao__retinue_skill_baierbing",
       origin = "granted",
     })
-    local cCd = give(cd, "ziqiao__slash", Card.Spade, 2)
+    give(cd, "ziqiao__slash", Card.Spade, 2)
     give(cd, "ziqiao__peach", Card.Heart, 2)
-    local cE1 = give(e1, "ziqiao__slash", Card.Spade, 3)
+    give(e1, "ziqiao__slash", Card.Spade, 3)
     give(e1, "ziqiao__peach", Card.Heart, 3)
-    local cE2 = give(e2, "ziqiao__slash", Card.Spade, 4)
+    give(e2, "ziqiao__slash", Card.Spade, 4)
     give(e2, "ziqiao__peach", Card.Heart, 4)
     local dism = give(ally, "ziqiao__dismantlement", Card.Club, 5)
     local e1Hp = e1.hp
@@ -407,9 +407,9 @@ function Testziqiao_sp_batch05:testShu067ChendaoWanglieCommanderAndBaierbing()
         targets = { cd.id, e1.id, e2.id },
         interaction_data = "ziqiao__dismantlement",
       },
-      cCd.id,
-      cE1.id,
-      cE2.id,
+      -- 按实际结算顺序，从每个当前目标的暗手牌中各选一张。
+      -- -1 是原生选牌回包的随机手牌选项，不预设三个目标的结算顺序。
+      -1, -1, -1,
       "",
     })
     turnB:exec()

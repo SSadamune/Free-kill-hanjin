@@ -1,7 +1,7 @@
 """Verify the stock lobby's selection controls, room requests, and settings summary.
 
-Run with PySide6 available and the development runtime's freekill-core checkout
-present. The fixture loads unpatched stock QML. Services and the Lua bridge are
+Run with PySide6 and the v0.5.28 development runtime.
+The fixture loads the bundled lobby without local development edits. Services and the Lua bridge are
 stubbed, with the real Lua feasibility rules covered by tests/locked_factions.lua.
 Use --development to check recovery from an unavailable saved mode.
 """
@@ -10,14 +10,13 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from prepare_runtime import prepare_layout
+from prepare_runtime import RUNTIME, prepare_layout, qml_edits, replacements
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / '.dev/runtime/FreeKill-release/packages/freekill-core'
+CORE = RUNTIME
 sys.path.insert(0, str(ROOT / '.dev/qml-qa'))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
@@ -33,6 +32,13 @@ widgets = [
 lobby = ['CreateRoom', 'GameModeSelectPage', 'LuaSettingsPage', 'RoomGeneralSettings']
 singletons = {
     'Config': '''
+  readonly property color accentColor: "#245D98"
+  readonly property color panelColor: "#EFF5FC"
+  readonly property color lineColor: "#93B4CD"
+  readonly property color inkColor: "#201F24"
+  readonly property color mutedColor: "#535353"
+  readonly property color selectedColor: "#D6E7FB"
+  readonly property color surfaceColor: "#FFFFFF"
   property int preferedPlayerNum: 8
   property int preferredTimeout: 30
   readonly property int ziqiaoOperationTimeout: preferredTimeout
@@ -80,6 +86,8 @@ singletons = {
   function fixedCapacity(mode) {
     return ({ ziqiao_locked_landlord: 3, ziqiao_locked_2v2: 4 })[mode] ?? 0;
   }
+  function evaluate(code) { return fn(code)(); }
+  function ev(code) { return fn(code)(); }
   function fn(code) {
     if (code.includes("Fk.package_names")) return () => [
       { name: "ziqiao_mode", modes: ["ziqiao_heg_mode", "ziqiao_free_mode"].map(name => ({ name })) },
@@ -195,7 +203,7 @@ singletons = {
       const validCount = capacity ? cfg.playerNum === capacity : cfg.playerNum >= 2 && cfg.playerNum <= 10;
       return validCount && !cfg.ziqiaoLockedBanScheme?.normalPkg?.["ziqiao_hanjin"];
     };
-    if (code.includes("getBoardGame")) return () => "lunarltk";
+    if (code.includes("getBoardGame")) return () => code.includes("== 'lunarltk'") ? true : "lunarltk";
     if (code.includes(" ~= nil")) return hasMode;
     throw new Error("Unexpected Lua query: " + code);
   }
@@ -503,7 +511,12 @@ def write(folder, name, content):
 def copy_from_stock(folder, path):
     output = folder / path
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(subprocess.check_output(['git', '-C', str(CORE), 'show', 'HEAD:' + path]))
+    text = (CORE / path).read_text(encoding='utf-8')
+    # The Windows release has no Git metadata. Undo only our exact changes
+    # in the temporary fixture, leaving the installed files untouched.
+    for original, patched in [*replacements().get(path, []), *qml_edits(path, text)]:
+        text = text.replace(patched, original)
+    output.write_text(text, encoding='utf-8')
 
 
 class LinkProbe(QObject):

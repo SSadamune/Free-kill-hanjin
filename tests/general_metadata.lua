@@ -4,7 +4,7 @@ local credits = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.data.general_cre
 local voices = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.data.general_voice_lines"
 local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
 local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 
 local mx = Fk.packages.ziqiao_miaoxian and 1 or 0
 local ys = Fk.packages.ziqiao_yinshi and 1 or 0

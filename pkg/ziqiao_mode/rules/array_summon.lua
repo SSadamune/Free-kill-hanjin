@@ -127,7 +127,7 @@ local function respond(room, target, player, kind)
   -- 公开座次命中的人均收到私有选择，以免公开的思考读条泄露暗将势力。
   local choice = room:askToChoice(target, {
     skill_name = M.skill, choices = choices, all_choices = choices, cancelable = true,
-    -- v0.5.25 的紧凑单选框会隐藏标题，召唤人及阵法须始终对响应者可见。
+    -- v0.5.28 的紧凑单选框会隐藏标题，召唤人及阵法须始终对响应者可见。
     detailed = true, prompt = prompt .. ":" .. player.id,
   })
   if choice == main then Deferred.revealAs(target, false, player.kingdom)

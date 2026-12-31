@@ -40,7 +40,10 @@ function Testmode_rules:testWaitingRoomPageOnlyForLiveHanjin()
     local function enter(mode, replay)
       events = {}
       client.replaying = replay
-      client.callbacks.EnterRoom(client, { 4, 30, { gameMode = mode } })
+      -- 与 CreateRoom.qml 一致，内置核心会在进房时将模式禁包并入此列表。
+      client.callbacks.EnterRoom(client, { 4, 30, {
+        gameMode = mode, disabledPack = {}, disabledGenerals = {},
+      } })
       client = ClientInstance
       return events
     end

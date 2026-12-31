@@ -12,8 +12,10 @@ import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / ".dev/runtime/FreeKill-release/packages/freekill-core"
+CORE = qml_core()
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")

@@ -4,7 +4,7 @@
 -- rulebook/events/use-card.md 规定“对当前目标生效前”若被【闪】抵消，
 -- 后续目标先判断“此牌对当前目标无效”，无效则不生成响应与效果时机。
 --
--- 扩目标规则直接沿用上游 sa__halberd；0.5.25 的 UseCardData 没有
+-- 扩目标规则直接沿用上游 sa__halberd；0.5.28 的 UseCardData 没有
 -- setNullified，仅 AimData/CardEffectData 提供该接口，因此在
 -- CardEffectData 上把整张【杀】的目标登记为无效，而不是全局改引擎。
 local skill = fk.CreateSkill {
@@ -19,7 +19,7 @@ skill:addAuxActiveSkill("#ziqiao__halberd_active", {
   min_target_num = 1,
   card_num = 0,
   card_filter = Util.FalseFunc,
-  -- 0.5.25 通过第 6 个参数传入 askToUseActiveSkill 的 extra_data；
+  -- 0.5.28 通过第 6 个参数传入 askToUseActiveSkill 的 extra_data；
   -- 上游的 self.orig_tos/self.targets 在本版本技能对象上并不存在。
   target_filter = function(self, player, to_select, selected, selected_cards, card, extra_data)
     local orig_tos = (extra_data or {}).orig_tos or {}

@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
@@ -22,7 +24,7 @@ from PySide6.QtTest import QTest
 
 
 CAPTURE = """local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
-local Ltk = require "packages.freekill-core.ltk.client.util"
+local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 local function emit(method, rows)
   -- FreeKill's Windows console may use a locale encoding when stdout is piped.
   local payload = json.encode({ method = method, rows = rows })
@@ -119,9 +121,7 @@ def visible_items(root):
 
 def install_card_fixture(engine, directory):
     """Load the engine's card renderer and return the core QML directory."""
-    core = RUNTIME / "packages/freekill-core"
-    if not (core / "LunarLtk/Components/CardItem.qml").is_file():
-        core = RUNTIME
+    core = qml_core(RUNTIME)
     originals = {
         "LunarLtk/Components": ("CardItem",),
         "LunarLtk/Models": ("CardModel",),

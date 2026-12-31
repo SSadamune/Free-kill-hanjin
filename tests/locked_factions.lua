@@ -17,7 +17,7 @@ local Hidden = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.hidden_targets
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
 local PairHp = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.pair_hp"
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 
 Testlocked_factions = { tearDown = support.clearRoom }
 

@@ -11,9 +11,11 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
-CORE = RUNTIME / "packages/freekill-core"
+CORE = qml_core()
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QObject, QUrl, Slot

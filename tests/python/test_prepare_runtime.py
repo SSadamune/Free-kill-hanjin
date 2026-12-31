@@ -8,10 +8,32 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
-from prepare_runtime import apply  # noqa: E402
+from prepare_runtime import apply, prepare_layout  # noqa: E402
 
 
 class PrepareRuntimeTest(unittest.TestCase):
+    def test_console_and_online_paths_across_lobby_layouts(self):
+        init = 'Fk/Pages/Common/Init.qml'
+        create = 'Fk/Pages/Lobby/CreateRoom.qml'
+        for launches, joins, button in [((12, 6), (12,), 8), ((4,), (6, 12), 14)]:
+            with self.subTest(launches=launches), TemporaryDirectory() as directory:
+                root = Path(directory)
+                for name in (init, create):
+                    (root / name).parent.mkdir(parents=True)
+                (root / init).write_text(
+                    ''.join(' ' * i + 'Backend.startServer(9527);\n' for i in launches)
+                    + ''.join(' ' * i + 'serverDialog.show();\n' for i in joins)
+                    + 'data.timeout ?? Config.preferredTimeout\n', encoding='utf-8')
+                (root / create).write_text(' ' * button + 'id: okButton\nConfig.preferredTimeout\n',
+                                           encoding='utf-8')
+                pending = prepare_layout(root, {init, create})
+                self.assertEqual(pending[root / init].count('ziqiaoConsoleStart = true;'), len(launches))
+                self.assertEqual(pending[root / init].count('ziqiaoConsoleStart = false;'), len(joins))
+                self.assertIn(' ' * button + 'enabled: false\n', pending[root / create])
+                for path, data in pending.items():
+                    path.write_text(data, encoding='utf-8')
+                self.assertFalse(prepare_layout(root, {init, create}))
+
     def test_patches_each_installed_core_layout_and_is_idempotent(self):
         with TemporaryDirectory() as directory:
             runtime = Path(directory)

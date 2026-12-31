@@ -334,7 +334,7 @@ function Testadaptation_display:testRealClientCardTipPathUsesTheResultCard()
   local virtual = Fk:cloneCard("ziqiao_test__blank_basic")
   A.setCardEntries(virtual, { { condition = "gujun", effect = "damage" } })
   local bare = Fk:cloneCard("ziqiao_test__blank_basic")
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   local handlerClass = ClientInstance.request_handlers["AskForUseActiveSkill"]
   local oldHandler = ClientInstance.current_request_handler
 
@@ -369,7 +369,7 @@ function Testadaptation_display:testRealClientCardTipOnlyShowsForSelectedCard()
   local thirdCard = assert(table.find(current.players[1]:getCardIds("h"), function(id)
     return id ~= selectedCard.id and id ~= otherCard.id
   end))
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   local handlerClass = ClientInstance.request_handlers["AskForUseActiveSkill"]
   local oldHandler = ClientInstance.current_request_handler
   local handler = {

@@ -42,8 +42,16 @@ function Testziqiao_smoke:testExtensionLoaded()
   lu.assertEquals(ziqiaoIndex, hegemonyIndex + 1)
 end
 
+function Testziqiao_smoke:testActiveClientModule()
+  local api = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
+  local key = UsingNewCore and "packages.freekill-core.ltk.client.util" or "ltk.client.util"
+  lu.assertTrue(rawequal(api, require(key)))
+  local data = api:getGeneralData("ziqiao_guest__han021")
+  lu.assertEquals(data.extension, "ziqiao_hanjin")
+end
+
 function Testziqiao_smoke:testRegisteredGeneralPacks()
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   local listed = ClientUtil:getAllGeneralPack()
   local group = assert(Fk.extensions.ziqiao_hanjin, "missing ziqiao_hanjin extension group")
   -- Mirror GeneralsOverview.loadPackages: UI order is the extension group order

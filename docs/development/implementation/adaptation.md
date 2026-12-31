@@ -4,7 +4,7 @@
 
 ## 1. 源码检查和依赖结论
 
-- 本地 FreeKill v0.5.25 的 `lua`、`ltk` 及已安装内容未发现应变条件/效果结算器；核心仅提供 `Card.extra_data` 等通用扩展接口。
+- 本地 FreeKill v0.5.28 的 `lua`、`ltk` 及已安装内容未发现应变条件/效果结算器；核心仅提供 `Card.extra_data` 等通用扩展接口。
 - 应变篇在官方 `Qsgs-Fans/gamemode` 扩展中：`pkg/gamemodes/rule_skills/variation.lua`、`pkg/variation_cards/` 和 `pkg/gamemodes/variation.lua`。
 - 已下载到 `.dev/reference/gamemode`，提交固定在 `dependencies.lock.json` 的 `references` 字段。重建可运行 `python scripts/setup_dependencies.py --references`；普通运行不依赖参考目录。
 - 上游规则按单个 `{条件, 效果}` 登记，原铜雀会一次放开所有条件，不满足汉晋“一次仅忽略一项”的规则；上游接口还须按当前引擎版本核对，不能直接复制后假定兼容。

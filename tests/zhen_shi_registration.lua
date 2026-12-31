@@ -106,7 +106,7 @@ function Testziqiao_zhen_shi_registration:testAllReviewedGeneralsRegistered()
   for _, id in ipairs(quan) do prefix[id] = "ziqiao_prefix_quan" end
   local prefixText = { ziqiao_prefix_zhen = "阵", ziqiao_prefix_shi = "势",
     ziqiao_prefix_bian = "变", ziqiao_prefix_quan = "权" }
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   for _,id in ipairs(expected) do
     local general=assert(Fk.generals[id],"missing reviewed general: "..id)
     local want=assert(prefix[id],"missing prefix expectation: "..id)

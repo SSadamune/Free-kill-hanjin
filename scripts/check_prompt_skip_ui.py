@@ -14,6 +14,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
 
@@ -376,9 +378,7 @@ def run(archive, screenshot_dir=None):
         if families:
             libian_family = families[0]
 
-    core = RUNTIME / "packages/freekill-core"
-    if not (core / "Fk/Components/Common/MetroButton.qml").is_file():
-        core = RUNTIME
+    core = qml_core(RUNTIME)
 
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as tmp:
         work = Path(tmp)

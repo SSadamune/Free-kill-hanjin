@@ -59,7 +59,7 @@
 
 ### 客将个人头像
 
-大厅「个人信息」将输入的头像 ID 原样发给 [UpdateAvatar](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.25/src/server/room/lobby.cpp)，[等候室](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.25/src/server/room/room.cpp)也按该 ID 同步。客户端 `SkinBank` 用 `getGeneralData` 判断扩展目录，仍用输入的完整 ID 拼接文件名。未注册的名称原会落到貂蝉所在扩展，无法读取汉晋图片。
+大厅「个人信息」将输入的头像 ID 原样发给 [UpdateAvatar](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.28/src/server/room/lobby.cpp)，[等候室](https://github.com/Qsgs-Fans/FreeKill/blob/v0.5.28/src/server/room/room.cpp)也按该 ID 同步。客户端 `SkinBank` 用 `getGeneralData` 判断扩展目录，仍用输入的完整 ID 拼接文件名。未注册的名称原会落到貂蝉所在扩展，无法读取汉晋图片。
 
 [客户端查询](../../../pkg/ziqiao_mode/client.lua)为未注册的 `ziqiao_guest__<编号>` 头像指定 `ziqiao_hanjin` 目录。普通头像使用已登记的武将 ID。无需进入房间，不读取客将替换状态，也不往将池或图鉴加入武将。无对应图片时由引擎显示默认占位图。文件命名见[客将个人头像](../assets.md#客将个人头像)，查询回归见 [client_query_paths.lua](../../../tests/client_query_paths.lua)。
 

@@ -579,7 +579,7 @@ function Testziqiao_yinshi_selection:testHuminReservesReforgeUntilTimeout()
 end
 
 function Testziqiao_yinshi_selection:testRenwoDetailBeforeEnteringRoom()
-  local Ltk = require "packages.freekill-core.ltk.client.util"
+  local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   local clientRoom = __dofile("../../../tests/support/client_room.lua")
   local lobby = Client:new(ClientInstance.client)
   lu.assertNil(lobby.settings)
@@ -594,7 +594,7 @@ function Testziqiao_yinshi_selection:testRenwoDetailBeforeEnteringRoom()
 end
 
 function Testziqiao_yinshi_selection:testRenwoDetailMatchesTheDeck()
-  local Ltk = require "packages.freekill-core.ltk.client.util"
+  local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   run(function(room)
     local function description() return Ltk:getGeneralDetail(H.ys006).skill[1].description end
     lu.assertNotNil(description():find("和非禁选势力的客将", 1, true))

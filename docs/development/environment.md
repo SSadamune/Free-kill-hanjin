@@ -15,15 +15,17 @@ VS Code 和 Cursor 可安装 Lua 扩展（`sumneko.lua`），用于语法提示�
 
 ## 2. 安装新月杀本体
 
-下载 Windows 发行包 `FreeKill-v0.5.25.7z`，解压到项目内，使游戏程序的路径如下。[新月杀 v0.5.25 官方发行页](https://github.com/Qsgs-Fans/FreeKill/releases/tag/v0.5.25)
+下载 Windows 发行包 `FreeKill-v0.5.28.7z`，解压到项目内，使游戏程序的路径如下。[新月杀 v0.5.28 官方发行页](https://github.com/Qsgs-Fans/FreeKill/releases/tag/v0.5.28)
 
 ```text
 .dev/runtime/FreeKill-release/FreeKill.exe
 ```
 
-发行包自带开发所需的 `lua/`、`ltk/` 和基础卡牌代码，编辑器会从中读取 API。[FreeKill v0.5.25 源码](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.25)
+发行包自带开发所需的 `lua/`、`ltk/` 和基础卡牌代码，编辑器会从中读取 API。[FreeKill v0.5.28 源码](https://github.com/Qsgs-Fans/FreeKill/tree/v0.5.28)
 
 切换到 `ziqiao_hanjin` 时，请重新解压干净的开发本体，再安装依赖。旧开发目录中可能留有旧版扩展和本体补丁，开发脚本不会自动迁移它们。
+
+默认在内置核心上开发。验证外置核心时，另备一份干净本体，在 `packages/freekill-core` 安装待测版本并保留 Git 信息。两种环境均使用同一个扩展包，不需要在本体中补写 Lua 文件。详见[双核心验收](implementation/extension-loading.md#验收)。
 
 ## 3. 安装国战依赖
 
@@ -55,7 +57,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Action play
 开发同步、启动和测试脚本会在 `.dev/runtime/FreeKill-release/` 内应用适配。
 
 - 单人启动服务器时，操作时间默认“无限”，可手动改为有限秒数，并免除操作超时踢出惩罚。
-- 补齐 Windows 客户端 Lua 模块加载路径。
 - 建房和房间配置共用的模式选择页会先检查上次保存的模式。模式已不可用时，改用当前列表中的第一个模式；列表为空时禁用确认。人数和模式设置只查询初始化后选中的有效模式。离屏回归为 `python scripts/check_locked_factions_ui.py --development`。
 
 计时适配由 `scripts/prepare_runtime.py` 安装，覆盖运行时根目录和 `packages/freekill-core` 中已安装的核心。适配会影响该开发版中的其他游戏模式，关闭游戏后仍保留。重新安装相应核心可恢复官方文件。

@@ -72,7 +72,7 @@ Testziqiao_quan_han_wei_shu = {
 Testziqiao_quan_han_wei_shu_metadata = {}
 
 function Testziqiao_quan_han_wei_shu_metadata:testRegistrationGuestsCompanionsCommandersAndUI()
-  local ClientUtil = require "ltk.client.util"
+  local ClientUtil = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
   local ordinary = {
     "ziqiao_heg__han003", "ziqiao_heg__han021",
     "ziqiao_heg__wei021b", "ziqiao_heg__wei024",

@@ -96,6 +96,8 @@ QtObject {
   property var enabledSkins: ({})
   property var favoriteGenerals: []
   property real winScale: 1
+  readonly property color panelColor: "#EDF5FC"
+  readonly property color lineColor: "#93B4CD"
 }
 """,
     "Fk/Base/SkinBank.qml": """pragma Singleton

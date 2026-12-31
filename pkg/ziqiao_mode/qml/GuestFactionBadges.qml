@@ -68,7 +68,7 @@ Item {
     return SkinBank.searchPkgResourceWithExtension("ziqiao_hanjin", "/image/card/general/", key) ?? "";
   }
 
-  // v0.5.25 的两个势力字均宽 34，副势力字以左上角为缩放原点。
+  // v0.5.28 的两个势力字均宽 34，副势力字以左上角为缩放原点。
   // Qt 6.10 在销毁临时 Binding 时可能保留上一个字样。详情卡会复用，
   // 首次接管后持续跟随这张卡，切到包外武将或缺图时显式重算原生路径。
   property bool trackingDetailCard: false

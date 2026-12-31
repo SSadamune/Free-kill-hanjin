@@ -1,4 +1,4 @@
-"""Apply the development runtime adjustments to FreeKill v0.5.25."""
+"""Apply the development runtime adjustments to FreeKill v0.5.28."""
 from pathlib import Path
 import re
 
@@ -9,7 +9,7 @@ RUNTIME = ROOT / '.dev/runtime/FreeKill-release'
 def replacements():
     return {
         'lua/server/request.lua': [
-            # v0.5.25 exports Backend only in the GUI process. Its local server
+            # v0.5.28 exports Backend only in the GUI process. Its local server
             # is created by Console start; dedicated servers have no Backend.
             ('  room.current_request = self\n', '  room.current_request = self\n  local console = fk.Backend ~= nil\n  local unlimited = console and self.timeout < 0\n'),
             ('  room.room:setRequestTimer(self.timeout * 1000 + 500)', '  if not unlimited then room.room:setRequestTimer(self.timeout * 1000 + 500) end'),
@@ -21,9 +21,6 @@ def replacements():
             ('  property int preferredTimeout\n', '  property int preferredTimeout\n  property bool ziqiaoConsoleStart: false\n  property int ziqiaoConsoleTimeout: -1\n  readonly property int ziqiaoOperationTimeout: ziqiaoConsoleStart ? ziqiaoConsoleTimeout : preferredTimeout\n'),
         ],
         'Fk/Pages/Common/Init.qml': [
-            ('            Backend.startServer(9527);', '            Config.ziqiaoConsoleStart = true;\n            Config.ziqiaoConsoleTimeout = -1;\n            Backend.startServer(9527);'),
-            ('      Backend.startServer(9527);', '      Config.ziqiaoConsoleStart = true;\n      Config.ziqiaoConsoleTimeout = -1;\n      Backend.startServer(9527);'),
-            ('            serverDialog.show();', '            Config.ziqiaoConsoleStart = false;\n            serverDialog.show();'),
             ('data.timeout ?? Config.preferredTimeout', 'data.timeout ?? Config.ziqiaoOperationTimeout'),
         ],
         'Fk/Pages/Lobby/GameModeSelectPage.qml': [
@@ -40,13 +37,12 @@ def replacements():
             ),
         ],
         'Fk/Pages/Lobby/CreateRoom.qml': [
-            ('        id: okButton\n', '        id: okButton\n        enabled: false\n'),
             ('Config.preferredTimeout', 'Config.ziqiaoOperationTimeout'),
         ],
         'Fk/Pages/Lobby/RoomGeneralSettings.qml': [
             ('  function refreshGameMode(gameMode) {\n    const data = Lua.fn(`function(mode)\n      local m = Fk.game_modes[mode]', '  function refreshGameMode(gameMode) {\n    // Guard empty/unregistered modes before the settings query. The lobby can\n    // emit the initial empty value before a valid mode is assigned.\n    const valid = Lua.fn(`function(mode)\n      return Fk.game_modes[mode] ~= nil\n    end`)(gameMode);\n    if (!valid) return;\n    const data = Lua.fn(`function(mode)\n      local m = Fk.game_modes[mode]'),
             ('    if (data.playerNums !== undefined) {', '    if (!data) return;\n    if (data.playerNums !== undefined) {'),
-            ('        title: Lua.tr("Operation timeout")\n        from: 10', '        title: Lua.tr("Operation timeout")\n        unlimitedText: Config.ziqiaoConsoleStart ? "无限" : ""\n        items: Config.ziqiaoConsoleStart ? [-1, ...Array.from({length: 51}, (_, i) => i + 10)] : []\n        from: Config.ziqiaoConsoleStart ? -1 : 10'),
+            ('        from: 10\n        to: 60', '        unlimitedText: Config.ziqiaoConsoleStart ? "无限" : ""\n        items: Config.ziqiaoConsoleStart ? [-1, ...Array.from({length: 51}, (_, i) => i + 10)] : []\n        from: Config.ziqiaoConsoleStart ? -1 : 10\n        to: 60'),
             ('        value: Config.preferredTimeout', '        value: Config.ziqiaoOperationTimeout'),
             ('          Config.preferredTimeout = value;', '          if (Config.ziqiaoConsoleStart) Config.ziqiaoConsoleTimeout = value;\n          else Config.preferredTimeout = value;'),
         ],
@@ -67,6 +63,37 @@ def replacements():
             ('          if (!progressAnim.running) return false;', '          if (!progress.visible) return false;'),
         ],
     }
+
+
+# Stock and packaged QML use different indentation and numbers of entry points.
+# Match complete lines so every console launch and every online join is covered.
+QML_LINES = {
+    'Fk/Pages/Common/Init.qml': {
+        'Backend.startServer(9527);': (
+            'Config.ziqiaoConsoleStart = true;', 'Config.ziqiaoConsoleTimeout = -1;',
+            'Backend.startServer(9527);',
+        ),
+        'serverDialog.show();': ('Config.ziqiaoConsoleStart = false;', 'serverDialog.show();'),
+    },
+    'Fk/Pages/Lobby/CreateRoom.qml': {
+        'id: okButton': ('id: okButton', 'enabled: false'),
+    },
+}
+
+
+def qml_edits(relative, text):
+    for line, replacement in QML_LINES.get(relative, {}).items():
+        indents = set(re.findall(r'(?m)^([ \t]*)' + re.escape(line) + '$', text))
+        if not indents:
+            raise RuntimeError(f'Unsupported runtime content: {relative} (missing {line})')
+        for indent in indents:
+            yield indent + line, '\n'.join(indent + part for part in replacement)
+
+
+def qml_core(runtime=RUNTIME):
+    """Locate the installed QML sources for offscreen fixtures."""
+    core = runtime / 'packages/freekill-core'
+    return core if (core / 'Fk/main.qml').is_file() else runtime
 
 
 def apply(runtime=RUNTIME):
@@ -91,7 +118,7 @@ def prepare_layout(layout, relative_paths=None):
         path = layout / relative
         original = path.read_text(encoding='utf-8')
         updated = original
-        for old, new in edits:
+        for old, new in [*edits, *qml_edits(relative, original)]:
             if new in updated:
                 continue
             if old.startswith(' '):

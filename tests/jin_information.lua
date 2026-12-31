@@ -212,7 +212,7 @@ function Testziqiao_jin_information:testShirenHiddenPickThenDeclareAndRevealOne(
   FkTest.runInClient(function()
     local handler = ClientInstance.current_request_handler
     lu.assertEquals(handler.skill_name, "choose_players_skill")
-    local tips = require "ltk.client.util"
+    local tips = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
     lu.assertEquals(tips:getTargetTip(p2.id), { { content = Fk:translate("slash"), type = "normal" } })
     lu.assertEquals(tips:getTargetTip(p3.id), { { content = Fk:translate("peach"), type = "normal" } })
     lu.assertEquals(tips:getTargetTip(p.id), {})

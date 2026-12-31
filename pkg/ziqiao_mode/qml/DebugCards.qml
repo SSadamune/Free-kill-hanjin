@@ -16,7 +16,13 @@ GraphicsBox {
   readonly property bool compact: width < 570 || height < 420
   width: Math.min(850, (parent?.width ?? 880) - 24)
   height: Math.min(570, (parent?.height ?? 610) - 28)
-  movable: false
+  // 两种核心的 GraphicsBox 都使用 DragHandler，仅外置核心提供 movable。
+  // 禁用外框拖动，避免与内部的选牌滚动手势争抢。
+  Component.onCompleted: {
+    for (const item of root.data) {
+      if (item instanceof DragHandler) item.enabled = false;
+    }
+  }
   background.opacity: 0.94
 
   function toggle(id) {
