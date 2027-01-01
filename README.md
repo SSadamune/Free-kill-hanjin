@@ -8,6 +8,8 @@
 2. 关闭新月杀。升级时先将已安装的汉晋扩展移到游戏的 `packages/` 目录之外，避免保留已更名或删除的文件。
 3. 将项目构建的 `ziqiao_hanjin-*.zip` 解压到新月杀的 `packages/` 目录，确认存在 `packages/ziqiao_hanjin/init.lua`，然后重新启动游戏。
 
+从旧版升级后，请在创建房间时重新选择汉晋模式。使用汉晋头像的玩家也请在大厅「个人信息 → 头像」中按新 ID 重选。例如，李意其的旧头像 ID `qiao__ys003` 已停用，请改用 `ziqiao_heg__ys003`。
+
 直接使用新月杀内置核心即可。已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core) 的玩家也可使用同一个 ZIP，无需卸载或切换核心。
 
 仅开发运行时应用的计时、超时惩罚与本体适配见[开发环境说明](docs/development/environment.md#仅开发环境生效的本体适配)。
