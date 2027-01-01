@@ -104,6 +104,7 @@ QtObject {
   property real winScale: 1
   readonly property color panelColor: "#EDF5FC"
   readonly property color accentColor: "#1f62a4"
+  function uiFontSize(size) { return size; }
   property bool darkMode: false
   readonly property color lineColor: "#93B4CD"
 }
@@ -386,6 +387,7 @@ import LunarLtk.Components
 Item {
   id: detail
   property string general: ""
+  property var updateGroup: null
   ColumnLayout {
     GeneralCardItem {
       objectName: "catalogDetailCard"
@@ -493,6 +495,24 @@ Window {
       && page.contentHeight > page.height && body.color.r > 0.8;
   }
   function profileTitle() { return overviewLoader.item.statsPage.profileKvs[1][1] }
+  function checkUpdateNote() {
+    const o = overviewLoader.item;
+    const page = o.detailPage;
+    const note = find(o.skillLoader.item, child => child.objectName === "ziqiaoGeneralUpdateNote");
+    const pane = find(o.skillLoader.item, child => child.objectName === "ziqiaoSkillReferencePane");
+    if (!note || note.visible || pane.y !== 0) return false;
+    const name = page.general;
+    const message = "更新说明 <测试>".repeat(30);
+    page.updateGroup = {date:"2027-01-01", label:"调整", descriptions:{[name]: message}};
+    const shown = note.visible && note.text === "2027-01-01　调整　" + message
+      && note.textFormat === Text.PlainText && pane.y >= note.height
+      && o.skillLoader.item.contentHeight >= pane.y + pane.height;
+    page.general = "ziqiao_heg__han055";
+    const cleared = !note.visible && pane.y === 0;
+    page.general = name;
+    page.updateGroup = null;
+    return shown && cleared && !note.visible && pane.y === 0;
+  }
   function overviewSkillsVisible() {
     const overview = overviewLoader.item;
     const tabs = overview.detailTabs;
@@ -1095,6 +1115,8 @@ def main():
             fail("Fixture did not place the selected skill tab outside the viewport")
         if not scene.overviewSkillsVisible():
             fail("First catalog skill text is outside the visible tab before switching pages")
+        if not scene.checkUpdateNote():
+            fail("Recent general update should precede the skills and clear outside its batch")
         colors = {"qun": "#92959a", "han": "#aa832e", "shu": "#c34f37", "wei": "#477cbd", "wu": "#448b50"}
         for name, printed, guests, has_guest_art in (
             ("ziqiao_heg__qunhan026", ["qun", "han"], [], False),

@@ -32,13 +32,14 @@ widgets = [
 lobby = ['CreateRoom', 'GameModeSelectPage', 'LuaSettingsPage', 'RoomGeneralSettings']
 singletons = {
     'Config': '''
-  readonly property color accentColor: "#245D98"
+  property bool darkMode: false
+  readonly property color accentColor: darkMode ? "#94C8FF" : "#245D98"
   readonly property color panelColor: "#EFF5FC"
   readonly property color lineColor: "#93B4CD"
-  readonly property color inkColor: "#201F24"
+  readonly property color inkColor: darkMode ? "#F4F3EF" : "#201F24"
   readonly property color mutedColor: "#535353"
   readonly property color selectedColor: "#D6E7FB"
-  readonly property color surfaceColor: "#FFFFFF"
+  readonly property color surfaceColor: darkMode ? "#262F3C" : "#FFFFFF"
   property int preferedPlayerNum: 8
   property int preferredTimeout: 30
   readonly property int ziqiaoOperationTimeout: preferredTimeout
@@ -250,6 +251,11 @@ ApplicationWindow {
 
   function checkIntro(intro, mode) {
     check(intro?.modeName === mode && intro.description.length > 0, "missing introduction for " + mode);
+    for (const dark of [true, false]) {
+      Config.darkMode = dark;
+      check(Qt.colorEqual(intro.color, Config.inkColor) && Qt.colorEqual(intro.linkColor, Config.accentColor),
+        "mode introduction and article link should follow theme for " + mode);
+    }
     check(intro.parent.children[0] === intro, "intro should be first in mode settings");
   }
 

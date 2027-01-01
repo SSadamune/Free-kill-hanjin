@@ -122,6 +122,8 @@ PR #145 重构选将势力图时移除了 `stockParts`，详情卡仍访问旧�
 
 大厅和[汉晋房间菜单](../../../pkg/ziqiao_mode/qml/ZiqiaoRoomPage.qml)共用[汉晋图鉴](../../../pkg/ziqiao_mode/qml/ZiqiaoGeneralsOverview.qml)。房间只在打开武将一览时替换图鉴组件，切回将池、卡牌等页面即恢复本体加载方式。内置核心与外置核心的标题栏和网格层级不同，图鉴按反选按钮所在行插入「客将」开关。左栏的「平行时空国战」按宽度缩小，小包列表显示「兵情篇」「不臣篇」，保留原始翻译和筛选键。
 
+外置核心从「最近上新」打开详情时，汉晋技能页按当前批次和武将 ID 在正文前显示日期、更新类型及纯文本说明。进入引用页、切换到没有说明的武将或离开批次时隐藏，内置核心不留空行。[图鉴离屏回归](../../../scripts/check_free_assign_ui.py)
+
 两处共用 [GeneralDetailTabs.qml](../../../pkg/ziqiao_mode/qml/GeneralDetailTabs.qml)。FreeKill 0.5.28 的详情弹窗首次显示时，`SwipeView` 已选中技能页，内部列表却可能横向偏出六个页宽。弹窗打开和宽度变化后，按当前标签重新定位列表，保留原来的选页和技能交互。[离屏回归](../../../scripts/check_free_assign_ui.py)模拟该偏移，检查首次点击后技能正文在可见区域内。
 
 [skill_references.lua](../../../pkg/ziqiao_mode/skill_references.lua) 根据公开的武将、翼从、大旗、技能和卡牌登记建立索引。军令、国战标记等采用现有翻译和已确认规则。带应变或合纵限定的明确牌名从正式牌位取得牌面，泛指牌名使用基础牌面。正文显示原有措辞，并根据牌名括号、技能和标记等上下文区分同名引用。

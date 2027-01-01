@@ -216,12 +216,29 @@ GeneralsOverview {
     Flickable {
       id: skillViewport
       clip: true
-      contentHeight: skillPane.height
+      contentHeight: skillPane.y + skillPane.height
       ScrollBar.vertical: ScrollBar {}
 
       // The overview calls update() on the active tab after a general change.
       // The linked view reads the general directly through its bindings.
-      function update() {}
+      function update() { contentY = 0; }
+
+      // 外置核心从「最近上新」进入时，详情页提供本批次逐将说明。
+      Text {
+        id: updateNote
+        objectName: "ziqiaoGeneralUpdateNote"
+        readonly property var group: overview.detailPage?.updateGroup
+        readonly property string description: group?.descriptions?.[overview.detailName] ?? ""
+        visible: !!description && !skillPane.currentPage
+        width: skillViewport.width - 8
+        x: 4
+        text: description ? [group.date, group.label, description].join("　") : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: Config.accentColor
+        font.pixelSize: Config.uiFontSize(13)
+        font.weight: Font.DemiBold
+      }
 
       SkillReferencePane {
         id: skillPane
@@ -229,6 +246,7 @@ GeneralsOverview {
         generalCardPresentation: guestPresentation
         width: skillViewport.width - 4
         x: 2
+        y: updateNote.visible ? updateNote.height + 8 : 0
         active: visible && overview.visible && overview.generalDetailPopup.visible
         referenceKey: overview.detailPage?.general ?? ""
         textColor: overview.detailInk

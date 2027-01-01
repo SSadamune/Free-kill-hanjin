@@ -21,6 +21,8 @@ Text {
   Layout.fillWidth: true
   text: description
   textFormat: Text.StyledText
+  color: Config.inkColor
+  linkColor: Config.accentColor
   font.pixelSize: 16
   wrapMode: Text.Wrap
   onLinkActivated: link => Qt.openUrlExternally(link)
