@@ -61,7 +61,7 @@ end
 
 local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
   local function targetReply(card, cost, name)
-    if scoreTarget then return scoredTargets(ai, card, function(target) return scoreTarget(card, target) end) end
+    if scoreTarget then return scoredTargets(ai, card, function(target) return scoreTarget(card, target, cost, name) end) end
     return targetedReply(ai, card, cost, name)
   end
   local pofu = "ziqiao__skill_jinwu055_2"
@@ -402,6 +402,20 @@ local function bafang(ai, stage)
     end
   end
   ai:unSelectAll()
+end
+
+function M.finishingAttack(ai, score)
+  local function finishing(card, target, cost, name)
+    if name == dianjun and target:getHandcardNum() > 2 then return end
+    local value = score(card, target, cost)
+    if value and name == weijing and not RoundSkills.weijing(ai, value) then return end
+    return value
+  end
+  local budget = Health.damage(ai, 0.5)
+  return convert(ai, "slash", budget, true, nil, finishing)
+    or convert(ai, "duel", budget, true, nil, finishing)
+    or convert(ai, "unexpectation", budget, true, nil, finishing)
+    or convert(ai, "fire_attack", Health.damage(ai, 1 / 3), true, nil, finishing)
 end
 
 function M.play(ai, stage, cuipoIndex)

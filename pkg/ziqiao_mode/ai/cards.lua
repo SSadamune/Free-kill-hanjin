@@ -199,7 +199,7 @@ local function expectedHit(ai, card, target, use, source, bonus, nature, plan, n
       if price < gain then gain = Personality.binaryValue(ai, 0.8, price, gain) end
     end
   end
-  if gain > 0 then return gain end
+  if gain > 0 then return gain, result end
 end
 
 function M.attackValue(ai, card, target, use, source, bonus, nature)
@@ -535,6 +535,32 @@ local function attackCost(ai, card)
   return math.max(0, Cost.playCost(ai, ids, card.trueName, true))
 end
 
+function M.isGroupAttack(card)
+  return enemyGroup[card.name]
+end
+
+function M.finishingGroup(ai, card)
+  local outcome = M.groupOutcome(ai, card)
+  if outcome.enemyDying > 0 and Damage.worth(outcome) then
+    return Damage.positionValue(ai, outcome) - attackCost(ai, card), outcome
+  end
+end
+
+function M.finishingAttack(ai, card, target, cost)
+  if not damage[card.name] or card.trueName == "drowning" then return end
+  if card.trueName == "fire_attack" and fireSuits(ai, card) < 3 then return end
+  local plan = card.trueName == "slash" and slashAdaptation(ai, card)
+  local gain, hit = expectedHit(ai, card, target, nil, ai.player,
+    plan and plan.damage, plan and plan.nature, plan)
+  if not gain or not Damage.worth(hit) or hit.enemyDying == 0 then return end
+  local value = -ai:attitude(target) * gain
+  if card.trueName == "duel" then
+    local duel = Damage.duel(ai, target, card, { resolving = true, hitAmount = hit.direct })
+    value = math.min(value, duel or 0)
+  end
+  return value - (cost or attackCost(ai, card)), hit
+end
+
 local function playBestSlash(ai, candidates)
   local best, bestScore
   local ordinary = table.find(candidates, function(candidate)
@@ -734,6 +760,19 @@ local function imperialOrder(ai, card)
   return value > 0
 end
 
+function M.salvationChanges(ai, card)
+  local changes, recovering = {}, {}
+  for _, target in ipairs(card:getAvailableTargets(ai.player, ai.handler.extra_data)) do
+    if Protection.youyouCancels(ai, target, card) then
+      changes[target] = Income.drawValue(ai, target, 1)
+    elseif not Protection.cardImmune(ai, target, card) then
+      changes[target] = Health.recovery(ai, target, 1)
+      if changes[target] > 0 then recovering[target] = true end
+    end
+  end
+  return changes, recovering
+end
+
 local function playSelected(ai, card)
   local name = card.name
   if name == "ziqiao__imperial_order" and ai:okButtonEnabled() and imperialOrder(ai, card) then return physicalReply(ai) end
@@ -752,11 +791,8 @@ local function playSelected(ai, card)
     if Damage.worth(outcome) and Damage.positionValue(ai, outcome) > attackCost(ai, card)
       and ai:okButtonEnabled() then return physicalReply(ai) end
   elseif name == "ziqiao__god_salvation" then
-    local changes = {}
-    for _, target in ipairs(card:getAvailableTargets(ai.player, ai.handler.extra_data)) do
-      changes[target] = Protection.youyouCancels(ai, target, card) and Income.drawValue(ai, target, 1)
-        or Health.recovery(ai, target, 1)
-    end
+    if ai.command == "PlayCard" and ai.mem.salvationChecked then return end
+    local changes = M.salvationChanges(ai, card)
     if Diplomacy.actionScore(ai, changes, -attackCost(ai, card)) > 0
       and ai:okButtonEnabled() then return physicalReply(ai) end
   elseif name == "ziqiao__restore_heartland" or name == "ziqiao__iron_chain" then

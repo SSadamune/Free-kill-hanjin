@@ -88,7 +88,7 @@ function play.ziqiao__skill_wu004_1(ai)
   end
 end
 
-function play.ziqiao__skill_wei012_1(ai)
+function play.ziqiao__skill_wei012_1(ai, stage, plan)
   local player = ai.player
   local weapon = table.find(player:getCardIds("h"), function(id) return spareWeapon(ai, id) end)
   local combo = Cost.zhaxiangTrade(player)
@@ -97,6 +97,7 @@ function play.ziqiao__skill_wei012_1(ai)
   local cost = weapon and not combo and Cost.value(ai, weapon)
     or Health.selfLoss(ai, 1) - (combo and 3 * Income.unknown(ai, player) or 0)
   return Request.targets(ai, function(target)
+    if plan then return plan.strike(target, cost, weapon and not combo and weapon) end
     local value = Damage.enemyValue(ai, target, 1, fk.NormalDamage, { source = player })
     if value and value > cost then return value - cost end
   end)
@@ -276,16 +277,20 @@ function play.ziqiao__skill_shu012_1(ai)
   end, 2)
 end
 
-function play.ziqiao__skill_qun003_1(ai)
-  if not Cost.discard(ai, 1, 3) then return end
+function play.ziqiao__skill_qun003_1(ai, stage, plan)
+  if plan then
+    if not Cost.select(ai, 1, 3, plan.material) then return end
+  elseif not Cost.discard(ai, 1, 3) then return end
   local remaining = table.simpleClone(ai:getEnabledTargets())
   while #remaining > 0 do
     local target = Cards.bestCandidate(ai, remaining, function(other)
+      if plan and not plan.victims[other] then return end
       return ai:hostileScore(other, 8 - other.hp)
     end)
     if not target then return end
     ai:selectTarget(target, true)
     local user = Cards.bestTarget(ai, function(other)
+      if plan and not plan.duel(target, other) then return end
       return ai:hostileScore(other, 4 / (1 + other:getHandcardNum()))
     end)
     if user then
@@ -504,11 +509,11 @@ function M.selectedEquipment(ai, name)
   return play[name](ai)
 end
 
-function M.play(ai, name, stage, button)
+function M.play(ai, name, stage, button, plan)
   local action = play[name]
   if not action then return end
   ai:selectSkill(button or name, true)
-  local reply = action(ai, stage)
+  local reply = action(ai, stage, plan)
   if reply and reply ~= "" then return reply end
   ai:unSelectAll()
 end

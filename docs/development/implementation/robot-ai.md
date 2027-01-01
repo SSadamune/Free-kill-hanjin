@@ -74,7 +74,7 @@
 | 克复中原 | 尽量选择自己和已确认队友。 |
 | 远交近攻 | 从牌面允许的目标中比较自身摸三张、目标摸一张和自己的出牌成本。净收益须为正。 |
 | 酒、火攻 | 实体【杀】与殿后转化的【杀】都按当前请求复核首目标，只有对合法目标的增伤值得支付时才先用【酒】。火攻要求自己至少有三种花色的低价值合法弃牌，再选能安全造成火焰伤害的敌人。结算时按实际展示花色重新挑选费用。 |
-| 桃园结义 | 比较合法目标的回复收益总和。己方净收益为正时使用。 |
+| 【桃园结义】 | 先检查致濒死机会，再按势力比较直接使用、先用【调虎离山】及暂缓的收益。 |
 | 铁索连环 | 用于解除自己或已确认队友的连环。 |
 
 敌友判断读取其他角色公开势力。自己尚未确定势力时，可以依据自己的选将信息识别公开异势力敌人。同势力角色在这种情况下仍未成为确定队友。需要按牌面确认双方势力相同或不同的操作一律通过原生合法性检查。只有国号公开的野心家才能按国号合计，未公开国号的明置野心家各算一方。死亡或移出的角色不参与选目标。定向攻击把合法的明暗目标放在一起比较，按态度和进攻系数排序。[未确定势力的单体攻击目标](#未确定势力的单体攻击目标)
@@ -82,6 +82,15 @@
 出牌阶段统一比较实体牌、主动技和转化技，常规按摸牌、己方准备、支援、破坏敌方状态、伤害、延时锦囊的顺序逐档尝试。摸牌包括克复中原、远交近攻、制衡、苦肉与诈降、敏思、雄异和庐江上甲。临时结盟紧接摸牌。己方准备包括自疗和填空栏装备。支援包括桃园结义、解连环、结姻和直谏。奇袭、克清和祸水在破坏档，强袭、乱武和乱击在伤害档，断粮在延时档。有可攻击的目标时，酒在伤害牌前用。重铸和极低价敌方合纵在常规操作之后。每档先尝试实体牌，再试主动技和转化技。常规选目标同分时按座位顺序。
 
 有可生效的摧破时，读取本回合全部真实用牌事件。每次先寻找牌名字数等于下一次用牌序号、且可对己方实际摸牌或对敌方加伤的合法操作，再恢复常规牌序。实体牌及转化牌都参与；有害的用牌仍须通过原安全检查，并将预计加伤计入。
+
+### 桃园结义的出牌顺序
+
+常规 `PlayCard` 首次进入支援或伤害档时，若实体【桃园结义】可用，己方与态度为负的已知敌人都会实际回血，则按以下顺序选择本次操作。每次结算后重新读取原生候选，救援、抵消和移出都会影响下一次选择。[牌序](../../../pkg/ziqiao_mode/ai/salvation.lua) · [原生回归](../../../tests/robot_salvation.lua)
+
+1. 先检查〖离间〗和〖强袭〗，再比较实体【杀】【决斗】【出其不意】【火攻】与群攻，之后尝试通用的单牌转化攻击。预计能让受益敌人进入濒死、己方没有濒死风险且收益足以支付费用时，优先攻击。〖离间〗用其他低价牌支付，保留【调虎离山】和【桃园结义】，按后选男性使用【决斗】估算伤害。其他专用技能仍走原有牌序。
+2. 按实际伤害来源检查群攻和连环传导中的每名受伤者。目标获救后仍可能反击。〖刚烈〗逐点估算判定伤害和弃牌，〖恩怨〗检查支付后还有没有【桃园结义】以外的红桃，〖附敌〗检查手牌、来源势力的最高体力与〖从谏〗加伤。可能让自己濒死的反击会阻止该攻击提前。此检查仅用于决定是否抢在回复前进攻。
+3. 对无护甲且会从 1 点回到 2 点的敌人，提高其所属势力的回复收益。在场己方人数多于已知敌人时加 0.6 分。从当前座位之后到该敌人之前，正面朝上的己方多于敌方时再加 0.6 分。当前有可致濒死且能承受反击的攻击机会时加 1.2 分。合计至多为一张牌的 2.4 分，仍按[公开战力与行动差值](#公开战力与行动差值)计算其他势力的牵制收益。只在本次【桃园结义】决策中使用这些加分。
+4. 在相同局面上比较暂缓、直接回复及先用实体【调虎离山】移出一至两名受益敌人。只从回复名单中扣除拟移出者，两张牌合并计算留牌成本和能省下的弃牌。组合净收益为正且严格胜过直接回复时先移出。若后续目标或收益改变，下一次请求可以放弃回复。
 
 ### 【杀】的防具判断
 
@@ -223,7 +232,7 @@
 - 机器人处于全场或个人鏖战时，每点伤害和回复在性格补正后再加 4 分。【桃】分别按照一张【杀】和一张【闪】估值，保留两者较高分。试算比较当前手中已有的同类牌和实际用【杀】次数。出牌和响应走汉晋鏖战原生转化入口。[留牌估值](../../../pkg/ziqiao_mode/ai/costs.lua) · [鏖战规则](../../rules/battle-royal.md)
 - 留牌估值衡量将来使用机会。常态中性格未补正的【桃】为 6 分，【桃园结义】的基础留牌为半点回复的分数。伤害牌按各牌原有的可用性折算伤害收益。唯一【杀】按三分之二点未兑现的伤害记 4 分，重复【杀】按额外可用次数记 2 或 3.5 分。唯一【闪】按当前状态未补正的伤害基准记 6 或 10 分，重复【闪】折半。[留牌估值](../../../pkg/ziqiao_mode/ai/costs.lua)
 - 回复逐点估值。有效体力为 1 或 2 时，每点先加 3 或 1 分，再考虑护甲和能生效的受伤收益。〖遗计〗、〖节命〗、〖奸雄〗等按适用条件折减，取其中最高折减。尚未用过的〖涅槃〗或〖激诏〗、仍有可用花色的〖不屈〗及可以减体力上限的〖心疾〗降低低体力的紧迫性。实际濒死时，能将角色从 0 点救到 1 点的回复额外加 6 分。〖狂骨〗等回复共用这套估值。
-- 有足够手牌空间时，若低体力队友的一点回复比自己高出 1.5 分以上，机器人可以把最后一张可用于救援的【桃】留到求桃。战术风格影响自疗价值，团队协作影响队友的回复价值。处于储牌情景的【桃】按自己和最需要救援的队友中较高的一点回复估值。手牌放不下或仍有备用【桃】时可以自用，合法求桃仍按原生询问响应。【桃园结义】从原生目标中计算己方收益减去敌方和势力未明角色的收益，正收益才用。[回复与留桃](../../../pkg/ziqiao_mode/ai/health_value.lua)
+- 有足够手牌空间时，若低体力队友的一点回复比自己高出 1.5 分以上，机器人可以把最后一张可用于救援的【桃】留到求桃。战术风格影响自疗价值，团队协作影响队友的回复价值。处于储牌情景的【桃】按自己和最需要救援的队友中较高的一点回复估值。手牌放不下或仍有备用【桃】时可以自用，合法求桃仍按原生询问响应。【桃园结义】按合法目标的实际收益与公开势力计算行动差值，扣除留牌成本后为正才用。[回复与留桃](../../../pkg/ziqiao_mode/ai/health_value.lua) · [桃园结义的出牌顺序](#桃园结义的出牌顺序)
 
 ## 统领能力与翼从选择
 
@@ -1573,7 +1582,7 @@ $$
 | 【火杀】 `ziqiao__fire__slash` | 专门 | 比较合法目标、命中、防具、属性传导、强命与应变，并与其他【杀】比较收益。 | `fire__slash_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[slash_defense](../../../pkg/ziqiao_mode/ai/slash_defense.lua)、[damage](../../../pkg/ziqiao_mode/ai/damage.lua) |
 | 【火攻】 `ziqiao__fire_attack` | 专门 | 主动使用前检查可用于弃置的花色数，展示后再权衡同花色材料和火焰伤害。 | `fire_attack_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[skills](../../../pkg/ziqiao_mode/ai/skills.lua)、[damage](../../../pkg/ziqiao_mode/ai/damage.lua) |
 | 【洞烛先机】 `ziqiao__foresight` | 专门 | 根据当前摸牌者可获得的牌和手牌价值安排使用；卜算比较已展示牌与未知摸牌收益。 | `ziqiao__foresight_skill` | [card_income](../../../pkg/ziqiao_mode/ai/card_income.lua)、[cards](../../../pkg/ziqiao_mode/ai/cards.lua) |
-| 【桃园结义】 `ziqiao__god_salvation` | 专门 | 按受益者逐人累计实际回复，己方净收益为正时使用。 | `god_salvation_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[health_value](../../../pkg/ziqiao_mode/ai/health_value.lua) |
+| 【桃园结义】 `ziqiao__god_salvation` | 专门 | 逐人计算实际回复，提前考虑致濒死攻击、反击风险及移出受益敌人。 | `god_salvation_skill` | [salvation](../../../pkg/ziqiao_mode/ai/salvation.lua)、[cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[health_value](../../../pkg/ziqiao_mode/ai/health_value.lua) |
 | 【无懈可击·国】 `ziqiao__guozhan__nullification` | 专门 | 除当前目标外，还计算后续同势力目标一并抵消的收益，决定是否出牌及其范围。 | `heg__nullification_skill` | [nullification](../../../pkg/ziqiao_mode/ai/nullification.lua)、[skills](../../../pkg/ziqiao_mode/ai/skills.lua)、[commander](../../../pkg/ziqiao_mode/ai/commander.lua) |
 | 【冰杀】 `ziqiao__ice__slash` | 专门 | 比较合法目标、命中、防具、属性传导、强命与应变，并与其他【杀】比较收益。 | `ziqiao__ice_slash_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[slash_defense](../../../pkg/ziqiao_mode/ai/slash_defense.lua)、[damage](../../../pkg/ziqiao_mode/ai/damage.lua) |
 | 【敕令】 `ziqiao__imperial_order` | 专门 | 结合未确定势力的目标与诏书持有状态决定用牌，受影响者优先明置摸牌，不能明置时比较弃装备与失去体力。 | `ziqiao__imperial_order_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[general_requests](../../../pkg/ziqiao_mode/ai/general_requests.lua) |
@@ -1584,7 +1593,7 @@ $$
 | 【闪电】 `ziqiao__lightning` | 部分 | 改判、移动和无懈分别估算雷击风险；常规主动布置未专门定制。 | `lightning_skill` | [judgment](../../../pkg/ziqiao_mode/ai/judgment.lua)、[removal](../../../pkg/ziqiao_mode/ai/removal.lua)、[nullification](../../../pkg/ziqiao_mode/ai/nullification.lua) |
 | 【文和乱武】 `ziqiao__luanwu_chaos` | 部分 | 计入无懈威胁；普通主动释放及牌内交付、分配或选项未全部定制。 | `ziqiao__luanwu_chaos_skill` | [nullification](../../../pkg/ziqiao_mode/ai/nullification.lua) |
 | 【洛水之誓】 `ziqiao__luoshui_zhishi` | 部分 | 判定命中后的选人计入取消的默认伤害。实体牌主动使用仍未专门定制。 | `ziqiao__luoshui_zhishi_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[skills](../../../pkg/ziqiao_mode/ai/skills.lua) |
-| 【调虎离山】 `ziqiao__lure_tiger` | 部分 | 统领、〖八阵兵〗和纵横技能内已有目标判断；普通实体牌无专属主动牌序。 | `ziqiao__lure_tiger_skill` | [commander](../../../pkg/ziqiao_mode/ai/commander.lua)、[expansion](../../../pkg/ziqiao_mode/ai/expansion.lua)、[zongheng_triggers](../../../pkg/ziqiao_mode/ai/zongheng_triggers.lua) |
+| 【调虎离山】 `ziqiao__lure_tiger` | 部分 | 普通实体牌可配合【桃园结义】移出一至两名受益敌人。统领、〖八阵兵〗和纵横技能内另有目标判断。 | `ziqiao__lure_tiger_skill` | [salvation](../../../pkg/ziqiao_mode/ai/salvation.lua)、[commander](../../../pkg/ziqiao_mode/ai/commander.lua)、[expansion](../../../pkg/ziqiao_mode/ai/expansion.lua)、[zongheng_triggers](../../../pkg/ziqiao_mode/ai/zongheng_triggers.lua) |
 | 【无懈可击】 `ziqiao__nullification` | 专门 | 按当前实际结算、受影响者与抵消链判断是否值得出牌，并比较手牌、转化及统领能力的费用。 | `nullification_skill` | [nullification](../../../pkg/ziqiao_mode/ai/nullification.lua)、[view_as](../../../pkg/ziqiao_mode/ai/view_as.lua)、[commander](../../../pkg/ziqiao_mode/ai/commander.lua) |
 | 【桃】 `ziqiao__peach` | 专门 | 比较自己的回复和留牌救援队友的价值，濒死求桃另走响应入口。 | `peach_skill` | [health_value](../../../pkg/ziqiao_mode/ai/health_value.lua)、[view_as](../../../pkg/ziqiao_mode/ai/view_as.lua)、[cards](../../../pkg/ziqiao_mode/ai/cards.lua) |
 | 【克复中原】 `ziqiao__restore_heartland` | 专门 | 选能获益的友方。自己和目标均已确定为蜀势力时按两张牌估值。 | `ziqiao__restore_heartland_skill` | [cards](../../../pkg/ziqiao_mode/ai/cards.lua)、[card_income](../../../pkg/ziqiao_mode/ai/card_income.lua) |

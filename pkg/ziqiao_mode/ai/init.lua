@@ -3,6 +3,7 @@ local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cards"
 local GeneralRequests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.general_requests"
 local Skills = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.skills"
 local ViewAs = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.view_as"
+local Salvation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.salvation"
 local Board = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.board"
 local Diplomacy = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.diplomacy"
 local Deadline = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.deadline"
@@ -116,8 +117,14 @@ function Robot:handlePlayCard()
       if reply then return reply end
     end
   end
+  local checkedSalvation = false
   for _, stage in ipairs(Personality.playOrder(self)) do
     local reply
+    if not checkedSalvation and (stage == "support" or stage == "damage") then
+      checkedSalvation = true
+      reply = Salvation.play(self)
+      if reply then return reply end
+    end
     if stage == "cheap_recast" then
       reply = Cards.recast(self, true)
     else

@@ -70,6 +70,7 @@ __dofile("../../../tests/robot_retinue_standard.lua")(Testziqiao_robot_ai, scena
 __dofile("../../../tests/robot_retinue_expansion.lua")(Testziqiao_robot_ai, scenario, give, skillTest, keepPublicOpponents)
 __dofile("../../../tests/robot_sp.lua")(Testziqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_cooperation.lua")(Testziqiao_robot_ai, scenario, give, skillTest)
+__dofile("../../../tests/robot_salvation.lua")(Testziqiao_robot_ai, scenario, give, skillTest, keepPublicOpponents)
 
 function Testziqiao_robot_ai:testShanzhuanReservesConditionsForHighImpactTurns()
   scenario(function(room, player, enemy)

@@ -82,6 +82,7 @@ end
 local function summarize(ai, hits, partner, forced, weighHidden)
   local result = { friends = 0, enemies = 0, unknown = 0, enemyDying = 0, unsafe = false, balance = 0 }
   result.positionChanges, result.positionBalance = {}, 0
+  result.hits = hits
   for player, hit in pairs(hits) do
     if hit.damage > 0 or hit.hpLoss > 0 then
       -- Only the primary target is priced as hostile for attack ranking.
