@@ -353,7 +353,8 @@ Item {
     Item {
       RowLayout {
         Text { objectName: "packagePath"; text: "平行时空国战 · 君临天下·兵情篇"; elide: Text.ElideRight }
-        AbstractButton { text: "Revert Selection"; visible: false }
+        ToolButton { text: "Filter"; font.pixelSize: 15 }
+        ToolButton { text: "Revert Selection"; font.pixelSize: 15; visible: catalog.stat === 2 }
       }
     }
     Item {
@@ -433,6 +434,7 @@ Item {
 
 MAIN_QML = """
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Window
 import Fk
 import Fk.Widgets
@@ -521,6 +523,22 @@ Window {
     const point = label.mapToItem(tabs, 0, 0);
     return tabs.currentIndex === 0 && point.x >= 0 && point.x < tabs.width
       && point.y >= 0 && point.y < tabs.height;
+  }
+
+  function checkGuestToolbar() {
+    const overview = overviewLoader.item;
+    const row = overview.toolbarRow.children;
+    const toggle = overview.guestToggle;
+    const i = Array.from(row).indexOf(toggle);
+    if (!(toggle instanceof Controls.ToolButton) || row[i - 1]?.text !== "Filter"
+        || row[i + 1]?.text !== "Revert Selection" || toggle.height !== row[i - 1].height) return false;
+    toggle.click();
+    overview.stat = 2;
+    const hidden = !toggle.visible && !overview.showingGuests;
+    overview.stat = 0;
+    const restored = toggle.visible && overview.showingGuests;
+    toggle.click();
+    return hidden && restored && !overview.showingGuests;
   }
 
   function overviewLinkTitle(name, showGuests) {
@@ -1106,7 +1124,7 @@ def main():
         scene.openOverview()
         QTest.qWait(300)
         labels = {item.objectName(): item for item in walk(scene.contentItem())}
-        assert labels["ziqiaoGuestToggle"].isVisible()
+        assert labels["ziqiaoGuestToggle"].isVisible() and scene.checkGuestToolbar()
         assert labels["packagePath"].property("text") == "兵情篇"
         assert not labels["ziqiao_hanjin"].property("truncated")
         assert labels["ziqiao_bingqing"].property("text") == "兵情篇"

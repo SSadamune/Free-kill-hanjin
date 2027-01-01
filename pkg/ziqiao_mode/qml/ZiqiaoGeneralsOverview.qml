@@ -16,6 +16,7 @@ GeneralsOverview {
 
   property GridView standardGrid: null
   property RowLayout toolbarRow: null
+  property T.AbstractButton guestToggle: null
   GeneralDetailTabs { id: details }
   readonly property alias generalDetailPopup: details.popup
   readonly property alias detailPage: details.page
@@ -40,7 +41,7 @@ GeneralsOverview {
   }
   readonly property bool guestFace: !!metadata?.credits?.guest
     && !!guestPresentation.appearanceFor(detailName).picture
-  readonly property bool showingGuests: guestToggle.checked && stat === 0
+  readonly property bool showingGuests: !!guestToggle?.checked && stat === 0
   readonly property var registeredGuests: showingGuests
     ? (Lua.ev('require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions").guests') ?? ({})) : ({})
   readonly property var zhenshiRanks: JSON.parse(Lua.ev(
@@ -93,11 +94,32 @@ GeneralsOverview {
     }
   }
 
+  Component {
+    id: toolbarButton
+    ToolButton {}
+  }
+
   function placeGuestToggle(revert) {
     if (!(revert?.parent instanceof RowLayout)) return;
     toolbarRow = revert.parent;
-    guestToggle.font.pixelSize = Qt.binding(() => revert.labelPixelSize
-      ? Config.uiFontSize(revert.labelPixelSize) : revert.font.pixelSize);
+    // 内置核心没有 MButton，按同一行的原生按钮选择组件。
+    const modern = "variant" in revert && "iconName" in revert
+      ? Qt.createComponent("Fk.Widgets", "MButton") : null;
+    const component = modern?.status === Component.Ready ? modern : toolbarButton;
+    guestToggle = component.createObject(toolbarRow, {
+      objectName: "ziqiaoGuestToggle",
+      visible: Qt.binding(() => !!overview.standardGrid && overview.stat === 0),
+      checkable: true,
+      text: Qt.binding(() => Lua.tr("ziqiao_guest_illustrations")),
+    });
+    if (!guestToggle) return;
+    if (component === modern) {
+      guestToggle.size = Qt.binding(() => revert.size);
+      guestToggle.variant = Qt.binding(() => guestToggle.checked ? "gold" : "ghost");
+      guestToggle.iconName = Qt.binding(() => guestToggle.checked ? "check" : "users");
+    } else {
+      guestToggle.font.pixelSize = Qt.binding(() => revert.font.pixelSize);
+    }
     const controls = Array.from(toolbarRow.children);
     const current = controls.indexOf(guestToggle);
     if (current < 0 || controls[current + 1] === revert) return;
@@ -264,28 +286,6 @@ GeneralsOverview {
           return SkillLinks.generalText(catalog, theme, groups, key => Lua.tr(key), false);
         }
       }
-    }
-  }
-
-  ToolButton {
-    id: guestToggle
-    objectName: "ziqiaoGuestToggle"
-    parent: overview.toolbarRow
-    visible: !!overview.toolbarRow && !!overview.standardGrid && overview.stat === 0
-    checkable: true
-    text: Lua.tr("ziqiao_guest_illustrations")
-    padding: 6
-    contentItem: Text {
-      text: guestToggle.text
-      font: guestToggle.font
-      color: guestToggle.checked ? (Config.darkMode ? "#17202a" : "white") : Config.accentColor
-      horizontalAlignment: Text.AlignHCenter
-      verticalAlignment: Text.AlignVCenter
-    }
-    background: Rectangle {
-      radius: 6
-      color: guestToggle.checked ? Config.accentColor : "transparent"
-      border.color: Config.accentColor
     }
   }
 
