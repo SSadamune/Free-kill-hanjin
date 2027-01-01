@@ -46,10 +46,11 @@ RoomPage {
   }
 
   EggHold {
-    // 展开时面板移到房间下，tmpParent 保留对应的座位或旁观者头像。
+    // 新版 PlayerActions 自带目标，旁观席的外层 Item 没有 playerid。
+    // 内置核心则由展开前的头像提供目标。
     readonly property var area: page.gameContent?.areaHandler ?? null
     panel: area?.visible ? area.tmpItem : null
-    playerId: area?.tmpParent?.playerid ?? 0
+    playerId: panel?.playerid ?? area?.tmpParent?.playerid ?? 0
     onTap: button => button.clicked(button)
     onSend: kind => page.gameContent.givePresent(kind, playerId)
   }

@@ -4,6 +4,7 @@ Run with PySide6 and the development runtime. Optionally pass a release ZIP.
 Use the engine's button handlers, panel reparenting, room command dispatch and
 Chat serialization. Unrelated page contents, effects and services are omitted.
 """
+import argparse
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,10 @@ def setup(folder, archive):
           property string headerName
           property bool observing
           property bool replaying
+          property bool touchUi: false
+          property color surface2Color: "white"
+          property color surfaceTextColor: "black"
+          function uiFontSize(n) { return n }
         '''),
         "Command": (CORE / "Fk/Base/command.mjs").read_text(encoding="utf8"),
         "singleton Lua": singleton('function tr(key) { return key }'),
@@ -87,9 +92,38 @@ def setup(folder, archive):
     module("Fk.Components.WaitingRoom", {"WButton": None})
     room = native("Fk/Pages/Common/RoomPage")
     waiting = native("Fk/Pages/Common/WaitingRoom")
-    seat = native("Fk/Components/WaitingRoom/AvatarCardItem")
+    actions = (CORE / "Fk/Components/WaitingRoom/PlayerActions.qml").is_file()
+    seat = native("Fk/Components/WaitingRoom/" + ("PlayerActions" if actions else "AvatarCardItem"))
     detail = native("LunarLtk/Pages/InfoPopups/PlayerDetail")
     imports = "import QtQuick\nimport Fk\nimport Fk.Widgets as W\n"
+    # Keep the same button origin in both layouts. New observer delegates have no playerid.
+    egg = section(seat, "      WButton {\n        id: eggButton", "      WButton {\n        id: wineButton")
+    egg = egg.replace('SkinBank.pixAnimDir + "/egg/egg"', '""')
+    panel = '''
+        Item {
+          id: panel
+          width: 100; height: 50
+          function show() { eggButton.enabled = true }
+          function close() {}
+          Flow {
+            width: parent.width
+            Item { width: 50; height: 50 }
+    ''' + egg + '''
+          }
+        }
+    '''
+    observer = "function openObserver() { root.playerid = 77; open() }"
+    if actions:
+        write("Fk/Pages/Common/PlayerActions.qml", imports + "import Fk.Components.WaitingRoom\n"
+              + panel.replace("id: panel", "id: root; required property int playerid"))
+        panel = "PlayerActions { id: panel; playerid: root.playerid }"
+        observer = '''
+          Item {
+            x: 50; y: 60
+            PlayerActions { id: observerActions; playerid: 77 }
+          }
+          function openObserver() { globalTapHandler.show(observerActions) }
+        '''
     module("Fk.Pages.Common", {
         "RoomPage": imports + "import QtQuick.Controls\nItem {\n" + section(room, "  readonly property alias gameContent", "  property real") + '''
           Popup {
@@ -114,21 +148,10 @@ def setup(folder, archive):
             id: root
             x: 50; y: 60
             property int playerid: -301
-            Item {
-              id: panel
-              width: 100; height: 50
-              function show() { eggButton.enabled = true }
-              function close() {}
-              Flow {
-                width: parent.width
-                Item { width: 50; height: 50 }
-        ''' + section(seat, "      WButton {\n        id: eggButton", "      WButton {\n        id: wineButton")
-        .replace('SkinBank.pixAnimDir + "/egg/egg"', '""') + '''
-              }
-            }
+        ''' + panel + '''
           }
           function open() { globalTapHandler.show(panel) }
-        ''' + section(waiting, "  MouseArea {\n    id: globalTapHandler", "  // 弹幕")
+        ''' + observer + section(waiting, "  MouseArea {\n    id: globalTapHandler", "  Danmu {" if actions else "  // 弹幕")
         + section(waiting, "  function givePresent", "  function getPhotoModel") + "}",
     })
     module("Info", {"PlayerDetail": imports + '''import Fk.Components.Common
@@ -160,6 +183,7 @@ def setup(folder, archive):
             && Config.headerName === "Test[9]" && !Config.observing;
         }
         function open() { page.gameContent.open() }
+        function openObserver() { page.gameContent.openObserver() }
         function log() { return JSON.stringify(ClientInstance.events) }
         function reset() { ClientInstance.events = [] }
         function start() { page.gameComponent = game }
@@ -197,9 +221,11 @@ def run(win):
         assert win.nextInterval(kind) == delay
     left = Qt.LeftButton
     pos = QPoint(101, 61)
-    for context in ["waiting", "game"]:
+    for context in ["waiting", "observer", "game"]:
         if context == "waiting":
             win.open()
+        elif context == "observer":
+            win.openObserver()
         else:
             win.start()
         QTest.qWait(200)
@@ -214,7 +240,7 @@ def run(win):
         QTest.mouseRelease(win, left, pos=pos)
         QTest.qWait(1100)
         events = messages()
-        pid = "-301" if context == "waiting" else "23"
+        pid = {"waiting": "-301", "observer": "77", "game": "23"}[context]
         assert len(events) == 4 and events[0][:3] == ["Chat", 2, "$@Shoe:" + pid], events
         assert 1470 <= events[0][3] - start <= 1620, events
         for prev, event in zip(events, events[1:]):
@@ -259,11 +285,16 @@ def run(win):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("archive", type=Path, nargs="?")
+    parser.add_argument("--core", type=Path, default=CORE)
+    args = parser.parse_args()
+    CORE = args.core
     qInstallMessageHandler(lambda typ, ctx, msg: print(msg))
     app = QGuiApplication([])
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        setup(folder, ZipFile(sys.argv[1]) if len(sys.argv) > 1 else None)
+        setup(folder, ZipFile(args.archive) if args.archive else None)
         engine = QQmlApplicationEngine()
         warnings = []
         engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
