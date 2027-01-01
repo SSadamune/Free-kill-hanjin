@@ -92,7 +92,7 @@
 ### 提前强命与攻击目标
 
 - 【杀】的目标分按预计伤害净收益和命中机会排序。手牌为空时不估算手牌【闪】，装备产生的【闪】仍另计。〖潜袭〗已限制的颜色按实际手牌材料规则从响应估算中去掉。已有〖空城〗状态时，【杀】和【决斗】对该目标的预计收益为零。各目标的受伤技能收益从预计伤害中扣除。[选目标](../../../pkg/ziqiao_mode/ai/cards.lua) · [手牌响应估算](../../../pkg/ziqiao_mode/ai/slash_defense.lua)
-- 〖潜袭〗在准备阶段比较 `本角色摸一张未知牌的价值 + 提前强命的增量收益` 和合法弃牌的留牌成本。增量收益是 `本次伤害净收益 × 受限制后减少的响应机会`，按有望对距离 1 的确定敌人打出的一刀取最高值。只使用对方公开手牌张数、生效的手牌转化技能和防具。牌堆中的实体【闪】只有红色，〖倾国〗、〖龙胆〗及鏖战【桃】改变对应材料颜色的估计。已有封锁、不能出【杀】或无法安全造成伤害时，额外强命收益为零。[潜袭决策](../../../pkg/ziqiao_mode/ai/qianxi.lua)
+- 〖潜袭〗先摸后弃。手牌区未封锁，且距离 1 有持手牌、尚可限制颜色的敌人并允许对其进攻时，机器人会发动，保留弃掉新牌的选择。没有这样的敌人时，仍对旧牌比较 `本角色摸一张未知牌的价值 + 提前强命的增量收益` 和合法弃牌的留牌成本。增量收益是 `本次伤害净收益 × 受限制后减少的响应机会`，按有望对距离 1 的确定敌人打出的一刀取最高值。只使用对方公开手牌张数、生效的手牌转化技能和防具。牌堆中的实体【闪】只有红色，〖倾国〗、〖龙胆〗及鏖战【桃】改变对应材料颜色的估计。已有封锁、不能出【杀】或无法安全造成伤害时，额外强命收益为零。[潜袭决策](../../../pkg/ziqiao_mode/ai/qianxi.lua)
 - 发动后根据实际摸到的牌重选弃牌，优先保留能兑现的【杀】。选人使用结算保存的弃牌颜色与弃牌后的原生合法目标。单靠低价牌换未知摸牌也可发动。[马岱实装](generals/shi/shu019.md#shu019-2)
 
 ### 主动出【杀】与队友配合
@@ -1164,7 +1164,7 @@ $$
 | QUN006 董卓 | 〖暴凌〗 `ziqiao__skill_qun006_2` | 自动 | 锁定技，移除副将/加体力上限自动。 | [skill_qun006_2](../../../pkg/ziqiao_generals/skills/skill_qun006_2.lua) |
 | QUN024 张任 | 〖穿心〗 `ziqiao__skill_qun024_1` | 专门 | 按副将牌离开后的实际技能价值估算移将。 | [commander](../../../pkg/ziqiao_mode/ai/commander.lua) |
 | QUN024 张任 | 〖龙飞〗 `ziqiao__skill_qun024_2` | 自动 | 阵法技，队列共享翼从。 | [skill_qun024_2](../../../pkg/ziqiao_generals/skills/skill_qun024_2.lua) |
-| SHU019 马岱 | 〖潜袭〗 `ziqiao__skill_shu019_2` | 专门 | 准备阶段比较摸牌+强命增量与弃牌留牌成本。 | [skills](../../../pkg/ziqiao_mode/ai/skills.lua) |
+| SHU019 马岱 | 〖潜袭〗 `ziqiao__skill_shu019_2` | 专门 | 考虑弃掉新摸的牌，摸后重选材料，再按颜色和距离选目标。 | [skills](../../../pkg/ziqiao_mode/ai/skills.lua) |
 | SHU021 糜夫人 | 〖闺秀〗 `ziqiao__skill_shu021_1` | 自动 | 锁定技，明置/未受伤结束阶段摸两张。 | [skill_shu021_1](../../../pkg/ziqiao_generals/skills/skill_shu021_1.lua) |
 | SHU021 糜夫人 | 〖勇决〗 `ziqiao__skill_shu021_2` | 专门 | 衡量移除武将牌、珠联璧合标记与获授〖存嗣〗后使用牌的机会。 | [skill_shu021_2](../../../pkg/ziqiao_generals/skills/skill_shu021_2.lua)、[general_actions](../../../pkg/ziqiao_mode/ai/general_actions.lua) |
 | WEI017 李典 | 〖恂恂〗 `ziqiao__skill_wei017_1` | 专门 | 自己回合且判定区为空时卜算。 | [trigger_policies](../../../pkg/ziqiao_mode/ai/trigger_policies.lua) |

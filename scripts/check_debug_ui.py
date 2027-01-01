@@ -218,6 +218,7 @@ Item {
         QTest.keyClick(window, Qt.Key_Up)
         assert js("Lua.last[3].value") == 2, js("JSON.stringify(Lua.last)")
         js("amount.visible = false; panel.visible = true")
+        assert js("panel.height <= 480 && panel.y >= 14 && panel.y + panel.height <= height - 14")
         search = window.findChild(QObject, "debugCardSearch")
         for query, expected in (("杀 | 决斗 & 残躯", 3), ("(杀|决斗)&残躯", 1),
                                 ("杀&（合纵｜残躯）", 1), ("(杀|决斗", 0), ("杀&", 0), ("", 3)):

@@ -1,8 +1,22 @@
 -- 只改战报。技能结算、计次、语音和指示线仍走原来的技能来源。
 local M = {}
+local Visibility = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_visibility"
 
 Fk:loadTranslationTable {
   ["#InvokeSkillZiqiaoOther"] = "%from 发动了 %to 的〖%arg〗",
+  ["#ZiqiaoViewHand"] = "%from 观看了 %to 的手牌 %card（%arg）",
+}
+
+-- 两种核心的纯观看（含上游【知己知彼】）和看后选牌都经此请求。
+-- 只记录明确允许观看的面板，不能把普通选牌的暗牌候选写入战报。
+local handViews = {
+  ziqiao__skill_shu011_3 = true, -- 看破
+  ziqiao__skill_wu100_1 = true, -- 应验
+  ziqiao__skill_wei011_1 = true, -- 伪溃
+  ziqiao__skill_wu017_1 = true, -- 尚义，双方分别观看
+  ziqiao__gongxin = true,
+  ziqiao__skill_shu037_2 = true, -- 贿生，只记录交由伤害来源选择的手牌
+  known_both = true,
 }
 
 function M.message(actor, owner, name)
@@ -20,6 +34,23 @@ local ownerTargets = {
 function M.install(room)
   if room.ziqiaoInvocationLog then return end
   room.ziqiaoInvocationLog = true
+  local choose = room.askToChooseCardsAndChoice
+  function room:askToChooseCardsAndChoice(viewer, params)
+    local cards = params.all_cards or params.cards
+    if handViews[params.skill_name] and #cards > 0 then
+      local owner = self:getCardOwner(cards[1])
+      if owner and owner ~= viewer and table.every(cards, function(id)
+        return self:getCardArea(id) == Card.PlayerHand and self:getCardOwner(id) == owner
+      end) then
+        Visibility.notifySeats(self, { viewer }, "GameLog", {
+          type = "#ZiqiaoViewHand", from = viewer.id, to = { owner.id },
+          card = table.simpleClone(cards), arg = params.skill_name,
+        }, nil, true)
+      end
+    end
+    return choose(self, viewer, params)
+  end
+
   local sendLog = room.sendLog
   function room:sendLog(log)
     if log.type == "#InvokeSkill" or log.type == "#InvokeSkillTo" then

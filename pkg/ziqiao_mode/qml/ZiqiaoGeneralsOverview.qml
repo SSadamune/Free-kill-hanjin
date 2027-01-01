@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 
 import Fk
@@ -50,23 +51,73 @@ GeneralsOverview {
 
   onGeneralsChanged: sortZhenshi()
 
-  function placeGuestToggle() {
-    if (!toolbarRow) return;
+  function packageTitle(key) {
+    const title = Lua.tr(key);
+    return key === "ziqiao_bingqing" || key === "ziqiao_buchen" ? title.replace(/^君临天下·/, "") : title;
+  }
+
+  // 列表滚动、切换大包时原生委托会重建。只改对应行，不改包名翻译和查询键。
+  function watchPackageLists(item) {
+    for (const child of item.children) {
+      if (child instanceof ListView) {
+        packageLabels.createObject(child, { target: child.contentItem });
+      } else if (!(child instanceof GridView || child instanceof RowLayout || child instanceof T.Control)) {
+        watchPackageLists(child);
+      }
+    }
+  }
+
+  Component {
+    id: packageLabels
+    Connections {
+      function updateLabels() {
+        for (const row of target?.children ?? []) {
+          const key = row.name ?? row.modelData;
+          if (key !== "ziqiao_hanjin" && key !== "ziqiao_bingqing" && key !== "ziqiao_buchen") continue;
+          const label = SkillLinks.findChild(row, child => child instanceof Text && child.text === Lua.tr(key));
+          if (!label) continue;
+          if (key === "ziqiao_hanjin") {
+            label.fontSizeMode = Text.HorizontalFit;
+            label.minimumPixelSize = 9;
+          } else {
+            label.text = packageTitle(key);
+          }
+        }
+      }
+      Component.onCompleted: Qt.callLater(updateLabels)
+      function onChildrenChanged() { Qt.callLater(updateLabels); }
+    }
+  }
+
+  function placeGuestToggle(revert) {
+    if (!(revert?.parent instanceof RowLayout)) return;
+    toolbarRow = revert.parent;
+    guestToggle.font.pixelSize = Qt.binding(() => revert.labelPixelSize
+      ? Config.uiFontSize(revert.labelPixelSize) : revert.font.pixelSize);
     const controls = Array.from(toolbarRow.children);
-    const revert = controls.find(child => child instanceof ToolButton && child.text === Lua.tr("Revert Selection"));
     const current = controls.indexOf(guestToggle);
-    if (!revert || current < 0 || controls[current + 1] === revert) return;
+    if (current < 0 || controls[current + 1] === revert) return;
     controls.splice(current, 1);
     controls.splice(controls.indexOf(revert), 0, guestToggle);
     toolbarRow.children = controls;
   }
 
+  // 外置核心标题栏还显示当前分包。搜索和筛选时保留原生提示。
+  Binding {
+    target: overview.toolbarRow?.children.find(child => child instanceof Text && child.elide === Text.ElideRight) ?? null
+    when: !!target && "currentModName" in overview && overview.currentModName === "ziqiao_hanjin"
+      && !!overview.currentPkgName && !overview.activeSearchKeyword && !overview.hasActiveFilter
+    property: "text"
+    value: "currentPkgName" in overview && overview.currentPkgName ? packageTitle(overview.currentPkgName) : ""
+  }
+
   Component.onCompleted: {
-    // The registered overview does not expose its toolbar or card grid.
-    const bar = children.find(child => child instanceof ToolBar);
-    toolbarRow = bar?.contentItem.children.find(child => child instanceof RowLayout) ?? null;
-    Qt.callLater(placeGuestToggle);
-    standardGrid = children.find(child => child instanceof GridView) ?? null;
+    // 内置核心用 ToolBar，外置核心把标题行和网格分别嵌在右栏中。
+    const revert = SkillLinks.findChild(overview, child =>
+      child instanceof T.AbstractButton && child.text === Lua.tr("Revert Selection"));
+    placeGuestToggle(revert);
+    watchPackageLists(overview);
+    standardGrid = SkillLinks.findChild(overview, child => child instanceof GridView);
     guestPresentation.watch(standardGrid);
     details.attach(overview);
   }
@@ -120,7 +171,7 @@ GeneralsOverview {
   GeneralCardPresentation {
     id: guestPresentation
     detailCard: overview.detailName && Ltk.getGeneralData(overview.detailName).extension === "ziqiao_hanjin"
-      ? (overview.detailColumn?.children.find(child => child instanceof Components.GeneralCardItem) ?? null)
+      ? SkillLinks.findChild(overview.detailPage, child => child instanceof Components.GeneralCardItem)
       : null
     enabledInContext: overview.showingGuests
     registeredGuests: overview.registeredGuests
@@ -167,12 +218,24 @@ GeneralsOverview {
 
   ToolButton {
     id: guestToggle
+    objectName: "ziqiaoGuestToggle"
     parent: overview.toolbarRow
-    visible: !!overview.toolbarRow && !!overview.standardGrid
-    enabled: overview.stat === 0
+    visible: !!overview.toolbarRow && !!overview.standardGrid && overview.stat === 0
     checkable: true
     text: Lua.tr("ziqiao_guest_illustrations")
-    font.pixelSize: 20
+    padding: 6
+    contentItem: Text {
+      text: guestToggle.text
+      font: guestToggle.font
+      color: guestToggle.checked ? (Config.darkMode ? "#17202a" : "white") : Config.accentColor
+      horizontalAlignment: Text.AlignHCenter
+      verticalAlignment: Text.AlignVCenter
+    }
+    background: Rectangle {
+      radius: 6
+      color: guestToggle.checked ? Config.accentColor : "transparent"
+      border.color: Config.accentColor
+    }
   }
 
 }

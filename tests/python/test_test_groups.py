@@ -5,8 +5,10 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+import test as runner
 from test_groups import read_latest, run_groups, select_groups, write_json
 
 
@@ -39,6 +41,17 @@ emit(event='summary', ran=1, passed=1, failed=0, errors=0, skipped=0)
 
 
 class TestGroups(unittest.TestCase):
+    def test_robot_timeout_is_specific_to_single_suite_and_can_be_overridden(self):
+        robot = ['--file', str(runner.ROBOT_SUITE)]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(runner, 'RUNTIME', Path(tmp)), \
+                patch.object(runner, 'run_locked', return_value=0) as run:
+            (Path(tmp) / 'FreeKill.exe').touch()
+            for options, expected in ((robot, 480), (robot + ['--timeout', '90'], 90),
+                                      (['--skills', 'test'], 60), (['--group', 'robot'], None)):
+                with self.subTest(options=options), patch.object(sys, 'argv', ['test.py', *options]):
+                    self.assertEqual(runner.main(), 0)
+                    self.assertEqual(run.call_args.args[0].timeout, expected)
+
     def test_cp1252_diagnostic_preserves_failure_and_runs_next_group(self):
         groups = [
             {'name': name, 'expected_seconds': 1, 'timeout_seconds': 4, 'suites': ['fixture']}

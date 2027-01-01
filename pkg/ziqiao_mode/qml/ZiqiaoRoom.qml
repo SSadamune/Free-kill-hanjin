@@ -17,11 +17,11 @@ import "CardMoveVisibility.js" as CardMoveVisibility
 
 Room {
   id: room
-  // RoomPage loads the native overview directly, bypassing the lobby's custom page.
+  // 录像等沿用原生 RoomPage 的入口仍需校正详情页。汉晋图鉴自行处理。
   GeneralDetailTabs {
     property Loader overviewLoader: null
     readonly property Item overview: overviewLoader?.item ?? null
-    onOverviewChanged: attach(overview)
+    onOverviewChanged: attach(overview && !("detailTabs" in overview) ? overview : null)
     Component.onCompleted: {
       if (room.parent?.objectName !== "roomGameLoader") return;
       for (const item of room.parent.parent.data) {

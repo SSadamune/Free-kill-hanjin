@@ -59,6 +59,9 @@ QtObject {
   property var client: QtObject { function getSettings(key) { return false } }
   property var fk: ({ extensions: { "ziqiao_hanjin": ["ziqiao_generals"] } })
   function tr(text) {
+    if (text === "ziqiao_hanjin") return "平行时空国战";
+    if (text === "ziqiao_bingqing") return "君临天下·兵情篇";
+    if (text === "ziqiao_buchen") return "君临天下·不臣篇";
     if (text === "Same General Convert") return "替换武将";
     if (text === "Show General Detail") return "查看技能";
     if (text === ":ziqiao__skill_ys006_1") return "任我客将版";
@@ -97,6 +100,8 @@ QtObject {
   property var favoriteGenerals: []
   property real winScale: 1
   readonly property color panelColor: "#EDF5FC"
+  readonly property color accentColor: "#1f62a4"
+  property bool darkMode: false
   readonly property color lineColor: "#93B4CD"
 }
 """,
@@ -314,25 +319,54 @@ Rectangle {
     "LunarLtk/Pages/GeneralsOverview.qml": """import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Fk
 import LunarLtk
 import LunarLtk.Components
 Item {
   id: catalog
   property int stat: 0
+  property string currentModName: "ziqiao_hanjin"
+  property string currentPkgName: "ziqiao_bingqing"
+  property string activeSearchKeyword: ""
+  property bool hasActiveFilter: false
   property var generals: ["ziqiao_heg__qunhan026", "ziqiao_heg__han055", "ziqiao_heg__qun001", "ziqiao_heg__wei013"]
-  GridView {
-    width: 450; height: 150; cellWidth: 100; cellHeight: 140
-    model: catalog.generals
-    delegate: GeneralCardItem {
-      required property string modelData
-      dataModel: Ltk.createGeneralCardModel(modelData)
-      onClicked: {
-        detailLoader.item.general = modelData;
-        detailPopup.open();
+  Item {
+    ListView {
+      width: 80; height: 120
+      model: ["ziqiao_hanjin", "ziqiao_bingqing", "ziqiao_buchen"]
+      delegate: Item {
+        required property string modelData
+        width: 80; height: 32
+        Text {
+          objectName: parent.modelData
+          width: 80; font.pixelSize: 16; elide: Text.ElideRight
+          text: Lua.tr(parent.modelData)
+        }
       }
     }
   }
-  ToolBar { contentItem: Item { RowLayout { ToolButton { text: "Revert Selection" } } } }
+  ColumnLayout {
+    Item {
+      RowLayout {
+        Text { objectName: "packagePath"; text: "平行时空国战 · 君临天下·兵情篇"; elide: Text.ElideRight }
+        AbstractButton { text: "Revert Selection"; visible: false }
+      }
+    }
+    Item {
+      GridView {
+        width: 450; height: 150; cellWidth: 100; cellHeight: 140
+        model: catalog.generals
+        delegate: GeneralCardItem {
+          required property string modelData
+          dataModel: Ltk.createGeneralCardModel(modelData)
+          onClicked: {
+            detailLoader.item.general = modelData;
+            detailPopup.open();
+          }
+        }
+      }
+    }
+  }
   Popup {
     id: detailPopup
     width: 450; height: 400
@@ -1019,6 +1053,12 @@ def main():
         print("PASS: debug assignment, redraw, Renwo and consumed watermark")
         scene.openOverview()
         QTest.qWait(300)
+        labels = {item.objectName(): item for item in walk(scene.contentItem())}
+        assert labels["ziqiaoGuestToggle"].isVisible()
+        assert labels["packagePath"].property("text") == "兵情篇"
+        assert not labels["ziqiao_hanjin"].property("truncated")
+        assert labels["ziqiao_bingqing"].property("text") == "兵情篇"
+        assert labels["ziqiao_buchen"].property("text") == "不臣篇"
         if not scene.property("reproducedOffset"):
             fail("Fixture did not place the selected skill tab outside the viewport")
         if not scene.overviewSkillsVisible():

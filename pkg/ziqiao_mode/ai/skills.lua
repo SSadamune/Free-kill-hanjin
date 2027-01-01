@@ -288,10 +288,7 @@ function M.active(ai, data)
   if key == "#ziqiao__skill_shu019_2-discard" then return Qianxi.discard(ai) end
   if key == "#ziqiao__skill_shu019_2-target" then
     local color = extra.extra_data and extra.extra_data.color
-    return chooseTargets(ai, function(target)
-      local gain = Qianxi.hitValue(ai, target, color)
-      return ai:hostileScore(target, gain) or (ai:isFriend(target) and -1 or 0)
-    end)
+    return chooseTargets(ai, function(target) return Qianxi.targetScore(ai, target, color) end)
   end
   local pack = ShiVector.active(ai, key, fields, extra)
   if pack == nil then pack = Nu.active(ai, skill, key, fields, extra) end

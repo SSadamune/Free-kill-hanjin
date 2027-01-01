@@ -577,7 +577,9 @@ def run(archive, screenshot_dir=None):
         win.setProperty("activePromptSkip", {"id": "ziqiao_debug_fuhuo", "label": "不再询问", "targetId": 1, "checkbox": True})
         win.setProperty("okCancelVisible", True)
         QTest.qWait(100)
-        click(find_items(win.contentItem(), "ziqiaoDebugShortcut")[0])
+        shortcut = find_items(win.contentItem(), "ziqiaoDebugShortcut")[0]
+        assert shortcut.metaObject().indexOfProperty("border") < 0
+        click(shortcut)
         assert win.property("debugOpens") == 1 and skip_btn.isVisible()
         check = find_items(win.contentItem(), "ziqiaoPromptSkipCheck")[0]
         assert check.isVisible()

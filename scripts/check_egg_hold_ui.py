@@ -59,6 +59,7 @@ def setup(folder, archive):
         path = "pkg/ziqiao_mode/qml/" + name
         write("ziqiao_hanjin/" + name, (archive.read("ziqiao_hanjin/" + path).decode() if archive
                                else (ROOT / path).read_text(encoding="utf8")))
+    write("ziqiao_hanjin/ZiqiaoGeneralsOverview.qml", 'import QtQuick\nItem { objectName: "ziqiaoCatalog" }')
     module("Fk", {
         "singleton Config": singleton('''
           property int roomCapacity
@@ -90,7 +91,18 @@ def setup(folder, archive):
     detail = native("LunarLtk/Pages/InfoPopups/PlayerDetail")
     imports = "import QtQuick\nimport Fk\nimport Fk.Widgets as W\n"
     module("Fk.Pages.Common", {
-        "RoomPage": imports + "Item {\n" + section(room, "  readonly property alias gameContent", "  property real") + '''
+        "RoomPage": imports + "import QtQuick.Controls\nItem {\n" + section(room, "  readonly property alias gameContent", "  property real") + '''
+          Popup {
+            Loader {
+              id: catalog
+              property string overviewType: "GeneralPool"
+              sourceComponent: Component { Item { objectName: "native" } }
+            }
+          }
+          function openCatalog(type) {
+            catalog.overviewType = type;
+            return catalog.item.objectName;
+          }
           Loader { id: gameLoader; anchors.fill: parent }
           W.PageBase { id: overlay }
         ''' + section(room, "  function canHandleCommand", "  function enterLobby") + "}",
@@ -174,6 +186,9 @@ def run(win):
         return json.loads(win.log())
 
     assert win.entered()
+    page = win.property("page")
+    for kind in ("GeneralPool", "Generals", "Cards", "Generals", "GeneralPool"):
+        assert page.openCatalog(kind) == ("ziqiaoCatalog" if kind == "Generals" else "native")
     assert [win.pick(i / 100) for i in range(100)] == ["Egg"] * 50 + ["Shoe"] * 30 + ["GiantEgg"] * 20
     left = Qt.LeftButton
     pos = QPoint(101, 61)

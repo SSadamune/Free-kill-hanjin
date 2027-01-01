@@ -488,6 +488,8 @@ end
 --- 攻心：私密原生面板显示全部手牌、只允许选红桃；展示所选红桃后弃置。
 function Testziqiao_em_wu001_sunquan:testGongxinViewsShowsAndDiscardsHeart()
   local room, user, target = FkTest.room, p(2), p(3)
+  local visibility = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_visibility"
+  local notify, logs = visibility.notifySeats, {}
   clearCards(user)
   clearCards(target)
   local heart = give(target, "ziqiao__jink", Card.Heart, 3)
@@ -506,6 +508,13 @@ function Testziqiao_em_wu001_sunquan:testGongxinViewsShowsAndDiscardsHeart()
     return originalShow(self, cards, from, proposer)
   end
   FkTest.setNextReplies(user, { { cards = { heart }, choice = DISCARD } })
+  visibility.notifySeats = function(r, seats, command, payload, public, controllerOnly)
+    if command == "GameLog" and payload.type == "#ZiqiaoViewHand" then
+      table.insert(logs, { viewers = table.map(seats, Util.IdMapper), cards = payload.card,
+        public = public, controllerOnly = controllerOnly })
+    end
+    return notify(r, seats, command, payload, public, controllerOnly)
+  end
   local ok, err = pcall(function()
     skill_test.withSkillRequests(room, GONGXIN, {
       askToChooseCardsAndChoice = function(self, who, params, original)
@@ -524,8 +533,10 @@ function Testziqiao_em_wu001_sunquan:testGongxinViewsShowsAndDiscardsHeart()
     end)
   end)
   room.showCards = originalShow
+  visibility.notifySeats = notify
   if not ok then error(err, 0) end
 
+  lu.assertEquals(logs, {{ viewers = { user.id }, cards = { heart, spade, club }, controllerOnly = true }})
   lu.assertIs(askedWho, user, "观看只发给发动者")
   lu.assertEquals(#asked.all_cards, 3, "应显示目标的全部手牌")
   lu.assertEquals(#asked.cards, 1, "可选候选只列红桃")
