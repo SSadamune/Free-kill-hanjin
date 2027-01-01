@@ -51,6 +51,9 @@ local function distanceEffect(ids, description)
 end
 
 local entries = {
+  { "qiao_machine_doom", "#qiao_machine_doom", function(n)
+    return Fk:translate(":#qiao_machine_doom"), tostring(n)
+  end },
   { "qiao_wumei-turn", "qiao__skill_wei100_1", function(hp)
     return "此额外回合开始时体力为" .. hp .. "，结束时回复或失去体力至该值。", tostring(hp)
   end },
