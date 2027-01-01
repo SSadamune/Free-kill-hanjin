@@ -301,7 +301,7 @@ ApplicationWindow {
         const wildMark = find(createRoom, item => item.title === "获得一枚野心家标记");
         const extraSkill = find(createRoom, item => item.title === "额外技能");
         const retinue = find(createRoom, item => item.title === "额外兵种");
-        const dianhou = find(createRoom, item => item.title === "殿后标记");
+        const dianhou = find(createRoom, item => item.title === "获得一枚殿后标记");
         const shareHand = find(createRoom, item => item.title === "互通手牌");
         const confirm = find(createRoom, item => item.text === "OK");
         const sidebar = find(createRoom, item => item.objectName === "nativeSidebar");

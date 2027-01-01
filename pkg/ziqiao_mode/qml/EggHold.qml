@@ -15,7 +15,8 @@ Item {
   height: 2
   enabled: !!parent?.enabled && playerId !== 0 && playerId !== -1 && !Config.replaying
   property bool armed: false
-  property bool repeating: false
+  property string lastKind: ""
+  readonly property int nextInterval: !lastKind ? 1500 : lastKind === "Shoe" ? 1000 : 500
   onPlayerIdChanged: armed = false
   onParentChanged: armed = false
   onVisibleChanged: if (!visible) armed = false
@@ -35,21 +36,20 @@ Item {
     gesturePolicy: TapHandler.WithinBounds
     onPressedChanged: {
       if (pressed) {
-        root.repeating = false;
+        root.lastKind = "";
         root.armed = true;
       }
     }
-    onTapped: if (root.armed && !root.repeating) root.tap(root.parent)
+    onTapped: if (root.armed && !root.lastKind) root.tap(root.parent)
   }
 
   Timer {
     running: hold.pressed && root.armed
-    interval: root.repeating ? 500 : 3000
+    interval: root.nextInterval
     repeat: true
     onTriggered: {
-      const kind = root.repeating ? root.pick(Math.random()) : "Shoe";
-      root.repeating = true;
-      root.send(kind);
+      root.lastKind = root.lastKind ? root.pick(Math.random()) : "Shoe";
+      root.send(root.lastKind);
     }
   }
 }

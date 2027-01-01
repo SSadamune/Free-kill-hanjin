@@ -168,6 +168,7 @@ def setup(folder, archive):
         function closePanel() { page.gameContent.areaHandler.closeItem() }
         EggHold { id: probe; panel: null; playerId: 0 }
         function pick(n) { return probe.pick(n) }
+        function nextInterval(kind) { probe.lastKind = kind; return probe.nextInterval }
         Component {
           id: game
           W.PageBase {
@@ -190,6 +191,10 @@ def run(win):
     for kind in ("GeneralPool", "Generals", "Cards", "Generals", "GeneralPool"):
         assert page.openCatalog(kind) == ("ziqiaoCatalog" if kind == "Generals" else "native")
     assert [win.pick(i / 100) for i in range(100)] == ["Egg"] * 50 + ["Shoe"] * 30 + ["GiantEgg"] * 20
+    intervals = {"Shoe": 1000, "Egg": 500, "GiantEgg": 500}
+    assert win.nextInterval("") == 1500
+    for kind, delay in intervals.items():
+        assert win.nextInterval(kind) == delay
     left = Qt.LeftButton
     pos = QPoint(101, 61)
     for context in ["waiting", "game"]:
@@ -201,18 +206,21 @@ def run(win):
         win.reset()
         start = time.time_ns() // 1_000_000
         QTest.mousePress(win, left, pos=pos)
-        QTest.qWait(2850)
+        QTest.qWait(1350)
         assert not messages(), messages()
-        QTest.qWait(1310)
+        deadline = time.monotonic() + 3.7
+        while len(messages()) < 4 and time.monotonic() < deadline:
+            QTest.qWait(20)
         QTest.mouseRelease(win, left, pos=pos)
-        QTest.qWait(550)
+        QTest.qWait(1100)
         events = messages()
         pid = "-301" if context == "waiting" else "23"
-        assert len(events) == 3 and events[0][:3] == ["Chat", 2, "$@Shoe:" + pid], events
-        assert 2970 <= events[0][3] - start <= 3120, events
+        assert len(events) == 4 and events[0][:3] == ["Chat", 2, "$@Shoe:" + pid], events
+        assert 1470 <= events[0][3] - start <= 1620, events
         for prev, event in zip(events, events[1:]):
-            assert 430 < event[3] - prev[3] < 570, events
-            assert event[2] in ["$@" + k + ":" + pid for k in ("Egg", "Shoe", "GiantEgg")]
+            delay = intervals[prev[2][2:].split(":")[0]]
+            assert abs(event[3] - prev[3] - delay) < 70, events
+            assert event[2] in ["$@" + k + ":" + pid for k in intervals]
         assert win.property("finished") == 0
         print(context, [(e[2], e[3] - start) for e in events])
         win.reset()
@@ -225,9 +233,9 @@ def run(win):
     QTest.qWait(250)
     corner = QPoint(100, 60)
     QTest.mousePress(win, left, pos=corner)
-    QTest.qWait(3130)
+    QTest.qWait(1630)
     win.change()
-    QTest.qWait(640)
+    QTest.qWait(1100)
     QTest.mouseRelease(win, left, pos=corner)
     assert [e[2] for e in messages()] == ["$@Shoe:-301"], messages()
     win.reset()
@@ -241,7 +249,7 @@ def run(win):
             win.change()
         if action == "close":
             win.closePanel()
-        QTest.qWait(3000)
+        QTest.qWait(1500)
         QTest.mouseRelease(win, left, pos=p)
         assert not messages(), (action, messages())
     win.open()

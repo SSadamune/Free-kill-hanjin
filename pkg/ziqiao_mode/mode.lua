@@ -701,7 +701,6 @@ function M.create(base, name)
       title = "ziqiao_farmer_privileges",
       W.SwitchRow {
         _settingsKey = Locked.dianhouKey, title = Locked.dianhouKey,
-        subTitle = "help: " .. Locked.dianhouKey,
         value = function(settings) return modeOf(settings)[Locked.dianhouKey] == true end,
       },
       W.SwitchRow {
@@ -711,7 +710,6 @@ function M.create(base, name)
       },
       W.SwitchRow {
         _settingsKey = Locked.shareHandKey, title = Locked.shareHandKey,
-        subTitle = "help: " .. Locked.shareHandKey,
         value = function(settings) return modeOf(settings)[Locked.shareHandKey] == true end,
       },
     })

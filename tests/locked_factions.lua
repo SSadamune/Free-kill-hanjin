@@ -214,6 +214,16 @@ function Testlocked_factions:testLobbyListsLockedModesWithTheirOwnCapacity()
     for _, key in ipairs({ Locked.extraSkillKey, Locked.retinueKey, Locked.shareHandKey, Locked.dianhouKey }) do
       if name == Modes.landlord then lu.assertFalse(switches[key].value) else lu.assertNil(switches[key]) end
     end
+    if name == Modes.landlord then
+      for key, title in pairs({
+        [Locked.wildMarkKey] = "获得一枚野心家标记",
+        [Locked.dianhouKey] = "获得一枚殿后标记",
+        [Locked.shareHandKey] = "互通手牌",
+      }) do
+        lu.assertEquals(Fk:translate(switches[key].title), title)
+        lu.assertNil(switches[key].subTitle)
+      end
+    end
   end
 end
 
