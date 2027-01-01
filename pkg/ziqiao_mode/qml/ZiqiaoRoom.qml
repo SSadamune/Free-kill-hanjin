@@ -403,6 +403,8 @@ Room {
     parent: Controls.Overlay.overlay
     property int holderId
     property bool selecting: false
+    // 放置时手牌和选项都在弹窗外，不能沿用外置核心的模态遮罩。
+    Binding on modal { when: edictPopup.selecting; value: false }
     // Size and position the popup in window coordinates, above the countdown and hand.
     readonly property real bottomLimit: (room.dashboard.y - 24) * Config.winScale
     width: Math.min(parent.width - 16 * Config.winScale, Math.max(420 * Config.winScale, parent.width * 0.6))
