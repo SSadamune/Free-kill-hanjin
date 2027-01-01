@@ -137,14 +137,17 @@ function Testziqiao_deferred_kingdom:testGongsunRespondsToShuJianglueWithMengda(
   end)
 end
 
-function Testziqiao_deferred_kingdom:testHiddenExclusiveGongsunCannotBeRemoved()
+function Testziqiao_deferred_kingdom:testRemovingHiddenGongsunKeepsMengdaDeclarationPending()
   opening({wildGongsun, mengda}, function(room, p)
     local H = require "packages.hegemony.util"
     local Quan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.quan_common"
-    lu.assertFalse(Quan.canRemoveOrdinaryPosition(p, false))
-    H.removeGeneral(p, false)
-    lu.assertEquals({p.general,p:getMark("__heg_general"),p.kingdom,Deferred.options(room,p)},
-      {"anjiang",wildGongsun,"unknown",{"wei","shu"}})
+    lu.assertTrue(Quan.canRemoveOrdinaryPosition(p, false))
+    local calls = withAskKingdom("wei", function() H.removeGeneral(p, false) end)
+    lu.assertEquals({calls,p.general,p.deputyGeneral,p:getMark("__heg_wild"),p.kingdom,Deferred.options(room,p)},
+      {0,"blank_shibing","anjiang",0,"unknown",{"wei","shu"}})
+    local asks = withAskKingdom("shu", function() p:revealGeneral(true) end)
+    lu.assertEquals({asks,p.deputyGeneral,p.kingdom,p.role}, {1,mengda,"shu","shu"})
+    lu.assertNil(Deferred.options(room,p))
   end)
 end
 

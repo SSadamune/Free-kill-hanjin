@@ -229,7 +229,8 @@ function M.isWildGeneral(name)
 end
 
 function M.isRemovalProtected(player, isDeputy)
-  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.actualGeneral(player, isDeputy))
+  -- 君主按实际牌身份保护，专属野心家仅在明置时受保护。
+  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.publicGeneral(player, isDeputy))
 end
 
 ---@param skillName string
