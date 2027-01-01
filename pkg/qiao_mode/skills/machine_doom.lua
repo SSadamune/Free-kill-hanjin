@@ -1,6 +1,7 @@
 -- 只在汉晋模式启动时由房间安装。开局席位类别不随托管、临时控制或换将改变。
 local skill = fk.CreateSkill { name = "#qiao_machine_doom" }
 local mark = "qiao_machine_doom"
+local roundsPerLayer = 7
 
 local function update(room, layers)
   local changed = false
@@ -29,7 +30,7 @@ skill:addEffect(fk.RoundStart, {
       return
     end
     room.qiaoFirstRobotRound = room.qiaoFirstRobotRound or round
-    update(room, (round - room.qiaoFirstRobotRound) // 10)
+    update(room, (round - room.qiaoFirstRobotRound) // roundsPerLayer)
   end,
 })
 
@@ -44,7 +45,7 @@ skill:addEffect(fk.AfterPlayerRevived, {
       update(room, 0)
     else
       local start = room.qiaoFirstRobotRound
-      local layers = start and (room:getBanner("RoundCount") - start) // 10 or 0
+      local layers = start and (room:getBanner("RoundCount") - start) // roundsPerLayer or 0
       if player:getMark(mark) ~= layers then room:setPlayerMark(player, mark, layers) end
     end
   end,
@@ -67,18 +68,26 @@ skill:addEffect(fk.EventPhaseStart, {
 skill:addEffect(fk.TurnEnd, {
   priority = 0.01,
   can_trigger = function(self, event, target, player)
-    return active(target, player) and #player.room.logic:getActualDamageEvents(1, function(e)
+    if not active(target, player) then return false end
+    local loss = player:getMark(mark)
+    local hits = player.room.logic:getActualDamageEvents(math.huge, function(e)
       return e.data.from == player
-    end, Player.HistoryTurn) == 0
+    end, Player.HistoryTurn)
+    for _, hit in ipairs(hits) do
+      loss = loss - hit.data.damage
+      if loss <= 0 then return false end
+    end
+    event:setCostData(self, { loss = loss })
+    return true
   end,
   on_trigger = function(self, event, target, player)
-    player.room:loseHp(player, player:getMark(mark), skill.name)
+    player.room:loseHp(player, event:getCostData(self).loss, skill.name)
   end,
 })
 
 Fk:loadTranslationTable {
   [skill.name] = "智械末日",
-  [":" .. skill.name] = "准备阶段，摸X张牌。回合结束时，如果你本回合没有造成过伤害，失去X点体力。（X为你的“智械末日”层数）",
+  [":" .. skill.name] = "准备阶段，摸X张牌。回合结束时，如果你本回合造成过的伤害小于X，你失去二者差值的体力。（X为你的“智械末日”层数）",
   ["#QiaoMachineDoom"] = "所有存活角色的“智械末日”增至 %arg 层",
 }
 

@@ -35,13 +35,13 @@ local function checkAll(room, n)
   for _, p in ipairs(room.alive_players) do lu.assertEquals(p:getMark(mark), n) end
 end
 
-function Testqiao_machine_doom:testTenCompleteRoundsThenStackAndShowToClient()
+function Testqiao_machine_doom:testSevenCompleteRoundsThenStackAndShowToClient()
   scenario(false, function(room, actor)
-    for n = 1, 21 do
+    for n = 1, 15 do
       round(room, n)
-      checkAll(room, (n-1) // 10)
+      checkAll(room, (n-1) // 7)
       room.logic:trigger(fk.RoundEnd, actor, {})
-      checkAll(room, (n-1) // 10)
+      checkAll(room, (n-1) // 7)
     end
     lu.assertTrue(Status.watches(mark))
     clients.run(room, function(players)
@@ -49,7 +49,7 @@ function Testqiao_machine_doom:testTenCompleteRoundsThenStackAndShowToClient()
       lu.assertEquals(state.title, "智械末日")
       lu.assertEquals(state.value, "2")
       lu.assertStrContains(state.description, "准备阶段，摸X张牌")
-      lu.assertStrContains(state.description, "失去X点体力")
+      lu.assertStrContains(state.description, "如果你本回合造成过的伤害小于X，你失去二者差值的体力")
     end)
   end)
 end
@@ -63,32 +63,38 @@ function Testqiao_machine_doom:testHumanTrustAndMidRoundDeath()
     room:killPlayer { who = human }
     lu.assertTrue(human.dead)
     room.logic:trigger(fk.RoundEnd, actor, {})
-    for n = 18, 27 do round(room, n) end
+    for n = 18, 24 do round(room, n) end
     checkAll(room, 0)
-    round(room, 28)
+    round(room, 25)
     checkAll(room, 1)
     room:revivePlayer(human)
     checkAll(room, 0)
   end)
 end
 
+local function turnWithDamage(room, actor, action)
+  local original = room.logic.trigger
+  local ran = false
+  function room.logic:trigger(event, target, data, ...)
+    if event == fk.EventPhaseProceeding and target == actor and data.phase == Player.Start then
+      ran = true
+      action()
+    end
+    return original(self, event, target, data, ...)
+  end
+  GameEvent.Turn:create(TurnData:new(actor, "game_rule", {Player.Start})):exec()
+  room.logic.trigger = original
+  lu.assertTrue(ran)
+end
+
 function Testqiao_machine_doom:testPreparationAndTurnDamageResetEvenInExtraTurns()
   scenario(false, function(room, actor, other)
     round(room, 1)
-    round(room, 21)
+    round(room, 15)
     local hp, hand = actor.hp, actor:getHandcardNum()
-    local original = room.logic.trigger
-    local hit = false
-    function room.logic:trigger(event, target, data, ...)
-      if event == fk.EventPhaseProceeding and target == actor and data.phase == Player.Start then
-        hit = true
-        room:damage { from = actor, to = other, damage = 1 }
-      end
-      return original(self, event, target, data, ...)
-    end
-    GameEvent.Turn:create(TurnData:new(actor, "game_rule", {Player.Start})):exec()
-    room.logic.trigger = original
-    lu.assertTrue(hit)
+    turnWithDamage(room, actor, function()
+      room:damage { from = actor, to = other, damage = 2 }
+    end)
     lu.assertEquals({actor.hp, actor:getHandcardNum()}, {hp, hand+2})
     -- 没有准备阶段的额外回合不摸牌，上个回合造成的伤害不能免除这次失去体力。
     GameEvent.Turn:create(TurnData:new(actor, "test", {})):exec()
@@ -97,20 +103,41 @@ function Testqiao_machine_doom:testPreparationAndTurnDamageResetEvenInExtraTurns
   end)
 end
 
+function Testqiao_machine_doom:testOnlyLoseTheDifferenceAfterPartialDamage()
+  scenario(false, function(room, actor, other)
+    round(room, 1)
+    round(room, 22)
+    local hp, hand = actor.hp, actor:getHandcardNum()
+    turnWithDamage(room, actor, function()
+      room:damage { from = actor, to = other, damage = 1 }
+    end)
+    lu.assertEquals({actor.hp, actor:getHandcardNum()}, {hp-2, hand+3})
+  end)
+end
+
+function Testqiao_machine_doom:testDamageAccumulatesAcrossTargetsAndExcessDoesNotHeal()
+  scenario(false, function(room, actor, other)
+    round(room, 1)
+    round(room, 15)
+    room:setPlayerProperty(actor, "hp", actor.maxHp - 1)
+    local hp = actor.hp
+    turnWithDamage(room, actor, function()
+      room:damage { from = actor, to = other, damage = 1 }
+      room:damage { from = actor, to = room:getPlayerById(3), damage = 1 }
+      room:damage { from = actor, to = room:getPlayerById(4), damage = 1 }
+    end)
+    lu.assertEquals(actor.hp, hp)
+  end)
+end
+
 function Testqiao_machine_doom:testTakingDamageDoesNotExemptTheActiveRobot()
   scenario(false, function(room, actor, other)
     round(room, 1)
-    round(room, 11)
+    round(room, 8)
     local hp, hand = actor.hp, actor:getHandcardNum()
-    local original = room.logic.trigger
-    function room.logic:trigger(event, target, data, ...)
-      if event == fk.EventPhaseProceeding and target == actor and data.phase == Player.Start then
-        room:damage { from = other, to = actor, damage = 1 }
-      end
-      return original(self, event, target, data, ...)
-    end
-    GameEvent.Turn:create(TurnData:new(actor, "game_rule", {Player.Start})):exec()
-    room.logic.trigger = original
+    turnWithDamage(room, actor, function()
+      room:damage { from = other, to = actor, damage = 1 }
+    end)
     lu.assertEquals({actor.hp, actor:getHandcardNum()}, {hp-2, hand+1})
   end)
 end
@@ -137,7 +164,7 @@ function Testqiao_machine_doom:testCanshiExchangeStopsBeingTheOnlySourceOfCards(
       end
       return broadcast(self, cmd, msg, ...)
     end
-    for n = 1, 10 do
+    for n = 1, 7 do
       room:setCurrent(actor)
       round(room, n)
       for _, p in ipairs({actor, sun}) do
@@ -156,7 +183,7 @@ function Testqiao_machine_doom:testCanshiExchangeStopsBeingTheOnlySourceOfCards(
     end
     room.doBroadcastNotify = broadcast
     room:setCurrent(actor)
-    round(room, 11)
+    round(room, 8)
     -- 只走到摸牌后。〖残蚀〗至多替代其中一次摸牌，不让随后随机摸到的牌影响断言。
     local hp = actor.hp
     GameEvent.Turn:create(TurnData:new(actor, "game_rule", {Player.Start, Player.Draw})):exec()
