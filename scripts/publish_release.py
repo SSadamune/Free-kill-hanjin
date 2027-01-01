@@ -98,6 +98,14 @@ def lookup(tag):
     return matches[0] if matches else None
 
 
+def checked_assets(release, tag, notes, release_id=None):
+    require(release and release.get('id') and (release_id is None or release['id'] == release_id)
+            and release['name'] == tag and not release['prerelease']
+            and (release['body'] or '').replace('\r\n', '\n').strip() == notes.strip(),
+            'Release metadata conflict')
+    return {a['name']: a.get('digest') for a in release['assets']}
+
+
 def publish_assets(tag, notes, assets):
     expected = {p.name: 'sha256:' + digest(p) for p in assets}
     release = lookup(tag)
@@ -105,19 +113,22 @@ def publish_assets(tag, notes, assets):
         gh('release', 'create', tag, '--repo', DEST, '--verify-tag', '--draft',
            '--title', tag, '--notes', notes)
         release = lookup(tag)
-    require(release and release['body'].replace('\r\n', '\n').strip() == notes.strip()
-            and release['name'] == tag and not release['prerelease'], 'Release metadata conflict')
-    present = {a['name']: a.get('digest') for a in release['assets']}
+    present = checked_assets(release, tag, notes)
+    release_id = release['id']
     require(present.items() <= expected.items(), 'Refusing to replace assets')
     missing = [str(p) for p in assets if p.name not in present]
     if missing:
         require(release['draft'], 'Incomplete public release')
         gh('release', 'upload', tag, *missing, '--repo', DEST)
         release = lookup(tag)
-    require({a['name']: a.get('digest') for a in release['assets']} == expected, 'Upload verification failed')
+        present = checked_assets(release, tag, notes, release_id)
+    require(present == expected, 'Upload verification failed')
     if release['draft']:
-        gh('release', 'edit', tag, '--repo', DEST, '--draft=false')
-        require(not lookup(tag)['draft'], 'Release still in draft')
+        # A deleted draft can be replaced under the same tag. Publish only the ID we verified.
+        gh('api', '--method', 'PATCH', f'repos/{DEST}/releases/{release_id}', '-F', 'draft=false')
+        live = lookup(tag)
+        require(checked_assets(live, tag, notes, release_id) == expected, 'Published assets differ')
+        require(not live['draft'], 'Release still in draft')
 
 
 def main():

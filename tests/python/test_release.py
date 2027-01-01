@@ -126,16 +126,40 @@ class ReleaseTest(unittest.TestCase):
         a = {'name': self.archive.name, 'digest': 'sha256:' + digest(self.archive)}
         b = self.root / 'manifest.json'
         b.write_text('{}')
-        pending = dict(name='v1.0.0', body='notes', draft=True, prerelease=False, assets=[a])
+        pending = dict(id=42, name='v1.0.0', body='notes', draft=True, prerelease=False, assets=[a])
         complete = dict(pending, assets=[a, {'name': b.name, 'digest': 'sha256:' + digest(b)}])
         live = dict(complete, draft=False)
         with patch.object(pub, 'lookup', side_effect=[pending, complete, live]), patch.object(pub, 'gh') as cli:
             pub.publish_assets('v1.0.0', 'notes', [self.archive, b])
             self.assertEqual(cli.call_args_list[0].args, ('release', 'upload', 'v1.0.0', str(b), '--repo', pub.DEST))
+            cli.assert_called_with('api', '--method', 'PATCH', f'repos/{pub.DEST}/releases/42', '-F', 'draft=false')
             self.assertEqual(cli.call_count, 2)
         with patch.object(pub, 'lookup', return_value=live), patch.object(pub, 'gh') as cli:
             pub.publish_assets('v1.0.0', 'notes', [self.archive, b])
             b.write_text('changed')
             with self.assertRaises(ValueError):
                 pub.publish_assets('v1.0.0', 'notes', [self.archive, b])
+            cli.assert_not_called()
+
+    def test_recheck_draft_after_upload(self):
+        self.make_zip()
+        pending = dict(id=42, name='v1.0.0', body='notes', draft=True, prerelease=False, assets=[])
+        asset = dict(name=self.archive.name, digest='sha256:' + digest(self.archive))
+        complete = dict(pending, assets=[asset])
+        for change in (dict(body='edited'), dict(name='renamed'), dict(prerelease=True), dict(id=43), None):
+            updated = dict(complete, **change) if change else None
+            responses = [pending, updated, dict(complete, draft=False)]
+            with self.subTest(change=change), patch.object(pub, 'lookup', side_effect=responses), \
+                    patch.object(pub, 'gh') as cli:
+                with self.assertRaisesRegex(ValueError, 'Release metadata conflict'):
+                    pub.publish_assets('v1.0.0', 'notes', [self.archive])
+                cli.assert_called_once_with('release', 'upload', 'v1.0.0', str(self.archive), '--repo', pub.DEST)
+
+    def test_starter_asset_is_never_replaced(self):
+        self.make_zip()
+        starter = dict(name=self.archive.name, state='starter', size=0, digest=None)
+        draft = dict(id=42, name='v1.0.0', body='notes', draft=True, prerelease=False, assets=[starter])
+        with patch.object(pub, 'lookup', return_value=draft), patch.object(pub, 'gh') as cli:
+            with self.assertRaisesRegex(ValueError, 'Refusing to replace assets'):
+                pub.publish_assets('v1.0.0', 'notes', [self.archive])
             cli.assert_not_called()
