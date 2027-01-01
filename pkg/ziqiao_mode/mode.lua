@@ -411,7 +411,7 @@ function M.create(base, name)
       Fk.skill_skels.ziqiao__skill_shu036_1.install(self.room)
       require("packages.ziqiao_hanjin.pkg.ziqiao_bingqing.bajia").reveal.install(self.room)
       require("packages.ziqiao_hanjin.pkg.ziqiao_sp.common").firstReveal.install(self.room)
-      SkillPrelight.installServer()
+      SkillPrelight.installServer(self.room)
       -- 普通出牌请求的主动技次数声明在 useSkill 前统一校验；只安装到本房间。
       ActiveSkillLimits.installServer(self.room)
       SlashUseTiming.installServer(self.room)

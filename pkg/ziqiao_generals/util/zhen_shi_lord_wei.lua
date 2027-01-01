@@ -170,11 +170,20 @@ function M.addTempSkill(room, player, skillName)
   end
 end
 
+local function stillHidden(player, name, saved)
+  for place, generalName in pairs(hiddenSkillSources(player, name)) do
+    if saved.sources[place] == generalName then return true end
+  end
+  return false
+end
+
 --- 只更新被本旗暂时收起的暗将来源。公开授技期间不向客户端下发暗将预亮信息。
 function M.deferPrelight(player, name, enabled)
   local players = player.room:getTag(M.TEMP)
   local saved = players and players[player.id] and players[player.id][name]
   if not saved or player:isFakeSkill(name) then return false end
+  -- 换将后丢弃晚到的选择，不能让旧核心将它应用到公开的临时技能上。
+  if not stillHidden(player, name, saved) then return true end
   saved.prelighted = not not enabled
   player.room:setTag(M.TEMP, players)
   return true
@@ -262,14 +271,9 @@ function M.expire(room, player)
   local players = table.simpleClone(room:getTag(M.TEMP) or {})
   for skillName, saved in pairs(players[player.id] or {}) do
     local skill = Fk.skills[skillName]
-    if skill ~= nil and not hasRealSource(player, skill) then
-      for place, generalName in pairs(hiddenSkillSources(player, skillName)) do
-        if saved.sources[place] == generalName then
-          player:addFakeSkill(skill)
-          if saved.prelighted then player:prelightSkill(skill, true) end
-          break
-        end
-      end
+    if skill ~= nil and not hasRealSource(player, skill) and stillHidden(player, skillName, saved) then
+      player:addFakeSkill(skill)
+      if saved.prelighted then player:prelightSkill(skill, true) end
     end
   end
   players[player.id] = nil

@@ -43,9 +43,38 @@ function M.canPrelight(skillName)
   return false
 end
 
+-- 部分核心在房间回调中就会过滤已收起的暗将技能。仅为本房间已开放的
+-- prelight 请求接入暂存来源，普通预亮仍由原回调处理。
+local function installRoomPrelight(room)
+  local original = room.client_callbacks and room.client_callbacks.prelight
+  if not original or room.ziqiaoPrelightInstalled then return end
+  room.ziqiaoPrelightInstalled = true
+  room:addCallback("prelight", function(self, id, data)
+    if not self:getTag(WeiFlag.TEMP) then return original(self, id, data) end
+
+    -- 与外置核心的 Room:handlePrelight 保持相同的参数、控制权和可见性检查。
+    if not id or type(data) ~= "table" or #data ~= 4 then return end
+    local name, flag = data[3], data[4]
+    if type(name) ~= "string" or #name == 0 or #name > 128 then return end
+    if flag ~= "true" and flag ~= "false" then return end
+    local controller = self:getPlayerById(id)
+    if not controller or not table.contains(self.players, controller) then return end
+    local player = table.find(self.players, function(p)
+      return p.serverplayer == controller._splayer and table.contains(p._observers, controller._splayer)
+    end)
+    if not player then return end
+    local skill = Fk.skills[name]
+    if type(skill) ~= "table" or not skill:isInstanceOf(Skill) or not skill.visible then return end
+    if player:isFakeSkill(skill) then return original(self, id, data) end
+    if flag == "true" and not M.canPrelight(name) then return end
+    WeiFlag.deferPrelight(player, name, flag == "true")
+  end, true)
+end
+
 local serverInstalled = false
 
-function M.installServer()
+function M.installServer(room)
+  installRoomPrelight(room)
   if serverInstalled then return end
   serverInstalled = true
   local ServerPlayer = require "ltk.server.serverplayer"

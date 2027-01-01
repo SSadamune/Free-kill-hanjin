@@ -424,7 +424,7 @@ function Testziqiao_em_wei001_caocao:testBannerSameNameAsHiddenGeneralStaysIndep
 end
 
 -- 暗将同名技能已预亮时，预亮不是可代替本次授技的独立来源；到期只撤本次来源。
-function Testziqiao_em_wei001_caocao:testBannerTempSourceSurvivesPrelightOnlySource()
+local function grantOverHiddenXiaoguo(initial)
   local room, user = FkTest.room, p(2)
   local SCOUT = "ziqiao__skill_wei016_1"
   local junk
@@ -433,12 +433,12 @@ function Testziqiao_em_wei001_caocao:testBannerTempSourceSurvivesPrelightOnlySou
       main = "ziqiao_heg__wei005", deputy = "ziqiao_heg__wei016", kingdom = "wei",
     })
     user:hideGeneral(true)
-    user:prelightSkill(Fk.skills[SCOUT], true)
+    if initial then user:prelightSkill(Fk.skills[SCOUT], true) end
     junk = room:printCard("ziqiao__jink", Card.Club, 5)
     room:obtainCard(user, junk, false, fk.ReasonJustMove)
     user.phase = Player.Start
   end)
-  lu.assertTrue(user:hasSkill(SCOUT), "预亮使暗将同名技能暂时可用")
+  lu.assertEquals(user:hasSkill(SCOUT), initial)
 
   skill_test.withSkillRequests(room, W.BANNER, {
     askToDiscard = function(self, who, params, original)
@@ -461,11 +461,59 @@ function Testziqiao_em_wei001_caocao:testBannerTempSourceSurvivesPrelightOnlySou
   lu.assertTrue(table.contains(user.derivative_skills[Fk.skills[W.SOURCE]] or {},
     Fk.skills[SCOUT]), "预亮之外应实际建立本次导数来源")
 
+  lu.assertFalse(user:isFakeSkill(SCOUT))
+  return user, SCOUT
+end
+
+function Testziqiao_em_wei001_caocao:testBannerTempSourceSurvivesPrelightOnlySource()
+  local user, SCOUT = grantOverHiddenXiaoguo(true)
   expireWithoutRevealing(user)
   lu.assertFalse(W.isTempProvided(user, SCOUT), "到期撤销本次来源")
   lu.assertTrue(user:hasSkill(SCOUT), "预亮来源作为暗将状态保留")
   lu.assertTrue(table.contains(user.prelighted_skills, Fk.skills[SCOUT]),
     "到期只撤本次来源，不撤销原有预亮")
+end
+
+-- 模拟暗将按钮已点击，请求到达房间时同名技能已由霸者求贤状临时提供。
+local function latePrelight(enabled)
+  local room = FkTest.room
+  local user, name = grantOverHiddenXiaoguo(not enabled)
+  local callback = (room.client_callbacks or room.callbacks).prelight
+  local function send(id, flag)
+    callback(room, id, { id, "prelight", name, flag })
+  end
+  inRoom(function()
+    send(p(3).id, tostring(enabled))
+    if room.client_callbacks then
+      local observers = user._observers
+      user._observers = {}
+      send(user.id, tostring(enabled))
+      user._observers = observers
+      send(user.id, "invalid")
+      callback(room, user.id, { user.id, "prelight", name, tostring(enabled), "extra" })
+    end
+    lu.assertEquals(room:getTag(W.TEMP)[user.id][name].prelighted, not enabled)
+    send(user.id, tostring(enabled))
+    lu.assertTrue(user:hasShownSkill(name))
+    lu.assertFalse(user:isFakeSkill(name))
+    lu.assertFalse(table.contains(user.prelighted_skills, Fk.skills[name]))
+  end)
+  expireWithoutRevealing(user)
+  lu.assertTrue(user:isFakeSkill(name))
+  lu.assertEquals(table.contains(user.prelighted_skills, Fk.skills[name]), enabled)
+  lu.assertEquals(user:hasSkill(name), enabled)
+  lu.assertNil(room:getTag(W.TEMP))
+  -- 临时来源清除后，同一房间回调应恢复普通预亮。
+  inRoom(function() send(user.id, tostring(not enabled)) end)
+  lu.assertEquals(table.contains(user.prelighted_skills, Fk.skills[name]), not enabled)
+end
+
+function Testziqiao_em_wei001_caocao:testBannerRoomPrelightEnableDuringGrant()
+  latePrelight(true)
+end
+
+function Testziqiao_em_wei001_caocao:testBannerRoomPrelightCancelDuringGrant()
+  latePrelight(false)
 end
 
 function Testziqiao_em_wei001_caocao:testBannerCancelledPrelightDoesNotReturn()
