@@ -47,7 +47,7 @@ skill:addEffect(fk.CardUseFinished, {
       extra_data = { ziqiao_trigger_use = true, exclusive_targets = ids },
     })
     if not use then return false end
-    event:setCostData(self, { use = use })
+    event:setCostData(self, { use = use, ziqiaoOwner = player:hasSkill(skill.name) and player.id or data.from.id })
     return true
   end,
   on_use = function(self, event, target, player, data)

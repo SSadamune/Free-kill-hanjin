@@ -254,6 +254,13 @@ function T:testCanshiDirectionsIndependentlyReplaceTheWholeDraw()
     local b = give(room, source, "slash")
     local extra = give(room, sun, "slash")
     local ownChoices, reverseChoices = 0, 0
+    local logs, broadcast = {}, room.doBroadcastNotify
+    function room:doBroadcastNotify(cmd, msg, ...)
+      if cmd == "GameLog" and msg.arg == canshi and msg.type:startsWith("#InvokeSkill") then
+        table.insert(logs, { msg.type, msg.from, msg.to })
+      end
+      return broadcast(self, cmd, msg, ...)
+    end
     fixture.withSkillRequests(room, canshi, {
       askToChoosePlayers = function(_, who)
         lu.assertIs(who, sun)
@@ -279,6 +286,11 @@ function T:testCanshiDirectionsIndependentlyReplaceTheWholeDraw()
       lu.assertEquals(later:getHandcardNum(), 1)
       lu.assertEquals(sun:getHandcardNum(), 4)
     end)
+    room.doBroadcastNotify = broadcast
+    lu.assertEquals(logs, {
+      {"#InvokeSkillTo", sun.id, {source.id}},
+      {"#InvokeSkillZiqiaoOther", reverse.id, {sun.id}},
+    })
     lu.assertEquals({ownChoices, reverseChoices}, {1, 1})
   end)
 end

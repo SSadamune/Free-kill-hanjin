@@ -132,9 +132,18 @@ function Testziqiao_client_active_skills:testGuixinSelectsTargetNearYanrouAndRes
   lu.assertNotNil(reply)
   local userHand, targetHand = user:getHandcardNum(), target:getHandcardNum()
   inRoom(function()
+    local logs, broadcast = {}, room.doBroadcastNotify
+    function room:doBroadcastNotify(cmd, msg, ...)
+      if cmd == "GameLog" and (msg.arg == attached or msg.arg == root) and msg.type:startsWith("#InvokeSkill") then
+        table.insert(logs, { msg.type, msg.from, msg.to, msg.arg })
+      end
+      return broadcast(self, cmd, msg, ...)
+    end
     skill_test.withSkillRequests(room, root, {
       askToSkillInvoke = function() return false end,
     }, function() room:handleUseCardReply(user, reply, nil) end)
+    room.doBroadcastNotify = broadcast
+    lu.assertEquals(logs, {{"#InvokeSkillZiqiaoOther", user.id, {owner.id}, root}})
   end)
   lu.assertEquals(room:getCardArea(slash.id), Card.DiscardPile)
   lu.assertEquals(user:getHandcardNum(), userHand - 1 + 3)

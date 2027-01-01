@@ -73,7 +73,9 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   end,
   on_cost = function(self, event, target, player, data)
     local owner = tongfaOwner(player)
-    return owner ~= nil and pay(player.room, player, owner)
+    if not owner or not pay(player.room, player, owner) then return false end
+    event:setCostData(self, { ziqiaoOwner = owner.id })
+    return true
   end,
   on_use = function(self, event, target, player, data)
     data.extra_data = data.extra_data or {}

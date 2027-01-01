@@ -148,12 +148,18 @@ function M.choose(player, request)
   if cost then return { item = item, payment = payment, cost = cost, request = request } end
 end
 
+local Log = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.invocation_log"
 local function pay(player, choice)
   local room, item, payment = player.room, choice.item, choice.payment
   if not Present.isPresent(item.owner) or not table.contains(item.owner:getCardIds("e"), item.id)
     or not table.contains(sources(player)[item.color] or {}, payment) then return false end
   local card = item.owner:getVirtualEquip(item.id) or Fk:getCardById(item.id)
   if card.name ~= item.name or card.color ~= item.color or not item.skill:isEffectable(player) then return false end
+  if choice.request.play then
+    local owner = room:getCardOwner(payment)
+    room:sendLog(owner and owner ~= player and Log.message(player.id, owner.id, M.name)
+      or { type = "#InvokeSkill", from = player.id, arg = M.name })
+  end
   room:moveCardTo(payment, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile, M.name, nil, true, player)
   -- 合法执行移去动作即支付，势力锦囊等改道不影响借用。
   return Present.isPresent(player)
@@ -223,7 +229,8 @@ function M.install(skill)
         local request = opportunity(self, event, target, player, data, timing)
         local choice = request and M.choose(player, request)
         if not choice then return false end
-        event:setCostData(self, { choice = choice })
+        local owner = player.room:getCardOwner(choice.payment)
+        event:setCostData(self, { choice = choice, ziqiaoOwner = owner and owner.id })
         return true
       end,
       on_use = function(self, event, target, player)

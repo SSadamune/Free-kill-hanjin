@@ -47,7 +47,7 @@ skill:addEffect(fk.DrawNCards, {
         skill_name = skill.name,
         prompt = "#ziqiao__skill_jin016_1-invoke:" .. owner.id,
       }) then
-        event:setCostData(self, { source = owner.id })
+        event:setCostData(self, { ziqiaoOwner = owner.id })
         return true
       end
     end
@@ -58,7 +58,7 @@ skill:addEffect(fk.DrawNCards, {
     DrawCount.set(target, data, skill.name, data.n + 1)
     ensureRule(room)
     local list = room:getTag("ziqiao_jin016_1_promises") or {}
-    table.insert(list, { target = target.id, source = event:getCostData(self).source })
+    table.insert(list, { target = target.id, source = event:getCostData(self).ziqiaoOwner })
     room:setTag("ziqiao_jin016_1_promises", list)
   end,
 })

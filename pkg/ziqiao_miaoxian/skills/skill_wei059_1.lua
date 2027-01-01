@@ -19,7 +19,7 @@ skill:addEffect(fk.EventPhaseStart, {
       cancelable = true, prompt = "#ziqiao-tuiyan::" .. player.id,
     })
     if #cards ~= 1 then return false end
-    event:setCostData(self, { gift = cards[1] })
+    event:setCostData(self, { gift = cards[1], ziqiaoInvoker = target.id })
     return true
   end,
   on_use = function(self, event, target, player)

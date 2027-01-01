@@ -2,6 +2,8 @@ local M = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.middle.common"
 local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
 local skill = fk.CreateSkill { name = "ziqiao__buchen_guixin&" }
 skill.ziqiaoImplemented = true
+skill.ziqiaoDeferredLog = true
+local Log = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.invocation_log"
 
 local root = "ziqiao__skill_weihan088_1"
 local function owners(p, to)
@@ -28,6 +30,7 @@ skill:addEffect("active", {
     local list = owners(p, to)
     local owner = #list == 1 and list[1] or M.choose(p, list, root, "#ziqiao_guixin-owner", true)
     if owner then
+      room:sendLog(Log.message(p.id, owner.id, root))
       C.useVirtualCard(
         room,
         p,

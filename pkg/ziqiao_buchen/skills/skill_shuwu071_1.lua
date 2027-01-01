@@ -14,7 +14,9 @@ local effect = {
       and #available(player, data.from) > 0 and #available(player, data.to) > 0
   end,
   on_cost = function(self, event, target, player, data)
-    return player.room:askToSkillInvoke(data.from, { skill_name = skill.name, prompt = "#ziqiao-fengshi::" .. player.id })
+    if not player.room:askToSkillInvoke(data.from, { skill_name = skill.name, prompt = "#ziqiao-fengshi::" .. player.id }) then return false end
+    event:setCostData(self, { ziqiaoInvoker = data.from.id })
+    return true
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room

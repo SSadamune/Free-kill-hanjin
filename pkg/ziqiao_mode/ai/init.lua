@@ -388,7 +388,8 @@ function M.install(room)
   local names = {}
   for _, player in ipairs(room.players) do
     -- A seat's owner determines its name, even if someone else controls it later.
-    if player._splayer:getState() == fk.Player_Robot then
+    player.ziqiaoRobotSeat = player._splayer:getState() == fk.Player_Robot
+    if player.ziqiaoRobotSeat then
       names[tostring(player.id)] = Personality.robotName(player.ai.personalityAxes, rollNamePrefix)
     end
   end

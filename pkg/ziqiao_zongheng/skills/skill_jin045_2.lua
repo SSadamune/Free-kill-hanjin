@@ -12,7 +12,9 @@ local spec = {
   on_cost = function(self, event, target, p, data)
     data.ziqiao_feidu_asked = data.ziqiao_feidu_asked or {}
     data.ziqiao_feidu_asked[p.id] = true
-    return p.room:askToSkillInvoke(data.from, { skill_name = skill.name, prompt = "#ziqiao-feidu::" .. data.to.id })
+    if not p.room:askToSkillInvoke(data.from, { skill_name = skill.name, prompt = "#ziqiao-feidu::" .. data.to.id }) then return false end
+    event:setCostData(self, { ziqiaoInvoker = data.from.id })
+    return true
   end,
   on_use = function(self, event, target, p, data)
     p.room:setPlayerMark(data.to, Z.responseBan, 1)

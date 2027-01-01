@@ -17,13 +17,55 @@ function M.isPresent(player)
   return player ~= nil and player:isAlive() and not M.isRemoved(player)
 end
 
--- 在任何人移出前先确定整批目标，避免前一个移出改变后一个的距离。
-function M.removeForTurn(room, target)
-  if not M.isPresent(target) or target == room.current or target.dying or target.hp < 1 then return false end
-  room:setPlayerMark(target, MarkEnum.PlayerRemoved .. "-turn", 1)
-  room:setPlayerMark(target, "@@lure_tiger-turn", 1)
-  room.logic:trigger(require("packages.hegemony.util").PlayerRemoved, target, { who = target })
-  return true
+local turnMark = MarkEnum.PlayerRemoved .. "-turn"
+local uiMark = "@@lure_tiger-turn"
+
+-- 同一效果先改变全体状态，再按行动顺序逐人通知。移出者不在常规在场列表中。
+local function changeForTurn(room, targets, value)
+  if #targets == 0 then return end
+  for _, p in ipairs(targets) do
+    room:setPlayerMark(p, turnMark, value)
+    room:setPlayerMark(p, uiMark, value)
+  end
+  -- 移回时仍受其他移出效果影响的角色没有回场。首个回调前确定整批名单。
+  local changed = value == 1 and targets or table.filter(targets, M.isPresent)
+  room:sortByAction(changed)
+  local timing = require("packages.hegemony.util").PlayerRemoved
+  for _, p in ipairs(changed) do
+    room.logic:trigger(timing, p, { who = p })
+  end
+end
+
+function M.removeGroupForTurn(room, targets, logPrevented)
+  local group = {}
+  for _, p in ipairs(targets) do
+    if M.isPresent(p) then
+      if p ~= room.current and not p.dying and p.hp > 0 then
+        table.insertIfNeed(group, p)
+      elseif logPrevented then
+        room:sendLog { type = "#ziqiao__lure_tiger-prevent", to = { p.id }, toast = true }
+      end
+    end
+  end
+  changeForTurn(room, group, 1)
+  return #group > 0
+end
+
+-- 【调虎离山】等逐目标生效，每次只移出当前目标。
+function M.removeForTurn(room, target, logPrevented)
+  return M.removeGroupForTurn(room, { target }, logPrevented)
+end
+
+local function removedThisTurn(p)
+  return p:getMark(turnMark) > 0
+end
+
+function M.hasTurnRemoved(room)
+  return table.find(room.players, removedThisTurn) ~= nil
+end
+
+function M.returnAtTurnEnd(room)
+  changeForTurn(room, table.filter(room.players, removedThisTurn), 0)
 end
 
 local function withoutRemoved(players)

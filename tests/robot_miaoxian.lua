@@ -108,7 +108,17 @@ return function(suite, scenario, give, reply)
       lu.assertTrue(player:hasSkill("ziqiao_dianhua&"))
       local action = reply(player, "PlayCard", {})
       lu.assertEquals(action.card.skill, "ziqiao_dianhua&")
+      local logs, broadcast = {}, room.doBroadcastNotify
+      function room:doBroadcastNotify(cmd, msg, ...)
+        if cmd == "GameLog" and (msg.arg == "ziqiao_dianhua&" or msg.arg == "ziqiao__skill_qun073_2")
+          and msg.type:startsWith("#InvokeSkill") then
+          table.insert(logs, {msg.type, msg.from, msg.to})
+        end
+        return broadcast(self, cmd, msg, ...)
+      end
       room:handleUseCardReply(player, action)
+      room.doBroadcastNotify = broadcast
+      lu.assertEquals(logs, {{"#InvokeSkillZiqiaoOther", player.id, {owner.id}}})
       lu.assertEquals(room:getCardArea(fu.id), Card.DiscardPile)
       for _, id in ipairs(materials) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
       lu.assertTrue(enemy.dead)

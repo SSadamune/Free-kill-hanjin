@@ -89,7 +89,7 @@ skill:addEffect(fk.EventPhaseStart, {
       }
     )
     if #ids > 0 then
-      event:setCostData(self, { cards = ids })
+      event:setCostData(self, { cards = ids, ziqiaoInvoker = target.id })
       return true
     end
   end,

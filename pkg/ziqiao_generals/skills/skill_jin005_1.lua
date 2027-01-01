@@ -96,7 +96,7 @@ skill:addEffect(fk.PreCardUse, {
       skill_name = skill.name,
       prompt = "#ziqiao__skill_jin005_1-invoke",
     }) then return false end
-    event:setCostData(self, { owner = owner.id })
+    event:setCostData(self, { ziqiaoOwner = owner.id })
     return true
   end,
   on_use = function(self, event, target, player, data)
@@ -105,7 +105,7 @@ skill:addEffect(fk.PreCardUse, {
     data:changeCard(J.ICE_SLASH, nil, nil, skill.name)
     if data.card.name == J.ICE_SLASH then
       -- 记录实际来源；后续监听器只让该来源获得本次改牌的“然后”。
-      data[CHANGED_KEY] = event:getCostData(self).owner
+      data[CHANGED_KEY] = event:getCostData(self).ziqiaoOwner
       ensureFollowListener(player.room)
     end
   end,

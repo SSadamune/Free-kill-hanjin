@@ -61,7 +61,7 @@ skill:addEffect(fk.Death, {
       prompt = "#ziqiao__skill_han011_2-choice",
     })
     if choice ~= OPT_CARDS and choice ~= OPT_DRAW then return false end
-    event:setCostData(self, { choice = choice, to = to })
+    event:setCostData(self, { choice = choice, to = to, ziqiaoInvoker = target.id })
     return true
   end,
   on_use = function(self, event, target, player, data)
