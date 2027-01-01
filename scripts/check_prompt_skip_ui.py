@@ -99,18 +99,31 @@ Controls.ApplicationWindow {
   property bool shown: true
   property var buttonEvents: []
   property int debugOpens: 0
+  property string skillLabels: area.activeSkills.map(s => s.name).join("/")
+  property real skillWidth: area.contentWidth
+  function showLongSkills() { model.skills = [fan, summon]; }
+  function refreshSkillNames() {
+    // DashboardModel.refreshData can restore full names without replacing the list.
+    fan.name = "五行鹤翎扇";
+    summon.name = "阵法召唤";
+  }
   Item {
-    id: dashboard
+    id: room
+    readonly property var dataModel: ({ dashboard: model })
+    // SKILL_LABEL_HANDLERS
     x: 100; y: 160; width: 100; height: 50
+    SkillModel { id: fan; name: "五行鹤翎扇"; origName: "ziqiao__five_elements_fan_skill"; isActive: true }
+    SkillModel { id: summon; name: "阵法召唤"; origName: "ziqiao__array_summon"; isActive: true }
     SkillModel { id: debugSkill; name: "调试"; origName: "ziqiao_debug"; isActive: true; enabled: false }
     SkillModel { id: wanglie; name: "往烈"; origName: "ziqiao__skill_shu067_1" }
     SkillArea {
+      id: area
       dataModel: DashboardModel { id: model }
       Component.onCompleted: model.skills = [wanglie, debugSkill]
     }
   }
   PromptSkillButtons {
-    dashboard: dashboard
+    dashboard: room
     onDebugRequested: ++win.debugOpens
     controls: ({seat: win.dashboardId, debug: [{id:"test"}], buttons: win.shown ? {
       "ziqiao__skill_shu067_1": !!win.ownStates[0]?.options.some(o => o.id === wanglie.origName)
@@ -366,6 +379,9 @@ def extract_zip_qml(archive, target_dir):
             member = prefix + rel
             assert member in names, f"Missing {member} in {archive}"
             (target_dir / out_name).write_bytes(zf.read(member))
+        room = zf.read(prefix + "pkg/ziqiao_mode/qml/ZiqiaoRoom.qml").decode("utf-8")
+        start = room.index("  function refreshSkillButtonLabels()")
+        return room[start:room.index("  Column {", start)]
 
 
 def run(archive, screenshot_dir=None):
@@ -424,8 +440,17 @@ def run(archive, screenshot_dir=None):
               "singleton Cpp 1.0 Cpp.qml\nsingleton Lua 1.0 Lua.qml\n")
         write("LunarLtk/Cpp.qml", "pragma Singleton\nimport QtQuick\nQtObject { property string path: "
               + json.dumps(RUNTIME.as_uri()) + " }\n")
-        write("LunarLtk/Lua.qml", "pragma Singleton\nimport QtQuick\nQtObject { function tr(s) { return s; } "
-              "function evaluate(s) { return ''; } }\n")
+        write("LunarLtk/Lua.qml", """pragma Singleton
+import QtQuick
+QtObject {
+  function tr(s) { return s; }
+  function evaluate(s) { return ""; }
+  function ev(query) {
+    const [id, name] = JSON.parse("[" + query.slice(query.indexOf("(") + 1, -1) + "]");
+    return id === "ziqiao__five_elements_fan_skill" ? "五行扇" : name.slice(0, 3);
+  }
+}
+""")
         write("LunarLtk/DashboardModel.qml", "import QtQuick\nimport LunarLtk\nQtObject { "
               "property list<SkillModel> skills; property list<SkillModel> fakeSkills }\n")
         for rel in ("Models/SkillModel.qml", "Components/SkillArea.qml", "Components/SkillButton.qml"):
@@ -441,7 +466,7 @@ def run(archive, screenshot_dir=None):
         # Extract Ziqiao UI components directly from release ZIP
         ziqiao_ui = work / "ZiqiaoUi"
         ziqiao_ui.mkdir(parents=True, exist_ok=True)
-        extract_zip_qml(archive, ziqiao_ui)
+        label_handlers = extract_zip_qml(archive, ziqiao_ui)
         write(
             "ZiqiaoUi/qmldir",
             "module ZiqiaoUi\n"
@@ -454,7 +479,7 @@ def run(archive, screenshot_dir=None):
         )
 
         harness_path = work / "Harness.qml"
-        harness_path.write_text(HARNESS_QML, encoding="utf-8")
+        harness_path.write_text(HARNESS_QML.replace("// SKILL_LABEL_HANDLERS", label_handlers), encoding="utf-8")
 
         engine = QQmlApplicationEngine()
         engine.addImportPath(str(work))
@@ -591,7 +616,15 @@ def run(archive, screenshot_dir=None):
             "UpdateRequestUI:Button:Cancel",
         ]
 
-    print("PromptSkip offscreen Qt UI check PASSED (native skill toggle, prompt, privacy, hover, independent checkboxes)")
+        win.showLongSkills()
+        for step in range(3):
+            if step:
+                win.refreshSkillNames()
+            QTest.qWait(50)
+            assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
+            assert 160 <= win.property("skillWidth") <= 180, win.property("skillWidth")
+
+    print("PromptSkip offscreen Qt UI check PASSED (skill labels, native toggle, prompt, privacy, hover, independent checkboxes)")
 
 
 def main():

@@ -819,6 +819,19 @@ Room {
     function onFakeSkillsChanged() { Qt.callLater(room.refreshSkillButtonLabels); }
   }
 
+  // 外置核心刷新动态技能名时直接改写已有模型，不触发 skillsChanged。
+  // 同一轮刷新合并处理，写回简称时不再安排刷新。
+  Instantiator {
+    model: room.dataModel.dashboard.skills
+    delegate: Connections {
+      required property var modelData
+      target: modelData
+      function onNameChanged() {
+        if (modelData.name.length >= 4) Qt.callLater(room.refreshSkillButtonLabels);
+      }
+    }
+  }
+
   Column {
     id: openingCountdown
     objectName: "ziqiaoInitialPrelightCountdown"

@@ -104,6 +104,7 @@ function Testmode_rules:testSkillButtonLabelsKeepActionableAndProtectedSkills()
     { "ziqiao__luminous_pearl_skill", "定澜夜明珠", "夜明珠" },
     { "ziqiao__sihai_liuqian_skill", "四海流钱", "流钱" },
     { "ziqiao__five_elements_fan_skill", "五行鹤翎扇", "五行扇" },
+    { "ziqiao__array_summon", "阵法召唤", "阵法召" },
     { "ziqiao__spear_skill", "丈八蛇矛", "丈八矛" },
     { "ziqiao__xuehai_mowangzun_skill", "血海魔王樽", "魔王樽" },
     { "ziqiao__halberd_skill", "方天画戟", "方天戟" },
