@@ -7,7 +7,7 @@ local pending = "qiao_shanzhuan-phase"
 skill:addEffect(fk.EventPhaseStart, {
   can_trigger = function(self, event, target, player, data)
     return target ~= player and data.phase == Player.Judge and player:hasSkill(skill.name)
-      and table.find(C.keys, function(k) return player:getMark(C.mark(k)) == 0 end)
+      and table.find(C.keys, function(k) return not C.changed(player, k) end)
   end,
   on_cost = function(self, event, target, player)
     local choices, allChoices, options = {}, {}, {}
@@ -15,7 +15,7 @@ skill:addEffect(fk.EventPhaseStart, {
       for _, name in ipairs({"indulgence", "supply_shortage"}) do
         local label = "qiao_shanzhuan_" .. key .. "_" .. name
         table.insert(allChoices, label)
-        if player:getMark(C.mark(key)) == 0 then
+        if not C.changed(player, key) then
           table.insert(choices, label)
           options[label] = { key = key, name = name }
         end
@@ -29,7 +29,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, player)
     local chosen = event:getCostData(self)
-    player.room:setPlayerMark(player, C.mark(chosen.key), 1)
+    player.room:addTableMarkIfNeed(player, C.mark, chosen.key)
     player.room:addTableMarkIfNeed(target, pending, chosen.name)
   end,
 })

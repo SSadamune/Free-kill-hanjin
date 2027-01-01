@@ -352,12 +352,12 @@ end
 
 -- Only a genuine discard gets Xiaoji credit. Transfers, view-as materials
 -- and recasts still use the normal value. Credit one equipment per selection.
-function M.discard(ai, count, budget, replacement)
+function M.discard(ai, count, budget, replacement, priceCard)
   local player, room = ai.player, ai.room
   local function equipped(id) return room:getCardArea(id) == Card.PlayerEquip end
   local equipmentDraw = Income.equipmentLossDraw(ai, player)
   local active = equipmentDraw > 0
-  local materialValue = replacement and M.replacementValue or M.value
+  local materialValue = priceCard or (replacement and M.replacementValue or M.value)
   local total = 0
   for _ = 1, count do
     local best, price

@@ -127,7 +127,6 @@ local function drawNamePrefix(rules, preferences, random)
     cumulative = cumulative + weights[prefix]
     if roll < cumulative then return prefix end
   end
-  -- A missed roll keeps the default name and must not enter another draw.
   return defaultName
 end
 
@@ -140,7 +139,6 @@ function M.robotName(preferences, random)
   local prefix
   if random then
     prefix = drawNamePrefix(RobotNamePrefixes.rules, preferences, random)
-      or drawNamePrefix(RobotNamePrefixes.unmatchedRules, preferences, random)
   end
   return (prefix or defaultName) .. "#" .. table.concat(digits)
 end

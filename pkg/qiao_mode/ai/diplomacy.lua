@@ -174,7 +174,9 @@ end
 
 function M.supportWeight(ai, target)
   if target == ai.player then return 1 end
-  if ai:isFriend(target) then return 1 + 0.20 * Personality.axis(ai, "cooperation") end
+  if ai:isFriend(target) then
+    return 1 + 0.20 * Personality.axis(ai, "cooperation") + (M.isHumanSeat(ai, target) and 0.25 or 0)
+  end
   return 1
 end
 
@@ -224,7 +226,7 @@ local function targetAttitude(ai, target)
   local friendliness = Personality.axis(ai, "humanAttitude")
   local humanVsAI = Locked.isHumanVsAI(ai.room)
   local attitude = base + support * (0.20 * friendliness + (humanVsAI and 0.15 or 0.05))
-  if support == 1 then return attitude end
+  if support == 1 then return attitude + (ai:isFriend(target) and 0.20 or 0) end
   local hostility = 0.05
   if humanVsAI then
     hostility = Control.isRobot(ai.player) and Locked.humanHostility(ai.room) or 0.10

@@ -1,3 +1,4 @@
+local Protection = require "packages.qiao.pkg.qiao_mode.ai.damage_protection"
 local D = require "packages.qiao.pkg.qiao_mode.ai.skill_decisions"
 local Board = require "packages.qiao.pkg.qiao_mode.ai.board"
 local Cards = require "packages.qiao.pkg.qiao_mode.ai.cards"
@@ -427,16 +428,44 @@ function M.choice(ai, name, choices, fields)
   local p, key = ai.player, fields[1]
   if key == "#qiao_shanzhuan-choice" then
     local current = ai.room.current
-    if not ai:isEnemy(current) then return "" end
+    if not ai:isEnemy(current) or Delayed.hasJuxian(ai, current) then return "" end
+    local C = require "packages.qiao.pkg.qiao_buchen.caoshuang"
+    local pending = current:getTableMark("qiao_shanzhuan-phase")
+    local function duplicate(name)
+      return current:hasDelayedTrick("qiao__" .. name) or current:hasDelayedTrick(name)
+        or table.contains(pending, name)
+    end
+    -- 每项仅一次。保留接近三张牌的未来控制机会，余项越少越谨慎。
+    local unit = Diplomacy.pointsPerCard
+    local reserve = (2.8 + 0.5 * #p:getTableMark(C.mark)) * unit
+    local draws = current:canSkip(Player.Draw) and not duplicate("supply_shortage")
+      and Income.drawPhaseCount(ai, current) or 0
+    local skip = Protection.visible(ai, current, "qiao__skill_wu011_2") and 0.5 or 0.75
+    -- 留在手里的牌下轮还能用，只估算本轮出牌节奏和超上限的实际损失。
+    local available = hand(current) + draws
+    local tempo = math.min(3, available * 0.45)
+    local overflow = current:canSkip(Player.Discard) and math.max(0, available - current:getMaxCards()) or 0
+    local play = Personality.binaryValue(ai, skip, (tempo + overflow) * unit)
+    local gains = { indulgence = current:canSkip(Player.Play) and play or 0,
+      supply_shortage = draws > 0 and Income.blockDraw(ai, current) or 0 }
+    local lost = {
+      hand = Income.drawValue(ai, p, 2),
+      hp = Health.baseUnit(ai) * 0.6,
+      equip = unit * math.max(1, hand(p) + 2 - p:getMaxCards()),
+    }
     return R.bestOutcome(choices, function(option)
       local field, trick = option:match("^qiao_shanzhuan_(%w+)_(.+)")
-      if not field then return end
-      local gain = trick == "indulgence" and hand(current) * Income.unknown(ai, current) or Income.blockDraw(ai, current)
+      if not field or duplicate(trick) or gains[trick] <= 0 then return end
       local function size(to)
         return field == "hp" and to.hp or field == "hand" and hand(to) or #to:getCardIds("e")
       end
-      local most = not table.find(ai.room:getOtherPlayers(p), function(to) return size(to) >= size(p) end)
-      return gain + (most and 2 or -2)
+      local maximum = -math.huge
+      for _, to in ipairs(ai.room:getPresentPlayers()) do
+        if to ~= p then maximum = math.max(maximum, size(to)) end
+      end
+      -- 并列时两种条件均不满足，仍需给以后落后的局面留出余量。
+      local weight = size(p) > maximum and -0.4 or size(p) == maximum and 0.5 or 1.5
+      return gains[trick] - reserve - weight * lost[field]
     end, 0) or ""
   elseif name == "qiao__skill_wu122_1" and choices[1] and choices[1]:startsWith("qiao_zhuanxing_") then
     return specialize(ai, choices) or ""

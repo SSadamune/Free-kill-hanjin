@@ -29,7 +29,7 @@ function M.trigger(ai, name)
 end
 
 function M.draw(ai, target, n)
-  return Diplomacy.resourceScore(ai, target, Income.drawValue(ai, target, n or 1))
+  return Income.drawScore(ai, target, n or 1)
 end
 
 function M.help(ai, target)
@@ -88,6 +88,10 @@ function M.card(ai, card, target, use)
     }).balance)
   end
   return Cards.scoreTarget(ai, card, target, use) or 0
+end
+
+function M.extraTarget(ai, use, to)
+  return Cards.extraTarget(ai, use, to, function(p) return M.card(ai, use.card, p, use) end) or 0
 end
 
 function M.positive(score)

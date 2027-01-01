@@ -105,8 +105,9 @@ Item {
       wrapMode: Text.NoWrap
       font.family: Config.libianName
       font.pixelSize: 16
-      fontSizeMode: tag.entry?.skills && (tag.expanded || tag.inset === 0) ? Text.HorizontalFit : Text.FixedSize
-      minimumPixelSize: 10
+      fontSizeMode: (tag.entry?.skills || tag.entry?.id === "qiao_shanzhuan")
+        && (tag.expanded || tag.inset === 0) ? Text.HorizontalFit : Text.FixedSize
+      minimumPixelSize: tag.entry?.id === "qiao_shanzhuan" ? 9 : 10
       font.letterSpacing: -0.6
       verticalAlignment: Text.AlignVCenter
       color: "white"

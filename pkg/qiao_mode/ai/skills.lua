@@ -1,7 +1,10 @@
 local GeneralActions = require "packages.qiao.pkg.qiao_mode.ai.general_actions"
 local BuchenFollowups = require "packages.qiao.pkg.qiao_mode.ai.buchen_followups"
 local Contests = require "packages.qiao.pkg.qiao_mode.ai.contests"
+local Miaoxian = require "packages.qiao.pkg.qiao_mode.ai.miaoxian"
+local Panels = require "packages.qiao.pkg.qiao_mode.ai.miaoxian_panels"
 local activeButtons = table.simpleClone(GeneralActions.stages)
+for name, stage in pairs(Miaoxian.stages) do activeButtons[name] = stage end
 activeButtons.qiao__skill_wei020_1 = "draw"
 activeButtons.qiao__skill_wu038_1 = "recast"
 activeButtons.qiao__skill_am_wu122_1 = "last"
@@ -201,7 +204,8 @@ function M.invoke(ai, data)
   local hidden = skeleton and frame and frame.skill:getSkeleton() == skeleton and player:isFakeSkill(original)
   if hidden and not ReactiveReveal.canReveal(player, Fk.skills[original]) then return false end
   if original == "qiao__skill_qunwu254_1" and key == "" then return RoundSkills.raoxi(ai) end
-  local request = BuchenFollowups.invoke(ai, original, key)
+  local request = Miaoxian.invoke(ai, original, key, fields)
+  if request == nil then request = BuchenFollowups.invoke(ai, original, key) end
   if request == nil then request = Contests.invoke(ai, key, fields) end
   if request == nil then request = GeneralRequests.invoke(ai, original, key, fields) end
   if request == nil then request = BuchenDecisions.invoke(ai, original) end
@@ -254,7 +258,9 @@ function M.active(ai, data)
     if reply ~= nil then return reply end
   end
   if key == "#qiao-jinchong-replace" then return Pindian.jinchong(ai, M.promptTarget(ai, fields, 3)) or "" end
-  local decision = BuchenFollowups.active(ai, key, fields, extra)
+  local decision = Miaoxian.active(ai, skill, key, fields, extra)
+  if decision ~= nil then return decision end
+  decision = BuchenFollowups.active(ai, key, fields, extra)
   if decision == nil then decision = Contests.active(ai, skill, key, extra) end
   if decision == nil then decision = Declarations.active(ai, skill, key, extra) end
   if decision == nil then decision = GeneralRequests.active(ai, skill, key, fields, extra, cancelable) end
@@ -716,6 +722,9 @@ function M.active(ai, data)
       local outcome = Cards.damageOutcome(ai, effect and effect.card or Fk:cloneCard("qiao__fire_attack"), target, effect)
       if not outcome or not Damage.worth(outcome) then return "" end
       budget = Damage.value(outcome)
+      if effect and table.contains(effect.card.skillNames, "qiao__skill_han061_2") then
+        budget = budget + Income.drawValue(ai, ai.player, 2)
+      end
     elseif key == "#qiao_pingjiang-discard" then
       local target = M.promptTarget(ai, fields, 3)
       local frame = Selection.currentCost(ai.player)
@@ -770,7 +779,7 @@ function M.play(ai, stage)
   for _, button in ipairs(buttons) do
     local name = limitedPolicyName(button)
     local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button) or Declarations.play(ai, button, stage)
-      or SpPlay.play(ai, button, stage)
+      or Miaoxian.play(ai, button, stage) or SpPlay.play(ai, button, stage)
     if sp then return sp end
     if name == "qiao__skill_em_wu010_3" and stage == "disrupt" then
       local reply = Pindian.zhengjing(ai)
@@ -824,6 +833,8 @@ function M.arrange(ai, data)
   end
   local request = ai.room.current_request
   local name = request and request.focus_text
+  local arranged = Panels.arrange(ai, data, name)
+  if arranged then return arranged end
   local immediateDraw = name == "qiao__foresight_skill" or name == "qiao__skill_weiwu050_2"
   if #data.names ~= 2 or data.names[1] ~= "Top" or data.names[2] ~= "Bottom"
     or data.pattern ~= "." or data.poxi_type ~= "" then return end
@@ -975,7 +986,8 @@ end
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
   local fields = (prompt or ""):split(":")
-  local decision = BuchenFollowups.choice(ai, skillName, choices)
+  local decision = Miaoxian.choice(ai, skillName, choices, fields)
+    or BuchenFollowups.choice(ai, skillName, choices)
     or Contests.choice(ai, fields[1]) or GeneralRequests.choice(ai, skillName, choices, fields)
     or BuchenDecisions.choice(ai, skillName, choices, fields)
   if decision ~= nil then return decision == "" and {} or {decision} end
@@ -1087,6 +1099,10 @@ function M.choice(ai, data)
     local player = ai.player
     local effect = Damage.effect(ai, player)
     local loss = Reactions.equipmentLoss(ai)
+    if effect and effect.from and table.contains(effect.card.skillNames, "qiao__skill_han061_2")
+      and not (effect.use and effect.use.qiao_daofa) then
+      loss = loss - Diplomacy.resourceScore(ai, effect.from, Income.drawValue(ai, effect.from, 2))
+    end
     local accept, outcome
     if effect then accept, outcome = Damage.acceptIncoming(ai, effect, loss) end
     if outcome and (accept or (not outcome.propagates and not outcome.unsafe

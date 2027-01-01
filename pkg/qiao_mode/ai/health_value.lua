@@ -72,6 +72,8 @@ end
 
 function M.recovery(ai, player, amount)
   if not M.canRecover(player) then return 0 end
+  local dream = player:getMark("qiao_wumei-turn")
+  if dream > 0 and player.hp > 0 then amount = math.min(amount, dream - player.hp) end
   local reaction, protection = recoveryDiscounts(ai, player)
   local value = 0
   for point = 0, math.min(amount, player:getLostHp()) - 1 do
@@ -124,6 +126,10 @@ function M.harm(ai, player, damage, hpLoss, enemy)
   if enemy == nil then enemy = ai:isEnemy(player) end
   local value = player == ai.player and M.selfLoss(ai, amount)
     or (enemy and M.damage(ai, amount) or M.baseUnit(ai) * amount)
+  if not dying and player:getMark("qiao_wumei-turn") > 0 and hpLost > 0 then
+    -- 回合结束只还原体力，护甲的损失保留。
+    value = value * (1 - 0.7 * hpLost / amount)
+  end
   return value + (dying and 4 or 0), dying
 end
 

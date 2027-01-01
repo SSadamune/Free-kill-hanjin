@@ -21,7 +21,38 @@ local Diplomacy = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
 
 local Delayed = require "packages.qiao.pkg.qiao_mode.ai.delayed_tricks"
 
+local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Jin = require "packages.qiao.pkg.qiao_generals.util.jin_adaptation"
 local M = {}
+
+-- 只有从单目标变成多目标时才会额外失去原目标的牌效。
+function M.darkArmor(use, target)
+  local card = use.card
+  return (Jin.isDamageCard(card) or card.color == Card.Black and card.type == Card.TypeTrick)
+    and Cost.effectable(target, "qiao__dark_armor_skill")
+    and not SlashDefense.ignoresArmor(use.from, card, use)
+end
+
+function M.extraTarget(ai, use, to, evaluate)
+  local targets = use.tos or {}
+  local function score(target)
+    if evaluate then return evaluate(target) end
+    return M.scoreTarget(ai, use.card, target, use)
+  end
+  if #targets > 0 and M.darkArmor(use, to) then return end
+  local gain, benefit = score(to)
+  if not gain then return end
+  local first = targets[1]
+  if #targets == 1 and not table.contains(use.nullifiedTargets or {}, first) and M.darkArmor(use, first) then
+    local loss, lostBenefit = score(first)
+    if loss then
+      gain = gain - loss
+      if benefit then benefit = benefit - (lostBenefit or 0) end
+      if gain <= 0 or benefit and benefit <= 0 then return end
+    end
+  end
+  return gain, benefit
+end
 
 local damage = {
   qiao__slash = true, qiao__fire__slash = true, qiao__thunder__slash = true,
@@ -47,6 +78,24 @@ function M.damageOutcome(ai, card, target, use, source, bonus, nature, cooperati
   if not cooperative then options = Damage.attackOptions(ai, target, options) end
   if not options then return end
   local result = Damage.assess(ai, target, amount, nature, options)
+  -- 敌方张琪瑛能把普通伤害引向己方连环角色，法箓及本回合已选属性均公开。
+  if source == ai.player and nature == fk.NormalDamage and target.chained and card.suit ~= Card.NoSuit then
+    for _, owner in ipairs(ai.room:getPresentPlayers()) do
+      if ai:isEnemy(owner) and Protection.visible(ai, owner, "qiao__skill_qun073_1")
+        and table.find(owner:getPile("$qiao_falu"), function(id)
+          return Fk:getCardById(id, true).suit == card.suit
+        end) then
+        local used = owner:getTableMark("qiao_zhenyi-turn")
+        for _, kind in ipairs({fk.FireDamage, fk.ThunderDamage, fk.IceDamage}) do
+          if not table.contains(used, kind) then
+            local alternative = Damage.assess(ai, target, amount, kind, options)
+            if Damage.value(alternative) < Damage.value(result) then result = alternative end
+          end
+        end
+        break
+      end
+    end
+  end
   local huozhong = "qiao__skill_han034_1"
   if source == ai.player and (Protection.visible(ai, source, huozhong) or Protection.visible(ai, target, huozhong)) then
     local cost, used = {}, Card:getIdList(card)
@@ -137,6 +186,18 @@ local function expectedHit(ai, card, target, use, source, bonus, nature, plan, n
     gain = Unexpectation.expected(ai, gain, card, target, source, use)
   else
     gain = SlashDefense.expectedDamage(ai, gain, source, card, target, response)
+  end
+  if Protection.visible(ai, target, "qiao__skill_shu061_2")
+    and target:getMark(SP.LOST_COUNT_MARK) > 0 then
+    gain = Personality.binaryValue(ai, 0.75, gain)
+  end
+  if Protection.visible(ai, target, "qiao__skill_jin061_2")
+    and target:usedSkillTimes("qiao__skill_jin061_2", Player.HistoryTurn) == 0 then
+    local n = target:getHandcardNum() - target.hp
+    if n > 0 and result.direct > 0 then
+      local price = n * Diplomacy.pointsPerCard + math.max(0, result.direct - 1) * Health.baseUnit(ai)
+      if price < gain then gain = Personality.binaryValue(ai, 0.8, price, gain) end
+    end
   end
   if gain > 0 then return gain end
 end
@@ -357,9 +418,15 @@ end
 
 -- Let the real request handler enforce target restrictions and feasibility.
 -- Single-target plays stop there. Support plays may also take additional legal targets.
-local function selectTargets(ai, score, extend)
+local function selectTargets(ai, score, extend, card)
   while extend or not ai:okButtonEnabled() do
-    local target = M.bestTarget(ai, score)
+    local target = M.bestTarget(ai, function(to)
+      local selected = ai:getSelectedTargets()
+      if card and #selected > 0 then
+        return M.extraTarget(ai, {from = ai.player, card = card, tos = selected}, to, score)
+      end
+      return score(to)
+    end)
     if not target then break end
     ai:selectTarget(target, true)
   end
@@ -381,7 +448,7 @@ local function hurt(ai, card, score)
     return
   end
   local extraSlashTarget = card.trueName == "slash" and ai.player:getMark("qiao_wu012_tianyi_win-turn") > 0
-  return selectTargets(ai, score, extraSlashTarget)
+  return selectTargets(ai, score, extraSlashTarget, card)
 end
 
 -- PreCardUse locks the times exemption with the card still in hand. Other
@@ -437,11 +504,14 @@ local function extraSlashValue(ai, card, plan, targets)
         and not table.contains(use.tos, player)
     end)
     if support then
+      local function marginal(target)
+        return M.extraTarget(ai, use, target, function(to) return scoreSlash(ai, card, plan, to, entry.support) end)
+      end
       local extra, score = M.bestCandidate(ai, ExtraTargets.candidates(ai.room, use, {
         target_condition = entry.condition,
-      }), function(target) return scoreSlash(ai, card, plan, target, entry.support) end)
+      }), marginal)
       if extra then
-        local _, gain = scoreSlash(ai, card, plan, extra, entry.support)
+        local _, gain = marginal(extra)
         table.insert(use.tos, extra)
         value = value + score
         benefit = benefit + gain
@@ -615,6 +685,10 @@ end
 
 function M.groupOutcome(ai, card)
   local targets = card:getAvailableTargets(ai.player, ai.handler.extra_data)
+  if #targets > 1 then
+    local use = {from = ai.player, card = card, tos = targets}
+    targets = table.filter(targets, function(to) return not M.darkArmor(use, to) end)
+  end
   return Damage.group(ai, card, targets)
 end
 
@@ -756,6 +830,24 @@ function M.matchesCuipo(ai, card, index)
     or (card.name == "qiao__iron_chain" and ai.player.chained)
 end
 
+-- 面对敌方应验，同等用途优先用本阶段新摸的牌。只查看自己的摸牌记录。
+local function unseenDraws(ai)
+  if ai.command ~= "PlayCard" or not table.find(ai.room:getOtherPlayers(ai.player), function(other)
+    return other:getMark("qiao_yingyan_target-turn") == ai.player.id
+      and other:getMark("qiao_yingyan_count-turn") < 5 and ai:isEnemy(other)
+  end) then return end
+  local fresh = {}
+  ai.room.logic:getEventsOfScope(GameEvent.MoveCards, 1, function(e)
+    for _, move in ipairs(e.data) do
+      if move.to == ai.player and move.toArea == Card.PlayerHand and move.moveReason == fk.ReasonDraw then
+        for _, info in ipairs(move.moveInfo) do fresh[info.cardId] = true end
+      end
+    end
+    return false
+  end, Player.HistoryPhase)
+  return fresh
+end
+
 function M.play(ai, stage, cuipoIndex, onlyName)
   local candidates = {}
   for _, id in ipairs(ai:getEnabledCards()) do
@@ -770,8 +862,10 @@ function M.play(ai, stage, cuipoIndex, onlyName)
       table.insert(candidates, { card = card, value = value, keep = Cost.value(ai, id), slash = slash })
     end
   end
+  local fresh = #candidates > 1 and unseenDraws(ai)
   table.sort(candidates, function(a, b)
     if a.value ~= b.value then return a.value > b.value end
+    if fresh and fresh[a.card.id] ~= fresh[b.card.id] then return fresh[a.card.id] == true end
     if a.keep ~= b.keep then return a.keep > b.keep end
     return a.card.id < b.card.id
   end)

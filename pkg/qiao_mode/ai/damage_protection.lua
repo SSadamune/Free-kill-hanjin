@@ -61,6 +61,7 @@ end
 
 function M.reduction(ai, target, source, attempts, options)
   local count = not options.skipWard and WuProtection.pending(target) > attempts and 1 or 0
+  count = count + target:getMark("qiao_dujie-turn")
   local hand = target:getHandcardNum()
   if hand == target.hp and M.visible(ai, target, M.miZhong) then count = count + 1 end
   if source then
@@ -169,6 +170,9 @@ end
 
 local function handProtection(ai, target, hand, equips)
   local value = 0
+  if hand > target.hp and M.visible(ai, target, "qiao__skill_wu081_1") then
+    value = value + 1
+  end
   if M.visible(ai, target, M.miZhong) then
     local gap = math.abs(hand - target.hp)
     -- Even outside the exact guard condition, the next draw or loss may

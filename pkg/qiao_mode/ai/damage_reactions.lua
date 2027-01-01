@@ -109,6 +109,10 @@ end
 function M.benefit(ai, player, source, amount, card, side)
   if amount <= 0 or not player:isAlive() then return 0 end
   local result = 0
+  if player:hasShownSkill("qiao__skill_shu056_1") and Cost.effectable(player, "qiao__skill_shu056_1") then
+    -- 只数“签”，不读取暗置内容。已满五张时收益为择优替换。
+    result = result + (#player:getPile("$qiao_qian") < 5 and 1.8 or 0.8)
+  end
   if canDraw(player) and Cost.effectable(player, "qiao__skill_wei001_1") then
     result = result + math.max(Income.unknown(ai, player), M.damageCardValue(ai, player, card, source))
   end

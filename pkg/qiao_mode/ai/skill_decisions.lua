@@ -15,7 +15,7 @@ function M.player(ai, field)
 end
 
 function M.draw(ai, to, n)
-  return Diplomacy.actionScore(ai, { [to] = Income.drawValue(ai, to, n or 1) }, 0)
+  return Income.drawScore(ai, to, n or 1)
 end
 
 function M.damage(ai, to, nature)

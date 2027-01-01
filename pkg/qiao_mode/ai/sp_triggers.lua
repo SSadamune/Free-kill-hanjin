@@ -112,7 +112,7 @@ invokes.jin022a_1 = function(ai, _, name)
   local use = useOf(ai, name)
   if not use then return false end
   local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
-  return table.find(ExtraTargets.candidates(ai.room, use), function(to) return V.card(ai, use.card, to, use) > 0 end) ~= nil
+  return table.find(ExtraTargets.candidates(ai.room, use), function(to) return V.extraTarget(ai, use, to) > 0 end) ~= nil
 end
 
 invokes.jin033_1 = function(ai, _, name)
@@ -277,7 +277,7 @@ invokes.wei068_2 = function(ai, fields, name)
   if not use then return false end
   local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
   return table.find(ExtraTargets.candidates(ai.room, use, { bypass_distances = true }), function(to)
-    return ai:isEnemy(to) and V.card(ai, use.card, to, use) > Health.baseUnit(ai) * 0.65
+    return ai:isEnemy(to) and V.extraTarget(ai, use, to) > Health.baseUnit(ai) * 0.65
   end) ~= nil
 end
 invokes.wei075_2 = function(ai)

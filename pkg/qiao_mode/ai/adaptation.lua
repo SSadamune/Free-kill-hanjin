@@ -109,12 +109,15 @@ local function benefit(ai, use, entry, temporary)
     return raw
   end
   if effect == "add_target" then
-    return extraTargetBenefit(ai, use, entry, function(target)
+    local function targetValue(target)
       local outcome = effectOf(target)
       if not outcome then return end
       local changes = {}
       local ownChange = add(changes, target, outcome)
       return Diplomacy.actionScore(ai, changes, ownChange)
+    end
+    return extraTargetBenefit(ai, use, entry, function(target)
+      return Cards.extraTarget(ai, use, target, targetValue)
     end)
   end
   local changes, ownChange = {}, 0
@@ -238,10 +241,11 @@ function M.targetScore(ai, card, target, prompt, use)
     end
   elseif prompt == "#qiao_adaptation_sub_target" then
     if card.name == "qiao__collateral" then return ai:hostileScore(target, 20 - target.hp) end
-  elseif card.name == "qiao__collateral" then
-    return ai:hostileScore(target, #target:getEquipments(Card.SubtypeWeapon))
   else
-    return Cards.scoreTarget(ai, card, target, use)
+    return Cards.extraTarget(ai, use, target, function(to)
+      if card.name == "qiao__collateral" then return ai:hostileScore(to, #to:getEquipments(Card.SubtypeWeapon)) end
+      return Cards.scoreTarget(ai, card, to, use)
+    end)
   end
 end
 

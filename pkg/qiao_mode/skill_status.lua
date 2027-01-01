@@ -121,6 +121,9 @@ local entries = {
     return ("手牌上限的初值为体力上限（%d）。弃牌阶段结束时，若弃牌阶段未弃置牌，摸1张牌。"):format(player.maxHp)
   end },
   { "@@qiao__skill_shu004_2_kong", "qiao__skill_shu004_2", "直到下次摸牌前，【杀】和【决斗】对{座次}无效。" },
+  { "qiao_shanzhuan", "qiao__skill_am_wei077_2", function(value)
+    return require("packages.qiao.pkg.qiao_buchen.caoshuang").status(value)
+  end },
   { "@[qiao_luanji_suits]", "qiao__skill_qun004_1", function(value)
     local symbols = Deck.suitSymbols(value)
     return "发动〖乱击〗时不能再选择" .. symbols .. "牌。", symbols

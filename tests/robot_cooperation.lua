@@ -1,4 +1,41 @@
 return function(suite, scenario, give, fixture)
+  function suite:testHumanSupportAcrossCooperationAxes()
+    scenario(function(room, bot, enemy, ally)
+      local D = require "packages.qiao.pkg.qiao_mode.ai.diplomacy"
+      for _, axis in ipairs({-1, -0.35, 0, 0.5, 1}) do
+        bot.ai.personalityAxes = { cooperation = axis, humanAttitude = -1 }
+        ally.serverplayer:setState(fk.Player_Robot)
+        local base = D.supportWeight(bot.ai, ally)
+        ally.serverplayer:setState(fk.Player_Online)
+        lu.assertTrue(D.supportWeight(bot.ai, ally) > math.max(1, base))
+        lu.assertEquals(D.supportWeight(bot.ai, enemy), 1)
+      end
+    end)
+  end
+
+  function suite:testAiwuCompletesHumanAllyPaymentAfterDamage()
+    scenario(function(room, bot, enemy, ally)
+      bot.serverplayer:setState(fk.Player_Robot)
+      bot.ai.personalityAxes = { cooperation = -0.75 }
+      local name = "qiao__skill_han011_1"
+      room:handleAddLoseSkills(ally, name, nil, false, true)
+      ally:throwAllCards("he")
+      local paid = give(room, ally, "qiao__slash")
+      for _ = 1, 2 do give(room, bot, "qiao__jink") end
+      room:setPlayerProperty(bot, "hp", bot.maxHp)
+      room:setPlayerProperty(ally, "hp", ally.maxHp)
+      fixture.withSkillRequests(room, name, {
+        askToDiscard = function(r, who, params, original)
+          if who == ally then return {paid.id} end
+          return original(r, who, params)
+        end,
+      }, function() room:damage { from = enemy, to = bot, damage = 1 } end)
+      lu.assertEquals(bot.hp, bot.maxHp)
+      lu.assertEquals(bot:getHandcardNum(), 0)
+      lu.assertEquals(room:getCardArea(paid.id), Card.DiscardPile)
+    end)
+  end
+
   function suite:testCooperationJianglueRevealsAndDistributes()
     scenario(function(room, wp, hidden)
       -- The fixed Shu pair must be eligible to reveal even if the random
