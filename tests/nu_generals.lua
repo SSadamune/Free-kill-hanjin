@@ -688,32 +688,6 @@ function T:testJiefanweiRestoresOneQingzhouInstanceAndPublishesItsCount()
   end)
 end
 
-function T:testBajiaLossOnlyPenalizesInsideAPhase()
-  run(function(room, yang, friend, current)
-    general(room, yang, "han043")
-    local Y = require "packages.qiao.pkg.qiao_bingqing.bajia"
-    local hp = yang.hp
-    for _, inside in ipairs({ false, true }) do
-      local armour = room:printCard("qiao__eight_diagram", Card.Club, 4)
-      room:moveCardIntoEquip(friend, armour.id)
-      yang:hideGeneral(false)
-      fixture.withSkillRequests(room, id("han043_1"), {
-        askToChoosePlayers = function() return { friend } end,
-        askToChooseCard = function() return armour.id end,
-      }, function() yang:revealGeneral(false) end)
-      lu.assertEquals(#Y.cards(yang), 1)
-      local function lose()
-        room:throwCard(armour, "test", yang, yang)
-        lu.assertEquals(yang.hp, hp)
-      end
-      if inside then runTurnWindow(room, current, "qiao_test_nu_bajia_phase", lose) else lose() end
-      lu.assertEquals(yang.hp, inside and hp - 1 or hp)
-      lu.assertEquals(yang:hasShownSkill(id("han043_1")), not inside)
-    end
-  end)
-end
-
-
 function T:testSizhenJinkResponseAllowsDistantSlashAtPhaseEnd()
   run(function(room, cao, current, _, far)
     general(room, cao, "wei034")
@@ -1098,7 +1072,7 @@ function T:testBajiaTwoYuLostInOneMoveOnlyChargeTheirOwner()
   end)
 end
 
-function T:testBajiaPhaseOutsideRevealHasNoPaymentInNextPhase()
+function T:testBajiaTurnEndRevealPaysAtNextPlayersStartPhaseEnd()
   run(function(room, yang, ally, source)
     general(room, yang, "han043")
     local sword = room:printCard("qiao__spear", Card.Spade, 12)
@@ -1120,9 +1094,19 @@ function T:testBajiaPhaseOutsideRevealHasNoPaymentInNextPhase()
     end, fk.TurnEnd)
     lu.assertEquals(yang.general, Yu.general)
     lu.assertEquals(yang:getTableMark(Yu.mark), { armour.id })
-    runTurnWindow(room, ally, "qiao_test_bajia_outside", function() end)
     lu.assertEquals(yang.hp, hp)
-    lu.assertEquals(yang.general, Yu.general)
+    local function pending()
+      return table.find(Status.forPlayer(yang), function(state) return state.id == "qiao_bajia_lost" end)
+    end
+    lu.assertTrue(Status.watches("qiao_bajia_lost"))
+    lu.assertStrContains(pending().description, "结算1次")
+    runTurnWindow(room, source, "qiao_test_bajia_outside", function()
+      lu.assertEquals(yang.hp, hp)
+      lu.assertEquals(yang.general, Yu.general)
+    end)
+    lu.assertEquals(yang.hp, hp - 1)
+    lu.assertEquals(yang.general, "anjiang")
+    lu.assertNil(pending())
   end)
 end
 
@@ -1145,6 +1129,75 @@ local function onceAt(room, name, timing, accepts, action)
   Fk.skills[name] = installed
   room:addSkill(installed)
   return function() return ran end
+end
+
+function T:testBajiaLossDuringOwnPlayPaysAtThisPhaseEnd()
+  run(function(room, yang, source)
+    general(room, yang, "han043")
+    local sword = room:printCard("qiao__spear", Card.Spade, 12)
+    room:moveCardIntoEquip(source, sword.id)
+    pickYu(room, yang, source, sword)
+    local hp = yang.hp
+    runTurnWindow(room, yang, "qiao_test_bajia_play", function()
+      room:throwCard(sword, "test", yang, yang)
+      lu.assertEquals(yang.hp, hp)
+      lu.assertEquals(yang.general, Yu.general)
+    end, fk.EventPhaseProceeding, Player.Play)
+    lu.assertEquals(yang.hp, hp - 1)
+    lu.assertEquals(yang.general, "anjiang")
+  end)
+end
+
+local function checkBajiaBeforeDraw(skip)
+  run(function(room, current, yang, source)
+    general(room, yang, "han043")
+    local sword = room:printCard("qiao__spear", Card.Spade, 12)
+    room:moveCardIntoEquip(source, sword.id)
+    pickYu(room, yang, source, sword)
+    local hp = yang.hp
+    local name = skip and "qiao_test_bajia_skip" or "qiao_test_bajia_draw"
+    local function at(phase)
+      return function(target, p, data) return target == current and p == current and data.phase == phase end
+    end
+    local lost = onceAt(room, name, fk.EventPhaseChanging, at(Player.Draw), function(data)
+      room:throwCard(sword, "test", yang, yang)
+      lu.assertEquals(yang.hp, hp)
+      lu.assertEquals(yang.general, Yu.general)
+      data.skipped = skip
+    end)
+    local skipped = onceAt(room, name .. "_skipped", fk.EventPhaseSkipped, at(Player.Draw), function() end)
+    local played = onceAt(room, name .. "_play", fk.EventPhaseStart, at(Player.Play), function(data)
+      lu.assertEquals(yang.hp, skip and hp or hp - 1)
+      lu.assertEquals(yang.general, skip and Yu.general or "anjiang")
+      data.phase_end = true
+    end)
+    GameEvent.Turn:create(TurnData:new(current, "game_rule", { Player.Draw, Player.Play })):exec()
+    lu.assertTrue(lost() and played())
+    lu.assertEquals(skipped(), skip)
+    lu.assertEquals(yang.hp, hp - 1)
+    lu.assertEquals(yang.general, "anjiang")
+  end)
+end
+
+function T:testBajiaBeforeDrawPaysAtDrawEnd() checkBajiaBeforeDraw(false) end
+function T:testBajiaBeforeSkippedDrawWaitsForPlayEnd() checkBajiaBeforeDraw(true) end
+
+function T:testBajiaLossAtPhaseEndWaitsForFollowingEnd()
+  run(function(room, current, yang, source)
+    general(room, yang, "han043")
+    local sword = room:printCard("qiao__spear", Card.Spade, 12)
+    room:moveCardIntoEquip(source, sword.id)
+    pickYu(room, yang, source, sword)
+    local hp = yang.hp
+    runTurnWindow(room, current, "qiao_test_bajia_during_end", function()
+      room:throwCard(sword, "test", yang, yang)
+    end, fk.EventPhaseEnd)
+    lu.assertEquals(yang.hp, hp)
+    lu.assertEquals(yang.general, Yu.general)
+    runTurnWindow(room, current, "qiao_test_bajia_following_end", function() end)
+    lu.assertEquals(yang.hp, hp - 1)
+    lu.assertEquals(yang.general, "anjiang")
+  end)
 end
 
 local function checkNestedHubaoqi(addTarget)

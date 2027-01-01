@@ -698,6 +698,13 @@ function Testqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
   inRoom(function()
     room:setCurrent(drawer)
     room:handleAddLoseSkills(drawer, FULI, nil, false, true)
+    local logs, broadcast = {}, room.doBroadcastNotify
+    function room:doBroadcastNotify(cmd, msg, ...)
+      if cmd == "GameLog" and msg.arg == FULI and msg.type:startsWith("#InvokeSkill") then
+        table.insert(logs, { msg.type, msg.from, msg.to })
+      end
+      return broadcast(self, cmd, msg, ...)
+    end
     skill_test.withSkillRequests(room, FULI, {
       askToSkillInvoke = function(_, who, params)
         lu.assertIs(who, drawer)
@@ -711,6 +718,8 @@ function Testqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
     }, function()
       GameEvent.Phase:create(PhaseData:new { who = drawer, phase = Player.Draw }):exec()
     end)
+    room.doBroadcastNotify = broadcast
+    lu.assertEquals(logs, {{"#InvokeSkillQiaoOther", drawer.id, {owner.id}}})
   end)
   lu.assertEquals(asked, { "#" .. FULI .. "-invoke:" .. drawer.id, "#" .. FULI .. "-invoke:" .. owner.id })
   lu.assertEquals(drawer:usedSkillTimes(FULI, Player.HistoryGame), 1)

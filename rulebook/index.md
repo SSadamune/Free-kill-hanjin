@@ -46,6 +46,10 @@
 
 [六师率义旗](content/generals/zhen/shu.md#六师率义旗) · [黄巾天兵符](content/generals/shi/qun.md#黄巾天兵符) · [缘江烽火图](content/generals/bian/wu.md#缘江烽火图) · [霸者求贤状](content/generals/quan/wei.md#霸者求贤状)
 
+### 弩
+
+[杨奉&韩暹（HAN043）〖拔驾④〗](content/generals/nu/han.md#han043)仅收录失去“舆”一项，未计入上方整张武将牌及技能统计。
+
 ### 翼从
 
 - [翼从牌](content/retinues.md)　[并州狼骑](content/retinues.md#并州狼骑) · [虎卫军](content/retinues.md#虎卫军) · [周仓](content/retinues.md#周仓) · [白马义从](content/retinues.md#白马义从) · [西凉精骑](content/retinues.md#西凉精骑) · [穆顺](content/retinues.md#穆顺) · [锦帆军](content/retinues.md#锦帆军) · [黄巾雷使](content/retinues.md#黄巾雷使) · [腹心死士](content/retinues.md#腹心死士) · [西园军](content/retinues.md#西园军) · [牛金](content/retinues.md#牛金) · [象兵](content/retinues.md#象兵) · [曲阿小将](content/retinues.md#曲阿小将) · [文虎](content/retinues.md#文虎) · [八阵兵](content/retinues.md#八阵兵) · [青州精锐](content/retinues.md#青州精锐) · [庐江上甲](content/retinues.md#庐江上甲) · [飞熊军](content/retinues.md#飞熊军) · [无当飞军](content/retinues.md#无当飞军) · [胡车儿](content/retinues.md#胡车儿)
@@ -204,6 +208,7 @@
 - [上/下家](terms/game-flow-terms/neighbor.md)
 - [阶段](terms/game-flow-terms/phase.md)
 - [角色](terms/game-flow-terms/player.md)
+- [移出游戏/移回游戏](terms/game-flow-terms/remove-player.md)
 - [回合](terms/game-flow-terms/turn.md)
 
 ## 通用操作

@@ -3,7 +3,7 @@
 -- 然后未因此获得牌的其他角色本回合移出游戏。
 local H = require "packages.hegemony.util"
 local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
-local SP = require "packages.qiao.pkg.qiao_sp.common"
+local Removed = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 
 local skill = fk.CreateSkill {
   name = "qiao__skill_qun094_1",
@@ -45,7 +45,7 @@ skill:addEffect(fk.EventPhaseStart, {
   anim_type = "control",
   can_trigger = function(self, event, target, player)
     if target ~= player or player.phase ~= Player.Play
-      or not player:hasSkill(skill.name) or not SP.present(player) then
+      or not player:hasSkill(skill.name) or not Removed.isPresent(player) then
       return false
     end
     local ag = Fk:cloneCard("qiao__amazing_grace")
@@ -60,7 +60,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, player)
     local room = player.room
-    if not SP.present(player) then return end
+    if not Removed.isPresent(player) then return end
     local ag = Fk:cloneCard("qiao__amazing_grace")
     ag.skillName = skill.name
     local candidates = piananCandidates(room, player, ag)
@@ -93,12 +93,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local others = table.filter(room:getPresentPlayers(), function(p)
       return p ~= player and not got[p.id]
     end)
-    room:sortByAction(others)
-    for _, other in ipairs(others) do
-      if SP.present(other) then
-        SP.removePlayerThisTurn(room, other)
-      end
-    end
+    Removed.removeGroupForTurn(room, others, true)
   end,
 })
 

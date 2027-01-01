@@ -326,8 +326,15 @@ function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
     p.hp, p.maxHp = 3, 3
     local cost = T.give(p, "qiao__jink", Card.Heart, 3)
     room:setCurrent(p)
+    local changed = require("packages.hegemony.util").PlayerRemoved
+    local removed, returned = {}, {}
     local seen, original = 0, room.logic.trigger
     function room.logic:trigger(timing, target, data, ...)
+      if timing == changed then
+        local out = target:isRemoved()
+        table.insert(out and removed or returned, target.seat)
+        lu.assertEquals(#room:getPresentPlayers(), out and 1 or #room.players)
+      end
       local result, triggered = original(self, timing, target, data, ...)
       if timing == fk.TurnStart and target == p and data.reason == skills.dream then
         seen = seen + 1
@@ -351,6 +358,9 @@ function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
       GameEvent.Turn:create(TurnData:new(p, "game_rule", {})):exec()
     end)
     room.logic.trigger = original
+    -- 四号位执行额外回合，移出、移回均从五号位开始，跨过八号位再到一号位。
+    lu.assertEquals(removed, { 5, 6, 7, 8, 1, 2, 3 })
+    lu.assertEquals(returned, removed)
     lu.assertEquals(seen, 2)
     lu.assertEquals(room:getCardArea(cost.id), Card.DiscardPile)
   end, factions)

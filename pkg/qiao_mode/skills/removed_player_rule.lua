@@ -8,7 +8,6 @@
 --   self.room:addSkill("qiao__removed_player_rule")
 -- 触发技需要 global 才能作为房间级规则接收事件，因此在回调内按 gameMode 守卫，
 -- 不影响其他模式。
-local H = require "packages.hegemony.util"
 local RemovedTargets = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
 -- 大小势力/玉玺公共查询适配：本文件由 qiao_mode 技能目录在客户端与服务端
 -- 一并加载，因此这里安装一次即可覆盖两端；mode.lua 另有正式接线兜底。
@@ -32,9 +31,6 @@ if not Skill.__qiao_removed_guard then
 end
 
 local skill = fk.CreateSkill { name = "qiao__removed_player_rule" }
-
-local REMOVED_TURN = MarkEnum.PlayerRemoved .. "-turn"
-local REMOVED_UI = "@@lure_tiger-turn"
 
 local inQiaoMode = RemovedTargets.inMode
 local isRemoved = RemovedTargets.isRemoved
@@ -101,13 +97,6 @@ skill:addEffect(fk.SkillEffect, {
   end,
 })
 
-local function hasTurnRemoved(room)
-  for _, p in ipairs(room.players) do
-    if p:getMark(REMOVED_TURN) > 0 then return true end
-  end
-  return false
-end
-
 -- 回合结束时的移回：priority -1 晚于默认 TurnEnd 技能和【敕令】(0)。
 -- 引擎随后才 clearHistory(Player.HistoryTurn)；破军等牌的移回由 Turn exit
 -- 函数执行，仍在本步之后。
@@ -117,21 +106,11 @@ skill:addEffect(fk.TurnEnd, {
   priority = -1,
   can_trigger = function(self, event, target, player)
     local room = player.room
-    return target == player and inQiaoMode(room) and hasTurnRemoved(room)
+    return target == player and inQiaoMode(room) and RemovedTargets.hasTurnRemoved(room)
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player)
-    local room = player.room
-    for _, p in ipairs(room.players) do
-      if p:getMark(REMOVED_TURN) > 0 then
-        room:setPlayerMark(p, REMOVED_TURN, 0)
-        room:setPlayerMark(p, REMOVED_UI, 0)
-        -- 若还有其他移出标记，角色本轮仍未移回。
-        if not p.dead and not p:isRemoved() then
-          room.logic:trigger(H.PlayerRemoved, p, { who = p })
-        end
-      end
-    end
+    RemovedTargets.returnAtTurnEnd(player.room)
   end,
 })
 

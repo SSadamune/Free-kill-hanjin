@@ -118,7 +118,17 @@ FreeKill v0.5.25 的原生服务器在收尾时会独立累加离线玩家的逃
 
 〖潜袭〗在 `TurnEnd` 只由回合角色启动一次全桌清理。「只能当」在回合末由到期处理同步一次。用牌目标规则、〖鹤翼〗的飞影来源和层数、君主升变初始标记、统领能力摘要及弃牌堆回合快照经[公开状态同步](../../../pkg/qiao_mode/rules/public_state.lua)比较内容，值变化时才发送原生通知。[模式回归](../../../tests/mode_rules.lua)核对八人房开局和未发生阶段行动的回合通知，也验证已建立的〖潜袭〗限制仍会清除。[「只能当」回归](../../../tests/only_as.lua)核对非空来源重新计算时的通知。
 
+### 智械末日
+
+[汉晋各模式](../../../pkg/qiao_mode/mode.lua)在房间启动时安装[智械末日](../../../pkg/qiao_mode/skills/machine_doom.lua)。沿用[开局席位](../../../pkg/qiao_mode/ai/init.lua)的原始控制者分类。将当前轮数减去全机器人首轮的轮数，除以7向下取整得到层数，避免轮末额外回合提前生效。真人复活时清零并停止计轮，机器人复活时同步当前层数。层数通过[头像状态](../../../pkg/qiao_mode/portrait_effects.lua)显示。
+
+按[回合时序](../../rules/turn-death-and-reveal-timing.md#智械末日)，准备阶段通过正常摸牌流程，回合末在通常技能之后、【敕令】之前累计本回合以回合角色为来源的实际伤害点数。仅当总点数小于层数时，按差值调用原生失去体力流程。[专项](../../../tests/machine_doom.lua)覆盖计轮、托管、复活、额外回合、实际造成与受到伤害、客户端状态及〖残蚀〗循环。纯机器人夹具只在测试房跳过无人连接检查，线上房间沿用本体退出条件。
+
 ## 移出游戏
+
+[〖寤寐〗](generals/miaoxian/wei100.md#wei100-1)和[〖偏黯〗](generals/sp/qun094.md#qun094-1)一次确定全部人选，调用 `removeGroupForTurn`。逐目标生效的【调虎离山】和逐次抵消后发动的〖鸿举〗每次仅调用单人入口 `removeForTurn`。[回合末规则](../../../pkg/qiao_mode/skills/removed_player_rule.lua)在【敕令】之后、牌移回之前调用 `returnAtTurnEnd`，从完整座次表取出本回合应清除标记的角色。
+
+FreeKill 0.5.25 的 `ServerRoomBase:setPlayerMark` 写入标记并通知客户端。服务端先更新全体移出标记和头像标记，再按 `Room:sortByAction` 排序，为实际改变在场状态的角色逐人触发 `H.PlayerRemoved`。回场时仍受其他移出效果影响的角色不触发。客户端沿用逐项标记同步。[跨来源移回测试](../../../tests/qiao_removed_cards.lua#L218)
 
 [removed_targets.lua](../../../pkg/qiao_mode/rules/removed_targets.lua) 为双方提供 `getPresentPlayers()`。汉晋服务端过滤普通选人候选，并在接收主动技和普通用牌回包时拒绝已移出的发动者或目标。角色移回后再次进入普通候选。胜负等明确计入移出者的算法按各自规则运行。正常目标筛选和有既定目标的效果都需要在相应结算点检查在场状态。[移出专项](../../../tests/qiao_removed_cards.lua#L120)覆盖真实【调虎离山】、移回早于破军归还、人数和手牌上限以及过期回包。
 

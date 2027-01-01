@@ -2,6 +2,7 @@ local Placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
 local S = require "packages.qiao.pkg.qiao_bingqing.nu"
 local Y = require "packages.qiao.pkg.qiao_bingqing.bajia"
 local skill = fk.CreateSkill { name = "qiao__skill_han043_1", tags = { Skill.Compulsory } }
+local pendingMark = "qiao_bajia_lost"
 local function legal(p, to)
   return table.filter(to:getCardIds("e"), function(id) return Placement.canPut(p, id) end)
 end
@@ -63,13 +64,8 @@ skill:addEffect(fk.AfterCardsMove, {
   end,
   on_cost = Util.TrueFunc, -- 预亮的暗将走引擎的发动询问，确认后由 useSkill 明置。
   on_use = function(self, event, target, p)
-    local phase = p.room.logic:getCurrentEvent():findParent(GameEvent.Phase)
-    if phase then
-      local pending = phase.data.qiao_bajia_lost or {}
-      pending[p.id] = (pending[p.id] or 0) + 1
-      phase.data.qiao_bajia_lost = pending
-      p.room:addPlayerMark(p, "qiao_bajia_lost-phase", 1)
-    end
+    -- 每次发动独立登记。阶段外和跳过阶段时也保留，直到实际出现阶段结束时。
+    p.room:addTableMark(p, pendingMark, event.id)
   end,
 })
 for _, timing in ipairs({ fk.EventAcquireSkill, fk.EventLoseSkill }) do
@@ -86,13 +82,22 @@ for _, timing in ipairs({ fk.GeneralShown, fk.GeneralHidden, fk.AfterPropertyCha
 end
 skill:addEffect(fk.EventPhaseEnd, {
   is_delay_effect = true,
-  can_trigger = function(self, event, target, p, data)
-    return S.present(p) and data and data.qiao_bajia_lost and data.qiao_bajia_lost[p.id] ~= nil
+  can_refresh = function(self, event, target, p)
+    return not event.refresh_only and p:getMark(pendingMark) ~= 0
   end,
-  on_use = function(self, event, target, p, data)
-    local n = data.qiao_bajia_lost[p.id]
-    data.qiao_bajia_lost[p.id] = nil
-    p.room:setPlayerMark(p, "qiao_bajia_lost-phase", 0)
+  on_refresh = function(self, event, target, p)
+    -- 先取出本时机到期的次数。阶段结束时嵌套移动失去的「舆」留给下一次。
+    local pending = p:getTableMark(pendingMark)
+    local later = table.filter(pending, function(id) return id >= event.id end)
+    if #pending == #later then return end
+    event:setSkillData(self, "due_" .. p.id, #pending - #later)
+    p.room:setPlayerMark(p, pendingMark, #later > 0 and later or 0)
+  end,
+  can_trigger = function(self, event, target, p)
+    return event:getSkillData(self, "due_" .. p.id) ~= nil and S.present(p)
+  end,
+  on_use = function(self, event, target, p)
+    local n = event:getSkillData(self, "due_" .. p.id)
     for _ = 1, n do
       if p.dead then break end
       p.room:loseHp(p, 1, skill.name)

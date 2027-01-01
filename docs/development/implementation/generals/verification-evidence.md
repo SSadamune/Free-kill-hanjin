@@ -2,6 +2,18 @@
 
 本附录按武将与共用机制收录各交付版本的验收结论，供逐将页引用。最新验收见[开发状态](../../status.md)，维护粒度见[开发指南](../../README.md#记录粒度)。
 
+## 角色同时移出与移回
+
+[移出游戏](../mode-rules.md#移出游戏)在 FreeKill 0.5.25 以 `python scripts/test.py --file tests/<套件>.lua --timeout 180` 串行验证。
+
+- [qiao_removed_cards](../../../../tests/qiao_removed_cards.lua#L218) 12/12。[词条例题](../../../../rulebook/terms/game-flow-terms/remove-player.md)对应的四项用例分别以【调虎离山】对照[〖寤寐〗与〖归安〗](../../../../tests/qiao_removed_cards.lua#L359)、[〖偏黯〗与〖率然〗](../../../../tests/qiao_removed_cards.lua#L413)，核对移出时的大势力变化、摸牌与回复，以及同时移回后的发动次数。核对【调虎离山】逐目标移出，同一效果同时移出，跨来源同时移回，防止移出、重复人选、另有移出效果未到期及跨座次的通知顺序。
+- [miaoxian_turn](../../../../tests/miaoxian_turn.lua#L322) 10/10。〖寤寐〗弃【闪】后七名角色同时移出，回合末同时移回。两次均核对各通知时的在场人数及顺序。
+- [sp_batch07](../../../../tests/sp_batch07.lua#L520) 10/10。〖偏黯〗中被抵消的目标与未被选中的角色同时移出。〖鸿举〗先令抵消【杀】的角色移出，后续目标按更新后的势力人数结算。
+
+## 拔驾的延时结算
+
+[〖拔驾④〗](nu/han043.md#han043-1)按下次实际出现的阶段结束时结算。FreeKill 0.5.25 环境预检 `python scripts/test.py --file tests/test_support.lua --timeout 180` 通过 7/7，[弩包专项](../../../../tests/nu_generals.lua) `python scripts/test.py --file tests/nu_generals.lua --timeout 180` 通过 60/60。覆盖自己出牌阶段、他人摸牌阶段开始前正常进行或跳过、阶段结束时嵌套失去“舆”、回合结束时明置并在下一回合准备阶段结束时结算。另核对同批失去两张及头像待结算次数的显示数据与清除。
+
 ## 局中武将牌势力
 
 原先禁群时，吴客将于吉在“戮”中不计势力，作为死者副将时也不能为〖焚心〗提供吴将候选。改用[房间有效势力](../guest-factions.md#技能查询武将牌的势力)后，原生专项共 55 项通过。

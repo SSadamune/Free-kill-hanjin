@@ -836,20 +836,7 @@ end
 
 --- 统一执行“本回合移出游戏”（遵循汉晋 FAQ：防止当前回合角色或濒死角色被移出）。
 function M.removePlayerThisTurn(room, target)
-  if room == nil or target == nil or target.dead or target:isRemoved() then return false end
-  if target == room.current or target.hp < 1 then
-    room:sendLog {
-      type = "#qiao__lure_tiger-prevent",
-      to = { target.id },
-      toast = true,
-    }
-    return false
-  end
-  local H = require "packages.hegemony.util"
-  room:setPlayerMark(target, MarkEnum.PlayerRemoved .. "-turn", 1)
-  room:setPlayerMark(target, "@@lure_tiger-turn", 1)
-  room.logic:trigger(H.PlayerRemoved, target, { who = target })
-  return true
+  return room ~= nil and RemovedTargets.removeForTurn(room, target, true)
 end
 
 function M.factionCount()

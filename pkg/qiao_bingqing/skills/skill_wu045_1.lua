@@ -62,7 +62,7 @@ skill:addEffect(fk.BeforeDrawCard, {
       return true
     end
     if target.room:askToSkillInvoke(target, { skill_name = skill.name, prompt = "#qiao-canshi-other::" .. p.id .. ":" .. data.num }) then
-      event:setCostData(self, { tos = { p } })
+      event:setCostData(self, { tos = { p }, qiaoInvoker = target.id })
       return true
     end
   end,
