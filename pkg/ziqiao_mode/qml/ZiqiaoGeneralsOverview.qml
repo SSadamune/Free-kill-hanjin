@@ -29,9 +29,6 @@ GeneralsOverview {
   readonly property Flickable statsPage: detailTabs?.itemAt(2)?.item ?? null
   readonly property color detailInk: detailPage?.cardInkColor ?? Config.inkColor
     ?? (Config.darkMode ? "#f4f4f5" : "#292620")
-  readonly property var detailColumn: detailPage?.children.find(item => item instanceof ColumnLayout
-    && item.children.some(child => child instanceof Components.GeneralCardItem))
-  readonly property var summaryText: detailColumn?.children.find(item => item instanceof Text) ?? null
   readonly property string detailName: detailPage?.general ?? ""
   readonly property var metadata: {
     if (!detailName.startsWith("ziqiao_heg__")) return null;
@@ -170,14 +167,7 @@ GeneralsOverview {
       title === key ? "" : title, data.hidden, key => Lua.tr(key));
   }
 
-  Binding {
-    target: overview.summaryText
-    property: "text"
-    when: !!overview.summaryText && !!overview.metadata
-    value: Credits.summary(overview.profile)
-  }
-
-  // 0.5.28 将原左栏移到数据页，切将时原生 update() 会重建该页。
+  // 切将时原生 update() 会重写数据页的署名。
   onStatsPageChanged: Qt.callLater(refreshProfile)
   onProfileChanged: Qt.callLater(refreshProfile)
   function refreshProfile() {

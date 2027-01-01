@@ -141,6 +141,16 @@ function entriesText(catalog, theme, entries) {
   }).join("<br/><br/>");
 }
 
+// 房间菜单和录像页都通过原生弹窗里的 Loader 切换图鉴。
+function findOverviewLoader(page, popupType, loaderType) {
+  for (const popup of page?.data ?? []) {
+    if (!(popup instanceof popupType)) continue;
+    const loader = findChild(popup.contentItem, child => child instanceof loaderType && "overviewType" in child);
+    if (loader) return loader;
+  }
+  return null;
+}
+
 function findChild(item, predicate) {
   for (const child of item?.children ?? []) {
     if (predicate(child)) return child;

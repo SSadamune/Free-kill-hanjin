@@ -802,24 +802,25 @@ Window {
 """
 
 
-def write_fixture(root, *, card_factory=""):
+def write_fixture(root, *, card_factory="", parts=None, runtime=None):
+    runtime = runtime or RUNTIME_ROOT
     imports = root / "imports"
-    for rel, text in FIXTURE_PARTS.items():
+    for rel, text in (parts or FIXTURE_PARTS).items():
         path = imports / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         text = text.replace("__GENERALS_DIR__", (ROOT / "image/generals").as_uri() + "/")
-        text = text.replace("__RUNTIME__", RUNTIME_ROOT.as_uri())
+        text = text.replace("__RUNTIME__", runtime.as_uri())
         text = text.replace("__CARD_FACTORY__", card_factory)
-        text = text.replace("__CARD_DIR__", (RUNTIME_ROOT / "image/card/general").as_uri() + "/")
+        text = text.replace("__CARD_DIR__", (runtime / "image/card/general").as_uri() + "/")
         text = text.replace("__KINGDOM_DIR__", (ROOT / "image/kingdom").as_uri() + "/")
         text = text.replace("__DETAIL_DIR__", (ROOT / "image/card/general").as_uri() + "/")
         text = text.replace("__HIDDEN_PORTRAIT__",
-                            (RUNTIME_ROOT / "packages/standard/image/generals/anjiang.jpg").as_uri())
+                            (runtime / "packages/standard/image/generals/anjiang.jpg").as_uri())
         path.write_text(text, encoding="utf-8")
     for rel in RUNTIME_FILES:
-        shutil.copyfile(RUNTIME_ROOT / rel, imports / rel)
+        shutil.copyfile(runtime / rel, imports / rel)
     # Keep the native health and faction delegates intact beside the gesture fixture.
-    shutil.copyfile(RUNTIME_ROOT / "LunarLtk/Components/GeneralCardItem.qml",
+    shutil.copyfile(runtime / "LunarLtk/Components/GeneralCardItem.qml",
                     imports / "LunarLtk/Components/NativeGeneralCard.qml")
 
 

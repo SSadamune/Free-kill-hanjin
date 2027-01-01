@@ -24,12 +24,7 @@ Room {
     onOverviewChanged: attach(overview && !("detailTabs" in overview) ? overview : null)
     Component.onCompleted: {
       if (room.parent?.objectName !== "roomGameLoader") return;
-      for (const item of room.parent.parent.data) {
-        if (!(item instanceof Controls.Popup)) continue;
-        overviewLoader = SkillLinks.findChild(item.contentItem,
-          child => child instanceof Loader && "overviewType" in child);
-        if (overviewLoader) break;
-      }
+      overviewLoader = SkillLinks.findOverviewLoader(room.parent.parent, Controls.Popup, Loader);
     }
   }
 
@@ -415,8 +410,8 @@ Room {
     parent: Controls.Overlay.overlay
     property int holderId
     property bool selecting: false
-    // 放置时手牌和选项都在弹窗外，不能沿用外置核心的模态遮罩。
-    Binding on modal { when: edictPopup.selecting; value: false }
+    // 只读时点击外部仅关闭面板。操作时允许点击面板外的手牌和选项。
+    modal: !selecting
     // Size and position the popup in window coordinates, above the countdown and hand.
     readonly property real bottomLimit: (room.dashboard.y - 24) * Config.winScale
     width: Math.min(parent.width - 16 * Config.winScale, Math.max(420 * Config.winScale, parent.width * 0.6))

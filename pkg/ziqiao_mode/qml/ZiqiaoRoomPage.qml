@@ -13,14 +13,7 @@ RoomPage {
   // 房间菜单绕过大厅的 customPages。只接管武将一览，切到将池等页面时恢复原绑定。
   Binding {
     property Loader overviewLoader: null
-    Component.onCompleted: {
-      for (const popup of page.data) {
-        if (!(popup instanceof Controls.Popup)) continue;
-        overviewLoader = SkillLinks.findChild(popup.contentItem,
-          child => child instanceof Loader && "overviewType" in child);
-        if (overviewLoader) break;
-      }
-    }
+    Component.onCompleted: overviewLoader = SkillLinks.findOverviewLoader(page, Controls.Popup, Loader)
     target: overviewLoader
     property: "sourceComponent"
     when: overviewLoader?.overviewType === "Generals"
