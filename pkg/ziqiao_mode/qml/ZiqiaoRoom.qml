@@ -475,6 +475,7 @@ Room {
     }
   }
 
+  Component { id: qianPile; QianPile {} }
   Component { id: ciMark; CiMarkButton {} }
   Component { id: ciPile; CiPile { onCanceled: room.closeInfoPopup() } }
   Component { id: markTooltips; PortraitMarkTooltips {} }
@@ -598,6 +599,15 @@ Room {
           ? panel.managedStates.find(state => state.id === entry.id)?.cards ?? [] : []);
         if (entry.action === "edict") {
           room.viewEdict(holderId);
+        } else if (entry.id === "$ziqiao_qian" && entry.qml) {
+          room.showInfoPopup(qianPile, {
+            cards: Qt.binding(() => {
+              room.skillStatusRevision;
+              panel.statusRevision;
+              if (photo.playerid !== holderId) return [];
+              return Array.from(JSON.parse(Lua.ev(`json.encode(ClientInstance:qianCardsForDisplay(${holderId}))`)));
+            }),
+          });
         } else if (entry.action === "pojun") {
           room.showInfoPopup(Qt.createComponent("LunarLtk.Pages.InfoPopups", "ViewPile"), {
             name: "ziqiao__skill_wu020_2", ids: cards,

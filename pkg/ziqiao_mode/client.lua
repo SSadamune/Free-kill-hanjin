@@ -248,6 +248,8 @@ function ZiqiaoClient:loseSkill(data)
   end
 end
 
+local QIAN_SEEN = "ziqiao_qiuqian-round"
+
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
   [require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.derived_skills").MARK] = true,
@@ -281,6 +283,7 @@ function ZiqiaoClient:handleSetPlayerMark(data)
   end
   BaseClient.handleSetPlayerMark(self, data)
   if mark == "@@ziqiao_renwo" then self:notifyUI("ZiqiaoGuestFactionsChanged", {}) end
+  if mark == QIAN_SEEN then self:notifyUI("ZiqiaoSeatStatusChanged", { playerId }) end
   if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("ZiqiaoCiChanged", { playerId }) end
   if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
     if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
@@ -608,6 +611,20 @@ function ZiqiaoClient:edictPanelState(holderId)
     return request:edictPanelState(holderId)
   end
   return {}
+end
+
+function ZiqiaoClient:qianCardsForDisplay(holderId)
+  local holder = self:getPlayerById(holderId)
+  if not holder or holder.dead or not Self or self.observing then return {} end
+  local seen = holder:getTableMark(QIAN_SEEN)
+  local cards = {}
+  for _, id in ipairs(holder:getPile("$ziqiao_qian")) do
+    if Self:cardVisible(id) then
+      local card = Fk:getCardById(id, true)
+      if card then table.insert(cards, { id = id, shown = table.contains(seen, card.trueName) }) end
+    end
+  end
+  return cards
 end
 
 function ZiqiaoClient:ciCardsForDisplay(holderId)
