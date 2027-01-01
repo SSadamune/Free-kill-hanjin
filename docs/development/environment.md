@@ -86,6 +86,8 @@ VS Code 和 Cursor 的“终端 → 运行任务”提供启动、同步和语�
 
 ## 构建用户安装包
 
+跨仓库预演、测试附件、正式标签与回退见[汉晋发行维护](release.md)。
+
 ```powershell
 python scripts/build_release.py
 ```

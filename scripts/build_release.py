@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE_ENTRIES = ('init.lua', 'pkg', 'image', 'audio')
@@ -35,7 +35,11 @@ def build(output=None):
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         for path in files:
-            archive.write(path, 'ziqiao_hanjin/' + path.relative_to(ROOT).as_posix())
+            # A fresh checkout changes filesystem mtimes. Retries must keep the same ZIP digest.
+            entry = ZipInfo('ziqiao_hanjin/' + path.relative_to(ROOT).as_posix())
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(entry, path.read_bytes(), compress_type=ZIP_DEFLATED)
     print(f'Built {output} ({len(files)} files)')
     return output
 
