@@ -11,6 +11,33 @@ local ys = Fk.packages.ziqiao_yinshi and 1 or 0
 
 Testziqiao_general_metadata = {}
 
+function Testziqiao_general_metadata:testGeneralWithMissingSkills()
+  -- 锁定的国战包引用其他扩展的技能。缺少全部技能时仍能查看资料和反向珠联璧合。
+  local hui = LtkUI:getGeneralDetail("ol_heg__xiahouhui")
+  lu.assertEquals(hui.skill, {})
+  lu.assertEquals({ hui.extension, hui.kingdom, hui.hp, hui.maxHp, hui.gender },
+    { "hegemony", "jin", 3, 3, General.Female })
+  -- 两个版本的司马师都登记了夏侯徽，按真名只显示一次。
+  lu.assertEquals(table.map(hui.companions, function(id) return Fk.generals[id].trueName end), { "simashi" })
+
+  -- 缺少首个技能不影响其后技能的原文，也不从武将牌上删除技能。
+  local xunyu = LtkUI:getGeneralDetail("hs__xunyu")
+  lu.assertEquals(xunyu.skill, {
+    { name = "hs__jieming", description = Fk:getDescription("hs__jieming"), is_related_skill = false },
+  })
+  lu.assertEquals(Fk.generals.hs__xunyu.all_skills[1][1], "quhu")
+end
+
+function Testziqiao_general_metadata:testMissingRelatedSkillKeepsParent()
+  local hong = LtkUI:getGeneralDetail("nos_heg__caohong")
+  lu.assertEquals(table.map(hong.skill, function(skill) return skill.name end),
+    { "nos_heg__huyuan", "nos_heg__heyi" })
+  lu.assertFalse(hong.skill[2].is_related_skill)
+  lu.assertEquals(hong.skill[2].description, Fk:getDescription("nos_heg__heyi"))
+  lu.assertTrue(table.contains(hong.companions, "hs__caoren"))
+  lu.assertEquals(Fk.skill_skels.nos_heg__heyi.related_skills, { "feiying" })
+end
+
 local function search(criteria, candidates)
   local filter = {
     name = "", title = "", headnote = "", endnote = "", kingdoms = {}, maxHps = {}, hps = {},

@@ -842,10 +842,68 @@ local function isZiqiaoMode()
   return Modes.inRoom(Fk:currentRoom())
 end
 
+-- 国战包可以引用未安装的扩展技能。原生详情会直接读取技能骨架，
+-- 所以在调用前检查武将列出的技能和原生详情展示的两层相关技能。
+local function missingDetailSkill(name, depth)
+  local skel = Fk.skill_skels[name]
+  if not skel then return true end
+  if depth > 0 then
+    for _, related in ipairs(skel.related_skills) do
+      if missingDetailSkill(related, depth - 1) then return true end
+    end
+  end
+  return false
+end
+
+-- 仅缺技能的武将按 v0.5.28 的详情结构组装。不要临时改写注册表或武将牌。
+local function partialGeneralDetail(general)
+  local skills, listed = {}, {}
+  -- 武将直接列出的技能保留原位置和相关技标记。
+  for _, entry in ipairs(general.all_skills) do listed[entry[1]] = true end
+  local function append(name, related, depth)
+    local skel = Fk.skill_skels[name]
+    if not skel then return end
+    table.insert(skills, {
+      name = name, description = Fk:getDescription(name), is_related_skill = related,
+    })
+    if depth == 0 then return end
+    for _, id in ipairs(skel.related_skills) do
+      if not listed[id] then
+        listed[id] = true
+        append(id, true, depth - 1)
+      end
+    end
+  end
+  for _, entry in ipairs(general.all_skills) do append(entry[1], entry[2], 2) end
+
+  -- 珠联璧合也包含对方单向登记的关系，同名武将只列一次。
+  local companions, seen = {}, {}
+  for _, id in ipairs(general.companions) do
+    local parts = id:split("__")
+    if table.insertIfNeed(seen, parts[#parts]) then table.insert(companions, id) end
+  end
+  for _, other in pairs(Fk.generals) do
+    if table.contains(other.companions, general.name) and table.insertIfNeed(seen, other.trueName) then
+      table.insert(companions, other.name)
+    end
+  end
+  return {
+    package = general.package.name, extension = general.package.extensionName,
+    kingdom = general.kingdom, gender = general.gender, hp = general.hp, maxHp = general.maxHp,
+    mainMaxHp = general.mainMaxHpAdjustedValue, deputyMaxHp = general.deputyMaxHpAdjustedValue,
+    headnote = general.headnote, endnote = general.endnote,
+    skill = skills, companions = companions,
+  }
+end
+
 -- 选将悬浮框和原生详情都不传 player，不能仅依赖技能的 dynamic_desc。
 local getGeneralDetail = LtkUI.getGeneralDetail
 function LtkUI:getGeneralDetail(name)
-  local detail = getGeneralDetail(self, name)
+  local general = Fk.generals[name]
+  local incomplete = general and table.find(general.all_skills, function(entry)
+    return missingDetailSkill(entry[1], 2)
+  end)
+  local detail = incomplete and partialGeneralDetail(general) or getGeneralDetail(self, name)
   if name == Hermit.ys006 and isZiqiaoMode() and not Guest.replacementEnabled(Fk:currentRoom()) then
     for _, skill in ipairs(detail.skill) do
       if skill.name == "ziqiao__skill_ys006_1" then skill.description = Fk:translate(":" .. skill.name .. "_plain") end
