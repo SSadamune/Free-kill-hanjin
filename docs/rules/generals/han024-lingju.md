@@ -34,11 +34,11 @@
   2. **额外 3 张**：按死者**副将牌面势力**从当前[技能可用武将牌堆](../card-categories-and-operations.md#技能调用的武将牌堆)中额外检索 3 张备选武将（两组合并去重，通常最多 6 选 1，牌堆不足则取实际可得数量；若死者副将为士兵/翼从/偏将则无额外备选；若为多势力副将则匹配其任一牌面势力）。
 - 势力与旧将去向：
   - 依紫乔专栏注释，额外翻出的异势力备选武将**无视势力限制**进行变更，且**不影响灵雎操作者的当前势力归属**；
-  - 换下的旧副将按汉晋[武将弃牌堆](../../development/implementation/guest-factions.md#自愿重抽与弃牌堆)流程处理（加入 `qiao_general_discard_v1` 与 `disabled_generals`，从 `general_pile` 移除，本局不再回池）。
+  - 换下的旧副将按汉晋[武将弃牌堆](../../development/implementation/guest-factions.md#自愿重抽与弃牌堆)流程处理（加入 `ziqiao_general_discard_v1` 与 `disabled_generals`，从 `general_pile` 移除，本局不再回池）。
 
 **已确认裁定**：
 1. 依紫乔专栏说明，【焚心】遵循每技能每局限一次变更规则（伪限定技），额外翻出的异势力武将无视势力限制且不改变灵雎的势力归属。
 
 ## 实装与验证
 
-已按本页定稿接入正式变包（`qiao_heg__han024`）。实现接口、自动化覆盖及未完成边界见[灵雎实现页](../../development/implementation/generals/bian/han024.md)与[开发状态](../../development/status.md#最近验证记录)。
+已按本页定稿接入正式变包（`ziqiao_heg__han024`）。实现接口、自动化覆盖及未完成边界见[灵雎实现页](../../development/implementation/generals/bian/han024.md)与[开发状态](../../development/status.md#最近验证记录)。

@@ -3,13 +3,13 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 
-local AY = "qiao__skill_han011_1"
-local JB = "qiao__skill_han011_2"
-local OPT_CARDS = "qiao__skill_han011_2-cards"
-local OPT_DRAW = "qiao__skill_han011_2-draw"
+local AY = "ziqiao__skill_han011_1"
+local JB = "ziqiao__skill_han011_2"
+local OPT_CARDS = "ziqiao__skill_han011_2-cards"
+local OPT_DRAW = "ziqiao__skill_han011_2-draw"
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wei", "han" }
 
-Testqiao_han011 = {}
+Testziqiao_han011 = {}
 
 local function inRoom(fn)
   local result
@@ -67,8 +67,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       p:revealGeneral(false, true)
       p:revealGeneral(true, true)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       p.kingdom = kingdom
       room:setPlayerProperty(p, "kingdom", kingdom)
       room:setPlayerMark(p, "__heg_general", p.general)
@@ -77,29 +77,29 @@ local function initializeGenerals(room)
       room:setPlayerMark(p, "__heg_init_kingdom", kingdom)
       room:setPlayerMark(p, "__heg_wild", 0)
     end
-    room:changeHero(p1(), "qiao_heg__han011", true, false, false, false, false)
-    room:setPlayerMark(p1(), "__heg_general", "qiao_heg__han011")
+    room:changeHero(p1(), "ziqiao_heg__han011", true, false, false, false, false)
+    room:setPlayerMark(p1(), "__heg_general", "ziqiao_heg__han011")
     for _, p in ipairs(room.players) do p.hp = p.maxHp end
   end)
   return room
 end
 
 local function prepare()
-  return initializeGenerals(support.initQiaoRoom())
+  return initializeGenerals(support.initZiqiaoRoom())
 end
 
-Testqiao_han011.setup = function() prepare() end
-Testqiao_han011.tearDown = support.clearRoom
+Testziqiao_han011.setup = function() prepare() end
+Testziqiao_han011.tearDown = support.clearRoom
 
-function Testqiao_han011:testAiwuOncePerDamageEventHealsWhenTotalAtLeastThree()
+function Testziqiao_han011:testAiwuOncePerDamageEventHealsWhenTotalAtLeastThree()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
   local mine = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
   })
-  local theirs = setHand(room, p3(), { { "qiao__slash", Card.Club, 3 } })
+  local theirs = setHand(room, p3(), { { "ziqiao__slash", Card.Club, 3 } })
   inRoom(function()
     p1().maxHp = 10
     p3().maxHp = 10
@@ -124,12 +124,12 @@ function Testqiao_han011:testAiwuOncePerDamageEventHealsWhenTotalAtLeastThree()
   lu.assertEquals(p3().hp, 2)
 end
 
-function Testqiao_han011:testAiwuTotalLessThanThreeDoesNotHeal()
+function Testziqiao_han011:testAiwuTotalLessThanThreeDoesNotHeal()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
-  local mine = setHand(room, p1(), { { "qiao__slash", Card.Spade, 1 } })
-  local theirs = setHand(room, p3(), { { "qiao__jink", Card.Heart, 2 } })
+  local mine = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 1 } })
+  local theirs = setHand(room, p3(), { { "ziqiao__jink", Card.Heart, 2 } })
   inRoom(function()
     p1().maxHp = 10
     p3().maxHp = 10
@@ -148,15 +148,15 @@ function Testqiao_han011:testAiwuTotalLessThanThreeDoesNotHeal()
   lu.assertEquals(p1():usedSkillTimes(AY, Player.HistoryTurn), 1)
 end
 
-function Testqiao_han011:testAiwuCountsVoidedDiscardTowardHealing()
+function Testziqiao_han011:testAiwuCountsVoidedDiscardTowardHealing()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
   local mine = setHand(room, p1(), {
-    { "qiao__strengthen_state", Card.Heart, 1 },
-    { "qiao__slash", Card.Spade, 2 },
+    { "ziqiao__strengthen_state", Card.Heart, 1 },
+    { "ziqiao__slash", Card.Spade, 2 },
   })
-  local theirs = setHand(room, p3(), { { "qiao__jink", Card.Club, 3 } })
+  local theirs = setHand(room, p3(), { { "ziqiao__jink", Card.Club, 3 } })
   inRoom(function()
     p1().maxHp = 10
     p3().maxHp = 10
@@ -177,13 +177,13 @@ function Testqiao_han011:testAiwuCountsVoidedDiscardTowardHealing()
   lu.assertEquals(p3().hp, 3)
 end
 
-function Testqiao_han011:testAiwuPreventedCostStillOffersDiscardButDoesNotCountForHealing()
+function Testziqiao_han011:testAiwuPreventedCostStillOffersDiscardButDoesNotCountForHealing()
   local room = FkTest.room
   setHand(room, p1(), {})
-  local sword = addEquip(room, p1(), "qiao__qinggang_sword")
-  local theirs = setHand(room, p3(), { {"qiao__slash"}, {"qiao__jink"} })
+  local sword = addEquip(room, p1(), "ziqiao__qinggang_sword")
+  local theirs = setHand(room, p3(), { {"ziqiao__slash"}, {"ziqiao__jink"} })
   inRoom(function()
-    room:handleAddLoseSkills(p1(), "qiao__skill_shu007_2", nil, false, true)
+    room:handleAddLoseSkills(p1(), "ziqiao__skill_shu007_2", nil, false, true)
     p1().hp, p1().maxHp = 3, 5
     p3().hp, p3().maxHp = 3, 5
   end)
@@ -197,14 +197,14 @@ function Testqiao_han011:testAiwuPreventedCostStillOffersDiscardButDoesNotCountF
   lu.assertEquals(p3().hp, 2)
 end
 
-function Testqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()
+function Testziqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
   setHand(room, p1(), {})
   local cards = setHand(room, p3(), {
-    { "qiao__slash", Card.Spade, 4 },
-    { "qiao__jink", Card.Heart, 5 },
+    { "ziqiao__slash", Card.Spade, 4 },
+    { "ziqiao__jink", Card.Heart, 5 },
   })
   local equip = addEquip(room, p3(), "jueying", Card.Club, 6)
 
@@ -226,7 +226,7 @@ function Testqiao_han011:testJuebieOtherSameKingdomGetsAllCardsBeforeBury()
   assertMoveViews(equip, Card.PlayerEquip, Card.PlayerHand, room.players)
 end
 
-function Testqiao_han011:testHiddenJuebieDoesNotAskDyingAlly()
+function Testziqiao_han011:testHiddenJuebieDoesNotAskDyingAlly()
   local room = FkTest.room
   local owner, dying = p1(), p2()
   local asked = 0
@@ -250,12 +250,12 @@ function Testqiao_han011:testHiddenJuebieDoesNotAskDyingAlly()
   lu.assertEquals(owner.general, "anjiang")
 end
 
-function Testqiao_han011:testJuebieOwnerDeathAlsoAppliesAndBeneficiaryDrawsThree()
+function Testziqiao_han011:testJuebieOwnerDeathAlsoAppliesAndBeneficiaryDrawsThree()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p2(), "han")
   setHand(room, p2(), {})
-  setHand(room, p1(), { { "qiao__slash", Card.Spade, 7 } })
+  setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 7 } })
 
   FkTest.setNextReplies(p1(), {
     FkTest.ReplyChoosePlayer({ p2() }),
@@ -268,4 +268,4 @@ function Testqiao_han011:testJuebieOwnerDeathAlsoAppliesAndBeneficiaryDrawsThree
   -- 死亡角色的技能历史在死亡清理后不作为可观察断言；牌数已证明效果。
 end
 
-return { name = "qiao_han011" }
+return { name = "ziqiao_han011" }

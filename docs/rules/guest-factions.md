@@ -46,10 +46,10 @@
 
 1. 发将后所有玩家直接进入主副将选择界面。启用客籍的武将显示本局可用的印刷主势力和客籍。禁用蜀、群时，刘备的选将牌面与势力边框均显示汉、魏、吴，常规配将也按这三个势力判断。点击该牌下方的「重抽」按钮，立即请求替换这一张牌。其他候选和选将倒计时保持原状。
 2. 服务端核对玩家、牌位和原候选，按相同条件复核重抽资格。补发优先保留合法双将，隐士框原本无法配将时允许逐张补齐。自由选将仍允许跨势力配将。
-3. 只有找到合法补发时才移除原候选、从本房间将池补发并记入弃牌堆；补发失败时原候选、候选顺序和将池都不变，并记录 `qiao_guest_redraw_failures_v1`。
+3. 只有找到合法补发时才移除原候选、从本房间将池补发并记入弃牌堆；补发失败时原候选、候选顺序和将池都不变，并记录 `ziqiao_guest_redraw_failures_v1`。
 4. 补发牌回到原牌位。新牌按相同条件判断，其余候选保留原有重抽权。若补发失败，保留原牌并关闭该牌的重抽按钮。多人重抽按服务端收到请求的顺序使用剩余将池。
-5. 成功换掉的实体牌立即加入 `qiao_general_discard_v1` 与 `disabled_generals`，并从 `general_pile` 移除。`general_discard.lua` 在汉晋房间内拦截 `getNGenerals`、`findGeneral`、`findGenerals`、`askToChooseIniticalGeneral`和 `returnToGeneralPile`，本局后续取将及回池都不会重新放入；其他模式不受影响。
-6. 最终选将使用 `ChooseGeneralBox` 与 `qiao_heg_pair` 规则，服务端按 `guest` 及 `wild` 结果重新验证主副将、同名替换、势力候选和重复牌；超时、取消、越界或非法组合回退到该玩家仍合法的候选组合。势力确定时点按[多势力声明](multi-faction-and-ambition.md#首次明置声明势力对应-issue-2)：选将时记录合法交集，首次明置或效果需要时再询问；关闭延迟选项时仍在选将结束后单独询问并再次校验。
+5. 成功换掉的实体牌立即加入 `ziqiao_general_discard_v1` 与 `disabled_generals`，并从 `general_pile` 移除。`general_discard.lua` 在汉晋房间内拦截 `getNGenerals`、`findGeneral`、`findGenerals`、`askToChooseIniticalGeneral`和 `returnToGeneralPile`，本局后续取将及回池都不会重新放入；其他模式不受影响。
+6. 最终选将使用 `ChooseGeneralBox` 与 `ziqiao_heg_pair` 规则，服务端按 `guest` 及 `wild` 结果重新验证主副将、同名替换、势力候选和重复牌；超时、取消、越界或非法组合回退到该玩家仍合法的候选组合。势力确定时点按[多势力声明](multi-faction-and-ambition.md#首次明置声明势力对应-issue-2)：选将时记录合法交集，首次明置或效果需要时再询问；关闭延迟选项时仍在选将结束后单独询问并再次校验。
 
 ## 开发资料
 

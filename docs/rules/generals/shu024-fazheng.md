@@ -40,4 +40,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__shu024` / `qiao__skill_shu024_1`、`qiao__skill_shu024_2`，客将势力：群）。实现与专项测试见[法正实现页](../../development/implementation/generals/quan/shu024.md)。
+已正式接入权包（`ziqiao_heg__shu024` / `ziqiao__skill_shu024_1`、`ziqiao__skill_shu024_2`，客将势力：群）。实现与专项测试见[法正实现页](../../development/implementation/generals/quan/shu024.md)。

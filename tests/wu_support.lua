@@ -5,16 +5,16 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local ZHI = "qiao__skill_wu001_1"
-local QI = "qiao__skill_wu002_1"
-local YINGZI = "qiao__skill_wu005_1"
-local FANJIAN = "qiao__skill_wu005_2"
-local JIEYIN = "qiao__skill_wu008_1"
-local XIAOJI = "qiao__skill_wu008_2"
-local YINGHUN = "qiao__skill_wu009_1"
-local YINGHUN_CHOOSE = "#qiao__skill_wu009_1_choose"
-local ZHIJIAN = "qiao__skill_wu015a_1"
-local GUZHENG = "qiao__skill_wu015a_2"
+local ZHI = "ziqiao__skill_wu001_1"
+local QI = "ziqiao__skill_wu002_1"
+local YINGZI = "ziqiao__skill_wu005_1"
+local FANJIAN = "ziqiao__skill_wu005_2"
+local JIEYIN = "ziqiao__skill_wu008_1"
+local XIAOJI = "ziqiao__skill_wu008_2"
+local YINGHUN = "ziqiao__skill_wu009_1"
+local YINGHUN_CHOOSE = "#ziqiao__skill_wu009_1_choose"
+local ZHIJIAN = "ziqiao__skill_wu015a_1"
+local GUZHENG = "ziqiao__skill_wu015a_2"
 
 local DEFAULT_KINGDOMS = { "wu", "wu", "wu", "wu", "wu", "wu", "wu", "wu" }
 
@@ -86,7 +86,7 @@ local function initializeGenerals(room)
 end
 
 local function prepare()
-  local r = support.initQiaoRoom()
+  local r = support.initZiqiaoRoom()
   initializeGenerals(r)
   return r
 end
@@ -115,19 +115,19 @@ local function asClient(room, fn)
   if not ok then error(err) end
 end
 
-Testqiao_wu_support = {}
-Testqiao_wu_support.setup = prepare
-Testqiao_wu_support.tearDown = support.clearRoom
+Testziqiao_wu_support = {}
+Testziqiao_wu_support.setup = prepare
+Testziqiao_wu_support.tearDown = support.clearRoom
 
-function Testqiao_wu_support:testZhihengLimitAndAllHandExtraDraw()
+function Testziqiao_wu_support:testZhihengLimitAndAllHandExtraDraw()
   local p1 = p(1)
   grant(p1, ZHI)
   local hand = setHand(p1, {
-    { "qiao__jink", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
-    { "qiao__jink", Card.Club, 3 },
-    { "qiao__jink", Card.Diamond, 4 },
-    { "qiao__slash", Card.Spade, 5 },
+    { "ziqiao__jink", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Club, 3 },
+    { "ziqiao__jink", Card.Diamond, 4 },
+    { "ziqiao__slash", Card.Spade, 5 },
   })
   setPlayPhase(p1)
   activate(p1, ZHI, {}, { hand[1], hand[2], hand[3], hand[4] })
@@ -135,13 +135,13 @@ function Testqiao_wu_support:testZhihengLimitAndAllHandExtraDraw()
   lu.assertEquals(#p1:getCardIds("h"), 5)
 end
 
-function Testqiao_wu_support:testZhihengDiscardingAllHandDrawsOneExtra()
+function Testziqiao_wu_support:testZhihengDiscardingAllHandDrawsOneExtra()
   local p1 = p(1)
   grant(p1, ZHI)
   local hand = setHand(p1, {
-    { "qiao__jink", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
-    { "qiao__slash", Card.Club, 3 },
+    { "ziqiao__jink", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Club, 3 },
   })
   setPlayPhase(p1)
   activate(p1, ZHI, {}, hand)
@@ -149,15 +149,15 @@ function Testqiao_wu_support:testZhihengDiscardingAllHandDrawsOneExtra()
   lu.assertEquals(#p1:getCardIds("h"), 4)
 end
 
-function Testqiao_wu_support:testZhihengCountsRedirectedHandButNotPreventedEquip()
+function Testziqiao_wu_support:testZhihengCountsRedirectedHandButNotPreventedEquip()
   local user = p(1)
   grant(user, ZHI)
-  grant(user, "qiao__skill_shu007_2")
+  grant(user, "ziqiao__skill_shu007_2")
   local hand = setHand(user, {
-    { "qiao__strengthen_state", Card.Heart, 1 },
-    { "qiao__jink", Card.Club, 2 },
+    { "ziqiao__strengthen_state", Card.Heart, 1 },
+    { "ziqiao__jink", Card.Club, 2 },
   })
-  local sword = give(user, "qiao__qinggang_sword")
+  local sword = give(user, "ziqiao__qinggang_sword")
   equip(user, sword)
   setPlayPhase(user)
   FkTest.setNextReplies(user, { FkTest.ReplyChooseCards({ sword }) })
@@ -170,7 +170,7 @@ function Testqiao_wu_support:testZhihengCountsRedirectedHandButNotPreventedEquip
   lu.assertEquals(user:usedSkillTimes(ZHI, Player.HistoryPhase), 1)
 end
 
-function Testqiao_wu_support:testYingziDrawAndHandLimit()
+function Testziqiao_wu_support:testYingziDrawAndHandLimit()
   local p1 = p(1)
   grant(p1, YINGZI)
   inRoom(function() p1.hp = 2 end)
@@ -184,7 +184,7 @@ function Testqiao_wu_support:testYingziDrawAndHandLimit()
   lu.assertEquals(n, 3)
 end
 
-function Testqiao_wu_support:testYinghunDrawThenDiscard()
+function Testziqiao_wu_support:testYinghunDrawThenDiscard()
   local p1, p2 = p(1), p(2)
   grant(p1, YINGHUN)
   clearCards(p2)
@@ -201,11 +201,11 @@ function Testqiao_wu_support:testYinghunDrawThenDiscard()
   end)
   local oldDiscard = room().askToDiscard
   local reply = FkTest.ReplyUseSkill(YINGHUN_CHOOSE, { p2 })
-  reply.interaction_data = "#qiao__skill_wu009_1-draw:::2"
+  reply.interaction_data = "#ziqiao__skill_wu009_1-draw:::2"
   FkTest.setNextReplies(p1, { reply })
   skill_test.withSkillRequests(room(), YINGHUN, {
     askToDiscard = function(self, player, params)
-      lu.assertEquals(params.prompt, "#qiao__skill_wu009_1-throw:::1")
+      lu.assertEquals(params.prompt, "#ziqiao__skill_wu009_1-throw:::1")
       local id = player:getCardIds("h")[1]
       self:throwCard({ id }, params.skill_name, player, player)
       return { id }
@@ -222,16 +222,16 @@ function Testqiao_wu_support:testYinghunDrawThenDiscard()
   lu.assertEquals(#p2:getCardIds("h"), 1)
 end
 
-function Testqiao_wu_support:testFanjianAcceptDiscardsHandAndEquip()
+function Testziqiao_wu_support:testFanjianAcceptDiscardsHandAndEquip()
   local p1, p2 = p(1), p(2)
   grant(p1, FANJIAN)
   clearCards(p1)
   clearCards(p2)
-  local shown = give(p1, "qiao__jink", Card.Spade, 7)
-  give(p2, "qiao__jink", Card.Spade, 3)
-  give(p2, "qiao__jink", Card.Spade, 4)
-  give(p2, "qiao__slash", Card.Club, 5)
-  local spadeEquip = give(p2, "qiao__qinggang_sword", Card.Spade, 6)
+  local shown = give(p1, "ziqiao__jink", Card.Spade, 7)
+  give(p2, "ziqiao__jink", Card.Spade, 3)
+  give(p2, "ziqiao__jink", Card.Spade, 4)
+  give(p2, "ziqiao__slash", Card.Club, 5)
+  local spadeEquip = give(p2, "ziqiao__qinggang_sword", Card.Spade, 6)
   equip(p2, spadeEquip)
   setPlayPhase(p1)
 
@@ -249,7 +249,7 @@ function Testqiao_wu_support:testFanjianAcceptDiscardsHandAndEquip()
     if params.skill_name ~= FANJIAN then return oldChoice(self, player, params) end
     lu.assertIs(player, p2)
     lu.assertEquals(#params.choices, 2)
-    return "#qiao__skill_wu005_2-accept"
+    return "#ziqiao__skill_wu005_2-accept"
   end
   local ok, err = pcall(function() activate(p1, FANJIAN, { p2 }, { shown }) end)
   room().showCards, room().askToChoice = oldShow, oldChoice
@@ -262,21 +262,21 @@ function Testqiao_wu_support:testFanjianAcceptDiscardsHandAndEquip()
   lu.assertEquals(p2.hp, p2.maxHp)
 end
 
-function Testqiao_wu_support:testFanjianCanRefuseAndLoseHp()
+function Testziqiao_wu_support:testFanjianCanRefuseAndLoseHp()
   local p1, p2 = p(1), p(2)
   grant(p1, FANJIAN)
   clearCards(p1)
   clearCards(p2)
-  local shown = give(p1, "qiao__jink", Card.Heart, 7)
-  give(p2, "qiao__jink", Card.Heart, 3)
-  give(p2, "qiao__jink", Card.Heart, 4)
+  local shown = give(p1, "ziqiao__jink", Card.Heart, 7)
+  give(p2, "ziqiao__jink", Card.Heart, 3)
+  give(p2, "ziqiao__jink", Card.Heart, 4)
   setPlayPhase(p1)
   inRoom(function() p2.hp = p2.maxHp end)
 
   local oldChoice = room().askToChoice
   room().askToChoice = function(self, player, params)
     if params.skill_name ~= FANJIAN then return oldChoice(self, player, params) end
-    return "#qiao__skill_wu005_2-lose"
+    return "#ziqiao__skill_wu005_2-lose"
   end
   local ok, err = pcall(function() activate(p1, FANJIAN, { p2 }, { shown }) end)
   room().askToChoice = oldChoice
@@ -287,13 +287,13 @@ function Testqiao_wu_support:testFanjianCanRefuseAndLoseHp()
   assertMoveViews(shown, Card.PlayerHand, Card.PlayerHand, room().players)
 end
 
-function Testqiao_wu_support:testFanjianStillAsksWithOnlyOneMatchingCard()
+function Testziqiao_wu_support:testFanjianStillAsksWithOnlyOneMatchingCard()
   local p1, p2 = p(1), p(2)
   grant(p1, FANJIAN)
   clearCards(p1)
   clearCards(p2)
-  local shown = give(p1, "qiao__jink", Card.Heart, 7)
-  give(p2, "qiao__jink", Card.Club, 3)
+  local shown = give(p1, "ziqiao__jink", Card.Heart, 7)
+  give(p2, "ziqiao__jink", Card.Club, 3)
   setPlayPhase(p1)
   local before = p2.hp
 
@@ -302,12 +302,12 @@ function Testqiao_wu_support:testFanjianStillAsksWithOnlyOneMatchingCard()
     askToChoice = function(self, player, params, original)
       asked = asked + 1
       lu.assertIs(player, p2)
-      lu.assertEquals(params.choices, { "#qiao__skill_wu005_2-lose" })
+      lu.assertEquals(params.choices, { "#ziqiao__skill_wu005_2-lose" })
       lu.assertEquals(#params.all_choices, 2)
       return original(self, player, params)
     end,
   }, function()
-    FkTest.setNextReplies(p2, { { "#qiao__skill_wu005_2-lose" } })
+    FkTest.setNextReplies(p2, { { "#ziqiao__skill_wu005_2-lose" } })
     activate(p1, FANJIAN, { p2 }, { shown })
   end)
   lu.assertEquals(asked, 1)
@@ -315,24 +315,24 @@ function Testqiao_wu_support:testFanjianStillAsksWithOnlyOneMatchingCard()
   lu.assertEquals(p2:getHandcardNum(), 2)
 end
 
-function Testqiao_wu_support:testFanjianMainPlaceData()
+function Testziqiao_wu_support:testFanjianMainPlaceData()
   lu.assertTrue(Fk.skills[FANJIAN]:hasTag(Skill.MainPlace))
-  local general = Fk.generals["qiao_heg__wu005"]
+  local general = Fk.generals["ziqiao_heg__wu005"]
   lu.assertEquals(general.mainMaxHpAdjustedValue, -1)
   lu.assertEquals(general.deputyMaxHpAdjustedValue, 0)
 end
 
-function Testqiao_wu_support:testJieyinPlacesEquipFromHandAndDrawer()
+function Testziqiao_wu_support:testJieyinPlacesEquipFromHandAndDrawer()
   local p1, p2 = p(1), p(2)
   grant(p1, JIEYIN)
   clearCards(p1)
   clearCards(p2)
   inRoom(function() p1.hp = 3; p2.hp = 2 end)
-  local sword = give(p1, "qiao__qinggang_sword", Card.Spade, 5)
+  local sword = give(p1, "ziqiao__qinggang_sword", Card.Spade, 5)
   setPlayPhase(p1)
 
   local reply = FkTest.ReplyUseSkill(JIEYIN, { p2 }, { sword })
-  reply.interaction_data = "#qiao__skill_wu008_1-place"
+  reply.interaction_data = "#ziqiao__skill_wu008_1-place"
   inRoom(function() room():handleUseCardReply(p1, reply) end)
 
   -- 手牌来源置入目标空栏；你体力较大，你摸，其回复。
@@ -342,7 +342,7 @@ function Testqiao_wu_support:testJieyinPlacesEquipFromHandAndDrawer()
   lu.assertEquals(p2.hp, 3)
 end
 
-function Testqiao_wu_support:testXiaojiDrawsMoreOutsideOwnTurn()
+function Testziqiao_wu_support:testXiaojiDrawsMoreOutsideOwnTurn()
   local p1, p2 = p(1), p(2)
   grant(p2, XIAOJI)
   clearCards(p2)
@@ -350,14 +350,14 @@ function Testqiao_wu_support:testXiaojiDrawsMoreOutsideOwnTurn()
   local oldInvoke = room().askToSkillInvoke
   room().askToSkillInvoke = function() return true end
 
-  local out = give(p2, "qiao__qinggang_sword", Card.Spade, 5)
+  local out = give(p2, "ziqiao__qinggang_sword", Card.Spade, 5)
   equip(p2, out)
   inRoom(function() room().current = p1 end)
   local before = #p2:getCardIds("h")
   inRoom(function() room():throwCard({ out }, "test", p2, p2) end)
   lu.assertEquals(#p2:getCardIds("h"), before + 2)
 
-  local inside = give(p2, "qiao__eight_diagram", Card.Heart, 2)
+  local inside = give(p2, "ziqiao__eight_diagram", Card.Heart, 2)
   equip(p2, inside)
   inRoom(function() room().current = p2 end)
   before = #p2:getCardIds("h")
@@ -366,16 +366,16 @@ function Testqiao_wu_support:testXiaojiDrawsMoreOutsideOwnTurn()
   room().askToSkillInvoke = oldInvoke
 end
 
-function Testqiao_wu_support:testXiaojiTriggersOnceWhenDrowningDiscardsTwoEquipment()
+function Testziqiao_wu_support:testXiaojiTriggersOnceWhenDrowningDiscardsTwoEquipment()
   local actor, owner = p(1), p(2)
   grant(owner, XIAOJI)
   clearCards(owner)
-  equip(owner, give(owner, "qiao__qinggang_sword"))
-  equip(owner, give(owner, "qiao__eight_diagram"))
+  equip(owner, give(owner, "ziqiao__qinggang_sword"))
+  equip(owner, give(owner, "ziqiao__eight_diagram"))
   local asks = 0
   local oldAsk, oldInvoke = room().askToChoice, room().askToSkillInvoke
   room().askToChoice = function(self, who, params)
-    if params.skill_name == "qiao__drowning" then return "qiao__drowning_throw" end
+    if params.skill_name == "ziqiao__drowning" then return "ziqiao__drowning_throw" end
     return oldAsk(self, who, params)
   end
   room().askToSkillInvoke = function(self, who, params)
@@ -385,7 +385,7 @@ function Testqiao_wu_support:testXiaojiTriggersOnceWhenDrowningDiscardsTwoEquipm
   end
   inRoom(function()
     room().current = actor
-    room():useCard { from = actor, tos = { owner }, card = Fk:cloneCard("qiao__drowning") }
+    room():useCard { from = actor, tos = { owner }, card = Fk:cloneCard("ziqiao__drowning") }
   end)
   room().askToChoice, room().askToSkillInvoke = oldAsk, oldInvoke
   lu.assertEquals(#owner:getCardIds("e"), 0)
@@ -393,19 +393,19 @@ function Testqiao_wu_support:testXiaojiTriggersOnceWhenDrowningDiscardsTwoEquipm
   lu.assertEquals(owner:getHandcardNum(), 2)
 end
 
-function Testqiao_wu_support:testZhijianHandAndEquipSources()
+function Testziqiao_wu_support:testZhijianHandAndEquipSources()
   local p1, p2 = p(1), p(2)
   grant(p1, ZHIJIAN)
   clearCards(p1)
   clearCards(p2)
-  local fromHand = give(p1, "qiao__qinggang_sword", Card.Spade, 5)
+  local fromHand = give(p1, "ziqiao__qinggang_sword", Card.Spade, 5)
   setPlayPhase(p1)
   activate(p1, ZHIJIAN, { p2 }, { fromHand })
   lu.assertEquals(room():getCardOwner(fromHand).id, p2.id)
   lu.assertEquals(room():getCardArea(fromHand), Card.PlayerEquip)
   lu.assertEquals(#p1:getCardIds("h"), 1) -- 手牌来源：你摸
 
-  local fromEquip = give(p1, "qiao__eight_diagram", Card.Heart, 2)
+  local fromEquip = give(p1, "ziqiao__eight_diagram", Card.Heart, 2)
   equip(p1, fromEquip)
   local beforeP2 = #p2:getCardIds("h")
   activate(p1, ZHIJIAN, { p2 }, { fromEquip })
@@ -413,17 +413,17 @@ function Testqiao_wu_support:testZhijianHandAndEquipSources()
   lu.assertEquals(#p2:getCardIds("h"), beforeP2 + 1) -- 装备来源：其摸
 end
 
-function Testqiao_wu_support:testGuzhengGivesOneAndTakesUpToThree()
+function Testziqiao_wu_support:testGuzhengGivesOneAndTakesUpToThree()
   local p1, p2 = p(1), p(2)
   grant(p1, GUZHENG)
   clearCards(p1)
   clearCards(p2)
   local ids = setHand(p2, {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
-    { "qiao__jink", Card.Club, 3 },
-    { "qiao__slash", Card.Diamond, 4 },
-    { "qiao__slash", Card.Spade, 5 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Club, 3 },
+    { "ziqiao__slash", Card.Diamond, 4 },
+    { "ziqiao__slash", Card.Spade, 5 },
   })
   inRoom(function() p1.hp = p1.maxHp end)
 
@@ -438,7 +438,7 @@ function Testqiao_wu_support:testGuzhengGivesOneAndTakesUpToThree()
   inRoom(function() room():throwCard(ids, "test", p2, p2) end)
 
   lu.assertNotNil(request)
-  lu.assertEquals(request.component.url, "packages/qiao/pkg/qiao_mode/qml/GuzhengGainBox.qml")
+  lu.assertEquals(request.component.url, "packages/ziqiao_hanjin/pkg/ziqiao_mode/qml/GuzhengGainBox.qml")
   lu.assertItemsEquals(request.component.prop.cards, { ids[2], ids[3], ids[4], ids[5] })
   lu.assertEquals(request.component.prop.maxGain, 3)
   lu.assertEquals(p2:getCardIds("h"), { ids[1] })
@@ -446,17 +446,17 @@ function Testqiao_wu_support:testGuzhengGivesOneAndTakesUpToThree()
   lu.assertEquals(room():getCardArea(ids[5]), Card.DiscardPile)
 end
 
-function Testqiao_wu_support:testGuzhengChoosesOwnerWhenMultipleDiscarders()
+function Testziqiao_wu_support:testGuzhengChoosesOwnerWhenMultipleDiscarders()
   local p1, p2, p3 = p(1), p(2), p(3)
   grant(p1, GUZHENG)
   clearCards(p1)
   local ids2 = setHand(p2, {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
   })
   local ids3 = setHand(p3, {
-    { "qiao__slash", Card.Club, 3 },
-    { "qiao__jink", Card.Diamond, 4 },
+    { "ziqiao__slash", Card.Club, 3 },
+    { "ziqiao__jink", Card.Diamond, 4 },
   })
   inRoom(function() p1.hp = p1.maxHp end)
 
@@ -488,12 +488,12 @@ function Testqiao_wu_support:testGuzhengChoosesOwnerWhenMultipleDiscarders()
   lu.assertEquals(room():getCardArea(ids2[2]), Card.DiscardPile)
 end
 
-function Testqiao_wu_support:testJieyinClientCanUseWithoutRoom()
+function Testziqiao_wu_support:testJieyinClientCanUseWithoutRoom()
   local p1 = p(1)
   grant(p1, JIEYIN)
   clearCards(p1)
   clearCards(p(2))
-  local sword = give(p1, "qiao__qinggang_sword", Card.Spade, 5)
+  local sword = give(p1, "ziqiao__qinggang_sword", Card.Spade, 5)
 
   asClient(room(), function(clients)
     local me = clients[1]
@@ -502,7 +502,7 @@ function Testqiao_wu_support:testJieyinClientCanUseWithoutRoom()
     handler:setup()
     lu.assertTrue(handler:skillButtonValidity(JIEYIN))
     handler:selectSkill(JIEYIN, { selected = true })
-    lu.assertTrue(table.contains(Fk.skills[JIEYIN].interaction.spec.choices, "#qiao__skill_wu008_1-place"))
+    lu.assertTrue(table.contains(Fk.skills[JIEYIN].interaction.spec.choices, "#ziqiao__skill_wu008_1-place"))
     lu.assertTrue(handler:cardValidity(sword))
     handler:selectCard(sword, { selected = true })
     lu.assertFalse(handler:feasible())
@@ -513,12 +513,12 @@ function Testqiao_wu_support:testJieyinClientCanUseWithoutRoom()
   end)
 end
 
-function Testqiao_wu_support:testZhijianClientCandidatesWithoutRoom()
+function Testziqiao_wu_support:testZhijianClientCandidatesWithoutRoom()
   local p1 = p(1)
   grant(p1, ZHIJIAN)
   clearCards(p1)
   clearCards(p(2))
-  local sword = give(p1, "qiao__qinggang_sword", Card.Spade, 5)
+  local sword = give(p1, "ziqiao__qinggang_sword", Card.Spade, 5)
 
   asClient(room(), function(clients)
     local me = clients[1]
@@ -530,14 +530,14 @@ function Testqiao_wu_support:testZhijianClientCandidatesWithoutRoom()
   end)
 end
 
-function Testqiao_wu_support:testQixiViewAsDismantlement()
+function Testziqiao_wu_support:testQixiViewAsDismantlement()
   local p1 = p(1)
   grant(p1, QI)
-  local black = give(p1, "qiao__slash", Card.Spade, 9)
+  local black = give(p1, "ziqiao__slash", Card.Spade, 9)
   local card = Fk.skills[QI]:viewAs(p1, { black })
   lu.assertNotNil(card)
-  lu.assertEquals(card.name, "qiao__dismantlement")
+  lu.assertEquals(card.name, "ziqiao__dismantlement")
   lu.assertEquals(card.skillName, QI)
 end
 
-return { name = "qiao_wu_support" }
+return { name = "ziqiao_wu_support" }

@@ -1,11 +1,11 @@
 local support=__dofile("../../../tests/support/hegemony.lua")
 local fixture=__dofile("../../../tests/support/skill_test.lua")
 local H = require "packages.hegemony.util"
-local SKILL="qiao__skill_wei023_1"
+local SKILL="ziqiao__skill_wei023_1"
 local function inRoom(fn) FkTest.runInRoom(fn) end
-Testqiao_zangba={
+Testziqiao_zangba={
  setup=function()
-  local room=support.initQiaoRoom()
+  local room=support.initZiqiaoRoom()
   inRoom(function()
    fixture.installBlankGenerals(room,{"wei","wei","wei","wei","qun","qun","qun","qun"})
    room:handleAddLoseSkills(room.players[1],SKILL,nil,false,true)
@@ -18,7 +18,7 @@ Testqiao_zangba={
  end,
  tearDown=support.clearRoom,
 }
-function Testqiao_zangba:testEachDamagePointAndFollowupSurvivesLoss()
+function Testziqiao_zangba:testEachDamagePointAndFollowupSurvivesLoss()
  local room=FkTest.room
  local me,current=room.players[1],room.players[5]
  local asks=0
@@ -29,11 +29,11 @@ function Testqiao_zangba:testEachDamagePointAndFollowupSurvivesLoss()
  end)
  lu.assertEquals(asks,2)
  lu.assertEquals(current:getMark(MarkEnum.MinusMaxCardsInTurn),2)
- lu.assertEquals(#current:getTableMark("qiao_hengjiang_follow-turn"),2)
+ lu.assertEquals(#current:getTableMark("ziqiao_hengjiang_follow-turn"),2)
  local followupLabel
  local sendLog = room.sendLog
  room.sendLog = function(self, log, ...)
-  if log.type == "#InvokeSkill" and log.arg == "qiao__wei023_hengjiang_rule" then
+  if log.type == "#InvokeSkill" and log.arg == "ziqiao__wei023_hengjiang_rule" then
    followupLabel = Fk:translate(log.arg, "zh_CN")
   end
   return sendLog(self, log, ...)
@@ -47,7 +47,7 @@ function Testqiao_zangba:testEachDamagePointAndFollowupSurvivesLoss()
  lu.assertEquals(followupLabel, "横江")
 end
 
-function Testqiao_zangba:testHengjiangSubtractsBeforeAndAfterYinyangfish()
+function Testziqiao_zangba:testHengjiangSubtractsBeforeAndAfterYinyangfish()
  local room=FkTest.room
  local me,current=room.players[1],room.players[5]
  inRoom(function()
@@ -60,7 +60,7 @@ function Testqiao_zangba:testHengjiangSubtractsBeforeAndAfterYinyangfish()
  inRoom(function()
   room:damage{from=current,to=me,damage=2}
   beforeFish=current:getMaxCards()
-  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local status = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
   local states = status.forPlayer(current)
   lu.assertNil(table.find(states, function(entry) return entry.id == status.hengjiang end))
   local state = table.find(states, function(entry) return entry.id == "hand_limit" end)
@@ -77,4 +77,4 @@ function Testqiao_zangba:testHengjiangSubtractsBeforeAndAfterYinyangfish()
  lu.assertEquals(afterFish,3)
  lu.assertEquals(current:getMark("@!!yinyangfish"),0)
 end
-return {name="qiao_zangba"}
+return {name="ziqiao_zangba"}

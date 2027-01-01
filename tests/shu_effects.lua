@@ -2,15 +2,15 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local LtkUI = require "packages.freekill-core.ltk.client.util"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 
-local TUDEN = "qiao__skill_shu005_2"
-local CANGJI = "qiao__skill_shu007_2"
-local LIEYONG = "qiao__skill_shu008_1"
-local KUANGGU = "qiao__skill_shu009_1"
-local KANPO = "qiao__skill_shu011_3"
-local SHUSHEN = "qiao__skill_shu016_1"
-local SHENZHI = "qiao__skill_shu016_2"
+local TUDEN = "ziqiao__skill_shu005_2"
+local CANGJI = "ziqiao__skill_shu007_2"
+local LIEYONG = "ziqiao__skill_shu008_1"
+local KUANGGU = "ziqiao__skill_shu009_1"
+local KANPO = "ziqiao__skill_shu011_3"
+local SHUSHEN = "ziqiao__skill_shu016_1"
+local SHENZHI = "ziqiao__skill_shu016_2"
 
 local DEFAULT_KINGDOMS = { "shu", "shu", "shu", "shu", "shu", "shu", "shu", "shu" }
 
@@ -58,11 +58,11 @@ local function testTargetPreviewsUseTheCurrentNativeSelection()
   local attacker, near, far = p(1), p(2), p(3)
   for _, player in ipairs({ attacker, near, far }) do clearCards(player) end
   grant(attacker, LIEYONG)
-  grant(attacker, "qiao__skill_qun008_2")
-  grant(attacker, "qiao__skill_wu016_1")
-  local slash = give(attacker, "qiao__slash", Card.Spade, 8)
-  local duel = give(attacker, "qiao__duel", Card.Spade, 1)
-  for i = 1, 3 do give(near, "qiao__jink", Card.Heart, i) end
+  grant(attacker, "ziqiao__skill_qun008_2")
+  grant(attacker, "ziqiao__skill_wu016_1")
+  local slash = give(attacker, "ziqiao__slash", Card.Spade, 8)
+  local duel = give(attacker, "ziqiao__duel", Card.Spade, 1)
+  for i = 1, 3 do give(near, "ziqiao__jink", Card.Heart, i) end
   inRoom(function()
     room().current = attacker
     attacker.phase = Player.Play
@@ -70,7 +70,7 @@ local function testTargetPreviewsUseTheCurrentNativeSelection()
   end)
 
   client_room.run(room(), function(clients)
-    local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+    local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
     local client = board.client_klass:new(ClientInstance.client)
     local handler = client.request_handlers.PlayCard:new(clients[1])
     handler:setup()
@@ -81,7 +81,7 @@ local function testTargetPreviewsUseTheCurrentNativeSelection()
         local tips = LtkUI:getTargetTip(target.id)
         if type(tips) ~= "table" then return {} end
         return table.map(table.filter(tips, function(tip)
-          if not tip.qiaoPreview then return false end
+          if not tip.ziqiaoPreview then return false end
           lu.assertEquals(tip.type, "warning")
           return true
         end), function(tip) return tip.content end)
@@ -129,7 +129,7 @@ end
 
 local function prepare()
   Fk.currentResponsePattern = nil
-  local r = support.initQiaoRoom()
+  local r = support.initZiqiaoRoom()
   inRoom(function() skill_test.installBlankGenerals(r, DEFAULT_KINGDOMS) end)
   return r
 end
@@ -139,21 +139,21 @@ local function teardown()
   support.clearRoom()
 end
 
-Testqiao_shu_effects = {
+Testziqiao_shu_effects = {
   setup = prepare,
   tearDown = teardown,
   testTargetPreviewsUseTheCurrentNativeSelection = testTargetPreviewsUseTheCurrentNativeSelection,
 }
 
-function Testqiao_shu_effects:testTudenThirdPartyNullificationDoesNotTrigger()
+function Testziqiao_shu_effects:testTudenThirdPartyNullificationDoesNotTrigger()
   local p1, p2, p3 = p(1), p(2), p(3)
   grant(p1, TUDEN)
   clearCards(p1)
   clearCards(p2)
   clearCards(p3)
-  local trick = give(p1, "qiao__dismantlement", Card.Diamond, 3)
-  give(p2, "qiao__jink", Card.Spade, 4)
-  local null = give(p3, "qiao__nullification", Card.Club, 5)
+  local trick = give(p1, "ziqiao__dismantlement", Card.Diamond, 3)
+  give(p2, "ziqiao__jink", Card.Spade, 4)
+  local null = give(p3, "ziqiao__nullification", Card.Club, 5)
   setPlayPhase(p1)
   FkTest.setNextReplies(p3, { FkTest.ReplyCard(Fk:getCardById(null)) })
   local invoked = false
@@ -166,14 +166,14 @@ function Testqiao_shu_effects:testTudenThirdPartyNullificationDoesNotTrigger()
   lu.assertTrue(p2:getCardIds("h")[1] ~= nil) -- 无懈成功，拆牌未结算
 end
 
-function Testqiao_shu_effects:testTudenRedCardCancelledByTargetDamagesAnother()
+function Testziqiao_shu_effects:testTudenRedCardCancelledByTargetDamagesAnother()
   local p1, p2, p3 = p(1), p(2), p(3)
   grant(p1, TUDEN)
   clearCards(p1)
   clearCards(p2)
   inRoom(function() p2.hp = p2.maxHp; p3.hp = p3.maxHp end)
-  local slash = give(p1, "qiao__slash", Card.Heart, 7)
-  local jink = give(p2, "qiao__jink", Card.Diamond, 2)
+  local slash = give(p1, "ziqiao__slash", Card.Heart, 7)
+  local jink = give(p2, "ziqiao__jink", Card.Diamond, 2)
   setPlayPhase(p1)
 
   FkTest.setNextReplies(p2, { FkTest.ReplyCard(Fk:getCardById(jink)) })
@@ -191,13 +191,13 @@ function Testqiao_shu_effects:testTudenRedCardCancelledByTargetDamagesAnother()
   lu.assertEquals(p2.hp, p2.maxHp)
 end
 
-function Testqiao_shu_effects:testCangjiCancelsOnlyOwnEquipDiscardOnce()
+function Testziqiao_shu_effects:testCangjiCancelsOnlyOwnEquipDiscardOnce()
   local p1 = p(1)
   grant(p1, CANGJI)
   clearCards(p1)
-  local sword = give(p1, "qiao__qinggang_sword", Card.Spade, 5)
+  local sword = give(p1, "ziqiao__qinggang_sword", Card.Spade, 5)
   equip(p1, sword)
-  local ride = give(p1, "qiao__chitu", Card.Heart, 5)
+  local ride = give(p1, "ziqiao__chitu", Card.Heart, 5)
   equip(p1, ride)
 
   FkTest.setNextReplies(p1, { FkTest.ReplyChooseCards({ sword }) })
@@ -205,7 +205,7 @@ function Testqiao_shu_effects:testCangjiCancelsOnlyOwnEquipDiscardOnce()
   lu.assertEquals(room():getCardArea(sword), Card.PlayerEquip)
 
   -- 每回合一次：第二张非坐骑装备不再被阻止。
-  local sword2 = give(p1, "qiao__qinggang_sword", Card.Spade, 6)
+  local sword2 = give(p1, "ziqiao__qinggang_sword", Card.Spade, 6)
   equip(p1, sword2)
   inRoom(function() room():throwCard({ sword2 }, "test", p1, p1) end)
   lu.assertEquals(room():getCardArea(sword2), Card.DiscardPile)
@@ -215,14 +215,14 @@ function Testqiao_shu_effects:testCangjiCancelsOnlyOwnEquipDiscardOnce()
   lu.assertEquals(room():getCardArea(ride), Card.DiscardPile)
 end
 
-function Testqiao_shu_effects:testLieyongRangeAndChooseDamage()
+function Testziqiao_shu_effects:testLieyongRangeAndChooseDamage()
   local p1, p2 = p(1), p(2)
   grant(p1, LIEYONG)
   clearCards(p1)
   clearCards(p2)
   inRoom(function() p1.hp = p1.maxHp - 2; p2.hp = p2.maxHp end)
   lu.assertEquals(inRoom(function() return p1:getAttackRange() end), 3) -- 基础1 + 已损失2
-  local slash = give(p1, "qiao__slash", Card.Spade, 7)
+  local slash = give(p1, "ziqiao__slash", Card.Spade, 7)
   setPlayPhase(p1)
   FkTest.setNextReplies(p1, { "1" })
   skill_test.withSkillRequests(room(), LIEYONG, {
@@ -230,7 +230,7 @@ function Testqiao_shu_effects:testLieyongRangeAndChooseDamage()
       lu.assertIs(player, p1)
       -- 在伤害结算前失去烈勇，已建立的本次【杀】+1 仍应由模式持续效果生效。
       room():handleAddLoseSkills(p1, "-" .. LIEYONG, nil, false, true)
-      return "#qiao__skill_shu008_1-damage"
+      return "#ziqiao__skill_shu008_1-damage"
     end,
   }, function()
     use(p1, Fk:getCardById(slash), { p2 })
@@ -239,13 +239,13 @@ function Testqiao_shu_effects:testLieyongRangeAndChooseDamage()
   lu.assertEquals(p2.hp, p2.maxHp - 2)
 end
 
-function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
+function Testziqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
   local p1, p2 = p(1), p(2)
   grant(p1, KUANGGU)
   inRoom(function() p1.hp = 2; p2.hp = p2.maxHp end)
   local residue = MarkEnum.SlashResidue or "__slash_residue"
   local during = {}
-  local observer = fk.CreateSkill { name = "#qiao_test_kuanggu_order" }
+  local observer = fk.CreateSkill { name = "#ziqiao_test_kuanggu_order" }
   observer:addEffect(fk.HpRecover, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -268,9 +268,9 @@ function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
   })
   inRoom(function() room():addSkill(observer:createSkill()) end)
   local choices = {
-    "#qiao__skill_shu009_1-draw",
-    "#qiao__skill_shu009_1-recover",
-    "#qiao__skill_shu009_1-draw",
+    "#ziqiao__skill_shu009_1-draw",
+    "#ziqiao__skill_shu009_1-recover",
+    "#ziqiao__skill_shu009_1-draw",
   }
   local index = 0
   FkTest.setNextReplies(p1, { "1", "1", "1" })
@@ -296,7 +296,7 @@ function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
     room().current = p1
     p1.phase = Player.Play
     p1.cardUsedHistory["slash"] = { 1, 1, 1, 1 }
-    local card = room():printCard("qiao__slash", Card.Spade, 9)
+    local card = room():printCard("ziqiao__slash", Card.Spade, 9)
     room():obtainCard(p1, card, false, fk.ReasonJustMove)
     probe = card.id
     -- 通常额度已用完，但狂骨增加的次数使【杀】仍可使用。
@@ -313,21 +313,21 @@ function Testqiao_shu_effects:testKuanguPerDamageChoiceBonusSurvivesSkillLoss()
   end)
 end
 
-function Testqiao_shu_effects:testKanpoRecordsJinkCancellation()
+function Testziqiao_shu_effects:testKanpoRecordsJinkCancellation()
   local p1, p2, p3 = p(1), p(2), p(3)
   grant(p3, KANPO)
   clearCards(p1)
   clearCards(p3)
-  local slash = give(p1, "qiao__slash", Card.Spade, 6)
-  local jink = give(p3, "qiao__jink", Card.Heart, 7)
+  local slash = give(p1, "ziqiao__slash", Card.Spade, 6)
+  local jink = give(p3, "ziqiao__jink", Card.Heart, 7)
   setPlayPhase(p1)
   FkTest.setNextReplies(p3, { FkTest.ReplyCard(Fk:getCardById(jink)) })
   use(p1, Fk:getCardById(slash), { p3 })
   lu.assertEquals(p3.hp, p3.maxHp)
-  lu.assertTrue(p3:getMark("qiao__skill_shu011_3-cancelled-turn") > 0)
+  lu.assertTrue(p3:getMark("ziqiao__skill_shu011_3-cancelled-turn") > 0)
 
   -- 本人仍有手牌时也不询问，排除空手这一独立原因。
-  give(p3, "qiao__jink", Card.Club, 9)
+  give(p3, "ziqiao__jink", Card.Club, 9)
   local viewed, selfInvoked, asked = false, false, false
   local oldView = room().viewCards
   local oldInvoke = room().askToSkillInvoke
@@ -354,7 +354,7 @@ function Testqiao_shu_effects:testKanpoRecordsJinkCancellation()
     room().logic:trigger(fk.TurnEnd, p1, {})
   end)
   lu.assertFalse(asked, "没有手牌可观看时不询问看破")
-  give(p1, "qiao__jink", Card.Heart, 8)
+  give(p1, "ziqiao__jink", Card.Heart, 8)
   inRoom(function()
     room().current = p1
     room().logic:trigger(fk.TurnEnd, p1, {})
@@ -364,21 +364,21 @@ function Testqiao_shu_effects:testKanpoRecordsJinkCancellation()
   lu.assertTrue(viewed)
 end
 
-function Testqiao_shu_effects:testKanpoViewAsAndEndTurnViewAfterRealNullification()
+function Testziqiao_shu_effects:testKanpoViewAsAndEndTurnViewAfterRealNullification()
   local p1, p2, p3 = p(1), p(2), p(3)
   grant(p3, KANPO)
   clearCards(p2)
   clearCards(p3)
   inRoom(function() p2.hp = p2.maxHp end)
-  local dismantle = give(p1, "qiao__dismantlement", Card.Club, 3)
-  give(p1, "qiao__jink", Card.Heart, 8)
-  give(p2, "qiao__jink", Card.Heart, 4)
-  local black = give(p3, "qiao__jink", Card.Spade, 5)
+  local dismantle = give(p1, "ziqiao__dismantlement", Card.Club, 3)
+  give(p1, "ziqiao__jink", Card.Heart, 8)
+  give(p2, "ziqiao__jink", Card.Heart, 4)
+  local black = give(p3, "ziqiao__jink", Card.Spade, 5)
   setPlayPhase(p1)
 
   local skill = Fk.skills[KANPO]
   local converted = skill:viewAs(p3, { black })
-  lu.assertEquals(converted.name, "qiao__nullification")
+  lu.assertEquals(converted.name, "ziqiao__nullification")
   lu.assertFalse(skill:enabledAtResponse(p3, true))
   lu.assertTrue(skill:enabledAtResponse(p3, false))
 
@@ -392,7 +392,7 @@ function Testqiao_shu_effects:testKanpoViewAsAndEndTurnViewAfterRealNullificatio
     })
   end)
   lu.assertEquals(#p2:getCardIds("h"), 1) -- 无懈成功，过河拆桥未结算
-  lu.assertTrue(p3:getMark("qiao__skill_shu011_3-cancelled-turn") > 0)
+  lu.assertTrue(p3:getMark("ziqiao__skill_shu011_3-cancelled-turn") > 0)
 
   local viewed
   local asked = false
@@ -421,13 +421,13 @@ function Testqiao_shu_effects:testKanpoViewAsAndEndTurnViewAfterRealNullificatio
   lu.assertEquals(viewed.cards, p1:getCardIds("h"))
 end
 
-function Testqiao_shu_effects:testShushenEachPointAndFullHpNoRecoverOption()
+function Testziqiao_shu_effects:testShushenEachPointAndFullHpNoRecoverOption()
   local p1, p2 = p(1), p(2)
   grant(p1, SHUSHEN)
   clearCards(p1)
   clearCards(p2)
   inRoom(function() p1.hp = 1; p2.hp = p2.maxHp end)
-  local drawChoice = "#qiao__skill_shu016_1-draw"
+  local drawChoice = "#ziqiao__skill_shu016_1-draw"
   local choiceCount = 0
   local sawRecover = false
   FkTest.setNextReplies(p1, { "1", "1" })
@@ -436,7 +436,7 @@ function Testqiao_shu_effects:testShushenEachPointAndFullHpNoRecoverOption()
     askToChoice = function(self, player, params)
       choiceCount = choiceCount + 1
       for _, c in ipairs(params.choices) do
-        if c == "#qiao__skill_shu016_1-recover" then sawRecover = true end
+        if c == "#ziqiao__skill_shu016_1-recover" then sawRecover = true end
       end
       return drawChoice
     end,
@@ -449,13 +449,13 @@ function Testqiao_shu_effects:testShushenEachPointAndFullHpNoRecoverOption()
   lu.assertEquals(#p2:getCardIds("h"), 2)
 end
 
-function Testqiao_shu_effects:testShenzhiDiscardsAllAndComparesWithHp()
+function Testziqiao_shu_effects:testShenzhiDiscardsAllAndComparesWithHp()
   local p1 = p(1)
   grant(p1, SHENZHI)
   clearCards(p1)
   inRoom(function() p1.hp = 3; p1.maxHp = 4 end)
-  give(p1, "qiao__jink", Card.Spade, 1)
-  give(p1, "qiao__jink", Card.Spade, 2)
+  give(p1, "ziqiao__jink", Card.Spade, 1)
+  give(p1, "ziqiao__jink", Card.Spade, 2)
   FkTest.setNextReplies(p1, { "1" })
   inRoom(function()
     room().logic:trigger(fk.EventPhaseStart, p1, PhaseData:new {
@@ -467,9 +467,9 @@ function Testqiao_shu_effects:testShenzhiDiscardsAllAndComparesWithHp()
 
   -- 3 张手牌、体力 2：弃 3 >= 2，回复 1。
   inRoom(function() p1.hp = 2 end)
-  give(p1, "qiao__jink", Card.Spade, 3)
-  give(p1, "qiao__jink", Card.Spade, 4)
-  give(p1, "qiao__jink", Card.Spade, 5)
+  give(p1, "ziqiao__jink", Card.Spade, 3)
+  give(p1, "ziqiao__jink", Card.Spade, 4)
+  give(p1, "ziqiao__jink", Card.Spade, 5)
   FkTest.setNextReplies(p1, { "1" })
   inRoom(function()
     room().logic:trigger(fk.EventPhaseStart, p1, PhaseData:new {
@@ -480,23 +480,23 @@ function Testqiao_shu_effects:testShenzhiDiscardsAllAndComparesWithHp()
 end
 
 
-function Testqiao_shu_effects:testKuangguDoesNotTriggerWhenIceDamageIsPrevented()
+function Testziqiao_shu_effects:testKuangguDoesNotTriggerWhenIceDamageIsPrevented()
   local from, victim = p(1), p(2)
   grant(from, KUANGGU)
-  give(victim, "qiao__peach", Card.Heart, 3)
+  give(victim, "ziqiao__peach", Card.Heart, 3)
   local hp = victim.hp
   local invoked = 0
   skill_test.withSkillRequests(room(), KUANGGU, {
     askToChoice = function()
       invoked = invoked + 1
-      return "#qiao__skill_shu009_1-draw"
+      return "#ziqiao__skill_shu009_1-draw"
     end,
   }, function()
-    skill_test.withSkillRequests(room(), "qiao_ice_damage_skill", {
+    skill_test.withSkillRequests(room(), "ziqiao_ice_damage_skill", {
       askToSkillInvoke = function() return true end,
     }, function()
       inRoom(function()
-        room():useCard { from = from, tos = { victim }, card = Fk:cloneCard("qiao__ice__slash") }
+        room():useCard { from = from, tos = { victim }, card = Fk:cloneCard("ziqiao__ice__slash") }
       end)
     end)
   end)
@@ -504,14 +504,14 @@ function Testqiao_shu_effects:testKuangguDoesNotTriggerWhenIceDamageIsPrevented(
   lu.assertEquals(invoked, 0)
 end
 
-function Testqiao_shu_effects:testKuangguStillResolvesAfterKillingTarget()
+function Testziqiao_shu_effects:testKuangguStillResolvesAfterKillingTarget()
   local from, victim = p(1), p(2)
   for _, player in ipairs(room().players) do clearCards(player) end
   grant(from, KUANGGU)
   inRoom(function()
     -- 保留敌对角色，避免击杀后先行结束整局而中断后续伤害结算。
     skill_test.installDualGenerals(room(), p(8), {
-      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     room().current = from
     victim.hp = 1
@@ -523,7 +523,7 @@ function Testqiao_shu_effects:testKuangguStillResolvesAfterKillingTarget()
     askToSkillInvoke = function() error("狂骨应直接询问选项") end,
     askToChoice = function()
       invoked = invoked + 1
-      return "#qiao__skill_shu009_1-draw"
+      return "#ziqiao__skill_shu009_1-draw"
     end,
   }, function()
     inRoom(function() room():damage {from = from, to = victim, damage = 1, skillName = "test"} end)
@@ -534,4 +534,4 @@ function Testqiao_shu_effects:testKuangguStillResolvesAfterKillingTarget()
   lu.assertEquals(#from:getCardIds("h"), 1)
 end
 
-return { name = "qiao_shu_effects" }
+return { name = "ziqiao_shu_effects" }

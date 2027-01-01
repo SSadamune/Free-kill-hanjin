@@ -1,20 +1,20 @@
 -- JIN010 伤逝/扼绝、JIN016 复礼/风物的来源与最小主流程定向用例。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local Qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
-local JinDeck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Qianxi = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.shu019_qianxi"
+local JinDeck = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_deck"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 local ReqUseCard = require "ltk.core.request_type.use_card"
 
-local SHANGSHI = "qiao__skill_jin010_1"
-local SHANGSHI_SLASH = "#qiao__skill_jin010_1-slash"
-local SHANGSHI_DRAW = "#qiao__skill_jin010_1-draw"
-local EJUE = "qiao__skill_jin010_2"
-local FULI = "qiao__skill_jin016_1"
+local SHANGSHI = "ziqiao__skill_jin010_1"
+local SHANGSHI_SLASH = "#ziqiao__skill_jin010_1-slash"
+local SHANGSHI_DRAW = "#ziqiao__skill_jin010_1-draw"
+local EJUE = "ziqiao__skill_jin010_2"
+local FULI = "ziqiao__skill_jin016_1"
 
-Testqiao_jin_sources = {}
-Testqiao_jin_sources.tearDown = support.clearRoom
+Testziqiao_jin_sources = {}
+Testziqiao_jin_sources.tearDown = support.clearRoom
 
 local function inRoom(fn)
   local result
@@ -48,12 +48,12 @@ local function give(room, player, specs)
 end
 
 local function prepare(general)
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   inRoom(function() skill_test.installBlankGenerals(room, { "jin", "jin", "wei" }) end)
   inRoom(function()
     skill_test.installDualGenerals(room, room.players[1], {
       main = general,
-      deputy = "qiao_test__jin_2",
+      deputy = "ziqiao_test__jin_2",
       kingdom = "jin",
     })
   end)
@@ -100,8 +100,8 @@ local function withClientRoom(current, fn)
   return clients, clientRoom
 end
 
-function Testqiao_jin_sources:testEjueLosesNamedGeneralSkillAndRaisesDamage()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testEjueLosesNamedGeneralSkillAndRaisesDamage()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, victim = p1(), p2()
   inRoom(function() victim.hp = victim.maxHp end)
   lu.assertTrue(owner:hasSkill(SHANGSHI))
@@ -130,22 +130,22 @@ function Testqiao_jin_sources:testEjueLosesNamedGeneralSkillAndRaisesDamage()
   lu.assertTrue(owner:hasSkill(EJUE))
 end
 
-function Testqiao_jin_sources:testEjueOffersOnlyTheFourGeneralSkillsInTheReportedPair()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testEjueOffersOnlyTheFourGeneralSkillsInTheReportedPair()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, victim = p1(), p2()
-  local ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
-  local commander = "qiao_commander_ability"
+  local ci = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_ci"
+  local commander = "ziqiao_commander_ability"
   local vanguard = "vanguard_skill&"
-  local equip = "qiao__kylin_bow_skill"
-  local taikang = "qiao__skill_em_jin001_1"
+  local equip = "ziqiao__kylin_bow_skill"
+  local taikang = "ziqiao__skill_em_jin001_1"
   inRoom(function()
     skill_test.installDualGenerals(room, owner, {
-      main = "qiao_heg__em_jin001", deputy = "qiao_heg__jin010", kingdom = "jin",
+      main = "ziqiao_heg__em_jin001", deputy = "ziqiao_heg__jin010", kingdom = "jin",
     })
     room:handleAddLoseSkills(owner, ci.SKILL, taikang, false, true)
-    room:handleAddLoseSkills(owner, commander .. "|" .. vanguard, "qiao__general_card_skills_rule", false, true)
-    ci.save(room, owner, { "qiao_heg__jin004" })
-    local bow = room:printCard("qiao__kylin_bow", Card.Heart, 5)
+    room:handleAddLoseSkills(owner, commander .. "|" .. vanguard, "ziqiao__general_card_skills_rule", false, true)
+    ci.save(room, owner, { "ziqiao_heg__jin004" })
+    local bow = room:printCard("ziqiao__kylin_bow", Card.Heart, 5)
     room:moveCardTo(bow, Card.PlayerEquip, owner, fk.ReasonJustMove)
   end)
   for _, name in ipairs({ ci.SKILL, ci.CONSUME, commander, vanguard, equip }) do
@@ -164,16 +164,16 @@ function Testqiao_jin_sources:testEjueOffersOnlyTheFourGeneralSkillsInTheReporte
 
   lu.assertNotNil(options)
   lu.assertEquals(table.map(options, function(label) return label:match("^%[%d+%] (.-)（") end), {
-    Fk:translate(taikang), Fk:translate("qiao__skill_em_jin001_2"),
-    Fk:translate("qiao__skill_em_jin001_3"), Fk:translate(SHANGSHI),
+    Fk:translate(taikang), Fk:translate("ziqiao__skill_em_jin001_2"),
+    Fk:translate("ziqiao__skill_em_jin001_3"), Fk:translate(SHANGSHI),
   })
 end
 
-function Testqiao_jin_sources:testEjueLosesOneRetinueSkillSourceAtATime()
-  local room, owner, victim, other = prepare("qiao_heg__jin010"), p1(), p2(), p3()
-  local retinues = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
-  local sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
-  local general, skill = "qiao_heg__retinue_bingzhou_langqi", "qiao__retinue_skill_bingzhou_langqi"
+function Testziqiao_jin_sources:testEjueLosesOneRetinueSkillSourceAtATime()
+  local room, owner, victim, other = prepare("ziqiao_heg__jin010"), p1(), p2(), p3()
+  local retinues = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
+  local sources = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instance_sources"
+  local general, skill = "ziqiao_heg__retinue_bingzhou_langqi", "ziqiao__retinue_skill_bingzhou_langqi"
   inRoom(function()
     room:changeHero(owner, general, false, true, false, false, false)
     room:setPlayerMark(owner, "__heg_deputy", general)
@@ -211,11 +211,11 @@ function Testqiao_jin_sources:testEjueLosesOneRetinueSkillSourceAtATime()
   lu.assertEquals(retinues.publicInstances(owner), {})
 end
 
-function Testqiao_jin_sources:testEjueCanLoseAGrantedGeneralSkill()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testEjueCanLoseAGrantedGeneralSkill()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, victim = p1(), p2()
-  local direct = "qiao__skill_han001_1"
-  local derived = "qiao__skill_jin001_2"
+  local direct = "ziqiao__skill_han001_1"
+  local derived = "ziqiao__skill_jin001_2"
   local startedHp = victim.hp
   inRoom(function()
     room:handleAddLoseSkills(owner, direct, nil, false, true)
@@ -244,15 +244,15 @@ function Testqiao_jin_sources:testEjueCanLoseAGrantedGeneralSkill()
   lu.assertEquals(victim.hp, startedHp - 2)
 end
 
-function Testqiao_jin_sources:testShangshiDrawsToLostHpAtAnotherFinishPhase()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testShangshiDrawsToLostHpAtAnotherFinishPhase()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, target = p1(), p2()
   inRoom(function()
     owner.maxHp = 4
     owner.hp = 2
   end)
-  give(room, owner, { { "qiao__jink" } })
-  give(room, target, { { "qiao__peach" }, { "qiao__peach" } })
+  give(room, owner, { { "ziqiao__jink" } })
+  give(room, target, { { "ziqiao__peach" }, { "ziqiao__peach" } })
 
   FkTest.setNextReplies(owner, { { SHANGSHI_DRAW } })
   skill_test.withSkillRequests(room, SHANGSHI, {
@@ -273,8 +273,8 @@ function Testqiao_jin_sources:testShangshiDrawsToLostHpAtAnotherFinishPhase()
   lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_sources:testHiddenFuliCannotOfferExtraDrawToAlly()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testHiddenFuliCannotOfferExtraDrawToAlly()
+  local room = prepare("ziqiao_heg__jin016")
   local owner, ally = p1(), p2()
   local asked = {}
   inRoom(function()
@@ -299,15 +299,15 @@ function Testqiao_jin_sources:testHiddenFuliCannotOfferExtraDrawToAlly()
   lu.assertEquals(owner.general, "anjiang")
 end
 
-function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
+  local room = prepare("ziqiao_heg__jin016")
   local zhangHua, drawer = p1(), p2()
   local sendLog, invocations, asked = room.sendLog, {}, nil
   room.sendLog = function(self, log, ...)
     if log.type == "#InvokeSkill" then
       local sk = Fk.skills[log.arg]
       local name = sk and sk:getSkeleton().name
-      if name == FULI or name == "qiao__jin_sources_rule" then
+      if name == FULI or name == "ziqiao__jin_sources_rule" then
         table.insert(invocations, { name, log.from })
       end
     end
@@ -339,7 +339,7 @@ function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
   lu.assertFalse(drawer:hasSkill(FULI))
   lu.assertNotNil(shown)
   lu.assertTrue(table.contains(zhangHua:getCardIds("h"), shown))
-  lu.assertEquals(drawer:getMark("qiao_jin016_1_suit" .. Fk:getCardById(shown).suit .. "-turn"), 1)
+  lu.assertEquals(drawer:getMark("ziqiao_jin016_1_suit" .. Fk:getCardById(shown).suit .. "-turn"), 1)
   withClientRoom(room, function(clients)
     local player = clients[2]
     local state = table.find(SkillStatus.forPlayer(player), function(entry) return entry.id == "fuli" end)
@@ -350,8 +350,8 @@ function Testqiao_jin_sources:testFuliDrawsExtraThenGivesShownCardAndMarksSuit()
   end)
 end
 
-function Testqiao_jin_sources:testFengwuClientCanUseWithoutPlayerRoom()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testFengwuClientCanUseWithoutPlayerRoom()
+  local room = prepare("ziqiao_heg__jin016")
   inRoom(function() p1().phase = Player.Play end)
 
   withClientRoom(room, function(clients)
@@ -359,24 +359,24 @@ function Testqiao_jin_sources:testFengwuClientCanUseWithoutPlayerRoom()
     lu.assertNil(me.room)
     lu.assertEquals(me.class.name, "ClientPlayer")
     local handler = ReqPlayCard:new(me)
-    handler.skill_name = "qiao__skill_jin016_2"
+    handler.skill_name = "ziqiao__skill_jin016_2"
     handler:setup()
-    lu.assertTrue(handler:skillButtonValidity("qiao__skill_jin016_2"))
+    lu.assertTrue(handler:skillButtonValidity("ziqiao__skill_jin016_2"))
     handler:_finish()
   end)
 end
 
-function Testqiao_jin_sources:testFengwuFreeUseHidesPassiveCardsAndRejectsInjectedJink()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testFengwuFreeUseHidesPassiveCardsAndRejectsInjectedJink()
+  local room = prepare("ziqiao_heg__jin016")
   local owner, user = p1(), p2()
   inRoom(function() owner.hp = owner.maxHp end)
-  local jink = give(room, user, { { "qiao__jink", Card.Spade, 6 } })[1]
+  local jink = give(room, user, { { "ziqiao__jink", Card.Spade, 6 } })[1]
   local equip = give(room, user, { { "qinggang_sword", Card.Diamond, 4 } })[1]
   local ownerHand, userHand = #owner:getCardIds("h"), #user:getCardIds("h")
 
   -- 风物请求：目标回复一张【闪】（无响应时机），服务端必须拒绝并视为放弃。
   local captured
-  skill_test.withSkillRequests(room, "qiao__skill_jin016_2", {
+  skill_test.withSkillRequests(room, "ziqiao__skill_jin016_2", {
     askToUseCard = function(self, player, params, original)
       captured = params
       return original(self, player, params)
@@ -384,7 +384,7 @@ function Testqiao_jin_sources:testFengwuFreeUseHidesPassiveCardsAndRejectsInject
   }, function()
     FkTest.setNextReplies(user, { FkTest.ReplyCard(Fk:getCardById(jink, true), {}) })
     runPlayPhase(room, owner, {
-      FkTest.ReplyUseSkill("qiao__skill_jin016_2", { user }, {}),
+      FkTest.ReplyUseSkill("ziqiao__skill_jin016_2", { user }, {}),
     })
   end)
 
@@ -414,14 +414,14 @@ function Testqiao_jin_sources:testFengwuFreeUseHidesPassiveCardsAndRejectsInject
 end
 
 local function checkFengwuSlashQuota(ordinaryFirst)
-  local room = prepare("qiao_heg__jin016")
+  local room = prepare("ziqiao_heg__jin016")
   local owner, target = p1(), p2()
-  local skillName = "qiao__skill_jin016_2"
+  local skillName = "ziqiao__skill_jin016_2"
   local ordinary, extra = table.unpack(give(room, owner, {
-    { "qiao__slash", Card.Spade, 5 }, { "qiao__slash", Card.Heart, 7 },
+    { "ziqiao__slash", Card.Spade, 5 }, { "ziqiao__slash", Card.Heart, 7 },
   }))
   local selectable
-  local probe = fk.CreateSkill { name = "#qiao_test_fengwu_slash_request" }
+  local probe = fk.CreateSkill { name = "#ziqiao_test_fengwu_slash_request" }
   probe:addEffect(fk.AskForCardUse, {
     global = true,
     can_refresh = function(self, event, who, player, data)
@@ -460,16 +460,16 @@ local function checkFengwuSlashQuota(ordinaryFirst)
   lu.assertEquals(target.hp, 2)
 end
 
-function Testqiao_jin_sources:testFengwuCanUseSlashAfterOrdinarySlash()
+function Testziqiao_jin_sources:testFengwuCanUseSlashAfterOrdinarySlash()
   checkFengwuSlashQuota(true)
 end
 
-function Testqiao_jin_sources:testFengwuSlashLeavesOrdinaryQuotaAvailable()
+function Testziqiao_jin_sources:testFengwuSlashLeavesOrdinaryQuotaAvailable()
   checkFengwuSlashQuota(false)
 end
 
-function Testqiao_jin_sources:testFengwuThirdSuitThenFourthDrawsAndRecovers()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testFengwuThirdSuitThenFourthDrawsAndRecovers()
+  local room = prepare("ziqiao_heg__jin016")
   local owner, user, other = p1(), p2(), p3()
   inRoom(function() owner.hp = owner.maxHp - 1 end)
   local spade = give(room, user, { { "jueying", Card.Spade, 1 } })[1]
@@ -496,18 +496,18 @@ function Testqiao_jin_sources:testFengwuThirdSuitThenFourthDrawsAndRecovers()
   local hp, hand = owner.hp, #owner:getCardIds("h")
   FkTest.setNextReplies(user, { FkTest.ReplyCard(Fk:getCardById(diamond), { user }) })
   runPlayPhase(room, owner, {
-    FkTest.ReplyUseSkill("qiao__skill_jin016_2", { user }, {}),
+    FkTest.ReplyUseSkill("ziqiao__skill_jin016_2", { user }, {}),
   })
 
   lu.assertEquals(owner.hp, hp + 1)
   lu.assertEquals(#owner:getCardIds("h"), hand + 2)
 end
 
-function Testqiao_jin_sources:testEjueLostCardSkillDoesNotReturnAfterExchange()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testEjueLostCardSkillDoesNotReturnAfterExchange()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, other = p1(), p2()
-  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-  local Duanchang = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
+  local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+  local Duanchang = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
   inRoom(function() Duanchang.loseCardSkill(room, owner, false, SHANGSHI) end)
   lu.assertFalse(owner:hasSkill(SHANGSHI))
 
@@ -518,11 +518,11 @@ function Testqiao_jin_sources:testEjueLostCardSkillDoesNotReturnAfterExchange()
   lu.assertFalse(other:hasSkill(SHANGSHI))
 end
 
-function Testqiao_jin_sources:testExtraSkillLossDoesNotTravelWithExchange()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testExtraSkillLossDoesNotTravelWithExchange()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, other = p1(), p2()
-  local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-  local EXTRA = "qiao__skill_han001_1"
+  local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+  local EXTRA = "ziqiao__skill_han001_1"
   inRoom(function() room:handleAddLoseSkills(owner, EXTRA, nil, true, false) end)
   lu.assertTrue(owner:hasSkill(EXTRA))
 
@@ -537,10 +537,10 @@ function Testqiao_jin_sources:testExtraSkillLossDoesNotTravelWithExchange()
   lu.assertFalse(owner:hasSkill(EXTRA))
 end
 
-function Testqiao_jin_sources:testShangshiDrawToSmallerHandSizeStillCounts()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testShangshiDrawToSmallerHandSizeStillCounts()
+  local room = prepare("ziqiao_heg__jin010")
   local owner = p1()
-  local cards = give(room, owner, { { "qiao__jink" }, { "qiao__slash" } })
+  local cards = give(room, owner, { { "ziqiao__jink" }, { "ziqiao__slash" } })
   FkTest.setNextReplies(owner, { { SHANGSHI_DRAW } })
   inRoom(function()
     owner.hp = owner.maxHp - 1
@@ -551,14 +551,14 @@ function Testqiao_jin_sources:testShangshiDrawToSmallerHandSizeStillCounts()
   lu.assertEquals(owner:getCardIds("h"), cards)
 end
 
-function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCancellation()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCancellation()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, target = p1(), p2()
   inRoom(function()
     owner.maxHp = 4
     owner.hp = 4
   end)
-  give(room, target, { { "qiao__peach" } })
+  give(room, target, { { "ziqiao__peach" } })
   local hp = target.hp
   local requests = 0
 
@@ -580,8 +580,8 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
   lu.assertEquals(#owner:getCardIds("h"), 0)
   lu.assertEquals(owner:usedSkillTimes(SHANGSHI, Player.HistoryGame), 0)
 
-  local materials = give(room, owner, { { "qiao__jink" } })
-  give(room, target, { { "qiao__peach" } })
+  local materials = give(room, owner, { { "ziqiao__jink" } })
+  give(room, target, { { "ziqiao__peach" } })
   skill_test.withSkillRequests(room, SHANGSHI, {
     askToChoice = function(_, _, params)
       lu.assertEquals(params.choices, { SHANGSHI_DRAW })
@@ -624,17 +624,17 @@ function Testqiao_jin_sources:testShangshiRequiresHandMaterialAndDoesNotCountCan
 end
 
 local function checkShangshiCarriage(withHand)
-  local room = prepare("qiao_heg__jin010")
+  local room = prepare("ziqiao_heg__jin010")
   local owner, target = p1(), p2()
-  local cards = withHand and give(room, owner, { { "qiao__jink" } }) or {}
+  local cards = withHand and give(room, owner, { { "ziqiao__jink" } }) or {}
   -- 若把“辎”计入手牌，双方手牌数就会相等，第一项会被错误禁用。
-  give(room, target, { { "qiao__peach" } })
-  if withHand then give(room, target, { { "qiao__peach" } }) end
+  give(room, target, { { "ziqiao__peach" } })
+  if withHand then give(room, target, { { "ziqiao__peach" } }) end
   local stored
   inRoom(function()
-    local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
+    local ox = room:printCard("ziqiao__wooden_ox", Card.Diamond, 5)
     room:moveCardIntoEquip(owner, ox.id, "test", true, owner)
-    stored = room:printCard("qiao__slash", Card.Club, 7).id
+    stored = room:printCard("ziqiao__slash", Card.Club, 7).id
     owner:addToPile("$sa_carriage", { stored }, false, "test")
     target.phase = Player.Finish
   end)
@@ -664,25 +664,25 @@ local function checkShangshiCarriage(withHand)
   for _, id in ipairs(cards) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
 end
 
-function Testqiao_jin_sources:testShangshiUsesCarriageWithoutHandCards()
+function Testziqiao_jin_sources:testShangshiUsesCarriageWithoutHandCards()
   checkShangshiCarriage(false)
 end
 
-function Testqiao_jin_sources:testShangshiCombinesCarriageAndHand()
+function Testziqiao_jin_sources:testShangshiCombinesCarriageAndHand()
   checkShangshiCarriage(true)
 end
 
-function Testqiao_jin_sources:testShangshiCanUseTwoCardsWhenSingleSuitIsProhibited()
-  local room = prepare("qiao_heg__jin010")
+function Testziqiao_jin_sources:testShangshiCanUseTwoCardsWhenSingleSuitIsProhibited()
+  local room = prepare("ziqiao_heg__jin010")
   local owner, target = p1(), p2()
-  local materials = give(room, owner, { { "qiao__jink" }, { "qiao__jink" } })
-  give(room, target, { { "qiao__peach" }, { "qiao__peach" }, { "qiao__peach" } })
+  local materials = give(room, owner, { { "ziqiao__jink" }, { "ziqiao__jink" } })
+  give(room, target, { { "ziqiao__peach" }, { "ziqiao__peach" }, { "ziqiao__peach" } })
   local hp = target.hp
   FkTest.setNextReplies(owner, { { SHANGSHI_SLASH }, FkTest.ReplyChooseCards(materials), "" })
   inRoom(function()
     target.phase = Player.Finish
     JinDeck.banSuit(room, owner, Card.Spade)
-    local single = Fk:cloneCard("qiao__ice__slash")
+    local single = Fk:cloneCard("ziqiao__ice__slash")
     single:addSubcard(materials[1])
     lu.assertTrue(owner:prohibitUse(single))
     room.logic:trigger(fk.EventPhaseStart, target, { phase = Player.Finish })
@@ -691,8 +691,8 @@ function Testqiao_jin_sources:testShangshiCanUseTwoCardsWhenSingleSuitIsProhibit
   lu.assertEquals(#owner:getCardIds("h"), 0)
 end
 
-function Testqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
+  local room = prepare("ziqiao_heg__jin016")
   local owner, drawer = p1(), p2()
   local asked, shown = {}, nil
   inRoom(function()
@@ -719,7 +719,7 @@ function Testqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
       GameEvent.Phase:create(PhaseData:new { who = drawer, phase = Player.Draw }):exec()
     end)
     room.doBroadcastNotify = broadcast
-    lu.assertEquals(logs, {{"#InvokeSkillQiaoOther", drawer.id, {owner.id}}})
+    lu.assertEquals(logs, {{"#InvokeSkillZiqiaoOther", drawer.id, {owner.id}}})
   end)
   lu.assertEquals(asked, { "#" .. FULI .. "-invoke:" .. drawer.id, "#" .. FULI .. "-invoke:" .. owner.id })
   lu.assertEquals(drawer:usedSkillTimes(FULI, Player.HistoryGame), 1)
@@ -728,8 +728,8 @@ function Testqiao_jin_sources:testFuliDecliningOneSourceDoesNotCancelAnother()
   lu.assertIs(room:getCardOwner(shown), owner)
 end
 
-function Testqiao_jin_sources:testFuliPromiseStillResolvesAfterSkillLost()
-  local room = prepare("qiao_heg__jin016")
+function Testziqiao_jin_sources:testFuliPromiseStillResolvesAfterSkillLost()
+  local room = prepare("ziqiao_heg__jin016")
   local zhangHua, drawer = p1(), p2()
   local shown
   skill_test.withSkillRequests(room, FULI, {
@@ -753,7 +753,7 @@ function Testqiao_jin_sources:testFuliPromiseStillResolvesAfterSkillLost()
 
   lu.assertNotNil(shown)
   lu.assertTrue(table.contains(zhangHua:getCardIds("h"), shown))
-  lu.assertEquals(drawer:getMark("qiao_jin016_1_suit" .. Fk:getCardById(shown).suit .. "-turn"), 1)
+  lu.assertEquals(drawer:getMark("ziqiao_jin016_1_suit" .. Fk:getCardById(shown).suit .. "-turn"), 1)
 end
 
-return { name = "qiao_jin_sources" }
+return { name = "ziqiao_jin_sources" }

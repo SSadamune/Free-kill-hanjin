@@ -1,11 +1,11 @@
 -- 于吉：重复花色收牌、真实取消唯一目标及失技清理。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
-local SKILL, PILE = "qiao__skill_qun011_1", "qiao_yuji_sorcery"
+local SKILL, PILE = "ziqiao__skill_qun011_1", "ziqiao_yuji_sorcery"
 local function inRoom(fn) FkTest.runInRoom(fn) end
-Testqiao_yuji = {
+Testziqiao_yuji = {
   setup = function()
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function()
       fixture.installBlankGenerals(room, {"qun","qun","qun","qun","wei","wei","wei","wei"})
       room:handleAddLoseSkills(room.players[1], SKILL, nil, false, true)
@@ -17,13 +17,13 @@ Testqiao_yuji = {
   end,
   tearDown = support.clearRoom,
 }
-function Testqiao_yuji:testSameSuitAcceptedAndLossClearsPile()
+function Testziqiao_yuji:testSameSuitAcceptedAndLossClearsPile()
   local room = FkTest.room
   local me, target = room.players[1], room.players[2]
   local cards = {}
   inRoom(function()
     for i=1,2 do
-      local card=room:printCard("qiao__jink",Card.Heart,i)
+      local card=room:printCard("ziqiao__jink",Card.Heart,i)
       room:obtainCard(me,card,false,fk.ReasonJustMove)
       table.insert(cards,card.id)
     end
@@ -43,14 +43,14 @@ function Testqiao_yuji:testSameSuitAcceptedAndLossClearsPile()
   lu.assertEquals(#me:getPile(PILE),0)
   for _,id in ipairs(cards) do lu.assertEquals(room:getCardArea(id),Card.DiscardPile) end
 end
-function Testqiao_yuji:testCancelsRealSingleTargetSlash()
+function Testziqiao_yuji:testCancelsRealSingleTargetSlash()
   local room=FkTest.room
   local me,target,enemy=room.players[1],room.players[2],room.players[5]
   local token,slash
   inRoom(function()
-    token=room:printCard("qiao__jink",Card.Club,2).id
+    token=room:printCard("ziqiao__jink",Card.Club,2).id
     room:obtainCard(me, token, false, fk.ReasonJustMove)
-    slash=room:printCard("qiao__slash",Card.Spade,3)
+    slash=room:printCard("ziqiao__slash",Card.Spade,3)
     room:obtainCard(enemy,slash,false,fk.ReasonJustMove)
   end)
   fixture.withSkillRequests(room, SKILL, {
@@ -70,14 +70,14 @@ function Testqiao_yuji:testCancelsRealSingleTargetSlash()
 end
 local function makeTwoQianhuanSources()
   local room, owner, other = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
-  local general, grant = "qiao_heg__qun011", "qiao__skill_qun012_2"
+  local general, grant = "ziqiao_heg__qun011", "ziqiao__skill_qun012_2"
   local printed, granted
   inRoom(function()
     room:handleAddLoseSkills(owner, "-" .. SKILL, nil, false, true)
-    fixture.installDualGenerals(room, owner, { main = general, deputy = "qiao_test__qun_2", kingdom = "qun" })
+    fixture.installDualGenerals(room, owner, { main = general, deputy = "ziqiao_test__qun_2", kingdom = "qun" })
     owner:addSkill(SKILL, grant)
-    printed = room:printCard("qiao__peach", Card.Heart, 3).id
-    granted = room:printCard("qiao__jink", Card.Club, 4).id
+    printed = room:printCard("ziqiao__peach", Card.Heart, 3).id
+    granted = room:printCard("ziqiao__jink", Card.Club, 4).id
     room:obtainCard(owner, printed, false, fk.ReasonJustMove)
     room:obtainCard(owner, granted, false, fk.ReasonJustMove)
   end)
@@ -96,9 +96,9 @@ local function makeTwoQianhuanSources()
   return room, owner, other, grant, printed, granted
 end
 
-function Testqiao_yuji:testExchangeMovesOnlyPrintedQianhuan()
+function Testziqiao_yuji:testExchangeMovesOnlyPrintedQianhuan()
   local room, owner, other, grant, printed, granted = makeTwoQianhuanSources()
-  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+  local exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
   inRoom(function()
     assert(exchange.exchange(room, { player = owner, isDeputy = false }, { player = other, isDeputy = false }))
   end)
@@ -109,7 +109,7 @@ function Testqiao_yuji:testExchangeMovesOnlyPrintedQianhuan()
   lu.assertEquals(other:getPile(PILE), { printed })
 end
 
-function Testqiao_yuji:testCardAndDirectQianhuanRemainIndependent()
+function Testziqiao_yuji:testCardAndDirectQianhuanRemainIndependent()
   local room, owner, _, grant, printed, granted = makeTwoQianhuanSources()
   inRoom(function()
     room:invalidateSkill(owner, SKILL)
@@ -118,7 +118,7 @@ function Testqiao_yuji:testCardAndDirectQianhuanRemainIndependent()
     owner:hideGeneral(false)
     lu.assertEquals(owner:getPile(PILE), { printed, granted })
     owner:revealGeneral(false)
-    local loss = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
+    local loss = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
     assert(loss.loseCardSkill(room, owner, false, SKILL))
   end)
   lu.assertEquals(owner:getPile(PILE), { granted })
@@ -127,7 +127,7 @@ function Testqiao_yuji:testCardAndDirectQianhuanRemainIndependent()
   lu.assertEquals(room:getCardArea(granted), Card.DiscardPile)
 end
 
-function Testqiao_yuji:testRevokingParentDiscardsOnlyItsQianhuanCards()
+function Testziqiao_yuji:testRevokingParentDiscardsOnlyItsQianhuanCards()
   local room, owner, _, parent, printed, granted = makeTwoQianhuanSources()
   inRoom(function()
     room:handleAddLoseSkills(owner, parent, nil, false, true)
@@ -138,13 +138,13 @@ function Testqiao_yuji:testRevokingParentDiscardsOnlyItsQianhuanCards()
   lu.assertTrue(owner:hasSkill(SKILL))
 end
 
-function Testqiao_yuji:testWithdrawingDirectGrantWhileYujiIsHidden()
+function Testziqiao_yuji:testWithdrawingDirectGrantWhileYujiIsHidden()
   local room, owner, donor = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
-  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-  local sources = require "packages.qiao.pkg.qiao_mode.rules.skill_sources"
+  local exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+  local sources = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.skill_sources"
   inRoom(function()
     fixture.installDualGenerals(room, donor, {
-      main = "qiao_heg__qun011", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_heg__qun011", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     assert(exchange.exchange(room, { player = owner, isDeputy = false }, { player = donor, isDeputy = false }))
     owner:hideGeneral(false)
@@ -158,12 +158,12 @@ end
 
 local function checkIndependentGrants(prepare, removePrinted)
   local room, owner, ally = FkTest.room, FkTest.room.players[1], FkTest.room.players[3]
-  local general = "qiao_heg__qun011"
+  local general = "ziqiao_heg__qun011"
   local ids = {}
   inRoom(function()
     prepare(room, owner, general)
     for value = 1, 3 do
-      ids[value] = room:printCard("qiao__jink", Card.Heart, value).id
+      ids[value] = room:printCard("ziqiao__jink", Card.Heart, value).id
     end
     room:obtainCard(owner, ids, false, fk.ReasonJustMove)
   end)
@@ -189,29 +189,29 @@ end
 
 local function receiveYuji(room, owner, general)
   local donor = room.players[2]
-  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-  fixture.installDualGenerals(room, donor, { main = general, deputy = "qiao_test__qun_2", kingdom = "qun" })
+  local exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+  fixture.installDualGenerals(room, donor, { main = general, deputy = "ziqiao_test__qun_2", kingdom = "qun" })
   assert(exchange.exchange(room, { player = owner, isDeputy = false }, { player = donor, isDeputy = false }))
 end
 
 local function removeYuji(room, owner)
   require("packages.hegemony.util").removeGeneral(owner, false)
-  lu.assertNotEquals(owner.general, "qiao_heg__qun011")
+  lu.assertNotEquals(owner.general, "ziqiao_heg__qun011")
 end
 
-function Testqiao_yuji:testUninvokedDirectGrantSurvivesReceivingAndLosingPrintedSkill()
+function Testziqiao_yuji:testUninvokedDirectGrantSurvivesReceivingAndLosingPrintedSkill()
   checkIndependentGrants(receiveYuji, function(room, owner)
-    assert(require("packages.qiao.pkg.qiao_mode.rules.qun_duanchang").loseCardSkill(room, owner, false, SKILL))
+    assert(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang").loseCardSkill(room, owner, false, SKILL))
   end)
 end
 
-function Testqiao_yuji:testRemovingYujiKeepsEarlierDirectGrant()
+function Testziqiao_yuji:testRemovingYujiKeepsEarlierDirectGrant()
   checkIndependentGrants(receiveYuji, removeYuji)
 end
 
-function Testqiao_yuji:testRemovingYujiAfterPermanentLossKeepsDirectGrant()
+function Testziqiao_yuji:testRemovingYujiAfterPermanentLossKeepsDirectGrant()
   checkIndependentGrants(receiveYuji, function(room, owner)
-    local loss = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
+    local loss = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
     assert(loss.loseCardSkill(room, owner, false, SKILL))
     removeYuji(room, owner)
   end)
@@ -219,17 +219,17 @@ end
 
 local function showYujiFirst(room, owner, general)
   room:handleAddLoseSkills(owner, "-" .. SKILL, nil, false, true)
-  fixture.installDualGenerals(room, owner, { main = general, deputy = "qiao_test__qun_2", kingdom = "qun" })
+  fixture.installDualGenerals(room, owner, { main = general, deputy = "ziqiao_test__qun_2", kingdom = "qun" })
 end
 
-function Testqiao_yuji:testRoomGrantsQianhuanAfterShowingYuji()
+function Testziqiao_yuji:testRoomGrantsQianhuanAfterShowingYuji()
   checkIndependentGrants(function(room, owner, general)
     showYujiFirst(room, owner, general)
     room:handleAddLoseSkills(owner, SKILL, nil, false, true)
   end, removeYuji)
 end
 
-function Testqiao_yuji:testPlayerGrantsQianhuanAfterShowingYuji()
+function Testziqiao_yuji:testPlayerGrantsQianhuanAfterShowingYuji()
   checkIndependentGrants(function(room, owner, general)
     showYujiFirst(room, owner, general)
     owner:addSkill(SKILL)
@@ -237,4 +237,4 @@ function Testqiao_yuji:testPlayerGrantsQianhuanAfterShowingYuji()
   end, removeYuji)
 end
 
-return {name="qiao_yuji"}
+return {name="ziqiao_yuji"}

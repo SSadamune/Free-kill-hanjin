@@ -6,7 +6,7 @@
 
 ## 烈戎
 
-- **标识与依据** · 牵弘（JIN022B，势包），运行时 ID `qiao__skill_jin022b_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_jin022b_1.lua)和[逐将规则](../../../../rules/generals/jin022b-qianhong.md)。
+- **标识与依据** · 牵弘（JIN022B，势包），运行时 ID `ziqiao__skill_jin022b_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_jin022b_1.lua)和[逐将规则](../../../../rules/generals/jin022b-qianhong.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L1958)。
 
@@ -24,7 +24,7 @@
 
 ## 勤边
 
-- **标识与依据** · 牵弘（JIN022B，势包），运行时 ID `qiao__skill_jin022b_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_jin022b_2.lua)和[逐将规则](../../../../rules/generals/jin022b-qianhong.md)。
+- **标识与依据** · 牵弘（JIN022B，势包），运行时 ID `ziqiao__skill_jin022b_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_jin022b_2.lua)和[逐将规则](../../../../rules/generals/jin022b-qianhong.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L1959)。
 

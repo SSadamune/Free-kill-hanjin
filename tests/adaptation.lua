@@ -1,27 +1,27 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
 local H = require "packages.hegemony.util"
-local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
-Testqiao_adaptation = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
+Testziqiao_adaptation = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
 local function use(entries)
   local room = FkTest.room
-  local card = Fk:cloneCard("qiao_test__blank_basic")
+  local card = Fk:cloneCard("ziqiao_test__blank_basic")
   A.setCardEntries(card, entries)
   return UseCardData:new { from = room.players[1], tos = { room.players[2] }, card = card, extra_data = {} }
 end
 
-function Testqiao_adaptation:testChoiceRequestsKeepTheirNativePresentation()
-  local client = QiaoClient:new(ClientInstance.client)
+function Testziqiao_adaptation:testChoiceRequestsKeepTheirNativePresentation()
+  local client = ZiqiaoClient:new(ClientInstance.client)
   FkTest.runInRoom(function()
     local function expectPresentation(command, request, presentation)
       local events = {}
       client.client = { notifyUI = function(_, name, data) table.insert(events, { name, data }) end }
       client:notifyUI(command, request)
       lu.assertEquals(events, {
-        { "QiaoPromptSkipOffer", false },
+        { "ZiqiaoPromptSkipOffer", false },
         { presentation, request },
       })
     end
@@ -31,8 +31,8 @@ function Testqiao_adaptation:testChoiceRequestsKeepTheirNativePresentation()
     expectPresentation("AskForChoices", choiceRequest, "AskForChoices")
 
     local compact = { { "attack", "Cancel" }, { "attack", "draw", "Cancel" },
-      { 1, 1 }, true, "qiao__skill_jin010_1", "", false, true }
-    expectPresentation("AskForChoices", compact, "QiaoSingleChoice")
+      { 1, 1 }, true, "ziqiao__skill_jin010_1", "", false, true }
+    expectPresentation("AskForChoices", compact, "ZiqiaoSingleChoice")
 
     local multiple = { compact[1], compact[2], { 1, 2 }, true, "test", "", false, false }
     expectPresentation("AskForChoices", multiple, "AskForChoices")
@@ -43,14 +43,14 @@ function Testqiao_adaptation:testChoiceRequestsKeepTheirNativePresentation()
   end)
 end
 
-function Testqiao_adaptation:testVirtualCardWithExplicitConditionsIsAnAdaptationCard()
+function Testziqiao_adaptation:testVirtualCardWithExplicitConditionsIsAnAdaptationCard()
   local data = use({ { condition = "zhuzhan", effect = "execute_both" } })
   lu.assertTrue(data.card:isVirtual())
   lu.assertTrue(A.isAdaptationCard(data.card, data))
-  lu.assertFalse(A.isAdaptationCard(Fk:cloneCard("qiao_test__blank_basic")))
+  lu.assertFalse(A.isAdaptationCard(Fk:cloneCard("ziqiao_test__blank_basic")))
 end
 
-function Testqiao_adaptation:testRichIncludesTiesAndCanquRequiresExactlyOneHp()
+function Testziqiao_adaptation:testRichIncludesTiesAndCanquRequiresExactlyOneHp()
   local data = use({})
   lu.assertTrue(A.snapshot(FkTest.room, data).fujia)
   data.from.hp = 1
@@ -59,7 +59,7 @@ function Testqiao_adaptation:testRichIncludesTiesAndCanquRequiresExactlyOneHp()
   lu.assertFalse(A.snapshot(FkTest.room, data).canqu)
 end
 
-function Testqiao_adaptation:testGujunRequiresKnownKingdomAndNoOtherLivingMember()
+function Testziqiao_adaptation:testGujunRequiresKnownKingdomAndNoOtherLivingMember()
   local data = use({})
   lu.assertFalse(A.snapshot(FkTest.room, data).gujun)
   data.from.kingdom = "han"
@@ -68,7 +68,7 @@ function Testqiao_adaptation:testGujunRequiresKnownKingdomAndNoOtherLivingMember
   lu.assertFalse(A.snapshot(FkTest.room, data).gujun)
 end
 
-function Testqiao_adaptation:testIndependentWildsUsePublicSeatIdentity()
+function Testziqiao_adaptation:testIndependentWildsUsePublicSeatIdentity()
   local room = FkTest.room
   local first, second = room.players[1], room.players[2]
   FkTest.runInRoom(function()
@@ -97,7 +97,7 @@ function Testqiao_adaptation:testIndependentWildsUsePublicSeatIdentity()
   end)
 end
 
-function Testqiao_adaptation:testSatisfiedNonTargetEffectsAreForcedAndIndependent()
+function Testziqiao_adaptation:testSatisfiedNonTargetEffectsAreForcedAndIndependent()
   local data = use({ {condition="fujia",effect="damage"}, {condition="canqu",effect="damage"} })
   data.from.hp = 1
   FkTest.runInRoom(function() A.prepare(FkTest.room, data); A.resolve(FkTest.room, data) end)
@@ -105,7 +105,7 @@ function Testqiao_adaptation:testSatisfiedNonTargetEffectsAreForcedAndIndependen
   lu.assertEquals(A.getResult(data).triggered_count, 2)
 end
 
-function Testqiao_adaptation:testSingleIgnoreCannotEnableTwoFailedConditions()
+function Testziqiao_adaptation:testSingleIgnoreCannotEnableTwoFailedConditions()
   local data = use({ {id="one",condition="canqu",effect="damage"}, {id="two",condition="kongchao",effect="damage"} })
   A.grantIgnore(data, "test_source", "one")
   FkTest.runInRoom(function() A.prepare(FkTest.room, data); A.resolve(FkTest.room, data) end)
@@ -113,7 +113,7 @@ function Testqiao_adaptation:testSingleIgnoreCannotEnableTwoFailedConditions()
   lu.assertEquals(A.getResult(data).triggered_count, 1)
 end
 
-function Testqiao_adaptation:testTwoIgnoreSourcesCanEnableTwoEntries()
+function Testziqiao_adaptation:testTwoIgnoreSourcesCanEnableTwoEntries()
   local data = use({ {id="one",condition="canqu",effect="damage"}, {id="two",condition="kongchao",effect="damage"} })
   A.grantIgnore(data, "first_source", "one")
   A.grantIgnore(data, "second_source", "two")
@@ -121,7 +121,7 @@ function Testqiao_adaptation:testTwoIgnoreSourcesCanEnableTwoEntries()
   lu.assertEquals(data.additionalDamage, 2)
 end
 
-function Testqiao_adaptation:testUnspecifiedIgnoreMakesExactlyOneSelection()
+function Testziqiao_adaptation:testUnspecifiedIgnoreMakesExactlyOneSelection()
   local room = FkTest.room
   local data = use({ {condition="canqu",effect="damage"}, {condition="kongchao",effect="damage"} })
   A.grantIgnore(data, "test_source")
@@ -130,8 +130,8 @@ function Testqiao_adaptation:testUnspecifiedIgnoreMakesExactlyOneSelection()
   room.askToChoice = function(self, player, params)
     asked = asked + 1
     lu.assertEquals(#params.choices, 2)
-    lu.assertStrContains(params.choices[1], "qiao_condition_")
-    lu.assertStrContains(params.choices[1], "qiao_adaptation_")
+    lu.assertStrContains(params.choices[1], "ziqiao_condition_")
+    lu.assertStrContains(params.choices[1], "ziqiao_adaptation_")
     lu.assertFalse(params.cancelable)
     return params.choices[2]
   end
@@ -143,7 +143,7 @@ function Testqiao_adaptation:testUnspecifiedIgnoreMakesExactlyOneSelection()
   lu.assertTrue(A.getResult(data).entries[2].triggered)
 end
 
-function Testqiao_adaptation:testIgnoresDoNotLeakToAnotherUseOfTheSameCard()
+function Testziqiao_adaptation:testIgnoresDoNotLeakToAnotherUseOfTheSameCard()
   local room = FkTest.room
   local first = use({ {condition="canqu",effect="damage"} })
   A.grantIgnore(first, "only_this_use")
@@ -157,11 +157,11 @@ function Testqiao_adaptation:testIgnoresDoNotLeakToAnotherUseOfTheSameCard()
   lu.assertFalse(A.getResult(second).triggered)
 end
 
-function Testqiao_adaptation:testDeclinedTargetChangeIsNotTriggered()
+function Testziqiao_adaptation:testDeclinedTargetChangeIsNotTriggered()
   local room = FkTest.room
   local data = use({ {condition="fujia",effect="remove_target"} })
   local events = 0
-  local skel = fk.CreateSkill { name = "#qiao_test_adaptation_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_adaptation_observer" }
   skel:addEffect(A.Triggered, {
     global = true, can_refresh = function(self, event, target, player) return target == player end,
     on_refresh = function() events = events + 1 end,
@@ -175,11 +175,11 @@ function Testqiao_adaptation:testDeclinedTargetChangeIsNotTriggered()
   lu.assertEquals(#data.tos, 1)
 end
 
-function Testqiao_adaptation:testAcceptedTargetChangeTriggersExactlyOnce()
+function Testziqiao_adaptation:testAcceptedTargetChangeTriggersExactlyOnce()
   local room = FkTest.room
   local data = use({ {condition="fujia",effect="remove_target"} })
   local events = 0
-  local skel = fk.CreateSkill { name = "#qiao_test_adaptation_accepted_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_adaptation_accepted_observer" }
   skel:addEffect(A.Triggered, {
     global = true, can_refresh = function(self, event, target, player) return target == player end,
     on_refresh = function() events = events + 1 end,
@@ -188,7 +188,7 @@ function Testqiao_adaptation:testAcceptedTargetChangeTriggersExactlyOnce()
   local asked = 0
   skill_test.withSkillRequests(room, "choose_players_skill", {
     askToUseActiveSkill = function(self, player, params, original)
-      lu.assertEquals(params.extra_data.skillName, "#qiao_adaptation_rule")
+      lu.assertEquals(params.extra_data.skillName, "#ziqiao_adaptation_rule")
       asked = asked + 1
       local reply = client_room.confirmSelection(room, player, params, {}, { target }, function(handler)
         lu.assertEquals(handler.selected_targets, { target.id })
@@ -209,7 +209,7 @@ function Testqiao_adaptation:testAcceptedTargetChangeTriggersExactlyOnce()
   lu.assertEquals(#data.tos, 0)
 end
 
-function Testqiao_adaptation:testSequentialConditionsSeeThePreviousDraw()
+function Testziqiao_adaptation:testSequentialConditionsSeeThePreviousDraw()
   local room = FkTest.room
   local data = use({ {condition="kongchao",effect="draw"}, {condition="kongchao",effect="damage"} })
   FkTest.runInRoom(function()
@@ -222,8 +222,8 @@ function Testqiao_adaptation:testSequentialConditionsSeeThePreviousDraw()
   lu.assertEquals(A.getResult(data).condition_timing, "sequential")
 end
 
-function Testqiao_adaptation:testSnapshotPolicyCanStillBeEnabledForFutureRules()
-  local Config = require "packages.qiao.pkg.qiao_mode.rules.config"
+function Testziqiao_adaptation:testSnapshotPolicyCanStillBeEnabledForFutureRules()
+  local Config = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.config"
   local room = FkTest.room
   local data = use({ {condition="kongchao",effect="draw"}, {condition="kongchao",effect="damage"} })
   local previous = Config.adaptation_condition_timing
@@ -240,7 +240,7 @@ function Testqiao_adaptation:testSnapshotPolicyCanStillBeEnabledForFutureRules()
   lu.assertEquals(A.getResult(data).condition_timing, "snapshot")
 end
 
-function Testqiao_adaptation:testIgnoreCanCoverAConditionThatOnlyFailsAfterAnEarlierEffect()
+function Testziqiao_adaptation:testIgnoreCanCoverAConditionThatOnlyFailsAfterAnEarlierEffect()
   local room = FkTest.room
   local data = use({ {condition="kongchao",effect="draw"}, {condition="kongchao",effect="damage"} })
   A.grantIgnore(data, "late_failure")
@@ -252,7 +252,7 @@ function Testqiao_adaptation:testIgnoreCanCoverAConditionThatOnlyFailsAfterAnEar
   lu.assertEquals(A.getResult(data).entries[2].ignored_by, "late_failure")
 end
 
-function Testqiao_adaptation:testLaterConditionCanBecomeSatisfiedAfterAnEarlierEffect()
+function Testziqiao_adaptation:testLaterConditionCanBecomeSatisfiedAfterAnEarlierEffect()
   local room = FkTest.room
   local data = use({ {condition="canqu",effect="draw"}, {condition="fujia",effect="damage"} })
   data.from.hp = 1
@@ -266,11 +266,11 @@ function Testqiao_adaptation:testLaterConditionCanBecomeSatisfiedAfterAnEarlierE
   lu.assertEquals(A.getResult(data).triggered_count, 2)
 end
 
-function Testqiao_adaptation:testReentrantListenersCannotResolveTheNextEntryTooEarly()
+function Testziqiao_adaptation:testReentrantListenersCannotResolveTheNextEntryTooEarly()
   local room = FkTest.room
   local data = use({ {id="first",condition="canqu",effect="damage"}, {id="second",condition="canqu",effect="damage"} })
   data.from.hp = 1
-  local skel = fk.CreateSkill { name = "#qiao_test_adaptation_reentrant_observer" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_adaptation_reentrant_observer" }
   skel:addEffect(A.Triggered, {
     global = true, can_refresh = function(self, event, target, player, result)
       return target == player and result.entry.id == "first"
@@ -294,7 +294,7 @@ local function giveType(room, player, cardType)
   return id
 end
 
-function Testqiao_adaptation:testSupportAsksSimultaneouslyAndOnlyOneHelperDiscards()
+function Testziqiao_adaptation:testSupportAsksSimultaneouslyAndOnlyOneHelperDiscards()
   local room = FkTest.room
   local data = use({ {condition="zhuzhan",effect="execute_both"} })
   local first, second = room.players[3], room.players[4]
@@ -318,7 +318,7 @@ function Testqiao_adaptation:testSupportAsksSimultaneouslyAndOnlyOneHelperDiscar
   lu.assertNil(data.additionalEffect) -- Both options does not mean repeat the card.
 end
 
-function Testqiao_adaptation:testInvalidSupportReplyCannotWinTheRace()
+function Testziqiao_adaptation:testInvalidSupportReplyCannotWinTheRace()
   local room = FkTest.room
   local data = use({ {condition="zhuzhan",effect="damage"} })
   local helper, invalid = room.players[3], room.players[8]
@@ -337,21 +337,21 @@ function Testqiao_adaptation:testInvalidSupportReplyCannotWinTheRace()
   lu.assertEquals(data.additionalDamage, 1)
 end
 
-function Testqiao_adaptation:testNoSupportMeansNoEffect()
+function Testziqiao_adaptation:testNoSupportMeansNoEffect()
   local data = use({ {condition="zhuzhan",effect="damage"} })
   FkTest.runInRoom(function() A.prepare(FkTest.room, data); A.resolve(FkTest.room, data) end)
   lu.assertNil(data.additionalDamage)
   lu.assertFalse(A.getResult(data).triggered)
 end
 
-function Testqiao_adaptation:testOnlyThePaidSupportEntryExcludesItsHelper()
+function Testziqiao_adaptation:testOnlyThePaidSupportEntryExcludesItsHelper()
   local room = FkTest.room
   local player, target, helper, other = room.players[1], room.players[2], room.players[8], room.players[3]
   FkTest.runInRoom(function() skill_test.installBlankGenerals(room, "jin") end)
   for _, example in ipairs({
-    { name = "qiao__slash", cost = "qiao__jink", requests = {} },
-    { name = "qiao__fire_attack", cost = "qiao__duel", requests = { false } },
-    { name = "qiao__fire_attack", cost = "qiao__duel", requests = { false, true }, independent = true },
+    { name = "ziqiao__slash", cost = "ziqiao__jink", requests = {} },
+    { name = "ziqiao__fire_attack", cost = "ziqiao__duel", requests = { false } },
+    { name = "ziqiao__fire_attack", cost = "ziqiao__duel", requests = { false, true }, independent = true },
   }) do
     local data, cost
     FkTest.runInRoom(function()
@@ -365,15 +365,15 @@ function Testqiao_adaptation:testOnlyThePaidSupportEntryExcludesItsHelper()
       data = UseCardData:new { from = player, tos = { target }, card = card, extra_data = {} }
       cost = room:printCard(example.cost, Card.Spade, 7)
       room:obtainCard(helper, cost, false, fk.ReasonJustMove)
-      if example.name == "qiao__fire_attack" then
+      if example.name == "ziqiao__fire_attack" then
         for _, who in ipairs({ player, helper, other }) do
-          room:obtainCard(who, room:printCard("qiao__jink", Card.Heart, 9), false, fk.ReasonJustMove)
+          room:obtainCard(who, room:printCard("ziqiao__jink", Card.Heart, 9), false, fk.ReasonJustMove)
         end
       end
     end)
     local requests = {}
     FkTest.setNextReplies(helper, { FkTest.ReplyDiscard({ cost.id }) })
-    skill_test.withSkillRequests(room, "#qiao_adaptation_rule", {
+    skill_test.withSkillRequests(room, "#ziqiao_adaptation_rule", {
       askToChoosePlayers = function(self, who, params)
         table.insert(requests, table.contains(params.targets, helper))
         return { helper }
@@ -389,7 +389,7 @@ function Testqiao_adaptation:testOnlyThePaidSupportEntryExcludesItsHelper()
   end
 end
 
-function Testqiao_adaptation:testEachSupportEntryRequiresItsOwnDiscard()
+function Testziqiao_adaptation:testEachSupportEntryRequiresItsOwnDiscard()
   local room = FkTest.room
   local data = use({ {condition="zhuzhan",effect="damage"}, {condition="zhuzhan",effect="damage"} })
   local helper = room.players[3]
@@ -405,7 +405,7 @@ function Testqiao_adaptation:testEachSupportEntryRequiresItsOwnDiscard()
   lu.assertFalse(table.contains(helper:getCardIds("h"), b))
 end
 
-function Testqiao_adaptation:testIgnoringSupportDoesNotAskOrChargeAHelper()
+function Testziqiao_adaptation:testIgnoringSupportDoesNotAskOrChargeAHelper()
   local room = FkTest.room
   local data = use({ {id="support",condition="zhuzhan",effect="damage"} })
   A.grantIgnore(data, "test_source", "support")
@@ -415,7 +415,7 @@ function Testqiao_adaptation:testIgnoringSupportDoesNotAskOrChargeAHelper()
   lu.assertEquals(data.additionalDamage, 1)
 end
 
-function Testqiao_adaptation:testDecliningTargetDoesNotSuppressAnotherMandatoryEntry()
+function Testziqiao_adaptation:testDecliningTargetDoesNotSuppressAnotherMandatoryEntry()
   local room = FkTest.room
   local data = use({ {condition="fujia",effect="remove_target"}, {condition="fujia",effect="damage"} })
   local original = room.askToChoosePlayers
@@ -426,20 +426,20 @@ function Testqiao_adaptation:testDecliningTargetDoesNotSuppressAnotherMandatoryE
   lu.assertEquals(A.getResult(data).triggered_count, 1)
 end
 
-function Testqiao_adaptation:testAConditionOnMaterialDoesNotImplicitlyTransferToAViewAsCard()
+function Testziqiao_adaptation:testAConditionOnMaterialDoesNotImplicitlyTransferToAViewAsCard()
   local room = FkTest.room
   local material, virtual
   FkTest.runInRoom(function()
-    material = room:printCard("qiao_test__blank_basic", Card.Heart, 5)
+    material = room:printCard("ziqiao_test__blank_basic", Card.Heart, 5)
     A.setCardEntries(material, {{condition="fujia",effect="damage"}})
-    virtual = Fk:cloneCard("qiao_test__blank_basic")
+    virtual = Fk:cloneCard("ziqiao_test__blank_basic")
     virtual:addSubcard(material.id)
   end)
   lu.assertTrue(A.isAdaptationCard(material))
   lu.assertFalse(A.isAdaptationCard(virtual))
 end
 
-function Testqiao_adaptation:testUseOnlyEntriesAreRecognizedWithoutChangingTheCard()
+function Testziqiao_adaptation:testUseOnlyEntriesAreRecognizedWithoutChangingTheCard()
   local data = use({})
   A.addEntry(data, {condition="fujia",effect="damage"})
   lu.assertTrue(A.isAdaptationCard(data.card, data))
@@ -448,7 +448,7 @@ function Testqiao_adaptation:testUseOnlyEntriesAreRecognizedWithoutChangingTheCa
   lu.assertEquals(data.additionalDamage, 1)
 end
 
-function Testqiao_adaptation:testActualCardUseDetectsLastHandcardAfterItLeavesHand()
+function Testziqiao_adaptation:testActualCardUseDetectsLastHandcardAfterItLeavesHand()
   local room = FkTest.room
   local data = use({ {condition="kongchao",effect="draw"} })
   FkTest.runInRoom(function()
@@ -462,7 +462,7 @@ function Testqiao_adaptation:testActualCardUseDetectsLastHandcardAfterItLeavesHa
   lu.assertEquals(data.from:getHandcardNum(), 1)
 end
 
-function Testqiao_adaptation:testRespondingWithoutUsingDoesNotTriggerAdaptation()
+function Testziqiao_adaptation:testRespondingWithoutUsingDoesNotTriggerAdaptation()
   local room = FkTest.room
   local data = use({ {condition="fujia",effect="draw"} })
   local count = data.from:getHandcardNum()
@@ -471,4 +471,4 @@ function Testqiao_adaptation:testRespondingWithoutUsingDoesNotTriggerAdaptation(
   lu.assertNil(A.getResult(data))
 end
 
-return { name = "qiao_adaptation" }
+return { name = "ziqiao_adaptation" }

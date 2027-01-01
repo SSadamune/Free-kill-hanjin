@@ -1,0 +1,66 @@
+-- JIN014 文鸯 · 膂力
+--
+-- 规则基线：docs/rules/generals/jin014-wenyang.md。
+-- 每回合限一次，造成一次伤害后选择一项，不按伤害点数重复发动：
+--   1. 将手牌补至当前体力值（按差额摸牌）；
+--   2. 实际弃置全部手牌，然后将体力回复至实际弃置张数；不超过体力上限，
+--      当前体力高于该数值时不降低体力。空手或不能全弃时第二项不可执行；
+--      手牌数不小于体力值时仍可选择第一项，不摸牌。
+-- 时机使用 fk.Damage（使用者为事件目标），不是 DamageFinished。
+local B = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_basic"
+
+local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.trigger_selection"
+
+local skill = fk.CreateSkill {
+  name = "ziqiao__skill_jin014_1",
+}
+
+local OPTION_DRAW = "ziqiao__skill_jin014_1-draw"
+local OPTION_RECOVER = "ziqiao__skill_jin014_1-recover"
+
+skill:addEffect(fk.Damage, {
+  anim_type = "drawcard",
+  can_trigger = function(self, event, target, player, data)
+    if data == nil or data.from ~= player or (data.damage or 0) <= 0 then return false end
+    if player.dead or not player:hasSkill(skill.name) then return false end
+    if player:usedSkillTimes(skill.name, Player.HistoryTurn) > 0 then return false end
+    return true
+  end,
+  on_cost = function(self, event, target, player, data)
+    local room = player.room
+    local choices = { OPTION_DRAW }
+    if B.canDiscardAllHand(player) then table.insert(choices, OPTION_RECOVER) end
+    local choice = Selection.askOption(room, player, {
+      choices = choices,
+      all_choices = { OPTION_DRAW, OPTION_RECOVER },
+      skill_name = skill.name,
+      prompt = "#ziqiao__skill_jin014_1-choice",
+      detailed = true,
+    })
+    if choice == nil then return false end
+    event:setCostData(self, { choice = choice })
+    return true
+  end,
+  on_use = function(self, event, target, player, data)
+    local room = player.room
+    local choice = (event:getCostData(self) or {}).choice
+    if choice == OPTION_DRAW then
+      B.drawHandToHp(player, skill.name)
+    elseif choice == OPTION_RECOVER then
+      local count = B.discardAllHand(room, player, skill.name)
+      if count < 1 or player.dead then return end
+      B.recoverHpTo(player, count, skill.name)
+    end
+  end,
+})
+
+skill.ziqiaoImplemented = true
+
+Fk:loadTranslationTable {
+  [OPTION_DRAW] = "摸牌至体力值",
+  [OPTION_RECOVER] = "弃手牌并回复",
+  [":" .. OPTION_RECOVER] = "弃置所有手牌，然后将体力回复至实际弃置的张数",
+  ["#ziqiao__skill_jin014_1-choice"] = "膂力：请选择一项",
+}
+
+return skill

@@ -1,15 +1,15 @@
 local rooms = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
-local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
+local OnlyAs = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.only_as"
 
-local simazhong = "qiao_heg__jin040"
-local chunzhi = "qiao__skill_jin040_1"
-local lingduo = "qiao__skill_jin040_2"
-local attached = "qiao__lingduo_other&"
+local simazhong = "ziqiao_heg__jin040"
+local chunzhi = "ziqiao__skill_jin040_1"
+local lingduo = "ziqiao__skill_jin040_2"
+local attached = "ziqiao__lingduo_other&"
 
-Testqiao_fa_lingduo = { setup = rooms.initQiaoRoom, tearDown = rooms.clearRoom }
-local T = Testqiao_fa_lingduo
+Testziqiao_fa_lingduo = { setup = rooms.initZiqiaoRoom, tearDown = rooms.clearRoom }
+local T = Testziqiao_fa_lingduo
 
 local function scenario(fn)
   local done = false
@@ -17,7 +17,7 @@ local function scenario(fn)
     local room = FkTest.room
     local actor, owner, enemy = table.unpack(room.players)
     fixture.installBlankGenerals(room, { "jin", "jin", "wei" })
-    fixture.installDualGenerals(room, owner, { main = "qiao_test__jin_3", deputy = simazhong })
+    fixture.installDualGenerals(room, owner, { main = "ziqiao_test__jin_3", deputy = simazhong })
     room.current = actor
     fn(room, actor, owner, enemy)
     done = true
@@ -45,7 +45,7 @@ local function chooseOwner(room, actor, owner)
   local reply
   clientRoom.run(room, function(players)
     local me = players[actor.seat]
-    local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+    local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
     local handler = client.request_handlers.PlayCard:new(me)
     handler:setup()
     lu.assertTrue(handler:skillButtonValidity(attached))
@@ -74,7 +74,7 @@ local function useLingduo(room, actor, owner, myGeneral, conversion)
     askToChoice = function(_, chooser, params)
       lu.assertIs(chooser, actor)
       -- 可选自己两张明置牌；对方仅可选司马衷所在位置。
-      local expected = "qiao_shi_exchange:::" .. myGeneral .. ":" .. simazhong
+      local expected = "ziqiao_shi_exchange:::" .. myGeneral .. ":" .. simazhong
       for _, choice in ipairs(params.choices) do
         if choice ~= "Cancel" then lu.assertStrContains(choice, ":" .. simazhong) end
       end
@@ -116,7 +116,7 @@ function T:testOnlyCurrentPlayPhaseDamageUnlocksAnExposedSimaZhong()
       fixture.withSkillRequests(room, lingduo, {
         askToChoice = function(_, who, params)
           lu.assertIs(who, actor)
-          local choice = "qiao_shi_exchange:::" .. actor.general .. ":" .. simazhong
+          local choice = "ziqiao_shi_exchange:::" .. actor.general .. ":" .. simazhong
           lu.assertTrue(table.contains(params.choices, choice))
           owner:hideGeneral(true)
           return choice
@@ -124,9 +124,9 @@ function T:testOnlyCurrentPlayPhaseDamageUnlocksAnExposedSimaZhong()
         askToUseVirtualCard = function() error("交换未遂不应询问转化") end,
       }, function() room:handleUseCardReply(actor, reply) end)
       lu.assertFalse(Fk.skills[attached]:canUse(actor), "已明置的另一张牌不能代替暗置司马衷")
-      lu.assertEquals(owner.general, "qiao_test__jin_3")
+      lu.assertEquals(owner.general, "ziqiao_test__jin_3")
       lu.assertEquals(owner.deputyGeneral, "anjiang")
-      lu.assertEquals(actor.general, "qiao_test__jin_1")
+      lu.assertEquals(actor.general, "ziqiao_test__jin_1")
     end)
   end)
 end
@@ -135,10 +135,10 @@ function T:testDecliningConversionKeepsTheChosenDeputiesSwapped()
   scenario(function(room, actor, owner, enemy)
     playPhase(actor, function()
       room:damage { from = actor, to = enemy, damage = 1 }
-      local material = give(room, actor, "qiao__slash")
+      local material = give(room, actor, "ziqiao__slash")
       useLingduo(room, actor, owner, actor.deputyGeneral, function() return "__cancel" end)
-      lu.assertEquals({ actor.general, actor.deputyGeneral }, { "qiao_test__jin_1", simazhong })
-      lu.assertEquals({ owner.general, owner.deputyGeneral }, { "qiao_test__jin_3", "qiao_test__jin_2" })
+      lu.assertEquals({ actor.general, actor.deputyGeneral }, { "ziqiao_test__jin_1", simazhong })
+      lu.assertEquals({ owner.general, owner.deputyGeneral }, { "ziqiao_test__jin_3", "ziqiao_test__jin_2" })
       lu.assertIs(room:getCardOwner(material.id), actor)
       lu.assertEquals(room:getCardArea(material.id), Card.PlayerHand)
     end)
@@ -150,11 +150,11 @@ function T:testNewHolderCanConvertForbiddenWoodenOxCargoIntoDuel()
     actor.hp = actor.maxHp - 1
     actor:throwAllCards("he")
     enemy:throwAllCards("he")
-    local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
+    local ox = room:printCard("ziqiao__wooden_ox", Card.Diamond, 5)
     room:moveCardTo(ox, Card.PlayerEquip, actor, fk.ReasonJustMove)
-    local slash = give(room, actor, "qiao__slash")
-    actor:addToPile("$sa_carriage", slash.id, false, "qiao__wooden_ox_skill")
-    local lightning = give(room, actor, "qiao__lightning")
+    local slash = give(room, actor, "ziqiao__slash")
+    actor:addToPile("$sa_carriage", slash.id, false, "ziqiao__wooden_ox_skill")
+    local lightning = give(room, actor, "ziqiao__lightning")
     playPhase(actor, function()
       room:damage { from = actor, to = enemy, damage = 1 }
       local hp = enemy.hp
@@ -165,19 +165,19 @@ function T:testNewHolderCanConvertForbiddenWoodenOxCargoIntoDuel()
         lu.assertEquals(extra.card_filter.cards, { slash.id }, "唯一的伤害牌是木牛里的辎")
         lu.assertFalse(table.contains(extra.card_filter.cards, lightning.id))
 
-        local expected = { "qiao__slash", "qiao__fire__slash", "qiao__thunder__slash", "qiao__ice__slash",
-          "qiao__duel", "qiao__fire_attack", "qiao__archery_attack", "qiao__savage_assault",
-          "qiao__burning_camps", "qiao__drowning", "qiao__unexpectation" }
+        local expected = { "ziqiao__slash", "ziqiao__fire__slash", "ziqiao__thunder__slash", "ziqiao__ice__slash",
+          "ziqiao__duel", "ziqiao__fire_attack", "ziqiao__archery_attack", "ziqiao__savage_assault",
+          "ziqiao__burning_camps", "ziqiao__drowning", "ziqiao__unexpectation" }
         local names = table.simpleClone(extra.all_choices)
         table.sort(names)
         table.sort(expected)
         lu.assertEquals(names, expected)
-        lu.assertTrue(table.contains(extra.choices, "qiao__duel"))
+        lu.assertTrue(table.contains(extra.choices, "ziqiao__duel"))
         local subcards
         clientRoom.run(room, function(clients)
-          local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+          local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
           local handler = client.request_handlers.AskForUseActiveSkill:new(clients[actor.seat],
-            { "virtual_viewas", "#qiao-lingduo-use", true, extra })
+            { "virtual_viewas", "#ziqiao-lingduo-use", true, extra })
           local skill = Fk.skills.virtual_viewas
           local previous = skill._extra_data
           skill._extra_data = extra
@@ -194,13 +194,13 @@ function T:testNewHolderCanConvertForbiddenWoodenOxCargoIntoDuel()
         end)
         lu.assertEquals(subcards, { slash.id })
         local result = FkTest.ReplyUseSkill("virtual_viewas", { enemy }, subcards)
-        result.interaction_data = "qiao__duel"
+        result.interaction_data = "ziqiao__duel"
         return result
       end)
-      lu.assertEquals({ actor.general, actor.deputyGeneral }, { simazhong, "qiao_test__jin_2" })
-      lu.assertEquals({ owner.general, owner.deputyGeneral }, { "qiao_test__jin_3", "qiao_test__jin_1" })
+      lu.assertEquals({ actor.general, actor.deputyGeneral }, { simazhong, "ziqiao_test__jin_2" })
+      lu.assertEquals({ owner.general, owner.deputyGeneral }, { "ziqiao_test__jin_3", "ziqiao_test__jin_1" })
       local uses = room.logic:getEventsOfScope(GameEvent.UseCard, 2, function(e)
-        return e.data.from == actor and e.data.card.name == "qiao__duel" and e.data.card.skillName == lingduo
+        return e.data.from == actor and e.data.card.name == "ziqiao__duel" and e.data.card.skillName == lingduo
       end, Player.HistoryPhase)
       lu.assertEquals(#uses, 1)
       lu.assertEquals(uses[1].data.card.subcards, { slash.id })
@@ -222,7 +222,7 @@ function T:testRobotExchangesAndUsesTheConvertedDamageCard()
     playPhase(actor, function()
       room:damage { from = actor, to = enemy, damage = 1 }
       room:setPlayerProperty(enemy, "hp", 1)
-      local material = give(room, actor, "qiao__fire_attack")
+      local material = give(room, actor, "ziqiao__fire_attack")
       local ai = actor.ai
       ai.command, ai.data = "PlayCard", {}
       local action = ai:makeReply()
@@ -239,4 +239,4 @@ function T:testRobotExchangesAndUsesTheConvertedDamageCard()
   end)
 end
 
-return { name = "qiao_fa_lingduo" }
+return { name = "ziqiao_fa_lingduo" }

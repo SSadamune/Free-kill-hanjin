@@ -6,7 +6,7 @@
 
 ## 弘法
 
-- **标识与依据** · 君张角（EM(QUN010)，势包），运行时 ID `qiao__skill_em_qun010_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_qun010_1.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
+- **标识与依据** · 君张角（EM(QUN010)，势包），运行时 ID `ziqiao__skill_em_qun010_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_qun010_1.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L367)。
 
@@ -20,7 +20,7 @@
 
 ## 悟心
 
-- **标识与依据** · 君张角（EM(QUN010)，势包），运行时 ID `qiao__skill_em_qun010_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_qun010_2.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
+- **标识与依据** · 君张角（EM(QUN010)，势包），运行时 ID `ziqiao__skill_em_qun010_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_qun010_2.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L368)。
 
@@ -34,7 +34,7 @@
 
 ## 问道
 
-- **标识与依据** · 君张角（EM(QUN010)，势包），运行时 ID `qiao__skill_em_qun010_3`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_qun010_3.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
+- **标识与依据** · 君张角（EM(QUN010)，势包），运行时 ID `ziqiao__skill_em_qun010_3`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_qun010_3.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L369)。
 
@@ -50,7 +50,7 @@
 
 ## 黄巾天兵符
 
-- **标识与依据** · 君张角（EM(QUN010)）的派生技能或专属效果，运行时 ID `qiao__em_qun010_banner`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_qun010_banner.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
+- **标识与依据** · 君张角（EM(QUN010)）的派生技能或专属效果，运行时 ID `ziqiao__em_qun010_banner`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_qun010_banner.lua)和[逐将规则](../../../../rules/generals/em-qun010-zhangjiao.md)。
 
 牌面第一段见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L378)，完整三段见[势包与君张角图鉴的 EMA(QUN010) 条目](https://www.bilibili.com/opus/1175884418421620738)，本地转录见[君张角规则页](../../../../rules/generals/em-qun010-zhangjiao.md#旗与专属装备)。
 

@@ -40,4 +40,4 @@
 
 ## 实装与验证
 
-WEI020 荀攸武将牌（`qiao_heg__wei020`，含汉客将与客将珠联）、共用【奇策】及【智愚】均已接入正式变包。实现接口与自动化覆盖见[荀攸实现页](../../development/implementation/generals/bian/wei020.md)与[开发状态](../../development/status.md#最近验证记录)；【奇策】配合【虓猛】及旧将去向的历史回归另见 `tests/qun_cards.lua` 与 [PR #38](https://github.com/SSadamune/Free-kill-hanjin/pull/38)。
+WEI020 荀攸武将牌（`ziqiao_heg__wei020`，含汉客将与客将珠联）、共用【奇策】及【智愚】均已接入正式变包。实现接口与自动化覆盖见[荀攸实现页](../../development/implementation/generals/bian/wei020.md)与[开发状态](../../development/status.md#最近验证记录)；【奇策】配合【虓猛】及旧将去向的历史回归另见 `tests/qun_cards.lua` 与 [PR #38](https://github.com/SSadamune/Free-kill-hanjin/pull/38)。

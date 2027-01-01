@@ -5,15 +5,15 @@ local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 
-local CHEN = "qiao_heg__wu023"
-local FENGMING = "qiao__skill_wu023_1"
-local DUANXIE = "qiao__skill_wu023_2"
-local OPT_CHAIN = "qiao__skill_wu023_1-chain"
-local OPT_DISCARD = "qiao__skill_wu023_1-discard-all"
-local USED_CHAIN = "qiao__skill_wu023_1-chain-phase"
-local USED_DISCARD = "qiao__skill_wu023_1-discard-phase"
+local CHEN = "ziqiao_heg__wu023"
+local FENGMING = "ziqiao__skill_wu023_1"
+local DUANXIE = "ziqiao__skill_wu023_2"
+local OPT_CHAIN = "ziqiao__skill_wu023_1-chain"
+local OPT_DISCARD = "ziqiao__skill_wu023_1-discard-all"
+local USED_CHAIN = "ziqiao__skill_wu023_1-chain-phase"
+local USED_DISCARD = "ziqiao__skill_wu023_1-discard-phase"
 
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -71,10 +71,10 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
@@ -84,14 +84,14 @@ local function prepare()
     for _, player in ipairs(room.players) do clearCards(player) end
     skill_test.installDualGenerals(room, room.players[1], {
       main = CHEN,
-      deputy = "qiao_test__wu_2",
+      deputy = "ziqiao_test__wu_2",
       kingdom = "wu",
     })
   end)
   return room
 end
 
-Testqiao_wu023_chenwu_dongxi = {
+Testziqiao_wu023_chenwu_dongxi = {
   setup = prepare,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -99,8 +99,8 @@ Testqiao_wu023_chenwu_dongxi = {
   end,
 }
 
-function Testqiao_wu023_chenwu_dongxi:testFormalRegistration()
-  local pack = assert(Fk.packages.qiao_zhenshi)
+function Testziqiao_wu023_chenwu_dongxi:testFormalRegistration()
+  local pack = assert(Fk.packages.ziqiao_zhenshi)
   local entry = assert(table.find(ZHEN_SHI.generals, function(data)
     return data.id == CHEN
   end), "missing Chen Wu & Dong Xi data entry")
@@ -118,7 +118,7 @@ function Testqiao_wu023_chenwu_dongxi:testFormalRegistration()
   end)
 end
 
-function Testqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
+function Testziqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
   local room, player, second, third = FkTest.room, p(1), p(2), p(3)
   inRoom(function()
     player.hp = 2
@@ -126,10 +126,10 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
     player.phase = Player.Play
     room:setBanner("RoundCount", 1)
   end)
-  local own = give(player, "qiao__jink", Card.Heart, 2)
-  local equip = give(player, "qiao__chitu", Card.Heart, 5)
-  local secondCard = give(second, "qiao__jink", Card.Heart, 3)
-  local thirdCard = give(third, "qiao__jink", Card.Heart, 4)
+  local own = give(player, "ziqiao__jink", Card.Heart, 2)
+  local equip = give(player, "ziqiao__chitu", Card.Heart, 5)
+  local secondCard = give(second, "ziqiao__jink", Card.Heart, 3)
+  local thirdCard = give(third, "ziqiao__jink", Card.Heart, 4)
   inRoom(function()
     room:moveCardIntoEquip(player, equip, "test", true, player)
     local disabled = FkTest.ReplyUseSkill(FENGMING, {}, {})
@@ -151,7 +151,7 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
   local function useFengming(option, unavailable)
     local reply
     client_room.run(room, function(clients)
-      local board = Fk:getBoardGame("qiao_heg_mode")
+      local board = Fk:getBoardGame("ziqiao_heg_mode")
       local client = board.client_klass:new(ClientInstance.client)
       local handler = client.request_handlers.PlayCard:new(clients[1])
       handler:setup()
@@ -189,7 +189,7 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
       end
       -- 第一项可选自己。
       lu.assertTrue(table.contains(params.targets, player))
-      lu.assertEquals(params.prompt, "#qiao__skill_wu023_1-target:::" .. params.max_num)
+      lu.assertEquals(params.prompt, "#ziqiao__skill_wu023_1-target:::" .. params.max_num)
       return { player, second }
     end,
     askToChooseCard = function(self, who, params, original)
@@ -225,13 +225,13 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingTwoOptionsEachOnce()
   lu.assertEquals(FkTest.room:getCardArea(thirdCard), Card.PlayerHand)
 end
 
-function Testqiao_wu023_chenwu_dongxi:testFengmingDiscardsFromCurrentSeat()
+function Testziqiao_wu023_chenwu_dongxi:testFengmingDiscardsFromCurrentSeat()
   local room = FkTest.room
   local function atSeat(seat)
     return assert(table.find(room.players, function(player) return player.seat == seat end))
   end
   local first, actor, nextPlayer = atSeat(1), atSeat(3), atSeat(4)
-  for _, player in ipairs({ first, actor, nextPlayer }) do give(player, "qiao__jink", Card.Heart, 2) end
+  for _, player in ipairs({ first, actor, nextPlayer }) do give(player, "ziqiao__jink", Card.Heart, 2) end
   local order = {}
   inRoom(function()
     room.current, actor.phase = actor, Player.Play
@@ -256,7 +256,7 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingDiscardsFromCurrentSeat()
   lu.assertEquals(order, { 3, 4, 1 })
 end
 
-function Testqiao_wu023_chenwu_dongxi:testDuanxieDrawsOnActualReset()
+function Testziqiao_wu023_chenwu_dongxi:testDuanxieDrawsOnActualReset()
   local room, player, other = FkTest.room, p(1), p(2)
   inRoom(function()
     room.current = player
@@ -282,7 +282,7 @@ function Testqiao_wu023_chenwu_dongxi:testDuanxieDrawsOnActualReset()
   lu.assertEquals(#player:getCardIds(Player.Hand), 3)
 end
 
-function Testqiao_wu023_chenwu_dongxi:testFengmingCanUseOnRealClientPlayer()
+function Testziqiao_wu023_chenwu_dongxi:testFengmingCanUseOnRealClientPlayer()
   local room, player = FkTest.room, p(1)
   inRoom(function()
     player.phase = Player.Play
@@ -302,4 +302,4 @@ function Testqiao_wu023_chenwu_dongxi:testFengmingCanUseOnRealClientPlayer()
   end)
 end
 
-return { name = "qiao_wu023_chenwu_dongxi" }
+return { name = "ziqiao_wu023_chenwu_dongxi" }

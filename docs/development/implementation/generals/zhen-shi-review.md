@@ -4,7 +4,7 @@
 
 ## 标识与依据
 
-[阵包与势包规则](../../../rules/zhen-shi-generals.md)保留逐将来源、裁定与暂行口径。[正式登记](../../../../pkg/qiao_generals/init.lua)显示两包共用加载位置。
+[阵包与势包规则](../../../rules/zhen-shi-generals.md)保留逐将来源、裁定与暂行口径。[正式登记](../../../../pkg/ziqiao_generals/init.lua)显示两包共用加载位置。
 
 ## 实现与接口
 

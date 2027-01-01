@@ -5,14 +5,14 @@
 --   python scripts/test.py --file tests/han008_fuhuanghou.lua --timeout 120
 local support = __dofile("../../../tests/support/hegemony.lua")
 
-local CK = "qiao__skill_han008_1"
-local QY = "qiao__skill_han008_2"
-local OPTION_YES = "#qiao__skill_han008_1-yes"
+local CK = "ziqiao__skill_han008_1"
+local QY = "ziqiao__skill_han008_2"
+local OPTION_YES = "#ziqiao__skill_han008_1-yes"
 
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wei", "han" }
 local probeSerial = 0
 
-Testqiao_han008 = {}
+Testziqiao_han008 = {}
 
 local function inRoom(fn)
   local result
@@ -67,8 +67,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       p:revealGeneral(false, true)
       p:revealGeneral(true, true)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       p.kingdom = kingdom
       room:setPlayerProperty(p, "kingdom", kingdom)
       room:setPlayerMark(p, "__heg_general", p.general)
@@ -86,12 +86,12 @@ local function setP1(room)
     local p = room.players[1]
     p:revealGeneral(false, true)
     p:revealGeneral(true, true)
-    room:changeHero(p, "qiao_heg__han008", true, false, false, false, false)
-    room:changeHero(p, "qiao_test__han_2", true, true, false, false, false)
+    room:changeHero(p, "ziqiao_heg__han008", true, false, false, false, false)
+    room:changeHero(p, "ziqiao_test__han_2", true, true, false, false, false)
     p.kingdom = "han"
     room:setPlayerProperty(p, "kingdom", "han")
-    room:setPlayerMark(p, "__heg_general", "qiao_heg__han008")
-    room:setPlayerMark(p, "__heg_deputy", "qiao_test__han_2")
+    room:setPlayerMark(p, "__heg_general", "ziqiao_heg__han008")
+    room:setPlayerMark(p, "__heg_deputy", "ziqiao_test__han_2")
     room:setPlayerMark(p, "__heg_kingdom", "han")
     room:setPlayerMark(p, "__heg_wild", 0)
     for _, q in ipairs(room.players) do q.hp = q.maxHp end
@@ -103,41 +103,41 @@ local function setQiuYuanSeats(room)
     local attacker, queen = room.players[1], room.players[2]
     attacker:revealGeneral(false, true)
     attacker:revealGeneral(true, true)
-    room:changeHero(attacker, "qiao_test__han_1", true, false, false, false, false)
-    room:changeHero(attacker, "qiao_test__han_2", true, true, false, false, false)
-    room:setPlayerMark(attacker, "__heg_general", "qiao_test__han_1")
-    room:setPlayerMark(attacker, "__heg_deputy", "qiao_test__han_2")
+    room:changeHero(attacker, "ziqiao_test__han_1", true, false, false, false, false)
+    room:changeHero(attacker, "ziqiao_test__han_2", true, true, false, false, false)
+    room:setPlayerMark(attacker, "__heg_general", "ziqiao_test__han_1")
+    room:setPlayerMark(attacker, "__heg_deputy", "ziqiao_test__han_2")
 
     queen:revealGeneral(false, true)
     queen:revealGeneral(true, true)
-    room:changeHero(queen, "qiao_heg__han008", true, false, false, false, false)
-    room:changeHero(queen, "qiao_test__han_2", true, true, false, false, false)
+    room:changeHero(queen, "ziqiao_heg__han008", true, false, false, false, false)
+    room:changeHero(queen, "ziqiao_test__han_2", true, true, false, false, false)
     queen.kingdom = "han"
     room:setPlayerProperty(queen, "kingdom", "han")
-    room:setPlayerMark(queen, "__heg_general", "qiao_heg__han008")
-    room:setPlayerMark(queen, "__heg_deputy", "qiao_test__han_2")
+    room:setPlayerMark(queen, "__heg_general", "ziqiao_heg__han008")
+    room:setPlayerMark(queen, "__heg_deputy", "ziqiao_test__han_2")
     room:setPlayerMark(queen, "__heg_kingdom", "han")
     for _, q in ipairs(room.players) do q.hp = q.maxHp end
   end)
 end
 
 local function prepare()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   initializeGenerals(room)
   setP1(room)
   return room
 end
 
-Testqiao_han008.setup = function() prepare() end
-Testqiao_han008.tearDown = support.clearRoom
+Testziqiao_han008.setup = function() prepare() end
+Testziqiao_han008.tearDown = support.clearRoom
 
 -- 惴恐 ---------------------------------------------------------------------
 
-function Testqiao_han008:testChuikongWinPreventsTargetDamage()
+function Testziqiao_han008:testChuikongWinPreventsTargetDamage()
   local room = FkTest.room
   inRoom(function() p1().hp = p1().maxHp - 1 end)
-  local p1card = setHand(room, p1(), { { "qiao__slash", Card.Spade, 10 } })[1]
-  local p2card = setHand(room, p2(), { { "qiao__jink", Card.Heart, 3 } })[1]
+  local p1card = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 10 } })[1]
+  local p2card = setHand(room, p2(), { { "ziqiao__jink", Card.Heart, 3 } })[1]
   setHand(room, p3(), {})
   inRoom(function()
     p3().maxHp = 20
@@ -155,7 +155,7 @@ function Testqiao_han008:testChuikongWinPreventsTargetDamage()
   inRoom(function() GameEvent.Phase:create(data):exec() end)
 
   lu.assertEquals(p1():usedSkillTimes(CK, Player.HistoryGame), 1)
-  local mark = "@@qiao__skill_han008_1_no_damage-turn"
+  local mark = "@@ziqiao__skill_han008_1_no_damage-turn"
   lu.assertEquals(p2():getMark(mark), 1)
   lu.assertEquals(Fk:translate(mark), "惴恐")
   inRoom(function()
@@ -164,11 +164,11 @@ function Testqiao_han008:testChuikongWinPreventsTargetDamage()
   lu.assertEquals(p3().hp, 20)
 end
 
-function Testqiao_han008:testChuikongTieAllowsTargetVirtualSlash()
+function Testziqiao_han008:testChuikongTieAllowsTargetVirtualSlash()
   local room = FkTest.room
   inRoom(function() p1().hp = p1().maxHp - 1 end)
-  local p1card = setHand(room, p1(), { { "qiao__slash", Card.Spade, 7 } })[1]
-  local p2card = setHand(room, p2(), { { "qiao__jink", Card.Heart, 7 } })[1]
+  local p1card = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 7 } })[1]
+  local p2card = setHand(room, p2(), { { "ziqiao__jink", Card.Heart, 7 } })[1]
 
   FkTest.setNextReplies(p1(), {
     "1",
@@ -190,11 +190,11 @@ end
 -- 求援 ---------------------------------------------------------------------
 
 -- 惴恐视为使用的【杀】也走求援：新增目标死亡后，伏皇后仍应受此【杀】伤害。
-function Testqiao_han008:testChuikongSlashQiuyuanDeathKeepsRemainingTarget()
+function Testziqiao_han008:testChuikongSlashQiuyuanDeathKeepsRemainingTarget()
   local room = FkTest.room
   inRoom(function() p1().hp = p1().maxHp - 1 end)
-  local p1card = setHand(room, p1(), { { "qiao__slash", Card.Spade, 7 } })[1]
-  local p2card = setHand(room, p2(), { { "qiao__jink", Card.Heart, 7 } })[1]
+  local p1card = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 7 } })[1]
+  local p2card = setHand(room, p2(), { { "ziqiao__jink", Card.Heart, 7 } })[1]
   setHand(room, p3(), {})
   inRoom(function() p3().hp = 1 end)
 
@@ -217,12 +217,12 @@ function Testqiao_han008:testChuikongSlashQiuyuanDeathKeepsRemainingTarget()
   lu.assertEquals(p1():usedSkillTimes(QY, Player.HistoryGame), 1)
 end
 
-function Testqiao_han008:testQiuyuanAddsPriorityTargetKeepsEventsAndCancelsRest()
+function Testziqiao_han008:testQiuyuanAddsPriorityTargetKeepsEventsAndCancelsRest()
   local room = FkTest.room
   setQiuYuanSeats(room)
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local p3card = setHand(room, p3(), { { "qiao__jink", Card.Heart, 2 } })[1]
+  local p3card = setHand(room, p3(), { { "ziqiao__jink", Card.Heart, 2 } })[1]
   inRoom(function()
     p2().maxHp = 20
     p2().hp = 20
@@ -230,7 +230,7 @@ function Testqiao_han008:testQiuyuanAddsPriorityTargetKeepsEventsAndCancelsRest(
 
   local seenSpecified, seenConfirmed, firstAtEffect
   probeSerial = probeSerial + 1
-  installTestSkill(room, "#qiao_han008_target_probe_" .. probeSerial, {
+  installTestSkill(room, "#ziqiao_han008_target_probe_" .. probeSerial, {
     { fk.TargetSpecified, {
       global = true,
       -- 指定目标后的 target 是使用者，当前目标在 data.to。
@@ -249,7 +249,7 @@ function Testqiao_han008:testQiuyuanAddsPriorityTargetKeepsEventsAndCancelsRest(
       can_refresh = function(self, event, target, player, data)
         return firstAtEffect == nil and data.card ~= nil and data.card.trueName == "slash"
           and data.use ~= nil
-          and data.use.qiao_skill_han008_2_priority ~= nil
+          and data.use.ziqiao_skill_han008_2_priority ~= nil
       end,
       on_refresh = function(self, event, target, player, data)
         firstAtEffect = data.to
@@ -264,7 +264,7 @@ function Testqiao_han008:testQiuyuanAddsPriorityTargetKeepsEventsAndCancelsRest(
     FkTest.ReplyCard(Fk:getCardById(p3card)),
   })
   inRoom(function()
-    room:useCard { from = p1(), tos = { p2() }, card = Fk:cloneCard("qiao__slash") }
+    room:useCard { from = p1(), tos = { p2() }, card = Fk:cloneCard("ziqiao__slash") }
   end)
 
   lu.assertTrue(seenSpecified)
@@ -276,10 +276,10 @@ end
 
 -- 优先目标被此【杀】实际击杀不是“抵消”：其余目标仍须结算。用真实
 -- room:useCard 建立两名目标，只给新增目标 1 点体力且不提供【闪】。
-function Testqiao_han008:testQiuyuanPriorityTargetDeathKeepsSlashOnRemainingTarget()
+function Testziqiao_han008:testQiuyuanPriorityTargetDeathKeepsSlashOnRemainingTarget()
   local room = FkTest.room
   setQiuYuanSeats(room)
-  local slashCard = setHand(room, p1(), { { "qiao__slash", Card.Spade, 10 } })[1]
+  local slashCard = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 10 } })[1]
   setHand(room, p2(), {})
   setHand(room, p3(), {})
   inRoom(function()
@@ -290,12 +290,12 @@ function Testqiao_han008:testQiuyuanPriorityTargetDeathKeepsSlashOnRemainingTarg
 
   local effectOrder, effectDetail = {}, {}
   probeSerial = probeSerial + 1
-  installTestSkill(room, "#qiao_han008_death_probe_" .. probeSerial, {
+  installTestSkill(room, "#ziqiao_han008_death_probe_" .. probeSerial, {
     { fk.PreCardEffect, {
       global = true,
       can_refresh = function(self, event, target, player, data)
         return data.card ~= nil and data.card.trueName == "slash"
-          and data.use ~= nil and data.use.qiao_skill_han008_2_priority ~= nil
+          and data.use ~= nil and data.use.ziqiao_skill_han008_2_priority ~= nil
       end,
       on_refresh = function(self, event, target, player, data)
         if effectOrder[#effectOrder] ~= data.to then
@@ -324,4 +324,4 @@ function Testqiao_han008:testQiuyuanPriorityTargetDeathKeepsSlashOnRemainingTarg
   lu.assertEquals(p2():usedSkillTimes(QY, Player.HistoryGame), 1)
 end
 
-return { name = "qiao_han008" }
+return { name = "ziqiao_han008" }

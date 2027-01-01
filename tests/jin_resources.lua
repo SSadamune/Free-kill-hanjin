@@ -5,19 +5,19 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local H = require "packages.hegemony.util"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
-local R = require "packages.qiao.pkg.qiao_generals.util.jin_resources"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
+local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_resources"
 
-local TAIRAN = "qiao__skill_jin002_1"
-local YIMIE = "qiao__skill_jin002_2"
-local XUXIA = "qiao__skill_jin007_2"
-local YISHI = "qiao__skill_jin008_1"
-local SHIDU = "qiao__skill_jin008_2"
-local FUXIN = "qiao__retinue_skill_fuxin_sishi"
-local RULE = "qiao__jin_resources_rule"
+local TAIRAN = "ziqiao__skill_jin002_1"
+local YIMIE = "ziqiao__skill_jin002_2"
+local XUXIA = "ziqiao__skill_jin007_2"
+local YISHI = "ziqiao__skill_jin008_1"
+local SHIDU = "ziqiao__skill_jin008_2"
+local FUXIN = "ziqiao__retinue_skill_fuxin_sishi"
+local RULE = "ziqiao__jin_resources_rule"
 
-Testqiao_jin_resources = {}
-Testqiao_jin_resources.tearDown = support.clearRoom
+Testziqiao_jin_resources = {}
+Testziqiao_jin_resources.tearDown = support.clearRoom
 
 local function inRoom(fn)
   local result
@@ -66,14 +66,14 @@ local function install(room, player, main, deputy, kingdom)
   inRoom(function()
     skill_test.installDualGenerals(room, player, {
       main = main,
-      deputy = deputy or "qiao_test__jin_2",
+      deputy = deputy or "ziqiao_test__jin_2",
       kingdom = kingdom or "jin",
     })
   end)
 end
 
 local function prepare(openRoom)
-  local room = (openRoom or support.initQiaoRoom)()
+  local room = (openRoom or support.initZiqiaoRoom)()
   inRoom(function() skill_test.installBlankGenerals(room, { "jin", "jin", "wei" }) end)
   resetCards(room)
   return room
@@ -106,10 +106,10 @@ end
 
 -- 泰然 ---------------------------------------------------------------------
 
-function Testqiao_jin_resources:testTairanRecordsAndSettlesAtTurnEnd()
+function Testziqiao_jin_resources:testTairanRecordsAndSettlesAtTurnEnd()
   local room = prepare()
   local p = p1()
-  install(room, p, "qiao_heg__jin002")
+  install(room, p, "ziqiao_heg__jin002")
   local card = setHand(room, p, { { "jink" } })[1]
   inRoom(function() p.hp = p.maxHp end)
 
@@ -149,7 +149,7 @@ function Testqiao_jin_resources:testTairanRecordsAndSettlesAtTurnEnd()
   lu.assertEquals(reply.interaction_data, 1)
   lu.assertEquals(p.hp, p.maxHp - 1)
   lu.assertEquals(#p:getCardIds("h"), 0)
-  lu.assertEquals(#p:getTableMark("qiao_jin002_1_records-turn"), 1)
+  lu.assertEquals(#p:getTableMark("ziqiao_jin002_1_records-turn"), 1)
   local status = table.find(SkillStatus.forPlayer(p), function(entry) return entry.id == R.TAIRAN_RECORD end)
   lu.assertNotNil(status, "泰然应显示待结算状态")
   lu.assertEquals(status.value, "回1摸1")
@@ -164,14 +164,14 @@ function Testqiao_jin_resources:testTairanRecordsAndSettlesAtTurnEnd()
   triggerTurnEnd(room, p)
   lu.assertEquals(p.hp, p.maxHp)
   lu.assertEquals(#p:getCardIds("h"), 1)
-  lu.assertEquals(#p:getTableMark("qiao_jin002_1_records-turn"), 0)
+  lu.assertEquals(#p:getTableMark("ziqiao_jin002_1_records-turn"), 0)
   lu.assertNil(table.find(SkillStatus.forPlayer(p), function(entry) return entry.id == R.TAIRAN_RECORD end))
 end
 
-function Testqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLoss()
+function Testziqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLoss()
   local room = prepare()
   local p = p1()
-  install(room, p, "qiao_heg__jin002")
+  install(room, p, "ziqiao_heg__jin002")
   inRoom(function() p.hp = p.maxHp end)
 
   for _ = 1, 2 do
@@ -181,16 +181,16 @@ function Testqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLo
       askToNumber = function() return 1 end,
     }, function() triggerPlayStart(room, p) end)
   end
-  lu.assertEquals(#p:getTableMark("qiao_jin002_1_records-turn"), 2)
+  lu.assertEquals(#p:getTableMark("ziqiao_jin002_1_records-turn"), 2)
   lu.assertEquals(p.hp, p.maxHp - 2)
 
   -- 不经过结束阶段，直接触发回合结束。两份记录均不依赖当前仍有〖泰然〗。
-  local jingce = "qiao__skill_wei032_1"
+  local jingce = "ziqiao__skill_wei032_1"
   inRoom(function()
     room:handleAddLoseSkills(p, "-" .. TAIRAN, nil, false, true)
     room:handleAddLoseSkills(p, jingce, nil, false, true)
     for _ = 1, p.hp + 1 do
-      room.logic:trigger(fk.AfterCardUseDeclared, p, { card = Fk:cloneCard("qiao__slash") })
+      room.logic:trigger(fk.AfterCardUseDeclared, p, { card = Fk:cloneCard("ziqiao__slash") })
     end
   end)
   lu.assertFalse(p:hasSkill(TAIRAN))
@@ -221,16 +221,16 @@ function Testqiao_jin_resources:testTairanTwoRecordsSettleSeparatelyAfterSkillLo
   lu.assertEquals(#p:getCardIds("h"), 4)
 end
 
-function Testqiao_jin_resources:testTairanRecordsActualLossBeforeRescue()
+function Testziqiao_jin_resources:testTairanRecordsActualLossBeforeRescue()
   local room = prepare()
   local p = p1()
-  install(room, p, "qiao_heg__jin002")
+  install(room, p, "ziqiao_heg__jin002")
   local card = setHand(room, p, { { "jink" } })[1]
   inRoom(function() p.hp = 1 end)
 
   -- 模拟濒死救回：在 HpChanged 后插入回复1，旧的前后体力差会错误记0。
   local healed = false
-  local skel = fk.CreateSkill { name = "#qiao_jin_resources_rescue_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin_resources_rescue_probe" }
   skel:addEffect(fk.HpChanged, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -251,7 +251,7 @@ function Testqiao_jin_resources:testTairanRecordsActualLossBeforeRescue()
     askToNumber = function() return 1 end,
   }, function() triggerPlayStart(room, p) end)
 
-  local records = p:getTableMark("qiao_jin002_1_records-turn")
+  local records = p:getTableMark("ziqiao_jin002_1_records-turn")
   lu.assertEquals(#records, 1)
   lu.assertEquals(records[1].hp, 1) -- 实际失去1，不因救回变0
   lu.assertEquals(records[1].cards, 1)
@@ -263,10 +263,10 @@ end
 
 -- 夷灭 ---------------------------------------------------------------------
 
-function Testqiao_jin_resources:testYimieDoublesOnlyEligibleDamageOnce()
+function Testziqiao_jin_resources:testYimieDoublesOnlyEligibleDamageOnce()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin002")
+  install(room, p, "ziqiao_heg__jin002")
   inRoom(function()
     p.hp = 3
     target.hp = 3
@@ -283,10 +283,10 @@ function Testqiao_jin_resources:testYimieDoublesOnlyEligibleDamageOnce()
   lu.assertEquals(p:usedSkillTimes(YIMIE, Player.HistoryGame), 1)
 end
 
-function Testqiao_jin_resources:testYimieRequiresTargetHpNotLower()
+function Testziqiao_jin_resources:testYimieRequiresTargetHpNotLower()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin002")
+  install(room, p, "ziqiao_heg__jin002")
   inRoom(function()
     p.hp = 4
     target.hp = 3
@@ -298,10 +298,10 @@ end
 
 -- 恤下 ---------------------------------------------------------------------
 
-function Testqiao_jin_resources:testXuxiaGivesTwoThenDrawsTwo()
-  local room = prepare(support.initQiaoRoomWithClientFirst)
+function Testziqiao_jin_resources:testXuxiaGivesTwoThenDrawsTwo()
+  local room = prepare(support.initZiqiaoRoomWithClientFirst)
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin007")
+  install(room, p, "ziqiao_heg__jin007")
   inRoom(function() target:hideGeneral(true) end)
   local hand = setHand(room, p, { { "jink" } })[1]
   addEquip(room, p, "jueying")
@@ -311,7 +311,7 @@ function Testqiao_jin_resources:testXuxiaGivesTwoThenDrawsTwo()
   lu.assertTrue(p:hasSkill(XUXIA))
   FkTest.setNextReplies(p, { FkTest.ReplyChooseCards({ hand, equip }) })
   FkTest.setRoomBreakpoint(p, "AskForUseActiveSkill", function(data)
-    return data[2] == "#qiao__skill_jin007_2-give::" .. target.id
+    return data[2] == "#ziqiao__skill_jin007_2-give::" .. target.id
   end)
   damage(room, p3(), target)
   FkTest.runInClient(function()
@@ -353,10 +353,10 @@ function Testqiao_jin_resources:testXuxiaGivesTwoThenDrawsTwo()
   lu.assertEquals(p:usedSkillTimes(XUXIA, Player.HistoryTurn), 1)
 end
 
-function Testqiao_jin_resources:testXuxiaNeedsFewerRevealedAndTwoCards()
+function Testziqiao_jin_resources:testXuxiaNeedsFewerRevealedAndTwoCards()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin007")
+  install(room, p, "ziqiao_heg__jin007")
   setHand(room, p, { { "jink" } })
 
   -- 目标明置数与王元姬相同：不触发。
@@ -371,10 +371,10 @@ end
 
 -- 宜室 ---------------------------------------------------------------------
 
-function Testqiao_jin_resources:testYishiGivesOneThenGainsOne()
+function Testziqiao_jin_resources:testYishiGivesOneThenGainsOne()
   local room = prepare()
   local p, proposer, owner = p1(), p2(), p3()
-  install(room, p, "qiao_heg__jin008")
+  install(room, p, "ziqiao_heg__jin008")
   local cards = setHand(room, owner, { { "jink" }, { "peach" }, { "slash" } })
   local beforeP = #p:getCardIds("h")
   local beforeProposer = #proposer:getCardIds("h")
@@ -394,10 +394,10 @@ function Testqiao_jin_resources:testYishiGivesOneThenGainsOne()
   lu.assertEquals(p:usedEffectTimes(YISHI, Player.HistoryTurn), 1)
 end
 
-function Testqiao_jin_resources:testYishiUsesProposerKingdomNotOwner()
+function Testziqiao_jin_resources:testYishiUsesProposerKingdomNotOwner()
   local room = prepare()
   local p, proposer, owner = p1(), p2(), p3()
-  install(room, p, "qiao_heg__jin008")
+  install(room, p, "ziqiao_heg__jin008")
   local cards = setHand(room, owner, { { "jink" }, { "peach" } })
 
   -- 弃置操作者是异势力 p3，即使被弃牌属于同势力 p2，也不触发。
@@ -411,10 +411,10 @@ end
 
 -- 识度 ---------------------------------------------------------------------
 
-function Testqiao_jin_resources:testShiduWinsThenGivesHalfCurrentHand()
+function Testziqiao_jin_resources:testShiduWinsThenGivesHalfCurrentHand()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin008")
+  install(room, p, "ziqiao_heg__jin008")
   local high = setHand(room, p, { { "jink", Card.Spade, 13 }, { "peach" } })
   local low = setHand(room, target, { { "slash", Card.Spade, 2 }, { "jink" } })
 
@@ -430,7 +430,7 @@ function Testqiao_jin_resources:testShiduWinsThenGivesHalfCurrentHand()
     room.current = p
     local original = room.askToUseActiveSkill
     room.askToUseActiveSkill = function(self, chooser, params)
-      if params.prompt == "#qiao__skill_jin008_2-give:::1" then
+      if params.prompt == "#ziqiao__skill_jin008_2-give:::1" then
         lu.assertFalse(params.extra_data.include_equip == true)
         FkTest.setNextReplies(chooser, { client_room.confirmCards(self, chooser, params, { high[2] }) })
       end
@@ -446,12 +446,12 @@ function Testqiao_jin_resources:testShiduWinsThenGivesHalfCurrentHand()
   lu.assertTrue(table.contains(target:getCardIds("h"), high[2]))
 end
 
-function Testqiao_jin_resources:testShiduReturnsToOpponentAfterWanwei()
+function Testziqiao_jin_resources:testShiduReturnsToOpponentAfterWanwei()
   local room = prepare()
   local hui, target, bian = p1(), p2(), p3()
-  install(room, hui, "qiao_heg__jin008")
-  install(room, target, "qiao_test__wei_1", "qiao_test__wei_2", "wei")
-  install(room, bian, "qiao_heg__wei022", "qiao_test__wei_2", "wei")
+  install(room, hui, "ziqiao_heg__jin008")
+  install(room, target, "ziqiao_test__wei_1", "ziqiao_test__wei_2", "wei")
+  install(room, bian, "ziqiao_heg__wei022", "ziqiao_test__wei_2", "wei")
   local mine = setHand(room, hui, { { "jink", Card.Spade, 13 }, { "peach" } })
   local theirs = setHand(room, target, { { "slash", Card.Spade, 2 }, { "jink" }, { "slash" } })
   local replacement = setHand(room, bian, { { "jink" } })[1]
@@ -468,10 +468,10 @@ function Testqiao_jin_resources:testShiduReturnsToOpponentAfterWanwei()
   lu.assertTrue(bian:isKongcheng())
 end
 
-function Testqiao_jin_resources:testShiduWinAgainstLastHandCardSkipsReturn()
+function Testziqiao_jin_resources:testShiduWinAgainstLastHandCardSkipsReturn()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin008")
+  install(room, p, "ziqiao_heg__jin008")
   local mine = setHand(room, p, {
     { "jink", Card.Spade, 13 }, { "peach" }, { "jink" }, { "slash" }, { "jink" },
   })
@@ -486,14 +486,14 @@ function Testqiao_jin_resources:testShiduWinAgainstLastHandCardSkipsReturn()
   lu.assertEquals(#target:getCardIds("h"), 0)
 end
 
-function Testqiao_jin_resources:testShiduNoReturnWhenGainIsPrevented()
+function Testziqiao_jin_resources:testShiduNoReturnWhenGainIsPrevented()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin008")
+  install(room, p, "ziqiao_heg__jin008")
   local mine = setHand(room, p, { { "jink", Card.Spade, 13 }, { "peach" }, { "jink" } })
   local theirs = setHand(room, target, { { "slash", Card.Spade, 2 }, { "jink" } })
   local blocked = false
-  local probe = fk.CreateSkill { name = "#qiao_shidu_test_prevent_gain" }
+  local probe = fk.CreateSkill { name = "#ziqiao_shidu_test_prevent_gain" }
   probe:addEffect(fk.BeforeCardsMove, {
     global = true,
     can_refresh = function(self, event, who, observer) return observer == p end,
@@ -518,10 +518,10 @@ function Testqiao_jin_resources:testShiduNoReturnWhenGainIsPrevented()
   lu.assertEquals(target:getCardIds("h"), { theirs[2] })
 end
 
-function Testqiao_jin_resources:testShiduTieDoesNotGainHand()
+function Testziqiao_jin_resources:testShiduTieDoesNotGainHand()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin008")
+  install(room, p, "ziqiao_heg__jin008")
   local mine = setHand(room, p, { { "jink", Card.Spade, 13 } })
   local theirs = setHand(room, target, { { "slash", Card.Spade, 13 }, { "peach" } })
 
@@ -538,11 +538,11 @@ end
 
 -- 腹心死士 -----------------------------------------------------------------
 
-function Testqiao_jin_resources:testFuxinUnusedLimitedGivesCard()
+function Testziqiao_jin_resources:testFuxinUnusedLimitedGivesCard()
   local room = prepare()
   local holder, turnPlayer = p1(), p2()
-  install(room, holder, "qiao_test__jin_1")
-  install(room, turnPlayer, "qiao_heg__jin002")
+  install(room, holder, "ziqiao_test__jin_1")
+  install(room, turnPlayer, "ziqiao_heg__jin002")
   local own = setHand(room, holder, { { "jink" } })[1]
   setHand(room, turnPlayer, {})
   inRoom(function()
@@ -558,10 +558,10 @@ function Testqiao_jin_resources:testFuxinUnusedLimitedGivesCard()
   lu.assertEquals(#turnPlayer:getCardIds("h"), 1)
 end
 
-function Testqiao_jin_resources:testFuxinSelfTargetOnlyDrawsNoSelfGive()
+function Testziqiao_jin_resources:testFuxinSelfTargetOnlyDrawsNoSelfGive()
   local room = prepare()
   local p = p1()
-  install(room, p, "qiao_heg__jin002")
+  install(room, p, "ziqiao_heg__jin002")
   inRoom(function() room:handleAddLoseSkills(p, FUXIN, nil, false, true) end)
   setHand(room, p, {})
 
@@ -572,11 +572,11 @@ function Testqiao_jin_resources:testFuxinSelfTargetOnlyDrawsNoSelfGive()
   lu.assertEquals(#p:getCardIds("h"), 1)
 end
 
-function Testqiao_jin_resources:testFuxinUsedLimitedSlashUsesTurnPlayersRange()
+function Testziqiao_jin_resources:testFuxinUsedLimitedSlashUsesTurnPlayersRange()
   local room = prepare()
   local holder, turnPlayer, victim = p1(), p2(), room.players[4]
-  install(room, holder, "qiao_test__jin_1")
-  install(room, turnPlayer, "qiao_test__jin_1")
+  install(room, holder, "ziqiao_test__jin_1")
+  install(room, turnPlayer, "ziqiao_test__jin_1")
   inRoom(function()
     room:handleAddLoseSkills(holder, FUXIN, nil, false, true)
     victim.hp = 3
@@ -586,7 +586,7 @@ function Testqiao_jin_resources:testFuxinUsedLimitedSlashUsesTurnPlayersRange()
 
   -- 用测试限定技制造“本回合发动过限定技”的真实技能使用历史。
   local probeSkel = fk.CreateSkill {
-    name = "#qiao_jin_resources_limited_probe",
+    name = "#ziqiao_jin_resources_limited_probe",
     tags = { Skill.Limited },
   }
   probeSkel:addEffect("active", {
@@ -612,10 +612,10 @@ function Testqiao_jin_resources:testFuxinUsedLimitedSlashUsesTurnPlayersRange()
   lu.assertEquals(victim.hp, 2)
 end
 
-function Testqiao_jin_resources:testXuxiaDarkSourceRequiresActualRevealedAdvantage()
+function Testziqiao_jin_resources:testXuxiaDarkSourceRequiresActualRevealedAdvantage()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin007")
+  install(room, p, "ziqiao_heg__jin007")
   inRoom(function()
     p:hideGeneral(false)
     p:hideGeneral(true)
@@ -656,10 +656,10 @@ function Testqiao_jin_resources:testXuxiaDarkSourceRequiresActualRevealedAdvanta
   lu.assertEquals(#target:getCardIds("h"), before + 2)
 end
 
-function Testqiao_jin_resources:testXuxiaCountsOnlyRevealedGeneralCards()
+function Testziqiao_jin_resources:testXuxiaCountsOnlyRevealedGeneralCards()
   local room = prepare()
   local p, target = p1(), p2()
-  install(room, p, "qiao_heg__jin007")
+  install(room, p, "ziqiao_heg__jin007")
   inRoom(function()
     target.general = "blank_shibing"
     room:setPlayerMark(target, "__heg_general", "blank_shibing")
@@ -674,4 +674,4 @@ function Testqiao_jin_resources:testXuxiaCountsOnlyRevealedGeneralCards()
     "士兵牌不算武将牌，王元姬2张明置武将牌应多于目标的1张")
   lu.assertEquals(#target:getCardIds("h"), before + 2)
 end
-return { name = "qiao_jin_resources" }
+return { name = "ziqiao_jin_resources" }

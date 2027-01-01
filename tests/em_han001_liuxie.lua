@@ -2,13 +2,13 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
+local P = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_han"
 local H = require "packages.hegemony.util"
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.cards"
 
-local LORD = "qiao_heg__em_han001"
-local NORMAL = "qiao_heg__han001"
+local LORD = "ziqiao_heg__em_han001"
+local NORMAL = "ziqiao_heg__han001"
 local BANNER = P.BANNER
 
 local function inRoom(fn, label)
@@ -23,15 +23,15 @@ local function inRoom(fn, label)
 end
 local function p(n) return FkTest.room.players[n] end
 
-Testqiao_em_han001_liuxie = {
+Testziqiao_em_han001_liuxie = {
   setup = function()
     Fk.currentResponsePattern = nil
-    support.initQiaoRoom()
+    support.initZiqiaoRoom()
     local room = FkTest.room
     inRoom(function()
       skill_test.installBlankGenerals(room, { "han", "han", "han", "wei", "shu", "wu", "qun", "jin" })
       skill_test.installDualGenerals(room, room.players[1], {
-        main = NORMAL, deputy = "qiao_test__han_2", kingdom = "han",
+        main = NORMAL, deputy = "ziqiao_test__han_2", kingdom = "han",
       })
       room.current = room.players[1]
       A.ascend(room, room.players[1], LORD, "han", { kind = "lord" })
@@ -40,7 +40,7 @@ Testqiao_em_han001_liuxie = {
   tearDown = function() support.clearRoom() end,
 }
 
-function Testqiao_em_han001_liuxie:testRegistrationAscensionAndZhaoshuMark()
+function Testziqiao_em_han001_liuxie:testRegistrationAscensionAndZhaoshuMark()
   local lord = p(1)
   lu.assertEquals(lord.general, LORD)
   lu.assertEquals(Fk.generals[LORD].trueName, "刘协")
@@ -53,11 +53,11 @@ function Testqiao_em_han001_liuxie:testRegistrationAscensionAndZhaoshuMark()
   lu.assertFalse(p(4):hasSkill(BANNER), "异势力不获得入口")
 end
 
-function Testqiao_em_han001_liuxie:testZhaoshuEntryAndFourSuitConsume()
+function Testziqiao_em_han001_liuxie:testZhaoshuEntryAndFourSuitConsume()
   local room, lord, ally = FkTest.room, p(1), p(2)
   local card
   inRoom(function()
-    card = room:printCard("qiao__jink", Card.Heart, 4)
+    card = room:printCard("ziqiao__jink", Card.Heart, 4)
     room:obtainCard(ally, card, false, fk.ReasonJustMove)
     ally.phase = Player.Play
     Fk.skills[BANNER]:onUse(room, { from = ally, cards = { card.id }, tos = {} })
@@ -66,7 +66,7 @@ function Testqiao_em_han001_liuxie:testZhaoshuEntryAndFourSuitConsume()
   local suits = { Card.Spade, Card.Heart, Card.Club, Card.Diamond }
   inRoom(function()
     for i, suit in ipairs(suits) do
-      local c = room:printCard("qiao__jink", suit, i)
+      local c = room:printCard("ziqiao__jink", suit, i)
       lord:addToPile(P.PILE, { c.id }, true, BANNER)
     end
     lord.phase = Player.Play
@@ -78,8 +78,8 @@ function Testqiao_em_han001_liuxie:testZhaoshuEntryAndFourSuitConsume()
         consumeAsked = true
         consumeDetailed = params.detailed == true
         for _, name in ipairs(params.choices) do
-          -- 测试房间会登记 qiao_test__ 势力锦囊；正式牌面断言只覆盖正式牌。
-          if Cards.tricks[name] ~= nil and not name:startsWith("qiao_test__") then
+          -- 测试房间会登记 ziqiao_test__ 势力锦囊；正式牌面断言只覆盖正式牌。
+          if Cards.tricks[name] ~= nil and not name:startsWith("ziqiao_test__") then
             lu.assertNotEquals(Fk:translate(":" .. name), ":" .. name,
               "诏书锦囊选项应有正式牌面说明：" .. name)
           end
@@ -108,13 +108,13 @@ function Testqiao_em_han001_liuxie:testZhaoshuEntryAndFourSuitConsume()
 
 end
 
-function Testqiao_em_han001_liuxie:testZhuanpengPayBranchNullifiesRealSlash()
+function Testziqiao_em_han001_liuxie:testZhuanpengPayBranchNullifiesRealSlash()
   local room, lord, attacker = FkTest.room, p(1), p(4)
   local slash, pay
   inRoom(function()
-    slash = room:printCard("qiao__slash", Card.Spade, 8)
+    slash = room:printCard("ziqiao__slash", Card.Spade, 8)
     room:obtainCard(attacker, slash, false, fk.ReasonJustMove)
-    pay = room:printCard("qiao__jink", Card.Heart, 4)
+    pay = room:printCard("ziqiao__jink", Card.Heart, 4)
     room:obtainCard(lord, pay, false, fk.ReasonJustMove)
     lord.hp = lord.maxHp
   end)
@@ -144,12 +144,12 @@ function Testqiao_em_han001_liuxie:testZhuanpengPayBranchNullifiesRealSlash()
   assertMoveViews(pay.id, Card.PlayerHand, Card.PlayerHand, { lord, attacker })
 end
 
-function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTricksAcrossTurns()
+function Testziqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTricksAcrossTurns()
   local room, lord, other = FkTest.room, p(1), p(2)
   local function portrait(who)
     local entry
     client_room.run(room, function(players)
-      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
       client.players, client.observing = players, true
       entry = table.find(client:skillStates(who.id), function(state) return state.title == "转蓬" end)
     end)
@@ -181,8 +181,8 @@ function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTric
 
   local wu, wei
   inRoom(function()
-    wu = room:printCard("qiao__strengthen_state", Card.Heart, 1)
-    wei = room:printCard("qiao__command_world", Card.Spade, 12)
+    wu = room:printCard("ziqiao__strengthen_state", Card.Heart, 1)
+    wei = room:printCard("ziqiao__command_world", Card.Spade, 12)
     room:obtainCard(lord, wei, false, fk.ReasonJustMove)
   end)
   lu.assertNil(portrait(lord), "只获得势力锦囊时头像没有记录")
@@ -194,12 +194,12 @@ function Testqiao_em_han001_liuxie:testZhuanpengPortraitKeepsDistinctFactionTric
   local discards = {}
   inRoom(function()
     for i = 1, 6 do
-      discards[i] = room:printCard(i == 1 and "qiao__jade_seal" or "qiao__jink", Card.Club, i).id
+      discards[i] = room:printCard(i == 1 and "ziqiao__jade_seal" or "ziqiao__jink", Card.Club, i).id
     end
     room:obtainCard(other, discards, false, fk.ReasonJustMove)
   end)
   FkTest.setRoomBreakpoint(other, "AskForUseActiveSkill", function(data)
-    if data[1] == "discard_skill" and data[4].skillName == "qiao__strengthen_state_skill" then
+    if data[1] == "discard_skill" and data[4].skillName == "ziqiao__strengthen_state_skill" then
       FkTest.setNextReplies(other, { FkTest.ReplyDiscard(discards) })
     end
     return false
@@ -237,21 +237,21 @@ local function checkReverseGift(redirectSword)
   inRoom(function()
     trick = table.find(room.void, function(id)
       local c = Fk:getCardById(id, true)
-      return c ~= nil and c.name == "qiao__command_world"
+      return c ~= nil and c.name == "ziqiao__command_world"
     end)
     lu.assertNotNil(trick, "缺少魏势力锦囊实体")
     room:moveCardTo(trick, Card.PlayerHand, lord, fk.ReasonJustMove, "test", nil, true, lord)
     room:useCard { from = lord, card = Fk:getCardById(trick), tos = { p(2) } }
     lu.assertTrue(P.hasUsedFactionTrick(lord, "wei"),
       "刘协使用魏势力锦囊后应记录历史")
-    slash = room:printCard("qiao__slash", Card.Spade, 9)
+    slash = room:printCard("ziqiao__slash", Card.Spade, 9)
     room:obtainCard(attacker, slash, false, fk.ReasonJustMove)
     if redirectSword then
       room:handleAddLoseSkills(attacker, P.TIANSHOU, nil, false, true)
-      gift = room:printCard("qiao__chixiao_sword", Card.Club, 5)
+      gift = room:printCard("ziqiao__chixiao_sword", Card.Club, 5)
       room:moveCardTo(gift, Card.PlayerEquip, attacker, fk.ReasonJustMove)
     else
-      gift = room:printCard("qiao__jink", Card.Club, 5)
+      gift = room:printCard("ziqiao__jink", Card.Club, 5)
       room:obtainCard(attacker, gift, false, fk.ReasonJustMove)
     end
     lord.hp = lord.maxHp
@@ -281,22 +281,22 @@ local function checkReverseGift(redirectSword)
   end
 end
 
-function Testqiao_em_han001_liuxie:testZhuanpengReplacementWhenTrickUsed()
+function Testziqiao_em_han001_liuxie:testZhuanpengReplacementWhenTrickUsed()
   checkReverseGift(false)
 end
 
-function Testqiao_em_han001_liuxie:testZhuanpengReverseSwordStillRequiresDelivery()
+function Testziqiao_em_han001_liuxie:testZhuanpengReverseSwordStillRequiresDelivery()
   checkReverseGift(true)
 end
 
-function Testqiao_em_han001_liuxie:testTianshouDiscardToEdictStillCounts()
+function Testziqiao_em_han001_liuxie:testTianshouDiscardToEdictStillCounts()
   local room, lord = FkTest.room, p(1)
   local seal, before, count
   inRoom(function()
-    seal = room:printCard("qiao__jade_seal", Card.Spade, 1)
+    seal = room:printCard("ziqiao__jade_seal", Card.Spade, 1)
     room:moveCardTo(seal, Card.PlayerEquip, lord, fk.ReasonJustMove)
     before = lord:getHandcardNum()
-    local Discard = require "packages.qiao.pkg.qiao_mode.rules.discard_payment"
+    local Discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.discard_payment"
     count = Discard.discardAndCount(lord, {seal.id}, "test")
   end)
   lu.assertEquals(count, 1)
@@ -304,11 +304,11 @@ function Testqiao_em_han001_liuxie:testTianshouDiscardToEdictStillCounts()
   lu.assertEquals(lord:getHandcardNum(), before + 2)
 end
 
-function Testqiao_em_han001_liuxie:testTianshouRedirectsEquipToPileAndDraws()
+function Testziqiao_em_han001_liuxie:testTianshouRedirectsEquipToPileAndDraws()
   local room, lord, other = FkTest.room, p(1), p(4)
   local seal, handBefore
   inRoom(function()
-    seal = room:printCard("qiao__jade_seal", Card.Spade, 1)
+    seal = room:printCard("ziqiao__jade_seal", Card.Spade, 1)
     room:obtainCard(other, seal, false, fk.ReasonJustMove)
     room:moveCardTo(seal, Card.DiscardPile, nil, fk.ReasonJustMove, "test", nil, true, other)
   end)
@@ -368,13 +368,13 @@ local function onceAt(room, name, timing, accepts, action)
   return function() return ran end
 end
 
-function Testqiao_em_han001_liuxie:testTianshouRedirectsNormalEquipmentUse()
+function Testziqiao_em_han001_liuxie:testTianshouRedirectsNormalEquipmentUse()
   local room, lord, other = FkTest.room, p(1), p(4)
   local seal, sword, oldWeapon
   inRoom(function()
-    oldWeapon = useEquipment(room, lord, "qiao__crossbow")
-    seal = useEquipment(room, other, "qiao__jade_seal")
-    sword = useEquipment(room, other, "qiao__chixiao_sword")
+    oldWeapon = useEquipment(room, lord, "ziqiao__crossbow")
+    seal = useEquipment(room, other, "ziqiao__jade_seal")
+    sword = useEquipment(room, other, "ziqiao__chixiao_sword")
   end)
   lu.assertNotNil(seal)
   lu.assertNotNil(sword)
@@ -385,15 +385,15 @@ function Testqiao_em_han001_liuxie:testTianshouRedirectsNormalEquipmentUse()
   lu.assertEquals(room:getCardArea(oldWeapon), Card.DiscardPile)
 end
 
-function Testqiao_em_han001_liuxie:testTianshouRedirectsExchangeAndReplacedTreasure()
-  local exchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
+function Testziqiao_em_han001_liuxie:testTianshouRedirectsExchangeAndReplacedTreasure()
+  local exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.equipment_exchange"
   local room, lord, owner, recipient = FkTest.room, p(1), p(3), p(4)
   local oldSeal, newSeal, otherTreasure, before
   inRoom(function()
-    oldSeal = useEquipment(room, lord, "qiao__jade_seal")
+    oldSeal = useEquipment(room, lord, "ziqiao__jade_seal")
     room:handleAddLoseSkills(lord, "-" .. P.TIANSHOU, nil, false, true)
-    newSeal = useEquipment(room, owner, "qiao__jade_seal")
-    otherTreasure = useEquipment(room, recipient, "qiao__peace_spell")
+    newSeal = useEquipment(room, owner, "ziqiao__jade_seal")
+    otherTreasure = useEquipment(room, recipient, "ziqiao__peace_spell")
     room:handleAddLoseSkills(lord, P.TIANSHOU, nil, false, true)
     before = lord:getHandcardNum()
     exchange.swapEquips(room, lord, owner, recipient, { newSeal }, { otherTreasure }, "test")
@@ -406,19 +406,19 @@ function Testqiao_em_han001_liuxie:testTianshouRedirectsExchangeAndReplacedTreas
   lu.assertIs(room:getCardOwner(otherTreasure), owner)
 end
 
-function Testqiao_em_han001_liuxie:testTianyueAndTianshouCascadeFromActivePlacement()
-  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+function Testziqiao_em_han001_liuxie:testTianyueAndTianshouCascadeFromActivePlacement()
+  local placement = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.mount_placement"
   local room, lord, bei, target, owner = FkTest.room, p(1), p(2), p(3), p(4)
   local sword, crossbow, dragon
   inRoom(function()
     withoutTianshou(room, lord, function()
-      crossbow = useEquipment(room, lord, "qiao__crossbow")
-      sword = useEquipment(room, target, "qiao__chixiao_sword")
+      crossbow = useEquipment(room, lord, "ziqiao__crossbow")
+      sword = useEquipment(room, target, "ziqiao__chixiao_sword")
     end)
     lu.assertEquals(zone(room, crossbow), { Card.PlayerEquip, lord.id })
     lu.assertEquals(zone(room, sword), { Card.PlayerEquip, target.id })
-    room:handleAddLoseSkills(bei, "qiao__skill_em_shu001_2", nil, false, true)
-    dragon = assert(room:printCard("qiao__dragon_phoenix", Card.Spade, 2)).id
+    room:handleAddLoseSkills(bei, "ziqiao__skill_em_shu001_2", nil, false, true)
+    dragon = assert(room:printCard("ziqiao__dragon_phoenix", Card.Spade, 2)).id
     room:obtainCard(owner, dragon, false, fk.ReasonJustMove)
     lu.assertEquals(zone(room, dragon), { Card.PlayerHand, owner.id })
     placement.put(room, target, dragon, "test", owner)
@@ -432,14 +432,14 @@ function Testqiao_em_han001_liuxie:testTianyueAndTianshouCascadeFromActivePlacem
   }, "飞龙归君刘备手牌、赤霄入刘协装备区、刘协旧弩进弃牌堆")
 end
 
-function Testqiao_em_han001_liuxie:testActivePlacementReplacementMovesIndependentlyWhenRedirected()
-  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
+function Testziqiao_em_han001_liuxie:testActivePlacementReplacementMovesIndependentlyWhenRedirected()
+  local placement = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.mount_placement"
   local room, lord, owner, recipient = FkTest.room, p(1), p(3), p(4)
   local sword, lordWeapon, recipientWeapon
   inRoom(function()
-    lordWeapon = useEquipment(room, lord, "qiao__crossbow")
-    recipientWeapon = useEquipment(room, recipient, "qiao__crossbow")
-    sword = assert(room:printCard("qiao__chixiao_sword", Card.Heart, 9)).id
+    lordWeapon = useEquipment(room, lord, "ziqiao__crossbow")
+    recipientWeapon = useEquipment(room, recipient, "ziqiao__crossbow")
+    sword = assert(room:printCard("ziqiao__chixiao_sword", Card.Heart, 9)).id
     room:obtainCard(owner, sword, false, fk.ReasonJustMove)
     placement.put(room, recipient, sword, "test", owner)
   end)
@@ -451,12 +451,12 @@ function Testqiao_em_han001_liuxie:testActivePlacementReplacementMovesIndependen
   lu.assertTrue(recipient:hasEmptyEquipSlot(Card.SubtypeWeapon))
 end
 
-function Testqiao_em_han001_liuxie:testNormalUseRedirectKeepsReplacedEquipmentDeparture()
+function Testziqiao_em_han001_liuxie:testNormalUseRedirectKeepsReplacedEquipmentDeparture()
   local room, lord, user = FkTest.room, p(1), p(3)
   local crossbow, sword
   inRoom(function()
-    crossbow = useEquipment(room, user, "qiao__crossbow")
-    sword = useEquipment(room, user, "qiao__chixiao_sword")
+    crossbow = useEquipment(room, user, "ziqiao__crossbow")
+    sword = useEquipment(room, user, "ziqiao__chixiao_sword")
   end)
   lu.assertEquals(room:getCardArea(sword), Card.PlayerEquip)
   lu.assertIs(room:getCardOwner(sword), lord)
@@ -464,15 +464,15 @@ function Testqiao_em_han001_liuxie:testNormalUseRedirectKeepsReplacedEquipmentDe
     "正常使用的旧装离栏独立于新装改移")
 end
 
-function Testqiao_em_han001_liuxie:testNormalUseRedirectsOldEquipmentAndStillEquipsNew()
+function Testziqiao_em_han001_liuxie:testNormalUseRedirectsOldEquipmentAndStillEquipsNew()
   local room, lord, user = FkTest.room, p(1), p(3)
   local sword, crossbow
   inRoom(function()
     withoutTianshou(room, lord, function()
-      sword = useEquipment(room, user, "qiao__chixiao_sword")
+      sword = useEquipment(room, user, "ziqiao__chixiao_sword")
     end)
     lu.assertEquals(zone(room, sword), { Card.PlayerEquip, user.id })
-    crossbow = useEquipment(room, user, "qiao__crossbow")
+    crossbow = useEquipment(room, user, "ziqiao__crossbow")
   end)
   lu.assertEquals(room:getCardArea(crossbow), Card.PlayerEquip,
     "正常使用的新装不因旧装改移而取消入栏")
@@ -481,20 +481,20 @@ function Testqiao_em_han001_liuxie:testNormalUseRedirectsOldEquipmentAndStillEqu
   lu.assertIs(room:getCardOwner(sword), lord)
 end
 
-function Testqiao_em_han001_liuxie:testShouxiBlockedActivePlacementKeepsIncomingInSource()
-  local placement = require "packages.qiao.pkg.qiao_mode.rules.mount_placement"
-  local HAN021 = "qiao__skill_han021_1"
+function Testziqiao_em_han001_liuxie:testShouxiBlockedActivePlacementKeepsIncomingInSource()
+  local placement = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.mount_placement"
+  local HAN021 = "ziqiao__skill_han021_1"
   local room, guard, target, enemy = FkTest.room, p(2), p(3), p(4)
   local oldWeapon, incoming, payment
   inRoom(function()
     skill_test.installDualGenerals(room, guard, {
-      main = "qiao_heg__han021", deputy = "qiao_test__han_2", kingdom = "han",
+      main = "ziqiao_heg__han021", deputy = "ziqiao_test__han_2", kingdom = "han",
     })
     lu.assertTrue(guard:hasSkill(HAN021), "曹节应持有守玺")
-    oldWeapon = useEquipment(room, target, "qiao__crossbow")
-    payment = assert(room:printCard("qiao__jink", Card.Spade, 7)).id
+    oldWeapon = useEquipment(room, target, "ziqiao__crossbow")
+    payment = assert(room:printCard("ziqiao__jink", Card.Spade, 7)).id
     room:obtainCard(guard, payment, false, fk.ReasonJustMove)
-    incoming = assert(room:printCard("qiao__crossbow", Card.Club, 8)).id
+    incoming = assert(room:printCard("ziqiao__crossbow", Card.Club, 8)).id
     room:obtainCard(enemy, incoming, false, fk.ReasonJustMove)
   end)
   local returned, asked
@@ -516,12 +516,12 @@ function Testqiao_em_han001_liuxie:testShouxiBlockedActivePlacementKeepsIncoming
   lu.assertEquals(returned, {}, "入栏失败时置入入口应返回空表")
 end
 
-function Testqiao_em_han001_liuxie:testBlockedTransferDoesNotFreeSourceSlot()
+function Testziqiao_em_han001_liuxie:testBlockedTransferDoesNotFreeSourceSlot()
   local room, first, second, owner = FkTest.room, p(2), p(3), p(4)
   inRoom(function()
-    local a = useEquipment(room, first, "qiao__crossbow")
-    local b = useEquipment(room, second, "qiao__crossbow")
-    local incoming = room:printCard("qiao__crossbow", Card.Club, 8).id
+    local a = useEquipment(room, first, "ziqiao__crossbow")
+    local b = useEquipment(room, second, "ziqiao__crossbow")
+    local incoming = room:printCard("ziqiao__crossbow", Card.Club, 8).id
     room:obtainCard(owner, incoming, false, fk.ReasonJustMove)
     room:moveCards(
       { ids = { incoming }, from = owner, to = first, toArea = Card.PlayerEquip, moveReason = fk.ReasonPut },
@@ -532,16 +532,16 @@ function Testqiao_em_han001_liuxie:testBlockedTransferDoesNotFreeSourceSlot()
   end)
 end
 
-function Testqiao_em_han001_liuxie:testNormalUseBlockedArrivalLeavesProcessingForCleanup()
+function Testziqiao_em_han001_liuxie:testNormalUseBlockedArrivalLeavesProcessingForCleanup()
   local room, user = FkTest.room, p(3)
   local oldWeapon, newWeapon
   inRoom(function()
-    oldWeapon = useEquipment(room, user, "qiao__crossbow")
+    oldWeapon = useEquipment(room, user, "ziqiao__crossbow")
   end)
   inRoom(function()
-    newWeapon = assert(room:printCard("qiao__crossbow", Card.Club, 8)).id
+    newWeapon = assert(room:printCard("ziqiao__crossbow", Card.Club, 8)).id
     room:obtainCard(user, newWeapon, false, fk.ReasonJustMove)
-    local ran = onceAt(room, "#qiao_test_normal_arrival_block", fk.BeforeCardsMove,
+    local ran = onceAt(room, "#ziqiao_test_normal_arrival_block", fk.BeforeCardsMove,
       function(_, _, data)
         return table.find(data, function(move)
           return move.toArea == Card.PlayerEquip and move.moveReason == fk.ReasonUse
@@ -558,12 +558,12 @@ function Testqiao_em_han001_liuxie:testNormalUseBlockedArrivalLeavesProcessingFo
   lu.assertEquals(user:getEquipments(Card.SubtypeWeapon), { oldWeapon })
 end
 
-function Testqiao_em_han001_liuxie:testSameBatchEquipTransferCycle()
+function Testziqiao_em_han001_liuxie:testSameBatchEquipTransferCycle()
   local room, a, b = FkTest.room, p(3), p(4)
   local aWeapon, bWeapon
   inRoom(function()
-    aWeapon = useEquipment(room, a, "qiao__crossbow")
-    bWeapon = useEquipment(room, b, "qiao__crossbow")
+    aWeapon = useEquipment(room, a, "ziqiao__crossbow")
+    bWeapon = useEquipment(room, b, "ziqiao__crossbow")
   end)
   inRoom(function()
     room:moveCards(
@@ -574,11 +574,11 @@ function Testqiao_em_han001_liuxie:testSameBatchEquipTransferCycle()
   lu.assertEquals(zone(room, bWeapon), { Card.PlayerEquip, a.id })
 end
 
-function Testqiao_em_han001_liuxie:testNormalSealToZhaoshuDoesNotDraw()
+function Testziqiao_em_han001_liuxie:testNormalSealToZhaoshuDoesNotDraw()
   local room, lord = FkTest.room, p(1)
   local seal, before
   inRoom(function()
-    seal = room:printCard("qiao__jade_seal", Card.Heart, 2)
+    seal = room:printCard("ziqiao__jade_seal", Card.Heart, 2)
     room:obtainCard(lord, seal, false, fk.ReasonJustMove)
     before = #lord:getCardIds("h")
     lord.phase = Player.Play
@@ -593,7 +593,7 @@ local function withEdictRequest(room, actor, fn)
   local result
   client_room.run(room, function(clients, clientRoom)
     local originalClient, originalSelf = ClientInstance, Self
-    local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+    local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
     local client = board.client_klass:new(originalClient.client)
     client.players = clients
     client.banners = table.simpleClone(room.banners)
@@ -632,12 +632,12 @@ local function verifyClientEdictConsumption(room, holder)
   local fourth
   inRoom(function()
     for i, suit in ipairs(suits) do
-      local c = room:printCard("qiao__jink", suit, i)
+      local c = room:printCard("ziqiao__jink", suit, i)
       holder:addToPile(P.PILE, { c.id }, true, BANNER)
       fourth = c.id
     end
-    holder:addToPile(P.PILE, room:printCard("qiao__jink", Card.Heart, 9), true, BANNER)
-    room:obtainCard(holder, room:printCard("qiao__jink", Card.Heart, 6), false, fk.ReasonJustMove)
+    holder:addToPile(P.PILE, room:printCard("ziqiao__jink", Card.Heart, 9), true, BANNER)
+    room:obtainCard(holder, room:printCard("ziqiao__jink", Card.Heart, 6), false, fk.ReasonJustMove)
     holder.phase = Player.Play
   end)
   local reply = withEdictRequest(room, holder, function(client, play, notices)
@@ -646,12 +646,12 @@ local function verifyClientEdictConsumption(room, holder)
     lu.assertTrue(Fk.skills[P.BANNER]:canUse(me), "客户端诏书入口应可用")
     lu.assertTrue(Fk.skills[P.CONSUME]:canUse(me), "客户端四花色消费应可用")
     lu.assertFalse(Fk.skills[P.CONSUME].visible, "取锦囊不应出现在技能按钮栏")
-    lu.assertEquals(Fk:translate("qiao__edict_take_trick"), "获得势力锦囊")
+    lu.assertEquals(Fk:translate("ziqiao__edict_take_trick"), "获得势力锦囊")
 
     local mark = assert(Fk.qml_marks[P.PILE_MARK])
     lu.assertEquals(mark.how_to_show(P.PILE, me:getPile(P.PILE), me), "5 ♠♥♣♦")
     local popup = mark.qml(P.PILE, me:getPile(P.PILE), me)
-    lu.assertEquals(popup.url, "packages/qiao/pkg/qiao_mode/qml/EdictPile.qml")
+    lu.assertEquals(popup.url, "packages/ziqiao_hanjin/pkg/ziqiao_mode/qml/EdictPile.qml")
     lu.assertEquals(popup.prop.holderId, me.id)
 
     local label = table.find(client:skillStates(me.id), function(state) return state.id == P.PILE end)
@@ -664,8 +664,8 @@ local function verifyClientEdictConsumption(room, holder)
     client.observing = true
     lu.assertEquals(client:edictPanelState(me.id), {}, "旁观时只查看牌")
     client.observing = false
-    play:update("QiaoEdict", me.id, "open", {})
-    lu.assertEquals(notices.QiaoOpenEdict, { me.id }, "头像入口应打开本人的诏书")
+    play:update("ZiqiaoEdict", me.id, "open", {})
+    lu.assertEquals(notices.ZiqiaoOpenEdict, { me.id }, "头像入口应打开本人的诏书")
     lu.assertTrue(client:edictPanelState(me.id).showTake)
     local pile = table.simpleClone(me:getPile(P.PILE))
     table.removeOne(pile, fourth)
@@ -673,21 +673,21 @@ local function verifyClientEdictConsumption(room, holder)
     me.special_cards = table.simpleClone(me.special_cards)
     me.special_cards[P.PILE] = pile
     lu.assertFalse(client:edictPanelState(me.id).canTake, "三花色不能消费")
-    play:update("QiaoEdict", me.id, "take", {})
+    play:update("ZiqiaoEdict", me.id, "take", {})
     lu.assertNil(notices.ReplyToServer)
     table.insert(pile, fourth)
 
     client:handleSetBanner({ P.TRICK_BANNER, {} })
-    lu.assertNotNil(notices.QiaoPileActionChanged)
+    lu.assertNotNil(notices.ZiqiaoPileActionChanged)
     lu.assertFalse(client:edictPanelState(me.id).canTake, "没有公开候选时不能消费")
     client:handleSetBanner({ P.TRICK_BANNER, P.trickNames(room) })
     play:update("CardItem", me:getCardIds("h")[1], "click", { selected = true })
     lu.assertTrue(client:edictPanelState(me.id).canPlace)
     lu.assertTrue(client:edictPanelState(me.id).canTake, "选了手牌仍可改点获得势力锦囊")
-    lu.assertTrue(play:update("QiaoEdict", me.id, "take", {}))
+    lu.assertTrue(play:update("ZiqiaoEdict", me.id, "take", {}))
     lu.assertEquals(notices.ReplyToServer.card, { skill = P.CONSUME, subcards = {} })
     lu.assertEquals(notices.ReplyToServer.targets, {})
-    lu.assertFalse(play:update("QiaoEdict", me.id, "take", {}), "请求提交后不可重复点击")
+    lu.assertFalse(play:update("ZiqiaoEdict", me.id, "take", {}), "请求提交后不可重复点击")
   end)
 
   skill_test.withSkillRequests(room, P.CONSUME, {
@@ -702,36 +702,36 @@ local function verifyClientEdictConsumption(room, holder)
   end), "取得原游戏外区域的实体锦囊")
 end
 
-function Testqiao_em_han001_liuxie:testClientBannerConsumeAvailability()
+function Testziqiao_em_han001_liuxie:testClientBannerConsumeAvailability()
   verifyClientEdictConsumption(FkTest.room, p(1))
 end
 
-function Testqiao_em_han001_liuxie:testEdictTakeDoesNotReopenWoodenOx()
+function Testziqiao_em_han001_liuxie:testEdictTakeDoesNotReopenWoodenOx()
   local room, holder, cargo = FkTest.room, p(1), {}
   inRoom(function()
     holder.phase = Player.Play
-    local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
+    local ox = room:printCard("ziqiao__wooden_ox", Card.Diamond, 5)
     room:moveCardIntoEquip(holder, ox, "test", true, holder)
-    for _, card in ipairs({ room:printCard("qiao__jade_seal", Card.Club, 1),
-        room:printCard("qiao__god_salvation", Card.Heart, 1) }) do
-      holder:addToPile("$sa_carriage", card.id, false, "qiao__wooden_ox_skill")
+    for _, card in ipairs({ room:printCard("ziqiao__jade_seal", Card.Club, 1),
+        room:printCard("ziqiao__god_salvation", Card.Heart, 1) }) do
+      holder:addToPile("$sa_carriage", card.id, false, "ziqiao__wooden_ox_skill")
       table.insert(cargo, card.id)
     end
     for i, suit in ipairs({ Card.Club, Card.Heart, Card.Diamond, Card.Spade }) do
-      holder:addToPile(P.PILE, room:printCard("qiao__jink", suit, i).id, true, BANNER)
+      holder:addToPile(P.PILE, room:printCard("ziqiao__jink", suit, i).id, true, BANNER)
     end
-    room:obtainCard(holder, room:printCard("qiao__jink", Card.Heart, 6), false, fk.ReasonJustMove)
+    room:obtainCard(holder, room:printCard("ziqiao__jink", Card.Heart, 6), false, fk.ReasonJustMove)
   end)
   local reply = withEdictRequest(room, holder, function(client, play, notices)
     lu.assertEquals(notices.expanded, cargo)
-    UpdateRequestUI("QiaoEdict", holder.id, "open", {})
+    UpdateRequestUI("ZiqiaoEdict", holder.id, "open", {})
     lu.assertEquals(notices.expanded, {})
-    UpdateRequestUI("QiaoEdict", holder.id, "cancel", {})
+    UpdateRequestUI("ZiqiaoEdict", holder.id, "cancel", {})
     lu.assertEquals(notices.expanded, cargo)
-    UpdateRequestUI("QiaoEdict", holder.id, "open", {})
+    UpdateRequestUI("ZiqiaoEdict", holder.id, "open", {})
     UpdateRequestUI("CardItem", Self:getCardIds("h")[1], "click", { selected = true })
     lu.assertTrue(client:edictPanelState(holder.id).canTake)
-    UpdateRequestUI("QiaoEdict", holder.id, "take", {})
+    UpdateRequestUI("ZiqiaoEdict", holder.id, "take", {})
     lu.assertTrue(play.finished)
     lu.assertEquals(notices.expanded, {}, "取锦囊结束后不应留下木牛牌")
     lu.assertEquals(Self:getPile("$sa_carriage"), cargo)
@@ -740,17 +740,17 @@ function Testqiao_em_han001_liuxie:testEdictTakeDoesNotReopenWoodenOx()
 end
 
 
-function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
+function Testziqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
   local room, lord, ally = FkTest.room, p(1), p(2)
   local hand, equip = {}, nil
   inRoom(function()
     ally.phase = Player.Play
     for i = 1, 3 do
-      local c = room:printCard("qiao__jink", Card.Heart, i)
+      local c = room:printCard("ziqiao__jink", Card.Heart, i)
       room:obtainCard(ally, c, false, fk.ReasonJustMove)
       hand[i] = c.id
     end
-    equip = room:printCard("qiao__chitu", Card.Spade, 8)
+    equip = room:printCard("ziqiao__chitu", Card.Spade, 8)
     room:moveCardIntoEquip(ally, equip, "test", true, ally)
     for i = 3, 8 do
       local k = i % 2 == 0 and "wei" or "qun"
@@ -764,7 +764,7 @@ function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
   withEdictRequest(room, ally, function(client, play, notices)
     lu.assertTrue(play.scene:getAllItems("SkillButton")[P.BANNER].enabled)
     play:update("SkillButton", P.BANNER, "click", { selected = true })
-    lu.assertEquals(notices.QiaoOpenEdict, { lord.id }, "技能按钮应打开同势力持有者的诏书")
+    lu.assertEquals(notices.ZiqiaoOpenEdict, { lord.id }, "技能按钮应打开同势力持有者的诏书")
     local state = client:edictPanelState(lord.id)
     lu.assertEquals(state.maxCards, 2)
     lu.assertFalse(state.showTake)
@@ -776,7 +776,7 @@ function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
     lu.assertEquals(play.pendings, { hand[1], hand[2] }, "只可选择至多两张手牌")
     lu.assertTrue(client:edictPanelState(lord.id).canPlace)
     lu.assertFalse(play.scene:getAllItems("Button").OK.enabled)
-    play:update("QiaoEdict", lord.id, "cancel", {})
+    play:update("ZiqiaoEdict", lord.id, "cancel", {})
     lu.assertNil(play.skill_name)
     lu.assertNil(notices.ReplyToServer, "取消只结束此次诏书选择")
     lu.assertTrue(client:edictPanelState(lord.id).canOpen)
@@ -789,17 +789,17 @@ function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
   end)
   lu.assertFalse(H.isSmallKingdomPlayer(ally))
   local reply = withEdictRequest(room, ally, function(client, play, notices)
-    play:update("QiaoEdict", lord.id, "open", {})
-    lu.assertEquals(notices.QiaoOpenEdict, { lord.id })
+    play:update("ZiqiaoEdict", lord.id, "open", {})
+    lu.assertEquals(notices.ZiqiaoOpenEdict, { lord.id })
     lu.assertEquals(client:edictPanelState(lord.id).maxCards, 1)
     lu.assertEquals(play.pendings, {})
-    play:update("QiaoEdict", lord.id, "place", {})
+    play:update("ZiqiaoEdict", lord.id, "place", {})
     lu.assertNil(notices.ReplyToServer, "选牌前不能提交")
     play:update("CardItem", hand[2], "click", { selected = true })
     lu.assertTrue(play:cardValidity(hand[1]), "上限为一时另一张牌仍可以替换")
     play:update("CardItem", hand[1], "click", { selected = true })
     lu.assertEquals(play.pendings, { hand[1] })
-    lu.assertTrue(play:update("QiaoEdict", lord.id, "place", {}))
+    lu.assertTrue(play:update("ZiqiaoEdict", lord.id, "place", {}))
     lu.assertEquals(notices.ReplyToServer.card, { skill = P.BANNER, subcards = { hand[1] } })
   end)
   inRoom(function() room:handleUseCardReply(ally, reply) end)
@@ -812,14 +812,14 @@ function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
     notices.PlayCard = nil
     for _ = 1, 2 do
       UpdateRequestUI("SkillButton", P.BANNER, "click", { selected = true })
-      lu.assertEquals(notices.QiaoOpenEdict, { lord.id })
+      lu.assertEquals(notices.ZiqiaoOpenEdict, { lord.id })
       lu.assertEquals(Fk:translate(notices.UpdateRequestUI._prompt), "此阶段已放置过诏书牌")
       lu.assertFalse(client:edictPanelState(lord.id).canPlace)
       lu.assertFalse(play:cardValidity(hand[2]))
-      UpdateRequestUI("QiaoEdict", lord.id, "place", {})
-      UpdateRequestUI("QiaoEdict", lord.id, "cancel", {})
+      UpdateRequestUI("ZiqiaoEdict", lord.id, "place", {})
+      UpdateRequestUI("ZiqiaoEdict", lord.id, "cancel", {})
       lu.assertEquals(notices.UpdateRequestUI._prompt, "#PlayCard")
-      UpdateRequestUI("QiaoEdict", lord.id, "cancel", {})
+      UpdateRequestUI("ZiqiaoEdict", lord.id, "cancel", {})
       lu.assertIs(client.current_request_handler, play)
       lu.assertNil(notices.ReplyToServer)
       lu.assertNil(notices.PlayCard)
@@ -827,15 +827,15 @@ function Testqiao_em_han001_liuxie:testZhaoshuSelectSkillCardLimit()
   end)
 end
 
-function Testqiao_em_han001_liuxie:testOnlyValidEdictActionsStartANewOperationClock()
+function Testziqiao_em_han001_liuxie:testOnlyValidEdictActionsStartANewOperationClock()
   local room, holder = FkTest.room, p(1)
   inRoom(function()
     room:setCurrent(holder)
     room.timeout = 30
     for _, suit in ipairs({ Card.Spade, Card.Heart, Card.Club }) do
-      holder:addToPile(P.PILE, room:printCard("qiao__jink", suit, 5), true, BANNER)
+      holder:addToPile(P.PILE, room:printCard("ziqiao__jink", suit, 5), true, BANNER)
     end
-    local material = room:printCard("qiao__jink", Card.Diamond, 5)
+    local material = room:printCard("ziqiao__jink", Card.Diamond, 5)
     room:obtainCard(holder, material, false, fk.ReasonJustMove)
     local invalid = FkTest.ReplyUseSkill(BANNER, {}, {})
     FkTest.setNextReplies(holder, {
@@ -879,15 +879,15 @@ function Testqiao_em_han001_liuxie:testOnlyValidEdictActionsStartANewOperationCl
   lu.assertEquals(P.count(holder), 0)
 end
 
-function Testqiao_em_han001_liuxie:testTwoEdictHoldersViewTheClickedPileWithoutAnAction()
+function Testziqiao_em_han001_liuxie:testTwoEdictHoldersViewTheClickedPileWithoutAnAction()
   local room, a, b = FkTest.room, p(1), p(2)
   local cardA, cardB
   inRoom(function()
     -- 构造同势力双持有者，常规的授予路径仍受诏书唯一限制。
     room:setPlayerMark(b, P.MARK, 1)
     P.sync(room)
-    cardA = room:printCard("qiao__jink", Card.Heart, 6).id
-    cardB = room:printCard("qiao__slash", Card.Spade, 7).id
+    cardA = room:printCard("ziqiao__jink", Card.Heart, 6).id
+    cardB = room:printCard("ziqiao__slash", Card.Spade, 7).id
     a:addToPile(P.PILE, cardA, true, BANNER)
     b:addToPile(P.PILE, cardB, true, BANNER)
     a.phase = Player.Play
@@ -900,8 +900,8 @@ function Testqiao_em_han001_liuxie:testTwoEdictHoldersViewTheClickedPileWithoutA
     lu.assertEquals(client:edictCountForDisplay(b.id), 1)
     lu.assertEquals(client:edictCardsForDisplay(a.id), { cardA })
     lu.assertEquals(client:edictPanelState(b.id), {})
-    play:update("QiaoEdict", b.id, "open", {})
-    lu.assertNil(notices.QiaoOpenEdict)
+    play:update("ZiqiaoEdict", b.id, "open", {})
+    lu.assertNil(notices.ZiqiaoOpenEdict)
     lu.assertNil(play.skill_name)
     lu.assertNil(notices.ReplyToServer)
   end)
@@ -910,10 +910,10 @@ end
 
 -- ===== 敕令 / 诏书 / 挟天子：真实回合定向验收 =====
 
-local IMPERIAL_CARD = "qiao__imperial_order"
-local THREATEN = "qiao__threaten_emperor_skill"
-local THREATEN_CARD = "qiao__threaten_emperor"
-local JINGCE = "qiao__skill_wei032_1"
+local IMPERIAL_CARD = "ziqiao__imperial_order"
+local THREATEN = "ziqiao__threaten_emperor_skill"
+local THREATEN_CARD = "ziqiao__threaten_emperor"
+local JINGCE = "ziqiao__skill_wei032_1"
 
 --- 走真实移动把一张敕令实体置入弃牌堆（AfterCardsMove 跟踪）。
 local function imperialToDiscard(room)
@@ -930,7 +930,7 @@ local function clearZhaoshu(room)
   P.sync(room)
 end
 
-function Testqiao_em_han001_liuxie:testImperialOrderTurnEndGrantsZhaoshuWhenNobodyHoldsIt()
+function Testziqiao_em_han001_liuxie:testImperialOrderTurnEndGrantsZhaoshuWhenNobodyHoldsIt()
   local room, lord, user = FkTest.room, p(1), p(2)
   local card
   local grantLog
@@ -960,10 +960,10 @@ function Testqiao_em_han001_liuxie:testImperialOrderTurnEndGrantsZhaoshuWhenNobo
   verifyClientEdictConsumption(room, user)
 end
 
-function Testqiao_em_han001_liuxie:testImperialOrderTurnEndStartsAtCurrentSeat()
+function Testziqiao_em_han001_liuxie:testImperialOrderTurnEndStartsAtCurrentSeat()
   local room, current = FkTest.room, p(3)
   local asked = {}
-  skill_test.withSkillRequests(room, "qiao__imperial_order_skill", {
+  skill_test.withSkillRequests(room, "ziqiao__imperial_order_skill", {
     askToChoice = function(_, player)
       table.insert(asked, player.seat)
       return "loseHp"
@@ -980,7 +980,7 @@ function Testqiao_em_han001_liuxie:testImperialOrderTurnEndStartsAtCurrentSeat()
   lu.assertEquals(asked, { 7, 1 })
 end
 
-function Testqiao_em_han001_liuxie:testImperialOrderTurnEndSkipsEntityThatLeftDiscardPile()
+function Testziqiao_em_han001_liuxie:testImperialOrderTurnEndSkipsEntityThatLeftDiscardPile()
   local room, user, third = FkTest.room, p(2), p(3)
   local card
   inRoom(function()
@@ -995,7 +995,7 @@ function Testqiao_em_han001_liuxie:testImperialOrderTurnEndSkipsEntityThatLeftDi
   lu.assertTrue(table.contains(third:getCardIds(Player.Hand), card.id))
 end
 
-function Testqiao_em_han001_liuxie:testImperialOrderTurnEndKeepsExistingZhaoshuAndStillRemovesCard()
+function Testziqiao_em_han001_liuxie:testImperialOrderTurnEndKeepsExistingZhaoshuAndStillRemovesCard()
   local room, lord, user = FkTest.room, p(1), p(2)
   local card
   local grantLog
@@ -1017,7 +1017,7 @@ function Testqiao_em_han001_liuxie:testImperialOrderTurnEndKeepsExistingZhaoshuA
   lu.assertEquals(user:getMark(P.MARK), 0, "不再发放第二份诏书")
 end
 
-function Testqiao_em_han001_liuxie:testZhaoshuHolderRemovedStillOwnsTokenAndEntryIsSeparate()
+function Testziqiao_em_han001_liuxie:testZhaoshuHolderRemovedStillOwnsTokenAndEntryIsSeparate()
   local room, lord, ally = FkTest.room, p(1), p(2)
   inRoom(function()
     room:setPlayerMark(lord, "PlayerRemoved", 1)
@@ -1038,13 +1038,13 @@ function Testqiao_em_han001_liuxie:testZhaoshuHolderRemovedStillOwnsTokenAndEntr
   lu.assertTrue(ally:hasSkill(P.BANNER), "移回后入口恢复")
 end
 
-function Testqiao_em_han001_liuxie:testThreatenEmperorNominalTurnEndsPlayPhaseThenRequiresRealDiscard()
+function Testziqiao_em_han001_liuxie:testThreatenEmperorNominalTurnEndsPlayPhaseThenRequiresRealDiscard()
   local room, user = FkTest.room, p(1)
   local card, pay
   inRoom(function()
     card = room:printCard(THREATEN_CARD, Card.Spade, 1)
     room:obtainCard(user, card, false, fk.ReasonJustMove)
-    pay = room:printCard("qiao__jink", Card.Heart, 3)
+    pay = room:printCard("ziqiao__jink", Card.Heart, 3)
     room:obtainCard(user, pay, false, fk.ReasonJustMove)
     room:setCurrent(user)
     room:handleAddLoseSkills(user, JINGCE, nil, false, true)
@@ -1055,7 +1055,7 @@ function Testqiao_em_han001_liuxie:testThreatenEmperorNominalTurnEndsPlayPhaseTh
   FkTest.setNextReplies(user, { FkTest.ReplyCard(card, { user }) })
   inRoom(function() GameEvent.Phase:create(phaseData):exec() end)
   lu.assertTrue(phaseData.phase_end, "挟天子应结束本人出牌阶段")
-  lu.assertEquals(user:getMark("qiao__threaten_emperor-turn"), 1,
+  lu.assertEquals(user:getMark("ziqiao__threaten_emperor-turn"), 1,
     "实际结束出牌阶段后建立回合结束的支付")
   lu.assertEquals(room:getCardArea(card), Card.DiscardPile, "牌按正常用牌流程进入弃牌堆")
 
@@ -1094,7 +1094,7 @@ function Testqiao_em_han001_liuxie:testThreatenEmperorNominalTurnEndsPlayPhaseTh
   lu.assertIs(room.extra_turn_list[1].who, user)
 end
 
-function Testqiao_em_han001_liuxie:testThreatenEmperorUsableOnlyInOwnNominalTurn()
+function Testziqiao_em_han001_liuxie:testThreatenEmperorUsableOnlyInOwnNominalTurn()
   local room, user, foreign = FkTest.room, p(1), p(4)
   local card
   inRoom(function()
@@ -1119,7 +1119,7 @@ local function checkForwardRedirect(cardName)
     local payment = room:printCard(cardName, Card.Spade, 3)
     room:moveCardTo(payment, Card.PlayerEquip, lord, fk.ReasonJustMove)
     local hp = lord.hp
-    local slash = room:printCard("qiao__slash", Card.Spade, 8)
+    local slash = room:printCard("ziqiao__slash", Card.Spade, 8)
     room:obtainCard(attacker, slash, false, fk.ReasonJustMove)
     local use = { from = attacker, card = slash, tos = { lord } }
     skill_test.withSkillRequests(room, P.ZHUANPENG, {
@@ -1132,15 +1132,15 @@ local function checkForwardRedirect(cardName)
   end)
 end
 
-function Testqiao_em_han001_liuxie:testZhuanpengForwardSwordInEdictNullifiesSlash()
-  checkForwardRedirect("qiao__chixiao_sword")
+function Testziqiao_em_han001_liuxie:testZhuanpengForwardSwordInEdictNullifiesSlash()
+  checkForwardRedirect("ziqiao__chixiao_sword")
 end
 
-function Testqiao_em_han001_liuxie:testZhuanpengForwardSealInEdictNullifiesSlash()
-  checkForwardRedirect("qiao__jade_seal")
+function Testziqiao_em_han001_liuxie:testZhuanpengForwardSealInEdictNullifiesSlash()
+  checkForwardRedirect("ziqiao__jade_seal")
 end
 
-function Testqiao_em_han001_liuxie:testDeputyRevealCannotReissueOccupiedEdict()
+function Testziqiao_em_han001_liuxie:testDeputyRevealCannotReissueOccupiedEdict()
   local room, lord, holder = FkTest.room, p(1), p(2)
   inRoom(function()
     room:changeHero(lord, NORMAL, true, false, false, false, false)
@@ -1159,7 +1159,7 @@ function Testqiao_em_han001_liuxie:testDeputyRevealCannotReissueOccupiedEdict()
   end)
 end
 
-function Testqiao_em_han001_liuxie:testEdictUsesPublicKingdom()
+function Testziqiao_em_han001_liuxie:testEdictUsesPublicKingdom()
   local room, lord, one, two = FkTest.room, p(1), p(2), p(3)
   inRoom(function()
     room:setPlayerMark(lord, P.MARK, 0)
@@ -1182,14 +1182,14 @@ function Testqiao_em_han001_liuxie:testEdictUsesPublicKingdom()
   end)
 end
 
-function Testqiao_em_han001_liuxie:testTianshouIgnoresPrivatePile()
+function Testziqiao_em_han001_liuxie:testTianshouIgnoresPrivatePile()
   local room, other = FkTest.room, p(2)
   inRoom(function()
-    local seal = room:printCard("qiao__jade_seal", Card.Club, 2)
+    local seal = room:printCard("ziqiao__jade_seal", Card.Club, 2)
     other:addToPile("test_soldiers", {seal.id}, true)
     room:moveCardTo(seal, Card.DiscardPile, nil, fk.ReasonPutIntoDiscardPile)
     lu.assertEquals(room:getCardArea(seal.id), Card.DiscardPile)
   end)
 end
 
-return { name = "qiao_em_han001_liuxie" }
+return { name = "ziqiao_em_han001_liuxie" }

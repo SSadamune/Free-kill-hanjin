@@ -1,13 +1,13 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local Deck = __dofile("../../../tests/support/deck_content.lua")
-local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
-local Cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-Testqiao_card_deck = { tearDown = support.clearRoom }
+local Ban = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.faction_ban"
+local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.cards"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+Testziqiao_card_deck = { tearDown = support.clearRoom }
 
 local function create(options)
   options = options or {}
-  options.mode = "qiao_free_mode"
+  options.mode = "ziqiao_free_mode"
   options.realSelection = true
   return support.createRoom(options)
 end
@@ -16,7 +16,7 @@ local function formal(ids)
   local result = {}
   for _, id in ipairs(ids) do
     local card = Fk:getCardById(id)
-    if card.package == Fk.packages.qiao_cards then table.insert(result, card) end
+    if card.package == Fk.packages.ziqiao_cards then table.insert(result, card) end
   end
   return result
 end
@@ -49,13 +49,13 @@ end
 
 local function slotKey(card)
   local data = card.extra_data or {}
-  if data.qiao_partition and data.qiao_suit and data.qiao_number then
-    return data.qiao_partition .. "/" .. data.qiao_suit .. "/" .. data.qiao_number
+  if data.ziqiao_partition and data.ziqiao_suit and data.ziqiao_number then
+    return data.ziqiao_partition .. "/" .. data.ziqiao_suit .. "/" .. data.ziqiao_number
   end
 end
 
 local function packageCard(name, suit, number)
-  return table.find(Fk.packages.qiao_cards.cards, function(card)
+  return table.find(Fk.packages.ziqiao_cards.cards, function(card)
     return card.name == name and (suit == nil or card.suit == suit)
       and (number == nil or card.number == number)
   end)
@@ -68,7 +68,7 @@ local function findCard(cards, name, suit, number)
   end)
 end
 
-function Testqiao_card_deck:testBaseTableHasExactly162UniquePrintedPositions()
+function Testziqiao_card_deck:testBaseTableHasExactly162UniquePrintedPositions()
   lu.assertEquals(Cards.baseSlotCount, 162)
   lu.assertEquals(#Cards.basePositions, 162)
   local counts, seen = {}, {}
@@ -91,7 +91,7 @@ function Testqiao_card_deck:testBaseTableHasExactly162UniquePrintedPositions()
   end
 end
 
-function Testqiao_card_deck:testLordEquipmentTableCoversFourteenPositionsAndTwelveReplacements()
+function Testziqiao_card_deck:testLordEquipmentTableCoversFourteenPositionsAndTwelveReplacements()
   lu.assertEquals(#Cards.lordEquipmentTable, 14)
   local replacements, none, multi = 0, 0, 0
   for _, spec in ipairs(Cards.lordEquipmentTable) do
@@ -109,7 +109,7 @@ function Testqiao_card_deck:testLordEquipmentTableCoversFourteenPositionsAndTwel
   end
 end
 
-function Testqiao_card_deck:testWeiJinCrownUsesOrAndNeverAllOfThem()
+function Testziqiao_card_deck:testWeiJinCrownUsesOrAndNeverAllOfThem()
   local crown = assert(table.find(Cards.lordEquipmentTable, function(spec)
     return spec.display == "虚妄之冕"
   end))
@@ -118,7 +118,7 @@ function Testqiao_card_deck:testWeiJinCrownUsesOrAndNeverAllOfThem()
   lu.assertNil(crown.replacement)
 end
 
-function Testqiao_card_deck:testSevenFactionTricksAndAllHejiPositionsAreRegistered()
+function Testziqiao_card_deck:testSevenFactionTricksAndAllHejiPositionsAreRegistered()
   lu.assertEquals(#Cards.factionTrickTable, 7)
   local kingdoms = {}
   for _, spec in ipairs(Cards.factionTrickTable) do
@@ -137,7 +137,7 @@ function Testqiao_card_deck:testSevenFactionTricksAndAllHejiPositionsAreRegister
   end
 end
 
-function Testqiao_card_deck:testAdaptationTableHasSixteenGroupsOfThirtyFivePhysicalCards()
+function Testziqiao_card_deck:testAdaptationTableHasSixteenGroupsOfThirtyFivePhysicalCards()
   lu.assertEquals(#Cards.adaptationGroups, 16)
   lu.assertEquals(Cards.adaptationCardCount, 35)
   local count, seen = 0, {}
@@ -182,7 +182,7 @@ function Testqiao_card_deck:testAdaptationTableHasSixteenGroupsOfThirtyFivePhysi
   lu.assertEquals(count, 35)
 end
 
-function Testqiao_card_deck:testDefaultDeckRespectsCandidateFilterAndSevenTrickExclusion()
+function Testziqiao_card_deck:testDefaultDeckRespectsCandidateFilterAndSevenTrickExclusion()
   local room = create()
   local cards = roomCards(room)
   local unavailable = unavailable(room)
@@ -199,11 +199,11 @@ function Testqiao_card_deck:testDefaultDeckRespectsCandidateFilterAndSevenTrickE
   end
 end
 
-function Testqiao_card_deck:testWeiJinOrAndReplacementPairsInActualDeck()
+function Testziqiao_card_deck:testWeiJinOrAndReplacementPairsInActualDeck()
   local room = create { settings = {
-    qiao_wild_count = 0,
-    qiao_candidate_kingdoms = { "wei", "shu" },
-    qiao_kingdom_limit = 2,
+    ziqiao_wild_count = 0,
+    ziqiao_candidate_kingdoms = { "wei", "shu" },
+    ziqiao_kingdom_limit = 2,
   } }
   local cards = roomCards(room)
   -- 魏 allowed: 虚妄之冕 stays even though 晋 is unavailable.
@@ -228,11 +228,11 @@ function Testqiao_card_deck:testWeiJinOrAndReplacementPairsInActualDeck()
   lu.assertEquals(#table.filter(cards, Cards.isHeji), 12)
 end
 
-function Testqiao_card_deck:testUnavailableBothWeiAndJinRemovesCrownWithoutReplacement()
+function Testziqiao_card_deck:testUnavailableBothWeiAndJinRemovesCrownWithoutReplacement()
   local room = create { settings = {
-    qiao_wild_count = 0,
-    qiao_candidate_kingdoms = { "shu", "wu" },
-    qiao_kingdom_limit = 2,
+    ziqiao_wild_count = 0,
+    ziqiao_candidate_kingdoms = { "shu", "wu" },
+    ziqiao_kingdom_limit = 2,
   } }
   local cards = roomCards(room)
   lu.assertNil(findCard(cards, "虚妄之冕"))
@@ -240,9 +240,9 @@ function Testqiao_card_deck:testUnavailableBothWeiAndJinRemovesCrownWithoutRepla
   lu.assertEquals(#cards, Cards.baseSlotCount - 2)
 end
 
-function Testqiao_card_deck:testClientKeepsServerIdsAfterPrintingADeckReplacement()
+function Testziqiao_card_deck:testClientKeepsServerIdsAfterPrintingADeckReplacement()
   local room = create {
-    settings = { qiao_candidate_kingdoms = { "wei", "shu" }, qiao_kingdom_limit = 2 },
+    settings = { ziqiao_candidate_kingdoms = { "wei", "shu" }, ziqiao_kingdom_limit = 2 },
     configure = function(server)
       -- The native fixture skips EnterRoom. Use the actual mode and enabled packs
       -- for the client's PrepareDrawPile callback, just as a connected client does.
@@ -260,8 +260,8 @@ function Testqiao_card_deck:testClientKeepsServerIdsAfterPrintingADeckReplacemen
   lu.assertTrue(replacement.id < 0)
   local sword, peach
   FkTest.runInRoom(function()
-    sword = room:printCard("qiao__chixiao_sword", Card.Heart, 9)
-    peach = room:printCard("qiao__peach", Card.Diamond, 3)
+    sword = room:printCard("ziqiao__chixiao_sword", Card.Heart, 9)
+    peach = room:printCard("ziqiao__peach", Card.Diamond, 3)
     room:moveCardTo({ sword.id, peach.id }, Card.DiscardPile, nil, fk.ReasonPut, "", nil, true)
     room:obtainCard(room.players[1], sword, true, fk.ReasonPrey)
   end)
@@ -275,7 +275,7 @@ function Testqiao_card_deck:testClientKeepsServerIdsAfterPrintingADeckReplacemen
   end)
 end
 
-function Testqiao_card_deck:testAdaptationMetadataOnActualCardsMatchesTheTable()
+function Testziqiao_card_deck:testAdaptationMetadataOnActualCardsMatchesTheTable()
   local room = create()
   local groups = {}
   local count = 0
@@ -295,7 +295,7 @@ function Testqiao_card_deck:testAdaptationMetadataOnActualCardsMatchesTheTable()
   lu.assertEquals(keys, 16)
 end
 
-function Testqiao_card_deck:testSyntheticBaseTableBuildsExactlyThePrintedPositions()
+function Testziqiao_card_deck:testSyntheticBaseTableBuildsExactlyThePrintedPositions()
   local room = create()
   local ids = Deck.drawIds()
   lu.assertEquals(#ids, 162 + 12 + 7)
@@ -314,7 +314,7 @@ function Testqiao_card_deck:testSyntheticBaseTableBuildsExactlyThePrintedPositio
   lu.assertEquals(adaptations, 35)
 end
 
-function Testqiao_card_deck:testSyntheticReplacementPairsAndWeiJinOr()
+function Testziqiao_card_deck:testSyntheticReplacementPairsAndWeiJinOr()
   local room = create()
   local ids = Deck.drawIds()
   local function build(unavailable)
@@ -354,7 +354,7 @@ function Testqiao_card_deck:testSyntheticReplacementPairsAndWeiJinOr()
   lu.assertEquals(#qunResult, 162)
 end
 
-function Testqiao_card_deck:testSyntheticTricksCanOnlyEnterByExplicitSpecialMeans()
+function Testziqiao_card_deck:testSyntheticTricksCanOnlyEnterByExplicitSpecialMeans()
   local room = create()
   local ids = Deck.drawIds()
   local trick = Fk:getCardById(Deck.trickIds[2]) -- 号令天下, 魏
@@ -366,8 +366,8 @@ function Testqiao_card_deck:testSyntheticTricksCanOnlyEnterByExplicitSpecialMean
   lu.assertFalse(table.contains(excluded, trick.id))
 end
 
-function Testqiao_card_deck:testFormalPackagePublishesTheCompleteBaseTable()
-  local H = assert(Fk.packages.qiao_cards.qiao_cards)
+function Testziqiao_card_deck:testFormalPackagePublishesTheCompleteBaseTable()
+  local H = assert(Fk.packages.ziqiao_cards.ziqiao_cards)
   lu.assertEquals(H.baseSlotCount, 162)
   lu.assertEquals(#H.baseSlots, 162)
   lu.assertEquals(H.partitions.standard1, 52)
@@ -387,7 +387,7 @@ function Testqiao_card_deck:testFormalPackagePublishesTheCompleteBaseTable()
       "Missing physical card for base slot " .. slot.id)
   end
   local thunder = table.filter(H.baseSlots, function(slot)
-    return slot.card == "qiao__thunder__slash"
+    return slot.card == "ziqiao__thunder__slash"
   end)
   lu.assertEquals(#thunder, 7)
   local thunderKeys = {}
@@ -398,12 +398,12 @@ function Testqiao_card_deck:testFormalPackagePublishesTheCompleteBaseTable()
   end
 end
 
-function Testqiao_card_deck:testCardsFollowTheDeclaredReuseOrShellDecision()
-  local H = assert(Fk.packages.qiao_cards.qiao_cards)
+function Testziqiao_card_deck:testCardsFollowTheDeclaredReuseOrShellDecision()
+  local H = assert(Fk.packages.ziqiao_cards.ziqiao_cards)
   for _, slot in ipairs(H.baseSlots) do
     local card = packageCard(slot.card, slot.suit, slot.number)
     local reuse = assert(H.reuse[slot.card], "Missing reuse decision: " .. slot.card)
-    lu.assertEquals(card.extra_data.qiao_inert, reuse.status ~= "reused")
+    lu.assertEquals(card.extra_data.ziqiao_inert, reuse.status ~= "reused")
     if reuse.status == "reused" then
       lu.assertFalse(H.isInert(card), "Reused card must not be inert: " .. slot.id)
     else
@@ -413,7 +413,7 @@ function Testqiao_card_deck:testCardsFollowTheDeclaredReuseOrShellDecision()
   -- All seven printed Thunder Slash positions share one identity and the base
   -- effect, but only 势备 ♠9/♠10 carry the 孤军 entry.
   local thunder = table.filter(H.baseSlots, function(slot)
-    return slot.card == "qiao__thunder__slash"
+    return slot.card == "ziqiao__thunder__slash"
   end)
   lu.assertEquals(#thunder, 7)
   local gujun = 0
@@ -432,9 +432,9 @@ function Testqiao_card_deck:testCardsFollowTheDeclaredReuseOrShellDecision()
   lu.assertEquals(gujun, 2)
 end
 
-function Testqiao_card_deck:testThunderSlashDescriptionUsesEachPrintedSlotOnly()
+function Testziqiao_card_deck:testThunderSlashDescriptionUsesEachPrintedSlotOnly()
   local function face(suit, number)
-    local card = packageCard("qiao__thunder__slash", suit, number)
+    local card = packageCard("ziqiao__thunder__slash", suit, number)
     lu.assertNotNil(card, "Missing Thunder Slash " .. suit .. "/" .. number)
     return card:getDynamicDescription(nil, "zh_CN")
   end
@@ -458,16 +458,16 @@ function Testqiao_card_deck:testThunderSlashDescriptionUsesEachPrintedSlotOnly()
     lu.assertNil(text:find("孤军", 1, true), "合纵 Thunder Slash must not show 孤军")
   end
   -- The card type template and a virtual clone carry neither slot's markers.
-  local template = assert(Fk.all_card_types["qiao__thunder__slash"])
-  lu.assertNil((template.extra_data or {}).qiao_adaptation)
-  local clone = Fk:cloneCard("qiao__thunder__slash")
+  local template = assert(Fk.all_card_types["ziqiao__thunder__slash"])
+  lu.assertNil((template.extra_data or {}).ziqiao_adaptation)
+  local clone = Fk:cloneCard("ziqiao__thunder__slash")
   local cloneText = clone:getDynamicDescription(nil, "zh_CN")
   lu.assertNil(cloneText:find("孤军", 1, true))
   lu.assertNil(cloneText:find("合纵", 1, true))
 end
 
-function Testqiao_card_deck:testFormalLordEquipmentMatchesThePolicyTable()
-  local H = assert(Fk.packages.qiao_cards.qiao_cards)
+function Testziqiao_card_deck:testFormalLordEquipmentMatchesThePolicyTable()
+  local H = assert(Fk.packages.ziqiao_cards.ziqiao_cards)
   for _, spec in ipairs(Cards.lordEquipmentTable) do
     local found
     for _, lord in pairs(H.lordEquipment) do
@@ -486,7 +486,7 @@ function Testqiao_card_deck:testFormalLordEquipmentMatchesThePolicyTable()
   end
 end
 
-function Testqiao_card_deck:testAdaptationMetadataUsesTheExactPrintedSlots()
+function Testziqiao_card_deck:testAdaptationMetadataUsesTheExactPrintedSlots()
   local room = create()
   local expected, seen = {}, {}
   for _, group in ipairs(Cards.adaptationGroups) do
@@ -514,7 +514,7 @@ function Testqiao_card_deck:testAdaptationMetadataUsesTheExactPrintedSlots()
   lu.assertEquals(count, 35)
 end
 
-function Testqiao_card_deck:testEveryAdaptationCardExposesTheConfirmedConditionTextAndEffect()
+function Testziqiao_card_deck:testEveryAdaptationCardExposesTheConfirmedConditionTextAndEffect()
   local room = create()
   local groups = {}
   for _, group in ipairs(Cards.adaptationGroups) do
@@ -529,9 +529,9 @@ function Testqiao_card_deck:testEveryAdaptationCardExposesTheConfirmedConditionT
       cards = cards + 1
       local key = display(card) .. "/" .. entry.condition .. "/" .. entry.effect
       local group = assert(groups[key], "Unexpected adaptation entry " .. key)
-      local conditionText = Fk:translate("qiao_condition_" .. entry.condition)
-      local effectText = Fk:translate("qiao_adaptation_" .. entry.effect)
-      lu.assertNotEquals(conditionText, "qiao_condition_" .. entry.condition)
+      local conditionText = Fk:translate("ziqiao_condition_" .. entry.condition)
+      local effectText = Fk:translate("ziqiao_adaptation_" .. entry.effect)
+      lu.assertNotEquals(conditionText, "ziqiao_condition_" .. entry.condition)
       lu.assertEquals(effectText, group.text)
       lu.assertEquals(display(card), group.display)
       lu.assertTrue(A.isAdaptationCard(card))
@@ -540,13 +540,13 @@ function Testqiao_card_deck:testEveryAdaptationCardExposesTheConfirmedConditionT
       lu.assertEquals(#tips, 1)
       lu.assertEquals(tips[1].content, conditionText .. "·" .. effectText)
       local mark = A.markValue(entry)
-      lu.assertEquals(mark, { "·", "qiao_adaptation_" .. entry.effect })
+      lu.assertEquals(mark, { "·", "ziqiao_adaptation_" .. entry.effect })
       lu.assertEquals(Fk:translate(mark[1]), "·")
       lu.assertEquals(Fk:translate(mark[2]), group.text)
       local description = card:getDynamicDescription(room.players[1], "zh_CN")
       lu.assertNotNil(card.dynamicDesc, "Adaptation card must use the dynamic description: " .. key)
       local expectedEffect = effectText
-      if card.name == "qiao__thunder__slash" then
+      if card.name == "ziqiao__thunder__slash" then
         -- 势备 ♠9/♠10 保留卡面原文；效果标记仍为“无视次数”。
         expectedEffect = "此牌无视次数。"
       end
@@ -564,11 +564,11 @@ function Testqiao_card_deck:testEveryAdaptationCardExposesTheConfirmedConditionT
   lu.assertEquals(count, 16)
 end
 
-function Testqiao_card_deck:testEveryAdaptationEffectHasARegisteredHandler()
+function Testziqiao_card_deck:testEveryAdaptationEffectHasARegisteredHandler()
   local room = create()
   local seen = 0
   for _, group in ipairs(Cards.adaptationGroups) do
-    local card = Fk:cloneCard("qiao__slash")
+    local card = Fk:cloneCard("ziqiao__slash")
     A.setCardEntries(card, {
       { id = "probe_" .. seen, condition = group.condition, effect = group.effect },
     })
@@ -582,7 +582,7 @@ function Testqiao_card_deck:testEveryAdaptationEffectHasARegisteredHandler()
   lu.assertEquals(seen, 16)
 end
 
-function Testqiao_card_deck:testHejiMarkersBelongToTheirOwnPrintedPositions()
+function Testziqiao_card_deck:testHejiMarkersBelongToTheirOwnPrintedPositions()
   local room = create()
   local expected = {}
   for _, slot in ipairs(Cards.hejiSlots) do
@@ -600,9 +600,9 @@ function Testqiao_card_deck:testHejiMarkersBelongToTheirOwnPrintedPositions()
   lu.assertEquals(count, 12)
 end
 
-function Testqiao_card_deck:testSevenFactionTricksExistOnlyOutsideTheDefaultDrawPile()
+function Testziqiao_card_deck:testSevenFactionTricksExistOnlyOutsideTheDefaultDrawPile()
   local room = create()
-  local H = assert(Fk.packages.qiao_cards.qiao_cards)
+  local H = assert(Fk.packages.ziqiao_cards.ziqiao_cards)
   local inPile = {}
   for _, id in ipairs(room.draw_pile) do inPile[id] = true end
   for _, player in ipairs(room.players) do
@@ -619,16 +619,16 @@ function Testqiao_card_deck:testSevenFactionTricksExistOnlyOutsideTheDefaultDraw
   lu.assertEquals(seen, 7)
 end
 
-function Testqiao_card_deck:testFactionTrickShellMetadataFollowsItsReuseDecision()
+function Testziqiao_card_deck:testFactionTrickShellMetadataFollowsItsReuseDecision()
   local room = create()
-  local H = assert(Fk.packages.qiao_cards.qiao_cards)
+  local H = assert(Fk.packages.ziqiao_cards.ziqiao_cards)
   local seen = 0
   for _, trick in pairs(H.factionTricks) do
     local card = packageCard(trick.card, trick.suit, trick.number)
     lu.assertNotNil(card, "Missing faction trick " .. trick.display)
     local position = assert(H.getSlot(card), "Missing faction trick position " .. trick.display)
     local reused = assert(H.reuse[trick.card], "Missing reuse decision " .. trick.display).status == "reused"
-    lu.assertEquals(card.extra_data.qiao_inert, not reused,
+    lu.assertEquals(card.extra_data.ziqiao_inert, not reused,
       "势力锦囊的牌元数据空壳标记应与复用决定一致: " .. trick.display)
     lu.assertEquals(position.inert, not reused,
       "势力锦囊的牌位空壳标记应与复用决定一致: " .. trick.display)
@@ -641,31 +641,31 @@ function Testqiao_card_deck:testFactionTrickShellMetadataFollowsItsReuseDecision
   lu.assertEquals(seen, 7)
 end
 
-function Testqiao_card_deck:testNationalAndOrdinaryNullificationStayDistinct()
+function Testziqiao_card_deck:testNationalAndOrdinaryNullificationStayDistinct()
   local national, ordinary = 0, 0
   for _, slot in ipairs(Cards.basePositions) do
     local card
-    for _, entry in ipairs(Fk.packages.qiao_cards.qiao_cards.baseSlots) do
+    for _, entry in ipairs(Fk.packages.ziqiao_cards.ziqiao_cards.baseSlots) do
       if entry.partition == slot.partition and entry.suit == slot.suit
         and entry.number == slot.number then card = entry; break end
     end
     lu.assertNotNil(card, "Missing base position")
     if card.display == "无懈可击·国" then
       national = national + 1
-      lu.assertEquals(card.card, "qiao__guozhan__nullification")
+      lu.assertEquals(card.card, "ziqiao__guozhan__nullification")
     elseif card.display == "无懈可击" then
       ordinary = ordinary + 1
-      lu.assertEquals(card.card, "qiao__nullification")
+      lu.assertEquals(card.card, "ziqiao__nullification")
     end
   end
   lu.assertEquals(national, 4)
   lu.assertEquals(ordinary, 2)
 end
 
-function Testqiao_card_deck:testEveryReplacementMaterialCanOccupyItsSharedSlot()
+function Testziqiao_card_deck:testEveryReplacementMaterialCanOccupyItsSharedSlot()
   local room = create()
   local draw, void = {}, {}
-  for _, card in ipairs(Fk.packages.qiao_cards.cards) do
+  for _, card in ipairs(Fk.packages.ziqiao_cards.cards) do
     table.insert(card.is_derived and void or draw, card.id)
   end
   local function build(unavailable)
@@ -699,11 +699,11 @@ function Testqiao_card_deck:testEveryReplacementMaterialCanOccupyItsSharedSlot()
   lu.assertNil(findCard(cards, "虚妄之冕"))
 end
 
-function Testqiao_card_deck:testQunEquipmentKeepsOnlyItsOwnHejiMarkers()
+function Testziqiao_card_deck:testQunEquipmentKeepsOnlyItsOwnHejiMarkers()
   local room = create { settings = {
-    qiao_wild_count = 0,
-    qiao_candidate_kingdoms = { "qun", "wei" },
-    qiao_kingdom_limit = 2,
+    ziqiao_wild_count = 0,
+    ziqiao_candidate_kingdoms = { "qun", "wei" },
+    ziqiao_kingdom_limit = 2,
   } }
   local cards = roomCards(room)
   local shenshou = findCard(cards, "神授思召")
@@ -716,4 +716,4 @@ function Testqiao_card_deck:testQunEquipmentKeepsOnlyItsOwnHejiMarkers()
   lu.assertNil(findCard(cards, "青龙偃月刀"))
 end
 
-return { name = "qiao_card_deck" }
+return { name = "ziqiao_card_deck" }

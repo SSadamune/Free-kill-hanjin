@@ -1,9 +1,9 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
-local Personality = require "packages.qiao.pkg.qiao_mode.ai.personality"
-local RobotNamePrefixes = require "packages.qiao.pkg.qiao_mode.ai.robot_name_prefixes"
+local Personality = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.personality"
+local RobotNamePrefixes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.robot_name_prefixes"
 local selections = {
-  [101] = { "qiao_heg__wu001", "qiao_heg__jin014" },
-  [102] = { "qiao_heg__jin006", "qiao_heg__jin018" },
+  [101] = { "ziqiao_heg__wu001", "ziqiao_heg__jin014" },
+  [102] = { "ziqiao_heg__jin006", "ziqiao_heg__jin018" },
 }
 
 local function withClient(view, fn)
@@ -23,7 +23,7 @@ local function newView()
   local cpp = FkTest.createFakeClient()
   local view = { cpp = cpp, client = Client:new(cpp), allianceNotices = {} }
   function cpp:notifyUI(command)
-    if command == "QiaoRobotNamesChanged" then
+    if command == "ZiqiaoRobotNamesChanged" then
       view.robotNames = ClientInstance:robotNames()
     end
   end
@@ -54,8 +54,8 @@ end
 
 local function start(backend, views, firstGame)
   return support.createRoom {
-    mode = "qiao_heg_mode", backend = backend, realSelection = true,
-    settings = { qiao_debug_mode = true, generalTimeout = 3 },
+    mode = "ziqiao_heg_mode", backend = backend, realSelection = true,
+    settings = { ziqiao_debug_mode = true, generalTimeout = 3 },
     configure = function(room)
       local shuffle = room.shuffleTable
       function room:shuffleTable(list)
@@ -401,7 +401,7 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
           lu.assertNil(player.next)
           lu.assertEquals(type(ClientInstance:skillStates(player.id)), "table")
         end
-      elseif command == "AddSkill" and data[1] == id and data[2] == "qiao__alliance" then
+      elseif command == "AddSkill" and data[1] == id and data[2] == "ziqiao__alliance" then
         table.insert(view.allianceNotices, data[2])
       end
     end
@@ -416,7 +416,7 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
     local room = start(FkTest.createFakeRoom(ids), views, true)
     local firstNames = expectedRobotNames(room, prefix)
     for _, view in pairs(views) do
-      lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" },
+      lu.assertEquals(view.allianceNotices, { "StartGame", "ziqiao__alliance" },
         "合纵按钮需要在等候室切换到对局页面后送达")
       view.allianceNotices = {}
       lu.assertEquals(view.robotNames, firstNames)
@@ -432,7 +432,7 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
     room = start(FkTest.createFakeRoom(ids), views, false)
     local expectedNames = expectedRobotNames(room, prefix)
     for _, view in pairs(views) do
-      lu.assertEquals(view.allianceNotices, { "StartGame", "qiao__alliance" }, "续局也需重新发送按钮")
+      lu.assertEquals(view.allianceNotices, { "StartGame", "ziqiao__alliance" }, "续局也需重新发送按钮")
       lu.assertEquals(view.robotNames, expectedNames)
     end
     local checked = false
@@ -448,8 +448,8 @@ function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWi
           lu.assertEquals(Self:getCardIds("h"), room:getPlayerById(id):getCardIds("h"))
           lu.assertEquals(ClientInstance:getPlayerById(102).general, selections[102][1])
           lu.assertEquals(ClientInstance:getPlayerById(101).general, "anjiang")
-          lu.assertEquals(Self:isFakeSkill("qiao__skill_wu001_1"), id == 101)
-          lu.assertEquals(Self:hasShownSkill("qiao__skill_jin006_1"), id == 102)
+          lu.assertEquals(Self:isFakeSkill("ziqiao__skill_wu001_1"), id == 101)
+          lu.assertEquals(Self:hasShownSkill("ziqiao__skill_jin006_1"), id == 102)
         end)
       end
 

@@ -1,13 +1,13 @@
 -- WEI032 郭淮：精策事件计数、疲攻给牌、屏御请求窗口静态主流程。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_wei"
-local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
-local MarkCards = require "packages.qiao.pkg.qiao_mode.rules.heg_mark_cards"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_wei"
+local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
+local MarkCards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.heg_mark_cards"
 
-local JINGCE = "qiao__skill_wei032_1"
-local PIGONG = "qiao__skill_wei032_2"
-local PINGYU = "qiao__skill_wei032_3"
+local JINGCE = "ziqiao__skill_wei032_1"
+local PIGONG = "ziqiao__skill_wei032_2"
+local PINGYU = "ziqiao__skill_wei032_3"
 
 local function inRoom(fn)
   local result
@@ -27,10 +27,10 @@ local function give(player, name, suit, number)
   return id
 end
 
-Testqiao_wei032_guohuai = {
+Testziqiao_wei032_guohuai = {
   setup = function()
     Fk.currentResponsePattern = nil
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function() skill_test.installBlankGenerals(room, "han") end)
   end,
   tearDown = function()
@@ -39,16 +39,16 @@ Testqiao_wei032_guohuai = {
   end,
 }
 
-function Testqiao_wei032_guohuai:testDataFragment()
+function Testziqiao_wei032_guohuai:testDataFragment()
   local general = DATA.generals[1]
-  lu.assertEquals(general.id, "qiao_heg__wei032")
-  lu.assertNotNil(Fk.generals["qiao_heg__wei032"], "正式将池尚未合入 WEI032")
+  lu.assertEquals(general.id, "ziqiao_heg__wei032")
+  lu.assertNotNil(Fk.generals["ziqiao_heg__wei032"], "正式将池尚未合入 WEI032")
   lu.assertEquals(general.mainHpAdjust, -1)
   lu.assertEquals(general.skills[2].tags[1], "MainPlace")
   lu.assertEquals(general.skills[3].tags[1], "DeputyPlace")
 end
 
-function Testqiao_wei032_guohuai:testJingCeCountsUseAndResponseEvents()
+function Testziqiao_wei032_guohuai:testJingCeCountsUseAndResponseEvents()
   local me = p(1)
   inRoom(function()
     FkTest.room:handleAddLoseSkills(me, JINGCE, nil, false, true)
@@ -70,9 +70,9 @@ function Testqiao_wei032_guohuai:testJingCeCountsUseAndResponseEvents()
   lu.assertEquals(#me:getCardIds("h"), before + 1, "事件数大于体力值摸1，不按材料张数")
 end
 
-function Testqiao_wei032_guohuai:testJingCeReadsPublicHistoryBeforeAcquisition()
+function Testziqiao_wei032_guohuai:testJingCeReadsPublicHistoryBeforeAcquisition()
   local me, target = p(1), p(2)
-  local slash = give(me, "qiao__slash", Card.Spade, 2)
+  local slash = give(me, "ziqiao__slash", Card.Spade, 2)
   inRoom(function()
     FkTest.room.current = me
     me.phase = Player.Play
@@ -100,8 +100,8 @@ end
 local function checkPingYuAgainstSlash(fromMark, diagramSuit)
   local room, guohuai, target, source = FkTest.room, p(1), p(2), p(3)
   local jink
-  if not fromMark and not diagramSuit then jink = give(guohuai, "qiao__jink", Card.Heart, 2) end
-  local slash = give(source, "qiao__slash", Card.Spade, 3)
+  if not fromMark and not diagramSuit then jink = give(guohuai, "ziqiao__jink", Card.Heart, 2) end
+  local slash = give(source, "ziqiao__slash", Card.Spade, 3)
   local requested = 0
   inRoom(function()
     room:handleAddLoseSkills(guohuai, PINGYU, nil, false, true)
@@ -113,8 +113,8 @@ local function checkPingYuAgainstSlash(fromMark, diagramSuit)
     target.hp = target.maxHp
     if fromMark then Dianhou.grant(room, guohuai) end
     if diagramSuit then
-      room:moveCardIntoEquip(guohuai, room:printCard("qiao__eight_diagram", Card.Spade, 2).id, "test", true, guohuai)
-      room:moveCardTo(room:printCard("qiao__slash", diagramSuit, 1), Card.DrawPile)
+      room:moveCardIntoEquip(guohuai, room:printCard("ziqiao__eight_diagram", Card.Spade, 2).id, "test", true, guohuai)
+      room:moveCardTo(room:printCard("ziqiao__slash", diagramSuit, 1), Card.DrawPile)
     end
   end)
 
@@ -134,7 +134,7 @@ local function checkPingYuAgainstSlash(fromMark, diagramSuit)
       end
       if fromMark then
         FkTest.setNextReplies(who, { {
-          card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "qiao__jink",
+          card = { skill = Dianhou.skill, subcards = {} }, targets = {}, interaction_data = "ziqiao__jink",
         } })
         return original(self, who, params)
       end
@@ -175,23 +175,23 @@ local function checkPingYuAgainstSlash(fromMark, diagramSuit)
   end
 end
 
-function Testqiao_wei032_guohuai:testPingYuAcceptsRedEightDiagramJink()
+function Testziqiao_wei032_guohuai:testPingYuAcceptsRedEightDiagramJink()
   checkPingYuAgainstSlash(false, Card.Diamond)
 end
 
-function Testqiao_wei032_guohuai:testPingYuFailedEightDiagramDoesNotSupplyJink()
+function Testziqiao_wei032_guohuai:testPingYuFailedEightDiagramDoesNotSupplyJink()
   checkPingYuAgainstSlash(false, Card.Spade)
 end
 
-function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
+function Testziqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisJink()
   checkPingYuAgainstSlash(false)
 end
 
-function Testqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisDianhouJink()
+function Testziqiao_wei032_guohuai:testPingYuRealSlashResponsePlaysGuohuaisDianhouJink()
   checkPingYuAgainstSlash(true)
 end
 
-function Testqiao_wei032_guohuai:testJingceChecksEveryTurnAndOnlyAsksWhenEligible()
+function Testziqiao_wei032_guohuai:testJingceChecksEveryTurnAndOnlyAsksWhenEligible()
   local room, owner, other = FkTest.room, p(1), p(2)
   inRoom(function()
     room:handleAddLoseSkills(owner, JINGCE, nil, false, true)
@@ -212,20 +212,20 @@ function Testqiao_wei032_guohuai:testJingceChecksEveryTurnAndOnlyAsksWhenEligibl
     lu.assertEquals(prompts, {})
     owner.hp = 1
     finish()
-    lu.assertEquals(prompts, { "#qiao__skill_wei032_1-invoke:::2" })
+    lu.assertEquals(prompts, { "#ziqiao__skill_wei032_1-invoke:::2" })
     lu.assertEquals(owner:getHandcardNum(), hand + 2)
     inRoom(function() room.logic:trigger(fk.CardResponding, owner, { card = Fk:cloneCard("jink") }) end)
     finish()
-    lu.assertEquals(prompts[2], "#qiao__skill_wei032_1-invoke:::1")
+    lu.assertEquals(prompts[2], "#ziqiao__skill_wei032_1-invoke:::1")
     lu.assertEquals(owner:getHandcardNum(), hand + 3)
   end)
 end
 
-function Testqiao_wei032_guohuai:testPrelightJingceAtAnotherPlayersTurnEnd()
+function Testziqiao_wei032_guohuai:testPrelightJingceAtAnotherPlayersTurnEnd()
   local room, owner, other = FkTest.room, p(1), p(2)
   inRoom(function()
     skill_test.installDualGenerals(room, owner, {
-      main = "qiao_heg__wei032", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_heg__wei032", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     owner:hideGeneral(false)
     owner:prelightSkill(Fk.skills[JINGCE], true)
@@ -238,41 +238,41 @@ function Testqiao_wei032_guohuai:testPrelightJingceAtAnotherPlayersTurnEnd()
   local asked, hand = 0, owner:getHandcardNum()
   skill_test.withSkillRequests(room, JINGCE, {
     askToSkillInvoke = function(_, _, params)
-      if params.prompt == "#qiao__skill_wei032_1-invoke:::2" then asked = asked + 1 end
+      if params.prompt == "#ziqiao__skill_wei032_1-invoke:::2" then asked = asked + 1 end
       return true
     end,
   }, function()
     inRoom(function() room.logic:trigger(fk.TurnEnd, other, TurnData:new(other, "game_rule", {})) end)
   end)
   lu.assertEquals(asked, 1)
-  lu.assertEquals(owner.general, "qiao_heg__wei032")
+  lu.assertEquals(owner.general, "ziqiao_heg__wei032")
   lu.assertEquals(owner:getHandcardNum(), hand + 2)
 end
 
-function Testqiao_wei032_guohuai:testPigongRespectsEachViewersHandVisibility()
+function Testziqiao_wei032_guohuai:testPigongRespectsEachViewersHandVisibility()
   local room, guohuai, giver, first, second = FkTest.room, p(1), p(2), p(3), p(4)
   inRoom(function()
     skill_test.installDualGenerals(room, guohuai, {
-      main = "qiao_heg__wei032", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_heg__wei032", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     for _, ally in ipairs({ giver, first, second }) do
       skill_test.installDualGenerals(room, ally, {
-        main = "qiao_test__shu_1", deputy = "qiao_test__shu_2", kingdom = "shu",
+        main = "ziqiao_test__shu_1", deputy = "ziqiao_test__shu_2", kingdom = "shu",
       })
     end
     room:setCurrent(guohuai)
     p(5):addBuddy(first)
     guohuai.hp = guohuai.maxHp - 1
   end)
-  local peach = give(guohuai, "qiao__peach", Card.Heart, 6)
-  local jink = give(giver, "qiao__jink", Card.Heart, 2)
-  local duel = give(giver, "qiao__duel", Card.Spade, 1)
+  local peach = give(guohuai, "ziqiao__peach", Card.Heart, 6)
+  local jink = give(giver, "ziqiao__jink", Card.Heart, 2)
+  local duel = give(giver, "ziqiao__duel", Card.Spade, 1)
   local replies = { [first.id] = jink, [second.id] = duel }
   skill_test.withSkillRequests(room, PIGONG, {
     askToChoosePlayers = function() return { giver } end,
     askToCards = function(_, who, params)
       lu.assertIs(who, giver)
-      lu.assertTrue(params.prompt:startsWith("#qiao__skill_wei032_2-give::"),
+      lu.assertTrue(params.prompt:startsWith("#ziqiao__skill_wei032_2-give::"),
         "疲攻交牌提示应携带收牌目标")
       local receiver = tonumber(params.prompt:match(":(%-?%d+)$"))
       return { assert(replies[receiver], "疲攻询问了错误的收牌角色") }
@@ -289,4 +289,4 @@ function Testqiao_wei032_guohuai:testPigongRespectsEachViewersHandVisibility()
   assertMoveViews(duel, Card.PlayerHand, Card.PlayerHand, { giver, second })
 end
 
-return { name = "qiao_wei032_guohuai" }
+return { name = "ziqiao_wei032_guohuai" }

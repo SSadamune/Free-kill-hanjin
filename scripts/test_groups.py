@@ -9,7 +9,7 @@ from contextlib import suppress
 from pathlib import Path
 from uuid import uuid4
 
-EVENT_PREFIX = b'QIAO_TEST '
+EVENT_PREFIX = b'ZIQIAO_TEST '
 FAILURE_STATES = {'failed', 'timeout', 'startup_error'}
 CRITICAL = re.compile(rb'Main\[(?:C|F)\]')
 PROGRESS_INTERVAL = 5
@@ -140,8 +140,8 @@ def run_group(command, runtime, log, group, label, timeout):
     timed_out = False
     returncode = None
     with log.open('wb') as output, log.open('rb') as reader:
-        env = {**os.environ, 'QIAO_TEST_GROUP': group['name'],
-               'QIAO_TEST_SUITES': json.dumps(group['suites'])}
+        env = {**os.environ, 'ZIQIAO_TEST_GROUP': group['name'],
+               'ZIQIAO_TEST_SUITES': json.dumps(group['suites'])}
         try:
             process = subprocess.Popen(command, cwd=runtime, env=env, stdout=output,
                                        stderr=subprocess.STDOUT)

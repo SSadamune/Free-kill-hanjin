@@ -7,27 +7,27 @@
 -- 开局即计入，不待明置；普通交换/移除/替换不重算，升变走公共流程。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
 
-local WEI002 = "qiao_heg__wei002" -- 贡献 3 半格；资料登记为晋客将
-local JIN009 = "qiao_heg__jin009" -- 贡献 3 半格；资料登记为魏客将
-local GUEST = "qiao_heg__wei001"  -- 贡献 4 半格；资料登记汉/群客将
-local PLAIN = "qiao_heg__wei003"  -- 贡献 4 半格；单势力、无客将
+local WEI002 = "ziqiao_heg__wei002" -- 贡献 3 半格；资料登记为晋客将
+local JIN009 = "ziqiao_heg__jin009" -- 贡献 3 半格；资料登记为魏客将
+local GUEST = "ziqiao_heg__wei001"  -- 贡献 4 半格；资料登记汉/群客将
+local PLAIN = "ziqiao_heg__wei003"  -- 贡献 4 半格；单势力、无客将
 
 local function pairHp()
-  return require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+  return require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.pair_hp"
 end
 
 local function ascension()
-  return require "packages.qiao.pkg.qiao_mode.rules.ascension"
+  return require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
 end
 
 local function guestFactions()
-  return require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
+  return require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
 end
 
 local function factionBan()
-  return require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
+  return require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.faction_ban"
 end
 
 local function room() return FkTest.room end
@@ -62,26 +62,26 @@ local function installHiddenPair(player, main, deputy)
   end)
 end
 
-Testqiao_wei_pair_hp = {}
+Testziqiao_wei_pair_hp = {}
 
-Testqiao_wei_pair_hp.setup = function()
+Testziqiao_wei_pair_hp.setup = function()
   support.createRoom {
-    mode = "qiao_free_mode",
+    mode = "ziqiao_free_mode",
     realSelection = true,
     settings = {
-      qiao_candidate_kingdoms = { "wei", "jin", "han", "qun" },
-      qiao_kingdom_limit = 4,
-      qiao_wild_count = 0,
+      ziqiao_candidate_kingdoms = { "wei", "jin", "han", "qun" },
+      ziqiao_kingdom_limit = 4,
+      ziqiao_wild_count = 0,
     },
   }
   inRoom(function() skill_test.installBlankGenerals(room(), { "wei", "jin", "han", "qun" }) end)
 end
-Testqiao_wei_pair_hp.tearDown = support.clearRoom
+Testziqiao_wei_pair_hp.tearDown = support.clearRoom
 
-function Testqiao_wei_pair_hp:testDoubleHeavyPairGetsTwoFishOnlyOnDoubleReveal()
+function Testziqiao_wei_pair_hp:testDoubleHeavyPairGetsTwoFishOnlyOnDoubleReveal()
   local p = p1()
   local r = room()
-  local main, deputy = "qiao_heg__han013", "qiao_heg__shu002"
+  local main, deputy = "ziqiao_heg__han013", "ziqiao_heg__shu002"
   installHiddenPair(p, main, deputy)
   inRoom(function()
     r:setPlayerMark(p, "__heg_kingdom", "han")
@@ -100,9 +100,9 @@ function Testqiao_wei_pair_hp:testDoubleHeavyPairGetsTwoFishOnlyOnDoubleReveal()
   lu.assertEquals(p:getMark("HalfMaxHpLeft"), 0)
 end
 
-function Testqiao_wei_pair_hp:testYingqiCountsTowardDoubleHeavyPair()
+function Testziqiao_wei_pair_hp:testYingqiCountsTowardDoubleHeavyPair()
   local P, r, player = pairHp(), room(), p1()
-  local guanyu = "qiao_heg__shu002"
+  local guanyu = "ziqiao_heg__shu002"
   local allowed = { "wei", "jin", "han", "qun" }
   installHiddenPair(player, WEI002, guanyu)
   inRoom(function()
@@ -117,10 +117,10 @@ function Testqiao_wei_pair_hp:testYingqiCountsTowardDoubleHeavyPair()
   lu.assertEquals(player:getMark("HalfMaxHpLeft"), 2)
 end
 
-function Testqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
+function Testziqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
   local P = pairHp()
   -- 身份/来源接线：两版司马懿引用同一个应期技能 ID，晋不另设骨架或识别项。
-  local YINGQI = "qiao__skill_wei002_3"
+  local YINGQI = "ziqiao__skill_wei002_3"
   for _, generalName in ipairs({ WEI002, JIN009 }) do
     local count = 0
     for _, name in ipairs(Fk.generals[generalName]:getSkillNameList()) do
@@ -129,8 +129,8 @@ function Testqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
     lu.assertEquals(count, 1, "应期应只注册一次：" .. generalName)
     lu.assertTrue(P.has_yingqi(generalName))
   end
-  lu.assertNil(Fk.skill_skels["qiao__skill_jin009_3"])
-  lu.assertNil(P.YINGQI_SKILLS["qiao__skill_jin009_3"])
+  lu.assertNil(Fk.skill_skels["ziqiao__skill_jin009_3"])
+  lu.assertNil(P.YINGQI_SKILLS["ziqiao__skill_jin009_3"])
   -- 应期只有牌面与配将计算：体力上限只在 broadcastGeneral 计算，骨架不注册任何
   -- GameStart 触发，否则暗置武将的技能会在开局被假触发而预亮。
   local yingqiSkeleton = assert(Fk.skill_skels[YINGQI])
@@ -171,7 +171,7 @@ function Testqiao_wei_pair_hp:testOpeningHalfUnitsAndBothYingqiVersions()
   end
 end
 
-function Testqiao_wei_pair_hp:testPlainPartnerKeepsEngineContribution()
+function Testziqiao_wei_pair_hp:testPlainPartnerKeepsEngineContribution()
   local P = pairHp()
   lu.assertEquals(#guestFactions().guestKingdoms(PLAIN), 0)
   lu.assertEquals(#factionBan().affiliations(Fk.generals[PLAIN]), 1)
@@ -187,7 +187,7 @@ function Testqiao_wei_pair_hp:testPlainPartnerKeepsEngineContribution()
   lu.assertEquals(P.single_fish(WEI002, room()), 3)
 end
 
-function Testqiao_wei_pair_hp:testIdentityDistinguishesPrintedFactionAndActiveGuest()
+function Testziqiao_wei_pair_hp:testIdentityDistinguishesPrintedFactionAndActiveGuest()
   local P, G, Ban = pairHp(), guestFactions(), factionBan()
   local r = room()
   -- 本局魏可用：曹操按原势力结算，不是本局解析出的客将。
@@ -217,7 +217,7 @@ function Testqiao_wei_pair_hp:testIdentityDistinguishesPrintedFactionAndActiveGu
   lu.assertEquals(P.yinyang(WEI002, { kingdom = "wei" }), 0)
 end
 
-function Testqiao_wei_pair_hp:testAscensionReusesPairContribution()
+function Testziqiao_wei_pair_hp:testAscensionReusesPairContribution()
   local P, A = pairHp(), ascension()
   local p = p1()
   inRoom(activateCaoCaoGuest)
@@ -242,13 +242,13 @@ function Testqiao_wei_pair_hp:testAscensionReusesPairContribution()
   lu.assertEquals(p.hp, 5)
 end
 
-function Testqiao_wei_pair_hp:testGeneralChangesReadTheOpeningValueOrPrintedValue()
+function Testziqiao_wei_pair_hp:testGeneralChangesReadTheOpeningValueOrPrintedValue()
   local P, r = pairHp(), room()
   local openingSima, laterYang = r.players[1], r.players[2]
-  local yanghu = "qiao_heg__jin005"
+  local yanghu = "ziqiao_heg__jin005"
   inRoom(activateCaoCaoGuest)
   installHiddenPair(openingSima, WEI002, GUEST)
-  installHiddenPair(laterYang, "qiao_heg__jin002", "qiao_heg__jin003")
+  installHiddenPair(laterYang, "ziqiao_heg__jin002", "ziqiao_heg__jin003")
   inRoom(function() r.logic:broadcastGeneral() end)
   lu.assertEquals(P.single_fish(WEI002, r), 5)
   lu.assertTrue(inRoom(function() return Change.changeTo(r, openingSima, true, PLAIN) end))
@@ -261,7 +261,7 @@ function Testqiao_wei_pair_hp:testGeneralChangesReadTheOpeningValueOrPrintedValu
   lu.assertEquals(P.max_hp(laterYang:getMark("__heg_general"), yanghu, r), 4)
 end
 
-function Testqiao_wei_pair_hp:testLateYingqiWithQualifyingPartnerUsesThreeFish()
+function Testziqiao_wei_pair_hp:testLateYingqiWithQualifyingPartnerUsesThreeFish()
   local P, r, player = pairHp(), room(), p1()
   inRoom(activateCaoCaoGuest)
   installHiddenPair(player, PLAIN, GUEST)
@@ -273,24 +273,24 @@ function Testqiao_wei_pair_hp:testLateYingqiWithQualifyingPartnerUsesThreeFish()
   lu.assertEquals(P.max_hp(WEI002, GUEST, r), 3)
 end
 
-function Testqiao_wei_pair_hp:testSelectionHintsForYingqiMatchOpeningRules()
-  local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+function Testziqiao_wei_pair_hp:testSelectionHintsForYingqiMatchOpeningRules()
+  local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
   local G = guestFactions()
-  local MENGDA = "qiao_heg__weishu079" -- 牌面魏/蜀多势力
-  local WANGJI = "qiao_heg__weijin053" -- 牌面魏/晋多势力
-  local GUOHUAI = "qiao_heg__wei032"   -- 单势力魏；晋客将
-  local SIMAYAN = "qiao_heg__jin001"   -- 单势力晋
+  local MENGDA = "ziqiao_heg__weishu079" -- 牌面魏/蜀多势力
+  local WANGJI = "ziqiao_heg__weijin053" -- 牌面魏/晋多势力
+  local GUOHUAI = "ziqiao_heg__wei032"   -- 单势力魏；晋客将
+  local SIMAYAN = "ziqiao_heg__jin001"   -- 单势力晋
 
-  -- 场景 1：关闭客将替换（普通选将框 QiaoChooseGeneralBox），魏允许、蜀禁用。
+  -- 场景 1：关闭客将替换（普通选将框 ZiqiaoChooseGeneralBox），魏允许、蜀禁用。
   support.clearRoom()
   local plainRoom = support.createRoom {
-    mode = "qiao_free_mode",
+    mode = "ziqiao_free_mode",
     realSelection = true,
     settings = {
-      qiao_guest_replacement = false,
-      qiao_candidate_kingdoms = { "wei", "wu", "han", "jin" },
-      qiao_kingdom_limit = 4,
-      qiao_wild_count = 0,
+      ziqiao_guest_replacement = false,
+      ziqiao_candidate_kingdoms = { "wei", "wu", "han", "jin" },
+      ziqiao_kingdom_limit = 4,
+      ziqiao_wild_count = 0,
     },
   }
   FkTest.runInRoom(function()
@@ -319,13 +319,13 @@ function Testqiao_wei_pair_hp:testSelectionHintsForYingqiMatchOpeningRules()
   -- 场景 2：开启客将替换（客将选将框 GuestRedrawBox），魏禁用、晋允许。
   support.clearRoom()
   local guestRoom = support.createRoom {
-    mode = "qiao_free_mode",
+    mode = "ziqiao_free_mode",
     realSelection = true,
     settings = {
-      qiao_guest_replacement = true,
-      qiao_candidate_kingdoms = { "shu", "wu", "han", "jin" },
-      qiao_kingdom_limit = 4,
-      qiao_wild_count = 0,
+      ziqiao_guest_replacement = true,
+      ziqiao_candidate_kingdoms = { "shu", "wu", "han", "jin" },
+      ziqiao_kingdom_limit = 4,
+      ziqiao_wild_count = 0,
     },
   }
   FkTest.runInRoom(function()
@@ -358,4 +358,4 @@ function Testqiao_wei_pair_hp:testSelectionHintsForYingqiMatchOpeningRules()
   end)
 end
 
-return { name = "qiao_wei_pair_hp" }
+return { name = "ziqiao_wei_pair_hp" }

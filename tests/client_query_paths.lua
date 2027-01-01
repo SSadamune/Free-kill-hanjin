@@ -2,7 +2,7 @@
 --   1. 用牌目标策略代理（默认 / 无视距离 / explicit 异势力且 max1）必须通过真实
 --      ClientPlayer + ReqPlayCard.setup → selectCard → targetValidity/selectTarget
 --      命中，不能只查服务器 candidates。
---   2. 两份同名派生翼从（庐江上甲）必须让客户端按公开 @@qiao_retinue_public 与
+--   2. 两份同名派生翼从（庐江上甲）必须让客户端按公开 @@ziqiao_retinue_public 与
 --      Z.USED_MARK 判定：仅一个持有者时 X=1，每份限一次；服务端 Z.spend 一份后
 --      客户端仍可点确认，两份耗尽后禁用。客户端不得读 room tag / general_pile /
 --      logic 等私有回退。
@@ -13,23 +13,23 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ClientPlayer = require "ltk.client.clientplayer"
-local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
+local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
 local ReqPlayCard = require "ltk.core.request_type.play_card"
-local LtkUI = require "packages.freekill-core.ltk.client.util"
-local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
-local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
-local OnlyAs = require "packages.qiao.pkg.qiao_mode.rules.only_as"
-local ExtraTargets = require "packages.qiao.pkg.qiao_mode.rules.extra_targets"
-local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
-local SP = require "packages.qiao.pkg.qiao_sp.common"
-local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
-local HanLord = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_han"
-local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
-local Z = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_retinues"
+local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
+local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
+local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
+local OnlyAs = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.only_as"
+local ExtraTargets = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.extra_targets"
+local PromptSkip = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.prompt_skip"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
+local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
+local History = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_history"
+local HanLord = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_han"
+local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
+local Z = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_retinues"
 
-local LUJIANG = "qiao__retinue_skill_lujiang_shangjia"
-local LUJIANG_GENERAL = "qiao_test__retinue_lujiang_shangjia"
+local LUJIANG = "ziqiao__retinue_skill_lujiang_shangjia"
+local LUJIANG_GENERAL = "ziqiao_test__retinue_lujiang_shangjia"
 
 local function room() return FkTest.room end
 local function run(fn) FkTest.runInRoom(fn) end
@@ -45,7 +45,7 @@ end
 
 local function setup()
   Fk.currentResponsePattern = nil
-  local server = support.initQiaoRoom()
+  local server = support.initZiqiaoRoom()
   run(function()
     skill_test.installBlankGenerals(server,
       { "wei", "wei", "shu", "shu", "shu", "wu", "qun", "han" })
@@ -59,7 +59,7 @@ local function setup()
   return server
 end
 
-Testqiao_client_query_paths = {
+Testziqiao_client_query_paths = {
   setup = setup,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -67,52 +67,52 @@ Testqiao_client_query_paths = {
   end,
 }
 
-function Testqiao_client_query_paths:testGuestProfileAvatarChatNames()
+function Testziqiao_client_query_paths:testGuestProfileAvatarChatNames()
   -- AvatarChatBox 用头像 ID 查译名，和是否有客籍、是否已实装无关。
-  lu.assertEquals(Fk:translate("qiao_guest__han021"), "客曹节")
-  lu.assertEquals(Fk:translate("qiao_heg__han021"), "曹节")
-  lu.assertEquals(Fk:translate("qiao_guest__han014"), "客朱儁")
-  lu.assertEquals(Fk:translate("qiao_guest__qun022b"), "客郭氾")
-  lu.assertEquals(Fk:translate("qiao_guest__han059"), "客董扶")
+  lu.assertEquals(Fk:translate("ziqiao_guest__han021"), "客曹节")
+  lu.assertEquals(Fk:translate("ziqiao_heg__han021"), "曹节")
+  lu.assertEquals(Fk:translate("ziqiao_guest__han014"), "客朱儁")
+  lu.assertEquals(Fk:translate("ziqiao_guest__qun022b"), "客郭氾")
+  lu.assertEquals(Fk:translate("ziqiao_guest__han059"), "客董扶")
   lu.assertEquals(Fk:translate("other_guest__han021"), "other_guest__han021")
 end
 
-function Testqiao_client_query_paths:testStandaloneAvatarsUseOnlyListedIllustrations()
-  for id, name in pairs({ qiao__ys003 = "李意其", qiao__han059 = "董扶", qiao__wu100 = "吴范" }) do
-    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+function Testziqiao_client_query_paths:testProfileAvatarsUseRegisteredGeneralIds()
+  for id, name in pairs({ ziqiao_heg__ys003 = "李意其", ziqiao_heg__han059 = "董扶", ziqiao_heg__wu100 = "吴范" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "ziqiao_hanjin")
     lu.assertEquals(Fk:translate(id), name)
-    lu.assertNil(Fk.generals[id])
+    lu.assertNotNil(Fk.generals[id])
   end
   local fallback = LtkUI:getGeneralData("diaochan")
-  for _, id in ipairs({ "qiao__ys007", "qiao__ys003/extra", "other__ys003" }) do
+  for _, id in ipairs({ "ziqiao__ys003", "ziqiao_heg__ys003/extra", "other__ys003" }) do
     lu.assertEquals(LtkUI:getGeneralData(id), fallback)
   end
 end
 
-function Testqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
-  local normal = LtkUI:getGeneralData("qiao_heg__qun234")
-  lu.assertEquals(normal.extension, "qiao")
-  lu.assertEquals(normal.package, Fk.generals.qiao_heg__qun234.package.name)
-  for _, id in ipairs({ "qiao_guest__qun234", "qiao_guest__han059", "qiao_guest__qun022b" }) do
-    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+function Testziqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
+  local normal = LtkUI:getGeneralData("ziqiao_heg__qun234")
+  lu.assertEquals(normal.extension, "ziqiao_hanjin")
+  lu.assertEquals(normal.package, Fk.generals.ziqiao_heg__qun234.package.name)
+  for _, id in ipairs({ "ziqiao_guest__qun234", "ziqiao_guest__han059", "ziqiao_guest__qun022b" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "ziqiao_hanjin")
     lu.assertNil(Fk.generals[id])
   end
   local fallback = LtkUI:getGeneralData("diaochan")
-  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__"), fallback)
-  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__/qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("ziqiao_guest__"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("ziqiao_guest__/qun234"), fallback)
   lu.assertEquals(LtkUI:getGeneralData("other_guest__qun234"), fallback)
-  lu.assertEquals(LtkUI:getGeneralData("qiao_heg__qun234"), normal)
+  lu.assertEquals(LtkUI:getGeneralData("ziqiao_heg__qun234"), normal)
 end
 
-function Testqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableInEitherPosition()
+function Testziqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableInEitherPosition()
   client_room.run(room(), function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     local me, other = players[1], players[2]
     me.general, me.deputyGeneral = "anjiang", "anjiang"
     other.general, other.deputyGeneral = "anjiang", "anjiang"
-    other:setMark("__heg_general", "qiao_heg__jin001")
-    other:setMark("__heg_deputy", "qiao_heg__jin002")
+    other:setMark("__heg_general", "ziqiao_heg__jin001")
+    other:setMark("__heg_deputy", "ziqiao_heg__jin002")
     local notifications = {}
     function client:notifyUI(command) table.insert(notifications, command) end
     local saved = Self
@@ -121,22 +121,22 @@ function Testqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableI
       me:setMark("__heg_general", 0)
       me:setMark("__heg_deputy", 0)
       lu.assertFalse(client:ownHiddenGenerals(me.id))
-      client:handleSetPlayerMark { me.id, "__heg_general", "qiao_heg__jin001" }
-      client:handleSetPlayerMark { me.id, "__heg_deputy", "qiao_heg__jin002" }
-      client:handleSetPlayerMark { other.id, "__heg_deputy", "qiao_heg__jin003" }
-      lu.assertEquals(notifications, { "QiaoOwnHiddenGeneralsChanged", "QiaoOwnHiddenGeneralsChanged" })
-      lu.assertEquals(client:ownHiddenGenerals(me.id), { "qiao_heg__jin001", "qiao_heg__jin002" })
+      client:handleSetPlayerMark { me.id, "__heg_general", "ziqiao_heg__jin001" }
+      client:handleSetPlayerMark { me.id, "__heg_deputy", "ziqiao_heg__jin002" }
+      client:handleSetPlayerMark { other.id, "__heg_deputy", "ziqiao_heg__jin003" }
+      lu.assertEquals(notifications, { "ZiqiaoOwnHiddenGeneralsChanged", "ZiqiaoOwnHiddenGeneralsChanged" })
+      lu.assertEquals(client:ownHiddenGenerals(me.id), { "ziqiao_heg__jin001", "ziqiao_heg__jin002" })
       lu.assertFalse(client:ownHiddenGenerals(other.id))
       client.observing = true
       lu.assertFalse(client:ownHiddenGenerals(me.id))
       client.observing, client.replaying = false, true
       lu.assertFalse(client:ownHiddenGenerals(me.id))
       client.replaying = false
-      me.general = "qiao_heg__jin001"
-      lu.assertEquals(client:ownHiddenGenerals(me.id), { false, "qiao_heg__jin002" })
-      me.general, me.deputyGeneral = "anjiang", "qiao_heg__jin002"
-      lu.assertEquals(client:ownHiddenGenerals(me.id), { "qiao_heg__jin001", false })
-      me.general = "qiao_heg__jin001"
+      me.general = "ziqiao_heg__jin001"
+      lu.assertEquals(client:ownHiddenGenerals(me.id), { false, "ziqiao_heg__jin002" })
+      me.general, me.deputyGeneral = "anjiang", "ziqiao_heg__jin002"
+      lu.assertEquals(client:ownHiddenGenerals(me.id), { "ziqiao_heg__jin001", false })
+      me.general = "ziqiao_heg__jin001"
       lu.assertFalse(client:ownHiddenGenerals(me.id))
     end)
     Self = saved
@@ -146,7 +146,7 @@ end
 
 local function withCardWatermarks(server, fn)
   client_room.run(server, function(players, clientRoom)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     function client:notifyUI() end
     local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
@@ -170,19 +170,19 @@ end
 
 local function targetLabels(player)
   local tips = LtkUI:getTargetTip(player.id)
-  return table.map(table.filter(type(tips) == "table" and tips or {}, function(tip) return tip.qiaoPreview end),
+  return table.map(table.filter(type(tips) == "table" and tips or {}, function(tip) return tip.ziqiaoPreview end),
     function(tip) return tip.content end)
 end
 
-function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsAndRemainPrivate()
+function Testziqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsAndRemainPrivate()
   local server = room()
   local player = server.players[1]
-  give(player, "qiao__jink", Card.Spade, 3)
+  give(player, "ziqiao__jink", Card.Spade, 3)
   withCardWatermarks(server, function(request, _, client)
     local me, first, second, third = table.unpack(client.players, 1, 4)
     for _, p in ipairs({ first, second, third }) do p.gender = General.Male end
     local handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_qun003_1", { selected = true })
+    handler:selectSkill("ziqiao__skill_qun003_1", { selected = true })
     handler:update("Photo", first.id, "click", { selected = true })
     handler:update("Photo", second.id, "click", { selected = true })
     lu.assertEquals(handler.selected_targets, { first.id, second.id })
@@ -202,7 +202,7 @@ function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsA
     client.replaying = false
 
     handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_han051_1", { selected = true })
+    handler:selectSkill("ziqiao__skill_han051_1", { selected = true })
     handler:update("Photo", first.id, "click", { selected = true })
     lu.assertEquals(targetLabels(first), { "选项一出杀" })
     lu.assertEquals(targetLabels(second), {})
@@ -222,7 +222,7 @@ function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsA
     lu.assertEquals(targetLabels(me), {})
 
     handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_jin003_2", { selected = true })
+    handler:selectSkill("ziqiao__skill_jin003_2", { selected = true })
     for _, target in ipairs({ first, second }) do
       if #handler.selected_targets < 2 and not table.contains(handler.selected_targets, target.id) then
         handler:update("Photo", target.id, "click", { selected = true })
@@ -235,9 +235,9 @@ function Testqiao_client_query_paths:testOrderedSkillRolesFollowSelectedTargetsA
   end)
 end
 
-function Testqiao_client_query_paths:testFightTogetherPreviewsGroupsWithoutSelectingExtraTargets()
+function Testziqiao_client_query_paths:testFightTogetherPreviewsGroupsWithoutSelectingExtraTargets()
   local server = room()
-  local card = give(server.players[1], "qiao__fight_together", Card.Club, 12)
+  local card = give(server.players[1], "ziqiao__fight_together", Card.Club, 12)
   withCardWatermarks(server, function(request, _, client)
     local handler = request("PlayCard")
     local small, big, other = client.players[2], client.players[3], client.players[4]
@@ -259,10 +259,10 @@ function Testqiao_client_query_paths:testFightTogetherPreviewsGroupsWithoutSelec
   end)
 end
 
-function Testqiao_client_query_paths:testOtherCardTargetTipsThroughPlayCard()
+function Testziqiao_client_query_paths:testOtherCardTargetTipsThroughPlayCard()
   local server = room()
-  local feast = give(server.players[1], "qiao__alliance_feast", Card.Heart, 1)
-  local chasing = give(server.players[1], "qiao__chasing_near", Card.Club, 12)
+  local feast = give(server.players[1], "ziqiao__alliance_feast", Card.Heart, 1)
+  local chasing = give(server.players[1], "ziqiao__chasing_near", Card.Club, 12)
   withCardWatermarks(server, function(request, _, client)
     local handler = request("PlayCard")
     local near, first, same = client.players[2], client.players[3], client.players[4]
@@ -272,21 +272,21 @@ function Testqiao_client_query_paths:testOtherCardTargetTipsThroughPlayCard()
     handler:update("Photo", first.id, "click", { selected = true })
     lu.assertEquals(handler.selected_targets, { first.id })
     lu.assertEquals({ nearTips, farTips, targetLabels(same), targetLabels(near) }, {
-      { "#qiao__chasing_near-prey" }, { "#qiao__chasing_near-discard" }, { "draw1" }, {},
+      { "#ziqiao__chasing_near-prey" }, { "#ziqiao__chasing_near-discard" }, { "draw1" }, {},
     })
     handler:_finish()
   end)
 end
 
-function Testqiao_client_query_paths:testLuyiSelectedTargetsHaveNoRoleWatermark()
+function Testziqiao_client_query_paths:testLuyiSelectedTargetsHaveNoRoleWatermark()
   local server = room()
   local me, first, second = table.unpack(server.players, 1, 3)
-  local card = give(me, "qiao__iron_chain", Card.Club, 13)
-  give(first, "qiao__jink", Card.Heart, 2)
-  give(second, "qiao__jink", Card.Heart, 3)
+  local card = give(me, "ziqiao__iron_chain", Card.Club, 13)
+  give(first, "ziqiao__jink", Card.Heart, 2)
+  give(second, "ziqiao__jink", Card.Heart, 3)
   withCardWatermarks(server, function(request, _, client)
     local handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_jinwu055_1", { selected = true })
+    handler:selectSkill("ziqiao__skill_jinwu055_1", { selected = true })
     if not table.contains(handler.pendings, card.id) then
       handler:update("CardItem", card.id, "click", { selected = true })
     end
@@ -301,18 +301,18 @@ function Testqiao_client_query_paths:testLuyiSelectedTargetsHaveNoRoleWatermark(
   end)
 end
 
-function Testqiao_client_query_paths:testFengxieSelectedTargetsHaveNoRoleWatermark()
+function Testziqiao_client_query_paths:testFengxieSelectedTargetsHaveNoRoleWatermark()
   local server = room()
   local me, other = table.unpack(server.players, 1, 2)
-  local sword = give(me, "qiao__qinggang_sword", Card.Spade, 6)
-  local weapon = give(other, "qiao__crossbow", Card.Club, 1)
+  local sword = give(me, "ziqiao__qinggang_sword", Card.Spade, 6)
+  local weapon = give(other, "ziqiao__crossbow", Card.Club, 1)
   run(function()
     server:moveCardTo(sword, Card.PlayerEquip, me, fk.ReasonPut, "test", nil, true)
     server:moveCardTo(weapon, Card.PlayerEquip, other, fk.ReasonPut, "test", nil, true)
   end)
   withCardWatermarks(server, function(request, _, client)
     local handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_jin023_1", { selected = true })
+    handler:selectSkill("ziqiao__skill_jin023_1", { selected = true })
     for _, id in ipairs({ me.id, other.id }) do
       if not table.contains(handler.selected_targets, id) then
         handler:update("Photo", id, "click", { selected = true })
@@ -324,19 +324,19 @@ function Testqiao_client_query_paths:testFengxieSelectedTargetsHaveNoRoleWaterma
   end)
 end
 
-function Testqiao_client_query_paths:testIronChainLeavesBothTargetsForThePlayerToChoose()
+function Testziqiao_client_query_paths:testIronChainLeavesBothTargetsForThePlayerToChoose()
   local server = room()
-  local chain = give(server.players[1], "qiao__iron_chain", Card.Club, 13)
+  local chain = give(server.players[1], "ziqiao__iron_chain", Card.Club, 13)
   withCardWatermarks(server, function(request, _, client)
     local handler = request("PlayCard")
     local me, sixth = client.players[1], client.players[6]
     handler:update("CardItem", chain.id, "click", { selected = true, autoTarget = true })
     lu.assertEquals(handler.selected_targets, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 1 })
     lu.assertFalse(handler:feasible())
     handler:update("Photo", sixth.id, "click", { selected = true, autoTarget = true })
     lu.assertEquals(handler.selected_targets, { sixth.id })
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 0 })
     lu.assertTrue(handler:feasible())
     local photos = handler.scene:getAllItems("Photo")
     lu.assertTrue(photos[me.id].enabled)
@@ -348,18 +348,18 @@ function Testqiao_client_query_paths:testIronChainLeavesBothTargetsForThePlayerT
   end)
 end
 
-function Testqiao_client_query_paths:testDimengUpdatesCardHintWhenTheTargetPairChanges()
+function Testziqiao_client_query_paths:testDimengUpdatesCardHintWhenTheTargetPairChanges()
   local server = room()
   local player = server.players[1]
-  local name = "qiao__skill_wu014_2"
+  local name = "ziqiao__skill_wu014_2"
   run(function() server:handleAddLoseSkills(player, name, nil, false, true) end)
   local cost
   for number = 1, 4 do
-    cost = give(player, "qiao__jink", Card.Heart, number)
+    cost = give(player, "ziqiao__jink", Card.Heart, number)
   end
   for index, count in ipairs({ 1, 3, 4, 1 }) do
     for number = 1, count do
-      give(server.players[index + 1], "qiao__jink", Card.Club, number)
+      give(server.players[index + 1], "ziqiao__jink", Card.Club, number)
     end
   end
 
@@ -370,7 +370,7 @@ function Testqiao_client_query_paths:testDimengUpdatesCardHintWhenTheTargetPairC
       handler:update("Photo", target.id, "click", { selected = selected })
     end
     local function missing(cards, targets)
-      lu.assertEquals(handler.change.qiaoSelectionMissing, { cards, targets })
+      lu.assertEquals(handler.change.ziqiaoSelectionMissing, { cards, targets })
     end
     handler:update("SkillButton", name, "click", { selected = true })
     missing(0, 2)
@@ -393,11 +393,11 @@ function Testqiao_client_query_paths:testDimengUpdatesCardHintWhenTheTargetPairC
   end)
 end
 
-function Testqiao_client_query_paths:testCollateralSelectsTheOnlyHolderAndAsksForSlashTarget()
+function Testziqiao_client_query_paths:testCollateralSelectsTheOnlyHolderAndAsksForSlashTarget()
   local server = room()
   local me, holder = table.unpack(server.players, 1, 2)
-  local useCard = give(me, "qiao__collateral", Card.Club, 12)
-  local weapon = give(holder, "qiao__qinggang_sword", Card.Spade, 6)
+  local useCard = give(me, "ziqiao__collateral", Card.Club, 12)
+  local weapon = give(holder, "ziqiao__qinggang_sword", Card.Spade, 6)
   run(function()
     server:moveCardTo(weapon, Card.PlayerEquip, holder, fk.ReasonPut, "test", nil, true)
   end)
@@ -406,7 +406,7 @@ function Testqiao_client_query_paths:testCollateralSelectsTheOnlyHolderAndAsksFo
     handler:update("CardItem", useCard.id, "click", { selected = true })
     lu.assertEquals(handler.selected_targets, { holder.id })
     lu.assertFalse(handler:feasible())
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 0, 1 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 0, 1 })
     local victim = table.find(client.players, function(p)
       return p.id ~= holder.id and handler:targetValidity(p.id)
     end)
@@ -417,16 +417,16 @@ function Testqiao_client_query_paths:testCollateralSelectsTheOnlyHolderAndAsksFo
   end)
 end
 
-function Testqiao_client_query_paths:testResponseChoosesAmongMatchingCardsAndAllowsReplacement()
+function Testziqiao_client_query_paths:testResponseChoosesAmongMatchingCardsAndAllowsReplacement()
   local server = room()
   local player = server.players[1]
-  local peach = give(player, "qiao__peach", Card.Heart, 3)
-  local first = give(player, "qiao__jink", Card.Club, 4)
-  local second = give(player, "qiao__jink", Card.Diamond, 5)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 3)
+  local first = give(player, "ziqiao__jink", Card.Club, 4)
+  local second = give(player, "ziqiao__jink", Card.Diamond, 5)
   withCardWatermarks(server, function(request)
     local handler = request("AskForResponseCard", "jink")
     lu.assertNil(handler.selected_card)
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 1, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 1, 0 })
     handler:update("CardItem", first.id, "click", { selected = true })
     lu.assertEquals(handler.selected_card.id, first.id)
     handler:update("CardItem", peach.id, "click", { selected = true })
@@ -439,17 +439,17 @@ function Testqiao_client_query_paths:testResponseChoosesAmongMatchingCardsAndAll
   end)
 end
 
-function Testqiao_client_query_paths:testViewAsPromptsForDeclaredMaterialsAndSwitchesSingleMaterial()
+function Testziqiao_client_query_paths:testViewAsPromptsForDeclaredMaterialsAndSwitchesSingleMaterial()
   local server = room()
   local player = server.players[1]
-  local first = give(player, "qiao__jink", Card.Club, 3)
-  local second = give(player, "qiao__jink", Card.Diamond, 5)
-  give(player, "qiao__jink", Card.Heart, 7)
+  local first = give(player, "ziqiao__jink", Card.Club, 3)
+  local second = give(player, "ziqiao__jink", Card.Diamond, 5)
+  give(player, "ziqiao__jink", Card.Heart, 7)
   withCardWatermarks(server, function(request)
     local handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_shu054_1", { selected = true })
+    handler:selectSkill("ziqiao__skill_shu054_1", { selected = true })
     lu.assertEquals(handler.pendings, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 1, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 1, 0 })
     handler:update("CardItem", first.id, "click", { selected = true })
     handler:update("CardItem", second.id, "click", { selected = true })
     lu.assertEquals(handler.pendings, { second.id })
@@ -464,22 +464,22 @@ function Testqiao_client_query_paths:testViewAsPromptsForDeclaredMaterialsAndSwi
     chooseTarget()
 
     handler = request("PlayCard")
-    handler:selectSkill("qiao__skill_wu027_1", { selected = true })
+    handler:selectSkill("ziqiao__skill_wu027_1", { selected = true })
     lu.assertEquals(handler.pendings, {})
-    lu.assertEquals(handler.change.qiaoSelectionMissing, { 2, 0 })
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing, { 2, 0 })
     handler:update("CardItem", first.id, "click", { selected = true })
-    lu.assertEquals(handler.change.qiaoSelectionMissing[1], 1)
+    lu.assertEquals(handler.change.ziqiaoSelectionMissing[1], 1)
     handler:update("CardItem", second.id, "click", { selected = true })
     chooseTarget()
   end)
 end
 
-function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUseAndResponseRequests()
+function Testziqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUseAndResponseRequests()
   local server = room()
   local player = server.players[1]
-  local peach = give(player, "qiao__peach", Card.Heart, 3)
-  local jink = give(player, "qiao__jink", Card.Club, 4)
-  local normalJink = give(player, "qiao__jink", Card.Club, 5)
+  local peach = give(player, "ziqiao__peach", Card.Heart, 3)
+  local jink = give(player, "ziqiao__jink", Card.Club, 4)
+  local normalJink = give(player, "ziqiao__jink", Card.Club, 5)
   local beforeTuxi
   run(function()
     OnlyAs.addSource(server, { def = "battle_royal", holder = player })
@@ -512,16 +512,16 @@ function Testqiao_client_query_paths:testOnlyAsWatermarksFollowRegisteredPlayUse
   end)
 end
 
-function Testqiao_client_query_paths:testQuanbianAndTianyiNameTheActualProhibition()
+function Testziqiao_client_query_paths:testQuanbianAndTianyiNameTheActualProhibition()
   local server = room()
   local player = server.players[1]
-  local deck = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
-  local duel = give(player, "qiao__duel", Card.Spade, 5)
-  local slash = give(player, "qiao__fire__slash", Card.Heart, 6)
-  local jink = give(player, "qiao__jink", Card.Club, 7)
+  local deck = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_deck"
+  local duel = give(player, "ziqiao__duel", Card.Spade, 5)
+  local slash = give(player, "ziqiao__fire__slash", Card.Heart, 6)
+  local jink = give(player, "ziqiao__jink", Card.Club, 7)
   run(function()
     deck.banSuit(server, player, Card.Spade)
-    server:setPlayerMark(player, "qiao_wu012_tianyi_lose-turn", 1)
+    server:setPlayerMark(player, "ziqiao_wu012_tianyi_lose-turn", 1)
   end)
   withCardWatermarks(server, function(request, watermark)
     for _, command in ipairs({"PlayCard", "AskForUseCard"}) do
@@ -534,23 +534,23 @@ function Testqiao_client_query_paths:testQuanbianAndTianyiNameTheActualProhibiti
     request("AskForResponseCard", ".")
     lu.assertEquals({watermark(duel), watermark(slash)}, {"", ""})
     Self:setMark(deck.BAN_SUITS, 0)
-    Self:setMark("qiao_wu012_tianyi_lose-turn", 0)
+    Self:setMark("ziqiao_wu012_tianyi_lose-turn", 0)
     request("PlayCard")
     lu.assertEquals({watermark(duel), watermark(slash)}, {"", ""})
   end)
 end
 
-function Testqiao_client_query_paths:testHandBanWatermarksIdentifyTheSourceForEachRequest()
+function Testziqiao_client_query_paths:testHandBanWatermarksIdentifyTheSourceForEachRequest()
   local server = room()
   local player = server.players[1]
-  local black = give(player, "qiao__slash", Card.Spade, 5)
-  local red = give(player, "qiao__slash", Card.Heart, 6)
-  local qianxi = require "packages.qiao.pkg.qiao_generals.util.shu019_qianxi"
-  local boyan = require "packages.qiao.pkg.qiao_zongheng.manoeuvre"
-  local fuli = require("packages.qiao.pkg.qiao_mode.skill_status").fuliSuitMark(Card.Spade)
+  local black = give(player, "ziqiao__slash", Card.Spade, 5)
+  local red = give(player, "ziqiao__slash", Card.Heart, 6)
+  local qianxi = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.shu019_qianxi"
+  local boyan = require "packages.ziqiao_hanjin.pkg.ziqiao_zongheng.manoeuvre"
+  local fuli = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status").fuliSuitMark(Card.Spade)
   run(function()
     qianxi.ensureRule(server)
-    server:addSkill("qiao__blade_rule")
+    server:addSkill("ziqiao__blade_rule")
     server:addSkill("#command_skill")
   end)
   withCardWatermarks(server, function(request, watermark)
@@ -572,18 +572,18 @@ function Testqiao_client_query_paths:testHandBanWatermarksIdentifyTheSourceForEa
     end
     checkBan(qianxi.RESTRICTIONS, {{ color = Card.Black, source = server.players[2].id }}, "潜袭")
     checkBan(fuli, 1, "复礼")
-    checkBan("qiao_blade_bans", {{ suit = Card.Spade, use = 1 }}, "青龙偃月刀", false, true)
+    checkBan("ziqiao_blade_bans", {{ suit = Card.Spade, use = 1 }}, "青龙偃月刀", false, true)
     checkBan(boyan.handBan, 1, "驳言", true) -- 旧记录只有封手标记
-    Self:setMark(boyan.handBanSource, "qiao__skill_wu089_2")
+    Self:setMark(boyan.handBanSource, "ziqiao__skill_wu089_2")
     checkBan(boyan.handBan, 1, "驳言", true)
-    Self:setMark(boyan.handBanSource, "qiao__skill_wu089_2_zongheng")
+    Self:setMark(boyan.handBanSource, "ziqiao__skill_wu089_2_zongheng")
     checkBan(boyan.handBan, 1, "驳言·纵横", true)
 
     -- 军令四的两套禁止效果都能单独命中，遍历顺序不应改变提示。
     local clientRoom = Fk:currentRoom()
     local installed = clientRoom.status_skills
     clientRoom.status_skills = table.simpleClone(installed)
-    for _, origin in ipairs({ "qiao__quan_rules", "#command_skill" }) do
+    for _, origin in ipairs({ "ziqiao__quan_rules", "#command_skill" }) do
       local effects = table.filter(installed[ProhibitSkill], function(effect)
         local skeleton = effect:getSkeleton()
         return skeleton and skeleton.name == origin
@@ -595,18 +595,18 @@ function Testqiao_client_query_paths:testHandBanWatermarksIdentifyTheSourceForEa
   end)
 end
 
-function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAndTurn()
+function Testziqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAndTurn()
   local server = room()
   local player = server.players[1]
   run(function()
     skill_test.installDualGenerals(server, player, {
-      main = "qiao_heg__shu091", deputy = "qiao_test__han_2", kingdom = "shu",
+      main = "ziqiao_heg__shu091", deputy = "ziqiao_test__han_2", kingdom = "shu",
     })
-    server:handleUseCardReply(player, FkTest.ReplyUseSkill("qiao__skill_shu091_1", {}, {}))
+    server:handleUseCardReply(player, FkTest.ReplyUseSkill("ziqiao__skill_shu091_1", {}, {}))
   end)
-  local slash = give(player, "qiao__slash", Card.Club, 5)
-  local fireSlash = give(player, "qiao__fire__slash", Card.Diamond, 4)
-  local jink = give(player, "qiao__jink", Card.Heart, 2)
+  local slash = give(player, "ziqiao__slash", Card.Club, 5)
+  local fireSlash = give(player, "ziqiao__fire__slash", Card.Diamond, 4)
+  local jink = give(player, "ziqiao__jink", Card.Heart, 2)
   withCardWatermarks(server, function(request, watermark, client)
     local play = request("PlayCard")
     lu.assertFalse(play:cardValidity(slash.id))
@@ -622,13 +622,13 @@ function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAnd
     -- A delegated use checks the actual user's seal, even for the same physical card.
     request("AskForUseCard", "slash", { fix_user = client.players[2].id })
     lu.assertEquals(watermark(slash), "")
-    Self:setMark("@qiao_duduan-turn", { "slash", "jink" })
+    Self:setMark("@ziqiao_duduan-turn", { "slash", "jink" })
     local response = request("AskForResponseCard", "jink")
     lu.assertFalse(response:cardValidity(jink.id))
     lu.assertEquals(watermark(jink), "度断禁打出")
     lu.assertEquals(watermark(slash), "")
 
-    Self:setMark("@qiao_duduan-turn", 0)
+    Self:setMark("@ziqiao_duduan-turn", 0)
     lu.assertTrue(response:cardValidity(jink.id))
     lu.assertEquals(watermark(jink), "")
     request("PlayCard")
@@ -636,17 +636,17 @@ function Testqiao_client_query_paths:testDuduanWatermarksFollowPlayerCardNameAnd
   end)
 end
 
-function Testqiao_client_query_paths:testWeiguWatermarkUsesSuitAndRequestMethod()
+function Testziqiao_client_query_paths:testWeiguWatermarkUsesSuitAndRequestMethod()
   local server = room()
   run(function()
     skill_test.installDualGenerals(server, server.players[1], {
-      main = "qiao_heg__shuwu081", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shuwu081", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
   end)
-  local slash = give(server.players[1], "qiao__slash", Card.Heart, 5)
-  local jink = give(server.players[1], "qiao__jink", Card.Club, 2)
+  local slash = give(server.players[1], "ziqiao__slash", Card.Heart, 5)
+  local jink = give(server.players[1], "ziqiao__jink", Card.Club, 2)
   withCardWatermarks(server, function(request, watermark, client)
-    Self:setMark("qiao_weigu_suits-turn", { Card.Heart, Card.Spade })
+    Self:setMark("ziqiao_weigu_suits-turn", { Card.Heart, Card.Spade })
     local play = request("PlayCard")
     lu.assertFalse(play:cardValidity(slash.id))
     lu.assertEquals(watermark(slash), "维谷禁使用")
@@ -657,50 +657,50 @@ function Testqiao_client_query_paths:testWeiguWatermarkUsesSuitAndRequestMethod(
     lu.assertEquals(watermark(slash), "")
     request("AskForResponseCard", "slash")
     lu.assertEquals(watermark(slash), "")
-    Self:setMark("qiao_weigu_suits-turn", 0)
+    Self:setMark("ziqiao_weigu_suits-turn", 0)
     request("PlayCard")
     lu.assertEquals(watermark(slash), "")
     lu.assertNil(table.find(client:skillStates(Self.id), function(s) return s.title == "维谷" end))
   end)
 end
 
-function Testqiao_client_query_paths:testDelegatedUseWatermarkFollowsActualProhibitSkill()
+function Testziqiao_client_query_paths:testDelegatedUseWatermarkFollowsActualProhibitSkill()
   local server = room()
   run(function()
     skill_test.installDualGenerals(server, server.players[1], {
-      main = "qiao_heg__shu091", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shu091", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     skill_test.installDualGenerals(server, server.players[2], {
-      main = "qiao_heg__qun079", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_heg__qun079", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
   end)
-  local slash = give(server.players[1], "qiao__slash", Card.Club, 5)
+  local slash = give(server.players[1], "ziqiao__slash", Card.Club, 5)
   withCardWatermarks(server, function(request, watermark, client)
     local actualUser = client.players[2]
-    Self:setMark("@@qiao_xizhen-turn", 1)
-    actualUser:setMark("@qiao_duduan-turn", { "slash" })
+    Self:setMark("@@ziqiao_xizhen-turn", 1)
+    actualUser:setMark("@ziqiao_duduan-turn", { "slash" })
     local use = request("AskForUseCard", "slash", { fix_user = actualUser.id })
     lu.assertFalse(use:cardValidity(slash.id))
     lu.assertEquals(watermark(slash), "度断禁使用")
 
-    Self:setMark("@@qiao_xizhen-turn", 0)
-    Self:setMark("@qiao_duduan-turn", { "slash" })
-    actualUser:setMark("@qiao_duduan-turn", 0)
-    actualUser:setMark("@@qiao_xizhen-turn", 1)
+    Self:setMark("@@ziqiao_xizhen-turn", 0)
+    Self:setMark("@ziqiao_duduan-turn", { "slash" })
+    actualUser:setMark("@ziqiao_duduan-turn", 0)
+    actualUser:setMark("@@ziqiao_xizhen-turn", 1)
     lu.assertFalse(use:cardValidity(slash.id))
     lu.assertEquals(watermark(slash), "袭阵禁使用")
-    actualUser:setMark("@@qiao_xizhen-turn", 0)
+    actualUser:setMark("@@ziqiao_xizhen-turn", 0)
     lu.assertEquals(watermark(slash), "")
   end)
 end
 
-function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndFiltersOtherViews()
+function Testziqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndFiltersOtherViews()
   client_room.run(room(), function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     local refreshed = false
     function client:notifyUI(command)
-      if command == "QiaoPlayerDetailSkillsChanged" then refreshed = true end
+      if command == "ZiqiaoPlayerDetailSkillsChanged" then refreshed = true end
     end
     local me, other = players[1], players[2]
     for _, player in ipairs({ me, other }) do
@@ -708,17 +708,17 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       player._fake_skills, player._manually_fake_skills = {}, {}
     end
     me:setMark(Commander.DESCRIPTION_MARK, 0)
-    local ownHidden = "qiao__skill_wei005_1"
-    local acquired = "qiao__skill_wei004_1"
-    local otherHidden = "qiao__skill_wei002_1"
-    local public = "qiao__skill_wei001_1"
+    local ownHidden = "ziqiao__skill_wei005_1"
+    local acquired = "ziqiao__skill_wei004_1"
+    local otherHidden = "ziqiao__skill_wei002_1"
+    local public = "ziqiao__skill_wei001_1"
     local function names(player)
       return table.map(client:playerDetailData(player.id).skills, function(entry) return entry.orig_name end)
     end
     local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
     Self, ClientInstance, RoomInstance = me, client, nil
     local ok, err = pcall(function()
-      local sources = { { key = "qiao_heg__shu005", retinues = {}, active = false } }
+      local sources = { { key = "ziqiao_heg__shu005", retinues = {}, active = false } }
       client:handleSetPlayerMark { other.id, Commander.DESCRIPTION_MARK, sources }
       lu.assertTrue(refreshed)
       lu.assertEquals(client:playerDetailData(other.id).commanders, sources)
@@ -760,7 +760,7 @@ end
 -- 用原生角色详情入口读取同一张武将牌，预览只能影响这个页面。
 local function withDetailClient(fn)
   client_room.run(room(), function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     function client:notifyUI() end
     local savedSelf, savedClient, savedRoom = Self, ClientInstance, RoomInstance
@@ -780,12 +780,12 @@ local function detailByName(client, player)
   return result
 end
 
-function Testqiao_client_query_paths:testPlayerDetailPreviewsOppositePositionsAcrossSwap()
-  local exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
+function Testziqiao_client_query_paths:testPlayerDetailPreviewsOppositePositionsAcrossSwap()
+  local exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
   local server, owner = room(), room().players[1]
-  local duyu, dengai = "qiao_heg__jin006", "qiao_heg__jin043"
-  local pozhu, wuku = "qiao__skill_jin006_2", "qiao__skill_jin006_3"
-  local jixi, ziliang = "qiao__skill_jin043_2", "qiao__skill_jin043_3"
+  local duyu, dengai = "ziqiao_heg__jin006", "ziqiao_heg__jin043"
+  local pozhu, wuku = "ziqiao__skill_jin006_2", "ziqiao__skill_jin006_3"
+  local jixi, ziliang = "ziqiao__skill_jin043_2", "ziqiao__skill_jin043_3"
   run(function()
     skill_test.installDualGenerals(server, owner, { main = duyu, deputy = dengai, kingdom = "jin" })
     server:setPlayerMark(owner, Commander.DESCRIPTION_MARK, 0)
@@ -817,11 +817,11 @@ function Testqiao_client_query_paths:testPlayerDetailPreviewsOppositePositionsAc
   check(pozhu, ziliang, jixi, wuku)
 end
 
-function Testqiao_client_query_paths:testPlayerDetailPreviewsRespectHiddenPositionsAndAcquiredSkills()
+function Testziqiao_client_query_paths:testPlayerDetailPreviewsRespectHiddenPositionsAndAcquiredSkills()
   withDetailClient(function(client, me, other)
-    local dengai, jixi, ziliang = "qiao_heg__jin043", "qiao__skill_jin043_2", "qiao__skill_jin043_3"
+    local dengai, jixi, ziliang = "ziqiao_heg__jin043", "ziqiao__skill_jin043_2", "ziqiao__skill_jin043_3"
     me.general, me.deputyGeneral = "anjiang", "anjiang"
-    me:setMark("__heg_general", "qiao_heg__jin006")
+    me:setMark("__heg_general", "ziqiao_heg__jin006")
     me:setMark("__heg_deputy", dengai)
     lu.assertNotNil(detailByName(client, me)[jixi])
     Self = other
@@ -834,7 +834,7 @@ function Testqiao_client_query_paths:testPlayerDetailPreviewsRespectHiddenPositi
     Self = other
     local public = detailByName(client, me)
     lu.assertEquals(public[jixi].preview_position, "main")
-    lu.assertNil(public.qiao__skill_jin006_3, "只展示明置的副将邓艾，不能泄露暗置杜预")
+    lu.assertNil(public.ziqiao__skill_jin006_3, "只展示明置的副将邓艾，不能泄露暗置杜预")
     Self = me
     me.player_skills, me.derivative_skills, me._fake_skills = {}, {}, {}
     client:addSkill { me.id, jixi }
@@ -842,14 +842,14 @@ function Testqiao_client_query_paths:testPlayerDetailPreviewsRespectHiddenPositi
     client:loseSkill { me.id, jixi }
     lu.assertEquals(detailByName(client, me)[jixi].preview_position, "main")
     lu.assertNil(detailByName(client, me)[ziliang], "不能补回当前位置已失去的副将技")
-    me.deputyGeneral = "qiao_test__jin_2"
+    me.deputyGeneral = "ziqiao_test__jin_2"
     lu.assertNil(detailByName(client, me)[jixi], "换将后不保留原副将预览")
   end)
 end
 
 local function pushPolicy(policy)
   local rec
-  run(function() rec = C.push(room(), room().players[1], { "qiao__slash" }, policy) end)
+  run(function() rec = C.push(room(), room().players[1], { "ziqiao__slash" }, policy) end)
   return rec
 end
 
@@ -890,8 +890,8 @@ local function playCardHandler(me, cardId)
   return handler
 end
 
-function Testqiao_client_query_paths:testClientTargetProxyPoliciesThroughRealPlayCardRequest()
-  local card = give(room().players[1], "qiao__slash", Card.Spade, 2)
+function Testziqiao_client_query_paths:testClientTargetProxyPoliciesThroughRealPlayCardRequest()
+  local card = give(room().players[1], "ziqiao__slash", Card.Spade, 2)
 
   -- 默认：保留牌面条件，近目标可、远目标不可，自身不可。
   inClientPolicy(C.default(), function(clients, _, me, server)
@@ -979,11 +979,11 @@ local function assertSkillButtonAndConfirm(me, skillName)
   handler:_finish()
 end
 
-function Testqiao_client_query_paths:testClientDerivedRetinueInstancesUsePublicMarks()
+function Testziqiao_client_query_paths:testClientDerivedRetinueInstancesUsePublicMarks()
   local server = room()
   local p1 = server.players[1]
-  give(p1, "qiao__jink", Card.Heart, 2)
-  give(p1, "qiao__jink", Card.Heart, 3)
+  give(p1, "ziqiao__jink", Card.Heart, 2)
+  give(p1, "ziqiao__jink", Card.Heart, 3)
 
   local first, second
   run(function()
@@ -1027,9 +1027,9 @@ function Testqiao_client_query_paths:testClientDerivedRetinueInstancesUsePublicM
   end)
 end
 
-function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat()
+function Testziqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat()
   client_room.run(room(), function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     local notices = {}
     local savedClient, savedSelf = ClientInstance, Self
@@ -1046,25 +1046,25 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       client:handleSetPlayerMark { owner.id, mark, value }
       local seats = {}
       for _, notice in ipairs(notices) do
-        lu.assertNotEquals(notice[1], "QiaoSkillStatusChanged")
-        if notice[1] == "QiaoSeatStatusChanged" then table.insert(seats, notice[2][1]) end
+        lu.assertNotEquals(notice[1], "ZiqiaoSkillStatusChanged")
+        if notice[1] == "ZiqiaoSeatStatusChanged" then table.insert(seats, notice[2][1]) end
       end
       lu.assertItemsEquals(seats, expected)
     end
     local ok, err = pcall(function()
       client:addCardUseHistory({ players[1].id, "slash", 1 })
-      lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
-      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      lu.assertTrue(has("ZiqiaoSeatStatusChanged", players[1].id))
+      lu.assertFalse(has("ZiqiaoSkillStatusChanged"))
       notices = {}
       client:setCardUseHistory({ players[1].id, "", 0, Player.HistoryTurn })
-      lu.assertTrue(has("QiaoSeatStatusChanged", players[1].id))
-      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      lu.assertTrue(has("ZiqiaoSeatStatusChanged", players[1].id))
+      lu.assertFalse(has("ZiqiaoSkillStatusChanged"))
       notices = {}
       client:handleSetPlayerMark { players[2].id, History.USE_COUNT, 3 }
-      lu.assertTrue(has("QiaoSeatStatusChanged", players[2].id))
-      lu.assertFalse(has("QiaoSkillStatusChanged"))
+      lu.assertTrue(has("ZiqiaoSeatStatusChanged", players[2].id))
+      lu.assertFalse(has("ZiqiaoSkillStatusChanged"))
       local owner, partner, nextPartner = players[1], players[2], players[3]
-      local zhengyi = require("packages.qiao.pkg.qiao_mode.rules.slash_use_timing").zhengyiDelta
+      local zhengyi = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.slash_use_timing").zhengyiDelta
       local function slashStatus()
         return table.find(client:skillStates(owner.id), function(entry) return entry.id == "slash_count" end)
       end
@@ -1077,8 +1077,8 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       lu.assertEquals(slashStatus().valueParts[1], { text = "1", tone = "loss" })
       assertMarkRefresh(owner, zhengyi, 0, { owner.id })
       lu.assertNil(slashStatus())
-      local sunChen = require "packages.qiao.pkg.qiao_buchen.sunchen"
-      assertMarkRefresh(owner, sunChen.pile, { "qiao_heg__wei003" }, { owner.id })
+      local sunChen = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.sunchen"
+      assertMarkRefresh(owner, sunChen.pile, { "ziqiao_heg__wei003" }, { owner.id })
       lu.assertFalse(has("SetPlayerMark", owner.id))
       assertMarkRefresh(owner, sunChen.factions, { "wei" }, { owner.id })
       lu.assertFalse(has("SetPlayerMark", owner.id))
@@ -1094,42 +1094,42 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
       assertMarkRefresh(owner, SP.QIMEI_PARTNER, 0, { owner.id, nextPartner.id })
       assertMarkRefresh(partner, SP.QIMEI_OWNER, 0, { partner.id })
       assertMarkRefresh(owner, SP.KUAIJIAN_MARK, 1, { owner.id })
-      assertMarkRefresh(owner, HanLord.USED_TRICKS, { wei = "qiao__command_world" }, { owner.id })
+      assertMarkRefresh(owner, HanLord.USED_TRICKS, { wei = "ziqiao__command_world" }, { owner.id })
       -- 引擎每 200 毫秒重发可见标记。真正的标记写入和只重发显示经过不同入口。
-      local nativeMark = "@@qiao_test_native_label"
+      local nativeMark = "@@ziqiao_test_native_label"
       client:handleSetPlayerMark { owner.id, nativeMark, 1 }
-      lu.assertTrue(has("QiaoSkillStatusChanged"))
-      client:handleSetPlayerMark { partner.id, "@[qiao_ci]", { "qiao_heg__jin088" } }
-      lu.assertTrue(has("QiaoCiChanged", partner.id))
+      lu.assertTrue(has("ZiqiaoSkillStatusChanged"))
+      client:handleSetPlayerMark { partner.id, "@[ziqiao_ci]", { "ziqiao_heg__jin088" } }
+      lu.assertTrue(has("ZiqiaoCiChanged", partner.id))
       notices = {}
       local alive = client.alive_players
       client.alive_players = players
       LtkUI:refreshStatusSkills()
       client.alive_players = alive
       lu.assertTrue(has("SetPlayerMark", owner.id))
-      lu.assertTrue(has("QiaoNativeMarkChanged", owner.id))
-      lu.assertFalse(has("QiaoSkillStatusChanged"))
-      lu.assertFalse(has("QiaoSeatStatusChanged"))
-      lu.assertFalse(has("QiaoCiChanged"))
+      lu.assertTrue(has("ZiqiaoNativeMarkChanged", owner.id))
+      lu.assertFalse(has("ZiqiaoSkillStatusChanged"))
+      lu.assertFalse(has("ZiqiaoSeatStatusChanged"))
+      lu.assertFalse(has("ZiqiaoCiChanged"))
       notices = {}
-      client:handleSetPlayerMark { partner.id, "qiao__skill_em_jin001_banner", { "qiao_heg__jin088" } }
-      lu.assertTrue(has("QiaoCiChanged", partner.id))
+      client:handleSetPlayerMark { partner.id, "ziqiao__skill_em_jin001_banner", { "ziqiao_heg__jin088" } }
+      lu.assertTrue(has("ZiqiaoCiChanged", partner.id))
       notices = {}
-      client:handleSetPlayerMark { players[1].id, "@qiao_gongqi-turn", 1 }
-      lu.assertTrue(has("QiaoSkillStatusChanged"))
-      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      client:handleSetPlayerMark { players[1].id, "@ziqiao_gongqi-turn", 1 }
+      lu.assertTrue(has("ZiqiaoSkillStatusChanged"))
+      lu.assertFalse(has("ZiqiaoSeatStatusChanged"))
       notices = {}
       client:notifyUI("PropertyUpdate", { players[1].id, "phase", Player.Play })
-      lu.assertTrue(has("QiaoSkillStatusChanged"))
-      lu.assertFalse(has("QiaoSeatStatusChanged"))
+      lu.assertTrue(has("ZiqiaoSkillStatusChanged"))
+      lu.assertFalse(has("ZiqiaoSeatStatusChanged"))
       notices = {}
       client:notifyUI("ChangeSelf", players[1].id)
       local selfStatus = table.find(notices, function(notice)
-        return notice[1] == "QiaoSkillStatusChanged"
+        return notice[1] == "ZiqiaoSkillStatusChanged"
       end)
       lu.assertNotNil(selfStatus)
       lu.assertTrue(selfStatus[2].viewChanged)
-      lu.assertTrue(has("QiaoPlayerDetailSkillsChanged"))
+      lu.assertTrue(has("ZiqiaoPlayerDetailSkillsChanged"))
     end)
     client.client.notifyUI = baseNotify
     ClientInstance, Self = savedClient, savedSelf
@@ -1137,9 +1137,9 @@ function Testqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSeat
   end)
 end
 
-function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifications()
+function Testziqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifications()
   client_room.run(room(), function(players, clientRoom)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
     local statusSkills = {}
     for class, skills in pairs(clientRoom.status_skills) do statusSkills[class] = table.simpleClone(skills) end
@@ -1156,18 +1156,18 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       return table.find(client:skillStates(player.id), function(entry) return entry.id == id end)
     end
     local ok, err = pcall(function()
-      local yingzi = "qiao__skill_wu005_1"
-      local paoxiao = "qiao__skill_shu003_1"
-      local tianfu = "qiao__skill_shu012_2"
-      local dizai = "qiao__skill_weihan088_2"
-      local jingce = "qiao__skill_wei032_1"
-      local mashu = "qiao__skill_shu006_1"
+      local yingzi = "ziqiao__skill_wu005_1"
+      local paoxiao = "ziqiao__skill_shu003_1"
+      local tianfu = "ziqiao__skill_shu012_2"
+      local dizai = "ziqiao__skill_weihan088_2"
+      local jingce = "ziqiao__skill_wei032_1"
+      local mashu = "ziqiao__skill_shu006_1"
       local far = players[4]
       local base = me:distanceTo(far)
       lu.assertTrue(base > 1)
       client:addSkill { outsider.id, yingzi }
       client:addSkill { outsider.id, paoxiao }
-      client:addSkill { outsider.id, "qiao__skill_shu012_2_rule" }
+      client:addSkill { outsider.id, "ziqiao__skill_shu012_2_rule" }
       me:setMark(History.USE_OR_RESPOND_COUNT, 4)
       client:addSkill { me.id, mashu, true }
       lu.assertTrue(me:isFakeSkill(mashu))
@@ -1182,14 +1182,14 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       lu.assertNil(state(me, "hand_limit"))
       lu.assertNil(state(me, "slash_count"))
       lu.assertNil(state(me, "card_count"))
-      lu.assertNil(state(teammate, "qiao_dizai_" .. me.id))
-      lu.assertNil(state(outsider, "qiao_tianfu_status"))
+      lu.assertNil(state(teammate, "ziqiao_dizai_" .. me.id))
+      lu.assertNil(state(outsider, "ziqiao_tianfu_status"))
       lu.assertNil(state(outsider, "attack_range"))
 
       for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce, mashu }) do
         notices = {}
         client:addSkill { me.id, name }
-        lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"), name)
+        lu.assertTrue(table.contains(notices, "ZiqiaoSkillStatusChanged"), name)
       end
       lu.assertEquals(state(me, "draw_count").value, "3")
       lu.assertEquals(state(me, "attack_distance").value, "−1")
@@ -1205,17 +1205,17 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       lu.assertEquals(state(me, "hand_limit").value, "4")
       lu.assertStrContains(state(me, "slash_count").description, "咆哮 无视次数")
       lu.assertEquals(state(me, "card_count").value, "4")
-      lu.assertEquals(state(teammate, "qiao_dizai_" .. me.id).description,
+      lu.assertEquals(state(teammate, "ziqiao_dizai_" .. me.id).description,
         "每回合限一次，此队列中的角色受到伤害时，此队列的其余角色可以将此伤害转移给自己。")
-      lu.assertNotNil(state(outsider, "qiao_tianfu_status"))
+      lu.assertNotNil(state(outsider, "ziqiao_tianfu_status"))
       lu.assertEquals(state(outsider, "attack_range").value, "3")
 
       client:loseSkill { me.id, yingzi, true }
       lu.assertEquals(state(me, "draw_count").value, "3", "真实来源仍在，撤回假技能时继续显示")
       notices = {}
       client:loseSkill { me.id, dizai }
-      lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"))
-      lu.assertNil(state(teammate, "qiao_dizai_" .. me.id))
+      lu.assertTrue(table.contains(notices, "ZiqiaoSkillStatusChanged"))
+      lu.assertNil(state(teammate, "ziqiao_dizai_" .. me.id))
       client:loseSkill { me.id, tianfu }
       lu.assertNil(state(outsider, "attack_range"))
     end)
@@ -1225,10 +1225,10 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
   end)
 end
 
-function Testqiao_client_query_paths:testCardSelectionPopupsReceiveNativeRequestData()
+function Testziqiao_client_query_paths:testCardSelectionPopupsReceiveNativeRequestData()
   client_room.run(room(), function(players)
-    local client = QiaoClient:new(ClientInstance.client)
-    client.settings = { gameMode = "qiao_heg_mode" }
+    local client = ZiqiaoClient:new(ClientInstance.client)
+    client.settings = { gameMode = "ziqiao_heg_mode" }
     local captured, command
     local baseNotify = client.client.notifyUI
     client.client.notifyUI = function(_, name, data) command, captured = name, data end
@@ -1237,7 +1237,7 @@ function Testqiao_client_query_paths:testCardSelectionPopupsReceiveNativeRequest
         card_data = { { "$Hand", { 12, 13 } } }, visible_data = { ["12"] = false },
       }, "$ChooseCard" })
       lu.assertEquals(command, "CustomDialog")
-      lu.assertStrContains(captured.component.url, "/QiaoCardSelectionBox.qml")
+      lu.assertStrContains(captured.component.url, "/ZiqiaoCardSelectionBox.qml")
       local prop = captured.component.prop
       lu.assertEquals(prop.groups, { { "$Hand", { 13, 12 } } })
       lu.assertFalse(prop.visibility["12"])
@@ -1256,24 +1256,24 @@ function Testqiao_client_query_paths:testCardSelectionPopupsReceiveNativeRequest
   end)
 end
 
-function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAndGameScopeConditionalSkip()
+function Testziqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAndGameScopeConditionalSkip()
   local server = room()
   local me = server.players[1]
-  local WANGLIE = "qiao__skill_shu067_1"
+  local WANGLIE = "ziqiao__skill_shu067_1"
   local SKIP_MARK = PromptSkip.markName(WANGLIE)
 
   run(function()
     skill_test.installDualGenerals(server, me, {
-      main = "qiao_heg__shu067", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shu067", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     me.phase = Player.Play
   end)
 
-  -- 1. 客户端 AskForSkillInvoke 下发 QiaoPromptSkipOffer、旁观／回放隔离及头像可点击交互设置标签
+  -- 1. 客户端 AskForSkillInvoke 下发 ZiqiaoPromptSkipOffer、旁观／回放隔离及头像可点击交互设置标签
   client_room.run(server, function(players)
-    local client = QiaoClient:new(ClientInstance.client)
+    local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
-    client.settings = { gameMode = "qiao_heg_mode" }
+    client.settings = { gameMode = "ziqiao_heg_mode" }
     local cMe, cOther = players[1], players[2]
     local events = {}
     local savedClient, savedSelf = ClientInstance, Self
@@ -1284,8 +1284,8 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
     end
 
     local ok, err = pcall(function()
-      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
-      local offer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#ziqiao__skill_shu067_1-invoke:::杀" })
+      local offer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertNotNil(offer)
       lu.assertEquals(offer.data.id, WANGLIE)
       lu.assertEquals(offer.data.label, "不再询问")
@@ -1295,7 +1295,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       cMe.phase = Player.Discard
       events = {}
       client:notifyUI("AskForSkillInvoke", { "yinyangfish_skill&", "#yinyangfish_max-ask" })
-      local fish = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      local fish = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertEquals(fish.data, { id = "yinyangfish_skill&", label = "手牌未溢出则不再询问", targetId = cMe.id })
       lu.assertNil(PromptSkip.matchInvoke(cMe, "wild_skill&", "#wild_max-ask"))
       lu.assertNil(PromptSkip.matchInvoke(cMe, "yinyangfish_skill&", "#yinyangfish_skill&"))
@@ -1304,13 +1304,13 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       -- 1b. 暗置预亮陈到经原生客户端 addSkill(fake=true) 路径：即使原生 hasShownSkill 误报 true，
       --     客户端也不得展示「不再询问」，明置后恢复、再次暗置后隐藏。
       cMe:loseSkill(WANGLIE)
-      cMe.qiaoPublicDetailSkills = {}
+      cMe.ziqiaoPublicDetailSkills = {}
       client:addSkill { cMe.id, WANGLIE, true }
       lu.assertTrue(cMe:hasShownSkill(WANGLIE), "应复现锁定引擎把可见假技能加入 player_skills 的原生路径")
       lu.assertFalse(PromptSkip.hasPublicShownSkill(cMe, WANGLIE))
       events = {}
-      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
-      local hiddenOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#ziqiao__skill_shu067_1-invoke:::杀" })
+      local hiddenOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertNotNil(hiddenOffer)
       lu.assertNil(client:promptControls().buttons[WANGLIE])
       lu.assertFalse(hiddenOffer.data, "暗置预亮陈到不得向客户端下发跳过按钮")
@@ -1319,8 +1319,8 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       client:addSkill { cMe.id, WANGLIE }
       lu.assertTrue(PromptSkip.hasPublicShownSkill(cMe, WANGLIE))
       events = {}
-      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
-      local revealedOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#ziqiao__skill_shu067_1-invoke:::杀" })
+      local revealedOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertNotNil(revealedOffer)
       lu.assertEquals(revealedOffer.data.id, WANGLIE)
       lu.assertEquals(revealedOffer.data.targetId, cMe.id)
@@ -1328,8 +1328,8 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       client:loseSkill { cMe.id, WANGLIE }
       client:addSkill { cMe.id, WANGLIE, true }
       events = {}
-      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
-      local rehiddenOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#ziqiao__skill_shu067_1-invoke:::杀" })
+      local rehiddenOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertFalse(rehiddenOffer.data)
 
       -- 恢复明置以继续验证后续取消、旁观及头像标签流程
@@ -1338,15 +1338,15 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
 
       events = {}
       client:notifyUI("CancelRequest", {})
-      local cleared = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      local cleared = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertNotNil(cleared)
       lu.assertFalse(cleared.data)
 
       -- 旁观与回放视角不得展示跳过按钮
       events = {}
       client.observing = true
-      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
-      local obsOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#ziqiao__skill_shu067_1-invoke:::杀" })
+      local obsOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertNotNil(obsOffer)
       lu.assertFalse(obsOffer.data)
       lu.assertNil(client:promptControls().buttons[WANGLIE])
@@ -1354,18 +1354,18 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
 
       events = {}
       client.replaying = true
-      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#qiao__skill_shu067_1-invoke:::杀" })
-      local repOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+      client:notifyUI("AskForSkillInvoke", { WANGLIE, "#ziqiao__skill_shu067_1-invoke:::杀" })
+      local repOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
       lu.assertNotNil(repOffer)
       lu.assertFalse(repOffer.data)
       client.replaying = false
 
-      -- 收到私密跳过标记：屏蔽原生文字标，触发 QiaoSkillStatusChanged，并只对本人生成「交互设置」
+      -- 收到私密跳过标记：屏蔽原生文字标，触发 ZiqiaoSkillStatusChanged，并只对本人生成「交互设置」
       events = {}
       lu.assertTrue(SkillStatus.watches(SKIP_MARK))
       client:handleSetPlayerMark { cMe.id, SKIP_MARK, 1 }
       client:notifyUI("SetPlayerMark", { cMe.id, SKIP_MARK, 1 })
-      lu.assertTrue(table.find(events, function(e) return e.cmd == "QiaoSkillStatusChanged" end) ~= nil)
+      lu.assertTrue(table.find(events, function(e) return e.cmd == "ZiqiaoSkillStatusChanged" end) ~= nil)
       lu.assertNil(table.find(events, function(e) return e.cmd == "SetPlayerMark" end),
         "私密跳过标记不得作为普通文字标记透出给原生 UI")
 
@@ -1401,7 +1401,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       events = {}
       Self = cMe
       client:notifyUI("ChangeSelf", cMe.id)
-      lu.assertNotNil(table.find(events, function(e) return e.cmd == "QiaoSkillStatusChanged" end))
+      lu.assertNotNil(table.find(events, function(e) return e.cmd == "ZiqiaoSkillStatusChanged" end))
       local controlledTag = table.find(client:skillStates(cMe.id), function(s) return s.id == PromptSkip.SETTINGS end)
       lu.assertNotNil(controlledTag)
       lu.assertEquals(controlledTag.options[1].id, WANGLIE)
@@ -1471,9 +1471,10 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
         target._splayer.waitForReply = function(self, timeout)
           askSeen = true
           if viaCallback then
-            accepted = server.callbacks[PromptSkip.COMMAND](server, target.id, {
+            local callbacks = server.client_callbacks or server.callbacks
+            accepted = callbacks[PromptSkip.COMMAND](server, target.id, {
               tostring(target.id), PromptSkip.COMMAND, skipId, "true",
-            }) ~= false
+            })
           else
             accepted = PromptSkip.handlePushRequest(server, target.id, {
               tostring(target.id), PromptSkip.COMMAND, skipId, "true",
@@ -1493,7 +1494,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
       local okInner, errInner = pcall(function()
         me.hp = 2
         me.maxHp = 4
-        local c1 = server:printCard("qiao__jink", Card.Spade, 2)
+        local c1 = server:printCard("ziqiao__jink", Card.Spade, 2)
         server:obtainCard(me, c1, false, fk.ReasonJustMove)
         -- 在真实活跃询问中开启含 -turn 的 game 作用域跳过
         enableSkipInActiveInvoke(me, customSkill, customId, true)
@@ -1502,8 +1503,8 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
         lu.assertFalse(server:askToSkillInvoke(me, { skill_name = customSkill }))
 
         -- 补牌至手牌 3 > 上限 2：不满足 should_skip，应照常询问并返回玩家确认
-        local c2 = server:printCard("qiao__jink", Card.Heart, 3)
-        local c3 = server:printCard("qiao__jink", Card.Club, 4)
+        local c2 = server:printCard("ziqiao__jink", Card.Heart, 3)
+        local c3 = server:printCard("ziqiao__jink", Card.Club, 4)
         server:obtainCard(me, { c2.id, c3.id }, false, fk.ReasonJustMove)
         FkTest.setNextReplies(me, { "1" })
         lu.assertTrue(server:askToSkillInvoke(me, { skill_name = customSkill }))
@@ -1568,7 +1569,7 @@ function Testqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusAnd
   if not okGame then error(errGame, 0) end
 end
 
-function Testqiao_client_query_paths:testPromptSkipEndEventCleanupPreservesDuringTriggersAndClearsNewAfter()
+function Testziqiao_client_query_paths:testPromptSkipEndEventCleanupPreservesDuringTriggersAndClearsNewAfter()
   local server = room()
   local me, other = server.players[1], server.players[2]
 
@@ -1577,10 +1578,10 @@ function Testqiao_client_query_paths:testPromptSkipEndEventCleanupPreservesDurin
   local turnExistingId = "__test_prompt_skip_turn_end_existing"
   local turnNewId = "__test_prompt_skip_turn_end_new"
 
-  local skPhaseExistingName = "__test_qiao_phase_end_existing_skill"
-  local skPhaseNewName = "__test_qiao_phase_end_new_skill"
-  local skTurnExistingName = "__test_qiao_turn_end_existing_skill"
-  local skTurnNewName = "__test_qiao_turn_end_new_skill"
+  local skPhaseExistingName = "__test_ziqiao_phase_end_existing_skill"
+  local skPhaseNewName = "__test_ziqiao_phase_end_new_skill"
+  local skTurnExistingName = "__test_ziqiao_turn_end_existing_skill"
+  local skTurnNewName = "__test_ziqiao_turn_end_new_skill"
 
   local phaseExistingKeptInEnd, phaseExistingInvoked = false, nil
   local phaseNewAskSeen, phaseNewStoredInEnd = false, false
@@ -1772,13 +1773,13 @@ function Testqiao_client_query_paths:testPromptSkipEndEventCleanupPreservesDurin
   if not ok then error(err, 0) end
 end
 
-function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveRequestContext()
+function Testziqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveRequestContext()
   local server = room()
   local me = server.players[1]
   local gatedId = "__test_prompt_skip_prompt_gated"
   local gatedSkill = "__test_prompt_gated_skill"
-  local ALLOW_PROMPT = "#qiao_test_skip_only_this_prompt"
-  local OTHER_PROMPT = "#qiao_test_other_prompt"
+  local ALLOW_PROMPT = "#ziqiao_test_skip_only_this_prompt"
+  local OTHER_PROMPT = "#ziqiao_test_other_prompt"
 
   PromptSkip.register({
     id = gatedId,
@@ -1794,9 +1795,9 @@ function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveR
   local ok, err = pcall(function()
     -- 1. 客户端仅对匹配的提示文本展示跳过按钮
     client_room.run(server, function(players)
-      local client = QiaoClient:new(ClientInstance.client)
+      local client = ZiqiaoClient:new(ClientInstance.client)
       client.players = players
-      client.settings = { gameMode = "qiao_heg_mode" }
+      client.settings = { gameMode = "ziqiao_heg_mode" }
       local cMe = players[1]
       local events = {}
       local savedClient, savedSelf = ClientInstance, Self
@@ -1808,13 +1809,13 @@ function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveR
 
       local okC, errC = pcall(function()
         client:notifyUI("AskForSkillInvoke", { gatedSkill, OTHER_PROMPT })
-        local otherOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+        local otherOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
         lu.assertNotNil(otherOffer)
         lu.assertFalse(otherOffer.data, "不匹配的提示文本不得展示跳过按钮")
 
         events = {}
         client:notifyUI("AskForSkillInvoke", { gatedSkill, ALLOW_PROMPT })
-        local allowOffer = table.find(events, function(e) return e.cmd == "QiaoPromptSkipOffer" end)
+        local allowOffer = table.find(events, function(e) return e.cmd == "ZiqiaoPromptSkipOffer" end)
         lu.assertNotNil(allowOffer)
         lu.assertEquals(allowOffer.data.id, gatedId)
         lu.assertEquals(allowOffer.data.label, "本阶段不再询问")
@@ -1896,4 +1897,4 @@ function Testqiao_client_query_paths:testPromptSkipPromptGatedCanSkipUsesActiveR
   if not ok then error(err, 0) end
 end
 
-return { name = "qiao_client_query_paths" }
+return { name = "ziqiao_client_query_paths" }

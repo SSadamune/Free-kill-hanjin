@@ -1,14 +1,14 @@
 -- JIN009 权变/骤霆：真实用牌入口与处理区顶牌。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local D = require "packages.qiao.pkg.qiao_generals.util.jin_deck"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local D = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_deck"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
 
-local QIANBIAN = "qiao__skill_jin009_1"
-local ZHOUTING = "qiao__skill_jin009_2"
+local QIANBIAN = "ziqiao__skill_jin009_1"
+local ZHOUTING = "ziqiao__skill_jin009_2"
 
-Testqiao_jin_deck = {}
-Testqiao_jin_deck.tearDown = support.clearRoom
+Testziqiao_jin_deck = {}
+Testziqiao_jin_deck.tearDown = support.clearRoom
 
 local function inRoom(fn)
   local result
@@ -38,7 +38,7 @@ local function give(room, player, specs)
 end
 
 local function prepare()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   inRoom(function()
     skill_test.installBlankGenerals(room, { "jin", "jin", "wei" })
     for _, p in ipairs(room.players) do
@@ -48,8 +48,8 @@ local function prepare()
       end
     end
     skill_test.installDualGenerals(room, room.players[1], {
-      main = "qiao_heg__jin009",
-      deputy = "qiao_test__jin_2",
+      main = "ziqiao_heg__jin009",
+      deputy = "ziqiao_test__jin_2",
       kingdom = "jin",
     })
     room.current = room.players[1]
@@ -74,7 +74,7 @@ end
 
 -- 权变 ---------------------------------------------------------------------
 
-function Testqiao_jin_deck:testQianbianFirstHeartBansHandNotResponse()
+function Testziqiao_jin_deck:testQianbianFirstHeartBansHandNotResponse()
   local room = prepare()
   local p, target = room.players[1], room.players[2]
   local cards = give(room, p, {
@@ -87,7 +87,7 @@ function Testqiao_jin_deck:testQianbianFirstHeartBansHandNotResponse()
 
   -- 在真实 Phase 事件内用牌，HistoryPhase 才能定位；在 PhaseEnd 清理前捕获。
   local fired = false
-  local skel = fk.CreateSkill { name = "#qiao_jin_deck_phase_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_jin_deck_phase_probe" }
   skel:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target2, player, data)
@@ -130,7 +130,7 @@ end
 
 -- 骤霆 ---------------------------------------------------------------------
 
-function Testqiao_jin_deck:testZhoutingUsesProcessingTopThenStopsOnUnusable()
+function Testziqiao_jin_deck:testZhoutingUsesProcessingTopThenStopsOnUnusable()
   local room = prepare()
   local p, target = room.players[1], room.players[2]
   inRoom(function() target.hp = 4 end)
@@ -157,7 +157,7 @@ function Testqiao_jin_deck:testZhoutingUsesProcessingTopThenStopsOnUnusable()
   lu.assertEquals(room:getCardArea(jink), Card.DiscardPile)
 end
 
-function Testqiao_jin_deck:testZhoutingCannotSubstituteHandCard()
+function Testziqiao_jin_deck:testZhoutingCannotSubstituteHandCard()
   local room = prepare()
   local p, target = room.players[1], room.players[2]
   local hand = give(room, p, { { "slash", Card.Heart, 6 } })[1]
@@ -179,4 +179,4 @@ function Testqiao_jin_deck:testZhoutingCannotSubstituteHandCard()
   lu.assertTrue(table.contains(p:getCardIds("h"), hand))
 end
 
-return { name = "qiao_jin_deck" }
+return { name = "ziqiao_jin_deck" }

@@ -26,7 +26,7 @@ tags: [操作, 牌]
 ① API 实现：
 
 - [Room:swapAllCards](https://github.com/Qsgs-Fans/FreeKill/blob/671b0ad698c36b703808d8b29f3483ce54b36631/ltk/server/events/movecard.lua#L894)／[Room:swapCards](https://github.com/Qsgs-Fans/FreeKill/blob/671b0ad698c36b703808d8b29f3483ce54b36631/ltk/server/events/movecard.lua#L771)
-- [EquipmentExchange.swapOneEach](../../../pkg/qiao_mode/rules/equipment_exchange.lua#L77)／[EquipmentExchange.canSwapOneEach](../../../pkg/qiao_mode/rules/equipment_exchange.lua#L44)
+- [EquipmentExchange.swapOneEach](../../../pkg/ziqiao_mode/rules/equipment_exchange.lua#L77)／[EquipmentExchange.canSwapOneEach](../../../pkg/ziqiao_mode/rules/equipment_exchange.lua#L44)
 
 ② 扩展信息：
 （暂无）

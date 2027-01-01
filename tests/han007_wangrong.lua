@@ -4,14 +4,14 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local MS = "qiao__skill_han007_1"
-local ZD = "qiao__skill_han007_2"
-local MS_AUX = "#qiao__skill_han007_1_aux"
-local ZD_AUX = "#qiao__skill_han007_2_aux"
+local MS = "ziqiao__skill_han007_1"
+local ZD = "ziqiao__skill_han007_2"
+local MS_AUX = "#ziqiao__skill_han007_1_aux"
+local ZD_AUX = "#ziqiao__skill_han007_2_aux"
 
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wei", "han" }
 
-Testqiao_han007 = {}
+Testziqiao_han007 = {}
 
 local function inRoom(fn)
   local result
@@ -101,8 +101,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       p:revealGeneral(false, true)
       p:revealGeneral(true, true)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       p.kingdom = kingdom
       room:setPlayerProperty(p, "kingdom", kingdom)
       room:setPlayerMark(p, "__heg_general", p.general)
@@ -111,14 +111,14 @@ local function initializeGenerals(room)
       room:setPlayerMark(p, "__heg_init_kingdom", kingdom)
       room:setPlayerMark(p, "__heg_wild", 0)
     end
-    room:changeHero(p1(), "qiao_heg__han007", true, false, false, false, false)
-    room:setPlayerMark(p1(), "__heg_general", "qiao_heg__han007")
+    room:changeHero(p1(), "ziqiao_heg__han007", true, false, false, false, false)
+    room:setPlayerMark(p1(), "__heg_general", "ziqiao_heg__han007")
     for _, p in ipairs(room.players) do p.hp = p.maxHp end
   end)
   return room
 end
 
-function Testqiao_han007:testMinsiHasNoPrelightTrigger()
+function Testziqiao_han007:testMinsiHasNoPrelightTrigger()
   local skill = assert(Fk.skills[MS])
   lu.assertTrue(skill:isInstanceOf(ActiveSkill))
   for _, related in ipairs(skill.related_skills) do
@@ -127,26 +127,26 @@ function Testqiao_han007:testMinsiHasNoPrelightTrigger()
 end
 
 local function prepare()
-  return initializeGenerals(support.initQiaoRoom())
+  return initializeGenerals(support.initZiqiaoRoom())
 end
 
-Testqiao_han007.setup = function()
+Testziqiao_han007.setup = function()
   prepare()
 end
-Testqiao_han007.tearDown = support.clearRoom
+Testziqiao_han007.tearDown = support.clearRoom
 
-function Testqiao_han007:testMinsiDiscardsHandSum13DrawsTwiceShowsAndLimitsPhase()
+function Testziqiao_han007:testMinsiDiscardsHandSum13DrawsTwiceShowsAndLimitsPhase()
   local room = FkTest.room
   local ids = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 1 },   -- A = 1
-    { "qiao__jink", Card.Heart, 12 },   -- Q = 12
-    { "qiao__peach", Card.Heart, 7 },   -- kept; not part of this draw
+    { "ziqiao__slash", Card.Spade, 1 },   -- A = 1
+    { "ziqiao__jink", Card.Heart, 12 },   -- Q = 12
+    { "ziqiao__peach", Card.Heart, 7 },   -- kept; not part of this draw
   })
   local drawn = seedDrawPile(room, {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__slash", Card.Spade, 3 },
-    { "qiao__slash", Card.Spade, 4 },
-    { "qiao__slash", Card.Spade, 6 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__slash", Card.Spade, 3 },
+    { "ziqiao__slash", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Spade, 6 },
   })
 
   local shown = {}
@@ -194,15 +194,15 @@ function Testqiao_han007:testMinsiDiscardsHandSum13DrawsTwiceShowsAndLimitsPhase
   lu.assertIs(canUseDuringPhase[2], false)
 end
 
-function Testqiao_han007:testMinsiAllowsHandAndEquipmentCards()
+function Testziqiao_han007:testMinsiAllowsHandAndEquipmentCards()
   local room = FkTest.room
-  local hand = setHand(room, p1(), { { "qiao__slash", Card.Spade, 8 } })
+  local hand = setHand(room, p1(), { { "ziqiao__slash", Card.Spade, 8 } })
   local equip = addEquip(room, p1(), "jueying", Card.Spade, 5)
   seedDrawPile(room, {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__slash", Card.Spade, 3 },
-    { "qiao__slash", Card.Spade, 4 },
-    { "qiao__slash", Card.Spade, 6 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__slash", Card.Spade, 3 },
+    { "ziqiao__slash", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Spade, 6 },
   })
 
   runPlayPhase(room, p1(), {
@@ -217,11 +217,11 @@ function Testqiao_han007:testMinsiAllowsHandAndEquipmentCards()
   lu.assertEquals(p1():usedSkillTimes(MS, Player.HistoryGame), 1)
 end
 
-function Testqiao_han007:testMinsiCountsRedirectedCardAndExcludesPreventedEquip()
+function Testziqiao_han007:testMinsiCountsRedirectedCardAndExcludesPreventedEquip()
   local room = FkTest.room
-  local hand = setHand(room, p1(), { { "qiao__strengthen_state", Card.Heart, 1 } })
-  local sword = addEquip(room, p1(), "qiao__qinggang_sword", Card.Spade, 12)
-  inRoom(function() room:handleAddLoseSkills(p1(), "qiao__skill_shu007_2", nil, false, true) end)
+  local hand = setHand(room, p1(), { { "ziqiao__strengthen_state", Card.Heart, 1 } })
+  local sword = addEquip(room, p1(), "ziqiao__qinggang_sword", Card.Spade, 12)
+  inRoom(function() room:handleAddLoseSkills(p1(), "ziqiao__skill_shu007_2", nil, false, true) end)
   runPlayPhase(room, p1(), {
     FkTest.ReplyUseSkill(MS, {}, { hand[1], sword }),
     FkTest.ReplyChooseCards({ sword }),
@@ -233,21 +233,21 @@ function Testqiao_han007:testMinsiCountsRedirectedCardAndExcludesPreventedEquip(
   lu.assertEquals(p1():usedSkillTimes(MS, Player.HistoryGame), 1)
 end
 
-function Testqiao_han007:testMinsiDrawnHeartsDoNotCountForHandLimit()
+function Testziqiao_han007:testMinsiDrawnHeartsDoNotCountForHandLimit()
   local room = FkTest.room
   p1().hp = 1
   local ids = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 1 },   -- A, cost
-    { "qiao__jink", Card.Heart, 12 },   -- Q, cost
-    { "qiao__peach", Card.Heart, 7 },   -- old heart, must still count
+    { "ziqiao__slash", Card.Spade, 1 },   -- A, cost
+    { "ziqiao__jink", Card.Heart, 12 },   -- Q, cost
+    { "ziqiao__peach", Card.Heart, 7 },   -- old heart, must still count
   })
   local drawnHearts = seedDrawPile(room, {
-    { "qiao__jink", Card.Heart, 2 },
-    { "qiao__jink", Card.Heart, 3 },
+    { "ziqiao__jink", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Heart, 3 },
   })
   local drawnSpades = seedDrawPile(room, {
-    { "qiao__slash", Card.Spade, 4 },
-    { "qiao__slash", Card.Spade, 6 },
+    { "ziqiao__slash", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Spade, 6 },
   })
 
   local captured
@@ -255,7 +255,7 @@ function Testqiao_han007:testMinsiDrawnHeartsDoNotCountForHandLimit()
   room.askToDiscard = function(self, player, params)
     if params.skill_name == "phase_discard" then
       captured = { min_num = params.min_num, max_num = params.max_num }
-      local mark = "@@qiao_minsi_hand_limit-turn"
+      local mark = "@@ziqiao_minsi_hand_limit-turn"
       for _, id in ipairs(drawnHearts) do
         lu.assertNotEquals(Fk:getCardById(id, true):getMark(mark), 0)
       end
@@ -286,22 +286,22 @@ function Testqiao_han007:testMinsiDrawnHeartsDoNotCountForHandLimit()
   for _, id in ipairs(drawnHearts) do lu.assertTrue(table.contains(hand, id)) end
   inRoom(function()
     for _, id in ipairs(drawnHearts) do
-      lu.assertEquals(Fk:getCardById(id, true):getMark("@@qiao_minsi_hand_limit-turn"), 0)
+      lu.assertEquals(Fk:getCardById(id, true):getMark("@@ziqiao_minsi_hand_limit-turn"), 0)
     end
   end)
 end
 
-function Testqiao_han007:testZhuideGivesHeartsDrawsAndExtraMinsiNeedsCombination()
+function Testziqiao_han007:testZhuideGivesHeartsDrawsAndExtraMinsiNeedsCombination()
   local room = FkTest.room
   local hearts = setHand(room, p1(), {
-    { "qiao__jink", Card.Heart, 1 },
-    { "qiao__peach", Card.Heart, 1 },
-    { "qiao__slash", Card.Spade, 9 },
+    { "ziqiao__jink", Card.Heart, 1 },
+    { "ziqiao__peach", Card.Heart, 1 },
+    { "ziqiao__slash", Card.Spade, 9 },
   })
   setHand(room, p2(), {})
   local drawn = seedDrawPile(room, {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__slash", Card.Spade, 2 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__slash", Card.Spade, 2 },
   })
   local shown = {}
   installTestSkill(room, "#han007_zhuide_show_probe", {
@@ -358,11 +358,11 @@ function Testqiao_han007:testZhuideGivesHeartsDrawsAndExtraMinsiNeedsCombination
   lu.assertEquals(room:getCardArea(hearts[3]), Card.DiscardPile)
 end
 
-function Testqiao_han007:testZhuideHiddenGeneralAllowsExtraMinsiAndKeepsPhaseLimit()
+function Testziqiao_han007:testZhuideHiddenGeneralAllowsExtraMinsiAndKeepsPhaseLimit()
   local room = FkTest.room
   local hearts = setHand(room, p1(), {
-    { "qiao__slash", Card.Heart, 13 },  -- K of hearts
-    { "qiao__jink", Card.Spade, 9 },
+    { "ziqiao__slash", Card.Heart, 13 },  -- K of hearts
+    { "ziqiao__jink", Card.Spade, 9 },
   })
   setHand(room, p2(), {})
   grant(p2(), MS)
@@ -370,10 +370,10 @@ function Testqiao_han007:testZhuideHiddenGeneralAllowsExtraMinsiAndKeepsPhaseLim
   inRoom(function() p2():addSkillUseHistory(MS, 1) end)
   lu.assertEquals(p2():usedSkillTimes(MS, Player.HistoryPhase), 1)
 
-  local firstDraw = seedDrawPile(room, { { "qiao__slash", Card.Spade, 2 } })
+  local firstDraw = seedDrawPile(room, { { "ziqiao__slash", Card.Spade, 2 } })
   local extraDraw = seedDrawPile(room, {
-    { "qiao__slash", Card.Spade, 3 },
-    { "qiao__slash", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Spade, 3 },
+    { "ziqiao__slash", Card.Spade, 4 },
   })
 
   -- 主将暗置：死亡流程先由国战公共时机翻开武将，追德仍应触发。
@@ -393,7 +393,7 @@ function Testqiao_han007:testZhuideHiddenGeneralAllowsExtraMinsiAndKeepsPhaseLim
     room:killPlayer { who = p1(), killer = p2(), extra_data = { ignorePunishment = true } }
   end)
 
-  lu.assertEquals(p1().general, "qiao_heg__han007")
+  lu.assertEquals(p1().general, "ziqiao_heg__han007")
   lu.assertTrue(p1().dead)
   -- 受赠者摸 1 张后以刚得到的红桃 K 额外发动敏思：弃 K，摸 2。
   lu.assertEquals(room:getCardArea(hearts[1]), Card.DiscardPile)
@@ -407,12 +407,12 @@ function Testqiao_han007:testZhuideHiddenGeneralAllowsExtraMinsiAndKeepsPhaseLim
   lu.assertEquals(p2():usedSkillTimes(MS, Player.HistoryGame), 1)
 end
 
-function Testqiao_han007:testZhuideOffersMinsiEvenWhenDrawIsPrevented()
+function Testziqiao_han007:testZhuideOffersMinsiEvenWhenDrawIsPrevented()
   local room, giver, recipient = FkTest.room, p1(), p2()
-  local heart = setHand(room, giver, { { "qiao__slash", Card.Heart, 13 } })[1]
+  local heart = setHand(room, giver, { { "ziqiao__slash", Card.Heart, 13 } })[1]
   setHand(room, recipient, {})
   local blocked = false
-  local probe = fk.CreateSkill { name = "#qiao_zhuide_test_prevent_draw" }
+  local probe = fk.CreateSkill { name = "#ziqiao_zhuide_test_prevent_draw" }
   probe:addEffect(fk.BeforeDrawCard, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -434,4 +434,4 @@ function Testqiao_han007:testZhuideOffersMinsiEvenWhenDrawIsPrevented()
   lu.assertEquals(recipient:getHandcardNum(), 2)
 end
 
-return { name = "qiao_han007" }
+return { name = "ziqiao_han007" }

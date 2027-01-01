@@ -1,31 +1,31 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local T = __dofile("../../../tests/support/skill_test.lua")
-local data = require "packages.qiao.pkg.qiao_buchen.data"
-Testqiao_buchen = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+local data = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.data"
+Testziqiao_buchen = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
 local function play(code, fn)
   local room = FkTest.room
   FkTest.runInRoom(function()
     T.installBlankGenerals(room, {"wei","wei","shu","wu","han","jin","qun","qun"})
     local p = room.players[1]
-    local name = "qiao_heg__" .. code
-    T.installDualGenerals(room, p, { main = name, deputy = "qiao_test__wei_2", kingdom = Fk.generals[name].kingdom })
+    local name = "ziqiao_heg__" .. code
+    T.installDualGenerals(room, p, { main = name, deputy = "ziqiao_test__wei_2", kingdom = Fk.generals[name].kingdom })
     room.current, p.phase = p, Player.Play
     fn(room, p, room.players[2], room.players[3])
   end)
 end
 
 local function give(room, p, name)
-  local card = room:printCard("qiao__" .. name, Card.Heart, 5)
+  local card = room:printCard("ziqiao__" .. name, Card.Heart, 5)
   room:obtainCard(p, card, false, fk.ReasonJustMove)
   return card
 end
 
-function Testqiao_buchen:testZhiyanGuianWenjiPromptsDescribeTheEffect()
+function Testziqiao_buchen:testZhiyanGuianWenjiPromptsDescribeTheEffect()
   local cases = {
-    { "wuhan030", "qiao__skill_wuhan030_2", "摸一张牌并展示" },
-    { "qunwei048", "qiao__skill_qunwei048_2", "各摸一张牌" },
-    { "qunshu072", "qiao__skill_qunshu072_1", "展示并交给你一张牌" },
+    { "wuhan030", "ziqiao__skill_wuhan030_2", "摸一张牌并展示" },
+    { "qunwei048", "ziqiao__skill_qunwei048_2", "各摸一张牌" },
+    { "qunshu072", "ziqiao__skill_qunshu072_1", "展示并交给你一张牌" },
   }
   for _, item in ipairs(cases) do
     play(item[1], function(room, player, other)
@@ -45,9 +45,9 @@ function Testqiao_buchen:testZhiyanGuianWenjiPromptsDescribeTheEffect()
   end
 end
 
-Testqiao_buchen_metadata = {}
+Testziqiao_buchen_metadata = {}
 
-function Testqiao_buchen_metadata:testRegisteredSkillsAreImplemented()
+function Testziqiao_buchen_metadata:testRegisteredSkillsAreImplemented()
   lu.assertEquals(#data, 79)
   local count = 0
   local sectionCounts = {
@@ -56,7 +56,7 @@ function Testqiao_buchen_metadata:testRegisteredSkillsAreImplemented()
     ["不臣·下"] = 0,
   }
   for _, row in ipairs(data) do
-    local g = assert(Fk.generals["qiao_heg__" .. row.code])
+    local g = assert(Fk.generals["ziqiao_heg__" .. row.code])
     lu.assertEquals(g.kingdom, row.kingdoms[1])
     local prefixLabel = Fk:translate(g.prefix)
     lu.assertNotNil(sectionCounts[prefixLabel], row.code .. " 角标异常：" .. tostring(prefixLabel))
@@ -64,7 +64,7 @@ function Testqiao_buchen_metadata:testRegisteredSkillsAreImplemented()
     count = count + #row.skills
     for _, name in ipairs(row.skills) do
       lu.assertTrue(table.contains(g:getSkillNameList(), name), name)
-      lu.assertTrue(Fk.skills[name]:getSkeleton().qiaoImplemented, name)
+      lu.assertTrue(Fk.skills[name]:getSkeleton().ziqiaoImplemented, name)
       lu.assertNotEquals(Fk:translate(":" .. name), ":" .. name)
     end
   end
@@ -72,30 +72,30 @@ function Testqiao_buchen_metadata:testRegisteredSkillsAreImplemented()
   lu.assertEquals(sectionCounts["不臣·上"], 21)
   lu.assertEquals(sectionCounts["不臣·中"], 22)
   lu.assertEquals(sectionCounts["不臣·下"], 36)
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__hanwei032"].prefix), "不臣·上")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__weihan088"].prefix), "不臣·中")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__em_qun006"].prefix), "不臣·中")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__retinue_wunan_jun"].prefix), "不臣·中")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__hanwei031"].prefix), "不臣·下")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__am_qunhan068"].prefix), "不臣·下")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__qunhan068"].prefix), "不臣·下")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__am_qunweiwu035"].prefix), "不臣·下")
-  lu.assertEquals(Fk:translate(Fk.generals["qiao_heg__qunweiwu035"].prefix), "不臣·下")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__hanwei032"].prefix), "不臣·上")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__weihan088"].prefix), "不臣·中")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__em_qun006"].prefix), "不臣·中")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__retinue_wunan_jun"].prefix), "不臣·中")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__hanwei031"].prefix), "不臣·下")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__am_qunhan068"].prefix), "不臣·下")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__qunhan068"].prefix), "不臣·下")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__am_qunweiwu035"].prefix), "不臣·下")
+  lu.assertEquals(Fk:translate(Fk.generals["ziqiao_heg__qunweiwu035"].prefix), "不臣·下")
 end
 
-function Testqiao_buchen_metadata:testLordDongzhuoUsesLordDisplayName()
-  local g = assert(Fk.generals["qiao_heg__em_qun006"])
+function Testziqiao_buchen_metadata:testLordDongzhuoUsesLordDisplayName()
+  local g = assert(Fk.generals["ziqiao_heg__em_qun006"])
   lu.assertEquals(g.trueName, "董卓", "配对与来源仍使用真名")
-  lu.assertEquals(Fk:translate("qiao_heg__em_qun006"),
+  lu.assertEquals(Fk:translate("ziqiao_heg__em_qun006"),
     '<font color="#FFFF00">君</font>董卓', "武将一览应显示君董卓")
 end
 
-function Testqiao_buchen:testZongxuanOrdersOnlyOwnDiscardsWithinRemainingQuota()
+function Testziqiao_buchen:testZongxuanOrdersOnlyOwnDiscardsWithinRemainingQuota()
   play("wuhan030", function(room, p, other)
     local cards = {}
     for i = 1, 5 do cards[i] = give(room, p, "slash").id end
     local calls = 0
-    T.withSkillRequests(room, "qiao__skill_wuhan030_1", {
+    T.withSkillRequests(room, "ziqiao__skill_wuhan030_1", {
       askToArrangeCards = function(_, who, params)
         calls = calls + 1
         lu.assertIs(who, p)
@@ -122,10 +122,10 @@ function Testqiao_buchen:testZongxuanOrdersOnlyOwnDiscardsWithinRemainingQuota()
   end)
 end
 
-function Testqiao_buchen:testQiuanRequiresPhysicalCardAndLiangfanRetrievesIt()
+function Testziqiao_buchen:testQiuanRequiresPhysicalCardAndLiangfanRetrievesIt()
   play("weishu079", function(room, p, attacker, bystander)
-    local CardMarks = require "packages.qiao.pkg.qiao_buchen.card_marks"
-    local skill = "qiao__skill_weishu079_1"
+    local CardMarks = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.card_marks"
+    local skill = "ziqiao__skill_weishu079_1"
     local normalSlash = give(room, p, "slash")
     local slash = give(room, attacker, "slash")
     local hp = p.hp
@@ -146,7 +146,7 @@ function Testqiao_buchen:testQiuanRequiresPhysicalCardAndLiangfanRetrievesIt()
         room:moveCardTo(slash, Card.Processing, nil, fk.ReasonUse, "test")
         room:damage { from = attacker, to = p, damage = 1, card = slash }
         lu.assertEquals(p.hp, hp)
-        lu.assertEquals(p:getPile("qiao_mengda_letter"), { slash.id })
+        lu.assertEquals(p:getPile("ziqiao_mengda_letter"), { slash.id })
         room:damage { from = attacker, to = p, damage = 1 }
         lu.assertEquals(p.hp, hp-1)
         p.phase = Player.Start
@@ -160,7 +160,7 @@ function Testqiao_buchen:testQiuanRequiresPhysicalCardAndLiangfanRetrievesIt()
         lu.assertEquals(markEvents, { { card = slash.id, val = 1, ids = { p.id } } })
         lu.assertFalse(bystander:cardVisible(slash.id))
 
-        local Visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
+        local Visibility = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_visibility"
         local function snapshotMark(viewer)
           local summary = room:serialize(viewer)
           local marks = summary.card_manager.card_marks
@@ -205,9 +205,9 @@ function Testqiao_buchen:testQiuanRequiresPhysicalCardAndLiangfanRetrievesIt()
   end)
 end
 
-function Testqiao_buchen:testWenjiMarkedHandRespectsObserverViewSettingOnJoinAndUpdates()
+function Testziqiao_buchen:testWenjiMarkedHandRespectsObserverViewSettingOnJoinAndUpdates()
   play("weishu079", function(room, owner)
-    local marks = require "packages.qiao.pkg.qiao_buchen.card_marks"
+    local marks = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.card_marks"
     local card = give(room, owner, "jink")
     local observed, updates = {}, {}
     local observer = {
@@ -246,15 +246,15 @@ function Testqiao_buchen:testWenjiMarkedHandRespectsObserverViewSettingOnJoinAnd
   end)
 end
 
-function Testqiao_buchen:testZhuliuRestartsAfterEachPairAndRecoveryCard()
+function Testziqiao_buchen:testZhuliuRestartsAfterEachPairAndRecoveryCard()
   play("weiqun112", function(room,p)
     p.hp = 1
-    local Status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    local Status = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
     local function state()
-      return table.find(Status.forPlayer(p), function(s) return s.id == "qiao_zhuliu_run-turn" end)
+      return table.find(Status.forPlayer(p), function(s) return s.id == "ziqiao_zhuliu_run-turn" end)
     end
     local function use(name)
-      room.logic:trigger(fk.CardUsing,p, { from = p, tos = {}, card = Fk:cloneCard("qiao__" .. name) })
+      room.logic:trigger(fk.CardUsing,p, { from = p, tos = {}, card = Fk:cloneCard("ziqiao__" .. name) })
     end
     use("slash")
     lu.assertEquals(state().value, "伤害1")
@@ -272,7 +272,7 @@ function Testqiao_buchen:testZhuliuRestartsAfterEachPairAndRecoveryCard()
   end)
 end
 
-function Testqiao_buchen:testShicaiTreatsTwoSeparateHitsIndependently()
+function Testziqiao_buchen:testShicaiTreatsTwoSeparateHitsIndependently()
   play("qunwei066", function(room,p,source)
     p.maxHp, p.hp = 8, 8
     local count = p:getHandcardNum()
@@ -284,4 +284,4 @@ function Testqiao_buchen:testShicaiTreatsTwoSeparateHitsIndependently()
   end)
 end
 
-return { name = "qiao_buchen" }, { name = "qiao_buchen_metadata" }
+return { name = "ziqiao_buchen" }, { name = "ziqiao_buchen_metadata" }

@@ -6,7 +6,7 @@
 
 ## 建安
 
-- **标识与依据** · 君曹操（EM(WEI001)，权包），运行时 ID `qiao__skill_em_wei001_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wei001_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)，权包），运行时 ID `ziqiao__skill_em_wei001_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wei001_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L218)。
 
@@ -20,7 +20,7 @@
 
 ## 挥鞭
 
-- **标识与依据** · 君曹操（EM(WEI001)，权包），运行时 ID `qiao__skill_em_wei001_2`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wei001_2.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)，权包），运行时 ID `ziqiao__skill_em_wei001_2`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wei001_2.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L219)。
 
@@ -34,7 +34,7 @@
 
 ## 总御
 
-- **标识与依据** · 君曹操（EM(WEI001)，权包），运行时 ID `qiao__skill_em_wei001_3`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wei001_3.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)，权包），运行时 ID `ziqiao__skill_em_wei001_3`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wei001_3.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L220)。
 
@@ -50,7 +50,7 @@
 
 ## 霸者求贤状
 
-- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `qiao__skill_em_wei001_banner`。见[源码](../../../../../pkg/qiao_generals/skills/skill_em_wei001_banner.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_em_wei001_banner`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wei001_banner.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L229)。
 
@@ -61,7 +61,8 @@
 旗标按两档分行显示，当前只省去原文中「巧变」与「胆戾」前的空格。
 
 - **实现与接口** · 魏角色准备阶段先选可暗置的武将牌，再通过弃牌询问确认发动。实际暗置成功后，按该牌的单独阴阳鱼数分档，并重新检查场上公开技能。只有一项时直接授予，多项时再询问选择。高档复用[突袭](../standard/wei004.md#wei004-1)、[骁果](../standard/wei016.md#wei016-1)、[常令](#em-wei001-changling)、[巧变](../standard/wei009.md#wei009-1)和[断粮](../standard/wei010.md#wei010-1)，低档复用[驱虎](../standard/wei013.md#wei013-1)、[奇策](#em-wei001-qice)、[完杀](../standard/qun007.md#qun007-1)、[胆戾](#em-wei001-danli)和[遗计](../standard/wei006.md#wei006-2)。授技独立记账，与暗置牌的明置、移除、交换和变更限制同时到受益者自己的下次 `TurnStart` 为止。若该暗将也印有同名技能，合法的临时来源仍可发动，也不会因此把这张受限的牌明置。
-- **验证依据** · [em_wei001_caocao.lua](../../../../../tests/em_wei001_caocao.lua)。覆盖开局触发〖应期〗的司马懿在配将变更后仍走高鱼档，以及实际暗置与授技、两档候选、同名来源、额外回合在明置询问前到期、限制及合法候选复核。
+- **同名预亮** · 外置核心 `cb0edc6d` 只接受对现有暗将技能的预亮操作。临时授技期间，[霸者求贤状](../../../../../pkg/ziqiao_generals/util/zhen_shi_lord_wei.lua)把暗将来源、位置和预亮选择保存在房间私有数据中，公开标记不含预亮信息。[房间预亮回调](../../../../../pkg/ziqiao_mode/rules/skill_prelight.lua)沿用该核心对请求格式、控制者、观察关系及可见技能的检查。暗将按钮发出的请求在授技后才到达时，只更新该角色原位置、原暗将仍提供的暂存技能。普通预亮交回原回调。到期先撤临时来源，再次核对暗将来源后按最后一次有效选择恢复。
+- **验证依据** · [em_wei001_caocao.lua](../../../../../tests/em_wei001_caocao.lua)。覆盖开局触发〖应期〗的司马懿在配将变更后仍走高鱼档，以及实际暗置与授技、两档候选、同名来源、授技前后预亮与取消预亮、[房间回调收到晚到请求](../../../../../tests/em_wei001_caocao.lua#L511)、额外回合在明置询问前到期、限制及合法候选复核。
 - 机器人以原生准备阶段询问比较可借技能、暗置武将牌与弃牌代价。定向回归覆盖保留高价值牌，以及支付低价值牌并实际暗置、获技。[机器人策略与回归](../../robot-ai.md#国战标记与己方君主大旗)
 - **未完成与边界** · 本条只记录上述覆盖。共通的人工验收范围见[开发状态](../../../status.md#当前验收基线)。
 
@@ -69,7 +70,7 @@
 
 ## 常令
 
-- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `qiao__skill_wei024_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_wei024_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_wei024_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_wei024_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L5263)的 WEI024 条目。
 
@@ -83,7 +84,7 @@
 
 ## 奇策
 
-- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `qiao__skill_wei020_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_wei020_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_wei020_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_wei020_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L5148)的 WEI020 条目。
 
@@ -97,7 +98,7 @@
 
 ## 胆戾
 
-- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `qiao__skill_wei044_1`。见[源码](../../../../../pkg/qiao_generals/skills/skill_wei044_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
+- **标识与依据** · 君曹操（EM(WEI001)）的派生技能或专属效果，运行时 ID `ziqiao__skill_wei044_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_wei044_1.lua)和[逐将规则](../../../../rules/generals/em-wei001-caocao.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L5443)的 WEI044 条目。
 

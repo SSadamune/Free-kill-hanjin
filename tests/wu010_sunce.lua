@@ -4,16 +4,16 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local H = require "packages.hegemony.util"
 
-local SUNCE = "qiao_heg__wu010"
-local JIANG = "qiao__skill_wu010_1"
-local YINGYANG = "qiao__skill_wu010_2"
-local HUNSHANG = "qiao__skill_wu010_3"
-local YINGHUN = "qiao__skill_wu009_1"
-local YINGZI = "qiao__skill_wu005_1"
-local DISABLED = "qiao__skill_wu010_1-disabled-turn"
-local PLUS = "qiao__skill_wu010_2-plus3"
+local SUNCE = "ziqiao_heg__wu010"
+local JIANG = "ziqiao__skill_wu010_1"
+local YINGYANG = "ziqiao__skill_wu010_2"
+local HUNSHANG = "ziqiao__skill_wu010_3"
+local YINGHUN = "ziqiao__skill_wu009_1"
+local YINGZI = "ziqiao__skill_wu005_1"
+local DISABLED = "ziqiao__skill_wu010_1-disabled-turn"
+local PLUS = "ziqiao__skill_wu010_2-plus3"
 
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -44,10 +44,10 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
@@ -56,7 +56,7 @@ local function prepare()
     })
     for _, player in ipairs(room.players) do clearCards(player) end
     skill_test.installDualGenerals(room, room.players[1], {
-      main = "qiao_test__wu_1",
+      main = "ziqiao_test__wu_1",
       deputy = SUNCE,
       kingdom = "wu",
     })
@@ -64,7 +64,7 @@ local function prepare()
   return room
 end
 
-Testqiao_wu010_sunce = {
+Testziqiao_wu010_sunce = {
   setup = prepare,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -72,8 +72,8 @@ Testqiao_wu010_sunce = {
   end,
 }
 
-function Testqiao_wu010_sunce:testFormalRegistration()
-  local pack = assert(Fk.packages.qiao_zhenshi)
+function Testziqiao_wu010_sunce:testFormalRegistration()
+  local pack = assert(Fk.packages.ziqiao_zhenshi)
   local entry = assert(table.find(ZHEN_SHI.generals, function(data)
     return data.id == SUNCE
   end), "missing Sun Ce data entry")
@@ -85,9 +85,9 @@ function Testqiao_wu010_sunce:testFormalRegistration()
   lu.assertEquals(general.maxHp, 4)
   lu.assertEquals(general.gender, General.Male)
   lu.assertEquals(general.deputyMaxHpAdjustedValue, -1)
-  lu.assertTrue(general:isCompanionWith(Fk.generals["qiao_heg__wu005"]))
-  lu.assertTrue(general:isCompanionWith(Fk.generals["qiao_heg__wu012"]))
-  lu.assertTrue(general:isCompanionWith(Fk.generals["qiao_heg__wu006"]))
+  lu.assertTrue(general:isCompanionWith(Fk.generals["ziqiao_heg__wu005"]))
+  lu.assertTrue(general:isCompanionWith(Fk.generals["ziqiao_heg__wu012"]))
+  lu.assertTrue(general:isCompanionWith(Fk.generals["ziqiao_heg__wu006"]))
   for _, name in ipairs({ JIANG, YINGYANG, HUNSHANG }) do
     lu.assertTrue(table.contains(general:getSkillNameList(), name))
   end
@@ -96,24 +96,24 @@ function Testqiao_wu010_sunce:testFormalRegistration()
   end)
 end
 
-function Testqiao_wu010_sunce:testJiangNormalVirtualThenConvertedDisables()
+function Testziqiao_wu010_sunce:testJiangNormalVirtualThenConvertedDisables()
   local room, player, target = FkTest.room, p(1), p(2)
-  local material = give(player, "qiao__jink", Card.Heart, 2)
+  local material = give(player, "ziqiao__jink", Card.Heart, 2)
   local invoked, captured = 0, {}
 
   local function useVirtual(converted)
     local card
     if converted then
-      card = Fk:cloneCard("qiao__slash", Card.Heart, 7, nil, { material })
+      card = Fk:cloneCard("ziqiao__slash", Card.Heart, 7, nil, { material })
     else
-      card = Fk:cloneCard("qiao__slash", Card.Heart, 7)
+      card = Fk:cloneCard("ziqiao__slash", Card.Heart, 7)
     end
     room:useCard(UseCardData:new {
       from = player, tos = { target }, card = card, extra_data = {},
     })
   end
 
-  local probe = fk.CreateSkill { name = "#qiao_wu010_jiang_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_wu010_jiang_probe" }
   probe:addEffect(fk.BeforeDrawCard, {
     global = true,
     can_refresh = function(self, event, who, observer, data)
@@ -173,8 +173,8 @@ end
 
 local function checkJiangOnHalberdSlash(user, first, extra, accept)
   local room, sunce = FkTest.room, p(1)
-  local halberd = give(user, "qiao__halberd")
-  local slash = give(user, "qiao__slash", Card.Heart, 7)
+  local halberd = give(user, "ziqiao__halberd")
+  local slash = give(user, "ziqiao__slash", Card.Heart, 7)
   local hp1, hp2 = first.hp, extra.hp
   local prompts = 0
   inRoom(function()
@@ -184,7 +184,7 @@ local function checkJiangOnHalberdSlash(user, first, extra, accept)
   end)
   FkTest.setNextReplies(user, {
     FkTest.ReplyCard(Fk:getCardById(slash), { first }),
-    FkTest.ReplyUseSkill("#qiao__halberd_active", { extra }),
+    FkTest.ReplyUseSkill("#ziqiao__halberd_active", { extra }),
   })
   skill_test.withSkillRequests(room, JIANG, {
     askToSkillInvoke = function(self, who, params, original)
@@ -203,22 +203,22 @@ local function checkJiangOnHalberdSlash(user, first, extra, accept)
   lu.assertEquals(sunce:getHandcardNum(), accept and 1 or 0)
 end
 
-function Testqiao_wu010_sunce:testJiangDrawsOnceForExpandedSlash()
+function Testziqiao_wu010_sunce:testJiangDrawsOnceForExpandedSlash()
   checkJiangOnHalberdSlash(p(1), p(2), p(3), true)
 end
 
-function Testqiao_wu010_sunce:testJiangDeclineSkipsLaterTarget()
+function Testziqiao_wu010_sunce:testJiangDeclineSkipsLaterTarget()
   checkJiangOnHalberdSlash(p(1), p(2), p(3), false)
 end
 
-function Testqiao_wu010_sunce:testJiangStillDrawsAsLaterTarget()
+function Testziqiao_wu010_sunce:testJiangStillDrawsAsLaterTarget()
   checkJiangOnHalberdSlash(p(2), p(3), p(1), true)
 end
 
-function Testqiao_wu010_sunce:testYingyangChangesOwnPindianNumber()
+function Testziqiao_wu010_sunce:testYingyangChangesOwnPindianNumber()
   local room, player, other = FkTest.room, p(1), p(2)
-  local own = give(player, "qiao__slash", Card.Spade, 5)
-  local theirs = give(other, "qiao__jink", Card.Heart, 10)
+  local own = give(player, "ziqiao__slash", Card.Spade, 5)
+  local theirs = give(other, "ziqiao__jink", Card.Heart, 10)
 
   FkTest.setNextReplies(player, { FkTest.ReplyChooseCards({ own }) })
   FkTest.setNextReplies(other, { FkTest.ReplyChooseCards({ theirs }) })
@@ -235,7 +235,7 @@ function Testqiao_wu010_sunce:testYingyangChangesOwnPindianNumber()
   lu.assertEquals(data.fromCard.number, 8)
 end
 
-function Testqiao_wu010_sunce:testHunshangGrantsAndCleanupKeepsOriginalYingzi()
+function Testziqiao_wu010_sunce:testHunshangGrantsAndCleanupKeepsOriginalYingzi()
   local room, player = FkTest.room, p(1)
   inRoom(function()
     player.hp = 1
@@ -243,7 +243,7 @@ function Testqiao_wu010_sunce:testHunshangGrantsAndCleanupKeepsOriginalYingzi()
   end)
 
   local invoked, captured = 0, {}
-  local probe = fk.CreateSkill { name = "#qiao_wu010_hunshang_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_wu010_hunshang_probe" }
   probe:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, who, data)
@@ -286,7 +286,7 @@ function Testqiao_wu010_sunce:testHunshangGrantsAndCleanupKeepsOriginalYingzi()
   lu.assertTrue(player:hasSkill(YINGZI))
 end
 
-function Testqiao_wu010_sunce:testHiddenHunshangCanDeclineReveal()
+function Testziqiao_wu010_sunce:testHiddenHunshangCanDeclineReveal()
   local room, me = FkTest.room, p(1)
   local asked = 0
   skill_test.withSkillRequests(room, HUNSHANG, {
@@ -309,16 +309,16 @@ function Testqiao_wu010_sunce:testHiddenHunshangCanDeclineReveal()
   lu.assertFalse(me:hasSkill(YINGZI))
 end
 
-function Testqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
+function Testziqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
   local room, me = FkTest.room, FkTest.room.players[1]
   local H = require "packages.hegemony.util"
-  local hun, ying = "qiao__skill_wu010_3", "qiao__skill_wu005_1"
+  local hun, ying = "ziqiao__skill_wu010_3", "ziqiao__skill_wu005_1"
   local asked, beforeRemoval, afterRemoval, afterEnd = 0
   local function label()
-    local states = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(me)
+    local states = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status").forPlayer(me)
     return table.find(states, function(s) return s.action == "derivedSkills" end)
   end
-  local watcher = fk.CreateSkill{ name = "#qiao_test_hunshang_yingzi" }
+  local watcher = fk.CreateSkill{ name = "#ziqiao_test_hunshang_yingzi" }
   watcher:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -335,7 +335,7 @@ function Testqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
   })
   skill_test.withSkillRequests(room, hun, { askToSkillInvoke = function() asked = asked + 1; return true end }, function()
     inRoom(function()
-      skill_test.installDualGenerals(room, me, { main = "qiao_heg__wu005", deputy = "qiao_heg__wu010", kingdom = "wu" })
+      skill_test.installDualGenerals(room, me, { main = "ziqiao_heg__wu005", deputy = "ziqiao_heg__wu010", kingdom = "wu" })
       me.hp = 1
       room:addSkill(watcher:createSkill())
       GameEvent.Turn:create(TurnData:new(me, "game_rule", { Player.Start, Player.Play })):exec()
@@ -346,4 +346,4 @@ function Testqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
   lu.assertEquals({ asked, beforeRemoval, afterRemoval, afterEnd }, { 0, true, true, false })
 end
 
-return { name = "qiao_wu010_sunce" }
+return { name = "ziqiao_wu010_sunce" }

@@ -1,15 +1,15 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local H = require "packages.hegemony.util"
-Testqiao_hegemony = { setup = support.initRoom, tearDown = support.clearRoom }
+Testziqiao_hegemony = { setup = support.initRoom, tearDown = support.clearRoom }
 
-function Testqiao_hegemony:testRegistrationAndPackageScope()
+function Testziqiao_hegemony:testRegistrationAndPackageScope()
   lu.assertEquals(Fk.game_modes.new_heg_mode.rule, "heg_rule")
-  lu.assertTrue(table.contains(Fk.game_mode_disabled.new_heg_mode, "qiao_generals"))
-  lu.assertTrue(table.contains(Fk.game_mode_disabled.aaa_role_mode, "qiao_generals"))
+  lu.assertTrue(table.contains(Fk.game_mode_disabled.new_heg_mode, "ziqiao_generals"))
+  lu.assertTrue(table.contains(Fk.game_mode_disabled.aaa_role_mode, "ziqiao_generals"))
   lu.assertTrue(FkTest.room:isGameMode("heg_mode"))
 end
 
-function Testqiao_hegemony:testHiddenGeneralsAndInitialCards()
+function Testziqiao_hegemony:testHiddenGeneralsAndInitialCards()
   local room = FkTest.room
   lu.assertEquals(#room.players, 8)
   for _, p in ipairs(room.players) do
@@ -24,7 +24,7 @@ function Testqiao_hegemony:testHiddenGeneralsAndInitialCards()
   end
 end
 
-function Testqiao_hegemony:testNationalWarGeneralAndCardPools()
+function Testziqiao_hegemony:testNationalWarGeneralAndCardPools()
   local room = FkTest.room
   lu.assertFalse(table.contains(room.general_pile, "caocao"))
   lu.assertTrue(#room.general_pile > 0)
@@ -37,7 +37,7 @@ function Testqiao_hegemony:testNationalWarGeneralAndCardPools()
   end
 end
 
-function Testqiao_hegemony:testRevealAndKingdomRelations()
+function Testziqiao_hegemony:testRevealAndKingdomRelations()
   local room = FkTest.room
   local first, second = room.players[1], room.players[2]
   lu.assertFalse(H.compareKingdomWith(first, second))
@@ -52,7 +52,7 @@ function Testqiao_hegemony:testRevealAndKingdomRelations()
   lu.assertFalse(H.compareKingdomWith(first, room.players[3]))
 end
 
-function Testqiao_hegemony:testRemoveDeputyPreservesMaxHp()
+function Testziqiao_hegemony:testRemoveDeputyPreservesMaxHp()
   local room = FkTest.room
   local me = room.players[1]
   local maxHp = me.maxHp
@@ -65,7 +65,7 @@ function Testqiao_hegemony:testRemoveDeputyPreservesMaxHp()
   lu.assertFalse(me:hasSkill("hs__ganglie"))
 end
 
-function Testqiao_hegemony:testHideAndRevealRestoresSkill()
+function Testziqiao_hegemony:testHideAndRevealRestoresSkill()
   local me = FkTest.room.players[1]
   FkTest.runInRoom(function() me:revealGeneral(false) end)
   lu.assertTrue(me:hasSkill("hs__jianxiong"))
@@ -77,4 +77,4 @@ function Testqiao_hegemony:testHideAndRevealRestoresSkill()
   lu.assertTrue(me:hasSkill("hs__jianxiong"))
 end
 
-return { name = "qiao_hegemony" }
+return { name = "ziqiao_hegemony" }

@@ -1,14 +1,14 @@
 -- WEI018 曹洪：护援、鹤翼定向验收。
--- 正式编号 qiao_heg__wei018；数据由阵包 fragment 经中央入口合并。
-local F = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_formation"
+-- 正式编号 ziqiao_heg__wei018；数据由阵包 fragment 经中央入口合并。
+local F = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_formation"
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local CAOHONG = "qiao_heg__wei018"
-local HUYUAN = "qiao__skill_wei018_1"
-local HEYI = "qiao__skill_wei018_2"
-local BLANK_DEPUTY = "qiao_test__wei_2"
+local CAOHONG = "ziqiao_heg__wei018"
+local HUYUAN = "ziqiao__skill_wei018_1"
+local HEYI = "ziqiao__skill_wei018_2"
+local BLANK_DEPUTY = "ziqiao_test__wei_2"
 
 local function inRoom(fn)
   local result
@@ -50,11 +50,11 @@ local function prepare(kingdoms, withBots)
     end
   end
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     backend = backend,
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
@@ -68,7 +68,7 @@ local function prepare(kingdoms, withBots)
   return room
 end
 
-Testqiao_wei018_caohong = {
+Testziqiao_wei018_caohong = {
   setup = function() prepare({ "wei", "wei", "wei", "wu", "wu", "wu", "wu", "wu" }) end,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -76,20 +76,20 @@ Testqiao_wei018_caohong = {
   end,
 }
 
-function Testqiao_wei018_caohong:testFormalRegistration()
+function Testziqiao_wei018_caohong:testFormalRegistration()
   local general = assert(Fk.generals[CAOHONG])
   lu.assertEquals(general.trueName, "曹洪")
   lu.assertEquals(general.maxHp, 4)
   lu.assertEquals(general.gender, General.Male)
   lu.assertEquals(general.kingdom, "wei")
-  lu.assertTrue(general:isCompanionWith(Fk.generals["qiao_heg__wei011"]))
+  lu.assertTrue(general:isCompanionWith(Fk.generals["ziqiao_heg__wei011"]))
   lu.assertTrue(table.contains(general:getSkillNameList(), HUYUAN))
   lu.assertTrue(table.contains(general:getSkillNameList(), HEYI))
   inRoom(function() lu.assertTrue(Fk:canUseGeneral(CAOHONG)) end)
 end
 
 local function installDiscardProhibition(room, owner, ids)
-  local skeleton = fk.CreateSkill { name = "#qiao_test_huyuan_prohibit" }
+  local skeleton = fk.CreateSkill { name = "#ziqiao_test_huyuan_prohibit" }
   skeleton:addEffect("prohibit", {
     prohibit_discard = function(_, player, card)
       return player == owner and table.contains(ids, card.id)
@@ -101,7 +101,7 @@ local function installDiscardProhibition(room, owner, ids)
 end
 
 local function discardWithHuyuan(room, player, owner, recipient, reply)
-  local equip = give(player, "qiao__eight_diagram")
+  local equip = give(player, "ziqiao__eight_diagram")
   local flag, uiData
   skill_test.withSkillRequests(room, HUYUAN, {
     askToChoosePlayers = function(_, who, params)
@@ -137,21 +137,21 @@ local function discardWithHuyuan(room, player, owner, recipient, reply)
   return flag, uiData
 end
 
-function Testqiao_wei018_caohong:testEmptyHandHuyuanKeepsHiddenFocusPrivate()
+function Testziqiao_wei018_caohong:testEmptyHandHuyuanKeepsHiddenFocusPrivate()
   lu.assertTrue(p(1):isNude())
   local ok, err
   inRoom(function()
-    ok, err = pcall(skill_test.cancelHiddenSkill, FkTest.room, p(1), HUYUAN, "#qiao__skill_wei018_1_active")
+    ok, err = pcall(skill_test.cancelHiddenSkill, FkTest.room, p(1), HUYUAN, "#ziqiao__skill_wei018_1_active")
   end)
   assert(ok, err)
 end
 
-function Testqiao_wei018_caohong:testHuyuanPromptsButRejectsBasicCards()
+function Testziqiao_wei018_caohong:testHuyuanPromptsButRejectsBasicCards()
   local room, player = FkTest.room, p(1)
-  local id = give(player, "qiao__jink")
+  local id = give(player, "ziqiao__jink")
   local original, asked = room.askToUseActiveSkill, false
   room.askToUseActiveSkill = function(self, who, params)
-    if params.skill_name == "#qiao__skill_wei018_1_active" then
+    if params.skill_name == "#ziqiao__skill_wei018_1_active" then
       asked = true
       lu.assertTrue(params.cancelable)
       lu.assertNotIsTrue(Fk.skills[params.skill_name]:cardFilter(player, id, {}, {}))
@@ -165,15 +165,15 @@ function Testqiao_wei018_caohong:testHuyuanPromptsButRejectsBasicCards()
   end)
   room.askToUseActiveSkill = original
   lu.assertTrue(asked)
-  lu.assertEquals(player:usedSkillTimes("qiao__skill_wei018_1", Player.HistoryGame), 0)
+  lu.assertEquals(player:usedSkillTimes("ziqiao__skill_wei018_1", Player.HistoryGame), 0)
   lu.assertEquals(room:getCardArea(id), Card.PlayerHand)
 end
 
-function Testqiao_wei018_caohong:testHuyuanUsesNativeZonesAndCanDiscardAnothersProhibitedCard()
+function Testziqiao_wei018_caohong:testHuyuanUsesNativeZonesAndCanDiscardAnothersProhibitedCard()
   local room, player, owner = FkTest.room, p(1), p(8)
-  local hand = give(owner, "qiao__jink")
-  local equip = give(owner, "qiao__eight_diagram")
-  local judge = give(owner, "qiao__indulgence")
+  local hand = give(owner, "ziqiao__jink")
+  local equip = give(owner, "ziqiao__eight_diagram")
+  local judge = give(owner, "ziqiao__indulgence")
   inRoom(function()
     room.current = owner
     room:moveCardIntoEquip(owner, equip, "test", true, owner)
@@ -196,12 +196,12 @@ function Testqiao_wei018_caohong:testHuyuanUsesNativeZonesAndCanDiscardAnothersP
   lu.assertEquals(room:getCardArea(hand), Card.DiscardPile)
 end
 
-function Testqiao_wei018_caohong:testHuyuanFiltersOwnCardsWithoutFlatteningZones()
+function Testziqiao_wei018_caohong:testHuyuanFiltersOwnCardsWithoutFlatteningZones()
   local room, player, recipient = FkTest.room, p(1), p(8)
-  local hand = give(player, "qiao__jink")
-  local prohibited = give(player, "qiao__peach")
-  local equip = give(player, "qiao__eight_diagram")
-  local judge = give(player, "qiao__indulgence")
+  local hand = give(player, "ziqiao__jink")
+  local prohibited = give(player, "ziqiao__peach")
+  local equip = give(player, "ziqiao__eight_diagram")
+  local judge = give(player, "ziqiao__indulgence")
   inRoom(function()
     room.current = recipient
     room:moveCardIntoEquip(player, equip, "test", true, player)
@@ -224,7 +224,7 @@ function Testqiao_wei018_caohong:testHuyuanFiltersOwnCardsWithoutFlatteningZones
   lu.assertEquals(room:getCardArea(prohibited), Card.PlayerHand)
 end
 
-function Testqiao_wei018_caohong:testHeyiGrantsRealFeiyingAndKeepsOtherSources()
+function Testziqiao_wei018_caohong:testHeyiGrantsRealFeiyingAndKeepsOtherSources()
   support.clearRoom()
   local room = prepare({ "wei", "wei", "wei", "wu", "wu", "wu", "wu", "wu" }, true)
   local player, second, third, outsider = p(1), p(2), p(3), p(4)
@@ -255,7 +255,7 @@ function Testqiao_wei018_caohong:testHeyiGrantsRealFeiyingAndKeepsOtherSources()
     lu.assertEquals(twoCount, 2)
     lu.assertEquals(F.feiyingLayers(third), 2)
     local function flying()
-      local states = require("packages.qiao.pkg.qiao_mode.skill_status").forPlayer(third)
+      local states = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status").forPlayer(third)
       return assert(table.find(states, function(s) return s.action == "derivedSkills" end))
     end
     lu.assertEquals(flying().value, "飞影")
@@ -287,11 +287,11 @@ function Testqiao_wei018_caohong:testHeyiGrantsRealFeiyingAndKeepsOtherSources()
   end)
 end
 
-function Testqiao_wei018_caohong:testFeiyingSourceSkillsArePreRegisteredAndClientLoadable()
+function Testziqiao_wei018_caohong:testFeiyingSourceSkillsArePreRegisteredAndClientLoadable()
   local room, player, third = FkTest.room, p(1), p(3)
   inRoom(function()
     F.refreshFormationSources(room)
-    local capacity = Fk.game_modes.qiao_heg_mode.maxPlayer
+    local capacity = Fk.game_modes.ziqiao_heg_mode.maxPlayer
     lu.assertNotNil(Fk.skills[F.sourceSkillName(capacity)], "最大房间的最后席位也有预注册来源")
     lu.assertTrue(player:hasSkill(F.FEIYING_SKILL))
     lu.assertEquals(F.feiyingLayers(third), 1)
@@ -323,15 +323,15 @@ function Testqiao_wei018_caohong:testFeiyingSourceSkillsArePreRegisteredAndClien
   if not ok then error(err, 0) end
 end
 
-function Testqiao_wei018_caohong:testPortraitShowsHeyiWithoutAnExtraFeiyingMark()
+function Testziqiao_wei018_caohong:testPortraitShowsHeyiWithoutAnExtraFeiyingMark()
   local room, caohong, target = FkTest.room, p(1), p(3)
   inRoom(function() F.refreshFormationSources(room) end)
   lu.assertEquals(target:getMark(F.FEIYING_LAYERS_MARK), 1)
 
   client_room.run(room, function(players)
-    local QiaoClient = require "packages.qiao.pkg.qiao_mode.client"
-    local client = QiaoClient:new(ClientInstance.client)
-    client.players, client.settings = players, { gameMode = "qiao_heg_mode" }
+    local ZiqiaoClient = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
+    local client = ZiqiaoClient:new(ClientInstance.client)
+    client.players, client.settings = players, { gameMode = "ziqiao_heg_mode" }
     local previousClient, previousSelf = ClientInstance, Self
     local originalNotify = client.client.notifyUI
     local notifications = {}
@@ -348,7 +348,7 @@ function Testqiao_wei018_caohong:testPortraitShowsHeyiWithoutAnExtraFeiyingMark(
       lu.assertEquals(label.skills[1].description, Fk:getDescription(F.FEIYING_SKILL))
       local defense = table.find(states, function(entry) return entry.id == "defense_distance" end)
       lu.assertStrContains(defense.description, "飞影 +2")
-      lu.assertNotNil(table.find(states, function(state) return state.id == "qiao_heyi_" .. caohong.id end))
+      lu.assertNotNil(table.find(states, function(state) return state.id == "ziqiao_heyi_" .. caohong.id end))
       lu.assertNil(table.find(states, function(state) return state.id == F.FEIYING_LAYERS_MARK end))
     end)
     client.client.notifyUI = originalNotify
@@ -357,18 +357,18 @@ function Testqiao_wei018_caohong:testPortraitShowsHeyiWithoutAnExtraFeiyingMark(
   end)
 end
 
-function Testqiao_wei018_caohong:testHeyiNoQueueGrantsNothing()
+function Testziqiao_wei018_caohong:testHeyiNoQueueGrantsNothing()
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
     skill_test.installBlankGenerals(room, { "wu", "wu", "wu", "wu", "wu", "wu", "wu", "wu" })
     skill_test.installDualGenerals(room, room.players[1], {
-      main = CAOHONG, deputy = "qiao_test__wu_2", kingdom = "wei",
+      main = CAOHONG, deputy = "ziqiao_test__wu_2", kingdom = "wei",
     })
     F.refreshFormationSources(room)
     lu.assertFalse(F.hasFormationFeiying(room.players[1]),
@@ -377,4 +377,4 @@ function Testqiao_wei018_caohong:testHeyiNoQueueGrantsNothing()
   support.clearRoom()
 end
 
-return { name = "qiao_wei018_caohong" }
+return { name = "ziqiao_wei018_caohong" }

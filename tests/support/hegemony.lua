@@ -1,7 +1,7 @@
 -- Real mode initialization. Upstream regressions use scripted input; HanJin uses
 -- real Request replies and independent test content. Both pause before automatic turns.
 local M = {}
-local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
 local pairsForSeats = {
   { "hs__caocao", "hs__xiahoudun" },
   { "hs__simayi", "hs__zhangliao" },
@@ -22,26 +22,26 @@ local function sendSingleClientRequest(controller, ...)
 end
 
 local function useBlankOpening(logic, kingdoms)
-  local selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
+  local selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
   local choose = logic.chooseGenerals
   function logic:chooseGenerals()
     local room = self.room
     local originalAsk = selection.ask
-    local originalDebug = room.settings.qiao_debug_mode
-    room.settings.qiao_debug_mode = true
+    local originalDebug = room.settings.ziqiao_debug_mode
+    room.settings.ziqiao_debug_mode = true
     selection.ask = function(askingRoom, players, ...)
       if askingRoom ~= room then return originalAsk(askingRoom, players, ...) end
       local answers = {}
       for seat, player in ipairs(players) do
         local kingdom = assert(kingdoms[seat], "Missing blank kingdom for seat " .. seat)
-        local prefix = "qiao_test__" .. kingdom
+        local prefix = "ziqiao_test__" .. kingdom
         answers[player] = { prefix .. "_1", prefix .. "_2" }
       end
       return answers
     end
     local ok, err = pcall(choose, self)
     selection.ask = originalAsk
-    room.settings.qiao_debug_mode = originalDebug
+    room.settings.ziqiao_debug_mode = originalDebug
     if not ok then error(err, 0) end
   end
 end
@@ -49,10 +49,10 @@ end
 function M.createRoom(options)
   options = options or {}
   local modeName = options.mode or "new_heg_mode"
-  if Modes.isHanjin(modeName) then __dofile("../../../tests/support/qiao_content.lua") end
+  if Modes.isHanjin(modeName) then __dofile("../../../tests/support/ziqiao_content.lua") end
   local mode = assert(Fk.game_modes[modeName], "Install hegemony first")
   local originalLogic = mode.logic
-  local logic = originalLogic():subclass("QiaoHegTestLogic")
+  local logic = originalLogic():subclass("ZiqiaoHegTestLogic")
   if options.blankKingdoms then useBlankOpening(logic, options.blankKingdoms) end
   function logic:action()
     self:trigger(fk.GamePrepared)
@@ -63,7 +63,7 @@ function M.createRoom(options)
         player:revealGeneral(true, true)
       end
     end
-    self.room:setTag("qiao_test_ready", true)
+    self.room:setTag("ziqiao_test_ready", true)
     while true do
       local fn = coroutine.yield("__handleRequest")
       if not fn then break end
@@ -114,18 +114,18 @@ function M.createRoom(options)
   RoomInstance = nil
   mode.logic = originalLogic
   assert(ok, err)
-  if options.allowPendingSetup and not room:getTag("qiao_test_ready") then return room end
-  assert(room:getTag("qiao_test_ready"), "National-war setup did not reach the test loop")
+  if options.allowPendingSetup and not room:getTag("ziqiao_test_ready") then return room end
+  assert(room:getTag("ziqiao_test_ready"), "National-war setup did not reach the test loop")
   for _, p in ipairs(room.players) do FkTest.cleanNextReplies(p) end
   return room
 end
 
 function M.initRoom() return M.createRoom() end
-function M.initQiaoRoom() return M.createRoom { mode = "qiao_heg_mode", realSelection = true } end
+function M.initZiqiaoRoom() return M.createRoom { mode = "ziqiao_heg_mode", realSelection = true } end
 
 -- Tests reading the live client handler must assign the acting general to its seat.
-function M.initQiaoRoomWithClientFirst()
-  return M.createRoom { mode = "qiao_heg_mode", realSelection = true, configure = function(room)
+function M.initZiqiaoRoomWithClientFirst()
+  return M.createRoom { mode = "ziqiao_heg_mode", realSelection = true, configure = function(room)
     local shuffle = room.shuffleTable
     function room:shuffleTable(list)
       shuffle(self, list)
@@ -141,10 +141,10 @@ end
 --- Start a real HanJin room with known blank pairs when the test starts after selection.
 --- Supply one kingdom for each seat. Keep every faction available so the normal
 --- opening can resolve the substituted replies without changing their factions.
-function M.initBlankQiaoRoom(kingdoms)
+function M.initBlankZiqiaoRoom(kingdoms)
   return M.createRoom {
-    mode = "qiao_heg_mode", realSelection = true, blankKingdoms = kingdoms,
-    settings = { qiao_faction_ban_enabled = false },
+    mode = "ziqiao_heg_mode", realSelection = true, blankKingdoms = kingdoms,
+    settings = { ziqiao_faction_ban_enabled = false },
   }
 end
 

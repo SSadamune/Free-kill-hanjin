@@ -1,7 +1,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local S = __dofile("../../../tests/support/skill_test.lua")
-Testqiao_rulebook_consistency = {
-  setup = function() support.initBlankQiaoRoom({ "shu", "shu", "shu", "shu", "qun", "qun", "qun", "qun" }) end,
+Testziqiao_rulebook_consistency = {
+  setup = function() support.initBlankZiqiaoRoom({ "shu", "shu", "shu", "shu", "qun", "qun", "qun", "qun" }) end,
   tearDown = support.clearRoom
 }
 local function check(fn)
@@ -13,13 +13,13 @@ local function check(fn)
     end
     r.current = r.players[1]
     local function give(p, n)
-      local c = r:printCard("qiao__" .. n, Card.Spade, 7)
+      local c = r:printCard("ziqiao__" .. n, Card.Spade, 7)
       r:obtainCard(p, c, false, fk.ReasonJustMove)
       return c.id
     end
     local function grant(p, n)
-      r:handleAddLoseSkills(p, "qiao__skill_" .. n, nil, false, true)
-      return "qiao__skill_" .. n
+      r:handleAddLoseSkills(p, "ziqiao__skill_" .. n, nil, false, true)
+      return "ziqiao__skill_" .. n
     end
     fn(r, give, grant, r.players[1], r.players[2], r.players[3])
     done = true
@@ -27,7 +27,7 @@ local function check(fn)
   lu.assertTrue(done)
 end
 
-function Testqiao_rulebook_consistency:testLieren()
+function Testziqiao_rulebook_consistency:testLieren()
   check(function(r, give, grant, a, b, c)
     local id = grant(a, "shu015_2")
     for _, p in ipairs({ a, b, c }) do give(p, "slash") end
@@ -35,14 +35,14 @@ function Testqiao_rulebook_consistency:testLieren()
     c:setChainState(true)
     local calls = 0
     S.withSkillRequests(r, id, { askToSkillInvoke = function() calls = calls + 1 return false end }, function()
-      r:useCard { from = a, tos = { b, c }, card = Fk:cloneCard("qiao__fire__slash") }
+      r:useCard { from = a, tos = { b, c }, card = Fk:cloneCard("ziqiao__fire__slash") }
     end)
     lu.assertEquals(c.hp + b.hp, c.maxHp + b.maxHp - 3)
     lu.assertEquals(calls, 2)
   end)
 end
 
-function Testqiao_rulebook_consistency:testPingyu()
+function Testziqiao_rulebook_consistency:testPingyu()
   check(function(r, give, grant, a, b, c)
     local id = grant(a, "wei032_3")
     a:revealGeneral(false)
@@ -50,18 +50,18 @@ function Testqiao_rulebook_consistency:testPingyu()
     give(a, "jink")
     local calls = 0
     S.withSkillRequests(r, id, { askToChoice = function(_, who) if who == b then calls = calls + 1 end return "cancel" end }, function()
-      r:useCard { from = c, tos = { b }, card = Fk:cloneCard("qiao__archery_attack") }
+      r:useCard { from = c, tos = { b }, card = Fk:cloneCard("ziqiao__archery_attack") }
     end)
     lu.assertEquals(calls, 0)
   end)
 end
 
-function Testqiao_rulebook_consistency:testBeishi()
+function Testziqiao_rulebook_consistency:testBeishi()
   check(function(r, give, grant, a, b, c)
     grant(a, "em_shu001_2")
     local id = grant(b, "jin004_2")
     local d, t, fee = give(a, "dragon_phoenix"), give(a, "peach"), give(b, "slash")
-    local card = Fk:cloneCard("qiao__slash")
+    local card = Fk:cloneCard("ziqiao__slash")
     card:addSubcards({ d, t })
     local use = UseCardData:new { from = a, tos = { b }, card = card }
     S.withSkillRequests(r, id, {
@@ -77,7 +77,7 @@ function Testqiao_rulebook_consistency:testBeishi()
   end)
 end
 
-function Testqiao_rulebook_consistency:testMenghan()
+function Testziqiao_rulebook_consistency:testMenghan()
   check(function(r, give, grant, a, b, c)
     local id = grant(a, "qun008_2")
     local s = give(a, "slash")
@@ -94,7 +94,7 @@ function Testqiao_rulebook_consistency:testMenghan()
   end)
 end
 
-function Testqiao_rulebook_consistency:testZhuixing()
+function Testziqiao_rulebook_consistency:testZhuixing()
   check(function(r, give, grant, a, b, c)
     local id = grant(b, "jin023_2")
     b:revealGeneral(false)
@@ -104,13 +104,13 @@ function Testqiao_rulebook_consistency:testZhuixing()
     local d = r.players[4]
     d:setChainState(true)
     a:setChainState(true)
-    r:useCard { from = b, tos = { d }, card = Fk:cloneCard("qiao__fire__slash") }
+    r:useCard { from = b, tos = { d }, card = Fk:cloneCard("ziqiao__fire__slash") }
     lu.assertEquals(d.hp, d.maxHp - 1)
     lu.assertEquals(a.hp, a.maxHp - 1)
   end)
 end
 
-function Testqiao_rulebook_consistency:testQinggang()
+function Testziqiao_rulebook_consistency:testQinggang()
   check(function(r, give, grant, a, b, c)
     local id = grant(a, "shu015_2")
     give(a, "slash")
@@ -121,14 +121,14 @@ function Testqiao_rulebook_consistency:testQinggang()
     S.withSkillRequests(r, id, { askToSkillInvoke = function()
       mark = b:getMark(MarkEnum.MarkArmorNullified)
       return false end }, function()
-      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("qiao__slash") }
+      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("ziqiao__slash") }
     end)
     lu.assertEquals(b.hp, b.maxHp - 1)
     lu.assertEquals(mark, 0)
   end)
 end
 
-function Testqiao_rulebook_consistency:testPiaolu()
+function Testziqiao_rulebook_consistency:testPiaolu()
   check(function(r, give, grant, a, b, c)
     local id = grant(a, "qun081_1")
     local horse = give(a, "jueying")
@@ -136,14 +136,14 @@ function Testqiao_rulebook_consistency:testPiaolu()
     b.maxHp, b.hp = 6, 6
     S.withSkillRequests(r, "#" .. id .. "_select", { askToUseActiveSkill = function()
       return true, { cards = { horse }, targets = { b }} end }, function()
-      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("qiao__slash"), additionalEffect = 1 }
+      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("ziqiao__slash"), additionalEffect = 1 }
     end)
     lu.assertEquals(r:getCardArea(horse), Card.DiscardPile)
     lu.assertEquals(b.hp, 2)
   end)
 end
 
-function Testqiao_rulebook_consistency:testBefriend()
+function Testziqiao_rulebook_consistency:testBefriend()
   check(function(r, give, grant, a, b, c)
     local seq = {}
     local draw = r.drawCards
@@ -151,25 +151,25 @@ function Testqiao_rulebook_consistency:testBefriend()
       table.insert(seq, p.id)
       return draw(self, p, n, ...)
     end
-    r:useCard { from = a, tos = { r.players[5], r.players[6] }, card = Fk:cloneCard("qiao__befriend_attacking"), extra_data = {} }
+    r:useCard { from = a, tos = { r.players[5], r.players[6] }, card = Fk:cloneCard("ziqiao__befriend_attacking"), extra_data = {} }
     r.drawCards = draw
     lu.assertEquals(seq, { r.players[5].id, r.players[6].id, a.id })
   end)
 end
 
-function Testqiao_rulebook_consistency:testJinxiu()
+function Testziqiao_rulebook_consistency:testJinxiu()
   check(function(r, give, grant, a, b, c)
     local id = grant(a, "qun008_2")
     local s = give(a, "slash")
     local fee = give(b, "slash")
     r:moveCardIntoEquip(c, give(c, "jinxiu_zhengpao"), "test", true, c)
-    r:obtainCard(c, r:printCard("qiao__peach", Card.Heart, 6), false, fk.ReasonJustMove)
+    r:obtainCard(c, r:printCard("ziqiao__peach", Card.Heart, 6), false, fk.ReasonJustMove)
     local calls = 0
     S.withSkillRequests(r, id, {
       askToSkillInvoke = function() return r:getCardOwner(fee) == b end,
       askToChooseCard = function() return fee end,
     }, function()
-      S.withSkillRequests(r, "qiao__jinxiu_zhengpao_skill", {
+      S.withSkillRequests(r, "ziqiao__jinxiu_zhengpao_skill", {
         askToSkillInvoke = function()
           lu.assertTrue(r:getCardOwner(s) == b)
           calls = calls + 1
@@ -183,16 +183,16 @@ function Testqiao_rulebook_consistency:testJinxiu()
   end)
 end
 
-function Testqiao_rulebook_consistency:testYingzheng()
+function Testziqiao_rulebook_consistency:testYingzheng()
   check(function(r, give, grant, a, b, c)
     grant(a, "em_shu001_2")
     local id = grant(a, "jin020_1")
     r.current = a
     local d, t = give(a, "dragon_phoenix"), give(a, "peach")
-    local card = Fk:cloneCard("qiao__slash")
+    local card = Fk:cloneCard("ziqiao__slash")
     card:addSubcards({ d, t })
     local use = UseCardData:new { from = a, tos = { b }, card = card, extra_data = {} }
-    local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
     A.addEntry(use, { condition = "zhuzhan", effect = "discard_target_equip" })
     S.withSkillRequests(r, id, { askToSkillInvoke = function() error("对应关系已中断，不应询问〖应政〗") end }, function() r:useCard(use) end)
     lu.assertEquals(r:getCardArea(d), Card.DrawPile)
@@ -200,12 +200,12 @@ function Testqiao_rulebook_consistency:testYingzheng()
   end)
 end
 
-function Testqiao_rulebook_consistency:testShajue()
+function Testziqiao_rulebook_consistency:testShajue()
   check(function(r, give, grant, a, b, c)
     grant(a, "em_shu001_2")
     local id = grant(c, "qun081_2")
     local d, t = give(a, "dragon_phoenix"), give(a, "peach")
-    local card = Fk:cloneCard("qiao__slash")
+    local card = Fk:cloneCard("ziqiao__slash")
     card:addSubcards({ d, t })
     b.hp = 1
     S.withSkillRequests(r, id, { askToSkillInvoke = function() error("对应关系已中断，不应询问〖杀绝〗") end }, function()
@@ -216,31 +216,31 @@ function Testqiao_rulebook_consistency:testShajue()
   end)
 end
 
-function Testqiao_rulebook_consistency:testQianqu()
+function Testziqiao_rulebook_consistency:testQianqu()
   check(function(r, give, grant, a, b, c)
     grant(a, "em_shu001_2")
     grant(a, "jin015_1")
     r.current = c
     local d, t = give(a, "dragon_phoenix"), give(a, "peach")
-    local card = Fk:cloneCard("qiao__slash")
+    local card = Fk:cloneCard("ziqiao__slash")
     card:addSubcards({ d, t })
     local size = c:getHandcardNum()
-    r:useCard { from = a, tos = { b }, card = card, extra_data = { qiao_skill_jin015_1 = true }}
+    r:useCard { from = a, tos = { b }, card = card, extra_data = { ziqiao_skill_jin015_1 = true }}
     lu.assertEquals(r:getCardArea(d), Card.DrawPile)
     lu.assertEquals(r:getCardArea(t), Card.DiscardPile)
     lu.assertEquals(c:getHandcardNum(), size)
   end)
 end
 
-function Testqiao_rulebook_consistency:testWudang()
+function Testziqiao_rulebook_consistency:testWudang()
   check(function(r, give, grant, a, b, c)
-    local id = "qiao__retinue_skill_wudang_feijun"
+    local id = "ziqiao__retinue_skill_wudang_feijun"
     r:handleAddLoseSkills(a, id, nil, false, true)
     b:setChainState(true)
     c:setChainState(true)
     local calls = 0
     S.withSkillRequests(r, id, { askToSkillInvoke = function() calls = calls + 1 return false end }, function()
-      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("qiao__fire__slash") }
+      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("ziqiao__fire__slash") }
     end)
     lu.assertEquals(c.hp, c.maxHp - 1)
     lu.assertEquals(calls, 2)
@@ -248,14 +248,14 @@ function Testqiao_rulebook_consistency:testWudang()
 end
 
 -- 打出也建立独立对应关系。即使一张材料回到原区域，也不能再移交整组。
-function Testqiao_rulebook_consistency:testInterruptedResponse()
+function Testziqiao_rulebook_consistency:testInterruptedResponse()
   check(function(r, give, grant, a, b)
-    local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
+    local Materials = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_materials"
     local first, second = give(a, "slash"), give(a, "peach")
-    local jink = Fk:cloneCard("qiao__jink")
+    local jink = Fk:cloneCard("ziqiao__jink")
     jink:addSubcards({ first, second })
     local observed = false
-    local probe = fk.CreateSkill { name = "#qiao_test_interrupted_response" }
+    local probe = fk.CreateSkill { name = "#ziqiao_test_interrupted_response" }
     probe:addEffect(fk.CardResponding, {
       global = true,
       can_refresh = function(self, event, target, player, data)
@@ -281,7 +281,7 @@ function Testqiao_rulebook_consistency:testInterruptedResponse()
   end)
 end
 
-function Testqiao_rulebook_consistency:testJuxiang()
+function Testziqiao_rulebook_consistency:testJuxiang()
   check(function(r, give, grant, a, b, c)
     grant(c, "shu015_1")
     local card = give(a, "savage_assault")
@@ -291,7 +291,7 @@ function Testqiao_rulebook_consistency:testJuxiang()
         r:obtainCard(b, card, true, fk.ReasonJustMove)
         r:throwCard({ card }, "test", b, b)
         r:moveCardTo(card, Card.Processing, nil, fk.ReasonJustMove, "test")
-        local Materials = require "packages.qiao.pkg.qiao_mode.rules.card_materials"
+        local Materials = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_materials"
         lu.assertEquals(#Materials.current(r, Fk:getCardById(card)), 0)
         moved = true
       end
@@ -309,12 +309,12 @@ function Testqiao_rulebook_consistency:testJuxiang()
   end)
 end
 
-function Testqiao_rulebook_consistency:testPiaoluUnknownTreasureAloneDoesNotOfferSkill()
+function Testziqiao_rulebook_consistency:testPiaoluUnknownTreasureAloneDoesNotOfferSkill()
   check(function(r, give, grant, a, b)
     local id = grant(a, "qun081_1")
     local hidden = give(b, "bronze_sparrow")
-    local slash = Fk:cloneCard("qiao__slash")
-    local preview = Fk.skills[id]:getSkeleton().qiaoTargetPreview
+    local slash = Fk:cloneCard("ziqiao__slash")
+    local preview = Fk.skills[id]:getSkeleton().ziqiaoTargetPreview
     lu.assertFalse(preview(a, b, slash))
     S.withSkillRequests(r, "#" .. id .. "_select", {
       askToUseActiveSkill = function() error("未知的宝物不能让〖剽戮〗出现发动请求") end,
@@ -324,11 +324,11 @@ function Testqiao_rulebook_consistency:testPiaoluUnknownTreasureAloneDoesNotOffe
     lu.assertEquals(b.hp, b.maxHp - 1)
     lu.assertTrue(table.contains(b:getCardIds("h"), hidden))
     a.card_tracker:setCardKnown(hidden, b, Card.PlayerHand)
-    lu.assertTrue(preview(a, b, Fk:cloneCard("qiao__slash")))
+    lu.assertTrue(preview(a, b, Fk:cloneCard("ziqiao__slash")))
   end)
 end
 
-function Testqiao_rulebook_consistency:testPiaoluKnownHand()
+function Testziqiao_rulebook_consistency:testPiaoluKnownHand()
   check(function(r, give, grant, a, b)
     local id = grant(a, "qun081_1")
     local mine = give(a, "jueying")
@@ -350,7 +350,7 @@ function Testqiao_rulebook_consistency:testPiaoluKnownHand()
         return original(self, who, params)
       end,
     }, function()
-      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("qiao__slash") }
+      r:useCard { from = a, tos = { b }, card = Fk:cloneCard("ziqiao__slash") }
     end)
     lu.assertEquals(r:getCardArea(known), Card.DiscardPile)
     lu.assertEquals(b.hp, b.maxHp - 2)
@@ -378,20 +378,20 @@ local function checkXiaojiBeforeWonderMap(invoke)
   end)
 end
 
-function Testqiao_rulebook_consistency:testXiaojiBeforeWonderMap()
+function Testziqiao_rulebook_consistency:testXiaojiBeforeWonderMap()
   checkXiaojiBeforeWonderMap(true)
 end
 
-function Testqiao_rulebook_consistency:testWonderMapDrawsAfterXiaojiDeclined()
+function Testziqiao_rulebook_consistency:testWonderMapDrawsAfterXiaojiDeclined()
   checkXiaojiBeforeWonderMap(false)
 end
 
-function Testqiao_rulebook_consistency:testNationalNullificationCancelsEachEffect()
+function Testziqiao_rulebook_consistency:testNationalNullificationCancelsEachEffect()
   check(function(r, give, grant, a, b, c)
     local other = r.players[5]
     local counter = give(a, "guozhan__nullification")
     local cancelled, asked = {}, {}
-    local probe = fk.CreateSkill { name = "#qiao_test_national_counter" }
+    local probe = fk.CreateSkill { name = "#ziqiao_test_national_counter" }
     probe:addEffect(fk.CardEffectCancelledOut, {
       global = true,
       can_refresh = function(self, event, target, player, data)
@@ -411,7 +411,7 @@ function Testqiao_rulebook_consistency:testNationalNullificationCancelsEachEffec
     S.withSkillRequests(r, "heg__nullification", {
       askToChoice = function(_, _, params) return params.choices[2] end,
     }, function()
-      r:useCard { from = a, tos = { b, c, other }, card = Fk:cloneCard("qiao__archery_attack") }
+      r:useCard { from = a, tos = { b, c, other }, card = Fk:cloneCard("ziqiao__archery_attack") }
     end)
     r.askToNullification = ask
     lu.assertEquals(asked, { b.id, other.id })
@@ -420,17 +420,17 @@ function Testqiao_rulebook_consistency:testNationalNullificationCancelsEachEffec
   end)
 end
 
-function Testqiao_rulebook_consistency:testUsingAfterTargetsBeforeAdaptation()
+function Testziqiao_rulebook_consistency:testUsingAfterTargetsBeforeAdaptation()
   check(function(r, give, grant, a, b)
-    local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+    local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
     local pigong = grant(a, "wei032_2")
     r:moveCardIntoEquip(a, give(a, "bronze_sparrow"), "test", true, a)
     give(a, "peach")
-    local card = Fk:cloneCard("qiao__slash")
+    local card = Fk:cloneCard("ziqiao__slash")
     A.setCardEntries(card, { { id = "probe_draw", condition = "kongchao", effect = "draw" } })
     local use = UseCardData:new { from = a, card = card, tos = { b }, extra_data = {} }
     local declared, bronze, tired
-    local probe = fk.CreateSkill { name = "#qiao_test_using_order" }
+    local probe = fk.CreateSkill { name = "#ziqiao_test_using_order" }
     probe:addEffect(fk.AfterCardTargetDeclared, {
       global = true,
       can_refresh = function(self, event, target, player) return target == player end,
@@ -440,7 +440,7 @@ function Testqiao_rulebook_consistency:testUsingAfterTargetsBeforeAdaptation()
     S.withSkillRequests(r, pigong, {
       askToChoosePlayers = function() tired = declared return {} end,
     }, function()
-      S.withSkillRequests(r, "qiao__bronze_sparrow_skill", {
+      S.withSkillRequests(r, "ziqiao__bronze_sparrow_skill", {
         askToChoice = function(_, _, params)
           bronze = declared
           return params.choices[1]
@@ -453,4 +453,4 @@ function Testqiao_rulebook_consistency:testUsingAfterTargetsBeforeAdaptation()
   end)
 end
 
-return { name = "qiao_rulebook_consistency" }
+return { name = "ziqiao_rulebook_consistency" }

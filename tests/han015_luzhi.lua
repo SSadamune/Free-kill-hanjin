@@ -3,12 +3,12 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 
-local LUZHI = "qiao_heg__han015"
-local YONGLIANG = "qiao__skill_han015_1"
-local BEIKOU = "qiao__skill_han015_2"
-local XIUTI = "qiao__skill_han015_3"
-local DRAW = "qiao__skill_han015_2-draw"
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local LUZHI = "ziqiao_heg__han015"
+local YONGLIANG = "ziqiao__skill_han015_1"
+local BEIKOU = "ziqiao__skill_han015_2"
+local XIUTI = "ziqiao__skill_han015_3"
+local DRAW = "ziqiao__skill_han015_2-draw"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -62,28 +62,28 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode", realSelection = true,
+    mode = "ziqiao_heg_mode", realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
     skill_test.installBlankGenerals(room, { "han", "qun", "han", "han", "han", "han", "han", "han" })
     for _, player in ipairs(room.players) do clearCards(player) end
     skill_test.installDualGenerals(room, room.players[1], {
-      main = LUZHI, deputy = "qiao_test__han_2", kingdom = "han",
+      main = LUZHI, deputy = "ziqiao_test__han_2", kingdom = "han",
     })
   end)
   return room
 end
 
-Testqiao_han015_luzhi = {
+Testziqiao_han015_luzhi = {
   setup = prepare,
   tearDown = function() Fk.currentResponsePattern = nil; support.clearRoom() end,
 }
 
-function Testqiao_han015_luzhi:testFormalRegistration()
-  local pack = assert(Fk.packages.qiao_zhenshi)
+function Testziqiao_han015_luzhi:testFormalRegistration()
+  local pack = assert(Fk.packages.ziqiao_zhenshi)
   local entry = assert(table.find(ZHEN_SHI.generals, function(d) return d.id == LUZHI end))
   lu.assertEquals(entry.number, "HAN015")
   local g = assert(Fk.generals[LUZHI])
@@ -93,23 +93,23 @@ function Testqiao_han015_luzhi:testFormalRegistration()
   lu.assertEquals(g.maxHp, 4)
   lu.assertEquals(g.mainMaxHpAdjustedValue, -1)
   lu.assertEquals(g.gender, General.Male)
-  lu.assertTrue(g:isCompanionWith(Fk.generals["qiao_heg__han012"]))
-  lu.assertTrue(g:isCompanionWith(Fk.generals["qiao_heg__han013"]))
+  lu.assertTrue(g:isCompanionWith(Fk.generals["ziqiao_heg__han012"]))
+  lu.assertTrue(g:isCompanionWith(Fk.generals["ziqiao_heg__han013"]))
   for _, name in ipairs({ YONGLIANG, BEIKOU, XIUTI }) do
     lu.assertTrue(table.contains(g:getSkillNameList(), name))
   end
   inRoom(function() lu.assertTrue(Fk:canUseGeneral(LUZHI)) end)
 end
 
-function Testqiao_han015_luzhi:testYongliangUsesImperialOrderOnKnownKingdom()
+function Testziqiao_han015_luzhi:testYongliangUsesImperialOrderOnKnownKingdom()
   local room, player, target = FkTest.room, p(1), p(2)
-  local cost = give(player, "qiao__jink", Card.Heart, 2)
+  local cost = give(player, "ziqiao__jink", Card.Heart, 2)
   inRoom(function()
     room.current = player; player.phase = Player.Play; room:setBanner("RoundCount", 1)
   end)
   skill_test.withSkillRequests(room, YONGLIANG, {
     askToChoice = function(self, who, params, original)
-      if params.skill_name == "qiao__imperial_order_skill" then return "loseHp" end
+      if params.skill_name == "ziqiao__imperial_order_skill" then return "loseHp" end
       return original(self, who, params)
     end,
   }, function()
@@ -122,7 +122,7 @@ function Testqiao_han015_luzhi:testYongliangUsesImperialOrderOnKnownKingdom()
   lu.assertEquals(target.hp, target.maxHp - 1)
 end
 
-function Testqiao_han015_luzhi:testBeikouOncePerCharacterOnReveal()
+function Testziqiao_han015_luzhi:testBeikouOncePerCharacterOnReveal()
   local room, player, target = FkTest.room, p(1), p(2)
   clearCards(target)
   local invoked = 0
@@ -131,7 +131,7 @@ function Testqiao_han015_luzhi:testBeikouOncePerCharacterOnReveal()
     askToChoices = function(self, who, params, original)
       invoked = invoked + 1
       lu.assertEquals(params.choices, { DRAW, "Cancel" })
-      lu.assertEquals(params.all_choices, { DRAW, "qiao__skill_han015_2-discard", "Cancel" })
+      lu.assertEquals(params.all_choices, { DRAW, "ziqiao__skill_han015_2-discard", "Cancel" })
       lu.assertTrue(params.single)
       FkTest.setNextReplies(who, { { DRAW } })
       return original(self, who, params)
@@ -150,36 +150,36 @@ function Testqiao_han015_luzhi:testBeikouOncePerCharacterOnReveal()
   lu.assertEquals(#target:getCardIds(Player.Hand), 2)
 end
 
-function Testqiao_han015_luzhi:testXiutiDistinctRevealedCardsAndDrawToMaxHp()
+function Testziqiao_han015_luzhi:testXiutiDistinctRevealedCardsAndDrawToMaxHp()
   local room, player = FkTest.room, p(1)
   inRoom(function()
     -- prepare 时 p1 主将已装卢植；先彻底换成白板，清掉旧主将同名技能，
     -- 再装真实卢植副将，避免后一次换主将把刚装上的副将修体一并卸载。
     skill_test.installDualGenerals(room, player, {
-      main = "qiao_test__han_1", deputy = "qiao_test__han_2", kingdom = "han",
+      main = "ziqiao_test__han_1", deputy = "ziqiao_test__han_2", kingdom = "han",
     })
     skill_test.installDualGenerals(room, player, {
-      main = "qiao_test__han_1", deputy = LUZHI, kingdom = "han",
+      main = "ziqiao_test__han_1", deputy = LUZHI, kingdom = "han",
     })
     skill_test.installDualGenerals(room, p(2), {
-      main = "qiao_test__han_1", deputy = "qiao_test__han_2", kingdom = "han",
+      main = "ziqiao_test__han_1", deputy = "ziqiao_test__han_2", kingdom = "han",
     })
     skill_test.installDualGenerals(room, p(3), {
-      main = "qiao_test__han_3", deputy = "qiao_test__han_4", kingdom = "han",
+      main = "ziqiao_test__han_3", deputy = "ziqiao_test__han_4", kingdom = "han",
     })
     -- p2 原为唯一的群角色；改为汉后需保留另一势力，否则真实明置会
     -- 提前判定游戏结束，回合无法进入结束阶段。
     skill_test.installDualGenerals(room, p(4), {
-      main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_test__qun_1", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     clearCards(player); clearCards(p(2)); clearCards(p(3))
     -- 副将卢植必须真实明置，修体才不是暗将假技能。
     player:revealGeneral(true, false)
   end)
 
-  local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
+  local History = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_history"
   inRoom(function()
-    lu.assertTrue(room:hasSkill("qiao__zhen_shi_history_rule"))
+    lu.assertTrue(room:hasSkill("ziqiao__zhen_shi_history_rule"))
     lu.assertTrue(player:hasSkill(XIUTI), "Lu Zhi should still have Xiuti")
   end)
 
@@ -225,9 +225,9 @@ function Testqiao_han015_luzhi:testXiutiDistinctRevealedCardsAndDrawToMaxHp()
   lu.assertEquals(#p(2):getCardIds(Player.Hand), p(2).maxHp)
 end
 
-function Testqiao_han015_luzhi:testYongliangCanUseOnRealClientPlayer()
+function Testziqiao_han015_luzhi:testYongliangCanUseOnRealClientPlayer()
   local room, player = FkTest.room, p(1)
-  give(player, "qiao__jink", Card.Heart, 2)
+  give(player, "ziqiao__jink", Card.Heart, 2)
   inRoom(function()
     player.phase = Player.Play
     room.current = player
@@ -249,13 +249,13 @@ function Testqiao_han015_luzhi:testYongliangCanUseOnRealClientPlayer()
 end
 
 local function restrictImperialOrder(room, forbidUse)
-  local skel = fk.CreateSkill { name = "#qiao_test_yongliang_" .. (forbidUse and "use" or "target") }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_yongliang_" .. (forbidUse and "use" or "target") }
   skel:addEffect("prohibit", {
     is_prohibited = function(self, from, to, card)
-      return not forbidUse and card.name == "qiao__imperial_order"
+      return not forbidUse and card.name == "ziqiao__imperial_order"
     end,
     prohibit_use = function(self, player, card)
-      return forbidUse and card.name == "qiao__imperial_order"
+      return forbidUse and card.name == "ziqiao__imperial_order"
     end,
   })
   inRoom(function()
@@ -267,12 +267,12 @@ local function restrictImperialOrder(room, forbidUse)
   end)
 end
 
-function Testqiao_han015_luzhi:testYongliangIgnoresTargetProhibitionOnlyForChosenRole()
+function Testziqiao_han015_luzhi:testYongliangIgnoresTargetProhibitionOnlyForChosenRole()
   local room, player, target = FkTest.room, p(1), p(2)
-  local cost = give(player, "qiao__jink")
+  local cost = give(player, "ziqiao__jink")
   restrictImperialOrder(room, false)
   inRoom(function()
-    local card = Fk:cloneCard("qiao__imperial_order")
+    local card = Fk:cloneCard("ziqiao__imperial_order")
     lu.assertTrue(player:isProhibited(target, card))
     withClientRoom(room, function(clients)
       local me = clients[1]
@@ -295,12 +295,12 @@ function Testqiao_han015_luzhi:testYongliangIgnoresTargetProhibitionOnlyForChose
   lu.assertEquals(p(3).hp, p(3).maxHp)
 end
 
-function Testqiao_han015_luzhi:testYongliangCannotPayWhenUseIsForbidden()
+function Testziqiao_han015_luzhi:testYongliangCannotPayWhenUseIsForbidden()
   local room, player, target = FkTest.room, p(1), p(2)
-  local cost = give(player, "qiao__jink")
+  local cost = give(player, "ziqiao__jink")
   restrictImperialOrder(room, true)
   inRoom(function()
-    lu.assertTrue(player:prohibitUse(Fk:cloneCard("qiao__imperial_order")))
+    lu.assertTrue(player:prohibitUse(Fk:cloneCard("ziqiao__imperial_order")))
     lu.assertFalse(Fk.skills[YONGLIANG]:canUse(player))
     room:handleUseCardReply(player, FkTest.ReplyUseSkill(YONGLIANG, { target }, { cost }))
   end)
@@ -308,4 +308,4 @@ function Testqiao_han015_luzhi:testYongliangCannotPayWhenUseIsForbidden()
   lu.assertEquals(target.hp, target.maxHp)
 end
 
-return { name = "qiao_han015_luzhi" }
+return { name = "ziqiao_han015_luzhi" }

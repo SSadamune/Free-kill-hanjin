@@ -15,7 +15,7 @@
 | JIN042 | [王衍](zongheng/jin042.md) | [雌黄](zongheng/jin042.md#jin042-1)、[三窟](zongheng/jin042.md#jin042-2)；纵横技能卡 [雌黄·纵横](zongheng/jin042.md#jin042-1-zongheng) |
 | JIN045 | [周旨](zongheng/jin045.md) | [计战](zongheng/jin045.md#jin045-1)、[飞渡](zongheng/jin045.md#jin045-2) |
 
-六张纵横技能卡共用[授予入口](../../../../pkg/qiao_zongheng/manoeuvre.lua)与[回合清理](../../../../pkg/qiao_zongheng/skills/zongheng_rule.lua)。卡面及逐将裁定见[纵横捭阖开发稿](../../../rules/zongheng-generals.md)。
+六张纵横技能卡共用[授予入口](../../../../pkg/ziqiao_zongheng/manoeuvre.lua)与[回合清理](../../../../pkg/ziqiao_zongheng/skills/zongheng_rule.lua)。卡面及逐将裁定见[纵横捭阖开发稿](../../../rules/zongheng-generals.md)。
 
 原生用例通过技能回包、拼点、判定、移牌和伤害事件验证结算；需要复现特定选择时，预设请求回复。真人客户端与联网联测进度见[开发状态](../../status.md#当前验收基线)。
 

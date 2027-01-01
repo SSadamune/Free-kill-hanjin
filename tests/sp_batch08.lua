@@ -2,14 +2,14 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local H = require "packages.hegemony.util"
-local BattleRoyal = require "packages.qiao.pkg.qiao_mode.rules.battle_royal"
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
-local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
-local SlashTiming = require "packages.qiao.pkg.qiao_mode.rules.slash_use_timing"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
-local SP = require "packages.qiao.pkg.qiao_sp.common"
+local BattleRoyal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.battle_royal"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local PairHp = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.pair_hp"
+local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
+local SlashTiming = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.slash_use_timing"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
+local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
 
 local function inRoom(fn)
   local ok, result
@@ -61,22 +61,22 @@ local function statusEntry(player, id)
   end
 end
 
-Testqiao_sp_batch08 = {
+Testziqiao_sp_batch08 = {
   setup = function()
-    support.initBlankQiaoRoom({ "shu", "shu", "wu", "wu", "jin", "qun", "wei", "han" })
+    support.initBlankZiqiaoRoom({ "shu", "shu", "wu", "wu", "jin", "qun", "wei", "han" })
   end,
   tearDown = support.clearRoom,
 }
 
-function Testqiao_sp_batch08:testBatch08MetadataCompanionsGuestsAndBadges()
+function Testziqiao_sp_batch08:testBatch08MetadataCompanionsGuestsAndBadges()
   local expected = {
-    { id = "qiao_heg__shuxxx", kingdom = "shu", hp = 3, gender = General.Female, prefix = "qiao_prefix_sp_baishuo", guests = { "wei" } },
-    { id = "qiao_heg__wu078", kingdom = "wu", hp = 3, gender = General.Female, prefix = "qiao_prefix_sp_zongji", guests = {} },
-    { id = "qiao_heg__jin058", kingdom = "jin", hp = 3, gender = General.Female, prefix = "qiao_prefix_sp_zongji", guests = { "wei" } },
-    { id = "qiao_heg__qun234", kingdom = "qun", hp = 3, gender = General.Female, prefix = "qiao_prefix_sp_zongji", guests = { "wei" } },
-    { id = "qiao_heg__shu085b", kingdom = "shu", hp = 4, gender = General.Male, prefix = "qiao_prefix_sp_zunjiu", guests = {} },
-    { id = "qiao_heg__shu068", kingdom = "shu", hp = 3, gender = General.Male, prefix = "qiao_prefix_sp_zongji", guests = {} },
-    { id = "qiao_heg__wu035", kingdom = "wu", hp = 4, gender = General.Male, prefix = "qiao_prefix_sp_zunjiu", guests = {} },
+    { id = "ziqiao_heg__shuxxx", kingdom = "shu", hp = 3, gender = General.Female, prefix = "ziqiao_prefix_sp_baishuo", guests = { "wei" } },
+    { id = "ziqiao_heg__wu078", kingdom = "wu", hp = 3, gender = General.Female, prefix = "ziqiao_prefix_sp_zongji", guests = {} },
+    { id = "ziqiao_heg__jin058", kingdom = "jin", hp = 3, gender = General.Female, prefix = "ziqiao_prefix_sp_zongji", guests = { "wei" } },
+    { id = "ziqiao_heg__qun234", kingdom = "qun", hp = 3, gender = General.Female, prefix = "ziqiao_prefix_sp_zongji", guests = { "wei" } },
+    { id = "ziqiao_heg__shu085b", kingdom = "shu", hp = 4, gender = General.Male, prefix = "ziqiao_prefix_sp_zunjiu", guests = {} },
+    { id = "ziqiao_heg__shu068", kingdom = "shu", hp = 3, gender = General.Male, prefix = "ziqiao_prefix_sp_zongji", guests = {} },
+    { id = "ziqiao_heg__wu035", kingdom = "wu", hp = 4, gender = General.Male, prefix = "ziqiao_prefix_sp_zunjiu", guests = {} },
   }
   for _, e in ipairs(expected) do
     local g = assert(Fk.generals[e.id], "missing general " .. e.id)
@@ -92,58 +92,58 @@ function Testqiao_sp_batch08:testBatch08MetadataCompanionsGuestsAndBadges()
     end
   end
 
-  local shuxxx = Fk.generals.qiao_heg__shuxxx
-  lu.assertTrue(shuxxx:isCompanionWith(Fk.generals.qiao_heg__shu039))
-  lu.assertTrue(shuxxx:isCompanionWith(Fk.generals.qiao_heg__shu042))
-  local bly = Fk.generals.qiao_heg__jin058
-  lu.assertTrue(bly:isCompanionWith(Fk.generals.qiao_heg__wei002))
-  lu.assertTrue(bly:isCompanionWith(Fk.generals.qiao_heg__jin009))
-  lu.assertTrue(bly:isCompanionWith(Fk.generals.qiao_heg__em_am_wei002_jin009))
-  local lf = Fk.generals.qiao_heg__qun234
-  lu.assertTrue(lf:isCompanionWith(Fk.generals.qiao_heg__qun004))
-  lu.assertTrue(lf:isCompanionWith(Fk.generals.qiao_heg__em_qun004))
-  local fq = Fk.generals.qiao_heg__shu085b
-  lu.assertTrue(fq:isCompanionWith(Fk.generals.qiao_heg__shu012))
-  lu.assertEquals(Fk:translate("qiao_selection_can_jinqi"), "可金契")
+  local shuxxx = Fk.generals.ziqiao_heg__shuxxx
+  lu.assertTrue(shuxxx:isCompanionWith(Fk.generals.ziqiao_heg__shu039))
+  lu.assertTrue(shuxxx:isCompanionWith(Fk.generals.ziqiao_heg__shu042))
+  local bly = Fk.generals.ziqiao_heg__jin058
+  lu.assertTrue(bly:isCompanionWith(Fk.generals.ziqiao_heg__wei002))
+  lu.assertTrue(bly:isCompanionWith(Fk.generals.ziqiao_heg__jin009))
+  lu.assertTrue(bly:isCompanionWith(Fk.generals.ziqiao_heg__em_am_wei002_jin009))
+  local lf = Fk.generals.ziqiao_heg__qun234
+  lu.assertTrue(lf:isCompanionWith(Fk.generals.ziqiao_heg__qun004))
+  lu.assertTrue(lf:isCompanionWith(Fk.generals.ziqiao_heg__em_qun004))
+  local fq = Fk.generals.ziqiao_heg__shu085b
+  lu.assertTrue(fq:isCompanionWith(Fk.generals.ziqiao_heg__shu012))
+  lu.assertEquals(Fk:translate("ziqiao_selection_can_jinqi"), "可金契")
 end
 
-function Testqiao_sp_batch08:testShuxxxXiahoulanJinqiAndLanqie()
+function Testziqiao_sp_batch08:testShuxxxXiahoulanJinqiAndLanqie()
   inRoom(function()
     local room = FkTest.room
     -- 1. 〖金契〗：开局选将阶段配 3 鱼女性（关银屏）得 8 半格 = 4 上限、0 额外阴阳鱼；配 3 鱼男性（诸葛瞻）得 6 半格 = 3 上限。
-    room:setTag("qiao_opening_single_fish", nil)
-    lu.assertEquals(PairHp.half_hp("qiao_heg__shuxxx", "qiao_heg__shu039", room), 8)
-    lu.assertEquals(PairHp.max_hp("qiao_heg__shuxxx", "qiao_heg__shu039", room), 4)
-    lu.assertEquals(PairHp.half_left("qiao_heg__shuxxx", "qiao_heg__shu039", room), 0)
+    room:setTag("ziqiao_opening_single_fish", nil)
+    lu.assertEquals(PairHp.half_hp("ziqiao_heg__shuxxx", "ziqiao_heg__shu039", room), 8)
+    lu.assertEquals(PairHp.max_hp("ziqiao_heg__shuxxx", "ziqiao_heg__shu039", room), 4)
+    lu.assertEquals(PairHp.half_left("ziqiao_heg__shuxxx", "ziqiao_heg__shu039", room), 0)
 
-    lu.assertEquals(PairHp.half_hp("qiao_heg__shuxxx", "qiao_heg__shu068", room), 6)
-    lu.assertEquals(PairHp.max_hp("qiao_heg__shuxxx", "qiao_heg__shu068", room), 3)
-    lu.assertEquals(PairHp.half_left("qiao_heg__shuxxx", "qiao_heg__shu068", room), 0)
+    lu.assertEquals(PairHp.half_hp("ziqiao_heg__shuxxx", "ziqiao_heg__shu068", room), 6)
+    lu.assertEquals(PairHp.max_hp("ziqiao_heg__shuxxx", "ziqiao_heg__shu068", room), 3)
+    lu.assertEquals(PairHp.half_left("ziqiao_heg__shuxxx", "ziqiao_heg__shu068", room), 0)
 
     -- 选将预览提示：合法女性组合 -> "jinqi" 且 +2 半格（5 鱼）；改配男性 -> nil；无法合法配将的吴女性 -> nil。
     local pairsMap, bonuses = Selection.yingqiPairs(room, {
-      "qiao_heg__shuxxx",
-      "qiao_heg__shu039",
-      "qiao_heg__shu068",
-      "qiao_heg__wu078",
+      "ziqiao_heg__shuxxx",
+      "ziqiao_heg__shu039",
+      "ziqiao_heg__shu068",
+      "ziqiao_heg__wu078",
     })
-    lu.assertEquals(pairsMap["qiao_heg__shuxxx"]["qiao_heg__shu039"], "jinqi")
-    lu.assertEquals(bonuses["qiao_heg__shuxxx"]["qiao_heg__shu039"], 2)
-    lu.assertNil(bonuses["qiao_heg__shu039"])
-    lu.assertNil(pairsMap["qiao_heg__shuxxx"]["qiao_heg__shu068"])
-    lu.assertNil(pairsMap["qiao_heg__shuxxx"]["qiao_heg__wu078"])
+    lu.assertEquals(pairsMap["ziqiao_heg__shuxxx"]["ziqiao_heg__shu039"], "jinqi")
+    lu.assertEquals(bonuses["ziqiao_heg__shuxxx"]["ziqiao_heg__shu039"], 2)
+    lu.assertNil(bonuses["ziqiao_heg__shu039"])
+    lu.assertNil(pairsMap["ziqiao_heg__shuxxx"]["ziqiao_heg__shu068"])
+    lu.assertNil(pairsMap["ziqiao_heg__shuxxx"]["ziqiao_heg__wu078"])
 
     -- 2. 〖岚切〗：弃置他人牌收牌；他人自行弃牌不收；回合结束合为至多等量目标【杀】；未全中不失效；全中失效并可分牌。
     local xhl, a, b, c = room.players[1], room.players[2], room.players[3], room.players[4]
-    skill_test.installDualGenerals(room, xhl, { main = "qiao_heg__shuxxx", deputy = "qiao_heg__shu039", kingdom = "shu" })
+    skill_test.installDualGenerals(room, xhl, { main = "ziqiao_heg__shuxxx", deputy = "ziqiao_heg__shu039", kingdom = "shu" })
     clearCards(xhl); clearCards(a); clearCards(b); clearCards(c)
     room:setPlayerProperty(a, "hp", 3); room:setPlayerProperty(b, "hp", 3)
 
     -- 给夏侯岚装武器以便攻击范围覆盖 b（距离 2）
-    equip(xhl, "qiao__spear", Card.Spade, 12)
-    local aCard = give(a, "qiao__slash", Card.Spade, 5)
-    local bCard = give(b, "qiao__slash", Card.Club, 6)
-    local d1 = give(xhl, "qiao__dismantlement", Card.Spade, 3)
+    equip(xhl, "ziqiao__spear", Card.Spade, 12)
+    local aCard = give(a, "ziqiao__slash", Card.Spade, 5)
+    local bCard = give(b, "ziqiao__slash", Card.Club, 6)
+    local d1 = give(xhl, "ziqiao__dismantlement", Card.Spade, 3)
 
     -- 夏侯岚以过河拆桥弃置甲的牌并收起
     FkTest.setNextReplies(xhl, { aCard.id, "1" })
@@ -155,14 +155,14 @@ function Testqiao_sp_batch08:testShuxxxXiahoulanJinqiAndLanqie()
     lu.assertEquals(#xhl:getPile(SP.LANQIE_PILE), 1)
 
     -- 再弃置自己两张牌收齐 3 张“岚切”
-    local own1 = give(xhl, "qiao__slash", Card.Heart, 7)
-    local own2 = give(xhl, "qiao__slash", Card.Diamond, 8)
+    local own1 = give(xhl, "ziqiao__slash", Card.Heart, 7)
+    local own2 = give(xhl, "ziqiao__slash", Card.Diamond, 8)
     FkTest.setNextReplies(xhl, { "1" })
     room:throwCard({ own1.id, own2.id }, "test_discard", xhl, xhl)
     lu.assertEquals(#xhl:getPile(SP.LANQIE_PILE), 3)
 
     -- 回合结束：对甲、乙出 2 目标【杀】，乙出【闪】避开 -> 未全中，不失效、不可分牌
-    local bJink = give(b, "qiao__jink", Card.Diamond, 2)
+    local bJink = give(b, "ziqiao__jink", Card.Diamond, 2)
     FkTest.setNextReplies(xhl, { pickPlayers({ a.id, b.id }) })
     FkTest.setNextReplies(b, { FkTest.ReplyCard(bJink, {}) })
     room.logic:trigger(fk.TurnEnd, xhl, {})
@@ -172,7 +172,7 @@ function Testqiao_sp_batch08:testShuxxxXiahoulanJinqiAndLanqie()
     lu.assertEquals(xhl:getMark(SP.LANQIE_INVALID), 0)
 
     -- 仍在本轮：继续收一张牌并在下一次回合结束单杀甲命中 -> 全中 -> 失效并把牌交给丙
-    local own3 = give(xhl, "qiao__slash", Card.Club, 9)
+    local own3 = give(xhl, "ziqiao__slash", Card.Club, 9)
     FkTest.setNextReplies(xhl, { "1" })
     room:throwCard({ own3.id }, "test_discard2", xhl, xhl)
     lu.assertEquals(#xhl:getPile(SP.LANQIE_PILE), 1)
@@ -188,23 +188,23 @@ function Testqiao_sp_batch08:testShuxxxXiahoulanJinqiAndLanqie()
     lu.assertEquals(c:getHandcardNum(), cBefore + 1)
 
     -- 本轮已失效：再弃自己手牌不再触发收牌
-    local own4 = give(xhl, "qiao__slash", Card.Spade, 10)
+    local own4 = give(xhl, "ziqiao__slash", Card.Spade, 10)
     room:throwCard({ own4.id }, "test_discard3", xhl, xhl)
     lu.assertEquals(#xhl:getPile(SP.LANQIE_PILE), 0)
   end)
 end
 
-function Testqiao_sp_batch08:testWu078LuyushengRunweiAndShuanghuai()
+function Testziqiao_sp_batch08:testWu078LuyushengRunweiAndShuanghuai()
   inRoom(function()
     local room = FkTest.room
     local lys, ally, enemy = room.players[3], room.players[4], room.players[1]
-    skill_test.installDualGenerals(room, lys, { main = "qiao_heg__wu078", deputy = "qiao_heg__wu035", kingdom = "wu" })
+    skill_test.installDualGenerals(room, lys, { main = "ziqiao_heg__wu078", deputy = "ziqiao_heg__wu035", kingdom = "wu" })
     clearCards(lys); clearCards(ally); clearCards(enemy)
 
     -- 1. 〖霜怀〗：已有一枚阴阳鱼+一枚珠联璧合且有牌可弃时，按 2026-12-02 裁定须弃 1 牌再得第 2 枚阴阳鱼
     H.addHegMark(lys, "yinyangfish", 1)
     H.addHegMark(lys, "companion", 1)
-    local disc1 = give(lys, "qiao__slash", Card.Spade, 4)
+    local disc1 = give(lys, "ziqiao__slash", Card.Spade, 4)
     FkTest.setNextReplies(lys, { pickHand({ disc1.id }) })
     lys.phase = Player.Finish
     room.logic:trigger(fk.EventPhaseStart, lys, { phase = Player.Finish })
@@ -216,27 +216,27 @@ function Testqiao_sp_batch08:testWu078LuyushengRunweiAndShuanghuai()
     FkTest.setNextReplies(lys, { pickPlayers({ ally.id }) })
     lys.phase = Player.Start
     room.logic:trigger(fk.EventPhaseStart, lys, { phase = Player.Start })
-    lu.assertNotNil(statusEntry(ally, "qiao_sp_runwei_owners"))
-    lu.assertNil(statusEntry(enemy, "qiao_sp_runwei_owners"))
+    lu.assertNotNil(statusEntry(ally, "ziqiao_sp_runwei_owners"))
+    lu.assertNil(statusEntry(enemy, "ziqiao_sp_runwei_owners"))
     lu.assertTrue(ally:hasSkill(SP.RUNWEI_SLASH_ATTACHED, true, true))
     lu.assertTrue(ally:hasSkill(SP.RUNWEI_MARK_ATTACHED, true, true))
 
     -- ally 用陆郁生 1 枚阴阳鱼当【闪】抵消【杀】，陆郁生余 1 枚，ally 不摸阴阳鱼的牌，徽章仍在
     local allyHand0 = ally:getHandcardNum()
-    local slash1 = give(enemy, "qiao__slash", Card.Spade, 7)
-    FkTest.setNextReplies(ally, { replyActive(SP.RUNWEI_SLASH_ATTACHED, {}, {}, "qiao__jink") })
+    local slash1 = give(enemy, "ziqiao__slash", Card.Spade, 7)
+    FkTest.setNextReplies(ally, { replyActive(SP.RUNWEI_SLASH_ATTACHED, {}, {}, "ziqiao__jink") })
     room:useCard { from = enemy, tos = { ally }, card = slash1 }
     lu.assertEquals(lys:getMark("@!!yinyangfish"), 1)
     lu.assertEquals(ally:getHandcardNum(), allyHand0)
-    lu.assertNotNil(statusEntry(ally, "qiao_sp_runwei_owners"))
+    lu.assertNotNil(statusEntry(ally, "ziqiao_sp_runwei_owners"))
 
     -- 给陆郁生 1 枚先驱测试“仍有其他标记时不摸牌”；随后再花掉最后一枚先驱时陆郁生摸 1 张
     H.addHegMark(lys, "vanguard", 1)
     local lysHand0 = lys:getHandcardNum()
-    local duel1 = give(enemy, "qiao__duel", Card.Club, 1)
+    local duel1 = give(enemy, "ziqiao__duel", Card.Club, 1)
     -- ally 在【决斗】中用润微选消耗阴阳鱼打出【杀】，陆郁生还有先驱 -> 不摸牌
     FkTest.setNextReplies(ally, {
-      replyActive(SP.RUNWEI_SLASH_ATTACHED, {}, {}, "qiao__slash"),
+      replyActive(SP.RUNWEI_SLASH_ATTACHED, {}, {}, "ziqiao__slash"),
       { "@!!yinyangfish" },
     })
     room:useCard { from = enemy, tos = { ally }, card = duel1 }
@@ -245,15 +245,15 @@ function Testqiao_sp_batch08:testWu078LuyushengRunweiAndShuanghuai()
     lu.assertEquals(lys:getHandcardNum(), lysHand0)
 
     -- 再来一张【杀】，ally 花掉陆郁生最后一枚先驱当【闪】 -> 陆郁生失去最后一枚国战标记，陆郁生摸 1 张！
-    local slash2 = give(enemy, "qiao__slash", Card.Heart, 9)
-    FkTest.setNextReplies(ally, { replyActive(SP.RUNWEI_SLASH_ATTACHED, {}, {}, "qiao__jink") })
+    local slash2 = give(enemy, "ziqiao__slash", Card.Heart, 9)
+    FkTest.setNextReplies(ally, { replyActive(SP.RUNWEI_SLASH_ATTACHED, {}, {}, "ziqiao__jink") })
     room:useCard { from = enemy, tos = { ally }, card = slash2 }
     lu.assertEquals(lys:getMark("@!!vanguard"), 0)
     lu.assertEquals(lys:getHandcardNum(), lysHand0 + 1)
 
     -- 陆郁生下回合开始时，授权与「润微」标记一并结束
     room.logic:trigger(fk.TurnStart, lys, {})
-    lu.assertNil(statusEntry(ally, "qiao_sp_runwei_owners"))
+    lu.assertNil(statusEntry(ally, "ziqiao_sp_runwei_owners"))
     lu.assertFalse(ally:hasSkill(SP.RUNWEI_SLASH_ATTACHED, true, true))
 
     -- 3. 〖霜怀〗无两种标记且无牌可弃时，失去 1 点体力补充珠联璧合
@@ -266,23 +266,23 @@ function Testqiao_sp_batch08:testWu078LuyushengRunweiAndShuanghuai()
   end)
 end
 
-function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
+function Testziqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
   inRoom(function()
     local room = FkTest.room
     local bly, cur, p1, p2, p3 = room.players[5], room.players[1], room.players[2], room.players[3], room.players[6]
-    skill_test.installDualGenerals(room, bly, { main = "qiao_heg__jin058", deputy = "qiao_heg__jin025", kingdom = "jin" })
+    skill_test.installDualGenerals(room, bly, { main = "ziqiao_heg__jin058", deputy = "ziqiao_heg__jin025", kingdom = "jin" })
     clearCards(bly); clearCards(cur)
 
     -- 1. 〖黠策〗：当前回合角色还有 1 次出【杀】额度，柏灵筠转 1 张牌为【无懈可击】并扣 1 次额度，之后选保留副将
     room:setCurrent(cur)
     cur.phase = Player.Play
     lu.assertEquals(SlashTiming.remainingUses(cur, Player.HistoryPhase), 1)
-    local c1 = give(bly, "qiao__slash", Card.Spade, 6)
-    local c2 = give(bly, "qiao__jink", Card.Diamond, 4)
-    local trick1 = give(cur, "qiao__foresight", Card.Heart, 7)
+    local c1 = give(bly, "ziqiao__slash", Card.Spade, 6)
+    local c2 = give(bly, "ziqiao__jink", Card.Diamond, 4)
+    local trick1 = give(cur, "ziqiao__foresight", Card.Heart, 7)
 
     FkTest.setNextReplies(bly, {
-      replyActive("qiao__skill_jin058_1", { c1.id }, {}),
+      replyActive("ziqiao__skill_jin058_1", { c1.id }, {}),
       "", -- 放弃变更副将
     })
     local curHandBefore = cur:getHandcardNum() - 1
@@ -301,7 +301,7 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
     lu.assertEquals(table.find(SkillStatus.forPlayer(cur), function(entry) return entry.id == "slash_count" end), status)
 
     -- 同回合再出锦囊时，因 cur 已无剩余【杀】次数，〖黠策〗不可再发动
-    local trick2 = give(cur, "qiao__foresight", Card.Heart, 8)
+    local trick2 = give(cur, "ziqiao__foresight", Card.Heart, 8)
     local before2 = cur:getHandcardNum() - 1
     room:useCard { from = cur, tos = { cur }, card = trick2 }
     lu.assertEquals(cur:getHandcardNum(), before2 + 2) -- 正常结算摸 2 张
@@ -309,51 +309,51 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
 
     -- 2. 〖离梦〗选人边界与互伤结算
     -- (a) 君刘备 + 同势力任意蜀将（非点名珠联的诸葛瞻）合法；君刘备 + 魏将不合法
-    skill_test.installDualGenerals(room, cur, { main = "qiao_heg__em_shu001", deputy = "qiao_heg__shu039", kingdom = "shu" })
-    skill_test.installDualGenerals(room, p1, { main = "qiao_heg__shu068", deputy = "qiao_heg__shu085b", kingdom = "shu" })
-    skill_test.installDualGenerals(room, p2, { main = "qiao_heg__wei067", deputy = "qiao_heg__wei085", kingdom = "wei" })
+    skill_test.installDualGenerals(room, cur, { main = "ziqiao_heg__em_shu001", deputy = "ziqiao_heg__shu039", kingdom = "shu" })
+    skill_test.installDualGenerals(room, p1, { main = "ziqiao_heg__shu068", deputy = "ziqiao_heg__shu085b", kingdom = "shu" })
+    skill_test.installDualGenerals(room, p2, { main = "ziqiao_heg__wei067", deputy = "ziqiao_heg__wei085", kingdom = "wei" })
     lu.assertTrue(SP.areLimengPair(room, cur, p1))
     lu.assertFalse(SP.areLimengPair(room, cur, p2))
 
     -- (b) 客将跨势力上场（夏侯岚客魏 vs 蜀关银屏）虽然将牌珠联但实际异势力 -> 不合法；仅持有珠联标记 -> 不合法
-    skill_test.installDualGenerals(room, p2, { main = "qiao_heg__shuxxx", deputy = "qiao_heg__wei067", kingdom = "wei" })
-    skill_test.installDualGenerals(room, p3, { main = "qiao_heg__shu039", deputy = "qiao_heg__shu068", kingdom = "shu" })
+    skill_test.installDualGenerals(room, p2, { main = "ziqiao_heg__shuxxx", deputy = "ziqiao_heg__wei067", kingdom = "wei" })
+    skill_test.installDualGenerals(room, p3, { main = "ziqiao_heg__shu039", deputy = "ziqiao_heg__shu068", kingdom = "shu" })
     lu.assertFalse(SP.areLimengPair(room, p2, p3))
 
-    skill_test.installDualGenerals(room, p2, { main = "qiao_heg__shu085b", deputy = "qiao_heg__shu068", kingdom = "shu" })
+    skill_test.installDualGenerals(room, p2, { main = "ziqiao_heg__shu085b", deputy = "ziqiao_heg__shu068", kingdom = "shu" })
     H.addHegMark(p2, "companion", 1)
     H.addHegMark(p3, "companion", 1)
     lu.assertFalse(SP.areLimengPair(room, p2, p3)) -- 傅佥/诸葛瞻 与 关银屏/诸葛瞻 无互珠联
 
     -- 仅有基本牌也应询问，但不能用它支付或登记发动。
     bly:throwAllCards("he")
-    local only = give(bly, "qiao__jink", Card.Heart, 2)
+    local only = give(bly, "ziqiao__jink", Card.Heart, 2)
     local asked = 0
     bly.phase = Player.Finish
-    skill_test.withSkillRequests(room, "#qiao__skill_jin058_2_select", {
+    skill_test.withSkillRequests(room, "#ziqiao__skill_jin058_2_select", {
       askToUseActiveSkill = function()
         asked = asked + 1
         return true, {cards = {only.id}, targets = {cur, p1}}
       end,
     }, function() room.logic:trigger(fk.EventPhaseStart, bly, {phase = Player.Finish}) end)
     lu.assertEquals(asked, 1)
-    lu.assertEquals(bly:usedSkillTimes("qiao__skill_jin058_2", Player.HistoryGame), 0)
+    lu.assertEquals(bly:usedSkillTimes("ziqiao__skill_jin058_2", Player.HistoryGame), 0)
     lu.assertEquals(room:getCardArea(only.id), Card.PlayerHand)
 
-    local limeng = "qiao__skill_jin058_2"
-    skill_test.cancelHiddenSkill(room, bly, limeng, "#qiao__skill_jin058_2_select")
+    local limeng = "ziqiao__skill_jin058_2"
+    skill_test.cancelHiddenSkill(room, bly, limeng, "#ziqiao__skill_jin058_2_select")
     lu.assertEquals(room:getCardArea(only.id), Card.PlayerHand)
 
     -- (c) 实际发动〖离梦〗：弃置 1 张装备牌，选君刘备与 p1 依次互造 1 点伤害
     room:setPlayerProperty(cur, "hp", 3)
     room:setPlayerProperty(p1, "hp", 3)
-    local eq = give(bly, "qiao__blade", Card.Spade, 5)
+    local eq = give(bly, "ziqiao__blade", Card.Spade, 5)
     FkTest.setNextReplies(bly, {
-      replyActive("#qiao__skill_jin058_2_select", { eq.id }, { cur.id, p1.id }),
+      replyActive("#ziqiao__skill_jin058_2_select", { eq.id }, { cur.id, p1.id }),
     })
     bly.phase = Player.Finish
     room.logic:trigger(fk.EventPhaseStart, bly, { phase = Player.Finish })
-    lu.assertEquals(bly.general, "qiao_heg__jin058")
+    lu.assertEquals(bly.general, "ziqiao_heg__jin058")
     lu.assertEquals(bly:usedSkillTimes(limeng, Player.HistoryGame), 1)
     lu.assertEquals(room:getCardArea(eq.id), Card.DiscardPile)
     lu.assertEquals(cur.hp, 2)
@@ -361,7 +361,7 @@ function Testqiao_sp_batch08:testJin058BailingyunXiaceAndLimeng()
   end)
 end
 
-function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources()
+function Testziqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources()
   inRoom(function()
     local room, actor, target = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
     clearCards(actor)
@@ -369,10 +369,10 @@ function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources(
     room:setCurrent(actor)
     actor.phase = Player.Play
     room:setPlayerMark(actor, SP.XIACE_MINUS_MARK, 2)
-    room:setPlayerMark(actor, "qiao_wu012_tianyi_win-turn", 1)
-    room:setPlayerMark(actor, "qiao_wu004_zhaxiang_times-turn", 1)
-    local bow = equip(actor, "qiao__crossbow")
-    local slash = give(actor, "qiao__slash")
+    room:setPlayerMark(actor, "ziqiao_wu012_tianyi_win-turn", 1)
+    room:setPlayerMark(actor, "ziqiao_wu004_zhaxiang_times-turn", 1)
+    local bow = equip(actor, "ziqiao__crossbow")
+    local slash = give(actor, "ziqiao__slash")
     FkTest.setNextReplies(target, { "__cancel" })
     room:useCard(room:handleUseCardReply(actor, { card = slash.id, targets = { target.id } }))
 
@@ -399,7 +399,7 @@ function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources(
     local hp = target.hp
     FkTest.setNextReplies(target, { "__cancel" })
     room:useCard {
-      from = actor, tos = { target }, card = Fk:cloneCard("qiao__slash"),
+      from = actor, tos = { target }, card = Fk:cloneCard("ziqiao__slash"),
       extra_data = SlashTiming.effectTargetData(),
     }
     lu.assertEquals(target.hp, hp - 1)
@@ -409,33 +409,33 @@ function Testqiao_sp_batch08:testSlashStatusCombinesCountCapAndUnlimitedSources(
   end)
 end
 
-function Testqiao_sp_batch08:testQun234LiufurenZhuiduAndShigong()
+function Testziqiao_sp_batch08:testQun234LiufurenZhuiduAndShigong()
   inRoom(function()
     local room = FkTest.room
     local lf, male, female = room.players[6], room.players[1], room.players[2]
-    skill_test.installDualGenerals(room, lf, { main = "qiao_heg__qun234", deputy = "qiao_heg__qun094", kingdom = "qun" })
-    skill_test.installDualGenerals(room, male, { main = "qiao_heg__shu068", deputy = "qiao_heg__shu085b", kingdom = "shu" })
-    skill_test.installDualGenerals(room, female, { main = "qiao_heg__shu039", deputy = "qiao_heg__shu042", kingdom = "shu" })
+    skill_test.installDualGenerals(room, lf, { main = "ziqiao_heg__qun234", deputy = "ziqiao_heg__qun094", kingdom = "qun" })
+    skill_test.installDualGenerals(room, male, { main = "ziqiao_heg__shu068", deputy = "ziqiao_heg__shu085b", kingdom = "shu" })
+    skill_test.installDualGenerals(room, female, { main = "ziqiao_heg__shu039", deputy = "ziqiao_heg__shu042", kingdom = "shu" })
     clearCards(lf); clearCards(male); clearCards(female)
     room:setPlayerProperty(male, "hp", 4)
     room:setPlayerProperty(female, "hp", 4)
 
     -- 1. 〖追妒〗对男性：装备区 2 件 + 手牌 1 坐骑，选弃装备则全弃装备区且保留手牌坐骑、伤害仍为 1
-    equip(male, "qiao__blade", Card.Spade, 5)
-    equip(male, "qiao__vine", Card.Club, 2)
-    local handHorse = give(male, "qiao__chitu", Card.Heart, 5)
+    equip(male, "ziqiao__blade", Card.Spade, 5)
+    equip(male, "ziqiao__vine", Card.Club, 2)
+    local handHorse = give(male, "ziqiao__chitu", Card.Heart, 5)
     FkTest.setNextReplies(lf, { "1" })
-    FkTest.setNextReplies(male, { { "qiao_zhuidu_discard" } })
+    FkTest.setNextReplies(male, { { "ziqiao_zhuidu_discard" } })
     room:damage { from = lf, to = male, damage = 1, skillName = "test" }
     lu.assertEquals(#male:getCardIds("e"), 0)
     lu.assertTrue(table.contains(male:getCardIds("h"), handHorse.id))
     lu.assertEquals(male.hp, 3)
 
     -- 2. 新回合对女性：刘夫人额外弃 1 张牌，两项均执行（全弃装备且伤害 1 -> 2）
-    lf:setSkillUseHistory("qiao__skill_qun234_1", 0, Player.HistoryTurn)
-    equip(female, "qiao__blade", Card.Spade, 5)
-    equip(female, "qiao__vine", Card.Club, 2)
-    local costCard = give(lf, "qiao__slash", Card.Heart, 7)
+    lf:setSkillUseHistory("ziqiao__skill_qun234_1", 0, Player.HistoryTurn)
+    equip(female, "ziqiao__blade", Card.Spade, 5)
+    equip(female, "ziqiao__vine", Card.Club, 2)
+    local costCard = give(lf, "ziqiao__slash", Card.Heart, 7)
     FkTest.setNextReplies(lf, { "1", pickHand({ costCard.id }) })
     room:damage { from = lf, to = female, damage = 1, skillName = "test" }
     lu.assertEquals(#female:getCardIds("e"), 0)
@@ -446,24 +446,24 @@ function Testqiao_sp_batch08:testQun234LiufurenZhuiduAndShigong()
     room:setPlayerProperty(lf, "maxHp", 3)
     room:setPlayerProperty(lf, "hp", 1)
     FkTest.setNextReplies(lf, { "1" })
-    FkTest.setNextReplies(male, { { "qiao__skill_qun094_1" } })
+    FkTest.setNextReplies(male, { { "ziqiao__skill_qun094_1" } })
     room:damage { from = male, to = lf, damage = 2, skillName = "test" }
     lu.assertTrue(Exchange.isSoldier(Exchange.actualGeneral(lf, true)))
-    lu.assertTrue(male:hasSkill("qiao__skill_qun094_1", true))
+    lu.assertTrue(male:hasSkill("ziqiao__skill_qun094_1", true))
     lu.assertEquals(lf.hp, 3)
   end)
 end
 
-function Testqiao_sp_batch08:testShu085bFuqianJuetu()
+function Testziqiao_sp_batch08:testShu085bFuqianJuetu()
   inRoom(function()
     local room = FkTest.room
     local fq, enemy = room.players[1], room.players[3]
-    skill_test.installDualGenerals(room, fq, { main = "qiao_heg__shu085b", deputy = "qiao_heg__shu068", kingdom = "shu" })
+    skill_test.installDualGenerals(room, fq, { main = "ziqiao_heg__shu085b", deputy = "ziqiao_heg__shu068", kingdom = "shu" })
     clearCards(fq); clearCards(enemy)
     room:setPlayerProperty(fq, "maxHp", 4)
     room:setPlayerProperty(fq, "hp", 4)
     room:setPlayerProperty(enemy, "hp", 3)
-    give(fq, "qiao__slash", Card.Spade, 4)
+    give(fq, "ziqiao__slash", Card.Spade, 4)
 
     -- 第 1 次结束阶段：摸至 4 张 + 进入个人鏖战（副将仍在位，不跳档）
     fq.phase = Player.Finish
@@ -488,18 +488,18 @@ function Testqiao_sp_batch08:testShu085bFuqianJuetu()
   end)
 end
 
-function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
+function Testziqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
   inRoom(function()
     local room = FkTest.room
     local zgz, ally, enemy, other = room.players[1], room.players[2], room.players[3], room.players[4]
-    skill_test.installDualGenerals(room, zgz, { main = "qiao_heg__shu068", deputy = "qiao_heg__shu085b", kingdom = "shu" })
-    skill_test.installDualGenerals(room, ally, { main = "qiao_heg__shu039", deputy = "qiao_heg__shu042", kingdom = "shu" })
+    skill_test.installDualGenerals(room, zgz, { main = "ziqiao_heg__shu068", deputy = "ziqiao_heg__shu085b", kingdom = "shu" })
+    skill_test.installDualGenerals(room, ally, { main = "ziqiao_heg__shu039", deputy = "ziqiao_heg__shu042", kingdom = "shu" })
     clearCards(zgz); clearCards(ally); clearCards(enemy)
 
     -- 1. 〖蒙荫〗：队友有 7 张手牌，诸葛瞻有 2 张 -> 摸 3 张至 5 张；敌方/自己结束阶段不触发
-    for _ = 1, 7 do give(ally, "qiao__slash", Card.Spade, 5) end
-    give(zgz, "qiao__slash", Card.Club, 2)
-    give(zgz, "qiao__slash", Card.Club, 3)
+    for _ = 1, 7 do give(ally, "ziqiao__slash", Card.Spade, 5) end
+    give(zgz, "ziqiao__slash", Card.Club, 2)
+    give(zgz, "ziqiao__slash", Card.Club, 3)
     FkTest.setNextReplies(zgz, { "1" })
     ally.phase = Player.Finish
     room.logic:trigger(fk.EventPhaseStart, ally, { phase = Player.Finish })
@@ -507,15 +507,15 @@ function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
 
     -- 2. 〖罪论〗：两张牌均只指定同一名目标 enemy -> 去重目标数 = 1 -> 须弃 2 张
     clearCards(zgz); clearCards(enemy)
-    local h1 = give(zgz, "qiao__jink", Card.Diamond, 2)
-    local h2 = give(zgz, "qiao__jink", Card.Diamond, 3)
-    local h3 = give(zgz, "qiao__jink", Card.Diamond, 4)
-    local eEq1 = equip(enemy, "qiao__blade", Card.Spade, 8)
-    local eEq2 = equip(enemy, "qiao__vine", Card.Club, 2)
-    give(enemy, "qiao__slash", Card.Spade, 9)
-    local top1 = room:printCard("qiao__dismantlement", Card.Spade, 3)
-    local top2 = room:printCard("qiao__dismantlement", Card.Spade, 4)
-    local top3 = room:printCard("qiao__jink", Card.Heart, 2) -- 不可主动使用
+    local h1 = give(zgz, "ziqiao__jink", Card.Diamond, 2)
+    local h2 = give(zgz, "ziqiao__jink", Card.Diamond, 3)
+    local h3 = give(zgz, "ziqiao__jink", Card.Diamond, 4)
+    local eEq1 = equip(enemy, "ziqiao__blade", Card.Spade, 8)
+    local eEq2 = equip(enemy, "ziqiao__vine", Card.Club, 2)
+    give(enemy, "ziqiao__slash", Card.Spade, 9)
+    local top1 = room:printCard("ziqiao__dismantlement", Card.Spade, 3)
+    local top2 = room:printCard("ziqiao__dismantlement", Card.Spade, 4)
+    local top3 = room:printCard("ziqiao__jink", Card.Heart, 2) -- 不可主动使用
     room:moveCards({ ids = { top3.id }, toArea = Card.DrawPile, moveReason = fk.ReasonPut, drawPilePosition = 1 })
     room:moveCards({ ids = { top2.id }, toArea = Card.DrawPile, moveReason = fk.ReasonPut, drawPilePosition = 1 })
     room:moveCards({ ids = { top1.id }, toArea = Card.DrawPile, moveReason = fk.ReasonPut, drawPilePosition = 1 })
@@ -531,7 +531,7 @@ function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
     })
     zgz.phase = Player.Draw
     local phaseData = { phase = Player.Draw, phase_end = false }
-    skill_test.withSkillRequests(room, "qiao__skill_shu068_2", {
+    skill_test.withSkillRequests(room, "ziqiao__skill_shu068_2", {
       viewCards = function(_, viewer, params)
         viewed = params.cards
       end,
@@ -545,10 +545,10 @@ function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
 
     -- 3. 〖罪论〗：使用群体锦囊指定 3+ 名不同目标 -> X <= 0 免弃
     clearCards(zgz); clearCards(ally); clearCards(enemy); clearCards(other)
-    local keep = give(zgz, "qiao__jink", Card.Club, 7)
-    local aoe = room:printCard("qiao__archery_attack", Card.Heart, 1)
-    local j1 = room:printCard("qiao__jink", Card.Diamond, 5)
-    local j2 = room:printCard("qiao__jink", Card.Diamond, 6)
+    local keep = give(zgz, "ziqiao__jink", Card.Club, 7)
+    local aoe = room:printCard("ziqiao__archery_attack", Card.Heart, 1)
+    local j1 = room:printCard("ziqiao__jink", Card.Diamond, 5)
+    local j2 = room:printCard("ziqiao__jink", Card.Diamond, 6)
     room:moveCards({ ids = { j2.id }, toArea = Card.DrawPile, moveReason = fk.ReasonPut, drawPilePosition = 1 })
     room:moveCards({ ids = { j1.id }, toArea = Card.DrawPile, moveReason = fk.ReasonPut, drawPilePosition = 1 })
     room:moveCards({ ids = { aoe.id }, toArea = Card.DrawPile, moveReason = fk.ReasonPut, drawPilePosition = 1 })
@@ -557,7 +557,7 @@ function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
       "1",
       replyActive("userealcard_skill", { aoe.id }, {}),
     })
-    skill_test.withSkillRequests(room, "qiao__skill_shu068_2", {
+    skill_test.withSkillRequests(room, "ziqiao__skill_shu068_2", {
       viewCards = function() end,
     }, function()
       room.logic:trigger(fk.EventPhaseStart, zgz, { phase = Player.Draw, phase_end = false })
@@ -567,14 +567,14 @@ function Testqiao_sp_batch08:testShu068ZhugezhanMengyinAndZuilun()
   end)
 end
 
-function Testqiao_sp_batch08:testZuilunDrawsBeyondTheThreeViewedCards()
+function Testziqiao_sp_batch08:testZuilunDrawsBeyondTheThreeViewedCards()
   inRoom(function()
     local room, owner = FkTest.room, FkTest.room.players[1]
-    local name = "qiao__skill_shu068_2"
-    skill_test.installDualGenerals(room, owner, { main = "qiao_heg__shu068", deputy = "qiao_test__shu_2" })
+    local name = "ziqiao__skill_shu068_2"
+    skill_test.installDualGenerals(room, owner, { main = "ziqiao_heg__shu068", deputy = "ziqiao_test__shu_2" })
     clearCards(owner)
     local top = {}
-    for _, cardName in ipairs({"ex_nihilo", "qiao__jink", "qiao__blade", "qiao__peach", "qiao__slash"}) do
+    for _, cardName in ipairs({"ex_nihilo", "ziqiao__jink", "ziqiao__blade", "ziqiao__peach", "ziqiao__slash"}) do
       table.insert(top, room:printCard(cardName, Card.Club, 5).id)
     end
     for i = #top, 1, -1 do
@@ -624,20 +624,20 @@ function Testqiao_sp_batch08:testZuilunDrawsBeyondTheThreeViewedCards()
   end)
 end
 
-function Testqiao_sp_batch08:testWu035QuancongYangming()
+function Testziqiao_sp_batch08:testWu035QuancongYangming()
   inRoom(function()
     local room = FkTest.room
     local qc, ally = room.players[3], room.players[4]
-    skill_test.installDualGenerals(room, qc, { main = "qiao_heg__wu035", deputy = "qiao_heg__wu078", kingdom = "wu" })
-    skill_test.installDualGenerals(room, ally, { main = "qiao_heg__wu037", deputy = "qiao_heg__wu054", kingdom = "wu" })
+    skill_test.installDualGenerals(room, qc, { main = "ziqiao_heg__wu035", deputy = "ziqiao_heg__wu078", kingdom = "wu" })
+    skill_test.installDualGenerals(room, ally, { main = "ziqiao_heg__wu037", deputy = "ziqiao_heg__wu054", kingdom = "wu" })
     clearCards(qc); clearCards(ally)
     room:setPlayerProperty(qc, "maxHp", 4); room:setPlayerProperty(qc, "hp", 4)
     room:setPlayerProperty(ally, "maxHp", 4); room:setPlayerProperty(ally, "hp", 4)
 
     -- 1. 弃牌阶段：全琮摸前 4 张（5 张里转化 1 张后剩 4 张 == 上限 4），摸至 6 张跨过上限 ->
     --    立即结束【以逸待劳】（全琮不弃 2 张，ally 也不再结算）且跳过弃牌阶段！
-    local sub = give(qc, "qiao__slash", Card.Spade, 2)
-    for _ = 1, 4 do give(qc, "qiao__slash", Card.Club, 3) end
+    local sub = give(qc, "ziqiao__slash", Card.Spade, 2)
+    for _ = 1, 4 do give(qc, "ziqiao__slash", Card.Club, 3) end
     local allyBefore = ally:getHandcardNum()
     FkTest.setNextReplies(qc, { pickHand({ sub.id }) })
     room:setCurrent(qc)
@@ -647,10 +647,10 @@ function Testqiao_sp_batch08:testWu035QuancongYangming()
 
     -- 2. 对照：全琮转化后剩 5 张（已超过上限 4），摸至 7 张不算“因此超过” -> 不中断，正常弃 2 张并继续给 ally 结算、且进入通常弃牌！
     clearCards(qc); clearCards(ally)
-    local sub2 = give(qc, "qiao__slash", Card.Heart, 2)
-    for _ = 1, 5 do give(qc, "qiao__slash", Card.Heart, 4) end
+    local sub2 = give(qc, "ziqiao__slash", Card.Heart, 2)
+    for _ = 1, 5 do give(qc, "ziqiao__slash", Card.Heart, 4) end
     -- ally 给 1 张（上限 4），摸至 3 张仍未超上限，正常弃 2 张剩 1 张
-    give(ally, "qiao__slash", Card.Diamond, 5)
+    give(ally, "ziqiao__slash", Card.Diamond, 5)
     FkTest.setNextReplies(qc, { pickHand({ sub2.id }) })
     GameEvent.Phase:create(PhaseData:new { who = qc, reason = "game_rule", phase = Player.Discard }):exec()
     lu.assertEquals(qc:getHandcardNum(), 4) -- 7 - 2（以逸待劳）= 5，随后弃牌阶段再弃至上限 4！
@@ -658,4 +658,4 @@ function Testqiao_sp_batch08:testWu035QuancongYangming()
   end)
 end
 
-return { name = "qiao_sp_batch08" }
+return { name = "ziqiao_sp_batch08" }

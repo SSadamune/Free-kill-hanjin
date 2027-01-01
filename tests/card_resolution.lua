@@ -1,10 +1,10 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
-Testqiao_card_resolution = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+Testziqiao_card_resolution = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
 -- Observe the real use pipeline; grant repetition at CardUsing, as a skill would.
 local function probe(room, name, cardName, repeats)
   local counts, effects, uses = {}, {}, {}
-  local skel = fk.CreateSkill { name = "#qiao_resolution_probe_" .. name }
+  local skel = fk.CreateSkill { name = "#ziqiao_resolution_probe_" .. name }
   for _, event in ipairs({ fk.AfterCardUseDeclared, fk.CardUsing,
     fk.TargetSpecifying, fk.TargetConfirming, fk.TargetSpecified, fk.TargetConfirmed,
     fk.PreCardEffect, fk.CardEffecting, fk.CardUseFinished }) do
@@ -41,9 +41,9 @@ local function assertSingleUse(counts, targets, effects)
   lu.assertEquals(counts[fk.CardEffecting], effects)
 end
 
-function Testqiao_card_resolution:testDyingAnalepticKeepsRecoveryAfterLeavingDying()
+function Testziqiao_card_resolution:testDyingAnalepticKeepsRecoveryAfterLeavingDying()
   local room, p = FkTest.room, FkTest.room.players[1]
-  local c = Fk:cloneCard("qiao__analeptic")
+  local c = Fk:cloneCard("ziqiao__analeptic")
   local counts, effects, uses = probe(room, "dying", c.name, 1)
   FkTest.runInRoom(function()
     local physical = room:printCard(c.name)
@@ -65,9 +65,9 @@ function Testqiao_card_resolution:testDyingAnalepticKeepsRecoveryAfterLeavingDyi
   end
 end
 
-function Testqiao_card_resolution:testNormalAnalepticRepeatsSameUse()
+function Testziqiao_card_resolution:testNormalAnalepticRepeatsSameUse()
   local room, p = FkTest.room, FkTest.room.players[1]
-  local c = Fk:cloneCard("qiao__analeptic")
+  local c = Fk:cloneCard("ziqiao__analeptic")
   local counts = probe(room, "drank", c.name, 2)
   FkTest.runInRoom(function()
     p.hp = p.maxHp - 1
@@ -79,15 +79,15 @@ function Testqiao_card_resolution:testNormalAnalepticRepeatsSameUse()
   assertSingleUse(counts, 1, 3)
 end
 
-function Testqiao_card_resolution:testRepeatVisitsAllTargetsWithoutRepeatingAimEvents()
+function Testziqiao_card_resolution:testRepeatVisitsAllTargetsWithoutRepeatingAimEvents()
   local room = FkTest.room
   local p, a, b = room.players[1], room.players[2], room.players[3]
-  local counts, effects, uses = probe(room, "targets", "qiao__slash", 1)
+  local counts, effects, uses = probe(room, "targets", "ziqiao__slash", 1)
   local ahp, bhp = a.hp, b.hp
   FkTest.runInRoom(function()
     FkTest.setNextReplies(a, { "", "" })
     FkTest.setNextReplies(b, { "", "" })
-    local card = room:printCard("qiao__slash")
+    local card = room:printCard("ziqiao__slash")
     room:obtainCard(p, card)
     support.playCard(room, p, card, { a, b })
   end)
@@ -104,7 +104,7 @@ local function assertBurningCampsContinuesAfterUserDies(prepareDeath)
   local room = FkTest.room
   local from, first, second = table.unpack(room.players, 1, 3)
   local fixture = __dofile("../../../tests/support/skill_test.lua")
-  local counts, effects = probe(room, "burning_camps", "qiao__burning_camps", 0)
+  local counts, effects = probe(room, "burning_camps", "ziqiao__burning_camps", 0)
   local secondDamage
   FkTest.runInRoom(function()
     fixture.installBlankGenerals(room, { "wu", "wei", "wei", "shu", "wu", "qun", "qun", "wei" })
@@ -113,7 +113,7 @@ local function assertBurningCampsContinuesAfterUserDies(prepareDeath)
     end
     from.hp, first.hp, second.hp = 1, 3, 3
     prepareDeath(room, from, first)
-    local card = room:printCard("qiao__burning_camps")
+    local card = room:printCard("ziqiao__burning_camps")
     room:obtainCard(from, card)
     room:setCurrent(from)
     FkTest.setNextReplies(from, { FkTest.ReplyCard(card, {}) })
@@ -134,29 +134,29 @@ local function assertBurningCampsContinuesAfterUserDies(prepareDeath)
   lu.assertEquals(secondDamage.damageType, fk.FireDamage)
 end
 
-function Testqiao_card_resolution:testBurningCampsContinuesAfterChainKillsUser()
+function Testziqiao_card_resolution:testBurningCampsContinuesAfterChainKillsUser()
   assertBurningCampsContinuesAfterUserDies(function(room, from, first)
     from:setChainState(true)
     first:setChainState(true)
   end)
 end
 
-function Testqiao_card_resolution:testBurningCampsContinuesAfterGanglieKillsUser()
+function Testziqiao_card_resolution:testBurningCampsContinuesAfterGanglieKillsUser()
   assertBurningCampsContinuesAfterUserDies(function(room, from, first)
-    room:handleAddLoseSkills(first, "qiao__skill_wei003_1", nil, false, true)
-    local judgement = room:printCard("qiao__slash", Card.Heart, 2)
+    room:handleAddLoseSkills(first, "ziqiao__skill_wei003_1", nil, false, true)
+    local judgement = room:printCard("ziqiao__slash", Card.Heart, 2)
     room:moveCardTo(judgement, Card.DrawPile, nil, fk.ReasonJustMove)
     FkTest.setNextReplies(first, { "1" })
   end)
 end
 
 -- Repeating a cancellation cannot cancel the same responding card any further.
-function Testqiao_card_resolution:testToCardCancellationRemainsSingleEffect()
+function Testziqiao_card_resolution:testToCardCancellationRemainsSingleEffect()
   local room, p = FkTest.room, FkTest.room.players[1]
-  local c = Fk:cloneCard("qiao__jink")
+  local c = Fk:cloneCard("ziqiao__jink")
   local counts, effects, uses = probe(room, "tocard", c.name, 1)
   FkTest.runInRoom(function()
-    room:useCard { from = p, card = c, toCard = Fk:cloneCard("qiao__slash") }
+    room:useCard { from = p, card = c, toCard = Fk:cloneCard("ziqiao__slash") }
   end)
   lu.assertEquals(counts[fk.CardUsing], 1)
   lu.assertEquals(counts[fk.CardUseFinished], 1)
@@ -164,16 +164,16 @@ function Testqiao_card_resolution:testToCardCancellationRemainsSingleEffect()
   lu.assertEquals(uses[1].additionalEffect, 1)
 end
 
-function Testqiao_card_resolution:testFireAttackShowsOnlyHandCardAndKeepsDiscardOptional()
+function Testziqiao_card_resolution:testFireAttackShowsOnlyHandCardAndKeepsDiscardOptional()
   local room = FkTest.room
   local from, to = room.players[1], room.players[2]
   local showRequests, discardRequests, shown = 0, 0
   local client_room = __dofile("../../../tests/support/client_room.lua")
   FkTest.runInRoom(function()
     for _, who in ipairs({ from, to }) do room:throwCard(who:getCardIds("h"), "test", who, who) end
-    local only = room:printCard("qiao__jink", Card.Heart, 2)
+    local only = room:printCard("ziqiao__jink", Card.Heart, 2)
     room:obtainCard(to, only)
-    local matching = room:printCard("qiao__jink", Card.Heart, 3)
+    local matching = room:printCard("ziqiao__jink", Card.Heart, 3)
     room:obtainCard(from, matching)
     local ask, show = room.askToUseActiveSkill, room.showCards
     function room:askToUseActiveSkill(player, params)
@@ -195,7 +195,7 @@ function Testqiao_card_resolution:testFireAttackShowsOnlyHandCardAndKeepsDiscard
       return show(self, ids, player, ...)
     end
     local hp = to.hp
-    room:useCard { from = from, tos = { to }, card = Fk:cloneCard("qiao__fire_attack") }
+    room:useCard { from = from, tos = { to }, card = Fk:cloneCard("ziqiao__fire_attack") }
     lu.assertEquals(shown, only.id)
     lu.assertEquals(to.hp, hp)
     lu.assertEquals(showRequests, 0)
@@ -203,4 +203,4 @@ function Testqiao_card_resolution:testFireAttackShowsOnlyHandCardAndKeepsDiscard
   end)
 end
 
-return { name = "qiao_card_resolution" }
+return { name = "ziqiao_card_resolution" }

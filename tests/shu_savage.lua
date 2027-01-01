@@ -2,11 +2,11 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local HUOSHOU = "qiao__skill_shu014_1"
-local ZAIQI = "qiao__skill_shu014_2"
-local JUXIANG = "qiao__skill_shu015_1"
-local LIEHEN = "qiao__skill_shu015_2"
-local NANMAN = "qiao__savage_assault"
+local HUOSHOU = "ziqiao__skill_shu014_1"
+local ZAIQI = "ziqiao__skill_shu014_2"
+local JUXIANG = "ziqiao__skill_shu015_1"
+local LIEHEN = "ziqiao__skill_shu015_2"
+local NANMAN = "ziqiao__savage_assault"
 
 local DEFAULT_KINGDOMS = { "shu", "shu", "shu", "shu", "shu", "shu", "shu", "shu" }
 
@@ -30,18 +30,18 @@ local function clearCards(player)
 end
 local function prepare()
   Fk.currentResponsePattern = nil
-  local r = support.initQiaoRoom()
+  local r = support.initZiqiaoRoom()
   inRoom(function() skill_test.installBlankGenerals(r, DEFAULT_KINGDOMS) end)
   return r
 end
 local function teardown() Fk.currentResponsePattern = nil; support.clearRoom() end
 
-Testqiao_shu_savage = { setup = prepare, tearDown = teardown }
+Testziqiao_shu_savage = { setup = prepare, tearDown = teardown }
 
-function Testqiao_shu_savage:testHuoshouNanmanSourceAndImmunity()
+function Testziqiao_shu_savage:testHuoshouNanmanSourceAndImmunity()
   local p1, p2, p3 = p(1), p(2), p(3)
   inRoom(function()
-    skill_test.installDualGenerals(room(), p1, { main = "qiao_heg__shu014", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room(), p1, { main = "ziqiao_heg__shu014", deputy = "ziqiao_heg__shu002", kingdom = "shu" })
   end)
   clearCards(p1)
   clearCards(p2)
@@ -68,17 +68,17 @@ function Testqiao_shu_savage:testHuoshouNanmanSourceAndImmunity()
   lu.assertIs(sources[1], p1) -- 伤害来源为祸首，而不是使用者 p2
 end
 
-function Testqiao_shu_savage:testZaiqiRedDiscardChoices()
+function Testziqiao_shu_savage:testZaiqiRedDiscardChoices()
   local p1, p2, p3 = p(1), p(2), p(3)
   inRoom(function()
-    skill_test.installDualGenerals(room(), p1, { main = "qiao_heg__shu014", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room(), p1, { main = "ziqiao_heg__shu014", deputy = "ziqiao_heg__shu002", kingdom = "shu" })
   end)
   for _, q in ipairs({ p1, p2, p3 }) do clearCards(q) end
-  local red1 = give(p3, "qiao__jink", Card.Heart, 4)
-  local red2 = give(p3, "qiao__peach", Card.Diamond, 5)
+  local red1 = give(p3, "ziqiao__jink", Card.Heart, 4)
+  local red2 = give(p3, "ziqiao__peach", Card.Diamond, 5)
   inRoom(function()
     room().current = p1
-    room():setPlayerMark(p1, "qiao__shu_red_discard-turn", 0)
+    room():setPlayerMark(p1, "ziqiao__shu_red_discard-turn", 0)
     room():throwCard({ red1 }, "test", p3, p3)
     room():throwCard({ red2 }, "test", p3, p3)
     p1.hp = 2
@@ -92,8 +92,8 @@ function Testqiao_shu_savage:testZaiqiRedDiscardChoices()
       return { p1, p2 }
     end,
     askToChoice = function(self, player, params, original)
-      if player == p2 then return "#qiao__skill_shu014_2-recover:" .. p1.id end
-      return "#qiao__skill_shu014_2-draw"
+      if player == p2 then return "#ziqiao__skill_shu014_2-recover:" .. p1.id end
+      return "#ziqiao__skill_shu014_2-draw"
     end,
   }, function()
     inRoom(function()
@@ -105,7 +105,7 @@ function Testqiao_shu_savage:testZaiqiRedDiscardChoices()
   lu.assertEquals(#p2:getCardIds("h"), hand2) -- p2 选择回复，不摸牌
 end
 
-function Testqiao_shu_savage:testJuxiangSkipsUnobtainableAssault()
+function Testziqiao_shu_savage:testJuxiangSkipsUnobtainableAssault()
   local owner, source = p(1), p(2)
   local held = give(source, NANMAN, Card.Club, 7)
   inRoom(function()
@@ -118,10 +118,10 @@ function Testqiao_shu_savage:testJuxiangSkipsUnobtainableAssault()
   lu.assertTrue(table.contains(source:getCardIds("h"), held))
 end
 
-function Testqiao_shu_savage:testJuxiangTakesNanmanAfterWholeResolution()
+function Testziqiao_shu_savage:testJuxiangTakesNanmanAfterWholeResolution()
   local p1, p2, p3 = p(1), p(2), p(3)
   inRoom(function()
-    skill_test.installDualGenerals(room(), p1, { main = "qiao_heg__shu015", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room(), p1, { main = "ziqiao_heg__shu015", deputy = "ziqiao_heg__shu002", kingdom = "shu" })
   end)
   clearCards(p1)
   clearCards(p2)
@@ -137,16 +137,16 @@ function Testqiao_shu_savage:testJuxiangTakesNanmanAfterWholeResolution()
   lu.assertTrue(table.contains(p1:getCardIds("h"), nanman))
 end
 
-function Testqiao_shu_savage:testLiehenPindianWinGainsCard()
+function Testziqiao_shu_savage:testLiehenPindianWinGainsCard()
   local p1, p2 = p(1), p(2)
   inRoom(function()
-    skill_test.installDualGenerals(room(), p1, { main = "qiao_heg__shu015", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room(), p1, { main = "ziqiao_heg__shu015", deputy = "ziqiao_heg__shu002", kingdom = "shu" })
   end)
   clearCards(p1)
   clearCards(p2)
-  local slash = give(p1, "qiao__slash", Card.Spade, 8)
-  give(p1, "qiao__jink", Card.Heart, 9)
-  give(p2, "qiao__jink", Card.Heart, 10)
+  local slash = give(p1, "ziqiao__slash", Card.Spade, 8)
+  give(p1, "ziqiao__jink", Card.Heart, 9)
+  give(p2, "ziqiao__jink", Card.Heart, 10)
   inRoom(function() room().current = p1; p1.phase = Player.Play; p2.hp = p2.maxHp end)
   local oldPindian = p1.pindian
   p1.pindian = function() return { results = { [p2] = { winner = p1 } } } end
@@ -171,10 +171,10 @@ function Testqiao_shu_savage:testLiehenPindianWinGainsCard()
   lu.assertTrue(#p1:getCardIds("he") >= 2)
 end
 
-function Testqiao_shu_savage:testLiehenDoesNotPromptIfEitherHandIsEmpty()
+function Testziqiao_shu_savage:testLiehenDoesNotPromptIfEitherHandIsEmpty()
   local p1, p2 = p(1), p(2)
   inRoom(function()
-    skill_test.installDualGenerals(room(), p1, { main = "qiao_heg__shu015", deputy = "qiao_heg__shu002", kingdom = "shu" })
+    skill_test.installDualGenerals(room(), p1, { main = "ziqiao_heg__shu015", deputy = "ziqiao_heg__shu002", kingdom = "shu" })
   end)
   clearCards(p1)
   clearCards(p2)
@@ -188,13 +188,13 @@ function Testqiao_shu_savage:testLiehenDoesNotPromptIfEitherHandIsEmpty()
   for _, holding in ipairs(cases) do
     clearCards(p1)
     clearCards(p2)
-    give(holding, "qiao__jink", Card.Heart, 9)
+    give(holding, "ziqiao__jink", Card.Heart, 9)
     inRoom(function()
       room().current = p1
       p1.phase = Player.Play
       p2.hp = p2.maxHp
       room():useCard(UseCardData:new {
-        from = p1, tos = { p2 }, card = Fk:cloneCard("qiao__slash"), extra_data = {},
+        from = p1, tos = { p2 }, card = Fk:cloneCard("ziqiao__slash"), extra_data = {},
       })
     end)
     lu.assertEquals(p2.hp, p2.maxHp - 1)
@@ -203,4 +203,4 @@ function Testqiao_shu_savage:testLiehenDoesNotPromptIfEitherHandIsEmpty()
   lu.assertEquals(promptCount, 0)
 end
 
-return { name = "qiao_shu_savage" }
+return { name = "ziqiao_shu_savage" }

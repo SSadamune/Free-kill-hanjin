@@ -1,7 +1,7 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local T = __dofile("../../../tests/support/skill_test.lua")
 
-Testqiao_robot_limited_trigger = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+Testziqiao_robot_limited_trigger = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
 local function scenario(fn)
   local ok, err
@@ -29,7 +29,7 @@ end
 
 local function yuejianWindows(personality, future)
   scenario(function(room, player, friend, ally)
-    local skill = "qiao__skill_wei022_2"
+    local skill = "ziqiao__skill_wei022_2"
     T.installBlankGenerals(room, { "wei", "wei", "wei", "wu", "qun", "jin", "shu", "qun" })
     player.serverplayer:setState(fk.Player_Robot)
     player.ai.personalityAxes = personality
@@ -38,7 +38,7 @@ local function yuejianWindows(personality, future)
     room:setPlayerProperty(friend, "hp", 4)
     room:setPlayerProperty(ally, "maxHp", 4)
     room:setPlayerProperty(ally, "hp", 2)
-    for _ = 1, 2 do give(room, ally, "qiao__jink") end
+    for _ = 1, 2 do give(room, ally, "ziqiao__jink") end
 
     local function startTurn(target)
       local applied
@@ -47,7 +47,7 @@ local function yuejianWindows(personality, future)
       function turn:main()
         room:setPlayerProperty(target, "phase", Player.Start)
         room.logic:trigger(fk.EventPhaseStart, target, { phase = Player.Start })
-        applied = target:getMark("qiao_wei022_yuejian-turn")
+        applied = target:getMark("ziqiao_wei022_yuejian-turn")
       end
       turn:exec()
       return applied
@@ -68,26 +68,26 @@ local function yuejianWindows(personality, future)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testYuejianPatientRobotWaitsForBetterAlly()
+function Testziqiao_robot_limited_trigger:testYuejianPatientRobotWaitsForBetterAlly()
   yuejianWindows({ strategy = 1, risk = 1 }, true)
 end
 
-function Testqiao_robot_limited_trigger:testYuejianValuesSameFutureLessWithDifferentPersonality()
+function Testziqiao_robot_limited_trigger:testYuejianValuesSameFutureLessWithDifferentPersonality()
   yuejianWindows({ strategy = -1, risk = -1 }, true)
 end
 
-function Testqiao_robot_limited_trigger:testYuejianSpendsWhenNoWindowRemains()
+function Testziqiao_robot_limited_trigger:testYuejianSpendsWhenNoWindowRemains()
   yuejianWindows({ strategy = 1, risk = 1 }, false)
 end
 
-function Testqiao_robot_limited_trigger:testYimieWaitsForDamageThatCanPutEnemyInDying()
+function Testziqiao_robot_limited_trigger:testYimieWaitsForDamageThatCanPutEnemyInDying()
   scenario(function(room, player, _, enemy)
     for _, actor in ipairs(room:getOtherPlayers(player)) do
       if actor ~= enemy then room:setPlayerProperty(actor, "kingdom", "unknown") end
     end
-    local skill = "qiao__skill_jin002_2"
+    local skill = "ziqiao__skill_jin002_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__jin002", deputy = "qiao_test__jin_2", kingdom = "jin",
+      main = "ziqiao_heg__jin002", deputy = "ziqiao_test__jin_2", kingdom = "jin",
     })
     player.serverplayer:setState(fk.Player_Robot)
     player.ai.personalityAxes = { strategy = 1, risk = 1 }
@@ -105,7 +105,7 @@ end
 
 local function raoxiWindows(spent)
   scenario(function(room, player, _, enemy)
-    local skill = "qiao__skill_qunwu254_1"
+    local skill = "ziqiao__skill_qunwu254_1"
     player.serverplayer:setState(fk.Player_Robot)
     player.ai.personalityAxes = { strategy = 1, risk = 1 }
     room:handleAddLoseSkills(player, skill, nil, false, true)
@@ -115,7 +115,7 @@ local function raoxiWindows(spent)
     end
     room:setPlayerProperty(enemy, "hp", 4)
     room:setPlayerProperty(nextEnemy, "hp", 1)
-    for _ = 1, 6 do give(room, enemy, "qiao__jink") end
+    for _ = 1, 6 do give(room, enemy, "ziqiao__jink") end
     enemy.serverplayer:setState(fk.Player_Robot)
 
     local round = GameEvent.Round:create(RoundData:new { turn_table = { enemy, nextEnemy } })
@@ -137,26 +137,26 @@ local function raoxiWindows(spent)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testRaoxiSpendsOneOfTwoUsesWhenOnlyOneWindowRemains()
+function Testziqiao_robot_limited_trigger:testRaoxiSpendsOneOfTwoUsesWhenOnlyOneWindowRemains()
   raoxiWindows(0)
 end
 
-function Testqiao_robot_limited_trigger:testRaoxiRetainsItsLastUseForAWeakEnemy()
+function Testziqiao_robot_limited_trigger:testRaoxiRetainsItsLastUseForAWeakEnemy()
   raoxiWindows(1)
 end
 
-function Testqiao_robot_limited_trigger:testWeijingKeepsLastUseForDefenseDuringThisRound()
+function Testziqiao_robot_limited_trigger:testWeijingKeepsLastUseForDefenseDuringThisRound()
   scenario(function(room, player, enemy)
-    local skill = "qiao__skill_weijin069_1"
+    local skill = "ziqiao__skill_weijin069_1"
     T.installBlankGenerals(room, { "wei", "shu", "wei", "wei", "wei", "wei", "wei", "wei" })
     player.serverplayer:setState(fk.Player_Robot)
     player.ai.personalityAxes = { strategy = 1, risk = 1 }
     room:handleAddLoseSkills(player, skill, nil, false, true)
     room:setPlayerProperty(player, "hp", 1)
     room:setPlayerProperty(enemy, "hp", 4)
-    local slash = give(room, enemy, "qiao__slash")
-    for _ = 1, 5 do give(room, enemy, "qiao__jink") end
-    give(room, player, "qiao__nullification")
+    local slash = give(room, enemy, "ziqiao__slash")
+    for _ = 1, 5 do give(room, enemy, "ziqiao__jink") end
+    give(room, player, "ziqiao__nullification")
 
     local round = GameEvent.Round:create(RoundData:new { turn_table = { player, enemy } })
     function round:main()
@@ -178,7 +178,7 @@ end
 
 local function weijingDefense(name, shouldUse)
   scenario(function(room, player, enemy)
-    local skill = "qiao__skill_weijin069_1"
+    local skill = "ziqiao__skill_weijin069_1"
     T.installBlankGenerals(room, { "wei", "shu", "wei", "wei", "wei", "wei", "wei", "wei" })
     player.serverplayer:setState(fk.Player_Robot)
     player.ai.personalityAxes = { strategy = 1, risk = 1, tactics = 1 }
@@ -187,7 +187,7 @@ local function weijingDefense(name, shouldUse)
     room:setPlayerProperty(player, "shield", 0)
     room:setPlayerProperty(enemy, "hp", 1)
     room:setPlayerProperty(enemy, "shield", 0)
-    give(room, player, "qiao__lightning")
+    give(room, player, "ziqiao__lightning")
     local attack = give(room, enemy, name)
     local round = GameEvent.Round:create(RoundData:new { turn_table = { enemy, player } })
     local spent
@@ -203,17 +203,17 @@ local function weijingDefense(name, shouldUse)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testWeijingAnswersLethalSlashBeforeItsOwnTurn()
-  weijingDefense("qiao__slash", true)
+function Testziqiao_robot_limited_trigger:testWeijingAnswersLethalSlashBeforeItsOwnTurn()
+  weijingDefense("ziqiao__slash", true)
 end
 
-function Testqiao_robot_limited_trigger:testWeijingCannotPlayJinkAgainstArcheryAttack()
-  weijingDefense("qiao__archery_attack", false)
+function Testziqiao_robot_limited_trigger:testWeijingCannotPlayJinkAgainstArcheryAttack()
+  weijingDefense("ziqiao__archery_attack", false)
 end
 
 local function zhuizhuLethalDamage(toSelf)
   scenario(function(room, player, friend, enemy)
-    local skill = "qiao__skill_jin021_2"
+    local skill = "ziqiao__skill_jin021_2"
     local futureAlly = room.players[4]
     T.installBlankGenerals(room, { "han", "han", "wei", "han", "qun", "jin", "shu", "qun" })
     player.serverplayer:setState(fk.Player_Robot)
@@ -224,7 +224,7 @@ local function zhuizhuLethalDamage(toSelf)
     room:setPlayerProperty(victim, "shield", 0)
     room:setPlayerProperty(futureAlly, "hp", toSelf and 1 or 2)
     room:setPlayerProperty(futureAlly, "shield", 0)
-    for _ = 1, 6 do give(room, enemy, "qiao__jink") end
+    for _ = 1, 6 do give(room, enemy, "ziqiao__jink") end
     lu.assertTrue(enemy:inMyAttackRange(futureAlly))
 
     local source = room.players[5]
@@ -234,7 +234,7 @@ local function zhuizhuLethalDamage(toSelf)
     local spent
     function round:main()
       -- Keep the chosen order's outcome fixed while the robot answers both invocations.
-      local junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
+      local junling = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.junling"
       local previous = junling.ask
       junling.ask = function() return true end
       local ok, err = pcall(room.damage, room, { from = source, to = victim, damage = 1 })
@@ -248,16 +248,16 @@ local function zhuizhuLethalDamage(toSelf)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testZhuizhuSavesAllyBeforeALaterThreatOfOneDamage()
+function Testziqiao_robot_limited_trigger:testZhuizhuSavesAllyBeforeALaterThreatOfOneDamage()
   zhuizhuLethalDamage(false)
 end
 
-function Testqiao_robot_limited_trigger:testZhuizhuSavesItselfBeforeAnotherLethalWindow()
+function Testziqiao_robot_limited_trigger:testZhuizhuSavesItselfBeforeAnotherLethalWindow()
   zhuizhuLethalDamage(true)
 end
 
-function Testqiao_robot_limited_trigger:testReservePricesOnlyTheFutureWindowDisplacedByThisUse()
-  local opportunity = require "packages.qiao.pkg.qiao_mode.ai.skill_opportunity"
+function Testziqiao_robot_limited_trigger:testReservePricesOnlyTheFutureWindowDisplacedByThisUse()
+  local opportunity = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.skill_opportunity"
   local ai = {}
   local windows = { { value = 10, chance = 0.5 }, { value = 4, chance = 1 } }
   lu.assertEquals(opportunity.reserve(ai, windows, 1), 7)
@@ -266,16 +266,16 @@ function Testqiao_robot_limited_trigger:testReservePricesOnlyTheFutureWindowDisp
   lu.assertEquals(opportunity.reserve(ai, {}, 1), 0)
 end
 
-function Testqiao_robot_limited_trigger:testXingwuTradesHandToDamagingAllyAndDraws()
+function Testziqiao_robot_limited_trigger:testXingwuTradesHandToDamagingAllyAndDraws()
   scenario(function(room, player, friend, enemy)
-    local skill = "qiao__skill_hanwei032_1"
+    local skill = "ziqiao__skill_hanwei032_1"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__hanwei032", deputy = "qiao_test__han_2", kingdom = "han",
+      main = "ziqiao_heg__hanwei032", deputy = "ziqiao_test__han_2", kingdom = "han",
     })
     player.serverplayer:setState(fk.Player_Robot)
-    local gift = give(room, player, "qiao__jink")
-    for _ = 1, 2 do give(room, friend, "qiao__slash") end
-    local blade = give(room, friend, "qiao__qinggang_sword")
+    local gift = give(room, player, "ziqiao__jink")
+    for _ = 1, 2 do give(room, friend, "ziqiao__slash") end
+    local blade = give(room, friend, "ziqiao__qinggang_sword")
     room:moveCardTo(blade, Card.PlayerEquip, friend, fk.ReasonPut)
     room:setPlayerProperty(friend, "phase", Player.Start)
 
@@ -290,22 +290,22 @@ function Testqiao_robot_limited_trigger:testXingwuTradesHandToDamagingAllyAndDra
   end)
 end
 
-function Testqiao_robot_limited_trigger:testJiguoHealsAlliesAndGivesTheCheapestCard()
+function Testziqiao_robot_limited_trigger:testJiguoHealsAlliesAndGivesTheCheapestCard()
   scenario(function(room, player, friend, enemy)
-    local skill = "qiao__skill_shujin083_2"
+    local skill = "ziqiao__skill_shujin083_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__shujin083", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shujin083", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     T.installDualGenerals(room, friend, {
-      main = "qiao_test__shu_1", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_test__shu_1", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     player.serverplayer:setState(fk.Player_Robot)
     friend.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(player, "hp", player.maxHp - 1)
     room:setPlayerProperty(friend, "hp", friend.maxHp - 1)
-    local cheap = give(room, player, "qiao__lightning")
-    local peach = give(room, player, "qiao__peach")
-    give(room, friend, "qiao__lightning")
+    local cheap = give(room, player, "ziqiao__lightning")
+    local peach = give(room, player, "ziqiao__peach")
+    give(room, friend, "ziqiao__lightning")
     local killer = room.players[4]
 
     room:killPlayer { who = enemy, killer = killer }
@@ -317,15 +317,15 @@ function Testqiao_robot_limited_trigger:testJiguoHealsAlliesAndGivesTheCheapestC
   end)
 end
 
-function Testqiao_robot_limited_trigger:testHuhuMovesAllCardsAndSpendsTheCheapestAsWine()
+function Testziqiao_robot_limited_trigger:testHuhuMovesAllCardsAndSpendsTheCheapestAsWine()
   scenario(function(room, player, _, enemy)
-    local skill = "qiao__skill_jinqun080_2"
+    local skill = "ziqiao__skill_jinqun080_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__jinqun080", deputy = "qiao_test__jin_2", kingdom = "jin",
+      main = "ziqiao_heg__jinqun080", deputy = "ziqiao_test__jin_2", kingdom = "jin",
     })
     player.serverplayer:setState(fk.Player_Robot)
-    local slash = give(room, player, "qiao__slash")
-    local jink = give(room, player, "qiao__jink")
+    local slash = give(room, player, "ziqiao__slash")
+    local jink = give(room, player, "ziqiao__jink")
     room:setPlayerProperty(player, "hp", 1)
 
     room:damage { from = enemy, to = player, damage = 1 }
@@ -337,15 +337,15 @@ function Testqiao_robot_limited_trigger:testHuhuMovesAllCardsAndSpendsTheCheapes
   end)
 end
 
-function Testqiao_robot_limited_trigger:testHuhuRetainsWhenOwnPeachCanAlreadyRescue()
+function Testziqiao_robot_limited_trigger:testHuhuRetainsWhenOwnPeachCanAlreadyRescue()
   scenario(function(room, player, _, enemy)
-    local skill = "qiao__skill_jinqun080_2"
+    local skill = "ziqiao__skill_jinqun080_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__jinqun080", deputy = "qiao_test__jin_2", kingdom = "jin",
+      main = "ziqiao_heg__jinqun080", deputy = "ziqiao_test__jin_2", kingdom = "jin",
     })
     player.serverplayer:setState(fk.Player_Robot)
-    local peach = give(room, player, "qiao__peach")
-    local jink = give(room, player, "qiao__jink")
+    local peach = give(room, player, "ziqiao__peach")
+    local jink = give(room, player, "ziqiao__jink")
     room:setPlayerProperty(player, "hp", 1)
 
     room:damage { from = enemy, to = player, damage = 1 }
@@ -357,11 +357,11 @@ function Testqiao_robot_limited_trigger:testHuhuRetainsWhenOwnPeachCanAlreadyRes
   end)
 end
 
-local luanchang = "qiao__skill_em_qun006_2"
+local luanchang = "ziqiao__skill_em_qun006_2"
 
 local function triggerLuanchangWithGobletIn(room, player, area)
   T.installDualGenerals(room, player, {
-    main = "qiao_heg__em_qun006", deputy = "qiao_test__qun_2", kingdom = "qun",
+    main = "ziqiao_heg__em_qun006", deputy = "ziqiao_test__qun_2", kingdom = "qun",
   })
   player.serverplayer:setState(fk.Player_Robot)
   room:setPlayerProperty(player, "hp", 1)
@@ -369,43 +369,43 @@ local function triggerLuanchangWithGobletIn(room, player, area)
   lu.assertTrue(player:isKongcheng())
 
   -- 清空随机起手可能已经把樽送进弃牌堆，两例都显式摆放这张正式装备。
-  local goblet = assert(table.find(Fk.cards, function(card) return card.name == "qiao__xuehai_mowangzun" end))
+  local goblet = assert(table.find(Fk.cards, function(card) return card.name == "ziqiao__xuehai_mowangzun" end))
   room:moveCardTo(goblet.id, area, nil, fk.ReasonJustMove)
   lu.assertEquals(room:getCardArea(goblet.id), area)
   room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
   return goblet.id
 end
 
-function Testqiao_robot_limited_trigger:testLuanchangRetainsWhenGobletIsInDrawPile()
+function Testziqiao_robot_limited_trigger:testLuanchangRetainsWhenGobletIsInDrawPile()
   scenario(function(room, player)
     local id = triggerLuanchangWithGobletIn(room, player, Card.DrawPile)
     lu.assertEquals(player:usedSkillTimes(luanchang, Player.HistoryGame), 0)
-    lu.assertEquals(player:getMark("qiao_luanchang_active"), 0)
+    lu.assertEquals(player:getMark("ziqiao_luanchang_active"), 0)
     lu.assertEquals(room:getCardArea(id), Card.DrawPile)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testLuanchangEquipsGobletFromDiscardPile()
+function Testziqiao_robot_limited_trigger:testLuanchangEquipsGobletFromDiscardPile()
   scenario(function(room, player)
     local id = triggerLuanchangWithGobletIn(room, player, Card.DiscardPile)
     lu.assertEquals(player:usedSkillTimes(luanchang, Player.HistoryGame), 1)
-    lu.assertEquals(player:getMark("qiao_luanchang_active"), 1)
+    lu.assertEquals(player:getMark("ziqiao_luanchang_active"), 1)
     lu.assertEquals(room:getCardArea(id), Card.PlayerEquip)
     lu.assertEquals(room:getCardOwner(id).id, player.id)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testZongziRetainsWhenEnemyHasNoActionableCards()
+function Testziqiao_robot_limited_trigger:testZongziRetainsWhenEnemyHasNoActionableCards()
   scenario(function(room, player, _, enemy)
-    local skill = "qiao__skill_am_weishujin028_2"
+    local skill = "ziqiao__skill_am_weishujin028_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__am_weishujin028", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_heg__am_weishujin028", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(enemy, "hp", 2)
     for _ = 1, 3 do
-      local card = room:printCard("qiao__jink", Card.Heart, 5)
-      enemy:addToPile("qiao_quan", card.id, true, skill, player)
+      local card = room:printCard("ziqiao__jink", Card.Heart, 5)
+      enemy:addToPile("ziqiao_quan", card.id, true, skill, player)
     end
 
     room.logic:trigger(fk.TurnStart, enemy, { who = enemy })
@@ -414,22 +414,22 @@ function Testqiao_robot_limited_trigger:testZongziRetainsWhenEnemyHasNoActionabl
   end)
 end
 
-function Testqiao_robot_limited_trigger:testZongziRetainsForAFriendlyTurn()
+function Testziqiao_robot_limited_trigger:testZongziRetainsForAFriendlyTurn()
   scenario(function(room, player, friend, enemy)
-    local skill = "qiao__skill_am_weishujin028_2"
+    local skill = "ziqiao__skill_am_weishujin028_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__am_weishujin028", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_heg__am_weishujin028", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     T.installDualGenerals(room, friend, {
-      main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_test__qun_1", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     player.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(friend, "hp", 2)
     for _ = 1, 3 do
-      local card = room:printCard("qiao__jink", Card.Heart, 5)
-      friend:addToPile("qiao_quan", card.id, true, skill, player)
+      local card = room:printCard("ziqiao__jink", Card.Heart, 5)
+      friend:addToPile("ziqiao_quan", card.id, true, skill, player)
     end
-    give(room, friend, "qiao__slash")
+    give(room, friend, "ziqiao__slash")
 
     room.logic:trigger(fk.TurnStart, friend, { who = friend })
 
@@ -437,28 +437,28 @@ function Testqiao_robot_limited_trigger:testZongziRetainsForAFriendlyTurn()
   end)
 end
 
-function Testqiao_robot_limited_trigger:testZongziControlsEnemyTurnWithControllerRelations()
+function Testziqiao_robot_limited_trigger:testZongziControlsEnemyTurnWithControllerRelations()
   scenario(function(room, player, ally, enemy)
-    local skill = "qiao__skill_am_weishujin028_2"
+    local skill = "ziqiao__skill_am_weishujin028_2"
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__am_weishujin028", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_heg__am_weishujin028", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     -- The controlled enemy is wei; its ally (seat 2) is also wei, so the
     -- target's own AI would not attack it, while the qun controller does.
     T.installDualGenerals(room, ally, {
-      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     T.installDualGenerals(room, enemy, {
-      main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+      main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
     })
     room:setPlayerProperty(ally, "hp", 2)
     room:setPlayerProperty(enemy, "hp", 2)
     player.serverplayer:setState(fk.Player_Robot)
     for _ = 1, 3 do
-      local card = room:printCard("qiao__jink", Card.Heart, 5)
-      enemy:addToPile("qiao_quan", card.id, true, skill, player)
+      local card = room:printCard("ziqiao__jink", Card.Heart, 5)
+      enemy:addToPile("ziqiao_quan", card.id, true, skill, player)
     end
-    local slash = give(room, enemy, "qiao__slash")
+    local slash = give(room, enemy, "ziqiao__slash")
     room.current, enemy.phase = enemy, Player.Play
 
     local reply
@@ -477,7 +477,7 @@ function Testqiao_robot_limited_trigger:testZongziControlsEnemyTurnWithControlle
     lu.assertEquals(reply.targets, { ally.id })
     lu.assertEquals(ally.hp, 1)
     lu.assertIs(enemy.serverplayer, enemy._splayer)
-    lu.assertNil(require("packages.qiao.pkg.qiao_mode.ai.limited_trigger").controlledBy(enemy))
+    lu.assertNil(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_trigger").controlledBy(enemy))
   end)
 end
 
@@ -487,19 +487,19 @@ local function checkTanpi(clientIsTarget)
     local other = table.find(room.players, function(p) return p ~= client end)
     local player = clientIsTarget and other or client
     local enemy = clientIsTarget and client or other
-    local skill = "qiao__skill_jin039_2"
+    local skill = "ziqiao__skill_jin039_2"
     for _, actor in ipairs(room.players) do
       if actor ~= player then
         T.installDualGenerals(room, actor, {
-          main = "qiao_test__wei_1", deputy = "qiao_test__wei_2", kingdom = "wei",
+          main = "ziqiao_test__wei_1", deputy = "ziqiao_test__wei_2", kingdom = "wei",
         })
       end
     end
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__jin039", deputy = "qiao_test__jin_2", kingdom = "jin",
+      main = "ziqiao_heg__jin039", deputy = "ziqiao_test__jin_2", kingdom = "jin",
     })
     player.serverplayer:setState(fk.Player_Robot)
-    local material = give(room, enemy, "qiao__jink")
+    local material = give(room, enemy, "ziqiao__jink")
     room.current = enemy
     enemy.phase = Player.Play
     local hpBefore = player.hp
@@ -533,27 +533,27 @@ local function checkTanpi(clientIsTarget)
   end)
 end
 
-function Testqiao_robot_limited_trigger:testTanpiUsesTheFixedAreaAgainstEnemiesWithNoJinks()
+function Testziqiao_robot_limited_trigger:testTanpiUsesTheFixedAreaAgainstEnemiesWithNoJinks()
   checkTanpi(false)
 end
 
-function Testqiao_robot_limited_trigger:testTanpiOnlineTargetReceivesPrintedMaterial()
+function Testziqiao_robot_limited_trigger:testTanpiOnlineTargetReceivesPrintedMaterial()
   checkTanpi(true)
 end
 
-function Testqiao_robot_limited_trigger:testTanpiRetainsWhenTheAreaWouldHurtAllies()
+function Testziqiao_robot_limited_trigger:testTanpiRetainsWhenTheAreaWouldHurtAllies()
   scenario(function(room, player, friend, enemy)
-    local skill = "qiao__skill_jin039_2"
+    local skill = "ziqiao__skill_jin039_2"
     for _, actor in ipairs(room.players) do
       T.installDualGenerals(room, actor, {
-        main = "qiao_test__jin_1", deputy = "qiao_test__jin_2", kingdom = "jin",
+        main = "ziqiao_test__jin_1", deputy = "ziqiao_test__jin_2", kingdom = "jin",
       })
     end
     T.installDualGenerals(room, player, {
-      main = "qiao_heg__jin039", deputy = "qiao_test__jin_2", kingdom = "jin",
+      main = "ziqiao_heg__jin039", deputy = "ziqiao_test__jin_2", kingdom = "jin",
     })
     player.serverplayer:setState(fk.Player_Robot)
-    for _ = 1, 4 do give(room, friend, "qiao__jink") end
+    for _ = 1, 4 do give(room, friend, "ziqiao__jink") end
     local turn = GameEvent.Turn:create(TurnData:new(friend, "game_rule", {}))
     function turn:main()
       room:damage { from = enemy, to = player, damage = 1 }
@@ -565,4 +565,4 @@ function Testqiao_robot_limited_trigger:testTanpiRetainsWhenTheAreaWouldHurtAlli
   end)
 end
 
-return { name = "qiao_robot_limited_trigger" }
+return { name = "ziqiao_robot_limited_trigger" }

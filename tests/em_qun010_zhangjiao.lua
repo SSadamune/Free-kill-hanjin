@@ -4,10 +4,10 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local fixture = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqUseCard = require "ltk.core.request_type.use_card"
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_lord_qun"
-local P = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_qun"
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-local Ascension = require "packages.qiao.pkg.qiao_mode.rules.ascension"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_lord_qun"
+local P = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_qun"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+local Ascension = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
 local H = require "packages.hegemony.util"
 
 local function inRoom(fn)
@@ -33,12 +33,12 @@ end
 --- 记录雷杀的伤害属性；用于证明结果牌按正式雷杀结算。
 local function installThunderProbe()
   local seen = {}
-  local skel = fk.CreateSkill { name = "#qiao_test_tianbing_thunder" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_tianbing_thunder" }
   skel:addEffect(fk.DamageInflicted, {
     global = true,
     can_refresh = function(self, event, target, player, data)
       return target == player and data.card ~= nil
-        and data.card.name == "qiao__thunder__slash"
+        and data.card.name == "ziqiao__thunder__slash"
     end,
     on_refresh = function(self, event, target, player, data)
       seen[#seen + 1] = data.damageType
@@ -53,7 +53,7 @@ end
 --- 记录指定牌每次移动的去向区域；用于证明实体天兵实际离开旗牌堆。
 local function installMoveProbe(cardId)
   local areas = {}
-  local skel = fk.CreateSkill { name = "#qiao_test_tianbing_moves" }
+  local skel = fk.CreateSkill { name = "#ziqiao_test_tianbing_moves" }
   skel:addEffect(fk.AfterCardsMove, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -75,9 +75,9 @@ local function installMoveProbe(cardId)
   return areas
 end
 
---- 正式客户端的出牌请求类：由 qiao_heg_mode 的 board 注册。
-local function qiaoPlayCardClass()
-  local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+--- 正式客户端的出牌请求类：由 ziqiao_heg_mode 的 board 注册。
+local function ziqiaoPlayCardClass()
+  local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
   local client = board.client_klass:new(ClientInstance.client)
   return assert(client.request_handlers.PlayCard)
 end
@@ -93,7 +93,7 @@ local function clientUseReply(room, user, target, cardId)
     end
     lu.assertNotNil(me, "缺少使用者客户端副本")
     lu.assertNotNil(to, "缺少目标客户端副本")
-    local handler = qiaoPlayCardClass():new(me)
+    local handler = ziqiaoPlayCardClass():new(me)
     lu.assertTrue(handler:skillButtonValidity(P.ENTRY), "真实客户端应显示旗入口按钮")
     handler:selectSkill(P.ENTRY, { selected = true })
     lu.assertTrue(handler:cardValidity(cardId), "跨角色旗上的天兵应由真实客户端可点选")
@@ -110,23 +110,23 @@ local function clientUseReply(room, user, target, cardId)
   return reply
 end
 
-Testqiao_em_qun010_zhangjiao = {
-  setup = function() support.initQiaoRoom() end,
+Testziqiao_em_qun010_zhangjiao = {
+  setup = function() support.initZiqiaoRoom() end,
   tearDown = support.clearRoom,
 }
 
-Testqiao_em_qun010_zhangjiao_metadata = {}
+Testziqiao_em_qun010_zhangjiao_metadata = {}
 
-function Testqiao_em_qun010_zhangjiao_metadata:testDataFragment()
+function Testziqiao_em_qun010_zhangjiao_metadata:testDataFragment()
   local general = DATA.generals[1]
-  lu.assertEquals(general.id, "qiao_heg__em_qun010")
+  lu.assertEquals(general.id, "ziqiao_heg__em_qun010")
   lu.assertEquals(DATA.skillCount, 3)
-  lu.assertNotNil(Fk.generals["qiao_heg__em_qun010"], "正式将池尚未合入 EM(QUN010)")
-  lu.assertEquals(DATA.versions[1].normal, "qiao_heg__qun010")
-  lu.assertEquals(Fk:translate("qiao_em_qun010_tianbing"), "天兵", "天兵旗状态栏实际显示键应本地化")
+  lu.assertNotNil(Fk.generals["ziqiao_heg__em_qun010"], "正式将池尚未合入 EM(QUN010)")
+  lu.assertEquals(DATA.versions[1].normal, "ziqiao_heg__qun010")
+  lu.assertEquals(Fk:translate("ziqiao_em_qun010_tianbing"), "天兵", "天兵旗状态栏实际显示键应本地化")
 end
 
-function Testqiao_em_qun010_zhangjiao:testTianbingRefillRequiresQunPlayers()
+function Testziqiao_em_qun010_zhangjiao:testTianbingRefillRequiresQunPlayers()
   local room, owner, asked = FkTest.room, p(1), 0
   inRoom(function()
     fixture.installBlankGenerals(room, "wei")
@@ -138,7 +138,7 @@ function Testqiao_em_qun010_zhangjiao:testTianbingRefillRequiresQunPlayers()
     }, function()
       room.logic:trigger(fk.EventPhaseStart, owner, {phase = Player.Start})
       lu.assertEquals(asked, 0)
-      fixture.installDualGenerals(room, p(2), {main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun"})
+      fixture.installDualGenerals(room, p(2), {main = "ziqiao_test__qun_1", deputy = "ziqiao_test__qun_2", kingdom = "qun"})
       room.logic:trigger(fk.EventPhaseStart, owner, {phase = Player.Start})
     end)
   end)
@@ -146,7 +146,7 @@ function Testqiao_em_qun010_zhangjiao:testTianbingRefillRequiresQunPlayers()
   lu.assertEquals(P.count(owner), 1)
 end
 
-function Testqiao_em_qun010_zhangjiao:testTianbingCountAndLargePowerOverlay()
+function Testziqiao_em_qun010_zhangjiao:testTianbingCountAndLargePowerOverlay()
   local lord = p(1)
   inRoom(function()
     fixture.installBlankGenerals(FkTest.room, "qun")
@@ -162,7 +162,7 @@ end
 
 local function checkWendao(payment, armorArea)
   local room, me, other = FkTest.room, p(1), p(2)
-  local skill = Fk.skills["qiao__skill_em_qun010_3"]
+  local skill = Fk.skills["ziqiao__skill_em_qun010_3"]
   local finished = inRoom(function()
     fixture.installBlankGenerals(room, "qun")
     room:handleAddLoseSkills(me, skill.name, nil, false, true)
@@ -172,11 +172,11 @@ local function checkWendao(payment, armorArea)
     -- A copy dealt in the initial hand would otherwise be the first eligible
     -- Peace Spell, before the one whose move is under test.
     local existing = table.filter(room.discard_pile, function(id)
-      return Fk:getCardById(id).name == "qiao__peace_spell"
+      return Fk:getCardById(id).name == "ziqiao__peace_spell"
     end)
     if #existing > 0 then room:moveCardTo(existing, Card.Void, nil, fk.ReasonJustMove) end
-    local armor = room:printCard("qiao__peace_spell", Card.Heart, 3)
-    local cost = payment == "armor" and armor or room:printCard("qiao__jink", Card.Heart, 2)
+    local armor = room:printCard("ziqiao__peace_spell", Card.Heart, 3)
+    local cost = payment == "armor" and armor or room:printCard("ziqiao__jink", Card.Heart, 2)
     room:obtainCard(me, cost, false, fk.ReasonJustMove)
     if armorArea == "other" then room:obtainCard(other, armor, false, fk.ReasonJustMove) end
     if armorArea == "equip" then room:moveCardTo(armor, Card.PlayerEquip, me, fk.ReasonJustMove) end
@@ -197,27 +197,27 @@ local function checkWendao(payment, armorArea)
   lu.assertTrue(finished)
 end
 
-function Testqiao_em_qun010_zhangjiao:testWendaoPaysWithoutFindingArmor()
+function Testziqiao_em_qun010_zhangjiao:testWendaoPaysWithoutFindingArmor()
   checkWendao("jink", "other")
 end
 
-function Testqiao_em_qun010_zhangjiao:testWendaoRecoversArmorUsedFromHand()
+function Testziqiao_em_qun010_zhangjiao:testWendaoRecoversArmorUsedFromHand()
   checkWendao("armor", "hand")
 end
 
-function Testqiao_em_qun010_zhangjiao:testWendaoPaysEquippedArmorBeforeObtainingIt()
+function Testziqiao_em_qun010_zhangjiao:testWendaoPaysEquippedArmorBeforeObtainingIt()
   checkWendao("armor", "equip")
 end
 
-function Testqiao_em_qun010_zhangjiao:testWuxinRealPileChangesAndBigKingdomTies()
+function Testziqiao_em_qun010_zhangjiao:testWuxinRealPileChangesAndBigKingdomTies()
  local room=FkTest.room
  local owner=p(1)
  inRoom(function()
   fixture.installBlankGenerals(room,{"qun","qun","qun","wei","wei","wei","shu","shu"})
-  room:handleAddLoseSkills(owner,P.HONGFA .. "|qiao__skill_em_qun010_2",nil,false,true)
+  room:handleAddLoseSkills(owner,P.HONGFA .. "|ziqiao__skill_em_qun010_2",nil,false,true)
  end)
  local seen,ids={},nil
- fixture.withSkillRequests(room,"qiao__skill_em_qun010_2",{
+ fixture.withSkillRequests(room,"ziqiao__skill_em_qun010_2",{
   askToSkillInvoke=function() return true end,
   askToGuanxing=function(self,who,params)
    table.insert(seen,#params.cards)
@@ -235,7 +235,7 @@ function Testqiao_em_qun010_zhangjiao:testWuxinRealPileChangesAndBigKingdomTies(
  lu.assertEquals(P.physicalCounts(room).qun,3)
 end
 
-function Testqiao_em_qun010_zhangjiao:testTianbingCountsForSkillsAndKingdomSizeButNotGujun()
+function Testziqiao_em_qun010_zhangjiao:testTianbingCountsForSkillsAndKingdomSizeButNotGujun()
   local room, owner, other = FkTest.room, p(1), p(2)
   installBanner(owner, 1, { "qun", "wei", "shu", "wu", "han", "jin", "wei", "shu" })
   inRoom(function()
@@ -246,9 +246,9 @@ function Testqiao_em_qun010_zhangjiao:testTianbingCountsForSkillsAndKingdomSizeB
     lu.assertTrue(H.compareKingdomWith(owner, other, true))
     lu.assertEquals(Ascension.get_winner(nil, other), "")
 
-    local card = Fk:cloneCard("qiao__nullification")
+    local card = Fk:cloneCard("ziqiao__nullification")
     A.setCardEntries(card, { { condition = "gujun", effect = "draw" } })
-    local trick = Fk:cloneCard("qiao__duel")
+    local trick = Fk:cloneCard("ziqiao__duel")
     local response = { from = other, to = owner, card = trick }
     local use = UseCardData:new {
       from = owner, card = card, tos = {}, toCard = trick, responseToEvent = response, extra_data = {},
@@ -281,7 +281,7 @@ function Testqiao_em_qun010_zhangjiao:testTianbingCountsForSkillsAndKingdomSizeB
   end)
 end
 
-function Testqiao_em_qun010_zhangjiao:testPreHpLostSpendsOneTianbingToPreventWholeLoss()
+function Testziqiao_em_qun010_zhangjiao:testPreHpLostSpendsOneTianbingToPreventWholeLoss()
   local room = FkTest.room
   local owner = p(1)
   local ids = installBanner(owner, 3)
@@ -309,7 +309,7 @@ function Testqiao_em_qun010_zhangjiao:testPreHpLostSpendsOneTianbingToPreventWho
   lu.assertTrue(table.contains(owner:getPile(P.PILE), ids[3]))
 end
 
-function Testqiao_em_qun010_zhangjiao:testPreHpLostCancelSettlesLossNormally()
+function Testziqiao_em_qun010_zhangjiao:testPreHpLostCancelSettlesLossNormally()
   local room = FkTest.room
   local owner = p(1)
   local ids = installBanner(owner, 2)
@@ -328,13 +328,13 @@ function Testqiao_em_qun010_zhangjiao:testPreHpLostCancelSettlesLossNormally()
   end
 end
 
-function Testqiao_em_qun010_zhangjiao:testPreHpLostRejectsChoiceOutsidePile()
+function Testziqiao_em_qun010_zhangjiao:testPreHpLostRejectsChoiceOutsidePile()
   local room = FkTest.room
   local owner = p(1)
   installBanner(owner, 2)
   local outsider
   inRoom(function()
-    local card = room:printCard("qiao__jink", Card.Heart, 2)
+    local card = room:printCard("ziqiao__jink", Card.Heart, 2)
     room:obtainCard(owner, card, false, fk.ReasonJustMove)
     outsider = card.id
   end)
@@ -349,7 +349,7 @@ function Testqiao_em_qun010_zhangjiao:testPreHpLostRejectsChoiceOutsidePile()
   lu.assertEquals(room:getCardArea(outsider), Card.PlayerHand)
 end
 
-function Testqiao_em_qun010_zhangjiao:testDamageDoesNotConsumeTianbing()
+function Testziqiao_em_qun010_zhangjiao:testDamageDoesNotConsumeTianbing()
   local room = FkTest.room
   local owner = p(1)
   local ids = installBanner(owner, 2)
@@ -394,7 +394,7 @@ local function restoreAfterKingdomChanges(owner, count)
   end)
 end
 
-function Testqiao_em_qun010_zhangjiao:testNonHolderUsesTianbingImmediatelyAfterHongfaRestores()
+function Testziqiao_em_qun010_zhangjiao:testNonHolderUsesTianbingImmediatelyAfterHongfaRestores()
   local room = FkTest.room
   local owner, user, target = p(1), p(2), p(3)
   inRoom(function()
@@ -414,7 +414,7 @@ function Testqiao_em_qun010_zhangjiao:testNonHolderUsesTianbingImmediatelyAfterH
     })
   end)
   lu.assertNotNil(use, "真实请求应接受非持旗者的旗入口回包")
-  lu.assertEquals(use.card.name, "qiao__thunder__slash")
+  lu.assertEquals(use.card.name, "ziqiao__thunder__slash")
   lu.assertEquals(use.card.skillName, P.ENTRY)
   lu.assertEquals(Card:getIdList(use.card), { chosen })
   lu.assertTrue(table.contains(owner:getPile(P.PILE), chosen), "确认前实体天兵仍在旗上")
@@ -428,7 +428,7 @@ function Testqiao_em_qun010_zhangjiao:testNonHolderUsesTianbingImmediatelyAfterH
   lu.assertEquals(P.count(owner), 2)
 end
 
-function Testqiao_em_qun010_zhangjiao:testNewQunMemberRespondsImmediatelyAfterHongfaRestores()
+function Testziqiao_em_qun010_zhangjiao:testNewQunMemberRespondsImmediatelyAfterHongfaRestores()
   local room = FkTest.room
   local owner, user = p(1), p(3)
   local ids = restoreAfterKingdomChanges(owner, 2)
@@ -443,7 +443,7 @@ function Testqiao_em_qun010_zhangjiao:testNewQunMemberRespondsImmediatelyAfterHo
     })
   end)
   lu.assertNotNil(response, "非持旗者应能以旗上一张天兵响应打出")
-  lu.assertEquals(response.card.name, "qiao__thunder__slash")
+  lu.assertEquals(response.card.name, "ziqiao__thunder__slash")
   lu.assertEquals(Card:getIdList(response.card), { chosen })
   lu.assertTrue(table.contains(owner:getPile(P.PILE), chosen), "确认前实体天兵仍在旗上")
   inRoom(function() room:responseCard(response) end)
@@ -454,7 +454,7 @@ function Testqiao_em_qun010_zhangjiao:testNewQunMemberRespondsImmediatelyAfterHo
   lu.assertEquals(P.count(owner), 1)
 end
 
-function Testqiao_em_qun010_zhangjiao:testFlagEntryFollowsKingdomAndFlagLoss()
+function Testziqiao_em_qun010_zhangjiao:testFlagEntryFollowsKingdomAndFlagLoss()
   local room = FkTest.room
   local owner, member, outsider, other, preserved = p(1), p(2), p(5), p(3), p(4)
   local ids = installBanner(owner, 3,
@@ -470,7 +470,7 @@ function Testqiao_em_qun010_zhangjiao:testFlagEntryFollowsKingdomAndFlagLoss()
 
   local hand
   inRoom(function()
-    local card = room:printCard("qiao__jink", Card.Heart, 3)
+    local card = room:printCard("ziqiao__jink", Card.Heart, 3)
     room:obtainCard(other, card, false, fk.ReasonJustMove)
     hand = card.id
     room.current = other
@@ -485,7 +485,7 @@ function Testqiao_em_qun010_zhangjiao:testFlagEntryFollowsKingdomAndFlagLoss()
     lu.assertTrue(use:skillButtonValidity(P.ENTRY), "杀类请求应显示入口")
     use:_finish()
 
-    local play = qiaoPlayCardClass():new(me)
+    local play = ziqiaoPlayCardClass():new(me)
     lu.assertTrue(play:skillButtonValidity(P.ENTRY), "出牌阶段按钮应可用")
     play:selectSkill(P.ENTRY, { selected = true })
     lu.assertTrue(play:cardValidity(ids[1]), "旗上天兵可选")
@@ -505,7 +505,7 @@ function Testqiao_em_qun010_zhangjiao:testFlagEntryFollowsKingdomAndFlagLoss()
   inRoom(function()
     lu.assertNotNil(Fk.skills[P.ENTRY]:viewAs(other, { ids[3] }))
     -- 独立来源：先给 p4 另一份入口来源，再触发一次同步，旗只追加自己的来源。
-    local sourceSkel = fk.CreateSkill { name = "#qiao_test_tianbing_source" }
+    local sourceSkel = fk.CreateSkill { name = "#ziqiao_test_tianbing_source" }
     local source = sourceSkel:createSkill()
     Fk.skills[source.name] = source
     preserved:addSkill(P.ENTRY, source)
@@ -531,14 +531,14 @@ function Testqiao_em_qun010_zhangjiao:testFlagEntryFollowsKingdomAndFlagLoss()
   end)
 end
 
-function Testqiao_em_qun010_zhangjiao:testWuxinCountsLoneJadeSealHolder()
+function Testziqiao_em_qun010_zhangjiao:testWuxinCountsLoneJadeSealHolder()
   local room, lord, holder = FkTest.room, p(1), p(7)
   local seen
   inRoom(function()
     fixture.installBlankGenerals(room, {"qun","qun","qun","wei","wei","wu","shu","jin"})
-    local wuxin = "qiao__skill_em_qun010_2"
+    local wuxin = "ziqiao__skill_em_qun010_2"
     room:handleAddLoseSkills(lord, P.HONGFA .. "|" .. wuxin, nil, false, true)
-    local seal = room:printCard("qiao__jade_seal", Card.Heart, 2)
+    local seal = room:printCard("ziqiao__jade_seal", Card.Heart, 2)
     room:moveCardTo(seal, Card.PlayerEquip, holder, fk.ReasonJustMove)
     fixture.withSkillRequests(room, wuxin, {
       askToSkillInvoke = function() return true end,
@@ -551,7 +551,7 @@ function Testqiao_em_qun010_zhangjiao:testWuxinCountsLoneJadeSealHolder()
   lu.assertEquals(seen, 1)
 end
 
-function Testqiao_em_qun010_zhangjiao:testHongfaInvalidationAndLoss()
+function Testziqiao_em_qun010_zhangjiao:testHongfaInvalidationAndLoss()
   local room, lord, ally = FkTest.room, p(1), p(2)
   local finished = inRoom(function()
     fixture.installBlankGenerals(room, {"qun","qun","wei","wei","shu","wu","jin","han"})
@@ -580,4 +580,4 @@ function Testqiao_em_qun010_zhangjiao:testHongfaInvalidationAndLoss()
   lu.assertTrue(finished)
 end
 
-return { name = "qiao_em_qun010_zhangjiao" }, { name = "qiao_em_qun010_zhangjiao_metadata" }
+return { name = "ziqiao_em_qun010_zhangjiao" }, { name = "ziqiao_em_qun010_zhangjiao_metadata" }

@@ -1,5 +1,5 @@
 {
-  "runtime": "0.5.25",
+  "runtime": "0.5.28",
   "packages": [
     {
       "name": "utility",

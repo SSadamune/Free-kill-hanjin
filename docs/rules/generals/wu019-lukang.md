@@ -43,4 +43,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__wu019` / `qiao__skill_wu019_1`、`qiao__skill_wu019_2`，主将 `mainHpAdjust = -1`）。实现与专项测试见[陆抗实现页](../../development/implementation/generals/quan/wu019.md)。
+已正式接入权包（`ziqiao_heg__wu019` / `ziqiao__skill_wu019_1`、`ziqiao__skill_wu019_2`，主将 `mainHpAdjust = -1`）。实现与专项测试见[陆抗实现页](../../development/implementation/generals/quan/wu019.md)。

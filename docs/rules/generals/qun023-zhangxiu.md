@@ -51,4 +51,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__qun023` / `qiao__skill_qun023_1`、`qiao__skill_qun023_2`，客将势力：魏）及限一偏将【胡车儿】（`qiao_heg__retinue_hucheer` / `qiao__retinue_skill_hucheer`）。实现与专项测试见[张绣实现页](../../development/implementation/generals/quan/qun023.md)与[胡车儿实现页](../../development/implementation/generals/quan/retinue-hucheer.md)。
+已正式接入权包（`ziqiao_heg__qun023` / `ziqiao__skill_qun023_1`、`ziqiao__skill_qun023_2`，客将势力：魏）及限一偏将【胡车儿】（`ziqiao_heg__retinue_hucheer` / `ziqiao__retinue_skill_hucheer`）。实现与专项测试见[张绣实现页](../../development/implementation/generals/quan/qun023.md)与[胡车儿实现页](../../development/implementation/generals/quan/retinue-hucheer.md)。

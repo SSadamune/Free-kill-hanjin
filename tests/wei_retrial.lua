@@ -2,7 +2,7 @@
 -- 输入类请求（是否发动、选哪张牌）用测试桩，其余判定与打出流程均为真实实现。
 local support = __dofile("../../../tests/support/hegemony.lua")
 
-local SKILL = "qiao__skill_wei002_2"
+local SKILL = "ziqiao__skill_wei002_2"
 
 local function room() return FkTest.room end
 local function p(n) return room().players[n] end
@@ -36,9 +36,9 @@ local function give(player, name, suit, number)
   return id
 end
 
-Testqiao_wei_retrial = { setup = support.initQiaoRoom, tearDown = support.clearRoom }
+Testziqiao_wei_retrial = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
-function Testqiao_wei_retrial:testRealJudgeCompletesWithRespondedCard()
+function Testziqiao_wei_retrial:testRealJudgeCompletesWithRespondedCard()
   local p1, p2 = p(1), p(2)
   grant(p2, SKILL)
   clearHand(p2)
@@ -52,7 +52,7 @@ function Testqiao_wei_retrial:testRealJudgeCompletesWithRespondedCard()
     return { chosen }
   end
 
-  local judge = { who = p1, reason = "qiao_test_judge", pattern = "." }
+  local judge = { who = p1, reason = "ziqiao_test_judge", pattern = "." }
   local ok, err = pcall(function() inRoom(function() room():judge(judge) end) end)
   room().askToSkillInvoke, room().askToCards = oldInvoke, oldAsk
   assert(ok, err)
@@ -63,11 +63,11 @@ function Testqiao_wei_retrial:testRealJudgeCompletesWithRespondedCard()
   lu.assertFalse(table.contains(p2:getCardIds("h"), chosen))
 end
 
-function Testqiao_wei_retrial:testEquippedCardCanReplaceJudge()
+function Testziqiao_wei_retrial:testEquippedCardCanReplaceJudge()
   local p1, p2 = p(1), p(2)
   grant(p2, SKILL)
   clearHand(p2)
-  local chosen = give(p2, "qiao__chixiao_sword", Card.Spade, 6)
+  local chosen = give(p2, "ziqiao__chixiao_sword", Card.Spade, 6)
   inRoom(function()
     room():moveCardTo(chosen, Card.PlayerEquip, p2, fk.ReasonPut)
   end)
@@ -79,7 +79,7 @@ function Testqiao_wei_retrial:testEquippedCardCanReplaceJudge()
     return { chosen }
   end
 
-  local judge = { who = p1, reason = "qiao_test_judge", pattern = "." }
+  local judge = { who = p1, reason = "ziqiao_test_judge", pattern = "." }
   local ok, err = pcall(function() inRoom(function() room():judge(judge) end) end)
   room().askToSkillInvoke, room().askToCards = oldInvoke, oldAsk
   assert(ok, err)
@@ -89,7 +89,7 @@ function Testqiao_wei_retrial:testEquippedCardCanReplaceJudge()
   lu.assertFalse(table.contains(p2:getCardIds("e"), chosen))
 end
 
-function Testqiao_wei_retrial:testProhibitedCardCannotBePlayed()
+function Testziqiao_wei_retrial:testProhibitedCardCannotBePlayed()
   local p1, p2 = p(1), p(2)
   grant(p2, SKILL)
   clearHand(p2)
@@ -105,7 +105,7 @@ function Testqiao_wei_retrial:testProhibitedCardCannotBePlayed()
     lu.assertNotIsTrue(Exppattern:Parse(params.pattern):match(Fk:getCardById(chosen)))
     return { chosen }
   end
-  local judge = { who = p1, reason = "qiao_test_judge", pattern = "." }
+  local judge = { who = p1, reason = "ziqiao_test_judge", pattern = "." }
   local ok, err = pcall(function() inRoom(function() room():judge(judge) end) end)
   p2.prohibitResponse = oldProhibit
   room().askToSkillInvoke, room().askToCards = oldInvoke, oldAsk
@@ -116,4 +116,4 @@ function Testqiao_wei_retrial:testProhibitedCardCannotBePlayed()
   lu.assertTrue(table.contains(p2:getCardIds("h"), chosen))
 end
 
-return { name = "qiao_wei_retrial" }
+return { name = "ziqiao_wei_retrial" }

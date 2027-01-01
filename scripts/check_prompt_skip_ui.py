@@ -14,6 +14,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
 
@@ -42,7 +44,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import Fk
 import Fk.Components.Common
-import QiaoUi
+import ZiqiaoUi
 import LunarLtk
 
 Controls.ApplicationWindow {
@@ -53,7 +55,7 @@ Controls.ApplicationWindow {
   color: "#1B1612"
 
   property int dashboardId: 1
-  property var activePromptSkip: ({ id: "qiao__skill_shu067_1", label: "不再询问", targetId: 1 })
+  property var activePromptSkip: ({ id: "ziqiao__skill_shu067_1", label: "不再询问", targetId: 1 })
   property var ownStates: []
   property var otherStates: []
   property var events: []
@@ -67,7 +69,7 @@ Controls.ApplicationWindow {
     win.activePromptSkip = null;
     const targetId = info.targetId ?? win.dashboardId;
     win.events = win.events.concat([
-      "PushRequest:qiao_prompt_skip," + info.id + ",true," + targetId,
+      "PushRequest:ziqiao_prompt_skip," + info.id + ",true," + targetId,
       "UpdateRequestUI:Button:Cancel",
     ]);
     win.okCancelVisible = false;
@@ -79,9 +81,9 @@ Controls.ApplicationWindow {
 
   function setOptions(options) {
     win.ownStates = options.length ? [{
-      id: "qiao_interaction_settings", title: "交互设置", value: "",
+      id: "ziqiao_interaction_settings", title: "交互设置", value: "",
       description: "点击查看已开启的选项，取消勾选即可恢复询问。",
-      action: "qiao_interaction_settings", options: options,
+      action: "ziqiao_interaction_settings", options: options,
     }] : [];
   }
 
@@ -89,7 +91,7 @@ Controls.ApplicationWindow {
     id: settings
     dashboardId: win.dashboardId
     onResume: (skipId, seat) => {
-      win.events = win.events.concat(["PushRequest:qiao_prompt_skip," + skipId + ",false," + seat]);
+      win.events = win.events.concat(["PushRequest:ziqiao_prompt_skip," + skipId + ",false," + seat]);
       win.setOptions(win.ownStates[0].options.filter(o => o.id !== skipId));
     }
   }
@@ -100,8 +102,8 @@ Controls.ApplicationWindow {
   Item {
     id: dashboard
     x: 100; y: 160; width: 100; height: 50
-    SkillModel { id: debugSkill; name: "调试"; origName: "qiao_debug"; isActive: true; enabled: false }
-    SkillModel { id: wanglie; name: "往烈"; origName: "qiao__skill_shu067_1" }
+    SkillModel { id: debugSkill; name: "调试"; origName: "ziqiao_debug"; isActive: true; enabled: false }
+    SkillModel { id: wanglie; name: "往烈"; origName: "ziqiao__skill_shu067_1" }
     SkillArea {
       dataModel: DashboardModel { id: model }
       Component.onCompleted: model.skills = [wanglie, debugSkill]
@@ -111,7 +113,7 @@ Controls.ApplicationWindow {
     dashboard: dashboard
     onDebugRequested: ++win.debugOpens
     controls: ({seat: win.dashboardId, debug: [{id:"test"}], buttons: win.shown ? {
-      "qiao__skill_shu067_1": !!win.ownStates[0]?.options.some(o => o.id === wanglie.origName)
+      "ziqiao__skill_shu067_1": !!win.ownStates[0]?.options.some(o => o.id === wanglie.origName)
     } : {}})
     onChangeRequested: (skill, muted, seat) => {
       win.buttonEvents = win.buttonEvents.concat([[skill, muted, seat]]);
@@ -173,7 +175,7 @@ Controls.ApplicationWindow {
           states: win.ownStates
           interactive: true
           onActivated: entry => {
-            if (entry.action === "qiao_interaction_settings")
+            if (entry.action === "ziqiao_interaction_settings")
               settings.openFor(ownLabels, win.dashboardId);
           }
         }
@@ -350,16 +352,16 @@ def center_in_window(item):
 
 def extract_zip_qml(archive, target_dir):
     needed = {
-        "PromptMutedIcon.qml": "pkg/qiao_mode/qml/PromptMutedIcon.qml",
-        "PromptSkillButtons.qml": "pkg/qiao_mode/qml/PromptSkillButtons.qml",
-        "InteractionSettings.qml": "pkg/qiao_mode/qml/InteractionSettings.qml",
-        "PromptSkipButton.qml": "pkg/qiao_mode/qml/PromptSkipButton.qml",
-        "PortraitStatusLabels.qml": "pkg/qiao_mode/qml/PortraitStatusLabels.qml",
-        "PortraitStatusLabel.qml": "pkg/qiao_mode/qml/PortraitStatusLabel.qml",
+        "PromptMutedIcon.qml": "pkg/ziqiao_mode/qml/PromptMutedIcon.qml",
+        "PromptSkillButtons.qml": "pkg/ziqiao_mode/qml/PromptSkillButtons.qml",
+        "InteractionSettings.qml": "pkg/ziqiao_mode/qml/InteractionSettings.qml",
+        "PromptSkipButton.qml": "pkg/ziqiao_mode/qml/PromptSkipButton.qml",
+        "PortraitStatusLabels.qml": "pkg/ziqiao_mode/qml/PortraitStatusLabels.qml",
+        "PortraitStatusLabel.qml": "pkg/ziqiao_mode/qml/PortraitStatusLabel.qml",
     }
     with ZipFile(archive) as zf:
         names = set(zf.namelist())
-        prefix = "qiao/" if "qiao/init.lua" in names else ""
+        prefix = "ziqiao_hanjin/" if "ziqiao_hanjin/init.lua" in names else ""
         for out_name, rel in needed.items():
             member = prefix + rel
             assert member in names, f"Missing {member} in {archive}"
@@ -376,9 +378,7 @@ def run(archive, screenshot_dir=None):
         if families:
             libian_family = families[0]
 
-    core = RUNTIME / "packages/freekill-core"
-    if not (core / "Fk/Components/Common/MetroButton.qml").is_file():
-        core = RUNTIME
+    core = qml_core(RUNTIME)
 
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as tmp:
         work = Path(tmp)
@@ -438,13 +438,13 @@ def run(archive, screenshot_dir=None):
         write(effects + "LinearGradient.qml", "import QtQuick\nItem { property Item source; property Gradient gradient; "
               "Text { anchors.fill: parent; rightPadding: parent.source.rightPadding; text: parent.source.text; font: parent.source.font; color: '#FEF7C2' } }\n")
 
-        # Extract Qiao UI components directly from release ZIP
-        qiao_ui = work / "QiaoUi"
-        qiao_ui.mkdir(parents=True, exist_ok=True)
-        extract_zip_qml(archive, qiao_ui)
+        # Extract Ziqiao UI components directly from release ZIP
+        ziqiao_ui = work / "ZiqiaoUi"
+        ziqiao_ui.mkdir(parents=True, exist_ok=True)
+        extract_zip_qml(archive, ziqiao_ui)
         write(
-            "QiaoUi/qmldir",
-            "module QiaoUi\n"
+            "ZiqiaoUi/qmldir",
+            "module ZiqiaoUi\n"
             "PromptMutedIcon 1.0 PromptMutedIcon.qml\n"
             "PromptSkillButtons 1.0 PromptSkillButtons.qml\n"
             "InteractionSettings 1.0 InteractionSettings.qml\n"
@@ -462,14 +462,14 @@ def run(archive, screenshot_dir=None):
         assert engine.rootObjects(), "Failed to load offscreen Qt harness"
         win = engine.rootObjects()[0]
 
-        portrait = ROOT / "image/generals/qiao_heg__shu067.jpg"
+        portrait = ROOT / "image/generals/ziqiao_heg__shu067.jpg"
         if portrait.is_file():
             win.setProperty("portraitSource", portrait.as_uri())
 
         QTest.qWait(120)
 
         # 1. Verify bottom PromptSkipButton geometry, text, alignment, and screenshot before click
-        skip_btns = find_items(win.contentItem(), "qiaoPromptSkipButton")
+        skip_btns = find_items(win.contentItem(), "ziqiaoPromptSkipButton")
         ok_btns = find_items(win.contentItem(), "nativeOkButton")
         assert len(skip_btns) == 1 and skip_btns[0].isVisible(), "PromptSkipButton should be visible"
         skip_btn, ok_btn = skip_btns[0], ok_btns[0]
@@ -489,18 +489,18 @@ def run(archive, screenshot_dir=None):
         QTest.qWait(120)
         events = win.property("events").toVariant() if hasattr(win.property("events"), "toVariant") else list(win.property("events"))
         assert events == [
-            "PushRequest:qiao_prompt_skip,qiao__skill_shu067_1,true,1",
+            "PushRequest:ziqiao_prompt_skip,ziqiao__skill_shu067_1,true,1",
             "UpdateRequestUI:Button:Cancel",
         ], f"Unexpected events after skip click: {events}"
         assert not skip_btn.isVisible(), "PromptSkipButton should hide after click"
 
-        symbol = find_items(win.contentItem(), "qiaoPromptMuted")[0]
+        symbol = find_items(win.contentItem(), "ziqiaoPromptMuted")[0]
         assert symbol.isVisible(), "Skipping from the prompt must also mark the skill"
         assert symbol.x() >= 48, "The muted symbol must leave space for both characters"
         own_labels = find_items(win.contentItem(), "ownStatusLabels")[0]
         other_labels = find_items(win.contentItem(), "otherStatusLabels")[0]
-        own_tags = find_items(own_labels, "qiaoPortraitStatusLabel")
-        other_tags = find_items(other_labels, "qiaoPortraitStatusLabel")
+        own_tags = find_items(own_labels, "ziqiaoPortraitStatusLabel")
+        other_tags = find_items(other_labels, "ziqiaoPortraitStatusLabel")
         assert len(own_tags) == 1 and own_tags[0].isVisible(), "Own portrait should show 1 resume tag"
         assert len(other_tags) == 0, "Other/observer portrait must show 0 resume tags"
         resume_tag = own_tags[0]
@@ -519,9 +519,9 @@ def run(archive, screenshot_dir=None):
             QTest.qWait(140)
 
         def option(skill):
-            return find_items(win.contentItem(), "qiaoSkipOption_" + skill)[0]
+            return find_items(win.contentItem(), "ziqiaoSkipOption_" + skill)[0]
 
-        wanglie, fish = "qiao__skill_shu067_1", "yinyangfish_skill&"
+        wanglie, fish = "ziqiao__skill_shu067_1", "yinyangfish_skill&"
         win.setProperty("promptText", "你可弃一枚“阴阳鱼”，此回合手牌上限+2")
         win.setProperty("activePromptSkip", {"id": fish, "label": "手牌未溢出则不再询问", "targetId": 1})
         win.setProperty("okCancelVisible", True)
@@ -529,32 +529,32 @@ def run(archive, screenshot_dir=None):
         assert skip_btn.isVisible() and skip_btn.property("text") == "手牌未溢出则不再询问"
         assert skip_btn.mapToScene(QPointF(0, 0)).x() >= 0
         click(skip_btn)
-        events += [f"PushRequest:qiao_prompt_skip,{fish},true,1", "UpdateRequestUI:Button:Cancel"]
-        assert len(find_items(own_labels, "qiaoPortraitStatusLabel")) == 1
+        events += [f"PushRequest:ziqiao_prompt_skip,{fish},true,1", "UpdateRequestUI:Button:Cancel"]
+        assert len(find_items(own_labels, "ziqiaoPortraitStatusLabel")) == 1
         click(resume_tag)
         assert option(wanglie).property("checked") and option(fish).property("checked")
         if screenshot_dir:
             win.grabWindow().save(str(Path(screenshot_dir) / "03_interaction_settings.png"))
-        click(find_items(win.contentItem(), "qiaoSettingsClose")[0])
+        click(find_items(win.contentItem(), "ziqiaoSettingsClose")[0])
         click(resume_tag)
         win.setProperty("dashboardId", 2)
         QTest.qWait(140)
-        assert not find_items(win.contentItem(), "qiaoSkipOption_" + fish)
+        assert not find_items(win.contentItem(), "ziqiaoSkipOption_" + fish)
         win.setProperty("dashboardId", 1)
         click(resume_tag)
         click(option(wanglie))
-        assert not find_items(win.contentItem(), "qiaoSkipOption_" + wanglie)
+        assert not find_items(win.contentItem(), "ziqiaoSkipOption_" + wanglie)
         assert not symbol.isVisible(), "Unchecking in settings must restore the skill"
         assert option(fish).isVisible() and option(fish).property("checked")
         click(option(fish))
         assert win.property("events").toVariant() == events + [
-            f"PushRequest:qiao_prompt_skip,{wanglie},false,1",
-            f"PushRequest:qiao_prompt_skip,{fish},false,1",
+            f"PushRequest:ziqiao_prompt_skip,{wanglie},false,1",
+            f"PushRequest:ziqiao_prompt_skip,{fish},false,1",
         ]
-        assert not find_items(own_labels, "qiaoPortraitStatusLabel")
-        assert not find_items(win.contentItem(), "qiaoSkipOption_" + fish)
+        assert not find_items(own_labels, "ziqiaoPortraitStatusLabel")
+        assert not find_items(win.contentItem(), "ziqiaoSkipOption_" + fish)
 
-        button = find_items(win.contentItem(), "qiaoPromptToggle")[0]
+        button = find_items(win.contentItem(), "ziqiaoPromptToggle")[0]
         win.setProperty("shown", False)
         QTest.qWait(50)
         assert not button.isVisible()
@@ -562,30 +562,30 @@ def run(archive, screenshot_dir=None):
         QTest.qWait(50)
         click(button)
         assert symbol.isVisible(), "Native skill click must mute the prompt"
-        assert len(find_items(own_labels, "qiaoPortraitStatusLabel")) == 1
+        assert len(find_items(own_labels, "ziqiaoPortraitStatusLabel")) == 1
         if screenshot_dir:
             win.grabWindow().save(str(Path(screenshot_dir) / "04_skill_muted.png"))
-        click(find_items(own_labels, "qiaoPortraitStatusLabel")[0])
+        click(find_items(own_labels, "ziqiaoPortraitStatusLabel")[0])
         assert option(wanglie).property("checked")
-        click(find_items(win.contentItem(), "qiaoSettingsClose")[0])
+        click(find_items(win.contentItem(), "ziqiaoSettingsClose")[0])
         click(button)
         assert not symbol.isVisible()
-        assert not find_items(own_labels, "qiaoPortraitStatusLabel")
+        assert not find_items(own_labels, "ziqiaoPortraitStatusLabel")
         assert win.property("buttonEvents").toVariant() == [[wanglie, True, 1], [wanglie, False, 1]]
 
         win.setProperty("promptText", "复活：是否将体力回复至体力上限？")
-        win.setProperty("activePromptSkip", {"id": "qiao_debug_fuhuo", "label": "不再询问", "targetId": 1, "checkbox": True})
+        win.setProperty("activePromptSkip", {"id": "ziqiao_debug_fuhuo", "label": "不再询问", "targetId": 1, "checkbox": True})
         win.setProperty("okCancelVisible", True)
         QTest.qWait(100)
-        click(find_items(win.contentItem(), "qiaoDebugShortcut")[0])
+        click(find_items(win.contentItem(), "ziqiaoDebugShortcut")[0])
         assert win.property("debugOpens") == 1 and skip_btn.isVisible()
-        check = find_items(win.contentItem(), "qiaoPromptSkipCheck")[0]
+        check = find_items(win.contentItem(), "ziqiaoPromptSkipCheck")[0]
         assert check.isVisible()
         if screenshot_dir:
             win.grabWindow().save(str(Path(screenshot_dir) / "debug-skip.png"))
         click(check)
         assert win.property("events").toVariant()[-2:] == [
-            "PushRequest:qiao_prompt_skip,qiao_debug_fuhuo,true,1",
+            "PushRequest:ziqiao_prompt_skip,ziqiao_debug_fuhuo,true,1",
             "UpdateRequestUI:Button:Cancel",
         ]
 
@@ -598,7 +598,7 @@ def main():
     parser.add_argument("--screenshot-dir", help="Optional directory to save verification PNG screenshots")
     args = parser.parse_args()
     archive = Path(args.archive) if args.archive else max(
-        (ROOT / ".dev/dist").glob("qiao-*.zip"), key=lambda p: p.stat().st_mtime
+        (ROOT / ".dev/dist").glob("ziqiao_hanjin-*.zip"), key=lambda p: p.stat().st_mtime
     )
     run(archive, args.screenshot_dir)
 

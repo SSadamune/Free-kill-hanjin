@@ -4,10 +4,10 @@
 -- 3. 4 人及以下局限制君主升变/继位，首亮角色不获得先驱（主动技能授先驱不受影响）；
 -- 4. 阴阳鱼标记通用获得上限为 5 枚，且严格隔离于汉晋模式。
 local H = require "packages.hegemony.util"
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local Adaptation = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-local FaqRules = require "packages.qiao.pkg.qiao_mode.rules.faq_core_rules"
-local Dianhou = require "packages.qiao.pkg.qiao_mode.rules.dianhou"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Adaptation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+local FaqRules = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.faq_core_rules"
+local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
 local support = __dofile("../../../tests/support/hegemony.lua")
 local content = __dofile("../../../tests/support/ascension_content.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
@@ -35,7 +35,7 @@ local function cleanupRoom()
   end
 end
 
-local function createQiaoRoomWithPlayers(count, settings, mode)
+local function createZiqiaoRoomWithPlayers(count, settings, mode)
   local ids = {}
   local want = {}
   for i = 1, count do
@@ -66,7 +66,7 @@ local function createQiaoRoomWithPlayers(count, settings, mode)
   end
 
   return support.createRoom {
-    mode = mode or "qiao_heg_mode",
+    mode = mode or "ziqiao_heg_mode",
     realSelection = true,
     backend = backend,
     settings = settings,
@@ -75,8 +75,8 @@ end
 
 local function setupAllHidden(room, kingdom)
   for _, pl in ipairs(room.players) do
-    content.setupHidden(room, pl, "qiao_test__" .. kingdom .. "_1",
-      "qiao_test__" .. kingdom .. "_2", kingdom)
+    content.setupHidden(room, pl, "ziqiao_test__" .. kingdom .. "_1",
+      "ziqiao_test__" .. kingdom .. "_2", kingdom)
     room:setPlayerMark(pl, "_vanguard_gained", 0)
   end
 end
@@ -85,16 +85,16 @@ Testfaq_core_rules = {}
 Testfaq_core_rules.tearDown = cleanupRoom
 
 function Testfaq_core_rules:testRealDeathDoesNotAwardVictoryBeforeHiddenOverflow()
-  local room = createQiaoRoomWithPlayers(6)
+  local room = createZiqiaoRoomWithPlayers(6)
   local players = room.players
   local hidden = players[4]
   FkTest.runInRoom(function()
     for i = 1, 3 do
-      content.setupRevealed(room, players[i], "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+      content.setupRevealed(room, players[i], "ziqiao_test__qun_1", "ziqiao_test__qun_2", "qun")
     end
-    content.setupHidden(room, hidden, "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+    content.setupHidden(room, hidden, "ziqiao_test__qun_1", "ziqiao_test__qun_2", "qun")
     for i = 5, 6 do
-      content.setupRevealed(room, players[i], "qiao_test__shu_1", "qiao_test__shu_2", "shu")
+      content.setupRevealed(room, players[i], "ziqiao_test__shu_1", "ziqiao_test__shu_2", "shu")
     end
     room:killPlayer { who = players[6] }
     room:killPlayer { who = players[5] }
@@ -108,12 +108,12 @@ function Testfaq_core_rules:testRealDeathDoesNotAwardVictoryBeforeHiddenOverflow
 end
 
 function Testfaq_core_rules:testWinnerCountsDeadMembersAndAllUnresolvedSeats()
-  local room = createQiaoRoomWithPlayers(6)
+  local room = createZiqiaoRoomWithPlayers(6)
   local players = room.players
   FkTest.runInRoom(function()
-    content.setupRevealed(room, players[1], "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+    content.setupRevealed(room, players[1], "ziqiao_test__qun_1", "ziqiao_test__qun_2", "qun")
     for i = 2, 3 do
-      content.setupHidden(room, players[i], "qiao_test__qun_1", "qiao_test__qun_2", "qun")
+      content.setupHidden(room, players[i], "ziqiao_test__qun_1", "ziqiao_test__qun_2", "qun")
     end
     for i, kingdom in ipairs({ "qun", "wei", "shu" }) do
       local player = players[i + 3]
@@ -131,7 +131,7 @@ function Testfaq_core_rules:testWinnerCountsDeadMembersAndAllUnresolvedSeats()
 end
 
 function Testfaq_core_rules:testTenPlayerRevealOverflowAndBoundaries()
-  local room = createQiaoRoomWithPlayers(10)
+  local room = createZiqiaoRoomWithPlayers(10)
   local p = room.players
   local wildPromptCalls = 0
   local originalAskToChoice = room.askToChoice
@@ -182,7 +182,7 @@ function Testfaq_core_rules:testTenPlayerRevealOverflowAndBoundaries()
 end
 
 function Testfaq_core_rules:testTenPlayerPopulationBlocksAscensionAndLoyalty()
-  local room = createQiaoRoomWithPlayers(10)
+  local room = createZiqiaoRoomWithPlayers(10)
   local p = room.players
   FkTest.runInRoom(function()
     setupAllHidden(room, "wei")
@@ -243,7 +243,7 @@ function Testfaq_core_rules:testCollectionIgnoresRoomLuckAndStampsRedrawnCards()
 
   local room
   local ok, err = pcall(function()
-    room = createQiaoRoomWithPlayers(8, { luckTime = 1 })
+    room = createZiqiaoRoomWithPlayers(8, { luckTime = 1 })
   end)
   Request.ask = originalAsk
   Adaptation.stampCards = originalStampCards
@@ -279,9 +279,9 @@ function Testfaq_core_rules:testFreeModeSeatLuckFollowsRoomSetting()
       end
       return originalAsk(self, ...)
     end
-    local ok, err = pcall(createQiaoRoomWithPlayers, count, {
+    local ok, err = pcall(createZiqiaoRoomWithPlayers, count, {
       luckTime = baseLuck, [FaqRules.seatLuckSetting] = compensation,
-    }, "qiao_free_mode")
+    }, "ziqiao_free_mode")
     Request.ask = originalAsk
     assert(ok, err)
     cleanupRoom()
@@ -301,13 +301,13 @@ end
 
 function Testfaq_core_rules:testGameStartAwardsDianhouOnlyToEligibleSeats()
   for _, spec in ipairs({
-    { "qiao_free_mode", 8, FaqRules.seatDianhou, { 7, 8 } },
-    { "qiao_free_mode", 6, FaqRules.seatDianhou, {} },
-    { "qiao_free_mode", 7, FaqRules.seatLuckCard, {} },
-    { "qiao_heg_mode", 7, FaqRules.seatDianhou, {} },
+    { "ziqiao_free_mode", 8, FaqRules.seatDianhou, { 7, 8 } },
+    { "ziqiao_free_mode", 6, FaqRules.seatDianhou, {} },
+    { "ziqiao_free_mode", 7, FaqRules.seatLuckCard, {} },
+    { "ziqiao_heg_mode", 7, FaqRules.seatDianhou, {} },
   }) do
     local mode, count, compensation, expected = table.unpack(spec)
-    local room = createQiaoRoomWithPlayers(count, { _mode = { [FaqRules.seatLuckSetting] = compensation } }, mode)
+    local room = createZiqiaoRoomWithPlayers(count, { _mode = { [FaqRules.seatLuckSetting] = compensation } }, mode)
     FkTest.runInRoom(function()
       room.logic:trigger(fk.GameStart, room.players[1], {})
       for _, player in ipairs(room.players) do
@@ -329,7 +329,7 @@ function Testfaq_core_rules:testGameStartAwardsDianhouOnlyToEligibleSeats()
 end
 
 function Testfaq_core_rules:testDianhouConvertsThroughUseAndResponseRequests()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   local owner, target = room.players[1], room.players[2]
   FkTest.runInRoom(function()
     skillTest.installBlankGenerals(room, { "wei", "shu", "wu", "qun" })
@@ -338,7 +338,7 @@ function Testfaq_core_rules:testDianhouConvertsThroughUseAndResponseRequests()
     Dianhou.grant(room, owner)
     Dianhou.grant(room, target)
     clientRoom.run(room, function(players)
-      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
       local skill = Fk.skills[Dianhou.skill]
       local function check(player, command, data, name)
         local handler = client.request_handlers[command]:new(player, data)
@@ -355,28 +355,28 @@ function Testfaq_core_rules:testDianhouConvertsThroughUseAndResponseRequests()
         ClientInstance.current_request_handler, Fk.currentResponsePattern = previous, pattern
         if not ok then error(err, 0) end
       end
-      check(players[1], "PlayCard", nil, "qiao__slash")
-      check(players[2], "AskForResponseCard", { "", "jink", "", true, {} }, "qiao__jink")
+      check(players[1], "PlayCard", nil, "ziqiao__slash")
+      check(players[2], "AskForResponseCard", { "", "jink", "", true, {} }, "ziqiao__jink")
     end)
 
     local function reply(name, targets)
       return { card = { skill = Dianhou.skill, subcards = {} }, targets = targets, interaction_data = name }
     end
-    FkTest.setNextReplies(target, { reply("qiao__jink", {}) })
+    FkTest.setNextReplies(target, { reply("ziqiao__jink", {}) })
     local hp = target.hp
-    room:handleUseCardReply(owner, reply("qiao__slash", { target.id }))
+    room:handleUseCardReply(owner, reply("ziqiao__slash", { target.id }))
     lu.assertEquals(target.hp, hp)
     lu.assertEquals(owner:getMark(Dianhou.mark), 0)
     lu.assertEquals(target:getMark(Dianhou.mark), 0)
 
     Dianhou.grant(room, owner)
-    local wrongCard = room:handleUseCardReply(owner, reply("qiao__jink", {}), { pattern = "slash", is_response = true })
+    local wrongCard = room:handleUseCardReply(owner, reply("ziqiao__jink", {}), { pattern = "slash", is_response = true })
     lu.assertEquals(wrongCard, Dianhou.skill)
     lu.assertEquals(owner:getMark(Dianhou.mark), 1)
-    FkTest.setNextReplies(owner, { reply("qiao__slash", {}) })
+    FkTest.setNextReplies(owner, { reply("ziqiao__slash", {}) })
     local response = room:askToResponse(owner, { pattern = "slash", cancelable = true })
     lu.assertNotNil(response)
-    lu.assertEquals(response.card.name, "qiao__slash")
+    lu.assertEquals(response.card.name, "ziqiao__slash")
     lu.assertEquals(response.card:getColorString(), "nocolor")
     lu.assertEquals(response.card.subcards, {})
     room:responseCard(response)
@@ -410,9 +410,9 @@ function Testfaq_core_rules:testFreeModeUsesTwoRedrawsAndSixPlayerCollectionIgno
   end
 
   local ok1, err1 = pcall(function()
-    createQiaoRoomWithPlayers(8, {
+    createZiqiaoRoomWithPlayers(8, {
       luckTime = 1, [FaqRules.seatLuckSetting] = FaqRules.seatLuckCard,
-    }, "qiao_free_mode")
+    }, "ziqiao_free_mode")
   end)
   Request.ask = originalAsk
   assert(ok1, err1)
@@ -432,7 +432,7 @@ function Testfaq_core_rules:testFreeModeUsesTwoRedrawsAndSixPlayerCollectionIgno
     return originalAsk(self, ...)
   end
   local ok2, err2 = pcall(function()
-    createQiaoRoomWithPlayers(6, { luckTime = 1 })
+    createZiqiaoRoomWithPlayers(6, { luckTime = 1 })
   end)
   Request.ask = originalAsk
   assert(ok2, err2)
@@ -441,7 +441,7 @@ end
 
 function Testfaq_core_rules:testFourPlayerBlocksFirstShowVanguardAndLordAscension()
   -- 4 人局：单亮首亮不获先驱；主动技能授先驱不受影响；禁止君主普通升变与死亡继位
-  local room = createQiaoRoomWithPlayers(4)
+  local room = createZiqiaoRoomWithPlayers(4)
   local p = room.players
   FkTest.setNextReplies(p[1], { { "Cancel" } })
   FkTest.setRoomBreakpoint(p[1], "AskForOptions", function(data)
@@ -450,7 +450,7 @@ function Testfaq_core_rules:testFourPlayerBlocksFirstShowVanguardAndLordAscensio
   end)
   FkTest.runInRoom(function()
     setupAllHidden(room, "han")
-    content.setupHidden(room, p[1], "qiao_heg__han001", "qiao_test__han_2", "han")
+    content.setupHidden(room, p[1], "ziqiao_heg__han001", "ziqiao_test__han_2", "han")
     room:setBanner("all_kingdoms", { "han", "wei", "shu", "wu" })
     room:setTag("TheFirstToShowRewarded", nil)
 
@@ -462,8 +462,8 @@ function Testfaq_core_rules:testFourPlayerBlocksFirstShowVanguardAndLordAscensio
     lu.assertEquals(p[1].general, "anjiang", "4 人局不得触发普通君主升变")
     -- 死亡继位候选必须为空，直接调用 ascend(lord/succession) 亦被拒绝
     lu.assertNil(A.lord_candidate(room, p[1], "han"))
-    lu.assertFalse(A.ascend(room, p[1], "qiao_heg__em_han001", "han", { kind = "lord" }))
-    lu.assertFalse(A.ascend(room, p[1], "qiao_heg__em_han001", "han", { kind = "succession" }))
+    lu.assertFalse(A.ascend(room, p[1], "ziqiao_heg__em_han001", "han", { kind = "lord" }))
+    lu.assertFalse(A.ascend(room, p[1], "ziqiao_heg__em_han001", "han", { kind = "succession" }))
 
     -- 4 人局单亮首亮：记录首亮者但不给先驱标记
     p[1]:revealGeneral(false)
@@ -477,7 +477,7 @@ function Testfaq_core_rules:testFourPlayerBlocksFirstShowVanguardAndLordAscensio
   cleanupRoom()
 
   -- 4 人局双亮首亮同样不获先驱
-  local roomDual = createQiaoRoomWithPlayers(4)
+  local roomDual = createZiqiaoRoomWithPlayers(4)
   FkTest.runInRoom(function()
     setupAllHidden(roomDual, "wei")
     roomDual:setTag("TheFirstToShowRewarded", nil)
@@ -487,7 +487,7 @@ function Testfaq_core_rules:testFourPlayerBlocksFirstShowVanguardAndLordAscensio
   cleanupRoom()
 
   -- 5 人局对照：首亮正常获得先驱且允许君主升变
-  local room5 = createQiaoRoomWithPlayers(5)
+  local room5 = createZiqiaoRoomWithPlayers(5)
   FkTest.runInRoom(function()
     setupAllHidden(room5, "shu")
     room5:setTag("TheFirstToShowRewarded", nil)
@@ -498,7 +498,7 @@ function Testfaq_core_rules:testFourPlayerBlocksFirstShowVanguardAndLordAscensio
 end
 
 function Testfaq_core_rules:testYinyangFishUniversalCapAtFive()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   local p1 = room.players[1]
   FkTest.runInRoom(function()
     setupAllHidden(room, "wei")
@@ -536,7 +536,7 @@ local function useVanguard(room, owner, target, mark, canView)
   local name = mark == "wild" and "wild_skill&" or "vanguard_skill&"
   local reply
   clientRoom.run(room, function(players)
-    local board = Fk:getBoardGame("qiao_heg_mode")
+    local board = Fk:getBoardGame("ziqiao_heg_mode")
     local handler = board.client_klass:new(ClientInstance.client).request_handlers.PlayCard:new(players[owner.seat])
     handler.change = {}
     handler:setup()
@@ -579,7 +579,7 @@ local function useVanguard(room, owner, target, mark, canView)
 end
 
 function Testfaq_core_rules:testWildAndVanguardInSamePlayPhase()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   local owner, target = room.players[1], room.players[2]
   FkTest.runInRoom(function()
     skillTest.installBlankGenerals(room, {"wei", "shu", "wu", "qun"})
@@ -613,7 +613,7 @@ function Testfaq_core_rules:testWildAndVanguardInSamePlayPhase()
 end
 
 function Testfaq_core_rules:testRemovedHiddenGeneralDoesNotBlockVanguard()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   local owner, target = room.players[1], room.players[2]
   FkTest.runInRoom(function()
     skillTest.installBlankGenerals(room, {"wei", "shu", "wu", "qun"})
@@ -642,7 +642,7 @@ function Testfaq_core_rules:testModeIsolationInUpstreamHegemony()
 end
 
 function Testfaq_core_rules:testWildMarkerCanUseVanguardAfterRealVanguard()
-  local room = createQiaoRoomWithPlayers(5)
+  local room = createZiqiaoRoomWithPlayers(5)
   local p1 = room.players[1]
   FkTest.runInRoom(function()
     setupAllHidden(room, "wei")
@@ -662,7 +662,7 @@ function Testfaq_core_rules:testWildMarkerCanUseVanguardAfterRealVanguard()
 end
 
 function Testfaq_core_rules:testCompanionDirectOptionConfirmsWithoutCardOrTarget()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   local owner = room.players[1]
   FkTest.runInRoom(function()
     skillTest.installBlankGenerals(room, {"wei", "shu", "wu", "qun"})
@@ -672,7 +672,7 @@ function Testfaq_core_rules:testCompanionDirectOptionConfirmsWithoutCardOrTarget
     local before = owner:getHandcardNum()
     local reply
     clientRoom.run(room, function(players)
-      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
       local handler = client.request_handlers.PlayCard:new(players[1])
       handler:setup()
       handler:update("SkillButton", "companion_skill&", "click", { selected = true })
@@ -696,7 +696,7 @@ function Testfaq_core_rules:testCompanionDirectOptionConfirmsWithoutCardOrTarget
 end
 
 function Testfaq_core_rules:testWildPeachDoesNotUseThePrefilledVanguardTarget()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   local owner, hidden = room.players[1], room.players[2]
   FkTest.runInRoom(function()
     skillTest.installBlankGenerals(room, {"wei", "shu", "wu", "qun"})
@@ -707,7 +707,7 @@ function Testfaq_core_rules:testWildPeachDoesNotUseThePrefilledVanguardTarget()
     H.addHegMark(owner, "wild")
     local reply
     clientRoom.run(room, function(players)
-      local client = Fk:getBoardGame("qiao_heg_mode").client_klass:new(ClientInstance.client)
+      local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new(ClientInstance.client)
       local handler = client.request_handlers.PlayCard:new(players[1])
       handler:setup()
       handler:update("SkillButton", "wild_skill&", "click", { selected = true })

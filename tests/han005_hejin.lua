@@ -6,12 +6,12 @@ local client_room = __dofile("../../../tests/support/client_room.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 
-local MZ = "qiao__skill_han005_1"
-local GN = "qiao__skill_han005_2"
-local MARK = "@@qiao_skill_han005_2_source-noclear"
+local MZ = "ziqiao__skill_han005_1"
+local GN = "ziqiao__skill_han005_2"
+local MARK = "@@ziqiao_skill_han005_2_source-noclear"
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wei", "han" }
 
-Testqiao_han005 = {}
+Testziqiao_han005 = {}
 
 local function inRoom(fn)
   local result
@@ -84,8 +84,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       p:revealGeneral(false, true)
       p:revealGeneral(true, true)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       p.kingdom = kingdom
       room:setPlayerProperty(p, "kingdom", kingdom)
       room:setPlayerMark(p, "__heg_general", p.general)
@@ -94,29 +94,29 @@ local function initializeGenerals(room)
       room:setPlayerMark(p, "__heg_init_kingdom", kingdom)
       room:setPlayerMark(p, "__heg_wild", 0)
     end
-    room:changeHero(p1(), "qiao_heg__han005", true, false, false, false, false)
-    room:setPlayerMark(p1(), "__heg_general", "qiao_heg__han005")
+    room:changeHero(p1(), "ziqiao_heg__han005", true, false, false, false, false)
+    room:setPlayerMark(p1(), "__heg_general", "ziqiao_heg__han005")
     for _, p in ipairs(room.players) do p.hp = p.maxHp end
   end)
   return room
 end
 
 local function prepare()
-  return initializeGenerals(support.initQiaoRoom())
+  return initializeGenerals(support.initZiqiaoRoom())
 end
 
-Testqiao_han005.setup = function() prepare() end
-Testqiao_han005.tearDown = support.clearRoom
+Testziqiao_han005.setup = function() prepare() end
+Testziqiao_han005.tearDown = support.clearRoom
 
 -- 何进自己的手牌、其他角色的装备都不能用于支付〖谋诛〗。
-function Testqiao_han005:testMouzhuRequiresAnotherPlayersHandCard()
+function Testziqiao_han005:testMouzhuRequiresAnotherPlayersHandCard()
   local room = FkTest.room
   for _, p in ipairs(room.players) do clearCards(room, p) end
-  setHand(room, p1(), { { "qiao__jink" } })
+  setHand(room, p1(), { { "ziqiao__jink" } })
   inRoom(function()
     room.current = p1()
     p1().phase = Player.Play
-    local weapon = room:printCard("qiao__axe", Card.Diamond, 5)
+    local weapon = room:printCard("ziqiao__axe", Card.Diamond, 5)
     room:moveCardTo(weapon, Card.PlayerEquip, p2(), fk.ReasonJustMove, "test", nil, true)
   end)
   lu.assertFalse(inRoom(function() return Fk.skills[MZ]:canUse(p1()) end))
@@ -126,7 +126,7 @@ function Testqiao_han005:testMouzhuRequiresAnotherPlayersHandCard()
     lu.assertFalse(handler:skillButtonValidity(MZ))
     handler:_finish()
   end)
-  setHand(room, p3(), { { "qiao__slash" } })
+  setHand(room, p3(), { { "ziqiao__slash" } })
   lu.assertTrue(inRoom(function() return Fk.skills[MZ]:canUse(p1()) end))
   client_room.run(room, function(players)
     local handler = ReqPlayCard:new(players[1])
@@ -140,11 +140,11 @@ function Testqiao_han005:testMouzhuRequiresAnotherPlayersHandCard()
 end
 
 -- 选定后最后一张手牌已移走，即使还有别的合法目标，也须拒绝旧回包。
-function Testqiao_han005:testMouzhuStaleTargetCannotRevealOrSpendUse()
+function Testziqiao_han005:testMouzhuStaleTargetCannotRevealOrSpendUse()
   local room = FkTest.room
-  setHand(room, p1(), { { "qiao__jink" } })
-  setHand(room, p2(), { { "qiao__slash" } })
-  setHand(room, p3(), { { "qiao__jink" } })
+  setHand(room, p1(), { { "ziqiao__jink" } })
+  setHand(room, p2(), { { "ziqiao__slash" } })
+  setHand(room, p3(), { { "ziqiao__jink" } })
   local reply = FkTest.ReplyUseSkill(MZ, { p2() }, {})
   inRoom(function()
     room.current = p1()
@@ -153,7 +153,7 @@ function Testqiao_han005:testMouzhuStaleTargetCannotRevealOrSpendUse()
     p1():prelightSkill(Fk.skills[MZ], true)
   end)
   clearCards(room, p2())
-  FkTest.setNextReplies(p2(), { virtualUse(p3(), "qiao__slash") })
+  FkTest.setNextReplies(p2(), { virtualUse(p3(), "ziqiao__slash") })
   FkTest.setNextReplies(p3(), { "" })
   inRoom(function() room:handleUseCardReply(p1(), reply) end)
   lu.assertEquals(p1():usedSkillTimes(MZ, Player.HistoryPhase), 0)
@@ -161,10 +161,10 @@ function Testqiao_han005:testMouzhuStaleTargetCannotRevealOrSpendUse()
   lu.assertEquals(p3().hp, p3().maxHp)
 end
 
-function Testqiao_han005:testMouzhuConfirmsGiftBeforeRevealAndMovesAfterReveal()
+function Testziqiao_han005:testMouzhuConfirmsGiftBeforeRevealAndMovesAfterReveal()
   local room, owner, giver = FkTest.room, p1(), p2()
   setHand(room, owner, {})
-  local gift = setHand(room, giver, { { "qiao__slash" }, { "qiao__jink" } })[2]
+  local gift = setHand(room, giver, { { "ziqiao__slash" }, { "ziqiao__jink" } })[2]
   inRoom(function()
     room.current = owner
     owner.phase = Player.Play
@@ -191,19 +191,19 @@ function Testqiao_han005:testMouzhuConfirmsGiftBeforeRevealAndMovesAfterReveal()
     inRoom(function() room:handleUseCardReply(owner, FkTest.ReplyUseSkill(MZ, { giver }, {})) end)
   end)
   lu.assertEquals(atSelection, "anjiang")
-  lu.assertEquals(atTransfer, "qiao_heg__han005")
+  lu.assertEquals(atTransfer, "ziqiao_heg__han005")
   lu.assertIs(room:getCardOwner(gift), owner)
   lu.assertEquals(owner:usedSkillTimes(MZ, Player.HistoryPhase), 1)
 end
 
 -- 交出最后一张手牌后才空手，仍须按此时的手牌数使用牌。
-function Testqiao_han005:testMouzhuGivingLastHandCardStillLeadsToDuel()
+function Testziqiao_han005:testMouzhuGivingLastHandCardStillLeadsToDuel()
   local room = FkTest.room
   setHand(room, p1(), {})
-  local gift = setHand(room, p2(), { { "qiao__jink" } })[1]
+  local gift = setHand(room, p2(), { { "ziqiao__jink" } })[1]
   setHand(room, p3(), {})
   -- 强制交牌只有一个候选时自动选定，首个请求是使用牌。
-  FkTest.setNextReplies(p2(), { virtualUse(p3(), "qiao__duel") })
+  FkTest.setNextReplies(p2(), { virtualUse(p3(), "ziqiao__duel") })
   FkTest.setNextReplies(p3(), { "" })
   runPlayPhase(room, p1(), { FkTest.ReplyUseSkill(MZ, { p2() }, {}), "" })
   lu.assertIs(room:getCardOwner(gift), p1())
@@ -211,24 +211,24 @@ function Testqiao_han005:testMouzhuGivingLastHandCardStillLeadsToDuel()
   lu.assertEquals(p3().hp, p3().maxHp - 1)
 end
 
-function Testqiao_han005:testMouzhuGiveThenDifferentKingdomTargetNoDiscard()
+function Testziqiao_han005:testMouzhuGiveThenDifferentKingdomTargetNoDiscard()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
   setKingdom(room, p2(), "wei")
   setHand(room, p2(), {})
   local mine = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
   })
   local theirs = setHand(room, p3(), {
-    { "qiao__slash", Card.Club, 3 },
-    { "qiao__jink", Card.Diamond, 4 },
+    { "ziqiao__slash", Card.Club, 3 },
+    { "ziqiao__jink", Card.Diamond, 4 },
   })
 
   local equipment
   inRoom(function()
-    local weapon = room:printCard("qiao__axe", Card.Diamond, 5)
+    local weapon = room:printCard("ziqiao__axe", Card.Diamond, 5)
     room:moveCardTo(weapon, Card.PlayerEquip, p1(), fk.ReasonJustMove, "test", nil, true)
     equipment = weapon.id
     p1().phase = Player.Play
@@ -248,7 +248,7 @@ function Testqiao_han005:testMouzhuGiveThenDifferentKingdomTargetNoDiscard()
 
   FkTest.setNextReplies(p3(), {
     FkTest.ReplyChooseCards({ theirs[1] }),
-    virtualUse(p2(), "qiao__slash"),
+    virtualUse(p2(), "ziqiao__slash"),
   })
   FkTest.setNextReplies(p2(), { "" })
   runPlayPhase(room, p1(), {
@@ -263,7 +263,7 @@ function Testqiao_han005:testMouzhuGiveThenDifferentKingdomTargetNoDiscard()
   lu.assertEquals(#mine, 2)
 end
 
-function Testqiao_han005:testMouzhuSameKingdomTargetForcesDiscard()
+function Testziqiao_han005:testMouzhuSameKingdomTargetForcesDiscard()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p3(), "han")
@@ -275,12 +275,12 @@ function Testqiao_han005:testMouzhuSameKingdomTargetForcesDiscard()
   lu.assertNotEquals(p2().deputyGeneral, "anjiang")
   local p2Hp = p2().hp
   local mine = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__jink", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__jink", Card.Heart, 2 },
   })
   local theirs = setHand(room, p3(), {
-    { "qiao__slash", Card.Club, 3 },
-    { "qiao__jink", Card.Diamond, 4 },
+    { "ziqiao__slash", Card.Club, 3 },
+    { "ziqiao__jink", Card.Diamond, 4 },
   })
 
   local discardedAtTargeting
@@ -297,7 +297,7 @@ function Testqiao_han005:testMouzhuSameKingdomTargetForcesDiscard()
   })
   FkTest.setNextReplies(p3(), {
     FkTest.ReplyChooseCards({ theirs[1] }),
-    virtualUse(p2(), "qiao__slash"),
+    virtualUse(p2(), "ziqiao__slash"),
     FkTest.ReplyDiscard({ theirs[2] }),
   })
   FkTest.setNextReplies(p2(), { "" })
@@ -315,7 +315,7 @@ function Testqiao_han005:testMouzhuSameKingdomTargetForcesDiscard()
 end
 
 -- 在造成、受到两段各自结束前取值，不能只比对最终扣减的体力。
-function Testqiao_han005:testGounanAppliesAtEachMatchingDamageStage()
+function Testziqiao_han005:testGounanAppliesAtEachMatchingDamageStage()
   local room, killer, other = FkTest.room, p2(), p3()
   local caused, inflicted = {}, {}
   local function probe(values)
@@ -337,7 +337,7 @@ function Testqiao_han005:testGounanAppliesAtEachMatchingDamageStage()
     room:killPlayer { who = p1(), killer = killer }
     local function damage(from, to)
       room:damage {
-        from = from, to = to, damage = 1, card = Fk:cloneCard("qiao__slash"),
+        from = from, to = to, damage = 1, card = Fk:cloneCard("ziqiao__slash"),
         skillName = "test_gounan_stages",
       }
     end
@@ -351,7 +351,7 @@ function Testqiao_han005:testGounanAppliesAtEachMatchingDamageStage()
   lu.assertEquals(other.hp, 18)
 end
 
-function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExcluded()
+function Testziqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExcluded()
   local room = FkTest.room
   setKingdom(room, p1(), "han")
   setKingdom(room, p2(), "wei")
@@ -394,7 +394,7 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
     room:useCard {
       from = p2(),
       tos = { p3() },
-      card = Fk:cloneCard("qiao__slash", Card.Spade, 1),
+      card = Fk:cloneCard("ziqiao__slash", Card.Spade, 1),
     }
   end)
 
@@ -403,7 +403,7 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
     room:useCard {
       from = p3(),
       tos = { p2() },
-      card = Fk:cloneCard("qiao__slash", Card.Club, 2),
+      card = Fk:cloneCard("ziqiao__slash", Card.Club, 2),
     }
   end)
 
@@ -412,7 +412,7 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
     room:useCard {
       from = p3(),
       tos = { p2() },
-      card = Fk:cloneCard("qiao__fire__slash", Card.Heart, 3),
+      card = Fk:cloneCard("ziqiao__fire__slash", Card.Heart, 3),
     }
   end)
 
@@ -423,16 +423,16 @@ function Testqiao_han005:testGounanNormalSlashBothDirectionsAndAttributeSlashExc
 end
 
 
-function Testqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
+function Testziqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
   local room, zhu, tao = FkTest.room, p3(), p2()
   local enemy = room.players[4]
   for _, player in ipairs(room.players) do setKingdom(room, player, player == enemy and "wei" or "han") end
-  setHand(room, p1(), { { "qiao__jink" } })
-  local gift, kept = table.unpack(setHand(room, zhu, { { "qiao__lightning" }, { "qiao__peach" } }))
+  setHand(room, p1(), { { "ziqiao__jink" } })
+  local gift, kept = table.unpack(setHand(room, zhu, { { "ziqiao__lightning" }, { "ziqiao__peach" } }))
   setHand(room, tao, {})
   setHand(room, enemy, {})
   inRoom(function()
-    room:handleAddLoseSkills(zhu, "qiao__skill_han014_1", nil, false, true)
+    room:handleAddLoseSkills(zhu, "ziqiao__skill_han014_1", nil, false, true)
     zhu.ai.personalityAxes = nil
     zhu.serverplayer:setState(fk.Player_Robot)
     room:setPlayerProperty(zhu, "hp", 1)
@@ -443,14 +443,14 @@ function Testqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
   local makeReply = zhu.ai.makeReply
   function zhu.ai:makeReply()
     local result = makeReply(self)
-    if self.command == "AskForUseActiveSkill" and self.data[2] == "#qiao__skill_han005_1-use" then
+    if self.command == "AskForUseActiveSkill" and self.data[2] == "#ziqiao__skill_han005_1-use" then
       observed = result
     end
     return result
   end
   FkTest.setNextReplies(enemy, { "" })
   runPlayPhase(room, p1(), { FkTest.ReplyUseSkill(MZ, { zhu }, {}), "" })
-  lu.assertEquals(observed.interaction_data, "qiao__slash")
+  lu.assertEquals(observed.interaction_data, "ziqiao__slash")
   lu.assertEquals(observed.targets, { enemy.id })
   lu.assertEquals(enemy.hp, 2)
   lu.assertEquals(tao.hp, 1)
@@ -458,12 +458,12 @@ function Testqiao_han005:testMouzhuRobotUsesFirstSlashAgainstEnemy()
   lu.assertIs(room:getCardOwner(kept), zhu)
 end
 
-function Testqiao_han005:testOutcomeRankingComparesCancelWithTheSameCandidates()
-  local requests = require "packages.qiao.pkg.qiao_mode.ai.requests"
+function Testziqiao_han005:testOutcomeRankingComparesCancelWithTheSameCandidates()
+  local requests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
   local scores = { -6, -3 }
   lu.assertEquals(requests.bestOutcome(scores, function(value) return value end), -3)
   lu.assertNil(requests.bestOutcome(scores, function(value) return value end, 0))
   lu.assertEquals(requests.bestOutcome(scores, function(value) return value end, -4), -3)
 end
 
-return { name = "qiao_han005" }
+return { name = "ziqiao_han005" }

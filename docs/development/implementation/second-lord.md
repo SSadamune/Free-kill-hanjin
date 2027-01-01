@@ -6,23 +6,23 @@
 
 普通君主升变通过资格复核并公开新主将后，复用本体限定技的 `InvokeUltSkill` 动画入口，字幕显示「君主升变」。死亡继位及野心家效忠沿用各自入口。选将详情中的君主版链接来自正式版本登记，可查阅对应牌面技能。
 
-普通升变和死亡继位通过 `Ascension.allows_lord_ascension` 统一检查人数及房间规则，供选将标签、询问和实际执行复核。汉晋大合集默认开启，平行全时空默认自由选择，锁定势力国战沿用禁将方案。开启时跳过目标君主版的禁用检查，禁用时跳过升变询问。「仅开启初代君主」按 `Versions.register` 登记的正式常规君主数字编号取各势力的最小值。自由选择和野心家效忠通过 `room_general_bans.lua` 读取原始创房数据中的 `disabledGenerals` 和 `disabledPack`。FreeKill v0.5.25 将带非空白名单的分包禁用展开为逐将禁用。模式白名单和开局派生禁用继续在常规将池生效。
+普通升变和死亡继位通过 `Ascension.allows_lord_ascension` 统一检查人数及房间规则，供选将标签、询问和实际执行复核。汉晋大合集默认开启，平行全时空默认自由选择，锁定势力国战沿用禁将方案。开启时跳过目标君主版的禁用检查，禁用时跳过升变询问。「仅开启初代君主」按 `Versions.register` 登记的正式常规君主数字编号取各势力的最小值。自由选择和野心家效忠通过 `room_general_bans.lua` 读取原始创房数据中的 `disabledGenerals` 和 `disabledPack`。FreeKill v0.5.28 将带非空白名单的分包禁用展开为逐将禁用。模式白名单和开局派生禁用继续在常规将池生效。
 
 实现位置：
 
 | 内容 | 文件/接口 |
 | --- | --- |
-| 显式版本登记 | `pkg/qiao_mode/rules/general_versions.lua`：`Versions.register { normal, lord, loyalty }`、`lord_version`、`lord_kingdoms`、`is_lord`、`selectable` |
-| 升变通则 | `pkg/qiao_mode/rules/ascension.lua`：`pair_max_hp`、`population_blocks`、`ascend`、`flip_lord_for_death`、`death_succession`、`convert_to_wild`、`get_winner` |
-| 配将体力贡献 | `pkg/qiao_mode/rules/pair_hp.lua`：开局与 `ascension.pair_max_hp` 共用，包含应期修正；接线和专项见[配将体力说明](mode-rules.md#配将体力) |
-| 模式规则技能 | `pkg/qiao_mode/skills/ascension_rule.lua`：`fk.BeforeGameOverJudge` 死亡继位、`fk.GameOverJudge` 胜负 |
-| 模式接线 | `pkg/qiao_mode/mode.lua`：`winner_getter = Ascension.get_winner`；其余选将池逻辑由 `Versions.plan` → `Pool.resolve` 使用 |
+| 显式版本登记 | `pkg/ziqiao_mode/rules/general_versions.lua`：`Versions.register { normal, lord, loyalty }`、`lord_version`、`lord_kingdoms`、`is_lord`、`selectable` |
+| 升变通则 | `pkg/ziqiao_mode/rules/ascension.lua`：`pair_max_hp`、`population_blocks`、`ascend`、`flip_lord_for_death`、`death_succession`、`convert_to_wild`、`get_winner` |
+| 配将体力贡献 | `pkg/ziqiao_mode/rules/pair_hp.lua`：开局与 `ascension.pair_max_hp` 共用，包含应期修正；接线和专项见[配将体力说明](mode-rules.md#配将体力) |
+| 模式规则技能 | `pkg/ziqiao_mode/skills/ascension_rule.lua`：`fk.BeforeGameOverJudge` 死亡继位、`fk.GameOverJudge` 胜负 |
+| 模式接线 | `pkg/ziqiao_mode/mode.lua`：`winner_getter = Ascension.get_winner`；其余选将池逻辑由 `Versions.plan` → `Pool.resolve` 使用 |
 
 版本登记使用显式对应关系，不依赖同名替换或上游 `HegUtil.lordGenerals`。君主版程序名不得包含 `lord`，并且登记时设置 `general.is_lord`；这样可以避开上游 `new_hegemony_mode.lua` 死亡奖惩与 `hegemony_rule.lua` 明置处理中只按名字识别的君主特例，汉晋自己接管继位、转野和胜负。回合开始的两轮询问共用「国战规则」公开焦点、座位和读条时长，暗将与升变候选只发给操作玩家。死亡继位在 `fk.BeforeGameOverJudge` 执行，先于标准游戏结束判定，候选人按当前回合角色起逆时针询问并在提交时复核。
 
 首轮在原生操作区同一行显示可用的「君主升变」「明置＋主将名」「明置＋副将名」和「取消」。首轮选中一个动作且另一张仍可明置时，第二轮只显示「同时明置主将」或「同时明置副将」及「取消」。两轮收齐后执行，第二轮取消仅保留首轮选择。普通双亮走原生双亮结算，升变加亮副将走升变后明置副将的结算，双亮标记按升变后的组合判断。
 
-FreeKill v0.5.25 的机器人没有原生选项命令处理器。机器人无有效回包时沿用旧明置询问的随机兜底，从当前所有合法动作和取消中选一项。真人空回包按取消处理，公开焦点仍统一为国战规则。
+FreeKill v0.5.28 的机器人没有原生选项命令处理器。机器人无有效回包时沿用旧明置询问的随机兜底，从当前所有合法动作和取消中选一项。真人空回包按取消处理，公开焦点仍统一为国战规则。
 
 开局选将按版本登记、房间允许的势力及君主升变设置计算「可君主升变」提示。野心家原版有可配合效忠的候选副将时显示「效忠：魏蜀晋」等具体可效忠势力；势力按本局允许集合并与实际候选副将配对后取并集，全部不可用时不出标签。主副将选定后，标签只显示主将可效忠势力与已选副将可用势力的交集；无交集时隐藏。野心家牌的势力字与边框始终保持“野”和纯紫色，不按效忠版势力改绘。普通选将、同名替换和客将重抽共用分包角标上方的标签。珠联璧合沿用引擎的配对状态；上方候选牌只显示能与本局合法配将对象构成珠联的标记，下方已选框不按组合合法性过滤。同时适用时，升变标签在珠联璧合上方。局中询问检查当时的场上状态。
 
@@ -53,8 +53,8 @@ FreeKill v0.5.25 的机器人没有原生选项命令处理器。机器人无有
 - 君主在场不豁免超员；有君主的势力仍会因超员转为野心家。
 - 有君主与无君主采用相同的唯一势力胜负判定；覆盖势力人数超过全场人数一半的情况，以及常规势力与野心家并存、多个野心家并存和仅剩一个野心家的情况。
 - 六人局三名同势力角色已明置时，第四名同势力暗将将超员，游戏继续。两名暗将预期争用最后一个同势力名额时也继续游戏。
-- 真实 `qiao_heg__qun010` + 暗貂蝉普通升变：按 `actual_main` 清理旧普通将 fake/prelight，保留暗副将；弘法可用并实际授予黄巾天兵符，悟心/问道正常；独立同名实际来源不被清理。
-- 真实 `qiao_heg__shu001` 升变：章武作为国战君主技能实际进入技能来源；旧的普通仁德移除。
+- 真实 `ziqiao_heg__qun010` + 暗貂蝉普通升变：按 `actual_main` 清理旧普通将 fake/prelight，保留暗副将；弘法可用并实际授予黄巾天兵符，悟心/问道正常；独立同名实际来源不被清理。
+- 真实 `ziqiao_heg__shu001` 升变：章武作为国战君主技能实际进入技能来源；旧的普通仁德移除。
 - 普通孙权升变到君孙权时，嘉禾正式授予缘江烽火图，吴角色获得入口。将一张装备牌经入口置入后，持旗者攻击范围增加。用例同时验证失去嘉禾时撤回来源、入口与加成。
 - [#25 第 8 项](https://github.com/SSadamune/Free-kill-hanjin/issues/25#issuecomment-7030674295)缺少稳定复现场景。现有用例从正式孙权的暗置主将首回合进入真实升变询问并完成升变。
 

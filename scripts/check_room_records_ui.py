@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
@@ -21,8 +23,8 @@ from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 
 
-CAPTURE = """local Client = require "packages.qiao.pkg.qiao_mode.client"
-local Ltk = require "packages.freekill-core.ltk.client.util"
+CAPTURE = """local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
+local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 local function emit(method, rows)
   -- FreeKill's Windows console may use a locale encoding when stdout is piped.
   local payload = json.encode({ method = method, rows = rows })
@@ -51,7 +53,7 @@ function Client:discardCardsForDisplay()
 end
 local broadcast = Room.doBroadcastNotify
 function Room:doBroadcastNotify(cmd, data, ...)
-  if cmd == "QiaoPindianResult" then emit("result", data) end
+  if cmd == "ZiqiaoPindianResult" then emit("result", data) end
   return broadcast(self, cmd, data, ...)
 end
 return __dofile("../../../tests/room_records.lua")
@@ -119,9 +121,7 @@ def visible_items(root):
 
 def install_card_fixture(engine, directory):
     """Load the engine's card renderer and return the core QML directory."""
-    core = RUNTIME / "packages/freekill-core"
-    if not (core / "LunarLtk/Components/CardItem.qml").is_file():
-        core = RUNTIME
+    core = qml_core(RUNTIME)
     originals = {
         "LunarLtk/Components": ("CardItem",),
         "LunarLtk/Models": ("CardModel",),
@@ -156,7 +156,7 @@ QtObject {
   function createCardModel(id, props) {
     const card = cards[id];
     return Qt.createComponent("LunarLtk.Models", "CardModel").createObject(null,
-      Object.assign({cardId: id, extension: "qiao", picName: card.name}, card, props));
+      Object.assign({cardId: id, extension: "ziqiao_hanjin", picName: card.name}, card, props));
   }
 }
 """)
@@ -179,7 +179,7 @@ QtObject {{
   readonly property string cardSuitDir: cardDir + "suit"
   function searchBuiltinPic(folder, name) {{ return runtime + folder + name + ".png"; }}
   function getCardPicture(name) {{
-    return typeof name === "string" && name.startsWith("qiao__")
+    return typeof name === "string" && name.startsWith("ziqiao__")
       ? project + "/image/card/" + name + ".png"
       : cardDir + "unknown.png";
   }}
@@ -215,7 +215,7 @@ def run():
     install_card_fixture(engine, Path(fixture.name))
     warnings = []
     engine.warnings.connect(lambda errors: warnings.extend(error.toString() for error in errors))
-    url = QUrl.fromLocalFile(str(ROOT / "pkg/qiao_mode/qml/RoomPanelCheck.qml"))
+    url = QUrl.fromLocalFile(str(ROOT / "pkg/ziqiao_mode/qml/RoomPanelCheck.qml"))
     engine.loadData(WINDOW.encode(), url)
     assert engine.rootObjects(), warnings
     window = engine.rootObjects()[0]

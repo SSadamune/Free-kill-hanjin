@@ -1,13 +1,13 @@
 -- WU020 徐盛：疑城延迟弃牌、破军移出/回合末回归真实主流程。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local Pojun = require "packages.qiao.pkg.qiao_mode.rules.pojun"
+local Pojun = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.pojun"
 
-local XUSHENG = "qiao_heg__wu020"
-local YICHENG = "qiao__skill_wu020_1"
-local POJUN = "qiao__skill_wu020_2"
-local DELAY = "qiao__skill_wu020_1-delay"
-local USE_EQUIP = "qiao__skill_wu020_1-use"
+local XUSHENG = "ziqiao_heg__wu020"
+local YICHENG = "ziqiao__skill_wu020_1"
+local POJUN = "ziqiao__skill_wu020_2"
+local DELAY = "ziqiao__skill_wu020_1-delay"
+local USE_EQUIP = "ziqiao__skill_wu020_1-use"
 
 local function inRoom(fn)
   local result
@@ -33,10 +33,10 @@ local function clear(player)
   end
 end
 
-Testqiao_wu020_xusheng = {
+Testziqiao_wu020_xusheng = {
   setup = function()
     Fk.currentResponsePattern = nil
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function()
       skill_test.installBlankGenerals(room, {
         "wu", "wu", "wu", "wu", "qun", "qun", "qun", "qun",
@@ -55,15 +55,15 @@ Testqiao_wu020_xusheng = {
   end,
 }
 
-function Testqiao_wu020_xusheng:testYichengDrawsThenDelayedDiscard()
+function Testziqiao_wu020_xusheng:testYichengDrawsThenDelayedDiscard()
   local room, player, ally, source = FkTest.room, p(1), p(2), p(3)
-  local slash = give(source, "qiao__slash", Card.Spade, 2)
-  local spare = give(ally, "qiao__slash", Card.Heart, 3)
+  local slash = give(source, "ziqiao__slash", Card.Spade, 2)
+  local spare = give(ally, "ziqiao__slash", Card.Heart, 3)
   local choices
   inRoom(function()
     room.current = source
     player:revealGeneral(false)
-    room:moveCardTo(room:printCard("qiao__slash", Card.Club, 7), Card.DrawPile)
+    room:moveCardTo(room:printCard("ziqiao__slash", Card.Club, 7), Card.DrawPile)
     FkTest.setRoomBreakpoint(ally, "AskForChoices", function(data)
       if data[5] == YICHENG then
         choices = { data[1], data[2] }
@@ -84,17 +84,17 @@ function Testqiao_wu020_xusheng:testYichengDrawsThenDelayedDiscard()
   end)
   lu.assertEquals(choices, { { DELAY }, { DELAY, USE_EQUIP } })
   lu.assertTrue(table.contains(ally:getCardIds("h"), spare))
-  local jingce = "qiao__skill_wei032_1"
+  local jingce = "ziqiao__skill_wei032_1"
   local orderChoices, heldSpareAtJingce
   inRoom(function()
     room:handleAddLoseSkills(ally, jingce, nil, false, true)
     ally.hp = 1
-    room.logic:trigger(fk.AfterCardUseDeclared, ally, { card = Fk:cloneCard("qiao__slash") })
+    room.logic:trigger(fk.AfterCardUseDeclared, ally, { card = Fk:cloneCard("ziqiao__slash") })
   end)
-  skill_test.withSkillRequests(room, "qiao__wu020_yicheng_rule", {
+  skill_test.withSkillRequests(room, "ziqiao__wu020_yicheng_rule", {
     askToDiscard = function(self, who, params, original)
-      if params.skill_name == "qiao__wu020_yicheng_rule" then
-        self:throwCard({ spare }, "qiao__wu020_yicheng_rule", who, who)
+      if params.skill_name == "ziqiao__wu020_yicheng_rule" then
+        self:throwCard({ spare }, "ziqiao__wu020_yicheng_rule", who, who)
         return { spare }
       end
       return original(self, who, params)
@@ -129,12 +129,12 @@ local function checkYichengUsesEquipment(fromOx)
   local equip
   inRoom(function()
     room.current = source
-    equip = room:printCard("qiao__qinggang_sword", Card.Spade, 6)
+    equip = room:printCard("ziqiao__qinggang_sword", Card.Spade, 6)
     if fromOx then
-      local ox = room:printCard("qiao__wooden_ox", Card.Diamond, 5)
+      local ox = room:printCard("ziqiao__wooden_ox", Card.Diamond, 5)
       room:moveCardTo(ox, Card.PlayerEquip, ally, fk.ReasonJustMove, "test")
       ally:addToPile("$sa_carriage", equip.id, false, "test")
-      room:moveCardTo(room:printCard("qiao__slash", Card.Club, 7), Card.DrawPile)
+      room:moveCardTo(room:printCard("ziqiao__slash", Card.Club, 7), Card.DrawPile)
     else
       room:moveCardTo(equip, Card.DrawPile)
     end
@@ -148,25 +148,25 @@ local function checkYichengUsesEquipment(fromOx)
     skill_test.withSkillRequests(room, YICHENG, {
       askToSkillInvoke = function() return true end,
     }, function()
-      room:useCard { from = source, tos = { ally }, card = Fk:cloneCard("qiao__slash") }
+      room:useCard { from = source, tos = { ally }, card = Fk:cloneCard("ziqiao__slash") }
     end)
   end)
   lu.assertEquals(room:getCardArea(equip.id), Card.PlayerEquip)
   lu.assertIs(room:getCardOwner(equip.id), ally)
-  lu.assertEquals(#(room:getTag("qiao_wu020_yicheng_pending") or {}), 0)
+  lu.assertEquals(#(room:getTag("ziqiao_wu020_yicheng_pending") or {}), 0)
 end
 
-function Testqiao_wu020_xusheng:testYichengCanUseDrawnEquipment()
+function Testziqiao_wu020_xusheng:testYichengCanUseDrawnEquipment()
   checkYichengUsesEquipment(false)
 end
 
-function Testqiao_wu020_xusheng:testYichengCanUseOnlyEquipmentUnderWoodenOx()
+function Testziqiao_wu020_xusheng:testYichengCanUseOnlyEquipmentUnderWoodenOx()
   checkYichengUsesEquipment(true)
 end
 
-function Testqiao_wu020_xusheng:testPojunDoesNotAskAgainstUndeterminedTarget()
+function Testziqiao_wu020_xusheng:testPojunDoesNotAskAgainstUndeterminedTarget()
   local room, owner, target = FkTest.room, p(1), p(5)
-  local hand = give(target, "qiao__slash")
+  local hand = give(target, "ziqiao__slash")
   local asks = 0
   inRoom(function()
     target:hideGeneral(false)
@@ -175,15 +175,15 @@ function Testqiao_wu020_xusheng:testPojunDoesNotAskAgainstUndeterminedTarget()
     skill_test.withSkillRequests(room, POJUN, {
       askToSkillInvoke = function() asks = asks + 1; return false end,
     }, function()
-      room:useCard { from = owner, tos = { target }, card = Fk:cloneCard("qiao__slash") }
+      room:useCard { from = owner, tos = { target }, card = Fk:cloneCard("ziqiao__slash") }
     end)
   end)
   lu.assertEquals(asks, 0)
   lu.assertTrue(table.contains(target:getCardIds("h"), hand))
 end
 
-function Testqiao_wu020_xusheng:testRestrictedObserverGetsPublicLogOnly()
-  local visibility = require "packages.qiao.pkg.qiao_mode.rules.card_visibility"
+function Testziqiao_wu020_xusheng:testRestrictedObserverGetsPublicLogOnly()
+  local visibility = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_visibility"
   local function receiver()
     return {getState = function() return fk.Player_Online end,
       doNotify = function(self, command, bytes) self.cards = cbor.decode(bytes).card end}
@@ -199,9 +199,9 @@ end
 
 local function checkPojunAtTurnEnd(targetDies)
   local room, player, target = FkTest.room, p(1), p(2)
-  local slash = give(player, "qiao__slash", Card.Spade, 2)
-  local first = give(target, "qiao__jink", Card.Heart, 3)
-  local second = give(target, "qiao__jink", Card.Club, 4)
+  local slash = give(player, "ziqiao__slash", Card.Spade, 2)
+  local first = give(target, "ziqiao__jink", Card.Heart, 3)
+  local second = give(target, "ziqiao__jink", Card.Club, 4)
   inRoom(function()
     room.current = player
     player.phase = Player.Play
@@ -231,7 +231,7 @@ local function checkPojunAtTurnEnd(targetDies)
   local returnedLabel
   local sendLog = room.sendLog
   room.sendLog = function(self, log, ...)
-    if log.type == "#InvokeSkill" and log.arg == "qiao__wu020_pojun_rule" then
+    if log.type == "#InvokeSkill" and log.arg == "ziqiao__wu020_pojun_rule" then
       returnedLabel = Fk:translate(log.arg, "zh_CN")
     end
     return sendLog(self, log, ...)
@@ -249,32 +249,32 @@ local function checkPojunAtTurnEnd(targetDies)
   lu.assertEquals(target:getMark(Pojun.COUNT), 0)
 end
 
-function Testqiao_wu020_xusheng:testPojunRemovesCardsAndReturnsAtTurnEnd()
+function Testziqiao_wu020_xusheng:testPojunRemovesCardsAndReturnsAtTurnEnd()
   checkPojunAtTurnEnd(false)
 end
 
-function Testqiao_wu020_xusheng:testPojunDiscardsPubliclyIfTargetDies()
+function Testziqiao_wu020_xusheng:testPojunDiscardsPubliclyIfTargetDies()
   checkPojunAtTurnEnd(true)
 end
 
-function Testqiao_wu020_xusheng:testPojunReturnedNullificationCanRespondUnlessGufenRestrictsIt()
+function Testziqiao_wu020_xusheng:testPojunReturnedNullificationCanRespondUnlessGufenRestrictsIt()
   local room, attacker, yang = FkTest.room, p(1), p(2)
   local ids = {}
   inRoom(function()
     skill_test.installDualGenerals(room, yang, {
-      main = "qiao_heg__shu091", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shu091", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     skill_test.installDualGenerals(room, p(3), {
-      main = "qiao_test__shu_3", deputy = "qiao_test__shu_4", kingdom = "shu",
+      main = "ziqiao_test__shu_3", deputy = "ziqiao_test__shu_4", kingdom = "shu",
     })
-    local weapon = room:printCard("qiao__dragon_phoenix", Card.Spade, 2)
+    local weapon = room:printCard("ziqiao__dragon_phoenix", Card.Spade, 2)
     room:moveCardTo(weapon, Card.PlayerEquip, attacker, fk.ReasonPut)
     room.current = attacker
     attacker.phase = Player.Play
   end)
-  local slash = give(attacker, "qiao__slash", Card.Spade, 2)
-  local black = give(yang, "qiao__nullification", Card.Spade, 11)
-  local diamond = give(yang, "qiao__guozhan__nullification", Card.Diamond, 12)
+  local slash = give(attacker, "ziqiao__slash", Card.Spade, 2)
+  local black = give(yang, "ziqiao__nullification", Card.Spade, 11)
+  local diamond = give(yang, "ziqiao__guozhan__nullification", Card.Diamond, 12)
   skill_test.withSkillRequests(room, POJUN, {
     askToSkillInvoke = function() return true end,
     askToChooseCards = function() return { black, diamond } end,
@@ -299,4 +299,4 @@ function Testqiao_wu020_xusheng:testPojunReturnedNullificationCanRespondUnlessGu
   lu.assertEquals(result.card.id, black)
 end
 
-return { name = "qiao_wu020_xusheng" }
+return { name = "ziqiao_wu020_xusheng" }

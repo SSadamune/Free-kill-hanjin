@@ -1,24 +1,24 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skillTest = __dofile("../../../tests/support/skill_test.lua")
-local Client = require "packages.qiao.pkg.qiao_mode.client"
-local Ltk = require "packages.freekill-core.ltk.client.util"
+local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
+local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 
-Fk:loadTranslationTable { ["@qiao_test_discard_public"] = "测试标记" }
+Fk:loadTranslationTable { ["@ziqiao_test_discard_public"] = "测试标记" }
 
-Testqiao_room_records = {
+Testziqiao_room_records = {
   setup = function()
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     FkTest.runInRoom(function() skillTest.installBlankGenerals(room, "han") end)
   end,
   tearDown = support.clearRoom,
 }
 
-function Testqiao_room_records:testDiscardTracksMovesAndShuffle()
+function Testziqiao_room_records:testDiscardTracksMovesAndShuffle()
   local room = FkTest.room
   local sword, peach
   FkTest.runInRoom(function()
-    sword = room:printCard("qiao__chixiao_sword", Card.Heart, 9)
-    peach = room:printCard("qiao__peach", Card.Diamond, 3)
+    sword = room:printCard("ziqiao__chixiao_sword", Card.Heart, 9)
+    peach = room:printCard("ziqiao__peach", Card.Diamond, 3)
     room:moveCardTo({ sword.id, peach.id }, Card.DiscardPile, nil, fk.ReasonPut, "test", nil, true)
   end)
   FkTest.runInClient(function()
@@ -41,17 +41,17 @@ function Testqiao_room_records:testDiscardTracksMovesAndShuffle()
   FkTest.runInClient(function() lu.assertEquals(Client.discardCardsForDisplay(ClientInstance), {}) end)
 end
 
-function Testqiao_room_records:testDiscardDistinguishesBothClubFourSlashes()
+function Testziqiao_room_records:testDiscardDistinguishesBothClubFourSlashes()
   local room = FkTest.room
   local ids = {}
   FkTest.runInRoom(function()
-    for _, card in ipairs(Fk.packages.qiao_cards.cards) do
-      if card.name == "qiao__slash" and card.suit == Card.Club and card.number == 4 then
+    for _, card in ipairs(Fk.packages.ziqiao_cards.cards) do
+      if card.name == "ziqiao__slash" and card.suit == Card.Club and card.number == 4 then
         table.insert(ids, card.id)
       end
     end
     room:moveCardTo(ids, Card.DiscardPile, nil, fk.ReasonPut, "test", nil, true)
-    room:setCardMark(Fk:getCardById(ids[1]), "@qiao_test_discard_public", 1)
+    room:setCardMark(Fk:getCardById(ids[1]), "@ziqiao_test_discard_public", 1)
   end)
   FkTest.runInClient(function()
     local marks = {}
@@ -62,25 +62,25 @@ function Testqiao_room_records:testDiscardDistinguishesBothClubFourSlashes()
         for _, mark in ipairs(row.markFallbacks) do marks[mark.k] = mark.v end
       end
     end
-    lu.assertNotNil(marks["@qiao_adaptation_1_kongchao"])
-    lu.assertNotNil(marks["@qiao_adaptation_1_gujun"])
+    lu.assertNotNil(marks["@ziqiao_adaptation_1_kongchao"])
+    lu.assertNotNil(marks["@ziqiao_adaptation_1_gujun"])
     lu.assertNotNil(table.find(Ltk:getCardData(ids[1]).mark, function(mark)
-      return mark.k == "@qiao_test_discard_public" and mark.v == 1
+      return mark.k == "@ziqiao_test_discard_public" and mark.v == 1
     end))
   end)
 end
 
-function Testqiao_room_records:testDiscardGroupsByLastArrivalInTheCurrentTurn()
+function Testziqiao_room_records:testDiscardGroupsByLastArrivalInTheCurrentTurn()
   local room = FkTest.room
   local player = room.players[1]
   local old, reused, fresh, snapshot
   FkTest.runInRoom(function()
-    old = room:printCard("qiao__chixiao_sword", Card.Heart, 9)
-    reused = room:printCard("qiao__slash", Card.Club, 4)
-    fresh = room:printCard("qiao__jink", Card.Heart, 2)
+    old = room:printCard("ziqiao__chixiao_sword", Card.Heart, 9)
+    reused = room:printCard("ziqiao__slash", Card.Club, 4)
+    fresh = room:printCard("ziqiao__jink", Card.Heart, 2)
     room:moveCardTo({ old.id, reused.id }, Card.DiscardPile, nil, fk.ReasonPut, "test", nil, true)
 
-    local move = fk.CreateSkill { name = "#qiao_test_discard_turn" }
+    local move = fk.CreateSkill { name = "#ziqiao_test_discard_turn" }
     move:addEffect(fk.EventPhaseStart, {
       can_refresh = function(self, event, target, actor)
         return target == player and actor == player and player.phase == Player.Finish
@@ -96,7 +96,7 @@ function Testqiao_room_records:testDiscardGroupsByLastArrivalInTheCurrentTurn()
     snapshot = room:serialize(player)
   end)
 
-  lu.assertEquals(cbor.decode(snapshot.banners).qiao_discard_before_turn, { old.id })
+  lu.assertEquals(cbor.decode(snapshot.banners).ziqiao_discard_before_turn, { old.id })
   FkTest.runInClient(function()
     local cards = Client.discardCardsForDisplay(ClientInstance)
     lu.assertEquals(table.map(cards, function(card) return { card.id, card.thisTurn } end),
@@ -116,9 +116,9 @@ local function watchPindian(room)
   local trace = { commands = {}, results = {}, logs = {} }
   local broadcast = room.doBroadcastNotify
   function room:doBroadcastNotify(command, data, ...)
-    if command == "QiaoPindianStart" or command == "QiaoPindianResult" then
+    if command == "ZiqiaoPindianStart" or command == "ZiqiaoPindianResult" then
       table.insert(trace.commands, command)
-      if command == "QiaoPindianResult" then table.insert(trace.results, data) end
+      if command == "ZiqiaoPindianResult" then table.insert(trace.results, data) end
     elseif command == "GameLog" then
       table.insert(trace.logs, data)
     end
@@ -133,12 +133,12 @@ local function giveCard(room, player, name, number)
   return card
 end
 
-function Testqiao_room_records:testMultiTargetThenConsecutivePindian()
+function Testziqiao_room_records:testMultiTargetThenConsecutivePindian()
   local room = FkTest.room
   local trace = watchPindian(room)
   local a, b, c, d = table.unpack(room.players, 1, 4)
   FkTest.runInRoom(function()
-    local bonus = fk.CreateSkill { name = "#qiao_test_panel_points" }
+    local bonus = fk.CreateSkill { name = "#ziqiao_test_panel_points" }
     bonus:addEffect(fk.PindianCardsDisplayed, {
       can_refresh = function(self, event, target, player, data)
         return player == a and data.reason == "first"
@@ -149,37 +149,37 @@ function Testqiao_room_records:testMultiTargetThenConsecutivePindian()
     })
     room:addSkill(bonus:createSkill())
     room:pindian {
-      from = a, tos = { b, c, d }, reason = "first", fromCard = giveCard(room, a, "qiao__slash", 6),
+      from = a, tos = { b, c, d }, reason = "first", fromCard = giveCard(room, a, "ziqiao__slash", 6),
       results = {
-        [b] = { toCard = giveCard(room, b, "qiao__peach", 8) },
-        [c] = { toCard = giveCard(room, c, "qiao__jink", 9) },
-        [d] = { toCard = giveCard(room, d, "qiao__slash", 13) },
+        [b] = { toCard = giveCard(room, b, "ziqiao__peach", 8) },
+        [c] = { toCard = giveCard(room, c, "ziqiao__jink", 9) },
+        [d] = { toCard = giveCard(room, d, "ziqiao__slash", 13) },
       },
     }
     room:pindian {
-      from = b, tos = { a }, reason = "second", fromCard = giveCard(room, b, "qiao__jink", 2),
-      results = { [a] = { toCard = giveCard(room, a, "qiao__slash", 13) } },
+      from = b, tos = { a }, reason = "second", fromCard = giveCard(room, b, "ziqiao__jink", 2),
+      results = { [a] = { toCard = giveCard(room, a, "ziqiao__slash", 13) } },
     }
   end)
-  lu.assertEquals(trace.commands, { "QiaoPindianStart", "QiaoPindianResult", "QiaoPindianStart", "QiaoPindianResult" })
+  lu.assertEquals(trace.commands, { "ZiqiaoPindianStart", "ZiqiaoPindianResult", "ZiqiaoPindianStart", "ZiqiaoPindianResult" })
   local first, second = trace.results[1], trace.results[2]
-  lu.assertEquals(first.cards[1], { seat = a.seat, name = "qiao__slash", rank = "6", number = 6, suit = "heart", points = 9 })
+  lu.assertEquals(first.cards[1], { seat = a.seat, name = "ziqiao__slash", rank = "6", number = 6, suit = "heart", points = 9 })
   lu.assertEquals({ first.cards[2].winner, first.cards[3].winner, first.cards[4].winner }, { a.seat, 0, d.seat })
   lu.assertEquals({ second.cards[1].seat, second.cards[2].winner }, { b.seat, a.seat })
-  lu.assertNotNil(table.find(trace.logs, function(log) return log.type == "#QiaoPindianTie" and log.to[1] == c.id end))
-  lu.assertNotNil(table.find(trace.logs, function(log) return log.type == "#QiaoPindianWinner" and log.arg == d.seat end))
+  lu.assertNotNil(table.find(trace.logs, function(log) return log.type == "#ZiqiaoPindianTie" and log.to[1] == c.id end))
+  lu.assertNotNil(table.find(trace.logs, function(log) return log.type == "#ZiqiaoPindianWinner" and log.arg == d.seat end))
 end
 
-function Testqiao_room_records:testJointPindianWinnerAndTiedLeaders()
+function Testziqiao_room_records:testJointPindianWinnerAndTiedLeaders()
   local room = FkTest.room
   local trace = watchPindian(room)
   local a, b, c = table.unpack(room.players, 1, 3)
   local U = require "packages.utility.utility"
   for _, lastNumber in ipairs({ 7, 12 }) do
     FkTest.runInRoom(function()
-      local fromCard = giveCard(room, a, "qiao__slash", 4)
-      local second = giveCard(room, b, "qiao__peach", 12)
-      local third = giveCard(room, c, "qiao__jink", lastNumber)
+      local fromCard = giveCard(room, a, "ziqiao__slash", 4)
+      local second = giveCard(room, b, "ziqiao__peach", 12)
+      local third = giveCard(room, c, "ziqiao__jink", lastNumber)
       FkTest.setNextReplies(b, { FkTest.ReplyChooseCards({ second.id }) })
       FkTest.setNextReplies(c, { FkTest.ReplyChooseCards({ third.id }) })
       U.jointPindian(a, { b, c }, "joint", fromCard)
@@ -191,7 +191,7 @@ function Testqiao_room_records:testJointPindianWinnerAndTiedLeaders()
   end
   lu.assertNotNil(table.find(trace.logs, function(log) return log.type == "#ShowJointPindianWinner" end))
   lu.assertNotNil(table.find(trace.logs, function(log) return log.type == "#JointPindianNoWinner" end))
-  lu.assertNil(table.find(trace.logs, function(log) return log.type == "#QiaoPindianTie" end))
+  lu.assertNil(table.find(trace.logs, function(log) return log.type == "#ZiqiaoPindianTie" end))
 end
 
-return { name = "qiao_room_records" }
+return { name = "ziqiao_room_records" }

@@ -38,4 +38,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__qun021` / `qiao__skill_qun021_1`、`qiao__skill_qun021_2`，客将势力：汉）。实现与专项测试见[袁术实现页](../../development/implementation/generals/quan/qun021.md)。
+已正式接入权包（`ziqiao_heg__qun021` / `ziqiao__skill_qun021_1`、`ziqiao__skill_qun021_2`，客将势力：汉）。实现与专项测试见[袁术实现页](../../development/implementation/generals/quan/qun021.md)。

@@ -2,16 +2,16 @@
 -- 规则依据：docs/rules/generals/qun006-dongzhuo.md。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
+local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
 
-local DONGZHUO = "qiao_heg__qun006"
-local HENGZHENG = "qiao__skill_qun006_1"
-local BAOLING = "qiao__skill_qun006_2"
-local BENG = "qiao__skill_qun006_3"
-local LOSE_HP = "qiao__skill_qun006_3-lose-hp"
-local LOSE_MAX = "qiao__skill_qun006_3-lose-max"
+local DONGZHUO = "ziqiao_heg__qun006"
+local HENGZHENG = "ziqiao__skill_qun006_1"
+local BAOLING = "ziqiao__skill_qun006_2"
+local BENG = "ziqiao__skill_qun006_3"
+local LOSE_HP = "ziqiao__skill_qun006_3-lose-hp"
+local LOSE_MAX = "ziqiao__skill_qun006_3-lose-max"
 
-local ZHEN_SHI = require "packages.qiao.pkg.qiao_generals.data.zhen_shi"
+local ZHEN_SHI = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi"
 
 local function inRoom(fn)
   local result
@@ -42,10 +42,10 @@ end
 local function prepare()
   Fk.currentResponsePattern = nil
   local room = support.createRoom {
-    mode = "qiao_heg_mode",
+    mode = "ziqiao_heg_mode",
     realSelection = true,
     settings = {
-      qiao_faction_ban_enabled = false,
+      ziqiao_faction_ban_enabled = false,
     },
   }
   inRoom(function()
@@ -55,14 +55,14 @@ local function prepare()
     for _, player in ipairs(room.players) do clearCards(player) end
     skill_test.installDualGenerals(room, room.players[1], {
       main = DONGZHUO,
-      deputy = "qiao_test__qun_2",
+      deputy = "ziqiao_test__qun_2",
       kingdom = "qun",
     })
   end)
   return room
 end
 
-Testqiao_qun006_dongzhuo = {
+Testziqiao_qun006_dongzhuo = {
   setup = prepare,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -70,8 +70,8 @@ Testqiao_qun006_dongzhuo = {
   end,
 }
 
-function Testqiao_qun006_dongzhuo:testFormalRegistration()
-  local pack = assert(Fk.packages.qiao_zhenshi)
+function Testziqiao_qun006_dongzhuo:testFormalRegistration()
+  local pack = assert(Fk.packages.ziqiao_zhenshi)
   local entry = assert(table.find(ZHEN_SHI.generals, function(data)
     return data.id == DONGZHUO
   end), "missing Dong Zhuo data entry")
@@ -89,15 +89,15 @@ function Testqiao_qun006_dongzhuo:testFormalRegistration()
   end)
 end
 
-function Testqiao_qun006_dongzhuo:testHengzhengOneFromEachThenNormalDraw()
+function Testziqiao_qun006_dongzhuo:testHengzhengOneFromEachThenNormalDraw()
   local room, player = FkTest.room, p(1)
   inRoom(function()
     player.hp = 1
     room.current = player
     player.phase = Player.Start
   end)
-  local secondCard = give(p(2), "qiao__jink", Card.Heart, 2)
-  local thirdCard = give(p(3), "qiao__slash", Card.Spade, 3)
+  local secondCard = give(p(2), "ziqiao__jink", Card.Heart, 2)
+  local thirdCard = give(p(3), "ziqiao__slash", Card.Spade, 3)
 
   skill_test.withSkillRequests(room, HENGZHENG, {
     askToSkillInvoke = function(self, who, params, original)
@@ -123,7 +123,7 @@ function Testqiao_qun006_dongzhuo:testHengzhengOneFromEachThenNormalDraw()
   lu.assertEquals(#player:getCardIds(Player.Hand), 4) -- 获得2 + 正常摸2。
 end
 
-function Testqiao_qun006_dongzhuo:testBaolingRemovesDeputyOnlyOnce()
+function Testziqiao_qun006_dongzhuo:testBaolingRemovesDeputyOnlyOnce()
   local room, player = FkTest.room, p(1)
   local oldDeputy = player.deputyGeneral
   inRoom(function()
@@ -151,7 +151,7 @@ function Testqiao_qun006_dongzhuo:testBaolingRemovesDeputyOnlyOnce()
   lu.assertEquals(player.maxHp, 7)
 end
 
-function Testqiao_qun006_dongzhuo:testBengChoosesOneWithoutExtraDrawPhase()
+function Testziqiao_qun006_dongzhuo:testBengChoosesOneWithoutExtraDrawPhase()
   local room, player, other = FkTest.room, p(1), p(2)
   inRoom(function()
     room:handleAddLoseSkills(player, BENG, nil, false, true)
@@ -180,10 +180,10 @@ function Testqiao_qun006_dongzhuo:testBengChoosesOneWithoutExtraDrawPhase()
   lu.assertEquals(#player:getCardIds(Player.Hand), 0)
 end
 
-function Testqiao_qun006_dongzhuo:testBaolingRejectsExistingRetinueDeputy()
+function Testziqiao_qun006_dongzhuo:testBaolingRejectsExistingRetinueDeputy()
   local room, player = FkTest.room, p(1)
   inRoom(function()
-    local wing = "qiao_test__retinue_alpha"
+    local wing = "ziqiao_test__retinue_alpha"
     lu.assertTrue(Fk.generals[wing] ~= nil)
     room:setPlayerProperty(player, "deputyGeneral", wing)
     room:setPlayerMark(player, "__heg_deputy", wing)
@@ -199,7 +199,7 @@ function Testqiao_qun006_dongzhuo:testBaolingRejectsExistingRetinueDeputy()
   lu.assertFalse(player:hasSkill(BENG))
 end
 
-function Testqiao_qun006_dongzhuo:testDarkDongZhuoGrantsRevealButtonAndPrelightBaoling()
+function Testziqiao_qun006_dongzhuo:testDarkDongZhuoGrantsRevealButtonAndPrelightBaoling()
   local room, player = FkTest.room, p(1)
   local baoling = assert(Fk.skills[BAOLING])
   lu.assertTrue(baoling:hasTag(Skill.MainPlace))
@@ -209,7 +209,7 @@ function Testqiao_qun006_dongzhuo:testDarkDongZhuoGrantsRevealButtonAndPrelightB
   inRoom(function()
     skill_test.installDualGenerals(room, player, {
       main = DONGZHUO,
-      deputy = "qiao_heg__qun003",
+      deputy = "ziqiao_heg__qun003",
       kingdom = "qun",
     })
     player:hideGeneral(false)
@@ -247,7 +247,7 @@ function Testqiao_qun006_dongzhuo:testDarkDongZhuoGrantsRevealButtonAndPrelightB
     room:handleAddLoseSkills(player, "-" .. BENG, nil, false, true)
     skill_test.installDualGenerals(room, player, {
       main = DONGZHUO,
-      deputy = "qiao_heg__qun003",
+      deputy = "ziqiao_heg__qun003",
       kingdom = "qun",
     })
     player:hideGeneral(false)
@@ -277,4 +277,4 @@ function Testqiao_qun006_dongzhuo:testDarkDongZhuoGrantsRevealButtonAndPrelightB
   lu.assertTrue(player:hasSkill(BENG))
 end
 
-return { name = "qiao_qun006_dongzhuo" }
+return { name = "ziqiao_qun006_dongzhuo" }

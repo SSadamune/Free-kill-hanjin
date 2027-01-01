@@ -38,4 +38,4 @@
 
 ## 实装与验证
 
-已按本页定稿接入正式变包（`qiao_heg__han023`）。实现接口、自动化覆盖及未完成边界见[伍琼&种辑实现页](../../development/implementation/generals/bian/han023.md)与[开发状态](../../development/status.md#最近验证记录)。
+已按本页定稿接入正式变包（`ziqiao_heg__han023`）。实现接口、自动化覆盖及未完成边界见[伍琼&种辑实现页](../../development/implementation/generals/bian/han023.md)与[开发状态](../../development/status.md#最近验证记录)。

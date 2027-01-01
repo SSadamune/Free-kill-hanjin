@@ -1,6 +1,6 @@
 # 弩包
 
-兵情篇收录君司马炎与十二名弩包普通武将。九条统领来源共用七种普通翼从，【青州精锐】沿用臧霸的实现，【无当飞军】与权包王平共用。[牌面与统领登记](../../../../pkg/qiao_bingqing/data/nu.lua) · [原生专项](../../../../tests/nu_generals.lua)
+兵情篇收录君司马炎与十二名弩包普通武将。九条统领来源共用七种普通翼从，【青州精锐】沿用臧霸的实现，【无当飞军】与权包王平共用。[牌面与统领登记](../../../../pkg/ziqiao_bingqing/data/nu.lua) · [原生专项](../../../../tests/nu_generals.lua)
 
 弩包的转化、额外用牌、翼从和〖赐〗策略见[机器人实装](../robot-ai.md#弩包)。
 
@@ -26,10 +26,10 @@
 
 - [丹阳青巾](nu/retinue-danyang-qingjin.md#danyang-qingjin)
 - [虎豹骑](nu/retinue-hubaoqi.md#hubaoqi)
-- [无当飞军](../../../../pkg/qiao_generals/skills/retinue_skill_wudang_feijun.lua)
+- [无当飞军](../../../../pkg/ziqiao_generals/skills/retinue_skill_wudang_feijun.lua)
 - [解烦卫](nu/retinue-jiefanwei.md#jiefanwei)
 - [陷阵营](nu/retinue-xianzhenying.md#xianzhenying)
-- [青州精锐](../../../../pkg/qiao_generals/skills/retinue_skill_qingzhou_jingrui.lua)
+- [青州精锐](../../../../pkg/ziqiao_generals/skills/retinue_skill_qingzhou_jingrui.lua)
 - [宿卫中军](nu/retinue-suwei-zhongjun.md#suwei-zhongjun)
 
 ## 验证

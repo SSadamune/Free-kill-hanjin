@@ -27,7 +27,7 @@ from PySide6.QtTest import QTest
 # Only the player's display name and Lua translation bridge are supplied to Qt.
 CAPTURE = '''local setData = Request.setData
 function Request:setData(player, data)
-  if self.command == "AskForChoices" and data[5] == "qiao__array_summon" then
+  if self.command == "AskForChoices" and data[5] == "ziqiao__array_summon" then
     local key, id = data[6]:match("^(.-):(-?%d+)$")
     if id then
       local owner = self.room.current
@@ -142,7 +142,7 @@ def check(directory, packet, sender, labels):
 
 def main():
     app = QGuiApplication(sys.argv)
-    with tempfile.TemporaryDirectory(prefix="qiao-array-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="ziqiao-array-") as tmp:
         directory = Path(tmp)
         packets = samples(directory)
         prepare(directory)
@@ -152,8 +152,8 @@ def main():
             if key not in covered:
                 check(directory, packet, sender, labels)
                 covered.add(key)
-        expected = {"#qiao_array_respond_formation", "#qiao_array_respond_siege",
-                    "#qiao_array_pass_formation"}
+        expected = {"#ziqiao_array_respond_formation", "#ziqiao_array_respond_siege",
+                    "#ziqiao_array_pass_formation"}
         if not expected.issubset({key for key, choices in covered}):
             raise AssertionError("Missing a native request for a required popup scenario")
         print(f"PASS: {len(covered)} distinct native prompts displayed and cancelled in offscreen Qt")

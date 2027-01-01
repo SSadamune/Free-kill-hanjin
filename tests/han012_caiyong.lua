@@ -4,11 +4,11 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local ZD = "qiao__skill_han012_1"
-local BT = "qiao__skill_han012_2"
+local ZD = "ziqiao__skill_han012_1"
+local BT = "ziqiao__skill_han012_2"
 local DEFAULT_KINGDOMS = { "han", "han", "wei", "wei", "shu", "shu", "wei", "han" }
 
-Testqiao_han012 = {}
+Testziqiao_han012 = {}
 
 local function inRoom(fn)
   local result
@@ -95,8 +95,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       p:revealGeneral(false, true)
       p:revealGeneral(true, true)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(p, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(p, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       p.kingdom = kingdom
       room:setPlayerProperty(p, "kingdom", kingdom)
       room:setPlayerMark(p, "__heg_general", p.general)
@@ -105,25 +105,25 @@ local function initializeGenerals(room)
       room:setPlayerMark(p, "__heg_init_kingdom", kingdom)
       room:setPlayerMark(p, "__heg_wild", 0)
     end
-    room:changeHero(p1(), "qiao_heg__han012", true, false, false, false, false)
-    room:setPlayerMark(p1(), "__heg_general", "qiao_heg__han012")
+    room:changeHero(p1(), "ziqiao_heg__han012", true, false, false, false, false)
+    room:setPlayerMark(p1(), "__heg_general", "ziqiao_heg__han012")
     for _, p in ipairs(room.players) do p.hp = p.maxHp end
   end)
   return room
 end
 
 local function prepare()
-  return initializeGenerals(support.initQiaoRoom())
+  return initializeGenerals(support.initZiqiaoRoom())
 end
 
-Testqiao_han012.setup = function()
+Testziqiao_han012.setup = function()
   prepare()
 end
-Testqiao_han012.tearDown = support.clearRoom
+Testziqiao_han012.tearDown = support.clearRoom
 
-function Testqiao_han012:testZhudianBlackDrawRecastsEquipmentDespiteDiscardProhibition()
+function Testziqiao_han012:testZhudianBlackDrawRecastsEquipmentDespiteDiscardProhibition()
   local room = FkTest.room
-  local hand = setHand(room, p1(), { { "qiao__jink", Card.Spade, 9 } })
+  local hand = setHand(room, p1(), { { "ziqiao__jink", Card.Spade, 9 } })
   local equip = addEquip(room, p1(), "jueying", Card.Spade, 5)
   -- 禁止弃置不影响重铸：这张装备仍应可被选择并置入弃牌堆。
   installTestSkill(room, "#han012_prohibit_equip_discard", {
@@ -134,8 +134,8 @@ function Testqiao_han012:testZhudianBlackDrawRecastsEquipmentDespiteDiscardProhi
     } },
   })
   local drawn = seedDrawPile(room, {
-    { "qiao__slash", Card.Heart, 3 },  -- second draw (red)
-    { "qiao__slash", Card.Spade, 2 },  -- first draw (black)
+    { "ziqiao__slash", Card.Heart, 3 },  -- second draw (red)
+    { "ziqiao__slash", Card.Spade, 2 },  -- first draw (black)
   })
 
   local shown = {}
@@ -154,7 +154,7 @@ function Testqiao_han012:testZhudianBlackDrawRecastsEquipmentDespiteDiscardProhi
     "1",
     "",
   })
-  useCard(room, p2(), { p1() }, Fk:cloneCard("qiao__slash", Card.Spade, 4))
+  useCard(room, p2(), { p1() }, Fk:cloneCard("ziqiao__slash", Card.Spade, 4))
 
   lu.assertEquals(room:getCardArea(equip), Card.DiscardPile)
   lu.assertEquals(#p1():getCardIds("e"), 0)
@@ -165,13 +165,13 @@ function Testqiao_han012:testZhudianBlackDrawRecastsEquipmentDespiteDiscardProhi
   lu.assertTrue(table.contains(p1():getCardIds("h"), hand[1]))
 end
 
-function Testqiao_han012:testZhudianRedDrawDoesNotRevealOrDrawAgain()
+function Testziqiao_han012:testZhudianRedDrawDoesNotRevealOrDrawAgain()
   local room = FkTest.room
   local ids = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 9 },
-    { "qiao__jink", Card.Heart, 7 },
+    { "ziqiao__slash", Card.Spade, 9 },
+    { "ziqiao__jink", Card.Heart, 7 },
   })
-  seedDrawPile(room, { { "qiao__slash", Card.Heart, 3 } })
+  seedDrawPile(room, { { "ziqiao__slash", Card.Heart, 3 } })
 
   local shown = {}
   installTestSkill(room, "#han012_show_probe_red", {
@@ -188,7 +188,7 @@ function Testqiao_han012:testZhudianRedDrawDoesNotRevealOrDrawAgain()
     FkTest.ReplyChooseCards({ ids[1] }),
     "",
   })
-  useCard(room, p2(), { p1() }, Fk:cloneCard("qiao__slash", Card.Club, 5))
+  useCard(room, p2(), { p1() }, Fk:cloneCard("ziqiao__slash", Card.Club, 5))
 
   lu.assertEquals(room:getCardArea(ids[1]), Card.DiscardPile)
   lu.assertEquals(#p1():getCardIds("h"), 2)
@@ -196,21 +196,21 @@ function Testqiao_han012:testZhudianRedDrawDoesNotRevealOrDrawAgain()
   lu.assertEquals(p1():usedSkillTimes(ZD, Player.HistoryGame), 1)
 end
 
-function Testqiao_han012:testBotongFourSuitsAndGiveAfterUse()
+function Testziqiao_han012:testBotongFourSuitsAndGiveAfterUse()
   local room = FkTest.room
   setHand(room, p2(), {})
   local cards = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__jink", Card.Heart, 3 },
-    { "qiao__slash", Card.Club, 4 },
-    { "qiao__slash", Card.Diamond, 5 },
-    { "qiao__peach", Card.Heart, 7 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__jink", Card.Heart, 3 },
+    { "ziqiao__slash", Card.Club, 4 },
+    { "ziqiao__slash", Card.Diamond, 5 },
+    { "ziqiao__peach", Card.Heart, 7 },
   })
   local unrelated = table.remove(cards)
   local third = room.players[3]
   setHand(room, third, {})
   local use = FkTest.ReplyUseSkill(BT, { p2() }, cards)
-  use.interaction_data = "qiao__slash"
+  use.interaction_data = "ziqiao__slash"
 
   local ask = room.askToUseActiveSkill
   local requests = 0
@@ -247,16 +247,16 @@ function Testqiao_han012:testBotongFourSuitsAndGiveAfterUse()
   lu.assertEquals(p1():getCardIds("h"), { unrelated })
 end
 
-function Testqiao_han012:testBotongThreeCategoriesDiscardsWhenNotGiven()
+function Testziqiao_han012:testBotongThreeCategoriesDiscardsWhenNotGiven()
   local room = FkTest.room
   setHand(room, p2(), {})
   local cards = setHand(room, p1(), {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__duel", Card.Heart, 3 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__duel", Card.Heart, 3 },
     { "jueying", Card.Club, 4 },
   })
   local use = FkTest.ReplyUseSkill(BT, { p2() }, cards)
-  use.interaction_data = "qiao__slash"
+  use.interaction_data = "ziqiao__slash"
 
   FkTest.setNextReplies(p1(), {
     use,
@@ -274,4 +274,4 @@ function Testqiao_han012:testBotongThreeCategoriesDiscardsWhenNotGiven()
   lu.assertEquals(#p2():getCardIds("h"), 0)
 end
 
-return { name = "qiao_han012" }
+return { name = "ziqiao_han012" }

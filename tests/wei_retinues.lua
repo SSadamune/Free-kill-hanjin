@@ -8,18 +8,18 @@ local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local ReqActiveSkill = require "ltk.core.request_type.active_skill"
 local ReqUseCard = require "ltk.core.request_type.use_card"
 
-local BZ = "qiao__retinue_skill_bingzhou_langqi"
-local HW = "qiao__retinue_skill_huweijun"
-local NJ = "qiao__retinue_skill_niujin"
-local WUSHENG = "qiao__skill_shu002_1"
-local XUEHAI = "qiao__xuehai_mowangzun_skill"
+local BZ = "ziqiao__retinue_skill_bingzhou_langqi"
+local HW = "ziqiao__retinue_skill_huweijun"
+local NJ = "ziqiao__retinue_skill_niujin"
+local WUSHENG = "ziqiao__skill_shu002_1"
+local XUEHAI = "ziqiao__xuehai_mowangzun_skill"
 local AUX = "choose_players_to_move_card_in_board"
 
 -- p1/p2 魏（发动者与回合结束的同势力目标），p3 群为击杀敌人，
 -- p4 蜀保留另一存活势力，避免击杀导致游戏结束或同势力击杀弃牌。
 local DEFAULT_KINGDOMS = { "wei", "wei", "qun", "shu", "wei", "wei", "wei", "wei" }
 
-Testqiao_wei_retinues = {}
+Testziqiao_wei_retinues = {}
 
 local function inRoom(fn)
   local result
@@ -105,7 +105,7 @@ end
 
 --- 在 turnPlayer 的回合内由 from 对 to 造成实际伤害，再走完整 Turn 事件。
 local function runTurnEndWithDamage(room, turnPlayer, from, to, amount)
-  local probeName = "#qiao_wei_retinue_damage_probe"
+  local probeName = "#ziqiao_wei_retinue_damage_probe"
   local skel = fk.CreateSkill { name = probeName }
   local done = false
   skel:addEffect(fk.EventPhaseStart, {
@@ -135,8 +135,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i]
       pl:revealGeneral(false, true)
       pl:revealGeneral(true, true)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       pl.kingdom = kingdom
       room:setPlayerProperty(pl, "kingdom", kingdom)
       room:setPlayerMark(pl, "__heg_general", pl.general)
@@ -158,17 +158,17 @@ local function grant(player, skillName)
 end
 
 local function prepare()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   initializeGenerals(room)
   return room
 end
 
-Testqiao_wei_retinues.setup = function() prepare() end
-Testqiao_wei_retinues.tearDown = support.clearRoom
+Testziqiao_wei_retinues.setup = function() prepare() end
+Testziqiao_wei_retinues.tearDown = support.clearRoom
 
 --- 记录实际使用事件（用于确认决斗使用者/牛金窗口用牌）。
 local function installUseProbe(room, uses)
-  local skel = fk.CreateSkill { name = "#qiao_wei_retinue_use_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_wei_retinue_use_probe" }
   skel:addEffect(fk.CardUseFinished, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -189,7 +189,7 @@ end
 
 --- 记录牛金奖励实际摸牌（按 move.skillName 去重，每名接收者只统计一次）。
 local function installMoveProbe(room, record)
-  local skel = fk.CreateSkill { name = "#qiao_wei_retinue_move_probe" }
+  local skel = fk.CreateSkill { name = "#ziqiao_wei_retinue_move_probe" }
   skel:addEffect(fk.AfterCardsMove, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -212,7 +212,7 @@ local function installMoveProbe(room, record)
   inRoom(function() room:addSkill(skill) end)
 end
 
-function Testqiao_wei_retinues:testBingzhouDuelByTargetFixedDistanceAndOncePerPhase()
+function Testziqiao_wei_retinues:testBingzhouDuelByTargetFixedDistanceAndOncePerPhase()
   local room = FkTest.room
   grant(p1(), BZ)
   setHand(room, p1(), {})
@@ -229,14 +229,14 @@ function Testqiao_wei_retinues:testBingzhouDuelByTargetFixedDistanceAndOncePerPh
 
   -- 决斗由目标角色对并州狼骑持有者使用。
   local duel = table.find(uses, function(use)
-    return use.name == "qiao__duel" and use.from == p2()
+    return use.name == "ziqiao__duel" and use.from == p2()
   end)
   lu.assertNotNil(duel)
   lu.assertIs(duel.tos[1], p1())
   -- 双向距离1，且关系以表记录。
   lu.assertEquals(p1():distanceTo(p2()), 1)
   lu.assertEquals(p2():distanceTo(p1()), 1)
-  local pairs = p1():getMark("@[qiao_bingzhou_pairs]")
+  local pairs = p1():getMark("@[ziqiao_bingzhou_pairs]")
   lu.assertEquals(type(pairs), "table")
   lu.assertNotNil(table.find(pairs, function(entry)
     return type(entry) == "table" and entry.other == p2().id
@@ -251,15 +251,15 @@ function Testqiao_wei_retinues:testBingzhouDuelByTargetFixedDistanceAndOncePerPh
   end)
 end
 
-function Testqiao_wei_retinues:testHuweijunOtherTurnDamageAllowsMove()
+function Testziqiao_wei_retinues:testHuweijunOtherTurnDamageAllowsMove()
   local room = FkTest.room
   grant(p1(), HW)
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword")
-  addEquip(room, p1(), "qiao__vine", Card.Heart, 4)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  addEquip(room, p1(), "ziqiao__vine", Card.Heart, 4)
   -- 在 p2 的真实 Turn 事件范围内由 p1 造成实际伤害；回合末再检查历史。
-  local probeName = "#qiao_wei_retinue_turn_damage_probe"
+  local probeName = "#ziqiao_wei_retinue_turn_damage_probe"
   local skel = fk.CreateSkill { name = probeName }
   local done = false
   skel:addEffect(fk.EventPhaseStart, {
@@ -297,13 +297,13 @@ local function checkNiujinKill(friendly)
   grant(p1(), NJ)
   lu.assertTrue(p1():hasSkill(NJ))
   grant(p1(), WUSHENG)
-  local slashMaterial = setHand(room, p1(), { { "qiao__jink", Card.Diamond, 8 } })[1]
-  addEquip(room, p1(), "qiao__qinggang_sword", Card.Spade, 2)
+  local slashMaterial = setHand(room, p1(), { { "ziqiao__jink", Card.Diamond, 8 } })[1]
+  addEquip(room, p1(), "ziqiao__qinggang_sword", Card.Spade, 2)
   setHand(room, p2(), {})
   setHand(room, p3(), {})
   inRoom(function()
     if friendly then
-      skill_test.installDualGenerals(room, p3(), {main = "qiao_test__wei_3", deputy = "qiao_test__wei_4"})
+      skill_test.installDualGenerals(room, p3(), {main = "ziqiao_test__wei_3", deputy = "ziqiao_test__wei_4"})
     end
     p3().maxHp = p3():getGeneralMaxHp()
     p3().hp = 1
@@ -328,7 +328,7 @@ local function checkNiujinKill(friendly)
   end)
 
   local usedSlash = table.find(uses, function(use)
-    return use.name == "qiao__slash" and use.from == p1()
+    return use.name == "ziqiao__slash" and use.from == p1()
   end)
   lu.assertNotNil(usedSlash)
   lu.assertEquals(p1():usedCardTimes("slash", Player.HistoryTurn), slashCount,
@@ -344,22 +344,22 @@ local function checkNiujinKill(friendly)
   lu.assertEquals(p1():usedSkillTimes(NJ, Player.HistoryGame), 1)
 end
 
-function Testqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
+function Testziqiao_wei_retinues:testNiujinUsesCardKillsAndDrawsThree()
   checkNiujinKill(false)
 end
 
-function Testqiao_wei_retinues:testNiujinDrawsAfterFriendlyKillPunishment()
+function Testziqiao_wei_retinues:testNiujinDrawsAfterFriendlyKillPunishment()
   checkNiujinKill(true)
 end
 
 --- 自由用牌窗口必须排除无响应时机的被动牌；客户端按同一请求数据禁止【闪】，
 --- 服务端即使收到注入的【闪】也按放弃处理，不产生用牌或击杀奖励。
-function Testqiao_wei_retinues:testNiujinFreeUseHidesPassiveCardsAndRejectsInjectedJink()
+function Testziqiao_wei_retinues:testNiujinFreeUseHidesPassiveCardsAndRejectsInjectedJink()
   local room = FkTest.room
   grant(p1(), NJ)
   local ids = setHand(room, p1(), {
-    { "qiao__jink", Card.Spade, 6 },
-    { "qiao__slash", Card.Spade, 7 },
+    { "ziqiao__jink", Card.Spade, 6 },
+    { "ziqiao__slash", Card.Spade, 7 },
   })
   local jink, slash = ids[1], ids[2]
   setHand(room, p2(), {})
@@ -388,7 +388,7 @@ function Testqiao_wei_retinues:testNiujinFreeUseHidesPassiveCardsAndRejectsInjec
   lu.assertEquals(p1():usedSkillTimes(NJ, Player.HistoryGame), 0)
   lu.assertTrue(table.contains(p1():getCardIds("h"), jink),
     "服务端应拒绝注入的【闪】，牌留在手牌")
-  lu.assertNil(table.find(uses, function(use) return use.name == "qiao__jink" end),
+  lu.assertNil(table.find(uses, function(use) return use.name == "ziqiao__jink" end),
     "被拒绝的【闪】不得产生实际使用事件")
 
   -- 真实客户端按同一请求数据判断：无响应时机的被动牌不可选，合法基本牌仍可选。
@@ -405,17 +405,17 @@ function Testqiao_wei_retinues:testNiujinFreeUseHidesPassiveCardsAndRejectsInjec
   end)
 end
 
-function Testqiao_wei_retinues:testNiujinSelectsRemainingCategoriesThroughOrdinaryUseRequests()
+function Testziqiao_wei_retinues:testNiujinSelectsRemainingCategoriesThroughOrdinaryUseRequests()
   local room, player = FkTest.room, p1()
   grant(player, NJ)
   grant(player, WUSHENG)
   local ids = setHand(room, player, {
-    { "qiao__jink", Card.Spade, 3 },
-    { "qiao__befriend_attacking", Card.Diamond, 2 },
-    { "qiao__eight_diagram", Card.Spade, 4 },
-    { "qiao__slash", Card.Heart, 7 },
+    { "ziqiao__jink", Card.Spade, 3 },
+    { "ziqiao__befriend_attacking", Card.Diamond, 2 },
+    { "ziqiao__eight_diagram", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Heart, 7 },
   })
-  addEquip(room, player, "qiao__xuehai_mowangzun")
+  addEquip(room, player, "ziqiao__xuehai_mowangzun")
   local prompts = {}
   local uses = {}
   installUseProbe(room, uses)
@@ -456,21 +456,21 @@ function Testqiao_wei_retinues:testNiujinSelectsRemainingCategoriesThroughOrdina
   lu.assertStrContains(prompts[2], "锦囊牌、装备牌")
   lu.assertStrContains(prompts[3], "装备牌")
   lu.assertTrue(table.find(uses, function(use) return use.name == "analeptic" end) ~= nil)
-  lu.assertTrue(table.find(uses, function(use) return use.name == "qiao__befriend_attacking" end) ~= nil)
+  lu.assertTrue(table.find(uses, function(use) return use.name == "ziqiao__befriend_attacking" end) ~= nil)
   lu.assertEquals(room:getCardArea(ids[3]), Card.PlayerEquip)
   lu.assertEquals(player:usedSkillTimes(NJ, Player.HistoryGame), 1)
 end
 
 -- 选人阶段：真实 ClientPlayer 与客户端房间下，场上无牌的角色不能成为移牌
 -- 关系的一端；有两张可互移装备时，第二步只接受确有可移动关系的角色。
-function Testqiao_wei_retinues:testHuweijunClientSelectionExcludesEmptyBoardPlayers()
+function Testziqiao_wei_retinues:testHuweijunClientSelectionExcludesEmptyBoardPlayers()
   local room = FkTest.room
   for _, player in ipairs(room.players) do
     clearCards(room, player)
     clearBoard(room, player)
   end
   grant(p1(), HW)
-  addEquip(room, p3(), "qiao__chixiao_sword")
+  addEquip(room, p3(), "ziqiao__chixiao_sword")
   lu.assertIs(type(Fk.skills[AUX]), "table")
 
   withClientRoom(room, function(clients)
@@ -510,13 +510,13 @@ end
 
 -- 请求级：一对合法角色（各有一张可互移装备）→ 参与角色收窄 → 公开候选
 -- 选牌面板（AskForPoxi / AskForCardsChosen）→ 真实移动。
-function Testqiao_wei_retinues:testHuweijunCardRequestUsesLegalPairAndMoves()
+function Testziqiao_wei_retinues:testHuweijunCardRequestUsesLegalPairAndMoves()
   local room = FkTest.room
   grant(p1(), HW)
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword")
-  addEquip(room, p1(), "qiao__vine", Card.Heart, 4)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  addEquip(room, p1(), "ziqiao__vine", Card.Heart, 4)
 
   local chooseParams, cardParams
   FkTest.setNextReplies(p1(), {
@@ -539,7 +539,7 @@ function Testqiao_wei_retinues:testHuweijunCardRequestUsesLegalPairAndMoves()
 
   lu.assertNotNil(chooseParams, "应真实发起选人请求")
   -- 提示不能为空，且必须解析为真实文案（避免客户端只显示空提示）。
-  lu.assertEquals(chooseParams.prompt, "#qiao_wei_move_board")
+  lu.assertEquals(chooseParams.prompt, "#ziqiao_wei_move_board")
   local promptText = Fk:translate(chooseParams.prompt)
   lu.assertTrue(promptText:find("移动", 1, true) ~= nil, "选人提示应有本地化文案：" .. promptText)
   -- p1/p2 各有一张可移出的装备；其余角色只有手牌，不再作为第一步来源。
@@ -552,7 +552,7 @@ function Testqiao_wei_retinues:testHuweijunCardRequestUsesLegalPairAndMoves()
   lu.assertEquals(cardParams.min, 1)
   lu.assertEquals(cardParams.max, 1)
   lu.assertEquals(cardParams.cancelable, true)
-  lu.assertEquals(cardParams.prompt, "#qiao_move_board_pick:" .. p2().id .. ":" .. p1().id)
+  lu.assertEquals(cardParams.prompt, "#ziqiao_move_board_pick:" .. p2().id .. ":" .. p1().id)
   local cardPrompt = Fk:translate(cardParams.prompt:split(":")[1])
   lu.assertTrue(cardPrompt:find("移动", 1, true) ~= nil, "选牌提示应有本地化文案：" .. cardPrompt)
   -- 候选按来源角色分组：p2 的武器与 p1 的防具都在组内，两个方向都可移动。
@@ -572,13 +572,13 @@ function Testqiao_wei_retinues:testHuweijunCardRequestUsesLegalPairAndMoves()
 end
 
 -- 取消第二步选牌：不移动，询问结束，回合可正常走完。
-function Testqiao_wei_retinues:testHuweijunCancelCardChoiceEndsWithoutMove()
+function Testziqiao_wei_retinues:testHuweijunCancelCardChoiceEndsWithoutMove()
   local room = FkTest.room
   grant(p1(), HW)
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local equip = addEquip(room, p2(), "qiao__chixiao_sword")
-  addEquip(room, p1(), "qiao__vine", Card.Heart, 4)
+  local equip = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  addEquip(room, p1(), "ziqiao__vine", Card.Heart, 4)
 
   FkTest.setNextReplies(p1(), {
     "1",
@@ -590,13 +590,13 @@ function Testqiao_wei_retinues:testHuweijunCancelCardChoiceEndsWithoutMove()
 end
 
 -- 反方向：选中 p1 的装备并移动到 p2，验证两方向都按所选牌的实际来源执行。
-function Testqiao_wei_retinues:testHuweijunMovesFromEitherChosenPlayer()
+function Testziqiao_wei_retinues:testHuweijunMovesFromEitherChosenPlayer()
   local room = FkTest.room
   grant(p1(), HW)
   setHand(room, p1(), {})
   setHand(room, p2(), {})
-  local weapon = addEquip(room, p2(), "qiao__chixiao_sword")
-  local armor = addEquip(room, p1(), "qiao__vine", Card.Heart, 4)
+  local weapon = addEquip(room, p2(), "ziqiao__chixiao_sword")
+  local armor = addEquip(room, p1(), "ziqiao__vine", Card.Heart, 4)
 
   FkTest.setNextReplies(p1(), {
     "1",
@@ -610,7 +610,7 @@ end
 
 -- 空候选：客户端/旧状态送来一对场上无牌的角色时，不再向客户端发没有候选
 -- 牌的移牌弹窗（空面板无法确认），询问可直接结束。
-function Testqiao_wei_retinues:testHuweijunPairWithoutBoardCardsEndsWithoutCardRequest()
+function Testziqiao_wei_retinues:testHuweijunPairWithoutBoardCardsEndsWithoutCardRequest()
   local room = FkTest.room
   grant(p1(), HW)
   for _, player in ipairs(room.players) do
@@ -618,8 +618,8 @@ function Testqiao_wei_retinues:testHuweijunPairWithoutBoardCardsEndsWithoutCardR
     clearBoard(room, player)
   end
   -- 场上另有可移动牌（p3/p4），但被选中的 p1/p2 都没有场上牌。
-  addEquip(room, p3(), "qiao__vine", Card.Heart, 4)
-  addEquip(room, p4(), "qiao__chixiao_sword")
+  addEquip(room, p3(), "ziqiao__vine", Card.Heart, 4)
+  addEquip(room, p4(), "ziqiao__chixiao_sword")
 
   local cardRequests = 0
   FkTest.setNextReplies(p1(), {
@@ -638,4 +638,4 @@ function Testqiao_wei_retinues:testHuweijunPairWithoutBoardCardsEndsWithoutCardR
   lu.assertEquals(cardRequests, 0, "没有可移动牌的一对角色不应收到选牌请求")
 end
 
-return { name = "qiao_wei_retinues" }
+return { name = "ziqiao_wei_retinues" }

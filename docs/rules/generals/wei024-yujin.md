@@ -30,4 +30,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__wei024`，客将势力：汉、蜀、吴），共用既有 `qiao__skill_wei024_1` 并统一接入汉晋军令公共规则。实现与专项测试见[于禁实现页](../../development/implementation/generals/quan/wei024.md)。
+已正式接入权包（`ziqiao_heg__wei024`，客将势力：汉、蜀、吴），共用既有 `ziqiao__skill_wei024_1` 并统一接入汉晋军令公共规则。实现与专项测试见[于禁实现页](../../development/implementation/generals/quan/wei024.md)。

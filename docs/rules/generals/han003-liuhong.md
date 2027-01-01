@@ -25,4 +25,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__han003` / `qiao__skill_han003_1`），共用汉晋军令公共规则与模式延时规则。实现与专项测试见[刘宏实现页](../../development/implementation/generals/quan/han003.md)。
+已正式接入权包（`ziqiao_heg__han003` / `ziqiao__skill_han003_1`），共用汉晋军令公共规则与模式延时规则。实现与专项测试见[刘宏实现页](../../development/implementation/generals/quan/han003.md)。

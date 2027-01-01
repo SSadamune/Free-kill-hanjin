@@ -32,10 +32,10 @@ ApplicationWindow {
   readonly property string imageName: card.cardBg.source.toString().split("/").pop()
   readonly property string lingeringImageName: lingering.cardBg.source.toString().split("/").pop()
 
-  CardModel { id: reused; cardId: 20; picName: "qiao__slash" }
-  CardModel { id: other; cardId: 22; picName: "qiao__slash"; known: false }
-  CardModel { id: tableCopy; cardId: 20; picName: "qiao__slash"; known: true }
-  CardModel { id: tableOriginal; cardId: 20; picName: "qiao__slash"; known: true }
+  CardModel { id: reused; cardId: 20; picName: "ziqiao__slash" }
+  CardModel { id: other; cardId: 22; picName: "ziqiao__slash"; known: false }
+  CardModel { id: tableCopy; cardId: 20; picName: "ziqiao__slash"; known: true }
+  CardModel { id: tableOriginal; cardId: 20; picName: "ziqiao__slash"; known: true }
   CardItem {
     id: card
     dataModel: fixture.animatedModel ?? reused
@@ -55,7 +55,7 @@ ApplicationWindow {
     /* YINGYAN_BACK */
     Component.onCompleted: {
       /* YINGYAN_CALLBACK */
-      /* QIAO_MOVE_CALLBACK */
+      /* ZIQIAO_MOVE_CALLBACK */
     }
 
     QtObject {
@@ -77,7 +77,7 @@ ApplicationWindow {
 
   function declareCard(test) {
     const pending = test === 0 ? 0 : { from: 2, targets: test === 1 ? [] : [1, 3, 7] };
-    room.handleCommand(null, "QiaoYingyan", [pending]);
+    room.handleCommand(null, "ZiqiaoYingyan", [pending]);
   }
   readonly property bool declaredVisible: yingyanBack.visible
   readonly property string declaredLabel: declared.text
@@ -88,7 +88,7 @@ ApplicationWindow {
 
   function dispatch(data, pile = null) {
     room.tablePile = Object.assign({ x: 0, y: 0, width: fixture.width }, pile ?? {});
-    room.handleCommand(null, "QiaoMoveCards", data);
+    room.handleCommand(null, "ZiqiaoMoveCards", data);
   }
 
   function moveExisting(fromKnown, nextKnown, recipient) {
@@ -101,7 +101,7 @@ ApplicationWindow {
   }
 
   function moveHiddenFromAnotherHand() {
-    Ltk.cards[21] = { name: "qiao__slash", suit: "spade", number: 9 };
+    Ltk.cards[21] = { name: "ziqiao__slash", suit: "spade", number: 9 };
     dispatch({ "21": false, merged: [
       { fromArea: areas.PlayerHand, from: 2, toArea: areas.Processing, ids: [21] },
     ] });
@@ -123,8 +123,8 @@ ApplicationWindow {
   }
 
   function scryFromDeck() {
-    Ltk.cards[20] = { name: "qiao__slash", suit: "spade", number: 5 };
-    Ltk.cards[22] = { name: "qiao__slash", suit: "spade", number: 7 };
+    Ltk.cards[20] = { name: "ziqiao__slash", suit: "spade", number: 5 };
+    Ltk.cards[22] = { name: "ziqiao__slash", suit: "spade", number: 7 };
     dispatch({ "20": false, "22": false, merged: [
       { fromArea: areas.DrawPile, toArea: areas.Processing, ids: [20, 22] },
     ] }, {
@@ -161,20 +161,20 @@ def room_fixture(directory, core):
     (module / "qmldir").write_text("module VisibilityFixture\nPageBase 1.0 PageBase.qml\n", encoding="utf-8")
 
     native = (core / "LunarLtk/Models/RoomModel.qml").read_text(encoding="utf-8")
-    qiao = (ROOT / "pkg/qiao_mode/qml/QiaoRoom.qml").read_text(encoding="utf-8")
+    ziqiao = (ROOT / "pkg/ziqiao_mode/qml/ZiqiaoRoom.qml").read_text(encoding="utf-8")
     callback_start = native.index("    roomPage.addCallback(Command.MoveCards,")
     callback_end = native.index("    roomPage.addCallback(Command.SetCardFootnote,", callback_start)
     native_callback = native[callback_start:callback_end].replace("roomPage.", "room.")
-    start = qiao.index('    addCallback("QiaoMoveCards"')
-    end = qiao.index('    });', start) + len('    });')
-    qiao_callback = qiao[start:end]
-    start = qiao.index("  Column {\n    id: yingyanBack")
-    back = qiao[start:qiao.index("\n  }", start) + len("\n  }")]
-    notice = next(line for line in qiao.splitlines() if 'addCallback("QiaoYingyan"' in line)
+    start = ziqiao.index('    addCallback("ZiqiaoMoveCards"')
+    end = ziqiao.index('    });', start) + len('    });')
+    ziqiao_callback = ziqiao[start:end]
+    start = ziqiao.index("  Column {\n    id: yingyanBack")
+    back = ziqiao[start:ziqiao.index("\n  }", start) + len("\n  }")]
+    notice = next(line for line in ziqiao.splitlines() if 'addCallback("ZiqiaoYingyan"' in line)
     start = native.index("  function moveCards(move, data) {")
     end = native.index("  function vanishDiscard(", start)
     return (WINDOW.replace("/* NATIVE_MOVE_CALLBACK */", native_callback)
-            .replace("/* QIAO_MOVE_CALLBACK */", qiao_callback)
+            .replace("/* ZIQIAO_MOVE_CALLBACK */", ziqiao_callback)
             .replace("/* YINGYAN_BACK */", back)
             .replace("/* YINGYAN_CALLBACK */", notice)
             .replace("/* NATIVE_MOVE_CARDS */", native[start:end])
@@ -193,7 +193,7 @@ def run():
         work = Path(directory)
         core = install_card_fixture(engine, work)
         source = room_fixture(work, core)
-        url = QUrl.fromLocalFile(str(ROOT / "pkg/qiao_mode/qml/MoveVisibilityCheck.qml"))
+        url = QUrl.fromLocalFile(str(ROOT / "pkg/ziqiao_mode/qml/MoveVisibilityCheck.qml"))
         engine.loadData(source.encode(), url)
         assert engine.rootObjects(), warnings
         fixture = engine.rootObjects()[0]
@@ -206,7 +206,7 @@ def run():
         assert fixture.moveExisting(True, False, 2), "The native mover must reuse the old model"
         assert_face(False, "card-back.png")
         assert fixture.moveExisting(False, True, 3)
-        assert_face(True, "qiao__slash.png")
+        assert_face(True, "ziqiao__slash.png")
         assert fixture.moveHiddenFromAnotherHand() == 21
         assert_face(False, "card-back.png")
         assert fixture.moveMixedOldFaces() == 2
@@ -226,7 +226,7 @@ def run():
         assert_face(False, "card-back.png")
         assert fixture.property("lingeringImageName") == "card-back.png"
         fixture.showMovedCard(1)
-        assert_face(True, "qiao__slash.png")
+        assert_face(True, "ziqiao__slash.png")
         # Yingyan declares a back before the public use. Refreshing and clearing must not reuse a face.
         assert not fixture.property("declaredVisible")
         for case, label in ((1, "2号位"), (2, "2号位  →  1、3、7号位")):

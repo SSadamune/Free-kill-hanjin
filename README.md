@@ -4,17 +4,21 @@
 
 ## 玩家安装与升级
 
-1. 准备新月杀 v0.5.25，以及国战扩展 `hegemony` 和公共函数库 `utility`。项目验证过的依赖版本见[依赖锁定文件](dependencies.lock.json)。[新月杀官方发行页](https://github.com/Qsgs-Fans/FreeKill/releases/tag/v0.5.25)
-2. 关闭新月杀。升级时先将原 `packages/qiao/` 和旧版 `packages/hanjin/` 移出游戏的 `packages/` 目录，避免保留已更名或删除的文件。
-3. 将项目构建的 `qiao-*.zip` 解压到新月杀的 `packages/` 目录，确认存在 `packages/qiao/init.lua`，然后重新启动游戏。
+1. 准备新月杀 v0.5.28，以及国战扩展 `hegemony` 和公共函数库 `utility`。项目验证过的依赖版本见[依赖锁定文件](dependencies.lock.json)。[新月杀官方发行页](https://github.com/Qsgs-Fans/FreeKill/releases/tag/v0.5.28)
+2. 关闭新月杀。升级时先将已安装的汉晋扩展移到游戏的 `packages/` 目录之外，避免保留已更名或删除的文件。
+3. 将项目构建的 `ziqiao_hanjin-*.zip` 解压到新月杀的 `packages/` 目录，确认存在 `packages/ziqiao_hanjin/init.lua`，然后重新启动游戏。
 
-由旧版 `hanjin` 升级时，基于旧程序 ID 或包名保存的收藏、禁将配置及录像不会自动迁移。仅开发运行时应用的计时、超时惩罚与本体适配见[开发环境说明](docs/development/environment.md#仅开发环境生效的本体适配)。
+从旧版升级后，请在创建房间时重新选择汉晋模式。使用汉晋头像的玩家也请在大厅「个人信息 → 头像」中按新 ID 重选。例如，李意其的旧头像 ID `qiao__ys003` 已停用，请改用 `ziqiao_heg__ys003`。
+
+直接使用新月杀内置核心即可。已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core) 的玩家也可使用同一个 ZIP，无需卸载或切换核心。
+
+仅开发运行时应用的计时、超时惩罚与本体适配见[开发环境说明](docs/development/environment.md#仅开发环境生效的本体适配)。
 
 ### 用客将插画作个人头像
 
-在大厅「个人信息 → 头像」里输入 `qiao_guest__qun234`，点击「更新头像」即可使用[刘夫人的客将插画](image/generals/qiao_guest__qun234.jpg)。填回 `qiao_heg__qun234` 可恢复普通插画。其他客将头像可在[武将插画目录](image/generals)查找以 `qiao_guest__` 开头的文件，输入文件名时去掉 `.jpg`。
+在大厅「个人信息 → 头像」里输入 `ziqiao_guest__qun234`，点击「更新头像」即可使用[刘夫人的客将插画](image/generals/ziqiao_guest__qun234.jpg)。填回 `ziqiao_heg__qun234` 可恢复普通插画。其他客将头像可在[武将插画目录](image/generals)查找以 `ziqiao_guest__` 开头的文件，输入文件名时去掉 `.jpg`。
 
-大厅和等候室优先使用[单独取景的头像](image/generals/avatar)，其余头像由游戏自动裁剪。图鉴和对局的完整武将牌仍使用原插画。原有的 18 个 `qiao__` 头像 ID 仍可使用，例如李意其输入 `qiao__ys003`。头像选择独立于图鉴和房间的客将开关。服务器只保存头像 ID，其他玩家也要安装包含该头像的汉晋版本才能看到。使用原版 v0.5.25 时，请确认已安装并启用 [freekill-core](https://gitee.com/Qsgs-Fans/freekill-core)，汉晋客户端依赖其中的武将查询模块。
+大厅和等候室优先使用[单独取景的头像](image/generals/avatar)，其余头像由游戏自动裁剪。图鉴和对局的完整武将牌仍使用原插画。头像选择独立于图鉴和房间的客将开关。服务器只保存头像 ID，其他玩家也要安装包含该头像的汉晋版本才能看到。
 
 ### 构建用户安装包
 
@@ -58,7 +62,7 @@
 
 ### 建房时提示模式查询错误
 
-新月杀 v0.5.25 的建房和房间配置页会读取上次保存的游戏模式。该模式在当前服务器不可用时，可能弹出 `attempt to index a nil value (local 'm')`。关掉错误提示后，在「游戏模式选择」里重新点选「汉晋大合集」或另一个可用模式，再确认建房。玩家版的自动恢复依赖新月杀核心修复。
+新月杀 v0.5.28 的建房和房间配置页会读取上次保存的游戏模式。该模式在当前服务器不可用时，可能弹出 `attempt to index a nil value (local 'm')`。关掉错误提示后，在「游戏模式选择」里重新点选「汉晋大合集」或另一个可用模式，再确认建房。玩家版的自动恢复依赖新月杀核心修复。
 
 ## 当前内容
 

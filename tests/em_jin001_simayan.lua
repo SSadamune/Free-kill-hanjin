@@ -1,25 +1,25 @@
 -- EM(JIN001) 君司马炎：登记、诸王敕封册与赐、採幸、鼎沸核心验收。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local DATA = require "packages.qiao.pkg.qiao_bingqing.data.bingqing_lord_jin"
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local Versions = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
-local Discard = require "packages.qiao.pkg.qiao_mode.rules.general_discard"
-local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Guest = require "packages.qiao.pkg.qiao_mode.rules.guest_factions"
-local Ban = require "packages.qiao.pkg.qiao_mode.rules.faction_ban"
-local PairHp = require "packages.qiao.pkg.qiao_mode.rules.pair_hp"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.data.bingqing_lord_jin"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Versions = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_versions"
+local Discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_discard"
+local Ci = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_ci"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
+local Ban = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.faction_ban"
+local PairHp = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.pair_hp"
 local content = __dofile("../../../tests/support/ascension_content.lua")
 
-local LORD = "qiao_heg__em_jin001"
-local NORMAL = "qiao_heg__jin001"
-local TAIKANG = "qiao__skill_em_jin001_1"
-local BANNER = "qiao__skill_em_jin001_banner"
-local CONSUME = "qiao__skill_em_jin001_consume"
-local CI_MARK = "@[qiao_ci]"
-local CAIXING = "qiao__skill_em_jin001_2"
-local DINGFEI = "qiao__skill_em_jin001_3"
+local LORD = "ziqiao_heg__em_jin001"
+local NORMAL = "ziqiao_heg__jin001"
+local TAIKANG = "ziqiao__skill_em_jin001_1"
+local BANNER = "ziqiao__skill_em_jin001_banner"
+local CONSUME = "ziqiao__skill_em_jin001_consume"
+local CI_MARK = "@[ziqiao_ci]"
+local CAIXING = "ziqiao__skill_em_jin001_2"
+local DINGFEI = "ziqiao__skill_em_jin001_3"
 local function spend(name, action)
   return { general = name, action = action }
 end
@@ -56,17 +56,17 @@ local function setupLord()
   inRoom(function()
     skill_test.installBlankGenerals(room, { "jin", "jin", "jin", "wei", "wei", "shu", "wu", "qun" })
     skill_test.installDualGenerals(room, room.players[1], {
-      main = NORMAL, deputy = "qiao_test__jin_2", kingdom = "jin",
+      main = NORMAL, deputy = "ziqiao_test__jin_2", kingdom = "jin",
     })
     room.current = room.players[1]
     A.ascend(room, room.players[1], LORD, "jin", { kind = "lord" })
   end)
 end
 
-Testqiao_em_jin001_simayan = {
+Testziqiao_em_jin001_simayan = {
   setup = function()
     Fk.currentResponsePattern = nil
-    support.createRoom { mode = "qiao_heg_mode", realSelection = true, settings = { [Ban.enabledKey] = false } }
+    support.createRoom { mode = "ziqiao_heg_mode", realSelection = true, settings = { [Ban.enabledKey] = false } }
     setupLord()
   end,
   tearDown = function()
@@ -80,13 +80,13 @@ local function banShuAndHan(room)
   Guest.store(room, {}) -- 按新允许集重新解析本用例的将牌。
 end
 
-function Testqiao_em_jin001_simayan:testGuestGuanYuAsCiOnFirstDoubleReveal()
+function Testziqiao_em_jin001_simayan:testGuestGuanYuAsCiOnFirstDoubleReveal()
   local room, lord, jinShu, jinWei = FkTest.room, p(1), p(3), p(4)
-  local guanYu = "qiao_heg__shu002"
+  local guanYu = "ziqiao_heg__shu002"
   inRoom(function()
     banShuAndHan(room)
-    content.setupHidden(room, jinShu, "qiao_heg__jin002", content.generals.jin_shu_deputy.name, "jin")
-    content.setupHidden(room, jinWei, "qiao_heg__jin003", content.generals.loyalty_dual.name, "jin")
+    content.setupHidden(room, jinShu, "ziqiao_heg__jin002", content.generals.jin_shu_deputy.name, "jin")
+    content.setupHidden(room, jinWei, "ziqiao_heg__jin003", content.generals.loyalty_dual.name, "jin")
     room.general_pile = { guanYu }
   end)
   skill_test.withSkillRequests(room, BANNER, { askToSkillInvoke = function() return true end }, function()
@@ -105,13 +105,13 @@ function Testqiao_em_jin001_simayan:testGuestGuanYuAsCiOnFirstDoubleReveal()
   lu.assertEquals(room.general_pile, {})
 end
 
-function Testqiao_em_jin001_simayan:testKilledGuestDeputyUsesActiveKingdomForCi()
+function Testziqiao_em_jin001_simayan:testKilledGuestDeputyUsesActiveKingdomForCi()
   local room, victim, killer = FkTest.room, p(4), p(2)
-  local weiGeneral = "qiao_heg__wei003"
+  local weiGeneral = "ziqiao_heg__wei003"
   local entered = false
   inRoom(function()
     banShuAndHan(room)
-    content.setupRevealed(room, victim, "qiao_heg__wei001", "qiao_heg__shu002", "wei")
+    content.setupRevealed(room, victim, "ziqiao_heg__wei001", "ziqiao_heg__shu002", "wei")
     room.general_pile = {}
     skill_test.observeDeathed(room, function(dead)
       if dead ~= victim then return end
@@ -130,12 +130,12 @@ function Testqiao_em_jin001_simayan:testKilledGuestDeputyUsesActiveKingdomForCi(
   lu.assertEquals(p(1):getTableMark(CI_MARK), { weiGeneral }, "死者的副将关羽本局按魏取赐")
 end
 
-function Testqiao_em_jin001_simayan:testDeathFlipDoesNotCountAsFirstDoubleReveal()
+function Testziqiao_em_jin001_simayan:testDeathFlipDoesNotCountAsFirstDoubleReveal()
   local room, lord, first, second = FkTest.room, p(1), p(4), p(5)
-  local weiGeneral = "qiao_heg__wei003"
+  local weiGeneral = "ziqiao_heg__wei003"
   inRoom(function()
-    content.setupHidden(room, first, "qiao_heg__wei001", "qiao_heg__wei002", "wei")
-    content.setupHidden(room, second, "qiao_heg__wei004", "qiao_heg__wei005", "wei")
+    content.setupHidden(room, first, "ziqiao_heg__wei001", "ziqiao_heg__wei002", "wei")
+    content.setupHidden(room, second, "ziqiao_heg__wei004", "ziqiao_heg__wei005", "wei")
     second:revealGeneral(true)
     room.general_pile = { weiGeneral }
   end)
@@ -147,21 +147,21 @@ function Testqiao_em_jin001_simayan:testDeathFlipDoesNotCountAsFirstDoubleReveal
     end,
   }, function()
     inRoom(function() room:killPlayer { who = first, killer = p(6) } end)
-    lu.assertEquals(first.general, "qiao_heg__wei001")
-    lu.assertEquals(first.deputyGeneral, "qiao_heg__wei002")
+    lu.assertEquals(first.general, "ziqiao_heg__wei001")
+    lu.assertEquals(first.deputyGeneral, "ziqiao_heg__wei002")
     lu.assertEquals(invokes, 0, "非晋角色击杀时，死亡翻牌不能触发取赐")
     lu.assertEquals(room.general_pile, { weiGeneral })
 
     inRoom(function() room:killPlayer { who = second, killer = lord } end)
-    lu.assertEquals(second.general, "qiao_heg__wei004")
+    lu.assertEquals(second.general, "ziqiao_heg__wei004")
     lu.assertEquals(invokes, 1, "晋击杀只按死亡分支询问一次")
     lu.assertEquals(lord:getTableMark(CI_MARK), { weiGeneral })
   end)
 end
 
-function Testqiao_em_jin001_simayan:testTransferCannotChooseBannedKingdomAfterFreeAssignment()
+function Testziqiao_em_jin001_simayan:testTransferCannotChooseBannedKingdomAfterFreeAssignment()
   local room, lord, source = FkTest.room, p(1), p(2)
-  local jinShu, guanYu = content.generals.jin_shu_deputy.name, "qiao_heg__shu002"
+  local jinShu, guanYu = content.generals.jin_shu_deputy.name, "ziqiao_heg__shu002"
   inRoom(function()
     banShuAndHan(room)
     Guest.ensureFree(room, { jinShu, guanYu })
@@ -186,9 +186,9 @@ function Testqiao_em_jin001_simayan:testTransferCannotChooseBannedKingdomAfterFr
   lu.assertEquals(source:getTableMark(CI_MARK), { guanYu })
 end
 
-function Testqiao_em_jin001_simayan:testDamageTransfersAllCiOfChosenKingdom()
+function Testziqiao_em_jin001_simayan:testDamageTransfersAllCiOfChosenKingdom()
   local room, lord, source, victim = FkTest.room, p(1), p(2), p(4)
-  local kept, single, guest, previous = "qiao_heg__wu001", "qiao_heg__wei003", "qiao_heg__shu001", "qiao_heg__jin005"
+  local kept, single, guest, previous = "ziqiao_heg__wu001", "ziqiao_heg__wei003", "ziqiao_heg__shu001", "ziqiao_heg__jin005"
   inRoom(function()
     setCi(room, lord, { single, kept, guest })
     setCi(room, source, { previous })
@@ -231,9 +231,9 @@ function Testqiao_em_jin001_simayan:testDamageTransfersAllCiOfChosenKingdom()
   lu.assertEquals(source:getMark(CI_MARK), 0)
 end
 
-function Testqiao_em_jin001_simayan:testTransferCanDeclineAndOnlyOtherJinDamageQualifies()
+function Testziqiao_em_jin001_simayan:testTransferCanDeclineAndOnlyOtherJinDamageQualifies()
   local room, lord, jin, wei = FkTest.room, p(1), p(2), p(4)
-  local name, asks = "qiao_heg__jin005", 0
+  local name, asks = "ziqiao_heg__jin005", 0
   inRoom(function()
     setCi(room, lord, { name })
     Guest.store(room, { [name] = { name = name, source = "original", kingdoms = { "jin" } } })
@@ -260,13 +260,13 @@ function Testqiao_em_jin001_simayan:testTransferCanDeclineAndOnlyOtherJinDamageQ
   lu.assertFalse(Discard.contains(room, name))
 end
 
-function Testqiao_em_jin001_simayan:testRegistrationAndAscension()
+function Testziqiao_em_jin001_simayan:testRegistrationAndAscension()
   local general = assert(Fk.generals[LORD])
   lu.assertEquals(DATA.generals[1].name, "司马炎")
   lu.assertTrue(general.hidden)
   lu.assertTrue(general.is_lord)
   lu.assertEquals(general.trueName, "司马炎")
-  lu.assertEquals(general.prefix, "qiao_prefix_nu")
+  lu.assertEquals(general.prefix, "ziqiao_prefix_nu")
   lu.assertEquals(Fk:translate(LORD), '<font color="#FFFF00">君</font>司马炎')
   lu.assertTrue(Versions.is_lord(LORD))
   lu.assertEquals(p(1).general, LORD)
@@ -275,15 +275,15 @@ function Testqiao_em_jin001_simayan:testRegistrationAndAscension()
   lu.assertEquals(p(1):getMark(CI_MARK), 1, "持旗者应能打开空列表")
 end
 
-function Testqiao_em_jin001_simayan:testFirstDoubleRevealMakesCiAndChangeBranch()
+function Testziqiao_em_jin001_simayan:testFirstDoubleRevealMakesCiAndChangeBranch()
   local room, lord, target = FkTest.room, p(1), p(3)
   local pileBefore
   inRoom(function()
     -- 晋角色配魏／晋双势力副将：合格剩余牌可来自两个牌面势力。
-    content.setupHidden(room, target, "qiao_heg__jin002", content.generals.loyalty_dual.name, "jin")
-    room.general_pile = { "qiao_heg__jin004", "qiao_heg__wei001", LORD, "qiao_heg__jin005",
-      "qiao_heg__shu001", "qiao_heg__jin006" }
-    room.disabled_generals = { "qiao_heg__jin006" }
+    content.setupHidden(room, target, "ziqiao_heg__jin002", content.generals.loyalty_dual.name, "jin")
+    room.general_pile = { "ziqiao_heg__jin004", "ziqiao_heg__wei001", LORD, "ziqiao_heg__jin005",
+      "ziqiao_heg__shu001", "ziqiao_heg__jin006" }
+    room.disabled_generals = { "ziqiao_heg__jin006" }
     pileBefore = #room.general_pile
   end)
   local invokes, picks, drawRange = 0, 0, nil
@@ -310,7 +310,7 @@ function Testqiao_em_jin001_simayan:testFirstDoubleRevealMakesCiAndChangeBranch(
   end)
   room.random = random
   local ci = lord:getTableMark(CI_MARK) or {}
-  lu.assertEquals(ci, { "qiao_heg__jin005" })
+  lu.assertEquals(ci, { "ziqiao_heg__jin005" })
   lu.assertEquals(drawRange, { 1, 3 }, "从两张晋将和一张魏将中随机抽取")
   lu.assertEquals(invokes, 1, "旗确认应一次")
   lu.assertEquals(picks, 0, "取得赐时不询问玩家选将")
@@ -334,10 +334,10 @@ function Testqiao_em_jin001_simayan:testFirstDoubleRevealMakesCiAndChangeBranch(
   assertDiscarded(room, ciName)
 end
 
-function Testqiao_em_jin001_simayan:testFirstDoubleWithoutBannerDoesNotBackfill()
+function Testziqiao_em_jin001_simayan:testFirstDoubleWithoutBannerDoesNotBackfill()
   local room, lord, target = FkTest.room, p(1), p(3)
   inRoom(function()
-    content.setupHidden(room, target, "qiao_heg__jin002", "qiao_heg__jin003", "jin")
+    content.setupHidden(room, target, "ziqiao_heg__jin002", "ziqiao_heg__jin003", "jin")
     room:handleAddLoseSkills(lord, "-" .. TAIKANG, nil)
     lu.assertFalse(lord:hasSkill(BANNER), "先撤掉旗")
   end)
@@ -345,7 +345,7 @@ function Testqiao_em_jin001_simayan:testFirstDoubleWithoutBannerDoesNotBackfill(
     target:revealGeneral(false)
     target:revealGeneral(true)
   end)
-  lu.assertEquals(target:getMark("qiao_jin001_first_double"), 1, "无旗时也应记录首次双亮")
+  lu.assertEquals(target:getMark("ziqiao_jin001_first_double"), 1, "无旗时也应记录首次双亮")
   lu.assertEquals(#(lord:getTableMark(CI_MARK) or {}), 0, "无旗时不产生赐")
   inRoom(function()
     room:handleAddLoseSkills(lord, TAIKANG, nil, false, true)
@@ -354,12 +354,12 @@ function Testqiao_em_jin001_simayan:testFirstDoubleWithoutBannerDoesNotBackfill(
   lu.assertEquals(#(lord:getTableMark(CI_MARK) or {}), 0, "后来获得旗不补领首次双亮")
 end
 
-function Testqiao_em_jin001_simayan:testCiChangeAndResourceAfterUsed()
+function Testziqiao_em_jin001_simayan:testCiChangeAndResourceAfterUsed()
   local room, lord, target = FkTest.room, p(1), p(3)
   local oldDeputy, chosen
   inRoom(function()
-    content.setupHidden(room, target, "qiao_heg__jin002", "qiao_heg__jin003", "jin")
-    room.general_pile = { "qiao_heg__jin005" }
+    content.setupHidden(room, target, "ziqiao_heg__jin002", "ziqiao_heg__jin003", "jin")
+    room.general_pile = { "ziqiao_heg__jin005" }
     room.disabled_generals = {}
     oldDeputy = lord.deputyGeneral
     lord.phase = Player.Play
@@ -378,10 +378,10 @@ function Testqiao_em_jin001_simayan:testCiChangeAndResourceAfterUsed()
   end)
   local ci = lord:getTableMark(CI_MARK) or {}
   lu.assertEquals(#ci, 1, "真实首次双亮应生成一枚赐")
-  lu.assertEquals(ci[1], "qiao_heg__jin005", "固定池后首张赐应可确定")
+  lu.assertEquals(ci[1], "ziqiao_heg__jin005", "固定池后首张赐应可确定")
   lu.assertFalse(table.contains(room.general_pile, ci[1]), "生成的赐不应仍留在剩余池")
   inRoom(function()
-    room.general_pile = { "qiao_heg__jin004", "qiao_heg__jin006" }
+    room.general_pile = { "ziqiao_heg__jin004", "ziqiao_heg__jin006" }
     local factions = {}
     for _, name in ipairs(room.general_pile) do factions[name] = Guest.resolve(name, { "jin" }, true) end
     Guest.store(room, factions)
@@ -404,31 +404,31 @@ function Testqiao_em_jin001_simayan:testCiChangeAndResourceAfterUsed()
   assertDiscarded(room, ci[1])
   lu.assertFalse(Discard.contains(room, chosen))
   lu.assertFalse(table.contains(room.general_pile, chosen), "新武将不应重复留在池中")
-  lu.assertTrue(lord:getMark("qiao_jin001_change_used") > 0, "变更分支应记录整局已用")
+  lu.assertTrue(lord:getMark("ziqiao_jin001_change_used") > 0, "变更分支应记录整局已用")
   lu.assertEquals(#(lord:getTableMark(CI_MARK) or {}), 0, "变更应消耗赐")
   local branches
   inRoom(function()
     lord.phase = Player.Play
     -- 进入另一出牌阶段，整局变更次数保持。
-    room:setPlayerMark(lord, "qiao_jin001_ci_spent-phase", 0)
-    setCi(room, lord, { "qiao_heg__jin007" })
+    room:setPlayerMark(lord, "ziqiao_jin001_ci_spent-phase", 0)
+    setCi(room, lord, { "ziqiao_heg__jin007" })
   end)
   inRoom(function()
-    local name = "qiao_heg__jin007"
+    local name = "ziqiao_heg__jin007"
     branches = Ci.actionsFor(lord, name, room)
     Fk.skills[CONSUME]:onUse(room, { from = lord, interaction_data = spend(name, "maxcards") })
   end)
   lu.assertNotNil(branches)
   lu.assertEquals(branches, { "maxcards" }, "整局限一次后不能再变更")
   lu.assertEquals(lord:getMark(MarkEnum.AddMaxCardsInTurn), 3)
-  assertDiscarded(room, "qiao_heg__jin007")
+  assertDiscarded(room, "ziqiao_heg__jin007")
   lu.assertEquals(#(lord:getTableMark(CI_MARK) or {}), 0, "资源分支应消耗赐")
 end
 
-function Testqiao_em_jin001_simayan:testCiMatchesYanghuOpeningFishAcrossASwap()
+function Testziqiao_em_jin001_simayan:testCiMatchesYanghuOpeningFishAcrossASwap()
   local room, holder = FkTest.room, p(2)
-  local yanghu, partner = "qiao_heg__jin005", "qiao_heg__jin002"
-  local three, four, candidate = "qiao_heg__jin003", "qiao_heg__jin013", "qiao_heg__jin011"
+  local yanghu, partner = "ziqiao_heg__jin005", "ziqiao_heg__jin002"
+  local three, four, candidate = "ziqiao_heg__jin003", "ziqiao_heg__jin013", "ziqiao_heg__jin011"
   inRoom(function()
     skill_test.installDualGenerals(room, holder, { main = partner, deputy = yanghu, kingdom = "jin" })
     room.logic:broadcastGeneral()
@@ -462,8 +462,8 @@ function Testqiao_em_jin001_simayan:testCiMatchesYanghuOpeningFishAcrossASwap()
   assertDiscarded(room, yanghu)
 end
 
-function Testqiao_em_jin001_simayan:testCiAtFourCardsStillPaysForDraw()
-  local room, lord, name = FkTest.room, p(1), "qiao_heg__jin005"
+function Testziqiao_em_jin001_simayan:testCiAtFourCardsStillPaysForDraw()
+  local room, lord, name = FkTest.room, p(1), "ziqiao_heg__jin005"
   inRoom(function()
     lord.phase = Player.Play
     setCi(room, lord, { name })
@@ -478,8 +478,8 @@ function Testqiao_em_jin001_simayan:testCiAtFourCardsStillPaysForDraw()
   assertDiscarded(room, name)
 end
 
-function Testqiao_em_jin001_simayan:testCiKeptOnCancelOrNoChangeCandidate()
-  local room, lord, name = FkTest.room, p(1), "qiao_heg__jin005"
+function Testziqiao_em_jin001_simayan:testCiKeptOnCancelOrNoChangeCandidate()
+  local room, lord, name = FkTest.room, p(1), "ziqiao_heg__jin005"
   inRoom(function()
     lord.phase = Player.Play
     room.general_pile = {}
@@ -492,13 +492,13 @@ function Testqiao_em_jin001_simayan:testCiKeptOnCancelOrNoChangeCandidate()
     lu.assertEquals(lord:getTableMark(CI_MARK), { name })
     lu.assertFalse(Discard.contains(room, name))
     lu.assertTrue(Fk.skills[CONSUME]:canUse(lord), "取消和未成功变更均保留本阶段的机会")
-    lu.assertEquals(lord:getMark("qiao_jin001_change_used"), 0)
+    lu.assertEquals(lord:getMark("ziqiao_jin001_change_used"), 0)
   end
 end
 
-function Testqiao_em_jin001_simayan:testCiPreventsOwnSkippedDrawPhase()
+function Testziqiao_em_jin001_simayan:testCiPreventsOwnSkippedDrawPhase()
   local room, lord = FkTest.room, p(1)
-  local spent, kept = "qiao_heg__jin005", "qiao_heg__jin004"
+  local spent, kept = "ziqiao_heg__jin005", "ziqiao_heg__jin004"
   inRoom(function() setCi(room, lord, { kept, spent }) end)
   local phase = PhaseData:new { who = lord, phase = Player.Draw, reason = "game_rule", skipped = true }
   local hand, asks = #lord:getCardIds("h"), 0
@@ -520,16 +520,16 @@ function Testqiao_em_jin001_simayan:testCiPreventsOwnSkippedDrawPhase()
   assertDiscarded(room, spent)
 end
 
-function Testqiao_em_jin001_simayan:testPreventSkippingPlayLeavesActiveCiUseAvailable()
+function Testziqiao_em_jin001_simayan:testPreventSkippingPlayLeavesActiveCiUseAvailable()
   local room, lord = FkTest.room, p(1)
-  local prevent, resource = "qiao_heg__jin005", "qiao_heg__jin004"
+  local prevent, resource = "ziqiao_heg__jin005", "ziqiao_heg__jin004"
   local phase = PhaseData:new { who = lord, phase = Player.Play, reason = "game_rule" }
   local active = FkTest.ReplyUseSkill(CONSUME, {}, {})
   active.interaction_data = spend(resource, "maxcards")
   inRoom(function() setCi(room, lord, { prevent, resource }) end)
   local actions
   FkTest.setRoomBreakpoint(lord, "PlayCard", function(data)
-    if actions == nil then actions = data and data.qiaoCiActions end
+    if actions == nil then actions = data and data.ziqiaoCiActions end
     return false
   end)
   skill_test.withSkillRequests(room, CAIXING, {
@@ -545,9 +545,9 @@ function Testqiao_em_jin001_simayan:testPreventSkippingPlayLeavesActiveCiUseAvai
   assertDiscarded(room, resource)
 end
 
-function Testqiao_em_jin001_simayan:testCiSkipDeclinedOrUnavailable()
+function Testziqiao_em_jin001_simayan:testCiSkipDeclinedOrUnavailable()
   local room, lord, other = FkTest.room, p(1), p(2)
-  local name, asks = "qiao_heg__jin005", 0
+  local name, asks = "ziqiao_heg__jin005", 0
   local function skippedDraw(who)
     local phase = PhaseData:new { who = who, phase = Player.Draw, reason = "game_rule", skipped = true }
     local hand = #who:getCardIds("h")
@@ -567,7 +567,7 @@ function Testqiao_em_jin001_simayan:testCiSkipDeclinedOrUnavailable()
     lu.assertEquals(asks, 0, "没有赐时不询问")
     inRoom(function()
       setCi(room, lord, { name })
-      setCi(room, other, { "qiao_heg__jin004" })
+      setCi(room, other, { "ziqiao_heg__jin004" })
     end)
     skippedDraw(other)
     lu.assertEquals(asks, 0, "他人的阶段不询问持旗者")
@@ -578,16 +578,16 @@ function Testqiao_em_jin001_simayan:testCiSkipDeclinedOrUnavailable()
   lu.assertFalse(Discard.contains(room, name))
 end
 
-function Testqiao_em_jin001_simayan:testCaixingMultipleMountsOpensClientCardChooser()
+function Testziqiao_em_jin001_simayan:testCaixingMultipleMountsOpensClientCardChooser()
   local room, lord, other = FkTest.room, p(1), p(2)
   local field, discarded, oldOffensive, oldDefensive
   inRoom(function()
     room.current = lord
     lord.hp = lord.maxHp - 1
-    field = room:printCard("qiao__chitu", Card.Heart, 5)
-    discarded = room:printCard("qiao__linxiao_yuyu", Card.Spade, 5)
-    oldOffensive = room:printCard("qiao__chitu", Card.Club, 5)
-    oldDefensive = room:printCard("qiao__jueying", Card.Club, 6)
+    field = room:printCard("ziqiao__chitu", Card.Heart, 5)
+    discarded = room:printCard("ziqiao__linxiao_yuyu", Card.Spade, 5)
+    oldOffensive = room:printCard("ziqiao__chitu", Card.Club, 5)
+    oldDefensive = room:printCard("ziqiao__jueying", Card.Club, 6)
     room:moveCardIntoEquip(lord, oldOffensive.id, CAIXING, false, lord)
     room:moveCardIntoEquip(lord, oldDefensive.id, CAIXING, false, lord)
     room:moveCardIntoEquip(other, field.id, CAIXING, false, lord)
@@ -648,23 +648,23 @@ function Testqiao_em_jin001_simayan:testCaixingMultipleMountsOpensClientCardChoo
   lu.assertEquals(room:getCardArea(field.id), Card.PlayerEquip)
   lu.assertEquals(lord.hp, lord.maxHp, "採幸以单栏坐骑替换临筱玉舆也回复")
   lu.assertEquals(lord:getHandcardNum(), handBefore)
-  lu.assertEquals(Fk:translate("qiao__dual_mount_rule"), "坐骑替换")
+  lu.assertEquals(Fk:translate("ziqiao__dual_mount_rule"), "坐骑替换")
 end
 
-function Testqiao_em_jin001_simayan:testResourceCiAndCaixingAndDingfei()
+function Testziqiao_em_jin001_simayan:testResourceCiAndCaixingAndDingfei()
   local room, lord = FkTest.room, p(1)
   inRoom(function()
     -- 旧房间把将牌存在旗名下，下一次支付后应只剩新版标记。
-    room:setPlayerMark(lord, BANNER, { "qiao_heg__jin004" })
+    room:setPlayerMark(lord, BANNER, { "ziqiao_heg__jin004" })
     room:setPlayerMark(lord, CI_MARK, 2)
     lord.phase = Player.Play
   end)
-  local fish = Fk.generals["qiao_heg__jin004"].maxHp
+  local fish = Fk.generals["ziqiao_heg__jin004"].maxHp
   local beforeHand
   inRoom(function()
     beforeHand = #lord:getCardIds("h")
     local action = fish <= 3 and "maxcards" or "draw"
-    Fk.skills[CONSUME]:onUse(room, { from = lord, interaction_data = spend("qiao_heg__jin004", action) })
+    Fk.skills[CONSUME]:onUse(room, { from = lord, interaction_data = spend("ziqiao_heg__jin004", action) })
   end)
   lu.assertEquals(lord:getMark(BANNER), 0)
   lu.assertEquals(Ci.cards(lord), {})
@@ -676,7 +676,7 @@ function Testqiao_em_jin001_simayan:testResourceCiAndCaixingAndDingfei()
   -- 採幸：跳过出牌阶段并置入弃牌堆临筱玉舆。
   local linxiao
   inRoom(function()
-    linxiao = room:printCard("qiao__linxiao_yuyu", Card.Heart, 9)
+    linxiao = room:printCard("ziqiao__linxiao_yuyu", Card.Heart, 9)
     room:moveCardTo(linxiao, Card.DiscardPile, nil, fk.ReasonJustMove, "test", nil, true, lord)
   end)
   local data = { phase = Player.Play, skipped = false }
@@ -709,7 +709,7 @@ function Testqiao_em_jin001_simayan:testResourceCiAndCaixingAndDingfei()
   room.askToSkillInvoke = oldInvoke2
   lu.assertEquals(#lord:getCardIds("h") >= handBefore + 2, true, "鼎沸应摸两张")
   lu.assertFalse(lord:hasSkill(TAIKANG), "鼎沸应失去太康")
-  lu.assertTrue(lord:hasSkill("qiao__skill_jin001_2"), "鼎沸应获得兴图")
+  lu.assertTrue(lord:hasSkill("ziqiao__skill_jin001_2"), "鼎沸应获得兴图")
 end
 
 local function withClientRoom(current, fn)
@@ -738,7 +738,7 @@ end
 
 local function useTransferredCiAfter(changeLord)
   local room, lord, recipient = FkTest.room, p(1), p(2)
-  local otherCi, stored = "qiao_heg__jin005", "qiao_heg__jin004"
+  local otherCi, stored = "ziqiao_heg__jin005", "ziqiao_heg__jin004"
   inRoom(function()
     setCi(room, lord, { otherCi, stored })
     Guest.store(room, {
@@ -763,7 +763,7 @@ local function useTransferredCiAfter(changeLord)
     lu.assertNil(me.room)
     lu.assertTrue(me:hasSkill(CONSUME))
     lu.assertTrue(Fk.skills[CONSUME].visible, "持有者的技能栏应显示赐")
-    local board = assert(Fk:getBoardGame("qiao_heg_mode"))
+    local board = assert(Fk:getBoardGame("ziqiao_heg_mode"))
     local client = board.client_klass:new(ClientInstance.client)
     client.players = clients
     lu.assertEquals(client:ciCardsForDisplay(me.id), { otherCi, stored })
@@ -784,7 +784,7 @@ local function useTransferredCiAfter(changeLord)
       play:update("SkillButton", CONSUME, "click", { selected = true })
       lu.assertEquals(play.skill_name, CONSUME)
       lu.assertFalse(play:feasible())
-      play:update("Interaction", "1", "finish", spend("qiao_heg__wei001", "maxcards"))
+      play:update("Interaction", "1", "finish", spend("ziqiao_heg__wei001", "maxcards"))
       lu.assertNil(reply)
       play:update("Interaction", "1", "cancel", "")
       lu.assertNil(play.skill_name)
@@ -803,7 +803,7 @@ local function useTransferredCiAfter(changeLord)
   end)
   inRoom(function()
     local stale = table.simpleClone(reply)
-    stale.interaction_data = spend("qiao_heg__wei001", "maxcards")
+    stale.interaction_data = spend("ziqiao_heg__wei001", "maxcards")
     room:handleUseCardReply(recipient, stale)
     lu.assertEquals(recipient:usedSkillTimes(CONSUME, Player.HistoryPhase), 0)
   end)
@@ -820,7 +820,7 @@ local function useTransferredCiAfter(changeLord)
   lu.assertFalse(Discard.contains(room, otherCi))
 end
 
-function Testqiao_em_jin001_simayan:testRecipientCanSpendAfterTaikangLost()
+function Testziqiao_em_jin001_simayan:testRecipientCanSpendAfterTaikangLost()
   useTransferredCiAfter(function(room, lord)
     room:handleAddLoseSkills(lord, "-" .. TAIKANG)
     lu.assertFalse(lord:hasSkill(TAIKANG, true))
@@ -828,7 +828,7 @@ function Testqiao_em_jin001_simayan:testRecipientCanSpendAfterTaikangLost()
   end)
 end
 
-function Testqiao_em_jin001_simayan:testRecipientCanSpendWhileTaikangInvalid()
+function Testziqiao_em_jin001_simayan:testRecipientCanSpendWhileTaikangInvalid()
   useTransferredCiAfter(function(room, lord)
     room:invalidateSkill(lord, TAIKANG, "", "test")
     lu.assertTrue(lord:hasSkill(TAIKANG, true))
@@ -836,7 +836,7 @@ function Testqiao_em_jin001_simayan:testRecipientCanSpendWhileTaikangInvalid()
   end)
 end
 
-function Testqiao_em_jin001_simayan:testRecipientCanSpendAfterLordBuried()
+function Testziqiao_em_jin001_simayan:testRecipientCanSpendAfterLordBuried()
   useTransferredCiAfter(function(room, lord)
     room:killPlayer { who = lord }
     lu.assertTrue(lord.dead)
@@ -844,13 +844,13 @@ function Testqiao_em_jin001_simayan:testRecipientCanSpendAfterLordBuried()
   end)
 end
 
-function Testqiao_em_jin001_simayan:testTransferredCiChangesDeputyAfterLordDeathTurnsRecipientWild()
+function Testziqiao_em_jin001_simayan:testTransferredCiChangesDeputyAfterLordDeathTurnsRecipientWild()
   local room, lord, recipient = FkTest.room, p(1), p(2)
-  local gift, oldDeputy = "qiao_heg__jin005", "qiao_heg__jin006"
-  local jin, wei = "qiao_heg__jin004", "qiao_heg__wei005"
+  local gift, oldDeputy = "ziqiao_heg__jin005", "ziqiao_heg__jin006"
+  local jin, wei = "ziqiao_heg__jin004", "ziqiao_heg__wei005"
   inRoom(function()
     skill_test.installDualGenerals(room, recipient, {
-      main = "qiao_test__jin_1", deputy = oldDeputy, kingdom = "jin",
+      main = "ziqiao_test__jin_1", deputy = oldDeputy, kingdom = "jin",
     })
     -- The fixture replaces the opening pair. Lock Du Yu's fish as the deputy in that pair.
     PairHp.lock_opening(room)
@@ -882,10 +882,10 @@ function Testqiao_em_jin001_simayan:testTransferredCiChangesDeputyAfterLordDeath
     lu.assertTrue(table.contains(room.general_pile, wei))
     lu.assertFalse(table.contains(room.general_pile, jin))
     lu.assertEquals(recipient:getTableMark(CI_MARK), {})
-    lu.assertEquals(recipient:getMark("qiao_jin001_change_used"), 1)
+    lu.assertEquals(recipient:getMark("ziqiao_jin001_change_used"), 1)
     assertDiscarded(room, gift)
     assertDiscarded(room, oldDeputy)
   end)
 end
 
-return { name = "qiao_em_jin001_simayan" }
+return { name = "ziqiao_em_jin001_simayan" }

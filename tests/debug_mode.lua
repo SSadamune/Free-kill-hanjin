@@ -1,14 +1,14 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local clientRoom = __dofile("../../../tests/support/client_room.lua")
-local Debug = require "packages.qiao.pkg.qiao_mode.rules.debug_mode"
-local Change = require "packages.qiao.pkg.qiao_mode.rules.general_change"
-local Commander = require "packages.qiao.pkg.qiao_mode.rules.commander_retinue"
-local Ci = require "packages.qiao.pkg.qiao_generals.util.jin_ci"
-local SP = require "packages.qiao.pkg.qiao_sp.common"
-local Modes = require "packages.qiao.pkg.qiao_mode.modes"
-local LORD = "qiao_heg__em_shu001"
+local Debug = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.debug_mode"
+local Change = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_change"
+local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
+local Ci = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_ci"
+local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
+local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
+local LORD = "ziqiao_heg__em_shu001"
 
-Testqiao_debug_mode = { tearDown = support.clearRoom }
+Testziqiao_debug_mode = { tearDown = support.clearRoom }
 
 local function run(fn, off)
   local backend = FkTest.createFakeRoom({ 1, 2, 3, 4, 5, 6, 7, 8 })
@@ -16,7 +16,7 @@ local function run(fn, off)
   local room = support.createRoom {
     mode = Modes.collection, backend = backend, realSelection = true,
     blankKingdoms = { "wei", "wei", "shu", "shu", "wu", "wu", "jin", "jin" },
-    settings = { enableFreeAssign = true, qiao_debug_mode = not off, qiao_faction_ban_enabled = false },
+    settings = { enableFreeAssign = true, ziqiao_debug_mode = not off, ziqiao_faction_ban_enabled = false },
   }
   FkTest.runInRoom(function()
     local p = room:getPlayerById(1)
@@ -24,14 +24,14 @@ local function run(fn, off)
     local function play(id, value, target)
       room:handleUseCardReply(p, {
         card = { skill = Debug.name, subcards = {} },
-        targets = target and { target.id } or {}, interaction_data = { action = "qiao_debug_" .. id, value = value },
+        targets = target and { target.id } or {}, interaction_data = { action = "ziqiao_debug_" .. id, value = value },
       })
     end
     fn(room, p, room:getPlayerById(2), play)
   end)
 end
 
-function Testqiao_debug_mode:testOldPreferenceDoesNotAuthorize()
+function Testziqiao_debug_mode:testOldPreferenceDoesNotAuthorize()
   run(function(room, p, other, play)
     lu.assertFalse(room:getSettings("enableFreeAssign"))
     lu.assertFalse(p:hasSkill(Debug.name))
@@ -45,7 +45,7 @@ function Testqiao_debug_mode:testOldPreferenceDoesNotAuthorize()
   end, true)
 end
 
-function Testqiao_debug_mode:testClientInteractionsAndSeats()
+function Testziqiao_debug_mode:testClientInteractionsAndSeats()
   run(function(room, p, other, play)
     lu.assertTrue(room:getSettings("enableFreeAssign"))
     for _, who in ipairs(room.players) do
@@ -72,7 +72,7 @@ function Testqiao_debug_mode:testClientInteractionsAndSeats()
         local items = spec.qml.prop.actions
         lu.assertEquals(#items, 8)
         local item = items[index]
-        lu.assertEquals(item.name, "qiao_debug_" .. id)
+        lu.assertEquals(item.name, "ziqiao_debug_" .. id)
         lu.assertTrue(item.enabled)
         lu.assertNil(handler.scene:getAllItems("SkillButton")[item.name])
         local choice = { action = item.name }
@@ -119,7 +119,7 @@ function Testqiao_debug_mode:testClientInteractionsAndSeats()
   end)
 end
 
-function Testqiao_debug_mode:testDamageRecoveryAndDeck()
+function Testziqiao_debug_mode:testDamageRecoveryAndDeck()
   run(function(room, p, other, play)
     play("damage", { nature = 5, amount = 1 }, other)
     play("damage", { nature = 1, amount = -1 }, other)
@@ -147,7 +147,7 @@ function Testqiao_debug_mode:testDamageRecoveryAndDeck()
   end)
 end
 
-function Testqiao_debug_mode:testMarkRegistrationAndChanges()
+function Testziqiao_debug_mode:testMarkRegistrationAndChanges()
   run(function(room, p, other, play)
     for _, kind in ipairs(SP.HEG_MARKS) do
       local key = SP.hegMarkKey(kind)
@@ -159,10 +159,10 @@ function Testqiao_debug_mode:testMarkRegistrationAndChanges()
     lu.assertEquals(#Ci.cards(p), 1)
     lu.assertTrue(p:hasSkill(Ci.CONSUME))
     lu.assertFalse(table.contains(room.general_pile, Ci.cards(p)[1]))
-    local wing = table.find(table.map(Fk.packages.qiao_generals.generals, function(g) return g.name end),
+    local wing = table.find(table.map(Fk.packages.ziqiao_generals.generals, function(g) return g.name end),
       function(name) return Commander.isRetinue(name) end)
     lu.assertNotNil(wing)
-    local action, choice = "qiao_debug_main", LORD
+    local action, choice = "ziqiao_debug_main", LORD
     function room:askToCustomDialog(who, params)
       local props = params.component.prop
       lu.assertTrue(props.searchable)
@@ -178,15 +178,15 @@ function Testqiao_debug_mode:testMarkRegistrationAndChanges()
     choice = LORD
     play("change")
     lu.assertEquals(p.general, LORD)
-    lu.assertFalse(Change.changeTo(room, p, false, "qiao_heg__wei001"))
-    choice = "qiao_heg__wei001"
+    lu.assertFalse(Change.changeTo(room, p, false, "ziqiao_heg__wei001"))
+    choice = "ziqiao_heg__wei001"
     play("change")
     lu.assertEquals(p.general, choice)
-    choice, action = wing, "qiao_debug_deputy"
+    choice, action = wing, "ziqiao_debug_deputy"
     play("change")
     lu.assertEquals(p.deputyGeneral, wing)
-    play("hide", "qiao_debug_hide_deputy")
-    play("hide", "qiao_debug_hide_main")
+    play("hide", "ziqiao_debug_hide_deputy")
+    play("hide", "ziqiao_debug_hide_main")
     lu.assertEquals(p.deputyGeneral, "anjiang")
     lu.assertEquals(p.general, "anjiang")
     lu.assertEquals(p:getMark("__heg_deputy"), wing)
@@ -194,10 +194,10 @@ function Testqiao_debug_mode:testMarkRegistrationAndChanges()
   end)
 end
 
-function Testqiao_debug_mode:testRefreshRestartsPrivateRequestWithoutCommitting()
+function Testziqiao_debug_mode:testRefreshRestartsPrivateRequestWithoutCommitting()
   run(function(room, p, other, play)
     local id = table.find(room.draw_pile, function(cid)
-      return Fk:getCardById(cid).package == Fk.packages.qiao_cards
+      return Fk:getCardById(cid).package == Fk.packages.ziqiao_cards
     end)
     local before, requests = p.general, {}
     FkTest.setRoomBreakpoint(p, "CustomDialog", function(data)
@@ -230,8 +230,8 @@ function Testqiao_debug_mode:testRefreshRestartsPrivateRequestWithoutCommitting(
     lu.assertEquals(#requests, 3)
     lu.assertEquals(room:getCardArea(id), Card.DrawPile)
     FkTest.setNextReplies(p, {
-      { refresh = true, query = "刘", general = LORD, action = "qiao_debug_main", offset = 70 },
-      { general = LORD, action = "qiao_debug_main" },
+      { refresh = true, query = "刘", general = LORD, action = "ziqiao_debug_main", offset = 70 },
+      { general = LORD, action = "ziqiao_debug_main" },
     })
     play("change")
     lu.assertEquals(#requests, 5)
@@ -240,10 +240,10 @@ function Testqiao_debug_mode:testRefreshRestartsPrivateRequestWithoutCommitting(
   end)
 end
 
-function Testqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
+function Testziqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
   run(function(room, p, other, play)
-    local cards = require "packages.qiao.pkg.qiao_mode.rules.cards"
-    local ids = table.filter(room.draw_pile, function(id) return Fk:getCardById(id).package == Fk.packages.qiao_cards end)
+    local cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.cards"
+    local ids = table.filter(room.draw_pile, function(id) return Fk:getCardById(id).package == Fk.packages.ziqiao_cards end)
     local field, hand, discard, top = table.unpack(ids, 1, 4)
     other:addToPile(SP.TIAN_PILE, { field }, false, "test")
     room:obtainCard(other, hand, false)
@@ -255,7 +255,7 @@ function Testqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
       local keywords = ""
       for _, item in ipairs(params.component.prop.cards) do
         local card = Fk:getCardById(item.id, true)
-        lu.assertIs(card.package, Fk.packages.qiao_cards)
+        lu.assertIs(card.package, Fk.packages.ziqiao_cards)
         lu.assertNil(seen[item.id])
         seen[item.id] = item.location
         if cards.tricks[card.name] then trick = item.id end
@@ -285,14 +285,15 @@ function Testqiao_debug_mode:testPrivateCatalogAndCrossAreaMoves()
   end)
 end
 
-local Skip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
+local Skip = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.prompt_skip"
 local function toggle(p, name, muted, target)
-  return p.room.callbacks[Skip.BUTTON_COMMAND](p.room, p.id, {
+  local callbacks = p.room.client_callbacks or p.room.callbacks
+  return callbacks[Skip.BUTTON_COMMAND](p.room, p.id, {
     tostring(p.id), Skip.BUTTON_COMMAND, name, tostring(muted), tostring((target or p).id),
   })
 end
 
-function Testqiao_debug_mode:testTriggerButtonsAndDying()
+function Testziqiao_debug_mode:testTriggerButtonsAndDying()
   run(function(room, p, other)
     local buttons = Debug.buttons(p)
     lu.assertEquals(#buttons, 4)
@@ -340,7 +341,7 @@ function Testqiao_debug_mode:testTriggerButtonsAndDying()
   end)
 end
 
-function Testqiao_debug_mode:testControlRobotAndReturn()
+function Testziqiao_debug_mode:testControlRobotAndReturn()
   run(function(room, p)
     local bot = room:getPlayerById(8)
     bot.phase = Player.Play
@@ -359,7 +360,7 @@ function Testqiao_debug_mode:testControlRobotAndReturn()
         local before = bot:getHandcardNum()
         room:handleUseCardReply(bot, {
           card = { skill = Debug.name, subcards = {} }, targets = {},
-          interaction_data = { action = "qiao_debug_draw", value = 1 },
+          interaction_data = { action = "ziqiao_debug_draw", value = 1 },
         })
         lu.assertEquals(bot:getHandcardNum(), before + 1)
         acted = true
@@ -377,7 +378,7 @@ function Testqiao_debug_mode:testControlRobotAndReturn()
   end)
 end
 
-function Testqiao_debug_mode:testTopAndScryTen()
+function Testziqiao_debug_mode:testTopAndScryTen()
   run(function(room, p, other)
     room.current, p.phase, other.phase = other, Player.NotActive, Player.Judge
     local hand = p:getCardIds("h")
@@ -401,7 +402,7 @@ function Testqiao_debug_mode:testTopAndScryTen()
   end)
 end
 
-function Testqiao_debug_mode:testPrintUseResponseAndNullification()
+function Testziqiao_debug_mode:testPrintUseResponseAndNullification()
   run(function(room, p, other)
     lu.assertTrue(toggle(p, Debug.yinpai, false))
     local before = p:getHandcardNum()
@@ -420,34 +421,34 @@ function Testqiao_debug_mode:testPrintUseResponseAndNullification()
     lu.assertEquals(asked, 0)
     room.current, p.phase = other, Player.NotActive
     local hp = p.hp
-    room:useCard { from = other, tos = { p }, card = Fk:cloneCard("qiao__slash") }
+    room:useCard { from = other, tos = { p }, card = Fk:cloneCard("ziqiao__slash") }
     lu.assertEquals(asked, 1)
     lu.assertEquals(p.hp, hp)
     local jink = request("jink")
-    lu.assertEquals(jink.card.name, "qiao__jink")
+    lu.assertEquals(jink.card.name, "ziqiao__jink")
     lu.assertEquals(jink.tos, {})
     local trick = request("god_salvation")
-    lu.assertEquals(trick.card.name, "qiao__god_salvation")
+    lu.assertEquals(trick.card.name, "ziqiao__god_salvation")
     lu.assertTrue(table.contains(trick.tos, p))
     FkTest.setNextReplies(p, { FkTest.ReplyUseSkill("virtual_viewas", { other }, {}) })
     local selected = request("duel")
-    lu.assertEquals(selected.card.name, "qiao__duel")
+    lu.assertEquals(selected.card.name, "ziqiao__duel")
     lu.assertEquals(selected.card.skillName, Debug.yinpai)
     lu.assertEquals(#selected.card.subcards, 0)
     lu.assertEquals(#selected.tos, 1)
     lu.assertIs(selected.tos[1], other)
     local duel = room:askToResponse(p, { skill_name = "test", pattern = "duel" })
-    lu.assertEquals(duel.card.name, "qiao__duel")
+    lu.assertEquals(duel.card.name, "ziqiao__duel")
     lu.assertNil(duel.tos)
-    local effect = CardEffectData:new { from = other, to = p, card = Fk:cloneCard("qiao__duel") }
+    local effect = CardEffectData:new { from = other, to = p, card = Fk:cloneCard("ziqiao__duel") }
     local choose = room.askToChoice
     function room:askToChoice(who, params)
       if params.skill_name ~= Debug.yinpai then return choose(self, who, params) end
-      lu.assertTrue(table.contains(params.choices, "qiao__nullification"))
-      return "qiao__nullification"
+      lu.assertTrue(table.contains(params.choices, "ziqiao__nullification"))
+      return "ziqiao__nullification"
     end
     local null = room:askToNullification({}, { pattern = "nullification", event_data = effect })
-    lu.assertEquals(null.card.name, "qiao__nullification")
+    lu.assertEquals(null.card.name, "ziqiao__nullification")
     lu.assertIs(null.responseToEvent, effect)
     effect.disresponsive = true
     lu.assertNil(room:askToNullification({}, { pattern = "nullification", event_data = effect }))
@@ -458,4 +459,4 @@ function Testqiao_debug_mode:testPrintUseResponseAndNullification()
   end)
 end
 
-return { name = "qiao_debug_mode" }
+return { name = "ziqiao_debug_mode" }

@@ -4,13 +4,13 @@ local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
 local H = require "packages.hegemony.util"
-local Junling = require "packages.qiao.pkg.qiao_mode.rules.junling"
-local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
-local Quan = require "packages.qiao.pkg.qiao_generals.util.quan_common"
-local Wu = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_lord_wu"
-local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
-local Exchange = require "packages.qiao.pkg.qiao_mode.rules.general_exchange"
-local Duanchang = require "packages.qiao.pkg.qiao_mode.rules.qun_duanchang"
+local Junling = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.junling"
+local SkillStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
+local Quan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.quan_common"
+local Wu = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wu"
+local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
+local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+local Duanchang = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.qun_duanchang"
 
 local function room() return FkTest.room end
 local function p(n) return FkTest.room.players[n] end
@@ -49,7 +49,7 @@ end
 
 local function prepareRoom(kingdoms)
   Fk.currentResponsePattern = nil
-  local r = support.initQiaoRoom()
+  local r = support.initZiqiaoRoom()
   inRoom(function()
     skill_test.installBlankGenerals(r, kingdoms or { "wu", "wu", "qun", "qun", "jin", "jin", "han", "wei" })
     for _, pl in ipairs(r.players) do
@@ -61,7 +61,7 @@ local function prepareRoom(kingdoms)
   return r
 end
 
-Testqiao_quan_wu_qun_jin = {
+Testziqiao_quan_wu_qun_jin = {
   setup = function() prepareRoom() end,
   tearDown = function()
     Fk.currentResponsePattern = nil
@@ -69,21 +69,21 @@ Testqiao_quan_wu_qun_jin = {
   end,
 }
 
-function Testqiao_quan_wu_qun_jin:testWu019LukangJueyanAndKeshou()
+function Testziqiao_quan_wu_qun_jin:testWu019LukangJueyanAndKeshou()
   local lukang, enemy = p(1), p(7)
   inRoom(function()
-    skill_test.installDualGenerals(room(), lukang, { main = "qiao_heg__wu019", deputy = "qiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), lukang, { main = "ziqiao_heg__wu019", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
     room().current = lukang
     lukang.phase = Player.Start
   end)
   -- 给陆抗判定区塞一张【乐不思蜀】测试决堰选判定区牌当冰杀
   local ind
   inRoom(function()
-    ind = room():printCard("qiao__indulgence", Card.Heart, 6)
+    ind = room():printCard("ziqiao__indulgence", Card.Heart, 6)
     room():moveCardTo(ind, Card.PlayerJudge, lukang, fk.ReasonJustMove, "test", nil, true)
   end)
   local baseRange = lukang:getAttackRange()
-  skill_test.withSkillRequests(room(), "qiao__skill_wu019_1", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_wu019_1", {
     askToSkillInvoke = function() return true end,
     askToChooseCard = function() return ind.id end,
     askToChoosePlayers = function() return { enemy } end,
@@ -110,7 +110,7 @@ function Testqiao_quan_wu_qun_jin:testWu019LukangJueyanAndKeshou()
   lu.assertEquals(lukang:getMark(Quan.JUEYAN_RANGE_MARK), 1)
   lu.assertEquals(lukang:getAttackRange(), baseRange + 1, "决堰攻击范围+1应生效")
   local slashMax = inRoom(function()
-    return Fk.skills["slash_skill"]:getMaxUseTime(lukang, Player.HistoryPhase, Fk:cloneCard("qiao__slash"))
+    return Fk.skills["slash_skill"]:getMaxUseTime(lukang, Player.HistoryPhase, Fk:cloneCard("ziqiao__slash"))
   end)
   lu.assertEquals(slashMax, 2, "决堰出杀次数+1应生效")
   local states = SkillStatus.forPlayer(lukang)
@@ -133,34 +133,34 @@ function Testqiao_quan_wu_qun_jin:testWu019LukangJueyanAndKeshou()
     p(2).kingdom = "han"
     room():setPlayerProperty(p(2), "kingdom", "han")
   end)
-  local keshou = assert(Fk.skills["qiao__skill_wu019_2"])
-  local k1 = give(lukang, "qiao__slash", Card.Spade, 2)
-  local k2 = give(lukang, "qiao__slash", Card.Club, 3)
+  local keshou = assert(Fk.skills["ziqiao__skill_wu019_2"])
+  local k1 = give(lukang, "ziqiao__slash", Card.Spade, 2)
+  local k2 = give(lukang, "ziqiao__slash", Card.Club, 3)
   Fk.currentResponsePattern = "jink"
   lu.assertFalse(keshou:enabledAtResponse(lukang, true), "恪守仅限使用，不可用于纯打出响应")
   lu.assertTrue(keshou:enabledAtResponse(lukang, false), "恪守可用于使用【闪】窗口")
   local jinkCard = keshou:viewAs(lukang, { k1.id, k2.id })
   lu.assertNotNil(jinkCard)
-  lu.assertEquals(jinkCard.name, "qiao__jink")
-  -- 使用该转化闪响应【杀】（带真实 toCard）且此时孤军 -> 触发 qiao_keshou_yinyangfish 获得1枚阴阳鱼
+  lu.assertEquals(jinkCard.name, "ziqiao__jink")
+  -- 使用该转化闪响应【杀】（带真实 toCard）且此时孤军 -> 触发 ziqiao_keshou_yinyangfish 获得1枚阴阳鱼
   inRoom(function()
     room():setPlayerMark(lukang, "@!!yinyangfish", 0)
-    room():useCard { from = lukang, tos = {}, toCard = Fk:cloneCard("qiao__slash"), card = jinkCard }
+    room():useCard { from = lukang, tos = {}, toCard = Fk:cloneCard("ziqiao__slash"), card = jinkCard }
   end)
   lu.assertEquals(lukang:getMark("@!!yinyangfish"), 1, "孤军恪守0鱼时应获得1枚阴阳鱼")
 
   -- 已有1枚阴阳鱼时再孤军使用恪守（响应无懈可击），选择消耗阴阳鱼摸1牌
-  local k3 = give(lukang, "qiao__slash", Card.Heart, 4)
-  local k4 = give(lukang, "qiao__slash", Card.Diamond, 5)
+  local k3 = give(lukang, "ziqiao__slash", Card.Heart, 4)
+  local k4 = give(lukang, "ziqiao__slash", Card.Diamond, 5)
   Fk.currentResponsePattern = "nullification"
   local nullCard = keshou:viewAs(lukang, { k3.id, k4.id })
   lu.assertNotNil(nullCard)
-  lu.assertEquals(nullCard.name, "qiao__nullification")
-  skill_test.withSkillRequests(room(), "qiao__skill_wu019_2", {
-    askToOptions = function() return { "#qiao__skill_wu019_2-consume-draw" } end,
+  lu.assertEquals(nullCard.name, "ziqiao__nullification")
+  skill_test.withSkillRequests(room(), "ziqiao__skill_wu019_2", {
+    askToOptions = function() return { "#ziqiao__skill_wu019_2-consume-draw" } end,
   }, function()
     inRoom(function()
-      room():useCard { from = lukang, tos = {}, toCard = Fk:cloneCard("qiao__dismantlement"), card = nullCard }
+      room():useCard { from = lukang, tos = {}, toCard = Fk:cloneCard("ziqiao__dismantlement"), card = nullCard }
     end)
   end)
   Fk.currentResponsePattern = nil
@@ -170,16 +170,16 @@ end
 
 local function checkKeshouWithCargo(pattern, cargoCount, incoming)
   local lukang, attacker = p(1), p(2)
-  local skillName = "qiao__skill_wu019_2"
+  local skillName = "ziqiao__skill_wu019_2"
   inRoom(function()
-    skill_test.installDualGenerals(room(), lukang, { main = "qiao_heg__wu019", deputy = "qiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), lukang, { main = "ziqiao_heg__wu019", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
     room().current, attacker.phase = attacker, Player.Play
   end)
-  local ox = equip(lukang, "qiao__wooden_ox", Card.Diamond, 5)
-  local first = give(lukang, "qiao__peach", Card.Heart, 3).id
-  local second = give(lukang, "qiao__analeptic", Card.Club, 6).id
+  local ox = equip(lukang, "ziqiao__wooden_ox", Card.Diamond, 5)
+  local first = give(lukang, "ziqiao__peach", Card.Heart, 3).id
+  local second = give(lukang, "ziqiao__analeptic", Card.Club, 6).id
   inRoom(function()
-    lukang:addToPile("$sa_carriage", cargoCount == 2 and { first, second } or { second }, false, "qiao__wooden_ox_skill")
+    lukang:addToPile("$sa_carriage", cargoCount == 2 and { first, second } or { second }, false, "ziqiao__wooden_ox_skill")
   end)
 
   local reply
@@ -220,20 +220,20 @@ local function checkKeshouWithCargo(pattern, cargoCount, incoming)
   lu.assertEquals(lukang:getCardIds("e"), { ox.id })
 end
 
-function Testqiao_quan_wu_qun_jin:testKeshouJinkWithTwoCargo()
-  checkKeshouWithCargo("jink", 2, "qiao__slash")
+function Testziqiao_quan_wu_qun_jin:testKeshouJinkWithTwoCargo()
+  checkKeshouWithCargo("jink", 2, "ziqiao__slash")
 end
 
-function Testqiao_quan_wu_qun_jin:testKeshouNullificationWithHandAndCargo()
-  checkKeshouWithCargo("nullification", 1, "qiao__duel")
+function Testziqiao_quan_wu_qun_jin:testKeshouNullificationWithHandAndCargo()
+  checkKeshouWithCargo("nullification", 1, "ziqiao__duel")
 end
 
-function Testqiao_quan_wu_qun_jin:testWu024WuguotaiBuyiAndGanlu()
+function Testziqiao_quan_wu_qun_jin:testWu024WuguotaiBuyiAndGanlu()
   local wuguotai, wuAlly, caojie = p(1), p(2), p(7)
   inRoom(function()
-    skill_test.installDualGenerals(room(), wuguotai, { main = "qiao_heg__wu024", deputy = "qiao_test__wu_2", kingdom = "wu" })
-    skill_test.installDualGenerals(room(), wuAlly, { main = "qiao_heg__wu009", deputy = "qiao_test__wu_2", kingdom = "wu" })
-    skill_test.installDualGenerals(room(), caojie, { main = "qiao_heg__han021", deputy = "qiao_test__han_2", kingdom = "han" })
+    skill_test.installDualGenerals(room(), wuguotai, { main = "ziqiao_heg__wu024", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), wuAlly, { main = "ziqiao_heg__wu009", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), caojie, { main = "ziqiao_heg__han021", deputy = "ziqiao_test__han_2", kingdom = "han" })
   end)
 
   -- 补益：同势力角色脱离濒死（含自伤来源），发起军令不执行 -> 回复1血
@@ -246,7 +246,7 @@ function Testqiao_quan_wu_qun_jin:testWu024WuguotaiBuyiAndGanlu()
   inRoom(function()
     room():loseHp(wuAlly, wuAlly.hp - 1, "test") -- 剩 1 血
   end)
-  skill_test.withSkillRequests(room(), "qiao__skill_wu024_1", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_wu024_1", {
     askToSkillInvoke = function() return true end,
   }, function()
     inRoom(function()
@@ -267,11 +267,11 @@ function Testqiao_quan_wu_qun_jin:testWu024WuguotaiBuyiAndGanlu()
     room().current = wuguotai
     wuguotai.phase = Player.Play
   end)
-  local eqA1 = equip(caojie, "qiao__crossbow", Card.Spade, 1)
-  local eqA2 = equip(caojie, "qiao__chitu", Card.Heart, 5)
-  local eqB1 = equip(wuAlly, "qiao__zhuahuangfeidian", Card.Diamond, 13)
-  local cjSpade = give(caojie, "qiao__slash", Card.Spade, 9)
-  local ganlu = assert(Fk.skills["qiao__skill_wu024_2"])
+  local eqA1 = equip(caojie, "ziqiao__crossbow", Card.Spade, 1)
+  local eqA2 = equip(caojie, "ziqiao__chitu", Card.Heart, 5)
+  local eqB1 = equip(wuAlly, "ziqiao__zhuahuangfeidian", Card.Diamond, 13)
+  local cjSpade = give(caojie, "ziqiao__slash", Card.Spade, 9)
+  local ganlu = assert(Fk.skills["ziqiao__skill_wu024_2"])
 
   -- 客户端校验：|2 - 1| = 1 <= lostHp(1) 合法
   client_room.run(room(), function(clients)
@@ -282,7 +282,7 @@ function Testqiao_quan_wu_qun_jin:testWu024WuguotaiBuyiAndGanlu()
   end)
 
   -- 甘露结算中，曹节弃黑桃发动【守玺】防住黑桃诸葛连弩离开，其余两件正常互换
-  skill_test.withSkillRequests(room(), "qiao__skill_han021_1", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_han021_1", {
     askToDiscard = function(self, who, params)
       if params.pattern == ".|.|spade" then
         self:throwCard({ cjSpade.id }, params.skill_name, who, who)
@@ -302,16 +302,16 @@ function Testqiao_quan_wu_qun_jin:testWu024WuguotaiBuyiAndGanlu()
   lu.assertTrue(table.contains(wuAlly:getCardIds("e"), eqA2.id), "未防住的装备应换入盟友装备区")
 end
 
-function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
+function Testziqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
   local yuanshu, drawnTarget, undrawnTarget = p(3), p(5), p(6)
   inRoom(function()
-    skill_test.installDualGenerals(room(), yuanshu, { main = "qiao_heg__qun021", deputy = "qiao_test__qun_2", kingdom = "qun" })
+    skill_test.installDualGenerals(room(), yuanshu, { main = "ziqiao_heg__qun021", deputy = "ziqiao_test__qun_2", kingdom = "qun" })
     room().current = yuanshu
     yuanshu.phase = Player.Play
     drawnTarget:drawCards(2, "test_draw")
   end)
-  give(undrawnTarget, "qiao__jink", Card.Club, 2) -- ReasonJustMove 不算摸牌
-  local yongsi = assert(Fk.skills["qiao__skill_qun021_1"])
+  give(undrawnTarget, "ziqiao__jink", Card.Club, 2) -- ReasonJustMove 不算摸牌
+  local yongsi = assert(Fk.skills["ziqiao__skill_qun021_1"])
 
   -- 客户端校验：仅本回合摸过牌的其他角色可选
   client_room.run(room(), function(clients)
@@ -326,8 +326,8 @@ function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
   -- 庸肆不执行军令：获得目标所有手牌（2张），然后交还等量（2张）牌
   local origAsk = Junling.ask
   Junling.ask = function() return false end
-  give(yuanshu, "qiao__slash", Card.Spade, 2)
-  skill_test.withSkillRequests(room(), "qiao__skill_qun021_1", {
+  give(yuanshu, "ziqiao__slash", Card.Spade, 2)
+  skill_test.withSkillRequests(room(), "ziqiao__skill_qun021_1", {
     askToCards = function(self, who, params)
       lu.assertEquals(params.min_num, 2)
       local ids = who:getCardIds("h")
@@ -355,7 +355,7 @@ function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
     room().logic:trigger(fk.DrawNCards, yuanshu, drawData)
     lu.assertEquals(drawData.n, 3, "无实体玉玺时伪帝摸牌阶段+1")
   end)
-  local seal = equip(drawnTarget, "qiao__jade_seal", Card.Club, 12)
+  local seal = equip(drawnTarget, "ziqiao__jade_seal", Card.Club, 12)
   inRoom(function()
     lu.assertFalse(Quan.virtualJadeSealActive(yuanshu, room()), "实体玉玺在场时伪帝让位")
     lu.assertNil(table.find(SkillStatus.forPlayer(yuanshu), function(entry) return entry.action == "derivedSkills" end))
@@ -367,13 +367,13 @@ function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
 
   -- 【知己知彼】只让用牌者私看；〖伪帝〗应让旁观座位也知道袁术的全部手牌。
   local observer = p(1)
-  local hiddenCard = give(yuanshu, "qiao__jink", Card.Heart, 2)
+  local hiddenCard = give(yuanshu, "ziqiao__jink", Card.Heart, 2)
   local hand = yuanshu:getCardIds(Player.Hand)
-  local knownBoth = give(drawnTarget, "qiao__known_both", Card.Club, 3)
+  local knownBoth = give(drawnTarget, "ziqiao__known_both", Card.Club, 3)
   lu.assertFalse(table.contains(observer.card_tracker:getPlayerKnownCards(yuanshu, Player.Hand).known_cards, hiddenCard.id))
   inRoom(function()
     -- 固定让〖锋势〗参与目标检查，确保覆盖原先间歇报错的事件路径。
-    room():handleAddLoseSkills(drawnTarget, "qiao__skill_shuwu071_1")
+    room():handleAddLoseSkills(drawnTarget, "ziqiao__skill_shuwu071_1")
     room().current = drawnTarget
     yuanshu.phase = Player.NotActive
     drawnTarget.phase = Player.Play
@@ -383,10 +383,10 @@ function Testqiao_quan_wu_qun_jin:testQun021YuanshuYongsiAndWeidi()
   lu.assertItemsEquals(observer.card_tracker:getPlayerKnownCards(yuanshu, Player.Hand).known_cards, hand)
 end
 
-function Testqiao_quan_wu_qun_jin:testQun023ZhangxiuCongjianFudiAndHucheer()
+function Testziqiao_quan_wu_qun_jin:testQun023ZhangxiuCongjianFudiAndHucheer()
   local zhangxiu, unknownEnemy, other, wuLord = p(3), p(4), p(5), p(1)
   inRoom(function()
-    skill_test.installDualGenerals(room(), zhangxiu, { main = "qiao_heg__qun023", deputy = "qiao_test__qun_2", kingdom = "qun" })
+    skill_test.installDualGenerals(room(), zhangxiu, { main = "ziqiao_heg__qun023", deputy = "ziqiao_test__qun_2", kingdom = "qun" })
     unknownEnemy.kingdom = "unknown"
     room():setPlayerProperty(unknownEnemy, "kingdom", "unknown")
     room().current = zhangxiu
@@ -406,9 +406,9 @@ function Testqiao_quan_wu_qun_jin:testQun023ZhangxiuCongjianFudiAndHucheer()
   lu.assertEquals(other.hp, hp2 - 1, "张绣回合内自己造成伤害不+1")
 
   -- 张绣回合外：受到未确定势力角色伤害 -> 附敌交1张手牌并对其势力（含自己）最大体力且>=张绣的角色造成1点伤害 -> 叠加从谏变2点
-  local handCard = give(zhangxiu, "qiao__jink", Card.Club, 3)
+  local handCard = give(zhangxiu, "ziqiao__jink", Card.Club, 3)
   local enemyHpBefore = unknownEnemy.hp
-  skill_test.withSkillRequests(room(), "qiao__skill_qun023_2", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_qun023_2", {
     askToCards = function() return { handCard.id } end,
   }, function()
     inRoom(function()
@@ -421,16 +421,16 @@ function Testqiao_quan_wu_qun_jin:testQun023ZhangxiuCongjianFudiAndHucheer()
 
   -- 偏将·胡车儿（限一）：相互在攻击范围内，排除明置聚宝宝物；获得装备并立即装备+1马离开其攻击范围 -> 摸1牌
   inRoom(function()
-    skill_test.installDualGenerals(room(), wuLord, { main = "qiao_heg__em_wu001", deputy = "qiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), wuLord, { main = "ziqiao_heg__em_wu001", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
     -- 相邻座位 p(3) 和 p(4)：给张绣一把射程2武器，使张绣即使对方装有+1马也能打到对方（双方互在攻击范围内）
-    R.grant(zhangxiu, { general = "qiao_heg__retinue_hucheer", skill = "qiao__retinue_skill_hucheer", position = "deputy" })
+    R.grant(zhangxiu, { general = "ziqiao_heg__retinue_hucheer", skill = "ziqiao__retinue_skill_hucheer", position = "deputy" })
     clearAllZones(zhangxiu)
     clearAllZones(unknownEnemy)
   end)
-  equip(zhangxiu, "qiao__qinggang_sword", Card.Spade, 6)
-  local defHorse = equip(unknownEnemy, "qiao__jueying", Card.Spade, 5)
+  equip(zhangxiu, "ziqiao__qinggang_sword", Card.Spade, 6)
+  local defHorse = equip(unknownEnemy, "ziqiao__jueying", Card.Spade, 5)
   local zxHandBefore = zhangxiu:getHandcardNum()
-  skill_test.withSkillRequests(room(), "qiao__retinue_skill_hucheer", {
+  skill_test.withSkillRequests(room(), "ziqiao__retinue_skill_hucheer", {
     askToSkillInvoke = function() return true end,
     askToUseRealCard = function(self, who, params)
       lu.assertEquals(params.pattern, { defHorse.id })
@@ -452,16 +452,16 @@ function Testqiao_quan_wu_qun_jin:testQun023ZhangxiuCongjianFudiAndHucheer()
   -- 校验聚宝保护过滤：只有明置聚宝的宝物牌时胡车儿不可触发
   inRoom(function()
     -- 将 p(2) 设为君孙权（与 p(3) 张绣相邻互在攻击范围），仅装定澜夜明珠
-    skill_test.installDualGenerals(room(), p(2), { main = "qiao_heg__em_wu001", deputy = "qiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), p(2), { main = "ziqiao_heg__em_wu001", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
     clearAllZones(p(2))
     clearAllZones(zhangxiu)
     local pearl = room():printCard(Wu.PEARL, Card.Club, 6)
     room():moveCardTo(pearl, Card.PlayerEquip, p(2), fk.ReasonJustMove, "test", nil, true)
     room():setBanner("RoundCount", 2) -- 新一轮重置轮次技
-    zhangxiu:setSkillUseHistory("qiao__retinue_skill_hucheer", 0, Player.HistoryRound)
+    zhangxiu:setSkillUseHistory("ziqiao__retinue_skill_hucheer", 0, Player.HistoryRound)
   end)
   local hucheerTriggered = false
-  skill_test.withSkillRequests(room(), "qiao__retinue_skill_hucheer", {
+  skill_test.withSkillRequests(room(), "ziqiao__retinue_skill_hucheer", {
     askToSkillInvoke = function() hucheerTriggered = true; return true end,
   }, function()
     inRoom(function()
@@ -473,27 +473,27 @@ function Testqiao_quan_wu_qun_jin:testQun023ZhangxiuCongjianFudiAndHucheer()
   lu.assertFalse(hucheerTriggered, "目标仅有明置聚宝保护的宝物牌时胡车儿不可触发")
 end
 
-function Testqiao_quan_wu_qun_jin:testJin021WeiguanChengxiAndZhuizhu()
+function Testziqiao_quan_wu_qun_jin:testJin021WeiguanChengxiAndZhuizhu()
   local weiguan, jinAlly, enemy = p(5), p(6), p(1)
   inRoom(function()
-    skill_test.installDualGenerals(room(), weiguan, { main = "qiao_heg__jin021", deputy = "qiao_test__jin_2", kingdom = "jin" })
-    skill_test.installDualGenerals(room(), jinAlly, { main = "qiao_heg__jin001", deputy = "qiao_test__jin_2", kingdom = "jin" })
+    skill_test.installDualGenerals(room(), weiguan, { main = "ziqiao_heg__jin021", deputy = "ziqiao_test__jin_2", kingdom = "jin" })
+    skill_test.installDualGenerals(room(), jinAlly, { main = "ziqiao_heg__jin001", deputy = "ziqiao_test__jin_2", kingdom = "jin" })
     room().current = weiguan
     weiguan.phase = Player.Start
     -- 确保牌堆顶4张全是基本牌，方便精确控制谁弃非基本牌
     for i = 1, 6 do
-      local c = room():printCard("qiao__slash", Card.Spade, (i % 13) + 1)
+      local c = room():printCard("ziqiao__slash", Card.Spade, (i % 13) + 1)
       table.insert(room().draw_pile, 1, c.id)
     end
   end)
   -- 给 weiguan 一张非基本牌（锦囊），jinAlly 全是基本牌
-  local trickCard = give(weiguan, "qiao__dismantlement", Card.Spade, 3)
-  local basicCard = give(weiguan, "qiao__jink", Card.Club, 2)
+  local trickCard = give(weiguan, "ziqiao__dismantlement", Card.Spade, 3)
+  local basicCard = give(weiguan, "ziqiao__jink", Card.Club, 2)
   local wgHpBefore = weiguan.hp
   local allyHpBefore = jinAlly.hp
   local damageSources = {}
 
-  skill_test.withSkillRequests(room(), "qiao__skill_jin021_1", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin021_1", {
     askToChoosePlayers = function() return { weiguan } end,
   }, function()
     skill_test.withSkillRequests(room(), "await_exhausted_skill", {
@@ -535,7 +535,7 @@ function Testqiao_quan_wu_qun_jin:testJin021WeiguanChengxiAndZhuizhu()
     room():loseHp(weiguan, weiguan.hp - 1, "test") -- 剩 1 血
   end)
   local wgHp1 = weiguan.hp
-  skill_test.withSkillRequests(room(), "qiao__skill_jin021_2", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin021_2", {
     askToSkillInvoke = function() return true end, -- 发动且防止
   }, function()
     inRoom(function()
@@ -546,12 +546,12 @@ function Testqiao_quan_wu_qun_jin:testJin021WeiguanChengxiAndZhuizhu()
 
   -- 同一轮已用过，不可再触发；重置轮次后测试不执行翻倍
   inRoom(function()
-    weiguan:setSkillUseHistory("qiao__skill_jin021_2", 0, Player.HistoryRound)
+    weiguan:setSkillUseHistory("ziqiao__skill_jin021_2", 0, Player.HistoryRound)
     room():loseHp(jinAlly, jinAlly.hp - 2, "test") -- 剩 2 血
   end)
   Junling.ask = function() return false end
   local inflictedAmount
-  skill_test.withSkillRequests(room(), "qiao__skill_jin021_2", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin021_2", {
     askToSkillInvoke = function() return true end,
   }, function()
     inRoom(function()
@@ -564,23 +564,23 @@ function Testqiao_quan_wu_qun_jin:testJin021WeiguanChengxiAndZhuizhu()
   lu.assertEquals(inflictedAmount, 4, "追诛不执行军令应令致命伤害翻倍")
 end
 
-function Testqiao_quan_wu_qun_jin:testJin024JiananfengShangbaiAndFeilu()
+function Testziqiao_quan_wu_qun_jin:testJin024JiananfengShangbaiAndFeilu()
   local jnf, victim, lordOnly = p(5), p(1), p(2)
   inRoom(function()
-    skill_test.installDualGenerals(room(), jnf, { main = "qiao_heg__jin024", deputy = "qiao_test__jin_2", kingdom = "jin" })
-    skill_test.installDualGenerals(room(), victim, { main = "qiao_heg__wu005", deputy = "qiao_heg__wu009", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), jnf, { main = "ziqiao_heg__jin024", deputy = "ziqiao_test__jin_2", kingdom = "jin" })
+    skill_test.installDualGenerals(room(), victim, { main = "ziqiao_heg__wu005", deputy = "ziqiao_heg__wu009", kingdom = "wu" })
     victim.deputyGeneral = "anjiang"
-    room():setPlayerMark(victim, "__heg_deputy", "qiao_heg__wu009")
+    room():setPlayerMark(victim, "__heg_deputy", "ziqiao_heg__wu009")
   end)
 
   -- 伤败：造成伤害后令对方三区各弃一
-  give(victim, "qiao__jink", Card.Club, 2)
-  equip(victim, "qiao__chitu", Card.Heart, 5)
+  give(victim, "ziqiao__jink", Card.Club, 2)
+  equip(victim, "ziqiao__chitu", Card.Heart, 5)
   inRoom(function()
-    local ind = room():printCard("qiao__indulgence", Card.Spade, 6)
+    local ind = room():printCard("ziqiao__indulgence", Card.Spade, 6)
     room():moveCardTo(ind, Card.PlayerJudge, victim, fk.ReasonJustMove, "test", nil, true)
   end)
-  skill_test.withSkillRequests(room(), "qiao__skill_jin024_1", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin024_1", {
     askToSkillInvoke = function() return true end,
     askToDiscard = function(self, who, params)
       local id = who:getCardIds("h")[1]
@@ -601,9 +601,9 @@ function Testqiao_quan_wu_qun_jin:testJin024JiananfengShangbaiAndFeilu()
   inRoom(function()
     victim.hp = 0
   end)
-  skill_test.withSkillRequests(room(), "qiao__skill_jin024_2", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin024_2", {
     askToSkillInvoke = function() return true end,
-    askToOptions = function() return { "#qiao__skill_jin024_2-opt1" } end,
+    askToOptions = function() return { "#ziqiao__skill_jin024_2-opt1" } end,
     askToChoice = function(self, who, params)
       seenRemoveChoices = params.choices
       return "deputyGeneral"
@@ -619,7 +619,7 @@ function Testqiao_quan_wu_qun_jin:testJin024JiananfengShangbaiAndFeilu()
 
   -- 同一目标第二次进入濒死不再触发废戮
   local secondAsk = false
-  skill_test.withSkillRequests(room(), "qiao__skill_jin024_2", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin024_2", {
     askToSkillInvoke = function() secondAsk = true; return true end,
   }, function()
     inRoom(function()
@@ -639,11 +639,11 @@ function Testqiao_quan_wu_qun_jin:testJin024JiananfengShangbaiAndFeilu()
   end)
   local availOptionsSeen
   local deathDataSeen
-  skill_test.withSkillRequests(room(), "qiao__skill_jin024_2", {
+  skill_test.withSkillRequests(room(), "ziqiao__skill_jin024_2", {
     askToSkillInvoke = function() return true end,
     askToOptions = function(self, who, params)
       availOptionsSeen = params.options
-      return { "#qiao__skill_jin024_2-opt2" }
+      return { "#ziqiao__skill_jin024_2-opt2" }
     end,
   }, function()
     inRoom(function()
@@ -659,23 +659,23 @@ function Testqiao_quan_wu_qun_jin:testJin024JiananfengShangbaiAndFeilu()
       if not ok then error(err, 0) end
     end)
   end)
-  lu.assertEquals(availOptionsSeen, { "#qiao__skill_jin024_2-opt2" }, "无可移除普通武将时选项1不可选")
+  lu.assertEquals(availOptionsSeen, { "#ziqiao__skill_jin024_2-opt2" }, "无可移除普通武将时选项1不可选")
   lu.assertTrue(lordOnly.dead, "选项2应令目标直接死亡")
   lu.assertNotNil(deathDataSeen)
   lu.assertNil(deathDataSeen.killer, "废戮选项2应按无来源死亡结算")
   lu.assertNil(deathDataSeen.damage, "废戮选项2不应附带伤害来源")
-  lu.assertFalse(jnf:hasSkill("qiao__skill_jin024_2", true, true), "贾南风应失去废戮")
-  lu.assertTrue(Duanchang.isLost(room(), "qiao_heg__jin024", "qiao__skill_jin024_2"), "失技记录应归属贾南风将牌")
+  lu.assertFalse(jnf:hasSkill("ziqiao__skill_jin024_2", true, true), "贾南风应失去废戮")
+  lu.assertTrue(Duanchang.isLost(room(), "ziqiao_heg__jin024", "ziqiao__skill_jin024_2"), "失技记录应归属贾南风将牌")
 end
 
-function Testqiao_quan_wu_qun_jin:testShouxiProtectsEquipmentUsedByAnotherFaction()
+function Testziqiao_quan_wu_qun_jin:testShouxiProtectsEquipmentUsedByAnotherFaction()
   local lukang, caojie, enemy = p(1), p(2), p(7)
-  local jueyan, shouxi = "qiao__skill_wu019_1", "qiao__skill_han021_1"
-  local sword = equip(lukang, "qiao__qinggang_sword", Card.Spade)
-  local payment = give(caojie, "qiao__slash", Card.Spade)
+  local jueyan, shouxi = "ziqiao__skill_wu019_1", "ziqiao__skill_han021_1"
+  local sword = equip(lukang, "ziqiao__qinggang_sword", Card.Spade)
+  local payment = give(caojie, "ziqiao__slash", Card.Spade)
   local defenses = 0
   inRoom(function()
-    skill_test.installDualGenerals(room(), lukang, { main = "qiao_heg__wu019", deputy = "qiao_test__wu_2", kingdom = "wu" })
+    skill_test.installDualGenerals(room(), lukang, { main = "ziqiao_heg__wu019", deputy = "ziqiao_test__wu_2", kingdom = "wu" })
     room():handleAddLoseSkills(caojie, shouxi, nil, false, true)
     room():setCurrent(lukang)
     lukang.phase = Player.Start
@@ -692,7 +692,7 @@ function Testqiao_quan_wu_qun_jin:testShouxiProtectsEquipmentUsedByAnotherFactio
       askToSkillInvoke = function() return true end,
       askToChooseCard = function() return sword.id end,
       askToChoosePlayers = function() return { enemy } end,
-      askToOptions = function() return { "#qiao__skill_wu019_1-draw" } end,
+      askToOptions = function() return { "#ziqiao__skill_wu019_1-draw" } end,
     }, function()
       inRoom(function() room().logic:trigger(fk.EventPhaseStart, lukang, {}) end)
     end)
@@ -702,4 +702,4 @@ function Testqiao_quan_wu_qun_jin:testShouxiProtectsEquipmentUsedByAnotherFactio
   lu.assertEquals(lukang:getEquipments(Card.SubtypeWeapon), { sword.id })
 end
 
-return { name = "qiao_quan_wu_qun_jin" }
+return { name = "ziqiao_quan_wu_qun_jin" }

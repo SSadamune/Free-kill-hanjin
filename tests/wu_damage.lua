@@ -6,31 +6,31 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 
-local KUROU = "qiao__skill_wu004_1"
-local ZHAXIANG = "qiao__skill_wu004_2"
-local TIANXIANG = "qiao__skill_wu011_1"
-local HONGYAN = "qiao__skill_wu011_2"
-local TIANYI = "qiao__skill_wu012_1"
-local HANZHAN = "qiao__skill_wu012_2"
-local BUQU = "qiao__skill_wu013_1"
-local FENJI = "qiao__skill_wu013_2"
-local HAOSHI = "qiao__skill_wu014_1"
-local DIMENG = "qiao__skill_wu014_2"
-local JINFANJUN = "qiao__retinue_skill_jinfanjun"
-local QUAXIAO = "qiao__retinue_skill_quaxiaojiang"
+local KUROU = "ziqiao__skill_wu004_1"
+local ZHAXIANG = "ziqiao__skill_wu004_2"
+local TIANXIANG = "ziqiao__skill_wu011_1"
+local HONGYAN = "ziqiao__skill_wu011_2"
+local TIANYI = "ziqiao__skill_wu012_1"
+local HANZHAN = "ziqiao__skill_wu012_2"
+local BUQU = "ziqiao__skill_wu013_1"
+local FENJI = "ziqiao__skill_wu013_2"
+local HAOSHI = "ziqiao__skill_wu014_1"
+local DIMENG = "ziqiao__skill_wu014_2"
+local JINFANJUN = "ziqiao__retinue_skill_jinfanjun"
+local QUAXIAO = "ziqiao__retinue_skill_quaxiaojiang"
 
-local TURN_EFFECTS = "qiao__wu_turn_effects"
-local DIMENG_EXPIRY = "qiao__wu_dimeng_expiry"
-local ZHAXIANG_TIMES = "qiao_wu004_zhaxiang_times-turn"
-local TIANYI_WIN = "qiao_wu012_tianyi_win-turn"
-local TIANYI_LOSE = "qiao_wu012_tianyi_lose-turn"
-local DIMENG_GRANTED = "qiao_wu_dimeng_granted"
-local TIANXIANG_OPT_DAMAGE = "#qiao__skill_wu011_1-damage"
-local TIANXIANG_OPT_LOSEHP = "#qiao__skill_wu011_1-losehp"
+local TURN_EFFECTS = "ziqiao__wu_turn_effects"
+local DIMENG_EXPIRY = "ziqiao__wu_dimeng_expiry"
+local ZHAXIANG_TIMES = "ziqiao_wu004_zhaxiang_times-turn"
+local TIANYI_WIN = "ziqiao_wu012_tianyi_win-turn"
+local TIANYI_LOSE = "ziqiao_wu012_tianyi_lose-turn"
+local DIMENG_GRANTED = "ziqiao_wu_dimeng_granted"
+local TIANXIANG_OPT_DAMAGE = "#ziqiao__skill_wu011_1-damage"
+local TIANXIANG_OPT_LOSEHP = "#ziqiao__skill_wu011_1-losehp"
 
 local DEFAULT_KINGDOMS = { "wu", "wu", "wu", "wu", "wu", "wu", "wu", "wu" }
 
-Testqiao_wu_damage = {}
+Testziqiao_wu_damage = {}
 
 local function inRoom(fn)
   local result
@@ -94,7 +94,7 @@ local function roomCardAtSlot(room, player, slot)
     local card = table.find(Fk.cards, function(candidate)
       local area = room:getCardArea(candidate.id)
       return candidate.extra_data ~= nil
-        and candidate.extra_data.qiao_slot == slot
+        and candidate.extra_data.ziqiao_slot == slot
         and area ~= Card.Unknown and area ~= Card.Void
     end)
     assert(card ~= nil, "房间中缺少汉晋牌位 " .. slot)
@@ -148,7 +148,7 @@ end
 local function targetModResidue(room, player, card)
   local total = 0
   for _, sk in ipairs(room.status_skills[TargetModSkill] or {}) do
-    total = total + (sk:getResidueNum(player, Fk.skills["qiao__inert"],
+    total = total + (sk:getResidueNum(player, Fk.skills["ziqiao__inert"],
       Player.HistoryPhase, card, nil) or 0)
   end
   return total
@@ -157,7 +157,7 @@ end
 local function targetModExtra(room, player, card)
   local total = 0
   for _, sk in ipairs(room.status_skills[TargetModSkill] or {}) do
-    total = total + (sk:getExtraTargetNum(player, Fk.skills["qiao__inert"], card) or 0)
+    total = total + (sk:getExtraTargetNum(player, Fk.skills["ziqiao__inert"], card) or 0)
   end
   return total
 end
@@ -168,8 +168,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i] or "wu"
       pl:revealGeneral(false, true)
       pl:revealGeneral(true, true)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       pl.kingdom = kingdom
       room:setPlayerProperty(pl, "kingdom", kingdom)
       room:setPlayerMark(pl, "__heg_general", pl.general)
@@ -184,27 +184,27 @@ local function initializeGenerals(room)
 end
 
 local function prepare()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   initializeGenerals(room)
   return room
 end
 
-Testqiao_wu_damage.setup = function() prepare() end
-Testqiao_wu_damage.tearDown = support.clearRoom
+Testziqiao_wu_damage.setup = function() prepare() end
+Testziqiao_wu_damage.tearDown = support.clearRoom
 
 -- 黄盖先失去体力并由诈降摸牌，随后可以把新摸到的牌交给目标。
-function Testqiao_wu_damage:testKurouGivesCardAlreadyDrawnByZhaxiang()
+function Testziqiao_wu_damage:testKurouGivesCardAlreadyDrawnByZhaxiang()
   local room, huangGai, recipient = FkTest.room, p(1), p(2)
-  local old = setHand(room, huangGai, { { "qiao__peach", Card.Heart, 2 } })[1]
+  local old = setHand(room, huangGai, { { "ziqiao__peach", Card.Heart, 2 } })[1]
   setHand(room, recipient, {})
   local drawn = seedDrawPile(room, {
-    { "qiao__jink", Card.Spade, 3 },
-    { "qiao__jink", Card.Club, 4 },
-    { "qiao__jink", Card.Diamond, 5 },
+    { "ziqiao__jink", Card.Spade, 3 },
+    { "ziqiao__jink", Card.Club, 4 },
+    { "ziqiao__jink", Card.Diamond, 5 },
   })
   inRoom(function()
     skill_test.installDualGenerals(room, huangGai, {
-      main = "qiao_heg__wu004", deputy = "qiao_test__wu_2", kingdom = "wu",
+      main = "ziqiao_heg__wu004", deputy = "ziqiao_test__wu_2", kingdom = "wu",
     })
     room.current, huangGai.phase = huangGai, Player.Play
   end)
@@ -242,7 +242,7 @@ function Testqiao_wu_damage:testKurouGivesCardAlreadyDrawnByZhaxiang()
 end
 
 -- 诈降：多次失去体力累计次数；失去技能后本回合效果仍由静态技能提供
-function Testqiao_wu_damage:testZhaxiangStackAndEffectSurviveSkillLoss()
+function Testziqiao_wu_damage:testZhaxiangStackAndEffectSurviveSkillLoss()
   local room = FkTest.room
   grant(p(1), ZHAXIANG)
   lu.assertTrue(room:hasSkill(TURN_EFFECTS))
@@ -252,7 +252,7 @@ function Testqiao_wu_damage:testZhaxiangStackAndEffectSurviveSkillLoss()
     room:loseHp(p(1), 1, "test")
   end)
   lu.assertEquals(p(1):getMark(ZHAXIANG_TIMES), 2)
-  local slash = Fk:cloneCard("qiao__slash")
+  local slash = Fk:cloneCard("ziqiao__slash")
   lu.assertTrue(targetModResidue(room, p(1), slash) >= 2)
 
   inRoom(function()
@@ -265,12 +265,12 @@ function Testqiao_wu_damage:testZhaxiangStackAndEffectSurviveSkillLoss()
 end
 
 -- 诈降：真实已用一张杀后，HistoryPhase 次数增益使下一张杀仍可用
-function Testqiao_wu_damage:testZhaxiangAdditionalSlashAfterRealUse()
+function Testziqiao_wu_damage:testZhaxiangAdditionalSlashAfterRealUse()
   local room = FkTest.room
   grant(p(1), ZHAXIANG)
   local ids = setHand(room, p(1), {
-    { "qiao__slash", Card.Spade, 2 },
-    { "qiao__slash", Card.Heart, 3 },
+    { "ziqiao__slash", Card.Spade, 2 },
+    { "ziqiao__slash", Card.Heart, 3 },
   })
   setHand(room, p(2), {})
   inRoom(function() room:loseHp(p(1), 1, "test") end)
@@ -288,9 +288,9 @@ function Testqiao_wu_damage:testZhaxiangAdditionalSlashAfterRealUse()
 end
 
 -- 天香分支1：防止原伤害，来源对目标造成1点伤害，目标摸已损失体力值张牌
-function Testqiao_wu_damage:testTianxiangPreventsAndSourceDamages()
+function Testziqiao_wu_damage:testTianxiangPreventsAndSourceDamages()
   local room = FkTest.room
-  local heart = setHand(room, p(1), { { "qiao__peach", Card.Heart, 2 } })[1]
+  local heart = setHand(room, p(1), { { "ziqiao__peach", Card.Heart, 2 } })[1]
   clearCards(room, p(3), "he")
   inRoom(function() p(3).hp = 2 end)
   grant(p(1), TIANXIANG)
@@ -312,9 +312,9 @@ function Testqiao_wu_damage:testTianxiangPreventsAndSourceDamages()
 end
 
 -- 天香分支2：防止原伤害，目标失去1点体力，然后获得被弃置的牌
-function Testqiao_wu_damage:testTianxiangPreventsThenTargetLosesHpAndObtainsCard()
+function Testziqiao_wu_damage:testTianxiangPreventsThenTargetLosesHpAndObtainsCard()
   local room = FkTest.room
-  local heart = setHand(room, p(1), { { "qiao__jink", Card.Heart, 3 } })[1]
+  local heart = setHand(room, p(1), { { "ziqiao__jink", Card.Heart, 3 } })[1]
   clearCards(room, p(4), "he")
   inRoom(function() p(4).hp = p(4).maxHp end)
   grant(p(1), TIANXIANG)
@@ -335,9 +335,9 @@ function Testqiao_wu_damage:testTianxiangPreventsThenTargetLosesHpAndObtainsCard
   lu.assertTrue(table.contains(p(4):getCardIds(Player.Hand), heart))
 end
 
-function Testqiao_wu_damage:testTianxiangKeepsPromptWithoutHearts()
+function Testziqiao_wu_damage:testTianxiangKeepsPromptWithoutHearts()
   local room = FkTest.room
-  local card = setHand(room, p(1), { { "qiao__slash", Card.Club, 2 } })[1]
+  local card = setHand(room, p(1), { { "ziqiao__slash", Card.Club, 2 } })[1]
   grant(p(1), TIANXIANG)
   local hp, asked, original = p(1).hp, 0, room.askToCards
   room.askToCards = function(self, player, params)
@@ -355,9 +355,9 @@ function Testqiao_wu_damage:testTianxiangKeepsPromptWithoutHearts()
   lu.assertEquals(room:getCardArea(card), Card.PlayerHand)
 end
 
-function Testqiao_wu_damage:testTianxiangCanDeclineWhenOnlyOneHeartIsAvailable()
+function Testziqiao_wu_damage:testTianxiangCanDeclineWhenOnlyOneHeartIsAvailable()
   local room = FkTest.room
-  local heart = setHand(room, p(1), { { "qiao__peach", Card.Heart, 2 } })[1]
+  local heart = setHand(room, p(1), { { "ziqiao__peach", Card.Heart, 2 } })[1]
   grant(p(1), TIANXIANG)
   local hp = p(1).hp
   FkTest.setNextReplies(p(1), { "" })
@@ -385,9 +385,9 @@ local function tianxiangRobot(enemySeat)
   return room
 end
 
-function Testqiao_wu_damage:testTianxiangRobotChoosesDamageWhenItCanFinishEnemy()
+function Testziqiao_wu_damage:testTianxiangRobotChoosesDamageWhenItCanFinishEnemy()
   local room = tianxiangRobot(3)
-  local heart = setHand(room, p(1), { { "qiao__lightning", Card.Heart } })[1]
+  local heart = setHand(room, p(1), { { "ziqiao__lightning", Card.Heart } })[1]
   local hp = p(1).hp
   inRoom(function()
     room:setPlayerProperty(p(2), "kingdom", "wei")
@@ -395,14 +395,14 @@ function Testqiao_wu_damage:testTianxiangRobotChoosesDamageWhenItCanFinishEnemy(
     room:damage { from = p(2), to = p(1), damage = 1 }
   end)
   lu.assertEquals(p(1).hp, hp)
-  lu.assertEquals(p(1):getMark("qiao__skill_wu011_1_damage-turn"), 1)
+  lu.assertEquals(p(1):getMark("ziqiao__skill_wu011_1_damage-turn"), 1)
   lu.assertTrue(p(3).dead)
   lu.assertEquals(room:getCardArea(heart), Card.DiscardPile)
 end
 
-function Testqiao_wu_damage:testTianxiangRobotChoosesHpLossAgainstShieldAndDraw()
+function Testziqiao_wu_damage:testTianxiangRobotChoosesHpLossAgainstShieldAndDraw()
   local room = tianxiangRobot(3)
-  local cards = setHand(room, p(1), { { "qiao__peach", Card.Heart }, { "qiao__lightning", Card.Heart } })
+  local cards = setHand(room, p(1), { { "ziqiao__peach", Card.Heart }, { "ziqiao__lightning", Card.Heart } })
   local hp = p(1).hp
   inRoom(function()
     room:setPlayerProperty(p(3), "hp", 2)
@@ -410,16 +410,16 @@ function Testqiao_wu_damage:testTianxiangRobotChoosesHpLossAgainstShieldAndDraw(
     room:damage { from = p(2), to = p(1), damage = 1 }
   end)
   lu.assertEquals(p(1).hp, hp)
-  lu.assertEquals(p(1):getMark("qiao__skill_wu011_1_losehp-turn"), 1)
+  lu.assertEquals(p(1):getMark("ziqiao__skill_wu011_1_losehp-turn"), 1)
   lu.assertEquals(p(3).hp, 1)
   lu.assertEquals(p(3).shield, 1)
   lu.assertEquals(p(3):getCardIds("h"), { cards[2] })
   lu.assertEquals(p(1):getCardIds("h"), { cards[1] })
 end
 
-function Testqiao_wu_damage:testTianxiangRobotUsesHpLossToDenyEnemyKillReward()
+function Testziqiao_wu_damage:testTianxiangRobotUsesHpLossToDenyEnemyKillReward()
   local room = tianxiangRobot(3)
-  setHand(room, p(1), { { "qiao__lightning", Card.Heart } })
+  setHand(room, p(1), { { "ziqiao__lightning", Card.Heart } })
   inRoom(function()
     room:setPlayerProperty(p(2), "kingdom", "qun")
     room:setPlayerProperty(p(4), "kingdom", "wei")
@@ -427,14 +427,14 @@ function Testqiao_wu_damage:testTianxiangRobotUsesHpLossToDenyEnemyKillReward()
     room:setPlayerProperty(p(3), "hp", 1)
     room:damage { from = p(2), to = p(1), damage = 1 }
   end)
-  lu.assertEquals(p(1):getMark("qiao__skill_wu011_1_losehp-turn"), 1)
+  lu.assertEquals(p(1):getMark("ziqiao__skill_wu011_1_losehp-turn"), 1)
   lu.assertTrue(p(3).dead)
   lu.assertEquals(p(2):getHandcardNum(), 0)
 end
 
-function Testqiao_wu_damage:testTianxiangRobotCancelsWhenOnlyCostlyFriendlyOptionsRemain()
+function Testziqiao_wu_damage:testTianxiangRobotCancelsWhenOnlyCostlyFriendlyOptionsRemain()
   local room = tianxiangRobot()
-  local heart = setHand(room, p(1), { { "qiao__peach", Card.Heart } })[1]
+  local heart = setHand(room, p(1), { { "ziqiao__peach", Card.Heart } })[1]
   local hp = p(1).hp
   inRoom(function() room:damage { from = p(2), to = p(1), damage = 1 } end)
   lu.assertEquals(p(1).hp, hp - 1)
@@ -443,21 +443,21 @@ function Testqiao_wu_damage:testTianxiangRobotCancelsWhenOnlyCostlyFriendlyOptio
 end
 
 -- 红颜：黑桃手牌、装备和判定牌视为红桃 ------------------------------------
-function Testqiao_wu_damage:testHongyanSpadeHandEquipAndJudge()
+function Testziqiao_wu_damage:testHongyanSpadeHandEquipAndJudge()
   local room = FkTest.room
   grant(p(1), HONGYAN)
-  local hand = setHand(room, p(1), { { "qiao__peach", Card.Spade, 4 } })[1]
-  local equip = addEquip(room, p(1), "qiao__chixiao_sword", Card.Spade, 5)
+  local hand = setHand(room, p(1), { { "ziqiao__peach", Card.Spade, 4 } })[1]
+  local equip = addEquip(room, p(1), "ziqiao__chixiao_sword", Card.Spade, 5)
   lu.assertEquals(Fk:getCardById(hand).suit, Card.Heart)
   lu.assertEquals(Fk:getCardById(equip).suit, Card.Heart)
   client_room.run(room, function(clients, client)
-    local viewer = require "packages.freekill-core.ltk.client.util"
+    local viewer = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
     client:filterCard(hand, clients[1])
     lu.assertEquals(viewer:getCardData(hand, true).suit, "spade")
     lu.assertEquals(Fk:getCardById(hand).suit, Card.Heart)
   end)
 
-  local judgeIds = seedDrawPile(room, { { "qiao__jink", Card.Spade, 6 } })
+  local judgeIds = seedDrawPile(room, { { "ziqiao__jink", Card.Spade, 6 } })
   local judge = { who = p(1), reason = "test", pattern = "." }
   inRoom(function() room:judge(judge) end)
   lu.assertEquals(judge.card.suit, Card.Heart)
@@ -467,10 +467,10 @@ end
 local function prepareHongyan(room, xiaoqiao, fazheng, slot, hidden)
   inRoom(function()
     skill_test.installDualGenerals(room, fazheng, {
-      main = "qiao_heg__shu024", deputy = "qiao_test__shu_2", kingdom = "shu",
+      main = "ziqiao_heg__shu024", deputy = "ziqiao_test__shu_2", kingdom = "shu",
     })
     skill_test.installDualGenerals(room, xiaoqiao, {
-      main = "qiao_test__wu_1", deputy = "qiao_heg__wu011", kingdom = "wu",
+      main = "ziqiao_test__wu_1", deputy = "ziqiao_heg__wu011", kingdom = "wu",
     })
     if hidden then xiaoqiao:hideGeneral(true) end
   end)
@@ -487,7 +487,7 @@ local function assertSuitOnBothSides(id, expected)
   lu.assertEquals(clientSuit, expected)
 end
 
-function Testqiao_wu_damage:testTianxiangPaysWithArmorEquippedBeforeReveal()
+function Testziqiao_wu_damage:testTianxiangPaysWithArmorEquippedBeforeReveal()
   local room, xiaoqiao, fazheng, target = FkTest.room, p(1), p(2), p(3)
   local armor = prepareHongyan(room, xiaoqiao, fazheng, "standard2/S/2", true)
   assertSuitOnBothSides(armor, Card.Spade)
@@ -505,7 +505,7 @@ function Testqiao_wu_damage:testTianxiangPaysWithArmorEquippedBeforeReveal()
   assertSuitOnBothSides(armor, Card.Spade)
 end
 
-function Testqiao_wu_damage:testEnyuanChecksEquippedSwordAfterHideAndReveal()
+function Testziqiao_wu_damage:testEnyuanChecksEquippedSwordAfterHideAndReveal()
   local room, xiaoqiao, fazheng = FkTest.room, p(1), p(2)
   local sword = prepareHongyan(room, xiaoqiao, fazheng, "standard2/S/6", false)
   assertSuitOnBothSides(sword, Card.Heart)
@@ -528,7 +528,7 @@ end
 
 -- 红颜：真实黑桃9雷【杀】经正常回包使用，锁视牌保留原包与逐实体元数据，
 -- 原实体不变，并完成音效、移动、雷伤害和弃牌。
-function Testqiao_wu_damage:testHongyanRealThunderSlashKeepsEntityAndResolves()
+function Testziqiao_wu_damage:testHongyanRealThunderSlashKeepsEntityAndResolves()
   local room = FkTest.room
   grant(p(1), HONGYAN)
   clearCards(room, p(1), "he")
@@ -544,13 +544,13 @@ function Testqiao_wu_damage:testHongyanRealThunderSlashKeepsEntityAndResolves()
   lu.assertNotNil(rawExtra)
   lu.assertEquals(raw.suit, Card.Spade)
   lu.assertEquals(raw.color, Card.Black)
-  lu.assertEquals(rawExtra.qiao_slot, "shibei/S/9")
-  lu.assertEquals(#rawExtra.qiao_adaptation, 1)
+  lu.assertEquals(rawExtra.ziqiao_slot, "shibei/S/9")
+  lu.assertEquals(#rawExtra.ziqiao_adaptation, 1)
   local hp = p(2).hp
 
   local damages, handled = {}, {}
   inRoom(function()
-    local probe = fk.CreateSkill { name = "#qiao_test_wu_hongyan_damage" }
+    local probe = fk.CreateSkill { name = "#ziqiao_test_wu_hongyan_damage" }
     probe:addEffect(fk.Damage, {
       global = true,
       can_refresh = function(self, event, target, player, data)
@@ -595,18 +595,18 @@ function Testqiao_wu_damage:testHongyanRealThunderSlashKeepsEntityAndResolves()
   local filtered = used.card
   lu.assertEquals(filtered.suit, Card.Heart)
   lu.assertEquals(filtered.color, Card.Red)
-  lu.assertIs(filtered.package, Fk.packages.qiao_cards)
-  lu.assertEquals(filtered.skill.name, "qiao__thunder_slash_skill")
+  lu.assertIs(filtered.package, Fk.packages.ziqiao_cards)
+  lu.assertEquals(filtered.skill.name, "ziqiao__thunder_slash_skill")
   lu.assertNotIs(filtered.extra_data, rawExtra)
-  lu.assertEquals(filtered.extra_data.qiao_slot, "shibei/S/9")
-  lu.assertEquals(filtered.extra_data.qiao_package, "qiao_cards")
-  lu.assertEquals(filtered.extra_data.qiao_adaptation[1].condition, "gujun")
-  lu.assertEquals(filtered.extra_data.qiao_adaptation[1].effect, "ignore_times")
+  lu.assertEquals(filtered.extra_data.ziqiao_slot, "shibei/S/9")
+  lu.assertEquals(filtered.extra_data.ziqiao_package, "ziqiao_cards")
+  lu.assertEquals(filtered.extra_data.ziqiao_adaptation[1].condition, "gujun")
+  lu.assertEquals(filtered.extra_data.ziqiao_adaptation[1].effect, "ignore_times")
 
   lu.assertNotNil(table.find(sounds, function(path)
     return path ~= nil
-      and path:find("/packages/qiao/", 1, true) ~= nil
-      and path:find("qiao__thunder__slash", 1, true) ~= nil
+      and path:find("/packages/ziqiao_hanjin/", 1, true) ~= nil
+      and path:find("ziqiao__thunder__slash", 1, true) ~= nil
   end), "实际用牌音效应按原实体所属包播放")
 
   lu.assertEquals(#damages, 1)
@@ -616,7 +616,7 @@ function Testqiao_wu_damage:testHongyanRealThunderSlashKeepsEntityAndResolves()
   lu.assertEquals(damages[1].nature, fk.ThunderDamage)
   lu.assertEquals(damages[1].card, id)
   lu.assertEquals(damages[1].suit, Card.Heart)
-  lu.assertEquals(damages[1].package, "qiao_cards")
+  lu.assertEquals(damages[1].package, "ziqiao_cards")
   lu.assertEquals(p(2).hp, hp - 1)
 
   lu.assertEquals(room:getCardArea(id), Card.DiscardPile)
@@ -625,18 +625,18 @@ function Testqiao_wu_damage:testHongyanRealThunderSlashKeepsEntityAndResolves()
   lu.assertIs(raw.extra_data, rawExtra)
   lu.assertEquals(raw.suit, Card.Spade)
   lu.assertEquals(raw.color, Card.Black)
-  lu.assertEquals(rawExtra.qiao_slot, "shibei/S/9")
-  lu.assertEquals(#rawExtra.qiao_adaptation, 1)
+  lu.assertEquals(rawExtra.ziqiao_slot, "shibei/S/9")
+  lu.assertEquals(#rawExtra.ziqiao_adaptation, 1)
 end
 
 -- 天义赢：乐成拼点、酣战取回最大杀，并建立本回合胜利标记 ---------------
-function Testqiao_wu_damage:testTianyiWinAndHanzhanTakesSlash()
+function Testziqiao_wu_damage:testTianyiWinAndHanzhanTakesSlash()
   local room = FkTest.room
   local slash = setHand(room, p(1), {
-    { "qiao__slash", Card.Spade, 13 },
-    { "qiao__peach", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 13 },
+    { "ziqiao__peach", Card.Heart, 2 },
   })[1]
-  local other = setHand(room, p(2), { { "qiao__jink", Card.Heart, 1 } })[1]
+  local other = setHand(room, p(2), { { "ziqiao__jink", Card.Heart, 1 } })[1]
   grant(p(1), TIANYI)
   grant(p(1), HANZHAN)
 
@@ -651,10 +651,10 @@ function Testqiao_wu_damage:testTianyiWinAndHanzhanTakesSlash()
 end
 
 -- 天义：赢后失去技能，静态回合效果仍提供加目标/加次数/无距离
-function Testqiao_wu_damage:testTianyiWinEffectSurvivesSkillLoss()
+function Testziqiao_wu_damage:testTianyiWinEffectSurvivesSkillLoss()
   local room = FkTest.room
-  local slash = setHand(room, p(1), { { "qiao__slash", Card.Spade, 13 } })[1]
-  local other = setHand(room, p(2), { { "qiao__jink", Card.Heart, 1 } })[1]
+  local slash = setHand(room, p(1), { { "ziqiao__slash", Card.Spade, 13 } })[1]
+  local other = setHand(room, p(2), { { "ziqiao__jink", Card.Heart, 1 } })[1]
   grant(p(1), TIANYI)
 
   FkTest.setNextReplies(p(1), { FkTest.ReplyChooseCards({ slash }) })
@@ -667,14 +667,14 @@ function Testqiao_wu_damage:testTianyiWinEffectSurvivesSkillLoss()
   end)
   lu.assertFalse(p(1):hasSkill(TIANYI))
   lu.assertEquals(p(1):getMark(TIANYI_WIN), 1)
-  local card = Fk:cloneCard("qiao__slash")
+  local card = Fk:cloneCard("ziqiao__slash")
   lu.assertTrue(targetModExtra(room, p(1), card) >= 1)
   lu.assertTrue(targetModResidue(room, p(1), card) >= 1)
 end
 
-function Testqiao_wu_damage:testTianyiStacksAcrossPlayPhases()
+function Testziqiao_wu_damage:testTianyiStacksAcrossPlayPhases()
   local room, taishi, opponent = FkTest.room, p(1), p(2)
-  local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+  local status = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
   local function state(id)
     return table.find(status.forPlayer(taishi), function(entry) return entry.id == id end)
   end
@@ -684,14 +684,14 @@ function Testqiao_wu_damage:testTianyiStacksAcrossPlayPhases()
     taishi.phase = Player.Play
   end)
   for times = 1, 2 do
-    local mine = setHand(room, taishi, { { "qiao__peach", Card.Heart, 13 } })[1]
-    local theirs = setHand(room, opponent, { { "qiao__jink", Card.Heart, 1 } })[1]
+    local mine = setHand(room, taishi, { { "ziqiao__peach", Card.Heart, 13 } })[1]
+    local theirs = setHand(room, opponent, { { "ziqiao__jink", Card.Heart, 1 } })[1]
     FkTest.setNextReplies(taishi, { FkTest.ReplyChooseCards({ mine }) })
     FkTest.setNextReplies(opponent, { FkTest.ReplyChooseCards({ theirs }) })
     activate(room, taishi, TIANYI, { opponent }, {})
     inRoom(function()
       lu.assertEquals(taishi:getMark(TIANYI_WIN), times)
-      local slash = Fk:cloneCard("qiao__slash")
+      local slash = Fk:cloneCard("ziqiao__slash")
       lu.assertEquals(slash.skill:getMaxUseTime(taishi, Player.HistoryPhase, slash), 1 + times)
       lu.assertEquals(targetModExtra(room, taishi, slash), times)
       lu.assertEquals(state("slash_count").value, "0/" .. (1 + times))
@@ -704,10 +704,10 @@ function Testqiao_wu_damage:testTianyiStacksAcrossPlayPhases()
 end
 
 -- 酣战：点数最大的【杀】并列时全部取得，不自行限“一张”
-function Testqiao_wu_damage:testHanzhanTakesAllTiedHighestSlash()
+function Testziqiao_wu_damage:testHanzhanTakesAllTiedHighestSlash()
   local room = FkTest.room
-  local mine = setHand(room, p(1), { { "qiao__slash", Card.Spade, 13 } })[1]
-  local theirs = setHand(room, p(2), { { "qiao__slash", Card.Heart, 13 } })[1]
+  local mine = setHand(room, p(1), { { "ziqiao__slash", Card.Spade, 13 } })[1]
+  local theirs = setHand(room, p(2), { { "ziqiao__slash", Card.Heart, 13 } })[1]
   grant(p(1), TIANYI)
   grant(p(1), HANZHAN)
 
@@ -727,10 +727,10 @@ function Testqiao_wu_damage:testHanzhanTakesAllTiedHighestSlash()
 end
 
 -- 天义：真实 ClientPlayer 没有 room 字段时 canUse 仍能安全取得当前房间
-function Testqiao_wu_damage:testTianyiCanUseOnClientWithoutRoom()
+function Testziqiao_wu_damage:testTianyiCanUseOnClientWithoutRoom()
   local room = FkTest.room
-  setHand(room, p(1), { { "qiao__peach", Card.Heart, 4 } })
-  setHand(room, p(2), { { "qiao__jink", Card.Heart, 5 } })
+  setHand(room, p(1), { { "ziqiao__peach", Card.Heart, 4 } })
+  setHand(room, p(2), { { "ziqiao__jink", Card.Heart, 5 } })
   grant(p(1), TIANYI)
 
   asClient(room, function(clients)
@@ -741,10 +741,10 @@ function Testqiao_wu_damage:testTianyiCanUseOnClientWithoutRoom()
 end
 
 -- 天义没赢：平局也按没赢处理，本回合禁止使用杀 --------------------------
-function Testqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
+function Testziqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
   local room = FkTest.room
-  local mine = setHand(room, p(1), { { "qiao__peach", Card.Heart, 7 } })[1]
-  local other = setHand(room, p(2), { { "qiao__jink", Card.Heart, 7 } })[1]
+  local mine = setHand(room, p(1), { { "ziqiao__peach", Card.Heart, 7 } })[1]
+  local other = setHand(room, p(2), { { "ziqiao__jink", Card.Heart, 7 } })[1]
   grant(p(1), TIANYI)
 
   FkTest.setNextReplies(p(1), { FkTest.ReplyChooseCards({ mine }) })
@@ -754,8 +754,8 @@ function Testqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
   lu.assertEquals(p(1):getMark(TIANYI_WIN), 0)
   lu.assertEquals(p(1):getMark(TIANYI_LOSE), 1)
   inRoom(function()
-    lu.assertTrue(p(1):prohibitUse(Fk:cloneCard("qiao__slash")))
-    local status = require "packages.qiao.pkg.qiao_mode.skill_status"
+    lu.assertTrue(p(1):prohibitUse(Fk:cloneCard("ziqiao__slash")))
+    local status = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status"
     local states = status.forPlayer(p(1))
     local ban = table.find(states, function(entry) return entry.id == TIANYI_LOSE end)
     lu.assertEquals(ban.value, "禁杀")
@@ -771,11 +771,11 @@ function Testqiao_wu_damage:testTianyiDrawCountsAsLoseAndProhibitsSlash()
 end
 
 -- 不屈：真实濒死摸X、置创；无须移去则回复至1 ------------------------------
-function Testqiao_wu_damage:testBuquDrawsPlacesAndRecoversWhenNoDuplicate()
+function Testziqiao_wu_damage:testBuquDrawsPlacesAndRecoversWhenNoDuplicate()
   local room = FkTest.room
   grant(p(1), BUQU)
-  setHand(room, p(1), { { "qiao__peach", Card.Heart, 8 } })
-  local drawn = seedDrawPile(room, { { "qiao__jink", Card.Diamond, 9 } })[1]
+  setHand(room, p(1), { { "ziqiao__peach", Card.Heart, 8 } })
+  local drawn = seedDrawPile(room, { { "ziqiao__jink", Card.Diamond, 9 } })[1]
   inRoom(function() p(1).hp = 0 end)
 
   FkTest.setNextReplies(p(1), { FkTest.ReplyChooseCards({ drawn }) })
@@ -789,14 +789,14 @@ end
 -- 不屈：同花色重复时移去一张，不回复体力 --------------------------------
 local markerFixture = __dofile("../../../tests/support/marker_cards.lua")
 
-function Testqiao_wu_damage:testBuquStatusLabelShowsPublicSuitsAndOpensThePile()
+function Testziqiao_wu_damage:testBuquStatusLabelShowsPublicSuitsAndOpensThePile()
   local room, owner, viewer = FkTest.room, p(1), p(2)
   grant(owner, BUQU)
 
   local function label(observer)
     local found
     client_room.run(room, function(clients)
-      local board = Fk:getBoardGame("qiao_heg_mode")
+      local board = Fk:getBoardGame("ziqiao_heg_mode")
       local client = board.client_klass:new(ClientInstance.client)
       client.players = clients
       local previousSelf = Self
@@ -826,7 +826,7 @@ function Testqiao_wu_damage:testBuquStatusLabelShowsPublicSuitsAndOpensThePile()
   lu.assertEquals(label(viewer).value, "♣")
 end
 
-function Testqiao_wu_damage:testBuquRemovesDuplicateSuitWithoutRecover()
+function Testziqiao_wu_damage:testBuquRemovesDuplicateSuitWithoutRecover()
   local room, owner = FkTest.room, p(1)
   grant(owner, BUQU)
   local old, new
@@ -840,12 +840,12 @@ function Testqiao_wu_damage:testBuquRemovesDuplicateSuitWithoutRecover()
   lu.assertEquals(owner.hp, 1)
 end
 
-function Testqiao_wu_damage:testBuquMayPlaceEquipmentCard()
+function Testziqiao_wu_damage:testBuquMayPlaceEquipmentCard()
   local room = FkTest.room
   grant(p(1), BUQU)
   setHand(room, p(1), {})
-  local equip = addEquip(room, p(1), "qiao__chixiao_sword", Card.Spade, 7)
-  seedDrawPile(room, { { "qiao__jink", Card.Diamond, 12 } })
+  local equip = addEquip(room, p(1), "ziqiao__chixiao_sword", Card.Spade, 7)
+  seedDrawPile(room, { { "ziqiao__jink", Card.Diamond, 12 } })
   inRoom(function() p(1).hp = 1 end)
 
   FkTest.setNextReplies(p(1), { FkTest.ReplyChooseCards({ equip }) })
@@ -857,7 +857,7 @@ function Testqiao_wu_damage:testBuquMayPlaceEquipmentCard()
 end
 
 -- 不屈：同花色多张由玩家选择保留哪一张，而不是固定保留最早
-function Testqiao_wu_damage:testBuquChoosesWhichDuplicateToKeep()
+function Testziqiao_wu_damage:testBuquChoosesWhichDuplicateToKeep()
   local room, owner = FkTest.room, p(1)
   grant(owner, BUQU)
   local old, new
@@ -870,10 +870,10 @@ function Testqiao_wu_damage:testBuquChoosesWhichDuplicateToKeep()
 end
 
 -- 奋激：本回合真实失去所有手牌的角色摸两张，周泰失去1点体力 ------------
-function Testqiao_wu_damage:testFenjiUsesRealEmptyHandHistory()
+function Testziqiao_wu_damage:testFenjiUsesRealEmptyHandHistory()
   local room = FkTest.room
   grant(p(1), FENJI)
-  local victim = setHand(room, p(3), { { "qiao__peach", Card.Heart, 12 } })[1]
+  local victim = setHand(room, p(3), { { "ziqiao__peach", Card.Heart, 12 } })[1]
   local hp = p(1).hp
 
   inRoom(function() room:throwCard({ victim }, "test", p(3), p(3)) end)
@@ -885,20 +885,20 @@ function Testqiao_wu_damage:testFenjiUsesRealEmptyHandHistory()
 end
 
 -- 好施：实际多摸两张后按半数交给手牌最少的角色 --------------------------
-function Testqiao_wu_damage:testHaoshiDrawsTwoThenGivesHalf()
+function Testziqiao_wu_damage:testHaoshiDrawsTwoThenGivesHalf()
   local room = FkTest.room
   grant(p(1), HAOSHI)
   local start = setHand(room, p(1), {
-    { "qiao__peach", Card.Heart, 2 },
-    { "qiao__jink", Card.Diamond, 3 },
+    { "ziqiao__peach", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Diamond, 3 },
   })
   setHand(room, p(2), {})
-  setHand(room, p(3), { { "qiao__slash", Card.Spade, 4 } })
+  setHand(room, p(3), { { "ziqiao__slash", Card.Spade, 4 } })
   local drawn = seedDrawPile(room, {
-    { "qiao__peach", Card.Heart, 5 },
-    { "qiao__jink", Card.Diamond, 6 },
-    { "qiao__slash", Card.Spade, 7 },
-    { "qiao__peach", Card.Heart, 8 },
+    { "ziqiao__peach", Card.Heart, 5 },
+    { "ziqiao__jink", Card.Diamond, 6 },
+    { "ziqiao__slash", Card.Spade, 7 },
+    { "ziqiao__peach", Card.Heart, 8 },
   })
   local give = { start[1], start[2], drawn[4] }
 
@@ -921,20 +921,20 @@ function Testqiao_wu_damage:testHaoshiDrawsTwoThenGivesHalf()
 end
 
 -- 好施：摸牌承诺后即使失去好施，既定给牌仍由静态延迟效果完成
-function Testqiao_wu_damage:testHaoshiGiveSurvivesSkillLossBeforeAfterDraw()
+function Testziqiao_wu_damage:testHaoshiGiveSurvivesSkillLossBeforeAfterDraw()
   local room = FkTest.room
   grant(p(1), HAOSHI)
   local start = setHand(room, p(1), {
-    { "qiao__peach", Card.Heart, 2 },
-    { "qiao__jink", Card.Diamond, 3 },
+    { "ziqiao__peach", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Diamond, 3 },
   })
   setHand(room, p(2), {})
-  setHand(room, p(3), { { "qiao__slash", Card.Spade, 4 } })
+  setHand(room, p(3), { { "ziqiao__slash", Card.Spade, 4 } })
   local drawn = seedDrawPile(room, {
-    { "qiao__peach", Card.Heart, 5 },
-    { "qiao__jink", Card.Diamond, 6 },
-    { "qiao__slash", Card.Spade, 7 },
-    { "qiao__peach", Card.Heart, 8 },
+    { "ziqiao__peach", Card.Heart, 5 },
+    { "ziqiao__jink", Card.Diamond, 6 },
+    { "ziqiao__slash", Card.Spade, 7 },
+    { "ziqiao__peach", Card.Heart, 8 },
   })
   local give = { start[1], start[2], drawn[4] }
 
@@ -958,24 +958,24 @@ function Testqiao_wu_damage:testHaoshiGiveSurvivesSkillLossBeforeAfterDraw()
 end
 
 -- 缔盟：真实弃牌、交换手牌，纵横好施到目标回合结束 ----------------------
-function Testqiao_wu_damage:testDimengSwapsHandsAndGrantsHaoshiUntilTargetTurnEnd()
+function Testziqiao_wu_damage:testDimengSwapsHandsAndGrantsHaoshiUntilTargetTurnEnd()
   local room = FkTest.room
   grant(p(1), DIMENG)
   local cost = setHand(room, p(1), {
-    { "qiao__peach", Card.Heart, 2 },
-    { "qiao__jink", Card.Diamond, 3 },
+    { "ziqiao__peach", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Diamond, 3 },
   })
   setHand(room, p(2), {
-    { "qiao__slash", Card.Spade, 4 },
-    { "qiao__slash", Card.Spade, 5 },
-    { "qiao__slash", Card.Spade, 6 },
-    { "qiao__slash", Card.Spade, 7 },
-    { "qiao__slash", Card.Spade, 8 },
+    { "ziqiao__slash", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Spade, 5 },
+    { "ziqiao__slash", Card.Spade, 6 },
+    { "ziqiao__slash", Card.Spade, 7 },
+    { "ziqiao__slash", Card.Spade, 8 },
   })
   setHand(room, p(3), {
-    { "qiao__peach", Card.Heart, 9 },
-    { "qiao__peach", Card.Heart, 10 },
-    { "qiao__peach", Card.Heart, 11 },
+    { "ziqiao__peach", Card.Heart, 9 },
+    { "ziqiao__peach", Card.Heart, 10 },
+    { "ziqiao__peach", Card.Heart, 11 },
   })
 
   FkTest.setNextReplies(p(1), { FkTest.ReplyChoosePlayer({ p(2) }) })
@@ -985,14 +985,14 @@ function Testqiao_wu_damage:testDimengSwapsHandsAndGrantsHaoshiUntilTargetTurnEn
   lu.assertEquals(#p(3):getCardIds(Player.Hand), 5)
   lu.assertTrue(p(2):hasSkill(HAOSHI))
   lu.assertTrue(room:hasSkill(DIMENG_EXPIRY))
-  lu.assertNotNil(table.find(p(2):getTableMark("qiao_derived_skills"), function(grant)
+  lu.assertNotNil(table.find(p(2):getTableMark("ziqiao_derived_skills"), function(grant)
     return grant.skill == HAOSHI and grant.via == DIMENG and grant.from == p(1).id
   end))
   lu.assertEquals(p(2):getMark(DIMENG_GRANTED), 1)
 
   -- 追加另一来源；addSkill 即使已拥有同名技能也会记录 derivative source。
   inRoom(function()
-    p(2):addSkill(Fk.skills[HAOSHI], "qiao__skill_wu005_1")
+    p(2):addSkill(Fk.skills[HAOSHI], "ziqiao__skill_wu005_1")
   end)
 
   -- 授予时所在回合（可能是鲁肃的额外回合）结束不清理。
@@ -1005,24 +1005,24 @@ function Testqiao_wu_damage:testDimengSwapsHandsAndGrantsHaoshiUntilTargetTurnEn
   lu.assertEquals(p(2):getMark(DIMENG_GRANTED), 0)
   lu.assertTrue(p(2):hasSkill(HAOSHI))
   inRoom(function()
-    room:handleAddLoseSkills(p(2), "-" .. HAOSHI, "qiao__skill_wu005_1", false, true)
+    room:handleAddLoseSkills(p(2), "-" .. HAOSHI, "ziqiao__skill_wu005_1", false, true)
   end)
   lu.assertFalse(p(2):hasSkill(HAOSHI))
 end
 
 -- 缔盟：真实客户端可提交零张弃牌，服务端交换两手实体牌。
-function Testqiao_wu_damage:testDimengClientAllowsZeroDiff()
+function Testziqiao_wu_damage:testDimengClientAllowsZeroDiff()
   local room = FkTest.room
   grant(p(1), DIMENG)
   local cost = setHand(room, p(1), {
-    { "qiao__peach", Card.Heart, 2 },
-    { "qiao__jink", Card.Diamond, 3 },
+    { "ziqiao__peach", Card.Heart, 2 },
+    { "ziqiao__jink", Card.Diamond, 3 },
   })
   local hands = {}
   for i = 2, 8 do
     hands[i] = setHand(room, p(i), {
-      { "qiao__slash", Card.Spade, 4 },
-      { "qiao__jink", Card.Heart, 5 },
+      { "ziqiao__slash", Card.Spade, 4 },
+      { "ziqiao__jink", Card.Heart, 5 },
     })
   end
 
@@ -1050,16 +1050,16 @@ function Testqiao_wu_damage:testDimengClientAllowsZeroDiff()
   end)
 
   setHand(room, p(2), {
-    { "qiao__slash", Card.Spade, 4 },
-    { "qiao__slash", Card.Spade, 5 },
-    { "qiao__slash", Card.Spade, 6 },
-    { "qiao__slash", Card.Spade, 7 },
-    { "qiao__slash", Card.Spade, 8 },
+    { "ziqiao__slash", Card.Spade, 4 },
+    { "ziqiao__slash", Card.Spade, 5 },
+    { "ziqiao__slash", Card.Spade, 6 },
+    { "ziqiao__slash", Card.Spade, 7 },
+    { "ziqiao__slash", Card.Spade, 8 },
   })
   setHand(room, p(3), {
-    { "qiao__peach", Card.Heart, 9 },
-    { "qiao__peach", Card.Heart, 10 },
-    { "qiao__peach", Card.Heart, 11 },
+    { "ziqiao__peach", Card.Heart, 9 },
+    { "ziqiao__peach", Card.Heart, 10 },
+    { "ziqiao__peach", Card.Heart, 11 },
   })
   asClient(room, function(clients)
     local me = clients[1]
@@ -1117,34 +1117,34 @@ function Testqiao_wu_damage:testDimengClientAllowsZeroDiff()
 end
 
 -- 锦帆军：弃置他人牌后按颜色弃牌并摸两张，颜色次数记录 ------------------
-function Testqiao_wu_damage:testJinfanjunCardText()
+function Testziqiao_wu_damage:testJinfanjunCardText()
   lu.assertEquals(Fk:translate(":" .. JINFANJUN),
     "每回合每颜色限一次，你弃置任意角色的牌后，你可以弃置一张其中包含的颜色的牌，然后摸两张牌。")
 end
 
-function Testqiao_wu_damage:testJinfanjunUsesColorEvenWhenDiscardPrevented()
+function Testziqiao_wu_damage:testJinfanjunUsesColorEvenWhenDiscardPrevented()
   local r, owner = FkTest.room, p(1)
   grant(owner, JINFANJUN)
-  grant(owner, "qiao__skill_shu007_2")
+  grant(owner, "ziqiao__skill_shu007_2")
   setHand(r, owner, {})
   local sword
   inRoom(function()
-    sword = r:printCard("qiao__qinggang_sword", Card.Heart, 5).id
+    sword = r:printCard("ziqiao__qinggang_sword", Card.Heart, 5).id
     r:moveCardTo(sword, Card.PlayerEquip, owner, fk.ReasonPut)
   end)
-  local victim = setHand(r, p(2), { { "qiao__slash", Card.Diamond, 3 } })[1]
+  local victim = setHand(r, p(2), { { "ziqiao__slash", Card.Diamond, 3 } })[1]
   FkTest.setNextReplies(owner, { FkTest.ReplyDiscard({ sword }), FkTest.ReplyChooseCards({ sword }) })
   inRoom(function() r:throwCard({ victim }, "test", p(2), owner) end)
   lu.assertEquals(r:getCardArea(sword), Card.PlayerEquip)
-  lu.assertEquals(owner:getMark("qiao__retinue_skill_jinfanjun_red-turn"), 1)
+  lu.assertEquals(owner:getMark("ziqiao__retinue_skill_jinfanjun_red-turn"), 1)
   lu.assertEquals(owner:getHandcardNum(), 2)
 end
 
-function Testqiao_wu_damage:testJinfanjunDiscardsColorThenDraws()
+function Testziqiao_wu_damage:testJinfanjunDiscardsColorThenDraws()
   local room = FkTest.room
   grant(p(1), JINFANJUN)
-  local cost = setHand(room, p(1), { { "qiao__jink", Card.Heart, 2 } })[1]
-  local victim = setHand(room, p(2), { { "qiao__slash", Card.Diamond, 3 } })[1]
+  local cost = setHand(room, p(1), { { "ziqiao__jink", Card.Heart, 2 } })[1]
+  local victim = setHand(room, p(2), { { "ziqiao__slash", Card.Diamond, 3 } })[1]
 
   FkTest.setNextReplies(p(1), { FkTest.ReplyDiscard({ cost }) })
   inRoom(function() room:throwCard({ victim }, "test", p(2), p(1)) end)
@@ -1152,15 +1152,15 @@ function Testqiao_wu_damage:testJinfanjunDiscardsColorThenDraws()
   lu.assertEquals(room:getCardArea(victim), Card.DiscardPile)
   lu.assertEquals(room:getCardArea(cost), Card.DiscardPile)
   lu.assertEquals(#p(1):getCardIds(Player.Hand), 2)
-  lu.assertEquals(p(1):getMark("qiao__retinue_skill_jinfanjun_red-turn"), 1)
-  lu.assertEquals(p(1):getMark("qiao__retinue_skill_jinfanjun_black-turn"), 0)
+  lu.assertEquals(p(1):getMark("ziqiao__retinue_skill_jinfanjun_red-turn"), 1)
+  lu.assertEquals(p(1):getMark("ziqiao__retinue_skill_jinfanjun_black-turn"), 0)
 end
 
-function Testqiao_wu_damage:testJinfanjunRecognizesRedirectedDiscardColor()
+function Testziqiao_wu_damage:testJinfanjunRecognizesRedirectedDiscardColor()
   local room = FkTest.room
   grant(p(1), JINFANJUN)
-  local cost = setHand(room, p(1), { { "qiao__jink", Card.Heart, 2 } })[1]
-  local trick = setHand(room, p(2), { { "qiao__strengthen_state", Card.Heart, 1 } })[1]
+  local cost = setHand(room, p(1), { { "ziqiao__jink", Card.Heart, 2 } })[1]
+  local trick = setHand(room, p(2), { { "ziqiao__strengthen_state", Card.Heart, 1 } })[1]
   FkTest.setNextReplies(p(1), { FkTest.ReplyDiscard({ cost }) })
   inRoom(function() room:throwCard({ trick }, "test", p(2), p(1)) end)
   lu.assertEquals(room:getCardArea(trick), Card.Void)
@@ -1168,7 +1168,7 @@ function Testqiao_wu_damage:testJinfanjunRecognizesRedirectedDiscardColor()
   lu.assertEquals(p(1):getHandcardNum(), 2)
 end
 
-function Testqiao_wu_damage:testQuaxiaoNeverComparesCardsAcrossTurns()
+function Testziqiao_wu_damage:testQuaxiaoNeverComparesCardsAcrossTurns()
   local room, user, common = FkTest.room, p(1), p(2)
   grant(user, QUAXIAO)
   local asks = 0
@@ -1179,7 +1179,7 @@ function Testqiao_wu_damage:testQuaxiaoNeverComparesCardsAcrossTurns()
       for _, tos in ipairs({ { common }, { common, p(3) } }) do
         local turn = GameEvent.Turn:create(TurnData:new(user, "game_rule", {}))
         function turn:main()
-          room:useCard { from = user, tos = tos, card = Fk:cloneCard("qiao__iron_chain") }
+          room:useCard { from = user, tos = tos, card = Fk:cloneCard("ziqiao__iron_chain") }
         end
         turn:exec()
       end
@@ -1191,12 +1191,12 @@ function Testqiao_wu_damage:testQuaxiaoNeverComparesCardsAcrossTurns()
 end
 
 -- 曲阿小将：相邻两次用牌目标不完全相同，重合目标各受1点伤害 ------------
-function Testqiao_wu_damage:testQuaxiaoDamagesOverlappingTargets()
+function Testziqiao_wu_damage:testQuaxiaoDamagesOverlappingTargets()
   local room = FkTest.room
   grant(p(1), QUAXIAO)
   local cards = setHand(room, p(1), {
-    { "qiao__slash", Card.Spade, 1 },
-    { "qiao__slash", Card.Heart, 2 },
+    { "ziqiao__slash", Card.Spade, 1 },
+    { "ziqiao__slash", Card.Heart, 2 },
   })
   local hp = p(3).hp
 
@@ -1211,9 +1211,9 @@ function Testqiao_wu_damage:testQuaxiaoDamagesOverlappingTargets()
   lu.assertEquals(p(3).hp, hp - 3)
 end
 
-function Testqiao_wu_damage:testFenjiRetainsHistoryBeforeAcquisitionAndAfterRefill()
+function Testziqiao_wu_damage:testFenjiRetainsHistoryBeforeAcquisitionAndAfterRefill()
   local room, owner, to = FkTest.room, p(1), p(3)
-  local last = setHand(room, to, { { "qiao__peach", Card.Heart, 12 } })[1]
+  local last = setHand(room, to, { { "ziqiao__peach", Card.Heart, 12 } })[1]
   inRoom(function()
     room:throwCard({ last }, "test", to, to)
     to:drawCards(1)
@@ -1226,12 +1226,12 @@ function Testqiao_wu_damage:testFenjiRetainsHistoryBeforeAcquisitionAndAfterRefi
   lu.assertEquals(owner.hp, hp - 1)
 end
 
-function Testqiao_wu_damage:testFenjiSeesEmptyHandBeforeYuyuRefillsIt()
+function Testziqiao_wu_damage:testFenjiSeesEmptyHandBeforeYuyuRefillsIt()
   local room, owner, current = FkTest.room, p(1), p(2)
-  local history = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
-  local zhiheng = "qiao__skill_wu001_1"
-  local last = setHand(room, current, { { "qiao__peach", Card.Heart, 3 } })[1]
-  local equip = addEquip(room, current, "qiao__linxiao_yuyu")
+  local history = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history"
+  local zhiheng = "ziqiao__skill_wu001_1"
+  local last = setHand(room, current, { { "ziqiao__peach", Card.Heart, 3 } })[1]
+  local equip = addEquip(room, current, "ziqiao__linxiao_yuyu")
   grant(current, zhiheng)
   grant(owner, FENJI)
   inRoom(function()
@@ -1249,13 +1249,13 @@ function Testqiao_wu_damage:testFenjiSeesEmptyHandBeforeYuyuRefillsIt()
   lu.assertEquals(owner.hp, hp - 1)
 end
 
-function Testqiao_wu_damage:testFenjiSeesEmptyHandBeforeZhoujunGift()
+function Testziqiao_wu_damage:testFenjiSeesEmptyHandBeforeZhoujunGift()
   local room, owner, current = FkTest.room, p(1), p(2)
   local donor = p(3)
-  local history = require "packages.qiao.pkg.qiao_mode.rules.wu_history"
-  local huyuan, zhoujun = "qiao__skill_wei018_1", "qiao__zhoujun_lingbingyin_skill"
-  local seal = setHand(room, current, { { "qiao__zhoujun_lingbingyin" } })[1]
-  local gift = setHand(room, donor, { { "qiao__jink" } })[1]
+  local history = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history"
+  local huyuan, zhoujun = "ziqiao__skill_wei018_1", "ziqiao__zhoujun_lingbingyin_skill"
+  local seal = setHand(room, current, { { "ziqiao__zhoujun_lingbingyin" } })[1]
+  local gift = setHand(room, donor, { { "ziqiao__jink" } })[1]
   grant(current, huyuan)
   grant(owner, FENJI)
   local order = {}
@@ -1299,7 +1299,7 @@ function Testqiao_wu_damage:testFenjiSeesEmptyHandBeforeZhoujunGift()
   lu.assertEquals(owner.hp, hp - 1)
 end
 
-function Testqiao_wu_damage:testDiscardMarksAskBelowAtAndAboveHandLimit()
+function Testziqiao_wu_damage:testDiscardMarksAskBelowAtAndAboveHandLimit()
   local room, player = FkTest.room, p(1)
   local H = require "packages.hegemony.util"
   local requests = __dofile("../../../tests/support/skill_test.lua")
@@ -1310,7 +1310,7 @@ function Testqiao_wu_damage:testDiscardMarksAskBelowAtAndAboveHandLimit()
       local specs = {}
       inRoom(function() room:setPlayerMark(player, MarkEnum.AddMaxCardsInTurn, 0) end)
       local limit = player:getMaxCards()
-      for _ = 1, limit + offset do table.insert(specs, { "qiao__jink" }) end
+      for _ = 1, limit + offset do table.insert(specs, { "ziqiao__jink" }) end
       setHand(room, player, specs)
       inRoom(function() H.addHegMark(player, mark, 1) end)
       local count = player:getMark("@!!" .. mark)
@@ -1329,16 +1329,16 @@ function Testqiao_wu_damage:testDiscardMarksAskBelowAtAndAboveHandLimit()
   end
 end
 
-function Testqiao_wu_damage:testFishPromptSkipOnlyWithoutOverflow()
+function Testziqiao_wu_damage:testFishPromptSkipOnlyWithoutOverflow()
   local H = require "packages.hegemony.util"
-  local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
-  local Minsi = require "packages.qiao.pkg.qiao_generals.util.minsi"
+  local PromptSkip = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.prompt_skip"
+  local Minsi = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.minsi"
   local room, player = FkTest.room, p(1)
   local fish = "yinyangfish_skill&"
-  grant(player, "qiao__skill_han007_1") -- 将〖敏思〗的上限排除效果注册到本房间
+  grant(player, "ziqiao__skill_han007_1") -- 将〖敏思〗的上限排除效果注册到本房间
   local limit = player:getMaxCards()
   local specs = {}
-  for _ = 1, limit do table.insert(specs, { "qiao__jink" }) end
+  for _ = 1, limit do table.insert(specs, { "ziqiao__jink" }) end
   setHand(room, player, specs)
   inRoom(function()
     room:setCurrent(player)
@@ -1375,7 +1375,7 @@ function Testqiao_wu_damage:testFishPromptSkipOnlyWithoutOverflow()
       lu.assertEquals(player:getMark("@!!yinyangfish"), start)
       lu.assertEquals(player:getMaxCards(), limit)
 
-      local heart = room:printCard("qiao__jink", Card.Heart, 2)
+      local heart = room:printCard("ziqiao__jink", Card.Heart, 2)
       room:obtainCard(player, heart, false, fk.ReasonJustMove)
       room:setCardMark(heart, Minsi.markName(player), 1)
       discardStart()
@@ -1405,4 +1405,4 @@ function Testqiao_wu_damage:testFishPromptSkipOnlyWithoutOverflow()
   end)
 end
 
-return { name = "qiao_wu_damage" }
+return { name = "ziqiao_wu_damage" }

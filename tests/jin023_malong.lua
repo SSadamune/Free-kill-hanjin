@@ -2,8 +2,8 @@
 -- 真实装备交换、杀响应与围攻伤害验证。
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_jin2"
-local EquipmentExchange = require "packages.qiao.pkg.qiao_mode.rules.equipment_exchange"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_jin2"
+local EquipmentExchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.equipment_exchange"
 
 
 local function inRoom(fn)
@@ -13,10 +13,10 @@ local function inRoom(fn)
 end
 local function p(n) return FkTest.room.players[n] end
 
-Testqiao_jin023_malong = {
+Testziqiao_jin023_malong = {
   setup = function()
     Fk.currentResponsePattern = nil
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function() skill_test.installBlankGenerals(room, {"han","han","han","han","qun","qun","qun","qun"}) end)
   end,
   tearDown = function()
@@ -25,30 +25,30 @@ Testqiao_jin023_malong = {
   end,
 }
 
-Testqiao_jin023_malong_metadata = {}
+Testziqiao_jin023_malong_metadata = {}
 
-function Testqiao_jin023_malong_metadata:testDataFragment()
-  local general = table.find(DATA.generals, function(g) return g.id == "qiao_heg__jin023" end)
+function Testziqiao_jin023_malong_metadata:testDataFragment()
+  local general = table.find(DATA.generals, function(g) return g.id == "ziqiao_heg__jin023" end)
   lu.assertNotNil(general)
-  lu.assertNotNil(Fk.generals["qiao_heg__jin023"], "正式将池尚未合入 JIN023")
+  lu.assertNotNil(Fk.generals["ziqiao_heg__jin023"], "正式将池尚未合入 JIN023")
   lu.assertEquals(DATA.commanderCount, 0)
   lu.assertEquals(DATA.skillCount, 4)
   lu.assertEquals(general.skills[2].tags[1], "Compulsory")
 end
 
-function Testqiao_jin023_malong_metadata:testSkillsRegistered()
-  lu.assertNotNil(Fk.skills["qiao__skill_jin023_1"])
-  lu.assertNotNil(Fk.skills["qiao__skill_jin023_2"])
+function Testziqiao_jin023_malong_metadata:testSkillsRegistered()
+  lu.assertNotNil(Fk.skills["ziqiao__skill_jin023_1"])
+  lu.assertNotNil(Fk.skills["ziqiao__skill_jin023_2"])
 end
 
-function Testqiao_jin023_malong:testSharedEquipmentSwapLetsThirdPlayerChooseBothCards()
+function Testziqiao_jin023_malong:testSharedEquipmentSwapLetsThirdPlayerChooseBothCards()
   local room, chooser, a, b = FkTest.room, p(1), p(2), p(3)
-  local reason = "qiao_test_equipment_exchange"
+  local reason = "ziqiao_test_equipment_exchange"
   inRoom(function()
-    local mount = room:printCard("qiao__liulongcanjia", Card.Heart, 13).id
-    local sword = room:printCard("qiao__qinggang_sword", Card.Spade, 2).id
-    local treasure = room:printCard("qiao__bronze_sparrow", Card.Club, 3).id
-    local armor = room:printCard("qiao__eight_diagram", Card.Club, 2).id
+    local mount = room:printCard("ziqiao__liulongcanjia", Card.Heart, 13).id
+    local sword = room:printCard("ziqiao__qinggang_sword", Card.Spade, 2).id
+    local treasure = room:printCard("ziqiao__bronze_sparrow", Card.Club, 3).id
+    local armor = room:printCard("ziqiao__eight_diagram", Card.Club, 2).id
     room:moveCardIntoEquip(a, mount, reason, false, a)
     room:moveCardIntoEquip(a, sword, reason, false, a)
     room:moveCardIntoEquip(b, treasure, reason, false, b)
@@ -78,17 +78,17 @@ function Testqiao_jin023_malong:testSharedEquipmentSwapLetsThirdPlayerChooseBoth
   end)
 end
 
-function Testqiao_jin023_malong:testFengxieSwapsAcrossOpenSlotsThenUsesSlash()
+function Testziqiao_jin023_malong:testFengxieSwapsAcrossOpenSlotsThenUsesSlash()
   local me, target = p(1), p(2)
   local mine, theirs, targetJink
   inRoom(function()
-    FkTest.room:handleAddLoseSkills(me, "qiao__skill_jin023_1", nil, false, true)
+    FkTest.room:handleAddLoseSkills(me, "ziqiao__skill_jin023_1", nil, false, true)
     skill_test.installDualGenerals(FkTest.room, target, {
-      main = "qiao_test__qun_1", deputy = "qiao_test__qun_2", kingdom = "qun",
+      main = "ziqiao_test__qun_1", deputy = "ziqiao_test__qun_2", kingdom = "qun",
     })
     local a = FkTest.room:printCard("qinggang_sword", Card.Spade, 2)
-    local b = FkTest.room:printCard("qiao__eight_diagram", Card.Club, 2)
-    local jink = FkTest.room:printCard("qiao__jink", Card.Heart, 2)
+    local b = FkTest.room:printCard("ziqiao__eight_diagram", Card.Club, 2)
+    local jink = FkTest.room:printCard("ziqiao__jink", Card.Heart, 2)
     FkTest.room:obtainCard(target, jink, false, fk.ReasonJustMove)
     FkTest.room:moveCardTo(a, Card.PlayerEquip, me, fk.ReasonPut, "test", nil, false)
     FkTest.room:moveCardTo(b, Card.PlayerEquip, target, fk.ReasonPut, "test", nil, false)
@@ -100,7 +100,7 @@ function Testqiao_jin023_malong:testFengxieSwapsAcrossOpenSlotsThenUsesSlash()
   FkTest.setNextReplies(me, { { targets = { target.id } } })
   FkTest.setNextReplies(target, { { card = targetJink } })
   inRoom(function()
-    Fk.skills["qiao__skill_jin023_1"]:onUse(FkTest.room, {
+    Fk.skills["ziqiao__skill_jin023_1"]:onUse(FkTest.room, {
       from = me, tos = { me, target },
     })
   end)
@@ -115,18 +115,18 @@ function Testqiao_jin023_malong:testFengxieSwapsAcrossOpenSlotsThenUsesSlash()
     "目标用【闪】响应，证明虚拟杀真实进入使用/响应流程")
 end
 
-function Testqiao_jin023_malong:testFengxieFitsOccupiedSlotsAndExcludesUserFromQueue()
+function Testziqiao_jin023_malong:testFengxieFitsOccupiedSlotsAndExcludesUserFromQueue()
   local room, me, other, third = FkTest.room, p(1), p(2), p(3)
-  local name = "qiao__skill_jin023_1"
+  local name = "ziqiao__skill_jin023_1"
   local sword, otherSword, armor
   local chooseCalls, queued = 0, false
   inRoom(function()
     room.current = me
     me.phase = Player.Play
     room:handleAddLoseSkills(me, name, nil, false, true)
-    sword = room:printCard("qiao__qinggang_sword", Card.Spade, 2)
-    otherSword = room:printCard("qiao__axe", Card.Spade, 3)
-    armor = room:printCard("qiao__eight_diagram", Card.Club, 2)
+    sword = room:printCard("ziqiao__qinggang_sword", Card.Spade, 2)
+    otherSword = room:printCard("ziqiao__axe", Card.Spade, 3)
+    armor = room:printCard("ziqiao__eight_diagram", Card.Club, 2)
     room:moveCardIntoEquip(me, sword.id, name, false, me)
     room:moveCardIntoEquip(me, armor.id, name, false, me)
     room:moveCardIntoEquip(other, otherSword.id, name, false, me)
@@ -147,7 +147,7 @@ function Testqiao_jin023_malong:testFengxieFitsOccupiedSlotsAndExcludesUserFromQ
     askToChoice = function(_, _, params)
       queued = true
       lu.assertEquals(params.choices, params.all_choices)
-      return "qiao__skill_jin023_1-queue"
+      return "ziqiao__skill_jin023_1-queue"
     end,
   }, function()
     inRoom(function()
@@ -165,39 +165,39 @@ function Testqiao_jin023_malong:testFengxieFitsOccupiedSlotsAndExcludesUserFromQ
   lu.assertTrue(third.hp < thirdHp)
 end
 
-function Testqiao_jin023_malong:testZhuixingAttackAndDefenseInSiege()
+function Testziqiao_jin023_malong:testZhuixingAttackAndDefenseInSiege()
   local room=FkTest.room
   inRoom(function()
     skill_test.installBlankGenerals(room,{"wu","wei","wu","wei","wei","wei","wei","wei"})
     local holder,victim=room.players[1],room.players[2]
     local H=require "packages.hegemony.util"
     lu.assertTrue(H.inSiegeRelation(holder,holder,victim))
-    room:handleAddLoseSkills(holder,"qiao__skill_jin023_2",nil,false,true)
+    room:handleAddLoseSkills(holder,"ziqiao__skill_jin023_2",nil,false,true)
     local hp=holder.hp
-    room:useCard{from=victim,tos={holder},additionalDamage=1,card=Fk:cloneCard("qiao__slash")}
+    room:useCard{from=victim,tos={holder},additionalDamage=1,card=Fk:cloneCard("ziqiao__slash")}
     lu.assertEquals(holder.hp,hp-1,"围攻者受到被围攻者杀伤害-1")
-    room:handleAddLoseSkills(holder,"-qiao__skill_jin023_2",nil,false,true)
-    room:handleAddLoseSkills(victim,"qiao__skill_jin023_2",nil,false,true)
+    room:handleAddLoseSkills(holder,"-ziqiao__skill_jin023_2",nil,false,true)
+    room:handleAddLoseSkills(victim,"ziqiao__skill_jin023_2",nil,false,true)
     holder.hp=holder.maxHp
     hp=holder.hp
-    room:useCard{from=victim,tos={holder},card=Fk:cloneCard("qiao__slash")}
+    room:useCard{from=victim,tos={holder},card=Fk:cloneCard("ziqiao__slash")}
     lu.assertEquals(holder.hp,hp-2,"被围攻者对围攻者杀伤害+1")
   end)
 end
 
-function Testqiao_jin023_malong:testEquipSlotsAfterJubao()
+function Testziqiao_jin023_malong:testEquipSlotsAfterJubao()
   local room, me, sun = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
   local count, slots
-  local feng = "qiao__skill_jin023_1"
+  local feng = "ziqiao__skill_jin023_1"
   inRoom(function()
     room.current = me
     me.phase = Player.Play
     room:handleAddLoseSkills(me, feng, nil, false, true)
     skill_test.installDualGenerals(room, sun, {
-      main = "qiao_heg__em_wu001", deputy = "qiao_test__wu_2", kingdom = "wu",
+      main = "ziqiao_heg__em_wu001", deputy = "ziqiao_test__wu_2", kingdom = "wu",
     })
-    local mine = room:printCard("qiao__bronze_sparrow", Card.Spade, 3)
-    local pearl = room:printCard("qiao__luminous_pearl", Card.Diamond, 4)
+    local mine = room:printCard("ziqiao__bronze_sparrow", Card.Spade, 3)
+    local pearl = room:printCard("ziqiao__luminous_pearl", Card.Diamond, 4)
     room:moveCardIntoEquip(me, mine.id, feng, false, me)
     room:moveCardIntoEquip(sun, pearl.id, feng, false, sun)
     lu.assertEquals(#sun:getEquipments(Card.SubtypeTreasure), 1)
@@ -214,7 +214,7 @@ local function checkSwapAfterRefill(skillName, event, shouldRefill)
   local room, me, other = FkTest.room, p(1), p(2)
   local mine, theirs, replacement
   local occupied = false
-  local refill = fk.CreateSkill { name = "#qiao_test_refill_" .. skillName .. tostring(event) }
+  local refill = fk.CreateSkill { name = "#ziqiao_test_refill_" .. skillName .. tostring(event) }
   refill:addEffect(event, {
     global = true,
     late_refresh = event == fk.BeforeCardsMove,
@@ -231,9 +231,9 @@ local function checkSwapAfterRefill(skillName, event, shouldRefill)
     room:setCurrent(me)
     me.phase = Player.Play
     room:handleAddLoseSkills(me, skillName, nil, false, true)
-    mine = room:printCard("qiao__bronze_sparrow", Card.Spade, 3).id
-    theirs = room:printCard("qiao__luminous_pearl", Card.Diamond, 4).id
-    replacement = room:printCard("qiao__bronze_sparrow", Card.Club, 5).id
+    mine = room:printCard("ziqiao__bronze_sparrow", Card.Spade, 3).id
+    theirs = room:printCard("ziqiao__luminous_pearl", Card.Diamond, 4).id
+    replacement = room:printCard("ziqiao__bronze_sparrow", Card.Club, 5).id
     room:moveCardIntoEquip(me, mine, skillName, false, me)
     room:moveCardIntoEquip(other, theirs, skillName, false, other)
     room:addSkill(refill:createSkill())
@@ -245,8 +245,8 @@ local function checkSwapAfterRefill(skillName, event, shouldRefill)
   lu.assertEquals(room:getCardArea(mine), Card.DiscardPile)
 end
 
-function Testqiao_jin023_malong:testFengxieRechecksSlotsAfterEquipsLeave()
-  checkSwapAfterRefill("qiao__skill_jin023_1", fk.AfterCardsMove, function() return true end)
+function Testziqiao_jin023_malong:testFengxieRechecksSlotsAfterEquipsLeave()
+  checkSwapAfterRefill("ziqiao__skill_jin023_1", fk.AfterCardsMove, function() return true end)
 end
 
 local function isIncomingEquipment(moves, recipient, skillName)
@@ -255,24 +255,24 @@ local function isIncomingEquipment(moves, recipient, skillName)
   end) ~= nil
 end
 
-function Testqiao_jin023_malong:testFengxieRechecksSlotsAfterIncomingMoveRefresh()
-  checkSwapAfterRefill("qiao__skill_jin023_1", fk.BeforeCardsMove, isIncomingEquipment)
+function Testziqiao_jin023_malong:testFengxieRechecksSlotsAfterIncomingMoveRefresh()
+  checkSwapAfterRefill("ziqiao__skill_jin023_1", fk.BeforeCardsMove, isIncomingEquipment)
 end
 
-function Testqiao_jin023_malong:testGanluRechecksSlotsAfterIncomingMoveRefresh()
-  checkSwapAfterRefill("qiao__skill_wu024_2", fk.BeforeCardsMove, isIncomingEquipment)
+function Testziqiao_jin023_malong:testGanluRechecksSlotsAfterIncomingMoveRefresh()
+  checkSwapAfterRefill("ziqiao__skill_wu024_2", fk.BeforeCardsMove, isIncomingEquipment)
 end
 
-function Testqiao_jin023_malong:testFengxieAfterOrdinarySlashLeavesCountUnchanged()
+function Testziqiao_jin023_malong:testFengxieAfterOrdinarySlashLeavesCountUnchanged()
   local room, me, target = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
-  local name = "qiao__skill_jin023_1"
+  local name = "ziqiao__skill_jin023_1"
   local before, after, used
   inRoom(function()
     room:setCurrent(me)
     me.phase = Player.Play
     room:handleAddLoseSkills(me, name, nil, false, true)
-    local a = room:printCard("qiao__qinggang_sword", Card.Spade, 2)
-    local b = room:printCard("qiao__axe", Card.Spade, 3)
+    local a = room:printCard("ziqiao__qinggang_sword", Card.Spade, 2)
+    local b = room:printCard("ziqiao__axe", Card.Spade, 3)
     room:moveCardIntoEquip(me, a.id, name, false, me)
     room:moveCardIntoEquip(target, b.id, name, false, target)
     me:addCardUseHistory("slash", 1)
@@ -288,4 +288,4 @@ function Testqiao_jin023_malong:testFengxieAfterOrdinarySlashLeavesCountUnchange
   lu.assertEquals(after, before, "锋械额外用杀不改变普通出杀次数")
 end
 
-return { name = "qiao_jin023_malong" }, { name = "qiao_jin023_malong_metadata" }
+return { name = "ziqiao_jin023_malong" }, { name = "ziqiao_jin023_malong_metadata" }

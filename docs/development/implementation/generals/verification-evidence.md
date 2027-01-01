@@ -4,15 +4,17 @@
 
 ## 角色同时移出与移回
 
-[移出游戏](../mode-rules.md#移出游戏)在 FreeKill 0.5.25 以 `python scripts/test.py --file tests/<套件>.lua --timeout 180` 串行验证。
+[移出游戏](../mode-rules.md#移出游戏)在 #148 中使用新月杀 v0.5.25 逐个执行 `python scripts/test.py --file tests/<套件>.lua --timeout 180`。下列文件名按当前目录列出。
 
-- [qiao_removed_cards](../../../../tests/qiao_removed_cards.lua#L218) 12/12。[词条例题](../../../../rulebook/terms/game-flow-terms/remove-player.md)对应的四项用例分别以【调虎离山】对照[〖寤寐〗与〖归安〗](../../../../tests/qiao_removed_cards.lua#L359)、[〖偏黯〗与〖率然〗](../../../../tests/qiao_removed_cards.lua#L413)，核对移出时的大势力变化、摸牌与回复，以及同时移回后的发动次数。核对【调虎离山】逐目标移出，同一效果同时移出，跨来源同时移回，防止移出、重复人选、另有移出效果未到期及跨座次的通知顺序。
+- [ziqiao_removed_cards](../../../../tests/ziqiao_removed_cards.lua#L218) 12/12。[词条例题](../../../../rulebook/terms/game-flow-terms/remove-player.md)对应的四项用例分别以【调虎离山】对照[〖寤寐〗与〖归安〗](../../../../tests/ziqiao_removed_cards.lua#L359)、[〖偏黯〗与〖率然〗](../../../../tests/ziqiao_removed_cards.lua#L413)，核对移出时的大势力变化、摸牌与回复，以及同时移回后的发动次数。核对【调虎离山】逐目标移出，同一效果同时移出，跨来源同时移回，防止移出、重复人选、另有移出效果未到期及跨座次的通知顺序。
 - [miaoxian_turn](../../../../tests/miaoxian_turn.lua#L322) 10/10。〖寤寐〗弃【闪】后七名角色同时移出，回合末同时移回。两次均核对各通知时的在场人数及顺序。
 - [sp_batch07](../../../../tests/sp_batch07.lua#L520) 10/10。〖偏黯〗中被抵消的目标与未被选中的角色同时移出。〖鸿举〗先令抵消【杀】的角色移出，后续目标按更新后的势力人数结算。
 
 ## 拔驾的延时结算
 
-[〖拔驾④〗](nu/han043.md#han043-1)按下次实际出现的阶段结束时结算。FreeKill 0.5.25 环境预检 `python scripts/test.py --file tests/test_support.lua --timeout 180` 通过 7/7，[弩包专项](../../../../tests/nu_generals.lua) `python scripts/test.py --file tests/nu_generals.lua --timeout 180` 通过 60/60。覆盖自己出牌阶段、他人摸牌阶段开始前正常进行或跳过、阶段结束时嵌套失去“舆”、回合结束时明置并在下一回合准备阶段结束时结算。另核对同批失去两张及头像待结算次数的显示数据与清除。
+[〖拔驾④〗](nu/han043.md#han043-1)按下次实际出现的阶段结束时结算。#148 使用新月杀 v0.5.25，环境预检 `python scripts/test.py --file tests/test_support.lua --timeout 180` 通过 7/7，[弩包专项](../../../../tests/nu_generals.lua) `python scripts/test.py --file tests/nu_generals.lua --timeout 180` 通过 60/60。覆盖自己出牌阶段、他人摸牌阶段开始前正常进行或跳过、阶段结束时嵌套失去“舆”、回合结束时明置并在下一回合准备阶段结束时结算。另核对同批失去两张及头像待结算次数的显示数据与清除。
+
+**当前回合角色死亡**　新月杀 v0.5.28 的内置核心与外置核心 `cb0edc6d` 均复现 [#149](https://github.com/SSadamune/Free-kill-hanjin/issues/149)。在原生房间中，杨奉&韩暹在他人的出牌阶段失去“舆”并登记一次〖拔驾④〗，随后回合角色在阶段结束前死亡，对局继续。该回合内杨奉&韩暹已失去 1 点体力、暗置武将牌，待结算次数清零。这是当前引擎行为，死亡时序的裁定仍待确认。
 
 ## 局中武将牌势力
 
@@ -43,7 +45,7 @@
 | 组别 | 通过 | 本次重点 |
 | --- | --- | --- |
 | 模式 | 262/262 | [调试模式](../../../../tests/debug_mode.lua)的旧设置隔离、真人权限、八项操作、连续刷新与取消，另测自由选将和锁定势力。 |
-| 卡牌 | 361/361 | [坐骑与距离明细](../../../../tests/qiao_dual_mounts.lua)，以及[【四海流钱】](../../../../tests/qiao_lord_equipment.lua)在庞德、韩遂分别担任主将时的两条回归。回放技能通知，对照明暗置前后的距离、标签及合法目标。 |
+| 卡牌 | 361/361 | [坐骑与距离明细](../../../../tests/ziqiao_dual_mounts.lua)，以及[【四海流钱】](../../../../tests/ziqiao_lord_equipment.lua)在庞德、韩遂分别担任主将时的两条回归。回放技能通知，对照明暗置前后的距离、标签及合法目标。 |
 | 客户端 | 45/45 | [头像与技能查询](../../../../tests/client_query_paths.lua)覆盖客将图片 ID、暗置假技能、同名公开通知和撤回公开来源。 |
 
 `python scripts/check_lua.py` 检查 1,262 个文件。`scripts/build_release.py` 构建的安装包经 `python scripts/verify_image_assets.py --release` 和干净解压复核，1,798 个文件的路径与字节均与源码一致。147 张客将图相对合入前均为原样改名。
@@ -88,7 +90,7 @@
 | [jin_information.lua](../../../../tests/jin_information.lua) | 8/8 | 〖识人〗在明置前确认目标，亮将定晋后继续声明、展示和取牌。已定晋时排除晋队友。 |
 | [wei_phases.lua](../../../../tests/wei_phases.lua) | 20/20 | 〖轻辎〗双暗时无同势力目标，副将已亮时可自行发动亮将。 |
 | [sp_batch08.lua](../../../../tests/sp_batch08.lua) | 10/10 | 〖罪论〗使用【无中生有】时摸到后续牌，保留未使用牌的顺序与可见性。 |
-| [qiao_lord_equipment.lua](../../../../tests/qiao_lord_equipment.lua) | 29/29 | 庞德与韩遂主副将互换、暗置韩遂后〖马术〗的数量及【四海流钱】的合法目标。 |
+| [ziqiao_lord_equipment.lua](../../../../tests/ziqiao_lord_equipment.lua) | 29/29 | 庞德与韩遂主副将互换、暗置韩遂后〖马术〗的数量及【四海流钱】的合法目标。 |
 | [battle_royal.lua](../../../../tests/battle_royal.lua) | 5/5 | 鏖战进入条件、触发顺序及【桃】当【杀】或【闪】的用途。 |
 
 另从 [robot_ai.lua](../../../../tests/robot_ai.lua) 单独运行 `testBuchenAocaiUsesTheLegalCardFromTheNativePrivateRequest` 和 `testSihaiLiuqianTakesTwoCardsFromDistantEnemy`，两项通过。以上共 107/107。〖傲才〗的七个诸葛恪场景与〖识人〗的两个明置场景另各运行五轮，45/45 通过。客户端覆盖原生选牌与选人请求、确认回包及服务端结算。未做联网人工复测。基础 246 的原局差异未复现。
@@ -180,7 +182,7 @@ python scripts/test.py --timeout 120
 Ran 567 tests in 83.184 seconds, 567 successes, 0 failures
 ```
 
-- 安装包已检查包含 `qiao/pkg/qiao_generals/skills/`、`util/`、`data/standard.lua`、`pkg/qiao_mode/client.lua` 与根 `qiao/init.lua`，不包含 `tests/` 或 `scripts/`。
+- 安装包已检查包含 `ziqiao_hanjin/pkg/ziqiao_generals/skills/`、`util/`、`data/standard.lua`、`pkg/ziqiao_mode/client.lua` 与根 `ziqiao_hanjin/init.lua`，不包含 `tests/` 或 `scripts/`。
 - 真人客户端交互未人工验收。
 
 <a id="han-standard-boundary"></a>
@@ -191,7 +193,7 @@ Ran 567 tests in 83.184 seconds, 567 successes, 0 failures
 
 ### 魏区历史接线修订
 
-- 伪溃私看由全体展示 `room:showCards(hand, player)` 改为真实私看 `room:viewCards(player, { cards = hand, skill_name = ..., prompt = ... })`，测试记录收件角色与牌集；长驱不再使用私有 `room:getTag`，新增公开事实层（`qiao_wei_damage_targets`）与模式级 `fk.Damage` 记录器，客户端与服务端读同一公开数据；伪溃 `can_use` 要求 `player.hp >= 1`，强袭要求体力至少 1 或拥有可弃武器牌（失去体力消耗不得超过当前体力，不把有可弃武器的强袭一并限制为体力至少 1）；驱虎 `winner ~= player`（含平局／空结果）走真实视为【杀】分支；鹰视新增 `skill_wei002_2.lua`。
+- 伪溃私看由全体展示 `room:showCards(hand, player)` 改为真实私看 `room:viewCards(player, { cards = hand, skill_name = ..., prompt = ... })`，测试记录收件角色与牌集；长驱不再使用私有 `room:getTag`，新增公开事实层（`ziqiao_wei_damage_targets`）与模式级 `fk.Damage` 记录器，客户端与服务端读同一公开数据；伪溃 `can_use` 要求 `player.hp >= 1`，强袭要求体力至少 1 或拥有可弃武器牌（失去体力消耗不得超过当前体力，不把有可弃武器的强袭一并限制为体力至少 1）；驱虎 `winner ~= player`（含平局／空结果）走真实视为【杀】分支；鹰视新增 `skill_wei002_2.lua`。
 
 <a id="魏区"></a>
 
@@ -413,7 +415,7 @@ python scripts/test.py --file tests/jin_chain.lua --timeout 180
 Ran 6 tests in 1.448 seconds, 6 successes, 0 failures
 ```
 
-覆盖柔克改冰杀与失技后本次后续、顺流受伤者与横置者弃牌、克清失技持续/来源不再存活、文虎整区一次弃置与决斗目标上限、冰杀伤害重置横置受伤者。冰属性在正式 `pkg/qiao_cards/init.lua` 按锁定参考 `variation_cards/init.lua` 注册（引擎默认 `can_chain = true`），用例用真实冰杀伤害观察重置。克清真实 `killPlayer` 因夹具先触发游戏结束，死亡用例改用真实 `dead` 状态后继续真实用牌；`fk.Death` 清理链路仍待独立夹具或人工复核，客户端/联网重连未验。
+覆盖柔克改冰杀与失技后本次后续、顺流受伤者与横置者弃牌、克清失技持续/来源不再存活、文虎整区一次弃置与决斗目标上限、冰杀伤害重置横置受伤者。冰属性在正式 `pkg/ziqiao_cards/init.lua` 按锁定参考 `variation_cards/init.lua` 注册（引擎默认 `can_chain = true`），用例用真实冰杀伤害观察重置。克清真实 `killPlayer` 因夹具先触发游戏结束，死亡用例改用真实 `dead` 状态后继续真实用牌；`fk.Death` 清理链路仍待独立夹具或人工复核，客户端/联网重连未验。
 
 <a id="jin-information"></a>
 ### jin_information.lua

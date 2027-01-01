@@ -6,7 +6,7 @@
 
 ## 八阵兵
 
-- **标识与依据** · 阵包翼从 `qiao_heg__retinue_bazhenbing`，运行时技能 ID `qiao__retinue_skill_bazhenbing`。见[源码](../../../../../pkg/qiao_generals/skills/retinue_skill_bazhenbing.lua)和[统领与翼从规则](../../../../rules/commander-retinue.md)。
+- **标识与依据** · 阵包翼从 `ziqiao_heg__retinue_bazhenbing`，运行时技能 ID `ziqiao__retinue_skill_bazhenbing`。见[源码](../../../../../pkg/ziqiao_generals/skills/retinue_skill_bazhenbing.lua)和[统领与翼从规则](../../../../rules/commander-retinue.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L1976)的统领条目。
 

@@ -28,16 +28,16 @@
 
 | 翼从 | 运行时 ID | 实现详情 | 验证 |
 | --- | --- | --- | --- |
-| 锦帆军 | `qiao_heg__retinue_jinfanjun` | [翼从专属技能](standard/retinue-jinfanjun.md#jinfanjun) | [wu_damage](../../../../tests/wu_damage.lua) |
-| 曲阿小将 | `qiao_heg__retinue_quaxiaojiang` | [翼从专属技能](standard/retinue-quaxiaojiang.md#quaxiaojiang) | [wu_damage](../../../../tests/wu_damage.lua) |
+| 锦帆军 | `ziqiao_heg__retinue_jinfanjun` | [翼从专属技能](standard/retinue-jinfanjun.md#jinfanjun) | [wu_damage](../../../../tests/wu_damage.lua) |
+| 曲阿小将 | `ziqiao_heg__retinue_quaxiaojiang` | [翼从专属技能](standard/retinue-quaxiaojiang.md#quaxiaojiang) | [wu_damage](../../../../tests/wu_damage.lua) |
 
 统领能力和翼从效果由[公共机制](../commander-retinue.md)与[规则](../../../rules/commander-retinue.md)提供，不在翼从专属技能中重写。
 
 ## 3. 接线
 
-- [standard.lua](../../../../pkg/qiao_generals/data/standard.lua)：吴区 15 个主称号、27 条天生技能原文与标准表核对一致；多称号只取首项。涉猎仍为后天相关技能，`M.skillCount = 160` 原口径不变；其他 75 张武将数据块未改。
-- 技能骨架均显式 `qiaoImplemented = true`；[init.lua](../../../../pkg/qiao_generals/init.lua) 既有加载断言确认有实际 effect。技能独立注册，仅用于汉晋模式。
-- [mode.lua](../../../../pkg/qiao_mode/mode.lua) 在启动时安装公开历史、奋迅距离、诈降／天义／好施持续效果及缔盟到期辅助；对应文件在 `pkg/qiao_mode/skills/wu_*.lua`，公开事实层在 `rules/wu_history.lua`。客户端读取同步状态，不读取服务端事件树；涉猎整理规则随共享工具在正式扩展注册。
+- [standard.lua](../../../../pkg/ziqiao_generals/data/standard.lua)：吴区 15 个主称号、27 条天生技能原文与标准表核对一致；多称号只取首项。涉猎仍为后天相关技能，`M.skillCount = 160` 原口径不变；其他 75 张武将数据块未改。
+- 技能骨架均显式 `ziqiaoImplemented = true`；[init.lua](../../../../pkg/ziqiao_generals/init.lua) 既有加载断言确认有实际 effect。技能独立注册，仅用于汉晋模式。
+- [mode.lua](../../../../pkg/ziqiao_mode/mode.lua) 在启动时安装公开历史、奋迅距离、诈降／天义／好施持续效果及缔盟到期辅助；对应文件在 `pkg/ziqiao_mode/skills/wu_*.lua`，公开事实层在 `rules/wu_history.lua`。客户端读取同步状态，不读取服务端事件树；涉猎整理规则随共享工具在正式扩展注册。
 
 ## 4. 验证
 

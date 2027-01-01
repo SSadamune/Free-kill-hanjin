@@ -1,9 +1,9 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local content = __dofile("../../../tests/support/ascension_content.lua")
-local A = require "packages.qiao.pkg.qiao_mode.rules.ascension"
-local V = require "packages.qiao.pkg.qiao_mode.rules.general_versions"
-local Selection = require "packages.qiao.pkg.qiao_mode.rules.selection"
-local Modes = require "packages.qiao.pkg.qiao_mode.modes"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local V = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_versions"
+local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
+local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
 local H = require "packages.hegemony.util"
 
 local G = content.generals
@@ -14,9 +14,9 @@ local function create(options)
   -- Keep the deterministic ban plan away from Wei so succession candidates can
   -- legally join the dead monarch's faction.
   backend._session_data = json.encode {
-    qiao_faction_ban_v1 = { version = 1, winners = { "wu", "qun" }, banned = {} },
+    ziqiao_faction_ban_v1 = { version = 1, winners = { "wu", "qun" }, banned = {} },
   }
-  local settings = { qiao_wild_count = 0 }
+  local settings = { ziqiao_wild_count = 0 }
   for key, value in pairs(options.settings or {}) do settings[key] = value end
   return support.createRoom {
     mode = options.mode or Modes.collection, realSelection = true, backend = backend,
@@ -28,8 +28,8 @@ local function preparePlayers(room)
   FkTest.runInRoom(function()
     for index, player in ipairs(room.players) do
       local kingdom = index % 2 == 0 and "shu" or "qun"
-      content.setupHidden(room, player, "qiao_test__" .. kingdom .. "_1",
-        "qiao_test__" .. kingdom .. "_2", kingdom)
+      content.setupHidden(room, player, "ziqiao_test__" .. kingdom .. "_1",
+        "ziqiao_test__" .. kingdom .. "_2", kingdom)
       room:setPlayerProperty(player, "kingdom", kingdom)
     end
   end)
@@ -71,38 +71,38 @@ end
 -- 直接换将布置场景会留下随机开局的暗置技能，使用无技能的固定开局隔离按钮来源。
 local function blankAscensionActor()
   support.clearRoom()
-  return support.initBlankQiaoRoom({ "wei", "shu", "qun", "wu", "jin", "han", "qun", "shu" }).players[1]
+  return support.initBlankZiqiaoRoom({ "wei", "shu", "qun", "wu", "jin", "han", "qun", "shu" }).players[1]
 end
 
 function Testsecond_lord:testAscendingAfterDeputyRevealRemovesLastCompulsoryRevealButton()
   local actor = blankAscensionActor()
   FkTest.runInRoom(function()
-    hidden(actor, "qiao_heg__wei002", "qiao_heg__qunwei048", "wei")
+    hidden(actor, "ziqiao_heg__wei002", "ziqiao_heg__qunwei048", "wei")
     actor:revealGeneral(true)
   end)
   lu.assertTrue(actor:isFakeSkill("reveal_skill&"))
   triggerTurnStart(actor, A.ASCEND_ACCEPT)
-  lu.assertEquals(actor.general, "qiao_heg__em_am_wei002_jin009")
-  lu.assertEquals(actor.deputyGeneral, "qiao_heg__qunwei048")
+  lu.assertEquals(actor.general, "ziqiao_heg__em_am_wei002_jin009")
+  lu.assertEquals(actor.deputyGeneral, "ziqiao_heg__qunwei048")
   lu.assertFalse(actor:isFakeSkill("reveal_skill&"))
 end
 
 function Testsecond_lord:testAscendingKeepsRevealButtonForHiddenCompulsoryDeputy()
   local actor = blankAscensionActor()
-  FkTest.runInRoom(function() hidden(actor, "qiao_heg__wei002", "qiao_heg__wei010", "wei") end)
+  FkTest.runInRoom(function() hidden(actor, "ziqiao_heg__wei002", "ziqiao_heg__wei010", "wei") end)
   triggerTurnStart(actor, A.ASCEND_ACCEPT, "__cancel")
-  lu.assertEquals(actor.general, "qiao_heg__em_am_wei002_jin009")
+  lu.assertEquals(actor.general, "ziqiao_heg__em_am_wei002_jin009")
   lu.assertEquals(actor.deputyGeneral, "anjiang")
-  lu.assertTrue(actor:isFakeSkill("qiao__skill_wei010_2"))
+  lu.assertTrue(actor:isFakeSkill("ziqiao__skill_wei010_2"))
   lu.assertTrue(actor:isFakeSkill("reveal_skill&"))
 end
 
 function Testsecond_lord:testOneHiddenPositionLeftSkipsFollowUp()
   local actor = player(1)
-  local deputy = "qiao_turn_reveal_deputy:::" .. G.wei_deputy.name
-  local main = "qiao_turn_reveal:::" .. G.wei_normal.name
-  lu.assertEquals(Fk:translate("qiao_turn_reveal"), "明置%arg")
-  lu.assertEquals(Fk:translate("qiao_turn_reveal_deputy"), "明置%arg")
+  local deputy = "ziqiao_turn_reveal_deputy:::" .. G.wei_deputy.name
+  local main = "ziqiao_turn_reveal:::" .. G.wei_normal.name
+  lu.assertEquals(Fk:translate("ziqiao_turn_reveal"), "明置%arg")
+  lu.assertEquals(Fk:translate("ziqiao_turn_reveal_deputy"), "明置%arg")
   FkTest.runInRoom(function() hidden(actor, G.wei_normal.name, G.wei_deputy.name, "wei") end)
   local asks = {}
   FkTest.setRoomBreakpoint(actor, "AskForOptions", function(data)
@@ -112,7 +112,7 @@ function Testsecond_lord:testOneHiddenPositionLeftSkipsFollowUp()
   triggerTurnStart(actor, deputy, "__cancel")
   lu.assertEquals(asks, {
     { prompt = "#HegRevealGenerals", choices = { A.ASCEND_ACCEPT, main, deputy } },
-    { prompt = "#QiaoTurnRevealAlso", choices = { "qiao_turn_reveal_also_main" } },
+    { prompt = "#ZiqiaoTurnRevealAlso", choices = { "ziqiao_turn_reveal_also_main" } },
   })
   lu.assertEquals(actor.general, "anjiang")
   lu.assertEquals(actor.deputyGeneral, G.wei_deputy.name)
@@ -129,14 +129,14 @@ function Testsecond_lord:testAscensionAndDeputyRevealWaitForBothReplies()
   FkTest.runInRoom(function() hidden(actor, G.wei_normal.name, G.wei_deputy.name, "wei") end)
   local duringFollowUp
   FkTest.setRoomBreakpoint(actor, "AskForOptions", function(data)
-    if data[6] == "#QiaoTurnRevealAlso" then
+    if data[6] == "#ZiqiaoTurnRevealAlso" then
       duringFollowUp = { actor.general, actor.deputyGeneral, actor.kingdom, data[5], data[1] }
     end
     return false
   end)
-  triggerTurnStart(actor, A.ASCEND_ACCEPT, { "qiao_turn_reveal_also_deputy" })
+  triggerTurnStart(actor, A.ASCEND_ACCEPT, { "ziqiao_turn_reveal_also_deputy" })
   lu.assertEquals(duringFollowUp, {
-    "anjiang", "anjiang", "unknown", "heg_rule", { "qiao_turn_reveal_also_deputy" },
+    "anjiang", "anjiang", "unknown", "heg_rule", { "ziqiao_turn_reveal_also_deputy" },
   })
   lu.assertEquals(actor.general, V.lord_version(G.wei_normal.name))
   lu.assertEquals(actor.deputyGeneral, G.wei_deputy.name)
@@ -145,7 +145,7 @@ end
 
 function Testsecond_lord:testHiddenMainDoesNotChangePublicTurnStartFocus()
   local r, actor, other = room(), player(1), player(2)
-  local ordinaryMain = "qiao_test__wei_1"
+  local ordinaryMain = "ziqiao_test__wei_1"
   local public, private = {}, {}
   local broadcast = r.doBroadcastNotify
   local function observeTurn(main)
@@ -201,7 +201,7 @@ local function captureAscensionPrompts()
     local original = r.askToChoice
     function r:askToChoice(target, params)
       local prompt = params and params.prompt
-      if prompt == "#QiaoSecondLordSuccession" then
+      if prompt == "#ZiqiaoSecondLordSuccession" then
         table.insert(prompts.succession, target.seat)
       end
       return original(self, target, params)
@@ -276,31 +276,31 @@ function Testsecond_lord:testFormalHanLiuxieAscendsOnFirstTurn()
   local currentRoom = room()
   local doAnimate = currentRoom.doAnimate
   function currentRoom:doAnimate(kind, data)
-    if kind == "InvokeUltSkill" and data.name == "qiao_lord_ascension" then animation = table.simpleClone(data) end
+    if kind == "InvokeUltSkill" and data.name == "ziqiao_lord_ascension" then animation = table.simpleClone(data) end
     return doAnimate(self, kind, data)
   end
   FkTest.runInRoom(function()
     room():setBanner("all_kingdoms", { "han", "wei", "shu", "qun" })
-    hidden(candidate, "qiao_heg__han001", "qiao_test__han_2", "han")
+    hidden(candidate, "ziqiao_heg__han001", "ziqiao_test__han_2", "han")
   end)
   local prompts = captureAscensionPrompts()
   triggerTurnStart(candidate, A.ASCEND_ACCEPT)
   lu.assertEquals(prompts.convert, { candidate.seat })
-  lu.assertEquals(candidate.general, "qiao_heg__em_han001")
+  lu.assertEquals(candidate.general, "ziqiao_heg__em_han001")
   lu.assertEquals(candidate.kingdom, "han")
-  lu.assertEquals(animation, { name = "qiao_lord_ascension", player = candidate.id, deputy = false })
+  lu.assertEquals(animation, { name = "ziqiao_lord_ascension", player = candidate.id, deputy = false })
 end
 
 function Testsecond_lord:testFormalWuSunquanAscendsOnFirstTurn()
   local candidate = player(1)
   FkTest.runInRoom(function()
     room():setBanner("all_kingdoms", { "han", "wei", "shu", "wu" })
-    hidden(candidate, "qiao_heg__wu001", "qiao_test__wu_2", "wu")
+    hidden(candidate, "ziqiao_heg__wu001", "ziqiao_test__wu_2", "wu")
   end)
   local prompts = captureAscensionPrompts()
   triggerTurnStart(candidate, A.ASCEND_ACCEPT)
   lu.assertEquals(prompts.convert, { candidate.seat })
-  lu.assertEquals(candidate.general, "qiao_heg__em_wu001")
+  lu.assertEquals(candidate.general, "ziqiao_heg__em_wu001")
   lu.assertEquals(candidate.kingdom, "wu")
 end
 
@@ -380,67 +380,67 @@ end
 function Testsecond_lord:testRealZhangjiaoAscensionClearsOldfakesAndKeepsIndependentSource()
   local p = player(1)
   FkTest.runInRoom(function()
-    hidden(p, "qiao_heg__qun010", "qiao_heg__qun002", "qun")
-    room():addFakeSkill(p, "qiao__skill_qun010_1")
-    room():addFakeSkill(p, "qiao__skill_qun010_2")
-    p:prelightSkill("qiao__skill_qun010_1", true)
-    p:prelightSkill("qiao__skill_qun010_2", true)
+    hidden(p, "ziqiao_heg__qun010", "ziqiao_heg__qun002", "qun")
+    room():addFakeSkill(p, "ziqiao__skill_qun010_1")
+    room():addFakeSkill(p, "ziqiao__skill_qun010_2")
+    p:prelightSkill("ziqiao__skill_qun010_1", true)
+    p:prelightSkill("ziqiao__skill_qun010_2", true)
     -- 鬼道另有独立实际来源：清理旧主将 fake 时不能删除它。
-    p:addSkill(Fk.skills["qiao__skill_qun010_2"])
+    p:addSkill(Fk.skills["ziqiao__skill_qun010_2"])
     room():setBanner("all_kingdoms", { "qun" })
-    lu.assertTrue(p:hasSkill("qiao__skill_qun010_2"))
+    lu.assertTrue(p:hasSkill("ziqiao__skill_qun010_2"))
   end)
   triggerTurnStart(p, A.ASCEND_ACCEPT)
 
-  lu.assertEquals(p.general, "qiao_heg__em_qun010")
+  lu.assertEquals(p.general, "ziqiao_heg__em_qun010")
   lu.assertEquals(p.deputyGeneral, "anjiang")
   lu.assertEquals(p.role, "qun")
-  lu.assertTrue(p:hasSkill("qiao__skill_em_qun010_1"), "弘法应可获取")
-  lu.assertTrue(p:hasSkill("qiao__em_qun010_banner"), "弘法应实际授予黄巾天兵符")
-  lu.assertTrue(p:hasSkill("qiao__skill_em_qun010_2"), "悟心正常")
-  lu.assertTrue(p:hasSkill("qiao__skill_em_qun010_3"), "问道正常")
-  lu.assertFalse(p:hasSkill("qiao__skill_qun010_1"), "旧雷击 fake 应清理")
-  lu.assertFalse(p:isFakeSkill("qiao__skill_qun010_1"))
-  lu.assertTrue(p:hasSkill("qiao__skill_qun010_2"), "独立鬼道来源应保留")
-  lu.assertFalse(p:isFakeSkill("qiao__skill_qun010_2"),
+  lu.assertTrue(p:hasSkill("ziqiao__skill_em_qun010_1"), "弘法应可获取")
+  lu.assertTrue(p:hasSkill("ziqiao__em_qun010_banner"), "弘法应实际授予黄巾天兵符")
+  lu.assertTrue(p:hasSkill("ziqiao__skill_em_qun010_2"), "悟心正常")
+  lu.assertTrue(p:hasSkill("ziqiao__skill_em_qun010_3"), "问道正常")
+  lu.assertFalse(p:hasSkill("ziqiao__skill_qun010_1"), "旧雷击 fake 应清理")
+  lu.assertFalse(p:isFakeSkill("ziqiao__skill_qun010_1"))
+  lu.assertTrue(p:hasSkill("ziqiao__skill_qun010_2"), "独立鬼道来源应保留")
+  lu.assertFalse(p:isFakeSkill("ziqiao__skill_qun010_2"),
     "旧主将的鬼道 fake 可清，但独立实际来源不可误删")
 end
 
 function Testsecond_lord:testHiddenDeputySameSkillFakeIsPreserved()
   local p = player(1)
   FkTest.runInRoom(function()
-    hidden(p, "qiao_heg__qun010", G.qun_deputy.name, "qun")
-    room():addFakeSkill(p, "qiao__skill_qun010_1")
-    room():addFakeSkill(p, "qiao__skill_qun010_2")
-    p:prelightSkill("qiao__skill_qun010_1", true)
-    p:prelightSkill("qiao__skill_qun010_2", true)
+    hidden(p, "ziqiao_heg__qun010", G.qun_deputy.name, "qun")
+    room():addFakeSkill(p, "ziqiao__skill_qun010_1")
+    room():addFakeSkill(p, "ziqiao__skill_qun010_2")
+    p:prelightSkill("ziqiao__skill_qun010_1", true)
+    p:prelightSkill("ziqiao__skill_qun010_2", true)
     room():setBanner("all_kingdoms", { "qun" })
-    lu.assertTrue(p:isFakeSkill("qiao__skill_qun010_1"))
+    lu.assertTrue(p:isFakeSkill("ziqiao__skill_qun010_1"))
   end)
   triggerTurnStart(p, A.ASCEND_ACCEPT)
 
-  lu.assertEquals(p.general, "qiao_heg__em_qun010")
+  lu.assertEquals(p.general, "ziqiao_heg__em_qun010")
   lu.assertEquals(p.deputyGeneral, "anjiang")
-  lu.assertTrue(p:isFakeSkill("qiao__skill_qun010_1"),
+  lu.assertTrue(p:isFakeSkill("ziqiao__skill_qun010_1"),
     "暗副将仍印刷同名雷击，fake 不应被旧主将清理")
-  lu.assertTrue(p:isFakeSkill("qiao__skill_qun010_2"),
+  lu.assertTrue(p:isFakeSkill("ziqiao__skill_qun010_2"),
     "暗副将仍印刷同名鬼道，fake 不应被旧主将清理")
-  lu.assertTrue(table.contains(p.prelighted_skills, Fk.skills["qiao__skill_qun010_1"]))
-  lu.assertTrue(p:hasSkill("qiao__skill_qun010_1"))
-  lu.assertTrue(p:hasSkill("qiao__skill_qun010_2"))
+  lu.assertTrue(table.contains(p.prelighted_skills, Fk.skills["ziqiao__skill_qun010_1"]))
+  lu.assertTrue(p:hasSkill("ziqiao__skill_qun010_1"))
+  lu.assertTrue(p:hasSkill("ziqiao__skill_qun010_2"))
 end
 
 function Testsecond_lord:testRealLiubeiLordSkillIsInstalled()
   local p = player(1)
   FkTest.runInRoom(function()
-    hidden(p, "qiao_heg__shu001", "qiao_test__shu_2", "shu")
+    hidden(p, "ziqiao_heg__shu001", "ziqiao_test__shu_2", "shu")
     room():setBanner("all_kingdoms", { "shu" })
-    A.ascend(room(), p, "qiao_heg__em_shu001", "shu", { kind = "lord" })
+    A.ascend(room(), p, "ziqiao_heg__em_shu001", "shu", { kind = "lord" })
   end)
-  lu.assertEquals(p.general, "qiao_heg__em_shu001")
-  lu.assertTrue(p:hasSkill("qiao__skill_em_shu001_1"),
+  lu.assertEquals(p.general, "ziqiao_heg__em_shu001")
+  lu.assertTrue(p:hasSkill("ziqiao__skill_em_shu001_1"),
     "章武应作为国战君主技能获取")
-  lu.assertFalse(p:hasSkill("qiao__skill_shu001_1"), "旧仁德应移除")
+  lu.assertFalse(p:hasSkill("ziqiao__skill_shu001_1"), "旧仁德应移除")
 end
 
 function Testsecond_lord:testSuccessionOrderFirstAcceptorAndRevealSync()
@@ -451,8 +451,8 @@ function Testsecond_lord:testSuccessionOrderFirstAcceptorAndRevealSync()
     lord:hideGeneral(true)
     room():setPlayerProperty(lord, "kingdom", "wei")
 
-    hidden(first, G.wei_normal.name, "qiao_test__qun_1", "qun")
-    hidden(second, G.wei_normal2.name, "qiao_test__qun_2", "qun")
+    hidden(first, G.wei_normal.name, "ziqiao_test__qun_1", "qun")
+    hidden(second, G.wei_normal2.name, "ziqiao_test__qun_2", "qun")
     room():setCurrent(first)
   end)
   FkTest.setNextReplies(first, { { "Cancel" } })
@@ -473,8 +473,8 @@ function Testsecond_lord:testSuccessionStopsAtFirstAcceptor()
   local lord, first, second = player(1), player(2), player(3)
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(first, G.wei_normal.name, "qiao_test__qun_1", "qun")
-    hidden(second, G.wei_normal2.name, "qiao_test__qun_2", "qun")
+    hidden(first, G.wei_normal.name, "ziqiao_test__qun_1", "qun")
+    hidden(second, G.wei_normal2.name, "ziqiao_test__qun_2", "qun")
     room():setCurrent(first)
   end)
   FkTest.setNextReplies(first, { { A.ASCEND_ACCEPT } })
@@ -489,14 +489,14 @@ function Testsecond_lord:testSuccessionAsksFromCurrentSeatInActionOrder()
   local asked = {}
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(first, G.wei_normal.name, "qiao_test__qun_1", "qun")
-    hidden(second, G.wei_normal2.name, "qiao_test__qun_2", "qun")
-    hidden(third, G.wei_normal3.name, "qiao_test__qun_1", "qun")
+    hidden(first, G.wei_normal.name, "ziqiao_test__qun_1", "qun")
+    hidden(second, G.wei_normal2.name, "ziqiao_test__qun_2", "qun")
+    hidden(third, G.wei_normal3.name, "ziqiao_test__qun_1", "qun")
     room():setCurrent(second)
     local currentRoom = room()
     local original = currentRoom.askToChoice
     function currentRoom:askToChoice(target, params)
-      if params and params.prompt == "#QiaoSecondLordSuccession" then
+      if params and params.prompt == "#ZiqiaoSecondLordSuccession" then
         table.insert(asked, target.seat)
       end
       return original(self, target, params)
@@ -591,10 +591,10 @@ function Testsecond_lord:testNoSuccessorConvertsFactionAndKeepsExistingWild()
   local hiddenRole
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(hiddenAlly, G.wei_normal.name, "qiao_test__qun_1", "wei")
+    hidden(hiddenAlly, G.wei_normal.name, "ziqiao_test__qun_1", "wei")
     hiddenRole = hiddenAlly.role
     revealed(revealedAlly, G.wei_normal2.name, G.wei_deputy.name, "wei")
-    revealed(wildAlly, "qiao_test__wild_1", "qiao_test__qun_2", "wild")
+    revealed(wildAlly, "ziqiao_test__wild_1", "ziqiao_test__qun_2", "wild")
     room():setPlayerMark(wildAlly, "__heg_wild", 1)
     room():setCurrent(revealedAlly)
   end)
@@ -620,9 +620,9 @@ local function checkDeathRewardBeforeConversion(friendly)
   local startingHand
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    revealed(ally, "qiao_test__wei_3", G.wei_deputy.name, "wei")
+    revealed(ally, "ziqiao_test__wei_3", G.wei_deputy.name, "wei")
     local kingdom = friendly and "wei" or "shu"
-    revealed(killer, "qiao_test__" .. kingdom .. "_4", "qiao_test__qun_4", kingdom)
+    revealed(killer, "ziqiao_test__" .. kingdom .. "_4", "ziqiao_test__qun_4", kingdom)
     room():setCurrent(killer)
     killer:drawCards(2, "test")
     startingHand = killer:getHandcardNum()
@@ -646,7 +646,7 @@ function Testsecond_lord:testLoneLordDeathDoesNotDelayOrdinaryGameOver()
   local startingHand
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    revealed(killer, "qiao_test__shu_2", "qiao_test__qun_2", "shu")
+    revealed(killer, "ziqiao_test__shu_2", "ziqiao_test__qun_2", "shu")
     markDead(deadAlly, "wei")
     for index = 4, 8 do markDead(player(index), "qun") end
     room():setCurrent(killer)
@@ -663,7 +663,7 @@ function Testsecond_lord:testOverpopulatedCandidateIsNotAsked()
   local allies = { player(3), player(4), player(5) }
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(candidate, G.wei_normal.name, "qiao_test__qun_1", "wei")
+    hidden(candidate, G.wei_normal.name, "ziqiao_test__qun_1", "wei")
     for _, ally in ipairs(allies) do
       revealed(ally, G.wei_normal2.name, G.wei_deputy.name, "wei")
     end
@@ -745,7 +745,7 @@ function Testsecond_lord:testExclusiveWildFoundingExcludesHanAndJin()
   local room, candidate = room(), player(1)
   local request
   FkTest.runInRoom(function()
-    hidden(candidate, G.wild_simple.name, "qiao_test__shu_1", "shu")
+    hidden(candidate, G.wild_simple.name, "ziqiao_test__shu_1", "shu")
     candidate.role = "shu"
     player(2).role = "heg_qin"
     room:setBanner("all_kingdoms", { "wei", "shu", "wu", "qun", "han", "jin" })
@@ -797,7 +797,7 @@ end
 function Testsecond_lord:testRegularRevealKeepsItsIdentity()
   local normal = player(6)
   FkTest.runInRoom(function()
-    hidden(normal, "qiao_test__shu_1", "qiao_test__shu_2", "shu")
+    hidden(normal, "ziqiao_test__shu_1", "ziqiao_test__shu_2", "shu")
     room():setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
     normal.role = "shu"
   end)
@@ -814,7 +814,7 @@ function Testsecond_lord:testSuccessorDoesNotRestoreExistingWild()
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
     hidden(candidate, G.wei_normal.name, G.wei_deputy.name, "wei")
-    revealed(wildAlly, "qiao_test__wild_1", G.wei_deputy.name, "wild")
+    revealed(wildAlly, "ziqiao_test__wild_1", G.wei_deputy.name, "wild")
     room():setPlayerMark(wildAlly, "__heg_kingdom", "wei")
     room():setCurrent(candidate)
   end)
@@ -856,7 +856,7 @@ function Testsecond_lord:testUnifiedVersionRegistryQueries()
 end
 
 function Testsecond_lord:testWinnerWithAndWithoutLordSameUniqueFaction()
-  local mode = Fk.game_modes.qiao_heg_mode
+  local mode = Fk.game_modes.ziqiao_heg_mode
   local p1, p2, dead = player(1), player(2), player(6)
   local expected = { p1.id, p2.id, player(3).id, player(4).id, player(5).id }
   local function playerId(p) return p.id end
@@ -876,15 +876,15 @@ function Testsecond_lord:testWinnerWithAndWithoutLordSameUniqueFaction()
 end
 
 function Testsecond_lord:testWinnerMultipleFactionsDoNotEndDespiteLordAndMajority()
-  local mode = Fk.game_modes.qiao_heg_mode
+  local mode = Fk.game_modes.ziqiao_heg_mode
   local winner
   FkTest.runInRoom(function()
     revealed(player(1), G.wei_monarch.name, G.wei_deputy.name, "wei")
     revealed(player(2), G.wei_normal.name, G.wei_deputy.name, "wei")
     revealed(player(3), G.wei_normal2.name, G.wei_deputy.name, "wei")
     revealed(player(4), G.wei_normal3.name, G.wei_deputy.name, "wei")
-    revealed(player(5), "qiao_test__wei_4", "qiao_test__qun_1", "wei")
-    revealed(player(6), G.shu_plain.name, "qiao_test__shu_2", "shu")
+    revealed(player(5), "ziqiao_test__wei_4", "ziqiao_test__qun_1", "wei")
+    revealed(player(6), G.shu_plain.name, "ziqiao_test__shu_2", "shu")
     markDead(player(7), "shu")
     markDead(player(8), "shu")
     winner = mode:getWinner(player(8))
@@ -894,12 +894,12 @@ function Testsecond_lord:testWinnerMultipleFactionsDoNotEndDespiteLordAndMajorit
 end
 
 function Testsecond_lord:testWinnerRejectsRegularAndOverpopulationWild()
-  local mode = Fk.game_modes.qiao_heg_mode
+  local mode = Fk.game_modes.ziqiao_heg_mode
   local p1, p2, dead = player(1), player(2), player(6)
   local winner
   FkTest.runInRoom(function()
     revealed(p1, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    revealed(p2, "qiao_test__wild_1", G.wei_deputy.name, "wild")
+    revealed(p2, "ziqiao_test__wild_1", G.wei_deputy.name, "wild")
     room():setPlayerMark(p2, "__heg_kingdom", "wei")
     for index = 3, 8 do markDead(player(index), "shu") end
     winner = mode:getWinner(dead)
@@ -911,11 +911,11 @@ function Testsecond_lord:testWinnerRejectsRegularAndOverpopulationWild()
 end
 
 function Testsecond_lord:testWinnerTreatsEachWildAsSeparateFaction()
-  local mode = Fk.game_modes.qiao_heg_mode
+  local mode = Fk.game_modes.ziqiao_heg_mode
   local winner
   FkTest.runInRoom(function()
-    revealed(player(1), "qiao_test__wild_1", "qiao_test__qun_1", "wild")
-    revealed(player(2), "qiao_test__wild_2", "qiao_test__qun_2", "wild")
+    revealed(player(1), "ziqiao_test__wild_1", "ziqiao_test__qun_1", "wild")
+    revealed(player(2), "ziqiao_test__wild_2", "ziqiao_test__qun_2", "wild")
     for index = 3, 8 do markDead(player(index), "shu") end
     winner = mode:getWinner(player(6))
   end)
@@ -924,11 +924,11 @@ function Testsecond_lord:testWinnerTreatsEachWildAsSeparateFaction()
 end
 
 function Testsecond_lord:testWinnerSingleWildWins()
-  local mode = Fk.game_modes.qiao_heg_mode
+  local mode = Fk.game_modes.ziqiao_heg_mode
   local p1 = player(1)
   local winner
   FkTest.runInRoom(function()
-    revealed(p1, "qiao_test__wild_1", "qiao_test__qun_1", "wild")
+    revealed(p1, "ziqiao_test__wild_1", "ziqiao_test__qun_1", "wild")
     for index = 2, 8 do markDead(player(index), "shu") end
     winner = mode:getWinner(player(6))
   end)
@@ -937,7 +937,7 @@ function Testsecond_lord:testWinnerSingleWildWins()
 end
 
 function Testsecond_lord:testLastSurvivorSharesFactionWinWithDeadAllies()
-  local mode, survivor, ally = Fk.game_modes.qiao_heg_mode, player(1), player(2)
+  local mode, survivor, ally = Fk.game_modes.ziqiao_heg_mode, player(1), player(2)
   local winner
   FkTest.runInRoom(function()
     revealed(survivor, G.wei_normal.name, G.wei_deputy.name, "wei")
@@ -951,7 +951,7 @@ function Testsecond_lord:testLastSurvivorSharesFactionWinWithDeadAllies()
 end
 
 function Testsecond_lord:testWinnerHiddenGeneralsFollowExpectedFactionSemantics()
-  local mode = Fk.game_modes.qiao_heg_mode
+  local mode = Fk.game_modes.ziqiao_heg_mode
   local p1, p2 = player(1), player(2)
   local allHidden, matchingHidden, differentHidden
   FkTest.runInRoom(function()
@@ -978,10 +978,10 @@ end
 function Testsecond_lord:testRealDeathEndsGameForUniqueRegularFactionAboveHalf()
   FkTest.runInRoom(function()
     for index = 1, 5 do
-      revealed(player(index), "qiao_test__wei_" .. index, "qiao_test__qun_" .. index, "wei")
+      revealed(player(index), "ziqiao_test__wei_" .. index, "ziqiao_test__qun_" .. index, "wei")
     end
     for index = 6, 8 do
-      revealed(player(index), "qiao_test__shu_" .. index, "qiao_test__qun_" .. index, "shu")
+      revealed(player(index), "ziqiao_test__shu_" .. index, "ziqiao_test__qun_" .. index, "shu")
     end
   end)
   for index = 8, 6, -1 do
@@ -994,7 +994,7 @@ function Testsecond_lord:testRealDeathEndsGameForUniqueRegularFactionAboveHalf()
     lu.assertEquals(summary[player(index).seat].win, "Game Win")
   end
   lu.assertEquals(summary[player(6).seat].win, "Game Lose")
-  local saved = json.decode(room().room:getSessionData()).qiao_faction_ban_v1
+  local saved = json.decode(room().room:getSessionData()).ziqiao_faction_ban_v1
   lu.assertEquals(saved.winners, { "wei" })
 end
 
@@ -1003,7 +1003,7 @@ function Testsecond_lord:testRealDeathSuccessionThenGameOver()
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
     hidden(successor, G.wei_normal.name, G.wei_deputy.name, "wei")
-    revealed(ally, "qiao_test__wei_3", "qiao_test__qun_3", "wei")
+    revealed(ally, "ziqiao_test__wei_3", "ziqiao_test__qun_3", "wei")
     for index = 4, 8 do markDead(player(index), "shu") end
     room():setCurrent(successor)
   end)
@@ -1017,7 +1017,7 @@ function Testsecond_lord:testRealDeathSuccessionThenGameOver()
   lu.assertEquals(summary[successor.seat].win, "Game Win")
   lu.assertEquals(summary[ally.seat].win, "Game Win")
   lu.assertEquals(summary[lord.seat].win, "Game Win")
-  local saved = json.decode(room().room:getSessionData()).qiao_faction_ban_v1
+  local saved = json.decode(room().room:getSessionData()).ziqiao_faction_ban_v1
   lu.assertEquals(saved.winners, { "wei" })
 end
 
@@ -1037,7 +1037,7 @@ function Testsecond_lord:testRealNoSuccessorConvertsLastAllyToWildAndWins()
   local summary = room():getBanner("GameSummary")
   lu.assertEquals(summary[ally.seat].win, "Game Win")
   -- A wild victory must not be recorded as a regular kingdom win.
-  local saved = json.decode(room().room:getSessionData()).qiao_faction_ban_v1
+  local saved = json.decode(room().room:getSessionData()).ziqiao_faction_ban_v1
   lu.assertEquals(saved.winners, {})
 end
 
@@ -1063,18 +1063,18 @@ end
 function Testsecond_lord:testAscensionGrantsYinyangWhenOldPairWasEven()
   local p = player(1)
   FkTest.runInRoom(function()
-    hidden(p, "qiao_heg__qun010", "qiao_heg__qun007", "qun")
+    hidden(p, "ziqiao_heg__qun010", "ziqiao_heg__qun007", "qun")
     for i = 2, 8 do
       room():setPlayerProperty(player(i), "kingdom", "shu")
       room():setPlayerMark(player(i), "__heg_kingdom", "shu")
     end
     room():setBanner("all_kingdoms", { "wei", "shu", "wu", "qun", "han", "jin" })
-    p.deputyGeneral = "qiao_heg__qun007"
+    p.deputyGeneral = "ziqiao_heg__qun007"
     room():setPlayerMark(p, "hasShownDeputyGeneral", 1)
     room():setCurrent(p)
   end)
   triggerTurnStart(p, A.ASCEND_ACCEPT)
-  lu.assertEquals(p.general, "qiao_heg__em_qun010")
+  lu.assertEquals(p.general, "ziqiao_heg__em_qun010")
   lu.assertEquals(p.maxHp, 3, "君张角+贾诩体力上限仍为3，不因升变额外+1")
   lu.assertEquals(p:getMark("@!!yinyangfish"), 1, "旧组合偶数、新组合奇数，升变应补发阴阳鱼")
 end
@@ -1137,8 +1137,8 @@ function Testsecond_lord:testModeDisabledPackAllowsAscensionButHostBanBlocksIt()
   local function setupJin(targetRoom)
     FkTest.runInRoom(function()
       local p = targetRoom.players[1]
-      content.place(targetRoom, p, false, "qiao_heg__jin001")
-      content.place(targetRoom, p, true, "qiao_test__jin_2")
+      content.place(targetRoom, p, false, "ziqiao_heg__jin001")
+      content.place(targetRoom, p, true, "ziqiao_test__jin_2")
       targetRoom:setPlayerProperty(p, "kingdom", "jin")
       targetRoom:setPlayerMark(p, "__heg_kingdom", "jin")
     end)
@@ -1146,27 +1146,27 @@ function Testsecond_lord:testModeDisabledPackAllowsAscensionButHostBanBlocksIt()
 
   local room = freshRoom(nil, Modes.free)
   -- 模拟仅由模式禁用的包，兵情篇现已进入汉晋正式选将池。
-  table.insertIfNeed(room.disabled_packs, "qiao_bingqing")
+  table.insertIfNeed(room.disabled_packs, "ziqiao_bingqing")
   setupJin(room)
   local ok
   FkTest.runInRoom(function()
-    ok = A.ascend(room, room.players[1], "qiao_heg__em_jin001", "jin", { kind = "lord" })
+    ok = A.ascend(room, room.players[1], "ziqiao_heg__em_jin001", "jin", { kind = "lord" })
   end)
   lu.assertTrue(ok, "A mode-disabled pack must not block in-game ascension")
-  lu.assertEquals(room.players[1].general, "qiao_heg__em_jin001")
-  lu.assertTrue(table.contains(room.disabled_packs, "qiao_bingqing"),
+  lu.assertEquals(room.players[1].general, "ziqiao_heg__em_jin001")
+  lu.assertTrue(table.contains(room.disabled_packs, "ziqiao_bingqing"),
     "Fixture must use a pack disabled by the mode whitelist")
   local raw = cbor.decode(room.room:settings())
-  lu.assertFalse(table.contains(raw.disabledPack or {}, "qiao_bingqing"),
+  lu.assertFalse(table.contains(raw.disabledPack or {}, "ziqiao_bingqing"),
     "The mode-level disable must not be present in the host settings")
 
-  room = freshRoom({ disabledPack = { "qiao_bingqing" } }, Modes.free)
+  room = freshRoom({ disabledPack = { "ziqiao_bingqing" } }, Modes.free)
   setupJin(room)
   FkTest.runInRoom(function()
-    ok = A.ascend(room, room.players[1], "qiao_heg__em_jin001", "jin", { kind = "lord" })
+    ok = A.ascend(room, room.players[1], "ziqiao_heg__em_jin001", "jin", { kind = "lord" })
   end)
   lu.assertFalse(ok, "A host-banned pack must still block ascension")
-  lu.assertEquals(room.players[1].general, "qiao_heg__jin001")
+  lu.assertEquals(room.players[1].general, "ziqiao_heg__jin001")
 end
 
 function Testsecond_lord:testSuccessionSkipsBannedTargetAndAsksNextCandidate()
@@ -1174,8 +1174,8 @@ function Testsecond_lord:testSuccessionSkipsBannedTargetAndAsksNextCandidate()
   local lord, first, second = player(1), player(2), player(3)
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(first, G.wei_normal.name, "qiao_test__qun_1", "qun")
-    hidden(second, G.wei_normal2.name, "qiao_test__qun_2", "qun")
+    hidden(first, G.wei_normal.name, "ziqiao_test__qun_1", "qun")
+    hidden(second, G.wei_normal2.name, "ziqiao_test__qun_2", "qun")
     room():setCurrent(first)
   end)
   local prompts = captureAscensionPrompts()
@@ -1195,9 +1195,9 @@ function Testsecond_lord:testSuccessionWithoutAllowedTargetKeepsWildFallback()
   local removedShown, removedHidden = player(3), player(4)
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(candidate, G.wei_normal.name, "qiao_test__qun_1", "wei")
-    revealed(removedShown, G.wei_normal2.name, "qiao_test__wei_2", "wei")
-    hidden(removedHidden, "qiao_test__wei_3", "qiao_test__wei_4", "wei")
+    hidden(candidate, G.wei_normal.name, "ziqiao_test__qun_1", "wei")
+    revealed(removedShown, G.wei_normal2.name, "ziqiao_test__wei_2", "wei")
+    hidden(removedHidden, "ziqiao_test__wei_3", "ziqiao_test__wei_4", "wei")
     lu.assertNotNil(A.lord_candidate(room(), removedShown, "wei"))
     room():setPlayerMark(removedShown, MarkEnum.PlayerRemoved .. "-turn", 1)
     room():setPlayerMark(removedHidden, MarkEnum.PlayerRemoved .. "-turn", 1)
@@ -1223,7 +1223,7 @@ function Testsecond_lord:testSuccessionWithoutAllowedTargetKeepsWildFallback()
 end
 
 function Testsecond_lord:testLordPolicyControlsHintsAndActualFirstTurnAscension()
-  local normal, deputy, lord = "qiao_heg__wu001", "qiao_heg__wu002", "qiao_heg__em_wu001"
+  local normal, deputy, lord = "ziqiao_heg__wu001", "ziqiao_heg__wu002", "ziqiao_heg__em_wu001"
   for _, case in ipairs {
     { Modes.collection, true, true, true },
     { Modes.collection, false, false, false },
@@ -1252,14 +1252,14 @@ end
 function Testsecond_lord:testFirstLordPolicyUsesPrintedNumbersAndBlocksLaterSuccession()
   freshRoom({ _mode = { [A.lordSetting] = A.lordFirstOnly } }, Modes.free)
   local departed, candidate = player(1), player(2)
-  local zhangjiao, yuanshao, dongzhuo = "qiao_heg__qun010", "qiao_heg__qun004", "qiao_heg__qun006"
-  local deputy = "qiao_test__qun_1"
+  local zhangjiao, yuanshao, dongzhuo = "ziqiao_heg__qun010", "ziqiao_heg__qun004", "ziqiao_heg__qun006"
+  local deputy = "ziqiao_test__qun_1"
   FkTest.runInRoom(function()
     for kingdom, code in pairs({ wei = "wei001", shu = "shu001", wu = "wu001",
       qun = "qun004", han = "han001", jin = "jin001" }) do
-      lu.assertEquals(V.first_lord(kingdom), "qiao_heg__em_" .. code)
+      lu.assertEquals(V.first_lord(kingdom), "ziqiao_heg__em_" .. code)
     end
-    lu.assertFalse(A.allows_lord_ascension(room(), "qiao_heg__em_am_wei002_jin009", "wei"))
+    lu.assertFalse(A.allows_lord_ascension(room(), "ziqiao_heg__em_am_wei002_jin009", "wei"))
     room():setBanner("all_kingdoms", { "wei", "shu", "wu", "qun" })
     local offers = { zhangjiao, yuanshao, dongzhuo, deputy }
     local hints = Selection.askData(room(), offers).component.model.prop.extraData.ascensions
@@ -1281,7 +1281,7 @@ function Testsecond_lord:testEnabledLordPolicyAllowsBannedTargetToInherit()
   local lord, candidate = player(1), player(2)
   FkTest.runInRoom(function()
     revealed(lord, G.wei_monarch.name, G.wei_deputy.name, "wei")
-    hidden(candidate, G.wei_normal2.name, "qiao_test__qun_1", "wei")
+    hidden(candidate, G.wei_normal2.name, "ziqiao_test__qun_1", "wei")
     room():setCurrent(candidate)
   end)
   local prompts = captureAscensionPrompts()

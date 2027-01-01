@@ -4,7 +4,7 @@
 
 ## 1. 源码检查和依赖结论
 
-- 本地 FreeKill v0.5.25 的 `lua`、`ltk` 及已安装内容未发现应变条件/效果结算器；核心仅提供 `Card.extra_data` 等通用扩展接口。
+- 本地 FreeKill v0.5.28 的 `lua`、`ltk` 及已安装内容未发现应变条件/效果结算器；核心仅提供 `Card.extra_data` 等通用扩展接口。
 - 应变篇在官方 `Qsgs-Fans/gamemode` 扩展中：`pkg/gamemodes/rule_skills/variation.lua`、`pkg/variation_cards/` 和 `pkg/gamemodes/variation.lua`。
 - 已下载到 `.dev/reference/gamemode`，提交固定在 `dependencies.lock.json` 的 `references` 字段。重建可运行 `python scripts/setup_dependencies.py --references`；普通运行不依赖参考目录。
 - 上游规则按单个 `{条件, 效果}` 登记，原铜雀会一次放开所有条件，不满足汉晋“一次仅忽略一项”的规则；上游接口还须按当前引擎版本核对，不能直接复制后假定兼容。
@@ -12,22 +12,22 @@
 
 ## 7. 元数据与扩展 API
 
-实现：`pkg/qiao_mode/rules/adaptation.lua`；事件接入：`pkg/qiao_mode/skills/adaptation.lua`。
+实现：`pkg/ziqiao_mode/rules/adaptation.lua`；事件接入：`pkg/ziqiao_mode/skills/adaptation.lua`。
 
 ### 卡牌或转化牌明确附带条目
 
 ```lua
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
 A.setCardEntries(card, {
   { id = "skill_support", condition = "zhuzhan", effect = "execute_both" },
 })
 ```
 
-正式牌堆也可在独立卡牌的 `extra_data.qiao_adaptation` 中写入同样的条目数组。未写 ID 时按 `card:序号` 自动编号；本次使用增加的条目按 `use:序号` 编号。
+正式牌堆也可在独立卡牌的 `extra_data.ziqiao_adaptation` 中写入同样的条目数组。未写 ID 时按 `card:序号` 自动编号；本次使用增加的条目按 `use:序号` 编号。
 
 反馈 243 的“目标-1”在移除成功后把该角色写入同一条应变战报。取消选择或未移除目标时不产生触发战报。
 
-七张实体雷杀与虚拟雷杀共用 `qiao__thunder__slash` 和 `qiao__thunder_slash_skill`。实体牌按牌位登记元数据并生成动态描述。势备篇 ♠9、♠10 追加孤军原文「此牌无视次数。」；势备篇 ♣5、♠J 显示合纵；标准版一 ♣6 与标准版二 ♣7、♣8 使用基础描述。虚拟雷杀使用基础描述，技能另行赋予应变时按实际条目展示。扩充正式牌堆时须按牌位核对应变元数据。
+七张实体雷杀与虚拟雷杀共用 `ziqiao__thunder__slash` 和 `ziqiao__thunder_slash_skill`。实体牌按牌位登记元数据并生成动态描述。势备篇 ♠9、♠10 追加孤军原文「此牌无视次数。」；势备篇 ♣5、♠J 显示合纵；标准版一 ♣6 与标准版二 ♣7、♣8 使用基础描述。虚拟雷杀使用基础描述，技能另行赋予应变时按实际条目展示。扩充正式牌堆时须按牌位核对应变元数据。
 
 ### 本次使用增添条目、给予一个忽略令牌
 
@@ -55,8 +55,8 @@ A.grantIgnore(use, "another_effect")                -- 一个令牌，未指定�
 
 ### 8.3 实现接口
 
-- [【杀】共用的次数检查](../../../pkg/qiao_mode/rules/slash_use_timing.lua)在选牌和选首目标时调用 `A.ignoreTimesCandidate(room, player, card, use?)`。读取实际使用的牌和本次请求显式携带的条目，转化牌不继承素材的应变。满足条件时只给当前检查传入放宽次数的参数副本，保留原请求和目标的次数判定，供〖阙足〗确认时使用。
-- `A.lockIgnoreTimes(room, use)`：幂等；在 `fk.PreCardUse` 调用，记录 `use.extra_data.qiao_adaptation_locked[entry.id]` 并按结果设置 `use.extraUse`。直接按规则 API 使用而未经过 `PreCardUse` 时，`A.prepare` 会补锁，但此时已晚于引擎记数，不能替代正式用牌路径。
+- [【杀】共用的次数检查](../../../pkg/ziqiao_mode/rules/slash_use_timing.lua)在选牌和选首目标时调用 `A.ignoreTimesCandidate(room, player, card, use?)`。读取实际使用的牌和本次请求显式携带的条目，转化牌不继承素材的应变。满足条件时只给当前检查传入放宽次数的参数副本，保留原请求和目标的次数判定，供〖阙足〗确认时使用。
+- `A.lockIgnoreTimes(room, use)`：幂等；在 `fk.PreCardUse` 调用，记录 `use.extra_data.ziqiao_adaptation_locked[entry.id]` 并按结果设置 `use.extraUse`。直接按规则 API 使用而未经过 `PreCardUse` 时，`A.prepare` 会补锁，但此时已晚于引擎记数，不能替代正式用牌路径。
 - `A.conditionSatisfied(room, player, condition)`：五种条件的只读判定，供 `A.snapshot` 和选牌阶段共用；`zhuzhan` 仍需在实际结算时询问，不能提前判定。
 - 孤军使用实际在场角色和公共势力比较。天兵人数修正由旗的技能计数适配独立提供，保留给技能人数统计与大小势力判断。[君张角专项](../../../tests/em_qun010_zhangjiao.lua)覆盖【无懈可击·孤军】、在场同势力角色、移出游戏、旗失效与超员。
 - 卡的 `target_filter` MUST 继续执行攻击距离检查；无视次数只豁免次数，不改变距离、目标合法性或响应规则。
@@ -89,4 +89,4 @@ A.grantIgnore(use, "another_effect")                -- 一个令牌，未指定�
 
 助战名单以在场、未被指定和手牌数等公开信息生成，原生 `Request` 会公开询问进度。按具体牌类别限制支付和复核回复。实际支付成功时，本条目记录助战者 ID。`助战→目标+1` 用这个 ID 排除该角色，并按支付完成后的状态筛选其他合法目标。客户端收到已过滤的候选，服务端确认时使用相同约束重新校验。无视条件未产生助战者，其他条目也各用自己的记录。截诏的自我助战按每个未满足的独立条目分别询问，仅杨骏本人可支付，可用于牌面条件不是“助战”的条目；一次支付仍只触发该条目。尚未人工验证多人网络客户端的询问与取消请求展示。
 
-正式扩展的 `pkg/qiao_mode/client.lua` 在汉晋模式的结算区脚注中将 `parseMsg(msg, true)` 的玩家名格式标签去除，实体牌及虚拟牌继承引擎通知路径；普通日志与其他模式保留富文本。`tests/han001_liuxie.lua:testCardFootnoteStripsRichTextOnlyInQiaoMode` 使用正式张虎&乐綝双将名及 `##UseCardTo` 消息，验证两条通知与隔离。脚注定向 59/59；纯打出闪回归曾因测试回复被隐张让的无懈询问提前消费而失败，现固定场景并明确排队取消无懈、再打出闪，断言 CardResponding 一次、CardUsing 零次及应变零次。卡牌定向 35/35，默认全量 765/765，详见[开发状态](../status.md)与[故障案例](../lessons.md#预排的闪回复被无懈询问提前消费)。实际 Qt 渲染未人工验收。
+正式扩展的 `pkg/ziqiao_mode/client.lua` 在汉晋模式的结算区脚注中将 `parseMsg(msg, true)` 的玩家名格式标签去除，实体牌及虚拟牌继承引擎通知路径；普通日志与其他模式保留富文本。`tests/han001_liuxie.lua:testCardFootnoteStripsRichTextOnlyInZiqiaoMode` 使用正式张虎&乐綝双将名及 `##UseCardTo` 消息，验证两条通知与隔离。脚注定向 59/59；纯打出闪回归曾因测试回复被隐张让的无懈询问提前消费而失败，现固定场景并明确排队取消无懈、再打出闪，断言 CardResponding 一次、CardUsing 零次及应变零次。卡牌定向 35/35，默认全量 765/765，详见[开发状态](../status.md)与[故障案例](../lessons.md#预排的闪回复被无懈询问提前消费)。实际 Qt 渲染未人工验收。

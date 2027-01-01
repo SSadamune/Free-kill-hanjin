@@ -12,8 +12,10 @@ import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from prepare_runtime import qml_core
+
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / ".dev/runtime/FreeKill-release/packages/freekill-core"
+CORE = qml_core()
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
@@ -53,9 +55,9 @@ def setup(folder, archive):
     def singleton(body):
         return "pragma Singleton\nimport QtQuick\nQtObject {\n" + body + "\n}"
 
-    for name in ["EggHold.qml", "QiaoRoomPage.qml", "QiaoRoom.qml", "SkillReferenceLinks.js"]:
-        path = "pkg/qiao_mode/qml/" + name
-        write("qiao/" + name, (archive.read("qiao/" + path).decode() if archive
+    for name in ["EggHold.qml", "ZiqiaoRoomPage.qml", "ZiqiaoRoom.qml", "SkillReferenceLinks.js"]:
+        path = "pkg/ziqiao_mode/qml/" + name
+        write("ziqiao_hanjin/" + name, (archive.read("ziqiao_hanjin/" + path).decode() if archive
                                else (ROOT / path).read_text(encoding="utf8")))
     module("Fk", {
         "singleton Config": singleton('''
@@ -125,9 +127,9 @@ def setup(folder, archive):
       ''' + section(detail, '    MetroButton {\n      text: Lua.tr("Give Egg")',
                     '    MetroButton {\n      text: Lua.tr("Give Wine")')
         + section(detail, "  function givePresent", "  function getSkillDescText") + "}"})
-    game = (folder / "qiao/QiaoRoom.qml").read_text(encoding="utf8")
+    game = (folder / "ziqiao_hanjin/ZiqiaoRoom.qml").read_text(encoding="utf8")
     write("main.qml", imports + '''import QtQuick.Controls
-      import "qiao"
+      import "ziqiao_hanjin"
       import Info as Info
       Window {
         id: win
@@ -136,10 +138,10 @@ def setup(folder, archive):
         readonly property var page: stack.currentItem
         property int finished: 0
         Component.onCompleted: {
-          const data = { component: Qt.resolvedUrl("qiao/QiaoRoomPage.qml").toString() };
+          const data = { component: Qt.resolvedUrl("ziqiao_hanjin/ZiqiaoRoomPage.qml").toString() };
         ''' + section(native("Fk/Base/RootPage"), "    const { component, prop }", "\n  }")
         .replace("mainStack", "stack") + '''
-          page.handleCommand(null, Command.EnterRoom, [4, 31, {roomName:"Test", roomId:9, gameMode:"qiao_heg_mode"}]);
+          page.handleCommand(null, Command.EnterRoom, [4, 31, {roomName:"Test", roomId:9, gameMode:"ziqiao_heg_mode"}]);
         }
         function entered() {
           return Config.roomCapacity === 4 && Config.roomTimeout === 30 && Config.heg

@@ -1,16 +1,16 @@
 local T = __dofile("../../../tests/support/miaoxian.lua")
-Testqiao_miaoxian_turn = T.suite()
+Testziqiao_miaoxian_turn = T.suite()
 
-local skills = { wu = "qiao__skill_wu081_2", dream = "qiao__skill_wei100_1" }
+local skills = { wu = "ziqiao__skill_wu081_2", dream = "ziqiao__skill_wei100_1" }
 local factions = { "wu", "wu", "wu", "wei", "shu", "jin", "qun", "han" }
 
-function Testqiao_miaoxian_turn:testChongxuAllocateBeforeDrawAndRespond()
+function Testziqiao_miaoxian_turn:testChongxuAllocateBeforeDrawAndRespond()
   T.run(function(room, p, a, b)
     T.install(p, "wu081")
     T.clear(p)
     T.clear(a)
     local times = 0
-    T.with(room, "qiao__skill_wu081_1", {
+    T.with(room, "ziqiao__skill_wu081_1", {
       askToChoosePlayers = function(_, _, params)
         times = times + 1
         lu.assertEquals(#params.targets, 3)
@@ -26,10 +26,10 @@ function Testqiao_miaoxian_turn:testChongxuAllocateBeforeDrawAndRespond()
     lu.assertEquals({ times, p:getHandcardNum(), a:getHandcardNum() }, { 4, 1, 3 })
     lu.assertEquals(p:getMaxCards(), p.hp + 4)
     p.hp = 3
-    local slash, jink = T.give(p), T.give(p, "qiao__jink", Card.Heart)
+    local slash, jink = T.give(p), T.give(p, "ziqiao__jink", Card.Heart)
     lu.assertTrue(p:prohibitUse(jink))
     lu.assertFalse(p:prohibitResponse(slash))
-    local convert = Fk:cloneCard("qiao__slash")
+    local convert = Fk:cloneCard("ziqiao__slash")
     convert:addSubcard(jink)
     lu.assertTrue(p:prohibitUse(convert))
     T.give(p)
@@ -37,12 +37,12 @@ function Testqiao_miaoxian_turn:testChongxuAllocateBeforeDrawAndRespond()
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testHuilingAsksAllAlliesOnlyForUse()
+function Testziqiao_miaoxian_turn:testHuilingAsksAllAlliesOnlyForUse()
   T.run(function(room, p, a, b)
     T.install(p, "wu081")
     T.clear(p)
     p.hp = 3
-    local jink = T.give(p, "qiao__jink")
+    local jink = T.give(p, "ziqiao__jink")
     T.give(p)
     local gifts = { [a] = T.give(a).id, [b] = T.give(b).id }
     local asks = {}
@@ -64,13 +64,13 @@ function Testqiao_miaoxian_turn:testHuilingAsksAllAlliesOnlyForUse()
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testHuilingBeforeRealNullificationAndTurnLimit()
+function Testziqiao_miaoxian_turn:testHuilingBeforeRealNullificationAndTurnLimit()
   T.run(function(room, p, a, b, user)
     T.install(p, "wu081")
     for _, who in ipairs(room.players) do T.clear(who) end
     room.current, user.phase = user, Player.Play
     p.hp = 3
-    local counter = T.give(p, "qiao__nullification", Card.Club)
+    local counter = T.give(p, "ziqiao__nullification", Card.Club)
     T.give(p)
     T.give(p)
     local gift = T.give(a)
@@ -116,13 +116,13 @@ function Testqiao_miaoxian_turn:testHuilingBeforeRealNullificationAndTurnLimit()
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testHuilingDeclineAndDonationRefusalLeaveChongxuInForce()
+function Testziqiao_miaoxian_turn:testHuilingDeclineAndDonationRefusalLeaveChongxuInForce()
   T.run(function(room, p, a, _, user)
     T.install(p, "wu081")
     for _, who in ipairs(room.players) do T.clear(who) end
     room.current, user.phase = user, Player.Play
     p.hp = 3
-    local counter = T.give(p, "qiao__nullification", Card.Club)
+    local counter = T.give(p, "ziqiao__nullification", Card.Club)
     T.give(p)
     T.give(p)
     T.give(a)
@@ -144,14 +144,14 @@ function Testqiao_miaoxian_turn:testHuilingDeclineAndDonationRefusalLeaveChongxu
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testHuilingRequiresResponsiveTrickAndAcceptsNewCounter()
+function Testziqiao_miaoxian_turn:testHuilingRequiresResponsiveTrickAndAcceptsNewCounter()
   T.run(function(room, p, a, _, user)
     T.install(p, "wu081")
     for _, who in ipairs(room.players) do T.clear(who) end
     room.current, user.phase = user, Player.Play
     p.hp = 3
     for _ = 1, 3 do T.give(p) end
-    local counter = T.give(a, "qiao__nullification", Card.Club)
+    local counter = T.give(a, "ziqiao__nullification", Card.Club)
     local asks = 0
     T.with(room, skills.wu, {
       askToSkillInvoke = function() asks = asks + 1 return true end,
@@ -171,7 +171,7 @@ function Testqiao_miaoxian_turn:testHuilingRequiresResponsiveTrickAndAcceptsNewC
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testWumeiOnlyBeforeOwnTurnAndOncePerRound()
+function Testziqiao_miaoxian_turn:testWumeiOnlyBeforeOwnTurnAndOncePerRound()
   T.run(function(room, other, _, _, p)
     T.install(p, "wei100")
     T.give(other)
@@ -199,14 +199,14 @@ function Testqiao_miaoxian_turn:testWumeiOnlyBeforeOwnTurnAndOncePerRound()
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTargets()
+function Testziqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTargets()
   T.run(function(room, actor, lord, near, p)
-    local Sun = require "packages.qiao.pkg.qiao_bingqing.fa_sunce"
+    local Sun = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_sunce"
     T.install(p, "wei100")
     T.install(lord, "em_wu010")
     T.clear(actor)
-    local hand = T.give(actor, "qiao__snatch", Card.Spade, 3)
-    local wood = T.give(lord, "qiao__crossbow", Card.Club, 1)
+    local hand = T.give(actor, "ziqiao__snatch", Card.Spade, 3)
+    local wood = T.give(lord, "ziqiao__crossbow", Card.Club, 1)
     lord:addToPile(Sun.pile, { wood.id }, true, Sun.source)
     T.give(lord)
     room:setCurrent(p)
@@ -242,11 +242,11 @@ function Testqiao_miaoxian_turn:testWumeiWuActorDiscardsLordsWoodAndUsesItsTarge
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
+function Testziqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
   T.run(function(room, actor, near, far, p)
     T.install(p, "wei100")
     T.clear(actor)
-    local cost = T.give(actor, "qiao__snatch", Card.Spade, 3)
+    local cost = T.give(actor, "ziqiao__snatch", Card.Spade, 3)
     T.give(near)
     T.give(far)
     actor.hp, near.hp = 3, 2
@@ -259,14 +259,14 @@ function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
         lu.assertTrue(actor:insideExtraTurn())
         lu.assertFalse(near:isRemoved())
         lu.assertTrue(far:isRemoved())
-        lu.assertEquals({ actor:getMark("qiao_wumei-turn"), near:getMark("qiao_wumei-turn") }, { 3, 2 })
+        lu.assertEquals({ actor:getMark("ziqiao_wumei-turn"), near:getMark("ziqiao_wumei-turn") }, { 3, 2 })
         room:loseHp(actor, 2, "test")
         room:recover { who = near, num = 1, skillName = "test" }
         data.phase_table = {}
       elseif timing == fk.TurnStart and target == p and data.reason == "game_rule" then
         table.insert(log, "ordinary")
         lu.assertFalse(far:isRemoved())
-        lu.assertEquals({ actor.hp, near.hp, actor:getMark("qiao_wumei-turn") }, { 3, 2, 0 })
+        lu.assertEquals({ actor.hp, near.hp, actor:getMark("ziqiao_wumei-turn") }, { 3, 2, 0 })
       end
       return result, triggered
     end
@@ -284,7 +284,7 @@ function Testqiao_miaoxian_turn:testWumeiImmediateExtraTurnAndHpOnly()
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testHuilingSharesTurnLimitAcrossPlayAndRequest()
+function Testziqiao_miaoxian_turn:testHuilingSharesTurnLimitAcrossPlayAndRequest()
   T.run(function(room, p, a, b)
     T.install(p, "wu081")
     room.current, p.phase = p, Player.Play
@@ -319,12 +319,12 @@ function Testqiao_miaoxian_turn:testHuilingSharesTurnLimitAcrossPlayAndRequest()
   end, factions)
 end
 
-function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
+function Testziqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
   T.run(function(room, _, _, _, p)
     T.install(p, "wei100")
     T.clear(p)
     p.hp, p.maxHp = 3, 3
-    local cost = T.give(p, "qiao__jink", Card.Heart, 3)
+    local cost = T.give(p, "ziqiao__jink", Card.Heart, 3)
     room:setCurrent(p)
     local changed = require("packages.hegemony.util").PlayerRemoved
     local removed, returned = {}, {}
@@ -342,12 +342,12 @@ function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
         lu.assertFalse(p:isRemoved())
         room:changeMaxHp(p, -1)
         room:loseHp(p, 1, "test")
-        lu.assertEquals({ p.hp, p:getMark("qiao_wumei-turn") }, { 1, 3 })
+        lu.assertEquals({ p.hp, p:getMark("ziqiao_wumei-turn") }, { 1, 3 })
         data.phase_table = {}
       elseif timing == fk.TurnStart and target == p and data.reason == "game_rule" then
         seen = seen + 1
         lu.assertEquals(#room:getPresentPlayers(), #room.players)
-        lu.assertEquals({ p.hp, p.maxHp, p:getMark("qiao_wumei-turn") }, { 2, 2, 0 })
+        lu.assertEquals({ p.hp, p.maxHp, p:getMark("ziqiao_wumei-turn") }, { 2, 2, 0 })
       end
       return result, triggered
     end
@@ -366,4 +366,4 @@ function Testqiao_miaoxian_turn:testWumeiPassiveCardOnlySelfAndLowerMaxHp()
   end, factions)
 end
 
-return { name = "qiao_miaoxian_turn" }
+return { name = "ziqiao_miaoxian_turn" }

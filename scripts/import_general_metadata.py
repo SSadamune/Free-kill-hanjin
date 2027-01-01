@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'assets/bilibili articles/generals/武将资料-完整版.json'
-DATA = ROOT / 'pkg/qiao_mode/data'
+DATA = ROOT / 'pkg/ziqiao_mode/data'
 KINDS = {'技能', '旧版技能', '衍生技', '大旗', '技能卡', '大旗借用技能',
          '翼从', '升变', '灭国', '交换主将彩蛋', '阵亡'}
 
@@ -88,7 +88,7 @@ def face(g, side):
     if not card['applicable']:
         return None
     gid = g['program_id']
-    image_id = gid if side == 'normal' else 'qiao_guest__' + gid.removeprefix('qiao_heg__')
+    image_id = gid if side == 'normal' else 'ziqiao_guest__' + gid.removeprefix('ziqiao_heg__')
     path = f'image/generals/{image_id}.jpg'
     # 归档时客将图仍在 guest/。旧路径只用于核对来源，始终检查当前发布图的哈希。
     allowed = {path}
@@ -133,7 +133,7 @@ def voice_line(line, skill=None):
     elif kind != '技能':
         skill = None
     if kind in ('技能', '衍生技', '大旗借用技能'):
-        check(skill and skill.startswith('qiao__'), line['line_id'])
+        check(skill and skill.startswith('ziqiao__'), line['line_id'])
     return dict(kind=kind, owner=line['voice_owner'], condition=line['condition'],
                 text=line['text'], skill=skill, banner=line.get('banner_name'),
                 version=line.get('version_relation'), source=line['line_id'])
@@ -143,15 +143,15 @@ def new_generals(d):
     """隐世和妙仙分包发布。用原归档中已核对的候选图校验正式编号下的插画。"""
     for entry in d['yinshi_generals']:
         code = entry['design_id'].lower()
-        folder = 'qiao_yinshi' if code.startswith('ys') else 'qiao_miaoxian'
+        folder = 'ziqiao_yinshi' if code.startswith('ys') else 'ziqiao_miaoxian'
         if not (ROOT / 'pkg' / folder / 'init.lua').exists():
             continue
         check(entry['is_yinshi'] and not entry['program_id'], code)
-        gid = 'qiao_heg__' + code
-        skills = [dict(skill, skill_id=f'qiao__skill_{code}_{i}')
+        gid = 'ziqiao_heg__' + code
+        skills = [dict(skill, skill_id=f'ziqiao__skill_{code}_{i}')
                   for i, skill in enumerate(entry['skills'], 1)]
         g = dict(entry, program_id=gid, skills=skills)
-        for side, image in [('normal', gid), ('guest', 'qiao_guest__' + code)]:
+        for side, image in [('normal', gid), ('guest', 'ziqiao_guest__' + code)]:
             card = entry[side]
             if not card['applicable']:
                 continue
@@ -166,6 +166,18 @@ def new_generals(d):
         yield g
 
 
+def archive_record(record):
+    """仅转换原始专栏归档中的标识与图片文件名，保留来源文字和文件哈希。"""
+    for field in ('program_id', 'skill_id', 'related_skill_id'):
+        value = record.get(field)
+        if isinstance(value, str) and value.startswith('qiao_'):
+            record[field] = 'ziqiao_' + value.removeprefix('qiao_')
+    path = record.get('local_image_path')
+    if isinstance(path, str):
+        record['local_image_path'] = path.replace('\\', '/').replace('/qiao_', '/ziqiao_')
+    return record
+
+
 def collect(d):
     credits, voices, wings = {}, {}, {}
     counts = Counter()
@@ -176,7 +188,7 @@ def collect(d):
         check(item.get('local_illustrator_applicable') is False and not any(item.get(k) for k in
               ('illustrator_text', 'illustrator_card', 'local_illustrator')), '翼从画师应留空，请使用复审定稿')
         key = Path(item['local_image_path']).stem
-        check(key.startswith('qiao_heg__retinue_'), key)
+        check(key.startswith('ziqiao_heg__retinue_'), key)
         credits[key] = {}
         wings[item['related_design_id'], item['name'].split('（')[0]] = key
     counts['retinues'] = len(credits)
@@ -184,7 +196,7 @@ def collect(d):
     original = Counter()
     for g in [*d['main_generals'], *new_generals(d)]:
         gid = g['program_id']
-        check(re.fullmatch('qiao_heg__[a-z0-9_]+', gid) and gid not in credits, gid)
+        check(re.fullmatch('ziqiao_heg__[a-z0-9_]+', gid) and gid not in credits, gid)
         normal, guest = face(g, 'normal'), face(g, 'guest')
         check(normal, gid)
         counts['generals'] += 1
@@ -247,7 +259,7 @@ def main():
     args = parser.parse_args()
     # Git for Windows may check out text files with CRLF.
     raw = args.source.read_bytes().replace(b'\r\n', b'\n')
-    credits, lines, counts = collect(json.loads(raw))
+    credits, lines, counts = collect(json.loads(raw, object_hook=archive_record))
     header = ('-- 由 scripts/import_general_metadata.py 从武将资料-完整版.json 生成。\n'
               f'-- SHA-256 {hashlib.sha256(raw).hexdigest()}\n')
     for name, rows in [('general_credits', credits), ('general_voice_lines', lines)]:

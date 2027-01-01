@@ -2,8 +2,8 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local U = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_jin"
+local U = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_jin"
 
 local function inRoom(fn)
   local result
@@ -13,10 +13,10 @@ end
 
 local function p(n) return FkTest.room.players[n] end
 
-Testqiao_jin022b_qianhong = {
+Testziqiao_jin022b_qianhong = {
   setup = function()
     Fk.currentResponsePattern = nil
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function() skill_test.installBlankGenerals(room, { "han", "han", "han", "han", "qun", "qun", "qun", "qun" }) end)
   end,
   tearDown = function()
@@ -25,20 +25,20 @@ Testqiao_jin022b_qianhong = {
   end,
 }
 
-function Testqiao_jin022b_qianhong:testDataFragment()
+function Testziqiao_jin022b_qianhong:testDataFragment()
   local qianhong
   for _, general in ipairs(DATA.generals) do
-    if general.id == "qiao_heg__jin022b" then qianhong = general end
+    if general.id == "ziqiao_heg__jin022b" then qianhong = general end
   end
   lu.assertNotNil(qianhong)
-  lu.assertNotNil(Fk.generals["qiao_heg__jin022b"], "正式将池尚未合入 JIN022B")
+  lu.assertNotNil(Fk.generals["ziqiao_heg__jin022b"], "正式将池尚未合入 JIN022B")
   lu.assertEquals(qianhong.mainHpAdjust, 0)
   lu.assertEquals(#qianhong.skills, 2)
-  lu.assertEquals(qianhong.skills[1].id, "qiao__skill_jin022b_1")
-  lu.assertEquals(qianhong.skills[2].id, "qiao__skill_jin022b_2")
+  lu.assertEquals(qianhong.skills[1].id, "ziqiao__skill_jin022b_1")
+  lu.assertEquals(qianhong.skills[2].id, "ziqiao__skill_jin022b_2")
 end
 
-function Testqiao_jin022b_qianhong:testRangeSkillAndFarthestCandidate()
+function Testziqiao_jin022b_qianhong:testRangeSkillAndFarthestCandidate()
   local first, second, third = p(1), p(2), p(3)
   inRoom(function()
     FkTest.room:setPlayerMark(first, U.RANGE, 1)
@@ -54,10 +54,10 @@ function Testqiao_jin022b_qianhong:testRangeSkillAndFarthestCandidate()
   end)
 end
 
-function Testqiao_jin022b_qianhong:testQinBianConfirmsThroughTheSameCardAndTargetRequest()
+function Testziqiao_jin022b_qianhong:testQinBianConfirmsThroughTheSameCardAndTargetRequest()
   local room, player, target = FkTest.room, p(1), p(2)
-  local name = "qiao__skill_jin022b_2"
-  local CardUse = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+  local name = "ziqiao__skill_jin022b_2"
+  local CardUse = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
   inRoom(function()
     room:setCurrent(player)
     player.phase = Player.Finish
@@ -115,7 +115,7 @@ function Testqiao_jin022b_qianhong:testQinBianConfirmsThroughTheSameCardAndTarge
     finish()
     lu.assertEquals(player:usedSkillTimes(name, Player.HistoryTurn), 1)
     lu.assertEquals(use.tos[1].id, target.id)
-    lu.assertEquals(use.card.name, "qiao__chasing_near")
+    lu.assertEquals(use.card.name, "ziqiao__chasing_near")
     lu.assertEquals(use.card.subcards, { chosen })
     lu.assertEquals(selections, 2)
   end)
@@ -123,11 +123,11 @@ function Testqiao_jin022b_qianhong:testQinBianConfirmsThroughTheSameCardAndTarge
   if not ok then error(err, 0) end
 end
 
-function Testqiao_jin022b_qianhong:testLieRongRangeAndZeroLostHpUseRealRequest()
+function Testziqiao_jin022b_qianhong:testLieRongRangeAndZeroLostHpUseRealRequest()
   local room, me, adjacent, farther = FkTest.room, p(1), p(2), p(3)
-  local name = "qiao__skill_jin022b_1"
+  local name = "ziqiao__skill_jin022b_1"
   local healAfterCost = false
-  local watcher = fk.CreateSkill { name = "#qiao_test_lierong_recover" }
+  local watcher = fk.CreateSkill { name = "#ziqiao_test_lierong_recover" }
   watcher:addEffect(fk.HpLost, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -150,7 +150,7 @@ function Testqiao_jin022b_qianhong:testLieRongRangeAndZeroLostHpUseRealRequest()
   local function useOn(target)
     FkTest.setNextReplies(me, { {
       card = { skill = "virtual_viewas", subcards = {} },
-      targets = { target.id }, interaction_data = "qiao__fire__slash",
+      targets = { target.id }, interaction_data = "ziqiao__fire__slash",
     } })
     FkTest.setNextReplies(target, { "" })
     inRoom(function() Fk.skills[name]:onUse(room, { from = me }) end)
@@ -170,18 +170,18 @@ function Testqiao_jin022b_qianhong:testLieRongRangeAndZeroLostHpUseRealRequest()
   lu.assertEquals(adjacent.hp, adjacentHp - 1)
 end
 
-function Testqiao_jin022b_qianhong:testLieRongMainFlowUsesFireSlash()
+function Testziqiao_jin022b_qianhong:testLieRongMainFlowUsesFireSlash()
   local me, target = p(1), p(2)
-  local name = "qiao__skill_jin022b_1"
+  local name = "ziqiao__skill_jin022b_1"
   inRoom(function()
-    local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-    local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+    local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+    local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
     FkTest.room:handleAddLoseSkills(me, name, nil, false, true)
     me.hp = me.maxHp - 1
     local oldSelect, oldUse = C.selectVirtualCard, C.useCard
     local observed, reply
     C.selectVirtualCard = function()
-      return { from = me, tos = { target }, card = Fk:cloneCard("qiao__fire__slash"), extra_data = {} }
+      return { from = me, tos = { target }, card = Fk:cloneCard("ziqiao__fire__slash"), extra_data = {} }
     end
     C.useCard = function(room, player, use, policy)
       observed = use
@@ -206,7 +206,7 @@ function Testqiao_jin022b_qianhong:testLieRongMainFlowUsesFireSlash()
     C.selectVirtualCard, C.useCard = oldSelect, oldUse
     if not ok then error(err, 0) end
     lu.assertNotNil(observed)
-    lu.assertEquals(observed.card.name, "qiao__fire__slash")
+    lu.assertEquals(observed.card.name, "ziqiao__fire__slash")
     lu.assertNotNil(reply)
     lu.assertEquals(reply.interaction_data, 2)
     lu.assertEquals(me:getMark(U.RANGE), 2)
@@ -218,12 +218,12 @@ function Testqiao_jin022b_qianhong:testLieRongMainFlowUsesFireSlash()
   end)
 end
 
-function Testqiao_jin022b_qianhong:testLieRongAddsAcrossPlayPhases()
+function Testziqiao_jin022b_qianhong:testLieRongAddsAcrossPlayPhases()
   local room, me = FkTest.room, FkTest.room.players[1]
-  local skillName = "qiao__skill_jin022b_1"
-  local limit = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
+  local skillName = "ziqiao__skill_jin022b_1"
+  local limit = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin"
   local used, bonus = 0
-  local skeleton = fk.CreateSkill{ name = "#qiao_test_lierong_extra_play" }
+  local skeleton = fk.CreateSkill{ name = "#ziqiao_test_lierong_extra_play" }
   skeleton:addEffect(fk.EventPhaseStart, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -260,16 +260,16 @@ function Testqiao_jin022b_qianhong:testLieRongAddsAcrossPlayPhases()
   lu.assertEquals(me:getMark(U.RANGE), 0, "回合结束清除公开加成")
 end
 
-function Testqiao_jin022b_qianhong:testLieRongUsesSlashAfterPayment()
+function Testziqiao_jin022b_qianhong:testLieRongUsesSlashAfterPayment()
   local room, me, target = FkTest.room, FkTest.room.players[1], FkTest.room.players[2]
-  local name = "qiao__skill_jin022b_1"
+  local name = "ziqiao__skill_jin022b_1"
   local asked, canDecline, legal, range, spent, history, slashCount
-  local U = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
-  local C = require "packages.qiao.pkg.qiao_mode.rules.card_use_targets"
+  local U = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin"
+  local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
   skill_test.withSkillRequests(room, name, {
     askToUseVirtualCard = function(self, player, params, original)
       asked = true
-      legal = C.canEffectUseTo(player, Fk:cloneCard("qiao__fire__slash"), target)
+      legal = C.canEffectUseTo(player, Fk:cloneCard("ziqiao__fire__slash"), target)
       canDecline = params.cancelable
       FkTest.setNextReplies(me, { "" })
       return original(self, player, params)
@@ -279,7 +279,7 @@ function Testqiao_jin022b_qianhong:testLieRongUsesSlashAfterPayment()
       room:setCurrent(me)
       me.phase = Player.Play
       room:handleAddLoseSkills(me, name, nil, false, true)
-      local first = room:printCard("qiao__slash", Card.Spade, 6)
+      local first = room:printCard("ziqiao__slash", Card.Spade, 6)
       room:obtainCard(me, first)
       FkTest.setNextReplies(target, { "" })
       support.playCard(room, me, first, { target })
@@ -288,7 +288,7 @@ function Testqiao_jin022b_qianhong:testLieRongUsesSlashAfterPayment()
       spent = beforeHp - me.hp
       range = me:getMark(U.RANGE)
       history = #room.logic:getEventsOfScope(GameEvent.UseCard, 10, function(e)
-        return e.data.from == me and e.data.card.name == "qiao__fire__slash"
+        return e.data.from == me and e.data.card.name == "ziqiao__fire__slash"
       end, Player.HistoryGame)
       slashCount = me:usedCardTimes("slash", Player.HistoryPhase)
     end)
@@ -299,4 +299,4 @@ function Testqiao_jin022b_qianhong:testLieRongUsesSlashAfterPayment()
   lu.assertEquals(slashCount, 1)
 end
 
-return { name = "qiao_jin022b_qianhong" }
+return { name = "ziqiao_jin022b_qianhong" }

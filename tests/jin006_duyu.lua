@@ -3,14 +3,14 @@
 local support = __dofile("../../../tests/support/hegemony.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
-local U = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_jin"
-local A = require "packages.qiao.pkg.qiao_mode.rules.adaptation"
-local DATA = require "packages.qiao.pkg.qiao_generals.data.zhen_shi_jin"
+local U = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin"
+local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+local DATA = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.data.zhen_shi_jin"
 
-local SANCHEN = "qiao__skill_jin006_1"
-local POZHU = "qiao__skill_jin006_2"
-local WUKU = "qiao__skill_jin006_3"
-local HISTORY = "#qiao_zhen_shi_jin_history"
+local SANCHEN = "ziqiao__skill_jin006_1"
+local POZHU = "ziqiao__skill_jin006_2"
+local WUKU = "ziqiao__skill_jin006_3"
+local HISTORY = "#ziqiao_zhen_shi_jin_history"
 
 local function inRoom(fn)
   local result
@@ -30,10 +30,10 @@ local function give(player, name, suit, number)
   return id
 end
 
-Testqiao_jin006_duyu = {
+Testziqiao_jin006_duyu = {
   setup = function()
     Fk.currentResponsePattern = nil
-    local room = support.initQiaoRoom()
+    local room = support.initZiqiaoRoom()
     inRoom(function() skill_test.installBlankGenerals(room, "han") end)
   end,
   tearDown = function()
@@ -42,21 +42,21 @@ Testqiao_jin006_duyu = {
   end,
 }
 
-function Testqiao_jin006_duyu:testDataFragment()
+function Testziqiao_jin006_duyu:testDataFragment()
   lu.assertEquals(DATA.generalCount, 2)
   lu.assertEquals(DATA.skillCount, 5)
   local duyu
   for _, general in ipairs(DATA.generals) do
-    if general.id == "qiao_heg__jin006" then duyu = general end
+    if general.id == "ziqiao_heg__jin006" then duyu = general end
   end
   lu.assertNotNil(duyu)
-  lu.assertNotNil(Fk.generals["qiao_heg__jin006"], "正式将池尚未合入 JIN006")
+  lu.assertNotNil(Fk.generals["ziqiao_heg__jin006"], "正式将池尚未合入 JIN006")
   lu.assertEquals(duyu.mainHpAdjust, -1)
   lu.assertEquals(duyu.skills[2].tags[1], "MainPlace")
   lu.assertEquals(duyu.skills[3].tags[1], "DeputyPlace")
 end
 
-function Testqiao_jin006_duyu:testSanChenPhaseRestoreAndTargetLedger()
+function Testziqiao_jin006_duyu:testSanChenPhaseRestoreAndTargetLedger()
   local me, target = p(1), p(2)
   inRoom(function()
     FkTest.room:handleAddLoseSkills(me, SANCHEN, nil, false, true)
@@ -78,7 +78,7 @@ function Testqiao_jin006_duyu:testSanChenPhaseRestoreAndTargetLedger()
   end)
 end
 
-function Testqiao_jin006_duyu:testSanChenDrawDiscardRestoreMainFlow()
+function Testziqiao_jin006_duyu:testSanChenDrawDiscardRestoreMainFlow()
   local me, target = p(1), p(2)
   local ids = {}
   inRoom(function()
@@ -96,7 +96,7 @@ function Testqiao_jin006_duyu:testSanChenDrawDiscardRestoreMainFlow()
       askToChoice = function(_, _, params)
         lu.assertEquals(table.map(params.choices, function(choice) return Fk:translate(choice) end),
           { "摸一张牌", "复原〖三陈〗" })
-        return "qiao__skill_jin006_1-restore"
+        return "ziqiao__skill_jin006_1-restore"
       end,
     }, function()
       Fk.skills[SANCHEN]:onUse(FkTest.room, { from = me, tos = { target } })
@@ -107,29 +107,29 @@ function Testqiao_jin006_duyu:testSanChenDrawDiscardRestoreMainFlow()
   end)
 end
 
-function Testqiao_jin006_duyu:testWuKuUsesPublicHistoryAndResponseBoundary()
+function Testziqiao_jin006_duyu:testWuKuUsesPublicHistoryAndResponseBoundary()
   local me = p(1)
   inRoom(function()
     FkTest.room:addSkill(Fk.skills[HISTORY])
     FkTest.room.logic:trigger(fk.AfterCardUseDeclared, me, { card = Fk:cloneCard("slash") })
-    lu.assertEquals(U.lastUse(me), "qiao__slash")
+    lu.assertEquals(U.lastUse(me), "ziqiao__slash")
 
     FkTest.room:handleAddLoseSkills(me, WUKU, nil, false, true)
-    local treasure = FkTest.room:printCard("qiao__bronze_sparrow", Card.Spade, 1)
+    local treasure = FkTest.room:printCard("ziqiao__bronze_sparrow", Card.Spade, 1)
     FkTest.room:obtainCard(me, treasure, false, fk.ReasonJustMove)
     local skill = Fk.skills[WUKU]
     local card = skill:viewAs(me, { treasure.id })
     lu.assertNotNil(card)
-    lu.assertEquals(card.name, "qiao__slash")
+    lu.assertEquals(card.name, "ziqiao__slash")
     lu.assertTrue(skill:enabledAtResponse(me, false), "需要“使用”闪/无懈的窗口可转化")
     lu.assertFalse(skill:enabledAtResponse(me, true), "纯打出窗口不提供")
   end)
 end
 
-function Testqiao_jin006_duyu:testWuKuReadsRealUseDeclaredAndStillAllowsResponseUse()
+function Testziqiao_jin006_duyu:testWuKuReadsRealUseDeclaredAndStillAllowsResponseUse()
   local me, target = p(1), p(2)
-  local slash = give(me, "qiao__slash", Card.Spade, 2)
-  local treasure = give(me, "qiao__bronze_sparrow", Card.Heart, 3)
+  local slash = give(me, "ziqiao__slash", Card.Spade, 2)
+  local treasure = give(me, "ziqiao__bronze_sparrow", Card.Heart, 3)
   inRoom(function()
     FkTest.room:addSkill(Fk.skills[HISTORY])
     FkTest.room.current = me
@@ -138,11 +138,11 @@ function Testqiao_jin006_duyu:testWuKuReadsRealUseDeclaredAndStillAllowsResponse
       from = me, tos = { target }, card = Fk:getCardById(slash),
     }
     FkTest.room:handleAddLoseSkills(me, WUKU, nil, false, true)
-    lu.assertEquals(U.lastUse(me), "qiao__slash", "真实使用后公开历史应记录上一张牌")
+    lu.assertEquals(U.lastUse(me), "ziqiao__slash", "真实使用后公开历史应记录上一张牌")
     local skill = Fk.skills[WUKU]
     local card = skill:viewAs(me, { treasure })
     lu.assertNotNil(card)
-    lu.assertEquals(card.name, "qiao__slash")
+    lu.assertEquals(card.name, "ziqiao__slash")
     lu.assertTrue(skill:enabledAtResponse(me, false), "需要使用的响应窗口仍可转化")
     lu.assertFalse(skill:enabledAtResponse(me, true), "纯打出窗口不提供")
   end)
@@ -155,13 +155,13 @@ local function checkPozhuUse(withNullification)
       player:throwAllCards("h")
     end
   end)
-  local material = give(me, "qiao__jink", Card.Heart, 2)
+  local material = give(me, "ziqiao__jink", Card.Heart, 2)
   local nullification
   if withNullification then
-    nullification = give(me, "qiao__nullification", Card.Club, 12)
+    nullification = give(me, "ziqiao__nullification", Card.Club, 12)
   end
-  local shown = give(target, "qiao__jink", Card.Spade, 2)
-  give(target, "qiao__jink", Card.Heart, 8)
+  local shown = give(target, "ziqiao__jink", Card.Spade, 2)
+  give(target, "ziqiao__jink", Card.Heart, 8)
   inRoom(function()
     room.current = me
     me.phase = Player.Play
@@ -234,50 +234,50 @@ local function checkPozhuUse(withNullification)
   end
 end
 
-function Testqiao_jin006_duyu:testPozhuWithoutNullification()
+function Testziqiao_jin006_duyu:testPozhuWithoutNullification()
   checkPozhuUse(false)
 end
 
-function Testqiao_jin006_duyu:testPozhuDeclinesNullificationBeforeChoosingShownCard()
+function Testziqiao_jin006_duyu:testPozhuDeclinesNullificationBeforeChoosingShownCard()
   checkPozhuUse(true)
 end
 
-function Testqiao_jin006_duyu:testWuKuUsesActualCardKindAndClearsAllPlayersHistory()
+function Testziqiao_jin006_duyu:testWuKuUsesActualCardKindAndClearsAllPlayersHistory()
   local room, me, target = FkTest.room, p(1), p(2)
-  local treasure = give(me, "qiao__bronze_sparrow", Card.Heart, 3)
-  local slash = give(me, "qiao__slash", Card.Heart, 4)
+  local treasure = give(me, "ziqiao__bronze_sparrow", Card.Heart, 3)
+  local slash = give(me, "ziqiao__slash", Card.Heart, 4)
   local skill = Fk.skills[WUKU]
   inRoom(function()
     room.current = me
     me.phase = Player.Play
     room:handleAddLoseSkills(me, WUKU, nil, false, true)
-    local weapon = room:printCard("qiao__qinggang_sword", Card.Spade, 2)
+    local weapon = room:printCard("ziqiao__qinggang_sword", Card.Spade, 2)
     room:moveCardIntoEquip(target, weapon.id, "test", true, target)
-    room:useCard { from = me, tos = { target }, card = Fk:cloneCard("qiao__drowning") }
-    lu.assertEquals(skill:viewAs(me, { treasure }).name, "qiao__drowning")
+    room:useCard { from = me, tos = { target }, card = Fk:cloneCard("ziqiao__drowning") }
+    lu.assertEquals(skill:viewAs(me, { treasure }).name, "ziqiao__drowning")
 
-    local peach = Fk:cloneCard("qiao__peach")
+    local peach = Fk:cloneCard("ziqiao__peach")
     peach:addSubcard(slash)
     me.hp = me.maxHp - 1
     room:useCard { from = me, tos = { me }, card = peach }
-    lu.assertEquals(skill:viewAs(me, { treasure }).name, "qiao__peach")
+    lu.assertEquals(skill:viewAs(me, { treasure }).name, "ziqiao__peach")
 
-    local fire = Fk:cloneCard("qiao__fire__slash")
+    local fire = Fk:cloneCard("ziqiao__fire__slash")
     A.setCardEntries(fire, { { id = "test1", condition = "kongchao", effect = "draw" } })
     local use = { card = fire, from = me, tos = { target } }
     A.addEntry(use, { id = "test2", condition = "fujia", effect = "damage" })
     room.logic:trigger(fk.AfterCardUseDeclared, me, use)
     -- 装备牌、延时锦囊牌均不能覆盖最近的合格用牌。
-    for _, name in ipairs({ "qiao__qinggang_sword", "qiao__indulgence" }) do
+    for _, name in ipairs({ "ziqiao__qinggang_sword", "ziqiao__indulgence" }) do
       room.logic:trigger(fk.AfterCardUseDeclared, me, { from = me, card = Fk:cloneCard(name) })
-      lu.assertEquals(U.lastUse(me), "qiao__fire__slash")
+      lu.assertEquals(U.lastUse(me), "ziqiao__fire__slash")
     end
     local converted = skill:viewAs(me, { treasure })
-    lu.assertEquals(converted.name, "qiao__fire__slash")
+    lu.assertEquals(converted.name, "ziqiao__fire__slash")
     lu.assertFalse(A.isAdaptationCard(converted))
     lu.assertFalse(skill:enabledAtNullification(me))
 
-    local guozhan = Fk:cloneCard("qiao__guozhan__nullification")
+    local guozhan = Fk:cloneCard("ziqiao__guozhan__nullification")
     room.logic:trigger(fk.AfterCardUseDeclared, me, { card = guozhan })
     lu.assertEquals(skill:viewAs(me, { treasure }).name, guozhan.name)
     lu.assertTrue(skill:enabledAtNullification(me))
@@ -288,4 +288,4 @@ function Testqiao_jin006_duyu:testWuKuUsesActualCardKindAndClearsAllPlayersHisto
   end)
 end
 
-return { name = "qiao_jin006_duyu" }
+return { name = "ziqiao_jin006_duyu" }

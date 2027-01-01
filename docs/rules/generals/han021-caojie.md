@@ -39,4 +39,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__han021` / `qiao__skill_han021_1`、`qiao__skill_han021_2`，客将势力：魏）。实现与专项测试见[曹节实现页](../../development/implementation/generals/quan/han021.md)。
+已正式接入权包（`ziqiao_heg__han021` / `ziqiao__skill_han021_1`、`ziqiao__skill_han021_2`，客将势力：魏）。实现与专项测试见[曹节实现页](../../development/implementation/generals/quan/han021.md)。

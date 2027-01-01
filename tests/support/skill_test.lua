@@ -68,8 +68,8 @@ function M.installBlankGenerals(room, kingdoms)
     end
     kingdom = kingdom or "han"
     M.installDualGenerals(room, player, {
-      main = "qiao_test__" .. kingdom .. "_1",
-      deputy = "qiao_test__" .. kingdom .. "_2",
+      main = "ziqiao_test__" .. kingdom .. "_1",
+      deputy = "ziqiao_test__" .. kingdom .. "_2",
       kingdom = kingdom,
     })
   end
@@ -111,7 +111,7 @@ end
 --- Observe each death once after burial and rewards, before any Deathed skill triggers.
 function M.observeDeathed(room, observe)
   checkRoom(room)
-  local probe = fk.CreateSkill { name = "#qiao_test_deathed_probe" }
+  local probe = fk.CreateSkill { name = "#ziqiao_test_deathed_probe" }
   probe:addEffect(fk.Deathed, {
     global = true,
     can_refresh = function(self, event, target, player) return target == player end,

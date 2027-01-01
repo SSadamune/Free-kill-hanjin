@@ -1,10 +1,10 @@
-local R = require "packages.qiao.pkg.qiao_generals.util.retinue_instances"
-local Sources = require "packages.qiao.pkg.qiao_generals.util.retinue_instance_sources"
-local Retinue = require "packages.qiao.pkg.qiao_mode.ai.retinue_value"
-local Income = require "packages.qiao.pkg.qiao_mode.ai.card_income"
+local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
+local Sources = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instance_sources"
+local Retinue = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.retinue_value"
+local Income = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.card_income"
 
-local BAZHEN = "qiao__retinue_skill_bazhenbing"
-local LURE = "qiao__lure_tiger"
+local BAZHEN = "ziqiao__retinue_skill_bazhenbing"
+local LURE = "ziqiao__lure_tiger"
 
 local function playPhase(room, target)
   room.logic:trigger(fk.EventPhaseStart, target, PhaseData:new {
@@ -15,7 +15,7 @@ end
 return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testRetinueDanyangPricesDistinctHoldersAndFurtherAlliedCopies()
     scenario(function(room, player, _, ally)
-      local wing = "qiao_heg__retinue_danyang_qingjin"
+      local wing = "ziqiao_heg__retinue_danyang_qingjin"
       local src = { general = wing, skill = Sources.skillFor(wing), origin = "granted" }
       local partner = room.players[5]
       room:setPlayerProperty(partner, "kingdom", player.kingdom)
@@ -46,7 +46,7 @@ return function(suite, scenario, give, _, keepPublicOpponents)
       room:setPlayerProperty(second, "kingdom", enemy.kingdom)
       keepPublicOpponents(room, player, enemy, second)
       local function value()
-        local _, score = Retinue.best(player.ai, { "qiao_heg__retinue_feixiongjun" })
+        local _, score = Retinue.best(player.ai, { "ziqiao_heg__retinue_feixiongjun" })
         return score
       end
       for _, p in ipairs(room.players) do
@@ -68,13 +68,13 @@ return function(suite, scenario, give, _, keepPublicOpponents)
   function suite:testRetinueJiefanweiNeedsAWoundedTargetAndAffordableCards()
     scenario(function(room, player, _, ally)
       local function value()
-        local _, score = Retinue.best(player.ai, { "qiao_heg__retinue_jiefanwei" })
+        local _, score = Retinue.best(player.ai, { "ziqiao_heg__retinue_jiefanwei" })
         return score
       end
       room:setPlayerProperty(ally, "hp", 1)
       lu.assertEquals(value(), 0)
-      give(room, player, "qiao__lightning")
-      give(room, player, "qiao__lure_tiger")
+      give(room, player, "ziqiao__lightning")
+      give(room, player, "ziqiao__lure_tiger")
       lu.assertTrue(value() > 0)
       room:setPlayerProperty(ally, "hp", ally.maxHp)
       lu.assertEquals(value(), 0)
@@ -99,7 +99,7 @@ return function(suite, scenario, give, _, keepPublicOpponents)
       player.serverplayer:setState(fk.Player_Robot)
       for _, actor in ipairs(room.players) do actor:throwAllCards("h") end
       local instance = R.grant(player, {
-        general = "qiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted",
+        general = "ziqiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted",
       })
       room:setPlayerProperty(ally, "hp", 1)
       room:setPlayerProperty(ally, "shield", 0)
@@ -126,7 +126,7 @@ return function(suite, scenario, give, _, keepPublicOpponents)
       player.serverplayer:setState(fk.Player_Robot)
       for _, actor in ipairs(room.players) do actor:throwAllCards("h") end
       local instance = R.grant(player, {
-        general = "qiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted",
+        general = "ziqiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted",
       })
       room:setPlayerProperty(ally, "hp", 1)
       room:setPlayerProperty(ally, "shield", 0)
@@ -155,8 +155,8 @@ return function(suite, scenario, give, _, keepPublicOpponents)
       end
       room:setPlayerProperty(ally, "hp", 1)
       room:setPlayerProperty(ally, "shield", 0)
-      R.grant(player, { general = "qiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted" })
-      local arrows = give(room, player, "qiao__archery_attack")
+      R.grant(player, { general = "ziqiao_heg__retinue_bazhenbing", skill = BAZHEN, origin = "granted" })
+      local arrows = give(room, player, "ziqiao__archery_attack")
       playPhase(room, player)
       lu.assertEquals(ally:getMark("@@lure_tiger-turn"), 1)
       lu.assertEquals(Request:new(player, "PlayCard"):getResult(player).card, arrows.id)
@@ -171,8 +171,8 @@ return function(suite, scenario, give, _, keepPublicOpponents)
       room:setPlayerProperty(player, "hp", 1)
       room:setPlayerProperty(enemy, "hp", 1)
       room:setPlayerProperty(enemy, "shield", 0)
-      local skill = "qiao__retinue_skill_feixiongjun"
-      R.grant(player, { general = "qiao_heg__retinue_feixiongjun", skill = skill, origin = "granted" })
+      local skill = "ziqiao__retinue_skill_feixiongjun"
+      R.grant(player, { general = "ziqiao_heg__retinue_feixiongjun", skill = skill, origin = "granted" })
       local action = Request:new(player, "PlayCard"):getResult(player)
       lu.assertEquals(action.card.skill, skill)
       lu.assertEquals(action.targets, { enemy.id })

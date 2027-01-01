@@ -3,11 +3,11 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
-local XIEZHENG = "qiao__skill_jin003_2"
-local BEISHI = "qiao__skill_jin004_2"
+local XIEZHENG = "ziqiao__skill_jin003_2"
+local BEISHI = "ziqiao__skill_jin004_2"
 
-Testqiao_jin_reactive = {}
-Testqiao_jin_reactive.tearDown = support.clearRoom
+Testziqiao_jin_reactive = {}
+Testziqiao_jin_reactive.tearDown = support.clearRoom
 
 local function inRoom(fn)
   local result
@@ -16,12 +16,12 @@ local function inRoom(fn)
 end
 
 local function prepare(main)
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   inRoom(function()
     skill_test.installBlankGenerals(room, { "jin", "jin", "wei" })
     skill_test.installDualGenerals(room, room.players[1], {
       main = main,
-      deputy = "qiao_test__jin_2",
+      deputy = "ziqiao_test__jin_2",
       kingdom = "jin",
     })
     room.current = room.players[1]
@@ -42,8 +42,8 @@ local function give(room, player, specs)
   return ids
 end
 
-function Testqiao_jin_reactive:testXiezhengBasicAsSlashActuallyUsed()
-  local room = prepare("qiao_heg__jin003")
+function Testziqiao_jin_reactive:testXiezhengBasicAsSlashActuallyUsed()
+  local room = prepare("ziqiao_heg__jin003")
   local p, user, victim = room.players[1], room.players[2], room.players[3]
   local basic = give(room, user, { { "slash", Card.Spade, 3 } })[1]
   inRoom(function() victim.hp = 4 end)
@@ -58,8 +58,8 @@ function Testqiao_jin_reactive:testXiezhengBasicAsSlashActuallyUsed()
   lu.assertEquals(room:getCardArea(basic), Card.DiscardPile)
 end
 
-function Testqiao_jin_reactive:testXiezhengRefusalEntersPenalty()
-  local room = prepare("qiao_heg__jin003")
+function Testziqiao_jin_reactive:testXiezhengRefusalEntersPenalty()
+  local room = prepare("ziqiao_heg__jin003")
   local p, user, victim = room.players[1], room.players[2], room.players[3]
   local theirs = give(room, user, { { "peach", Card.Heart, 7 } })[1]
   inRoom(function()
@@ -106,8 +106,8 @@ function Testqiao_jin_reactive:testXiezhengRefusalEntersPenalty()
   lu.assertTrue(table.contains(p:getCardIds("h"), theirs))
 end
 
-function Testqiao_jin_reactive:testXiezhengExplicitVictimBeyondAttackRange()
-  local room = prepare("qiao_heg__jin003")
+function Testziqiao_jin_reactive:testXiezhengExplicitVictimBeyondAttackRange()
+  local room = prepare("ziqiao_heg__jin003")
   local p, user, victim = room.players[1], room.players[2], room.players[5]
   local basic = give(room, user, { { "jink", Card.Heart, 3 } })[1]
   inRoom(function() victim.hp = 4 end)
@@ -120,8 +120,8 @@ function Testqiao_jin_reactive:testXiezhengExplicitVictimBeyondAttackRange()
   lu.assertEquals(room:getCardArea(basic), Card.DiscardPile)
 end
 
-function Testqiao_jin_reactive:testBeishiDistantOtherVictimDoesNotAvoidHpLoss()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_reactive:testBeishiDistantOtherVictimDoesNotAvoidHpLoss()
+  local room = prepare("ziqiao_heg__jin004")
   local p, source, other = room.players[1], room.players[2], room.players[4]
   local mine = give(room, p, { { "jink", Card.Heart, 4 } })[1]
   local slash = give(room, source, { { "slash", Card.Spade, 5 } })[1]
@@ -133,8 +133,8 @@ function Testqiao_jin_reactive:testBeishiDistantOtherVictimDoesNotAvoidHpLoss()
   lu.assertEquals(p.hp, 3)
 end
 
-function Testqiao_jin_reactive:testBeishiFreeUseRejectsInjectedPassiveCard()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_reactive:testBeishiFreeUseRejectsInjectedPassiveCard()
+  local room = prepare("ziqiao_heg__jin004")
   local p, source = room.players[1], room.players[2]
   local discarded = give(room, p, { { "jink", Card.Heart, 4 } })[1]
   local injected = give(room, p, { { "jink", Card.Diamond, 6 } })[1]
@@ -166,8 +166,8 @@ function Testqiao_jin_reactive:testBeishiFreeUseRejectsInjectedPassiveCard()
   lu.assertEquals(p.hp, 3, "拒绝用牌后仍按未造成伤害失去1点体力")
 end
 
-function Testqiao_jin_reactive:testBeishiDamagesOriginalUserAvoidsHpLoss()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_reactive:testBeishiDamagesOriginalUserAvoidsHpLoss()
+  local room = prepare("ziqiao_heg__jin004")
   local p, source = room.players[1], room.players[2]
   local mine = give(room, p, { { "jink", Card.Heart, 4 } })[1]
   local slash = give(room, source, { { "slash", Card.Spade, 5 } })[1]
@@ -178,14 +178,14 @@ function Testqiao_jin_reactive:testBeishiDamagesOriginalUserAvoidsHpLoss()
   lu.assertEquals(p.hp, 4)
 end
 
-function Testqiao_jin_reactive:testBeishiCollateralRequiresLegalSlashVictim()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_reactive:testBeishiCollateralRequiresLegalSlashVictim()
+  local room = prepare("ziqiao_heg__jin004")
   local p, source, victim, distant = room.players[1], room.players[2], room.players[3], room.players[5]
   local discarded, collateral = table.unpack(give(room, p, {
-    { "jink", Card.Heart, 4 }, { "qiao__collateral", Card.Club, 2 },
+    { "jink", Card.Heart, 4 }, { "ziqiao__collateral", Card.Club, 2 },
   }))
   local slash, weapon = table.unpack(give(room, source, {
-    { "slash", Card.Spade, 5 }, { "qiao__crossbow", Card.Club, 1 },
+    { "slash", Card.Spade, 5 }, { "ziqiao__crossbow", Card.Club, 1 },
   }))
   inRoom(function()
     p.hp = 4
@@ -225,12 +225,12 @@ function Testqiao_jin_reactive:testBeishiCollateralRequiresLegalSlashVictim()
   lu.assertEquals(p.hp, 3)
 end
 
-function Testqiao_jin_reactive:testBeishiCancelsOnlyTargetAndLosesHpWhenNoDamage()
-  local room = prepare("qiao_heg__jin004")
+function Testziqiao_jin_reactive:testBeishiCancelsOnlyTargetAndLosesHpWhenNoDamage()
+  local room = prepare("ziqiao_heg__jin004")
   local p, source = room.players[1], room.players[2]
   local mine = give(room, p, { { "jink", Card.Heart, 4 } })[1]
   local slash, weapon = table.unpack(give(room, source, {
-    { "qiao__slash", Card.Spade, 5 }, { "qiao__black_chain", Card.Spade, 13 },
+    { "ziqiao__slash", Card.Spade, 5 }, { "ziqiao__black_chain", Card.Spade, 13 },
   }))
   inRoom(function()
     p.hp = 4
@@ -252,5 +252,5 @@ function Testqiao_jin_reactive:testBeishiCancelsOnlyTargetAndLosesHpWhenNoDamage
   lu.assertFalse(p.chained)
 end
 
-return { name = "qiao_jin_reactive" }
+return { name = "ziqiao_jin_reactive" }
 

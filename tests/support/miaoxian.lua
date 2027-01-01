@@ -13,7 +13,7 @@ function M.suite()
 end
 
 function M.run(fn, factions)
-  local room = support.initBlankQiaoRoom(factions or { "jin", "jin", "wei", "shu", "wu", "qun", "han", "wei" })
+  local room = support.initBlankZiqiaoRoom(factions or { "jin", "jin", "wei", "shu", "wu", "qun", "han", "wei" })
   local ok, err
   FkTest.runInRoom(function()
     ok, err = pcall(fn, room, table.unpack(room.players))
@@ -23,7 +23,7 @@ end
 
 function M.install(p, code)
   skillTest.installDualGenerals(p.room, p, {
-    main = "qiao_heg__" .. code, deputy = "qiao_test__" .. p.kingdom .. "_2", kingdom = p.kingdom,
+    main = "ziqiao_heg__" .. code, deputy = "ziqiao_test__" .. p.kingdom .. "_2", kingdom = p.kingdom,
   })
 end
 
@@ -33,7 +33,7 @@ function M.clear(p)
 end
 
 function M.give(p, name, suit, number)
-  local card = p.room:printCard(name or "qiao__slash", suit or Card.Spade, number or 7)
+  local card = p.room:printCard(name or "ziqiao__slash", suit or Card.Spade, number or 7)
   p.room:obtainCard(p, card, false, fk.ReasonJustMove)
   return card
 end
@@ -41,7 +41,7 @@ end
 -- 取本局真实的游戏外实体，保留势力锦囊离开正常区域时的改道。
 function M.strengthenState(player)
   local room = player.room
-  local id = table.find(room.void, function(i) return Fk:getCardById(i, true).name == "qiao__strengthen_state" end)
+  local id = table.find(room.void, function(i) return Fk:getCardById(i, true).name == "ziqiao__strengthen_state" end)
   lu.assertNotNil(id)
   room:moveCardTo(id, Card.PlayerHand, player, fk.ReasonJustMove, "test", nil, true)
   return Fk:getCardById(id)

@@ -42,4 +42,4 @@
 
 ## 实装与验证
 
-已正式接入权包（`qiao_heg__jin024` / `qiao__skill_jin024_1`、`qiao__skill_jin024_2`）。实现与专项测试见[贾南风实现页](../../development/implementation/generals/quan/jin024.md)。
+已正式接入权包（`ziqiao_heg__jin024` / `ziqiao__skill_jin024_1`、`ziqiao__skill_jin024_2`）。实现与专项测试见[贾南风实现页](../../development/implementation/generals/quan/jin024.md)。

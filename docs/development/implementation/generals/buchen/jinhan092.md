@@ -1,6 +1,6 @@
 # JIN&HAN092 刘氏
 
-不臣篇普通武将。武将 ID 为 `qiao_heg__jinhan092`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/jin-han092-liushi.md)
+不臣篇普通武将。武将 ID 为 `ziqiao_heg__jinhan092`。[分包索引](../buchen.md) · [逐将裁定与卡图](../../../../rules/generals/jin-han092-liushi.md)
 
 <a id="jinhan092-1"></a>
 
@@ -8,7 +8,7 @@
 
 > 轮次技，其他角色进入濒死时，你可以摸四张牌，然后弃置四张牌，若弃置了四种花色，你视为对其使用一张【桃】。
 
-其他角色进入濒死状态时，`fk.EnterDying` 询问刘氏是否发动〖躬亲〗。发动后摸四张牌，选择弃置的牌，在移牌前记录各牌的有效花色。弃置结算后，仅统计 `discardAndCount` 返回的牌。〖藏机〗防止移动的装备牌不贡献花色。若四种花色齐备且双方仍在场，刘氏视为对濒死角色使用【桃】。[〖躬亲〗入口](../../../../../pkg/qiao_buchen/skills/skill_jinhan092_1.lua) · [共用救援流程](../../../../../pkg/qiao_buchen/middle/common.lua)
+其他角色进入濒死状态时，`fk.EnterDying` 询问刘氏是否发动〖躬亲〗。发动后摸四张牌，选择弃置的牌，在移牌前记录各牌的有效花色。弃置结算后，仅统计 `discardAndCount` 返回的牌。〖藏机〗防止移动的装备牌不贡献花色。若四种花色齐备且双方仍在场，刘氏视为对濒死角色使用【桃】。[〖躬亲〗入口](../../../../../pkg/ziqiao_buchen/skills/skill_jinhan092_1.lua) · [共用救援流程](../../../../../pkg/ziqiao_buchen/middle/common.lua)
 
 [机器人策略](../../robot-ai.md#逐技能策略总表) · [原生请求用例](../../../../../tests/robot_skill_decisions.lua#L60)。为友方濒死发动，优先凑齐四花色，否则保留高价值牌。
 
@@ -18,7 +18,7 @@
 
 > 当你进入濒死时，成为过你使用【桃】目标的其他角色依次可以对你发动“躬亲”（无视轮次技限制），直到有角色如此做。
 
-刘氏进入濒死状态时，〖结草〗从记录中找出本局曾成为该角色使用【桃】目标的其他角色，包含其变更武将牌为刘氏之前的记录。 接线入口为 `fk.TargetConfirmed`、`fk.EnterDying`。 [qiao__skill_jinhan092_2](../../../../../pkg/qiao_buchen/skills/skill_jinhan092_2.lua)
+刘氏进入濒死状态时，〖结草〗从记录中找出本局曾成为该角色使用【桃】目标的其他角色，包含其变更武将牌为刘氏之前的记录。 接线入口为 `fk.TargetConfirmed`、`fk.EnterDying`。 [ziqiao__skill_jinhan092_2](../../../../../pkg/ziqiao_buchen/skills/skill_jinhan092_2.lua)
 
 ## 验证
 

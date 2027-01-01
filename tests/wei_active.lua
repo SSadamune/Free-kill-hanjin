@@ -6,11 +6,11 @@ local support = __dofile("../../../tests/support/hegemony.lua")
 local client_room = __dofile("../../../tests/support/client_room.lua")
 local ReqPlayCard = require "ltk.core.request_type.play_card"
 
-local WEIKUI = "qiao__skill_wei011_1"
-local QIANGXI = "qiao__skill_wei012_1"
-local QIANGXI_OPT_DISCARD = "#qiao__skill_wei012_1-discard"
-local QUHU = "qiao__skill_wei013_1"
-local H = require "packages.qiao.pkg.qiao_mode.rules.wei_history"
+local WEIKUI = "ziqiao__skill_wei011_1"
+local QIANGXI = "ziqiao__skill_wei012_1"
+local QIANGXI_OPT_DISCARD = "#ziqiao__skill_wei012_1-discard"
+local QUHU = "ziqiao__skill_wei013_1"
+local H = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wei_history"
 
 local DEFAULT_KINGDOMS = { "wei", "wei", "wei", "wei", "wei", "wei", "wei", "wei" }
 
@@ -78,8 +78,8 @@ local function initializeGenerals(room)
       local kingdom = DEFAULT_KINGDOMS[i] or "wei"
       pl:revealGeneral(false, true)
       pl:revealGeneral(true, true)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_2", true, true, false, false, false)
-      room:changeHero(pl, "qiao_test__" .. kingdom .. "_1", true, false, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_2", true, true, false, false, false)
+      room:changeHero(pl, "ziqiao_test__" .. kingdom .. "_1", true, false, false, false, false)
       pl.kingdom = kingdom
       room:setPlayerProperty(pl, "kingdom", kingdom)
       room:setPlayerMark(pl, "__heg_general", pl.general)
@@ -97,8 +97,8 @@ end
 
 --- 记录真实 CardUseFinished，不替换使用流程。
 local function installUseProbe(uses)
-  local key = "__qiao_wei_active_use_probe"
-  local skel = fk.CreateSkill { name = "#qiao_wei_active_use_probe" }
+  local key = "__ziqiao_wei_active_use_probe"
+  local skel = fk.CreateSkill { name = "#ziqiao_wei_active_use_probe" }
   skel:addEffect(fk.CardUseFinished, {
     global = true,
     can_refresh = function(self, event, target, player, data)
@@ -122,14 +122,14 @@ local function installUseProbe(uses)
 end
 
 local function prepare()
-  local room = support.initQiaoRoom()
+  local room = support.initZiqiaoRoom()
   initializeGenerals(room)
   return room
 end
 
-Testqiao_wei_active = { setup = prepare, tearDown = support.clearRoom }
+Testziqiao_wei_active = { setup = prepare, tearDown = support.clearRoom }
 
-function Testqiao_wei_active:testChangquRecorderInstalledAndClientVisible()
+function Testziqiao_wei_active:testChangquRecorderInstalledAndClientVisible()
   local p1, p2 = p(1), p(2)
   lu.assertTrue(room():hasSkill(H.HISTORY_SKILL))
   lu.assertTrue(room():hasSkill(H.WEIKUI_DISTANCE_SKILL))
@@ -142,27 +142,27 @@ function Testqiao_wei_active:testChangquRecorderInstalledAndClientVisible()
   lu.assertEquals(p1:getTableMark(H.MARK), {})
 end
 
-function Testqiao_wei_active:testQiangxiPaysHpAndDamagesOncePerTargetPerPhase()
+function Testziqiao_wei_active:testQiangxiPaysHpAndDamagesOncePerTargetPerPhase()
   local p1, p2 = p(1), p(2)
   grant(p1, QIANGXI)
   clearCards(p1)
   setPlayPhase(p1)
   inRoom(function() p1.hp = p1.maxHp; p2.hp = p2.maxHp end)
   local before = p2.hp
-  activate(p1, QIANGXI, { p2 }, "#qiao__skill_wei012_1-hp")
+  activate(p1, QIANGXI, { p2 }, "#ziqiao__skill_wei012_1-hp")
   lu.assertEquals(p1.hp, p1.maxHp - 1)
   lu.assertEquals(p2.hp, before - 1)
-  lu.assertTrue(table.contains(p1:getTableMark("qiao__skill_wei012_1-targets-phase"), p2.id))
+  lu.assertTrue(table.contains(p1:getTableMark("ziqiao__skill_wei012_1-targets-phase"), p2.id))
 end
 
-function Testqiao_wei_active:testQiangxiDiscardHandWeaponPaysOnce()
+function Testziqiao_wei_active:testQiangxiDiscardHandWeaponPaysOnce()
   local p1, p2 = p(1), p(2)
   grant(p1, QIANGXI)
   clearCards(p1)
   clearCards(p2)
   -- 两张手牌武器，确保走真实选牌请求而不是 askToDiscard 的自动全弃分支。
-  local first = give(p1, "qiao__axe", Card.Spade, 5)
-  local second = give(p1, "qiao__axe", Card.Diamond, 5)
+  local first = give(p1, "ziqiao__axe", Card.Spade, 5)
+  local second = give(p1, "ziqiao__axe", Card.Diamond, 5)
   setPlayPhase(p1)
   inRoom(function() p1.hp = p1.maxHp; p2.hp = p2.maxHp end)
 
@@ -185,17 +185,17 @@ function Testqiao_wei_active:testQiangxiDiscardHandWeaponPaysOnce()
   lu.assertEquals(room():getCardArea(first), Card.DiscardPile)
   lu.assertEquals(moved, 1, "武器只应实际移动一次")
   lu.assertTrue(table.contains(p1:getCardIds("h"), second))
-  lu.assertTrue(table.contains(p1:getTableMark("qiao__skill_wei012_1-targets-phase"), p2.id))
+  lu.assertTrue(table.contains(p1:getTableMark("ziqiao__skill_wei012_1-targets-phase"), p2.id))
 end
 
 -- 强袭的第一步只选目标。主动技默认允许选牌（上限 999）；若第一步不声明零选牌，
 -- 真实客户端会把可选的装备展开到手牌区（看起来像装备被虚拟移入手中）。
-function Testqiao_wei_active:testQiangxiFirstStepSelectsNoCards()
+function Testziqiao_wei_active:testQiangxiFirstStepSelectsNoCards()
   local p1 = p(1)
   grant(p1, QIANGXI)
   clearCards(p1)
-  local handWeapon = give(p1, "qiao__axe", Card.Spade, 5)
-  local equipWeapon = equip(p1, "qiao__axe", Card.Diamond, 5)
+  local handWeapon = give(p1, "ziqiao__axe", Card.Spade, 5)
+  local equipWeapon = equip(p1, "ziqiao__axe", Card.Diamond, 5)
   setPlayPhase(p1)
 
   client_room.run(room(), function(clients)
@@ -217,14 +217,14 @@ function Testqiao_wei_active:testQiangxiFirstStepSelectsNoCards()
   end)
 end
 
-function Testqiao_wei_active:testQiangxiDiscardEquippedWeaponPaysOnce()
+function Testziqiao_wei_active:testQiangxiDiscardEquippedWeaponPaysOnce()
   local p1, p2 = p(1), p(2)
   grant(p1, QIANGXI)
   clearCards(p1)
   clearCards(p2)
   -- 另一张手牌武器确保进入真实选牌请求，本次支付选择装备区的武器。
-  give(p1, "qiao__axe", Card.Spade, 5)
-  local equipped = equip(p1, "qiao__axe", Card.Diamond, 5)
+  give(p1, "ziqiao__axe", Card.Spade, 5)
+  local equipped = equip(p1, "ziqiao__axe", Card.Diamond, 5)
   setPlayPhase(p1)
   inRoom(function() p1.hp = p1.maxHp; p2.hp = p2.maxHp end)
 
@@ -247,7 +247,7 @@ function Testqiao_wei_active:testQiangxiDiscardEquippedWeaponPaysOnce()
   lu.assertEquals(moved, 1, "装备区武器只应实际移动一次")
 end
 
-function Testqiao_wei_active:testWeikuiRejectsEmptyHand()
+function Testziqiao_wei_active:testWeikuiRejectsEmptyHand()
   local owner, to = p(1), p(2)
   grant(owner, WEIKUI)
   clearCards(to)
@@ -255,13 +255,13 @@ function Testqiao_wei_active:testWeikuiRejectsEmptyHand()
   lu.assertFalse(Fk.skills[WEIKUI]:targetFilter(owner, to, {}, {}))
 end
 
-function Testqiao_wei_active:testWeikuiDiscardsWithoutJink()
+function Testziqiao_wei_active:testWeikuiDiscardsWithoutJink()
   local p1, p2 = p(1), p(2)
   grant(p1, WEIKUI)
   clearCards(p1)
   clearCards(p2)
-  local first = give(p2, "qiao__slash")
-  local kept = give(p2, "qiao__slash")
+  local first = give(p2, "ziqiao__slash")
+  local kept = give(p2, "ziqiao__slash")
   prohibitDiscard(room(), p2, first)
   setPlayPhase(p1)
   inRoom(function() p1.hp = p1.maxHp end)
@@ -274,7 +274,7 @@ function Testqiao_wei_active:testWeikuiDiscardsWithoutJink()
     lu.assertEquals(payload.max, 1)
     return false
   end)
-  FkTest.setNextReplies(p1, { { cards = { first }, choice = "#qiao__skill_wei011_1-discard" } })
+  FkTest.setNextReplies(p1, { { cards = { first }, choice = "#ziqiao__skill_wei011_1-discard" } })
   local beforeHp, beforeHand = p1.hp, #p2:getCardIds("h")
   activate(p1, WEIKUI, { p2 })
   lu.assertEquals(panelRequests, 1)
@@ -284,12 +284,12 @@ function Testqiao_wei_active:testWeikuiDiscardsWithoutJink()
   lu.assertEquals(#p2:getCardIds("h"), beforeHand - 1)
 end
 
-function Testqiao_wei_active:testWeikuiJinkBranchUsesRealSlash()
+function Testziqiao_wei_active:testWeikuiJinkBranchUsesRealSlash()
   local p1, p2 = p(1), p(2)
   grant(p1, WEIKUI)
   clearCards(p1)
   clearCards(p2)
-  local jink = give(p2, "qiao__jink", Card.Heart, 2)
+  local jink = give(p2, "ziqiao__jink", Card.Heart, 2)
   setPlayPhase(p1)
   inRoom(function() p1.hp = p1.maxHp; p2.hp = p2.maxHp end)
 
@@ -328,13 +328,13 @@ function Testqiao_wei_active:testWeikuiJinkBranchUsesRealSlash()
   lu.assertEquals(uses[1].card.trueName, "slash")
 end
 
-function Testqiao_wei_active:testQuhuTieUsesRealSlash()
+function Testziqiao_wei_active:testQuhuTieUsesRealSlash()
   local p1, p2 = p(1), p(2)
   grant(p1, QUHU)
   clearCards(p1)
   clearCards(p2)
-  local p1card = give(p1, "qiao__slash", Card.Spade, 5)
-  local p2card = give(p2, "qiao__slash", Card.Heart, 5)
+  local p1card = give(p1, "ziqiao__slash", Card.Spade, 5)
+  local p2card = give(p2, "ziqiao__slash", Card.Heart, 5)
   setPlayPhase(p1)
   inRoom(function() p1.hp = 2; p2.hp = 3 end)
 
@@ -361,13 +361,13 @@ function Testqiao_wei_active:testQuhuTieUsesRealSlash()
   lu.assertEquals(uses[1].card.trueName, "slash")
 end
 
-function Testqiao_wei_active:testQuhuWinDealsDamageFromOpponent()
+function Testziqiao_wei_active:testQuhuWinDealsDamageFromOpponent()
   local p1, p2, p3 = p(1), p(2), p(3)
   grant(p1, QUHU)
   clearCards(p1)
   clearCards(p2)
-  give(p1, "qiao__slash", Card.Spade, 7)
-  give(p2, "qiao__jink", Card.Heart, 2)
+  give(p1, "ziqiao__slash", Card.Spade, 7)
+  give(p2, "ziqiao__jink", Card.Heart, 2)
   setPlayPhase(p1)
   inRoom(function() p1.hp = 2; p2.hp = 3; p3.hp = p3.maxHp end)
 
@@ -383,4 +383,4 @@ function Testqiao_wei_active:testQuhuWinDealsDamageFromOpponent()
   lu.assertEquals(p2.hp, 3)
 end
 
-return { name = "qiao_wei_active" }
+return { name = "ziqiao_wei_active" }

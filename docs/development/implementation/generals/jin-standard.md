@@ -22,7 +22,7 @@
 | JIN015 | [石苞](standard/jin015.md) | [前驱](standard/jin015.md#jin015-1) |
 | JIN016 | [张华](standard/jin016.md) | [复礼](standard/jin016.md#jin016-1)、[风物](standard/jin016.md#jin016-2) |
 
-运行时武将 ID 采用 `qiao_heg__` 前缀，例如 `qiao_heg__jin001`。除应期外，各技能源码为 `pkg/qiao_generals/skills/skill_jin编号_顺序.lua`。应期共用 `qiao__skill_wei002_3`。
+运行时武将 ID 采用 `ziqiao_heg__` 前缀，例如 `ziqiao_heg__jin001`。除应期外，各技能源码为 `pkg/ziqiao_generals/skills/skill_jin编号_顺序.lua`。应期共用 `ziqiao__skill_wei002_3`。
 
 ## 2. 关联翼从
 
@@ -30,9 +30,9 @@
 
 ## 3. 接线
 
-晋新增技能及两翼从均在骨架上设置 `qiaoImplemented = true`，加载断言核对实际 effect。既有司马炎保留白名单；应期共用魏技能。
+晋新增技能及两翼从均在骨架上设置 `ziqiaoImplemented = true`，加载断言核对实际 effect。既有司马炎保留白名单；应期共用魏技能。
 
-`mode.lua` 正式注册 `qiao__jin_resources_rule`（泰然及限定技事实）、`qiao__jin_deck_rule`（权变已建立禁用）、`qiao__jin_information_rule`（昭然持续可见）、`qiao__jin_adaptation_rule`（本次用牌雷伤）、`qiao__jin_sources_rule`（复礼承诺与花色禁用）。柔克、克清的持续监听按需安装在房间中；扼绝复用单技能失去入口及交换来源过滤，保留将牌失技状态。正式卡包依锁定应变参考登记冰伤属性，真实冰伤重置有定向回归。
+`mode.lua` 正式注册 `ziqiao__jin_resources_rule`（泰然及限定技事实）、`ziqiao__jin_deck_rule`（权变已建立禁用）、`ziqiao__jin_information_rule`（昭然持续可见）、`ziqiao__jin_adaptation_rule`（本次用牌雷伤）、`ziqiao__jin_sources_rule`（复礼承诺与花色禁用）。柔克、克清的持续监听按需安装在房间中；扼绝复用单技能失去入口及交换来源过滤，保留将牌失技状态。正式卡包依锁定应变参考登记冰伤属性，真实冰伤重置有定向回归。
 
 默认 `tests/all.lua` 接入八套新增晋专项：`jin_basic`、`jin_resources`、`jin_deck`、`jin_information`、`jin_reactive`、`jin_adaptation`、`jin_chain`、`jin_sources`。原 `jin001_simayan` 与 `wei_pair_hp` 覆盖继续复用。
 
