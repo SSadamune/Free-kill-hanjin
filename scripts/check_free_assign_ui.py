@@ -80,7 +80,10 @@ QtObject {
     if (code === 'json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_overview").zhenshiRanks())')
       return "{}";
     if (code.startsWith('json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_metadata").detail('))
-      return code.includes("ziqiao_heg__ys006") ? JSON.stringify({ credits: { normal: {}, guest: {} } }) : "null";
+      return code.includes("ziqiao_heg__ys006") ? JSON.stringify({
+        credits: { normal: {title:"普通称号"}, guest: {title:"客将称号"}, designer:"示例设计" },
+        lines: [{kind:"技能", owner:"任我", text:"示例台词".repeat(100)}]
+      }) : "null";
     if (code.startsWith("Fk.generals[") && code.endsWith(".ziqiaoKingdoms)")) {
       if (code.includes('Fk.generals["ziqiao_heg__weishujin028"]'))
         return '["wei","shu","jin"]'
@@ -395,7 +398,23 @@ Item {
     clip: true
     interactive: false
     Loader { active: SwipeView.isCurrentItem }
-    Loader { active: SwipeView.isCurrentItem; sourceComponent: Flickable {} }
+    Loader {
+      active: SwipeView.isCurrentItem
+      sourceComponent: Flickable {
+        contentHeight: grid.implicitHeight
+        GridLayout {
+          id: grid
+          width: parent.width
+          columns: 2
+          Rectangle { visible: detail.general === "other"; ColumnLayout {} }
+        }
+        Text { text: "该武将暂无配音台词" }
+      }
+    }
+    Loader {
+      active: SwipeView.isCurrentItem
+      sourceComponent: Flickable { property var profileKvs: [] }
+    }
   }
 }
 """,
@@ -461,6 +480,19 @@ Window {
     overview.standardGrid.itemAtIndex(0).clicked();
   }
 
+  function selectDetailTab(index, dark) {
+    Config.darkMode = dark;
+    overviewLoader.item.detailTabs.currentIndex = index;
+  }
+  function checkTranscript() {
+    const page = overviewLoader.item.audioPage;
+    const body = find(page, child => child.objectName === "ziqiaoGeneralTranscript");
+    const empty = find(page, child => child.text === "该武将暂无配音台词");
+    return body?.visible && !empty.visible && body.width >= page.width - 10
+      && body.text.includes("示例台词") && body.text.includes("示例设计")
+      && page.contentHeight > page.height && body.color.r > 0.8;
+  }
+  function profileTitle() { return overviewLoader.item.statsPage.profileKvs[1][1] }
   function overviewSkillsVisible() {
     const overview = overviewLoader.item;
     const tabs = overview.detailTabs;
@@ -1089,6 +1121,18 @@ def main():
                 if ("任我客将版" if show_guests else "任我普通版") not in text:
                     fail(f"Wrong Renwo description for {initial=}, guest preview={show_guests}: {text!r}")
         print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")
+        scene.selectDetailTab(1, True)
+        QTest.qWait(150)
+        if not scene.checkTranscript():
+            fail("Missing full-width transcript or unreadable dark theme")
+        for guest, title in ((False, "普通称号"), (True, "客将称号")):
+            scene.selectDetailTab(0, False)
+            scene.overviewLinkTitle("ziqiao_heg__ys006", guest)
+            scene.selectDetailTab(2, False)
+            QTest.qWait(100)
+            if scene.profileTitle() != title:
+                fail("Profile title does not match the artwork")
+        print("PASS: full-width transcript, dark theme and guest profile")
 
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")

@@ -2,20 +2,20 @@
 .pragma library
 .import "SkillReferenceLinks.js" as Links
 
-// The native column is only 150 pixels wide. Keep the scoped credits on
-// the scrollable transcript page, including both faces of dual-art cards.
-function summary(info, guest, packageName, title, hidden, tr) {
+function profile(info, guest, packageName, title, hidden, tr) {
   const face = (guest && info.guest) || info.normal;
-  const rows = [Links.escapeText(tr(packageName))];
-  function add(label, value) {
-    if (value) rows.push(tr(label) + "：" + Links.escapeText(value));
-  }
-  add("Title", face?.title || title);
-  add("Designer", info.designer);
-  add("Voice Actor", info.cv);
-  add("Illustrator", face?.printedArtist || face?.illustrator);
-  if (hidden) rows.push('<font color="grey">' + tr("Hidden General") + '</font>');
-  return rows.join("<br>");
+  return [
+    ["扩展包", tr(packageName) + (hidden ? " · " + tr("Hidden General") : "")],
+    [tr("Title"), face?.title || title],
+    [tr("Designer"), info.designer],
+    [tr("Voice Actor"), info.cv],
+    [tr("Illustrator"), face?.printedArtist || face?.illustrator],
+  ].filter(row => row[1]);
+}
+
+function summary(profile) {
+  return profile.map(([label, value], index) =>
+    (index ? Links.escapeText(label) + "：" : "") + Links.escapeText(value)).join("<br>");
 }
 
 function section(label) {
@@ -94,7 +94,7 @@ function lines(entries) {
   return html;
 }
 
-function transcript(detail, guest) {
+function transcript(detail, guest, dark) {
   let html = lines(detail.lines);
   for (const wing of detail.retinues ?? []) {
     html += lines(wing.lines);
@@ -103,5 +103,8 @@ function transcript(detail, guest) {
     if (rows.length) html += "<br>" + rows.join("<br>");
   }
   if (!html) html = '<p><font color="#696969">专栏未收录文字台词</font></p>';
-  return html + credits(detail.credits, guest);
+  html += credits(detail.credits, guest);
+  return dark ? html.replace(/color="#814822"/g, 'color="#ffd39a"')
+    .replace(/color="#655947"/g, 'color="#e1d5c1"')
+    .replace(/color="#696969"/g, 'color="#c5c5cf"') : html;
 }

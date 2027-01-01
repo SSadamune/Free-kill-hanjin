@@ -22,8 +22,12 @@ GeneralsOverview {
   readonly property alias detailTabs: details.tabs
   readonly property Loader skillLoader: detailTabs?.itemAt(0) ?? null
   readonly property Flickable audioPage: detailTabs?.itemAt(1)?.item ?? null
-  readonly property var audioLayout: SkillLinks.findChild(audioPage?.contentItem,
-    child => child instanceof ColumnLayout)
+  // 只取台词页最外层布局。外置核心每个播放按钮里也有 ColumnLayout。
+  readonly property Item audioLayout: audioPage?.contentItem.children.find(child =>
+    child instanceof ColumnLayout || child instanceof GridLayout) ?? null
+  readonly property Flickable statsPage: detailTabs?.itemAt(2)?.item ?? null
+  readonly property color detailInk: detailPage?.cardInkColor ?? Config.inkColor
+    ?? (Config.darkMode ? "#f4f4f5" : "#292620")
   readonly property var detailColumn: detailPage?.children.find(item => item instanceof ColumnLayout
     && item.children.some(child => child instanceof Components.GeneralCardItem))
   readonly property var summaryText: detailColumn?.children.find(item => item instanceof Text) ?? null
@@ -135,18 +139,46 @@ GeneralsOverview {
     if (metadata && audioPage) audioPage.contentY = 0;
   }
 
+  readonly property var profile: {
+    if (!metadata) return [];
+    const data = Ltk.getGeneralData(detailName);
+    const key = "#" + detailName;
+    const title = Lua.tr(key);
+    return Credits.profile(metadata.credits, guestFace, data.package,
+      title === key ? "" : title, data.hidden, key => Lua.tr(key));
+  }
+
   Binding {
     target: overview.summaryText
     property: "text"
     when: !!overview.summaryText && !!overview.metadata
-    value: {
-      if (!overview.metadata) return "";
-      const data = Ltk.getGeneralData(overview.detailName);
-      const key = "#" + overview.detailName;
-      const title = Lua.tr(key);
-      return Credits.summary(overview.metadata.credits, overview.guestFace, data.package,
-        title === key ? "" : title, data.hidden, key => Lua.tr(key));
+    value: Credits.summary(overview.profile)
+  }
+
+  // 0.5.28 将原左栏移到数据页，切将时原生 update() 会重建该页。
+  onStatsPageChanged: Qt.callLater(refreshProfile)
+  onProfileChanged: Qt.callLater(refreshProfile)
+  function refreshProfile() {
+    if (!statsPage || !profile.length) return;
+    if ("profileKvs" in statsPage) {
+      statsPage.profileKvs = profile;
+    } else if (typeof statsPage.generalCredits === "function") {
+      // 内置核心将署名和战绩放在同一富文本内，只替换开头的署名段。
+      const body = statsPage.contentItem.children.find(child => child instanceof TextEdit);
+      if (!body) return;
+      const end = body.getText(0, body.length).indexOf("技能描述全字符数");
+      if (end < 0) return;
+      body.remove(0, end);
+      body.insert(0, Credits.summary(profile) + "<br><br>");
     }
+  }
+
+  Binding {
+    target: overview.audioPage?.contentItem.children.find(child =>
+      child instanceof Text && child.text === "该武将暂无配音台词") ?? null
+    property: "visible"
+    when: !!target && !!overview.metadata && !!overview.audioLayout
+    value: false
   }
 
   // The native tab only creates play buttons for real sound files. Append
@@ -157,6 +189,7 @@ GeneralsOverview {
     visible: !!parent
     Layout.fillWidth: true
     Layout.minimumWidth: 0
+    Layout.columnSpan: parent instanceof GridLayout ? parent.columns : 1
     Layout.preferredWidth: 1
     Layout.preferredHeight: implicitHeight + 10
     readOnly: true
@@ -164,8 +197,8 @@ GeneralsOverview {
     wrapMode: TextEdit.Wrap
     textFormat: TextEdit.RichText
     font.pixelSize: 17
-    color: "#292620"
-    text: parent && overview.metadata ? Credits.transcript(overview.metadata, overview.guestFace) : ""
+    color: overview.detailInk
+    text: parent && overview.metadata ? Credits.transcript(overview.metadata, overview.guestFace, Config.darkMode) : ""
   }
 
   GeneralCardPresentation {
@@ -198,8 +231,8 @@ GeneralsOverview {
         x: 2
         active: visible && overview.visible && overview.generalDetailPopup.visible
         referenceKey: overview.detailPage?.general ?? ""
-        textColor: "#292620"
-        darkBackground: false
+        textColor: overview.detailInk
+        darkBackground: Config.darkMode
         rootText: (catalog, theme) => {
           const name = skillPane.referenceKey;
           if (!name) return "";
