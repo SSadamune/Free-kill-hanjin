@@ -37,10 +37,15 @@ return function(suite, scenario, give, reply)
       local duel = give(room, actor, "ziqiao__duel")
       room.logic:trigger(fk.EventPhaseStart, actor, {phase = Player.Play})
       lu.assertEquals(player:getMark("ziqiao_yingyan_target-turn"), actor.id)
-      T.play(room, actor, duel, {victim})
-      lu.assertEquals(player:getHandcardNum(), 1)
+      -- 猜对时先摸牌，再结算【决斗】。随机摸到【无懈可击】会立即用于保护队友。
+      local reward = T.top(room, {{"ziqiao__jink", Card.Club, 2}})[1]
+      local seen = T.play(room, actor, duel, {victim})
+      lu.assertTrue(seen.ziqiao_yingyan[player.id])
+      lu.assertEquals(player:getCardIds("h"), {reward})
       local hidden = give(room, actor, "ziqiao__snatch")
-      T.play(room, actor, hidden, {player})
+      local unseen = T.play(room, actor, hidden, {player})
+      lu.assertEquals(player:getMark("ziqiao_yingyan_count-turn"), 2)
+      lu.assertNil((unseen.ziqiao_yingyan or {})[player.id])
       lu.assertEquals(player:getHandcardNum(), 0)
     end)
   end
