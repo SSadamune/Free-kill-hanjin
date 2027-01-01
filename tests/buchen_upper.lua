@@ -76,6 +76,21 @@ function Testqiao_buchen_upper:testLixiaCannotRevealAndOnlySettlesAnEarlierOppor
   end)
 end
 
+function Testqiao_buchen_upper:testLixiaCannotAskAnAbsentShixieBeforeReturn()
+  play("qunwu051", function(room, p, _, active)
+    room.current, active.phase = active, Player.Start
+    p:throwAllCards("e")
+    room.logic:trigger(fk.EventPhaseStart, active, {phase = Player.Start})
+    lu.assertEquals(p:getMark("qiao_lixia-turn"), active.id)
+    local removed = require "packages.qiao.pkg.qiao_mode.rules.removed_targets"
+    lu.assertTrue(removed.removeGroupForTurn(room, {p}))
+    T.withSkillRequests(room, lixia, {
+      askToSkillInvoke = function() error("移回前不能询问士燮") end,
+    }, function() room.logic:trigger(fk.TurnEnd, active, {}) end)
+    lu.assertFalse(p:isRemoved())
+  end)
+end
+
 function Testqiao_buchen_upper:testLixiaLogsTheActivePlayerAndNoDelayedDrawAfterDiscard()
   play("qunwu051", function(room, p, _, active)
     room.current, active.phase = active, Player.Start

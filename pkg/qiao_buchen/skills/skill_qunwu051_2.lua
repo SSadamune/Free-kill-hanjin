@@ -29,7 +29,8 @@ skill:addEffect(fk.TurnEnd, {
   -- 这里只兑现准备阶段的选择，不再进入 doCost/useSkill 或明置确认。
   is_delay_effect = true,
   can_trigger = function(self, event, target, player)
-    return target and not target.dead and not player.dead and player:getMark(mark) == target.id
+    return target and not target.dead and not player.dead and not player:isRemoved()
+      and player:getMark(mark) == target.id
   end,
   on_trigger = function(self, event, target, player)
     local room = player.room
