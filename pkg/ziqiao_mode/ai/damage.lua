@@ -79,7 +79,7 @@ local function modifiedAmount(ai, hits, player, amount, nature, options)
   return math.max(0, amount)
 end
 
-local function summarize(ai, hits, partner, forced)
+local function summarize(ai, hits, partner, forced, weighHidden)
   local result = { friends = 0, enemies = 0, unknown = 0, enemyDying = 0, unsafe = false, balance = 0 }
   result.positionChanges, result.positionBalance = {}, 0
   for player, hit in pairs(hits) do
@@ -92,7 +92,16 @@ local function summarize(ai, hits, partner, forced)
       local harm, dying = Health.harm(ai, player, hit.damage, hit.hpLoss, not not enemy)
       local reaction = not dying and Reactions.benefit(ai, player, hit.source, hit.damage, hit.card,
         friendly and 1 or (enemy and -1 or 0)) or 0
-      if dying and not enemy then
+      -- Only nullification prices hidden casualties by attitude. Keep the
+      -- conservative safety check for attacks and other damage forecasts.
+      local protection
+      if weighHidden and not friendly and not enemy and not Diplomacy.publicFaction(player) then
+        protection = math.max(0, ai:attitude(player))
+      end
+      if dying and protection ~= nil then
+        -- A chain incurs one danger penalty, at most the full ally penalty.
+        result.hiddenDanger = math.max(result.hiddenDanger or 0, math.min(1, protection))
+      elseif dying and not enemy then
         result.soleUnsafeTarget = not result.unsafe and player or nil
         result.unsafe = true
       end
@@ -111,7 +120,8 @@ local function summarize(ai, hits, partner, forced)
         result.balance = result.balance + loss
       else
         result.unknown = result.unknown + 1
-        result.balance = result.balance - harm - reaction
+        local loss = protection ~= nil and protection * (harm - reaction) or harm + reaction
+        result.balance = result.balance - loss
       end
     end
   end
@@ -220,7 +230,7 @@ function M.assess(ai, target, amount, nature, options)
     propagates = spread(ai, hits, chainedPlayers(ai.room), target, direct, nature, options)
   end
   local followup = damageFollowups(ai, options.source, hits)
-  local result = summarize(ai, hits, options.partner, options.forced)
+  local result = summarize(ai, hits, options.partner, options.forced, options.weighHidden)
   addReward(ai, result, options.source, followup)
   finishFollowups(ai, result, hits)
   result.direct, result.propagates = direct, propagates
@@ -379,7 +389,7 @@ end
 local unsafePenalty = 100
 
 function M.value(result)
-  return result.balance - (result.unsafe and unsafePenalty or 0)
+  return result.balance - unsafePenalty * (result.unsafe and 1 or result.hiddenDanger or 0)
 end
 
 function M.addPositionChanges(result, changes, scale)
@@ -402,7 +412,9 @@ function M.positionWithoutTarget(ai, result, target)
   local changes = {}
   local ownChange = M.addPositionChanges(result, changes, 1)
   changes[target] = nil
-  if result.soleUnsafeTarget == target then ownChange = ownChange + unsafePenalty end
+  if result.soleUnsafeTarget == target then
+    ownChange = ownChange + unsafePenalty * (1 - (result.hiddenDanger or 0))
+  end
   return Diplomacy.actionScore(ai, changes, ownChange)
 end
 
@@ -455,12 +467,12 @@ local function effectSource(ai, effect)
   return effect.from
 end
 
-function M.incoming(ai, effect, target)
+function M.incoming(ai, effect, target, weighHidden)
   local source = effectSource(ai, effect)
   target = target or ai.player
   local amount = M.cardAmount(effect.card, effect) + M.targetBonus(ai.room, effect.use or effect, target)
   return M.assess(ai, target, amount, M.cardNature(effect.card, effect), {
-    source = source, card = effect.card,
+    source = source, card = effect.card, weighHidden = weighHidden,
   }), source
 end
 
