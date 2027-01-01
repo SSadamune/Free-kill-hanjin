@@ -4,7 +4,7 @@
 
 ## 日常预演
 
-开发仓 PR、主线及发行流程开发分支会执行 [Validate distribution](../../.github/workflows/validate-release.yml)。普通预演只读公开发行仓，在临时 Git 仓构造快照，校验文件名与内容。它不推送、不上传 ZIP、不读取发布凭据。工作流合入默认分支后，可用 Actions 的 Run workflow 手动生成七天有效的测试附件。
+开发仓的 PR 和主线推送会执行 [Validate distribution](../../.github/workflows/validate-release.yml)。普通预演只读公开发行仓，在临时 Git 仓构造快照，校验文件名与内容。它不推送、不上传 ZIP、不读取发布凭据。工作流合入默认分支后，可用 Actions 的 Run workflow 手动生成七天有效的测试附件。
 
 在干净工作区中执行以下命令可以验证本地打包与同步。最后一步需要网络读取发行仓，永远不要在本地设置正式工作流的环境变量来模拟发布。
 

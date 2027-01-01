@@ -2,7 +2,7 @@ name: Validate distribution
 on:
   pull_request:
   push:
-    branches: [main, codex/release-infrastructure]
+    branches: [main]
     tags: ['v*.*.*-beta.*', 'v*.*.*-rc.*']
   workflow_dispatch:
   workflow_call:
