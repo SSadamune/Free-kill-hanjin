@@ -1,0 +1,58 @@
+name: Publish distribution
+on:
+  push:
+    tags: ['v*.*.*', '!v*.*.*-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hanjin-production
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: github.repository == 'SSadamune/Free-kill-hanjin' && github.event.created && vars.HANJIN_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/publish_release.py --check-source
+        env:
+          HANJIN_PUBLISH_ENABLED: ${{ vars.HANJIN_PUBLISH_ENABLED }}
+
+  validate:
+    needs: source
+    uses: ./.github/workflows/validate-release.yml
+
+  publish:
+    needs: validate
+    environment: hanjin-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rebuild and match the validated archive before requesting credentials
+        env:
+          EXPECTED_SHA256: ${{ needs.validate.outputs.zip_sha256 }}
+        run: |
+          python3 scripts/verify_release.py
+          echo "$EXPECTED_SHA256  .dev/release/preview.zip" | sha256sum --check
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: ${{ vars.HANJIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HANJIN_APP_PRIVATE_KEY }}
+          owner: SSadamune
+          repositories: ziqiao_hanjin
+          permission-contents: write
+      - name: Append the distribution commit, verify assets and publish
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          HANJIN_PUBLISH_ENABLED: ${{ vars.HANJIN_PUBLISH_ENABLED }}
+        run: python3 scripts/publish_release.py --publish
