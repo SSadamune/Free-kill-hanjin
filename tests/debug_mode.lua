@@ -287,7 +287,8 @@ end
 
 local Skip = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.prompt_skip"
 local function toggle(p, name, muted, target)
-  return p.room.callbacks[Skip.BUTTON_COMMAND](p.room, p.id, {
+  local callbacks = p.room.client_callbacks or p.room.callbacks
+  return callbacks[Skip.BUTTON_COMMAND](p.room, p.id, {
     tostring(p.id), Skip.BUTTON_COMMAND, name, tostring(muted), tostring((target or p).id),
   })
 end

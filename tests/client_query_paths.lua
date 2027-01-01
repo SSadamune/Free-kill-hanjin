@@ -1471,9 +1471,10 @@ function Testziqiao_client_query_paths:testPromptSkipPublicApiClientOfferStatusA
         target._splayer.waitForReply = function(self, timeout)
           askSeen = true
           if viaCallback then
-            accepted = server.callbacks[PromptSkip.COMMAND](server, target.id, {
+            local callbacks = server.client_callbacks or server.callbacks
+            accepted = callbacks[PromptSkip.COMMAND](server, target.id, {
               tostring(target.id), PromptSkip.COMMAND, skipId, "true",
-            }) ~= false
+            })
           else
             accepted = PromptSkip.handlePushRequest(server, target.id, {
               tostring(target.id), PromptSkip.COMMAND, skipId, "true",

@@ -489,6 +489,7 @@ function Testziqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAn
     end
 
     local askCount = 0
+    local callbacks = room.client_callbacks or room.callbacks
     local firstOffer, ownResumeBadge, otherSawBadge, ownSnapshotMark, otherSnapshotMark
     local usedTimesAfterResume
 
@@ -502,9 +503,9 @@ function Testziqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAn
           if askCount == 1 then
             firstOffer = PromptSkip.matchInvoke(cd, params.skill_name, params.prompt)
             -- 模拟点击底部「不再询问」按钮：在真实活跃询问中先发 PushRequest 再取消本次询问
-            lu.assertTrue(room.callbacks[PromptSkip.COMMAND](room, cd.id, {
+            lu.assertTrue(callbacks[PromptSkip.COMMAND](room, cd.id, {
               tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "true",
-            }) ~= false)
+            }))
             ownResumeBadge = table.find(SkillStatus.forPlayer(cd, true), function(st) return st.id == PromptSkip.SETTINGS end)
             otherSawBadge = table.find(SkillStatus.forPlayer(cd, false), function(st) return st.id == PromptSkip.SETTINGS end)
             local snapSelf = room:serialize(cd)
@@ -529,7 +530,7 @@ function Testziqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAn
       if ev == fk.CardUseFinished and not refreshOnly and target == cd and data.card == dism then
         -- 过河拆桥结算后：此时已静默跳过顺手与拆桥，模拟在「交互设置」中取消勾选
         lu.assertEquals(askCount, 1, "静音期间顺手与拆桥不得再弹出往烈询问")
-        room.callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false" })
+        callbacks[PromptSkip.COMMAND](room, cd.id, { tostring(cd.id), PromptSkip.COMMAND, WANGLIE, "false" })
         usedTimesAfterResume = cd:usedSkillTimes(WANGLIE, Player.HistoryPhase)
       end
       return r1, r2
@@ -569,7 +570,7 @@ function Testziqiao_sp_batch05:testShu067ChendaoWangliePromptSkipResumePrivacyAn
 
     -- 2. 从技能栏提前关闭，跨阶段和回合保留。普通询问通道仍拒绝迟到点击。
     local function button(sender, target, value, skillName)
-      return room.callbacks[PromptSkip.BUTTON_COMMAND](room, sender.id, {
+      return callbacks[PromptSkip.BUTTON_COMMAND](room, sender.id, {
         tostring(sender.id), PromptSkip.BUTTON_COMMAND, skillName or WANGLIE, value, tostring(target.id),
       })
     end

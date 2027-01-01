@@ -488,10 +488,9 @@ function M.installServer(room)
   installSnapshotFilter(room)
   installControlSync()
 
-  room:addCallback(M.BUTTON_COMMAND, M.handleButtonRequest)
-  room:addCallback(M.COMMAND, function(self, senderId, data)
-    M.handlePushRequest(self, senderId, data)
-  end)
+  -- 两个命令均由房间界面的 PushRequest 发起。分离客户端回调的核心要求显式开放。
+  room:addCallback(M.BUTTON_COMMAND, M.handleButtonRequest, true)
+  room:addCallback(M.COMMAND, M.handlePushRequest, true)
 
   local askInvoke = room.askToSkillInvoke
   function room:askToSkillInvoke(player, params)
