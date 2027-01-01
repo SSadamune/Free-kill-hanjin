@@ -119,9 +119,9 @@ def visible_items(root):
             yield from visible_items(child)
 
 
-def install_card_fixture(engine, directory):
+def install_card_fixture(engine, directory, *, core=None):
     """Load the engine's card renderer and return the core QML directory."""
-    core = qml_core(RUNTIME)
+    core = core or qml_core(RUNTIME)
     originals = {
         "LunarLtk/Components": ("CardItem",),
         "LunarLtk/Models": ("CardModel",),

@@ -212,9 +212,21 @@ Room {
 
   function decorateArrangeCards() {
     const model = popupItem?.dataModel;
+    if (typeof model?.prompt === "string" && model.prompt.startsWith("#ziqiao-yunzhuan:")) {
+      // 〖运转〗走原生选牌框，只显示实体牌标记，不添加按牌名判重的竖排字。
+      showQianMarks(popupItem);
+      return;
+    }
     if (!model || !model.origCards) return;
     const dict = model.cardModels ?? {};
     for (const key in dict) ziqiaoDecorateCard(dict[key]);
+  }
+
+  function showQianMarks(item) {
+    for (const child of item.children) {
+      if (child instanceof LtkComponents.CardItem) child.markVisible = true;
+      else showQianMarks(child);
+    }
   }
 
   function decorateProcessingCards() {
@@ -870,6 +882,8 @@ Room {
   // 原生 SetCardMark 更新手牌和处理区。装备槽有自己的 CardModel。
   function setCardMark(sender, data) {
     const [id, mark, value] = data;
+    if (mark === "@@ziqiao_qiuqian-turn" && room.infoPopup.item instanceof QianPile)
+      room.requestSkillStatusRefresh();
     // 卜算等私密结算会把牌临时放进处理区。处理区中的牌在本次移动里只
     // 对卜算者可见，不能因为一次标记更新就让 refreshData() 按“区域”
     // 重算 known，否则会把暗牌牌面刷成公开。标记照常更新，牌面数据也

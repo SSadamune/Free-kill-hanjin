@@ -5,7 +5,7 @@ local Markers = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.marker_car
 local run, ask = "ziqiao__skill_shu056_1", "ziqiao__skill_shu056_2"
 local pile, general = "$ziqiao_qian", "ziqiao_heg__shu056"
 
-local function checkPanel(room, p, shown)
+local function checkPanel(room, p, shown, shownId)
   local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
   __dofile("../../../tests/support/client_room.lua").run(room, function(players)
     local client = Client:new(ClientInstance.client)
@@ -16,7 +16,10 @@ local function checkPanel(room, p, shown)
       local cards = client:qianCardsForDisplay(p.id)
       lu.assertEquals(#cards, #p:getPile(pile))
       for i, id in ipairs(p:getPile(pile)) do
-        lu.assertEquals(cards[i], { id = id, shown = shown and Fk:getCardById(id, true).trueName == "slash" })
+        lu.assertEquals(cards[i], {
+          id = id, shown = shown and Fk:getCardById(id, true).trueName == "slash",
+          shownThisTurn = id == shownId,
+        })
       end
       if shown then
         local refreshed
@@ -103,7 +106,7 @@ function Testziqiao_miaoxian_zhouqun:testSameSlashNameSeparateDisplayAndNormalUs
     lu.assertEquals({ #p:getPile(pile), fire:getMark("@@ziqiao_qiuqian-turn"), thunder:getMark("@@ziqiao_qiuqian-turn") },
       { 4, 1, 0 }) -- 火杀造成伤害，再依运转补一张。
     lu.assertTrue(table.contains(p:getPile(pile), fire.id))
-    checkPanel(room, p, true)
+    checkPanel(room, p, true, fire.id)
     lu.assertEquals({ a.hp, p:usedCardTimes("slash", Player.HistoryPhase) }, { hp - 1, 1 })
     room:clearHistory(Player.HistoryTurn)
     lu.assertEquals(fire:getMark("@@ziqiao_qiuqian-turn"), 0)

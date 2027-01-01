@@ -621,7 +621,12 @@ function ZiqiaoClient:qianCardsForDisplay(holderId)
   for _, id in ipairs(holder:getPile("$ziqiao_qian")) do
     if Self:cardVisible(id) then
       local card = Fk:getCardById(id, true)
-      if card then table.insert(cards, { id = id, shown = table.contains(seen, card.trueName) }) end
+      if card then
+        table.insert(cards, {
+          id = id, shown = table.contains(seen, card.trueName),
+          shownThisTurn = card:getMark("@@ziqiao_qiuqian-turn") ~= 0,
+        })
+      end
     end
   end
   return cards
