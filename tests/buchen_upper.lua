@@ -25,6 +25,81 @@ local function give(room, p, name, suit)
   return card
 end
 
+local lixia = "qiao__skill_qunwu051_2"
+
+function Testqiao_buchen_upper:testLixiaCannotRevealAndOnlySettlesAnEarlierOpportunity()
+  play("qunwu051", function(room, p, _, active)
+    local prelight = require "packages.qiao.pkg.qiao_mode.rules.skill_prelight"
+    lu.assertFalse(prelight.canPrelight(lixia))
+    room.current, active.phase = active, Player.Start
+    local function start()
+      room.logic:trigger(fk.EventPhaseStart, active, { phase = Player.Start })
+    end
+    local function finish()
+      room.logic:trigger(fk.TurnEnd, active, {})
+    end
+    local asked, effects = 0, 0
+    local use = room.useSkill
+    function room:useSkill(who, skill, ...)
+      if skill:getSkeleton().name == lixia then effects = effects + 1 end
+      return use(self, who, skill, ...)
+    end
+    local equip = give(room, p, "qinggang_sword")
+    room:moveCardTo(equip, Card.PlayerEquip, p, fk.ReasonJustMove)
+    T.withSkillRequests(room, lixia, {
+      askToSkillInvoke = function(_, who, params)
+        asked = asked + 1
+        if who == active then return false end
+        lu.assertIs(who, p)
+        lu.assertEquals(params.prompt, "#qiao_lixia-draw::" .. active.id)
+        return true
+      end,
+    }, function()
+      p:hideGeneral(false)
+      p:prelightSkill(lixia, true)
+      lu.assertFalse(p:hasSkill(lixia))
+      start()
+      lu.assertEquals(p.general, "anjiang")
+      p:revealGeneral(false)
+      finish()
+      lu.assertEquals(asked, 0)
+      start()
+      lu.assertEquals(asked, 1)
+      p:hideGeneral(false)
+      local a, b = p:getHandcardNum(), active:getHandcardNum()
+      finish()
+      lu.assertEquals(p.general, "anjiang")
+      lu.assertEquals({p:getHandcardNum(), active:getHandcardNum()}, {a+1, b+1})
+      lu.assertEquals({asked, effects, p:getMark("qiao_lixia-turn")}, {2, 0, 0})
+    end)
+    room.useSkill = use
+  end)
+end
+
+function Testqiao_buchen_upper:testLixiaLogsTheActivePlayerAndNoDelayedDrawAfterDiscard()
+  play("qunwu051", function(room, p, _, active)
+    room.current, active.phase = active, Player.Start
+    local equip = give(room, p, "qinggang_sword")
+    room:moveCardTo(equip, Card.PlayerEquip, p, fk.ReasonJustMove)
+    local hp, logs, send = active.hp, {}, room.sendLog
+    function room:sendLog(log)
+      if log.arg == lixia and log.type:startsWith("#InvokeSkill") then table.insert(logs, log) end
+      return send(self, log)
+    end
+    T.withSkillRequests(room, lixia, {
+      askToSkillInvoke = function(_, who) lu.assertIs(who, active) return true end,
+      askToChooseCard = function(_, who) lu.assertIs(who, active) return equip.id end,
+    }, function()
+      room.logic:trigger(fk.EventPhaseStart, active, {phase = Player.Start})
+      room.logic:trigger(fk.TurnEnd, active, {})
+    end)
+    room.sendLog = send
+    lu.assertEquals(logs, {{type = "#InvokeSkillQiaoOther", from = active.id, to = {p.id}, arg = lixia}})
+    lu.assertEquals(active.hp, hp - 1)
+    lu.assertEquals(room:getCardArea(equip.id), Card.DiscardPile)
+  end)
+end
+
 function Testqiao_buchen_upper:testPofuNeedsAnAvailableFollowup()
   play("jinwu055", function(room, p, other)
     local name = "qiao__skill_jinwu055_2"

@@ -63,7 +63,7 @@ skill:addEffect(fk.AfterCardsMove, {
           and table.contains(holder:getCardIds("h"), cards[1])
           and type(players) == "table" and #players == 1
           and table.contains(tos, players[1]) then
-          event:setCostData(self, { holder = holder, tos = players, cards = cards })
+          event:setCostData(self, { qiaoInvoker = holder.id, holder = holder, tos = players, cards = cards })
           return true
         end
       end

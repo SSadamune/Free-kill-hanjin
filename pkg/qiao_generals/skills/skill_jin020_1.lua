@@ -24,10 +24,12 @@ skill:addEffect(fk.CardUseFinished, {
     return MarkCards.canObtain(player.room, data.card)
   end,
   on_cost = function(self, event, target, player, data)
-    return player.room:askToSkillInvoke(target, {
+    if not player.room:askToSkillInvoke(target, {
       skill_name = skill.name,
       prompt = "#qiao__skill_jin020_1-invoke:" .. player.id .. "::" .. data.card:toLogString(),
-    })
+    }) then return false end
+    event:setCostData(self, { qiaoInvoker = target.id })
+    return true
   end,
   on_use = function(self, event, target, player, data)
     local room = player.room

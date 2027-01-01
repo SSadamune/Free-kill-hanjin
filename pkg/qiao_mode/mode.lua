@@ -401,6 +401,7 @@ function M.create(base, name)
       end
       RemovedTargets.installServer(self.room)
       TriggerSelection.install(self.room)
+      require("packages.qiao.pkg.qiao_mode.rules.invocation_log").install(self.room)
       PromptSkip.installServer(self.room)
       MandatoryCards.install(self.room)
       FaqRules.installServer(self.room)

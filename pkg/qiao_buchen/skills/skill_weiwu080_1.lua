@@ -17,7 +17,7 @@ skill:addEffect(fk.AfterCardTargetDeclared, {
   end,
   on_cost = function(self, event, target, p, use)
     local to = B.choose(use.from, candidates(p, use), skill.name, "#qiao_guangao-add")
-    if to then event:setCostData(self, {tos = {to}}) return true end
+    if to then event:setCostData(self, {tos = {to}, qiaoInvoker = use.from.id}) return true end
   end,
   on_use = function(self, event, target, p, use)
     use:addTarget(event:getCostData(self).tos[1])

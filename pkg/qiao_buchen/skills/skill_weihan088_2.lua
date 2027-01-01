@@ -23,7 +23,7 @@ skill:addEffect(fk.DamageInflicted, {
     p.room:sortByAction(choices)
     for _, to in ipairs(choices) do
       if Selection.askOrderInvoke(to, { skill_name = skill.name, prompt = "#qiao_dizai-guard:" .. target.id }) then
-        event:setCostData(self, { tos = { to } })
+        event:setCostData(self, { tos = { to }, qiaoInvoker = to.id })
         return true
       end
     end

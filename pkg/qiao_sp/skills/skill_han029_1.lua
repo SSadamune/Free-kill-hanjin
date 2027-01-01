@@ -105,7 +105,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
   end,
   on_refresh = function(self, event, target, player, data)
     data.extra_data.qiao_weigong.invoked = true
-    player.room:useSkill(player, Fk.skills[skill.name])
+    player.room:useSkill(player, Fk.skills[skill.name], nil, { cost_data = { qiaoInvoker = target.id } })
   end,
 })
 

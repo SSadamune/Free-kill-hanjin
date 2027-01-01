@@ -15,7 +15,7 @@ skill:addEffect(fk.Damage,{
     if not equip and p == data.to then return false end
     if p.room:askToSkillInvoke(who, {skill_name = skill.name,
       prompt = (equip and "#qiao-jinglan-xin::" or "#qiao-jinglan-hand::") .. data.to.id }) then
-      event:setCostData(self, { equip = equip })
+      event:setCostData(self, { equip = equip, qiaoInvoker = who.id })
       return true
     end
   end,
