@@ -22,6 +22,7 @@ local Bafang = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_yuanshao"
 local Ci = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_ci"
 local Heg = require "packages.hegemony.util"
 local SpViewAs = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_view_as"
+local Sima = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_simayi"
 
 local M = {}
 
@@ -61,7 +62,7 @@ end
 
 local function convert(ai, result, budget, useTarget, cuipoIndex, scoreTarget)
   local function targetReply(card, cost, name)
-    if scoreTarget then return scoredTargets(ai, card, function(target) return scoreTarget(card, target) end) end
+    if scoreTarget then return scoredTargets(ai, card, function(target) return scoreTarget(card, target, cost, name) end) end
     return targetedReply(ai, card, cost, name)
   end
   local pofu = "ziqiao__skill_jinwu055_2"
@@ -404,7 +405,61 @@ local function bafang(ai, stage)
   ai:unSelectAll()
 end
 
+function M.finishingAttack(ai, score)
+  local function finishing(card, target, cost, name)
+    if name == dianjun and target:getHandcardNum() > 2 then return end
+    local value = score(card, target, cost)
+    if value and name == weijing and not RoundSkills.weijing(ai, value) then return end
+    return value
+  end
+  local budget = Health.damage(ai, 0.5)
+  return convert(ai, "slash", budget, true, nil, finishing)
+    or convert(ai, "duel", budget, true, nil, finishing)
+    or convert(ai, "unexpectation", budget, true, nil, finishing)
+    or convert(ai, "fire_attack", Health.damage(ai, 1 / 3), true, nil, finishing)
+end
+
+-- Select through the view-as button. In particular, a bottom Peach can have
+-- a different identity in each request and cannot supply a pure response.
+function M.bottom(ai, pattern, stage, cuipoIndex, accept)
+  if (ai.command ~= "PlayCard" and ai.command ~= "AskForUseCard")
+    or not ai.player:hasShownSkill(Sima.bottom)
+    or not table.contains(ai:getEnabledSkills(), Sima.bottom) then return end
+  ai:selectSkill(Sima.bottom, true)
+  local interaction = ai.handler.scene:getAllItems("Interaction")["1"]
+  local choices = interaction and interaction.spec.choices or {false}
+  for _, choice in ipairs(choices) do
+    if choice then ai.handler:updateInteraction(choice) end
+    local candidates = {}
+    for _, id in ipairs(ai:getEnabledCards()) do
+      ai:selectCard(id, true)
+      local card = ai.handler:getUsingCard()
+      if card and (not pattern or card:matchVSPattern(pattern)) and (not accept or accept(card))
+        and (not stage or Cards.stageOf(card) == stage)
+        and (not cuipoIndex or Cards.matchesCuipo(ai, card, cuipoIndex)) then
+        local value = stage and Cards.priority(ai, card) or (not stage and 1)
+        if value then table.insert(candidates, {id = id, value = value}) end
+      end
+      ai:selectCard(id, false)
+    end
+    table.sort(candidates, function(a, b) return a.value > b.value end)
+    for _, candidate in ipairs(candidates) do
+      ai:selectCard(candidate.id, true)
+      local card = ai.handler:getUsingCard()
+      if card and ((not stage and card.trueName ~= "slash") or Cards.selectForSkill(ai, card)) then
+        local reply = Requests.reply(ai)
+        if reply ~= "" then return reply end
+      end
+      ai:unSelectAllTargets()
+      ai:selectCard(candidate.id, false)
+    end
+  end
+  ai:unSelectAll()
+end
+
 function M.play(ai, stage, cuipoIndex)
+  local bottom = M.bottom(ai, nil, stage, cuipoIndex)
+  if bottom then return bottom end
   local sp = not cuipoIndex and SpViewAs.play(ai, stage)
   if sp then return sp end
   if stage == "disrupt" then return convert(ai, "dismantlement", 7, true, cuipoIndex) end
@@ -502,7 +557,7 @@ end
 
 function M.response(ai, pattern)
   local budget = Health.baseUnit(ai) * (ai.player.hp <= 1 and 1 or 2 / 3)
-  return M.dianhou(ai, pattern) or Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
+  return M.bottom(ai, pattern) or M.dianhou(ai, pattern) or Cards.respond(ai, pattern) or convert(ai, pattern, budget, false)
     or (pattern == "slash" and tianbing(ai, false))
     or (pattern == "slash" and spearSlash(ai, false, budget))
     or (pattern == "jink" and keshou(ai, "ziqiao__jink", budget)) or SpViewAs.answer(ai, pattern, budget)
@@ -577,6 +632,10 @@ function M.nullification(ai, effect)
   end
   local threat = Nullification.threat(ai, effect, defenseCost)
   local national = Nullification.threat(ai, effect, defenseCost, true)
+  local bottom = M.bottom(ai, "nullification", nil, nil, function(card)
+    return nullificationThreat(card, threat, national) > Nullification.minimumThreat
+  end)
+  if bottom then return bottom, threat, national end
   local id = Requests.bestCard(ai:getEnabledCards("nullification"), function(candidate)
     local value = nullificationThreat(Fk:getCardById(candidate), threat, national)
     local gain = value - Cost.value(ai, candidate)
@@ -606,6 +665,9 @@ function M.rescue(ai, data)
   local recovery = Health.recovery(ai, target, 1)
   local benefit = Diplomacy.actionScore(ai, { [target] = recovery }, 0)
   if benefit <= 0 then return "" end
+
+  local bottom = M.bottom(ai, data[2])
+  if bottom then return bottom end
 
   if target == ai.player then
     local physical = Cards.respond(ai, data[2])

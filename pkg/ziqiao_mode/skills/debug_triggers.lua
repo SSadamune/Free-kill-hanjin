@@ -62,7 +62,7 @@ end, function(room, player)
   if not Debug.enabled(player, Debug.kongding) then return end
   local n = math.min(10, #room.draw_pile + #room.discard_pile)
   if n > 0 and ask(player, Debug.kongding, "#ziqiao_debug_scry_top") then
-    room:askToGuanxing(player, { cards = Scry.cards(room, player, n), skill_name = Debug.kongding })
+    Scry.ask(room, player, { cards = Scry.cards(room, player, n), skill_name = Debug.kongding })
   end
 end)
 
@@ -159,7 +159,7 @@ Fk:loadTranslationTable {
   ["#ziqiao_debug_jingkong"] = "精控：是否由你操纵 %dest 的本回合？",
   ["#ziqiao_debug_fuhuo"] = "复活：是否将体力回复至体力上限？",
   ["#ziqiao_debug_kongding"] = "控顶：%dest 的判定阶段开始，是否将手牌置于牌堆顶或卜算10？",
-  ["#ziqiao_debug_put_top"] = "控顶：按从顶到底的顺序选择手牌，取消则不放牌，仍可卜算",
+  ["#ziqiao_debug_put_top"] = "控顶：按顺序选择手牌，先选的牌在最顶。取消则不放牌，仍可卜算",
   ["#ziqiao_debug_scry_top"] = "控顶：是否卜算10？",
   ["#ziqiao_debug_print_name"] = "印牌：选择要视为的牌",
   ["ziqiao_debug_print_cards"] = "符合条件的牌",

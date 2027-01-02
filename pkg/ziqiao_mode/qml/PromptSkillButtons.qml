@@ -24,15 +24,11 @@ Item {
   }
   Component {
     id: shortcut
-    Rectangle {
+    Item {
       id: debugLink
       objectName: "ziqiaoDebugShortcut"
       required property Item button
       anchors.fill: parent
-      anchors.margins: 2
-      radius: 5
-      color: "transparent"
-      border.color: "#cfb06e"
       visible: !!root.controls.debug?.length && !button.dataModel.enabled && !button.dataModel.selected
       Connections {
         target: button.data.find(obj => obj instanceof TapHandler) ?? null

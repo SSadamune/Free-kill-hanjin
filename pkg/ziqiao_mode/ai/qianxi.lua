@@ -1,6 +1,7 @@
 local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cards"
 local Cost = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.costs"
 local Damage = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.damage"
+local Diplomacy = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.diplomacy"
 local Income = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.card_income"
 local Personality = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.personality"
 local Requests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
@@ -46,12 +47,30 @@ local function discardValue(ai, id, targets)
   return hit - Cost.value(ai, id)
 end
 
+local function canRestrict(ai, target, color)
+  if target:isKongcheng() or not ai:isEnemy(target) or not Diplomacy.canAttack(ai, target) then return false end
+  local blocked = Qianxi.colorsFor(target)
+  if color then return not table.contains(blocked, color) end
+  return not table.contains(blocked, Card.Red) or not table.contains(blocked, Card.Black)
+end
+
+function M.targetScore(ai, target, color)
+  local gain = ai:hostileScore(target, M.hitValue(ai, target, color))
+  if gain and gain > 0 then return gain end
+  -- 暂无可用的【杀】时，仍优先限制有手牌的敌人。
+  if canRestrict(ai, target, color) then return 0 end
+  return ai:isFriend(target) and -2 or -1
+end
+
 function M.invoke(ai)
   local player = ai.player
   if player:isHandAreaSealed() then return false end
   local targets = Qianxi.candidates(ai.room, player)
+  -- 先摸后弃，弃掉新牌可以保留全部旧牌。无需预知牌顶，也不把新牌算成净收入。
+  if table.find(targets, function(target) return canRestrict(ai, target) end) then return true end
+  local draw = Income.unknown(ai, player)
   return table.find(player:getCardIds("he"), function(id)
-    return not player:prohibitDiscard(id) and Income.unknown(ai, player) + discardValue(ai, id, targets) > 0
+    return not player:prohibitDiscard(id) and draw + discardValue(ai, id, targets) > 0
   end) ~= nil
 end
 

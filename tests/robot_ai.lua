@@ -70,6 +70,7 @@ __dofile("../../../tests/robot_retinue_standard.lua")(Testziqiao_robot_ai, scena
 __dofile("../../../tests/robot_retinue_expansion.lua")(Testziqiao_robot_ai, scenario, give, skillTest, keepPublicOpponents)
 __dofile("../../../tests/robot_sp.lua")(Testziqiao_robot_ai, scenario, give, skillTest)
 __dofile("../../../tests/robot_cooperation.lua")(Testziqiao_robot_ai, scenario, give, skillTest)
+__dofile("../../../tests/robot_salvation.lua")(Testziqiao_robot_ai, scenario, give, skillTest, keepPublicOpponents)
 
 function Testziqiao_robot_ai:testShanzhuanReservesConditionsForHighImpactTurns()
   scenario(function(room, player, enemy)
@@ -2236,21 +2237,43 @@ function Testziqiao_robot_ai:testSlashAvoidsZouyuOnlyBeforeItProvidesAResponse()
   end)
 end
 
-function Testziqiao_robot_ai:testQianxiPaysOnlyWhenDrawAndExpectedHitCoverTheDiscard()
+function Testziqiao_robot_ai:testQianxiCanDiscardTheDrawFromAnEmptyHand()
+  scenario(function(room, player, enemy)
+    local other = slashArmorTargets(room, player, enemy)
+    room:handleAddLoseSkills(player, "ziqiao__skill_shu019_2", nil, false, true)
+    local draw = room:printCard("ziqiao__slash", Card.Spade, 5)
+    room:moveCardTo(draw, Card.DrawPile)
+    room:setPlayerProperty(player, "phase", Player.Start)
+    room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
+    lu.assertEquals(room:getCardArea(draw.id), Card.DrawPile)
+
+    give(room, other, "ziqiao__jink")
+    room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
+    lu.assertEquals(room:getCardArea(draw.id), Card.DiscardPile)
+    lu.assertEquals(Qianxi.colorsFor(other), { Card.Black })
+    lu.assertEquals(Qianxi.colorsFor(enemy), {})
+  end)
+end
+
+function Testziqiao_robot_ai:testQianxiKeepsValuableCardsOrTradesForAHitAfterDrawing()
   scenario(function(room, player, enemy)
     local alternative = slashArmorTargets(room, player, enemy)
     room:handleAddLoseSkills(player, "ziqiao__skill_shu019_2", nil, false, true)
     local slash = give(room, player, "ziqiao__slash", 7, Card.Spade)
     local jink = give(room, player, "ziqiao__jink", 2, Card.Heart)
-    local draw = room:printCard("ziqiao__nullification", Card.Heart, 5)
-    room:moveCardTo(draw, Card.DrawPile)
+    local cheap = room:printCard("ziqiao__lightning", Card.Spade, 1)
+    room:moveCardTo(cheap, Card.DrawPile)
     room:setPlayerProperty(enemy, "hp", 3)
     for _ = 1, 2 do give(room, enemy, "ziqiao__jink") end
     room:setPlayerProperty(player, "phase", Player.Start)
     room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
-    lu.assertEquals(room:getCardArea(draw.id), Card.DrawPile)
-    lu.assertEquals(#Qianxi.colorsFor(enemy), 0)
+    lu.assertEquals(room:getCardArea(cheap.id), Card.DiscardPile)
+    lu.assertItemsEquals(player:getCardIds("h"), { slash.id, jink.id })
+    lu.assertEquals(Qianxi.colorsFor(enemy), { Card.Black })
 
+    Qianxi.clear(room)
+    local draw = room:printCard("ziqiao__nullification", Card.Heart, 5)
+    room:moveCardTo(draw, Card.DrawPile)
     room:setPlayerProperty(enemy, "hp", 1)
     for _ = 1, 2 do give(room, enemy, "ziqiao__jink") end
     room.logic:trigger(fk.EventPhaseStart, player, { phase = Player.Start })
@@ -2571,6 +2594,99 @@ function Testziqiao_robot_ai:testXiacePreservesTeammateSlashExceptForLethalDamag
     lu.assertEquals(source:getMark(mark), 1)
     lu.assertEquals(room:getCardArea(material.id), Card.DiscardPile)
     lu.assertEquals(robot.hp, 1)
+  end)
+end
+
+function Testziqiao_robot_ai:testZuociKeepsDiscountedNationalNullificationAgainstAlliedUnexpectation()
+  scenario(function(room, robot, _, lord)
+    local target = room.players[5]
+    skillTest.installDualGenerals(room, robot, {
+      main = "ziqiao_heg__qun009", deputy = "ziqiao_test__qun_2", kingdom = "qun", hp = 3,
+    })
+    robot:hideGeneral(true)
+    skillTest.installDualGenerals(room, lord, {
+      main = "ziqiao_heg__em_qun010", deputy = "ziqiao_test__qun_2", kingdom = "qun",
+    })
+    startTrickTurn(room, robot, lord)
+    for i = 4, #room.players do
+      local actor = room.players[i]
+      actor:hideGeneral(true)
+      actor:hideGeneral(false)
+      room:setPlayerProperty(actor, "kingdom", "unknown")
+    end
+    target.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(target, "hp", 4)
+    room:setPlayerProperty(target, "shield", 0)
+    for _ = 1, 4 do give(room, target, "ziqiao__jink", 5, Card.Spade) end
+    local response = give(room, robot, "ziqiao__guozhan__nullification", 13, Card.Club)
+    for _ = 1, robot:getMaxCards() + 2 do give(room, robot, "ziqiao__slash") end
+    lu.assertTrue(robot.ai:isFriend(lord))
+    lu.assertTrue(robot.ai:attitude(target) < 0)
+    lu.assertAlmostEquals(Cost.value(robot.ai, response.id), 4, 1e-8)
+    local asked = false
+    local ask = room.askToNullification
+    function room:askToNullification(players, params)
+      if params.event_data.card.trueName == "unexpectation" and table.contains(players, robot) then asked = true end
+      return ask(self, players, params)
+    end
+    room:useCard { from = lord, tos = { target }, card = give(room, lord, "ziqiao__unexpectation", 3, Card.Heart) }
+    lu.assertTrue(asked)
+    lu.assertEquals(room:getCardArea(response.id), Card.PlayerHand)
+    lu.assertEquals(target.hp, 3)
+  end)
+end
+
+function Testziqiao_robot_ai:testNullificationScalesHiddenDamageWithAttitudeAndProtectsFromLethalDuel()
+  scenario(function(room, robot, source, _, target)
+    startTrickTurn(room, robot, source)
+    local kingdoms = { "wei", "shu", "shu" }
+    target.serverplayer:setState(fk.Player_Robot)
+    for i, actor in ipairs(room.players) do
+      room:setPlayerProperty(actor, "kingdom", kingdoms[i] or "unknown")
+      room:setPlayerProperty(actor, "hp", 4)
+      room:setPlayerProperty(actor, "shield", 0)
+    end
+    target:hideGeneral(true)
+    target:hideGeneral(false)
+    room:setPlayerProperty(target, "kingdom", "unknown")
+    local response = give(room, robot, "ziqiao__nullification")
+    local duel = give(room, source, "ziqiao__duel")
+    local effect = CardEffectData:new { from = source, to = target, card = duel }
+    local attitude = robot.ai:attitude(target)
+    lu.assertTrue(attitude > 0 and attitude < 1)
+    lu.assertAlmostEquals(Nullification.threat(robot.ai, effect), 6 * attitude, 1e-8)
+    room:setPlayerProperty(target, "hp", 1)
+    room:useCard { from = source, tos = { target }, card = duel }
+    lu.assertEquals(room:getCardArea(response.id), Card.DiscardPile)
+    lu.assertEquals(target.hp, 1)
+  end)
+end
+
+function Testziqiao_robot_ai:testNullificationSeparatesHiddenDyingFromChainedAllyDamage()
+  scenario(function(room, robot, source, ally, hidden)
+    startTrickTurn(room, robot, source)
+    keepPublicOpponents(room, robot, source)
+    hidden.serverplayer:setState(fk.Player_Robot)
+    ally.serverplayer:setState(fk.Player_Robot)
+    room:setPlayerProperty(hidden, "hp", 1)
+    room:setPlayerProperty(ally, "hp", 3)
+    room:setPlayerProperty(hidden, "shield", 0)
+    room:setPlayerProperty(ally, "shield", 0)
+    local effect = CardEffectData:new {
+      from = source, to = hidden, card = Fk:cloneCard("ziqiao__duel"), extra_data = { ziqiao_damage_type = fk.FireDamage },
+    }
+    lu.assertTrue(robot.ai:attitude(hidden) < 0)
+    lu.assertEquals(Nullification.threat(robot.ai, effect), 0)
+    lu.assertTrue(Damage.incoming(robot.ai, effect, hidden).unsafe)
+    hidden:setChainState(true)
+    ally:setChainState(true)
+    lu.assertEquals(Nullification.threat(robot.ai, effect), 6)
+    local counter = CardEffectData:new {
+      from = source, card = Fk:cloneCard("ziqiao__nullification"), responseToEvent = effect,
+    }
+    lu.assertEquals(Nullification.threat(robot.ai, counter), -6)
+    effect.to = ally
+    lu.assertEquals(Nullification.threat(robot.ai, effect), 6)
   end)
 end
 
@@ -5990,6 +6106,56 @@ function Testziqiao_robot_ai:testShiEdictContributesOnlyMissingSuitsAndUsesTheMa
     lu.assertEquals(edict.count(player), 0)
     lu.assertIs(room:getCardOwner(duplicate.id), player)
     lu.assertEquals(player:getHandcardNum(), 2)
+  end)
+end
+
+function Testziqiao_robot_ai:testRepeatedRejectedPlayEndsOnlyThisPhase()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    keepPublicOpponents(room, player, enemy)
+    local slash = give(room, player, "ziqiao__slash")
+    local original, attempts = room.handleUseCardReply, 0
+    room.handleUseCardReply = function(self, who, reply, ...)
+      if who == player and reply.card == slash.id then
+        attempts = attempts + 1
+        if attempts > 4 then player:endPlayPhase() end
+        return
+      end
+      return original(self, who, reply, ...)
+    end
+    for i = 1, 2 do
+      GameEvent.Phase:create(PhaseData:new {who = player, phase = Player.Play}):exec()
+      lu.assertEquals(attempts, i * 2)
+    end
+    room.handleUseCardReply = original
+  end)
+end
+
+function Testziqiao_robot_ai:testZhimanDoesNotRecycleSameSlashAgainstJinxiu()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    keepPublicOpponents(room, player, enemy)
+    room:handleAddLoseSkills(player, "ziqiao__skill_shu022_2", nil, false, true)
+    room:moveCardTo(give(room, player, "ziqiao__crossbow"), Card.PlayerEquip, player, fk.ReasonPut)
+    room:moveCardTo(give(room, enemy, "ziqiao__jinxiu_zhengpao"), Card.PlayerEquip, enemy, fk.ReasonPut)
+    enemy:throwAllCards("h")
+    give(room, enemy, "ziqiao__slash", 5, Card.Club)
+    local slash = give(room, player, "ziqiao__slash", 6, Card.Spade)
+    local hp = enemy.hp
+    local requests, makeReply = 0, player.ai.makeReply
+    player.ai.makeReply = function(self)
+      if self.command == "PlayCard" then
+        requests = requests + 1
+        if requests > 4 then return "__cancel" end
+      end
+      return makeReply(self)
+    end
+    GameEvent.Phase:create(PhaseData:new {who = player, phase = Player.Play}):exec()
+    player.ai.makeReply = nil
+    lu.assertTrue(requests >= 2 and requests <= 3)
+    lu.assertTrue(enemy.hp < hp or not enemy:getEquipments(Card.SubtypeArmor)[1])
+    lu.assertNotIs(room:getCardOwner(slash.id), player)
   end)
 end
 

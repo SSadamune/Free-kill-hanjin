@@ -4,6 +4,7 @@ Run with PySide6 and the development runtime. Optionally pass a release ZIP.
 Use the engine's button handlers, panel reparenting, room command dispatch and
 Chat serialization. Unrelated page contents, effects and services are omitted.
 """
+import argparse
 import json
 import os
 from pathlib import Path
@@ -12,10 +13,9 @@ import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from prepare_runtime import qml_core
+from prepare_runtime import RUNTIME, qml_cores
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = qml_core()
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
@@ -27,16 +27,15 @@ from PySide6.QtTest import QTest
 from PySide6.QtQuick import QQuickWindow
 
 
-def native(path):
-    return (CORE / (path + ".qml")).read_text(encoding="utf8")
-
-
 def section(text, start, end):
     i = text.index(start)
     return text[i:text.index(end, i)]
 
 
-def setup(folder, archive):
+def setup(folder, archive, core):
+    def native(path):
+        return (core / (path + ".qml")).read_text(encoding="utf8")
+
     def write(name, data):
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -59,6 +58,7 @@ def setup(folder, archive):
         path = "pkg/ziqiao_mode/qml/" + name
         write("ziqiao_hanjin/" + name, (archive.read("ziqiao_hanjin/" + path).decode() if archive
                                else (ROOT / path).read_text(encoding="utf8")))
+    write("ziqiao_hanjin/ZiqiaoGeneralsOverview.qml", 'import QtQuick\nItem { objectName: "ziqiaoCatalog" }')
     module("Fk", {
         "singleton Config": singleton('''
           property int roomCapacity
@@ -67,8 +67,12 @@ def setup(folder, archive):
           property string headerName
           property bool observing
           property bool replaying
+          property bool touchUi: false
+          property color surface2Color: "white"
+          property color surfaceTextColor: "black"
+          function uiFontSize(n) { return n }
         '''),
-        "Command": (CORE / "Fk/Base/command.mjs").read_text(encoding="utf8"),
+        "Command": (core / "Fk/Base/command.mjs").read_text(encoding="utf8"),
         "singleton Lua": singleton('function tr(key) { return key }'),
         "singleton App": singleton('function setBusy(b) {}'),
         "singleton ClientInstance": singleton('''
@@ -86,11 +90,51 @@ def setup(folder, archive):
     module("Fk.Components.WaitingRoom", {"WButton": None})
     room = native("Fk/Pages/Common/RoomPage")
     waiting = native("Fk/Pages/Common/WaitingRoom")
-    seat = native("Fk/Components/WaitingRoom/AvatarCardItem")
+    actions = (core / "Fk/Components/WaitingRoom/PlayerActions.qml").is_file()
+    seat = native("Fk/Components/WaitingRoom/" + ("PlayerActions" if actions else "AvatarCardItem"))
     detail = native("LunarLtk/Pages/InfoPopups/PlayerDetail")
     imports = "import QtQuick\nimport Fk\nimport Fk.Widgets as W\n"
+    # Keep the same button origin in both layouts. New observer delegates have no playerid.
+    egg = section(seat, "      WButton {\n        id: eggButton", "      WButton {\n        id: wineButton")
+    egg = egg.replace('SkinBank.pixAnimDir + "/egg/egg"', '""')
+    panel = '''
+        Item {
+          id: panel
+          width: 100; height: 50
+          function show() { eggButton.enabled = true }
+          function close() {}
+          Flow {
+            width: parent.width
+            Item { width: 50; height: 50 }
+    ''' + egg + '''
+          }
+        }
+    '''
+    observer = "function openObserver() { root.playerid = 77; open() }"
+    if actions:
+        write("Fk/Pages/Common/PlayerActions.qml", imports + "import Fk.Components.WaitingRoom\n"
+              + panel.replace("id: panel", "id: root; required property int playerid"))
+        panel = "PlayerActions { id: panel; playerid: root.playerid }"
+        observer = '''
+          Item {
+            x: 50; y: 60
+            PlayerActions { id: observerActions; playerid: 77 }
+          }
+          function openObserver() { globalTapHandler.show(observerActions) }
+        '''
     module("Fk.Pages.Common", {
-        "RoomPage": imports + "Item {\n" + section(room, "  readonly property alias gameContent", "  property real") + '''
+        "RoomPage": imports + "import QtQuick.Controls\nItem {\n" + section(room, "  readonly property alias gameContent", "  property real") + '''
+          Popup {
+            Loader {
+              id: catalog
+              property string overviewType: "GeneralPool"
+              sourceComponent: Component { Item { objectName: "native" } }
+            }
+          }
+          function openCatalog(type) {
+            catalog.overviewType = type;
+            return catalog.item.objectName;
+          }
           Loader { id: gameLoader; anchors.fill: parent }
           W.PageBase { id: overlay }
         ''' + section(room, "  function canHandleCommand", "  function enterLobby") + "}",
@@ -102,21 +146,10 @@ def setup(folder, archive):
             id: root
             x: 50; y: 60
             property int playerid: -301
-            Item {
-              id: panel
-              width: 100; height: 50
-              function show() { eggButton.enabled = true }
-              function close() {}
-              Flow {
-                width: parent.width
-                Item { width: 50; height: 50 }
-        ''' + section(seat, "      WButton {\n        id: eggButton", "      WButton {\n        id: wineButton")
-        .replace('SkinBank.pixAnimDir + "/egg/egg"', '""') + '''
-              }
-            }
+        ''' + panel + '''
           }
           function open() { globalTapHandler.show(panel) }
-        ''' + section(waiting, "  MouseArea {\n    id: globalTapHandler", "  // 弹幕")
+        ''' + observer + section(waiting, "  MouseArea {\n    id: globalTapHandler", "  Danmu {" if actions else "  // 弹幕")
         + section(waiting, "  function givePresent", "  function getPhotoModel") + "}",
     })
     module("Info", {"PlayerDetail": imports + '''import Fk.Components.Common
@@ -148,6 +181,7 @@ def setup(folder, archive):
             && Config.headerName === "Test[9]" && !Config.observing;
         }
         function open() { page.gameContent.open() }
+        function openObserver() { page.gameContent.openObserver() }
         function log() { return JSON.stringify(ClientInstance.events) }
         function reset() { ClientInstance.events = [] }
         function start() { page.gameComponent = game }
@@ -156,6 +190,7 @@ def setup(folder, archive):
         function closePanel() { page.gameContent.areaHandler.closeItem() }
         EggHold { id: probe; panel: null; playerId: 0 }
         function pick(n) { return probe.pick(n) }
+        function nextInterval(kind) { probe.lastKind = kind; return probe.nextInterval }
         Component {
           id: game
           W.PageBase {
@@ -166,7 +201,7 @@ def setup(folder, archive):
               property alias item: detail
               Info.PlayerDetail { id: detail; x: 100; y: 60; onFinish: ++win.finished }
             }
-        ''' + section(game, "  EggHold {", "  Connections {") + "}}}")
+        ''' + section(game, "  EggHold {", "\n  }") + "\n  }\n}}}")
 
 
 def run(win):
@@ -174,30 +209,42 @@ def run(win):
         return json.loads(win.log())
 
     assert win.entered()
+    page = win.property("page")
+    for kind in ("GeneralPool", "Generals", "Cards", "Generals", "GeneralPool"):
+        assert page.openCatalog(kind) == ("ziqiaoCatalog" if kind == "Generals" else "native")
     assert [win.pick(i / 100) for i in range(100)] == ["Egg"] * 50 + ["Shoe"] * 30 + ["GiantEgg"] * 20
+    intervals = {"Shoe": 1000, "Egg": 500, "GiantEgg": 500}
+    assert win.nextInterval("") == 1500
+    for kind, delay in intervals.items():
+        assert win.nextInterval(kind) == delay
     left = Qt.LeftButton
     pos = QPoint(101, 61)
-    for context in ["waiting", "game"]:
+    for context in ["waiting", "observer", "game"]:
         if context == "waiting":
             win.open()
+        elif context == "observer":
+            win.openObserver()
         else:
             win.start()
         QTest.qWait(200)
         win.reset()
         start = time.time_ns() // 1_000_000
         QTest.mousePress(win, left, pos=pos)
-        QTest.qWait(2850)
+        QTest.qWait(1350)
         assert not messages(), messages()
-        QTest.qWait(1310)
+        deadline = time.monotonic() + 3.7
+        while len(messages()) < 4 and time.monotonic() < deadline:
+            QTest.qWait(20)
         QTest.mouseRelease(win, left, pos=pos)
-        QTest.qWait(550)
+        QTest.qWait(1100)
         events = messages()
-        pid = "-301" if context == "waiting" else "23"
-        assert len(events) == 3 and events[0][:3] == ["Chat", 2, "$@Shoe:" + pid], events
-        assert 2970 <= events[0][3] - start <= 3120, events
+        pid = {"waiting": "-301", "observer": "77", "game": "23"}[context]
+        assert len(events) == 4 and events[0][:3] == ["Chat", 2, "$@Shoe:" + pid], events
+        assert 1470 <= events[0][3] - start <= 1620, events
         for prev, event in zip(events, events[1:]):
-            assert 430 < event[3] - prev[3] < 570, events
-            assert event[2] in ["$@" + k + ":" + pid for k in ("Egg", "Shoe", "GiantEgg")]
+            delay = intervals[prev[2][2:].split(":")[0]]
+            assert abs(event[3] - prev[3] - delay) < 70, events
+            assert event[2] in ["$@" + k + ":" + pid for k in intervals]
         assert win.property("finished") == 0
         print(context, [(e[2], e[3] - start) for e in events])
         win.reset()
@@ -210,9 +257,9 @@ def run(win):
     QTest.qWait(250)
     corner = QPoint(100, 60)
     QTest.mousePress(win, left, pos=corner)
-    QTest.qWait(3130)
+    QTest.qWait(1630)
     win.change()
-    QTest.qWait(640)
+    QTest.qWait(1100)
     QTest.mouseRelease(win, left, pos=corner)
     assert [e[2] for e in messages()] == ["$@Shoe:-301"], messages()
     win.reset()
@@ -226,7 +273,7 @@ def run(win):
             win.change()
         if action == "close":
             win.closePanel()
-        QTest.qWait(3000)
+        QTest.qWait(1500)
         QTest.mouseRelease(win, left, pos=p)
         assert not messages(), (action, messages())
     win.open()
@@ -236,16 +283,23 @@ def run(win):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("archive", type=Path, nargs="?")
+    parser.add_argument("--runtime", type=Path, default=RUNTIME)
+    parser.add_argument("--core", type=Path)
+    args = parser.parse_args()
     qInstallMessageHandler(lambda typ, ctx, msg: print(msg))
     app = QGuiApplication([])
-    with TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        setup(folder, ZipFile(sys.argv[1]) if len(sys.argv) > 1 else None)
-        engine = QQmlApplicationEngine()
-        warnings = []
-        engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
-        engine.addImportPath(tmp)
-        engine.load(QUrl.fromLocalFile(str(folder / "main.qml")))
-        assert engine.rootObjects(), warnings
-        run(engine.rootObjects()[0])
-        assert not warnings, warnings
+    for core in qml_cores(args.runtime, args.core):
+        print(core)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            setup(folder, ZipFile(args.archive) if args.archive else None, core)
+            engine = QQmlApplicationEngine()
+            warnings = []
+            engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+            engine.addImportPath(tmp)
+            engine.load(QUrl.fromLocalFile(str(folder / "main.qml")))
+            assert engine.rootObjects(), warnings
+            run(engine.rootObjects()[0])
+            assert not warnings, warnings

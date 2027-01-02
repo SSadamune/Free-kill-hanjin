@@ -37,6 +37,22 @@ return function(suite, scenario, give, fixture)
     end)
   end
 
+  function suite:testCommanderCannotPayWithJiananDeputy()
+    scenario(function(room, player, enemy)
+      local Wei = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wei"
+      player.serverplayer:setState(fk.Player_Robot)
+      offer(room, player, "ziqiao_heg__wei004", "ziqiao_heg__wei009")
+      player:hideGeneral(true)
+      Wei.bind(room, player, true, "ziqiao_heg__wei009")
+      room:setPlayerProperty(enemy, "hp", 1)
+      local action = Request:new(player, "PlayCard"):getResult(player)
+      lu.assertTrue(action == "" or type(action.card) ~= "table" or action.card.skill ~= C.ABILITY_SKILL)
+      lu.assertFalse(C.hasAvailableMark(player))
+      Wei.expire(room, player)
+      lu.assertTrue(C.hasAvailableMark(player))
+    end)
+  end
+
   function suite:testCommanderNullificationSavesDyingAllyAndKeepsItsOwnSource()
     scenario(function(room, player, enemy, ally)
       player.serverplayer:setState(fk.Player_Robot)

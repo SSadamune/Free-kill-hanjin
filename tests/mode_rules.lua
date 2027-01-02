@@ -104,6 +104,7 @@ function Testmode_rules:testSkillButtonLabelsKeepActionableAndProtectedSkills()
     { "ziqiao__luminous_pearl_skill", "定澜夜明珠", "夜明珠" },
     { "ziqiao__sihai_liuqian_skill", "四海流钱", "流钱" },
     { "ziqiao__five_elements_fan_skill", "五行鹤翎扇", "五行扇" },
+    { "ziqiao__array_summon", "阵法召唤", "阵法召" },
     { "ziqiao__spear_skill", "丈八蛇矛", "丈八矛" },
     { "ziqiao__xuehai_mowangzun_skill", "血海魔王樽", "魔王樽" },
     { "ziqiao__halberd_skill", "方天画戟", "方天戟" },
@@ -127,10 +128,23 @@ function Testmode_rules:testSkillButtonLabelsKeepActionableAndProtectedSkills()
   for _, case in ipairs(cases) do
     local name, full, expected = table.unpack(case)
     lu.assertNotNil(Fk.skills[name], name)
-    lu.assertEquals(clientClass.skillButtonLabel(nil, name, full, false), expected, name)
+    local info = clientClass.skillButtonInfo(nil, name, full, false)
+    lu.assertEquals(info.label, expected, name)
+    lu.assertFalse(info.dynamic, name)
   end
-  lu.assertEquals(clientClass.skillButtonLabel(nil, "ziqiao__retinue_skill_baima_yicong",
-    "白马义从", true), "白马义")
+  lu.assertEquals(clientClass.skillButtonInfo(nil, "ziqiao__retinue_skill_baima_yicong",
+    "白马义从", true).label, "白马义")
+
+  local id = "ziqiao__xuehai_mowangzun_skill"
+  local skeleton = Fk.skills[id].skeleton
+  local original = skeleton.dynamicName
+  skeleton.dynamicName = function() return "新名" end
+  local ok, info = pcall(function()
+    return clientClass.skillButtonInfo(nil, id, Fk:getSkillName(id, nil, Self), false)
+  end)
+  skeleton.dynamicName = original
+  lu.assertTrue(ok, tostring(info))
+  lu.assertEquals(info, { label = "新名", dynamic = true })
 end
 
 function Testmode_rules:testStateSkillsCannotPrelightButMixedSkillsCan()
@@ -168,7 +182,9 @@ function Testmode_rules:testStateSkillsCannotPrelightButMixedSkillsCan()
     client:notifyUI("AddSkill", { player.id, hongyan, true })
     client:notifyUI("AddSkill", { player.id, paoxiao, true })
     client:notifyUI("LoseSkill", { player.id, hongyan, true })
-    client:notifyUI("ChangeSelf", player.id)
+    -- 这里验证视角尚未切到目标时不发送私有按钮。首座可能正好就是 Self。
+    local other = table.find(room.players, function(p) return not Self or p.id ~= Self.id end)
+    client:notifyUI("ChangeSelf", other.id)
   end)
   local prelightNotices = table.filter(notices, function(notice)
     return table.contains({ "AddSkill", "LoseSkill", "ZiqiaoRefreshPrelightButtons" }, notice[1])
@@ -182,6 +198,105 @@ function Testmode_rules:testStateSkillsCannotPrelightButMixedSkillsCan()
   lu.assertEquals(#table.filter(notices, function(notice)
     return notice[1] == "ZiqiaoPlayerDetailSkillsChanged"
   end), 4)
+end
+
+function Testmode_rules:testPrelightFollowsControlledSeatAndAcknowledgesRetries()
+  local room = FkTest.room
+  local owner, target = room.players[1], room.players[2]
+  local name = "ziqiao__skill_shu003_1"
+  local skill = Fk.skills[name]
+  FkTest.runInRoom(function()
+    skill_test.installBlankGenerals(room, "shu")
+    local prelight = (room.client_callbacks or room.callbacks).prelight
+    local function send(flag)
+      prelight(room, owner.id, { owner.id, "prelight", name, flag })
+    end
+    send("true")
+    lu.assertFalse(table.contains(owner.prelighted_skills, skill))
+    owner:addFakeSkill(name)
+    target:addFakeSkill(name)
+    owner:control(target)
+    table.removeOne(owner._observers, owner._splayer)
+    table.insertIfNeed(target._observers, owner._splayer)
+    local notify, replies = target.doNotify, {}
+    function target:doNotify(command, data)
+      if command == "PrelightSkill" then table.insert(replies, data) end
+      return notify(self, command, data)
+    end
+    send("true")
+    send("true")
+    lu.assertTrue(table.contains(target.prelighted_skills, skill))
+    lu.assertFalse(table.contains(owner.prelighted_skills, skill))
+    send("false")
+    lu.assertFalse(table.contains(target.prelighted_skills, skill))
+    for _, related in ipairs(skill.related_skills) do
+      lu.assertFalse(table.contains(target.prelighted_skills, related))
+    end
+    lu.assertEquals(replies, { { name, true }, { name, true }, { name, false } })
+    target.doNotify = notify
+    table.removeOne(target._observers, owner._splayer)
+    table.insertIfNeed(owner._observers, owner._splayer)
+    owner:uncontrol(target)
+  end)
+end
+
+function Testmode_rules:testSeatSwitchRestoresOnlyAuthorizedSkillButtons()
+  local room = FkTest.room
+  local trigger, mixed, active = "ziqiao__skill_wei005_1", "ziqiao__skill_shu002_1", "reveal_skill&"
+  local packets = {}
+  local controller = {
+    thinking = function() return false end, setThinking = Util.DummyFunc,
+    getState = function() return fk.Player_Online end,
+    doNotify = function(_, command, bytes) table.insert(packets, { command, cbor.decode(bytes) }) end,
+    doRequest = function() table.insert(packets, { "request" }) end,
+  }
+  local id = room.players[2].id
+  local seat = { id = id, serverplayer = controller, _observers = {},
+    _manually_fake_skills = { Fk.skills[trigger], Fk.skills[mixed], Fk.skills[active] },
+    prelighted_skills = { Fk.skills[trigger] } }
+  local request = { room = { ziqiaoPrelightInstalled = true, players = { { _observers = {controller} }, seat } },
+    data = {}, send_success = {} }
+  local send = require("server.request")._sendPacket
+  send(request, seat)
+  send(request, seat)
+  lu.assertEquals(packets, {
+    { "ZiqiaoSeatSkills", { id, { {trigger, true}, {mixed, false}, {active, false} } } },
+    { "ChangeSelf", id }, { "request" }, { "request" },
+  })
+  client_room.run(room, function(players)
+    local client = Fk:getBoardGame("ziqiao_heg_mode").client_klass:new({notifyUI = Util.DummyFunc})
+    client.players = players
+    local player = players[2]
+    player.player_skills, player._fake_skills, player._manually_fake_skills = {}, {}, {}
+    local savedClient, savedSelf = ClientInstance, Self
+    ClientInstance, Self = client, players[1]
+    local ok, err = pcall(function()
+      local sync = client.callbacks.ZiqiaoSeatSkills
+      client.observing = true
+      sync(client, packets[1][2])
+      lu.assertEquals(#player._fake_skills, 0)
+      client.observing = false
+      sync(client, packets[1][2])
+      sync(client, packets[1][2])
+      lu.assertEquals(client:seatSkillButtons(id), {})
+      Self = player
+      lu.assertEquals(client:seatSkillButtons(id), {
+        { trigger, false, true, true }, { mixed, true, true, false }, { active, true, false, false },
+      })
+      client.observing = true
+      player.ziqiaoPublicDetailSkills = { [mixed] = true }
+      lu.assertEquals(client:seatSkillButtons(id), {
+        { trigger, false, false, false }, { mixed, true, false, false }, { active, false, false, false },
+      })
+      client.observing = false
+      sync(client, {id, {}})
+      lu.assertEquals(client:seatSkillButtons(id), {})
+      lu.assertTrue(table.contains(player.player_skills, Fk.skills[mixed]))
+      lu.assertEquals(player.prelighted_skills, {})
+    end)
+    ClientInstance, Self = savedClient, savedSelf
+    if not ok then error(err, 0) end
+  end)
 end
 
 function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications()

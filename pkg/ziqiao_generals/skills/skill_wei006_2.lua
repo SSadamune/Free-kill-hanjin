@@ -69,7 +69,7 @@ skill:addEffect(fk.Damaged, {
 
 Fk:loadTranslationTable {
   ["#ziqiao__skill_wei006_2-invoke"] = "遗计：你可以观看牌堆顶两张牌并交给角色",
-  ["#ziqiao__skill_wei006_2-give"] = "遗计：选择一至两张牌和一名角色",
+  ["#ziqiao__skill_wei006_2-give"] = "遗计：选择一至两张牌和一名角色（两张遗计牌中，左侧为牌堆顶）",
   ["#ziqiao__skill_wei006_2-rest"] = "遗计：将其余的牌交给一名角色",
 }
 

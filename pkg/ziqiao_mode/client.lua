@@ -248,6 +248,8 @@ function ZiqiaoClient:loseSkill(data)
   end
 end
 
+local QIAN_SEEN = "ziqiao_qiuqian-round"
+
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
   [require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.derived_skills").MARK] = true,
@@ -258,6 +260,11 @@ local seatStatusMarks = {
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
+  [require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history").USED_MARK] = true,
+  [SP.QINKE_SUITS] = true,
+  [Deck.USED_SUITS] = true,
+  [Deck.BAN_SUITS] = true,
+  [Deck.BAN_DISPLAY] = true,
   [SP.KUAIJIAN_MARK] = true,
   [SP.QIMEI_OWNER] = true,
 }
@@ -281,6 +288,7 @@ function ZiqiaoClient:handleSetPlayerMark(data)
   end
   BaseClient.handleSetPlayerMark(self, data)
   if mark == "@@ziqiao_renwo" then self:notifyUI("ZiqiaoGuestFactionsChanged", {}) end
+  if mark == QIAN_SEEN then self:notifyUI("ZiqiaoSeatStatusChanged", { playerId }) end
   if mark == Ci.MARK or mark == Ci.SKILL then self:notifyUI("ZiqiaoCiChanged", { playerId }) end
   if SkillStatus.watches(mark) or mark == Han.MARK or isNativeTextMark(mark) then
     if seatStatusMarks[mark] or SkillStatus.generalPileMarks[mark] then
@@ -574,11 +582,38 @@ function ZiqiaoClient:arrangeSeats(circle)
   end
 end
 
+-- 切换前的私有快照只补技能差量。沿用得失技能入口，保留同名公开来源和主动请求。
+function ZiqiaoClient:syncSeatSkills(data)
+  if self.observing or self.replaying then return end
+  local id, entries = data[1], data[2]
+  local player = self:getPlayerById(id)
+  if not player then return end
+  local wanted = {}
+  for _, entry in ipairs(entries) do wanted[entry[1]] = true end
+  for _, skill in ipairs(table.simpleClone(player._fake_skills)) do
+    if skill.visible and not wanted[skill.name] and player:isFakeSkill(skill) then
+      self:loseSkill({ id, skill.name, true })
+    end
+  end
+  player.prelighted_skills = {}
+  for _, entry in ipairs(entries) do
+    local skill = Fk.skills[entry[1]]
+    if skill then
+      if not player:isFakeSkill(skill) then self:addSkill({ id, skill.name, true }) end
+      if entry[2] then
+        table.insertIfNeed(player.prelighted_skills, skill)
+        table.insertTableIfNeed(player.prelighted_skills, skill.related_skills)
+      end
+    end
+  end
+end
+
 function ZiqiaoClient:initialize(client)
   BaseClient.initialize(self, client)
   installRoomSummary()
   self.selectionPairing = nil
   self:addCallback("ZiqiaoStartRoster", self.syncStartRoster)
+  self:addCallback("ZiqiaoSeatSkills", self.syncSeatSkills)
   self:addRequestHandler("PlayCard", ZiqiaoPlayCard)
   self:addRequestHandler("AskForUseCard", ZiqiaoUseCard)
   self:addRequestHandler("AskForResponseCard", ZiqiaoResponseCard)
@@ -597,7 +632,7 @@ end
 
 function ZiqiaoClient:getSettings(key)
   if key == "enableFreeAssign" and Modes.isHanjin(BaseClient.getSettings(self, "gameMode")) then
-    return Modes.debugEnabled(self)
+    return Modes.debugEnabled(self) and not Modes.locksSelection(self)
   end
   return BaseClient.getSettings(self, key)
 end
@@ -608,6 +643,22 @@ function ZiqiaoClient:edictPanelState(holderId)
     return request:edictPanelState(holderId)
   end
   return {}
+end
+
+function ZiqiaoClient:qianCardsForDisplay(holderId)
+  local holder = self:getPlayerById(holderId)
+  if not holder or holder.dead or not Self or self.observing then return {} end
+  local seen = holder:getTableMark(QIAN_SEEN)
+  local cards = {}
+  for _, id in ipairs(holder:getPile("$ziqiao_qian")) do
+    if Self:cardVisible(id) then
+      local card = Fk:getCardById(id, true)
+      if card then
+        table.insert(cards, { id = id, shown = table.contains(seen, card.trueName) })
+      end
+    end
+  end
+  return cards
 end
 
 function ZiqiaoClient:ciCardsForDisplay(holderId)
@@ -657,7 +708,7 @@ function ZiqiaoClient:robotNames()
 end
 
 function ZiqiaoClient:showSelectionSeats()
-  return self.settings ~= nil and (Modes.isLocked(self:getSettings("gameMode"))
+  return self.settings ~= nil and (Modes.locksSelection(self)
     or self:getBanner("ziqiao_selection_finished") == true or (self:getBanner("RoundCount") or 0) > 0)
 end
 
@@ -820,10 +871,99 @@ local function isZiqiaoMode()
   return Modes.inRoom(Fk:currentRoom())
 end
 
+-- 国战包可以引用未安装的扩展技能。详情和源码页都需要检查武将直接列出的技能及两层相关技能。
+local function missingDetailSkill(name, depth)
+  local skel = Fk.skill_skels[name]
+  if not skel then return true end
+  if depth > 0 then
+    for _, related in ipairs(skel.related_skills) do
+      if missingDetailSkill(related, depth - 1) then return true end
+    end
+  end
+  return false
+end
+
+local function missingCatalogSkill(entry)
+  return missingDetailSkill(entry[1], 2)
+end
+
+-- 搜索和技能筛选在展开相关技能时读取第一层骨架。内置核心的源码页还会直接读取
+-- 返回的每个技能的 file_path，包括武将单列的相关技能和第二层相关技能。
+local getSkillNameList = General.getSkillNameList
+function General:getSkillNameList(includeLord, includeRelated)
+  if not includeRelated or Fk:currentRoom() ~= ClientInstance or not table.find(self.all_skills, missingCatalogSkill) then
+    return getSkillNameList(self, includeLord, includeRelated)
+  end
+
+  local names = {}
+  local function addRegistered(ids)
+    for _, id in ipairs(ids) do
+      if Fk.skill_skels[id] then table.insertIfNeed(names, id) end
+    end
+  end
+  -- 主公技取舍和主技能顺序仍由原方法决定。先列同层，再展开下一层。
+  for _, name in ipairs(getSkillNameList(self, includeLord, false)) do
+    local skel = Fk.skill_skels[name]
+    if skel then
+      table.insertIfNeed(names, name)
+      addRegistered(skel.related_skills)
+      for _, id in ipairs(skel.related_skills) do
+        local related = Fk.skill_skels[id]
+        if related then addRegistered(related.related_skills) end
+      end
+    end
+  end
+  addRegistered(self.related_other_skills)
+  return names
+end
+
+-- 仅缺技能的武将按 v0.5.28 的详情结构组装。不要临时改写注册表或武将牌。
+local function partialGeneralDetail(general)
+  local skills, listed = {}, {}
+  -- 武将直接列出的技能保留原位置和相关技标记。
+  for _, entry in ipairs(general.all_skills) do listed[entry[1]] = true end
+  local function append(name, related, depth)
+    local skel = Fk.skill_skels[name]
+    if not skel then return end
+    table.insert(skills, {
+      name = name, description = Fk:getDescription(name), is_related_skill = related,
+    })
+    if depth == 0 then return end
+    for _, id in ipairs(skel.related_skills) do
+      if not listed[id] then
+        listed[id] = true
+        append(id, true, depth - 1)
+      end
+    end
+  end
+  for _, entry in ipairs(general.all_skills) do append(entry[1], entry[2], 2) end
+
+  -- 珠联璧合也包含对方单向登记的关系，同名武将只列一次。
+  local companions, seen = {}, {}
+  for _, id in ipairs(general.companions) do
+    local parts = id:split("__")
+    if table.insertIfNeed(seen, parts[#parts]) then table.insert(companions, id) end
+  end
+  for _, other in pairs(Fk.generals) do
+    if table.contains(other.companions, general.name) and table.insertIfNeed(seen, other.trueName) then
+      table.insert(companions, other.name)
+    end
+  end
+  return {
+    package = general.package.name, extension = general.package.extensionName,
+    kingdom = general.kingdom, gender = general.gender, hp = general.hp, maxHp = general.maxHp,
+    mainMaxHp = general.mainMaxHpAdjustedValue, deputyMaxHp = general.deputyMaxHpAdjustedValue,
+    headnote = general.headnote, endnote = general.endnote,
+    skill = skills, companions = companions,
+  }
+end
+
 -- 选将悬浮框和原生详情都不传 player，不能仅依赖技能的 dynamic_desc。
 local getGeneralDetail = LtkUI.getGeneralDetail
 function LtkUI:getGeneralDetail(name)
-  local detail = getGeneralDetail(self, name)
+  local general = Fk.generals[name]
+  local incomplete = general and table.find(general.all_skills, missingCatalogSkill)
+  local detail = incomplete and partialGeneralDetail(general) or getGeneralDetail(self, name)
   if name == Hermit.ys006 and isZiqiaoMode() and not Guest.replacementEnabled(Fk:currentRoom()) then
     for _, skill in ipairs(detail.skill) do
       if skill.name == "ziqiao__skill_ys006_1" then skill.description = Fk:translate(":" .. skill.name .. "_plain") end
@@ -1047,12 +1187,32 @@ function ZiqiaoClient:promptControls()
   return { seat = Self.id, buttons = PromptSkip.skillButtons(Self), debug = debugMode.buttons(Self) }
 end
 
-function ZiqiaoClient:canPrelightSkill(skillName)
-  return SkillPrelight.canPrelight(skillName)
+function ZiqiaoClient:seatSkillButtons(id)
+  local buttons = {}
+  if not Self or Self.id ~= id then return buttons end
+  local own = canViewOwnHidden(self, id)
+  local public = Self.ziqiaoPublicDetailSkills or Util.DummyTable
+  local function active(s) return s:isInstanceOf(ActiveSkill) or s:isInstanceOf(ViewAsSkill) end
+  for _, skill in ipairs(Self._fake_skills or {}) do
+    if skill.visible then
+      local name = skill.name
+      local prelight = own and name ~= "reveal_skill&" and SkillPrelight.canPrelight(name)
+      local regular = public[name] or (own and (not prelight or active(skill)
+        or table.find(skill.related_skills, active) ~= nil))
+      table.insert(buttons, { name, regular, prelight, prelight and table.contains(Self.prelighted_skills or {}, skill) })
+    end
+  end
+  return buttons
 end
 
-function ZiqiaoClient:skillButtonLabel(skillName, label, prelight)
-  return SkillButtons.label(Fk.skills[skillName], label, prelight, Self)
+function ZiqiaoClient:skillButtonInfo(skillName, label, prelight)
+  local skill = Fk.skills[skillName]
+  -- 与 Engine:getSkillName 使用同一个技能骨架；有动态名称函数时才需轮询。
+  local skeleton = skill and skill.skeleton
+  return {
+    label = SkillButtons.label(skill, label, prelight, Self),
+    dynamic = not not (skeleton and skeleton.dynamicName),
+  }
 end
 
 --- 脚注/虚拟牌提示的纯文本化：只覆盖 nocolor == true 的调用，继承
@@ -1186,7 +1346,7 @@ function ZiqiaoClient:notifyUI(command, data)
     if SkillStatus.watchesSkill(data[2]) then BaseClient.notifyUI(self, "ZiqiaoSkillStatusChanged", {}) end
   end
   if command == "ChangeSelf" and isZiqiaoMode() then
-    BaseClient.notifyUI(self, "ZiqiaoRefreshPrelightButtons", {})
+    BaseClient.notifyUI(self, "ZiqiaoRefreshPrelightButtons", self:seatSkillButtons(data))
     BaseClient.notifyUI(self, "ZiqiaoOwnHiddenGeneralsChanged", {})
     BaseClient.notifyUI(self, "ZiqiaoPlayerDetailSkillsChanged", {})
     BaseClient.notifyUI(self, "ZiqiaoSkillStatusChanged", { viewChanged = true })

@@ -15,7 +15,7 @@ GraphicsBox {
     ? cards.filter(card => search.predicate(term => card.keywords.toLowerCase().includes(term))) : []
   readonly property bool compact: width < 570 || height < 420
   width: Math.min(850, (parent?.width ?? 880) - 24)
-  height: Math.min(570, (parent?.height ?? 610) - 28)
+  height: Math.min(480, (parent?.height ?? 610) - 28)
   // 两种核心的 GraphicsBox 都使用 DragHandler，仅外置核心提供 movable。
   // 禁用外框拖动，避免与内部的选牌滚动手势争抢。
   Component.onCompleted: {

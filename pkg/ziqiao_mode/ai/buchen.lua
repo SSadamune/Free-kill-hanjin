@@ -16,7 +16,7 @@ local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.trigger_
 local H = require "packages.hegemony.util"
 local CardSkills = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_card_skills"
 local Board = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.board"
-local SunChen = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.sunchen"
+local Shilu = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.shilu"
 
 local M = {}
 local fuxiao, daoyun, doubleDuel = "ziqiao__skill_wei086_1", "ziqiao__skill_wei086_2", "ziqiao__skill_wujin046_1"
@@ -345,19 +345,10 @@ function M.play(ai, name, button)
   elseif name == duyun then
     reply = relay(ai)
   elseif name == shilu then
-    local hand, cost = player:getCardIds("h"), 0
-    for _, id in ipairs(hand) do cost = cost + Cost.value(ai, id) end
-    local benefit = #player:getTableMark(SunChen.factions) * Income.unknown(ai, player)
     local item = ai.handler.scene:getAllItems("Interaction")["1"]
-    local choices = item and item.spec.choices or {}
-    local draw = table.contains(choices, "ziqiao_shilu_draw") and benefit - cost or 0
-    -- A replacement can fail before the option is marked (e.g. no legal
-    -- general remains). Never repeat that action in the same phase.
-    local change = table.contains(choices, "ziqiao_shilu_change")
-      and player:usedSkillTimes(name, Player.HistoryPhase) <= #player:getTableMark("ziqiao_shilu-phase")
-      and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.phase_decisions").change(ai, player)
-    if draw > 0 or change then
-      ai.handler:updateInteraction(change and draw <= 0 and "ziqiao_shilu_change" or "ziqiao_shilu_draw")
+    local choice = item and Shilu.option(ai, item.spec.choices)
+    if choice then
+      ai.handler:updateInteraction(choice)
       reply = Requests.reply(ai)
     end
   elseif name == command then

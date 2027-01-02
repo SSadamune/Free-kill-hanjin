@@ -14,7 +14,7 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-from prepare_runtime import qml_core
+from prepare_runtime import qml_cores
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
@@ -58,6 +58,9 @@ Controls.ApplicationWindow {
   property var activePromptSkip: ({ id: "ziqiao__skill_shu067_1", label: "不再询问", targetId: 1 })
   property var ownStates: []
   property var otherStates: []
+  function showCardCount(value) {
+    otherStates = [{ id: "card_count", title: "用牌", value: value, description: "本回合用牌详情" }];
+  }
   property var events: []
   property bool okCancelVisible: true
   property string promptText: "往烈：你可以令此 ♠3【顺手牵羊】 不能被响应，且你本出牌阶段不能再使用手牌"
@@ -99,18 +102,58 @@ Controls.ApplicationWindow {
   property bool shown: true
   property var buttonEvents: []
   property int debugOpens: 0
+  property string skillLabels: area.activeSkills.map(s => s.name).join("/")
+  property real skillWidth: area.contentWidth
+  function showLongSkills() { model.skills = [fan, summon]; }
+  property int nameChanges: 0
+  property int nameQueries: Lua.nameQueries
+  property int labelQueries: Lua.labelQueries
+  function showTreasure() {
+    model.skills = [alliance, debugSkill, treasure, wanglie];
+    nameChanges = 0;
+    Lua.nameQueries = Lua.labelQueries = 0;
+  }
+  function refreshDashboard() {
+    model.refreshData();
+    // Layout can run before the next event-loop turn, as in the recorded flicker.
+    area.skill_buttons.parent.forceLayout();
+  }
+  function showRetinue() {
+    model.skills = [passive, wanglie];
+    model.fakeSkills = [prelight];
+  }
+  property string passiveLabels: area.nonactiveSkills.map(s => s.name).join("/")
+  property string prelightLabels: model.fakeSkills.map(s => s.name).join("/")
+  function showDynamic() {
+    model.skills = [alliance, changing];
+    Lua.nameQueries = Lua.labelQueries = 0;
+  }
+  function changeName(name) {
+    Lua.dynamicName = name;
+    refreshDashboard();
+  }
   Item {
-    id: dashboard
+    id: room
     x: 100; y: 160; width: 100; height: 50
+    SkillModel { id: fan; name: "五行鹤翎扇"; origName: "ziqiao__five_elements_fan_skill"; isActive: true }
+    SkillModel { id: summon; name: "阵法召唤"; origName: "ziqiao__array_summon"; isActive: true }
+    SkillModel { id: alliance; name: "合纵"; origName: "ziqiao__alliance"; isActive: true }
+    SkillModel { id: treasure; name: "血海魔王樽"; origName: "ziqiao__xuehai_mowangzun_skill"; isActive: true
+      onNameChanged: ++win.nameChanges
+    }
+    SkillModel { id: changing; name: "初始"; origName: "dynamic"; isActive: true }
+    SkillModel { id: passive; name: "白马义从"; origName: "ziqiao__retinue_skill_baima_yicong" }
+    SkillModel { id: prelight; name: "白马义从"; origName: passive.origName; isPrelight: true }
     SkillModel { id: debugSkill; name: "调试"; origName: "ziqiao_debug"; isActive: true; enabled: false }
     SkillModel { id: wanglie; name: "往烈"; origName: "ziqiao__skill_shu067_1" }
     SkillArea {
-      dataModel: DashboardModel { id: model }
+      id: area
+      dataModel: ZiqiaoDashboardModel { id: model; roomScene: room }
       Component.onCompleted: model.skills = [wanglie, debugSkill]
     }
   }
   PromptSkillButtons {
-    dashboard: dashboard
+    dashboard: room
     onDebugRequested: ++win.debugOpens
     controls: ({seat: win.dashboardId, debug: [{id:"test"}], buttons: win.shown ? {
       "ziqiao__skill_shu067_1": !!win.ownStates[0]?.options.some(o => o.id === wanglie.origName)
@@ -352,6 +395,7 @@ def center_in_window(item):
 
 def extract_zip_qml(archive, target_dir):
     needed = {
+        "ZiqiaoDashboardModel.qml": "pkg/ziqiao_mode/qml/ZiqiaoDashboardModel.qml",
         "PromptMutedIcon.qml": "pkg/ziqiao_mode/qml/PromptMutedIcon.qml",
         "PromptSkillButtons.qml": "pkg/ziqiao_mode/qml/PromptSkillButtons.qml",
         "InteractionSettings.qml": "pkg/ziqiao_mode/qml/InteractionSettings.qml",
@@ -368,17 +412,14 @@ def extract_zip_qml(archive, target_dir):
             (target_dir / out_name).write_bytes(zf.read(member))
 
 
-def run(archive, screenshot_dir=None):
-    app = QGuiApplication([])
+def run(archive, runtime, core, screenshot_dir=None):
     libian_family = "Microsoft YaHei"
-    libian_ttf = RUNTIME / "fonts/FZLBGBK.ttf"
+    libian_ttf = runtime / "fonts/FZLBGBK.ttf"
     if libian_ttf.is_file():
         font_id = QFontDatabase.addApplicationFont(str(libian_ttf))
         families = QFontDatabase.applicationFontFamilies(font_id)
         if families:
             libian_family = families[0]
-
-    core = qml_core(RUNTIME)
 
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as tmp:
         work = Path(tmp)
@@ -418,17 +459,47 @@ def run(archive, screenshot_dir=None):
             "import QtQuick\nItem { property real glowRadius; property real spread; property real cornerRadius; property color color }\n",
         )
 
-        # Real passive skill repeater and native tap handler, with a minimal model and software effects.
+        # Use the packaged dashboard subclass and native button layout with simulated Lua data.
+        write("LunarLtk/Models/qmldir", "module LunarLtk.Models\nDashboardModel 1.0 DashboardModel.qml\n")
+        shutil.copyfile(core / "LunarLtk/Models/DashboardModel.qml", work / "LunarLtk/Models/DashboardModel.qml")
         write("LunarLtk/qmldir", "module LunarLtk\nSkillModel 1.0 SkillModel.qml\n"
-              "DashboardModel 1.0 DashboardModel.qml\nSkillArea 1.0 SkillArea.qml\nSkillButton 1.0 SkillButton.qml\n"
+              "CardModel 1.0 CardModel.qml\nsingleton Ltk 1.0 Ltk.qml\n"
+              "import LunarLtk.Models auto\nSkillArea 1.0 SkillArea.qml\nSkillButton 1.0 SkillButton.qml\n"
               "singleton Cpp 1.0 Cpp.qml\nsingleton Lua 1.0 Lua.qml\n")
         write("LunarLtk/Cpp.qml", "pragma Singleton\nimport QtQuick\nQtObject { property string path: "
-              + json.dumps(RUNTIME.as_uri()) + " }\n")
-        write("LunarLtk/Lua.qml", "pragma Singleton\nimport QtQuick\nQtObject { function tr(s) { return s; } "
-              "function evaluate(s) { return ''; } }\n")
-        write("LunarLtk/DashboardModel.qml", "import QtQuick\nimport LunarLtk\nQtObject { "
-              "property list<SkillModel> skills; property list<SkillModel> fakeSkills }\n")
-        for rel in ("Models/SkillModel.qml", "Components/SkillArea.qml", "Components/SkillButton.qml"):
+              + json.dumps(runtime.as_uri()) + " }\n")
+        write("LunarLtk/Lua.qml", """pragma Singleton
+import QtQuick
+QtObject {
+  property var selfPlayer: ({_L: "Self"})
+  property int nameQueries: 0
+  property int labelQueries: 0
+  property string dynamicName: "初始"
+  function tr(s) {
+    return ({ziqiao__alliance: "合纵", ziqiao_debug: "调试", ziqiao__skill_shu067_1: "往烈",
+             ziqiao__xuehai_mowangzun_skill: "血海魔王樽"})[s] ?? s;
+  }
+  function evaluate(s) { return ""; }
+  function ev(query) {
+    if (query.startsWith("Fk:getSkillName")) {
+      ++nameQueries;
+      return dynamicName;
+    }
+    ++labelQueries;
+    const [id, name, prelight] = JSON.parse("[" + query.slice(query.indexOf("(") + 1, -1) + "]");
+    let label = name.slice(0, 3);
+    if (id === "ziqiao__retinue_skill_baima_yicong" && !prelight) label = false;
+    if (id === "ziqiao__xuehai_mowangzun_skill") label = "魔王樽";
+    if (id === "ziqiao__five_elements_fan_skill") label = "五行扇";
+    return {label, dynamic: id === "dynamic"};
+  }
+}
+""")
+        write("LunarLtk/CardModel.qml", "import QtQuick\nQtObject {}\n")
+        write("LunarLtk/Ltk.qml", "pragma Singleton\nimport QtQuick\nQtObject { "
+              "function getSkill(id) { return {isEffectable: () => true, getTimes: () => -1}; } }\n")
+        for rel in ("Models/SkillModel.qml",
+                    "Components/SkillArea.qml", "Components/SkillButton.qml"):
             shutil.copyfile(core / "LunarLtk" / rel, work / "LunarLtk" / Path(rel).name)
         effects = "Qt5Compat/GraphicalEffects/"
         with (work / effects / "qmldir").open("a", encoding="utf-8") as module:
@@ -445,6 +516,7 @@ def run(archive, screenshot_dir=None):
         write(
             "ZiqiaoUi/qmldir",
             "module ZiqiaoUi\n"
+            "ZiqiaoDashboardModel 1.0 ZiqiaoDashboardModel.qml\n"
             "PromptMutedIcon 1.0 PromptMutedIcon.qml\n"
             "PromptSkillButtons 1.0 PromptSkillButtons.qml\n"
             "InteractionSettings 1.0 InteractionSettings.qml\n"
@@ -505,6 +577,32 @@ def run(archive, screenshot_dir=None):
         assert len(other_tags) == 0, "Other/observer portrait must show 0 resume tags"
         resume_tag = own_tags[0]
         assert resume_tag.property("label") == "交互设置"
+
+        win.showCardCount("基 ♠♥")
+        QTest.qWait(50)
+        caption = find_items(other_labels, "ziqiaoPortraitStatusCaption")[0]
+        assert caption.property("text") == "用牌 基 ♠♥"
+        full = "回合3(4) 阶段2 基锦装 ♠♥♣♦"
+        win.showCardCount(full)
+        QTest.qWait(50)
+        tag = find_items(other_labels, "ziqiaoPortraitStatusLabel")[0]
+        caption = find_items(tag, "ziqiaoPortraitStatusCaption")[0]
+        assert tag.property("fullLabel") == "用牌 " + full
+        assert caption.property("text").endswith("..."), caption.property("text")
+        assert caption.property("contentWidth") <= caption.width()
+        other_labels.setWidth(360)
+        QTest.qWait(50)
+        assert caption.property("text") == "用牌 " + full
+        other_labels.setWidth(131)
+        win.setProperty("otherStates", [
+            {"id": "card_count", "title": "用牌", "value": "♠♥♣"},
+            {"id": "@ziqiao_qianbian-phase", "title": "权变禁用", "value": "♥♣"},
+        ])
+        QTest.qWait(50)
+        captions = find_items(other_labels, "ziqiaoPortraitStatusCaption")
+        assert [item.property("text") for item in captions] == ["用牌 ♠♥♣", "权变禁用 ♥♣"]
+        assert all(item.property("contentWidth") <= item.width() for item in captions)
+        win.setProperty("otherStates", [])
 
         # 3. Hover resume tag -> wait for ToolTip delay (300ms) -> verify hovered & capture screenshot
         QTest.mouseMove(win, center_in_window(resume_tag))
@@ -577,7 +675,9 @@ def run(archive, screenshot_dir=None):
         win.setProperty("activePromptSkip", {"id": "ziqiao_debug_fuhuo", "label": "不再询问", "targetId": 1, "checkbox": True})
         win.setProperty("okCancelVisible", True)
         QTest.qWait(100)
-        click(find_items(win.contentItem(), "ziqiaoDebugShortcut")[0])
+        shortcut = find_items(win.contentItem(), "ziqiaoDebugShortcut")[0]
+        assert shortcut.metaObject().indexOfProperty("border") < 0
+        click(shortcut)
         assert win.property("debugOpens") == 1 and skip_btn.isVisible()
         check = find_items(win.contentItem(), "ziqiaoPromptSkipCheck")[0]
         assert check.isVisible()
@@ -589,18 +689,61 @@ def run(archive, screenshot_dir=None):
             "UpdateRequestUI:Button:Cancel",
         ]
 
-    print("PromptSkip offscreen Qt UI check PASSED (native skill toggle, prompt, privacy, hover, independent checkboxes)")
+        win.showLongSkills()
+        for _ in range(3):
+            win.refreshDashboard()
+            assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
+            QTest.qWait(50)
+            assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
+            assert 160 <= win.property("skillWidth") <= 180, win.property("skillWidth")
+
+        win.showTreasure()
+        QTest.qWait(50)
+        width = win.property("skillWidth")
+        assert 160 <= width <= 180, width
+        for _ in range(3):
+            win.refreshDashboard()
+            layout = win.property("skillLabels"), win.property("skillWidth")
+            assert layout == ("合纵/调试/魔王樽", width), layout
+            QTest.qWait(50)
+        assert win.property("nameChanges") == 0
+        assert win.property("nameQueries") == win.property("labelQueries") == 0
+
+        win.showDynamic()
+        for full, label in (("初始", "初始"), ("变化之后", "变化之"), ("变化之后", "变化之"), ("恢复", "恢复")):
+            win.changeName(full)
+            assert win.property("skillLabels") == "合纵/" + label
+        assert win.property("nameQueries") == 4
+        assert win.property("labelQueries") == 2
+
+        win.showRetinue()
+        assert win.property("prelightLabels") == "白马义"
+        QTest.qWait(50)
+        assert win.property("passiveLabels") == "往烈"
+        assert win.property("prelightLabels") == "白马义"
+
+    print("PromptSkip offscreen Qt UI check PASSED (skill labels, native toggle, prompt, privacy, hover, independent checkboxes)")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", nargs="?", help="Release ZIP path (defaults to latest in .dev/dist)")
     parser.add_argument("--screenshot-dir", help="Optional directory to save verification PNG screenshots")
+    parser.add_argument("--runtime", type=Path, default=RUNTIME)
+    parser.add_argument("--core", type=Path)
     args = parser.parse_args()
     archive = Path(args.archive) if args.archive else max(
         (ROOT / ".dev/dist").glob("ziqiao_hanjin-*.zip"), key=lambda p: p.stat().st_mtime
     )
-    run(archive, args.screenshot_dir)
+    app = QGuiApplication([])
+    runtime = args.runtime.resolve()
+    cores = qml_cores(runtime, args.core)
+    for core in cores:
+        print(core)
+        directory = args.screenshot_dir
+        if directory and len(cores) > 1:
+            directory = Path(directory) / core.name
+        run(archive, runtime, core, directory)
 
 
 if __name__ == "__main__":

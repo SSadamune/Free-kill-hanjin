@@ -3,6 +3,7 @@ local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cards"
 local GeneralRequests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.general_requests"
 local Skills = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.skills"
 local ViewAs = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.view_as"
+local Salvation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.salvation"
 local Board = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.board"
 local Diplomacy = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.diplomacy"
 local Deadline = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.deadline"
@@ -28,10 +29,12 @@ local Hidden = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.hidden_targets
 local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
 local LordFlags = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.lord_flags"
 local AttackProtection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.attack_protection"
+local EarlyReveal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.early_reveal"
 local SpPlay = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_play"
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
+local Shilu = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.shilu"
 local Robot = SmartAI:subclass("HanjinRobot")
 
 local knownKingdom = Diplomacy.knownKingdom
@@ -91,13 +94,15 @@ function Robot:makeReply()
   error(reply, 0)
 end
 
-function Robot:handlePlayCard()
+local function choosePlay(self)
   local controller = LimitedTrigger.controlledBy(self.player)
   if controller then
     local reply = LimitedTrigger.controlledPlay(self, controller)
     if reply ~= nil then return reply end
   end
   local p = self.player
+  local reveal = EarlyReveal.play(self)
+  if reveal then return reveal end
   if p:getHandcardNum() == p.maxHp + 1 and p:usedCardTimes("slash", Player.HistoryPhase) == 0
     and table.find(self.room:getOtherPlayers(p), function(to)
       local name = "ziqiao__skill_han061_1"
@@ -116,8 +121,14 @@ function Robot:handlePlayCard()
       if reply then return reply end
     end
   end
+  local checkedSalvation = false
   for _, stage in ipairs(Personality.playOrder(self)) do
     local reply
+    if not checkedSalvation and (stage == "support" or stage == "damage") then
+      checkedSalvation = true
+      reply = Salvation.play(self)
+      if reply then return reply end
+    end
     if stage == "cheap_recast" then
       reply = Cards.recast(self, true)
     else
@@ -152,6 +163,35 @@ function Robot:handlePlayCard()
     or AttackProtection.pressure(self)
 end
 
+-- 单次决策超时拦不住快速重询。仅在同一出牌阶段、同一可见局面下，
+-- 同一个回包第三次出现才结束出牌。交替重复的两种操作也分别计数。
+local function playKey(ai, reply)
+  local hand = ai.player:getCardIds("h")
+  table.sort(hand)
+  local state = {hand, reply.card, reply.targets or {}, reply.interaction_data or false}
+  for _, p in ipairs(ai.room.players) do
+    table.insert(state, {p.id, p.dead, p:isRemoved(), p.hp, p.maxHp, p.shield, p.chained,
+      p.faceup, p.kingdom, p.general, p.deputyGeneral, p:getHandcardNum(), p:getCardIds("ej")})
+  end
+  return json.encode(state)
+end
+
+function Robot:handlePlayCard()
+  local reply = choosePlay(self)
+  if type(reply) ~= "table" or not reply.card then return reply end
+  local event = self.room.logic:getCurrentEvent()
+  local phase = event and event:findParent(GameEvent.Phase, true)
+  if not phase or phase.data.phase ~= Player.Play or phase.data.who ~= self.player then return reply end
+  if self.playPhaseId ~= phase.id then
+    self.playPhaseId, self.playAttempts = phase.id, {}
+  end
+  local key = playKey(self, reply)
+  local count = (self.playAttempts[key] or 0) + 1
+  self.playAttempts[key] = count
+  if count >= 3 then return "" end
+  return reply
+end
+
 function Robot:handleAskForSkillInvoke(data)
   local invoke = Commander.chuanxinInvoke(self, data)
   if invoke == nil then invoke = HegemonyMarks.invoke(self, (data[2] or ""):split(":")[1]) end
@@ -181,6 +221,7 @@ function Robot:handleAskForChoices(data)
 end
 
 function Robot:handleAskForGeneral(data)
+  if data[6] == "#ziqiao_shilu-remove" then return { Shilu.remove(self, data[1]) } end
   return Commander.retinueChoice(self, data)
 end
 
@@ -217,7 +258,7 @@ function Robot:handleAskForUseCard(data)
   end
   if data[2] == "slash" then
     if data[1] == "ziqiao__skill_shuhan077_1" then return ViewAs.juyi(self) or "" end
-    return ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
+    return ViewAs.bottom(self, "slash") or ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
       or BuchenResponse.aocai(self) or Commander.use(self, "damage")
   end
   if data[2] == "jink" then
@@ -289,7 +330,8 @@ function Robot:handleCustomDialog(data)
     return MiaoxianPanels.guess(self, component.prop)
   end
   if Hidden.observe(self, component) then return "OK" end
-  local replacement = GeneralRequests.dialog(self, component) or GeneralValue.changeReply(self, component)
+  local replacement = GeneralRequests.dialog(self, component) or Shilu.deputy(self, component)
+    or GeneralValue.changeReply(self, component)
   if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
   local prop = component and component.model and component.model.prop

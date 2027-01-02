@@ -158,6 +158,13 @@ function Testziqiao_wu_phases:testKejiUsesPlayPhaseColorsOnly()
   -- 两种颜色均使用：不加手牌上限。
   use(p1, Fk:getCardById(black), { p2 })
   use(p1, Fk:getCardById(red), { p2 })
+  inRoom(function()
+    local states = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status").forPlayer(p1)
+    local history = table.filter(states, function(state) return state.id == "card_count" end)
+    lu.assertEquals(#history, 1)
+    lu.assertEquals(history[1].value, "基 ♠♥ 红黑")
+    lu.assertStrContains(history[1].description, "〖克己〗")
+  end)
   triggerPhase(p1, Player.Discard)
   lu.assertEquals(p1:getMark(MarkEnum.AddMaxCardsInTurn), 0)
 

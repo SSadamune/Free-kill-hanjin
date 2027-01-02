@@ -4,6 +4,7 @@ local MarkerCards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.marker
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
 local WuProtection = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wu"
 local HanLord = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_han"
+local SunChen = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.sunchen"
 
 local M = {}
 M.mingShi = "ziqiao__skill_han035_1"
@@ -59,12 +60,20 @@ function M.yinbing(ai, target)
   return counts[target.id] or 0
 end
 
+local function xiongnue(ai, holder, other)
+  return other and holder ~= other and M.visible(ai, holder, "ziqiao__skill_am_wu122_2")
+    and table.contains(holder:getTableMark(SunChen.factions), other.kingdom)
+end
+
 function M.reduction(ai, target, source, attempts, options)
   local count = not options.skipWard and WuProtection.pending(target) > attempts and 1 or 0
   count = count + target:getMark("ziqiao_dujie-turn")
   local hand = target:getHandcardNum()
   if hand == target.hp and M.visible(ai, target, M.miZhong) then count = count + 1 end
   if source then
+    if (not options.card or options.card.trueName ~= "slash") and xiongnue(ai, target, source) then
+      count = count + 1
+    end
     if M.hidden(source) and not options.revealedSource and M.visible(ai, target, M.mingShi) then count = count + 1 end
     if M.visible(ai, target, M.yuanYu) and not options.inAttackRange and not source:inMyAttackRange(target) then
       count = count + 1
@@ -120,6 +129,10 @@ function M.addition(ai, target, source, nature, options)
     amount = (source and source:getMark(SP.XINGHUO_MARK) or 0) + target:getMark(SP.XIONGLING_MARK)
   end
   local lingren = options.use and options.use.extra_data and options.use.extra_data.ziqiao_sp_lingren_plus
+  if options.card and options.card.trueName == "slash" then
+    if xiongnue(ai, source, target) then amount = amount + 1 end
+    if xiongnue(ai, target, source) then amount = amount + 1 end
+  end
   amount = amount + (lingren and lingren[target.id] or 0)
   local mark = "ziqiao__skill_wei068_1"
   if (M.visible(ai, source, mark) or M.visible(ai, target, mark))

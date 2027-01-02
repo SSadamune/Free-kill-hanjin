@@ -86,10 +86,8 @@ Fk:loadTranslationTable {
   ["ziqiao_farmer_privileges"] = "农民特权",
   ["ziqiao_farmer_retinue"] = "额外兵种",
   ["help: ziqiao_farmer_retinue"] = "选将阶段，农民各自获得相同的随机兵种。",
-  ["ziqiao_farmer_dianhou"] = "殿后标记",
-  ["help: ziqiao_farmer_dianhou"] = "游戏开始时，获得一枚殿后标记。",
+  ["ziqiao_farmer_dianhou"] = "获得一枚殿后标记",
   ["ziqiao_farmer_share_hand"] = "互通手牌",
-  ["help: ziqiao_farmer_share_hand"] = "两名农民可以查看彼此的手牌。",
   ["#ZiqiaoNoFarmerRetinue"] = "农民势力没有可用的非限一翼从，本局跳过额外兵种",
   ["ziqiao_locked_2v2"] = "2v2",
   [":" .. Modes.twoVsTwo] = "四人分两方，座次随机，首位少一张初始手牌，末位多一张。",
@@ -109,6 +107,7 @@ Fk:loadTranslationTable {
   ["ziqiao_locked_battle_royal"] = "鏖战规则",
   ["help: ziqiao_locked_battle_royal"] = "开启后按国战人数和势力条件进入鏖战。",
   ["ziqiao_late_seat_compensation"] = "后置位补偿",
+  ["ziqiao_free_late_seat_help"] = "座次号不小于7的玩家，在开局时获得额外补偿",
   ["ziqiao_late_seat_none"] = "无",
   ["ziqiao_late_seat_luck_card"] = "手气卡",
   ["ziqiao_late_seat_dianhou"] = "殿后标记",
@@ -150,9 +149,13 @@ Fk:loadTranslationTable {
   ["ziqiao_additional_rules"] = "附加规则",
   [Modes.sameConvertSetting] = "开启同名替换",
   ["help: " .. Modes.sameConvertSetting] = "同名武将牌共用一个发将牌位，选将时可替换为合法的同名版本。",
-  ["ziqiao_defer_kingdom"] = "首次亮将时选择势力",
-  ["help: ziqiao_defer_kingdom"] = "选将时不询问势力。首次明置武将牌或效果需要确定势力时，再从仍可用的重合势力中选择",
-  ["ziqiao_defer_kingdom_disabled_help"] = "选将结束后立即选择势力（原规则）",
+  ["ziqiao_kingdom_declaration"] = "声明势力",
+  ["ziqiao_declare_after_selection"] = "选将结束后",
+  ["ziqiao_declare_when_needed"] = "确定势力时",
+  ["ziqiao_declare_locked"] = "锁定势力",
+  ["help: ziqiao_declare_after_selection"] = "选将结束后从合法势力中选择势力（官方规则）",
+  ["help: ziqiao_declare_when_needed"] = "选将结束后不询问势力，改为需要确定势力时从合法势力中选择（汉晋默认）",
+  ["help: ziqiao_declare_locked"] = "每名角色只能从特定势力的武将中选择",
   ["ziqiao_wild_count"] = "野心家专属武将数量",
   ["help: ziqiao_wild_count"] = "将池中出现的野心家专属武将的数量上限",
   ["#ZiqiaoFactionBan"] = "本局禁选势力：%arg；允许势力：%arg2",
@@ -173,11 +176,12 @@ Fk:loadTranslationTable {
   ["help: ziqiao_lord_ascension_enabled"] = "启用君主升变规则",
   ["help: ziqiao_lord_ascension_first_only"] = "每势力仅编号最小的君主可升变",
   ["help: ziqiao_lord_ascension_disabled"] = "禁用君主升变规则",
-  ["help: ziqiao_lord_ascension_by_bans"] = "能否君主升变取决于「禁将方案」的设置",
+  ["help: ziqiao_lord_ascension_by_bans"] = "哪些武将能君主升变取决于房主的「禁将方案」设置",
   ["$ziqiao_lord_ascension1"] = "君主升变",
   ["#ZiqiaoLockedWrongPlayerCount"] = "开局取消：房间人数与锁定势力国战的游戏规则不符。",
   ["#ZiqiaoLockedMissingHumanOrRobot"] = "开局取消：人机对抗须至少有一名真人和一名机器人。",
   ["#ZiqiaoLockedInsufficientGenerals"] = "开局取消：当前禁将和备选势力无法为两方发足合法的武将牌。",
+  ["#ZiqiaoInsufficientKingdomSlots"] = "开局取消：按同势力人数上限无法分配所有玩家，请增加可用势力数量。",
   ["#ZiqiaoLockedFewerOffers"] = "将池不足，本局每人的基础备选武将牌统一减为 %arg 张。",
   ["#ZiqiaoChooseLockedKingdom"] = "你是%arg2，势力为%arg，请选择主将与副将",
   ["#ZiqiaoChooseLandlord"] = "你是地主（%arg2），势力为%arg，请选择主将与副将",
@@ -213,7 +217,7 @@ if not Fk.choose_general_rule.ziqiao_heg_pair then
       local wild = extra_data and extra_data.wild or {}
       -- Wild-exclusive generals may only be the main general.
       if wild[to_select] then return false end
-      if wild[selected[1]] then return true end
+      if wild[selected[1]] and not extra_data.locked then return true end
       local partners = pairing[selected[1]]
       return partners ~= nil and table.contains(partners, to_select)
     end,
@@ -224,7 +228,7 @@ if not Fk.choose_general_rule.ziqiao_heg_pair then
       local pairing = extra_data and extra_data.pairing or {}
       local wild = extra_data and extra_data.wild or {}
       if wild[selected[2]] then return false end
-      if wild[selected[1]] then return true end
+      if wild[selected[1]] and not extra_data.locked then return true end
       local partners = pairing[selected[1]]
       return partners ~= nil and table.contains(partners, selected[2])
     end,

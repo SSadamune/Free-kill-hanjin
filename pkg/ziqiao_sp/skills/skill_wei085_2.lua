@@ -1,6 +1,5 @@
 -- WEI085 田豫 · 圆阵
 -- 阵法技，你队列的角色使用【闪】后，其于此队列逆时针座次最近的角色可以将一张装备牌当【杀】对当前回合角色使用。
-local H = require "packages.hegemony.util"
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
 
 local skill = fk.CreateSkill {
@@ -36,7 +35,6 @@ skill:addEffect(fk.CardUseFinished, {
       return false
     end
     if not SP.present(player) or not player:hasShownSkill(skill.name) then return false end
-    if not H.inFormationRelation(player, target) then return false end
     local victim = player.room.current
     if not SP.present(victim) then return false end
     local responder = SP.nextInFormation(player, target)

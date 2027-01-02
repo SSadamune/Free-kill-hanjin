@@ -229,7 +229,14 @@ function M.isWildGeneral(name)
 end
 
 function M.isRemovalProtected(player, isDeputy)
-  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.actualGeneral(player, isDeputy))
+  -- 霸者求贤状只保护绑定的那张武将牌，普通禁亮标记不限制移除。
+  local Wei = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wei"
+  local bound = player:getTableMark(Wei.TEMP)
+  if bound.isDeputy == isDeputy and bound.general and bound.general == M.actualGeneral(player, isDeputy) then
+    return true
+  end
+  -- 君主按实际牌身份保护，专属野心家仅在明置时受保护。
+  return M.isLordPosition(player, isDeputy) or M.isWildGeneral(M.publicGeneral(player, isDeputy))
 end
 
 ---@param skillName string

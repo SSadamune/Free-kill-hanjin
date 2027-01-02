@@ -60,6 +60,30 @@ Testziqiao_removed_cards = {
   tearDown = support.clearRoom,
 }
 
+function Testziqiao_removed_cards:testLastMemberDiesDuringTargetOrDyingEvent()
+  local room = FkTest.room
+  local user, victim = p(1), p(2)
+  inRoom(function()
+    installById(room, {"wei", "jin", "shu", "qun", "wei", "wei", "shu", "qun"})
+    local slash = Fk:cloneCard("ziqiao__slash")
+    local sword = Fk.skills.ziqiao__chixiao_sword_skill
+    room:moveCardIntoEquip(user, give(user, "ziqiao__chixiao_sword", Card.Spade, 6), "test", false, user)
+    lu.assertTrue(sword:getSkeleton().ziqiaoTargetPreview(user, victim, slash))
+    room:killPlayer {who = victim}
+    lu.assertTrue(victim.dead)
+    lu.assertNil(H.getKingdomPlayersNum(room).jin)
+    lu.assertEquals(H.getKingdomPlayersNum(room, true).jin, 1)
+    lu.assertFalse(H.isBigKingdomPlayer(victim))
+    lu.assertTrue(H.isBigKingdomPlayer(user))
+    room:handleAddLoseSkills(user, "ziqiao__skill_jinwei030_2", nil, false, true)
+    lu.assertFalse(Fk.skills.ziqiao__skill_jinwei030_2:triggerable(fk.EnterDying, victim, user, {who = victim}))
+    lu.assertFalse(sword:triggerable(fk.TargetSpecified, user, user, {card = slash, to = victim}))
+    lu.assertFalse(sword:getSkeleton().ziqiaoTargetPreview(user, victim, slash))
+    local size = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.kingdom_size"
+    lu.assertEquals(size.sameSize(room, victim), {})
+  end)
+end
+
 function Testziqiao_removed_cards:testJadeSealMultipleHolderKingdomsAreAllBig()
   local room = FkTest.room
   local p1, p2, p3, p4, p5, p6 = p(1), p(2), p(3), p(4), p(5), p(6)

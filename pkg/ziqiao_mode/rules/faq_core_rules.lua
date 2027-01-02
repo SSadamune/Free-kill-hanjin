@@ -7,6 +7,7 @@
 -- 本模块仅在汉晋模式房间内生效，其他模式透明委托原生行为。
 local H = require "packages.hegemony.util"
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
+local Ban = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.faction_ban"
 local Locked = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.locked_factions"
 local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
 local Initial = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.initial_hand"
@@ -14,7 +15,7 @@ local Opening = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.opening"
 local PromptSkip = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.prompt_skip"
 local M = {}
 
-M.MAX_KINGDOM_PLAYERS = 4
+M.MAX_KINGDOM_PLAYERS = Ban.MAX_KINGDOM_PLAYERS
 M.MIN_LORD_PLAYERS = 5
 M.MIN_COMPENSATION_SEAT = Initial.MIN_COMPENSATION_SEAT
 M.MAX_YINYANG_FISH = 5
@@ -72,7 +73,7 @@ function M.max_kingdom_players(room)
   if Locked.isLandlord(room) then return 2 end
   local total = room and room.players and #room.players or 0
   if Locked.isHumanVsAI(room) then return total end
-  return math.min(total // 2, M.MAX_KINGDOM_PLAYERS)
+  return Ban.populationLimit(total)
 end
 
 function M.allows_lord_ascension(room)

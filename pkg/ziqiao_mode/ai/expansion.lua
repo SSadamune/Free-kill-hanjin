@@ -108,7 +108,10 @@ function M.invoke(ai, key, fields)
       return not Damage.worth(outcome) and (amount >= target.hp + target.shield
         or #target:getCardIds("he") == 0 or Removal.pick(ai, target, "j", true) ~= nil)
     end
-    local _, payoff = Removal.pick(ai, target, "hej", true)
+    local chosen, payoff = Removal.pick(ai, target, "hej", true)
+    -- 若目标已取得本次伤害牌，再取回同一材料并没有赚到一张新牌。
+    if chosen and chosen ~= -1 and damage.card and table.contains(Card:getIdList(damage.card), chosen)
+      and not outcome.unsafe then return false end
     return ai:isEnemy(target) and payoff ~= nil and not player:isHandAreaSealed() and outcome.enemyDying == 0
       and (outcome.unsafe or payoff >= 7 and payoff > Damage.value(outcome) + 2)
   elseif key == "#ziqiao__skill_han023_1-invoke" then

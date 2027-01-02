@@ -88,8 +88,8 @@ function M.removeTo(player, isDeputy, skillName, receive)
   removal:exec()
 end
 
--- 上游 RemoveGeneral:main 会先强制明置。初次亮将前移除暗牌时，保留移除事件、
--- 收纳回调和弃牌堆分流，不让离场的牌决定势力或发动明置技能。
+-- 上游 RemoveGeneral:main 会先强制明置。待声明时的暗牌和暗置专属野心家
+-- 直接离场，保留移除事件、收纳回调和弃牌堆分流。
 local function removeHidden(event, H, orig)
   local room, data = event.room, event.data
   local player, deputy = data.who, data.isDeputy
@@ -103,9 +103,18 @@ local function removeHidden(event, H, orig)
     player:doNotify("SetPlayerMark", {player.id, key, 0})
   end
   require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_card_state").clearLeavingCardState(player, orig, deputy)
-  local blank = Fk.generals[orig].gender == General.Male and "blank_shibing" or "blank_nvshibing"
+  local general = Fk.generals[orig]
+  local blank = general.gender == General.Male and "blank_shibing" or "blank_nvshibing"
   room:setPlayerProperty(player, slot, blank)
   room:setPlayerMark(player, mark, blank)
+  if not deputy and general.kingdom == "wild" then
+    room:setPlayerMark(player, "__heg_wild", 0)
+    -- 双暗开局的私有身份预置为 wild。恢复普通配将的占位值，保留待声明候选。
+    if player.kingdom == "unknown" and player.role == "wild" then
+      player.role = player:getMark("__heg_kingdom")
+    end
+    room:setPlayerProperty(player, "gender", general.gender)
+  end
   player:filterHandcards()
   room:sendLog{type = "#GeneralRemoved", from = player.id,
     arg = deputy and "deputyGeneral" or "mainGeneral", arg2 = orig}
@@ -132,11 +141,13 @@ function M.install()
     if not active(room) then return originalMain(self) end
     local player, deputy = data.who, data.isDeputy == true
     if Exchange.isRemovalProtected(player, deputy) then return false end
-    if player.kingdom == "unknown" and Exchange.publicGeneral(player, deputy) == "anjiang"
-      and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.deferred_kingdom").pending(player) then
+    if Exchange.publicGeneral(player, deputy) == "anjiang" then
       local orig = Exchange.actualGeneral(player, deputy)
       if not Fk.generals[orig] or Exchange.isSoldier(orig) then return false end
-      return removeHidden(self, H, orig)
+      if Exchange.isWildGeneral(orig) or (player.kingdom == "unknown"
+        and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.deferred_kingdom").pending(player)) then
+        return removeHidden(self, H, orig)
+      end
     end
     return originalMain(self)
   end

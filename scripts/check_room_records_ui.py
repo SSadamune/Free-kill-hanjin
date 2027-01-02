@@ -119,9 +119,9 @@ def visible_items(root):
             yield from visible_items(child)
 
 
-def install_card_fixture(engine, directory):
+def install_card_fixture(engine, directory, *, core=None, runtime=RUNTIME):
     """Load the engine's card renderer and return the core QML directory."""
-    core = qml_core(RUNTIME)
+    core = core or qml_core(runtime)
     originals = {
         "LunarLtk/Components": ("CardItem",),
         "LunarLtk/Models": ("CardModel",),
@@ -173,7 +173,7 @@ MediaArea 1.0 MediaArea.qml
 pragma Singleton
 import QtQuick
 QtObject {{
-  readonly property string runtime: {json.dumps(RUNTIME.as_uri())}
+  readonly property string runtime: {json.dumps(runtime.as_uri())}
   readonly property string project: {json.dumps(ROOT.as_uri())}
   readonly property string cardDir: runtime + "/image/card/"
   readonly property string cardSuitDir: cardDir + "suit"

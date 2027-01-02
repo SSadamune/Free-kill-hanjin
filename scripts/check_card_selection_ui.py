@@ -140,12 +140,24 @@ def run(archive):
         target_hint = visible("testTargetHint")
         assert target_hint.property("text") == "再选择2个角色" and target_hint.property("color").name() == "#ff5353"
 
+        # 同一标记数据在明牌上显示，暗牌上不能泄露。
+        js('Ltk.cards[1].marks = Ltk.cards[2].marks = ['
+           '{origName:"@@ziqiao_retinue_xiyuanjun_lock-turn-inhand", name:"西园军", value:""},'
+           '{origName:"@@ziqiao_wenji_card", name:"问计", value:""}]')
         open_box(kind="card", groups=[["Hand", [1, 2]]], visibility={"1": False}, minimum=1, maximum=1)
+        js("delete Ltk.cards[1].marks; delete Ltk.cards[2].marks")
         assert selected() == [] and reply() is None, (selected(), reply(), warnings)
         hint = visible("ziqiaoPopupSelectionHint")
         assert hint.property("font").family() == target_hint.property("font").family() == js("Config.libianName")
         assert hint.property("text") == "需要再选择1张牌" and hint.property("color").name() == "#ff5353"
         assert not visible("ziqiaoSelectCard-1").property("known")
+
+        def card_labels(index):
+            return {item.property("text") for item in visible_items(visible(f"ziqiaoSelectCard-{index}"))
+                    if isinstance(item.property("text"), str)}
+
+        assert {"西园军", "问计"}.isdisjoint(card_labels(1))
+        assert {"西园军", "问计"} <= card_labels(2)
         click("ziqiaoSelectCard-1")
         assert selected() == [1] and not hint.isVisible()
         click("ziqiaoSelectCard-2")
@@ -320,7 +332,7 @@ def run(archive):
         assert not warnings, warnings
         window.close()
         app.processEvents()
-    print("Card selection: visibility, defaults, switching, Dianhua materials and Yingyan guesses passed")
+    print("Card selection: visibility, card marks, defaults, switching, Dianhua materials and Yingyan guesses passed")
 
 
 if __name__ == "__main__":

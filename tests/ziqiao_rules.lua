@@ -195,11 +195,13 @@ end
 function Testziqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   local W = require "ui_emu.preferences"
   local modes = Fk.game_modes
-  local function preferences(mode, seatCompensation)
+  local function preferences(mode, seatCompensation, deferKingdom, policy)
     local groups, rows = {}, {}
     local config = { _mode = {
       ziqiao_faction_ban_enabled = false, ziqiao_guest_replacement = false,
       ziqiao_late_seat_compensation = seatCompensation,
+      ziqiao_defer_kingdom = deferKingdom,
+      [Modes.declarationSetting] = policy,
     } }
     local data = W.toQmlData(mode.ui_settings, config)
     lu.assertStrContains(data[1]._qml.url, "/ModeIntro.qml")
@@ -242,10 +244,22 @@ function Testziqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   lu.assertTrue(collection[Ascension.lordSetting].value)
   lu.assertEquals(Fk:translate(collection[Ascension.lordSetting].subTitle), "启用君主升变规则")
   lu.assertEquals(free[Ascension.lordSetting].value, Ascension.lordByBanScheme)
+  lu.assertTrue(free[Ascension.lordSetting].showChoiceInHelp)
   lu.assertEquals(free[Ascension.lordSetting].model,
     { Ascension.lordEnabled, Ascension.lordFirstOnly, Ascension.lordDisabled, Ascension.lordByBanScheme })
   lu.assertEquals(Fk:translate(Ascension.lordFirstOnly), "仅开启初代君主")
   lu.assertEquals(Fk:translate("help: " .. Ascension.lordFirstOnly), "每势力仅编号最小的君主可升变")
+  lu.assertEquals(Fk:translate("help: " .. Ascension.lordByBanScheme), "哪些武将能君主升变取决于房主的「禁将方案」设置")
+  local declaration = free[Modes.declarationSetting]
+  lu.assertEquals(Fk:translate(declaration.title), "声明势力")
+  lu.assertEquals(declaration.model, { Modes.afterSelection, Modes.whenNeeded, Modes.assignedKingdom })
+  lu.assertTrue(declaration.showChoiceInHelp)
+  lu.assertEquals(declaration.value, Modes.whenNeeded)
+  lu.assertNil(collection[Modes.declarationSetting])
+  local _, immediate = preferences(modes.ziqiao_free_mode, nil, false)
+  lu.assertEquals(immediate[Modes.declarationSetting].value, Modes.afterSelection)
+  local _, assigned = preferences(modes.ziqiao_free_mode, nil, true, Modes.assignedKingdom)
+  lu.assertEquals(assigned[Modes.declarationSetting].value, Modes.assignedKingdom)
   lu.assertNil(collection.ziqiao_late_seat_compensation)
   lu.assertNil(collection.ziqiao_kingdom_limit)
   lu.assertFalse(collection.ziqiao_faction_ban_enabled.value)
@@ -257,6 +271,7 @@ function Testziqiao_rules:testCollectionAndFreeModeSettingsAreDistinct()
   lu.assertStrContains(compensation._qml.url, "/ModeChoiceRow.qml")
   lu.assertEquals(compensation.model, { "ziqiao_late_seat_none", "ziqiao_late_seat_luck_card", "ziqiao_late_seat_dianhou" })
   lu.assertEquals(compensation.value, "ziqiao_late_seat_none")
+  lu.assertEquals(Fk:translate(compensation.subTitle), "座次号不小于7的玩家，在开局时获得额外补偿")
   local _, saved = preferences(modes.ziqiao_free_mode, "ziqiao_late_seat_luck_card")
   lu.assertEquals(saved.ziqiao_late_seat_compensation.value, "ziqiao_late_seat_luck_card")
   local _, savedDianhou = preferences(modes.ziqiao_free_mode, "ziqiao_late_seat_dianhou")

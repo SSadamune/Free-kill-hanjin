@@ -23,10 +23,9 @@ function M.correction(player, name)
   return amounts[name](player)
 end
 
--- 距离回调由引擎按实例各调用一次，头像查询则需合计主副将的独立来源。
+-- 距离回调由引擎按实例各调用一次，头像查询则需合计公开的独立来源。
 function M.total(player, name)
-  local count = PublicSkills.isShown(player, name) and 1 or 0
-  if PublicSkills.isShown(player, SameName.instanceName(name)) then count = count + 1 end
+  local count = SameName.shownCount(player, name)
   return count > 0 and count * amounts[name](player) or 0
 end
 

@@ -5,6 +5,41 @@ local Markers = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.marker_car
 local run, ask = "ziqiao__skill_shu056_1", "ziqiao__skill_shu056_2"
 local pile, general = "$ziqiao_qian", "ziqiao_heg__shu056"
 
+local function checkPanel(room, p, shown)
+  local Client = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client"
+  __dofile("../../../tests/support/client_room.lua").run(room, function(players)
+    local client = Client:new(ClientInstance.client)
+    client.players = players
+    local original = Self
+    Self = players[p.seat]
+    local ok, err = pcall(function()
+      local cards = client:qianCardsForDisplay(p.id)
+      lu.assertEquals(#cards, #p:getPile(pile))
+      for i, id in ipairs(p:getPile(pile)) do
+        lu.assertEquals(cards[i], {
+          id = id, shown = shown and Fk:getCardById(id, true).trueName == "slash",
+        })
+      end
+      if shown then
+        local refreshed
+        function client:notifyUI(cmd, data)
+          if cmd == "ZiqiaoSeatStatusChanged" then refreshed = data[1] end
+        end
+        client:handleSetPlayerMark { p.id, "ziqiao_qiuqian-round", 0 }
+        lu.assertEquals(refreshed, p.id)
+        lu.assertFalse(client:qianCardsForDisplay(p.id)[1].shown)
+      end
+      client.observing = true
+      lu.assertEquals(client:qianCardsForDisplay(p.id), {})
+      client.observing = false
+      Self = players[2]
+      lu.assertEquals(client:qianCardsForDisplay(p.id), {})
+    end)
+    Self = original
+    if not ok then error(err, 0) end
+  end)
+end
+
 local function reveal(room, p)
   room.logic:trigger(fk.GeneralShown, p, { m = general })
   room.logic:trigger(fk.GeneralRevealed, p, { m = general })
@@ -56,7 +91,7 @@ function Testziqiao_miaoxian_zhouqun:testOnlyFirstRevealAndDamageOnce()
   end, { "shu", "wei", "shu", "wei", "jin", "wu", "qun", "han" })
 end
 
-function Testziqiao_miaoxian_zhouqun:testSameSlashNameSeparateDisplayAndNormalUseLimit()
+function Testziqiao_miaoxian_zhouqun:testSameSlashNameRoundDisplayAndNormalUseLimit()
   T.run(function(room, p, a)
     T.install(p, "shu056")
     T.clear(a)
@@ -67,19 +102,20 @@ function Testziqiao_miaoxian_zhouqun:testSameSlashNameSeparateDisplayAndNormalUs
     p:addToPile(pile, { fire.id, thunder.id, jink.id }, false, run)
     local hp = a.hp
     drawLot(room, p, fire.id, a, 1)
-    lu.assertEquals({ #p:getPile(pile), fire:getMark("@@ziqiao_qiuqian-turn"), thunder:getMark("@@ziqiao_qiuqian-turn") },
-      { 4, 1, 0 }) -- 火杀造成伤害，再依运转补一张。
+    lu.assertEquals(#p:getPile(pile), 4) -- 火杀造成伤害，再依运转补一张。
     lu.assertTrue(table.contains(p:getPile(pile), fire.id))
+    checkPanel(room, p, true)
     lu.assertEquals({ a.hp, p:usedCardTimes("slash", Player.HistoryPhase) }, { hp - 1, 1 })
     room:clearHistory(Player.HistoryTurn)
-    lu.assertEquals(fire:getMark("@@ziqiao_qiuqian-turn"), 0)
+    checkPanel(room, p, true)
     drawLot(room, p, thunder.id, a, 0)
     lu.assertFalse(p:hasSkill(ask))
     -- 失效后再收到这个出牌请求，也不能继续展示或登记牌名。
     drawLot(room, p, jink.id, a, 0)
-    lu.assertEquals(jink:getMark("@@ziqiao_qiuqian-turn"), 0)
+    lu.assertEquals(p:getTableMark("ziqiao_qiuqian-round"), { "slash" })
     room:clearHistory(Player.HistoryTurn)
     room:clearHistory(Player.HistoryRound)
+    checkPanel(room, p, false)
     drawLot(room, p, jink.id, a, 0)
     lu.assertTrue(p:hasSkill(ask))
     drawLot(room, p, fire.id, a, 0)

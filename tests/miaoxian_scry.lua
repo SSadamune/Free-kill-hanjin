@@ -8,6 +8,7 @@ local function privateChoice(room, who, name, fn, run)
   T.with(room, name, {
     askToArrangeCards = function(_, p, params)
       lu.assertEquals(p.id, who.id)
+      lu.assertStrContains(Fk:translate(params.prompt), "牌堆顶在左")
       local cards = params.card_map[1]
       return { { cards[1] }, { table.unpack(cards, 2) } }
     end,
@@ -16,6 +17,8 @@ local function privateChoice(room, who, name, fn, run)
       local prop = Dialog.properties("AskForPoxi", {
         type = params.poxi_type, data = params.data, extra_data = params.extra_data, cancelable = params.cancelable,
       })
+      local prompt = Fk.poxi_methods[prop.poxiType].prompt(prop.groups, prop.extra)
+      lu.assertStrContains(Fk:translate(prompt), "牌堆底在右")
       return fn(prop)
     end,
   }, run)
@@ -179,6 +182,7 @@ function Testziqiao_miaoxian_scry:testForesightInvokesMingjieBeforeArrangingAndD
           asks = asks + 1
           lu.assertTrue(who:hasDelayedTrick("ziqiao__indulgence"))
           lu.assertEquals(params.card_map[1], ids)
+          lu.assertStrContains(Fk:translate(params.prompt), "牌堆顶在左，牌堆底在右")
           return { { ids[4], ids[2], ids[1] }, { ids[5], ids[3] } }
         end,
       }, function() room:useVirtualCard("ziqiao__foresight", nil, p, { p }, "test", true) end)

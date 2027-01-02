@@ -11,6 +11,54 @@ local ys = Fk.packages.ziqiao_yinshi and 1 or 0
 
 Testziqiao_general_metadata = {}
 
+function Testziqiao_general_metadata:testGeneralWithMissingSkills()
+  -- 锁定的国战包引用其他扩展的技能。缺少全部技能时仍能查看资料和反向珠联璧合。
+  local hui = LtkUI:getGeneralDetail("ol_heg__xiahouhui")
+  lu.assertEquals(hui.skill, {})
+  lu.assertEquals({ hui.extension, hui.kingdom, hui.hp, hui.maxHp, hui.gender },
+    { "hegemony", "jin", 3, 3, General.Female })
+  -- 两个版本的司马师都登记了夏侯徽，按真名只显示一次。
+  lu.assertEquals(table.map(hui.companions, function(id) return Fk.generals[id].trueName end), { "simashi" })
+
+  -- 缺少首个技能不影响其后技能的原文，也不从武将牌上删除技能。
+  local xunyu = LtkUI:getGeneralDetail("hs__xunyu")
+  lu.assertEquals(xunyu.skill, {
+    { name = "hs__jieming", description = Fk:getDescription("hs__jieming"), is_related_skill = false },
+  })
+  lu.assertEquals(Fk.generals.hs__xunyu.all_skills[1][1], "quhu")
+end
+
+function Testziqiao_general_metadata:testMissingRelatedSkillKeepsParent()
+  local hong = LtkUI:getGeneralDetail("nos_heg__caohong")
+  lu.assertEquals(table.map(hong.skill, function(skill) return skill.name end),
+    { "nos_heg__huyuan", "nos_heg__heyi" })
+  lu.assertFalse(hong.skill[2].is_related_skill)
+  lu.assertEquals(hong.skill[2].description, Fk:getDescription("nos_heg__heyi"))
+  lu.assertTrue(table.contains(hong.companions, "hs__caoren"))
+  lu.assertEquals(Fk.skill_skels.nos_heg__heyi.related_skills, { "feiying" })
+end
+
+function Testziqiao_general_metadata:testCatalogSourceSkipsMissingSkills()
+  -- 内置核心的源码页对每个名字直接读取 Fk.skill_skels[name].file_path。
+  local pack = Package:new("ziqiao_test_catalog")
+  local direct = General:new(pack, "ziqiao_test__direct", "wei", 4)
+  direct:addRelatedSkill("feiying")
+  direct:addRelatedSkill("nos_heg__huyuan")
+  lu.assertEquals(direct:getSkillNameList(true, true), { "nos_heg__huyuan" })
+  lu.assertEquals(direct.related_other_skills, { "feiying", "nos_heg__huyuan" })
+
+  -- 模拟第一层〖鹤翼〗存在，但它引用的第二层〖飞影〗未安装。
+  local nested = General:new(pack, "ziqiao_test__nested", "wei", 4)
+  nested:addSkill("nos_heg__huyuan")
+  local parent = Fk.skill_skels.nos_heg__huyuan
+  local original = parent.related_skills
+  parent.related_skills = { "nos_heg__heyi" }
+  local ok, names = pcall(nested.getSkillNameList, nested, true, true)
+  parent.related_skills = original
+  lu.assertTrue(ok, tostring(names))
+  lu.assertEquals(names, { "nos_heg__huyuan", "nos_heg__heyi" })
+end
+
 local function search(criteria, candidates)
   local filter = {
     name = "", title = "", headnote = "", endnote = "", kingdoms = {}, maxHps = {}, hps = {},
@@ -21,6 +69,29 @@ local function search(criteria, candidates)
   local result = LtkUI:filterAllGenerals(filter, candidates)
   for field, value in pairs(criteria) do lu.assertEquals(filter[field], value) end
   return result
+end
+
+function Testziqiao_general_metadata:testCatalogSearchWithMissingRelatedSkill()
+  local matches = LtkUI:searchAllGenerals("乔")
+  lu.assertTrue(table.contains(matches, "ziqiao_heg__wu006"))
+  lu.assertTrue(table.contains(matches, "ziqiao_heg__wu011"))
+  -- 外置核心还搜索技能名。不能因为缺少〖飞影〗就跳过曹洪或整个分包。
+  if UsingNewCore then
+    lu.assertTrue(table.contains(LtkUI:searchAllGenerals("鹤翼"), "nos_heg__caohong"))
+    lu.assertTrue(table.contains(LtkUI:searchGenerals("hegemony_nos", "NOS_HEG__HEYI"), "nos_heg__caohong"))
+  end
+end
+
+function Testziqiao_general_metadata:testCatalogSkillFiltersWithMissingRelatedSkill()
+  local id = "nos_heg__caohong"
+  local hong = Fk.generals[id]
+  lu.assertEquals(hong:getSkillNameList(true, true), { "nos_heg__huyuan", "nos_heg__heyi" })
+  lu.assertEquals(search({ skillName = "鹤翼", skillDesc = "同一队列" }, { id, "caocao" }), { id })
+  lu.assertEquals(search({ skillName = "feiying" }, { id }), {})
+  lu.assertEquals(Fk.skill_skels.nos_heg__heyi.related_skills, { "feiying" })
+  -- 同一技能引用的第一项缺失，仍可按后续已注册的相关技能查到武将。
+  local duo = "ol_heg__zhanghuyuechen"
+  lu.assertEquals(search({ skillName = "nos__xiaoguo" }, { duo }), { duo })
 end
 
 function Testziqiao_general_metadata:testSearchIllustrationCredits()

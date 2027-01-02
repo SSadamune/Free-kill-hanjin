@@ -198,11 +198,13 @@ end
 
 local function zhoutingUse(ai, extra)
   local id = extra and extra.cardIds and extra.cardIds[1]
-  if not id or not table.contains(ai:getEnabledCards(), id) then return end
+  if not id or not table.contains(ai:getEnabledCards(), id) then return "" end
   local card = Fk:getCardById(id)
-  -- Only gain-targeted effects are handled here. Self/benefit and untargeted
-  -- cards keep the ordinary upstream response.
-  if not Cards.isHarmful(card) then return end
+  -- 非攻击牌也按本次亮出的实体牌选择，避免上游模拟摸牌后再模拟弃牌。
+  if not Cards.isHarmful(card) then
+    local View = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_view_as"
+    return View.nativeCard(ai, "userealcard_skill", extra)
+  end
   ai:selectCard(id, true)
   if card.name == "ziqiao__collateral" then
     if Cards.selectCollateral(ai, card) then return Requests.reply(ai) end

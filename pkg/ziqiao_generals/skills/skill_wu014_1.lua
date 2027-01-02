@@ -11,7 +11,7 @@ local skill = fk.CreateSkill {
 skill.ziqiaoImplemented = true
 
 local TURN_EFFECTS = "ziqiao__wu_turn_effects"
-local HAOSHI_PENDING = "__ziqiao_haoshi_pending_player"
+local HAOSHI_PENDING = "__ziqiao_haoshi_pending_count"
 
 local function ensureTurnEffects(room)
   if room == nil then return end
@@ -35,7 +35,7 @@ skill:addEffect(fk.DrawNCards, {
     ensureTurnEffects(player.room)
     DrawCount.set(player, data, skill.name, data.n + 2)
     -- 事件绑定：AfterDrawNCards 仍拿到同一个 data；用后立即消费。
-    data[HAOSHI_PENDING] = player.id
+    data[HAOSHI_PENDING] = (data[HAOSHI_PENDING] or 0) + 1
   end,
 })
 

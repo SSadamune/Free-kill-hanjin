@@ -118,9 +118,13 @@ local function targetScore(ai, key, extra)
     return function(to) return D.slash(ai, to) end
   elseif key == "#ziqiao__skill_wei006_1-target" or key == "#ziqiao__skill_wei006_1-invoke" then
     return function(to)
-      if ai:isFriend(to) and not to:hasShownSkill("ziqiao__skill_wei008_1") then
-        local _, loss = R.bestCard(to:getCardIds("e"), function(id) return -Board.equipScore(Fk:getCardById(id)) end)
-        if loss then return 3 + loss + Income.equipmentLossDraw(ai, to) end
+      if ai:isFriend(to) then
+        -- 同一阶段只能跳过一次，失去装备的收益仍单独计算。
+        local shensu = to:hasShownSkill("ziqiao__skill_wei008_1") and 0 or 3
+        local _, loss = R.bestCard(to:getCardIds("e"), function(id)
+          return -Board.equipScore(to:getVirtualEquip(id) or Fk:getCardById(id))
+        end)
+        if loss then return shensu + loss + Income.equipmentLossDraw(ai, to) end
       end
     end
   elseif key == "#ziqiao__skill_wei032_2-target" or key == "#ziqiao__skill_wei032_2-invoke" then

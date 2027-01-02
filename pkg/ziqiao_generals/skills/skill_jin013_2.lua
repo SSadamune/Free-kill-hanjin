@@ -136,7 +136,8 @@ local function ensureListener(room)
       end,
     })
     listener = skel:createSkill()
-    Fk.skills[LISTENER] = listener
+    -- 房间按名查找每个效果。只登记本骨架，避免把延时监听器装入后续所有房间。
+    for _, effect in ipairs(skel.effects) do Fk.skills[effect.name] = effect end
   end
   if not room:hasSkill(LISTENER) then room:addSkill(listener) end
 end

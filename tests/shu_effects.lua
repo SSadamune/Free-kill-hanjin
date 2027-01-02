@@ -329,6 +329,15 @@ function Testziqiao_shu_effects:testKanpoRecordsJinkCancellation()
   -- 本人仍有手牌时也不询问，排除空手这一独立原因。
   give(p3, "ziqiao__jink", Card.Club, 9)
   local viewed, selfInvoked, asked = false, false, false
+  local logs, notify = {}, room().doBroadcastNotify
+  room().doBroadcastNotify = function(self, command, data, seats)
+    if command == "GameLog" and data.type == "#ZiqiaoViewHand" then
+      lu.assertEquals(#seats, 1)
+      lu.assertIs(seats[1], p3)
+      table.insert(logs, data)
+    end
+    return notify(self, command, data, seats)
+  end
   local oldView = room().viewCards
   local oldInvoke = room().askToSkillInvoke
   room().askToSkillInvoke = function(self, player, params)
@@ -354,14 +363,19 @@ function Testziqiao_shu_effects:testKanpoRecordsJinkCancellation()
     room().logic:trigger(fk.TurnEnd, p1, {})
   end)
   lu.assertFalse(asked, "没有手牌可观看时不询问看破")
-  give(p1, "ziqiao__jink", Card.Heart, 8)
+  local first = give(p1, "ziqiao__jink", Card.Heart, 8)
+  local second = give(p1, "ziqiao__slash", Card.Club, 5)
   inRoom(function()
     room().current = p1
     room().logic:trigger(fk.TurnEnd, p1, {})
   end)
   room().viewCards = oldView
   room().askToSkillInvoke = oldInvoke
+  room().doBroadcastNotify = notify
   lu.assertTrue(viewed)
+  lu.assertEquals(logs, {{
+    type = "#ZiqiaoViewHand", from = p3.id, to = { p1.id }, card = { first, second }, arg = KANPO,
+  }})
 end
 
 function Testziqiao_shu_effects:testKanpoViewAsAndEndTurnViewAfterRealNullification()

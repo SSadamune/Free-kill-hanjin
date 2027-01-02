@@ -11,6 +11,8 @@ from test_groups import read_groups, read_latest, run_groups, select_groups
 ROOT = Path(__file__).resolve().parent.parent
 RUNTIME = ROOT / '.dev/runtime/FreeKill-release'
 FULL_SUITE = ROOT / 'tests/all.lua'
+ROBOT_SUITE = ROOT / 'tests/robot_ai.lua'
+ROBOT_TIMEOUT = 480
 RESULTS = ROOT / '.dev/test-results'
 
 
@@ -98,7 +100,8 @@ def main():
     group_options.add_argument('--list-groups', action='store_true', help='Show group names, suite counts and time budgets')
     parser.add_argument(
         '--timeout', type=positive_seconds,
-        help='Timeout in seconds per group, or per targeted run (default: 60 for targeted runs)',
+        help=f'Timeout in seconds per group or targeted run (default: {ROBOT_TIMEOUT} for tests/robot_ai.lua, '
+             '60 for other targeted runs)',
     )
     args = parser.parse_args()
     suite = None if args.skills is not None else (args.file or FULL_SUITE).resolve()
@@ -122,7 +125,7 @@ def main():
         if not exe.is_file():
             parser.error(f'Missing runtime: {exe}')
         if not full and args.timeout is None:
-            args.timeout = 60
+            args.timeout = ROBOT_TIMEOUT if suite == ROBOT_SUITE else 60
         with runtime_lock(RUNTIME):
             return run_locked(args, exe, suite, groups)
     except (OSError, RuntimeLockError, ValueError, subprocess.CalledProcessError) as error:

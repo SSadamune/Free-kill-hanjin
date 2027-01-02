@@ -87,8 +87,7 @@ local function ensureDelaySkill(player)
     -- 每个回合结束扫描一次所有仍持有发动记录的玩家；用房间 tag 防止
     -- 对每名候选重复触发。每名角色至多结算一次（发动次数不决定轮数），
     -- 结算前清空待结算记录，同一次回合结束不会重复收牌。结算必须自动
-    -- 发生，用 refresh 而非需要询问发动的 trigger；房间级同名触发器也无需
-    -- 再登记 Fk.skills。
+    -- 发生，用 refresh 而非需要询问发动的 trigger。
     skel:addEffect(fk.TurnEnd, {
       global = true,
       can_refresh = function(self, event, target, player, data)
@@ -114,7 +113,8 @@ local function ensureDelaySkill(player)
       end,
     })
     delay_skill = skel:createSkill()
-    Fk.skills[DELAY_SKILL_NAME] = delay_skill
+    -- 房间按名查找每个效果。只登记本骨架，避免把延时监听器装入后续所有房间。
+    for _, effect in ipairs(skel.effects) do Fk.skills[effect.name] = effect end
   end
   if not room:hasSkill(DELAY_SKILL_NAME) then
     room:addSkill(delay_skill)

@@ -1,3 +1,4 @@
+local Scry = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.scry"
 local Guanxing = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.skills.skill_shu004_1"
 -- 观星、空城与放权已经建立的持续结算，不依赖原技能是否仍在。
 local skill = fk.CreateSkill { name = "ziqiao__shu_state_rule" }
@@ -44,7 +45,7 @@ Selection.addNamedTrigger(skill, fk.EventPhaseStart, "观星：再次卜算", {
     if #sources == 0 then sources = { 0 } end
     room:setPlayerMark(player, GUANX, 0)
     for _, owner in ipairs(sources) do
-      room:askToGuanxing(player, {
+      Scry.ask(room, player, {
         cards = Guanxing.scryCards(player, owner),
         skill_name = "ziqiao__skill_shu004_1",
         prompt = "#ziqiao__skill_shu004_1-finish",

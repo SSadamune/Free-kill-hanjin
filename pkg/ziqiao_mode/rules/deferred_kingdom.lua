@@ -1,6 +1,6 @@
 -- 延迟确定势力（Issue #2）。
 --
--- 大合集模式默认、自由模式可关闭：选将结束时只记录该配将的全部合法势力，
+-- 大合集模式和自由模式的「确定势力时」：选将结束时只记录该配将的全部合法势力，
 -- 不立即询问。首次明置武将牌，或某个效果在结算前必须先知道势力时，再让
 -- 角色从仍可用的重合势力中选择。确定前，响应类效果按全部候选势力判断。
 --
@@ -11,7 +11,7 @@ local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factio
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
 local M = {}
 
-M.settingKey = "ziqiao_defer_kingdom"
+M.settingKey = Modes.legacyDeferSetting
 M.tagKey = "ziqiao_deferred_kingdoms_v1"
 M.forceTag = "ziqiao_deferred_force_kingdom"
 
@@ -26,7 +26,7 @@ function M.enabled(room)
   local mode = room:getSettings("gameMode")
   if Modes.isLocked(mode) then return false end
   if mode == Modes.collection then return true end
-  return room:getSettings(M.settingKey) ~= false
+  return Modes.declarationPolicy(room:getSettings(Modes.declarationSetting), room:getSettings(M.settingKey)) == Modes.whenNeeded
 end
 
 local function soldier(name)
@@ -155,7 +155,7 @@ end
 ---@param player ServerPlayer
 ---@param isDeputy boolean?
 ---@return string[]
-local function revealOptions(room, player, isDeputy)
+function M.revealOptions(room, player, isDeputy)
   local stored = M.options(room, player) or {}
   local allowed = {}
   for _, kingdom in ipairs(stored) do allowed[kingdom] = true end
@@ -297,7 +297,7 @@ function M.prepareReveal(player, isDeputy)
   if player.dead or player.tag.ziqiao_deferred_revealing_both then
     slot = nil
   end
-  local legal = revealOptions(room, player, slot)
+  local legal = M.revealOptions(room, player, slot)
   if #legal == 0 then
     M.clear(room, player)
     return

@@ -69,6 +69,7 @@ function M.bind(room, player, isDeputy, generalName)
   local entry = player:getTableMark(M.TEMP)
   entry.isDeputy, entry.general, entry.added = isDeputy, generalName, added
   setTempEntry(room, player, entry)
+  require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue").refreshAvailability(room)
 end
 
 function M.unbind(room, player)
@@ -85,6 +86,7 @@ function M.unbind(room, player)
     table.removeOne(mark, rec.isDeputy and "d" or "m")
     room:setPlayerMark(player, MarkEnum.RevealProhibited, mark)
   end
+  require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue").refreshAvailability(room)
 end
 
 local function rootName(skill)

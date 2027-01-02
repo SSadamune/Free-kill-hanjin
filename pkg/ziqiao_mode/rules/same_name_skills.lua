@@ -1,5 +1,6 @@
--- 同一实现可以由两张武将牌各提供一次。实例 ID 为引擎隔离历史和触发，
--- 将牌上的技能名及翻译仍使用原技能。
+-- 同名技能可来自主副将或独立授技。实例 ID 隔离触发和次数，显示仍沿用原名。
+local PublicSkills = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.public_skills"
+local Snapshot = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.private_marks"
 local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_card_skills"
 local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
@@ -14,13 +15,29 @@ local scopes = setmetatable({}, { __mode = "k" })
 local tracked = setmetatable({}, { __mode = "k" })
 local primaryCards = setmetatable({}, { __mode = "k" })
 local cardInstances = {}
+-- 武将牌之间的第二份保留给主副将。角色获授的同名技能另用实例，避免
+-- 与武将牌交换、暗置及其次数迁移互相占用。技能原名始终保留给第一份。
+local grantInstances = {}
+local grantOrder = setmetatable({}, { __mode = "k" })
+local hiddenCopies = setmetatable({}, { __mode = "k" })
+local managedGrants = {}
+local swapHistory
+M.GRANT_SOURCE = "#ziqiao_grant_instances"
+
+-- 除常规武将牌外，以下技能还能同时由多个不同的角色授技入口提供。
+local extraGrants = {
+  ziqiao__skill_wu005_1 = 2, -- 〖魂殇〗、缘江烽火图
+  ziqiao__skill_wu014_1 = 2, -- 〖缔盟〗、缘江烽火图
+  ziqiao__skill_wei008_1 = 2, -- 〖轻辎〗与其他角色授技
+}
 
 function M.instanceName(name)
   return name .. "_second_source"
 end
 
-function M.addCardInstance(name, id, owner)
+function M.addCardInstance(name, id, owner, managesGrant)
   cardInstances[id] = { name = name, owner = owner }
+  if managesGrant then managedGrants[name] = managesGrant end
 end
 
 --- 原实现的查询可能捕获原技能名。仅在实例回调期间解释为实例本身。
@@ -49,12 +66,16 @@ local function ownsInstance(player, skill)
   return false
 end
 
-local function scoped(callback, name, instance, ownerIndex, paired)
+local function scoped(callback, name, instance, ownerIndex, field, paired)
   return function(self, ...)
     local owner = select(ownerIndex, ...)
     -- 距离加减可由起点、终点或两端同时提供。两端的查询都只看本实例。
     local other = paired and select(2, ...) or nil
-    if not ownsInstance(owner, Fk.skills[instance]) and not (other and ownsInstance(other, Fk.skills[instance])) then return end
+    if not ownsInstance(owner, Fk.skills[instance]) and not (other and ownsInstance(other, Fk.skills[instance])) then
+      -- 引擎逐座先比较可触发次数，再检查 can_trigger。未持有该实例时上限为 0。
+      if field == "trigger_times" then return 0 end
+      return
+    end
     local thread = coroutine.running()
     local old = scopes[thread]
     scopes[thread] = { player = owner, other = other, name = name, instance = instance }
@@ -101,7 +122,7 @@ local function registerInstance(original, instance)
       for field, callback in pairs(spec) do
         if type(callback) == "function" and (status or ownedChecks[field]) then
           copy[field] = scoped(callback, name, id, trigger and 3 or status and (statusOwner[field] or 1) or 1,
-            key == "distance" and field == "correct_func")
+            field, key == "distance" and field == "correct_func")
         end
       end
       if trigger and not copy.can_trigger and (copy.on_trigger or copy.on_cost or copy.on_use) then
@@ -132,10 +153,8 @@ local function registerInstance(original, instance)
     canonicalKeys[second] = first
     if not instance then historyKeys[first] = { root = name, second = second } end
   end
-  if not instance then
-    instances[name] = id
-    effectPairs[name] = pairsOfKeys
-  end
+  effectPairs[id] = pairsOfKeys
+  if not instance then instances[name] = id end
 end
 
 function M.register()
@@ -149,13 +168,134 @@ function M.register()
     end
   end
   table.sort(skills, function(first, second) return first.name < second.name end)
-  for _, skill in ipairs(skills) do registerInstance(skill) end
+  for _, skill in ipairs(skills) do
+    registerInstance(skill)
+    local name = skill.name
+    -- 额外武将技能和直接获授的技能可来自不同武将。飞影和翼从已有专用计层。
+    if instances[name] and (name:startsWith("ziqiao__skill_") or name == "ziqiao__gongxin") then
+      grantInstances[name] = {}
+      for i = 1, extraGrants[name] or 1 do
+        local id = name .. "_grant_" .. i
+        registerInstance(skill, id)
+        table.insert(grantInstances[name], id)
+      end
+    end
+  end
   for id, source in pairs(cardInstances) do registerInstance(Fk.skills[source.name], id) end
   Cards.installRevealAdapter()
   local ServerPlayer = require "ltk.server.serverplayer"
   local playSound = ServerPlayer.broadcastSkillInvoke
   ServerPlayer.broadcastSkillInvoke = function(player, name, ...)
     return playSound(player, originals[name] or name, ...)
+  end
+end
+
+function M.grantInstances(name)
+  return grantInstances[name]
+end
+
+function M.shownCount(player, name)
+  local count = PublicSkills.isShown(player, name) and 1 or 0
+  if instances[name] and PublicSkills.isShown(player, instances[name]) then count = count + 1 end
+  for _, id in ipairs(grantInstances[name] or {}) do
+    if PublicSkills.isShown(player, id) then count = count + 1 end
+  end
+  return count
+end
+
+-- 原生重连快照只保存基础技能，补入公开的同名实例及其原名。
+local function addVisibleGrants(room, snapshot)
+  for _, p in ipairs(room.players) do
+    local record = snapshot.players[p.id]
+    for skill, sources in pairs(grantOrder[p] or {}) do
+      if record and sources[1] ~= Fk.skills[Cards.SOURCE] and p:hasShownSkill(skill.name, true, true) then
+        table.insertIfNeed(record.skills, skill.name)
+      end
+    end
+    for _, skill in ipairs(p.derivative_skills[Fk.skills[M.GRANT_SOURCE]] or {}) do
+      if record and p:hasShownSkill(skill.name, true, true) then
+        table.insertIfNeed(record.skills, skill.name)
+        table.insertIfNeed(record.skills, originals[skill.name])
+      end
+    end
+  end
+end
+
+function M.roleOwnsName(player, name)
+  local sources = (grantOrder[player] or {})[Fk.skills[name]]
+  return sources and sources[1] ~= Fk.skills[Cards.SOURCE]
+end
+
+-- 原名由公开授技占用时，暗将的预亮改用仅发给本人的空闲实例。
+-- 明置、失技或撤回授技时先撤掉私有实例，避免以公开来源发动却误亮暗将。
+local function syncHidden(player, skill, id)
+  local previous = (hiddenCopies[player] or {})[skill]
+  if not previous and not player:isFakeSkill(skill) then return end
+  local general
+  for _, deputy in ipairs({ false, true }) do
+    local name = Exchange.actualGeneral(player, deputy)
+    if not Exchange.isRevealed(player, deputy) and Exchange.cardProvidesSkill(player.room, name, skill.name) then
+      general = name
+      break
+    end
+  end
+  if previous and previous.id == id and previous.general == general then return end
+  if not previous and (not id or not general) then return end
+  local old = previous and Fk.skills[previous.id] or skill
+  local prelit = table.contains(player.prelighted_skills, old)
+  if prelit then player:prelightSkill(old, false) end
+  player:loseFakeSkill(old)
+  hiddenCopies[player] = hiddenCopies[player] or {}
+  hiddenCopies[player][skill] = nil
+  if general then
+    if id then hiddenCopies[player][skill] = { id = id, general = general } end
+    player:addFakeSkill(id or skill)
+    if prelit then player:prelightSkill(id or skill, true) end
+  end
+end
+
+-- 来源表按原名保存，便于逐项撤技。引擎按技能 ID 去重，故额外来源还需
+-- 挂入实际参与触发和计次的实例。只统计已挂载的技能，不把暗将预亮算成授技。
+function M.syncGrants(player, skill)
+  local ids = grantInstances[skill.name]
+  if not ids then return end
+  local card = Fk.skills[Cards.SOURCE]
+  local prior = (grantOrder[player] or {})[skill] or {}
+  local sources = {}
+  -- 主副将的第二份由 second_source 管理。武将牌有技能时优先占用原名。
+  if table.contains(player.player_skills, skill) or table.contains(player.derivative_skills[card] or {}, skill) then
+    table.insert(sources, card)
+  end
+  for _, source in ipairs(prior) do
+    if source ~= card and table.contains(player.derivative_skills[source] or {}, skill) then
+      table.insert(sources, source)
+    end
+  end
+  for source, list in pairs(player.derivative_skills) do
+    if source ~= skill and table.contains(list, skill)
+      and not (managedGrants[skill.name] and managedGrants[skill.name](player, source)) then
+      table.insertIfNeed(sources, source)
+    end
+  end
+  -- 原名换了来源时，让仍在的那份带着已用次数换位，避免失去另一份后刷新次数。
+  if prior[1] and sources[1] and prior[1] ~= sources[1] then
+    local index = table.indexOf(prior, sources[1])
+    if index < 1 then index = table.indexOf(sources, prior[1]) end
+    if ids[index - 1] then swapHistory(player, skill.name, ids[index - 1]) end
+  end
+  if #sources > 1 or (sources[1] and sources[1] ~= card) then
+    Snapshot.registerSnapshotFilter(player.room, addVisibleGrants)
+    grantOrder[player] = grantOrder[player] or {}
+    grantOrder[player][skill] = sources
+  elseif grantOrder[player] then
+    grantOrder[player][skill] = nil
+  end
+  syncHidden(player, skill, sources[1] ~= card and ids[#sources] or nil)
+  for i, id in ipairs(ids) do
+    local attached = table.contains(player.derivative_skills[Fk.skills[M.GRANT_SOURCE]] or {}, Fk.skills[id])
+    if attached ~= (#sources > i) then
+      player.room:handleAddLoseSkills(player, attached and "-" .. id or id, M.GRANT_SOURCE, false, true)
+    end
   end
 end
 
@@ -175,7 +315,10 @@ end
 function M.owner(player, name)
   local card = cardInstances[name]
   if card then return card.owner(player) end
-  if originals[name] then return (tracked[player] or {})[originals[name]] end
+  local root = originals[name]
+  if root and instances[root] == name then return (tracked[player] or {})[root] end
+  local hidden = root and (hiddenCopies[player] or {})[Fk.skills[root]]
+  if hidden and hidden.id == name then return hidden.general end
   if (tracked[player] or {})[name] then return (primaryCards[player] or {})[name] end
 end
 
@@ -202,14 +345,14 @@ end
 
 -- 原技能名留给仍明置的一份。更换占用原名的将牌时，计数随来源对调，
 -- 复明后同一份技能仍保留此前的阶段、回合、轮次及整局使用记录。
-local function swapHistory(player, root, id)
+swapHistory = function(player, root, id)
   local previous = {}
-  for _, keys in ipairs(effectPairs[root]) do
+  for _, keys in ipairs(effectPairs[id]) do
     for _, key in ipairs(keys) do
       previous[key] = table.simpleClone(player.skillUsedHistory[key] or {})
     end
   end
-  for _, keys in ipairs(effectPairs[root]) do
+  for _, keys in ipairs(effectPairs[id]) do
     local first, second = table.unpack(keys)
     for scope = Player.HistoryPhase, Player.HistoryGame do
       if previous[first][scope] or previous[second][scope] then
@@ -291,6 +434,19 @@ local function sync(room)
       for root in pairs(prior) do
         if not nextSources[root] and hasRealSkill(player, instances[root]) then
           table.insert(changes, "-" .. instances[root])
+        end
+      end
+      -- 断肠等效果为保留同名授技会跳过原生撤技。牌面来源已失去时，
+      -- 清除合并条目，保留角色仍拥有的原名及关联技能。
+      for _, alias in ipairs(table.simpleClone(player.derivative_skills[Fk.skills[M.GRANT_SOURCE]] or {})) do
+        local root = originals[alias.name]
+        if not nextPrimary[root] and table.removeOne(player.player_skills, Fk.skills[root]) then
+          M.syncGrants(player, Fk.skills[root])
+        end
+      end
+      for skill, sources in pairs(grantOrder[player] or {}) do
+        if sources[1] ~= Fk.skills[Cards.SOURCE] then
+          syncHidden(player, skill, grantInstances[skill.name][#sources])
         end
       end
       tracked[player] = nextSources

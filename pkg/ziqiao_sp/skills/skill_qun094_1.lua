@@ -1,7 +1,7 @@
 -- QUN094 刘璋 · 偏黯
 -- 出牌阶段开始时，你可以视为对你或任意名势力大小与你相同的角色使用【五谷丰登】，
 -- 然后未因此获得牌的其他角色本回合移出游戏。
-local H = require "packages.hegemony.util"
+local KingdomSize = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.kingdom_size"
 local BattleRoyal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.battle_royal"
 local Removed = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.removed_targets"
 
@@ -23,18 +23,10 @@ local function piananCandidates(room, player, ag)
   if BattleRoyal.entered(room) then
     return candidates
   end
-  local isBig = H.isBigKingdomPlayer(player)
-  local isSmall = H.isSmallKingdomPlayer(player)
-  if not isBig and not isSmall then
-    return candidates
-  end
+  local same = KingdomSize.sameSize(room, player)
   for _, p in ipairs(room:getPresentPlayers()) do
-    if p ~= player and not player:isProhibited(p, card) then
-      local sameSize = (isBig and H.isBigKingdomPlayer(p))
-        or (isSmall and H.isSmallKingdomPlayer(p))
-      if sameSize then
-        table.insert(candidates, p)
-      end
+    if p ~= player and same[p] and not player:isProhibited(p, card) then
+      table.insert(candidates, p)
     end
   end
   return candidates

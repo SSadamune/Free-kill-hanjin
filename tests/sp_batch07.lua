@@ -322,7 +322,15 @@ function Testziqiao_sp_batch07:testWei067HaozhaoYizhuAndChonge()
     for _ = 1, 2 do give(h1, "ziqiao__slash") end
     for _ = 1, 3 do give(w2, "ziqiao__slash") end
     for _ = 1, 4 do give(w3, "ziqiao__slash") end
-    SP.syncChonge(room)
+    local formation, calls = H.getFormationRelation, 0
+    H.getFormationRelation = function(...)
+      calls = calls + 1
+      return formation(...)
+    end
+    local ok, err = pcall(SP.syncChonge, room)
+    H.getFormationRelation = formation
+    if not ok then error(err, 0) end
+    lu.assertEquals(calls, 1, "全桌同步时每个〖冲轭〗来源只查一次队列")
     lu.assertNotNil(statusEntry(h1, SP.CHONGE_MARK))
     lu.assertNotNil(statusEntry(w2, SP.CHONGE_MARK))
     lu.assertNotNil(statusEntry(w3, SP.CHONGE_MARK))
@@ -432,6 +440,60 @@ function Testziqiao_sp_batch07:testQun063ShenpeiDuceAndShuairan()
     SP.removePlayerThisTurn(room, q2)
     lu.assertEquals(s1.hp, s1.maxHp - 1)
     lu.assertEquals(s1:getMark(SP.SHUAIRAN_SIZE), 0)
+  end)
+end
+
+function Testziqiao_sp_batch07:testLiantunFiveSmallPlayersShareOneKingdomCount()
+  local room = FkTest.room
+  inRoom(function()
+    skill_test.installBlankGenerals(room, { "han", "wei", "shu", "wu", "qun", "jin", "jin", "jin" })
+    local qm, ally, yuan = room.players[1], room.players[2], room.players[5]
+    skill_test.installDualGenerals(room, qm, { main = "ziqiao_heg__han070", deputy = "ziqiao_test__han_2" })
+    for _, p in ipairs(room.players) do clearCards(p) end
+    SP.syncLiantun(room)
+    client_room.run(room, function(players)
+      local original, calls = H.getKingdomPlayersNum, 0
+      H.getKingdomPlayersNum = function(...)
+        calls = calls + 1
+        return original(...)
+      end
+      local ok, range = pcall(function()
+        local value = players[2]:getAttackRange()
+        lu.assertEquals(calls, 1, "一次攻击范围查询的队列和围攻应共用势力人数")
+        calls = 0
+        lu.assertStrContains(statusEntry(players[1], "attack_range").description, "连屯 +5")
+        lu.assertEquals(calls, 1, "同一头像的手牌上限与攻击范围共用势力人数")
+        calls = 0
+        local card = Fk:cloneCard("ziqiao__fight_together")
+        lu.assertEquals(card.skill:targetTip(players[1], players[2], {players[1]}, {}, card, false, {}), "chained")
+        lu.assertEquals(calls, 1, "同一条【勠力同心】提示只统计一次势力人数")
+        return value
+      end)
+      H.getKingdomPlayersNum = original
+      if not ok then error(range, 0) end
+      lu.assertEquals(range, 6)
+      for i = 2, 5 do
+        lu.assertStrContains(statusEntry(players[i], "attack_range").description, "连屯 +5")
+      end
+      lu.assertEquals(players[6]:getAttackRange(), 1)
+
+      -- 客户端收到势力变化后，桥瑁与三号位围攻二号位，同时被八、二号位围攻。
+      players[2].kingdom, players[6].kingdom = "jin", "wei"
+      lu.assertFalse(H.inFormationRelation(players[1], players[3]))
+      lu.assertTrue(H.inSiegeRelation(players[1], players[3], players[2]))
+      lu.assertTrue(H.inSiegeRelation(players[8], players[2], players[1]))
+      lu.assertEquals(players[3]:getAttackRange(), 5, "两组围攻取并集且不沿用原五人队列")
+    end)
+
+    -- 〖伪帝〗使群独大，另外七人跨首尾成队列。实体【玉玺】再令汉独大。
+    skill_test.installDualGenerals(room, yuan, { main = "ziqiao_heg__qun021", deputy = "ziqiao_test__qun_2" })
+    lu.assertTrue(H.isBigKingdomPlayer(yuan))
+    lu.assertEquals(ally:getAttackRange(), 8)
+    lu.assertEquals(yuan:getAttackRange(), 1)
+    equip(qm, "ziqiao__jade_seal")
+    lu.assertTrue(H.isBigKingdomPlayer(qm))
+    lu.assertEquals(ally:getAttackRange(), 1)
+    lu.assertFalse(H.inFormationRelation(qm, ally))
   end)
 end
 

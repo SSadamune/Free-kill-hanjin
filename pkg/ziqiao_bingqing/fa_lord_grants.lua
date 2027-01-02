@@ -8,7 +8,10 @@ local known = {}
 for _, name in ipairs({"ziqiao__skill_han034_1", "ziqiao__skill_han005_1", "ziqiao__skill_han051_1",
   "ziqiao__skill_shu013_2", "ziqiao__skill_wei014_2"}) do
   known[name] = name .. "_fa_grant"
-  SameName.addCardInstance(name, known[name], function() return nil end)
+  SameName.addCardInstance(name, known[name], function() return nil end, function(holder, source)
+    local grants = holder.tag.ziqiao_fa_grant_instances
+    return grants and grants[source.name .. ":" .. name] ~= nil
+  end)
 end
 
 local function overlaps(holder, name, source)

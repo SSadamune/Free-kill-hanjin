@@ -44,7 +44,8 @@ local function ensureDelaySkill(room)
       })
     end
     delay_skill = skel:createSkill()
-    Fk.skills[DELAY_SKILL_NAME] = delay_skill
+    -- 房间按名查找每个效果。只登记本骨架，避免把延时监听器装入后续所有房间。
+    for _, effect in ipairs(skel.effects) do Fk.skills[effect.name] = effect end
   end
   if not room:hasSkill(DELAY_SKILL_NAME) then
     room:addSkill(delay_skill)

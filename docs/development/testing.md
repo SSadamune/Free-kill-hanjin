@@ -2,6 +2,18 @@
 
 本约定适用于本项目的所有开发工作。规则结算场景用于说明正确行为；**不等于每个场景都必须新增独立自动化测试**。负责人按实际风险确定少量核心验收项；委派执行者不自行将整份规范扩成逐项测试任务。单 agent 承担两种职责时同样遵循此取舍。
 
+## 双核心界面回归
+
+图鉴、技能栏预亮、“签”、交互设置和长按送礼的离屏脚本共用 [qml_cores](../../scripts/prepare_runtime.py)。用 `--runtime` 指向新月杀安装目录，默认分别加载本体和已安装的外置核心，用相同操作和断言验证。单独定位时可用 `--core` 指定一份 QML 源码目录，字体和图片仍从安装目录读取。测试报告注明实际加载的核心。
+
+```powershell
+python scripts/check_general_overview_ui.py --runtime $runtime --zip $zip
+python scripts/check_prelight_ui.py --runtime $runtime --zip $zip
+python scripts/check_qian_ui.py --runtime $runtime --zip $zip
+python scripts/check_prompt_skip_ui.py --runtime $runtime $zip
+python scripts/check_egg_hold_ui.py --runtime $runtime $zip
+```
+
 ## 按改动选择测试
 
 **开发期间只做与本次修改相关的定向测试。** 按下表选择范围，规则集开发也遵循同一约定。分批交付、提交、推送、创建或更新 PR、合入联测分支均不单独触发全量测试。
@@ -50,7 +62,9 @@ PR 正文和项目文档按[记录粒度](README.md#记录粒度)汇总最终交
 | `python scripts/test.py --group cards --group client` | 运行指定组，沿用全量顺序 |
 | `python scripts/test.py --rerun-failed` | 重跑最近结果为失败、超时或启动异常的组 |
 
-按近期完整运行的耗时估算各组的 `expected_seconds`，计入原生进程启动时间。`timeout_seconds` 通常取预计耗时的 1.5 倍。组内用例持续正常推进但多次接近上限时，核对日志并同步调整这两项。分组运行时，`--timeout` 只覆盖本次所选各组的单组上限。每组在独立原生进程中执行，超时后终止该组进程并继续后续组。其他 `--file` 和 `--skills` 定向测试默认 60 秒，可显式覆盖。
+按近期完整运行的耗时估算各组的 `expected_seconds`，计入原生进程启动时间。`timeout_seconds` 通常取预计耗时的 1.5 倍。组内用例持续正常推进但多次接近上限时，核对日志并同步调整这两项。分组运行时，`--timeout` 只覆盖本次所选各组的单组上限。每组在独立原生进程中执行，超时后终止该组进程并继续后续组。
+
+单跑机器人专项 `python scripts/test.py --file tests/robot_ai.lua` 默认 480 秒，其他 `--file` 和 `--skills` 定向测试默认 60 秒，均可用 `--timeout` 覆盖。包含多个套件的 `--group robot` 仍采用分组清单的上限。
 
 终端在运行中显示组序号、当前组完成数及当前用例，发现断言失败、关键运行错误或超时时即时提示。终端无法显示的字符以转义形式输出，日志和报告保留原文。任一组失败时整轮返回非零退出码。`.dev/test-results/` 下按轮保存日志与 `summary.json`，`latest.json` 保存每组最近一次的状态。定向重跑只更新本轮执行过的组。修正后可在当前代码版本重跑，报告会分别记录各组对应的提交和工作区是否有改动。
 

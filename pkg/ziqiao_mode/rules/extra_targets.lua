@@ -393,6 +393,16 @@ function E.addTarget(room, use, opts)
   return E.applyTarget(room, use, E.chooseTarget(room, use, opts), opts)
 end
 
+--- 按实际牌效果顺序令剩余目标无效。当前目标的抵消仍可由〖贯石斧〗处理。
+---@param effect CardEffectData
+function E.nullifyRemainingTargets(effect)
+  local targets = effect.use.tos
+  local index = table.indexOf(targets, effect.to)
+  if index > 0 and index < #targets then
+    effect:setNullified(table.slice(targets, index + 1))
+  end
+end
+
 Fk:loadTranslationTable {
   ["#ziqiao_adaptation_sub_target"] = "应变：请选择新增目标的合法副目标",
 }

@@ -23,9 +23,9 @@ local drawCount = {
 
 -- Both trusts belong to this observer. Only the caster's own declared target
 -- (or the attached victim they chose for Collateral) receives this weight.
-local function intendedWeight(ai, effect, victim, considerIntent)
+local function intendedWeight(ai, effect, victim, forNullification)
   local use, source, target = effect.use, effect.from, effect.to
-  if not considerIntent or not source or not use or (use.ziqiaoTrickTargetChoosers or {})[target] ~= source then return 1 end
+  if not forNullification or not source or not use or (use.ziqiaoTrickTargetChoosers or {})[target] ~= source then return 1 end
   if victim ~= target and not table.contains((use.ziqiaoChosenSubTargets or {})[target] or {}, victim) then return 1 end
   local a, b = Diplomacy.allianceTrust(ai, source), Diplomacy.allianceTrust(ai, victim)
   if a <= 0 or b <= 0 then return 1 end
@@ -36,11 +36,11 @@ local function weightLoss(value, weight)
   return value > 0 and value * weight or value
 end
 
-local function damageThreat(ai, result, target, weight, considerIntent, priority)
+local function damageThreat(ai, result, target, weight, forNullification, priority)
   local hp = target.hp - math.max(0, result.direct - target.shield) - result.directHpLoss
   local pressure = priority or (result.direct > 0 and hp == 1 and target.hp > 1 and 2 or 0)
   local full = -Damage.positionValue(ai, result, target, pressure)
-  if considerIntent and hp <= 0 and target.hp > 0 and not ai:isFriend(target) then
+  if forNullification and hp <= 0 and target.hp > 0 and not ai:isFriend(target) then
     full = full + math.max(0, ai:attitude(target)) * Diplomacy.seatResources(ai.room, target)
   end
   if weight == 1 then return full end
@@ -84,11 +84,11 @@ local function responseThreat(ai, effect, name, value, defenseCost, uncertain, w
   return uncertain(chance, responseCost, value)
 end
 
-local function directDamage(ai, effect, defenseCost, uncertain, considerIntent, weight)
+local function directDamage(ai, effect, defenseCost, uncertain, forNullification, weight)
   local card, target, source = effect.card, effect.to, effect.from
   if Vine.nullifiesCard(card) and Cost.effectable(target, Vine.name) then return 0 end
-  local result = Damage.incoming(ai, effect, target)
-  local value = damageThreat(ai, result, target, weight, considerIntent)
+  local result = Damage.incoming(ai, effect, target, forNullification)
+  local value = damageThreat(ai, result, target, weight, forNullification)
   if card.trueName == "archery_attack" or card.trueName == "savage_assault" then
     return responseThreat(ai, effect, card.trueName == "archery_attack" and "jink" or "slash", value, defenseCost, uncertain, weight)
   elseif card.trueName == "duel" then
@@ -106,8 +106,8 @@ local function directDamage(ai, effect, defenseCost, uncertain, considerIntent, 
     if effect.use and Adaptation.hasEffect(effect.use, "execute_both") then
       local amount = Damage.cardAmount(card, effect, source)
       local damage = Damage.assess(ai, target, amount, Damage.cardNature(card, effect),
-        { source = source, card = card, ignoreTargetArmor = true })
-      return damageThreat(ai, damage, target, weight, considerIntent, gearLoss)
+        { source = source, card = card, ignoreTargetArmor = true, weighHidden = forNullification })
+      return damageThreat(ai, damage, target, weight, forNullification, gearLoss)
     end
     local harm = Health.harm(ai, target, result.direct, result.directHpLoss)
     return gearLoss < harm and gear or value
@@ -125,10 +125,10 @@ local function directDamage(ai, effect, defenseCost, uncertain, considerIntent, 
   return value
 end
 
-local function effectThreat(ai, effect, defenseCost, uncertain, considerIntent)
+local function effectThreat(ai, effect, defenseCost, uncertain, forNullification)
   local card, source, target = effect.card, effect.from, effect.to
   if not card or not target or not target:isAlive() or target:isRemoved() then return 0 end
-  local weight = intendedWeight(ai, effect, target, considerIntent)
+  local weight = intendedWeight(ai, effect, target, forNullification)
   local function threat(targetChange)
     return weightLoss(-Diplomacy.resourceScore(ai, target, targetChange), weight)
   end
@@ -136,8 +136,8 @@ local function effectThreat(ai, effect, defenseCost, uncertain, considerIntent)
   local draw = Income.unknown(ai, target)
   if name == "lightning" then
     local hongyan = "ziqiao__skill_wu011_2"
-    local projected = Damage.assess(ai, target, 3, fk.ThunderDamage, { card = card })
-    local harm = damageThreat(ai, projected, target, weight, considerIntent)
+    local projected = Damage.assess(ai, target, 3, fk.ThunderDamage, { card = card, weighHidden = forNullification })
+    local harm = damageThreat(ai, projected, target, weight, forNullification)
     if (target == ai.player or target:hasShownSkill(hongyan)) and Cost.effectable(target, hongyan) then
       return Delayed.hasJuxian(ai, target) and harm or 0
     end
@@ -158,11 +158,12 @@ local function effectThreat(ai, effect, defenseCost, uncertain, considerIntent)
     local transfer = transferThreat(ai, source, target, weapon, weapon, weight)
     if not victim then return transfer end
     local slash = Fk:cloneCard("ziqiao__slash")
-    local projected = Damage.assess(ai, victim, 1, fk.NormalDamage, { source = target, card = slash })
-    local victimWeight = intendedWeight(ai, effect, victim, considerIntent)
-    return math.max(transfer, damageThreat(ai, projected, victim, victimWeight, considerIntent))
+    local projected = Damage.assess(ai, victim, 1, fk.NormalDamage,
+      { source = target, card = slash, weighHidden = forNullification })
+    local victimWeight = intendedWeight(ai, effect, victim, forNullification)
+    return math.max(transfer, damageThreat(ai, projected, victim, victimWeight, forNullification))
   elseif card.is_damage_card then
-    return directDamage(ai, effect, defenseCost, uncertain, considerIntent, weight)
+    return directDamage(ai, effect, defenseCost, uncertain, forNullification, weight)
   elseif name == "god_salvation" then
     return threat(Health.recovery(ai, target, 1))
   elseif name == "alliance_feast" then
@@ -239,7 +240,7 @@ local function graceChanges(ai, pool, targets)
   return changes
 end
 
-local function prevention(ai, effect, pending, blocked, sign, defenseCost, alternatives, considerIntent)
+local function prevention(ai, effect, pending, blocked, sign, defenseCost, alternatives, forNullification)
   local use = effect.use or effect
   local extra = use.extra_data or effect.extra_data or {}
   if effect.card.trueName == "befriend_attacking" or (effect.card.trueName == "amazing_grace" and extra.AGFilled) then
@@ -263,7 +264,7 @@ local function prevention(ai, effect, pending, blocked, sign, defenseCost, alter
   for _, target in ipairs(blocked) do
     if table.contains(pending, target) then
       local hit = effectFor(effect, target)
-      value = value + effectThreat(ai, hit, defenseCost, uncertain, considerIntent)
+      value = value + effectThreat(ai, hit, defenseCost, uncertain, forNullification)
     end
   end
   return sign * (value + (alternatives and Diplomacy.actionScore(ai, alternatives, 0) or 0))

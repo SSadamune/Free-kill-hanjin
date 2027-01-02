@@ -1,21 +1,22 @@
 local skill = fk.CreateSkill { name = "ziqiao__skill_qunwei048_2" }
 skill.ziqiaoImplemented = true
 local H = require "packages.hegemony.util"
+local KingdomSize = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.kingdom_size"
 local Locked = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.locked_factions"
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.trigger_selection"
 local function state(room)
   local big = {}
-  for _, to in ipairs(room:getPresentPlayers()) do
-    if H.isBigKingdomPlayer(to) then table.insertIfNeed(big, H.getKingdom(to)) end
+  local holders = KingdomSize.groups(room)
+  for to in pairs(holders) do
+    table.insertIfNeed(big, H.getKingdom(to))
   end
   table.sort(big)
   return table.concat(big, "|")
 end
 local function candidates(p)
-  local big = H.isBigKingdomPlayer(p)
   -- 有大势力时，双暗的张鲁本人和其他未定势力角色也都是小势力角色。
-  if not (big or H.isSmallKingdomPlayer(p)) then return {} end
-  return table.filter(p.room:getPresentPlayers(), big and H.isBigKingdomPlayer or H.isSmallKingdomPlayer)
+  local same = KingdomSize.sameSize(p.room, p)
+  return table.filter(p.room:getPresentPlayers(), function(to) return same[to] end)
 end
 local key = "ziqiao_guian_kingdoms"
 for _, e in ipairs({

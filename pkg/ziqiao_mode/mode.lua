@@ -49,7 +49,7 @@ function M.installRules()
   -- 原生将池在模式逻辑启动前构建，客户端的同名替换入口也读同一个键。
   function AbstractRoom:getSettings(key)
     if key == "enableFreeAssign" and Modes.isHanjin(getSettings(self, "gameMode")) then
-      return Modes.debugEnabled(self)
+      return Modes.debugEnabled(self) and not Modes.locksSelection(self)
     end
     if key == "disableSameConvert" then
       local mode = getSettings(self, "gameMode")
@@ -165,10 +165,11 @@ function M.create(base, name)
     return Ban.resolveSettings(getSetting)
   end
   local countIn = base.countInFunc
-  if locked then
-    countIn = function(_, room)
-      return not room:getTag("ziqiao_locked_start_rejected")
-        and Locked.matchesPlayerCount(#room.players, Locked.roomRule(room))
+  if locked or name == Modes.free then
+    countIn = function(self, room)
+      if room:getTag("ziqiao_locked_start_rejected") then return false end
+      if locked then return Locked.matchesPlayerCount(#room.players, Locked.roomRule(room)) end
+      return base.countInFunc(self, room)
     end
   end
   local function rejectLockedStart(room, message)
@@ -209,12 +210,14 @@ function M.create(base, name)
     function logic:chooseGenerals()
       local room = self.room
       Variants.apply(room)
+      local lockedSelection = Modes.locksSelection(room)
       local pick = function(list, n) return room:tableRandomPick(list, n) end
       Discard.install()
       Discard.reset(room)
       -- Retinues are granted by the commander rules, never dealt as normal generals.
       Commander.excludeRetinuesFromPile(room)
       local hermits = Hermit.extract(room, locked)
+      if lockedSelection then table.removeOne(hermits, Hermit.ys006) end
       local previous = Session.consume(room)
       local cap = Locked.isHumanVsAI(room) and 0 or math.min(room:getSettings("ziqiao_wild_count") or 4, 12)
       -- BAN-001 input is the host's candidate selection, never the pile.
@@ -231,7 +234,10 @@ function M.create(base, name)
       local minOffers = locked and 2 or config.limit + 1
       local count = offerCount(room:getSettings("ziqiao_offer_count"), minOffers)
       local offers, assigned
-      if locked then
+      if lockedSelection then
+        if not locked and #plan.allowed * Ban.populationLimit(#room.players) < #room.players then
+          return rejectLockedStart(room, "#ZiqiaoInsufficientKingdomSlots")
+        end
         plan.kept = table.filter(plan.kept, function(name)
           return not table.contains(room.disabled_generals, name)
             and not table.contains(room.disabled_packs, getGeneral(name).package.name)
@@ -244,7 +250,7 @@ function M.create(base, name)
         if actualCount < count then
           room:sendLog { type = "#ZiqiaoLockedFewerOffers", arg = tostring(actualCount) }
         end
-        room:setTag("ziqiao_rotation_banned_kingdoms", plan.rotationBans)
+        if locked then room:setTag("ziqiao_rotation_banned_kingdoms", plan.rotationBans) end
       end
       room:setBanner("all_kingdoms", plan.allowed)
       room:setBanner("ziqiao_banned_kingdoms", plan.banned)
@@ -265,7 +271,7 @@ function M.create(base, name)
       local lord = room:getLord()
       room:setCurrent(lord)
       lord.role = "hidden"
-      if locked then
+      if lockedSelection then
         for _, player in ipairs(room.players) do
           for _, general in ipairs(offers[player]) do table.removeOne(room.general_pile, general) end
         end
@@ -280,6 +286,7 @@ function M.create(base, name)
       if landlord then Privileges.prepare(room, assigned[room.players[2]]) end
       local answers, kingdoms, fallbacks, deferredKingdoms, extraSkill = Selection.choose(
         room, room.players, offers, assigned, Deferred.enabled(room))
+      room.ziqiaoDraftWildFactions = nil
       local freeAssign = Selection.freeAssign(room)
       local unused, selected = {}, {}
       for _, player in ipairs(room.players) do table.insertTable(unused, offers[player]) end
@@ -615,6 +622,7 @@ function M.create(base, name)
   if name == Modes.free or name == Modes.humanVsAI then
     addChoice {
       _settingsKey = FaqRules.seatLuckSetting, title = FaqRules.seatLuckSetting,
+      subTitle = name == Modes.free and "ziqiao_free_late_seat_help" or nil,
       model = { FaqRules.seatLuckNone, FaqRules.seatLuckCard, FaqRules.seatDianhou },
       value = function(settings)
         return FaqRules.seat_compensation(modeOf(settings)[FaqRules.seatLuckSetting])
@@ -645,6 +653,7 @@ function M.create(base, name)
       addChoice {
         _settingsKey = Ascension.lordSetting, title = "ziqiao_lord_ascension",
         model = { Ascension.lordEnabled, Ascension.lordFirstOnly, Ascension.lordDisabled, Ascension.lordByBanScheme },
+        showChoiceInHelp = true,
         value = lordPolicy,
       }
     end
@@ -670,8 +679,15 @@ function M.create(base, name)
       value = function(settings) return modeOf(settings)[BattleRoyal.settingKey] == true end,
     })
   elseif not collection then
-    table.insert(ruleSettings, ruleSwitch(Deferred.settingKey,
-      "help: " .. Deferred.settingKey, "ziqiao_defer_kingdom_disabled_help"))
+    addChoice {
+      _settingsKey = Modes.declarationSetting, title = Modes.declarationSetting,
+      model = { Modes.afterSelection, Modes.whenNeeded, Modes.assignedKingdom },
+      showChoiceInHelp = true,
+      value = function(settings)
+        local mode = modeOf(settings)
+        return Modes.declarationPolicy(mode[Modes.declarationSetting], mode[Modes.legacyDeferSetting])
+      end,
+    }
   end
   table.insert(settings, 1, W.PreferenceGroup(ruleSettings))
   table.insert(settings, 2, selectionSettings)
@@ -701,7 +717,6 @@ function M.create(base, name)
       title = "ziqiao_farmer_privileges",
       W.SwitchRow {
         _settingsKey = Locked.dianhouKey, title = Locked.dianhouKey,
-        subTitle = "help: " .. Locked.dianhouKey,
         value = function(settings) return modeOf(settings)[Locked.dianhouKey] == true end,
       },
       W.SwitchRow {
@@ -711,7 +726,6 @@ function M.create(base, name)
       },
       W.SwitchRow {
         _settingsKey = Locked.shareHandKey, title = Locked.shareHandKey,
-        subTitle = "help: " .. Locked.shareHandKey,
         value = function(settings) return modeOf(settings)[Locked.shareHandKey] == true end,
       },
     })
@@ -766,6 +780,8 @@ function M.create(base, name)
       end
       local valid, config = pcall(resolveSettings, getSetting)
       if not valid or (locked and not canDealLocked(name, settings, getSetting, config, rule)) then return false end
+      if name == Modes.free and getSetting(Modes.declarationSetting) == Modes.assignedKingdom
+        and config.limit * Ban.populationLimit(settings.playerNum) < settings.playerNum then return false end
       local generals, cards = 0, 0
       for _, name in ipairs(self.whitelist) do
         local pack = Fk.packages[name]

@@ -184,6 +184,23 @@ function Testziqiao_robot_limited_play:testZhoutingUsesRevealedSlash()
   end)
 end
 
+function Testziqiao_robot_limited_play:testZhoutingUsesAwaitExhaustedWithEmptyHand()
+  scenario(function(room)
+    local p = room.players[1]
+    skillTest.installBlankGenerals(room, { "jin", "wei", "shu", "wu", "wei", "shu", "wu", "qun" })
+    clearHands(room)
+    room:handleAddLoseSkills(p, ZHOUTING, nil, false, true)
+    local ids = seedDrawPile(room, {
+      { "ziqiao__jink" }, { "ziqiao__slash" }, { "ziqiao__slash" }, { "ziqiao__await_exhausted" },
+    })
+    p.serverplayer:setState(fk.Player_Robot)
+    room.current, p.phase = p, Player.Play
+    room:handleUseCardReply(p, FkTest.ReplyUseSkill(ZHOUTING, {}))
+    for _, id in ipairs(ids) do lu.assertEquals(room:getCardArea(id), Card.DiscardPile) end
+    lu.assertEquals(p:getHandcardNum(), 0)
+  end)
+end
+
 -- 骤霆：当前牌堆为空但弃牌堆仍可回洗时，不能把“空牌堆”当成不能发动。
 function Testziqiao_robot_limited_play:testZhoutingActivatesWhenDrawPileCanReshuffle()
   scenario(function(room)

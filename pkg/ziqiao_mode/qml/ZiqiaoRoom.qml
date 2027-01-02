@@ -17,19 +17,14 @@ import "CardMoveVisibility.js" as CardMoveVisibility
 
 Room {
   id: room
-  // RoomPage loads the native overview directly, bypassing the lobby's custom page.
+  // 录像等沿用原生 RoomPage 的入口仍需校正详情页。汉晋图鉴自行处理。
   GeneralDetailTabs {
     property Loader overviewLoader: null
     readonly property Item overview: overviewLoader?.item ?? null
-    onOverviewChanged: attach(overview)
+    onOverviewChanged: attach(overview && !("detailTabs" in overview) ? overview : null)
     Component.onCompleted: {
       if (room.parent?.objectName !== "roomGameLoader") return;
-      for (const item of room.parent.parent.data) {
-        if (!(item instanceof Controls.Popup)) continue;
-        overviewLoader = SkillLinks.findChild(item.contentItem,
-          child => child instanceof Loader && "overviewType" in child);
-        if (overviewLoader) break;
-      }
+      overviewLoader = SkillLinks.findOverviewLoader(room.parent.parent, Controls.Popup, Loader);
     }
   }
 
@@ -212,9 +207,31 @@ Room {
 
   function decorateArrangeCards() {
     const model = popupItem?.dataModel;
+    if (typeof model?.prompt === "string" && model.prompt.startsWith("#ziqiao-yunzhuan:")) {
+      showQianTips(popupItem, qianCardsForDisplay(Lua.selfPlayer.id));
+      return;
+    }
     if (!model || !model.origCards) return;
     const dict = model.cardModels ?? {};
     for (const key in dict) ziqiaoDecorateCard(dict[key]);
+  }
+
+  function qianCardsForDisplay(holderId) {
+    const cards = JSON.parse(Lua.ev(`json.encode(ClientInstance:qianCardsForDisplay(${holderId}))`));
+    return Array.from(cards, card => ({
+      id: card.id,
+      cardTip: card.shown ? [{ type: "warning", content: "展示过" }] : [],
+    }));
+  }
+
+  // 只给〖运转〗的原生牌面加提示，保留选牌框对 selectable 的控制。
+  function showQianTips(item, cards) {
+    for (const child of item.children) {
+      if (child instanceof LtkComponents.CardItem) {
+        const card = cards.find(entry => entry.id === child.dataModel.cardId);
+        child.dataModel.cardTip = child.known && card ? card.cardTip : [];
+      } else showQianTips(child, cards);
+    }
   }
 
   function decorateProcessingCards() {
@@ -403,6 +420,8 @@ Room {
     parent: Controls.Overlay.overlay
     property int holderId
     property bool selecting: false
+    // 只读时点击外部仅关闭面板。操作时允许点击面板外的手牌和选项。
+    modal: !selecting
     // Size and position the popup in window coordinates, above the countdown and hand.
     readonly property real bottomLimit: (room.dashboard.y - 24) * Config.winScale
     width: Math.min(parent.width - 16 * Config.winScale, Math.max(420 * Config.winScale, parent.width * 0.6))
@@ -432,6 +451,12 @@ Room {
     onSend: kind => panel.givePresent(kind)
   }
 
+  // 共用详情窗外的点击只关闭详情。需要操作手牌的诏书另用上面的独立面板。
+  Binding {
+    target: room.infoPopup
+    property: "modal"
+    value: true
+  }
   Connections {
     target: room.infoPopup
     function onAboutToShow() { edictPopup.close(); }
@@ -473,6 +498,7 @@ Room {
     }
   }
 
+  Component { id: qianPile; QianPile {} }
   Component { id: ciMark; CiMarkButton {} }
   Component { id: ciPile; CiPile { onCanceled: room.closeInfoPopup() } }
   Component { id: markTooltips; PortraitMarkTooltips {} }
@@ -596,6 +622,15 @@ Room {
           ? panel.managedStates.find(state => state.id === entry.id)?.cards ?? [] : []);
         if (entry.action === "edict") {
           room.viewEdict(holderId);
+        } else if (entry.id === "$ziqiao_qian" && entry.qml) {
+          room.showInfoPopup(qianPile, {
+            cards: Qt.binding(() => {
+              room.skillStatusRevision;
+              panel.statusRevision;
+              if (photo.playerid !== holderId) return [];
+              return room.qianCardsForDisplay(holderId);
+            }),
+          });
         } else if (entry.action === "pojun") {
           room.showInfoPopup(Qt.createComponent("LunarLtk.Pages.InfoPopups", "ViewPile"), {
             name: "ziqiao__skill_wu020_2", ids: cards,
@@ -763,37 +798,21 @@ Room {
       edictPopup.close();
   }
 
-  function refreshPrelightButtons() {
+  function refreshPrelightButtons(_, buttons) {
     const model = dataModel.dashboard;
-    const names = Array.from(model.fakeSkills, skill => skill.origName);
-    for (const name of names) {
-      if (name === "reveal_skill&" || !Lua.ev(`ClientInstance:canPrelightSkill(${JSON.stringify(name)})`)) {
+    for (const [name, regular, prelight, prelighted] of Array.from(buttons)) {
+      if (regular) model.addSkill(name, false);
+      else model.loseSkill(name, false);
+      if (prelight) {
+        model.addSkill(name, true);
+        model.prelightSkill(name, prelighted);
+      } else {
         model.loseSkill(name, true);
-        model.addSkill(name, false);
       }
     }
   }
 
-  function refreshSkillButtonLabels() {
-    const dashboard = dataModel.dashboard;
-    const updateLabel = skill => {
-      if (skill.name.length < 4) return true;
-      const label = Lua.ev(`ClientInstance:skillButtonLabel(${JSON.stringify(skill.origName)}, ${JSON.stringify(skill.name)}, ${skill.isPrelight})`);
-      if (label === false) return false;
-      if (typeof label === "string" && label !== skill.name) skill.name = label;
-      return true;
-    };
-    const visibleSkills = Array.from(dashboard.skills).filter(updateLabel);
-    if (visibleSkills.length !== dashboard.skills.length)
-      dashboard.skills = visibleSkills;
-    for (const skill of dashboard.fakeSkills) updateLabel(skill);
-  }
-
-  Connections {
-    target: room.dataModel.dashboard
-    function onSkillsChanged() { Qt.callLater(room.refreshSkillButtonLabels); }
-    function onFakeSkillsChanged() { Qt.callLater(room.refreshSkillButtonLabels); }
-  }
+  dataModel.dashboard: ZiqiaoDashboardModel { roomScene: room }
 
   Column {
     id: openingCountdown
@@ -1067,7 +1086,6 @@ Room {
     if (room.okCancel?.parent && !room.okCancel.parent.children.some(child => child.objectName === "ziqiaoPromptSkipButton"))
       promptSkipButton.createObject(room.okCancel.parent);
     Qt.callLater(bindPhotoExtras);
-    Qt.callLater(refreshSkillButtonLabels);
     Qt.callLater(refreshDiscard);
   }
 }

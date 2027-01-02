@@ -484,14 +484,12 @@ local function latePrelight(enabled)
   end
   inRoom(function()
     send(p(3).id, tostring(enabled))
-    if room.client_callbacks then
-      local observers = user._observers
-      user._observers = {}
-      send(user.id, tostring(enabled))
-      user._observers = observers
-      send(user.id, "invalid")
-      callback(room, user.id, { user.id, "prelight", name, tostring(enabled), "extra" })
-    end
+    local observers = user._observers
+    user._observers = {}
+    send(user.id, tostring(enabled))
+    user._observers = observers
+    send(user.id, "invalid")
+    callback(room, user.id, { user.id, "prelight", name, tostring(enabled), "extra" })
     lu.assertEquals(room:getTag(W.TEMP)[user.id][name].prelighted, not enabled)
     send(user.id, tostring(enabled))
     lu.assertTrue(user:hasShownSkill(name))

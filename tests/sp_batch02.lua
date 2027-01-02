@@ -317,9 +317,21 @@ function Testziqiao_sp_batch02:testWei021aCuiyanYajunStatusAndDaixing()
     cy:revealGeneral(false)
     SP.syncDaixing(room)
     lu.assertTrue(p3:hasShownSkill(JIANXIONG))
+    local function invokeJianxiong()
+      local before = p3:getHandcardNum()
+      skill_test.withSkillRequests(room, JIANXIONG, {
+        askToSkillInvoke = function() return true end,
+        askToDiscard = function() return {} end,
+      }, function()
+        room.logic:trigger(fk.Damaged, p3, { from = cy, to = p3, damage = 1 })
+      end)
+      return p3:getHandcardNum() - before
+    end
+    lu.assertEquals(invokeJianxiong(), 2)
     cy:hideGeneral(false)
     SP.syncDaixing(room)
     lu.assertTrue(p3:hasShownSkill(JIANXIONG), "撤回代行不得影响接收者原有独立奸雄")
+    lu.assertEquals(invokeJianxiong(), 1)
 
     -- 群客将崔琰可令同势力群君主（君董卓）获得奸雄
     skill_test.installDualGenerals(room, cy, {

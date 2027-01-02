@@ -138,7 +138,7 @@ local function value(ai, data, suit, number)
   return Diplomacy.resourceScore(ai, data.who, recovery)
 end
 
-function M.choose(ai, ghost)
+function M.bestRetrial(ai, ghost, ids)
   local Requests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
   local frame = Selection.currentCost(ai.player)
   if not frame or not frame.event:isInstanceOf(fk.AskForRetrial) then return false end
@@ -155,7 +155,7 @@ function M.choose(ai, ghost)
   if ghost and previous and ai.room:getCardArea(previous) == Card.Processing then
     received = Cost.gainValue(ai, ai.player, Fk:getCardById(previous, true))
   end
-  local best, score = Requests.bestCard(ai:getEnabledCards(), function(id)
+  local best, score = Requests.bestCard(ids, function(id)
     -- The engine refilters this physical card for the judged player after
     -- the retrial. Hongyan changes spades there, even if the giver differs.
     local card = Fk:getCardById(id, true)
@@ -168,7 +168,12 @@ function M.choose(ai, ghost)
       return candidate - current - payment
     end
   end)
-  if not best or score <= 0 then return false end
+  if best and score > 0 then return best, score end
+end
+
+function M.choose(ai, ghost)
+  local best = M.bestRetrial(ai, ghost, ai:getEnabledCards())
+  if not best then return false end
   ai:selectCard(best, true)
   return true
 end

@@ -1,6 +1,6 @@
 local Targets = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
 local skill = fk.CreateSkill { name = "ziqiao__skill_shu056_2" }
-local pile, seen, shown = "$ziqiao_qian", "ziqiao_qiuqian-round", "@@ziqiao_qiuqian-turn"
+local pile, seen = "$ziqiao_qian", "ziqiao_qiuqian-round"
 
 skill:addEffect("active", {
   prompt = "#ziqiao-qiuqian",
@@ -15,7 +15,6 @@ skill:addEffect("active", {
     local id = room:tableRandomPick(player:getPile(pile), 1)[1]
     if not id then return end
     local card = Fk:getCardById(id, true)
-    room:setCardMark(card, shown, 1)
     player:showCards(id)
     if table.contains(player:getTableMark(seen), card.trueName) then
       room:invalidateSkill(player, skill.name, "-turn")
@@ -37,7 +36,6 @@ skill:addEffect("active", {
 })
 
 Fk:loadTranslationTable {
-  [shown] = "本回合已展示",
   ["#ziqiao-qiuqian"] = "求签：随机展示一张“签”，本轮首次展示此牌名时可以视为使用之",
   ["#ziqiao-qiuqian-use"] = "求签：你可以视为使用【%arg】",
 }

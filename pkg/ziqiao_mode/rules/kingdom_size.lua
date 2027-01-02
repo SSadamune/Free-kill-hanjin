@@ -10,6 +10,7 @@
 -- 其它模式以及胜负例外保持原行为。仍以 #room.players 作分母的调用方
 -- （如阵法召唤阈值、battle_royal）不属于本次公共查询，另见交回说明。
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
+local PublicState = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.public_state"
 local WildLord = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wild_lord"
 local H = require "packages.hegemony.util"
 
@@ -46,6 +47,53 @@ local function jadeKingdoms(room)
     end
   end
   return kingdoms, any
+end
+
+-- 供同一次查询批量判定。按汉晋实体【玉玺】、上游首个固定大势力
+-- （含〖伪帝〗）、人数最多且至少两人的顺序，避免逐人反复扫描全桌。
+local function bigKingdomTest(room)
+  local kingdoms, any = jadeKingdoms(room)
+  if any then return function(p) return kingdoms[H.getKingdom(p)] end end
+
+  for _, skill in ipairs(room.status_skills[H.BigKingdomSkill] or {}) do
+    for _, owner in ipairs(room.alive_players) do
+      if skill:getFixed(owner) then
+        return function(p) return H.compareKingdomWith(owner, p) end
+      end
+    end
+  end
+
+  local counts = H.getKingdomPlayersNum(room)
+  local largest = 2
+  for _, n in pairs(counts) do largest = math.max(largest, n) end
+  return function(p) return counts[H.getKingdom(p)] == largest end
+end
+
+-- 只在有在场大势力角色时才有小势力。未确定势力的在场角色也可属于小势力。
+function M.groups(room)
+  local query = PublicState.currentQuery(room)
+  if query and query.big then return query.big, query.small end
+  local isBig = bigKingdomTest(room)
+  local big, small = {}, {}
+  for _, p in ipairs(room.alive_players) do
+    if not p:isRemoved() then
+      if p.kingdom ~= "unknown" and isBig(p) then
+        big[p] = true
+      else
+        small[p] = true
+      end
+    end
+  end
+  if not next(big) then small = {} end
+  if query then query.big, query.small = big, small end
+  return big, small
+end
+
+function M.sameSize(room, player)
+  local big, small = M.groups(room)
+  if big[player] then return big end
+  if small[player] then return small end
+  return {}
 end
 
 --- 统计需要从原查询结果中扣除的移出角色数。
@@ -152,6 +200,15 @@ function M.install()
     local room = Fk:currentRoom()
     if not isZiqiaoRoom(room) then return originalBig(player) end
     if player:isRemoved() then return false end
+    -- 插入死亡后事件仍可能引用死者。其势力已无人时人数表没有该键，
+    -- 直接按在场人数比较，不能给人数表补键影响势力种数。
+    if player.dead then
+      return player.kingdom ~= "unknown" and bigKingdomTest(room)(player) == true
+    end
+    if PublicState.currentQuery(room) then
+      local big = M.groups(room)
+      return big[player] == true
+    end
 
     local kingdoms, any = jadeKingdoms(room)
     if not any then return originalBig(player) end
@@ -166,6 +223,10 @@ function M.install()
     local room = Fk:currentRoom()
     if not isZiqiaoRoom(room) then return originalSmall(player) end
     if player:isRemoved() then return false end
+    if PublicState.currentQuery(room) and not player.dead then
+      local _, small = M.groups(room)
+      return small[player] == true
+    end
 
     local _, any = jadeKingdoms(room)
     if any then return not H.isBigKingdomPlayer(player) end

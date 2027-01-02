@@ -59,6 +59,9 @@ QtObject {
   property var client: QtObject { function getSettings(key) { return false } }
   property var fk: ({ extensions: { "ziqiao_hanjin": ["ziqiao_generals"] } })
   function tr(text) {
+    if (text === "ziqiao_hanjin") return "平行时空国战";
+    if (text === "ziqiao_bingqing") return "君临天下·兵情篇";
+    if (text === "ziqiao_buchen") return "君临天下·不臣篇";
     if (text === "Same General Convert") return "替换武将";
     if (text === "Show General Detail") return "查看技能";
     if (text === ":ziqiao__skill_ys006_1") return "任我客将版";
@@ -77,7 +80,10 @@ QtObject {
     if (code === 'json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_overview").zhenshiRanks())')
       return "{}";
     if (code.startsWith('json.encode(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.general_metadata").detail('))
-      return code.includes("ziqiao_heg__ys006") ? JSON.stringify({ credits: { normal: {}, guest: {} } }) : "null";
+      return code.includes("ziqiao_heg__ys006") ? JSON.stringify({
+        credits: { normal: {title:"普通称号"}, guest: {title:"客将称号"}, designer:"示例设计" },
+        lines: [{kind:"技能", owner:"任我", text:"示例台词".repeat(100)}]
+      }) : "null";
     if (code.startsWith("Fk.generals[") && code.endsWith(".ziqiaoKingdoms)")) {
       if (code.includes('Fk.generals["ziqiao_heg__weishujin028"]'))
         return '["wei","shu","jin"]'
@@ -97,6 +103,9 @@ QtObject {
   property var favoriteGenerals: []
   property real winScale: 1
   readonly property color panelColor: "#EDF5FC"
+  readonly property color accentColor: "#1f62a4"
+  function uiFontSize(size) { return size; }
+  property bool darkMode: false
   readonly property color lineColor: "#93B4CD"
 }
 """,
@@ -314,25 +323,55 @@ Rectangle {
     "LunarLtk/Pages/GeneralsOverview.qml": """import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Fk
 import LunarLtk
 import LunarLtk.Components
 Item {
   id: catalog
   property int stat: 0
+  property string currentModName: "ziqiao_hanjin"
+  property string currentPkgName: "ziqiao_bingqing"
+  property string activeSearchKeyword: ""
+  property bool hasActiveFilter: false
   property var generals: ["ziqiao_heg__qunhan026", "ziqiao_heg__han055", "ziqiao_heg__qun001", "ziqiao_heg__wei013"]
-  GridView {
-    width: 450; height: 150; cellWidth: 100; cellHeight: 140
-    model: catalog.generals
-    delegate: GeneralCardItem {
-      required property string modelData
-      dataModel: Ltk.createGeneralCardModel(modelData)
-      onClicked: {
-        detailLoader.item.general = modelData;
-        detailPopup.open();
+  Item {
+    ListView {
+      width: 80; height: 120
+      model: ["ziqiao_hanjin", "ziqiao_bingqing", "ziqiao_buchen"]
+      delegate: Item {
+        required property string modelData
+        width: 80; height: 32
+        Text {
+          objectName: parent.modelData
+          width: 80; font.pixelSize: 16; elide: Text.ElideRight
+          text: Lua.tr(parent.modelData)
+        }
       }
     }
   }
-  ToolBar { contentItem: Item { RowLayout { ToolButton { text: "Revert Selection" } } } }
+  ColumnLayout {
+    Item {
+      RowLayout {
+        Text { objectName: "packagePath"; text: "平行时空国战 · 君临天下·兵情篇"; elide: Text.ElideRight }
+        ToolButton { text: "Filter"; font.pixelSize: 15 }
+        ToolButton { text: "Revert Selection"; font.pixelSize: 15; visible: catalog.stat === 2 }
+      }
+    }
+    Item {
+      GridView {
+        width: 450; height: 150; cellWidth: 100; cellHeight: 140
+        model: catalog.generals
+        delegate: GeneralCardItem {
+          required property string modelData
+          dataModel: Ltk.createGeneralCardModel(modelData)
+          onClicked: {
+            detailLoader.item.general = modelData;
+            detailPopup.open();
+          }
+        }
+      }
+    }
+  }
   Popup {
     id: detailPopup
     width: 450; height: 400
@@ -349,6 +388,7 @@ import LunarLtk.Components
 Item {
   id: detail
   property string general: ""
+  property var updateGroup: null
   ColumnLayout {
     GeneralCardItem {
       objectName: "catalogDetailCard"
@@ -361,7 +401,23 @@ Item {
     clip: true
     interactive: false
     Loader { active: SwipeView.isCurrentItem }
-    Loader { active: SwipeView.isCurrentItem; sourceComponent: Flickable {} }
+    Loader {
+      active: SwipeView.isCurrentItem
+      sourceComponent: Flickable {
+        contentHeight: grid.implicitHeight
+        GridLayout {
+          id: grid
+          width: parent.width
+          columns: 2
+          Rectangle { visible: detail.general === "other"; ColumnLayout {} }
+        }
+        Text { text: "该武将暂无配音台词" }
+      }
+    }
+    Loader {
+      active: SwipeView.isCurrentItem
+      sourceComponent: Flickable { property var profileKvs: [] }
+    }
   }
 }
 """,
@@ -378,6 +434,7 @@ Item {
 
 MAIN_QML = """
 import QtQuick
+import QtQuick.Controls as Controls
 import QtQuick.Window
 import Fk
 import Fk.Widgets
@@ -427,6 +484,37 @@ Window {
     overview.standardGrid.itemAtIndex(0).clicked();
   }
 
+  function selectDetailTab(index, dark) {
+    Config.darkMode = dark;
+    overviewLoader.item.detailTabs.currentIndex = index;
+  }
+  function checkTranscript() {
+    const page = overviewLoader.item.audioPage;
+    const body = find(page, child => child.objectName === "ziqiaoGeneralTranscript");
+    const empty = find(page, child => child.text === "该武将暂无配音台词");
+    return body?.visible && !empty.visible && body.width >= page.width - 10
+      && body.text.includes("示例台词") && body.text.includes("示例设计")
+      && page.contentHeight > page.height && body.color.r > 0.8;
+  }
+  function profileTitle() { return overviewLoader.item.statsPage.profileKvs[1][1] }
+  function checkUpdateNote() {
+    const o = overviewLoader.item;
+    const page = o.detailPage;
+    const note = find(o.skillLoader.item, child => child.objectName === "ziqiaoGeneralUpdateNote");
+    const pane = find(o.skillLoader.item, child => child.objectName === "ziqiaoSkillReferencePane");
+    if (!note || note.visible || pane.y !== 0) return false;
+    const name = page.general;
+    const message = "更新说明 <测试>".repeat(30);
+    page.updateGroup = {date:"2027-01-01", label:"调整", descriptions:{[name]: message}};
+    const shown = note.visible && note.text === "2027-01-01　调整　" + message
+      && note.textFormat === Text.PlainText && pane.y >= note.height
+      && o.skillLoader.item.contentHeight >= pane.y + pane.height;
+    page.general = "ziqiao_heg__han055";
+    const cleared = !note.visible && pane.y === 0;
+    page.general = name;
+    page.updateGroup = null;
+    return shown && cleared && !note.visible && pane.y === 0;
+  }
   function overviewSkillsVisible() {
     const overview = overviewLoader.item;
     const tabs = overview.detailTabs;
@@ -435,6 +523,22 @@ Window {
     const point = label.mapToItem(tabs, 0, 0);
     return tabs.currentIndex === 0 && point.x >= 0 && point.x < tabs.width
       && point.y >= 0 && point.y < tabs.height;
+  }
+
+  function checkGuestToolbar() {
+    const overview = overviewLoader.item;
+    const row = overview.toolbarRow.children;
+    const toggle = overview.guestToggle;
+    const i = Array.from(row).indexOf(toggle);
+    if (!(toggle instanceof Controls.ToolButton) || row[i - 1]?.text !== "Filter"
+        || row[i + 1]?.text !== "Revert Selection" || toggle.height !== row[i - 1].height) return false;
+    toggle.click();
+    overview.stat = 2;
+    const hidden = !toggle.visible && !overview.showingGuests;
+    overview.stat = 0;
+    const restored = toggle.visible && overview.showingGuests;
+    toggle.click();
+    return hidden && restored && !overview.showingGuests;
   }
 
   function overviewLinkTitle(name, showGuests) {
@@ -698,24 +802,25 @@ Window {
 """
 
 
-def write_fixture(root, *, card_factory=""):
+def write_fixture(root, *, card_factory="", parts=None, runtime=None):
+    runtime = runtime or RUNTIME_ROOT
     imports = root / "imports"
-    for rel, text in FIXTURE_PARTS.items():
+    for rel, text in (parts or FIXTURE_PARTS).items():
         path = imports / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         text = text.replace("__GENERALS_DIR__", (ROOT / "image/generals").as_uri() + "/")
-        text = text.replace("__RUNTIME__", RUNTIME_ROOT.as_uri())
+        text = text.replace("__RUNTIME__", runtime.as_uri())
         text = text.replace("__CARD_FACTORY__", card_factory)
-        text = text.replace("__CARD_DIR__", (RUNTIME_ROOT / "image/card/general").as_uri() + "/")
+        text = text.replace("__CARD_DIR__", (runtime / "image/card/general").as_uri() + "/")
         text = text.replace("__KINGDOM_DIR__", (ROOT / "image/kingdom").as_uri() + "/")
         text = text.replace("__DETAIL_DIR__", (ROOT / "image/card/general").as_uri() + "/")
         text = text.replace("__HIDDEN_PORTRAIT__",
-                            (RUNTIME_ROOT / "packages/standard/image/generals/anjiang.jpg").as_uri())
+                            (runtime / "packages/standard/image/generals/anjiang.jpg").as_uri())
         path.write_text(text, encoding="utf-8")
     for rel in RUNTIME_FILES:
-        shutil.copyfile(RUNTIME_ROOT / rel, imports / rel)
+        shutil.copyfile(runtime / rel, imports / rel)
     # Keep the native health and faction delegates intact beside the gesture fixture.
-    shutil.copyfile(RUNTIME_ROOT / "LunarLtk/Components/GeneralCardItem.qml",
+    shutil.copyfile(runtime / "LunarLtk/Components/GeneralCardItem.qml",
                     imports / "LunarLtk/Components/NativeGeneralCard.qml")
 
 
@@ -1019,10 +1124,18 @@ def main():
         print("PASS: debug assignment, redraw, Renwo and consumed watermark")
         scene.openOverview()
         QTest.qWait(300)
+        labels = {item.objectName(): item for item in walk(scene.contentItem())}
+        assert labels["ziqiaoGuestToggle"].isVisible() and scene.checkGuestToolbar()
+        assert labels["packagePath"].property("text") == "兵情篇"
+        assert not labels["ziqiao_hanjin"].property("truncated")
+        assert labels["ziqiao_bingqing"].property("text") == "兵情篇"
+        assert labels["ziqiao_buchen"].property("text") == "不臣篇"
         if not scene.property("reproducedOffset"):
             fail("Fixture did not place the selected skill tab outside the viewport")
         if not scene.overviewSkillsVisible():
             fail("First catalog skill text is outside the visible tab before switching pages")
+        if not scene.checkUpdateNote():
+            fail("Recent general update should precede the skills and clear outside its batch")
         colors = {"qun": "#92959a", "han": "#aa832e", "shu": "#c34f37", "wei": "#477cbd", "wu": "#448b50"}
         for name, printed, guests, has_guest_art in (
             ("ziqiao_heg__qunhan026", ["qun", "han"], [], False),
@@ -1049,6 +1162,18 @@ def main():
                 if ("任我客将版" if show_guests else "任我普通版") not in text:
                     fail(f"Wrong Renwo description for {initial=}, guest preview={show_guests}: {text!r}")
         print("PASS: Ji Kang's Renwo description follows the ordinary and guest artwork")
+        scene.selectDetailTab(1, True)
+        QTest.qWait(150)
+        if not scene.checkTranscript():
+            fail("Missing full-width transcript or unreadable dark theme")
+        for guest, title in ((False, "普通称号"), (True, "客将称号")):
+            scene.selectDetailTab(0, False)
+            scene.overviewLinkTitle("ziqiao_heg__ys006", guest)
+            scene.selectDetailTab(2, False)
+            QTest.qWait(100)
+            if scene.profileTitle() != title:
+                fail("Profile title does not match the artwork")
+        print("PASS: full-width transcript, dark theme and guest profile")
 
         if any("font" not in warning.lower() for warning in warnings):
             fail("Unexpected QML diagnostics")

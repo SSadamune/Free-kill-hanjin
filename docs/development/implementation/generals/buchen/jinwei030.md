@@ -25,3 +25,5 @@
 [登记及卡面检查](../../../../../tests/buchen_generals.lua) · [图纸验收场景](../../../../rules/generals/jin-wei030-simafu.md#验收场景)
 
 - [ZhangdingCountsTiedMaximaAndAddsThreeDraws](../../../../../tests/buchen_lower.lua#L22)
+
+基础反馈 #267　〖恸君〗发动和交换手牌前均检查原濒死角色是否仍在场。势力人数和死亡的关系见[势力与身份](../../mode-rules.md#势力与身份)。

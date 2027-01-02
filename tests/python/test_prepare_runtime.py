@@ -8,10 +8,21 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
-from prepare_runtime import apply, prepare_layout  # noqa: E402
+from prepare_runtime import apply, prepare_layout, qml_cores  # noqa: E402
 
 
 class PrepareRuntimeTest(unittest.TestCase):
+    def test_ui_checks_cover_installed_cores_and_allow_one_explicit_tree(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            external = root / 'packages/freekill-core'
+            (external / 'Fk').mkdir(parents=True)
+            self.assertEqual(qml_cores(root), [root])
+            (external / 'Fk/main.qml').touch()
+            self.assertEqual(qml_cores(root), [root, external])
+            for core in (root, external):
+                self.assertEqual(qml_cores(root, core), [core])
+
     def test_console_and_online_paths_across_lobby_layouts(self):
         init = 'Fk/Pages/Common/Init.qml'
         create = 'Fk/Pages/Lobby/CreateRoom.qml'

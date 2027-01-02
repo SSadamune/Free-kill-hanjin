@@ -409,6 +409,18 @@ function suite:testPiaoluPaysOwnEquipmentForLethalDamage()
   end)
 end
 
+function suite:testPiaoluValuesKnownTreasureInEnemyHand()
+  scenario(function(room, bot, enemy)
+    fixture.installBlankGenerals(room, {"wei", "shu", "wei", "shu", "shu", "shu", "wei", "wei"})
+    room:handleAddLoseSkills(bot, "ziqiao__skill_qun081_1", nil, false, true)
+    local treasure = give(room, enemy, "ziqiao__jade_seal")
+    room:setPlayerProperty(enemy, "hp", 4)
+    room:useVirtualCard("ziqiao__slash", nil, bot, enemy, "test", true)
+    lu.assertEquals(room:getCardArea(treasure.id), Card.DiscardPile)
+    lu.assertEquals(enemy.hp, 2)
+  end)
+end
+
 function suite:testPiaoluKeepsTreasureAgainstWeakFaction()
   scenario(function(room, bot, enemy)
     room:handleAddLoseSkills(bot, "ziqiao__skill_qun081_1", nil, false, true)
@@ -961,6 +973,31 @@ function suite:testYujueHidesMoreValuableVisibleGeneral()
     local choice = room:askToChoice(bot, {choices = {main, deputy}, skill_name = "ziqiao__skill_han003_1",
       prompt = "#ziqiao__skill_han003_1-hide::" .. enemy.id})
     lu.assertEquals(choice, deputy)
+  end)
+end
+
+function suite:testKanzhenReturnsOneOrderedRowBeforeFeast()
+  scenario(function(room, bot)
+    local name = "ziqiao__skill_qunhan030_1"
+    room:handleAddLoseSkills(bot, name, nil, false, true)
+    local jink = give(room, bot, "ziqiao__jink")
+    local slash = give(room, bot, "ziqiao__slash")
+    local order, before
+    fixture.withSkillRequests(room, name, {
+      askToArrangeCards = function(self, who, params, original)
+        order = original(self, who, params)
+        return order
+      end,
+      askToUseVirtualCard = function(self, who, params, original)
+        before = self:getNCards(2)
+        return original(self, who, params)
+      end,
+    }, function()
+      room:handleUseCardReply(bot, FkTest.ReplyUseSkill(name, {}, {}))
+    end)
+    lu.assertEquals(order, {{slash.id, jink.id}})
+    lu.assertEquals(before, order[1])
+    lu.assertEquals(bot:usedSkillTimes(name, Player.HistoryPhase), 1)
   end)
 end
 

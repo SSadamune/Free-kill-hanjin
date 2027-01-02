@@ -1011,4 +1011,61 @@ function Testziqiao_buchen_lower:testYongyiBansOnlyMainAndAllowsDeputyGuanxing()
   checkYongyiPosition(true)
 end
 
+local function checkKanzhen(reply, expected)
+  local arranged, feast = 0, 0
+  play("qunhan030", function(room, p, other)
+    local name = "ziqiao__skill_qunhan030_1"
+    p:throwAllCards("he")
+    other:throwAllCards("he")
+    p.hp = p.maxHp
+    lu.assertFalse(Fk.skills[name]:canUse(p))
+    for _, card in ipairs({"slash", "jink", "peach"}) do give(room, p, card) end
+    local hand = p:getCardIds("h")
+    local order = expected and expected(hand) or hand
+    lu.assertTrue(Fk.skills[name]:canUse(p))
+    FkTest.setRoomBreakpoint(p, "AskForArrangeCards", function(data)
+      arranged = arranged + 1
+      lu.assertEquals(data.cards, {hand})
+      lu.assertEquals(data.names, {"Top"})
+      lu.assertEquals(data.limits, {3})
+      lu.assertEquals(data.capacities, {3})
+      lu.assertTrue(data.is_free)
+      lu.assertStrContains(Fk:translate(data.prompt), "最左")
+      FkTest.setNextReplies(p, {reply(hand)})
+      return false
+    end)
+    T.withSkillRequests(room, name, {
+      askToUseVirtualCard = function(self, who, params, original)
+        lu.assertIs(who, p)
+        lu.assertEquals(params.name, "ziqiao__alliance_feast")
+        lu.assertTrue(p:isKongcheng())
+        lu.assertEquals(room:getNCards(3), order)
+        FkTest.setNextReplies(p, {FkTest.ReplyUseSkill("virtual_viewas", {other}, {})})
+        return original(self, who, params)
+      end,
+    }, function()
+      room:handleUseCardReply(p, FkTest.ReplyUseSkill(name, {}, {}))
+    end)
+    lu.assertEquals(p:getCardIds("h"), {order[1]})
+    lu.assertEquals(other:getCardIds("h"), {order[2]})
+    lu.assertEquals(room.draw_pile[1], order[3])
+    lu.assertFalse(Fk.skills[name]:canUse(p))
+    feast = feast + 1
+  end)
+  lu.assertEquals({arranged, feast}, {1, 1})
+end
+
+function Testziqiao_buchen_lower:testKanzhenAllHandLeftmostFirst()
+  local function order(h) return {h[3], h[1], h[2]} end
+  checkKanzhen(function(h) return {order(h)} end, order)
+end
+
+function Testziqiao_buchen_lower:testKanzhenCannotLeaveOneCardInSecondRow()
+  checkKanzhen(function(h) return {{h[3], h[1]}, {h[2]}} end)
+end
+
+function Testziqiao_buchen_lower:testKanzhenCannotRepeatOneCardAndOmitAnother()
+  checkKanzhen(function(h) return {{h[1], h[1], h[2]}} end)
+end
+
 return {name = "ziqiao_buchen_lower"}

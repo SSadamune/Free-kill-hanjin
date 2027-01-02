@@ -168,7 +168,7 @@ end
 local function chooseRendeSlash(current, player, victim, params)
   local reply = client_room.confirmSelection(current, player, params, {}, { victim }, function(handler)
     lu.assertEquals(handler.class.name, "ZiqiaoActiveSkill")
-    lu.assertIsTrue(handler.extra_data.bypass_times)
+    lu.assertIsFalse(handler.extra_data.bypass_times)
     lu.assertEquals(handler.player:usedCardTimes("slash", Player.HistoryPhase), 1)
 
     local interaction = handler.scene:getAllItems("Interaction")["1"]
@@ -200,6 +200,37 @@ local function chooseRendeSlash(current, player, victim, params)
   lu.assertEquals(reply.card.skill, "virtual_viewas")
   return reply
 end
+
+local function rendeWine(used, luanchangCount, allowed)
+  local liu, recipient = p(1), p(2)
+  grant(liu, RENDE)
+  setPlayPhase(liu)
+  if used then use(liu, Fk:getCardById(give(liu, "ziqiao__analeptic")), {liu}) end
+  if luanchangCount then
+    grant(p(3), "ziqiao__skill_em_qun006_2")
+    inRoom(function()
+      room():setPlayerMark(p(3), "ziqiao_luanchang_active", 1)
+      room():setPlayerMark(liu, "ziqiao_luanchang_count-turn", luanchangCount)
+    end)
+  end
+  local wine = "ziqiao__analeptic"
+  local before, offered = liu:usedCardTimes("analeptic", Player.HistoryTurn)
+  local cards = {give(liu, "ziqiao__jink"), give(liu, "ziqiao__slash")}
+  skill_test.withSkillRequests(room(), "virtual_viewas", {
+    askToUseActiveSkill = function(current, player, params, original)
+      offered = table.contains(params.extra_data.choices, wine)
+      -- 即使回包绕过置灰选项，也必须在执行前拒绝。
+      return true, {interaction = wine, cards = {}, targets = {liu}}
+    end,
+  }, function() activate(liu, RENDE, {recipient}, cards) end)
+  lu.assertEquals(offered, allowed)
+  lu.assertEquals(liu:usedCardTimes("analeptic", Player.HistoryTurn), before + (allowed and 1 or 0))
+end
+
+function Testziqiao_shu_conversion:testRendeFirstWineCounts() rendeWine(false, nil, true) end
+function Testziqiao_shu_conversion:testRendeSecondWineRefused() rendeWine(true, nil, false) end
+function Testziqiao_shu_conversion:testRendeWineDuringLuanchang() rendeWine(true, 2, true) end
+function Testziqiao_shu_conversion:testRendeWineAfterLuanchangCap() rendeWine(true, 3, false) end
 
 function Testziqiao_shu_conversion:testRendeRealSlashWhenNormalQuotaIsUsed()
   local p1 = p(1)

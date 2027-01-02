@@ -52,7 +52,12 @@ skill:addEffect("viewas", {
   card_filter = function(self, p, id, selected)
     if #selected > 0 then return false end
     local card = bottomCard(self, p, id)
-    return card ~= nil and p:canUseOrResponseInCurrent(card)
+    -- A local game may also have a ClientInstance without a pending UI
+    -- request. Supply the server's current use parameters for robot selection.
+    local room = Fk:currentRoom()
+    local request = OnlyAs.currentRequest(room)
+    local extra = OnlyAs.isServer(room) and (request and request.extra_data or {}) or OnlyAs.clientExtraData()
+    return card ~= nil and p:canUseOrResponseInCurrent(card, extra)
   end,
   view_as = function(self, p, cards)
     if #cards == 1 then return bottomCard(self, p, cards[1]) end

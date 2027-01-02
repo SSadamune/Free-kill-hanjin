@@ -4,15 +4,14 @@
 -- rulebook/events/use-card.md 规定“对当前目标生效前”若被【闪】抵消，
 -- 后续目标先判断“此牌对当前目标无效”，无效则不生成响应与效果时机。
 --
--- 扩目标规则直接沿用上游 sa__halberd；0.5.28 的 UseCardData 没有
--- setNullified，仅 AimData/CardEffectData 提供该接口，因此在
--- CardEffectData 上把整张【杀】的目标登记为无效，而不是全局改引擎。
+-- 扩目标规则沿用上游 sa__halberd，与〖求援〗共用剩余目标的无效化处理。
 local skill = fk.CreateSkill {
   name = "ziqiao__halberd_skill",
   attached_equip = "ziqiao__halberd",
 }
 
 local H = require "packages.hegemony.util"
+local ExtraTargets = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.extra_targets"
 
 skill:addAuxActiveSkill("#ziqiao__halberd_active", {
   can_use = Util.FalseFunc,
@@ -73,21 +72,10 @@ skill:addEffect(fk.CardEffectCancelledOut, {
   can_trigger = function(self, event, target, player, data)
     if target ~= player then return false end
     if data.card == nil or data.card.trueName ~= "slash" then return false end
-    local use_event = player.room.logic:getCurrentEvent():findParent(GameEvent.UseCard)
-    return use_event ~= nil and use_event.data ~= nil
-      and ((use_event.data.extra_data or {}).ziqiaoHalberd == true)
+    return data.use and data.use.extra_data and data.use.extra_data.ziqiaoHalberd == true
   end,
   on_use = function(self, event, target, player, data)
-    local room = player.room
-    local use_event = room.logic:getCurrentEvent():findParent(GameEvent.UseCard)
-    local use = use_event and use_event.data
-    if use == nil then return end
-    -- “此【杀】对所有目标均无效”：登记到 use.nullifiedTargets 后，后续目标的
-    -- “对当前目标生效前”前置判断直接跳过响应与效果。
-    local targets = data.tos or use.tos
-    if #targets > 0 then
-      data:setNullified(targets)
-    end
+    ExtraTargets.nullifyRemainingTargets(data)
   end,
 })
 

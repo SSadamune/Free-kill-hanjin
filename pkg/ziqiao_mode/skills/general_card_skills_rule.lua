@@ -35,6 +35,7 @@ skill:addEffect(fk.Death, spec)
 local Markers = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.marker_cards"
 local Sources = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.skill_sources"
 skill:addAuxActiveSkill(Sources.DIRECT, { can_use = Util.FalseFunc, on_use = function() end })
+skill:addAuxActiveSkill(SameName.GRANT_SOURCE, { can_use = Util.FalseFunc, on_use = function() end })
 
 skill:addEffect(fk.AfterCardsMove, {
   global = true,
