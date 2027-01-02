@@ -10,7 +10,9 @@
 
 ## 基础牌表与装备
 
-方天画戟沿用已选国战势备效果，由独立技能 `ziqiao__halberd_skill` 适配本地引擎：发动扩目标后，【杀】被【闪】抵消时，通过牌效果数据的无效化接口登记全部目标，避免上游调用不存在的 `UseCardData:setNullified` 而报错。扩目标势力筛选、出闪后跳过其余目标、无人出闪时依次伤害及未发动时的隔离行为纳入 `tests/card_reuse.lua` 回归。
+〖方天画戟〗沿用国战势备的扩目标条件。发动后若【杀】被【闪】抵消，与〖求援〗共用 [ExtraTargets.nullifyRemainingTargets](../../../pkg/ziqiao_mode/rules/extra_targets.lua)。原先把全部目标登记为无效，导致〖贯石斧〗弃足两张牌后仍无法命中。现在按此【杀】实际结算顺序，只把当前目标之后的角色传给 `CardEffectData:setNullified`，保留其他来源已登记的无效效果。
+
+[卡牌复用回归](../../../tests/card_reuse.lua)覆盖势力筛选、出【闪】后跳过剩余目标、无人出【闪】及未发动时的隔离。[贯石斧回归](../../../tests/ziqiao_axe.lua)仅在测试房间给装备【贯石斧】的角色额外授予〖方天画戟〗，让第二名目标出【闪】，分别选择两种发动顺序。第一名目标已受到的伤害保留，第二名目标仍被命中，第三名目标保留【闪】且不受伤害。
 
 正式牌包已登记 162 个基础牌位、12 张替换牌和 7 张特殊加入的势力锦囊。[牌位登记](../../../pkg/ziqiao_cards/data/slots.lua)保留实体、花色和点数。[牌型数据](../../../pkg/ziqiao_cards/data/cards.lua)承载牌类及副类别，[复用表](../../../pkg/ziqiao_cards/data/reuse.lua)记录实装或空壳状态。[牌堆回归](../../../tests/card_deck.lua)分别验证牌位、正式注册、替换和特殊牌的加入路径。
 

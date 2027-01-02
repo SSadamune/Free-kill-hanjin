@@ -2,7 +2,7 @@
 --
 -- 当你成为其他角色使用【杀】的目标时，可以令另一名其他角色也成为目标；
 -- 新增目标只优先结算其牌效果，目标时机仍按正常使用事件生成。此【杀】被
--- 抵消后对其余目标无效（复用方天画戟登记 nullifiedTargets 的方式）。
+-- 抵消后只对后续目标无效。
 --
 -- 额外目标条件使用公共 ExtraTargets 的显式条件“另一名其他角色”，因此不
 -- 再用普通攻击距离阻挡；已禁止、已在目标列表中的角色仍排除。
@@ -65,7 +65,7 @@ local function ensureDelay(room)
       end,
     })
 
-    -- 任意目标被抵消后，其余目标不再响应/生效；与方天画戟相同的 use 级登记。
+    -- 按上面调整后的结算顺序处理，不回退已结算的目标。
     skel:addEffect(fk.CardEffectCancelledOut, {
       global = true,
       is_delay_effect = true,
@@ -78,10 +78,7 @@ local function ensureDelay(room)
       end,
       on_refresh = function(self, event, target, player, data)
         data.__ziqiao_han008_2_cancelled = true
-        local targets = data.tos or data.use.tos
-        if targets and #targets > 0 then
-          data:setNullified(targets)
-        end
+        E.nullifyRemainingTargets(data)
       end,
     })
 

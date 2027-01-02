@@ -95,6 +95,79 @@ function Testziqiao_axe:testRestoresSlashAfterTwoRealCardsDiscarded()
   lu.assertEquals(discardedCount(room, { first.id, second.id }), 2)
 end
 
+local function prepareAxeFollowup(room, owner, target)
+  room:setCurrent(owner)
+  local costs = { card("ziqiao__peach", Card.Heart, 7), card("ziqiao__peach", Card.Heart, 9) }
+  local _, slash, jink = prepareDodgedSlash(room, owner, target, costs)
+  return slash, jink, table.map(costs, Util.IdMapper)
+end
+
+function Testziqiao_axe:testQiuyuanStillProtectsQueenWhenAxeHitsPriorityTarget()
+  local room = FkTest.room
+  local owner, queen, helper = table.unpack(room.players, 1, 3)
+  local used, slash, jink, ids, queenHp, helperHp
+  FkTest.runInRoom(function()
+    skill_test.installDualGenerals(room, queen, {
+      main = "ziqiao_heg__han008", deputy = "ziqiao_test__han_2", kingdom = "han",
+    })
+    slash, jink, ids = prepareAxeFollowup(room, owner, helper)
+    queenHp, helperHp = queen.hp, helper.hp
+    FkTest.setNextReplies(queen, { FkTest.ReplyChoosePlayer({ helper }) })
+    FkTest.setNextReplies(owner, { FkTest.ReplyDiscard(ids) })
+    used = use(room, owner, { queen }, slash)
+  end)
+  lu.assertEquals(queen:usedSkillTimes("ziqiao__skill_han008_2", Player.HistoryGame), 1)
+  lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+  lu.assertEquals(discardedCount(room, ids), 2)
+  lu.assertEquals(helper.hp, helperHp - 1)
+  lu.assertEquals(queen.hp, queenHp)
+  lu.assertEquals(table.map(used.nullifiedTargets, Util.IdMapper), { queen.id })
+end
+
+local function checkHalberdAndAxe(firstSkill)
+  local room = FkTest.room
+  local owner, first, current, last = table.unpack(room.players, 1, 4)
+  local used, slash, jink, spare, ids
+  local firstHp, currentHp, lastHp = first.hp, current.hp, last.hp
+  FkTest.runInRoom(function()
+    room:setPlayerProperty(last, "kingdom", "shu")
+    slash, jink, ids = prepareAxeFollowup(room, owner, current)
+    -- 仅授予第二个装备技能，不改变装备栏和正常装备替换规则。
+    room:handleAddLoseSkills(owner, "ziqiao__halberd_skill", nil, false, true)
+    lu.assertTrue(owner:hasSkill(AXE_SKILL) and owner:hasSkill("ziqiao__halberd_skill"))
+    spare = give(room, last, card("ziqiao__jink", Card.Diamond, 3))
+    -- 两个装备技能共享“被抵消后”时机，按实际询问的技能名选择先后。
+    FkTest.setRoomBreakpoint(owner, "AskForChoices", function(data)
+      if data[6] == "#choose-trigger" then
+        local choice = table.find(data[1], function(name) return Fk.skills[name]:getSkeleton().name == firstSkill end)
+        FkTest.setNextReplies(owner, { { assert(choice) }, FkTest.ReplyDiscard(ids) })
+      end
+      return false
+    end)
+    FkTest.setNextReplies(owner, {
+      FkTest.ReplyUseSkill("#ziqiao__halberd_active", { current, last }),
+    })
+    FkTest.setNextReplies(last, { FkTest.ReplyCard(spare) })
+    used = use(room, owner, { first }, slash)
+  end)
+  lu.assertEquals(table.map(used.tos, Util.IdMapper), { first.id, current.id, last.id })
+  lu.assertEquals(room:getCardArea(jink.id), Card.DiscardPile)
+  lu.assertEquals(discardedCount(room, ids), 2)
+  lu.assertEquals(first.hp, firstHp - 1)
+  lu.assertEquals(current.hp, currentHp - 1)
+  lu.assertEquals(last.hp, lastHp)
+  lu.assertTrue(table.contains(last:getCardIds("h"), spare.id))
+  lu.assertEquals(table.map(used.nullifiedTargets, Util.IdMapper), { last.id })
+end
+
+function Testziqiao_axe:testAxeRestoresCurrentTargetBeforeHalberdNullifiesRest()
+  checkHalberdAndAxe(AXE_SKILL)
+end
+
+function Testziqiao_axe:testHalberdNullifiesRestBeforeAxeRestoresCurrentTarget()
+  checkHalberdAndAxe("ziqiao__halberd_skill")
+end
+
 function Testziqiao_axe:testSelectedCardsMustActuallyReachDiscardPile()
   local room = FkTest.room
   local owner, target = p(1), p(2)
