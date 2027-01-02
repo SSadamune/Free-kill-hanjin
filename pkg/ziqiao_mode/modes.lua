@@ -10,6 +10,22 @@ local M = {
 M.lockedModes = { M.landlord, M.twoVsTwo, M.humanVsAI }
 M.names = { M.collection, M.free, M.locked, table.unpack(M.lockedModes) }
 M.sameConvertSetting = "ziqiao_enable_same_convert"
+M.declarationSetting = "ziqiao_kingdom_declaration"
+M.legacyDeferSetting = "ziqiao_defer_kingdom"
+M.afterSelection = "ziqiao_declare_after_selection"
+M.whenNeeded = "ziqiao_declare_when_needed"
+M.assignedKingdom = "ziqiao_declare_locked"
+
+-- 新设置单独存储，避免原生下拉框用旧布尔值覆盖选项 ID。
+function M.declarationPolicy(value, legacy)
+  if value == M.afterSelection or value == M.assignedKingdom or value == M.whenNeeded then return value end
+  return legacy == false and M.afterSelection or M.whenNeeded
+end
+
+function M.locksSelection(room)
+  local mode = room:getSettings("gameMode")
+  return M.isLocked(mode) or (mode == M.free and room:getSettings(M.declarationSetting) == M.assignedKingdom)
+end
 
 function M.sameConvertEnabled(name, modeSettings)
   return name == M.free and modeSettings ~= nil and modeSettings[M.sameConvertSetting] == true

@@ -21,7 +21,8 @@ local M = {}
 local function inKingdom(room, name, kingdom)
   if not kingdom then return true end
   local entry = Guest.factionsOf(room, name)
-  return entry ~= nil and table.contains(entry.kingdoms, kingdom)
+  return entry ~= nil and (table.contains(entry.kingdoms, kingdom)
+    or (entry.wild and Locked.allowsWildCandidate(room, kingdom)))
 end
 
 M.defaultTimeout = 90
@@ -87,6 +88,7 @@ function M.canPair(room, main, deputy, kingdom, player)
   if main == deputy then return false end
   local a, b = Fk.generals[main], Fk.generals[deputy]
   if not (dealableGeneral(main) and dealableGeneral(deputy)) then return false end
+  if kingdom and a.kingdom == "wild" and not Locked.allowsWildCandidate(room, kingdom) then return false end
   if not room:getSettings("disableSameConvert") and a.trueName == b.trueName then return false end
   return #Guest.pairKingdoms(room, main, deputy, kingdom and { kingdom }, player) > 0
 end
@@ -205,7 +207,7 @@ end
 ---@param room Room
 ---@return boolean
 function M.freeAssign(room)
-  return not Modes.isLocked(room:getSettings("gameMode")) and room:getSettings("enableFreeAssign") == true
+  return not Modes.locksSelection(room) and room:getSettings("enableFreeAssign") == true
 end
 
 ---@param name any
@@ -329,8 +331,9 @@ function M.yingqiPairs(room, names, kingdom, freeAssign, player)
   return pairsMap, bonuses
 end
 
-local function ascensionHints(room, names, freeAssign, player)
-  local allowed = Hermit.allowedFor(room, player)
+local function ascensionHints(room, names, freeAssign, player, kingdom)
+  local allowed = kingdom and room:getSettings("gameMode") == Modes.free and { kingdom }
+    or Hermit.allowedFor(room, player)
   local hints, loyaltyHints = {}, {}
   local function add(name, general)
     if general.kingdom == "wild" then
@@ -389,7 +392,7 @@ function M.askData(room, offers, failed, kingdom, seat, player)
   local names, pairing = M.pairing(room, offers, kingdom, player)
   local freeAssign = M.freeAssign(room)
   local guestIllustrations = Guest.replacementEnabled(room)
-  local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign, player)
+  local ascensions, loyaltyAscensions = ascensionHints(room, names, freeAssign, player, kingdom)
   local yingqiPairs, yingqiBonuses = M.yingqiPairs(room, names, kingdom, freeAssign, player)
   local wild, guestFactions = {}, {}
   local function markFactions(name)

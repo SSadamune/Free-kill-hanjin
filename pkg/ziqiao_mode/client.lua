@@ -627,7 +627,7 @@ end
 
 function ZiqiaoClient:getSettings(key)
   if key == "enableFreeAssign" and Modes.isHanjin(BaseClient.getSettings(self, "gameMode")) then
-    return Modes.debugEnabled(self)
+    return Modes.debugEnabled(self) and not Modes.locksSelection(self)
   end
   return BaseClient.getSettings(self, key)
 end
@@ -703,7 +703,7 @@ function ZiqiaoClient:robotNames()
 end
 
 function ZiqiaoClient:showSelectionSeats()
-  return self.settings ~= nil and (Modes.isLocked(self:getSettings("gameMode"))
+  return self.settings ~= nil and (Modes.locksSelection(self)
     or self:getBanner("ziqiao_selection_finished") == true or (self:getBanner("RoundCount") or 0) > 0)
 end
 

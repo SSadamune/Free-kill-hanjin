@@ -2,6 +2,7 @@ local Control = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.server_con
 local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
 local CardSkills = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_card_skills"
 local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
+local Ban = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.faction_ban"
 
 local M = {}
 M.ruleKey = "ziqiao_locked_game_rule"
@@ -138,13 +139,52 @@ function M.hasBothSides(room)
   return #humans > 0 and #robots > 0
 end
 
+-- 只在服务端统计开局人数。并列最多的势力不享有唯一最大势力的资格。
+local function wildFactions(factions, counts)
+  local largest, unique = 0, nil
+  for _, kingdom in ipairs(factions) do
+    local count = counts[kingdom] or 0
+    if count > largest then
+      largest, unique = count, kingdom
+    elseif count == largest then
+      unique = nil
+    end
+  end
+  return table.filter(factions, function(kingdom)
+    return counts[kingdom] == 1 or kingdom == unique
+  end)
+end
+
+function M.allowsWildCandidate(room, kingdom)
+  return table.contains(room.ziqiaoDraftWildFactions or {}, kingdom)
+end
+
+-- 先随机生成各势力人数，满额即移出抽取范围。人数确定后才打乱分配给玩家。
+local function drawDistribution(room, factions)
+  local total = #room.players
+  local limit = Ban.populationLimit(total)
+  if #factions * limit < total then return end
+  local available, counts = table.simpleClone(factions), {}
+  for _ = 1, total do
+    local kingdom = room:tableRandomPick(available)
+    counts[kingdom] = (counts[kingdom] or 0) + 1
+    if counts[kingdom] == limit then table.removeOne(available, kingdom) end
+  end
+  local assigned = {}
+  for _, kingdom in ipairs(factions) do
+    for _ = 1, counts[kingdom] or 0 do table.insert(assigned, kingdom) end
+  end
+  room:shuffleTable(assigned)
+  return assigned, wildFactions(factions, counts)
+end
+
 -- Match all slots, including multi-faction cards restricted to a single seat.
 local function reserve(kingdoms, candidates, cardKey, count, extraOffers)
   local slots, occupied = {}, {}
   local function fill(slot, seen)
     for _, name in ipairs(candidates[slot.kingdom]) do
       local key = cardKey(name)
-      if not seen[key] then
+      if not seen[key] and (not slot.needsDeputy or Fk.generals[name].kingdom ~= "wild") then
         seen[key] = true
         if not occupied[key] or fill(occupied[key], seen) then
           occupied[key] = slot
@@ -158,8 +198,9 @@ local function reserve(kingdoms, candidates, cardKey, count, extraOffers)
 
   for seat, kingdom in ipairs(kingdoms) do
     local extras = seat == 1 and extraOffers or 0
-    for _ = 1, count + extras do
-      local slot = { seat = seat, kingdom = kingdom }
+    for index = 1, count + extras do
+      -- 野心家专属武将只能作主将，增广换位时也要为每席保留一张可作副将的牌。
+      local slot = { seat = seat, kingdom = kingdom, needsDeputy = index == 1 }
       if not fill(slot, {}) then return end
       table.insert(slots, slot)
     end
@@ -180,12 +221,13 @@ local function findDraft(pool, factions, teams, groups, count, options)
       local entry = Guest.resolve(name, allowed, options.guestReplacement)
       if entry and not (options.humanVsAI and entry.wild) then
         table.insert(kept, name)
-        for _, kingdom in ipairs(entry.kingdoms) do table.insert(candidates[kingdom], name) end
+        local eligible = entry.wild and options.wildFactions or entry.kingdoms
+        for _, kingdom in ipairs(eligible) do table.insert(candidates[kingdom], name) end
       else
         table.insert(excluded, name)
       end
     end
-    local kingdoms = table.map(teams, function(team) return allowed[team] end)
+    local kingdoms = options.assigned or table.map(teams, function(team) return allowed[team] end)
     if options.shuffle2v2 then options.shuffle2v2(kingdoms) end
     for size = count, best and best.count + 1 or 2, -1 do
       local slots = reserve(kingdoms, candidates, cardKey, size, options.extraOffers)
@@ -197,6 +239,11 @@ local function findDraft(pool, factions, teams, groups, count, options)
     end
   end
 
+  -- 平行全时空已按人数分配势力，候选不足也不重抽人数。
+  if options.assigned then
+    tryFactions(factions)
+    return best
+  end
   local allowed = {}
   local function assignFaction()
     if #allowed == groups then return tryFactions(allowed) end
@@ -241,26 +288,30 @@ end
 function M.deal(room, plan, count)
   local num = #room.players
   local rule = M.roomRule(room)
-  if not M.matchesPlayerCount(num, rule) then return end
+  local freeLocked = room:getSettings("gameMode") == Modes.free and Modes.locksSelection(room)
+  if not freeLocked and not M.matchesPlayerCount(num, rule) then return end
   local options = { distinctVersions = room:getSettings("disableSameConvert"),
     guestReplacement = Guest.replacementEnabled(room),
-    extraOffers = extraOffers(num, rule, room:getSettings(M.extraOffersKey)),
+    extraOffers = freeLocked and 0 or extraOffers(num, rule, room:getSettings(M.extraOffersKey)),
     humanVsAI = rule == M.humanVsAI }
   local shuffle = function(list) room:shuffleTable(list) end
   local teams, groups
-  if options.humanVsAI then
+  if freeLocked then
+    options.assigned, options.wildFactions = drawDistribution(room, plan.allowed)
+    if not options.assigned then return end
+  elseif options.humanVsAI then
     local humans, robots = sides(room)
     teams, groups = humanTeams(humans, robots, shuffle)
   else
     teams, groups = fixedTeams(num), 2
     if num == 4 then options.shuffle2v2 = shuffle end
   end
-  if not teams then return end
+  if not teams and not freeLocked then return end
 
   local pool = table.simpleClone(plan.kept)
   local factions = table.simpleClone(plan.allowed)
   shuffle(pool)
-  shuffle(factions)
+  if not freeLocked then shuffle(factions) end
   local draft = findDraft(pool, factions, teams, groups, count, options)
   if not draft then return end
 
@@ -277,6 +328,11 @@ function M.deal(room, plan, count)
     table.insert(offers[room.players[slot.seat]], slot.name)
   end
   for _, player in ipairs(room.players) do shuffle(offers[player]) end
+  if freeLocked then
+    -- 仅供服务端复核同名替换、隐士换牌及最终回包，结束选将后即清除。
+    room.ziqiaoDraftWildFactions = options.wildFactions
+    return offers, assigned, draft.count
+  end
   plan.allowed = draft.allowed
   plan.rotationBans = plan.banned
   plan.banned = table.filter(plan.candidates, function(kingdom)

@@ -650,7 +650,9 @@ def check_yinshi(engine):
     scene, box = draft_scene(engine, data, 640)
     click(0, touch=True)
     sent("yinshi,ys001")
-    refresh(rotated=True, seat=1, actions=["reforge"], removed={first: True})
+    prompt = "#ZiqiaoChooseLockedKingdom:::蜀:seat#1"
+    refresh(rotated=True, seat=1, prompt=prompt, actions=["reforge"], removed={first: True})
+    assert scene.property("selectionPrompt") == prompt
     assert any("你现在是 1 号位" in str(x.property("text")) for x in visible_of_type(box, "Text"))
     click("reforge")
     sent("yinshi,reforge")

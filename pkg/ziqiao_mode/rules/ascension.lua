@@ -41,6 +41,12 @@ local function isUnknown(kingdom)
   return kingdom == nil or kingdom == "" or kingdom == "unknown"
 end
 
+-- 锁定势力的暗将已占用获配势力的名额，不能借升变抢占其他暗将的名额。
+local function fitsAssignment(room, player, kingdom)
+  return room:getSettings("gameMode") ~= Modes.free or not Modes.locksSelection(room)
+    or player:getMark("__heg_init_kingdom") == kingdom
+end
+
 local function canPledgeTo(player, kingdom)
   -- 只有已经确定势力的角色受当前势力限制；暗置角色的占位记录不构成确定。
   return isUnknown(player.kingdom) or player.kingdom == kingdom
@@ -134,6 +140,7 @@ end
 --- 且不会因加入后超员而转为野心家。四人及以下局不可升变君主。
 function M.lord_candidate(room, player, deadKingdom)
   if player == nil or player.dead or player:isRemoved() then return nil end
+  if not fitsAssignment(room, player, deadKingdom) then return nil end
   local main = M.actual_main(player)
   if main == nil then return nil end
   if player.general ~= "anjiang" and Versions.is_lord(main) then return nil end
@@ -175,7 +182,7 @@ function M.wild_candidates(room, player)
       end
       for _, kingdom in ipairs(kingdoms) do
         local key = loyalty .. ":" .. kingdom
-        if canPledgeTo(player, kingdom)
+        if canPledgeTo(player, kingdom) and fitsAssignment(room, player, kingdom)
           and (pending == nil or table.contains(pending, kingdom))
           and not seen[key]
           and not M.population_blocks(room, player, kingdom)
@@ -238,6 +245,7 @@ function M.ascend(room, player, newMain, kingdom, options)
   assert(options.kind ~= "loyalty" or Versions.is_loyalty(newMain),
     "Loyalty ascension needs a loyalty version")
   if options.kind == "loyalty" and not canPledgeTo(player, kingdom) then return false end
+  if not fitsAssignment(room, player, kingdom) then return false end
   -- 延迟确定势力：尚未确定势力时，无论是君主升变、死亡继位还是效忠升变，
   -- 提交的目标势力都须属于开局配将候选。
   local pending = Deferred.options(room, player)
@@ -613,13 +621,14 @@ function M.turnAscensionCandidates(room, player)
   if lord == WildLord.general then
     if WildLord.taken(room) then return end
     local kingdoms = table.filter(WildLord.originKingdoms(room, player, main), function(kingdom)
-      return table.contains(allowed, kingdom) and M.allows_lord_ascension(room, lord, kingdom)
+      return fitsAssignment(room, player, kingdom) and table.contains(allowed, kingdom)
+        and M.allows_lord_ascension(room, lord, kingdom)
     end)
     if #kingdoms > 0 then return lord, { kingdoms[1] } end
     return
   end
   local kingdoms = table.filter(Versions.lord_kingdoms(lord), function(kingdom)
-    return table.contains(allowed, kingdom)
+    return fitsAssignment(room, player, kingdom) and table.contains(allowed, kingdom)
       and M.allows_lord_ascension(room, lord, kingdom)
       and not M.has_lord(room, kingdom)
       and not M.population_blocks(room, player, kingdom)
