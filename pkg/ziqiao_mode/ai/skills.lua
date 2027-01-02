@@ -132,8 +132,11 @@ function M.retaliationTarget(ai)
   return use and use.from
 end
 
+local WildLord = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.wild_lord"
+
 function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
+  if name == "ziqiao__skill_em_am_wei002_jin009_3" then return WildLord.zhibian(ai) end
   local fields = prompt:split(":")
   local key, player = fields[1] or "", ai.player
   local cooperative = Cooperation.invoke(ai, key, fields)
@@ -253,6 +256,12 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  if skill == "ziqiao__fenshi_selection" then return WildLord.select(ai, extra) end
+  if key == "#ziqiao-fenshi-pay" then return WildLord.pay(ai, fields[4]) end
+  if skill == "choose_cards_skill" and extra.skillName == "ziqiao__skill_wei002_2"
+    and WildLord.borrowing(ai) then
+    return Judgment.choose(ai, false) and Requests.reply(ai) or ""
+  end
   if key == "#askForPindian" or key == "#ziqiao_luyi-pindian" then
     local reply = Pindian.reply(ai, key)
     if reply ~= nil then return reply end
@@ -762,6 +771,10 @@ function M.active(ai, data)
 end
 
 function M.play(ai, stage)
+  if stage == "attack_prep" or stage == "last" then
+    local reply = WildLord.play(ai, stage)
+    if reply then return reply end
+  end
   if stage == "draw" then
     local reply = ShiVector.consumeEdict(ai)
     if reply then return reply end
@@ -982,6 +995,7 @@ end
 
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
+  if skillName == "ziqiao__tianxia_fenshilu" then return WildLord.choice(ai, choices) end
   local fields = (prompt or ""):split(":")
   local decision = Miaoxian.choice(ai, skillName, choices, fields)
     or BuchenFollowups.choice(ai, skillName, choices)

@@ -791,7 +791,7 @@ local function playSelected(ai, card)
     if Damage.worth(outcome) and Damage.positionValue(ai, outcome) > attackCost(ai, card)
       and ai:okButtonEnabled() then return physicalReply(ai) end
   elseif name == "ziqiao__god_salvation" then
-    if ai.command == "PlayCard" and ai.mem.salvationChecked then return end
+    if ai.command == "PlayCard" and ai.mem.salvationChecked and not ai:getSelectedSkill() then return end
     local changes = M.salvationChanges(ai, card)
     if Diplomacy.actionScore(ai, changes, -attackCost(ai, card)) > 0
       and ai:okButtonEnabled() then return physicalReply(ai) end
@@ -845,7 +845,7 @@ function M.priority(ai, card)
   if damage[name] or enemyGroup[name] then return 60 end
 end
 
-local function stageOf(card)
+function M.stageOf(card)
   local name = card.name
   if name == "ziqiao__foresight" or name == "ziqiao__strengthen_state"
     or name == "ziqiao__restore_heartland" or name == "ziqiao__befriend_attacking" then return "draw" end
@@ -854,6 +854,16 @@ local function stageOf(card)
   if enemyPhase[name] then return "delayed" end
   if damage[name] or enemyGroup[name] or name == "ziqiao__analeptic" then return "damage" end
   return "setup"
+end
+
+-- The caller constructs the skill reply after the normal card policy selects targets.
+function M.selectForSkill(ai, card)
+  if card.type == Card.TypeEquip then
+    local payments = WonderMap.entryDiscards(ai.player, card)
+    local price = Cost.entryDiscardCost(ai, card, payments)
+    if price and price >= Cost.equippedBase then return false end
+  end
+  return playSelected(ai, card) ~= nil
 end
 
 function M.matchesCuipo(ai, card, index)
@@ -889,7 +899,7 @@ function M.play(ai, stage, cuipoIndex, onlyName)
   for _, id in ipairs(ai:getEnabledCards()) do
     local card = Fk:getCardById(id)
     local value = (not onlyName or card.name == onlyName) and M.priority(ai, card)
-    if value and (not stage or stageOf(card) == stage) and (not cuipoIndex or M.matchesCuipo(ai, card, cuipoIndex)) then
+    if value and (not stage or M.stageOf(card) == stage) and (not cuipoIndex or M.matchesCuipo(ai, card, cuipoIndex)) then
       local slash = ai.command == "PlayCard" and card.trueName == "slash" and slashAdaptation(ai, card) or nil
       if card.type == Card.TypeTrick and not card:isVirtual() and ai.player:hasShownSkill("ziqiao__skill_jin076_1")
         and table.contains(ai.player:getPile("$ziqiao_nu_jinu"), id) then

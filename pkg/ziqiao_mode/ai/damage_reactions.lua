@@ -189,6 +189,7 @@ end
 function M.responseCost(ai, reply, usedAs)
   if type(reply) ~= "table" then return end
   if type(reply.card) == "number" then return Cost.value(ai, reply.card) end
+  if reply.card and reply.card.skill == "ziqiao__skill_em_am_wei002_jin009_2" then return 0 end
   if reply.card and reply.card.skill == Dianhou.skill then return MarkerValue.dianhou(ai.room, ai.player) end
   local value = 0
   for _, id in ipairs(reply.card and reply.card.subcards or {}) do
