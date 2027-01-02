@@ -30,7 +30,7 @@ Fk:loadTranslationTable {
   [":ziqiao__skill_shu004_1"] = "准备阶段，你可以卜算5（角色数小于4时改为3），若此次卜算牌均置于牌堆底，本回合结束阶段，你再执行此流程。",
   [":ziqiao__skill_shu004_1_enhanced"] = "准备阶段，你可以卜算7（角色数小于4时改为卜算5），若此次卜算牌均置于牌堆底，本回合结束阶段，你再执行此流程。",
   ["#ziqiao__skill_shu004_1-invoke"] = "观星：是否卜算？",
-  ["#ziqiao__skill_shu004_1-finish"] = "观星：结束阶段再卜算一次",
+  ["#ziqiao__skill_shu004_1-finish"] = "再次观星：" .. Scry.direction,
 }
 
 skill:addEffect(fk.EventPhaseStart, {
@@ -51,7 +51,7 @@ skill:addEffect(fk.EventPhaseStart, {
     local room = player.room
     local owner = Exchange.skillOwner(player, self:getSkeleton().name) or 0
     local cards = skill.scryCards(player, owner)
-    local result = room:askToGuanxing(player, {
+    local result = Scry.ask(room, player, {
       cards = cards,
       skill_name = skill.name,
     })

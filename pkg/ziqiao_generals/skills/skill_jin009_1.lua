@@ -47,7 +47,7 @@ skill:addEffect(fk.AfterCardUseDeclared, {
     local suit = data.card.suit
     if not D.validSuit(suit) then return end
     D.banSuit(room, player, suit)
-    room:askToGuanxing(player, {
+    Scry.ask(room, player, {
       cards = Scry.cards(room, player, 3),
       skill_name = skill.name,
     })

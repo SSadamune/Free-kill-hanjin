@@ -1,16 +1,14 @@
 local skill = fk.CreateSkill { name = "ziqiao__skill_qunhan030_1" }
 skill.ziqiaoImplemented = true
 local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
+local Order = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.draw_pile_order"
 skill:addEffect("active", {
   prompt = "#ziqiao_kanzhen-activate",
   target_num = 0, card_num = 0, max_phase_use_time = 1, card_filter = Util.FalseFunc,
   can_use = function(self, p) return not p:isKongcheng() and p:usedSkillTimes(skill.name, Player.HistoryPhase) == 0 end,
   on_use = function(self, room, effect)
     local p = effect.from
-    local ids = p:getCardIds("h")
-    if #ids == 0 then return end
-    if #ids > 1 then ids = room:askToArrangeCards(p, {prompt = "#ziqiao_kanzhen-order", card_map = {ids}, skill_name = skill.name})[1] end
-    room:moveCards {ids = ids, from = p, toArea = Card.DrawPile, drawPilePosition = 1, moveReason = fk.ReasonPut, skillName = skill.name, moveVisible = false}
+    if not Order.putHandOnTop(room, p, skill.name, "#ziqiao_kanzhen-order") then return end
     if not p.dead then C.askToUseVirtualCard(room, p, {name = "ziqiao__alliance_feast", skill_name = skill.name, prompt = "#ziqiao_kanzhen-use", cancelable = false}) end
   end,
 })

@@ -43,14 +43,14 @@ skill:addEffect(fk.BeforeDrawCard, {
     local room = player.room
     if room.current == player then
       local cards = Scry.cards(room, player, 4)
-      room:askToGuanxing(player, {
+      Scry.ask(room, player, {
         cards = cards,
         top_limit = { #cards - 2, #cards - 2 },
         bottom_limit = { 2, 2 },
         skill_name = skill.name,
       })
     else
-      room:askToGuanxing(player, {
+      Scry.ask(room, player, {
         cards = Scry.cards(room, player, 2),
         skill_name = skill.name,
       })

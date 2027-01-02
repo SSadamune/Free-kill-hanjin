@@ -44,7 +44,7 @@ skill:addEffect(fk.AfterCardsMove, {
   on_use = function(self, event, target, player, data)
     local x = P.largeCount(player.room)
     if x <= 0 or player.dead then return end
-    player.room:askToGuanxing(player, {
+    Scry.ask(player.room, player, {
       cards = Scry.cards(player.room, player, x),
       skill_name = skill.name,
     })

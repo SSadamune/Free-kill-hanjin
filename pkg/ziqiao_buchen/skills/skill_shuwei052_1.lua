@@ -23,7 +23,7 @@ skill:addEffect(fk.EventPhaseStart, {
     if #cards == 0 then
       return
     end
-    local result = room:askToGuanxing(p, { cards = cards, skill_name = skill.name })
+    local result = Scry.ask(room, p, { cards = cards, skill_name = skill.name })
     local top = table.filter(result.top or {}, function(id)
       return room:getCardArea(id) == Card.DrawPile
     end)
@@ -86,7 +86,7 @@ Fk:loadTranslationTable {
   [pile] = "疏",
   ziqiao_jianshu_top = "置于牌堆顶的牌",
   ziqiao_jianshu_bottom = "置于牌堆底的牌",
-  ["#ziqiao_jianshu-choose"] = "谏疏：从牌堆顶/底的卜算结果中选择一张置于武将牌上",
+  ["#ziqiao_jianshu-choose"] = "谏疏：选择一张卜算牌置于武将牌上（" .. Scry.direction .. "）",
   ziqiao_jianshu_exchange = "用一个武将交换黄权",
   ziqiao_jianshu_change = "令其变更黄权",
 }

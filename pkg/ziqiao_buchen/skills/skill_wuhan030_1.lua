@@ -37,6 +37,6 @@ skill:addEffect(fk.AfterCardsMove, {
   end,
 })
 
-Fk:loadTranslationTable { ["#ziqiao-zongxuan-order"] = "纵玄：将要置顶的牌按从牌堆顶往下的顺序排列，留空可取消" }
+Fk:loadTranslationTable { ["#ziqiao-zongxuan-order"] = "纵玄：将要置顶的牌拖到下行，最左为牌堆顶，留空可取消" }
 
 return skill

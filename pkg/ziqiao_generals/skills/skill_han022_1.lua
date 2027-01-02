@@ -5,6 +5,7 @@
 local Invoke = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.invoke_targets"
 local H = require "packages.hegemony.util"
 local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
+local Order = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.draw_pile_order"
 
 local skill = fk.CreateSkill {
   name = "ziqiao__skill_han022_1",
@@ -66,13 +67,7 @@ skill:addEffect(fk.TurnEnd, {
     local room = player.room
     local start = (event:getCostData(self) or {}).start
     if start == nil or target.dead or player.dead then return end
-    local hand = target:getCardIds(Player.Hand)
-    if #hand == 0 then return end
-    room:moveCards {
-      ids = hand, from = target, toArea = Card.DrawPile,
-      moveReason = fk.ReasonPut, proposer = target,
-      drawPilePosition = 1, moveVisible = false,
-    }
+    if not Order.putHandOnTop(room, target, skill.name, "#ziqiao_suifu-order") then return end
     if not room:hasSkill(ORDER_RULE) then room:addSkill(ORDER_RULE) end
     local tos = orderFrom(start)
     C.useVirtualCard(room, player, AG, nil, tos, skill.name, false,
@@ -86,6 +81,7 @@ Fk:loadTranslationTable {
   [":ziqiao__skill_han022_1"] = "每回合结束时，若存活角色之中有至少两名小势力角色于本回合受到过伤害，你可以令当前回合角色将所有手牌置于牌堆顶，你视为使用一张由你指定结算起点的【五谷丰登】。",
   ["#ziqiao__skill_han022_1-invoke"] = "绥抚：将当前回合角色手牌置于牌堆顶，并使用五谷丰登",
   ["#ziqiao__skill_han022_1-start"] = "绥抚：指定五谷丰登的结算起点",
+  ["#ziqiao_suifu-order"] = "绥抚：全部手牌，最左为牌堆顶",
 }
 
 return skill

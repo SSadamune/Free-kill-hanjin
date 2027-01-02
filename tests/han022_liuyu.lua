@@ -84,6 +84,7 @@ function Testziqiao_han022_liuyu:testSuifuRealFiveGrainOrderFromChosenStart()
   local room, player, current = FkTest.room, p(1), p(2)
   local start = p(3)
   local hand = give(current, "ziqiao__jink", Card.Heart, 2)
+  local second = give(current, "ziqiao__slash", Card.Club, 5)
   inRoom(function()
     room:handleAddLoseSkills(player, "-" .. ANJING, nil, false)
     player.hp = player.maxHp
@@ -137,7 +138,15 @@ function Testziqiao_han022_liuyu:testSuifuRealFiveGrainOrderFromChosenStart()
 
   local oldAG = room.askToAG
   room.askToAG = function(self, who, params) return params.id_list[1] end
+  local arranged = false
   skill_test.withSkillRequests(room, SUIFU, {
+    askToArrangeCards = function(_, who, params)
+      lu.assertIs(who, current)
+      lu.assertEquals(params.card_map, {{hand, second}})
+      lu.assertStrContains(Fk:translate(params.prompt), "最左为牌堆顶")
+      arranged = true
+      return {{second, hand}}
+    end,
     askToSkillInvoke = function(self, who, params, original)
       if params.skill_name == SUIFU then return true end
       return original(self, who, params)
@@ -171,7 +180,8 @@ function Testziqiao_han022_liuyu:testSuifuRealFiveGrainOrderFromChosenStart()
   lu.assertEquals(seen[1].from, player.id)
   lu.assertEquals(seen[2].to, p(4).id)
   lu.assertEquals(seen[8].to, p(2).id)
-  lu.assertEquals(topAtUse, hand, "原手牌应实际置于牌堆顶")
+  lu.assertTrue(arranged)
+  lu.assertEquals(topAtUse, second, "当前回合角色排在最左的牌应实际置于牌堆顶")
   lu.assertEquals(handAtUse, 0, "使用五谷前当前角色已交出所有手牌")
   lu.assertEquals(handAfterSuifu, 1, "当前角色也会从五谷获得一张牌")
   lu.assertEquals(ordinaryFirst, current.id, "普通五谷保留正常结算起点")

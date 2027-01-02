@@ -7,7 +7,7 @@ skill:addEffect("cardskill", {
   can_use = Util.CanUseToSelf,
   on_effect = function(self, room, effect)
     if effect.to.dead then return end
-    room:askToGuanxing(effect.to, { cards = Scry.cards(room, effect.to, 2), skill_name = skill.name })
+    Scry.ask(room, effect.to, { cards = Scry.cards(room, effect.to, 2), skill_name = skill.name })
     room:drawCards(effect.to, 2, skill.name)
   end,
 })
