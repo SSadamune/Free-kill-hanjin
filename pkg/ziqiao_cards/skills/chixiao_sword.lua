@@ -1,6 +1,7 @@
 -- 赤霄剑：使用【杀】指定目标后，按当时双方的大／小势力类别判断；一个大势力、
 -- 一个小势力时，该目标可以交给装备者一张红色手牌。未交出时只令该目标不能
 -- 抵消此次【杀】对自己的结算，其他目标仍分别响应。
+local Present = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.removed_targets"
 local Heg = require "packages.hegemony.util"
 
 local skill = fk.CreateSkill {
@@ -29,7 +30,8 @@ local function markUnableToOffset(data, target)
 end
 
 local function canAffect(player, to, card)
-  return card ~= nil and card.trueName == "slash" and to ~= nil and to ~= player and opposedCategories(player, to)
+  return card ~= nil and card.trueName == "slash" and to ~= player
+    and Present.isPresent(to) and opposedCategories(player, to)
 end
 skill.ziqiaoTargetPreview = canAffect
 
@@ -40,6 +42,7 @@ skill:addEffect(fk.TargetSpecified, {
   on_use = function(self, event, target, player, data)
     local room = player.room
     local to = data.to
+    if not Present.isPresent(to) then return end
     local red = table.filter(to:getCardIds(Player.Hand), isRedHandCard)
     local card
     if not to:isKongcheng() then

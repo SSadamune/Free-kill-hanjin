@@ -200,7 +200,12 @@ function M.install()
     local room = Fk:currentRoom()
     if not isZiqiaoRoom(room) then return originalBig(player) end
     if player:isRemoved() then return false end
-    if PublicState.currentQuery(room) and not player.dead then
+    -- 插入死亡后事件仍可能引用死者。其势力已无人时人数表没有该键，
+    -- 直接按在场人数比较，不能给人数表补键影响势力种数。
+    if player.dead then
+      return player.kingdom ~= "unknown" and bigKingdomTest(room)(player) == true
+    end
+    if PublicState.currentQuery(room) then
       local big = M.groups(room)
       return big[player] == true
     end

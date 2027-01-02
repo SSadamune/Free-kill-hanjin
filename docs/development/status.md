@@ -4,6 +4,8 @@
 
 ## 当前验收基线
 
+- **基础反馈 #267、#268**　死亡后查询最后一名势力成员不再发生人数比较报错，〖恸君〗与〖赤霄剑〗跳过已离场目标。ziqiao_removed_cards 修正预览测试入口后 13/13 通过，同批 ziqiao_lord_equipment、buchen_lower、miaoxian_han 的其余 75 项通过。
+
 - **基础反馈 #266**　修复机器人〖剽戮〗将牌编号传给手牌估值函数导致的报错。robot_skill_decisions 73/73 通过。
 
 - **基础反馈 #265**　机器人〖骤霆〗亮出【以逸待劳】时从本次请求选牌。robot_limited_play 12/12 通过。
