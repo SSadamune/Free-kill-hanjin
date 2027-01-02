@@ -96,11 +96,22 @@ Item {
     }
 
     Text {
+      id: caption
+      objectName: "ziqiaoPortraitStatusCaption"
       anchors.fill: parent
       anchors.leftMargin: 1
       anchors.rightMargin: 1
       clip: true
-      text: tag.coloredLabel
+      FontMetrics { id: metrics; font: caption.font }
+      text: {
+        if (tag.entry?.id !== "card_count") return tag.coloredLabel
+        const label = tag.label
+        if (metrics.advanceWidth(label) <= width) return label
+        // Refit the plain caption as the slot expands, preserving the full tooltip.
+        let end = label.length - 1
+        while (end > 0 && metrics.advanceWidth(label.slice(0, end) + "...") > width) --end
+        return label.slice(0, end).trim() + "..."
+      }
       textFormat: tag.entry?.valueParts ? Text.StyledText : Text.PlainText
       wrapMode: Text.NoWrap
       font.family: Config.libianName

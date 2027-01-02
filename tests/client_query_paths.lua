@@ -1069,6 +1069,11 @@ function Testziqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSe
         return table.find(client:skillStates(owner.id), function(entry) return entry.id == "slash_count" end)
       end
       owner.phase = Player.Play
+      local usedMark = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history").USED_MARK
+      assertMarkRefresh(owner, usedMark, { { type = Card.TypeBasic, suit = Card.Heart } }, { owner.id })
+      assertMarkRefresh(owner, usedMark, 0, { owner.id })
+      assertMarkRefresh(owner, SP.QINKE_SUITS, { Card.Club }, { owner.id })
+      assertMarkRefresh(owner, SP.QINKE_SUITS, 0, { owner.id })
       client:setCardUseHistory({ owner.id, "slash", 0, Player.HistoryPhase })
       assertMarkRefresh(owner, zhengyi, -1, { owner.id })
       lu.assertEquals(slashStatus().valueParts[1], { text = "0", tone = "gain" })
@@ -1137,7 +1142,7 @@ function Testziqiao_client_query_paths:testClientScopesCardUseHistoryRefreshToSe
   end)
 end
 
-function Testziqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifications()
+function Testziqiao_client_query_paths:testPortraitStatusFiltersHiddenSkillsByView()
   client_room.run(room(), function(players, clientRoom)
     local client = ZiqiaoClient:new(ClientInstance.client)
     client.players = players
@@ -1181,7 +1186,68 @@ function Testziqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNoti
       lu.assertNil(state(me, "attack_distance"))
       lu.assertNil(state(me, "hand_limit"))
       lu.assertNil(state(me, "slash_count"))
+      lu.assertEquals(state(me, "card_count").value, "4")
+      lu.assertStrContains(state(me, "card_count").description, "〖精策〗")
+      local deck = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_deck"
+      client:addSkill { me.id, deck.QIANBIAN, true }
+      me:setMark(deck.USED_SUITS, { Card.Heart })
+      lu.assertNil(state(me, deck.BAN_DISPLAY))
+      lu.assertEquals(state(me, "card_count").value, "回合4 ♥")
+      lu.assertStrContains(state(me, "card_count").description, "〖权变〗")
+      local mouduan = "ziqiao__skill_wu003_2"
+      local usedMark = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history").USED_MARK
+      me.phase = Player.Play
+      me:setMark(History.USE_COUNT, 3)
+      me:setMark(History.PHASE_USE_COUNT, 2)
+      me:setMark(usedMark, {
+        { type = Card.TypeBasic, suit = Card.Heart, phase = Player.Play, color = Card.Red },
+        { type = Card.TypeBasic, suit = Card.Spade, phase = Player.Start, color = Card.Black },
+        { type = Card.TypeBasic, suit = Card.Heart, phase = Player.Play, color = Card.NoColor },
+      })
+      for _, name in ipairs({ mouduan, "ziqiao__skill_han014_1", "ziqiao__skill_am_qunhan068_2" }) do
+        client:addSkill { me.id, name, true }
+      end
+      lu.assertEquals(state(me, "card_count").value, "回合3(4) 阶段2 基 ♠♥ 手牌♥")
+      client:addSkill { me.id, "ziqiao__skill_wu003_1", true }
+      client:addSkill { me.id, "ziqiao__skill_jin035_1", true }
+      me:setMark(SP.QINKE_SUITS, { Card.Club, Card.Heart, Card.Spade })
+      lu.assertEquals(state(me, "card_count").value, "回合3(4) 阶段2 基 ♠♥ 红 含打出♠♥♣ 手牌♥")
+      me:setMark(deck.USED_SUITS, { Card.Spade, Card.Heart })
+      me:setMark(SP.QINKE_SUITS, { Card.Heart, Card.Spade })
+      local merged = state(me, "card_count")
+      lu.assertEquals(merged.value, "回合3(4) 阶段2 基 ♠♥ 红")
+      for _, name in ipairs({ "谋断", "克己", "勤恪", "权变" }) do
+        lu.assertStrContains(merged.description, "〖" .. name .. "〗")
+      end
+      Self = teammate
+      lu.assertNil(state(me, deck.BAN_DISPLAY))
+      me:setMark(deck.USED_SUITS, { Card.Heart, Card.Spade, Card.Club })
+      me:setMark(deck.BAN_SUITS, { Card.Club, Card.Heart })
+      lu.assertEquals(state(me, deck.BAN_DISPLAY).title, "权变禁用")
+      lu.assertEquals(state(me, deck.BAN_DISPLAY).value, "♥♣")
+      lu.assertEquals(state(me, deck.BAN_DISPLAY).description, "禁止使用的手牌花色：♥♣")
+      me:setMark(deck.BAN_SUITS, 0)
       lu.assertNil(state(me, "card_count"))
+      Self, client.observing = me, true
+      lu.assertNil(state(me, "card_count"))
+      client.observing, client.replaying = false, true
+      lu.assertNil(state(me, "card_count"))
+      client.replaying = false
+      client:addSkill { me.id, mouduan }
+      Self = teammate
+      local public = state(me, "card_count")
+      lu.assertEquals(public.title, "用牌")
+      lu.assertEquals(public.value, "基 ♠♥")
+      lu.assertEquals(#public.tooltipLines, 1)
+      lu.assertStrContains(public.description, "〖谋断〗")
+      me:setMark(usedMark, {
+        { type = Card.TypeEquip, suit = Card.NoSuit }, { type = Card.TypeBasic, suit = Card.NoSuit },
+        { type = Card.TypeTrick, suit = Card.NoSuit },
+      })
+      lu.assertEquals(state(me, "card_count").value, "基锦装")
+      client:loseSkill { me.id, mouduan }
+      lu.assertNil(state(me, "card_count"))
+      Self = me
       lu.assertNil(state(teammate, "ziqiao_dizai_" .. me.id))
       lu.assertNil(state(outsider, "ziqiao_tianfu_status"))
       lu.assertNil(state(outsider, "attack_range"))
@@ -1204,7 +1270,13 @@ function Testziqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNoti
       client:loseSkill { me.id, mashu }
       lu.assertEquals(state(me, "hand_limit").value, "4")
       lu.assertStrContains(state(me, "slash_count").description, "咆哮 无视次数")
-      lu.assertEquals(state(me, "card_count").value, "4")
+      Self = teammate
+      local visibleCount = state(me, "card_count")
+      lu.assertEquals(visibleCount.title, "用牌计数")
+      lu.assertEquals(visibleCount.value, "4")
+      lu.assertEquals(#visibleCount.tooltipLines, 2)
+      lu.assertStrContains(visibleCount.description, "〖精策〗")
+      Self = me
       lu.assertEquals(state(teammate, "ziqiao_dizai_" .. me.id).description,
         "每回合限一次，此队列中的角色受到伤害时，此队列的其余角色可以将此伤害转移给自己。")
       lu.assertNotNil(state(outsider, "ziqiao_tianfu_status"))

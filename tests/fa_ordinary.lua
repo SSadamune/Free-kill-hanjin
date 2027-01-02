@@ -388,9 +388,14 @@ end
 function T:testNeifaFirstTwoTricksAndEquipmentCountIndependently()
   run(function(room, p, a, b, c)
     general(room, p, "qun233")
+    local function history()
+      local states = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status").forPlayer(p)
+      return table.find(states, function(state) return state.id == "card_count" end)
+    end
     local turn = GameEvent.Turn:create(TurnData:new(p, "game_rule", {}))
     function turn:main()
       startNeifa(room, p, give(room, p, "duel"))
+      lu.assertNil(history())
       lu.assertTrue(p:prohibitUse(Fk:cloneCard("ziqiao__slash")))
       lu.assertFalse(p:prohibitResponse(Fk:cloneCard("ziqiao__slash")))
       fixture.withSkillRequests(room, neifa, {
@@ -402,19 +407,23 @@ function T:testNeifaFirstTwoTricksAndEquipmentCountIndependently()
         local hpa, hpb, hpc = a.hp, b.hp, c.hp
         room:useVirtualCard("ziqiao__duel", nil, p, a, nil, true)
         lu.assertEquals({a.hp, b.hp, c.hp}, {hpa - 1, hpb - 1, hpc})
+        lu.assertEquals(history().value, "锦1装0")
         for i, name in ipairs({"crossbow", "eight_diagram", "qinggang_sword"}) do
           local id = give(room, p, name)
           local count = p:getHandcardNum()
           room:useCard { from = p, card = Fk:getCardById(id), tos = {p} }
           lu.assertEquals(p:getHandcardNum() - count, i <= 2 and 1 or -1)
+          lu.assertEquals(history().value, "锦1装" .. i)
         end
         room:useCard { from = p, tos = {}, card = Fk:cloneCard("ziqiao__archery_attack") }
         lu.assertEquals({a.hp, b.hp, c.hp}, {hpa - 1, hpb - 2, hpc - 1})
         room:useVirtualCard("ziqiao__duel", nil, p, c, nil, true)
         lu.assertEquals({a.hp, b.hp, c.hp}, {hpa - 1, hpb - 2, hpc - 2})
+        lu.assertEquals(history().value, "锦3装3")
       end)
     end
     turn:exec()
+    lu.assertNil(history())
   end)
 end
 

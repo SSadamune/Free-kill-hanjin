@@ -260,6 +260,11 @@ local seatStatusMarks = {
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
+  [require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history").USED_MARK] = true,
+  [SP.QINKE_SUITS] = true,
+  [Deck.USED_SUITS] = true,
+  [Deck.BAN_SUITS] = true,
+  [Deck.BAN_DISPLAY] = true,
   [SP.KUAIJIAN_MARK] = true,
   [SP.QIMEI_OWNER] = true,
 }

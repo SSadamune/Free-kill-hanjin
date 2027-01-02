@@ -488,6 +488,8 @@ function Testziqiao_sp_batch03:testJin035RenkaiQinkeAndPengzheng()
     lu.assertNil(statusEntry(enemy, SP.QINKE_MARK))
     lu.assertStrContains(statusEntry(enemy, "hand_limit").description, "勤恪 +1")
     lu.assertNil(statusEntry(rk, "hand_limit"))
+    lu.assertEquals(statusEntry(rk, "card_count").value, "♥")
+    lu.assertStrContains(statusEntry(rk, "card_count").description, "〖勤恪〗")
 
     -- 同回合再用红桃牌不再触发勤恪
     local qinkeAsked = false
@@ -499,6 +501,7 @@ function Testziqiao_sp_batch03:testJin035RenkaiQinkeAndPengzheng()
       room:useCard { from = rk, tos = { rk }, card = rkHeart2 }
     end)
     lu.assertFalse(qinkeAsked, "同回合已用过红桃后不再触发勤恪")
+    lu.assertEquals(statusEntry(rk, "card_count").value, "♥")
 
     -- 2. 朋争：任恺属于大势力晋（2人）且未横置，用锦囊当【勠力同心】使自己横置 -> 可对小势力未横置的 enemy 造成 1 点伤害
     room.current = rk

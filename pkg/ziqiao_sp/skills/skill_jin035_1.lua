@@ -3,8 +3,6 @@
 -- 若这两张牌类别相同，你可以令当前回合角色本回合手牌上限+1。
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
 
-local SUITS_MARK = "ziqiao_sp_qinke_suits-turn"
-
 local skill = fk.CreateSkill {
   name = "ziqiao__skill_jin035_1",
 }
@@ -17,11 +15,11 @@ local function qinkeEffect()
       if target ~= player or data == nil or data.card == nil then return false end
       local suit = data.card.suit
       if suit == nil or suit == Card.NoSuit then return false end
-      return not table.contains(player:getTableMark(SUITS_MARK), suit)
+      return not table.contains(player:getTableMark(SP.QINKE_SUITS), suit)
     end,
     on_refresh = function(self, event, target, player, data)
       local suit = data.card.suit
-      player.room:addTableMarkIfNeed(player, SUITS_MARK, suit)
+      player.room:addTableMarkIfNeed(player, SP.QINKE_SUITS, suit)
       data.extra_data = data.extra_data or {}
       data.extra_data.ziqiao_sp_qinke_first = player.id
     end,

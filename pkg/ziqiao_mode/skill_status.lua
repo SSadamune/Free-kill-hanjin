@@ -9,6 +9,7 @@ local Quan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.quan_commo
 local Formation = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_formation"
 local ZhenShiJin = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin"
 local History = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_history"
+local WuHistory = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history"
 local Tairan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.jin_resources"
 local SlashTiming = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.slash_use_timing"
 local SlashStatus = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.slash_status"
@@ -36,8 +37,8 @@ local ZANSHI_USED = "ziqiao_zanshi_used-turn"
 local ZANSHI_DECREASE = "ziqiao__skill_em_am_wei002_jin009_2-decrease"
 Fk:loadTranslationTable {
   ["ziqiao_skill_status_card_count"] = "用牌计数",
-  ["ziqiao_skill_status_turn_card_count"] = "回合用牌",
-  ["ziqiao_skill_status_phase_card_count"] = "阶段用牌",
+  ["ziqiao_skill_status_card_use"] = "用牌",
+  ["ziqiao_skill_status_qianbian_ban"] = "权变禁用",
   ["ziqiao_zhoujun_status"] = "领兵印",
   ["ziqiao_sp_yinbing_protected"] = "引兵保护",
   [JIAN_MARK] = "荐",
@@ -58,12 +59,16 @@ local cuipo, jingce, tianshu = "ziqiao__skill_han014_1", "ziqiao__skill_wei032_1
 local zhukou = "ziqiao__skill_wu088_1"
 local suwei = "ziqiao__retinue_skill_suwei_zhongjun"
 local tushe = "ziqiao__skill_am_qunhan068_2"
+local keji, mouduan = "ziqiao__skill_wu003_1", "ziqiao__skill_wu003_2"
+local qinke = "ziqiao__skill_jin035_1"
+local neifaBranch = "@ziqiao_neifa-turn"
 local tunchu = "ziqiao__skill_shu060_1"
 
 function M.watchesSkill(skillName)
   return Equipment.watchesSkill(skillName) or skillName == Deck.QIANBIAN or table.contains(jiliSkills, skillName)
     or skillName == cuipo or skillName == jingce or skillName == tianshu
-    or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == tunchu
+    or skillName == zhukou or skillName == suwei or skillName == tushe or skillName == mouduan or skillName == tunchu
+    or skillName == keji or skillName == qinke
     or skillName == ZANSHI_SKILL or skillName == "ziqiao__skill_shu039_2" or skillName == HanLord.ZHUANPENG
     or SlashStatus.watchesSkill(skillName) or Attributes.watchesSkill(skillName)
     or PortraitEffects.watchesSkill(skillName) or PortraitFormations.watchesSkill(skillName)
@@ -176,7 +181,7 @@ local entries = {
         :format(sources, sources, #players > 1 and "各" or "", seat(player))
     end
   end },
-  { "@ziqiao_neifa-turn", "ziqiao__skill_qun233_1", function(value)
+  { neifaBranch, "ziqiao__skill_qun233_1", function(value)
     if value == "basic" then
       return "只能使用基本牌，基本牌的目标上限和攻击范围各+1，其他基本牌的次数上限+1。", "基本牌"
     elseif value == "ziqiao_neifa_nonbasic" then
@@ -339,6 +344,8 @@ local watched = {
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
   [History.USE_OR_RESPOND_COUNT] = true,
+  [WuHistory.USED_MARK] = true,
+  [SP.QINKE_SUITS] = true,
   ["ziqiao_luanchang_count-turn"] = true,
   ziqiao_zhoujun_draw = true, ziqiao_zhoujun_slash = true, ziqiao_zhoujun_hand = true,
   [Deck.BAN_DISPLAY] = true,
@@ -412,33 +419,77 @@ local function appendDuanchang(states, player, own)
   append(states, Duanchang.DISPLAY_MARK, Duanchang.SKILL, table.concat(details, "\n"), value)
 end
 
-local function appendCount(states, id, title, details, used, total)
-  local value = used and total and used ~= total and ("%d/%d"):format(used, total) or tostring(total or used)
-  local description = table.map(details, function(line)
-    return line.label .. (line.value or "") .. (line.suffix or "")
-  end)
-  append(states, id, title, table.concat(description, "\n"), value)
-  local entry = states[#states]
-  details[1].label = entry.title .. "：" .. details[1].label
-  entry.tooltipLines = details
+local function cardHistorySummary(player, visible)
+  local hasMouduan, hasKeji = visible(mouduan), visible(keji)
+  -- 非基本牌分支的效果持续到回合结束，锦囊和装备各自从本回合第一张开始数。
+  local neifa = player:getMark(neifaBranch) == "ziqiao_neifa_nonbasic"
+  local parts, details = {}, {}
+  local function add(value, explanation)
+    if value ~= "" then table.insert(parts, value) end
+    table.insert(details, { label = explanation })
+  end
+  local types, usedSuits, colors = {}, {}, {}
+  if hasMouduan or hasKeji or neifa then
+    for _, record in ipairs(WuHistory.used(player)) do
+      if hasMouduan or neifa then types[record.type] = (types[record.type] or 0) + 1 end
+      if hasMouduan then table.insertIfNeed(usedSuits, record.suit) end
+      if hasKeji and record.phase == Player.Play and record.color then colors[record.color] = true end
+    end
+  end
+  local symbols = Deck.suitSymbols(usedSuits)
+  if hasMouduan and next(types) then
+    local names = (types[Card.TypeBasic] and "基" or "") .. (types[Card.TypeTrick] and "锦" or "")
+      .. (types[Card.TypeEquip] and "装" or "")
+    add(names .. (symbols ~= "" and " " .. symbols or ""),
+      ("〖谋断〗：本回合已使用的牌类别为%s，花色为%s。"):format(names, symbols ~= "" and symbols or "无"))
+  end
+  if colors[Card.Red] or colors[Card.Black] then
+    local value = (colors[Card.Red] and "红" or "") .. (colors[Card.Black] and "黑" or "")
+    add(value, "〖克己〗：本回合出牌阶段已使用的牌的颜色为" .. value .. "。")
+  end
+  if neifa and (types[Card.TypeTrick] or types[Card.TypeEquip]) then
+    local tricks, equips = types[Card.TypeTrick] or 0, types[Card.TypeEquip] or 0
+    add(("锦%d装%d"):format(tricks, equips),
+      ("〖内伐〗：本回合已使用%d张锦囊牌、%d张装备牌，各自前两张生效。"):format(tricks, equips))
+  end
+  -- 花色集合相同时只在标签上列一次，详情仍按技能分别解释。
+  local both = visible(qinke) and Deck.suitSymbols(player:getTableMark(SP.QINKE_SUITS)) or ""
+  local hand = visible(Deck.QIANBIAN) and Deck.suitSymbols(player:getTableMark(Deck.USED_SUITS)) or ""
+  if both ~= "" then
+    local prefix = symbols ~= "" or (hand ~= "" and hand ~= both)
+    add(both == symbols and "" or (prefix and "含打出" or "") .. both,
+      "〖勤恪〗：本回合已使用或打出的花色为" .. both .. "。")
+  end
+  if hand ~= "" then
+    local prefix = symbols ~= "" or both ~= ""
+    add((hand == symbols or hand == both) and "" or (prefix and "手牌" or "") .. hand,
+      "〖权变〗：本出牌阶段已使用的手牌花色为" .. hand .. "。")
+  end
+  return parts, details
 end
 
 local function appendCardCount(states, player, own)
-  local jili = table.find(jiliSkills, function(name)
-    return PublicSkills.isShown(player, name)
-  end)
-  local hasZhukou = PublicSkills.isShown(player, zhukou)
+  -- 每项用牌统计单独判断视角，公开的计数不能带出暗置技能的口径或提示。
+  local function visible(name)
+    return PublicSkills.isShown(player, name) or (own and Fk.skills[name] and player:isFakeSkill(name))
+  end
+  local jili = table.find(jiliSkills, visible)
+  local hasJingce, hasZhukou = visible(jingce), visible(zhukou)
   local zhukouDone = player:getMark(SP.ZHUKOU_DONE) > 0
   local turnUsed = player:getMark(History.USE_COUNT)
-  local used = (PublicSkills.isShown(player, cuipo) or PublicSkills.isShown(player, suwei) or (hasZhukou and not zhukouDone))
+  local used = (visible(cuipo) or visible(suwei) or (hasZhukou and not zhukouDone))
     and turnUsed or nil
-  local total = (jili or PublicSkills.isShown(player, jingce)) and player:getMark(History.USE_OR_RESPOND_COUNT) or nil
+  local total = (jili or hasJingce) and player:getMark(History.USE_OR_RESPOND_COUNT) or nil
   local phaseUsed = player:getMark(History.PHASE_USE_COUNT)
   local showTurn = (used or 0) > 0 or (total or 0) > 0
-  local showPhaseUse = phaseUsed > 0 and player.phase == Player.Play
-    and (PublicSkills.isShown(player, tushe) or (own and player:isFakeSkill(tushe)))
-  local defaultTitle = "ziqiao_skill_status_card_count"
+  local showPhaseUse = phaseUsed > 0 and player.phase == Player.Play and visible(tushe)
+  local summary, explanations = cardHistorySummary(player, visible)
+  if not showTurn and not showPhaseUse and #summary == 0 then return end
+  local combined = #summary > 0 or (showTurn and showPhaseUse)
+  local parts, details = {}, {}
   if showTurn then
+    local value = used and total and used ~= total and ("%d(%d)"):format(used, total) or tostring(total or used)
+    table.insert(parts, combined and "回合" .. value or value)
     local counts
     if used and total then
       counts = ("本回合已使用%d张牌、已使用或打出%d张牌。"):format(used, total)
@@ -447,7 +498,7 @@ local function appendCardCount(states, player, own)
     else
       counts = ("本回合已使用或打出%d张牌。"):format(total)
     end
-    local details = { { label = counts } }
+    table.insert(details, { label = counts })
     if hasZhukou then
       local n = zhukouDone and player:getMark(SP.ZHUKOU_DRAW) or math.min(5, turnUsed)
       local rule = ("本回合首次造成伤害后可摸%d张牌。"):format(n)
@@ -459,23 +510,29 @@ local function appendCardCount(states, player, own)
       local condition = player:getAttackRange() == nextCard and "" or ("如果你的攻击范围为%d，"):format(nextCard)
       table.insert(details, { label = ("〖蒺藜〗：%s你下一次使用或打出牌时，可以摸%d张牌。"):format(condition, nextCard) })
     end
-    if PublicSkills.isShown(player, jingce) then
+    if hasJingce then
       local remaining = player.hp - total
       local guidance = remaining > 0 and ("需再使用或打出%d张牌触发。"):format(remaining)
         or ("回合结束时可以摸%s张牌。"):format(remaining == 0 and "两" or "一")
       table.insert(details, { label = "〖精策〗：" .. guidance })
     end
-    appendCount(states, "card_count", showPhaseUse and "ziqiao_skill_status_turn_card_count" or defaultTitle, details, used, total)
   end
   if showPhaseUse then
     local nextUse = phaseUsed + 1
-    local details = {
-      { label = ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, nextUse) },
-      { label = ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse) },
-    }
-    appendCount(states, showTurn and "phase_card_count" or "card_count",
-      showTurn and "ziqiao_skill_status_phase_card_count" or defaultTitle, details, phaseUsed)
+    table.insert(parts, combined and "阶段" .. phaseUsed or tostring(phaseUsed))
+    table.insert(details, { label = ("本出牌阶段已使用%d张牌（下一张为第%d张）。"):format(phaseUsed, nextUse) })
+    table.insert(details, { label = ("〖图射〗：本阶段第%d张牌指定%d名目标后，可以摸%d张牌。"):format(nextUse, nextUse, nextUse) })
   end
+  table.insertTable(parts, summary)
+  table.insertTable(details, explanations)
+  local title = combined and "ziqiao_skill_status_card_use" or "ziqiao_skill_status_card_count"
+  local description = table.map(details, function(line)
+    return line.label .. (line.value or "") .. (line.suffix or "")
+  end)
+  append(states, "card_count", title, table.concat(description, "\n"), table.concat(parts, " "))
+  local entry = states[#states]
+  details[1].label = entry.title .. "：" .. details[1].label
+  entry.tooltipLines = details
 end
 
 local function visiblePileIds(player, pileName)
@@ -683,14 +740,11 @@ local function collectStates(player, own)
       "不能使用或打出" .. symbols .. "牌。", symbols)
   end
 
-  local usedSuits = Deck.suitSymbols(player:getTableMark(Deck.USED_SUITS))
   local bannedSuits = Deck.suitSymbols(Deck.bannedSuits(player))
   local legacySuits = player:getMark(Deck.BAN_DISPLAY)
   if bannedSuits == "" and type(legacySuits) == "string" then bannedSuits = legacySuits end
-  if bannedSuits ~= "" or (usedSuits ~= "" and PublicSkills.isShown(player, Deck.QIANBIAN)) then
-    local description = "本阶段已使用的手牌花色：" .. (usedSuits == "" and "无" or usedSuits)
-      .. "\n禁止使用的手牌花色：" .. (bannedSuits == "" and "无" or bannedSuits)
-    append(states, Deck.BAN_DISPLAY, Deck.QIANBIAN, description, usedSuits == "" and bannedSuits or usedSuits)
+  if bannedSuits ~= "" then
+    append(states, Deck.BAN_DISPLAY, "ziqiao_skill_status_qianbian_ban", "禁止使用的手牌花色：" .. bannedSuits, bannedSuits)
   end
 
   local pojunCount = player:getMark(Pojun.COUNT)

@@ -58,6 +58,9 @@ Controls.ApplicationWindow {
   property var activePromptSkip: ({ id: "ziqiao__skill_shu067_1", label: "不再询问", targetId: 1 })
   property var ownStates: []
   property var otherStates: []
+  function showCardCount(value) {
+    otherStates = [{ id: "card_count", title: "用牌", value: value, description: "本回合用牌详情" }];
+  }
   property var events: []
   property bool okCancelVisible: true
   property string promptText: "往烈：你可以令此 ♠3【顺手牵羊】 不能被响应，且你本出牌阶段不能再使用手牌"
@@ -574,6 +577,32 @@ QtObject {
         assert len(other_tags) == 0, "Other/observer portrait must show 0 resume tags"
         resume_tag = own_tags[0]
         assert resume_tag.property("label") == "交互设置"
+
+        win.showCardCount("基 ♠♥")
+        QTest.qWait(50)
+        caption = find_items(other_labels, "ziqiaoPortraitStatusCaption")[0]
+        assert caption.property("text") == "用牌 基 ♠♥"
+        full = "回合3(4) 阶段2 基锦装 ♠♥♣♦"
+        win.showCardCount(full)
+        QTest.qWait(50)
+        tag = find_items(other_labels, "ziqiaoPortraitStatusLabel")[0]
+        caption = find_items(tag, "ziqiaoPortraitStatusCaption")[0]
+        assert tag.property("fullLabel") == "用牌 " + full
+        assert caption.property("text").endswith("..."), caption.property("text")
+        assert caption.property("contentWidth") <= caption.width()
+        other_labels.setWidth(360)
+        QTest.qWait(50)
+        assert caption.property("text") == "用牌 " + full
+        other_labels.setWidth(131)
+        win.setProperty("otherStates", [
+            {"id": "card_count", "title": "用牌", "value": "♠♥♣"},
+            {"id": "@ziqiao_qianbian-phase", "title": "权变禁用", "value": "♥♣"},
+        ])
+        QTest.qWait(50)
+        captions = find_items(other_labels, "ziqiaoPortraitStatusCaption")
+        assert [item.property("text") for item in captions] == ["用牌 ♠♥♣", "权变禁用 ♥♣"]
+        assert all(item.property("contentWidth") <= item.width() for item in captions)
+        win.setProperty("otherStates", [])
 
         # 3. Hover resume tag -> wait for ToolTip delay (300ms) -> verify hovered & capture screenshot
         QTest.mouseMove(win, center_in_window(resume_tag))
