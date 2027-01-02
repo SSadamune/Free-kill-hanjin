@@ -2,15 +2,17 @@
 import argparse
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from prepare_runtime import ROOT, RUNTIME, qml_cores
+
+sys.path.append(str(ROOT / ".dev/qml-qa"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
-
-from prepare_runtime import ROOT, RUNTIME, qml_cores
 
 
 def check(folder, core, room):

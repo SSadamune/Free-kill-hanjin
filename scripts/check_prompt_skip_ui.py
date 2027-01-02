@@ -14,7 +14,7 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-from prepare_runtime import qml_core
+from prepare_runtime import qml_cores
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / ".dev/runtime/FreeKill-release"
@@ -384,17 +384,14 @@ def extract_zip_qml(archive, target_dir):
         return room[start:room.index("  Column {", start)]
 
 
-def run(archive, screenshot_dir=None):
-    app = QGuiApplication([])
+def run(archive, runtime, core, screenshot_dir=None):
     libian_family = "Microsoft YaHei"
-    libian_ttf = RUNTIME / "fonts/FZLBGBK.ttf"
+    libian_ttf = runtime / "fonts/FZLBGBK.ttf"
     if libian_ttf.is_file():
         font_id = QFontDatabase.addApplicationFont(str(libian_ttf))
         families = QFontDatabase.applicationFontFamilies(font_id)
         if families:
             libian_family = families[0]
-
-    core = qml_core(RUNTIME)
 
     with tempfile.TemporaryDirectory(dir=ROOT / ".dev") as tmp:
         work = Path(tmp)
@@ -439,7 +436,7 @@ def run(archive, screenshot_dir=None):
               "DashboardModel 1.0 DashboardModel.qml\nSkillArea 1.0 SkillArea.qml\nSkillButton 1.0 SkillButton.qml\n"
               "singleton Cpp 1.0 Cpp.qml\nsingleton Lua 1.0 Lua.qml\n")
         write("LunarLtk/Cpp.qml", "pragma Singleton\nimport QtQuick\nQtObject { property string path: "
-              + json.dumps(RUNTIME.as_uri()) + " }\n")
+              + json.dumps(runtime.as_uri()) + " }\n")
         write("LunarLtk/Lua.qml", """pragma Singleton
 import QtQuick
 QtObject {
@@ -631,11 +628,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", nargs="?", help="Release ZIP path (defaults to latest in .dev/dist)")
     parser.add_argument("--screenshot-dir", help="Optional directory to save verification PNG screenshots")
+    parser.add_argument("--runtime", type=Path, default=RUNTIME)
+    parser.add_argument("--core", type=Path)
     args = parser.parse_args()
     archive = Path(args.archive) if args.archive else max(
         (ROOT / ".dev/dist").glob("ziqiao_hanjin-*.zip"), key=lambda p: p.stat().st_mtime
     )
-    run(archive, args.screenshot_dir)
+    app = QGuiApplication([])
+    runtime = args.runtime.resolve()
+    cores = qml_cores(runtime, args.core)
+    for core in cores:
+        print(core)
+        directory = args.screenshot_dir
+        if directory and len(cores) > 1:
+            directory = Path(directory) / core.name
+        run(archive, runtime, core, directory)
 
 
 if __name__ == "__main__":

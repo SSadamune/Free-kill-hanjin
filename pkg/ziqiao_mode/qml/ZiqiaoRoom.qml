@@ -441,6 +441,12 @@ Room {
     onSend: kind => panel.givePresent(kind)
   }
 
+  // 共用详情窗外的点击只关闭详情。需要操作手牌的诏书另用上面的独立面板。
+  Binding {
+    target: room.infoPopup
+    property: "modal"
+    value: true
+  }
   Connections {
     target: room.infoPopup
     function onAboutToShow() { edictPopup.close(); }

@@ -2,6 +2,18 @@
 
 本约定适用于本项目的所有开发工作。规则结算场景用于说明正确行为；**不等于每个场景都必须新增独立自动化测试**。负责人按实际风险确定少量核心验收项；委派执行者不自行将整份规范扩成逐项测试任务。单 agent 承担两种职责时同样遵循此取舍。
 
+## 双核心界面回归
+
+图鉴、技能栏预亮、“签”、交互设置和长按送礼的离屏脚本共用 [qml_cores](../../scripts/prepare_runtime.py)。用 `--runtime` 指向新月杀安装目录，默认分别加载本体和已安装的外置核心，用相同操作和断言验证。单独定位时可用 `--core` 指定一份 QML 源码目录，字体和图片仍从安装目录读取。测试报告注明实际加载的核心。
+
+```powershell
+python scripts/check_general_overview_ui.py --runtime $runtime --zip $zip
+python scripts/check_prelight_ui.py --runtime $runtime --zip $zip
+python scripts/check_qian_ui.py --runtime $runtime --zip $zip
+python scripts/check_prompt_skip_ui.py --runtime $runtime $zip
+python scripts/check_egg_hold_ui.py --runtime $runtime $zip
+```
+
 ## 按改动选择测试
 
 **开发期间只做与本次修改相关的定向测试。** 按下表选择范围，规则集开发也遵循同一约定。分批交付、提交、推送、创建或更新 PR、合入联测分支均不单独触发全量测试。

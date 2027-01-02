@@ -13,10 +13,9 @@ import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from prepare_runtime import qml_core
+from prepare_runtime import RUNTIME, qml_cores
 
 ROOT = Path(__file__).resolve().parents[1]
-CORE = qml_core()
 sys.path.insert(0, str(ROOT / ".dev/qml-qa"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
@@ -28,16 +27,15 @@ from PySide6.QtTest import QTest
 from PySide6.QtQuick import QQuickWindow
 
 
-def native(path):
-    return (CORE / (path + ".qml")).read_text(encoding="utf8")
-
-
 def section(text, start, end):
     i = text.index(start)
     return text[i:text.index(end, i)]
 
 
-def setup(folder, archive):
+def setup(folder, archive, core):
+    def native(path):
+        return (core / (path + ".qml")).read_text(encoding="utf8")
+
     def write(name, data):
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +72,7 @@ def setup(folder, archive):
           property color surfaceTextColor: "black"
           function uiFontSize(n) { return n }
         '''),
-        "Command": (CORE / "Fk/Base/command.mjs").read_text(encoding="utf8"),
+        "Command": (core / "Fk/Base/command.mjs").read_text(encoding="utf8"),
         "singleton Lua": singleton('function tr(key) { return key }'),
         "singleton App": singleton('function setBusy(b) {}'),
         "singleton ClientInstance": singleton('''
@@ -92,7 +90,7 @@ def setup(folder, archive):
     module("Fk.Components.WaitingRoom", {"WButton": None})
     room = native("Fk/Pages/Common/RoomPage")
     waiting = native("Fk/Pages/Common/WaitingRoom")
-    actions = (CORE / "Fk/Components/WaitingRoom/PlayerActions.qml").is_file()
+    actions = (core / "Fk/Components/WaitingRoom/PlayerActions.qml").is_file()
     seat = native("Fk/Components/WaitingRoom/" + ("PlayerActions" if actions else "AvatarCardItem"))
     detail = native("LunarLtk/Pages/InfoPopups/PlayerDetail")
     imports = "import QtQuick\nimport Fk\nimport Fk.Widgets as W\n"
@@ -203,7 +201,7 @@ def setup(folder, archive):
               property alias item: detail
               Info.PlayerDetail { id: detail; x: 100; y: 60; onFinish: ++win.finished }
             }
-        ''' + section(game, "  EggHold {", "  Connections {") + "}}}")
+        ''' + section(game, "  EggHold {", "\n  }") + "\n  }\n}}}")
 
 
 def run(win):
@@ -287,19 +285,21 @@ def run(win):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path, nargs="?")
-    parser.add_argument("--core", type=Path, default=CORE)
+    parser.add_argument("--runtime", type=Path, default=RUNTIME)
+    parser.add_argument("--core", type=Path)
     args = parser.parse_args()
-    CORE = args.core
     qInstallMessageHandler(lambda typ, ctx, msg: print(msg))
     app = QGuiApplication([])
-    with TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        setup(folder, ZipFile(args.archive) if args.archive else None)
-        engine = QQmlApplicationEngine()
-        warnings = []
-        engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
-        engine.addImportPath(tmp)
-        engine.load(QUrl.fromLocalFile(str(folder / "main.qml")))
-        assert engine.rootObjects(), warnings
-        run(engine.rootObjects()[0])
-        assert not warnings, warnings
+    for core in qml_cores(args.runtime, args.core):
+        print(core)
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            setup(folder, ZipFile(args.archive) if args.archive else None, core)
+            engine = QQmlApplicationEngine()
+            warnings = []
+            engine.warnings.connect(lambda errors: warnings.extend(e.toString() for e in errors))
+            engine.addImportPath(tmp)
+            engine.load(QUrl.fromLocalFile(str(folder / "main.qml")))
+            assert engine.rootObjects(), warnings
+            run(engine.rootObjects()[0])
+            assert not warnings, warnings
