@@ -185,6 +185,46 @@ function Testmode_rules:testStateSkillsCannotPrelightButMixedSkillsCan()
   end), 4)
 end
 
+function Testmode_rules:testPrelightFollowsControlledSeatAndAcknowledgesRetries()
+  local room = FkTest.room
+  local owner, target = room.players[1], room.players[2]
+  local name = "ziqiao__skill_shu003_1"
+  local skill = Fk.skills[name]
+  FkTest.runInRoom(function()
+    skill_test.installBlankGenerals(room, "shu")
+    local prelight = (room.client_callbacks or room.callbacks).prelight
+    local function send(flag)
+      prelight(room, owner.id, { owner.id, "prelight", name, flag })
+    end
+    send("true")
+    lu.assertFalse(table.contains(owner.prelighted_skills, skill))
+    owner:addFakeSkill(name)
+    target:addFakeSkill(name)
+    owner:control(target)
+    table.removeOne(owner._observers, owner._splayer)
+    table.insertIfNeed(target._observers, owner._splayer)
+    local notify, replies = target.doNotify, {}
+    function target:doNotify(command, data)
+      if command == "PrelightSkill" then table.insert(replies, data) end
+      return notify(self, command, data)
+    end
+    send("true")
+    send("true")
+    lu.assertTrue(table.contains(target.prelighted_skills, skill))
+    lu.assertFalse(table.contains(owner.prelighted_skills, skill))
+    send("false")
+    lu.assertFalse(table.contains(target.prelighted_skills, skill))
+    for _, related in ipairs(skill.related_skills) do
+      lu.assertFalse(table.contains(target.prelighted_skills, related))
+    end
+    lu.assertEquals(replies, { { name, true }, { name, true }, { name, false } })
+    target.doNotify = notify
+    table.removeOne(target._observers, owner._splayer)
+    table.insertIfNeed(owner._observers, owner._splayer)
+    owner:uncontrol(target)
+  end)
+end
+
 function Testmode_rules:testActiveAndPrelightButtonsFromHiddenSkillNotifications()
   local room = FkTest.room
   local serverPlayer = room.players[1]

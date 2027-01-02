@@ -43,16 +43,11 @@ function M.canPrelight(skillName)
   return false
 end
 
--- 部分核心在房间回调中就会过滤已收起的暗将技能。仅为本房间已开放的
--- prelight 请求接入暂存来源，普通预亮仍由原回调处理。
+-- 发送者是连接所属玩家，实际操作对象是该连接正在控制并查看的座位。
 local function installRoomPrelight(room)
-  local original = room.client_callbacks and room.client_callbacks.prelight
-  if not original or room.ziqiaoPrelightInstalled then return end
+  if room.ziqiaoPrelightInstalled then return end
   room.ziqiaoPrelightInstalled = true
   room:addCallback("prelight", function(self, id, data)
-    if not self:getTag(WeiFlag.TEMP) then return original(self, id, data) end
-
-    -- 与外置核心的 Room:handlePrelight 保持相同的参数、控制权和可见性检查。
     if not id or type(data) ~= "table" or #data ~= 4 then return end
     local name, flag = data[3], data[4]
     if type(name) ~= "string" or #name == 0 or #name > 128 then return end
@@ -65,9 +60,12 @@ local function installRoomPrelight(room)
     if not player then return end
     local skill = Fk.skills[name]
     if type(skill) ~= "table" or not skill:isInstanceOf(Skill) or not skill.visible then return end
-    if player:isFakeSkill(skill) then return original(self, id, data) end
-    if flag == "true" and not M.canPrelight(name) then return end
-    WeiFlag.deferPrelight(player, name, flag == "true")
+    if player:isFakeSkill(skill) then
+      player:prelightSkill(skill, flag == "true")
+    elseif flag == "false" or M.canPrelight(name) then
+      -- 魏君主大旗暂时收起暗将来源时，只更新仍有效的暂存记录。
+      WeiFlag.deferPrelight(player, name, flag == "true")
+    end
   end, true)
 end
 
@@ -84,6 +82,10 @@ function M.installServer(room)
     if Modes.inRoom(self.room) then
       if isPrelight and not M.canPrelight(name) then return end
       if WeiFlag.deferPrelight(self, name, isPrelight) then return end
+      -- 重复的开启请求仍要确认，客户端收到回包才会重新启用按钮。
+      if isPrelight and table.contains(self.prelighted_skills, Fk.skills[name]) then
+        return self:doNotify("PrelightSkill", { name, true })
+      end
     end
     return prelightSkill(self, skill, isPrelight)
   end
