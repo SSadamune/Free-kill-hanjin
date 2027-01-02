@@ -1,13 +1,13 @@
-local H = require "packages.hegemony.util"
+local KingdomSize = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.kingdom_size"
 local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
 local Adaptation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
 local Present = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.removed_targets"
 local skill = fk.CreateSkill { name = "ziqiao__skill_han059_2" }
 
 local function candidates(room, target)
-  local big, small = H.isBigKingdomPlayer(target), H.isSmallKingdomPlayer(target)
+  local same = KingdomSize.sameSize(room, target)
   return table.filter(room:getPresentPlayers(), function(to)
-    return to ~= target and ((big and H.isBigKingdomPlayer(to)) or (small and H.isSmallKingdomPlayer(to)))
+    return to ~= target and same[to]
   end)
 end
 

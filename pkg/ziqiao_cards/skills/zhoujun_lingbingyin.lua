@@ -1,7 +1,7 @@
 -- 州郡领兵印：进入装备区后按装备者当前的大／小势力类别逐人询问同类别角色
 -- 是否交一张自己的手牌或装备；准备阶段可建立本回合摸牌/出杀/手牌上限修正。
 -- 准备阶段的修正由独立房间触发器保留，失去装备后仍持续到本回合结束。
-local Heg = require "packages.hegemony.util"
+local KingdomSize = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.kingdom_size"
 local SlashUseTiming = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.slash_use_timing"
 
 local skill = fk.CreateSkill {
@@ -27,16 +27,9 @@ local function enteringSeal(player, moves)
 end
 
 local function giftCandidates(player)
-  local same
-  if Heg.isBigKingdomPlayer(player) then
-    same = Heg.isBigKingdomPlayer
-  elseif Heg.isSmallKingdomPlayer(player) then
-    same = Heg.isSmallKingdomPlayer
-  else
-    return {}
-  end
+  local same = KingdomSize.sameSize(player.room, player)
   return table.filter(player.room:getPresentPlayers(), function(other)
-    return other ~= player and #other:getCardIds("he") > 0 and same(other)
+    return other ~= player and same[other] and #other:getCardIds("he") > 0
   end)
 end
 

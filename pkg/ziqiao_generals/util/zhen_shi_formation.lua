@@ -116,9 +116,9 @@ function M.refreshFormationSources(room)
   end
   local desired, holders = {}, {}
   for _, holder in ipairs(room.players) do
-    local active = holder ~= nil and not holder.dead and not holder:isRemoved()
-      and holder:hasShownSkill(M.HEYI_SKILL) and M.inFormation(holder)
-    if active then
+    local others = not holder.dead and not holder:isRemoved()
+      and holder:hasShownSkill(M.HEYI_SKILL) and M.formationOthers(holder)
+    if others and #others > 0 then
       local sourceId = slots[holder]
       holders[sourceId] = holder
       local function cover(p)
@@ -127,7 +127,7 @@ function M.refreshFormationSources(room)
         desired[p.id][sourceId] = true
       end
       cover(holder)
-      for _, other in ipairs(M.formationOthers(holder)) do cover(other) end
+      for _, other in ipairs(others) do cover(other) end
     end
   end
 

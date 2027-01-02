@@ -19,10 +19,8 @@ local function groupDisjoint(room, player, card, first, origSet)
       end
     end
   elseif card.name == "ziqiao__burning_camps" then
-    for _, p in ipairs(room:getPresentPlayers()) do
-      if p ~= first and H.inFormationRelation(first, p) and not player:isProhibited(p, card) then
-        if origSet[p.id] then return false end
-      end
+    for _, p in ipairs(H.getFormationRelation(first)) do
+      if origSet[p.id] and not player:isProhibited(p, card) then return false end
     end
   end
   return true

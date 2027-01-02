@@ -5,6 +5,7 @@
 -- reduced to zero; re-reading an empty `selected` would wrongly start a new
 -- choice.
 local H = require "packages.hegemony.util"
+local PublicState = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.public_state"
 local ExtraTargets = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.extra_targets"
 
 local skill = fk.CreateSkill { name = "ziqiao__fight_together_skill" }
@@ -28,15 +29,15 @@ end
 skill:addEffect("cardskill", {
   prompt = function(self, ...) return upstreamValue("prompt", ...) end,
   target_num = 1,
-  target_tip = function(self, ...) return upstreamValue("targetTip", ...) end,
+  target_tip = function(self, ...) return PublicState.withQuery(upstreamValue, "targetTip", ...) end,
   mod_target_filter = function(self, player, to_select, selected, card, extra_data)
-    return upstream():modTargetFilter(player, to_select, selected, card, extra_data)
+    return PublicState.withQuery(upstreamValue, "modTargetFilter", player, to_select, selected, card, extra_data)
   end,
   target_filter = function(self, player, to_select, selected, selected_cards, card, extra_data)
-    return upstream():targetFilter(player, to_select, selected, selected_cards, card, extra_data)
+    return PublicState.withQuery(upstreamValue, "targetFilter", player, to_select, selected, selected_cards, card, extra_data)
   end,
   can_use = function(self, player, card, extra_data)
-    return upstream():canUse(player, card, extra_data)
+    return PublicState.withQuery(upstreamValue, "canUse", player, card, extra_data)
   end,
   on_use = function(self, room, use)
     local first = use.tos and use.tos[1]
@@ -47,7 +48,8 @@ skill:addEffect("cardskill", {
         big = H.isBigKingdomPlayer(first),
       }
     end
-    return upstream():onUse(room, use)
+    -- 锁定版本的 onUse 仅展开目标，无询问或牌效结算。
+    return PublicState.withQuery(upstreamValue, "onUse", room, use)
   end,
   on_effect = function(self, room, effect)
     return upstream():onEffect(room, effect)

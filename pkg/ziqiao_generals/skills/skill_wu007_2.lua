@@ -14,7 +14,7 @@ local skill = fk.CreateSkill {
 skill.ziqiaoImplemented = true
 
 local H = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.wu_history"
-local W = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.wu_phases"
+local KingdomSize = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.kingdom_size"
 local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_use_targets"
 local Heg = require "packages.hegemony.util"
 
@@ -23,8 +23,9 @@ local BURNING = "ziqiao__burning_camps"
 local function burningTargetsFor(player)
   local prev = player:getNextAlive()
   if prev == nil or prev == player then return {} end
+  local others = Heg.getFormationRelation(prev)
   return table.filter(player.room:getPresentPlayers(), function(p)
-    return not p:isRemoved() and (p == prev or Heg.inFormationRelation(prev, p))
+    return not p:isRemoved() and (p == prev or table.contains(others, p))
   end)
 end
 
@@ -75,9 +76,8 @@ skill:addEffect("viewas", {
     if player == nil or player.dead or use == nil or use.card == nil then return end
     if not H.allSuits(player) then return end
     local room = player.room
-    local minors = table.filter(room:getPresentPlayers(), function(p)
-      return not p:isRemoved() and W.isSmallKingdom(p)
-    end)
+    local _, small = KingdomSize.groups(room)
+    local minors = table.filter(room:getPresentPlayers(), function(p) return small[p] end)
     if #minors == 0 then return end
     local chosen = room:askToChoosePlayers(player, {
       min_num = 1,

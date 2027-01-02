@@ -19,6 +19,7 @@ local BuchenMiddle = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.middle.co
 local SunChen = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.sunchen"
 local GongsunYuan = require "packages.ziqiao_hanjin.pkg.ziqiao_buchen.gongsunyuan"
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
+local PublicState = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.public_state"
 local Equipment = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.derived_equipment"
 local Derived = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.derived_skills"
 local Locked = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.locked_factions"
@@ -621,7 +622,7 @@ local function appendDerived(states, player)
   })
 end
 
-function M.forPlayer(player, own)
+local function collectStates(player, own)
   local states = {}
   if not player or player.dead then return states end
   local slash = SlashStatus.forPlayer(player)
@@ -718,6 +719,10 @@ function M.forPlayer(player, own)
       or "本局尚无生效的判定结果。", color or "未判定")
   end
   return states
+end
+
+function M.forPlayer(player, own)
+  return PublicState.withQuery(collectStates, player, own)
 end
 
 return M

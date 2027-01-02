@@ -66,8 +66,9 @@ function M.append(states, player, append)
     local hasHeyi = shown(owner, "ziqiao__skill_wei018_2")
     local hasYuanzhen = shown(owner, "ziqiao__skill_wei085_2")
     local hasShuairan = shown(owner, "ziqiao__skill_qun063_2")
-    if (hasFengyang or hasDizai or hasYanhang or hasHeyi or hasYuanzhen or hasShuairan)
-      and H.inFormationRelation(owner, player) then
+    local others = (hasFengyang or hasDizai or hasYanhang or hasHeyi or hasYuanzhen or hasShuairan)
+      and H.getFormationRelation(owner)
+    if others and #others > 0 and (owner == player or table.contains(others, player)) then
       if hasFengyang then
         local available, used = 0, 0
         local spent = owner:getTableMark("ziqiao_fengyang-turn")
@@ -98,10 +99,8 @@ function M.append(states, player, append)
       end
       if hasYuanzhen and Present(room.current) then
         local eligible = table.find(players, function(actor)
-          if H.inFormationRelation(owner, actor) then
-            local nextMember = SP.nextInFormation(owner, actor)
-            return nextMember and nextMember ~= room.current
-          end
+          local nextMember = SP.nextInFormation(owner, actor, others)
+          return nextMember and nextMember ~= room.current
         end)
         if eligible then
           append(states, "ziqiao_yuanzhen_" .. owner.id, "ziqiao__skill_wei085_2",
@@ -109,7 +108,7 @@ function M.append(states, player, append)
         end
       end
       if hasShuairan then
-        local size = #H.getFormationRelation(owner) + 1
+        local size = #others + 1
         append(states, "ziqiao_shuairan_" .. owner.id, "ziqiao__skill_qun063_2",
           ("此队列现有%d名角色。角色数增加后，当前队列的角色各摸一张牌。角色数减少后，当前队列的角色各回复1点体力。")
             :format(size), tostring(size))
