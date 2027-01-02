@@ -409,6 +409,18 @@ function suite:testPiaoluPaysOwnEquipmentForLethalDamage()
   end)
 end
 
+function suite:testPiaoluValuesKnownTreasureInEnemyHand()
+  scenario(function(room, bot, enemy)
+    fixture.installBlankGenerals(room, {"wei", "shu", "wei", "shu", "shu", "shu", "wei", "wei"})
+    room:handleAddLoseSkills(bot, "ziqiao__skill_qun081_1", nil, false, true)
+    local treasure = give(room, enemy, "ziqiao__jade_seal")
+    room:setPlayerProperty(enemy, "hp", 4)
+    room:useVirtualCard("ziqiao__slash", nil, bot, enemy, "test", true)
+    lu.assertEquals(room:getCardArea(treasure.id), Card.DiscardPile)
+    lu.assertEquals(enemy.hp, 2)
+  end)
+end
+
 function suite:testPiaoluKeepsTreasureAgainstWeakFaction()
   scenario(function(room, bot, enemy)
     room:handleAddLoseSkills(bot, "ziqiao__skill_qun081_1", nil, false, true)

@@ -425,7 +425,7 @@ function M.active(ai, data)
             local gear = owner:getVirtualEquip(material) or Fk:getCardById(material)
             local valueChange
             if ai.room:getCardArea(material) == Card.PlayerHand then
-              valueChange = owner == ai.player and -Cost.value(ai, material) or Cost.gainValue(ai, owner, material)
+              valueChange = owner == ai.player and -Cost.value(ai, material) or Cost.gainValue(ai, owner, gear)
             else
               valueChange = owner == ai.player and -Removal.equipmentLoss(ai, owner, gear, material) or 1 + Board.equipScore(gear)
             end
