@@ -6,7 +6,7 @@
 -- 第二次给牌后只提供一次机会，之后继续给牌不再重复提供。
 --
 -- “任意一种基本牌”按 FAQ 泛转化范围取初始牌堆存在的基本牌（含属性杀）。
--- 技能视为使用不占通常用牌次数，沿用劲弩等既有技能视为使用的约定。
+-- 效果中使用【杀】由公共时机规则放宽次数。饮【酒】仍须检查并计入本回合次数。
 local skill = fk.CreateSkill {
   name = "ziqiao__skill_shu001_1",
 }
@@ -86,12 +86,15 @@ skill:addEffect("active", {
     -- 视为使用任意一种基本牌；取消窗口即放弃本次机会。
     local use = room:askToUseVirtualCard(player, {
       name = BASIC_NAMES,
+      extra_data = { bypass_times = false, extraUse = false },
       skill_name = skill.name,
       prompt = "#ziqiao__skill_shu001_1-basic",
       cancelable = true,
       skip = true,
     })
     if use == nil or use.card == nil then return end
+    if not table.contains(BASIC_NAMES, use.card.name)
+      or #use.card:getAvailableTargets(player, use.extra_data) == 0 then return end
     C.useCard(room, player, use)
   end,
 })
