@@ -6,7 +6,11 @@ local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinu
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
 local H = require "packages.hegemony.util"
 
-Testziqiao_robot_early_reveal = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
+-- 固定开局可用势力，避免随机禁选令后置的君主或效忠候选消失。
+local function setup()
+  return support.initBlankZiqiaoRoom({"wei", "shu", "qun", "wu", "jin", "han", "qun", "shu"})
+end
+Testziqiao_robot_early_reveal = { setup = setup, tearDown = support.clearRoom }
 local suite = Testziqiao_robot_early_reveal
 local prefix = "ziqiao_heg__"
 
@@ -278,6 +282,99 @@ function suite:testChongxuDoesNotCountTheSameFourDrawsTwice()
     p:hideGeneral(false)
     p:throwAllCards("h")
     lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+  end)
+end
+
+function suite:testLordAscendsWithUsefulDeputy()
+  scenario("wu", "wu001", "wu037", function(room, p, ally)
+    room:setPlayerMark(p, Ascension.TURNS_MARK, 0)
+    lu.assertEquals(Ascension.turnAscensionCandidates(room, p), prefix .. "em_wu001")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "md")
+    lu.assertEquals(p.general, prefix .. "em_wu001")
+    lu.assertEquals(p.deputyGeneral, prefix .. "wu037")
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_em_wu001_1"))
+    room:moveCardIntoEquip(ally, room:printCard("ziqiao__kylin_bow", Card.Spade, 5).id, "test", true)
+    local _, bonus = SP.anguoEffectsFor(room, ally, false)
+    lu.assertEquals(bonus, 1)
+  end)
+end
+
+function suite:testLordDoesNotExposeUnrelatedDeputy()
+  scenario("wu", "wu001", "wu006", function(room, p)
+    room:setPlayerMark(p, Ascension.TURNS_MARK, 0)
+    local replies, original = {}, p.ai.handleAskForOptions
+    function p.ai:handleAskForOptions(data)
+      local reply = original(self, data)
+      if data[5] == "heg_rule" then table.insert(replies, reply and reply[1] or "unhandled") end
+      return reply
+    end
+    local result = Ascension.on_turn_start(room, p)
+    p.ai.handleAskForOptions = original
+    lu.assertEquals(replies, {Ascension.ASCEND_ACCEPT, "Cancel"})
+    lu.assertEquals(result, "m")
+    lu.assertEquals(p.general, prefix .. "em_wu001")
+    lu.assertEquals(p.deputyGeneral, "anjiang")
+  end)
+end
+
+function suite:testLordSuccessorAcceptsForRemainingTeam()
+  scenario("wu", "wu001", "wu006", function(room, p, ally)
+    local victim = room.players[3]
+    fixture.installDualGenerals(room, victim, {main = prefix .. "em_wu010", deputy = prefix .. "wu003", kingdom = "wu"})
+    room:killPlayer {who = victim}
+    lu.assertEquals(p.general, prefix .. "em_wu001")
+    lu.assertTrue(H.compareKingdomWith(p, ally))
+  end)
+end
+
+function suite:testNoAscensionAfterFirstTurn()
+  scenario("wu", "wu001", "wu037", function(room, p)
+    room:setPlayerMark(p, Ascension.TURNS_MARK, 1)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "d")
+    lu.assertEquals(p.general, "anjiang")
+    lu.assertEquals(p.deputyGeneral, prefix .. "wu037")
+  end)
+end
+
+function suite:testLoyaltyAndSupportShareNativeQuestions()
+  scenario("wu", "am_wu122", "wu037", function(room, p)
+    room:setPlayerMark(p, "__heg_wild", 1)
+    room:setPlayerMark(p, Ascension.TURNS_MARK, 0)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "md")
+    lu.assertEquals(p.general, prefix .. "wu122")
+    lu.assertEquals(p.deputyGeneral, prefix .. "wu037")
+    lu.assertEquals(p.kingdom, "wu")
+    lu.assertEquals(p:getMark("__heg_wild"), 0)
+  end)
+end
+
+function suite:testWildLordKeepsAlliesUnlessIsolated()
+  scenario("wei", "wei002", "wei003", function(room, p)
+    room:setPlayerMark(p, Ascension.TURNS_MARK, 0)
+    room:setPlayerProperty(room.players[3], "kingdom", "wei")
+    room:setPlayerProperty(room.players[4], "kingdom", "wei")
+    lu.assertEquals(Ascension.turnAscensionCandidates(room, p), prefix .. "em_am_wei002_jin009")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    for i = 2, 4 do room:setPlayerProperty(room.players[i], "kingdom", "shu") end
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(p.general, prefix .. "em_am_wei002_jin009")
+    lu.assertEquals(p.kingdom, "wild")
+    lu.assertEquals(p.deputyGeneral, "anjiang")
+  end)
+end
+
+function suite:testCooperationOnlyChangesMarginalReveal()
+  scenario("jin", "jin019", "jin010", function(room, p, ally)
+    room:setPlayerProperty(room.players[5], "kingdom", "wei")
+    room:setPlayerProperty(p, "hp", p.maxHp - 1)
+    room:setPlayerProperty(ally, "hp", 2)
+    p.ai.personalityAxes = { cooperation = -1, risk = -1 }
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    p.ai.personalityAxes = { cooperation = 1, risk = 1 }
+    room:setPlayerMark(p, MarkEnum.RevealProhibited, {"m", "d"})
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:setPlayerMark(p, MarkEnum.RevealProhibited, 0)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
   end)
 end
 

@@ -55,6 +55,7 @@ local Cooperation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cooperati
 local Followups = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cooperation_followups"
 local ArraySummon = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.array_summon"
 local EarlyReveal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.early_reveal"
+local Ascend = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.ascension_reveal"
 local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_play"
 local LimitedTrigger = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_trigger"
@@ -1017,20 +1018,18 @@ function M.choice(ai, data)
   if prompt == "#HegRevealGenerals" and skillName == "ziqiao__skill_wei084_1" then
     return { ZonghengTriggers.revealWanggui(ai, choices) }
   end
-  if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
-    return option:startsWith("ziqiao_wild_ascend::")
-  end) then
-    local pick = Diplomacy.wildAllegiance(ai, choices)
-    return table.contains(choices, pick) and { pick } or {}
+  if prompt == "#ZiqiaoSecondLordSuccession" then
+    return { Ascend.succession(ai, choices) }
   end
   if prompt == "#HegRevealGenerals" or prompt == "#ZiqiaoTurnRevealAlso" then
-    if skillName == "heg_rule" and prompt == "#ZiqiaoTurnRevealAlso" and ai.alsoReveal then
-      return {EarlyReveal.turn(ai, choices, true)}
+    local also = prompt == "#ZiqiaoTurnRevealAlso"
+    if skillName == "heg_rule" and (also and ai.alsoReveal or Ascend.offered(choices)) then
+      return { EarlyReveal.turn(ai, choices, also) }
     end
-    local reveal = AttackProtection.reveal(ai, choices, prompt == "#ZiqiaoTurnRevealAlso")
+    local reveal = AttackProtection.reveal(ai, choices, also)
     if reveal then return { reveal } end
     if skillName == "heg_rule" then
-      local plan = EarlyReveal.turn(ai, choices, prompt == "#ZiqiaoTurnRevealAlso", LordFlags.turnReveal(ai, choices))
+      local plan = EarlyReveal.turn(ai, choices, also, LordFlags.turnReveal(ai, choices))
       if plan then return { plan } end
     end
   end

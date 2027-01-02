@@ -12,6 +12,7 @@ local Team = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.team_reveal"
 local Influence = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.influence_reveal"
 local Array = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.array_summon"
 local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.commander_reveal"
+local Ascend = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.ascension_reveal"
 local Declarations = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.declarations"
 local Requests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
 local M = {}
@@ -103,7 +104,7 @@ local function score(ai, slots, plan)
   if single ~= true and p:getMark("__heg_wild") == 1 then return 0 end
   local b = board(ai, single, plan.kingdom)
   if not b then return 0 end
-  b.full = #slots == 2 or p.general ~= "anjiang" or p.deputyGeneral ~= "anjiang"
+  b.full = plan.upgraded or #slots == 2 or p.general ~= "anjiang" or p.deputyGeneral ~= "anjiang"
   local specs, gain, cost = {}, 0, 0
   for _, slot in ipairs(slots) do
     local surprise = table.find(slot.skills, function(name)
@@ -126,12 +127,15 @@ local function score(ai, slots, plan)
   end
   gain = gain + Commander.value(b, specs)
   if gain <= 0 then return 0 end
-  if not b.public then cost = cost + (#b.allies > 0 and 0.12 or 0.35) end
+  if not b.public and not plan.upgraded then
+    cost = cost + (#b.allies > 0 and 0.12 or 0.35) * (1 - 0.25 * Personality.axis(ai, "risk"))
+  end
   local turns = ai.room.logic:getEventsOfScope(GameEvent.Turn, 3, function(e)
     return e.data.who == p
   end, Player.HistoryGame)
   local delay = math.max(0, #turns - 1) * 0.12
-  return gain * (1 + 0.1 * Personality.axis(ai, "cooperation")) + delay + reward(b, #slots == 2) - cost
+  local marks = plan.upgraded and 0 or reward(b, #slots == 2)
+  return gain * (1 + 0.1 * Personality.axis(ai, "cooperation")) + delay + marks - cost
 end
 
 local function choose(ai, choices, plan)
@@ -150,7 +154,7 @@ local function choose(ai, choices, plan)
   if deputy then consider({deputy}) end
   if main then consider({main}) end
   if plan.both and main and deputy then consider({main, deputy}) end
-  if relevant then return best, main and deputy and deputy.option end
+  if relevant then return best, main and deputy and deputy.option, value end
 end
 
 function M.turn(ai, choices, also, flag, net, wait)
@@ -161,8 +165,19 @@ function M.turn(ai, choices, also, flag, net, wait)
     return table.contains(choices, pending) and pending or "Cancel"
   end
   if not table.contains(choices, "Cancel") then return end
-  if table.find(choices, function(c) return c:startsWith("ziqiao_lord_ascend") end) then return flag end
-  local pick, firstDeputy = choose(ai, choices, {both = not also, flag = flag, net = net, wait = wait})
+  local pick, firstDeputy, value = choose(ai, choices, {both = not also, flag = flag, net = net, wait = wait})
+  if not also and Ascend.offered(choices) then
+    local deputy = position(ai, true, choices)
+    local upgrade, gain, extra = Ascend.best(ai, choices, function(kingdom)
+      if not deputy then return 0 end
+      return math.max(0, score(ai, {deputy}, {kingdom = kingdom, upgraded = true}) or 0)
+    end)
+    if gain > (value or 0) then
+      if deputy then ai.alsoReveal = extra and "ziqiao_turn_reveal_also_deputy" or "Cancel" end
+      return upgrade
+    end
+    if not pick then return "Cancel" end
+  end
   if not pick then return flag end
   if pick == "revealAll" then
     ai.alsoReveal = "ziqiao_turn_reveal_also_main"

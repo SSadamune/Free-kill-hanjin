@@ -6,6 +6,8 @@
 
 ## 嘉禾
 
+- 孙权首回合可升变时，机器人会为同势力队友开通吴旗。配朱治时同时明置副将，配大乔时保留暗置。[机器人明置回归](../../../../../tests/robot_early_reveal.lua)
+
 - **标识与依据** · 君孙权（EM(WU001)，变包），运行时 ID `ziqiao__skill_em_wu001_1`。见[源码](../../../../../pkg/ziqiao_generals/skills/skill_em_wu001_1.lua)和[逐将规则](../../../../rules/generals/em-wu001-sunquan.md)。
 
 牌面原文见[石激桑武将列表.json](../../../../../assets/docs/石激桑武将列表.json#L242)。
