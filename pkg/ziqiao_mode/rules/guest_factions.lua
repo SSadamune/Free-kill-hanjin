@@ -240,7 +240,7 @@ function M.isGuest(room, name)
 end
 
 function M.redrawEnabled(room)
-  return not Modes.isLocked(room:getSettings("gameMode"))
+  return not Modes.locksSelection(room)
 end
 
 -- 发牌、自由换入和重抽后的候选都按印刷主势力判断。客籍只影响配将资格。

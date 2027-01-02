@@ -19,6 +19,12 @@ M.candidatePrefix = "ziqiao_candidate_"
 M.enabledKey = "ziqiao_faction_ban_enabled"
 M.optionalCollectionKingdoms = { "han", "jin" }
 
+-- 选将预分配和明置判定共用常规人数上限。
+M.MAX_KINGDOM_PLAYERS = 4
+function M.populationLimit(total)
+  return math.min(total // 2, M.MAX_KINGDOM_PLAYERS)
+end
+
 function M.resolveCollectionSettings(get, skipBan)
   local candidates = { "wei", "shu", "wu", "qun" }
   for _, kingdom in ipairs(M.optionalCollectionKingdoms) do

@@ -21,6 +21,155 @@ local LtkUI = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
 
 Testlocked_factions = { tearDown = support.clearRoom }
 
+function Testlocked_factions:testFreeModeDrawsCountsBeforeSeatsAndKeepsDraftThroughRotation()
+  local Deferred = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.deferred_kingdom"
+  local Draft = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.draft"
+  local enabled = { "wei", "shu", "wu" }
+  local draws, before, assigned, owner = 0, {}, {}, nil
+  local room = support.createRoom {
+    mode = Modes.free, realSelection = true,
+    settings = { ziqiao_debug_mode = true, _mode = {
+      [Modes.declarationSetting] = Modes.assignedKingdom, [Ban.candidateKey] = enabled,
+      [Ban.limitKey] = 3, ziqiao_wild_count = 5, ziqiao_offer_count = 5,
+    } },
+    configure = function(r)
+      local make, pick, shuffle, notify = r.makeGeneralPile, r.tableRandomPick, r.shuffleTable, r.notifyMoveFocus
+      function r:makeGeneralPile()
+        make(self)
+        -- 只取这五张原版，避免其他套件登记的多势力效忠版改变候选张数。
+        self.general_pile = table.filter(self.general_pile, function(name)
+          local k = name:match("^ziqiao_test__([a-z]+)_%d+$")
+          return name == Hermit.ys001 or name == Hermit.ys006 or table.contains(enabled, k)
+            or name:match("^ziqiao_test__wild_[1-5]$")
+        end)
+      end
+      function r:tableRandomPick(list, n)
+        if not n and draws < 8 and table.contains(list, "shu") and table.contains(list, "wu") then
+          draws = draws + 1
+          lu.assertItemsEquals(list, draws <= 4 and enabled or { "shu", "wu" })
+          return draws <= 4 and "wei" or draws <= 7 and "shu" or "wu"
+        end
+        return pick(self, list, n)
+      end
+      function r:shuffleTable(list)
+        if #list == 8 and Ban.isKnown(list[1]) then
+          lu.assertEquals(draws, 8)
+          lu.assertEquals(list, { "wei", "wei", "wei", "wei", "shu", "shu", "shu", "wu" })
+          list[1], list[8] = list[8], list[1]
+          return
+        elseif Hermit.code(list[1]) and type(list[#list]) == "number" then
+          lu.assertFalse(table.contains(list, Hermit.ys006))
+          -- 蜀有三人，不能发专属野心家，十张蜀将仅够各三张。南华老仙落在第六席。
+          local slot = #list - 17
+          list[1], list[slot] = list[slot], list[1]
+          return
+        end
+        shuffle(self, list)
+      end
+      function r:notifyMoveFocus(players, command, timeout)
+        local req = self.current_request
+        if command == "AskForGeneral" and req and req.command == "CustomDialog" then
+          self.notifyMoveFocus = notify
+          owner = self.players[6]
+          local seats = { "wu", "wei", "wei", "wei", "shu", "shu", "shu", "wei" }
+          lu.assertItemsEquals(self.ziqiaoDraftWildFactions, { "wei", "wu" })
+          for seat, p in ipairs(self.players) do
+            assigned[p] = seats[seat]
+            before[p] = req.data[p.id].component.model.prop.generals
+          end
+          lu.assertTrue(Draft.update(owner, { "yinshi", "ys001" }))
+          for _, p in ipairs(self.players) do
+            local prop = req.data[p.id].component.model.prop
+            lu.assertEquals(prop.prompt, Selection.prompt(self, nil, assigned[p], p.seat))
+            lu.assertEquals(prop.generals, before[p])
+            lu.assertEquals(#prop.generals, 3)
+            local extra = prop.extraData
+            lu.assertEquals(extra.yinshi.prompt, prop.prompt)
+            lu.assertTrue(extra.locked)
+            lu.assertFalse(extra.freeAssign)
+            lu.assertEquals(extra.guests, {})
+            local reply = req.default_reply[p.id]
+            for _, name in ipairs(prop.generals) do
+              if extra.wild[name] then
+                lu.assertNotEquals(assigned[p], "shu")
+                local deputy = assert(table.find(prop.generals, function(g) return not extra.wild[g] end))
+                reply = { name, deputy }
+                local rule = Fk.choose_general_rule.ziqiao_heg_pair
+                lu.assertTrue(rule.feasible(reply, prop.generals, extra))
+                lu.assertFalse(rule.feasible({ deputy, name }, prop.generals, extra))
+                lu.assertFalse(rule.card_filter("ziqiao_test__shu_1", { name }, prop.generals, extra))
+                lu.assertFalse(Selection.canPair(self, name, "ziqiao_test__shu_1", assigned[p], p))
+                lu.assertFalse(Selection.canPair(self, name, "ziqiao_test__shu_1", "shu", p))
+                lu.assertNil(Selection.replacements(self, {}, { 1 }, p, "shu", true, { name }))
+              elseif name ~= Hermit.ys001 then
+                lu.assertTrue(table.contains(Guest.factionsOf(self, name, p).kingdoms, assigned[p]))
+              end
+            end
+            FkTest.setNextReplies(p, { reply })
+          end
+        end
+        return notify(self, players, command, timeout)
+      end
+    end,
+  }
+  lu.assertEquals(draws, 8)
+  lu.assertNil(room.ziqiaoDraftWildFactions)
+  lu.assertItemsEquals(room:getBanner("all_kingdoms"), enabled)
+  lu.assertIs(room.players[1], owner)
+  lu.assertEquals(room:getTag("ziqiao_selection_fallbacks"), {})
+  local wild = 0
+  for _, p in ipairs(room.players) do
+    lu.assertEquals(p:getMark("__heg_init_kingdom"), assigned[p])
+    lu.assertNil(Deferred.options(room, p))
+    lu.assertEquals(Fk.generals[p:getMark("__heg_deputy")].kingdom, assigned[p])
+    if p:getMark("__heg_wild") == 1 then wild = wild + 1 end
+  end
+  lu.assertTrue(wild > 0)
+  FkTest.runInRoom(function()
+    for _, p in ipairs(room.players) do
+      p:revealGeneral(true, true)
+      lu.assertEquals(p.kingdom, assigned[p])
+    end
+    local main = assert(table.find(room.players, function(p) return p:getMark("__heg_wild") == 1 end))
+    main:revealGeneral(false, true)
+    lu.assertEquals(main.kingdom, "wild")
+  end)
+end
+
+function Testlocked_factions:testFreeModeTiedLargestAndInsufficientCapacity()
+  __dofile("../../../tests/support/ziqiao_content.lua")
+  local settings = { gameMode = Modes.free, [Modes.declarationSetting] = Modes.assignedKingdom,
+    [Ban.candidateKey] = { "wei", "shu", "wu", "qun" }, [Ban.limitKey] = 2 }
+  local mode = Fk.game_modes[Modes.free]
+  lu.assertTrue(mode:feasible { playerNum = 8, _mode = settings })
+  lu.assertFalse(mode:feasible { playerNum = 10, _mode = settings })
+  settings[Ban.limitKey] = 4
+  lu.assertTrue(mode:feasible { playerNum = 10, _mode = settings })
+  local room = {
+    players = {}, getSettings = function(_, key) return settings[key] end,
+    shuffleTable = function() end, tableRandomPick = function(_, available) return available[1] end,
+  }
+  local kept = { "ziqiao_test__wild_1", "ziqiao_test__wild_2" }
+  for _, k in ipairs(settings[Ban.candidateKey]) do
+    for i = 1, 8 do table.insert(kept, "ziqiao_test__" .. k .. "_" .. i) end
+  end
+  for i = 1, 10 do room.players[i] = {} end
+  lu.assertNil(Locked.deal(room, { allowed = { "wei", "shu" }, kept = kept }, 2))
+  local plan = { allowed = settings[Ban.candidateKey], kept = kept }
+  -- 十人局依次填满魏、蜀，吴两人。没有独苗或唯一最大势力。
+  local offers, assigned = Locked.deal(room, plan, 2)
+  lu.assertEquals(room.ziqiaoDraftWildFactions, {})
+  for i, p in ipairs(room.players) do
+    lu.assertEquals(assigned[p], i <= 4 and "wei" or i <= 8 and "shu" or "wu")
+    for _, name in ipairs(offers[p]) do lu.assertEquals(Fk.generals[name].kingdom, assigned[p]) end
+  end
+  -- 九人局四、四、一，只有独苗吴可获专属野心家。
+  table.remove(room.players)
+  offers = Locked.deal(room, plan, 2)
+  lu.assertEquals(room.ziqiaoDraftWildFactions, { "wu" })
+  lu.assertTrue(table.contains(offers[room.players[9]], "ziqiao_test__wild_1"))
+end
+
 local function startRoom(count, alternate, modeSettings, previous, blankDraft, mode, timeout)
   local ids = {}
   for id = 1, count do table.insert(ids, id) end

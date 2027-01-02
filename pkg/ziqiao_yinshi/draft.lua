@@ -6,6 +6,7 @@ local Opening = require "packages.ziqiao_hanjin.pkg.ziqiao_yinshi.opening"
 local Visibility = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.card_visibility"
 local Guest = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.guest_factions"
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.selection"
+local Modes = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.modes"
 local M = { deal = Offers.deal }
 
 local function live(state, player)
@@ -23,7 +24,8 @@ local function validReply(player, state, reply)
 end
 
 local function canRotate(player, state)
-  if state.kingdom or state.session.confirmed or state.session.rotated then return false end
+  if state.session.confirmed or state.session.rotated then return false end
+  if state.kingdom and player.room:getSettings("gameMode") ~= Modes.free then return false end
   for _, other in ipairs(state.session.players) do
     if other ~= player and validReply(other, state.session.states[other], state.req.result[other.id]) then
       return false
@@ -91,6 +93,8 @@ function M.refresh(player, state, send, reason)
   extra.offers = table.simpleClone(state.slots)
   extra.yinshi = {
     removed = table.simpleClone(state.removed), seat = player.seat,
+    -- 中途更新只发送 extraData，获配势力的标题还需同步新座次。
+    prompt = state.kingdom and prop.prompt,
     rotated = state.session.rotated, renwo = Hermit.renwo(player), opening = opening,
     actions = actions(player, state, opening), exchange = Offers.exchangeable(player, state),
     reason = reason,

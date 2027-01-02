@@ -130,6 +130,7 @@ GraphicsBox {
       const update = message[1];
       const before = dataModel.extraData.offers;
       dataModel.extraData = update;
+      if (update.yinshi?.prompt) dataModel.prompt = update.yinshi.prompt;
       reserveRedrawSpace();
       update.offers.forEach((name, i) => {
         if (before[i] !== name) {

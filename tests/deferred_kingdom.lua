@@ -419,6 +419,14 @@ function Testziqiao_deferred_kingdom:testModeDefaultsAndFreeSwitch()
     "大合集模式固定开启，不受自由模式关闭配置影响")
   lu.assertTrue(Deferred.enabled(fakeRoom(Modes.free)))
   lu.assertFalse(Deferred.enabled(fakeRoom(Modes.free, false)))
+  local room = fakeRoom(Modes.free, false)
+  room.settings[Modes.declarationSetting] = Modes.whenNeeded
+  lu.assertTrue(Deferred.enabled(room))
+  room.settings[Deferred.settingKey] = true
+  room.settings[Modes.declarationSetting] = Modes.afterSelection
+  lu.assertFalse(Deferred.enabled(room))
+  room.settings[Modes.declarationSetting] = Modes.assignedKingdom
+  lu.assertFalse(Deferred.enabled(room))
   lu.assertFalse(Deferred.enabled(fakeRoom(Modes.locked)))
   lu.assertFalse(Deferred.enabled(fakeRoom(Modes.landlord)))
   lu.assertFalse(Deferred.enabled(fakeRoom(Modes.humanVsAI)))
@@ -1001,6 +1009,25 @@ function Testziqiao_deferred_kingdom:testSoleDoubleHiddenSurvivorChoosesWinningF
   end)
   room.gameOver = origGameOver
   if not ok then error(err, 0) end
+end
+
+function Testziqiao_deferred_kingdom:testLockedFreeModeKeepsAssignedSlotDuringAscension()
+  local room = createRoom(Modes.free)
+  local player = room.players[1]
+  FkTest.runInRoom(function()
+    room.settings[Modes.declarationSetting] = Modes.assignedKingdom
+    fixture.installDualGenerals(room, player, {
+      main = "ziqiao_test__wild_5", deputy = DUAL_A, kingdom = "shu",
+    })
+    player:hideGeneral(false)
+    player:hideGeneral(true)
+    room:setPlayerProperty(player, "kingdom", "unknown")
+    lu.assertEquals(Ascension.wild_candidates(room, player), {
+      { general = "ziqiao_test__loyal_5", kingdom = "shu" },
+    })
+    lu.assertFalse(Ascension.ascend(room, player, "ziqiao_test__loyal_5", "wei", { kind = "loyalty" }))
+    lu.assertFalse(Ascension.ascend(room, player, "ziqiao_heg__em_wei001", "wei", { kind = "succession" }))
+  end)
 end
 
 function Testziqiao_deferred_kingdom:testSuccessionAndAscensionRespectDeferredOptionsAndGuestEntry()

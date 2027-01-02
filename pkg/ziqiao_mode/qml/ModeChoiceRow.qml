@@ -10,8 +10,13 @@ W.ActionRow {
 
   property string value
   required property var model
+  property bool showChoiceInHelp: false
 
-  subTitle: root.model.indexOf(root.value) >= 0 ? Lua.tr("help: " + root.value) : ""
+  subTitle: {
+    if (root.model.indexOf(root.value) < 0) return "";
+    const help = Lua.tr("help: " + root.value);
+    return root.showChoiceInHelp ? Lua.tr(root.value) + "：" + help : help;
+  }
 
   suffixComponent: ComboBox {
     id: choices

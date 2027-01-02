@@ -2,15 +2,17 @@
 
 对应 [Issue #2](https://github.com/SSadamune/Free-kill-hanjin/issues/2) 与[多势力声明](../../rules/multi-faction-and-ambition.md#首次明置声明势力对应-issue-2)。规则时点由用户于 2026-12-03 确认。
 
-## 范围与开关
+## 范围与设置
 
-| 模式 | 默认 | 开关 |
+| 模式 | 默认 | 设置 |
 | --- | --- | --- |
 | 汉晋大合集 `ziqiao_heg_mode` | 延迟 | 固定开启 |
-| 平行全时空 `ziqiao_free_mode` | 延迟 | 「首次亮将时选择势力」，可关闭 |
+| 平行全时空 `ziqiao_free_mode` | 确定势力时 | 声明势力可选「选将结束后」「确定势力时」「锁定势力」 |
 | 锁定势力、地主、2v2、人机 | 原流程 | 不适用 |
 
-设置键为 `ziqiao_defer_kingdom`，缺省视为开启；大合集模式由 `Deferred.enabled` 固定返回 `true`，锁定模式直接返回 `false`。自由模式关闭后，`Selection.choose` 仍在选将结束时逐人询问。
+平行全时空用 `ziqiao_kingdom_declaration` 保存选项。旧键 `ziqiao_defer_kingdom` 的关闭和开启分别对应前两项，新键优先。仅「确定势力时」启用延迟声明。「选将结束后」由 `Selection.choose` 询问多势力配将。大合集固定延迟，锁定势力国战沿用原流程。
+
+[「锁定势力」](../../rules/faction-ban.md#平行全时空的声明势力)由 `Locked.deal` 先生成各势力人数，每次从未满的允许势力中等概率抽取一个名额，满额后移出抽取范围。人数上限与明置共用 `Ban.populationLimit`。名额打乱后按角色保存获配势力与候选。人数表不下发，独苗和唯一最大势力的资格仅在服务端选将期间保留。发牌、同名替换、隐士换牌和回包共用此限制。明置前的升变不能改占其他势力的名额。
 
 ## 选将
 
@@ -55,7 +57,8 @@
 
 - `tests/deferred_kingdom.lua` 覆盖以下场景。〖奋钺〗和〖灼峙〗在零势力时上限为 0，客户端禁用按钮，服务端拒绝回包，不亮将、不失牌、不计次。首个势力确定后上限为 1，按钮恢复可用。覆盖主副将刘协在明置前一次交足牌、无击杀者时声明非占位势力、被击杀时声明已满势力转野。两条死亡用例同时核对阵亡日志与最终身份。
 - 入口：`pkg/ziqiao_mode/rules/deferred_kingdom.lua`；选将：`selection.lua`；落将：`mode.lua`；响应：`array_summon.lua`、`skill_shu023_1.lua`；升变与终局：`ascension.lua`、`ascension_rule.lua`；归附：`wild_lord.lua`。
-- 设置界面：自由模式「国战模式规则」中的「首次亮将时选择势力」；文案在 `pkg/ziqiao_mode/init.lua`。
+- 平行全时空「基础规则」中的「声明势力」随选项更新辅助文本，文案见 `pkg/ziqiao_mode/init.lua`。
+- `tests/locked_factions.lua` 核对八人局四魏三蜀一吴的发牌、嵇康排除、〖肇始〗换座、明置和专属野心家限制。九人局和十人局覆盖并列最多、独苗及可用势力不足。
 - 同一专项还覆盖模式开关（含大合集忽略关闭配置）、选将不询问、首次明置询问、响应强制势力、非候选势力拒绝、单亮后不再重复询问、野心家主将直接转野、已明置槽位空操作守卫、自由选将跨势力同时双亮、常规/终局死亡翻牌、终局唯一双暗幸存者选势力，以及死亡继位/野君司马懿/升变客将入场记录刷新。另验证双暗普通变更从魏、蜀中选蜀后发三张蜀将，预检及空将池不提前声明，满员转野后按原声明势力取将，以及双暗交换被拒和普通暗副将移除。
 - 既有相关套件：`tests/array_summon.lua`、`tests/guest_allegiance.lua`、`tests/fa_wild_lord.lua`、`tests/locked_factions.lua`、`tests/second_lord.lua`、`tests/wild_allegiance.lua`、`tests/mode_rules.lua`、`tests/faq_core_rules.lua`、`tests/ziqiao_scenarios.lua`、`tests/ziqiao_rules.lua` 均通过。
 

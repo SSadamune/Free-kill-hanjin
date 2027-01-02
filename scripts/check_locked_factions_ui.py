@@ -132,15 +132,24 @@ singletons = {
         const value = cfg._mode[key] ?? (free ? policies[3] : true);
         const row = { _qml: free ? { ext: "ModeChoiceRow" } : { name: "SwitchRow" }, _settingsKey: key,
           _children: [], title: "ziqiao_lord_ascension", value };
-        if (free) row.model = policies;
+        if (free) Object.assign(row, { model: policies, showChoiceInHelp: true });
         else row.subTitle = "help: " + policies[value ? 0 : 2];
         group._children.push(row);
       }
       if (mode === "ziqiao_free_mode" || mode === "ziqiao_locked_human_vs_ai") {
         const key = "ziqiao_late_seat_compensation";
         const model = ["ziqiao_late_seat_none", "ziqiao_late_seat_luck_card", "ziqiao_late_seat_dianhou"];
+        const row = { _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
+          _children: [], title: key, model, value: cfg._mode[key] ?? model[0] };
+        if (mode === "ziqiao_free_mode") row.subTitle = "ziqiao_free_late_seat_help";
+        group._children.push(row);
+      }
+      if (mode === "ziqiao_free_mode") {
+        const key = "ziqiao_kingdom_declaration";
+        const model = ["ziqiao_declare_after_selection", "ziqiao_declare_when_needed", "ziqiao_declare_locked"];
+        const value = cfg._mode[key] ?? model[cfg._mode.ziqiao_defer_kingdom === false ? 0 : 1];
         group._children.push({ _qml: { ext: "ModeChoiceRow" }, _settingsKey: key,
-          _children: [], title: key, model, value: cfg._mode[key] ?? model[0] });
+          _children: [], title: key, model, value, showChoiceInHelp: true });
       }
       if (mode === "ziqiao_locked_human_vs_ai") {
         const key = "ziqiao_ai_human_hostility";
@@ -399,29 +408,41 @@ ApplicationWindow {
             "switching away should restore the saved free assignment setting");
           checkSelectionControls(offers, timeout, 7, 90);
           const choices = ascension.suffixLoader.item;
-          check(choices.displayText === "自由选择" && ascension.subTitle === "能否君主升变取决于「禁将方案」的设置",
+          check(choices.displayText === "自由选择" && ascension.subTitle === "自由选择：哪些武将能君主升变取决于房主的「禁将方案」设置",
             "free mode should default to using the ban scheme");
           choices.activated(0);
-          check(choices.displayText === "开启" && ascension.subTitle === "启用君主升变规则",
+          check(choices.displayText === "开启" && ascension.subTitle === "开启：启用君主升变规则",
             "free mode should describe enabling ascension");
           choices.activated(1);
-          check(choices.displayText === "仅开启初代君主" && ascension.subTitle === "每势力仅编号最小的君主可升变",
+          check(choices.displayText === "仅开启初代君主" && ascension.subTitle === "仅开启初代君主：每势力仅编号最小的君主可升变",
             "free mode should describe the first-lord policy");
           choices.activated(2);
-          check(choices.displayText === "禁用" && ascension.subTitle === "禁用君主升变规则",
+          check(choices.displayText === "禁用" && ascension.subTitle === "禁用：禁用君主升变规则",
             "free mode should describe disabling ascension");
           const compensation = find(createRoom, item => item.title === "后置位补偿");
           const seatChoices = compensation.suffixLoader.item;
-          check(seatChoices.displayText === "无" && compensation.subTitle === "", "seat compensation defaults to none");
+          const seatHelp = "座次号不小于7的玩家，在开局时获得额外补偿";
+          check(seatChoices.displayText === "无" && compensation.subTitle === seatHelp, "seat compensation defaults to none");
           seatChoices.activated(1);
-          check(seatChoices.displayText === "手气卡" &&
-            compensation.subTitle === "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 次手气卡。",
-            "seat compensation should describe the luck-card choice");
+          check(seatChoices.displayText === "手气卡" && compensation.subTitle === seatHelp,
+            "seat compensation should keep the shared description");
           seatChoices.activated(2);
-          check(seatChoices.displayText === "殿后标记" &&
-            compensation.subTitle === "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 枚殿后标记。" &&
+          check(seatChoices.displayText === "殿后标记" && compensation.subTitle === seatHelp &&
             Db.getModeSettings("lunarltk:ziqiao_free_mode").ziqiao_late_seat_compensation === "ziqiao_late_seat_dianhou",
-            "seat compensation should describe and save the Dianhou choice");
+            "seat compensation should keep the shared description and save the Dianhou choice");
+          const declaration = find(createRoom, item => item.title === "声明势力");
+          const timing = declaration.suffixLoader.item;
+          check(timing.displayText === "确定势力时" && declaration.subTitle ===
+            "确定势力时：选将结束后不询问势力，改为需要确定势力时从合法势力中选择（汉晋默认）", "default declaration");
+          timing.activated(0);
+          check(timing.displayText === "选将结束后" && declaration.subTitle ===
+            "选将结束后：选将结束后从合法势力中选择势力（官方规则）", "immediate declaration");
+          timing.activated(2);
+          check(timing.displayText === "锁定势力" && declaration.subTitle === "锁定势力：每名角色只能从特定势力的武将中选择",
+            "locked declaration");
+          confirm.clicked();
+          check(ClientInstance.lastRequest[1][3]._mode.ziqiao_kingdom_declaration === "ziqiao_declare_locked",
+            "send the locked declaration to the server");
           const luck = find(createRoom, item => item.title === "Luck Card Times");
           check(luck?.parent === offers.parent.parent && luck.value === 1,
             "free mode should display the effective shared luck setting in game properties");
@@ -450,11 +471,14 @@ ApplicationWindow {
         } else if (phase === 8) {
           checkIntro(intro, "ziqiao_locked_human_vs_ai");
           check(playerCount.enabled, "human vs AI should enable capacity changes");
-          const seat = find(createRoom, item => item.title === "后置位补偿").suffixLoader.item;
+          const seatRow = find(createRoom, item => item.title === "后置位补偿");
+          const seat = seatRow.suffixLoader.item;
           const hostility = find(createRoom, item => item.title === "AI对人仇恨度").suffixLoader.item;
-          check(seat.displayText === "无" && hostility.displayText === "略微针对",
+          check(seat.displayText === "无" && seatRow.subTitle === "" && hostility.displayText === "略微针对",
             "human vs AI defaults should be independent of free mode");
           seat.activated(1);
+          check(seatRow.subTitle === "7 人及以上的对局中，7 号位及之后的玩家各额外获得 1 次手气卡。",
+            "human vs AI should keep the per-choice seat description");
           hostility.activated(3);
           check(seat.displayText === "手气卡" && hostility.displayText === "智械危机",
             "human vs AI choices should update");
