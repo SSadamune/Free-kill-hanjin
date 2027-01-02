@@ -248,6 +248,16 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  if key == "#ziqiao__skill_wu014_1-give" then
+    local count = extra.min_c_num or tonumber(fields[4])
+    if not count or not Cost.select(ai, count) then return "" end
+    local to = Requests.bestOutcome(ai:getEnabledTargets(), function(target)
+      return Income.haoshiTarget(ai, target, count)
+    end)
+    if not to then return "" end
+    ai:selectTarget(to, true)
+    return Requests.reply(ai)
+  end
   if skill == "ziqiao__fenshi_selection" then return WildLord.select(ai, extra) end
   if key == "#ziqiao-fenshi-pay" then return WildLord.pay(ai, fields[4]) end
   if skill == "choose_cards_skill" and extra.skillName == "ziqiao__skill_wei002_2"
@@ -1014,6 +1024,10 @@ function M.choice(ai, data)
   if prompt == "#HegRevealGenerals" or prompt == "#ZiqiaoTurnRevealAlso" then
     local reveal = AttackProtection.reveal(ai, choices, prompt == "#ZiqiaoTurnRevealAlso")
     if reveal then return { reveal } end
+    if skillName == "heg_rule" then
+      local plan = LordFlags.turnReveal(ai, choices)
+      if plan then return { plan } end
+    end
   end
   if prompt == "#ziqiao_adaptation_ignore" then
     return { Adaptation.ignoreChoice(ai, parentData(ai, GameEvent.UseCard), choices) or choices[1] }

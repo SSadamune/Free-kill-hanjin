@@ -250,7 +250,14 @@ function M.invoke(ai, original, fields)
   end
   if key == "#ziqiao__skill_wu014_1-invoke" then
     local draw = currentData(ai)
-    return draw ~= nil and type(draw.n) == "number" and draw.n + 2 + player:getHandcardNum() <= 5
+    if not draw or type(draw.n) ~= "number" then return false end
+    local pending = draw.__ziqiao_haoshi_pending_count or 0
+    local yingzi = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills").shownCount(
+      player, "ziqiao__skill_wu005_1")
+    for _, effect in ipairs(draw.ziqiaoPortraitDrawEffects or {}) do
+      if effect.source == "ziqiao__skill_wu005_1" then yingzi = yingzi - 1 end
+    end
+    return Income.haoshiGain(ai, player, draw.n + math.max(0, yingzi), pending) > 0
   end
   if key == "#ziqiao__skill_wu003_3-invoke" then
     return not Cost.effectable(player, "ziqiao__skill_wu005_1")
@@ -562,6 +569,8 @@ function M.slashChoice(ai, fields, use)
   if fields[1] == "#ziqiao__skill_shu008_1-choice" then
     local noResponse = "#ziqiao__skill_shu008_1-disresponsive"
     if not use or not use.card or not ai:isEnemy(target) then return noResponse end
+    -- 已有一份〖烈勇〗给该目标加伤，第二份补上不可响应。
+    if (use.ziqiao__skill_shu008_1_damage or {})[target.id] then return noResponse end
     local original = Cards.damageOutcome(ai, use.card, target, use)
     local boosted = Cards.damageOutcome(ai, use.card, target, use, nil, 1)
     if original and boosted and Damage.worth(boosted)

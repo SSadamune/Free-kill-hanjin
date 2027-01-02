@@ -250,14 +250,58 @@ local function installLord(room, lord, kingdom, name)
   })
 end
 
-local function prepare(room, player, duringTurn)
+local function prepare(room, player, duringTurn, turnStart)
   local turn = GameEvent.Turn:create(TurnData:new(player, "game_rule"))
+  local ok, err
   function turn:main()
+    if turnStart then
+      room:setPlayerProperty(player, "phase", Player.NotActive)
+      room.logic:trigger(fk.TurnStart, player, self.data)
+    end
     room:setPlayerProperty(player, "phase", Player.Start)
     room.logic:trigger(fk.EventPhaseStart, player, PhaseData:new { who = player, phase = Player.Start })
-    if duringTurn then duringTurn() end
+    if duringTurn then ok, err = xpcall(duringTurn, debug.traceback) end
   end
   turn:exec()
+  if duringTurn then assert(ok, err or "Preparation check was skipped") end
+end
+
+local function drawPhase(player)
+  GameEvent.Phase:create(PhaseData:new { who = player, phase = Player.Draw, reason = "game_rule" }):exec()
+end
+
+function Testziqiao_robot_hegemony_resources:testLieyongRevealsForRangeBeforeTheFlag()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "shu", "ziqiao_heg__em_shu001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_test__shu_1", deputy = "ziqiao_heg__shu008"})
+    player:hideGeneral(true)
+    give(room, player, "ziqiao__slash")
+    lu.assertFalse(player:inMyAttackRange(enemy))
+    prepare(room, player, function()
+      lu.assertEquals(player.deputyGeneral, "ziqiao_heg__shu008")
+      lu.assertTrue(player:inMyAttackRange(enemy))
+      lu.assertEquals(player:getHandcardNum(), 1)
+    end, true)
+  end, {"shu", "shu", "wei", "wu", "qun", "jin", "han", "shu"})
+end
+
+function Testziqiao_robot_hegemony_resources:testTuxiWaitsForNativeDrawWithoutPayingForTheFlag()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_test__wei_1", deputy = "ziqiao_heg__wei004"})
+    player:hideGeneral(true)
+    local saved = give(room, player, "ziqiao__lure_tiger")
+    local taken = give(room, enemy, "ziqiao__jink")
+    give(room, room.players[4], "ziqiao__jink")
+    prepare(room, player, function()
+      lu.assertEquals(player.deputyGeneral, "anjiang")
+      lu.assertEquals(room:getCardArea(saved), Card.PlayerHand)
+      drawPhase(player)
+      lu.assertEquals(player.deputyGeneral, "ziqiao_heg__wei004")
+      lu.assertIs(room:getCardOwner(taken), player)
+      lu.assertEquals(player:getHandcardNum(), 3)
+    end, true)
+  end)
 end
 
 function Testziqiao_robot_hegemony_resources:testShuFlagPaysForAnAttackSkillAndKeepsItsSlash()
@@ -273,6 +317,55 @@ function Testziqiao_robot_hegemony_resources:testShuFlagPaysForAnAttackSkillAndK
     lu.assertEquals(room:getCardOwner(second).id, lord.id)
     lu.assertEquals(room:getCardOwner(slash).id, player.id)
     lu.assertTrue(player:hasSkill("ziqiao__skill_shu008_1"))
+  end, { "shu", "shu", "wei", "wu", "qun", "jin", "han", "wu" })
+end
+
+function Testziqiao_robot_hegemony_resources:testShuFlagKeepsTwoSlashesForPaoxiao()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "shu", "ziqiao_heg__em_shu001")
+    give(room, player, "ziqiao__lure_tiger")
+    give(room, player, "ziqiao__lightning")
+    local first = give(room, player, "ziqiao__slash")
+    local second = give(room, player, "ziqiao__slash")
+    play(room, player, "ziqiao__skill_em_shu001_flag")
+    lu.assertEquals(player:getTableMark("ziqiao_liushi_grants-turn"), {"ziqiao__skill_shu003_1"})
+    lu.assertItemsEquals(player:getCardIds("h"), {first, second})
+    local target = room.players[8]
+    for _, id in ipairs({first, second}) do
+      local slash = Fk:getCardById(id)
+      lu.assertTrue(player:canUseTo(slash, target))
+      room:useCard{from = player, tos = {target}, card = slash}
+    end
+    lu.assertEquals(player:getHandcardNum(), 1)
+  end, { "shu", "shu", "wei", "wu", "qun", "jin", "han", "wu" })
+end
+
+function Testziqiao_robot_hegemony_resources:testShuFlagCanBorrowPrelitLieyong()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "shu", "ziqiao_heg__em_shu001")
+    local lieyong = "ziqiao__skill_shu008_1"
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_test__shu_1", deputy = "ziqiao_heg__shu008"})
+    player:hideGeneral(true)
+    player:prelightSkill(Fk.skills[lieyong], true)
+    lu.assertTrue(player:hasSkill(lieyong, true, true))
+    lu.assertFalse(player:hasShownSkill(lieyong))
+    give(room, player, "ziqiao__lure_tiger")
+    give(room, player, "ziqiao__lightning")
+    local slash = give(room, player, "ziqiao__slash")
+    enemy = room.players[8]
+    enemy.serverplayer:setState(fk.Player_Robot)
+    local jink = give(room, enemy, "ziqiao__jink")
+    for _ = 1, 4 do give(room, enemy, "ziqiao__slash") end
+    room:setPlayerProperty(enemy, "hp", player.hp)
+    play(room, player, "ziqiao__skill_em_shu001_flag")
+    lu.assertEquals(player:getTableMark("ziqiao_liushi_grants-turn"), {lieyong})
+    lu.assertEquals(player.deputyGeneral, "anjiang")
+    lu.assertTrue(player:hasShownSkill(lieyong))
+    local hp = enemy.hp
+    room:useCard{from = player, tos = {enemy}, card = Fk:getCardById(slash)}
+    lu.assertEquals(player.deputyGeneral, "ziqiao_heg__shu008")
+    lu.assertEquals(enemy.hp, hp - 2)
+    lu.assertTrue(table.contains(enemy:getCardIds("h"), jink))
   end, { "shu", "shu", "wei", "wu", "qun", "jin", "han", "wu" })
 end
 
@@ -325,6 +418,11 @@ function Testziqiao_robot_hegemony_resources:testWeiFlagHidesAndBorrowsOnlyWhenW
     lu.assertEquals(room:getCardArea(saved), Card.PlayerHand)
     lu.assertNotEquals(player.deputyGeneral, "anjiang")
     local cheap = give(room, player, "ziqiao__lure_tiger")
+    -- 无人可突袭，唯一的剩余材料是〖常令〗也不值得送出的【桃】。
+    prepare(room, player)
+    lu.assertEquals(room:getCardArea(cheap), Card.PlayerHand)
+    give(room, room.players[3], "ziqiao__jink")
+    give(room, room.players[4], "ziqiao__jink")
     prepare(room, player)
     lu.assertEquals(room:getCardArea(cheap), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(saved), Card.PlayerHand)
@@ -333,6 +431,112 @@ function Testziqiao_robot_hegemony_resources:testWeiFlagHidesAndBorrowsOnlyWhenW
     lu.assertTrue(table.find(table.connect(pools.low, pools.high), function(name)
       return player:hasSkill(name)
     end) ~= nil)
+  end)
+end
+
+function Testziqiao_robot_hegemony_resources:testWeiFlagCanBorrowPrelitTuxi()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    local tuxi = "ziqiao__skill_wei004_1"
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_test__wei_1", deputy = "ziqiao_heg__wei004"})
+    player:hideGeneral(true)
+    player:prelightSkill(Fk.skills[tuxi], true)
+    lu.assertTrue(player:hasSkill(tuxi, true, true))
+    lu.assertFalse(player:hasShownSkill(tuxi))
+    -- 严重溢出且其他摸牌阶段候选已在场时，低价换取保留暗将的机会。
+    room:handleAddLoseSkills(lord, "ziqiao__skill_wei009_1|ziqiao__skill_wei024_1", nil, false, true)
+    for _ = 1, 8 do give(room, player, "ziqiao__nullification") end
+    give(room, enemy, "ziqiao__jink")
+    give(room, room.players[4], "ziqiao__jink")
+    local cost = give(room, player, "ziqiao__lure_tiger")
+    prepare(room, player, function()
+      lu.assertEquals(room:getCardArea(cost), Card.DiscardPile)
+      lu.assertEquals(player.general, "anjiang")
+      lu.assertEquals(player.deputyGeneral, "anjiang")
+      lu.assertTrue(player:hasShownSkill(tuxi))
+    end)
+  end)
+end
+
+function Testziqiao_robot_hegemony_resources:testWeiFlagHidesUnusableXiaoguoOverLuoyi()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wei005", deputy = "ziqiao_heg__wei016"})
+    give(room, player, "ziqiao__lure_tiger")
+    give(room, player, "ziqiao__duel")
+    give(room, enemy, "ziqiao__jink")
+    give(room, room.players[4], "ziqiao__jink")
+    prepare(room, player, function()
+      lu.assertEquals(player.general, "ziqiao_heg__wei005")
+      lu.assertEquals(player.deputyGeneral, "anjiang")
+      lu.assertTrue(Wei.isTempProvided(player, "ziqiao__skill_wei004_1"))
+    end)
+  end)
+end
+
+function Testziqiao_robot_hegemony_resources:testWeiFlagQuhuComparesPindianAndVictim()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    local quhu, yiji = "ziqiao__skill_wei013_1", "ziqiao__skill_wei006_2"
+    local function pick()
+      return room:askToChoice(player, {choices = {quhu, yiji}, skill_name = Wei.BANNER,
+        prompt = "#ziqiao__em_wei001_banner-choice", cancelable = false})
+    end
+    room:setPlayerProperty(player, "hp", 2)
+    room:setPlayerProperty(room.players[4], "hp", 1)
+    give(room, enemy, "ziqiao__jink")
+    local low = room:printCard("ziqiao__lightning", Card.Spade, 1)
+    room:obtainCard(player, low, true)
+    lu.assertEquals(pick(), yiji)
+    local high = room:printCard("ziqiao__lightning", Card.Spade, 13)
+    room:obtainCard(player, high, true)
+    lu.assertEquals(pick(), quhu)
+    room:setPlayerProperty(enemy, "hp", 2)
+    lu.assertEquals(pick(), yiji)
+  end, { "wei", "wei", "shu", "shu", "shu", "shu", "wei", "wei" })
+end
+
+function Testziqiao_robot_hegemony_resources:testWeiFlagQuhuDeclinesLowImpactDamageEvenWithKing()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    room:setPlayerProperty(player, "hp", 2)
+    give(room, enemy, "ziqiao__jink")
+    room:obtainCard(player, room:printCard("ziqiao__lightning", Card.Spade, 13), true)
+    local quhu, yiji = "ziqiao__skill_wei013_1", "ziqiao__skill_wei006_2"
+    lu.assertEquals(room:askToChoice(player, {choices = {quhu, yiji}, skill_name = Wei.BANNER,
+      prompt = "#ziqiao__em_wei001_banner-choice", cancelable = false}), yiji)
+  end)
+end
+
+function Testziqiao_robot_hegemony_resources:testDuanliangRequiresRemainingBlackMaterialAndTarget()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    local plan = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.flag_plan"
+    local skill = "ziqiao__skill_wei010_1"
+    local function value() return select(2, plan.wei(player.ai, {skill})) end
+    give(room, player, "ziqiao__lightning", Card.Spade)
+    lu.assertEquals(value(), 0)
+    give(room, player, "ziqiao__jink")
+    give(room, player, "ziqiao__jink", Card.Club)
+    lu.assertTrue(value() > 0)
+    room:setPlayerProperty(room.players[8], "kingdom", "wei")
+    lu.assertEquals(value(), 0)
+  end)
+end
+
+function Testziqiao_robot_hegemony_resources:testWeiFlagSkipsIndependentlyInvalidatedTuxi()
+  scenario(function(room, player, lord, enemy)
+    installLord(room, lord, "wei", "ziqiao_heg__em_wei001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_test__wei_1", deputy = "ziqiao_heg__wei004"})
+    player:hideGeneral(true)
+    room:setPlayerMark(player, MarkEnum.RevealProhibited, {"d"})
+    give(room, enemy, "ziqiao__jink")
+    give(room, room.players[4], "ziqiao__jink")
+    local saved = give(room, player, "ziqiao__lure_tiger")
+    prepare(room, player, function()
+      lu.assertEquals(room:getCardArea(saved), Card.PlayerHand)
+      lu.assertNotEquals(player.general, "anjiang")
+    end, true)
   end)
 end
 
@@ -368,6 +572,29 @@ function Testziqiao_robot_hegemony_resources:testWuAllyContributesFenghuoAndAcce
   end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
 end
 
+function Testziqiao_robot_hegemony_resources:testZhouyuBorrowsSecondYingziThenChoosesHaoshi()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wu005", deputy = "ziqiao_test__wu_2"})
+    local income = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.card_income"
+    local function check(skill, count)
+      lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG)
+      prepare(room, player, function()
+        lu.assertEquals(player:getTableMark("ziqiao_fenghuo_grants-turn"), {skill})
+        lu.assertEquals(income.drawPhaseCount(player.ai, player), count)
+        GameEvent.Phase:create(PhaseData:new { who = player, phase = Player.Draw, reason = "game_rule" }):exec()
+        lu.assertEquals(player:getHandcardNum(), count)
+      end)
+      lu.assertTrue(player:hasShownSkill(Wu.YINGZI))
+      lu.assertFalse(Wu.hasTemp(room, player))
+      player:throwAllCards("h")
+      lu.assertEquals(income.drawPhaseCount(player.ai, player), 3)
+    end
+    check(Wu.YINGZI, 4)
+    check(Wu.HAOSHI, 5)
+  end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
+end
+
 function Testziqiao_robot_hegemony_resources:testWuAllyUsesBorrowedGongxinOnKnownCandidates()
   scenario(function(room, player, lord, enemy)
     installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
@@ -375,6 +602,7 @@ function Testziqiao_robot_hegemony_resources:testWuAllyUsesBorrowedGongxinOnKnow
       lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG)
     end
     room:handleAddLoseSkills(player, { Wu.YINGZI, Wu.HAOSHI }, nil, false, true)
+    give(room, lord, "ziqiao__jink") -- 额外〖好施〗只能给敌人
     local heart = give(room, enemy, "ziqiao__peach")
     local spade = give(room, enemy, "ziqiao__slash", Card.Spade)
     prepare(room, player, function()
@@ -384,6 +612,85 @@ function Testziqiao_robot_hegemony_resources:testWuAllyUsesBorrowedGongxinOnKnow
     end)
     lu.assertEquals(room:getCardArea(heart), Card.DiscardPile)
     lu.assertEquals(room:getCardArea(spade), Card.PlayerHand)
+  end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
+end
+
+function Testziqiao_robot_hegemony_resources:testLuxunPrefersYingziOverRedundantDushi()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wu007", deputy = "ziqiao_test__wu_2"})
+    for _ = 1, 4 do lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG) end
+    for _ = 1, 9 do give(room, player, "ziqiao__jink") end
+    give(room, lord, "ziqiao__jink")
+    prepare(room, player, function()
+      lu.assertEquals(player:getTableMark("ziqiao_fenghuo_grants-turn"), {Wu.YINGZI})
+    end)
+  end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
+end
+
+function Testziqiao_robot_hegemony_resources:testHaoshiFeedsTiedAllyAndRetainsPeach()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
+    for _ = 1, 2 do lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG) end
+    local peach = give(room, player, "ziqiao__peach")
+    give(room, player, "ziqiao__lightning")
+    prepare(room, player, function()
+      lu.assertEquals(player:getTableMark("ziqiao_fenghuo_grants-turn"), {Wu.HAOSHI})
+      drawPhase(player)
+      lu.assertEquals(player:getHandcardNum(), 3)
+      lu.assertEquals(lord:getHandcardNum(), 3)
+      lu.assertIs(room:getCardOwner(peach), player)
+    end)
+  end, {"wu", "wu", "wei", "shu", "qun", "jin", "han", "shu"})
+end
+
+function Testziqiao_robot_hegemony_resources:testHaoshiDeclinesWhenOnlyEnemiesArePoorest()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
+    for _ = 1, 2 do lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG) end
+    give(room, lord, "ziqiao__jink")
+    give(room, player, "ziqiao__jink")
+    give(room, player, "ziqiao__lightning")
+    prepare(room, player, function()
+      lu.assertEquals(player:getTableMark("ziqiao_fenghuo_grants-turn"), {Wu.YINGZI})
+      drawPhase(player)
+      lu.assertEquals(player:getHandcardNum(), 5)
+    end)
+  end, {"wu", "wu", "wei", "shu", "qun", "jin", "han", "shu"})
+end
+
+function Testziqiao_robot_hegemony_resources:testLusuUsesBothCopiesWithFriendlyRecipient()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wu014", deputy = "ziqiao_test__wu_2"})
+    for _ = 1, 2 do lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG) end
+    prepare(room, player, function()
+      lu.assertEquals(player:getTableMark("ziqiao_fenghuo_grants-turn"), {Wu.HAOSHI})
+      lu.assertEquals(SameName.shownCount(player, Wu.HAOSHI), 2)
+      lu.assertEquals(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.card_income").drawPhaseCount(player.ai, player), 6)
+      drawPhase(player)
+      lu.assertEquals(player:getHandcardNum(), 3)
+      lu.assertEquals(lord:getHandcardNum(), 3)
+    end)
+  end, {"wu", "wu", "wei", "shu", "qun", "jin", "han", "shu"})
+end
+
+function Testziqiao_robot_hegemony_resources:testHiddenZhouyuCanBorrowYingziWithoutRevealing()
+  scenario(function(room, player, lord)
+    installLord(room, lord, "wu", "ziqiao_heg__em_wu001")
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wu005", deputy = "ziqiao_test__wu_2"})
+    player:hideGeneral(false)
+    lord:addToPile(Wu.PILE, give(room, lord, "ziqiao__crossbow"), true, Wu.FLAG)
+    prepare(room, player, function()
+      lu.assertEquals(player:getTableMark("ziqiao_fenghuo_grants-turn"), {Wu.YINGZI})
+      lu.assertEquals(player.general, "anjiang")
+      lu.assertEquals(require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.card_income").drawPhaseCount(player.ai, player), 3)
+      drawPhase(player)
+      lu.assertEquals(player.general, "ziqiao_heg__wu005")
+      lu.assertEquals(player:getHandcardNum(), 4)
+    end, true)
+    lu.assertTrue(player:hasShownSkill(Wu.YINGZI))
+    lu.assertFalse(Wu.hasTemp(room, player))
   end, { "wu", "wu", "wei", "shu", "qun", "jin", "han", "shu" })
 end
 

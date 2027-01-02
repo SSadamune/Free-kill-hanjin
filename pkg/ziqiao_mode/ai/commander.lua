@@ -129,6 +129,26 @@ end
 
 M.positionPrice = positionPrice
 
+-- 暗置只持续到下回合。按实际被收起的技能和当前可兑现的收益计价，
+-- 不收取永久移除武将牌的基础代价和统领溢价。
+function M.hidePrice(ai, deputy, opportunities)
+  local p, total = ai.player, 0
+  local card = math.max(Income.unknown(ai, p), CARD_VALUE_FLOOR)
+  for history, name in pairs(lostSkills(ai, deputy)) do
+    local skill = Fk.skills[history]
+    if skill and p:hasShownSkill(history) and not NEGATIVE_SKILLS[name]
+      and not (skill:hasTag(Skill.Limited) and LimitedUses.hasUsed(p, history)) then
+      local value = skillValue(ai, p, name, skill, card) / 5
+      if opportunities[name] ~= nil then value = opportunities[name] end
+      if p.hp <= 2 and Skills.dyingProtection[name] then
+        value = math.max(value, Skills.dyingProtection[name](p, ai) * card)
+      end
+      total = total + value
+    end
+  end
+  return total
+end
+
 function M.costChoice(ai, data)
   if data[5] == "heg__nullification" and data[6] == "#hegN-ask" then
     local current = ai.room.logic:getCurrentEvent()
