@@ -449,6 +449,140 @@ function Testziqiao_em_wu001_sunquan:testPrepareGrantsGongxinAtThreeFenghuo()
   lu.assertFalse(wu:hasSkill(GONGXIN), "回合结束应撤销本次授予")
 end
 
+local function takeFlagSkill(wu, name)
+  local room = FkTest.room
+  inRoom(function() room:setCurrent(wu) end)
+  skill_test.withSkillRequests(room, P.FLAG, {
+    askToChoice = function(_, who, params)
+      lu.assertEquals(who.id, wu.id)
+      lu.assertTrue(table.contains(params.choices, name))
+      return name
+    end,
+  }, function() preparePhase(wu) end)
+  lu.assertTrue(table.contains(wu:getTableMark("ziqiao_fenghuo_grants-turn"), name))
+end
+
+local function drawPhase(wu)
+  local before = wu:getHandcardNum()
+  inRoom(function()
+    GameEvent.Phase:create(PhaseData:new { who = wu, phase = Player.Draw, reason = "game_rule" }):exec()
+  end)
+  return wu:getHandcardNum() - before
+end
+
+function Testziqiao_em_wu001_sunquan:testZhouyuAndFlagYingziDrawIndependently()
+  local room, wu = FkTest.room, p(2)
+  inRoom(function()
+    skill_test.installDualGenerals(room, wu, {
+      main = "ziqiao_heg__wu005", deputy = "ziqiao_test__wu_2", kingdom = "wu",
+    })
+  end)
+  putFenghuo(p(1), 1)
+  takeFlagSkill(wu, P.YINGZI)
+  lu.assertEquals(drawPhase(wu), 4)
+  local drawCount = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.draw_count_status"
+  lu.assertEquals(inRoom(function() return drawCount.forPlayer(wu) end), 4)
+  inRoom(function() room.logic:trigger(fk.TurnEnd, wu, {}) end)
+  lu.assertEquals(drawPhase(wu), 3)
+end
+
+function Testziqiao_em_wu001_sunquan:testHiddenZhouyuAndFlag()
+  local room, wu = FkTest.room, p(2)
+  inRoom(function()
+    skill_test.installDualGenerals(room, wu, {
+      main = "ziqiao_heg__wu005", deputy = "ziqiao_test__wu_2", kingdom = "wu",
+    })
+    wu:hideGeneral(false)
+  end)
+  putFenghuo(p(1), 1)
+  takeFlagSkill(wu, P.YINGZI)
+  local draws = drawPhase(wu)
+  lu.assertEquals({draws, wu.general}, {3, "anjiang"})
+  inRoom(function() wu:revealGeneral(false) end)
+  lu.assertEquals(drawPhase(wu), 4)
+end
+
+function Testziqiao_em_wu001_sunquan:testFlagKeepsPrelitZhouyuPrivateUntilReveal()
+  local room, wu = FkTest.room, p(2)
+  local same = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
+  local hidden = same.grantInstances(P.YINGZI)[1]
+  inRoom(function()
+    skill_test.installDualGenerals(room, wu, {
+      main = "ziqiao_heg__wu005", deputy = "ziqiao_test__wu_2", kingdom = "wu",
+    })
+    wu:hideGeneral(false)
+    wu:prelightSkill(P.YINGZI, true)
+  end)
+  putFenghuo(p(1), 1)
+  takeFlagSkill(wu, P.YINGZI)
+  inRoom(function()
+    lu.assertTrue(wu:hasShownSkill(P.YINGZI))
+    lu.assertTrue(wu:isFakeSkill(hidden))
+    lu.assertTrue(table.contains(wu.prelighted_skills, Fk.skills[hidden]))
+    local public = room:serialize(p(3)).players[wu.id].skills
+    lu.assertTrue(table.contains(public, P.YINGZI))
+    lu.assertFalse(table.contains(public, hidden))
+  end)
+  local asked = 0
+  skill_test.withSkillRequests(room, hidden, {
+    askToSkillInvoke = function() asked = asked + 1; return false end,
+  }, function() lu.assertEquals(drawPhase(wu), 3) end)
+  lu.assertEquals({ asked, wu.general }, { 1, "anjiang" })
+  inRoom(function()
+    P.expireTemp(room, wu)
+    lu.assertTrue(wu:isFakeSkill(P.YINGZI))
+    lu.assertFalse(wu:hasShownSkill(P.YINGZI))
+    lu.assertTrue(table.contains(wu.prelighted_skills, Fk.skills[P.YINGZI]))
+    lu.assertFalse(wu:isFakeSkill(hidden))
+    P.addTempSkill(room, wu, P.YINGZI)
+  end)
+  skill_test.withSkillRequests(room, hidden, {
+    askToSkillInvoke = function() asked = asked + 1; return true end,
+  }, function() lu.assertEquals(drawPhase(wu), 4) end)
+  lu.assertEquals({ asked, wu.general }, { 2, "ziqiao_heg__wu005" })
+end
+
+function Testziqiao_em_wu001_sunquan:testZhouyuHunshangAndFlagStackOncePerSource()
+  local room, wu = FkTest.room, p(2)
+  inRoom(function()
+    skill_test.installDualGenerals(room, wu, {
+      main = "ziqiao_heg__wu005", deputy = "ziqiao_heg__wu010", kingdom = "wu",
+    })
+    wu.hp = 1
+  end)
+  putFenghuo(p(1), 1)
+  takeFlagSkill(wu, P.YINGZI)
+  inRoom(function() P.addTempSkill(room, wu, P.YINGZI) end)
+  lu.assertEquals(drawPhase(wu), 5)
+  inRoom(function() P.expireTemp(room, wu) end)
+  lu.assertEquals(drawPhase(wu), 4)
+  inRoom(function() room.logic:trigger(fk.TurnEnd, wu, {}) end)
+  lu.assertEquals(drawPhase(wu), 3)
+end
+
+function Testziqiao_em_wu001_sunquan:testLusuAndFlagHaoshiEachGiveHalfOfCurrentHand()
+  local room, wu = FkTest.room, p(2)
+  inRoom(function()
+    skill_test.installDualGenerals(room, wu, {
+      main = "ziqiao_heg__wu014", deputy = "ziqiao_test__wu_2", kingdom = "wu",
+    })
+  end)
+  putFenghuo(p(1), 2)
+  takeFlagSkill(wu, P.HAOSHI)
+  clearCards(wu)
+  for i = 1, 6 do give(wu, "ziqiao__jink", Card.Heart, i) end
+  local counts = {}
+  skill_test.withSkillRequests(room, P.HAOSHI, {
+    askToSkillInvoke = function() return true end,
+    askToChooseCardsAndPlayers = function(_, who, params)
+      table.insert(counts, params.min_card_num)
+      return { params.targets[1] }, { table.unpack(who:getCardIds("h"), 1, params.min_card_num) }
+    end,
+  }, function() drawPhase(wu) end)
+  lu.assertEquals(counts, { 6, 3 })
+  lu.assertEquals(wu:getHandcardNum(), 3)
+end
+
 --- 五张烽火可多选一个不同技能；到期不误删独立来源的同名技能。
 function Testziqiao_em_wu001_sunquan:testFiveFenghuoTwoSkillsKeepIndependentSource()
   local room, lord, wu = FkTest.room, p(1), p(2)

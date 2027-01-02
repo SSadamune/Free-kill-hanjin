@@ -1,5 +1,5 @@
 local H = require "packages.hegemony.util"
-local PublicSkills = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.public_skills"
+local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 local Quan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.quan_common"
 local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
 
@@ -28,7 +28,8 @@ function M.watches(mark)
 end
 
 function M.watchesSkill(name)
-  return table.find(compulsory, function(entry) return entry[1] == name end) ~= nil
+  local root = SameName.canonicalHistoryKey(name)
+  return table.find(compulsory, function(entry) return entry[1] == root end) ~= nil
 end
 
 local function change(effects, source, delta)
@@ -67,8 +68,9 @@ function M.forPlayer(player)
   end
   for _, entry in ipairs(compulsory) do
     local skill, bonus = table.unpack(entry)
-    if PublicSkills.isShown(player, skill) then
-      amount = amount + change(effects, skill, type(bonus) == "function" and bonus(player) or bonus)
+    local count = SameName.shownCount(player, skill)
+    if count > 0 then
+      amount = amount + change(effects, skill, count * (type(bonus) == "function" and bonus(player) or bonus))
     end
   end
   return math.max(0, amount), effects

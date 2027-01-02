@@ -314,6 +314,7 @@ function Testziqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
   local H = require "packages.hegemony.util"
   local hun, ying = "ziqiao__skill_wu010_3", "ziqiao__skill_wu005_1"
   local asked, beforeRemoval, afterRemoval, afterEnd = 0
+  local draws = {}
   local function label()
     local states = require("packages.ziqiao_hanjin.pkg.ziqiao_mode.skill_status").forPlayer(me)
     return table.find(states, function(s) return s.action == "derivedSkills" end)
@@ -326,10 +327,16 @@ function Testziqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
     end,
     on_refresh = function()
       beforeRemoval = me:hasSkill(ying)
+      local data = { n = 2 }
+      room.logic:trigger(fk.DrawNCards, me, data)
+      table.insert(draws, data.n)
       lu.assertEquals(label().value, "英魂 英姿")
       lu.assertEquals(label().skills[2].heading, "英姿（来自自己的〖魂殇〗）")
       H.removeGeneral(me, false)
       afterRemoval = me:hasSkill(ying)
+      data = { n = 2 }
+      room.logic:trigger(fk.DrawNCards, me, data)
+      table.insert(draws, data.n)
       lu.assertEquals(label().value, "英魂 英姿")
     end,
   })
@@ -343,6 +350,7 @@ function Testziqiao_wu010_sunce:testHunshangOutlivesOtherYingziSource()
       lu.assertNil(label())
     end)
   end)
+  lu.assertEquals(draws, { 4, 3 })
   lu.assertEquals({ asked, beforeRemoval, afterRemoval, afterEnd }, { 0, true, true, false })
 end
 

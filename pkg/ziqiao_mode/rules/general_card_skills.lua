@@ -61,6 +61,7 @@ function M.detachSource(room,player,name,source,noTrigger)
   if otherSource(player,skill,source) then
     table.removeOne(list,skill)
     if #list==0 then player.derivative_skills[source]=nil end
+    require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills").syncGrants(player,skill)
     require("packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.derived_skills").prune(player)
   else
     room:handleAddLoseSkills(player,"-"..name,source,false,noTrigger or false)
@@ -174,6 +175,7 @@ end
 
 function M.revealPosition(player, name)
   local sameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
+  if sameName.roleOwnsName(player, name) then return end
   local instancePosition = sameName.revealPosition(player, name)
   if instancePosition ~= nil then return instancePosition end
   local deputy = acquiredRevealPosition(player, name)
@@ -211,6 +213,7 @@ function M.installRevealAdapter()
         end
       end
       local sameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
+      if sameName.roleOwnsName(player, root) then return end
       local deputy = sameName.revealPosition(player, root)
       if deputy == nil then deputy = acquiredRevealPosition(player, root) end
       if deputy ~= nil then

@@ -877,14 +877,29 @@ function Testziqiao_wei_phases:testQingziKeepsNativeAndOtherSourcesOfShensu()
   grantGodSpeed(room, p2(), equip)
   lu.assertTrue(p2():hasSkill(SS))
 
-  -- 另一个来源也授予同名技能；轻辎到期只能移除自己的来源。
+  local same = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
+  local extra = same.grantInstances(SS)[1]
+  lu.assertTrue(p2():hasSkill(extra))
+  -- 弃牌阶段前两份均可发动。第一份跳过该阶段后，另一份不再满足条件。
+  local phase = PhaseData:new { who = p2(), reason = "game_rule", phase = Player.Discard }
   inRoom(function()
-    room:handleAddLoseSkills(p2(), SS, "ziqiao_test_other_god_speed_source", false, true)
-  end)
-  inRoom(function()
+    for _, name in ipairs({ SS, extra }) do
+      local effect = Fk.skills[name]:getSkeleton().effects[1]
+      lu.assertTrue(effect:triggerable(nil, p2(), p2(), phase))
+      phase.skipped = true
+      lu.assertFalse(effect:triggerable(nil, p2(), p2(), phase))
+      phase.skipped = false
+    end
+    -- 再通过直接授技入口取得一份，轻辎到期只撤自己的来源。
+    room:handleAddLoseSkills(p2(), SS, nil, false, true)
+    lu.assertEquals(same.shownCount(p2(), SS), 3)
     room.logic:trigger(fk.TurnEnd, p2(), TurnData:new(p2(), "game_rule", { Player.Start }))
+    lu.assertEquals(same.shownCount(p2(), SS), 2)
+    room:handleAddLoseSkills(p2(), "-" .. SS, nil, false, true)
+    lu.assertEquals(same.shownCount(p2(), SS), 1)
   end)
   lu.assertTrue(p2():hasSkill(SS))
+  lu.assertFalse(p2():hasSkill(extra))
 end
 
 function Testziqiao_wei_phases:testOptionalBoardMoveKeepsCardSelectionCancelable()

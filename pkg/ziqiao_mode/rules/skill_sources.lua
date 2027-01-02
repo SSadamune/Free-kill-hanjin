@@ -46,6 +46,7 @@ function M.install(room)
   if room.ziqiaoSkillSourcesInstalled then return end
   room.ziqiaoSkillSourcesInstalled = true
   local Exchange = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.general_exchange"
+  local Same = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
   local Retinues = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
   local H = require "packages.hegemony.util"
   local class = require "ltk.server.serverplayer"
@@ -102,6 +103,14 @@ function M.install(room)
       if (source or (root and root.attached_equip)) and Modes.inRoom(self.room) then
         Derived.added(self, object, skillObject(source))
       end
+      if object and Same.grantInstances(object.name) and Modes.inRoom(self.room) then
+        local prelit = self:isFakeSkill(object) and table.contains(self.prelighted_skills, object)
+        Same.syncGrants(self, object)
+        -- 预亮令引擎误以为已持有，直接登记来源时没有发出公开获技通知。
+        if prelit and Same.roleOwnsName(self, object.name) and not table.contains(result, object) then
+          self.room:doBroadcastNotify("AddSkill", { self.id, object.name })
+        end
+      end
       return result
     end
 
@@ -122,9 +131,15 @@ function M.install(room)
           if #skills == 0 then self.derivative_skills[origin] = nil end
         end
         Derived.prune(self)
+        Same.syncGrants(self, object)
         return {}
       end
+      local children = self.derivative_skills[object]
       local result = lose(self, skill, resolved)
+      Same.syncGrants(self, object)
+      for _, child in ipairs(children or {}) do
+        if child ~= object then Same.syncGrants(self, child) end
+      end
       Derived.prune(self)
       return result
     end
@@ -162,8 +177,29 @@ function M.install(room)
 
   local handle = room.handleAddLoseSkills
   function room:handleAddLoseSkills(player, names, source, sendlog, noTrigger)
-    if (source and skillObject(source) ~= Fk.skills[M.DIRECT]) or self:getTag("ziqiao_sync_same_name_skills") then
+    local origin = skillObject(source)
+    if (source and (not origin or origin == Fk.skills[Same.GRANT_SOURCE]))
+      or self:getTag("ziqiao_sync_same_name_skills") then
       return handle(self, player, names, source, sendlog, noTrigger)
+    end
+    if origin and origin ~= Fk.skills[M.DIRECT] then
+      local adjusted = {}
+      for _, name in ipairs(type(names) == "string" and names:split("|") or names) do
+        local losing = name:sub(1, 1) == "-"
+        local skill = Fk.skills[losing and name:sub(2) or name]
+        if not skill or not Same.grantInstances(skill.name) then
+          table.insert(adjusted, name)
+        elseif losing and (table.contains(player.player_skills, skill) or grants(player, skill, origin)) then
+          -- 原生失技还会重置失效状态并调用 onLose，不能作用于仍在的原名。
+          player:loseSkill(skill, origin)
+        elseif not losing and player:hasSkill(skill, true, true) then
+          -- 原生入口会跳过已经持有的技能，显式授技仍须登记独立来源。
+          if not table.contains(player.derivative_skills[origin] or {}, skill) then player:addSkill(skill, origin) end
+        else
+          table.insert(adjusted, name)
+        end
+      end
+      return handle(self, player, adjusted, source, sendlog, noTrigger)
     end
     local event = self.logic:getCurrentEvent()
     local cardBatch, departing
@@ -215,6 +251,7 @@ function M.install(room)
         if not staysOnCard and independent then
           -- 只从基础表撤掉离开的牌面来源，同时保留关联技能和失效状态。
           table.removeOne(player.player_skills, skill)
+          Same.syncGrants(player, skill)
         elseif not staysOnCard then
           table.insert(adjusted, name)
         end
@@ -228,6 +265,7 @@ function M.install(room)
             table.insert(adjusted, name)
           elseif not table.contains(player.player_skills, skill) then
             addPrinted(player, skill)
+            Same.syncGrants(player, skill)
           end
         end
       else

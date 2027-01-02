@@ -75,6 +75,75 @@ function Testziqiao_qun_duanchang:testPangDeAndHanSuiEachReduceDistance()
   end)
 end
 
+function Testziqiao_qun_duanchang:testDirectMashuSurvivesLosingPrintedCopy()
+  local room, user, distant = FkTest.room, p(1), p(5)
+  local distance = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.distance_corrections"
+  inRoom(function()
+    local initial = user:distanceTo(distant)
+    install(room, user, PANGDE, "ziqiao_test__qun_2", "qun")
+    room:handleAddLoseSkills(user, S_MASHU, nil, false, true)
+    lu.assertEquals(user:distanceTo(distant), initial - 2)
+    lu.assertEquals(distance.total(user, S_MASHU), -2)
+    lu.assertTrue(Q.loseCardSkill(room, user, false, S_MASHU))
+    lu.assertEquals(user:distanceTo(distant), initial - 1)
+    lu.assertEquals(distance.total(user, S_MASHU), -1)
+    room:handleAddLoseSkills(user, "-" .. S_MASHU, nil, false, true)
+    lu.assertEquals(user:distanceTo(distant), initial)
+  end)
+end
+
+function Testziqiao_qun_duanchang:testTwoRoleGrantsHaveIndependentActiveUses()
+  local room, user = FkTest.room, p(1)
+  local root, source = "ziqiao__skill_wu001_1", "ziqiao__skill_em_wu001_2"
+  local extra = SameName.grantInstances(root)[1]
+  inRoom(function()
+    room.current, user.phase = user, Player.Play
+    room:handleAddLoseSkills(user, root, nil, false, true)
+    room:handleAddLoseSkills(user, root, source, false, true)
+    local skills = room:serialize(p(2)).players[user.id].skills
+    for _, name in ipairs({ root, extra }) do
+      lu.assertTrue(table.contains(skills, name))
+      lu.assertNil(Exchange.skillOwner(user, name))
+      local card = room:printCard("ziqiao__jink", Card.Heart, 2)
+      room:obtainCard(user, card, false, fk.ReasonJustMove)
+      lu.assertTrue(Fk.skills[name]:canUse(user))
+      room:handleUseCardReply(user, FkTest.ReplyUseSkill(name, {}, { card.id }), nil)
+      lu.assertEquals(user:usedSkillTimes(name, Player.HistoryPhase), 1)
+      lu.assertFalse(Fk.skills[name]:canUse(user))
+    end
+    room:invalidateSkill(user, root)
+    room:handleAddLoseSkills(user, "-" .. root, source, false, true)
+    lu.assertFalse(user:hasSkill(root), "撤回另一份不能提前解除失效")
+    room:validateSkill(user, root)
+    lu.assertTrue(user:hasSkill(root))
+    lu.assertFalse(user:hasSkill(extra))
+    local remaining = room:serialize(p(2)).players[user.id].skills
+    lu.assertTrue(table.contains(remaining, root))
+    lu.assertFalse(table.contains(remaining, extra))
+    lu.assertFalse(Fk.skills[root]:canUse(user))
+  end)
+end
+
+function Testziqiao_qun_duanchang:testLosingPrintedSkillDoesNotRefreshUsedGrant()
+  local room, user = FkTest.room, p(1)
+  local root = "ziqiao__skill_wu001_1"
+  local extra = SameName.grantInstances(root)[1]
+  inRoom(function()
+    install(room, user, "ziqiao_heg__wu001", "ziqiao_test__wu_2", "wu")
+    room.current, user.phase = user, Player.Play
+    room:handleAddLoseSkills(user, root, nil, false, true)
+    local card = room:printCard("ziqiao__jink", Card.Heart, 3)
+    room:obtainCard(user, card, false, fk.ReasonJustMove)
+    room:handleUseCardReply(user, FkTest.ReplyUseSkill(extra, {}, { card.id }), nil)
+    lu.assertTrue(Fk.skills[root]:canUse(user))
+    lu.assertTrue(Q.loseCardSkill(room, user, false, root))
+    lu.assertTrue(user:hasSkill(root))
+    lu.assertFalse(user:hasSkill(extra))
+    lu.assertEquals(user:usedSkillTimes(root, Player.HistoryPhase), 1)
+    lu.assertFalse(Fk.skills[root]:canUse(user))
+  end)
+end
+
 function Testziqiao_qun_duanchang:testRepeatedActiveAndTriggerUseIndependentHistory()
   local room, user, victim = FkTest.room, p(1), p(2)
   local zhiheng, jianxiong = "ziqiao__skill_wu001_1", "ziqiao__skill_wei001_1"

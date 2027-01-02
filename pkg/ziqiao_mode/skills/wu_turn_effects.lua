@@ -45,7 +45,7 @@ skill:addEffect("prohibit", {
 -- 好施：DrawNCards 在本次 phase data 上留下事件绑定的 pending 标记；
 -- AfterDrawNCards 由本静态技能完成既定给牌，不依赖好施技能是否仍在。
 -- 不给 pending 使用来源技能名前缀的玩家标记，避免武将交换迁移或跨摸牌阶段泄漏。
-local HAOSHI_PENDING = "__ziqiao_haoshi_pending_player"
+local HAOSHI_PENDING = "__ziqiao_haoshi_pending_count"
 
 local function leastHandOthers(player)
   local others = table.filter(player.room:getPresentPlayers(), function(p)
@@ -65,12 +65,17 @@ skill:addEffect(fk.AfterDrawNCards, {
   global = true,
   is_delay_effect = true,
   can_trigger = function(self, event, target, player, data)
-    return target == player and data ~= nil and data[HAOSHI_PENDING] == player.id
+    return target == player and data ~= nil and (data[HAOSHI_PENDING] or 0) > 0
+  end,
+  trigger_times = function(self, event, target, player, data)
+    if target ~= player or not data then return 0 end
+    return (data[HAOSHI_PENDING] or 0) + (event.invoked_times[self.name] or 0)
   end,
   on_cost = Util.TrueFunc,
   on_use = function(self, event, target, player, data)
     local room = player.room
-    data[HAOSHI_PENDING] = nil
+    -- 每次发动各建立一次交牌，重新检查此时的手牌数和最少手牌角色。
+    data[HAOSHI_PENDING] = data[HAOSHI_PENDING] - 1
     if player.dead or player:isRemoved() then return end
     local hand = player:getCardIds(Player.Hand)
     if #hand <= 5 then return end
