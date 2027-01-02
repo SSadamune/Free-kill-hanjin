@@ -164,6 +164,31 @@ function Testziqiao_buchen_versions:testJuxianReversesRealIndulgenceAfterRetrial
   end)
 end
 
+function Testziqiao_buchen_versions:testQuanjiChecksDiscarderInsteadOfOwner()
+  play("am_weishujin028", function(room, p, owner, other)
+    local stolen, mine, lost = give(room, owner, "slash"), give(room, p, "duel"), give(room, p, "jink")
+    local asked = {}
+    T.withSkillRequests(room, "ziqiao__skill_am_weishujin028_1", {
+      askToChooseCardsAndPlayers = function(_, who, params)
+        lu.assertIs(who, p)
+        local id = params.expand_pile[1]
+        table.insert(asked, id)
+        local dest = id == stolen.id and owner or other
+        lu.assertTrue(table.contains(params.targets, dest))
+        return {dest}, {id}
+      end,
+    }, function()
+      room:throwCard(lost, "test", p, owner)
+      room:throwCard(stolen, "test", owner, p)
+      room:throwCard(mine, "test", p, p)
+    end)
+    lu.assertEquals(asked, {stolen.id, mine.id})
+    lu.assertEquals(owner:getPile("ziqiao_quan"), {stolen.id})
+    lu.assertEquals(other:getPile("ziqiao_quan"), {mine.id})
+    lu.assertEquals(room:getCardArea(lost.id), Card.DiscardPile)
+  end)
+end
+
 function Testziqiao_buchen_versions:testZongziSwitchesActorsAndRestoresController()
   play("am_weishujin028", function(room, p, actor)
     actor.hp = 2

@@ -17,15 +17,21 @@ skill:addEffect(fk.Damaged, {
     end
   end,
 })
+local function discardedBy(player, data)
+  return B.discarded(player.room, table.filter(data, function(move)
+    return move.from ~= nil and move.proposer == player
+  end))
+end
+
 skill:addEffect(fk.AfterCardsMove, {
   can_trigger = function(self, event, target, player, data)
-    return player:hasSkill(skill.name) and #B.discarded(player.room, data, player) > 0
+    return player:hasSkill(skill.name) and #discardedBy(player, data) > 0
       and table.find(player.room:getPresentPlayers(), function(p)
         return p ~= player and not table.contains(player:getTableMark(chosen), p.id)
       end)
   end,
   on_cost = function(self, event, target, player, data)
-    local ids = B.discarded(player.room, data, player)
+    local ids = discardedBy(player, data)
     local targets = table.filter(player.room:getPresentPlayers(), function(p)
       return p ~= player and not table.contains(player:getTableMark(chosen), p.id)
     end)
