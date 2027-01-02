@@ -5,7 +5,7 @@ local skill_test = __dofile("../../../tests/support/skill_test.lua")
 
 local MS = "ziqiao__retinue_skill_mushun"
 local XY = "ziqiao__retinue_skill_xiyuanjun"
-local LOCK = "ziqiao_retinue_xiyuanjun_lock-turn-inhand"
+local LOCK = "@@ziqiao_retinue_xiyuanjun_lock-turn-inhand"
 local DEFAULT_KINGDOMS = { "han", "han", "han", "wei", "wei", "shu", "shu", "wei" }
 
 Testziqiao_han_retinues = {}
@@ -187,6 +187,54 @@ function Testziqiao_han_retinues:testXiyuanjunRevealsLocksAndSourceObtainsAfterD
   lu.assertEquals(Fk:getCardById(card):getMark(LOCK), 0)
 end
 
+function Testziqiao_han_retinues:testXiyuanjunOwnerSeesOnlyLockedCopyUntilTurnEnd()
+  local room = FkTest.room
+  local Ltk = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.client_util"
+  local owner
+  FkTest.runInClient(function() owner = room:getPlayerById(Self.id) end)
+  local actor = owner == p2() and p1() or p2()
+  grant(actor, XY)
+  local cards = setHand(room, owner, { { "ziqiao__jink" }, { "ziqiao__jink" } })
+  local broadcast, log = room.doBroadcastNotify
+  room.doBroadcastNotify = function(self, command, payload, ...)
+    if command == "GameLog" and payload.type == "#ZiqiaoXiyuanjunOpen" then log = payload end
+    return broadcast(self, command, payload, ...)
+  end
+  FkTest.setNextReplies(actor, { FkTest.ReplyChoosePlayer({ owner }) })
+  skill_test.withSkillRequests(room, XY, {
+    askToChooseCard = function() return cards[2] end,
+  }, function()
+    inRoom(function()
+      room.current = actor
+      actor.phase = Player.Play
+      room.logic:trigger(fk.EventPhaseStart, actor, { phase = Player.Play })
+    end)
+  end)
+  room.doBroadcastNotify = broadcast
+  lu.assertEquals(log.card, { cards[2] })
+  lu.assertEquals(log.to, { owner.id })
+  local function label(id)
+    return table.find(Ltk:getCardData(id).mark, function(m) return m.k == LOCK and m.v == 1 end)
+  end
+  FkTest.runInClient(function()
+    local rendered = ClientInstance:parseMsg(log)
+    lu.assertStrContains(rendered, "西园军")
+    lu.assertStrContains(rendered, Fk:getCardById(cards[2], true):toLogString())
+    lu.assertEquals(Fk:translate(LOCK), "西园军")
+    lu.assertNil(label(cards[1]))
+    lu.assertNotNil(label(cards[2]))
+    lu.assertFalse(Self:prohibitResponse(Fk:getCardById(cards[1])))
+    lu.assertTrue(Self:prohibitResponse(Fk:getCardById(cards[2])))
+  end)
+  local marks = inRoom(function() return cbor.decode(room:serialize(owner).card_manager.card_marks) end)
+  lu.assertEquals(marks[cards[2]][LOCK], 1)
+  inRoom(function() room:clearHistory(Player.HistoryTurn) end)
+  FkTest.runInClient(function()
+    lu.assertNil(label(cards[2]))
+    lu.assertFalse(Self:prohibitResponse(Fk:getCardById(cards[2])))
+  end)
+end
+
 function Testziqiao_han_retinues:testXiyuanjunOnlyRevealsMarkedCardInSameTransfer()
   local room = FkTest.room
   local source, receiver = room.players[4], p2()
@@ -205,6 +253,8 @@ function Testziqiao_han_retinues:testXiyuanjunOnlyRevealsMarkedCardInSameTransfe
   lu.assertTrue(p3():cardVisible(cards[1]))
   lu.assertFalse(p3():cardVisible(cards[2]))
   inRoom(function() room:obtainCard(receiver, cards, false, fk.ReasonGive, source) end)
+  lu.assertEquals(Fk:getCardById(cards[1]):getMark(LOCK), 0)
+  lu.assertTrue(p3():cardVisible(cards[1]))
   local assertMoveViews = __dofile("../../../tests/support/move_visibility.lua")
   assertMoveViews(cards[1], Card.PlayerHand, Card.PlayerHand, room.players)
   assertMoveViews(cards[2], Card.PlayerHand, Card.PlayerHand, { source, receiver })

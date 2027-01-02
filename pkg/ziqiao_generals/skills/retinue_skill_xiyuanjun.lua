@@ -16,8 +16,8 @@ local H = require "packages.hegemony.util"
 local R = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.retinue_instances"
 
 local VISIBLE_MARK = Visibility.XIYUAN_OPEN
--- 同时含 "-turn" 与 "-inhand"：回合末清理，牌离开手牌时立即清理。
-local LOCK_MARK = "ziqiao_retinue_xiyuanjun_lock-turn-inhand"
+-- 牌面提示随禁用一起清理。普通转手后仍公开，但新持有者不继承禁用。
+local LOCK_MARK = "@@ziqiao_retinue_xiyuanjun_lock-turn-inhand"
 
 ---@param player ServerPlayer
 ---@param target ServerPlayer
@@ -133,6 +133,10 @@ skill:addEffect(fk.EventPhaseStart, {
     local card = Fk:getCardById(id, true)
     room:setCardMark(card, VISIBLE_MARK, 1)
     room:setCardMark(card, LOCK_MARK, 1)
+    -- 持续公开不触发展示事件。禁止旁观手牌时，旁观战报隐去牌面。
+    local log = { type = "#ZiqiaoXiyuanjunOpen", from = player.id, to = { to.id }, card = { id } }
+    Visibility.notifySeats(room, room.players, "GameLog", log,
+      { type = log.type, from = log.from, to = log.to, card = { -1 } })
   end,
 })
 
@@ -171,6 +175,8 @@ skill:addEffect(fk.Damaged, {
 })
 
 Fk:loadTranslationTable {
+  [LOCK_MARK] = "西园军",
+  ["#ZiqiaoXiyuanjunOpen"] = "%from 发动〖西园军〗，%to 的手牌 %card 本回合公开，%to 不能使用或打出此牌",
   ["ziqiao__retinue_skill_xiyuanjun"] = "西园军",
   [":ziqiao__retinue_skill_xiyuanjun"] = "与你势力相同的角色出牌阶段开始时，你可以选择一名角色的一张手牌，本回合此牌对所有角色可见且其不能使用或打出之，其受到伤害后来源获得之。",
   ["#ziqiao__retinue_skill_xiyuanjun-invoke"] = "西园军：你可以选择一名角色的一张手牌",

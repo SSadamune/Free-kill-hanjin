@@ -138,6 +138,7 @@ GraphicsBox {
                 required property int modelData
                 objectName: "ziqiaoSelectCard-" + modelData
                 autoBack: false
+                markVisible: known
                 dataModel: Ltk.createCardModel(modelData, {
                   known: root.visibility[modelData] === undefined || !!root.visibility[modelData],
                   virtName: root.kind === "board"
