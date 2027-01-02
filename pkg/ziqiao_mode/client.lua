@@ -869,8 +869,7 @@ local function isZiqiaoMode()
   return Modes.inRoom(Fk:currentRoom())
 end
 
--- 国战包可以引用未安装的扩展技能。原生详情会直接读取技能骨架，
--- 所以在调用前检查武将列出的技能和原生详情展示的两层相关技能。
+-- 国战包可以引用未安装的扩展技能。详情展示两层相关技能，技能名查询只解引用第一层。
 local function missingDetailSkill(name, depth)
   local skel = Fk.skill_skels[name]
   if not skel then return true end
@@ -880,6 +879,41 @@ local function missingDetailSkill(name, depth)
     end
   end
   return false
+end
+
+-- 搜索、技能筛选和详情页的配音列表都直接调用武将牌的方法，不经过 getGeneralDetail。
+-- 0.5.28 展开第二层时假定第一层技能已注册。只在客户端遇到这个缺口时补齐可用列表。
+local getSkillNameList = General.getSkillNameList
+local function missingFirstRelated(entry)
+  local name, related = entry[1], entry[2]
+  return not related and Fk.skill_skels[name] and missingDetailSkill(name, 1)
+end
+
+function General:getSkillNameList(includeLord, includeRelated)
+  if not includeRelated or Fk:currentRoom() ~= ClientInstance or not table.find(self.all_skills, missingFirstRelated) then
+    return getSkillNameList(self, includeLord, includeRelated)
+  end
+
+  local names = {}
+  local function addRegistered(ids)
+    for _, id in ipairs(ids) do
+      if Fk.skill_skels[id] then table.insertIfNeed(names, id) end
+    end
+  end
+  -- 主公技取舍和主技能顺序仍由原方法决定。先列同层，再展开下一层。
+  for _, name in ipairs(getSkillNameList(self, includeLord, false)) do
+    table.insertIfNeed(names, name)
+    local skel = Fk.skill_skels[name]
+    if skel then
+      addRegistered(skel.related_skills)
+      for _, id in ipairs(skel.related_skills) do
+        local related = Fk.skill_skels[id]
+        if related then addRegistered(related.related_skills) end
+      end
+    end
+  end
+  addRegistered(self.related_other_skills)
+  return names
 end
 
 -- 仅缺技能的武将按 v0.5.28 的详情结构组装。不要临时改写注册表或武将牌。

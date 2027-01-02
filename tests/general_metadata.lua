@@ -50,6 +50,29 @@ local function search(criteria, candidates)
   return result
 end
 
+function Testziqiao_general_metadata:testCatalogSearchWithMissingRelatedSkill()
+  local matches = LtkUI:searchAllGenerals("乔")
+  lu.assertTrue(table.contains(matches, "ziqiao_heg__wu006"))
+  lu.assertTrue(table.contains(matches, "ziqiao_heg__wu011"))
+  -- 外置核心还搜索技能名。不能因为缺少〖飞影〗就跳过曹洪或整个分包。
+  if UsingNewCore then
+    lu.assertTrue(table.contains(LtkUI:searchAllGenerals("鹤翼"), "nos_heg__caohong"))
+    lu.assertTrue(table.contains(LtkUI:searchGenerals("hegemony_nos", "NOS_HEG__HEYI"), "nos_heg__caohong"))
+  end
+end
+
+function Testziqiao_general_metadata:testCatalogSkillFiltersWithMissingRelatedSkill()
+  local id = "nos_heg__caohong"
+  local hong = Fk.generals[id]
+  lu.assertEquals(hong:getSkillNameList(true, true), { "nos_heg__huyuan", "nos_heg__heyi" })
+  lu.assertEquals(search({ skillName = "鹤翼", skillDesc = "同一队列" }, { id, "caocao" }), { id })
+  lu.assertEquals(search({ skillName = "feiying" }, { id }), {})
+  lu.assertEquals(Fk.skill_skels.nos_heg__heyi.related_skills, { "feiying" })
+  -- 同一技能引用的第一项缺失，仍可按后续已注册的相关技能查到武将。
+  local duo = "ol_heg__zhanghuyuechen"
+  lu.assertEquals(search({ skillName = "nos__xiaoguo" }, { duo }), { duo })
+end
+
 function Testziqiao_general_metadata:testSearchIllustrationCredits()
   for id, info in pairs(credits) do
     for _, face in ipairs({ info.normal, info.guest }) do
