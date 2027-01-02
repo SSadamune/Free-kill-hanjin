@@ -38,6 +38,27 @@ function Testziqiao_general_metadata:testMissingRelatedSkillKeepsParent()
   lu.assertEquals(Fk.skill_skels.nos_heg__heyi.related_skills, { "feiying" })
 end
 
+function Testziqiao_general_metadata:testCatalogSourceSkipsMissingSkills()
+  -- 内置核心的源码页对每个名字直接读取 Fk.skill_skels[name].file_path。
+  local pack = Package:new("ziqiao_test_catalog")
+  local direct = General:new(pack, "ziqiao_test__direct", "wei", 4)
+  direct:addRelatedSkill("feiying")
+  direct:addRelatedSkill("nos_heg__huyuan")
+  lu.assertEquals(direct:getSkillNameList(true, true), { "nos_heg__huyuan" })
+  lu.assertEquals(direct.related_other_skills, { "feiying", "nos_heg__huyuan" })
+
+  -- 模拟第一层〖鹤翼〗存在，但它引用的第二层〖飞影〗未安装。
+  local nested = General:new(pack, "ziqiao_test__nested", "wei", 4)
+  nested:addSkill("nos_heg__huyuan")
+  local parent = Fk.skill_skels.nos_heg__huyuan
+  local original = parent.related_skills
+  parent.related_skills = { "nos_heg__heyi" }
+  local ok, names = pcall(nested.getSkillNameList, nested, true, true)
+  parent.related_skills = original
+  lu.assertTrue(ok, tostring(names))
+  lu.assertEquals(names, { "nos_heg__huyuan", "nos_heg__heyi" })
+end
+
 local function search(criteria, candidates)
   local filter = {
     name = "", title = "", headnote = "", endnote = "", kingdoms = {}, maxHps = {}, hps = {},
