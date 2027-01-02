@@ -25,6 +25,10 @@ function M.watchesSkill(name)
   return types[name] ~= nil
 end
 
+function M.kind(name)
+  return types[name]
+end
+
 function M.sync(room)
   if not Modes.inRoom(room) then return end
   for _, player in ipairs(room.players) do
@@ -49,27 +53,29 @@ function M.sync(room)
   end
 end
 
-local function canRecruit(room, player)
-  if player.dead or player:isRemoved() or player.kingdom == "unknown" or player.kingdom == "wild" then
+local function canRecruit(room, player, kingdom)
+  kingdom = kingdom or player.kingdom
+  if player.dead or player:isRemoved() or kingdom == "unknown" or kingdom == "wild" then
     return false
   end
   -- 首次明置的势力人数含死亡和暂时移出的角色。十人局第五人起转野。
   local count = 0
   local limit = #room.players == 10 and 4 or #room.players // 2
   for _, other in ipairs(room.players) do
-    if other.kingdom == player.kingdom then count = count + 1 end
+    if other == player or other.kingdom == kingdom then count = count + 1 end
   end
   return count < limit
 end
 
 -- 每次从发动者沿当前座次重新寻找，亮将引起的移出、死亡或势力变化即时生效。
-local function candidate(player, kind, step)
+local function candidate(player, kind, step, compare)
+  compare = compare or H.compareKingdomWith
   local other = step(player)
   if kind == "siege" then
-    if not H.compareKingdomWith(player, other, true) then return end
+    if not compare(player, other, true) then return end
     other = step(other)
   else
-    while other ~= player and H.compareKingdomWith(player, other) do
+    while other ~= player and compare(player, other) do
       other = step(other)
     end
   end
@@ -81,14 +87,20 @@ local directions = {
   function(p) return p:getLastAlive() end,
 }
 
+-- 明置前只预演公开座次与人数，不探查受邀者的暗置武将牌。
+function M.hasCandidate(room, player, kind, kingdom, compare)
+  return canRecruit(room, player, kingdom) and
+    (candidate(player, kind, directions[1], compare) or candidate(player, kind, directions[2], compare)) ~= nil
+end
+
 -- 点击前后两端共用的公开查询，全暗角色选了哪两张将牌不影响按钮。
 function M.choices(room, player)
   local choices = {}
-  if room.current ~= player or player.phase ~= Player.Play or not canRecruit(room, player) then return choices end
+  if room.current ~= player or player.phase ~= Player.Play then return choices end
   for _, source in ipairs(player:getTableMark(sourcesMark)) do
     local kind = types[source]
     if player:hasShownSkill(source) and not table.contains(choices, kind)
-      and (candidate(player, kind, directions[1]) or candidate(player, kind, directions[2])) then
+      and M.hasCandidate(room, player, kind) then
       table.insert(choices, kind)
     end
   end

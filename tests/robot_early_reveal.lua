@@ -1,0 +1,217 @@
+local support = __dofile("../../../tests/support/hegemony.lua")
+local fixture = __dofile("../../../tests/support/skill_test.lua")
+local Ascension = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.ascension"
+local Array = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.array_summon"
+local C = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.commander_retinue"
+local SP = require "packages.ziqiao_hanjin.pkg.ziqiao_sp.common"
+local H = require "packages.hegemony.util"
+
+Testziqiao_robot_early_reveal = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
+local suite = Testziqiao_robot_early_reveal
+local prefix = "ziqiao_heg__"
+
+local function hide(room, p, main, deputy, kingdom)
+  fixture.installDualGenerals(room, p, {main = prefix .. main, deputy = prefix .. deputy, kingdom = kingdom})
+  p:hideGeneral(true)
+  p:hideGeneral(false)
+  room:setPlayerProperty(p, "kingdom", "unknown")
+  for _, name in ipairs({"HalfMaxHpLeft", "CompanionEffect", "__heg_wild"}) do room:setPlayerMark(p, name, 0) end
+  p.serverplayer:setState(fk.Player_Robot)
+end
+
+local function scenario(kingdom, main, deputy, fn)
+  local ok, err
+  FkTest.runInRoom(function()
+    ok, err = xpcall(function()
+      local room = FkTest.room
+      fixture.installBlankGenerals(room, {kingdom, kingdom, "shu", "qun", "jin", "han", "shu", "qun"})
+      local p = room.players[1]
+      for _, q in ipairs(room.players) do
+        q.ai.personalityAxes = nil
+        q:throwAllCards("hej")
+      end
+      room.current = p
+      room:setPlayerProperty(p, "phase", Player.Play)
+      hide(room, p, main, deputy, kingdom)
+      room:setTag("TheFirstToShowRewarded", room.players[3].id)
+      C.reset(room)
+      fn(room, p, room.players[2])
+    end, debug.traceback)
+  end)
+  assert(ok, err or "Early reveal scenario did not finish")
+end
+
+function suite:testEmptyZhuzhiEnablesAlliedWeaponAndKeepsLiuliHidden()
+  scenario("wu", "wu037", "wu006", function(room, p, ally)
+    room:setPlayerMark(p, "HalfMaxHpLeft", 1)
+    room:moveCardIntoEquip(ally, room:printCard("ziqiao__kylin_bow", Card.Spade, 5).id, "test", true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(p.general, prefix .. "wu037")
+    lu.assertEquals(p.deputyGeneral, "anjiang")
+    lu.assertEquals(p.kingdom, "wu")
+    local _, slash = SP.anguoEffectsFor(room, ally, false)
+    lu.assertEquals(slash, 1)
+  end)
+end
+
+function suite:testZhuzhiAnnouncesBeforeFirstAlliedEquipment()
+  scenario("wu", "wu006", "wu037", function(room, p, ally)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "d")
+    room:moveCardIntoEquip(ally, room:printCard("ziqiao__eight_diagram", Card.Spade, 2).id, "test", true)
+    local _, _, limit = SP.anguoEffectsFor(room, ally, false)
+    lu.assertEquals(limit, 2)
+    lu.assertEquals(p.general, "anjiang")
+  end)
+end
+
+function suite:testZhuzhiCanLeadAnUnrevealedTable()
+  scenario("wu", "wu037", "wu006", function(room, p)
+    for i = 2, #room.players do
+      local other = room.players[i]
+      other:hideGeneral(true)
+      other:hideGeneral(false)
+      room:setPlayerProperty(other, "kingdom", "unknown")
+    end
+    room:setTag("TheFirstToShowRewarded", nil)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(room:getTag("TheFirstToShowRewarded"), p.id)
+    lu.assertEquals(p.deputyGeneral, "anjiang")
+  end)
+end
+
+function suite:testZhuzhiWaitsWhenAloneAndUnequipped()
+  scenario("wu", "wu037", "wu006", function(room, p, ally)
+    room:setPlayerProperty(ally, "kingdom", "wei")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    lu.assertEquals(p.general, "anjiang")
+  end)
+end
+
+function suite:testPingyuRequiresDeputyAndJink()
+  scenario("wei", "wei003", "wei032", function(room, p)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:obtainCard(p, room:printCard("ziqiao__jink", Card.Heart, 2), true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "d")
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_wei032_3"))
+  end)
+end
+
+function suite:testMainGuohuaiDoesNotOfferPingyu()
+  scenario("wei", "wei032", "wei003", function(room, p)
+    room:obtainCard(p, room:printCard("ziqiao__jink", Card.Heart, 2), true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+  end)
+end
+
+function suite:testBothSupportSlotsUseTheSecondNativeQuestion()
+  scenario("wu", "wu037", "wu022", function(room, p)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "md")
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_wu037_1"))
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_wu022_1"))
+  end)
+end
+
+function suite:testPlayCardRevealsTheRightCompulsorySlot()
+  scenario("wu", "wu006", "wu037", function(room, p)
+    p:revealGeneral(false)
+    room:setPlayerMark(p, MarkEnum.RevealProhibited, {"d"})
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:setPlayerMark(p, MarkEnum.RevealProhibited, 0)
+    room:obtainCard(p, room:printCard("ziqiao__eight_diagram", Card.Spade, 2), true)
+    local reply = Request:new(p, "PlayCard"):getResult(p)
+    lu.assertEquals(reply.card.skill, "reveal_skill&")
+    lu.assertEquals(reply.interaction_data, "revealDeputy:::" .. prefix .. "wu037")
+    room:handleUseCardReply(p, reply)
+    lu.assertEquals(p.deputyGeneral, prefix .. "wu037")
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_wu037_1"))
+  end)
+end
+
+function suite:testNoTeamBonusForOverflow()
+  scenario("wu", "wu037", "wu006", function(room, p)
+    for i = 3, 5 do room:setPlayerProperty(room.players[i], "kingdom", "wu") end
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    lu.assertEquals(p.kingdom, "unknown")
+  end)
+end
+
+function suite:testCommanderConvertsAnExistingBlankButDoesNotRevalueItsUnit()
+  scenario("wei", "wei004", "wei003", function(room, p, ally)
+    room:setDeputyGeneral(ally, "blank_shibing")
+    room:setPlayerMark(ally, "__heg_deputy", "blank_shibing")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(ally.deputyGeneral, prefix .. "retinue_bingzhou_langqi")
+    p:hideGeneral(false)
+    lu.assertEquals(C.availableRetinues(room, "wei"), {ally.deputyGeneral})
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+  end)
+end
+
+function suite:testLimitedAbilitySurvivesTakenUnit()
+  scenario("wei", "wei011", "wei003", function(room, p, ally)
+    local name = prefix .. "wei011"
+    room:setTag(C.USED_RETINUE_TAG, { [prefix .. "retinue_niujin"] = ally.id })
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(C.availableRetinues(room, "wei"), {})
+    lu.assertTrue(C.sourceAuthorizedFor(room, C.source(room, name), ally))
+    p:hideGeneral(false)
+    room:setTag(C.USED_ABILITY_TAG, { [name] = p.id })
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+  end)
+end
+
+function suite:testSpentAbilityStillOffersTheUntakenUnit()
+  scenario("wei", "wei011", "wei003", function(room, p, ally)
+    room:setTag(C.USED_ABILITY_TAG, { [prefix .. "wei011"] = p.id })
+    room:setDeputyGeneral(ally, "blank_shibing")
+    room:setPlayerMark(ally, "__heg_deputy", "blank_shibing")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(ally.deputyGeneral, prefix .. "retinue_niujin")
+    lu.assertFalse(C.sourceAuthorizedFor(room, C.source(room, prefix .. "wei011"), p))
+  end)
+end
+
+function suite:testDisabledUnitCannotMotivateReveal()
+  support.clearRoom()
+  support.createRoom {mode = "ziqiao_heg_mode", realSelection = true,
+    settings = {disabledGenerals = {prefix .. "retinue_niujin"}}}
+  scenario("wei", "wei011", "wei003", function(room, p)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+  end)
+end
+
+function suite:testSiegeRequiresAllyOnFarSideOfEnemy()
+  scenario("wu", "wu017", "wu006", function(room, p, ally)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:setPlayerProperty(room.players[7], "kingdom", "wu")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertTrue(H.inSiegeRelation(p, room.players[7], room.players[8]))
+  end)
+end
+
+function suite:testRevealRecruitAndSelectSupportInsteadOfOrdinaryDeputy()
+  scenario("wei", "wei018", "wei003", function(room, p, ally)
+    hide(room, ally, "wei059", "wei003", "wei")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(Array.choices(room, p), {"formation"})
+    -- 召唤期间的 GeneralRevealed 在所属出牌阶段内的用牌事件退出时结算。
+    local phase = GameEvent.Phase:create(PhaseData:new {who = p, phase = Player.Play, reason = "game_rule"})
+    local used
+    function phase:main()
+      local reply = Request:new(p, "PlayCard"):getResult(p)
+      used = reply.card.skill
+      room:handleUseCardReply(p, reply)
+    end
+    phase:exec()
+    lu.assertEquals(used, Array.skill)
+    lu.assertEquals(ally.general, prefix .. "wei059")
+    lu.assertEquals(ally.deputyGeneral, "anjiang")
+    lu.assertTrue(H.inFormationRelation(p, ally))
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_wei018_2"))
+    lu.assertTrue(table.contains(H.getFormationRelation(p), ally))
+    lu.assertTrue(ally:hasSkill("ziqiao__feiying"), "队友明置后应立即获得飞影")
+    lu.assertEquals(room.players[3]:distanceTo(ally), 2)
+  end)
+end
+
+return { name = "ziqiao_robot_early_reveal" }

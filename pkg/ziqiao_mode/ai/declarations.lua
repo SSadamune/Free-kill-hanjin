@@ -23,6 +23,15 @@ local stages = {[wuku] = "draw", [taoluan] = "draw", [botong] = "setup", [wuhuo]
 -- RoomScene creates buttons only for getAllSkills(). Hidden generals keep
 -- their own buttons in _manually_fake_skills. Register only on this request,
 -- without granting the skill or changing the player's prelight state.
+function M.prepareButton(ai, name)
+  local handler = ai.handler
+  local scene = handler.scene
+  if not scene:getAllItems("SkillButton")[name] and handler:skillButtonValidity(name) then
+    scene:addItem(require("ui_emu.common").SkillButton:new(scene, name))
+    scene:update("SkillButton", name, {enabled = true})
+  end
+end
+
 function M.prepare(ai, active)
   local handler = ai.handler
   if not handler or not handler.scene or not handler.skillButtonValidity then return end
@@ -32,10 +41,8 @@ function M.prepare(ai, active)
     local root = SameName.canonicalHistoryKey(name)
     if (stages[root] or active and active[root]) and not scene:getAllItems("SkillButton")[name]
       and p:isFakeSkill(skill) and skill:isEffectable(p)
-      and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.reactive_reveal").canReveal(p, skill)
-      and handler:skillButtonValidity(name) then
-      scene:addItem(require("ui_emu.common").SkillButton:new(scene, name))
-      scene:update("SkillButton", name, {enabled = true})
+      and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.reactive_reveal").canReveal(p, skill) then
+      M.prepareButton(ai, name)
     end
   end
 end

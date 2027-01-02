@@ -29,6 +29,7 @@ local Hidden = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.hidden_targets
 local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
 local LordFlags = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.lord_flags"
 local AttackProtection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.attack_protection"
+local EarlyReveal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.early_reveal"
 local SpPlay = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_play"
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
@@ -100,6 +101,8 @@ local function choosePlay(self)
     if reply ~= nil then return reply end
   end
   local p = self.player
+  local reveal = EarlyReveal.play(self)
+  if reveal then return reveal end
   if p:getHandcardNum() == p.maxHp + 1 and p:usedCardTimes("slash", Player.HistoryPhase) == 0
     and table.find(self.room:getOtherPlayers(p), function(to)
       local name = "ziqiao__skill_han061_1"

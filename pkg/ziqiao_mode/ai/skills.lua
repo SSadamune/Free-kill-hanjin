@@ -54,6 +54,7 @@ local StandardRetinue = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.stand
 local Cooperation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cooperation"
 local Followups = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cooperation_followups"
 local ArraySummon = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.array_summon"
+local EarlyReveal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.early_reveal"
 local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_play"
 local LimitedTrigger = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_trigger"
@@ -1000,6 +1001,7 @@ end
 
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
+  if prompt == "#HegRevealGenerals" then ai.alsoReveal = nil end
   if skillName == "ziqiao__tianxia_fenshilu" then return WildLord.choice(ai, choices) end
   local fields = (prompt or ""):split(":")
   local decision = Miaoxian.choice(ai, skillName, choices, fields)
@@ -1022,10 +1024,13 @@ function M.choice(ai, data)
     return table.contains(choices, pick) and { pick } or {}
   end
   if prompt == "#HegRevealGenerals" or prompt == "#ZiqiaoTurnRevealAlso" then
+    if skillName == "heg_rule" and prompt == "#ZiqiaoTurnRevealAlso" and ai.alsoReveal then
+      return {EarlyReveal.turn(ai, choices, true)}
+    end
     local reveal = AttackProtection.reveal(ai, choices, prompt == "#ZiqiaoTurnRevealAlso")
     if reveal then return { reveal } end
     if skillName == "heg_rule" then
-      local plan = LordFlags.turnReveal(ai, choices)
+      local plan = EarlyReveal.turn(ai, choices, prompt == "#ZiqiaoTurnRevealAlso", LordFlags.turnReveal(ai, choices))
       if plan then return { plan } end
     end
   end
@@ -1057,7 +1062,7 @@ function M.choice(ai, data)
       end
     end
   end
-  local pick = ArraySummon.choice(ai, skillName, choices)
+  local pick = ArraySummon.choice(ai, skillName, choices, fields, EarlyReveal.respond)
     or ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
     or ZonghengTriggers.choice(ai, skillName, choices, fields)
     or Buchen.choice(ai, skillName, choices, fields[1])

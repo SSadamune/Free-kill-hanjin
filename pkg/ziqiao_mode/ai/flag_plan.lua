@@ -334,7 +334,7 @@ function M.turnReveal(ai, choices)
       if score > net then net, best = score, option end
     end
   end
-  if relevant then return best end
+  if relevant then return best, net, wait end
 end
 
 function M.dushi(ai)

@@ -155,7 +155,7 @@ end
 ---@param player ServerPlayer
 ---@param isDeputy boolean?
 ---@return string[]
-local function revealOptions(room, player, isDeputy)
+function M.revealOptions(room, player, isDeputy)
   local stored = M.options(room, player) or {}
   local allowed = {}
   for _, kingdom in ipairs(stored) do allowed[kingdom] = true end
@@ -297,7 +297,7 @@ function M.prepareReveal(player, isDeputy)
   if player.dead or player.tag.ziqiao_deferred_revealing_both then
     slot = nil
   end
-  local legal = revealOptions(room, player, slot)
+  local legal = M.revealOptions(room, player, slot)
   if #legal == 0 then
     M.clear(room, player)
     return

@@ -79,6 +79,7 @@
     "timeout_seconds": 750,
     "suites": [
       "robot_ai",
+      "robot_early_reveal",
       "robot_skill_decisions",
       "robot_wild",
       "robot_hand_overflow",
