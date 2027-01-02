@@ -105,7 +105,7 @@ skill:addEffect(fk.EventPhaseStart, {
 
 Fk:loadTranslationTable {
   ["#ziqiao__skill_shu068_2-invoke"] = "罪论：是否观看牌堆顶三张牌并依次决定是否使用？",
-  ["#ziqiao__skill_shu068_2-view"] = "罪论：牌堆顶的三张牌",
+  ["#ziqiao__skill_shu068_2-view"] = "罪论：最左为牌堆顶，从左到右依次决定是否使用",
   ["#ziqiao__skill_shu068_2-use"] = "罪论：你可以按顺序使用此牌",
   ["#ziqiao__skill_shu068_2-discard"] = "罪论：你需要弃置 %arg 张牌",
 }

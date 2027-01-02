@@ -63,7 +63,7 @@ function M.run(player, name, count, shown)
   local function remaining(id) return room:getCardArea(id) == Card.Processing end
   cards = table.filter(cards, remaining)
   if #cards == 0 then return end
-  local result = room:askToGuanxing(player, { cards = cards, skill_name = name, skip = true })
+  local result = Scry.ask(room, player, { cards = cards, skill_name = name, skip = true })
   local top, bottom = result.top or {}, result.bottom or {}
   if not validOrder(top, bottom, cards) then top, bottom = cards, {} end
   local take, put = choose(player, name, top, bottom, shown)
@@ -98,7 +98,7 @@ end
 
 Fk:loadTranslationTable {
   [selector] = "推演",
-  ["#ziqiao-tuiyan-swap"] = "推演：可以各选择一张卜算牌和手牌交换，取消则保留排列",
-  ["#ziqiao-qirang-swap"] = "祈禳：选择一张卜算牌，与展示的牌交换",
+  ["#ziqiao-tuiyan-swap"] = "推演：可用一张手牌交换一张卜算牌，取消则保留排列（" .. Scry.direction .. "）",
+  ["#ziqiao-qirang-swap"] = "祈禳：选择一张卜算牌与展示牌交换（" .. Scry.direction .. "）",
 }
 return M

@@ -229,7 +229,7 @@ register("recover", "回复", "选择一名角色，令其回复任意点体力"
 register("scry", "卜算", "卜算任意值", {
   number = true, deck = true,
   run = function(room, player, data, name)
-    room:askToGuanxing(player, { cards = Scry.cards(room, player, data), skill_name = name })
+    Scry.ask(room, player, { cards = Scry.cards(room, player, data), skill_name = name })
   end,
 })
 register("draw", "抽牌", "抽任意张牌", {

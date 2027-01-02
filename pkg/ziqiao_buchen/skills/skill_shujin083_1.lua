@@ -11,7 +11,7 @@ skill:addEffect(fk.EventPhaseStart, {
   end,
   on_use = function(self, event, target, p)
     local room = p.room
-    local result = room:askToGuanxing(p, { cards = Scry.cards(room, p, 4), skill_name = skill.name })
+    local result = Scry.ask(room, p, { cards = Scry.cards(room, p, 4), skill_name = skill.name })
     local bottom = result.bottom or result[2] or {}
     if #bottom == 0 then return end
     room:showCards(bottom, p)

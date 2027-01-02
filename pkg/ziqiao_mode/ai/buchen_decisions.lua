@@ -547,7 +547,7 @@ function M.arrange(ai, data)
     return (friendly and 1 or -1) * Cost.value(ai, id)
   end
   table.sort(ids, function(a, b) return rank(a) > rank(b) end)
-  if order then return {ids, {}} end
+  if order then return {ids} end
   local top = {}
   while #ids > 0 and #top < data.capacities[2] and rank(ids[1]) > (friendly and 3 or -3) do
     table.insert(top, table.remove(ids, 1))

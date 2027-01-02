@@ -976,4 +976,29 @@ function suite:testYujueHidesMoreValuableVisibleGeneral()
   end)
 end
 
+function suite:testKanzhenReturnsOneOrderedRowBeforeFeast()
+  scenario(function(room, bot)
+    local name = "ziqiao__skill_qunhan030_1"
+    room:handleAddLoseSkills(bot, name, nil, false, true)
+    local jink = give(room, bot, "ziqiao__jink")
+    local slash = give(room, bot, "ziqiao__slash")
+    local order, before
+    fixture.withSkillRequests(room, name, {
+      askToArrangeCards = function(self, who, params, original)
+        order = original(self, who, params)
+        return order
+      end,
+      askToUseVirtualCard = function(self, who, params, original)
+        before = self:getNCards(2)
+        return original(self, who, params)
+      end,
+    }, function()
+      room:handleUseCardReply(bot, FkTest.ReplyUseSkill(name, {}, {}))
+    end)
+    lu.assertEquals(order, {{slash.id, jink.id}})
+    lu.assertEquals(before, order[1])
+    lu.assertEquals(bot:usedSkillTimes(name, Player.HistoryPhase), 1)
+  end)
+end
+
 return {name = "ziqiao_robot_skill_decisions"}

@@ -29,7 +29,7 @@ skill:addEffect(fk.GeneralRevealed, {
     local n = 0
     for _ in pairs(H.getKingdomPlayersNum(room)) do n = n + 1 end
     if n > 0 then
-      room:askToGuanxing(p, { cards = Scry.cards(room, p, n), skill_name = skill.name })
+      Scry.ask(room, p, { cards = Scry.cards(room, p, n), skill_name = skill.name })
       p:drawCards(n, skill.name)
     end
     if
