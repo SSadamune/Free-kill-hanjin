@@ -208,8 +208,7 @@ Room {
   function decorateArrangeCards() {
     const model = popupItem?.dataModel;
     if (typeof model?.prompt === "string" && model.prompt.startsWith("#ziqiao-yunzhuan:")) {
-      // 〖运转〗走原生选牌框，只显示实体牌标记，不添加按牌名判重的竖排字。
-      showQianMarks(popupItem);
+      showQianTips(popupItem, qianCardsForDisplay(Lua.selfPlayer.id));
       return;
     }
     if (!model || !model.origCards) return;
@@ -217,10 +216,21 @@ Room {
     for (const key in dict) ziqiaoDecorateCard(dict[key]);
   }
 
-  function showQianMarks(item) {
+  function qianCardsForDisplay(holderId) {
+    const cards = JSON.parse(Lua.ev(`json.encode(ClientInstance:qianCardsForDisplay(${holderId}))`));
+    return Array.from(cards, card => ({
+      id: card.id,
+      cardTip: card.shown ? [{ type: "warning", content: "展示过" }] : [],
+    }));
+  }
+
+  // 只给〖运转〗的原生牌面加提示，保留选牌框对 selectable 的控制。
+  function showQianTips(item, cards) {
     for (const child of item.children) {
-      if (child instanceof LtkComponents.CardItem) child.markVisible = true;
-      else showQianMarks(child);
+      if (child instanceof LtkComponents.CardItem) {
+        const card = cards.find(entry => entry.id === child.dataModel.cardId);
+        child.dataModel.cardTip = child.known && card ? card.cardTip : [];
+      } else showQianTips(child, cards);
     }
   }
 
@@ -618,7 +628,7 @@ Room {
               room.skillStatusRevision;
               panel.statusRevision;
               if (photo.playerid !== holderId) return [];
-              return Array.from(JSON.parse(Lua.ev(`json.encode(ClientInstance:qianCardsForDisplay(${holderId}))`)));
+              return room.qianCardsForDisplay(holderId);
             }),
           });
         } else if (entry.action === "pojun") {
@@ -867,8 +877,6 @@ Room {
   // 原生 SetCardMark 更新手牌和处理区。装备槽有自己的 CardModel。
   function setCardMark(sender, data) {
     const [id, mark, value] = data;
-    if (mark === "@@ziqiao_qiuqian-turn" && room.infoPopup.item instanceof QianPile)
-      room.requestSkillStatusRefresh();
     // 卜算等私密结算会把牌临时放进处理区。处理区中的牌在本次移动里只
     // 对卜算者可见，不能因为一次标记更新就让 refreshData() 按“区域”
     // 重算 known，否则会把暗牌牌面刷成公开。标记照常更新，牌面数据也

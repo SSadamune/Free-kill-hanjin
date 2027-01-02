@@ -53,12 +53,18 @@ def setup(engine, folder, runtime, core, archive):
     ltk = folder / "LunarLtk/Ltk.qml"
     lua = folder / "Fk/Lua.qml"
     lua.write_text(lua.read_text(encoding="utf8").replace(
-        "return text;", 'return text === "@@ziqiao_qiuqian-turn" ? "本回合已展示" : text;'), encoding="utf8")
+        "QtObject {", """QtObject {
+          property var selfPlayer: ({id:42})
+          property bool seen: true
+          function ev(expr) {
+            if (expr !== "json.encode(ClientInstance:qianCardsForDisplay(42))") return "[]";
+            return JSON.stringify([{id:1, shown:seen}, {id:2, shown:seen}, {id:3, shown:false}]);
+          }
+        """), encoding="utf8")
     ltk.write_text(ltk.read_text(encoding="utf8").replace(
         "property var cards: ({})", """function processPrompt(s) {return s}
         property var cards: ({
-          1: {name:"fire_slash", marks:[{origName:"@@ziqiao_qiuqian-turn",name:"本回合已展示",value:""}]},
-          2: {name:"thunder_slash"}, 3: {name:"jink"}
+          1: {name:"fire_slash"}, 2: {name:"thunder_slash"}, 3: {name:"jink"}
         })"""), encoding="utf8")
     (folder / "QianPile.qml").write_text(extension("QianPile"), encoding="utf8")
     room = extension("ZiqiaoRoom")
@@ -68,7 +74,6 @@ def setup(engine, folder, runtime, core, archive):
     start = room.index("  Binding {\n    target: room.infoPopup")
     popup += "\n" + room[start:room.index("\n  }", start) + 4]
     functions = room[room.index("  function decorateArrangeCards"):room.index("  function decorateProcessingCards")]
-    functions += room[room.index("  function setCardMark"):room.index("  Component { id: deputyFrame")]
     engine.loadData(("""import QtQuick
 import Fk
 import Fk.Widgets as W
@@ -79,20 +84,14 @@ import LunarLtk.Models.Popups
 Window {
   id: room
   visible: true; width: Config.winWidth; height: Config.winHeight
-  property var dataModel: ({processing:[], setCardMark:()=>{}})
   property alias infoPopup: infoPopup
   property alias showing: infoPopup.visible
   property alias chosen: hand.selected
   property alias popupItem: chooser
-  property int revision: 0
-  property bool seen: true
-  function requestSkillStatusRefresh() { ++revision }
-  function turnEnd() {
-    setCardMark(null, [1,"@@ziqiao_qiuqian-turn",0]);
-  }
-  function roundEnd() { seen = false }
+  function roundEnd() { Lua.seen = false }
+  function picked() { return chooser.dataModel.result.cards.join(",") }
   function removeCards() { infoPopup.close(); chooser.visible = true; decorateArrangeCards() }
-  function openPile() { infoPopup.setSourceComponent(pile, {}); infoPopup.open() }
+  function openPile() { chooser.visible = false; infoPopup.setSourceComponent(pile, {}); infoPopup.open() }
   Component.onCompleted: openPile()
   LtkComponents.CardItem {
     id: hand; objectName: "hand"; x: 40; y: 180; autoBack: false
@@ -100,14 +99,11 @@ Window {
   }
   Component {
     id: pile
-    QianPile {
-      cards: [{id:1, shown:room.seen, shownThisTurn:room.revision === 0},
-              {id:2, shown:room.seen}, {id:3, shown:false}]
-    }
+    QianPile { cards: room.qianCardsForDisplay(42) }
   }
   ChooseCardsAndChoiceBox {
     id: chooser; visible: false
-    dataModel: ChooseCardsAndChoiceModel { cards:[1,2,3]; prompt:"#ziqiao-yunzhuan:::1"; maxNum:1 }
+    dataModel: ChooseCardsAndChoiceModel { cards:[3,2,1]; prompt:"#ziqiao-yunzhuan:::1"; maxNum:1 }
   }
 """ + popup + "\n" + functions + "}").encode(), QUrl.fromLocalFile(str(folder / "test.qml")))
 
@@ -123,9 +119,7 @@ def check(window, touch):
     first, second = sorted(labels("展示过"), key=lambda item: rect(item).x())
     for label in (first, second):
         assert label.property("lineCount") == 3 and label.property("styleColor").name() == "#ff0000"
-    badge, = labels("本回合已展示")
-    assert abs(rect(first).center().x() - rect(badge).center().x()) < 2
-    assert rect(first).bottom() < rect(badge).top() and not badge.property("truncated")
+    assert not labels("本回合已展示")
     hand = next(item for item in visible_items(window.contentItem()) if item.objectName() == "hand")
     point = rect(hand).center().toPoint()
     for device in (None, touch):
@@ -145,17 +139,29 @@ def check(window, touch):
         click()
         window.openPile()
         QTest.qWait(120)
-    window.turnEnd()
-    QTest.qWait(100)
-    assert not labels("本回合已展示") and len(labels("展示过")) == 2
+    window.removeCards()
+    QTest.qWait(120)
+    thunder, fire = sorted(labels("展示过"), key=lambda item: rect(item).x())
+    assert not labels("本回合已展示")
+    for label, card_id in ((thunder, "2"), (fire, "1")):
+        assert label.property("lineCount") == 3 and label.property("styleColor").name() == "#ff0000"
+        point = rect(label).center().toPoint()
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, point)
+        QTest.qWait(200)
+        assert window.picked() == card_id
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, rect(label).center().toPoint())
+        QTest.qWait(200)
+        assert not window.picked()
+    window.openPile()
+    QTest.qWait(120)
+    assert len(labels("展示过")) == 2
     window.roundEnd()
     QTest.qWait(100)
     assert not labels("展示过")
-    # The separate removal dialog was constructed with the original snapshot.
     window.removeCards()
     QTest.qWait(100)
-    assert len(labels("本回合已展示")) == 1 and not labels("展示过")
-    print("PASS: mouse/touch dismissal, hand selection, turn and round labels, reset and removal dialog")
+    assert not labels("展示过")
+    print("PASS: mouse/touch dismissal, hand selection, round tips, selectable removal cards and reset")
 
 
 if __name__ == "__main__":
