@@ -2,6 +2,14 @@
 
 游戏语义见[对应规则](../../rules/card-deck.md)；当前实装与待办见[开发状态](../status.md)。本页保留接口、接线和验收依据，不替代规则裁定，历史覆盖说明不代表已完成全部人工验收。
 
+## 卡牌语音
+
+基本牌和锦囊牌使用、打出时共用新月杀的 `playCardEmotionAndSound`。按[音效资源规范](../assets.md#音效资源)将男女声 MP3 以汉晋完整程序 ID 命名，保留上游文件字节。来源为[锁定版本](../../../dependencies.lock.json)的 `audio/card/male/` 和 `audio/card/female/`。
+
+- 新月杀 v0.5.28 的 `standard_cards` 和 `maneuvering` 分别提供 14 种和 6 种牌的语音。
+- `hegemony` 提供 11 种牌的语音。其中【无懈可击·国】取自 `heg__nullification`，【水淹七军】取自 `sa__drowning`。其余牌的源文件名与去掉 `ziqiao__` 前缀后的程序 ID 一致。
+- `gamemode` 提供【冰杀】【洞烛先机】【逐近弃远】【出其不意】的语音。文件随汉晋扩展发布，玩家无需安装该参考包。
+
 ## 开局补牌的实体编号
 
 势力禁选导致替换牌位缺少实体时，由服务端生成一次。客户端先通过 `PrintCard` 收到实体，再从 `ziqiao_card_replacements` 读取原牌与替换牌的编号。处理 `PrepareDrawPile` 时，客户端把已收到的实体放入对应牌位并补齐牌位属性。
