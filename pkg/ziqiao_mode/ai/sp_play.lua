@@ -311,12 +311,12 @@ function M.generalPair(component)
   return best
 end
 
-function M.play(ai, name, stage)
+function M.play(ai, name, stage, button)
   if name == heyi and stage == "last" then
     local canAlliance, _, choices = borrowOptions(ai)
     if canAlliance then table.insert(choices, 1, alliance) end
     if borrowChoice(ai, choices) then
-      ai:selectSkill(name, true)
+      ai:selectSkill(button or name, true)
       local reply = Requests.reply(ai)
       if type(reply) == "table" then return reply end
       ai:unSelectAll()
@@ -325,7 +325,7 @@ function M.play(ai, name, stage)
   end
   local code = name:match("^ziqiao__skill_(.+)$")
   if stages[code] ~= stage then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local reply = M.selected(ai, name)
   if type(reply) == "table" then return reply end
   ai:unSelectAll()

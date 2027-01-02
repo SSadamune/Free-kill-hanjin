@@ -1,97 +1,19 @@
-local Cards = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cards"
 local Cost = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.costs"
 local Health = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.health_value"
 local Income = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.card_income"
 local Removal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.removal"
 local Requests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
-local Slash = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.slash_supply"
-local Discard = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.discard_payment"
 local Wei = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wei"
 local Wu = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wu"
 local Qun = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_qun"
 local Sun = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_sunce"
 local Shu = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_shu"
-
-local Delayed = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.delayed_tricks"
+local Plan = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.flag_plan"
 
 local M = {}
 local shuFlag = "ziqiao__skill_em_shu001_flag"
 
-local function shuSkill(ai, choices)
-  local player = ai.player
-  local paying = ai.command == "PlayCard" and ai:getSelectedCards() or {}
-  local hand = table.filter(player:getCardIds("h"), function(id) return not table.contains(paying, id) end)
-  local plan = Slash.plan(ai, { cards = hand, safe = Cards.safeDamage })
-  local normal = math.min(plan.normal, plan.limit)
-  local damage = Health.damage(ai, 1)
-  local heal = Health.recovery(ai, player, 1)
-  local targets = ai.room:getPresentPlayers()
-  local function hasTarget(range)
-    local card = Fk:cloneCard("ziqiao__slash")
-    return table.find(targets, function(to)
-      return ai:isEnemy(to) and player:distanceTo(to) <= range
-        and player:canUseTo(card, to, { bypass_times = true, bypass_distances = true })
-        and Cards.safeDamage(ai, card, to)
-    end) ~= nil
-  end
-  local range = player:getAttackRange()
-  local best, value = nil, 0
-  for _, name in ipairs(choices) do
-    local score = 0
-    if not player:hasSkill(name, true, true) then
-      if name == "ziqiao__skill_shu003_1" then -- 咆哮
-        score = math.min(2, plan.normal - normal) * damage
-      elseif name == "ziqiao__skill_shu008_1" then -- 烈勇
-        local attack = normal + plan.free > 0
-        if attack or (hasTarget(range + math.max(1, player:getLostHp())) and table.find(hand, function(id)
-          return Fk:getCardById(id).trueName == "slash"
-        end) and player:usedCardTimes("slash", Player.HistoryPhase) == 0) then
-          score = damage * (attack and 0.7 or 1)
-        end
-      elseif name == "ziqiao__skill_shu009_1" then -- 狂骨
-        if normal + plan.free > 0 and hasTarget(1) then score = math.max(heal, Income.unknown(ai, player)) end
-      elseif name == "ziqiao__skill_shu006_2" then -- 铁骑
-        if normal + plan.free > 0 then score = damage * 0.5 end
-      elseif (name == "ziqiao__skill_shu002_1" or name == "ziqiao__skill_shu005_1") and normal == 0
-        and player:usedCardTimes("slash", Player.HistoryPhase) == 0 and hasTarget(range) then
-        if table.find(hand, function(id)
-          local card = Fk:getCardById(id)
-          return name == "ziqiao__skill_shu002_1" and card.color == Card.Red and card.trueName ~= "peach"
-            or name == "ziqiao__skill_shu005_1" and card.trueName == "jink"
-        end) then score = damage * 0.55 end
-      end
-    end
-    if score > value then best, value = name, score end
-  end
-  return best, value
-end
-
-local function weiSkill(ai, choices)
-  local player, draw = ai.player, Income.unknown(ai, ai.player)
-  local enemiesWithHand = #table.filter(ai.room:getPresentPlayers(), function(to)
-    return ai:isEnemy(to) and not to:isKongcheng()
-  end)
-  local values = {
-    ziqiao__skill_wei004_1 = enemiesWithHand >= 2 and draw * 1.4 or 0, -- 突袭
-    ziqiao__skill_wei009_1 = draw * (0.45 + (1 - Delayed.playReadiness(ai, player)) * (1.3 / 0.75)), -- 巧变
-    ziqiao__skill_wei010_1 = enemiesWithHand > 0 and draw * 0.85 or 0, -- 断粮
-    ziqiao__skill_wei016_1 = enemiesWithHand > 0 and draw * 0.85 or 0, -- 骁果
-    ziqiao__skill_wei024_1 = draw * 0.6, -- 常令
-    ziqiao__skill_wei013_1 = enemiesWithHand >= 2 and draw or 0, -- 驱虎
-    ziqiao__skill_wei020_1 = player:getHandcardNum() <= 3 and draw or draw * 0.5, -- 奇策
-    ziqiao__skill_qun007_1 = table.find(ai.room:getPresentPlayers(), function(to)
-      return ai:isEnemy(to) and to.hp <= 1
-    end) and draw or 0, -- 完杀
-    ziqiao__skill_wei044_1 = draw * 0.75, -- 胆戾
-    ziqiao__skill_wei006_2 = draw * (player.hp <= 2 and 1.5 or 1), -- 遗计
-  }
-  local best, value = nil, 0
-  for _, name in ipairs(choices) do
-    local score = not player:hasSkill(name, true, true) and (values[name] or 0) or 0
-    if score > value then best, value = name, score end
-  end
-  return best, value
-end
+M.turnReveal = Plan.turnReveal
 
 function M.play(ai, stage)
   local enabled = ai:getEnabledSkills()
@@ -101,11 +23,9 @@ function M.play(ai, stage)
     if lord and ai:isFriend(lord) then
       ai:selectSkill(shuFlag, true)
       if Cost.select(ai, 2) then
-        local cost = 0
-        for _, id in ipairs(ai:getSelectedCards()) do
-          cost = cost + Cost.value(ai, id) - 0.6 * Cost.gainValue(ai, lord, Fk:getCardById(id))
-        end
-        local name, value = shuSkill(ai, flag.ziqiaoAvailable())
+        local paid = ai:getSelectedCards()
+        local cost = Plan.shuPrice(ai, lord, paid)
+        local name, value = Plan.shu(ai, flag.ziqiaoAvailable(), paid)
         if name and value > cost then
           local result = Requests.reply(ai)
           if result ~= "" then return result end
@@ -141,42 +61,43 @@ function M.play(ai, stage)
 end
 
 function M.choice(ai, name, choices, key)
-  if name == shuFlag then return shuSkill(ai, choices) or choices[1] end
+  if name == shuFlag then return Plan.shu(ai, choices) or choices[1] end
   if name == Wei.BANNER then
-    if key == "#ziqiao__em_wei001_banner-choice" then return weiSkill(ai, choices) or choices[1] end
+    if key == "#ziqiao__em_wei001_banner-choice" then return Plan.wei(ai, choices) or choices[1] end
     if key == "#ziqiao__em_wei001_banner-position" then
-      local player = ai.player
-      local _, cost = Requests.bestCard(Discard.discardableCards(player, { include_equip = true }), function(id)
-        return -Cost.value(ai, id)
-      end)
-      local position, value = "Cancel", -(cost or -math.huge)
-      local flag = Fk.skills[name]:getSkeleton()
-      for _, candidate in ipairs(flag.ziqiaoHideCandidates(ai.room, player)) do
-        local choice = candidate.isDeputy and "deputyGeneral" or "mainGeneral"
-        local _, gain = weiSkill(ai, candidate.skills)
-        local lost = #Fk.generals[candidate.general]:getSkillNameList()
-        local score = gain - lost * Income.unknown(ai, player) * 0.65
-        if table.contains(choices, choice) and score > value then position, value = choice, score end
-      end
-      return position
+      return (Plan.weiPlan(ai, choices))
     end
   end
   if name == Wu.FLAG and key == "#ziqiao__skill_em_wu001_flag-grant" then
     local player = ai.player
     local draw = Income.unknown(ai, player)
+    local canDraw = player:canSkip(Player.Draw) and not player:isHandAreaSealed()
+    local yingzi, haoshi = Plan.wuDrawExtras(ai)
+    local _, baseline = Income.drawPlan(ai, player, yingzi, haoshi)
+    local inspect = 0
+    if player:canSkip(Player.Play) then
+      for _, to in ipairs(ai.room:getPresentPlayers()) do
+        if ai:isEnemy(to) and not to:isKongcheng() then
+          inspect = math.max(inspect, draw * (0.65 + 1 - 0.75 ^ to:getHandcardNum()))
+        end
+      end
+    end
     local values = {
-      [Wu.YINGZI] = player:canSkip(Player.Draw) and draw or 0,
-      [Wu.HAOSHI] = player:canSkip(Player.Draw) and draw * 0.9 or 0,
-      [Wu.GONGXIN] = player:canSkip(Player.Play) and table.find(ai.room:getPresentPlayers(), function(to)
-        return ai:isEnemy(to) and not to:isKongcheng()
-      end) and draw or 0,
-      [Wu.DUSHI] = player:canSkip(Player.Play) and player:getHandcardNum() * 0.6 or 0,
+      [Wu.GONGXIN] = inspect,
+      -- 〖度势〗没有独立次数限制，两份共用本回合的弃牌花色记录。
+      [Wu.DUSHI] = player:canSkip(Player.Play) and not player:hasShownSkill(Wu.DUSHI)
+        and Plan.dushi(ai) or 0,
     }
     local best, value = "Cancel", 0
     for _, choice in ipairs(choices) do
       local score = 0
-      for _, part in ipairs(choice:split(":")) do
-        if values[part] and not player:hasSkill(part, true, true) then score = score + values[part] end
+      -- The flag supplies an independent copy, even to Zhou Yu himself.
+      local parts = choice:split(":")
+      for _, part in ipairs(parts) do score = score + (values[part] or 0) end
+      if canDraw then
+        local _, total = Income.drawPlan(ai, player, yingzi + (table.contains(parts, Wu.YINGZI) and 1 or 0),
+          haoshi + (table.contains(parts, Wu.HAOSHI) and 1 or 0))
+        score = score + total - baseline
       end
       if score > value then best, value = choice, score end
     end
@@ -186,7 +107,10 @@ end
 
 function M.active(ai, key)
   if key == "#ziqiao__em_wei001_banner-ask" then
-    return Cost.discard(ai, 1, Income.unknown(ai, ai.player) * 1.75) and Requests.reply(ai) or ""
+    local _, id = Plan.weiPlan(ai, nil, ai:getEnabledCards())
+    if not id then return "" end
+    ai:selectCard(id, true)
+    return Requests.reply(ai)
   end
   if key == "#ziqiao__em_qun010_banner-prevent" then
     local frame = Requests.context(ai, Qun.BANNER_SKILL)

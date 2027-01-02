@@ -10,6 +10,7 @@ local R = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
 local V = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_values"
 local Native = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_view_as"
 local A = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.adaptation"
+local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 
 local M = {}
 local taoluan, botong = "ziqiao__skill_han004_1", "ziqiao__skill_han012_2"
@@ -22,18 +23,26 @@ local stages = {[wuku] = "draw", [taoluan] = "draw", [botong] = "setup", [wuhuo]
 -- RoomScene creates buttons only for getAllSkills(). Hidden generals keep
 -- their own buttons in _manually_fake_skills. Register only on this request,
 -- without granting the skill or changing the player's prelight state.
+function M.prepareButton(ai, name)
+  local handler = ai.handler
+  local scene = handler.scene
+  if not scene:getAllItems("SkillButton")[name] and handler:skillButtonValidity(name) then
+    scene:addItem(require("ui_emu.common").SkillButton:new(scene, name))
+    scene:update("SkillButton", name, {enabled = true})
+  end
+end
+
 function M.prepare(ai, active)
   local handler = ai.handler
   if not handler or not handler.scene or not handler.skillButtonValidity then return end
   local scene, p = handler.scene, ai.player
   for _, skill in ipairs(p._manually_fake_skills or {}) do
     local name = skill.name
-    if (stages[name] or active and active[name]) and not scene:getAllItems("SkillButton")[name]
+    local root = SameName.canonicalHistoryKey(name)
+    if (stages[root] or active and active[root]) and not scene:getAllItems("SkillButton")[name]
       and p:isFakeSkill(skill) and skill:isEffectable(p)
-      and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.reactive_reveal").canReveal(p, skill)
-      and handler:skillButtonValidity(name) then
-      scene:addItem(require("ui_emu.common").SkillButton:new(scene, name))
-      scene:update("SkillButton", name, {enabled = true})
+      and require("packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.reactive_reveal").canReveal(p, skill) then
+      M.prepareButton(ai, name)
     end
   end
 end
@@ -74,10 +83,10 @@ local function costOfTurn(ai)
   return (A.conditionSatisfied(ai.room, ai.player, "gujun") and 0.55 or 0.85) * Health.selfLoss(ai, 1)
 end
 
-local function tryCard(ai, button, pattern, budget)
-  ai:selectSkill(button, true)
+local function tryCard(ai, name, button, pattern, budget)
+  ai:selectSkill(button or name, true)
   local item = ai.handler.scene:getAllItems("Interaction")["1"]
-  local choices = (button == xuming or button == wuku) and {false} or item and item.spec.choices or {}
+  local choices = (name == xuming or name == wuku) and {false} or item and item.spec.choices or {}
   local best, value = nil, 0
   local function evaluate(cost)
     local card = ai.handler:getUsingCard()
@@ -85,19 +94,19 @@ local function tryCard(ai, button, pattern, budget)
     local reply, gain
     if budget then
       reply, gain = R.reply(ai), budget
-    elseif button == wuku and (card.trueName == "archery_attack" or card.trueName == "savage_assault"
+    elseif name == wuku and (card.trueName == "archery_attack" or card.trueName == "savage_assault"
       or card.trueName == "burning_camps") then
       local Damage = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.damage"
       local outcome = Cards.groupOutcome(ai, card)
       if Damage.worth(outcome) then reply, gain = R.reply(ai), Damage.positionValue(ai, outcome) end
     else
-      local limit = button == wuku and card.trueName == "iron_chain" and 2 or 1
+      local limit = name == wuku and card.trueName == "iron_chain" and 2 or 1
       reply, gain = V.selectCardTargets(ai, card, limit, cost)
-      if button == moumo and reply and #reply.targets ~= 1 then reply = nil end
+      if name == moumo and reply and #reply.targets ~= 1 then reply = nil end
     end
     if type(reply) == "table" then
-      if button == wuhuo then gain = forecast(ai, gain) end
-      if button == taoluan and #reply.targets > 0 then gain = gain + Income.unknown(ai, ai.player) end
+      if name == wuhuo then gain = forecast(ai, gain) end
+      if name == taoluan and #reply.targets > 0 then gain = gain + Income.unknown(ai, ai.player) end
       if gain - cost > value then best, value = reply, gain - cost end
     end
     ai:unSelectAllTargets()
@@ -106,7 +115,7 @@ local function tryCard(ai, button, pattern, budget)
     local kind = option and Fk.all_card_types[option]
     if not pattern or kind and kind.trueName == pattern then
       if option then ai.handler:updateInteraction(option) end
-      if button == botong then
+      if name == botong then
         local ids, cost = materials(ai)
         if not ids then break end
         for _, id in ipairs(ids) do
@@ -114,14 +123,14 @@ local function tryCard(ai, button, pattern, budget)
         end
         evaluate(cost)
         for _, id in ipairs(ai:getSelectedCards()) do ai:selectCard(id, false) end
-      elseif button == xuming or button == moumo or button == wuku then
+      elseif name == xuming or name == moumo or name == wuku then
         for _, id in ipairs(ai:getEnabledCards()) do
           ai:selectCard(id, true)
-          evaluate(button ~= moumo and Cost.value(ai, id) or 0)
+          evaluate(name ~= moumo and Cost.value(ai, id) or 0)
           ai:selectCard(id, false)
         end
       else
-        evaluate(button == siju and costOfTurn(ai) or 0)
+        evaluate(name == siju and costOfTurn(ai) or 0)
       end
     end
   end
@@ -129,9 +138,9 @@ local function tryCard(ai, button, pattern, budget)
   return best, value
 end
 
-function M.play(ai, button, stage)
-  if stages[button] ~= stage then return end
-  if button == wuku then
+function M.play(ai, name, stage, button)
+  if stages[name] ~= stage then return end
+  if name == wuku then
     -- Keep the existing attack, rescue and response policies. The recorded
     -- name fixes the trick, so only material and targets remain to be chosen.
     local last = require("packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_jin").lastUse(ai.player)
@@ -139,7 +148,7 @@ function M.play(ai, button, stage)
     if not card or card.type ~= Card.TypeTrick or card.trueName == "duel"
       or card.trueName == "unexpectation" or card.trueName == "nullification" then return end
   end
-  return tryCard(ai, button)
+  return tryCard(ai, name, button)
 end
 
 function M.answer(ai, pattern, budget)
@@ -147,8 +156,9 @@ function M.answer(ai, pattern, budget)
   M.prepare(ai)
   local result, best = nil, 0
   for _, button in ipairs(ai:getEnabledSkills()) do
-    if button == wuhuo or button == taoluan or button == botong then
-      local reply, gain = tryCard(ai, button, pattern, budget)
+    local name = SameName.canonicalHistoryKey(button)
+    if name == wuhuo or name == taoluan or name == botong then
+      local reply, gain = tryCard(ai, name, button, pattern, budget)
       if reply and gain > best then result, best = reply, gain end
     end
   end

@@ -25,7 +25,7 @@ function M.publicFaction(player)
   return Heg.getKingdom(player)
 end
 
-function M.wildAllegiance(ai, choices)
+function M.allegianceSupport(ai)
   local counts, unknown = {}, 0
   for _, other in ipairs(ai.room:getPresentPlayers()) do
     if other ~= ai.player then
@@ -39,6 +39,11 @@ function M.wildAllegiance(ai, choices)
   end
   local factions = ai.room:getBanner("all_kingdoms") or {}
   local hiddenSupport = unknown / math.max(1, #factions)
+  return counts, hiddenSupport
+end
+
+function M.wildAllegiance(ai, choices)
+  local counts, hiddenSupport = M.allegianceSupport(ai)
   local best, pick = 0, "Cancel"
   for _, option in ipairs(choices) do
     local faction = option:match("^ziqiao_wild_ascend::([^:]+)::")

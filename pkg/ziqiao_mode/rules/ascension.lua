@@ -603,7 +603,7 @@ function M.reset(room)
   end
 end
 
-local function turnAscensionCandidates(room, player)
+function M.turnAscensionCandidates(room, player)
   if player.dead or not M.is_first_turn(player) or player.general ~= "anjiang" then return end
   local main = M.actual_main(player)
   if main == nil or Fk.generals[main] == nil or Fk.generals[main].kingdom == "wild" then return end
@@ -666,7 +666,7 @@ end
 function M.on_turn_start(room, player)
   if player.dead then return "Cancel" end
   local choices, ascensionChoices, loyaltyChoices = {}, {}, {}
-  local lord, kingdoms = turnAscensionCandidates(room, player)
+  local lord, kingdoms = M.turnAscensionCandidates(room, player)
   if kingdoms then
     for _, kingdom in ipairs(kingdoms) do
       local option = #kingdoms == 1 and M.ASCEND_ACCEPT or M.ASCEND_KINGDOM .. ":::" .. kingdom
@@ -729,7 +729,7 @@ function M.on_turn_start(room, player)
     end
     return showMain and "m" or "Cancel"
   elseif kingdom then
-    local currentLord, currentKingdoms = turnAscensionCandidates(room, player)
+    local currentLord, currentKingdoms = M.turnAscensionCandidates(room, player)
     showMain = showMain and currentLord == lord and currentKingdoms
       and table.contains(currentKingdoms, kingdom)
       and M.ascend(room, player, lord, kingdom, { kind = "lord" })

@@ -4,6 +4,7 @@ local Quan = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.quan_commo
 local Heg = require "packages.hegemony.util"
 local Protection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.damage_protection"
 local Diplomacy = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.diplomacy"
+local Same = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 
 local Delayed = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.delayed_tricks"
 
@@ -87,20 +88,71 @@ function M.equipmentLossDraw(ai, player)
   return M.drawValue(ai, player, count)
 end
 
-function M.drawPhaseCount(ai, player)
+function M.baseDrawCount(ai, player)
   if player:isHandAreaSealed() then return 0 end
   local count = 2 + player:getMark("ziqiao_zhoujun_draw") + player:getMark("ziqiao_wei024_extra_draw")
     + player:getMark(Quan.JUEYAN_DRAW_MARK)
-  if visibleSkill(ai, player, "ziqiao__skill_wu005_1") then count = count + 1 end
+  count = count + Same.shownCount(player, "ziqiao__skill_wu005_1")
   if visibleSkill(ai, player, "ziqiao__xuwang_zhimian_skill") then count = count + 2 end
   if Heg.isBigKingdomPlayer(player) and (visibleSkill(ai, player, "ziqiao__jade_seal_skill")
     or visibleSkill(ai, player, "ziqiao__skill_qun021_2") and Quan.virtualJadeSealActive(player, ai.room)) then
     count = count + 1
   end
-  if visibleSkill(ai, player, "ziqiao__skill_wu014_1") and count + 2 + player:getHandcardNum() <= 5 then
-    count = count + 2
-  end
   return math.max(0, count)
+end
+
+-- 只按公开手牌数选接收者。最少手牌并列时也要比较受牌后的利用价值。
+function M.haoshiTarget(ai, to, count)
+  local gain = M.drawValue(ai, to, count)
+  if ai:isFriend(to) then
+    return 0.8 * gain + (to.hp <= 2 and math.min(1, gain) or 0)
+  end
+  return math.min(0, Diplomacy.resourceScore(ai, to, gain))
+end
+
+local function transferCost(ai, player, hand, pending)
+  if hand <= 5 or pending == 0 then return 0 end
+  local sizes, cost = {}, 0
+  for _, to in ipairs(ai.room:getPresentPlayers()) do
+    if to ~= player then sizes[to] = to:getHandcardNum() end
+  end
+  for _ = 1, pending do
+    if hand <= 5 then break end
+    local count, smallest, best, gain = math.floor(hand / 2), math.huge, nil, -math.huge
+    for _, to in ipairs(ai.room:getPresentPlayers()) do
+      if sizes[to] and sizes[to] <= smallest then
+        local value = M.haoshiTarget(ai, to, count)
+        if sizes[to] < smallest or value > gain then smallest, best, gain = sizes[to], to, value end
+      end
+    end
+    if not best then break end
+    cost = cost + count * M.unknown(ai, player) - gain
+    hand, sizes[best] = hand - count, sizes[best] + count
+  end
+  return cost
+end
+
+function M.haoshiGain(ai, player, draws, pending)
+  if player:isHandAreaSealed() then return 0 end
+  local hand = player:getHandcardNum() + draws
+  local extra = 2 * M.unknown(ai, player)
+  if player ~= ai.player then return hand + 2 <= 5 and extra or 0 end
+  return extra + transferCost(ai, player, hand, pending) - transferCost(ai, player, hand + 2, pending + 1)
+end
+
+function M.drawPlan(ai, player, yingzi, haoshi)
+  local count = M.baseDrawCount(ai, player) + yingzi
+  local value = yingzi > 0 and yingzi * M.unknown(ai, player) or 0
+  for i = 1, Same.shownCount(player, "ziqiao__skill_wu014_1") + haoshi do
+    local gain = M.haoshiGain(ai, player, count, i - 1)
+    if gain <= 0 then break end
+    count, value = count + 2, value + gain
+  end
+  return count, value
+end
+
+function M.drawPhaseCount(ai, player)
+  return (M.drawPlan(ai, player, 0, 0))
 end
 
 function M.blockDraw(ai, player)

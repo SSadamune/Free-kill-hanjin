@@ -54,6 +54,8 @@ local StandardRetinue = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.stand
 local Cooperation = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cooperation"
 local Followups = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.cooperation_followups"
 local ArraySummon = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.array_summon"
+local EarlyReveal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.early_reveal"
+local Ascend = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.ascension_reveal"
 local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 local LimitedPlay = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_play"
 local LimitedTrigger = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.limited_trigger"
@@ -72,14 +74,6 @@ local Delayed = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.delayed_trick
 local Pindian = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.pindian"
 
 local M = {}
-
--- A second general can supply its own use of the same limited skill. Look up
--- the shared decision by its printed name but click the actual enabled button.
-local function limitedPolicyName(name)
-  local root = SameName.canonicalHistoryKey(name)
-  if root ~= name and Fk.skills[root] and Fk.skills[root]:hasTag(Skill.Limited) then return root end
-  return name
-end
 
 local free = {
   ["#ziqiao__skill_han002_1-invoke"] = true, -- 诗怨
@@ -132,8 +126,11 @@ function M.retaliationTarget(ai)
   return use and use.from
 end
 
+local WildLord = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.wild_lord"
+
 function M.invoke(ai, data)
   local name, prompt = data[1], data[2] or ""
+  if name == "ziqiao__skill_em_am_wei002_jin009_3" then return WildLord.zhibian(ai) end
   local fields = prompt:split(":")
   local key, player = fields[1] or "", ai.player
   local cooperative = Cooperation.invoke(ai, key, fields)
@@ -212,7 +209,7 @@ function M.invoke(ai, data)
   if request ~= nil then return request end
   local sp = SpTriggers.invoke(ai, original, key, fields)
   if sp ~= nil then return sp end
-  local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
+  local limited = LimitedTrigger.invoke(ai, SameName.canonicalHistoryKey(original), key, fields)
   if limited ~= nil then return limited end
   local pack = ShiVector.invoke(ai, original, fields)
   if pack == nil then pack = Nu.invoke(ai, original, fields) end
@@ -253,6 +250,22 @@ function M.active(ai, data)
   extra = extra or {}
   local fields = (prompt or ""):split(":")
   local key, budget = fields[1], nil
+  if key == "#ziqiao__skill_wu014_1-give" then
+    local count = extra.min_c_num or tonumber(fields[4])
+    if not count or not Cost.select(ai, count) then return "" end
+    local to = Requests.bestOutcome(ai:getEnabledTargets(), function(target)
+      return Income.haoshiTarget(ai, target, count)
+    end)
+    if not to then return "" end
+    ai:selectTarget(to, true)
+    return Requests.reply(ai)
+  end
+  if skill == "ziqiao__fenshi_selection" then return WildLord.select(ai, extra) end
+  if key == "#ziqiao-fenshi-pay" then return WildLord.pay(ai, fields[4]) end
+  if skill == "choose_cards_skill" and extra.skillName == "ziqiao__skill_wei002_2"
+    and WildLord.borrowing(ai) then
+    return Judgment.choose(ai, false) and Requests.reply(ai) or ""
+  end
   if key == "#askForPindian" or key == "#ziqiao_luyi-pindian" then
     local reply = Pindian.reply(ai, key)
     if reply ~= nil then return reply end
@@ -762,6 +775,10 @@ function M.active(ai, data)
 end
 
 function M.play(ai, stage)
+  if stage == "attack_prep" or stage == "last" then
+    local reply = WildLord.play(ai, stage)
+    if reply then return reply end
+  end
   if stage == "draw" then
     local reply = ShiVector.consumeEdict(ai)
     if reply then return reply end
@@ -774,12 +791,14 @@ function M.play(ai, stage)
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
   for _, button in ipairs(buttons) do
-    local name = limitedPolicyName(button)
-    local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button) or Declarations.play(ai, button, stage)
-      or Miaoxian.play(ai, button, stage) or SpPlay.play(ai, button, stage)
+    -- 同名实例共用决策。实际选择和回包保留各自的按钮与使用次数。
+    local name = SameName.canonicalHistoryKey(button)
+    local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button)
+      or Declarations.play(ai, name, stage, button) or Miaoxian.play(ai, name, stage, button)
+      or SpPlay.play(ai, name, stage, button)
     if sp then return sp end
     if name == "ziqiao__skill_em_wu010_3" and stage == "disrupt" then
-      local reply = Pindian.zhengjing(ai)
+      local reply = Pindian.zhengjing(ai, button)
       if reply then return reply end
     end
     if LimitedPlay.playsAt(name, stage) then
@@ -789,10 +808,11 @@ function M.play(ai, stage)
       local reply = Buchen.play(ai, name, button)
       if reply then return reply end
     elseif SkillEffects.playsAt(name, stage) then
-      local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, name)
+      local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, button)
         or Cooperation.play(ai, name, button) or Expansion.play(ai, name, button)
-        or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
-        or BuchenBanner.play(ai, name, stage) or ArraySummon.play(ai, name, stage)
+        or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button)
+        or Zongheng.play(ai, name, button) or ZonghengTriggers.play(ai, name, button)
+        or BuchenBanner.play(ai, button, stage) or ArraySummon.play(ai, button, stage)
       if reply then return reply end
     end
   end
@@ -982,6 +1002,8 @@ end
 
 function M.choice(ai, data)
   local choices, _, limits, _, skillName, prompt = table.unpack(data)
+  if prompt == "#HegRevealGenerals" then ai.alsoReveal = nil end
+  if skillName == "ziqiao__tianxia_fenshilu" then return WildLord.choice(ai, choices) end
   local fields = (prompt or ""):split(":")
   local decision = Miaoxian.choice(ai, skillName, choices, fields)
     or BuchenFollowups.choice(ai, skillName, choices)
@@ -996,15 +1018,20 @@ function M.choice(ai, data)
   if prompt == "#HegRevealGenerals" and skillName == "ziqiao__skill_wei084_1" then
     return { ZonghengTriggers.revealWanggui(ai, choices) }
   end
-  if prompt == "#HegRevealGenerals" and table.find(choices, function(option)
-    return option:startsWith("ziqiao_wild_ascend::")
-  end) then
-    local pick = Diplomacy.wildAllegiance(ai, choices)
-    return table.contains(choices, pick) and { pick } or {}
+  if prompt == "#ZiqiaoSecondLordSuccession" then
+    return { Ascend.succession(ai, choices) }
   end
   if prompt == "#HegRevealGenerals" or prompt == "#ZiqiaoTurnRevealAlso" then
-    local reveal = AttackProtection.reveal(ai, choices, prompt == "#ZiqiaoTurnRevealAlso")
+    local also = prompt == "#ZiqiaoTurnRevealAlso"
+    if skillName == "heg_rule" and (also and ai.alsoReveal or Ascend.offered(choices)) then
+      return { EarlyReveal.turn(ai, choices, also) }
+    end
+    local reveal = AttackProtection.reveal(ai, choices, also)
     if reveal then return { reveal } end
+    if skillName == "heg_rule" then
+      local plan = EarlyReveal.turn(ai, choices, also, LordFlags.turnReveal(ai, choices))
+      if plan then return { plan } end
+    end
   end
   if prompt == "#ziqiao_adaptation_ignore" then
     return { Adaptation.ignoreChoice(ai, parentData(ai, GameEvent.UseCard), choices) or choices[1] }
@@ -1034,7 +1061,7 @@ function M.choice(ai, data)
       end
     end
   end
-  local pick = ArraySummon.choice(ai, skillName, choices)
+  local pick = ArraySummon.choice(ai, skillName, choices, fields, EarlyReveal.respond)
     or ShiVector.choice(ai, skillName, choices, fields) or Nu.choice(ai, skillName, choices)
     or ZonghengTriggers.choice(ai, skillName, choices, fields)
     or Buchen.choice(ai, skillName, choices, fields[1])

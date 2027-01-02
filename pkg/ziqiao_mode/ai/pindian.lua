@@ -137,9 +137,9 @@ function M.reply(ai, key)
 end
 
 -- 争竞 fixes the source card in its active request. Group by the actual same-HP restriction.
-function M.zhengjing(ai)
+function M.zhengjing(ai, button)
   local player, best, bestValue = ai.player, nil, 0
-  ai:selectSkill(zhengjing, true)
+  ai:selectSkill(button or zhengjing, true)
   for _, id in ipairs(ai:getEnabledCards()) do
     ai:selectCard(id, true)
     local groups, hps = {}, {}

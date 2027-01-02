@@ -29,10 +29,12 @@ local Hidden = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.hidden_targets
 local Dianhou = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.dianhou"
 local LordFlags = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.lord_flags"
 local AttackProtection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.attack_protection"
+local EarlyReveal = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.early_reveal"
 local SpPlay = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.sp_play"
 local Selection = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.trigger_selection"
 local Heg = require "packages.hegemony.util"
 
+local Shilu = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.shilu"
 local Robot = SmartAI:subclass("HanjinRobot")
 
 local knownKingdom = Diplomacy.knownKingdom
@@ -99,6 +101,8 @@ local function choosePlay(self)
     if reply ~= nil then return reply end
   end
   local p = self.player
+  local reveal = EarlyReveal.play(self)
+  if reveal then return reveal end
   if p:getHandcardNum() == p.maxHp + 1 and p:usedCardTimes("slash", Player.HistoryPhase) == 0
     and table.find(self.room:getOtherPlayers(p), function(to)
       local name = "ziqiao__skill_han061_1"
@@ -217,6 +221,7 @@ function Robot:handleAskForChoices(data)
 end
 
 function Robot:handleAskForGeneral(data)
+  if data[6] == "#ziqiao_shilu-remove" then return { Shilu.remove(self, data[1]) } end
   return Commander.retinueChoice(self, data)
 end
 
@@ -253,7 +258,7 @@ function Robot:handleAskForUseCard(data)
   end
   if data[2] == "slash" then
     if data[1] == "ziqiao__skill_shuhan077_1" then return ViewAs.juyi(self) or "" end
-    return ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
+    return ViewAs.bottom(self, "slash") or ViewAs.dianhou(self, "slash", true) or ViewAs.fiveElements(self) or Cards.playEnemySlash(self) or ViewAs.slash(self)
       or BuchenResponse.aocai(self) or Commander.use(self, "damage")
   end
   if data[2] == "jink" then
@@ -325,7 +330,8 @@ function Robot:handleCustomDialog(data)
     return MiaoxianPanels.guess(self, component.prop)
   end
   if Hidden.observe(self, component) then return "OK" end
-  local replacement = GeneralRequests.dialog(self, component) or GeneralValue.changeReply(self, component)
+  local replacement = GeneralRequests.dialog(self, component) or Shilu.deputy(self, component)
+    or GeneralValue.changeReply(self, component)
   if replacement ~= nil then return replacement end
   local pair = SpPlay.generalPair(component)
   local prop = component and component.model and component.model.prop

@@ -1055,6 +1055,11 @@ function firstReveal.install(room)
   end
 end
 
+function firstReveal.seen(room, general)
+  local state = rooms[room]
+  return state ~= nil and state.seen[general] == true
+end
+
 function firstReveal.isPending(player, general, skillName)
   if player == nil or player.dead or player:isRemoved() then return false end
   local state = rooms[player.room]
