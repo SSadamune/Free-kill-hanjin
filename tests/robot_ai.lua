@@ -6109,6 +6109,56 @@ function Testziqiao_robot_ai:testShiEdictContributesOnlyMissingSuitsAndUsesTheMa
   end)
 end
 
+function Testziqiao_robot_ai:testRepeatedRejectedPlayEndsOnlyThisPhase()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    keepPublicOpponents(room, player, enemy)
+    local slash = give(room, player, "ziqiao__slash")
+    local original, attempts = room.handleUseCardReply, 0
+    room.handleUseCardReply = function(self, who, reply, ...)
+      if who == player and reply.card == slash.id then
+        attempts = attempts + 1
+        if attempts > 4 then player:endPlayPhase() end
+        return
+      end
+      return original(self, who, reply, ...)
+    end
+    for i = 1, 2 do
+      GameEvent.Phase:create(PhaseData:new {who = player, phase = Player.Play}):exec()
+      lu.assertEquals(attempts, i * 2)
+    end
+    room.handleUseCardReply = original
+  end)
+end
+
+function Testziqiao_robot_ai:testZhimanDoesNotRecycleSameSlashAgainstJinxiu()
+  scenario(function(room, player, enemy)
+    player.serverplayer:setState(fk.Player_Robot)
+    enemy.serverplayer:setState(fk.Player_Robot)
+    keepPublicOpponents(room, player, enemy)
+    room:handleAddLoseSkills(player, "ziqiao__skill_shu022_2", nil, false, true)
+    room:moveCardTo(give(room, player, "ziqiao__crossbow"), Card.PlayerEquip, player, fk.ReasonPut)
+    room:moveCardTo(give(room, enemy, "ziqiao__jinxiu_zhengpao"), Card.PlayerEquip, enemy, fk.ReasonPut)
+    enemy:throwAllCards("h")
+    give(room, enemy, "ziqiao__slash", 5, Card.Club)
+    local slash = give(room, player, "ziqiao__slash", 6, Card.Spade)
+    local hp = enemy.hp
+    local requests, makeReply = 0, player.ai.makeReply
+    player.ai.makeReply = function(self)
+      if self.command == "PlayCard" then
+        requests = requests + 1
+        if requests > 4 then return "__cancel" end
+      end
+      return makeReply(self)
+    end
+    GameEvent.Phase:create(PhaseData:new {who = player, phase = Player.Play}):exec()
+    player.ai.makeReply = nil
+    lu.assertTrue(requests >= 2 and requests <= 3)
+    lu.assertTrue(enemy.hp < hp or not enemy:getEquipments(Card.SubtypeArmor)[1])
+    lu.assertNotIs(room:getCardOwner(slash.id), player)
+  end)
+end
+
 function Testziqiao_robot_ai:testShiEdictPlacementDoesNotStallThePlayPhase()
   scenario(function(room, player, _, holder)
     player.serverplayer:setState(fk.Player_Robot)

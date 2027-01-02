@@ -92,7 +92,7 @@ function Robot:makeReply()
   error(reply, 0)
 end
 
-function Robot:handlePlayCard()
+local function choosePlay(self)
   local controller = LimitedTrigger.controlledBy(self.player)
   if controller then
     local reply = LimitedTrigger.controlledPlay(self, controller)
@@ -157,6 +157,35 @@ function Robot:handlePlayCard()
   return self.mem.paidEquipment or Cards.recast(self) or Skills.play(self, "recast") or Skills.play(self, "last")
     or Skills.fallbackAlliance(self) or Cards.threatenEmperor(self) or ViewAs.play(self, "last")
     or AttackProtection.pressure(self)
+end
+
+-- 单次决策超时拦不住快速重询。仅在同一出牌阶段、同一可见局面下，
+-- 同一个回包第三次出现才结束出牌。交替重复的两种操作也分别计数。
+local function playKey(ai, reply)
+  local hand = ai.player:getCardIds("h")
+  table.sort(hand)
+  local state = {hand, reply.card, reply.targets or {}, reply.interaction_data or false}
+  for _, p in ipairs(ai.room.players) do
+    table.insert(state, {p.id, p.dead, p:isRemoved(), p.hp, p.maxHp, p.shield, p.chained,
+      p.faceup, p.kingdom, p.general, p.deputyGeneral, p:getHandcardNum(), p:getCardIds("ej")})
+  end
+  return json.encode(state)
+end
+
+function Robot:handlePlayCard()
+  local reply = choosePlay(self)
+  if type(reply) ~= "table" or not reply.card then return reply end
+  local event = self.room.logic:getCurrentEvent()
+  local phase = event and event:findParent(GameEvent.Phase, true)
+  if not phase or phase.data.phase ~= Player.Play or phase.data.who ~= self.player then return reply end
+  if self.playPhaseId ~= phase.id then
+    self.playPhaseId, self.playAttempts = phase.id, {}
+  end
+  local key = playKey(self, reply)
+  local count = (self.playAttempts[key] or 0) + 1
+  self.playAttempts[key] = count
+  if count >= 3 then return "" end
+  return reply
 end
 
 function Robot:handleAskForSkillInvoke(data)
