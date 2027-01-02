@@ -804,34 +804,43 @@ Room {
 
   function refreshSkillButtonLabels() {
     const dashboard = dataModel.dashboard;
-    const updateLabel = skill => {
-      if (skill.name.length < 4) return true;
-      const label = Lua.ev(`ClientInstance:skillButtonLabel(${JSON.stringify(skill.origName)}, ${JSON.stringify(skill.name)}, ${skill.isPrelight})`);
-      if (label === false) return false;
-      if (typeof label === "string" && label !== skill.name) skill.name = label;
-      return true;
-    };
-    const visibleSkills = Array.from(dashboard.skills).filter(updateLabel);
+    for (const skill of dashboard.skills) updateSkillButtonLabel(skill);
+    for (const skill of dashboard.fakeSkills) updateSkillButtonLabel(skill);
+  }
+
+  function skillButtonLabel(skill) {
+    if (skill.name.length < 4) return skill.name;
+    return Lua.ev(`ClientInstance:skillButtonLabel(${JSON.stringify(skill.origName)}, ${JSON.stringify(skill.name)}, ${skill.isPrelight})`);
+  }
+
+  function updateSkillButtonLabel(skill) {
+    const label = skillButtonLabel(skill);
+    if (typeof label === "string" && label !== skill.name) skill.name = label;
+    // 不在原生面板遍历 skills 时删项。稍后按当时的列表和名称重新判断。
+    if (label === false && !skill.isPrelight) Qt.callLater(room.removeHiddenSkillButtons);
+  }
+
+  function removeHiddenSkillButtons() {
+    const dashboard = dataModel.dashboard;
+    const visibleSkills = Array.from(dashboard.skills).filter(skill => skillButtonLabel(skill) !== false);
     if (visibleSkills.length !== dashboard.skills.length)
       dashboard.skills = visibleSkills;
-    for (const skill of dashboard.fakeSkills) updateLabel(skill);
   }
 
   Connections {
     target: room.dataModel.dashboard
-    function onSkillsChanged() { Qt.callLater(room.refreshSkillButtonLabels); }
-    function onFakeSkillsChanged() { Qt.callLater(room.refreshSkillButtonLabels); }
+    function onSkillsChanged() { room.refreshSkillButtonLabels(); }
+    function onFakeSkillsChanged() { room.refreshSkillButtonLabels(); }
   }
 
-  // 外置核心刷新动态技能名时直接改写已有模型，不触发 skillsChanged。
-  // 同一轮刷新合并处理，写回简称时不再安排刷新。
+  // 外置核心定时改写已有模型。同步恢复当前按钮的简称，避免网格按全名排版一帧。
   Instantiator {
     model: room.dataModel.dashboard.skills
     delegate: Connections {
       required property var modelData
       target: modelData
       function onNameChanged() {
-        if (modelData.name.length >= 4) Qt.callLater(room.refreshSkillButtonLabels);
+        if (modelData.name.length >= 4) room.updateSkillButtonLabel(modelData);
       }
     }
   }
@@ -1110,7 +1119,7 @@ Room {
     if (room.okCancel?.parent && !room.okCancel.parent.children.some(child => child.objectName === "ziqiaoPromptSkipButton"))
       promptSkipButton.createObject(room.okCancel.parent);
     Qt.callLater(bindPhotoExtras);
-    Qt.callLater(refreshSkillButtonLabels);
+    refreshSkillButtonLabels();
     Qt.callLater(refreshDiscard);
   }
 }

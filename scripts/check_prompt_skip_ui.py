@@ -102,6 +102,18 @@ Controls.ApplicationWindow {
   property string skillLabels: area.activeSkills.map(s => s.name).join("/")
   property real skillWidth: area.contentWidth
   function showLongSkills() { model.skills = [fan, summon]; }
+  function showTreasure() { model.skills = [alliance, debugSkill, treasure, wanglie]; }
+  function refreshDashboard() {
+    model.refreshData();
+    // Layout can run before the next event-loop turn, as in the recorded flicker.
+    area.skill_buttons.parent.forceLayout();
+  }
+  function showRetinue() {
+    model.skills = [passive, wanglie];
+    model.fakeSkills = [prelight];
+  }
+  property string passiveLabels: area.nonactiveSkills.map(s => s.name).join("/")
+  property string prelightLabels: model.fakeSkills.map(s => s.name).join("/")
   function refreshSkillNames() {
     // DashboardModel.refreshData can restore full names without replacing the list.
     fan.name = "五行鹤翎扇";
@@ -114,6 +126,10 @@ Controls.ApplicationWindow {
     x: 100; y: 160; width: 100; height: 50
     SkillModel { id: fan; name: "五行鹤翎扇"; origName: "ziqiao__five_elements_fan_skill"; isActive: true }
     SkillModel { id: summon; name: "阵法召唤"; origName: "ziqiao__array_summon"; isActive: true }
+    SkillModel { id: alliance; name: "合纵"; origName: "ziqiao__alliance"; isActive: true }
+    SkillModel { id: treasure; name: "血海魔王樽"; origName: "ziqiao__xuehai_mowangzun_skill"; isActive: true }
+    SkillModel { id: passive; name: "白马义从"; origName: "ziqiao__retinue_skill_baima_yicong" }
+    SkillModel { id: prelight; name: "白马义从"; origName: passive.origName; isPrelight: true }
     SkillModel { id: debugSkill; name: "调试"; origName: "ziqiao_debug"; isActive: true; enabled: false }
     SkillModel { id: wanglie; name: "往烈"; origName: "ziqiao__skill_shu067_1" }
     SkillArea {
@@ -431,8 +447,9 @@ def run(archive, runtime, core, screenshot_dir=None):
             "import QtQuick\nItem { property real glowRadius; property real spread; property real cornerRadius; property color color }\n",
         )
 
-        # Real passive skill repeater and native tap handler, with a minimal model and software effects.
+        # Use the native dashboard refresh and button layout with simulated Lua data.
         write("LunarLtk/qmldir", "module LunarLtk\nSkillModel 1.0 SkillModel.qml\n"
+              "CardModel 1.0 CardModel.qml\nsingleton Ltk 1.0 Ltk.qml\n"
               "DashboardModel 1.0 DashboardModel.qml\nSkillArea 1.0 SkillArea.qml\nSkillButton 1.0 SkillButton.qml\n"
               "singleton Cpp 1.0 Cpp.qml\nsingleton Lua 1.0 Lua.qml\n")
         write("LunarLtk/Cpp.qml", "pragma Singleton\nimport QtQuick\nQtObject { property string path: "
@@ -440,17 +457,26 @@ def run(archive, runtime, core, screenshot_dir=None):
         write("LunarLtk/Lua.qml", """pragma Singleton
 import QtQuick
 QtObject {
-  function tr(s) { return s; }
+  property var selfPlayer: ({_L: "Self"})
+  function tr(s) {
+    return ({ziqiao__alliance: "合纵", ziqiao_debug: "调试", ziqiao__skill_shu067_1: "往烈",
+             ziqiao__xuehai_mowangzun_skill: "血海魔王樽"})[s] ?? s;
+  }
   function evaluate(s) { return ""; }
   function ev(query) {
-    const [id, name] = JSON.parse("[" + query.slice(query.indexOf("(") + 1, -1) + "]");
+    if (query.startsWith("Fk:getSkillName")) return tr(query.split("'")[1]);
+    const [id, name, prelight] = JSON.parse("[" + query.slice(query.indexOf("(") + 1, -1) + "]");
+    if (id === "ziqiao__retinue_skill_baima_yicong" && !prelight) return false;
+    if (id === "ziqiao__xuehai_mowangzun_skill") return "魔王樽";
     return id === "ziqiao__five_elements_fan_skill" ? "五行扇" : name.slice(0, 3);
   }
 }
 """)
-        write("LunarLtk/DashboardModel.qml", "import QtQuick\nimport LunarLtk\nQtObject { "
-              "property list<SkillModel> skills; property list<SkillModel> fakeSkills }\n")
-        for rel in ("Models/SkillModel.qml", "Components/SkillArea.qml", "Components/SkillButton.qml"):
+        write("LunarLtk/CardModel.qml", "import QtQuick\nQtObject {}\n")
+        write("LunarLtk/Ltk.qml", "pragma Singleton\nimport QtQuick\nQtObject { "
+              "function getSkill(id) { return {isEffectable: () => true, getTimes: () => -1}; } }\n")
+        for rel in ("Models/DashboardModel.qml", "Models/SkillModel.qml",
+                    "Components/SkillArea.qml", "Components/SkillButton.qml"):
             shutil.copyfile(core / "LunarLtk" / rel, work / "LunarLtk" / Path(rel).name)
         effects = "Qt5Compat/GraphicalEffects/"
         with (work / effects / "qmldir").open("a", encoding="utf-8") as module:
@@ -617,9 +643,26 @@ QtObject {
         for step in range(3):
             if step:
                 win.refreshSkillNames()
+            assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
             QTest.qWait(50)
             assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
             assert 160 <= win.property("skillWidth") <= 180, win.property("skillWidth")
+
+        win.showTreasure()
+        QTest.qWait(50)
+        width = win.property("skillWidth")
+        assert 160 <= width <= 180, width
+        for _ in range(3):
+            win.refreshDashboard()
+            layout = win.property("skillLabels"), win.property("skillWidth")
+            assert layout == ("合纵/调试/魔王樽", width), layout
+            QTest.qWait(50)
+
+        win.showRetinue()
+        assert win.property("prelightLabels") == "白马义"
+        QTest.qWait(50)
+        assert win.property("passiveLabels") == "往烈"
+        assert win.property("prelightLabels") == "白马义"
 
     print("PromptSkip offscreen Qt UI check PASSED (skill labels, native toggle, prompt, privacy, hover, independent checkboxes)")
 
