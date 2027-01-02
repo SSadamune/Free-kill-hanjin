@@ -9,6 +9,7 @@ local Hidden = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.hidden_targets
 local Mark = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.marker_value"
 local Personality = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.personality"
 local Team = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.team_reveal"
+local Influence = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.influence_reveal"
 local Array = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.array_summon"
 local Commander = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.commander_reveal"
 local Declarations = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.declarations"
@@ -16,7 +17,7 @@ local Requests = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.requests"
 local M = {}
 
 local function covers(name)
-  return Team.covers(name) or Array.covers(name)
+  return Team.covers(name) or Array.covers(name) or Influence.covers(name)
 end
 
 local function position(ai, deputy, choices)
@@ -102,6 +103,7 @@ local function score(ai, slots, plan)
   if single ~= true and p:getMark("__heg_wild") == 1 then return 0 end
   local b = board(ai, single, plan.kingdom)
   if not b then return 0 end
+  b.full = #slots == 2 or p.general ~= "anjiang" or p.deputyGeneral ~= "anjiang"
   local specs, gain, cost = {}, 0, 0
   for _, slot in ipairs(slots) do
     local surprise = table.find(slot.skills, function(name)
@@ -118,7 +120,7 @@ local function score(ai, slots, plan)
       end
     end
     for _, name in ipairs(slot.skills) do
-      local value = Team.value(b, name) or Array.revealValue(b, name)
+      local value = Team.value(b, name) or Array.revealValue(b, name) or Influence.value(b, name)
       gain = gain + (value or 0)
     end
   end

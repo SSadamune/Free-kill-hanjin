@@ -214,4 +214,71 @@ function suite:testRevealRecruitAndSelectSupportInsteadOfOrdinaryDeputy()
   end)
 end
 
+function suite:testHuoshuiWeighsBothSidesBeforeBlocking()
+  scenario("qun", "qun018", "qun012", function(room, p, ally)
+    ally:hideGeneral(true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room.players[3]:hideGeneral(true)
+    room.players[5]:hideGeneral(true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertTrue(room.players[3]:prohibitReveal(true))
+    lu.assertTrue(ally:prohibitReveal(true))
+    lu.assertFalse(p:prohibitReveal(true))
+  end)
+end
+
+function suite:testHongxunEnablesReplenishmentAndUnchainsPartner()
+  scenario("jin", "jin012", "jin010", function(room, p, ally)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:setPlayerProperty(ally, "hp", ally.maxHp - 1)
+    ally:setChainState(true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    room.logic:trigger(fk.EventPhaseStart, ally, {who = ally, phase = Player.Finish})
+    lu.assertFalse(ally.chained)
+    lu.assertEquals(ally:getHandcardNum(), 2)
+  end)
+end
+
+function suite:testGongfenNeedsStrictlyMoreLostHpThanMembers()
+  scenario("shu", "shu039", "shu003", function(room, p, ally)
+    room:setPlayerProperty(room.players[3], "kingdom", "wei")
+    room:setPlayerProperty(room.players[7], "kingdom", "wei")
+    room:setPlayerProperty(ally, "hp", ally.maxHp - 2)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:setPlayerProperty(p, "hp", p.maxHp - 1)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_shu039_2"))
+  end)
+end
+
+function suite:testXibieSignalsOnlyForAnEndangeredPartner()
+  scenario("shu", "shu003", "shu017", function(room, p, ally)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:setPlayerProperty(ally, "hp", 1)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "d")
+    lu.assertTrue(p:hasShownSkill("ziqiao__skill_shu017_2"))
+  end)
+end
+
+function suite:testWeidiDoesNotCountAnExistingJadeSeal()
+  scenario("qun", "qun021", "qun012", function(room, p)
+    local id = room:printCard("ziqiao__jade_seal", Card.Club, 1).id
+    room:moveCardIntoEquip(room.players[3], id, "test", true)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+    room:throwCard(id, "test", room.players[3])
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+  end)
+end
+
+function suite:testChongxuDoesNotCountTheSameFourDrawsTwice()
+  scenario("wu", "wu081", "wu006", function(room, p, ally)
+    room:setPlayerProperty(p, "hp", 2)
+    lu.assertEquals(Ascension.on_turn_start(room, p), "m")
+    lu.assertEquals(p:getHandcardNum() + ally:getHandcardNum(), 4)
+    p:hideGeneral(false)
+    p:throwAllCards("h")
+    lu.assertEquals(Ascension.on_turn_start(room, p), "Cancel")
+  end)
+end
+
 return { name = "ziqiao_robot_early_reveal" }
