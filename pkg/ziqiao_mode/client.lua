@@ -603,8 +603,33 @@ function ZiqiaoClient:syncSeatSkills(data)
   end
 end
 
+-- 退出对局旁观时，服务端先用 Setup 恢复本人，再发 EnterLobby。此时原生
+-- setup 已将玩家名单缩为本人，旧房间的增量通知不能再交给任一局内回调。
+-- 仅处理网络 Setup。Observe / Reconnect 内部直接调用 setup 来重建快照。
+local lobbyCallbacks = {
+  NetworkDelayTest = true, Setup = true, Heartbeat = true, Chat = true,
+  UpdateGameData = true, AddTotalGameTime = true, EnterLobby = true,
+  EnterRoom = true, Observe = true, Reconnect = true,
+}
+
+local function handleSetup(self, data)
+  local observer = self.observer_setup_data
+  if observer and observer[1] == data[1] and not self.replaying and Modes.inRoom(self) then
+    self:stopRecording("")
+    self.observer_setup_data, self.observer_player = nil, nil
+    self.observers = {}
+    -- 只停用旧实例的房间回调。设为 nil 会让 ClientCallback 转发给 UI。
+    -- 下次进房由 enterRoom 新建客户端，重新注册完整回调。
+    for command in pairs(self.callbacks) do
+      if not lobbyCallbacks[command] then self.callbacks[command] = Util.DummyFunc end
+    end
+  end
+  self:setup(data)
+end
+
 function ZiqiaoClient:initialize(client)
   BaseClient.initialize(self, client)
+  self:addCallback("Setup", handleSetup)
   installRoomSummary()
   self.selectionPairing = nil
   self:addCallback("ZiqiaoStartRoster", self.syncStartRoster)

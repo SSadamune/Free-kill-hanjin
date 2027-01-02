@@ -385,6 +385,68 @@ function Teststart_roster:testMatchingPrefixesShareOneDrawWithDefaultName()
   lu.assertEquals(name, "人工智障#8b598")
 end
 
+function Teststart_roster:testLeavingObservationDropsLateRoomMessagesUntilNextSnapshot()
+  local room = support.initZiqiaoRoom()
+  local ok, err = pcall(function()
+    local view = newView()
+    local setup = cbor.encode { 103, "Observer", "caocao" }
+    dispatch(view, "Setup", setup)
+    view.client.observing = true
+    local observer = FkTest.createFakePlayer(103)
+    local snapshot
+    function observer:doNotify(command, data)
+      if command == "Observe" then snapshot = data end
+      dispatch(view, command, data)
+    end
+    room:tellRoomToObserver(observer)
+    local id = room.players[2].id
+    local mark = "ziqiao_observer_exit_test"
+    local function checkMark(value)
+      dispatch(view, "SetPlayerMark", cbor.encode { id, mark, value })
+      lu.assertEquals(view.client:getPlayerById(id):getMark(mark), value)
+    end
+    checkMark(1)
+    local card = view.client:getPlayerById(id):getCardIds("h")[1]
+    lu.assertNotNil(card)
+    local events = {}
+    function view.cpp:notifyUI(command) table.insert(events, command) end
+
+    -- 退观战先恢复本人，随后才回大厅。两条消息之间也可能夹着旧房间通知。
+    dispatch(view, "Setup", setup)
+    lu.assertEquals(view.player.id, 103)
+    lu.assertNil(view.client:getPlayerById(id))
+    dispatch(view, "LoseSkill", cbor.encode { id, "ziqiao__alliance" })
+    dispatch(view, "EnterLobby", cbor.encode(""))
+    dispatch(view, "GameLog", cbor.encode { type = "#InvokeSkill", from = id, arg = "ziqiao__alliance" })
+    dispatch(view, "SetPlayerMark", cbor.encode { id, mark, 2 })
+    dispatch(view, "AddSkillUseHistory", cbor.encode { id, "ziqiao__alliance", 1 })
+    dispatch(view, "MoveCards", cbor.encode { { {
+      from = id, toArea = Card.DiscardPile, moveReason = fk.ReasonDiscard,
+      moveInfo = { { cardId = card, fromArea = Card.PlayerHand } },
+    } }, 1 })
+    dispatch(view, "Chat", cbor.encode { type = 1, sender = 103, msg = "hello" })
+    lu.assertEquals(events, { "EnterLobby", "Chat" })
+    lu.assertFalse(view.client.recording)
+
+    events = {}
+    dispatch(view, "Observe", snapshot)
+    lu.assertFalse(table.contains(events, "EnterLobby"))
+    checkMark(3)
+
+    dispatch(view, "Setup", setup)
+    dispatch(view, "EnterLobby", cbor.encode(""))
+    view.client.observing = false
+    dispatch(view, "EnterRoom", cbor.encode { 8, 15, {
+      gameMode = "ziqiao_heg_mode", disabledPack = {}, disabledGenerals = {},
+    } })
+    dispatch(view, "AddPlayer", cbor.encode { id, "Player", "caocao" })
+    lu.assertEquals(view.player.id, 103)
+    checkMark(4)
+  end)
+  support.clearRoom()
+  if not ok then error(err, 0) end
+end
+
 function Teststart_roster:testBothClientsKeepTheirOwnViewWhenTheServerRestartsWithRobots()
   local views = {}
   for id in pairs(selections) do
