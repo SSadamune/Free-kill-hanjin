@@ -577,11 +577,38 @@ function ZiqiaoClient:arrangeSeats(circle)
   end
 end
 
+-- 切换前的私有快照只补技能差量。沿用得失技能入口，保留同名公开来源和主动请求。
+function ZiqiaoClient:syncSeatSkills(data)
+  if self.observing or self.replaying then return end
+  local id, entries = data[1], data[2]
+  local player = self:getPlayerById(id)
+  if not player then return end
+  local wanted = {}
+  for _, entry in ipairs(entries) do wanted[entry[1]] = true end
+  for _, skill in ipairs(table.simpleClone(player._fake_skills)) do
+    if skill.visible and not wanted[skill.name] and player:isFakeSkill(skill) then
+      self:loseSkill({ id, skill.name, true })
+    end
+  end
+  player.prelighted_skills = {}
+  for _, entry in ipairs(entries) do
+    local skill = Fk.skills[entry[1]]
+    if skill then
+      if not player:isFakeSkill(skill) then self:addSkill({ id, skill.name, true }) end
+      if entry[2] then
+        table.insertIfNeed(player.prelighted_skills, skill)
+        table.insertTableIfNeed(player.prelighted_skills, skill.related_skills)
+      end
+    end
+  end
+end
+
 function ZiqiaoClient:initialize(client)
   BaseClient.initialize(self, client)
   installRoomSummary()
   self.selectionPairing = nil
   self:addCallback("ZiqiaoStartRoster", self.syncStartRoster)
+  self:addCallback("ZiqiaoSeatSkills", self.syncSeatSkills)
   self:addRequestHandler("PlayCard", ZiqiaoPlayCard)
   self:addRequestHandler("AskForUseCard", ZiqiaoUseCard)
   self:addRequestHandler("AskForResponseCard", ZiqiaoResponseCard)
@@ -1127,8 +1154,22 @@ function ZiqiaoClient:promptControls()
   return { seat = Self.id, buttons = PromptSkip.skillButtons(Self), debug = debugMode.buttons(Self) }
 end
 
-function ZiqiaoClient:canPrelightSkill(skillName)
-  return SkillPrelight.canPrelight(skillName)
+function ZiqiaoClient:seatSkillButtons(id)
+  local buttons = {}
+  if not Self or Self.id ~= id then return buttons end
+  local own = canViewOwnHidden(self, id)
+  local public = Self.ziqiaoPublicDetailSkills or Util.DummyTable
+  local function active(s) return s:isInstanceOf(ActiveSkill) or s:isInstanceOf(ViewAsSkill) end
+  for _, skill in ipairs(Self._fake_skills or {}) do
+    if skill.visible then
+      local name = skill.name
+      local prelight = own and name ~= "reveal_skill&" and SkillPrelight.canPrelight(name)
+      local regular = public[name] or (own and (not prelight or active(skill)
+        or table.find(skill.related_skills, active) ~= nil))
+      table.insert(buttons, { name, regular, prelight, prelight and table.contains(Self.prelighted_skills or {}, skill) })
+    end
+  end
+  return buttons
 end
 
 function ZiqiaoClient:skillButtonLabel(skillName, label, prelight)
@@ -1266,7 +1307,7 @@ function ZiqiaoClient:notifyUI(command, data)
     if SkillStatus.watchesSkill(data[2]) then BaseClient.notifyUI(self, "ZiqiaoSkillStatusChanged", {}) end
   end
   if command == "ChangeSelf" and isZiqiaoMode() then
-    BaseClient.notifyUI(self, "ZiqiaoRefreshPrelightButtons", {})
+    BaseClient.notifyUI(self, "ZiqiaoRefreshPrelightButtons", self:seatSkillButtons(data))
     BaseClient.notifyUI(self, "ZiqiaoOwnHiddenGeneralsChanged", {})
     BaseClient.notifyUI(self, "ZiqiaoPlayerDetailSkillsChanged", {})
     BaseClient.notifyUI(self, "ZiqiaoSkillStatusChanged", { viewChanged = true })

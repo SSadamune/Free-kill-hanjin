@@ -782,13 +782,16 @@ Room {
       edictPopup.close();
   }
 
-  function refreshPrelightButtons() {
+  function refreshPrelightButtons(_, buttons) {
     const model = dataModel.dashboard;
-    const names = Array.from(model.fakeSkills, skill => skill.origName);
-    for (const name of names) {
-      if (name === "reveal_skill&" || !Lua.ev(`ClientInstance:canPrelightSkill(${JSON.stringify(name)})`)) {
+    for (const [name, regular, prelight, prelighted] of Array.from(buttons)) {
+      if (regular) model.addSkill(name, false);
+      else model.loseSkill(name, false);
+      if (prelight) {
+        model.addSkill(name, true);
+        model.prelightSkill(name, prelighted);
+      } else {
         model.loseSkill(name, true);
-        model.addSkill(name, false);
       }
     }
   }

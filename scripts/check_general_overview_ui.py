@@ -10,6 +10,8 @@ import re
 import tempfile
 from zipfile import ZipFile
 
+from prepare_runtime import qml_cores
+
 from check_free_assign_ui import (
     FIXTURE_PARTS, ROOT, RUNTIME_ROOT, QGuiApplication, QQmlApplicationEngine,
     Qt, QTest, QUrl, center_point, walk, write_fixture,
@@ -161,10 +163,18 @@ def check(folder, runtime, core, archive):
         QTest.mouseClick(win, Qt.LeftButton, Qt.NoModifier, center_point(item))
         QTest.qWait(350)
 
+    def label_ready(label):
+        return any(c.isVisible() and c.property("text") == label and not c.property("truncated")
+                   for c in walk(win.contentItem()))
+
+    # The package list can render before the initial grid transition ends.
     QTest.qWait(500)
-    for label in ("平行时空国战", "兵情篇", "不臣篇"):
-        item = next((c for c in walk(win.contentItem()) if c.isVisible() and c.property("text") == label), None)
-        assert item and not item.property("truncated"), label
+    for _ in range(50):
+        missing = [label for label in ("平行时空国战", "兵情篇", "不臣篇") if not label_ready(label)]
+        if not missing and win.tile() is not None:
+            break
+        QTest.qWait(50)
+    assert not missing and win.tile() is not None, missing
     toggle = win.toggle()
     assert win.toolbarOK()
     for guest in (False, True):
@@ -200,12 +210,11 @@ def check(folder, runtime, core, archive):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=RUNTIME_ROOT)
+    parser.add_argument("--core", type=Path)
     parser.add_argument("--zip", type=Path)
     args = parser.parse_args()
     app = QGuiApplication([])
     runtime = args.runtime.resolve()
-    for core in (runtime, runtime / "packages/freekill-core"):
-        if core != runtime and not core.is_dir():
-            continue
+    for core in qml_cores(runtime, args.core):
         with tempfile.TemporaryDirectory() as tmp:
             check(Path(tmp), runtime, core, args.zip)

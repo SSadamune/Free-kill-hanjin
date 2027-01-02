@@ -90,10 +90,18 @@ def qml_edits(relative, text):
             yield indent + line, '\n'.join(indent + part for part in replacement)
 
 
+def qml_cores(runtime=RUNTIME, core=None):
+    """Run the same UI checks on each installed core, or one explicit source tree."""
+    if core is not None:
+        return [core.resolve()]
+    runtime = runtime.resolve()
+    external = runtime / 'packages/freekill-core'
+    return [runtime, external] if (external / 'Fk/main.qml').is_file() else [runtime]
+
+
 def qml_core(runtime=RUNTIME):
     """Locate the installed QML sources for offscreen fixtures."""
-    core = runtime / 'packages/freekill-core'
-    return core if (core / 'Fk/main.qml').is_file() else runtime
+    return qml_cores(runtime)[-1]
 
 
 def apply(runtime=RUNTIME):

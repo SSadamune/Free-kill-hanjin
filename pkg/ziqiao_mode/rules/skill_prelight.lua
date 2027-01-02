@@ -69,12 +69,33 @@ local function installRoomPrelight(room)
   end, true)
 end
 
+-- 视角切换后紧接着就是操作请求。先私发完整来源，不能等界面再向房间查询，
+-- 也不能用座位广播把暗置技能带给旁观者。
+local function installSeatSync()
+  local Request = require "server.request"
+  local send = Request._sendPacket
+  function Request:_sendPacket(player)
+    local controller = player.serverplayer
+    if self.room.ziqiaoPrelightInstalled and not controller:thinking()
+      and not table.contains(player._observers, controller)
+      and table.find(self.room.players, function(p) return table.contains(p._observers, controller) end) then
+      local skills = {}
+      for _, skill in ipairs(player._manually_fake_skills) do
+        table.insert(skills, { skill.name, table.contains(player.prelighted_skills, skill) })
+      end
+      controller:doNotify("ZiqiaoSeatSkills", cbor.encode { player.id, skills })
+    end
+    return send(self, player)
+  end
+end
+
 local serverInstalled = false
 
 function M.installServer(room)
   installRoomPrelight(room)
   if serverInstalled then return end
   serverInstalled = true
+  installSeatSync()
   local ServerPlayer = require "ltk.server.serverplayer"
   local prelightSkill = ServerPlayer.prelightSkill
   function ServerPlayer:prelightSkill(skill, isPrelight)
