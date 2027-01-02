@@ -527,6 +527,26 @@ function Testziqiao_commander_retinue:testAbilitySourceCostAndManualViewAs()
   lu.assertEquals(card.skillName, C.ABILITY_SKILL)
 end
 
+function Testziqiao_commander_retinue:testJiananRestrictionUpdatesCommanderCostsAndExpires()
+  local Wei = require "packages.ziqiao_hanjin.pkg.ziqiao_generals.util.zhen_shi_lord_wei"
+  local user, holder = room().players[1], room().players[2]
+  local own, borrowed = "ziqiao_test__commander_alpha", "ziqiao_test__commander_beta"
+  setHidden(user, own, "ziqiao_test__wei_1", "wei")
+  setHidden(holder, borrowed, "ziqiao_test__wei_2", "wei")
+  reveal(user, false)
+  reveal(holder, false)
+  local source = sourceOf(own)
+  lu.assertEquals(C.costCandidates(user, source), {true})
+  FkTest.runInRoom(function() Wei.bind(room(), user, true, "ziqiao_test__wei_1") end)
+  lu.assertEquals(C.costCandidates(user, source), {})
+  lu.assertEquals(C.costCandidates(user, sourceOf(borrowed)), {false})
+  lu.assertFalse(table.contains(user:getTableMark(C.SOURCE_MARK), own))
+  lu.assertFalse(C.payCost(user, source, true))
+  FkTest.runInRoom(function() Wei.unbind(room(), user) end)
+  lu.assertEquals(C.costCandidates(user, source), {true})
+  lu.assertTrue(table.contains(user:getTableMark(C.SOURCE_MARK), own))
+end
+
 function Testziqiao_commander_retinue:testCostExcludesTheProvidingCommander()
   local user = room().players[1]
   setHidden(user, "ziqiao_test__commander_alpha", "ziqiao_test__wei_1", "wei")
