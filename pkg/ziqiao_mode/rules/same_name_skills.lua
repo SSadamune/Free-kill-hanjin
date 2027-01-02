@@ -66,12 +66,16 @@ local function ownsInstance(player, skill)
   return false
 end
 
-local function scoped(callback, name, instance, ownerIndex, paired)
+local function scoped(callback, name, instance, ownerIndex, field, paired)
   return function(self, ...)
     local owner = select(ownerIndex, ...)
     -- 距离加减可由起点、终点或两端同时提供。两端的查询都只看本实例。
     local other = paired and select(2, ...) or nil
-    if not ownsInstance(owner, Fk.skills[instance]) and not (other and ownsInstance(other, Fk.skills[instance])) then return end
+    if not ownsInstance(owner, Fk.skills[instance]) and not (other and ownsInstance(other, Fk.skills[instance])) then
+      -- 引擎逐座先比较可触发次数，再检查 can_trigger。未持有该实例时上限为 0。
+      if field == "trigger_times" then return 0 end
+      return
+    end
     local thread = coroutine.running()
     local old = scopes[thread]
     scopes[thread] = { player = owner, other = other, name = name, instance = instance }
@@ -118,7 +122,7 @@ local function registerInstance(original, instance)
       for field, callback in pairs(spec) do
         if type(callback) == "function" and (status or ownedChecks[field]) then
           copy[field] = scoped(callback, name, id, trigger and 3 or status and (statusOwner[field] or 1) or 1,
-            key == "distance" and field == "correct_func")
+            field, key == "distance" and field == "correct_func")
         end
       end
       if trigger and not copy.can_trigger and (copy.on_trigger or copy.on_cost or copy.on_use) then

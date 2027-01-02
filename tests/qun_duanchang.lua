@@ -92,6 +92,24 @@ function Testziqiao_qun_duanchang:testDirectMashuSurvivesLosingPrintedCopy()
   end)
 end
 
+function Testziqiao_qun_duanchang:testTriggerTimesOnlyCountOwnedInstances()
+  local room, owner, other = FkTest.room, p(1), p(2)
+  local root, source = "ziqiao__skill_wei013_2", "ziqiao__skill_em_wu001_2"
+  local extra = Fk.skills[SameName.grantInstances(root)[1]]
+  local second = Fk.skills[SameName.instanceName(root)]
+  local data = { damage = 2 }
+  inRoom(function()
+    room:handleAddLoseSkills(owner, root, nil, false, true)
+    room:handleAddLoseSkills(owner, root, source, false, true)
+    lu.assertEquals(extra:triggerableTimes(nil, owner, owner, data), 2, "授予的〖节命〗按伤害点数计算")
+    lu.assertEquals(extra:triggerableTimes(nil, owner, other, data), 0, "其他座位没有该实例")
+    lu.assertEquals(second:triggerableTimes(nil, owner, owner, data), 0, "角色授技不占第二份武将牌实例")
+    room:handleAddLoseSkills(owner, "-" .. root, source, false, true)
+    lu.assertEquals(extra:triggerableTimes(nil, owner, owner, data), 0, "已撤回的实例不再触发")
+    lu.assertEquals(Fk.skills[root]:triggerableTimes(nil, owner, owner, data), 2)
+  end)
+end
+
 function Testziqiao_qun_duanchang:testTwoRoleGrantsHaveIndependentActiveUses()
   local room, user = FkTest.room, p(1)
   local root, source = "ziqiao__skill_wu001_1", "ziqiao__skill_em_wu001_2"
