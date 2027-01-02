@@ -102,7 +102,14 @@ Controls.ApplicationWindow {
   property string skillLabels: area.activeSkills.map(s => s.name).join("/")
   property real skillWidth: area.contentWidth
   function showLongSkills() { model.skills = [fan, summon]; }
-  function showTreasure() { model.skills = [alliance, debugSkill, treasure, wanglie]; }
+  property int nameChanges: 0
+  property int nameQueries: Lua.nameQueries
+  property int labelQueries: Lua.labelQueries
+  function showTreasure() {
+    model.skills = [alliance, debugSkill, treasure, wanglie];
+    nameChanges = 0;
+    Lua.nameQueries = Lua.labelQueries = 0;
+  }
   function refreshDashboard() {
     model.refreshData();
     // Layout can run before the next event-loop turn, as in the recorded flicker.
@@ -114,27 +121,31 @@ Controls.ApplicationWindow {
   }
   property string passiveLabels: area.nonactiveSkills.map(s => s.name).join("/")
   property string prelightLabels: model.fakeSkills.map(s => s.name).join("/")
-  function refreshSkillNames() {
-    // DashboardModel.refreshData can restore full names without replacing the list.
-    fan.name = "五行鹤翎扇";
-    summon.name = "阵法召唤";
+  function showDynamic() {
+    model.skills = [alliance, changing];
+    Lua.nameQueries = Lua.labelQueries = 0;
+  }
+  function changeName(name) {
+    Lua.dynamicName = name;
+    refreshDashboard();
   }
   Item {
     id: room
-    readonly property var dataModel: ({ dashboard: model })
-    // SKILL_LABEL_HANDLERS
     x: 100; y: 160; width: 100; height: 50
     SkillModel { id: fan; name: "五行鹤翎扇"; origName: "ziqiao__five_elements_fan_skill"; isActive: true }
     SkillModel { id: summon; name: "阵法召唤"; origName: "ziqiao__array_summon"; isActive: true }
     SkillModel { id: alliance; name: "合纵"; origName: "ziqiao__alliance"; isActive: true }
-    SkillModel { id: treasure; name: "血海魔王樽"; origName: "ziqiao__xuehai_mowangzun_skill"; isActive: true }
+    SkillModel { id: treasure; name: "血海魔王樽"; origName: "ziqiao__xuehai_mowangzun_skill"; isActive: true
+      onNameChanged: ++win.nameChanges
+    }
+    SkillModel { id: changing; name: "初始"; origName: "dynamic"; isActive: true }
     SkillModel { id: passive; name: "白马义从"; origName: "ziqiao__retinue_skill_baima_yicong" }
     SkillModel { id: prelight; name: "白马义从"; origName: passive.origName; isPrelight: true }
     SkillModel { id: debugSkill; name: "调试"; origName: "ziqiao_debug"; isActive: true; enabled: false }
     SkillModel { id: wanglie; name: "往烈"; origName: "ziqiao__skill_shu067_1" }
     SkillArea {
       id: area
-      dataModel: DashboardModel { id: model }
+      dataModel: ZiqiaoDashboardModel { id: model; roomScene: room }
       Component.onCompleted: model.skills = [wanglie, debugSkill]
     }
   }
@@ -381,6 +392,7 @@ def center_in_window(item):
 
 def extract_zip_qml(archive, target_dir):
     needed = {
+        "ZiqiaoDashboardModel.qml": "pkg/ziqiao_mode/qml/ZiqiaoDashboardModel.qml",
         "PromptMutedIcon.qml": "pkg/ziqiao_mode/qml/PromptMutedIcon.qml",
         "PromptSkillButtons.qml": "pkg/ziqiao_mode/qml/PromptSkillButtons.qml",
         "InteractionSettings.qml": "pkg/ziqiao_mode/qml/InteractionSettings.qml",
@@ -395,9 +407,6 @@ def extract_zip_qml(archive, target_dir):
             member = prefix + rel
             assert member in names, f"Missing {member} in {archive}"
             (target_dir / out_name).write_bytes(zf.read(member))
-        room = zf.read(prefix + "pkg/ziqiao_mode/qml/ZiqiaoRoom.qml").decode("utf-8")
-        start = room.index("  function refreshSkillButtonLabels()")
-        return room[start:room.index("  Column {", start)]
 
 
 def run(archive, runtime, core, screenshot_dir=None):
@@ -447,10 +456,12 @@ def run(archive, runtime, core, screenshot_dir=None):
             "import QtQuick\nItem { property real glowRadius; property real spread; property real cornerRadius; property color color }\n",
         )
 
-        # Use the native dashboard refresh and button layout with simulated Lua data.
+        # Use the packaged dashboard subclass and native button layout with simulated Lua data.
+        write("LunarLtk/Models/qmldir", "module LunarLtk.Models\nDashboardModel 1.0 DashboardModel.qml\n")
+        shutil.copyfile(core / "LunarLtk/Models/DashboardModel.qml", work / "LunarLtk/Models/DashboardModel.qml")
         write("LunarLtk/qmldir", "module LunarLtk\nSkillModel 1.0 SkillModel.qml\n"
               "CardModel 1.0 CardModel.qml\nsingleton Ltk 1.0 Ltk.qml\n"
-              "DashboardModel 1.0 DashboardModel.qml\nSkillArea 1.0 SkillArea.qml\nSkillButton 1.0 SkillButton.qml\n"
+              "import LunarLtk.Models auto\nSkillArea 1.0 SkillArea.qml\nSkillButton 1.0 SkillButton.qml\n"
               "singleton Cpp 1.0 Cpp.qml\nsingleton Lua 1.0 Lua.qml\n")
         write("LunarLtk/Cpp.qml", "pragma Singleton\nimport QtQuick\nQtObject { property string path: "
               + json.dumps(runtime.as_uri()) + " }\n")
@@ -458,24 +469,33 @@ def run(archive, runtime, core, screenshot_dir=None):
 import QtQuick
 QtObject {
   property var selfPlayer: ({_L: "Self"})
+  property int nameQueries: 0
+  property int labelQueries: 0
+  property string dynamicName: "初始"
   function tr(s) {
     return ({ziqiao__alliance: "合纵", ziqiao_debug: "调试", ziqiao__skill_shu067_1: "往烈",
              ziqiao__xuehai_mowangzun_skill: "血海魔王樽"})[s] ?? s;
   }
   function evaluate(s) { return ""; }
   function ev(query) {
-    if (query.startsWith("Fk:getSkillName")) return tr(query.split("'")[1]);
+    if (query.startsWith("Fk:getSkillName")) {
+      ++nameQueries;
+      return dynamicName;
+    }
+    ++labelQueries;
     const [id, name, prelight] = JSON.parse("[" + query.slice(query.indexOf("(") + 1, -1) + "]");
-    if (id === "ziqiao__retinue_skill_baima_yicong" && !prelight) return false;
-    if (id === "ziqiao__xuehai_mowangzun_skill") return "魔王樽";
-    return id === "ziqiao__five_elements_fan_skill" ? "五行扇" : name.slice(0, 3);
+    let label = name.slice(0, 3);
+    if (id === "ziqiao__retinue_skill_baima_yicong" && !prelight) label = false;
+    if (id === "ziqiao__xuehai_mowangzun_skill") label = "魔王樽";
+    if (id === "ziqiao__five_elements_fan_skill") label = "五行扇";
+    return {label, dynamic: id === "dynamic"};
   }
 }
 """)
         write("LunarLtk/CardModel.qml", "import QtQuick\nQtObject {}\n")
         write("LunarLtk/Ltk.qml", "pragma Singleton\nimport QtQuick\nQtObject { "
               "function getSkill(id) { return {isEffectable: () => true, getTimes: () => -1}; } }\n")
-        for rel in ("Models/DashboardModel.qml", "Models/SkillModel.qml",
+        for rel in ("Models/SkillModel.qml",
                     "Components/SkillArea.qml", "Components/SkillButton.qml"):
             shutil.copyfile(core / "LunarLtk" / rel, work / "LunarLtk" / Path(rel).name)
         effects = "Qt5Compat/GraphicalEffects/"
@@ -489,10 +509,11 @@ QtObject {
         # Extract Ziqiao UI components directly from release ZIP
         ziqiao_ui = work / "ZiqiaoUi"
         ziqiao_ui.mkdir(parents=True, exist_ok=True)
-        label_handlers = extract_zip_qml(archive, ziqiao_ui)
+        extract_zip_qml(archive, ziqiao_ui)
         write(
             "ZiqiaoUi/qmldir",
             "module ZiqiaoUi\n"
+            "ZiqiaoDashboardModel 1.0 ZiqiaoDashboardModel.qml\n"
             "PromptMutedIcon 1.0 PromptMutedIcon.qml\n"
             "PromptSkillButtons 1.0 PromptSkillButtons.qml\n"
             "InteractionSettings 1.0 InteractionSettings.qml\n"
@@ -502,7 +523,7 @@ QtObject {
         )
 
         harness_path = work / "Harness.qml"
-        harness_path.write_text(HARNESS_QML.replace("// SKILL_LABEL_HANDLERS", label_handlers), encoding="utf-8")
+        harness_path.write_text(HARNESS_QML, encoding="utf-8")
 
         engine = QQmlApplicationEngine()
         engine.addImportPath(str(work))
@@ -640,9 +661,8 @@ QtObject {
         ]
 
         win.showLongSkills()
-        for step in range(3):
-            if step:
-                win.refreshSkillNames()
+        for _ in range(3):
+            win.refreshDashboard()
             assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
             QTest.qWait(50)
             assert win.property("skillLabels") == "五行扇/阵法召", win.property("skillLabels")
@@ -657,6 +677,15 @@ QtObject {
             layout = win.property("skillLabels"), win.property("skillWidth")
             assert layout == ("合纵/调试/魔王樽", width), layout
             QTest.qWait(50)
+        assert win.property("nameChanges") == 0
+        assert win.property("nameQueries") == win.property("labelQueries") == 0
+
+        win.showDynamic()
+        for full, label in (("初始", "初始"), ("变化之后", "变化之"), ("变化之后", "变化之"), ("恢复", "恢复")):
+            win.changeName(full)
+            assert win.property("skillLabels") == "合纵/" + label
+        assert win.property("nameQueries") == 4
+        assert win.property("labelQueries") == 2
 
         win.showRetinue()
         assert win.property("prelightLabels") == "白马义"

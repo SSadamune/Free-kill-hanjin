@@ -128,10 +128,23 @@ function Testmode_rules:testSkillButtonLabelsKeepActionableAndProtectedSkills()
   for _, case in ipairs(cases) do
     local name, full, expected = table.unpack(case)
     lu.assertNotNil(Fk.skills[name], name)
-    lu.assertEquals(clientClass.skillButtonLabel(nil, name, full, false), expected, name)
+    local info = clientClass.skillButtonInfo(nil, name, full, false)
+    lu.assertEquals(info.label, expected, name)
+    lu.assertFalse(info.dynamic, name)
   end
-  lu.assertEquals(clientClass.skillButtonLabel(nil, "ziqiao__retinue_skill_baima_yicong",
-    "白马义从", true), "白马义")
+  lu.assertEquals(clientClass.skillButtonInfo(nil, "ziqiao__retinue_skill_baima_yicong",
+    "白马义从", true).label, "白马义")
+
+  local id = "ziqiao__xuehai_mowangzun_skill"
+  local skeleton = Fk.skills[id].skeleton
+  local original = skeleton.dynamicName
+  skeleton.dynamicName = function() return "新名" end
+  local ok, info = pcall(function()
+    return clientClass.skillButtonInfo(nil, id, Fk:getSkillName(id, nil, Self), false)
+  end)
+  skeleton.dynamicName = original
+  lu.assertTrue(ok, tostring(info))
+  lu.assertEquals(info, { label = "新名", dynamic = true })
 end
 
 function Testmode_rules:testStateSkillsCannotPrelightButMixedSkillsCan()
@@ -169,7 +182,9 @@ function Testmode_rules:testStateSkillsCannotPrelightButMixedSkillsCan()
     client:notifyUI("AddSkill", { player.id, hongyan, true })
     client:notifyUI("AddSkill", { player.id, paoxiao, true })
     client:notifyUI("LoseSkill", { player.id, hongyan, true })
-    client:notifyUI("ChangeSelf", player.id)
+    -- 这里验证视角尚未切到目标时不发送私有按钮。首座可能正好就是 Self。
+    local other = table.find(room.players, function(p) return not Self or p.id ~= Self.id end)
+    client:notifyUI("ChangeSelf", other.id)
   end)
   local prelightNotices = table.filter(notices, function(notice)
     return table.contains({ "AddSkill", "LoseSkill", "ZiqiaoRefreshPrelightButtons" }, notice[1])

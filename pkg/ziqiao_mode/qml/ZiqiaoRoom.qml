@@ -802,48 +802,7 @@ Room {
     }
   }
 
-  function refreshSkillButtonLabels() {
-    const dashboard = dataModel.dashboard;
-    for (const skill of dashboard.skills) updateSkillButtonLabel(skill);
-    for (const skill of dashboard.fakeSkills) updateSkillButtonLabel(skill);
-  }
-
-  function skillButtonLabel(skill) {
-    if (skill.name.length < 4) return skill.name;
-    return Lua.ev(`ClientInstance:skillButtonLabel(${JSON.stringify(skill.origName)}, ${JSON.stringify(skill.name)}, ${skill.isPrelight})`);
-  }
-
-  function updateSkillButtonLabel(skill) {
-    const label = skillButtonLabel(skill);
-    if (typeof label === "string" && label !== skill.name) skill.name = label;
-    // 不在原生面板遍历 skills 时删项。稍后按当时的列表和名称重新判断。
-    if (label === false && !skill.isPrelight) Qt.callLater(room.removeHiddenSkillButtons);
-  }
-
-  function removeHiddenSkillButtons() {
-    const dashboard = dataModel.dashboard;
-    const visibleSkills = Array.from(dashboard.skills).filter(skill => skillButtonLabel(skill) !== false);
-    if (visibleSkills.length !== dashboard.skills.length)
-      dashboard.skills = visibleSkills;
-  }
-
-  Connections {
-    target: room.dataModel.dashboard
-    function onSkillsChanged() { room.refreshSkillButtonLabels(); }
-    function onFakeSkillsChanged() { room.refreshSkillButtonLabels(); }
-  }
-
-  // 外置核心定时改写已有模型。同步恢复当前按钮的简称，避免网格按全名排版一帧。
-  Instantiator {
-    model: room.dataModel.dashboard.skills
-    delegate: Connections {
-      required property var modelData
-      target: modelData
-      function onNameChanged() {
-        if (modelData.name.length >= 4) room.updateSkillButtonLabel(modelData);
-      }
-    }
-  }
+  dataModel.dashboard: ZiqiaoDashboardModel { roomScene: room }
 
   Column {
     id: openingCountdown
@@ -1119,7 +1078,6 @@ Room {
     if (room.okCancel?.parent && !room.okCancel.parent.children.some(child => child.objectName === "ziqiaoPromptSkipButton"))
       promptSkipButton.createObject(room.okCancel.parent);
     Qt.callLater(bindPhotoExtras);
-    refreshSkillButtonLabels();
     Qt.callLater(refreshDiscard);
   }
 }

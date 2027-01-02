@@ -1203,8 +1203,14 @@ function ZiqiaoClient:seatSkillButtons(id)
   return buttons
 end
 
-function ZiqiaoClient:skillButtonLabel(skillName, label, prelight)
-  return SkillButtons.label(Fk.skills[skillName], label, prelight, Self)
+function ZiqiaoClient:skillButtonInfo(skillName, label, prelight)
+  local skill = Fk.skills[skillName]
+  -- 与 Engine:getSkillName 使用同一个技能骨架；有动态名称函数时才需轮询。
+  local skeleton = skill and skill.skeleton
+  return {
+    label = SkillButtons.label(skill, label, prelight, Self),
+    dynamic = not not (skeleton and skeleton.dynamicName),
+  }
 end
 
 --- 脚注/虚拟牌提示的纯文本化：只覆盖 nocolor == true 的调用，继承
