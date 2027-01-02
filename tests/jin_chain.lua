@@ -527,6 +527,18 @@ function Testziqiao_jin_chain:testKeqingPersistsAfterSkillLoss()
   lu.assertTrue(table.contains(src:getTableMark(TARGET_MARK_KEQING), p(2).id))
   lu.assertTrue(table.contains(p(2):getTableMark(SOURCE_MARK_KEQING), src.id))
 
+  -- 纯打出走关联效果，不能只在房间里挂监听而漏掉按名查找。
+  local response = giveHand(room, p(2), { { "ziqiao__jink", Card.Heart, 7 } })[1]
+  local cost = giveHand(room, p(2), { { "ziqiao__slash", Card.Spade, 7 } })[1]
+  FkTest.setNextReplies(p(2), { FkTest.ReplyDiscard({ cost }) })
+  inRoom(function()
+    room:responseCard { from = p(2), card = Fk:getCardById(response) }
+  end)
+  lu.assertEquals(room:getCardArea(cost), Card.DiscardPile)
+  for _, effect in ipairs(Fk.skills["#ziqiao__skill_jin013_2_effect"].related_skills) do
+    lu.assertIs(Fk.skills[effect.name], effect)
+  end
+
   -- 第一次真实使用：目标自己弃一张。
   local firstUse = giveHand(room, p(2), { { "ziqiao__slash", Card.Heart, 5 } })[1]
   local firstCost = giveHand(room, p(2), { { "ziqiao__jink", Card.Spade, 5 } })[1]
