@@ -241,16 +241,17 @@ M.stages = {
   ziqiao__skill_qun073_2 = "last", ["ziqiao_dianhua&"] = "last",
 }
 
-function M.play(ai, button, stage)
-  if M.stages[button] ~= stage or button == "ziqiao__skill_han061_2" then return end
+function M.play(ai, name, stage, button)
+  if M.stages[name] ~= stage or name == "ziqiao__skill_han061_2" then return end
+  button = button or name
   local p = ai.player
-  if button == "ziqiao__skill_shu056_2" then
+  if name == "ziqiao__skill_shu056_2" then
     local seen = p:getTableMark("ziqiao_qiuqian-round")
     if not table.find(p:getPile("$ziqiao_qian"), function(id)
       local card = Fk:getCardById(id, true)
       return not table.contains(seen, card.trueName) and Panels.signValue(ai, id) > 0
     end) then return end
-  elseif button == "ziqiao__skill_wu081_2" then
+  elseif name == "ziqiao__skill_wu081_2" then
     if not needsCards(ai, p) and p:getHandcardNum() >= p:getMaxCards() then return end
   elseif not Panels.borrow(ai, button) then return end
   ai:selectSkill(button, true)

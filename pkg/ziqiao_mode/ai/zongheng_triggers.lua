@@ -201,9 +201,9 @@ function M.lureValue(ai, target, excluded)
   end
 end
 
-function M.play(ai, name)
+function M.play(ai, name, button)
   if name ~= jizhan then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   ai.handler:updateInteraction("ziqiao__lure_tiger")
   local id, price = Cost.cheapest(ai, nil, "lure_tiger")
   if id then

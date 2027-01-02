@@ -9,6 +9,7 @@ local Sun = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_sunce"
 local Bafang = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_yuanshao"
 local Shu = require "packages.ziqiao_hanjin.pkg.ziqiao_bingqing.fa_shu"
 local CardRules = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.cards"
+local SameName = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.rules.same_name_skills"
 
 Testziqiao_robot_hegemony_resources = { setup = support.initZiqiaoRoom, tearDown = support.clearRoom }
 
@@ -41,10 +42,32 @@ end
 
 local function play(room, player, skill, option)
   local response = Request:new(player, "PlayCard"):getResult(player)
+  lu.assertIsTable(response, "No PlayCard reply for " .. skill)
+  lu.assertIsTable(response.card)
   lu.assertEquals(response.card.skill, skill)
   lu.assertEquals(response.interaction_data, option)
   room:handleUseCardReply(player, response)
   return response
+end
+
+function Testziqiao_robot_hegemony_resources:testGrantedZhihengHasItsOwnPlayRequest()
+  scenario(function(room, player)
+    local root = "ziqiao__skill_wu001_1"
+    local extra = SameName.grantInstances(root)[1]
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wu001", deputy = "ziqiao_test__wu_2"})
+    room:handleAddLoseSkills(player, root, nil, false, true)
+    for _, button in ipairs({root, extra}) do
+      if not player:isKongcheng() then player:throwAllCards("h") end
+      local id = give(room, player, "ziqiao__lightning")
+      lu.assertTrue(Fk.skills[button]:canUse(player))
+      local reply = play(room, player, button)
+      lu.assertEquals(reply.card.subcards, {id})
+      lu.assertEquals(room:getCardArea(id), Card.DiscardPile)
+      lu.assertEquals(player:usedSkillTimes(button, Player.HistoryPhase), 1)
+      lu.assertFalse(Fk.skills[button]:canUse(player))
+    end
+    lu.assertEquals(player:usedSkillTimes(root, Player.HistoryPhase), 1)
+  end)
 end
 
 function Testziqiao_robot_hegemony_resources:testVanguardAndWildChoosePresentHiddenTarget()
@@ -310,6 +333,23 @@ function Testziqiao_robot_hegemony_resources:testWeiFlagHidesAndBorrowsOnlyWhenW
     lu.assertTrue(table.find(table.connect(pools.low, pools.high), function(name)
       return player:hasSkill(name)
     end) ~= nil)
+  end)
+end
+
+function Testziqiao_robot_hegemony_resources:testQingziCountsEquipmentLossEvenWithShensu()
+  scenario(function(room, player, ally)
+    skillTest.installDualGenerals(room, player, {main = "ziqiao_heg__wei006", deputy = "ziqiao_test__wei_2"})
+    skillTest.installDualGenerals(room, ally, {main = "ziqiao_heg__wei008", deputy = "ziqiao_test__wei_2"})
+    ally.serverplayer:setState(fk.Player_Robot)
+    local weapon = give(room, ally, "ziqiao__crossbow")
+    room:moveCardTo(weapon, Card.PlayerEquip, ally, fk.ReasonJustMove)
+    prepare(room, player)
+    lu.assertEquals(room:getCardArea(weapon), Card.PlayerEquip)
+    room:handleAddLoseSkills(ally, "ziqiao__skill_wu008_2", nil, false, true)
+    prepare(room, player)
+    lu.assertEquals(room:getCardArea(weapon), Card.DiscardPile)
+    lu.assertEquals(ally:getHandcardNum(), 2)
+    lu.assertEquals(SameName.shownCount(ally, "ziqiao__skill_wei008_1"), 2)
   end)
 end
 

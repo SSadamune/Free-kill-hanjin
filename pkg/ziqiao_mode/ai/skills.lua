@@ -73,14 +73,6 @@ local Pindian = require "packages.ziqiao_hanjin.pkg.ziqiao_mode.ai.pindian"
 
 local M = {}
 
--- A second general can supply its own use of the same limited skill. Look up
--- the shared decision by its printed name but click the actual enabled button.
-local function limitedPolicyName(name)
-  local root = SameName.canonicalHistoryKey(name)
-  if root ~= name and Fk.skills[root] and Fk.skills[root]:hasTag(Skill.Limited) then return root end
-  return name
-end
-
 local free = {
   ["#ziqiao__skill_han002_1-invoke"] = true, -- 诗怨
   ["#ziqiao__skill_han001_1-invoke"] = true, -- 天命无可弃手牌
@@ -215,7 +207,7 @@ function M.invoke(ai, data)
   if request ~= nil then return request end
   local sp = SpTriggers.invoke(ai, original, key, fields)
   if sp ~= nil then return sp end
-  local limited = LimitedTrigger.invoke(ai, limitedPolicyName(original), key, fields)
+  local limited = LimitedTrigger.invoke(ai, SameName.canonicalHistoryKey(original), key, fields)
   if limited ~= nil then return limited end
   local pack = ShiVector.invoke(ai, original, fields)
   if pack == nil then pack = Nu.invoke(ai, original, fields) end
@@ -787,12 +779,14 @@ function M.play(ai, stage)
   local buttons = ai:getEnabledSkills()
   table.sort(buttons)
   for _, button in ipairs(buttons) do
-    local name = limitedPolicyName(button)
-    local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button) or Declarations.play(ai, button, stage)
-      or Miaoxian.play(ai, button, stage) or SpPlay.play(ai, button, stage)
+    -- 同名实例共用决策。实际选择和回包保留各自的按钮与使用次数。
+    local name = SameName.canonicalHistoryKey(button)
+    local sp = Contests.play(ai, name, stage, button) or GeneralActions.play(ai, name, stage, button)
+      or Declarations.play(ai, name, stage, button) or Miaoxian.play(ai, name, stage, button)
+      or SpPlay.play(ai, name, stage, button)
     if sp then return sp end
     if name == "ziqiao__skill_em_wu010_3" and stage == "disrupt" then
-      local reply = Pindian.zhengjing(ai)
+      local reply = Pindian.zhengjing(ai, button)
       if reply then return reply end
     end
     if LimitedPlay.playsAt(name, stage) then
@@ -802,10 +796,11 @@ function M.play(ai, stage)
       local reply = Buchen.play(ai, name, button)
       if reply then return reply end
     elseif SkillEffects.playsAt(name, stage) then
-      local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, name)
+      local reply = Play.play(ai, name, stage, button) or StandardRetinue.play(ai, button)
         or Cooperation.play(ai, name, button) or Expansion.play(ai, name, button)
-        or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button) or Zongheng.play(ai, name) or ZonghengTriggers.play(ai, name)
-        or BuchenBanner.play(ai, name, stage) or ArraySummon.play(ai, name, stage)
+        or ShiVector.play(ai, name, button) or Nu.play(ai, name, stage, button)
+        or Zongheng.play(ai, name, button) or ZonghengTriggers.play(ai, name, button)
+        or BuchenBanner.play(ai, button, stage) or ArraySummon.play(ai, button, stage)
       if reply then return reply end
     end
   end

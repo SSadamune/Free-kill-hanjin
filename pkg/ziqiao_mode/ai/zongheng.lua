@@ -139,10 +139,10 @@ local function playValue(ai, name, variant, target)
   if value > 0.5 then return ai:hostileScore(target, value) end
 end
 
-function M.play(ai, name)
+function M.play(ai, name, button)
   local original, variant = base(name)
   if not (pindian[original] or original == lieshi or original == weimeng or original == boyan) then return end
-  ai:selectSkill(name, true)
+  ai:selectSkill(button or name, true)
   local reply = Requests.targets(ai, function(target) return playValue(ai, original, variant, target) end)
   if reply ~= "" then return reply end
   ai:unSelectAll()
